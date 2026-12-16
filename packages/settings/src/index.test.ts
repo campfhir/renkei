@@ -1,10 +1,3 @@
-/**
- * The settings store's contract: unset means defaults (the old env
- * defaults), stored values override per key, setters invalidate the cache,
- * and the public base URL comes from the environment — null when unset, so
- * callers can fall back to trusted request headers.
- */
-
 import { registerDataStore, type DataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import {
@@ -21,10 +14,7 @@ import {
 
 const db = useTestDataStore();
 
-/**
- * The test's data store, registered as the process's store, counting the
- * reads which reach it — the cache tests need to see whether one did.
- */
+/** why: the cache tests need to see whether a read reached the store. */
 function stubStore(): DataStore & { reads: () => number } {
   const store = db.store;
   let reads = 0;
@@ -51,7 +41,7 @@ describe('org settings', () => {
     const result = await getOrgSettings();
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    // A new deployment's migrations lock the high-risk tools
+    // why: a new deployment's migrations lock the high-risk tools
     // (196-locked-high-risk-tools); everything else is the default.
     const { lockedHighRiskTools, ...rest } = result.val;
     const { lockedHighRiskTools: unlocked, ...defaults } = DEFAULT_ORG_SETTINGS;
@@ -61,10 +51,10 @@ describe('org settings', () => {
   });
 
   it('bounds log and chat retention by default; 0 (forever) is an opt-in', () => {
-    // Both defaulted to 0 before: a fresh org kept every log row (request
-    // and response bodies included) and every chat indefinitely unless an
-    // admin found the dial. Unbounded retention is now something an org
-    // chooses, not something it inherits.
+    // why: both defaulted to 0 before. A fresh org kept every log row
+    // (request and response bodies included) and every chat indefinitely
+    // unless an admin found the dial. Unbounded retention is now something
+    // an org chooses, not something it inherits.
     expect(DEFAULT_ORG_SETTINGS.logRetentionDays).toBe(90);
     expect(DEFAULT_ORG_SETTINGS.chatRetentionDays).toBe(365);
   });
@@ -104,10 +94,10 @@ describe('org settings', () => {
   });
 
   it('carries the sandbox ceilings and the AD Manager product name, with code defaults', async () => {
-    // Formerly SANDBOX_SCRIPT_MEMORY, SANDBOX_SERVICE_MEMORY,
-    // SANDBOX_SERVICE_PIDS, SANDBOX_WORKSPACES_DEBUG and
-    // ADMANAGER_PRODUCT_NAME: nothing stored means the defaults in code, and
-    // what is stored is read per key.
+    // why: these were the environment variables SANDBOX_SCRIPT_MEMORY,
+    // SANDBOX_SERVICE_MEMORY, SANDBOX_SERVICE_PIDS, SANDBOX_WORKSPACES_DEBUG
+    // and ADMANAGER_PRODUCT_NAME, so nothing stored must mean the defaults
+    // in code.
     stubStore();
     expect(DEFAULT_ORG_SETTINGS.sandboxScriptMemoryBytes).toBe(2 * 1_073_741_824);
     expect(DEFAULT_ORG_SETTINGS.sandboxServiceMemoryBytes).toBe(1_073_741_824);

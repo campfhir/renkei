@@ -31,7 +31,6 @@ interface Call {
   json: unknown;
 }
 
-/** Bitbucket, answered from a table of "METHOD url" → [status, body]. */
 function bitbucket(answers: Record<string, [number, unknown]>): Call[] {
   const calls: Call[] = [];
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {

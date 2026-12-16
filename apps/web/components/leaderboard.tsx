@@ -1,13 +1,7 @@
 /**
- * A ranked list with a bar proportional to the leader — the shared shape
- * behind every "top N" card across the usage surfaces (org-wide top
- * users/agents/tools, and a person's own "most efficient agents").
- *
- * A row can carry an explicit rank (`rankOf`), be singled out
- * (`highlightOf`), or sit after a gap (`gapBefore`) — the three together
- * are how the org page shows the top five people and then, below an
- * ellipsis, the one selected person at "#9" without listing six through
- * eight.
+ * example: `rankOf`, `highlightOf` and `gapBefore` together are how the org
+ * page shows the top five people and then, below an ellipsis, the one
+ * selected person at "#9" without listing six through eight.
  */
 
 export function Leaderboard<Row>({
@@ -33,11 +27,8 @@ export function Leaderboard<Row>({
   valueOf: (row: Row) => number;
   formatValue: (row: Row) => string;
   barClassName?: string;
-  /** Shown before the label as "#n"; omit for an unnumbered list. */
   rankOf?: (row: Row) => number;
-  /** The row to set apart — tinted, with a bolder label. */
   highlightOf?: (row: Row) => boolean;
-  /** An ellipsis rendered above this row, for a rank that skips ahead. */
   gapBefore?: (row: Row) => boolean;
 }) {
   const largest = rows.reduce((max, row) => Math.max(max, valueOf(row)), 0);

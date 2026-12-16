@@ -1,17 +1,5 @@
 'use client';
 
-/**
- * What a person can still connect, on the Connectors page: the three most
- * people start with as cards, and under them the rest of what the
- * organization offers, searched by name or by what a person would type.
- *
- * Connect puts the product's row on the page and goes to its sign-in,
- * asking for everything the organization allows; a product with no plain
- * sign-in has its row brought into view, open, instead. Which offers there
- * are, what a search lists, what Connect sends and where it leads are
- * connect-offers.model.ts's; this makes the calls and draws.
- */
-
 import { useEffect, useReducer, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import ConnectorIcon from '@/components/connector-icon';
@@ -34,7 +22,6 @@ import {
   type CatalogItem,
 } from './connect-offers.model';
 
-/** The search the address carries, when a top-bar result led here for a connector not on the page. */
 function findInAddress(): { find: string; row: string } | null {
   const find = new URLSearchParams(window.location.search).get('find');
   const anchor = window.location.hash.slice(1);
@@ -45,16 +32,18 @@ function findInAddress(): { find: string; row: string } | null {
 export default function ConnectOffers({ items }: { items: CatalogItem[] }) {
   const router = useRouter();
   const [state, dispatch] = useReducer(offersReducer, null, initOffers);
-  /** The row an offer just added, until the redrawn page has it to show. */
+  /**
+   * invariant: kept until the redrawn page has the row to show.
+   */
   const added = useRef<string | null>(null);
-  /** Whether the address has been read for a search: once, as the page arrives. */
+  /** invariant: the address is read for a search once, as the page arrives. */
   const sought = useRef(false);
   const offersAnchor = useCoachAnchor('connectors-add');
   const searchAnchor = useCoachAnchor('connectors-search');
 
-  // A top-bar result for a connector that is not on the page: its row is
-  // not there to scroll to. A starter that would connect it is shown;
-  // failing one, the list is searched for it and shown.
+  // why: a top-bar result for a connector that is not on the page has no row
+  // to scroll to. A starter that would connect it is shown; failing one, the
+  // list is searched for it and shown.
   useEffect(() => {
     if (sought.current) return;
     sought.current = true;
@@ -69,8 +58,8 @@ export default function ConnectOffers({ items }: { items: CatalogItem[] }) {
     document.getElementById('connect-more')?.scrollIntoView({ block: 'start' });
   }, [items]);
 
-  // The page redrew with the new row: name it in the address, which
-  // brings it into view and opens it (connector-shell.tsx).
+  // why: naming the new row in the address brings it into view and opens it
+  // (connector-shell.tsx).
   useEffect(() => {
     const row = added.current;
     if (!row || !document.getElementById(`connector-${row}`)) return;
@@ -114,18 +103,19 @@ export default function ConnectOffers({ items }: { items: CatalogItem[] }) {
     }
     const next = afterConnect(target);
     if (next.kind === 'signIn') {
-      // The button stays busy until the vendor's page takes over.
+      // why: the button stays busy until the vendor's page takes over.
       window.location.assign(next.address);
       return;
     }
     added.current = next.row;
     dispatch({ type: 'connectDone' });
-    // The row's props (ceilings, grant state) are the server's to derive.
+    // why: the row's props (ceilings, grant state) are the server's to
+    // derive.
     router.refresh();
   }
 
   if (items.length === 0) {
-    // The page's tour starts here whatever is on offer, even nothing.
+    // why: the page's tour starts here whatever is on offer, even nothing.
     return (
       <p
         {...offersAnchor}

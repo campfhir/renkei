@@ -1,7 +1,7 @@
 /**
- * What a failed token call said, for the refresh error's message — the
- * orchestrator logs it (refresh.ts). The OAuth `error` code and its
- * description only: the request's secrets never appear in either.
+ * security: the OAuth `error` code and its description only, for the refresh
+ * error's message that the orchestrator logs (refresh.ts). The request's
+ * secrets appear in neither.
  */
 
 export function oauthErrorSuffix(record: Record<string, unknown>): string {

@@ -1,20 +1,13 @@
 /**
- * The Teams and OneNote panels on the Microsoft 365 card, in a browser:
- * the admin's Microsoft connector page renders the two scope groups; the
- * person's card renders just the panels they added; one press goes end to
- * end — Connect through the real flow (the suite's fake OAuth, the
- * callback storing the grant as production does) and each panel drawing
- * what was granted ("5 of 5 on", "4 of 4 on") and how it is read. Then the card at phone width.
+ * why: the card's rules (which panels show, everything ticked for a first
+ * connection, the "N of M" summaries, a product the org withheld hidden,
+ * the consent URL, "Not approved yet" and "Approve changes" after a changed
+ * checkbox, the disconnect question) are
+ * connectors/microsoft-product-card.model.test.ts's and
+ * connectors/microsoft-connect-body.model.test.ts's.
  *
- * Where the rest went: the card's rules (which panels show, everything
- * ticked for a first connection, the "N of M" summaries, a product the org
- * withheld hidden, the consent URL, "Not approved yet" and "Approve
- * changes" after a changed checkbox, the disconnect question) are
- * connectors/microsoft-product-card.model.test.ts and
- * connectors/microsoft-connect-body.model.test.ts.
- *
- * The org's app registration is left on: other specs connect through it
- * too. Pinned Chromium; "mobile" is a resized viewport, per AGENTS.md.
+ * invariant: the org's app registration is left on, because other specs
+ * connect through it too.
  */
 
 import path from 'node:path';
@@ -40,10 +33,9 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
 }
 
 /**
- * The nested panel of one product, by its heading — the innermost box
- * holding it. The `has` locator is page-rooted on purpose: Playwright
- * resolves it relative to each candidate, so one chained off the card would
- * look for the card inside the panel.
+ * vendor: Playwright resolves a `has` locator relative to each candidate,
+ * so one chained off the card would look for the card inside the panel. The
+ * `has` locator is page-rooted on purpose.
  */
 function panel(page: Page, card: Locator, title: string): Locator {
   return card
@@ -58,8 +50,7 @@ test('Teams and OneNote: two panels on the one Microsoft consent', async ({
   request,
   person: _person,
 }, testInfo) => {
-  // Microsoft 365 is set up for the org by an operator, who also sees the
-  // new scope groups on the connector's admin page.
+  // why: Microsoft 365 is set up for the org by an operator.
   const operator = await createPerson(request, {
     roles: ['renkei-user', 'renkei-operator'],
     displayName: 'Microsoft operator',
@@ -82,8 +73,7 @@ test('Teams and OneNote: two panels on the one Microsoft consent', async ({
     const form = admin.getByRole('main');
     await expect(form.getByText('Teams', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await expect(form.getByText('OneNote', { exact: true }).first()).toBeVisible();
-    // The tools are listed by product, each product a box of its own; what
-    // only widens their reach stays a box under Other permissions.
+
     await expect(form.getByRole('checkbox', { name: 'Teams', exact: true })).toBeVisible();
     await expect(form.getByRole('checkbox', { name: 'OneNote', exact: true })).toBeVisible();
     await form.getByRole('button', { name: 'OneNote tools' }).click();
@@ -94,8 +84,6 @@ test('Teams and OneNote: two panels on the one Microsoft consent', async ({
     await asOperator.close();
   }
 
-  // The person adds the two products from the catalog, which puts the
-  // Microsoft 365 card on their page with just those panels.
   await addConnectors(page.request, ['teams', 'onenote']);
   await page.goto('/connectors');
   await expect(page.getByRole('heading', { name: 'Connect what you use' })).toBeVisible();
@@ -107,7 +95,7 @@ test('Teams and OneNote: two panels on the one Microsoft consent', async ({
   const onenote = panel(page, card, 'OneNote');
   await expect(teams).toBeVisible();
   await expect(onenote).toBeVisible();
-  // Only what was added: no Outlook or SharePoint panel on this card.
+
   await expect(card.getByRole('heading', { level: 3, name: 'Outlook', exact: true })).toHaveCount(
     0
   );
@@ -115,11 +103,9 @@ test('Teams and OneNote: two panels on the one Microsoft consent', async ({
 
   await shot(page, testInfo, 'microsoft-teams-onenote-01-before-connect');
 
-  // Connect for real: the fake consent answers at once and the callback
-  // stores the grant with every scope the card asked for.
   await connectThrough(page, '/api/microsoft/authorize');
   await expect(card.getByText('Connected', { exact: true })).toBeVisible();
-  // Connected, the card is one line; its panels are under it.
+  // why: connected, the card is one line; its panels are under it.
   await showDetails(page, card);
   await expect(teams.getByText('5 of 5 on')).toBeVisible();
   await expect(onenote.getByText('4 of 4 on')).toBeVisible();
@@ -127,7 +113,6 @@ test('Teams and OneNote: two panels on the one Microsoft consent', async ({
   await expect(onenote.getByText(/Pages are read live as you/)).toBeVisible();
   await shot(page, testInfo, 'microsoft-teams-onenote-02-connected');
 
-  // Phone width: the card and both panels fit without sideways scrolling.
   await page.setViewportSize(MOBILE_VIEWPORT);
   await expect(teams.getByText('5 of 5 on')).toBeVisible();
   await expect(onenote.getByText('4 of 4 on')).toBeVisible();

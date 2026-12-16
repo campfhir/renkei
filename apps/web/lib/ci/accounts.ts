@@ -1,26 +1,21 @@
 /**
- * The service accounts Renkei reads each host's CI with — runners today,
- * deployment environments and pipeline runs as the CI pages grow — kept
- * as connector configs with their secrets sealed (@renkei/connector-config):
+ * vendor: Bitbucket signs a workspace's account in as an OAuth consumer
+ * swapping its key and secret for a token (the client credentials grant), with
+ * a workspace access token (Bearer), or with a bot account's email and API
+ * token (Basic). GitHub reads an organization's self-hosted runners through a
+ * GitHub App installed on it with read access to them: the App's ID and its
+ * private key.
  *
- * - Bitbucket (`ci-bitbucket`): one account for each workspace, each with
- *   credentials of its own — an OAuth consumer swapping its key and
- *   secret for a token (the client credentials grant), a workspace access
- *   token (Bearer), or a bot account's email and API token (Basic) — and,
- *   once its pull request webhook is registered, the secret Bitbucket
- *   signs that workspace's deliveries with. They are kept in the one
- *   config: the accounts in its settings, and each workspace's secrets
- *   under `token:<workspace>` and `webhook:<workspace>`. An account saved
- *   when there was only one (a `workspace` in the settings, a `token`
- *   secret) reads as the first of the list, and one that signed in with
- *   the Bitbucket connector's consumer (`connector`) still does until it
- *   is given credentials of its own; no new account can choose that;
- * - GitHub (`ci-github`): an organization, and a GitHub App installed on
- *   it with read access to its self-hosted runners: the App's ID and its
- *   private key.
+ * invariant: the Bitbucket accounts, one for each workspace, are kept in the
+ * one config (`ci-bitbucket`): the accounts in its settings, and each
+ * workspace's secrets under `token:<workspace>` and `webhook:<workspace>`. An
+ * account saved when there was only one (a `workspace` in the settings, a
+ * `token` secret) reads as the first of the list. One that signed in with the
+ * Bitbucket connector's consumer (`connector`) still does until it is given
+ * credentials of its own; no new account can choose that.
  *
- * Secrets are write-only: the page sees whether one is stored, a blank
- * field on save keeps it, and they never leave this module except into
+ * security: secrets are write-only. The page sees whether one is stored, a
+ * blank field on save keeps it, and they never leave this module except into
  * the requests that use them (runners.ts).
  */
 
@@ -39,10 +34,8 @@ export const CI_BITBUCKET = 'ci-bitbucket';
 export const CI_GITHUB = 'ci-github';
 
 /**
- * How Renkei signs in to read a workspace: an OAuth consumer of the
- * account's own, a workspace access token, or a bot account's API token.
- * `connector` — the Bitbucket connector's OAuth consumer — is only ever
- * read, from an account saved before each had to bring its own.
+ * invariant: `connector`, the Bitbucket connector's OAuth consumer, is only
+ * ever read, from an account saved before each had to bring its own.
  */
 export type BitbucketAuth = 'connector' | 'oauth' | 'bearer' | 'basic';
 export const BITBUCKET_AUTHS: readonly BitbucketAuth[] = ['connector', 'oauth', 'bearer', 'basic'];
@@ -50,13 +43,16 @@ export const BITBUCKET_AUTHS: readonly BitbucketAuth[] = ['connector', 'oauth', 
 export interface BitbucketAccount {
   workspace: string;
   auth: BitbucketAuth;
-  /** The bot account's email, for Basic. */
+  /** invariant: the bot account's email, for `basic`. */
   email: string;
-  /** The OAuth consumer's key, for `connector` and `oauth`. */
+  /** invariant: the OAuth consumer's key, for `connector` and `oauth`. */
   clientId: string;
-  /** The token, or the OAuth consumer's secret; empty when the connector has no consumer. */
+  /**
+   * invariant: the token, or the OAuth consumer's secret; empty when the
+   * connector has no consumer.
+   */
   token: string;
-  /** What Bitbucket signs this workspace's webhook deliveries with; empty until it is registered here. */
+  /** invariant: empty until it is registered here. */
   webhookSecret: string;
 }
 
@@ -67,12 +63,15 @@ export interface GithubAccount {
 }
 
 export interface AccountsView {
-  /** One for each workspace, in the order they were added. */
+  /** invariant: one for each workspace, in the order they were added. */
   bitbucket: {
     workspace: string;
     auth: BitbucketAuth;
     email: string;
-    /** The OAuth consumer's key: the account's own (`oauth`), or the connector's (`connector`). */
+    /**
+     * invariant: the OAuth consumer's key: the account's own (`oauth`), or the
+     * connector's (`connector`).
+     */
     clientId: string;
     hasToken: boolean;
   }[];
@@ -99,7 +98,6 @@ interface Consumer {
   clientSecret: string;
 }
 
-/** An account as its settings keep it: everything but its secrets. */
 interface StoredBitbucketAccount {
   workspace: string;
   auth: BitbucketAuth;
@@ -109,10 +107,12 @@ interface StoredBitbucketAccount {
 
 const tokenKey = (workspace: string) => `token:${workspace}`;
 const webhookKey = (workspace: string) => `webhook:${workspace}`;
-/** Workspaces are told apart whatever their case: Bitbucket's slugs have none. */
+/**
+ * vendor: Bitbucket's workspace slugs have no case, so workspaces are told
+ * apart whatever theirs.
+ */
 const sameWorkspace = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** The accounts a stored config holds, the one from before there was a list included. */
 function storedBitbucketAccounts(
   settings: Record<string, unknown>,
   secrets: Record<string, string>
@@ -142,7 +142,7 @@ function storedBitbucketAccounts(
 
 export async function readAccounts(): Promise<
   Read<{
-    /** One for each workspace, in the order they were added. */
+    /** invariant: one for each workspace, in the order they were added. */
     bitbucket: BitbucketAccount[];
     github: GithubAccount | null;
   }>
@@ -157,9 +157,9 @@ export async function readAccounts(): Promise<
   if (!bitbucket.ok || !github.ok || !connector.ok)
     return { ok: false, error: 'The service accounts could not be read.' };
   const gh = github.val;
-  // The consumer people connect Bitbucket through: what an account saved
-  // as `connector` still signs in with. Its switch is for people's
-  // connects, so a consumer kept while it is off still reads the runners.
+  // why: the connector's switch is for people's connects, so a consumer kept
+  // while it is off still reads the runners for an account saved as
+  // `connector`.
   const registered = connector.val;
   const consumer: Consumer | null =
     registered && text(registered.settings.clientId) && registered.secrets.clientSecret
@@ -196,7 +196,6 @@ export async function readAccounts(): Promise<
   };
 }
 
-/** The account of a workspace, whatever case it is named in. */
 export function bitbucketAccountFor(
   accounts: readonly BitbucketAccount[],
   workspace: string
@@ -205,10 +204,10 @@ export function bitbucketAccountFor(
 }
 
 /**
- * What Bitbucket signs a workspace's webhook deliveries with, for the
- * receiving route: read on every delivery, so from the config cache.
- * Null when the workspace has no account here, or its webhook was never
- * registered through one.
+ * why: read on every delivery, so from the config cache.
+ *
+ * invariant: null when the workspace has no account here, or its webhook was
+ * never registered through one.
  */
 export async function bitbucketWebhookSecretFor(workspace: string): Promise<Read<string | null>> {
   const key = keyring();
@@ -223,7 +222,10 @@ export async function bitbucketWebhookSecretFor(workspace: string): Promise<Read
   };
 }
 
-/** What the page shows of the accounts: everything but the secrets, which it sees only as stored or not. */
+/**
+ * security: the page gets everything but the secrets, which it sees only as
+ * stored or not.
+ */
 export async function accountsView(): Promise<Read<AccountsView>> {
   const accounts = await readAccounts();
   if (!accounts.ok) return accounts;
@@ -245,21 +247,19 @@ export async function accountsView(): Promise<Read<AccountsView>> {
   };
 }
 
-/** What reading says when an account still signs in with the connector's consumer and there is none. */
 export const NO_CONSUMER =
   'The Bitbucket connector has no OAuth consumer registered any more: give this account a key and secret of its own.';
 
-/** What saving says to an account that asks for the connector's consumer. */
 export const OWN_CREDENTIALS_ONLY =
   'Each workspace’s account brings its own credentials: an OAuth consumer’s key and secret, a workspace access token, or a bot account’s API token.';
 
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
-/** Rewrite the Bitbucket accounts as the list they are now, each workspace's secrets beside it. */
 async function writeBitbucketAccounts(accounts: readonly BitbucketAccount[]): Promise<Read<true>> {
   const secrets: Record<string, string> = {};
   for (const account of accounts) {
-    // The connector's consumer is read from its registration, never kept here.
+    // invariant: the connector's consumer is read from its registration, never
+    // kept here.
     if (account.auth !== 'connector' && account.token)
       secrets[tokenKey(account.workspace)] = account.token;
     if (account.webhookSecret) secrets[webhookKey(account.workspace)] = account.webhookSecret;
@@ -280,10 +280,9 @@ async function writeBitbucketAccounts(accounts: readonly BitbucketAccount[]): Pr
 }
 
 /**
- * Save a workspace's Bitbucket account: a new workspace is added to the
- * list, one already there is changed. A blank token or consumer secret
- * keeps the stored one while the account signs in the same way, and the
- * secret its webhook is signed with stays as it is.
+ * invariant: a blank token or consumer secret keeps the stored one while the
+ * account signs in the same way, and the secret its webhook is signed with
+ * stays as it is.
  */
 export async function saveBitbucketAccount(body: unknown): Promise<Read<true>> {
   if (!isRecord(body)) return { ok: false, error: 'Send the account as JSON.' };
@@ -309,7 +308,8 @@ export async function saveBitbucketAccount(body: unknown): Promise<Read<true>> {
       error: auth === 'oauth' ? 'Paste the consumer’s secret.' : 'Paste the token.',
     };
   const saved: BitbucketAccount = {
-    // A workspace already listed keeps the spelling it was added under.
+    // invariant: a workspace already listed keeps the spelling it was added
+    // under.
     workspace: stored?.workspace ?? workspace,
     auth,
     email,
@@ -324,7 +324,6 @@ export async function saveBitbucketAccount(body: unknown): Promise<Read<true>> {
   );
 }
 
-/** Keep what Bitbucket now signs a workspace's webhook deliveries with. */
 export async function saveBitbucketWebhookSecret(
   workspace: string,
   webhookSecret: string
@@ -339,7 +338,6 @@ export async function saveBitbucketWebhookSecret(
   );
 }
 
-/** Forget one workspace's Bitbucket account; the others stay as they are. */
 export async function removeBitbucketAccount(workspace: string): Promise<Read<true>> {
   const current = await readAccounts();
   if (!current.ok) return current;
@@ -349,7 +347,7 @@ export async function removeBitbucketAccount(workspace: string): Promise<Read<tr
   return writeBitbucketAccounts(accounts.filter((account) => account !== stored));
 }
 
-/** Save the GitHub account; a blank private key keeps the stored one. */
+/** invariant: a blank private key keeps the stored one. */
 export async function saveGithubAccount(body: unknown): Promise<Read<true>> {
   if (!isRecord(body)) return { ok: false, error: 'Send the account as JSON.' };
   const org = text(body.org).trim();
@@ -385,7 +383,6 @@ async function write(
   return saved.ok ? { ok: true, value: true } : { ok: false, error: 'The account was not saved.' };
 }
 
-/** Forget the GitHub account: its row is kept, emptied, and switched off. */
 export async function removeGithubAccount(): Promise<Read<true>> {
   const existing = await getDataStore().connectorConfigs.get(CI_GITHUB);
   if (!existing) return { ok: true, value: true };

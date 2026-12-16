@@ -1,9 +1,6 @@
 /**
- * "I loaded that draft." Called when the builder actually puts a draft's
- * steps into the editor, so it stops being offered on the next open.
- *
- * Separate from the GET that offers it, because being SHOWN a draft and
- * TAKING it are different acts: dismissing the offer must leave the draft
+ * why: separate from the GET that offers a draft, because being shown a draft
+ * and taking it are different acts. Dismissing the offer must leave the draft
  * available, since "not now" and "never" are different answers.
  */
 
@@ -19,8 +16,9 @@ export async function POST(
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
-  // Owner-scoped inside consumeDraft, so a draft id belonging to somebody
-  // else is a no-op rather than an error that confirms the id exists.
+  // security: owner-scoped inside consumeDraft, so a draft id belonging to
+  // somebody else is a no-op rather than an error that confirms the id
+  // exists.
   await consumeDraft(session.subject, draftId);
   return NextResponse.json({ ok: true });
 }

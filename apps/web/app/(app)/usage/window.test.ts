@@ -6,8 +6,8 @@ describe('safeTimeZone', () => {
   });
 
   it('falls back to UTC for anything Postgres would reject', () => {
-    // An unknown zone raises in Postgres, which would turn a bad browser
-    // value into a failed page rather than a slightly wrong one.
+    // vendor: an unknown zone raises in Postgres, which would turn a bad
+    // browser value into a failed page rather than a slightly wrong one.
     expect(safeTimeZone('Mars/Olympus_Mons')).toBe('UTC');
     expect(safeTimeZone('')).toBe('UTC');
     expect(safeTimeZone(undefined)).toBe('UTC');

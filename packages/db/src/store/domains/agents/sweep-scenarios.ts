@@ -37,20 +37,19 @@ const memoryFixture = {
   ],
   agents,
   agent_memories: [
-    // Agent 1: five entries (two tied at minute 3) and a summary.
     memory(1, 1, 1),
     memory(2, 1, 2),
     memory(3, 1, 3),
     memory(4, 1, 3),
     memory(5, 1, 5, { content: 'uenc1:sealed' }),
     memory(6, 1, 9, { kind: 'summary', content: 'the summary' }),
-    // Agent 2: five entries, no summary.
+
     memory(11, 2, 1),
     memory(12, 2, 2),
     memory(13, 2, 3),
     memory(14, 2, 4),
     memory(15, 2, 5, { content: 'uenc1:also sealed' }),
-    // Agent 3: two entries.
+
     memory(21, 3, 1),
     memory(22, 3, 2),
   ],

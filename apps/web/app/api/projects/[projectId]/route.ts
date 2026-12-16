@@ -1,8 +1,6 @@
 /**
- * One project: read (anyone on it), its name, goal and date (whoever
- * changes the plan), its sponsors, how many of them a charter needs, and
- * its deletion (the project manager). A sponsor is someone on the
- * project; a deleted project's key goes with it.
+ * invariant: a sponsor is someone on the project; a deleted project's key goes
+ * with it.
  */
 
 import type { NextRequest } from 'next/server';
@@ -23,7 +21,8 @@ export async function GET(request: NextRequest, { params }: Params): Promise<Res
   const ready = await projectRequest(request, projectId);
   if (!ready.ok) return ready.response;
   const view = await loadProject(ready.session.subject, projectId);
-  // Files in SharePoint still waiting to be described are, as someone who keeps them looks.
+  // why: files in SharePoint still waiting to be described are described when
+  // someone who keeps them looks.
   if (view?.folder && canKeepFiles(ready.access.role))
     deferDescribe(ready.session.subject, projectId, after);
   return view ? NextResponse.json(view) : noSuchProject();

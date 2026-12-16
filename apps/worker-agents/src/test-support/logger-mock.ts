@@ -1,13 +1,13 @@
 /**
- * Jest stand-in for src/logger.ts, wired via moduleNameMapper. The real
- * module imports the bored-logs Postgres adapter, which reaches ESM-only
- * kysely helpers jest cannot parse.
+ * vendor: the real src/logger.ts imports the bored-logs Postgres adapter,
+ * which reaches ESM-only kysely helpers jest cannot parse, so this
+ * stand-in is wired in by moduleNameMapper.
  *
- * Silent, but no longer amnesiac: warn/error calls are recorded so a test can
- * assert on the SENTENCE a failure produces. That matters because the
- * interpolator leaves an unresolved `{placeholder}` sitting in the message
- * instead of throwing — a defect nothing but the rendered text reveals, and
- * one that shipped unnoticed precisely because no test could see it.
+ * why: warn/error calls are recorded so a test can assert on the sentence a
+ * failure produces. The interpolator leaves an unresolved `{placeholder}`
+ * sitting in the message instead of throwing, a defect nothing but the
+ * rendered text reveals, and one that shipped unnoticed because no test
+ * could see it.
  */
 
 export interface RecordedLog {
@@ -18,7 +18,9 @@ export interface RecordedLog {
 
 const recorded: RecordedLog[] = [];
 
-/** Every warn/error since the last reset, oldest first. */
+/**
+ * invariant: since the last reset, oldest first.
+ */
 export function recordedLogs(): RecordedLog[] {
   return recorded;
 }
@@ -28,9 +30,9 @@ export function resetRecordedLogs(): void {
 }
 
 /**
- * The message as bored-logs would render it: `{key}` replaced by its
- * attribute, and left ALONE when the attribute is missing. Kept faithful to
- * the real `interpolate` so a test that passes here would pass in production.
+ * invariant: kept faithful to bored-logs' real `interpolate`, so a test that
+ * passes here would pass in production. `{key}` is replaced by its
+ * attribute, and left alone when the attribute is missing.
  */
 export function renderLog(entry: RecordedLog): string {
   return entry.template.replace(/\{([\w$]+)\}/g, (whole, key: string) => {
@@ -66,10 +68,9 @@ export const logger = {
 export function attachPersistentLogging(): void {}
 
 /**
- * bored-logs' `secure()` marks a value for encryption at rest; the engine
- * reaches for it when a credential or a verbatim request body goes into a
- * log line. A visibly wrapped stand-in, so a test can tell a value that
- * was marked from one written in the clear.
+ * why: bored-logs' `secure()` marks a value for encryption at rest. The
+ * stand-in wraps it visibly, so a test can tell a value that was marked
+ * from one written in the clear.
  */
 export function secure(value: unknown): { secure: unknown } {
   return { secure: value };

@@ -1,27 +1,23 @@
 /**
- * Reindex work in resumable batches — the shared core behind the CLI sweep
- * (scripts/reindex.ts) and the admin button (the embedding worker's
- * `knowledge/reindex.batch` job). Each function does ONE bounded batch and
- * reports whether more remains, so a run can be a chain of short queue
- * jobs that never outlives a delivery lease, and a script is just a loop.
+ * why: each function does one bounded batch and reports whether more
+ * remains, so a run can be a chain of short queue jobs that never outlives
+ * a delivery lease (the embedding worker's `knowledge/reindex.batch` job),
+ * and the CLI sweep (scripts/reindex.ts) is just a loop.
  *
- *   lexical   Backfill `search_text` (migration 079) for rows that have
- *             none: decrypt the chunk, rebuild the weighted tsvector from
- *             its title, keywords and text. No provider calls; touches only
- *             NULL rows, so it is self-consuming and needs no cursor.
+ * invariant: lexical backfills `search_text` (migration 079) and touches
+ * only NULL rows, so it is self-consuming and needs no cursor. It makes no
+ * provider calls.
  *
- *   embed     Recompute the vector of every MULTI-chunk row with its
- *             contextual header (context.ts) prepended, the way ingest now
- *             embeds them. Calls the embeddings endpoint. Single-chunk rows
- *             are embedded bare by ingest too and are skipped. Cursor: the
- *             last row id.
+ * invariant: embed recomputes the vector of every multi-chunk row with its
+ * contextual header (context.ts) prepended, the way ingest now embeds them.
+ * Single-chunk rows are embedded bare by ingest too and are skipped. Its
+ * cursor is the last row id.
  *
- *   keywords  Extract search keywords (migration 080, keywords.ts) for every
- *             OBJECT whose rows have none, one model call per object, and
- *             rebuild each row's tsvector to carry them. Self-consuming like
- *             lexical, except that an object the model failed on is left
- *             NULL for a later retry and must be skipped for the rest of
- *             the run — `skip` carries those between batches.
+ * invariant: keywords (migration 080, keywords.ts) makes one model call per
+ * object whose rows have none and rebuilds each row's tsvector to carry
+ * them. It is self-consuming like lexical, except that an object the model
+ * failed on is left NULL for a later retry and must be skipped for the rest
+ * of the run; `skip` carries those between batches.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -41,21 +37,20 @@ export function isReindexKind(value: unknown): value is ReindexKind {
   return REINDEX_KINDS.some((kind) => kind === value);
 }
 
-/** Pieces per embeddings request — the same bound ingest uses. */
+/** why: the same bound per embeddings request that ingest uses. */
 const EMBED_BATCH = 64;
 
 export interface BatchOutcome {
-  /** Rows (lexical, embed) or objects (keywords) this batch finished. */
+  /** invariant: counts rows for lexical and embed, objects for keywords. */
   processed: number;
-  /** Rows given an empty entry because they could not be read. */
+  /** invariant: rows given an empty entry because they could not be read. */
   skipped: number;
-  /** Rows or objects the provider failed on; left for a re-run. */
+  /** invariant: rows or objects the provider failed on, left for a re-run. */
   failed: number;
-  /** Nothing left after this batch. */
   done: boolean;
-  /** Where the next batch continues (embed only). */
+  /** invariant: used by embed only. */
   cursor: string | null;
-  /** Objects to skip for the rest of this run (keywords only). */
+  /** invariant: used by keywords only. */
   skip: string[];
 }
 
@@ -81,7 +76,7 @@ export async function reindexLexicalBatch(
     for (const row of rows) {
       const opened = decryptContent(row.content, key);
       if (!opened.ok) {
-        // Wrong key or a pre-encryption row: give it an empty entry so the
+        // why: a wrong key or a pre-encryption row. Give it an empty entry so the
         // sweep terminates rather than re-selecting it forever.
         skipped += 1;
         await chunks.setSearchText(row.id, null);
@@ -111,8 +106,9 @@ export async function reembedBatch(
 ): Promise<Result<BatchOutcome, 'DB_ERROR' | 'EMBEDDING_FAILED'>> {
   const chunks = getDataStore().knowledgeChunks;
 
-  // Only multi-chunk rows carry a header; ingest stamps `chunkCount` on
-  // exactly those. A null cursor (the first batch) means no id filter.
+  // invariant: only multi-chunk rows carry a header; ingest stamps
+  // `chunkCount` on exactly those. A null cursor (the first batch) means no
+  // id filter.
   const rowsResult = await wrapAsync(
     () => chunks.listMultiChunk(cursor || null, limit),
     'DB_ERROR' as const
@@ -172,7 +168,7 @@ export async function extractKeywordsBatch(
 ): Promise<Result<BatchOutcome, 'DB_ERROR'>> {
   return wrapAsync(async () => {
     const chunks = getDataStore().knowledgeChunks;
-    // Objects, not rows: one model call covers every chunk of an object
+    // why: objects, not rows. One model call covers every chunk of an object
     // (its ref before the `#0001` suffix). Over-select by the skip list so
     // skipped objects cannot crowd out the ones still to do.
     const pending = await chunks.listObjectsWithoutKeywords(limit + skip.size);
@@ -198,7 +194,7 @@ export async function extractKeywordsBatch(
       }
       const title = titleOf(metadataOf(rows[0]?.metadata));
 
-      // An object we cannot read gets an empty list so the sweep moves on;
+      // why: an object we cannot read gets an empty list so the sweep moves on;
       // a model failure leaves NULL so a re-run retries it.
       let keywords: string[] | null = null;
       if (undecryptable) {

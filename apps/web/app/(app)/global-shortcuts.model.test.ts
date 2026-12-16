@@ -1,13 +1,3 @@
-/**
- * The global keyboard shortcuts (global-shortcuts.model.ts), as a person
- * pressing them would describe it. The key caps per OS and the chord and
- * sequence matching themselves are lib/shortcuts.test.ts's. The browser
- * spec (global-shortcuts.spec.ts) keeps what only a browser shows: a real
- * key reaching the page and the right dialog or page coming up, focus in
- * the quick chat's box, the quick chat's first turn reaching the server,
- * the phone fit, and the coach marks.
- */
-
 import type { ChatListItem } from '@/lib/chat/views';
 import { formatShortcut, shortcutKeys, type Platform } from '@/lib/shortcuts';
 import {
@@ -422,7 +412,6 @@ describe('quick chat', () => {
     ];
     const ready = { type: 'ready', chatId: 'c1', setup: setup(models) } as const;
     expect(fold([{ ...ready, modelId: 'a' }]).modelId).toBe('a');
-    // One the roster does not offer is passed over for the default.
     expect(fold([{ ...ready, modelId: 'gone' }]).modelId).toBe('b');
   });
 
@@ -499,7 +488,7 @@ describe('quick chat', () => {
   });
 });
 
-// Every platform the key caps are drawn for is one the routing understands.
+// why: every platform the key caps are drawn for is one the routing understands.
 it.each<Platform>(['mac', 'other'])(
   'the search chord is not a global shortcut on %s',
   (platform) => {

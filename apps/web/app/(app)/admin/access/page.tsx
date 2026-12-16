@@ -14,18 +14,12 @@ import CoachTarget from '@/components/coach-marks/anchor';
 import { cardClass } from '@renkei/ui';
 
 /**
- * Access: who is connected to what — one table, a row per person and
- * connector they have linked, with the operator's disconnect right on the
- * row. Disconnecting cuts Renkei's access immediately; the person can
- * reconnect any time from their own Connectors page.
- *
- * People are unioned from the identity spine (anyone who signed in) and
+ * why: people are unioned from the identity spine (anyone who signed in) and
  * grant owners, not read from one: a grant can outlive its owner's last
- * sign-in, and someone who signed in but linked nothing still belongs in
- * the answer to "who has access" — as a row that says so.
+ * sign-in, and someone who signed in but linked nothing still belongs in the
+ * answer to "who has access", as a row that says so.
  */
 
-/** provider_grants.provider → the icon the connector catalog uses. */
 const PROVIDER_ICON_KEY: Record<string, string> = {
   atlassian: 'jira',
   'atlassian-jsm': 'jsm',
@@ -68,8 +62,8 @@ export default async function AccessPage(): Promise<React.ReactNode> {
     store.identities.list(),
     store.orgAccess.listGrants(),
     store.sessions.lastUsedBySubject(),
-    // Who holds an encryption key (docs/delegate-key-design.md): the one
-    // thing an operator may remove for a person who is gone for good.
+    // why: an encryption key is the one thing an operator may remove for a
+    // person who is gone for good (docs/delegate-key-design.md).
     store.orgAccess.listKeyHolders(),
   ]).catch(() => null);
   if (!loaded) {
@@ -104,7 +98,8 @@ export default async function AccessPage(): Promise<React.ReactNode> {
   for (const grant of grants) {
     if (!grant.subject) continue;
     const person = personFor(grant.subject);
-    // A grant's display name beats a bare subject when no identity exists.
+    // why: a name equal to the subject means no identity exists, and a
+    // grant's display name beats a bare subject.
     if (person.name === person.subject && grant.displayName) person.name = grant.displayName;
     const expiresAt = grant.expiresAt;
     const rows = grantsBySubject.get(grant.subject) ?? [];

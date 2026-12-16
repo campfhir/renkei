@@ -1,21 +1,12 @@
 /**
- * Org-admin switching of connectors on and off.
- *
- * Distinct from the three neighbouring controls, and the distinction is the
- * reason this route exists:
- *
- *   connector_configs.enabled  stops new CONNECTIONS. Already-connected users
- *                              keep working, so it is not an off switch.
- *   the scope ceiling          narrows what a user may consent to, and taking
- *                              a capability back means every connected user
- *                              must reconnect to get it again.
- *   disabledConnectors (here)  stops the TOOLS being registered, org-wide and
- *                              immediately, touching nobody's grant. Flipping
- *                              it back restores everything with no user
- *                              action at all.
- *
- * That last property is what makes this the right control for "turn this off
- * for now" — the others are provisioning decisions wearing the same clothes.
+ * why: this route exists because none of the neighbouring controls is an off
+ * switch. connector_configs.enabled stops new connections, and
+ * already-connected users keep working. The scope ceiling narrows what a user
+ * may consent to, and taking a capability back means every connected user must
+ * reconnect to get it again. disabledConnectors (here) stops the tools being
+ * registered, org-wide and at once, touching nobody's grant, and flipping it
+ * back restores everything with no user action. That makes it the control for
+ * "turn this off for now"; the others are provisioning decisions.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -58,9 +49,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'disabledConnectors must be an array' }, { status: 400 });
   }
 
-  // Only keys the catalog knows about. An unrecognised key would sit in the
-  // settings row disabling nothing, which reads as "I turned it off and it
-  // stayed on" — worse than a rejection.
+  // why: an unrecognised key would sit in the settings row disabling nothing,
+  // which reads as "I turned it off and it stayed on", worse than a rejection.
   const known = new Set(togglableConnectors().map((entry) => entry.capabilityKey));
   const disabledConnectors = [
     ...new Set(
@@ -82,8 +72,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     );
     return NextResponse.json({ error: 'Could not save org settings' }, { status: 500 });
   }
-  // Org-wide, not one caller's own — every cached catalog in this tenant
-  // may now be wrong about which tools are registered.
+  // why: org-wide, not one caller's own, because every cached catalog in this
+  // tenant may now be wrong about which tools are registered.
   invalidateToolCatalogCache();
   return NextResponse.json({ disabledConnectors });
 }

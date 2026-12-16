@@ -1,16 +1,15 @@
 /**
- * Documents that moved in the period — SharePoint libraries and Confluence
- * pages.
+ * why: SharePoint libraries and Confluence pages both answer "what did
+ * people change while I was not looking", so both list WHAT changed and WHO
+ * changed it rather than reproducing content. A daily summary that inlines
+ * document bodies stops being a summary; the reader who wants the substance
+ * has sharepoint_read_document and confluence_get_page, and the line here
+ * tells them which one to open.
  *
- * Both answer "what did people change while I was not looking", so both list
- * WHAT changed and WHO changed it rather than reproducing content. A daily
- * summary that inlines document bodies stops being a summary; the reader who
- * wants the substance has sharepoint_read_document and confluence_get_page,
- * and the line here tells them which one to open.
- *
- * SharePoint is scoped to the libraries the user has watched. That is not a
- * shortcut — there is no "recent across everything" in delegated Graph that
- * would not mean crawling every site the user can reach on every summary.
+ * vendor: SharePoint is scoped to the libraries the user has watched. That
+ * is not a shortcut: there is no "recent across everything" in delegated
+ * Graph that would not mean crawling every site the user can reach on every
+ * summary.
  */
 
 import { resolveGraphAccess, graphGet, values, str, rec } from '../graph/client';
@@ -40,8 +39,9 @@ export async function collectSharePointChanges(
   for (const watch of watches.watches.filter((entry) => entry.enabled)) {
     if (lines.length >= MAX_ITEMS_PER_SECTION) break;
     scanned += 1;
-    // Sorted by last-modified so the window can be applied client-side: Graph
-    // has no $filter on driveItem lastModifiedDateTime for a children listing.
+    // vendor: Graph has no $filter on driveItem lastModifiedDateTime for a
+    // children listing, so the listing is sorted by last-modified and the
+    // window is applied client-side.
     const result = await graphGet(
       context,
       access.auth,
@@ -80,13 +80,13 @@ export async function collectConfluenceChanges(
   const access = await resolveConfluenceAccess(context);
   if (typeof access === 'string') return null;
 
-  // CQL dates are day-granular, so the window is widened to whole days here
-  // and narrowed back against the exact timestamp below.
+  // vendor: CQL dates are day-granular, so the window is widened to whole
+  // days here and narrowed back against the exact timestamp below.
   const since = period.start.slice(0, 10);
   const cql = encodeURIComponent(
     `type in (page, blogpost) and lastModified >= "${since}" order by lastModified desc`
   );
-  // Through the grant's fetcher: the delegate attaches the credential.
+  // why: through the grant's fetcher, because the delegate attaches the credential.
   const response = await access
     .auth(
       `${ATLASSIAN_GATEWAY}/confluence/${access.cloudId}/wiki/rest/api/search?cql=${cql}&limit=${MAX_ITEMS_PER_SECTION}&expand=content.version,content.space`,
@@ -105,7 +105,7 @@ export async function collectConfluenceChanges(
     const content = rec(item.content);
     const version = rec(content.version);
     const when = str(version.when) || str(item.lastModified);
-    // The CQL filter was day-granular; this is the real bound.
+    // why: the CQL filter was day-granular; this is the real bound.
     if (!when || when < period.start || when >= period.end) continue;
     const who = str(rec(version.by).displayName) || 'someone';
     const space = str(rec(content.space).name);

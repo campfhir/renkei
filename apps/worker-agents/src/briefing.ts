@@ -1,32 +1,30 @@
 /**
- * The briefing job: writes one person's Home briefing.
+ * security: a briefing is read for the person, as the person. For each
+ * connector that offers a summary (@renkei/briefing's CONNECTOR_SUMMARIES) and
+ * that they have connected and not left out, a digest run reads that connector
+ * alone: its MCP token names that connector's read tools and nothing else, so
+ * no digest can reach another system or change anything. A merge run puts the
+ * plain-text reports together into the document Home draws (write_briefing),
+ * with no word about where anything came from.
  *
- * A briefing is read for the person, as the person. For each connector
- * that offers a summary (@renkei/briefing's CONNECTOR_SUMMARIES) and that
- * they have connected and not left out, a DIGEST run reads that connector
- * alone: its MCP token names that connector's read tools and nothing
- * else, so no digest can reach another system or change anything. Each
- * reports in plain text; a MERGE run puts the reports together into the
- * document Home draws (write_briefing), sorted by what matters and with
- * no word about where anything came from.
+ * invariant: their key. Tools open the person's own grants, which needs their
+ * key delegated to automation, as an agent run does (engine.ts). Without it
+ * nothing is read; the row says 'needs-sign-in' and the old briefing stands
+ * until they next sign in.
  *
- * What it keeps to:
+ * invariant: their model. The model their chats use, else the organization's
+ * default. A connector that needs a BAA-covered model sits out on one that is
+ * not.
  *
- *  - THEIR KEY: tools open the person's own grants, which needs their key
- *    delegated to automation, as an agent run does (engine.ts). Without it
- *    nothing is read; the row says 'needs-sign-in' and the old briefing
- *    stands until they next sign in.
- *  - THEIR MODEL: the model their chats use, else the organization's
- *    default. A connector that needs a BAA-covered model sits out on one
- *    that is not.
- *  - NOT THEIR LIMITS: every call is on the ledger under the purpose
- *    'briefing', which the token limits leave out. The limit is not
- *    checked here either: a person over theirs is still briefed.
- *  - SEALED: a digest and the briefing are stored under the person's
- *    automation key (delegate-client's sealForSubject).
+ * invariant: not their limits. Every call is on the ledger under the purpose
+ * 'briefing', which the token limits leave out. The limit is not checked here
+ * either: a person over theirs is still briefed.
  *
- * One connector failing does not cost the person their briefing: its last
- * digest stands in, marked with when it was read. Nothing new anywhere is
+ * security: a digest and the briefing are stored sealed under the person's
+ * automation key (delegate-client's sealForSubject).
+ *
+ * invariant: one connector failing does not cost the person their briefing: its
+ * last digest stands in, marked with when it was read. Nothing new anywhere is
  * a briefing too: an empty one, written without asking the model.
  */
 
@@ -72,41 +70,42 @@ import { AgentMcpClient, type McpClient, type McpToolInfo, type McpToolResult } 
 import { mintRunToken, revokeRunToken } from './token';
 import { logger } from './logger';
 
-/** Model turns a digest gets beyond its tool calls: one to start on, one to report in. */
+/** why: one to start on, one to report in. */
 const DIGEST_SPARE_TURNS = 2;
-/** Digests read at once. */
+
 const DIGESTS_AT_ONCE = 3;
-/** What one tool result may add to a digest's conversation. */
+
 const TOOL_RESULT_CHARS = 12_000;
-/** A digest's system prompt and tool list, generously: its budget's fixed part. */
+/**
+ * why: a digest's system prompt and tool list, generously: its budget's fixed
+ * part.
+ */
 const DIGEST_FIXED_CHARS = 40_000;
-/** Every token of one briefing outlives the slowest it could be. */
+/** invariant: every token of one briefing outlives the slowest it could be. */
 const TOKEN_TTL_SECONDS = 20 * 60;
 
 /**
- * Why no briefing was written, as the row keeps it for Home: 'needs-sign-in'
- * asks the person to sign in, the rest read as "could not be updated".
+ * invariant: as the row keeps it for Home: 'needs-sign-in' asks the person to
+ * sign in, the rest read as "could not be updated".
  */
 export type BriefingFailure = 'needs-sign-in' | 'no-model' | 'model-failed' | 'unreadable';
 
 export interface BriefingDeps {
-  /** Base URL the worker reaches the web app on (RENKEI_WEB_INTERNAL_URL). */
   webBaseUrl: string;
   createMcpClient?: (token: string, webBaseUrl: string) => McpClient;
   mintToken?: typeof mintRunToken;
   revokeToken?: typeof revokeRunToken;
   resolveLlm?: typeof resolveAgentLlm;
-  /** The clock, for tests. */
+
   now?: () => number;
 }
 
-/** Thrown for what a later attempt may not meet: the queue retries the job. */
+/** why: thrown for what a later attempt may not meet: the queue retries the job. */
 class TransientFailure extends Error {}
 
 type ToolUseBlock = Extract<LlmContentBlock, { type: 'tool_use' }>;
 type ToolResultBlock = Extract<LlmContentBlock, { type: 'tool_result' }>;
 
-/** One connector to read: its key, what its summary says, and the tools it is read with. */
 interface Source {
   connector: string;
   summary: ConnectorSummary;
@@ -117,7 +116,7 @@ function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}… [truncated]` : text;
 }
 
-/** Minutes after midnight as a clock says them: 480 is "08:00". */
+/** example: minutes after midnight as a clock says them: 480 is "08:00". */
 function clockOf(minutes: number): string {
   const two = (value: number) => String(value).padStart(2, '0');
   return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
@@ -136,7 +135,7 @@ function repliedText(content: LlmContentBlock[]): string {
     .trim();
 }
 
-/** Run `work` over `items`, a few at a time, answers in the items' order. */
+/** invariant: answers come in the items' order. */
 async function inTurns<Item, Answer>(
   items: readonly Item[],
   atOnce: number,
@@ -155,13 +154,7 @@ async function inTurns<Item, Answer>(
   return answers;
 }
 
-/**
- * The connectors to read for a person: those with a summary the
- * organization allows in briefings (in its own words where it wrote some:
- * `rules`), whose read tools their token lists (so: enabled for them and
- * connected), less the ones they left out. By connector key, so the order
- * is the same each time.
- */
+/** invariant: by connector key, so the order is the same each time. */
 export function sourcesOf(
   listed: readonly McpToolInfo[],
   excluded: readonly string[],
@@ -194,7 +187,7 @@ export function createBriefingHandler(deps: BriefingDeps) {
   const resolveLlm = deps.resolveLlm ?? resolveAgentLlm;
   const now = deps.now ?? (() => Date.now());
 
-  /** One model call's spend, on the ledger apart from the person's limits. Best effort. */
+  /** invariant: best effort. */
   async function recordUsage(
     subject: string,
     usage: LlmUsage,
@@ -231,8 +224,8 @@ export function createBriefingHandler(deps: BriefingDeps) {
   }
 
   /**
-   * Read one connector and report. Null when its model call failed for
-   * good: the caller falls back on the connector's last digest.
+   * invariant: null when its model call failed for good: the caller falls back
+   * on the connector's last digest.
    */
   async function digest(input: {
     subject: string;
@@ -242,7 +235,7 @@ export function createBriefingHandler(deps: BriefingDeps) {
     llm: ResolvedLlm;
     since: Date;
     timeZone: string;
-    /** The person's working day, as minutes after midnight in their zone. */
+    /** invariant: minutes after midnight in their zone. */
     workday: { from: number; to: number };
   }): Promise<string | null> {
     const { source, llm, mcp } = input;
@@ -253,7 +246,7 @@ export function createBriefingHandler(deps: BriefingDeps) {
     }));
     const allowed = new Set(source.tools.map((tool) => tool.name));
     const toolCalls = source.summary.toolCalls ?? DIGEST_TOOL_CALLS;
-    // A model that makes one call a turn still gets to spend them all.
+    // why: a model that makes one call a turn still gets to spend them all.
     const turns = toolCalls + DIGEST_SPARE_TURNS;
     const system = digestSystemPrompt({
       person: input.person,
@@ -284,7 +277,7 @@ export function createBriefingHandler(deps: BriefingDeps) {
             fixedChars: DIGEST_FIXED_CHARS,
           })
         ).messages,
-        // Once told to wrap up, it can only answer.
+        // why: once told to wrap up, it can only answer.
         tools: wrapUp ? [] : defs,
         ...(wrapUp ? {} : { toolChoice: 'auto' as const }),
         promptCache: true,
@@ -293,7 +286,8 @@ export function createBriefingHandler(deps: BriefingDeps) {
       });
       if (!completion.ok) {
         const kind = completion.err.type;
-        // Moment-bound: the whole job goes back to the queue for a later try.
+        // why: moment-bound: the whole job goes back to the queue for a later
+        // try.
         if (kind === 'rate_limit' || kind === 'overloaded' || kind === 'network') {
           throw new TransientFailure(`briefing model ${kind}`);
         }
@@ -370,13 +364,14 @@ export function createBriefingHandler(deps: BriefingDeps) {
     return {
       type: 'tool_result',
       toolUseId: use.id,
-      // Fenced as data (untrusted.ts): a result can carry a stranger's words.
+      // security: fenced as data (untrusted.ts): a result can carry a
+      // stranger's words.
       content: untrustedBlock(`tool:${use.name}`, clip(textOf(result), TOOL_RESULT_CHARS)),
       ...(result.isError ? { isError: true } : {}),
     };
   }
 
-  /** The notes put together into the document; null when the model did not hand one over. */
+  /** invariant: null when the model did not hand one over. */
   async function merge(input: {
     subject: string;
     person: string;
@@ -413,14 +408,12 @@ export function createBriefingHandler(deps: BriefingDeps) {
     return use ? parseBriefingDocument(use.input) : null;
   }
 
-  /** One value under the person's automation key. */
   async function seal(subject: string, value: string): Promise<string> {
     const sealed = await delegateClient().sealForSubject(subject, [value], 'automation');
     if (!sealed.ok) throw new TransientFailure('key service could not seal the briefing');
     return sealed.val[0];
   }
 
-  /** What the connectors that failed this time last said, by connector. */
   async function lastDigests(
     subject: string,
     connectors: readonly string[]
@@ -450,7 +443,7 @@ export function createBriefingHandler(deps: BriefingDeps) {
     const settings = await getOrgSettings();
     if (!settings.ok) throw new TransientFailure('organization settings unavailable');
     const timeZone = prefs.timeZone ?? settings.val.tokenLimitTimeZone;
-    // Asked for before the sweep got to them (a refresh on their first
+    // why: asked for before the sweep got to them (a refresh on their first
     // visit): they get their row here, due at the first of their times.
     await briefings.enroll(subject, nextBriefingAt(prefs, new Date(now()), timeZone));
 
@@ -478,7 +471,7 @@ export function createBriefingHandler(deps: BriefingDeps) {
     const mintFor = async (tools?: string[]) => {
       const token = await mint({
         subject,
-        // As the PERSON: their own grants, with no agent between.
+        // security: as the person: their own grants, with no agent between.
         agentId: null,
         ttlSeconds: TOKEN_TTL_SECONDS,
         ...(tools ? { tools } : {}),
@@ -488,8 +481,8 @@ export function createBriefingHandler(deps: BriefingDeps) {
     };
 
     try {
-      // The probe names no tools, so it lists everything the person can
-      // reach: how the job learns which connectors they have and which of
+      // security: the probe names no tools, so it lists everything the person
+      // can reach: how the job learns which connectors they have and which of
       // each one's tools only read. No model ever holds it.
       const probe = createClient(await mintFor(), deps.webBaseUrl);
       await probe.initialize();
@@ -499,7 +492,6 @@ export function createBriefingHandler(deps: BriefingDeps) {
         settings.val.briefingConnectors
       ).filter(
         (source) =>
-          // A connector that wants a covered model sits out on one that is not.
           !phiCoveredModelRefusal(
             settings.val.phiConnectorsRequireCoveredModel,
             source.tools.map((tool) => tool.name),
@@ -508,7 +500,8 @@ export function createBriefingHandler(deps: BriefingDeps) {
       );
 
       const reports = await inTurns(sources, DIGESTS_AT_ONCE, async (source) => {
-        // This digest's token: this connector's read tools and no other.
+        // security: this digest's token names this connector's read tools and
+        // no other.
         const mcp = createClient(
           await mintFor(source.tools.map((tool) => tool.name)),
           deps.webBaseUrl
@@ -551,13 +544,15 @@ export function createBriefingHandler(deps: BriefingDeps) {
           });
         }
       }
-      // A connector they disconnected or left out must not keep speaking.
+      // invariant: a connector they disconnected or left out must not keep
+      // speaking.
       await briefings.deleteDigestsExcept(
         subject,
         sources.map((source) => source.connector)
       );
 
-      // Every connector failed and none had anything kept: the old briefing stands.
+      // why: every connector failed and none had anything kept: the old
+      // briefing stands.
       if (sources.length > 0 && failed.length === sources.length && notes.length === 0) {
         return 'model-failed';
       }
@@ -594,13 +589,14 @@ export function createBriefingHandler(deps: BriefingDeps) {
         ? event.payload.subject
         : '';
     if (!subject) {
-      // A malformed pointer can never become valid; log and complete.
+      // why: a malformed pointer can never become valid; log and complete.
       logger.error('a briefing job arrived naming no person; it was dropped', {
         component: 'worker-agents/briefing',
       });
       return 'skipped';
     }
-    // Turned off between the sweep and now, by them or for everyone: nothing is read.
+    // why: turned off between the sweep and now, by them or for everyone:
+    // nothing is read.
     if (!(await getBriefingPrefs(subject, { fresh: true })).enabled) return 'skipped';
     const org = await getOrgSettings();
     if (org.ok && !org.val.briefingEnabled) return 'skipped';
@@ -609,7 +605,7 @@ export function createBriefingHandler(deps: BriefingDeps) {
     try {
       outcome = await write(subject);
     } catch (error) {
-      // The row stops saying one is being written; the queue tries again.
+      // why: the row stops saying one is being written; the queue tries again.
       await getDataStore().briefings.fail(subject, 'model-failed');
       throw error;
     }

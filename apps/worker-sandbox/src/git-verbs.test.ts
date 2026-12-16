@@ -1,14 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any */
-/**
- * The rest of git over the wire, against a real repository with a real
- * (local, bare) remote: the history read back as records, branches made,
- * switched and deleted, a stash pushed and popped, a reset that keeps the
- * work, a clean that is dry unless told otherwise, a rebase that stops on
- * a conflict and says so in the status until it is aborted, a merge that
- * fast-forwards, a sparse checkout narrowed and widened again, a fetch
- * that brings the remote's new commit, and a push that replaces the
- * remote branch only with the lease.
- */
 
 jest.mock('./workspace-store', () => ({
   getWorkspace: jest.fn(),
@@ -62,10 +52,10 @@ let dir: string;
 let remote: string;
 
 function git(cwd: string, ...args: string[]): string {
-  // The test's own git runs as whoever runs the tests; the checkout and the
-  // remote are handed to the space's uid, so a global config (the only
-  // place git honours safe.directory for a spawned upload-pack) names
-  // every directory safe.
+  // vendor: a global config is the only place git honours safe.directory
+  // for a spawned upload-pack. The test's own git runs as whoever runs the
+  // tests, while the checkout and the remote are handed to the space's uid,
+  // so the config names every directory safe.
   return execFileSync('git', args, {
     cwd,
     env: {
@@ -82,7 +72,7 @@ function git(cwd: string, ...args: string[]): string {
     .trim();
 }
 
-/** Under root the worker drops git to the caller's uid, which must own the checkout (and, here, the local remote). */
+/** why: under root the worker drops git to the caller's uid, which must own the checkout (and, here, the local remote). */
 function handOver(): void {
   const identity = identityFor(TARGET);
   if (identity) {
@@ -112,7 +102,7 @@ beforeAll(async () => {
   for (const parent of [root, join(root, 'tenant-1'), join(root, 'tenant-1', 'hash')]) {
     await chmod(parent, 0o755);
   }
-  // A remote with a history, and the checkout as a clone of it.
+
   remote = join(root, 'remote.git');
   const seed = join(root, 'seed');
   await mkdir(seed, { recursive: true });
@@ -272,7 +262,7 @@ describe('git-branch', () => {
     );
     const deleted = await post('workspaces/git-branch', { action: 'delete', name: 'feature/y' });
     expect(deleted.status).toBe(200);
-    // Not merged into main: refused without force, taken with it.
+
     expect(
       (await post('workspaces/git-branch', { action: 'delete', name: 'feature/x' })).status
     ).toBe(200);
@@ -323,7 +313,7 @@ describe('git-stash, git-reset and git-clean', () => {
     expect(status.json.status).toContain('M  shared.txt');
     expect(status.json.inProgress).toBeNull();
     expect(status.json.conflicts).toEqual([]);
-    // Paths: unstaged, not moved.
+
     const unstaged = await post('workspaces/git-reset', { paths: ['shared.txt'] });
     expect(unstaged.status).toBe(200);
     expect((await post('workspaces/git-status', {})).json.status).toContain(' M shared.txt');
@@ -343,7 +333,7 @@ describe('git-stash, git-reset and git-clean', () => {
     const dry = await post('workspaces/git-clean', {});
     expect(dry.status).toBe(200);
     expect(dry.json.dryRun).toBe(true);
-    // new.txt was committed by the reset test above; only build/ is untracked now.
+    // why: new.txt was committed by the reset test above; only build/ is untracked now.
     expect(dry.json.paths).toEqual(['build']);
     const real = await post('workspaces/git-clean', { dryRun: false, paths: ['build'] });
     expect(real.json.dryRun).toBe(false);
@@ -355,7 +345,6 @@ describe('git-stash, git-reset and git-clean', () => {
 
 describe('git-rebase and git-merge', () => {
   it('stops on a conflict, shows it in the status, and aborts cleanly', async () => {
-    // A branch that changes the same line main then changes differently.
     git(dir, 'switch', '-q', '-c', 'topic', 'HEAD~1');
     await writeFile(join(dir, 'shared.txt'), 'one\ntwo\nthree\nTOPIC\n');
     git(dir, 'commit', '-q', '-am', 'topic change');
@@ -379,8 +368,7 @@ describe('git-rebase and git-merge', () => {
     expect(again.status).toBe(409);
     expect(again.json.error.type).toBe('git_in_progress');
 
-    // Resolved (the file edited, nothing staged — continue stages it) and
-    // continued: the rebase finishes on top of main.
+    // why: the file is edited and nothing staged: continue stages it.
     await writeFile(join(dir, 'shared.txt'), 'one\ntwo\nthree\nfour\nTOPIC\n');
     handOver();
     const continued = await post('workspaces/git-rebase', {
@@ -424,7 +412,6 @@ describe('git-rebase and git-merge', () => {
 
 describe('git-fetch and git-push', () => {
   it('fetches what the remote has and pushes with the lease only when asked', async () => {
-    // Someone else moved the remote on.
     const other = join(root, 'other');
     git(root, 'clone', '-q', remote, other);
     await writeFile(join(other, 'docs', 'readme.md'), '# docs\nmore\n');
@@ -438,9 +425,9 @@ describe('git-fetch and git-push', () => {
     const remoteLog = await post('workspaces/git-log', { ref: 'origin/main', max: 1 });
     expect(remoteLog.json.commits[0].subject).toBe('remote: more docs');
 
-    // Local main has the merge, the remote the other commit: a plain push is
-    // refused, and so is --force-with-lease (the lease is stale after the
-    // fetch moved origin/main)... until rebased onto it.
+    // why: local main has the merge, the remote the other commit: a plain push
+    // is refused, and so is --force-with-lease (the lease is stale after the
+    // fetch moved origin/main), until rebased onto it.
     const plain = await post('workspaces/git-push', { gitProxy: PROXY });
     expect(plain.status).toBe(409);
     const rebased = await post('workspaces/git-rebase', { action: 'start', onto: 'origin/main' });
@@ -449,7 +436,6 @@ describe('git-fetch and git-push', () => {
     expect(pushed.status).toBe(200);
     expect(pushed.json.forced).toBe(false);
 
-    // Rewrite the last commit; the remote branch has to be replaced.
     git(dir, 'commit', '-q', '--amend', '-m', 'Merge topic (amended)');
     handOver();
     const refused = await post('workspaces/git-push', { gitProxy: PROXY });

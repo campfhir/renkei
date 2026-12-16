@@ -114,7 +114,8 @@ describe('pickAutoStartTour', () => {
         progress: progressOf(row({ tourId: 'welcome' })),
       })
     ).toBeNull();
-    // 'ops' requires nothing, so it belongs on every page — for an operator.
+    // why: 'ops' requires nothing, so it belongs on every page, for an
+    // operator.
     expect(pickAutoStartTour({ ...base, mounted: onScreen(), isOperator: true })?.id).toBe('ops');
   });
 

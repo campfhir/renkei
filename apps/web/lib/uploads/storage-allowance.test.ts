@@ -1,8 +1,3 @@
-/**
- * The storage allowance: what fits, what a refusal says, and what the
- * Artifacts page shows.
- */
-
 import { fits, nearlyFull, overAllowance, roomLeft, usageWords } from './storage-allowance';
 
 const GB = 1024 ** 3;

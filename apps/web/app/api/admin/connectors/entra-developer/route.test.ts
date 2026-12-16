@@ -1,12 +1,3 @@
-/**
- * The Entra Developer registration's save route, on a test database:
- * what the admin form's Save stores (the directory, the ceiling as sent,
- * on), that GET reports a stored secret as present and never its value,
- * and the fields it refuses without. These were entra-developer.spec.ts's
- * "saved for real" checks after the form's press; the form's rules are
- * app/(app)/admin/connectors/forms/app-registration-form.model.test.ts.
- */
-
 jest.mock('@/lib/access', () => ({
   checkAccess: jest.fn(),
   ROLE_OPERATOR: 'renkei-operator',

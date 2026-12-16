@@ -1,33 +1,32 @@
 /**
- * Frames → an animated GIF, written here from pixels (GIF89a, looping).
- * Nothing of any input file survives into it: the frames are raw RGBA
- * (pixels.ts), quantized to one shared 256-colour palette — shared so a
- * colour does not shimmer from frame to frame — and LZW-compressed by our
- * own encoder. Transparency is flattened onto white: a GIF's one-bit
- * transparency would fringe every soft edge.
+ * security: nothing of any input file survives into the GIF: the frames
+ * are raw RGBA (pixels.ts), quantized and LZW-compressed by our own
+ * encoder.
+ *
+ * why: one palette is shared by every frame so a colour does not shimmer
+ * from frame to frame. Transparency is flattened onto white: a GIF's
+ * one-bit transparency would fringe every soft edge.
  */
 
 import type { RgbaImage } from './pixels';
 
 export interface GifOptions {
-  /** How long each frame shows, in milliseconds (GIF counts in hundredths of a second). */
+  /** vendor: GIF counts a frame's delay in hundredths of a second, so the milliseconds are rounded to those. */
   delayMs: number;
 }
 
-/** The most frames any one GIF may have: a guard on memory, not a creative limit. */
+/** why: a guard on memory, not a creative limit. */
 export const GIF_MAX_FRAMES = 64;
 const PALETTE_SIZE = 256;
-/** Pixels sampled to choose the palette; more is slower without being better. */
+/** why: more samples are slower without being better. */
 const PALETTE_SAMPLES = 200_000;
 
-/** An RGB triple, alpha flattened onto white. */
 function flatten(data: Uint8Array, at: number): [number, number, number] {
   const alpha = data[at + 3]! / 255;
   const over = (value: number) => Math.round(value * alpha + 255 * (1 - alpha));
   return [over(data[at]!), over(data[at + 1]!), over(data[at + 2]!)];
 }
 
-/** Median cut: split the box of colours with the widest channel at its median until there are enough. */
 function medianCut(samples: Uint8Array, wanted: number): Uint8Array {
   type Box = { colors: number[]; range: number; channel: number };
   const describe = (colors: number[]): Box => {
@@ -79,7 +78,6 @@ function medianCut(samples: Uint8Array, wanted: number): Uint8Array {
   return palette;
 }
 
-/** One shared palette for every frame, from an even sample of all their pixels. */
 function paletteFor(frames: RgbaImage[]): Uint8Array {
   const total = frames.reduce((sum, frame) => sum + frame.width * frame.height, 0);
   const step = Math.max(1, Math.floor(total / PALETTE_SAMPLES));
@@ -94,7 +92,7 @@ function paletteFor(frames: RgbaImage[]): Uint8Array {
   return medianCut(Uint8Array.from(picked), PALETTE_SIZE);
 }
 
-/** Palette indices for a frame; nearest colours are cached at 5 bits a channel. */
+/** invariant: nearest colours are cached at 5 bits a channel, so colours that differ only in the low 3 bits share an index. */
 function indexer(palette: Uint8Array): (data: Uint8Array, pixels: number) => Uint8Array {
   const cache = new Int16Array(32 * 32 * 32).fill(-1);
   const nearest = (r: number, g: number, b: number): number => {
@@ -123,7 +121,6 @@ function indexer(palette: Uint8Array): (data: Uint8Array, pixels: number) => Uin
   };
 }
 
-/** GIF's variable-width LZW over 8-bit indices, as the image data's sub-blocks. */
 function lzw(indices: Uint8Array): Buffer {
   const minCodeSize = 8;
   const clearCode = 1 << minCodeSize;
@@ -180,8 +177,8 @@ function lzw(indices: Uint8Array): Buffer {
 }
 
 /**
- * The frames as one looping animated GIF. Every frame must be the same
- * size (resize them first); there must be at least one.
+ * invariant: every frame must be the same size (resize them first); there
+ * must be at least one.
  */
 export function encodeGif(frames: RgbaImage[], options: GifOptions): Buffer {
   const first = frames[0];
@@ -204,17 +201,17 @@ export function encodeGif(frames: RgbaImage[], options: GifOptions): Buffer {
   const u16 = (value: number) => [value & 0xff, (value >> 8) & 0xff];
   const parts: Buffer[] = [
     Buffer.from('GIF89a', 'latin1'),
-    // Logical screen: the size, a global 256-colour table (2^(7+1)), background 0.
+    // vendor: logical screen: the size, a global 256-colour table (2^(7+1)), background 0.
     Buffer.from([...u16(width), ...u16(height), 0xf7, 0, 0]),
     Buffer.from(palette),
-    // NETSCAPE2.0: loop forever.
+    // vendor: NETSCAPE2.0 with a count of 0 loops forever.
     Buffer.from([0x21, 0xff, 0x0b, ...Buffer.from('NETSCAPE2.0', 'latin1'), 0x03, 0x01, 0, 0, 0]),
   ];
   for (const frame of frames) {
     parts.push(
-      // Graphic control: leave the frame in place, this delay, no transparency.
+      // vendor: graphic control: leave the frame in place, this delay, no transparency.
       Buffer.from([0x21, 0xf9, 0x04, 0x04, ...u16(delay), 0, 0]),
-      // Image descriptor: the whole screen, the global palette, not interlaced.
+      // vendor: image descriptor: the whole screen, the global palette, not interlaced.
       Buffer.from([0x2c, 0, 0, 0, 0, ...u16(width), ...u16(height), 0]),
       lzw(toIndices(frame.data, width * height))
     );

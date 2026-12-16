@@ -1,14 +1,13 @@
 /**
- * The OneDrive MCP namespace.
+ * why: nearly all of it is the shared drive tool set from
+ * graph/documents.ts, because a OneDrive is a drive: once /me/drive is
+ * resolved to an id, the calls are identical to SharePoint's. Only the two
+ * listings below ("what did I touch recently", "what have people shared
+ * with me") have no SharePoint equivalent.
  *
- * Nearly all of it is the shared drive tool set from graph/documents.ts,
- * because a OneDrive IS a drive — once /me/drive is resolved to an id, the
- * calls are identical to SharePoint's. What is genuinely OneDrive-shaped is
- * the pair of listings below: "what did I touch recently" and "what have
- * people shared with me" have no SharePoint equivalent.
- *
- * Separate from SharePoint as a capability connector so an org can enable
- * personal files without opening the whole document estate, or the reverse.
+ * why: a capability connector separate from SharePoint, so an org can
+ * enable personal files without opening the whole document estate, or the
+ * reverse.
  */
 
 import { z } from 'zod';
@@ -27,10 +26,11 @@ export const ONEDRIVE_MCP_CONNECTOR = 'onedrive';
 function fileLine(entry: Record<string, unknown>): string {
   const size = byteSize(num(entry.size));
   const modified = str(entry.lastModifiedDateTime).slice(0, 10);
-  // Recent items can live in OTHER drives (a shared library, a colleague's
-  // OneDrive), so each entry names its own driveId — the caller's default
-  // drive would be the wrong one to pair the itemId with. `remoteItem`
-  // carries the real ids when the entry is a pointer into another drive.
+  // vendor: recent items can live in other drives (a shared library, a
+  // colleague's OneDrive), so each entry names its own driveId; the
+  // caller's default drive would be the wrong one to pair the itemId with.
+  // `remoteItem` carries the real ids when the entry is a pointer into
+  // another drive.
   const remote = rec(entry.remoteItem);
   const parentReference = rec(remote.parentReference ?? entry.parentReference);
   const parent =
@@ -114,8 +114,8 @@ export async function registerOneDriveTools(
         const remote = rec(entry.remoteItem);
         const parent = rec(remote.parentReference ?? entry.parentReference);
         const owner = str(rec(rec(entry.createdBy).user).displayName);
-        // The itemId that works against that driveId is the REMOTE item's id;
-        // the top-level id is only this user's pointer to it.
+        // vendor: the itemId that works against that driveId is the remote
+        // item's id; the top-level id is only this user's pointer to it.
         const itemId = str(remote.id) || str(entry.id);
         return (
           `📄 ${str(entry.name)}${owner ? ` — shared by ${owner}` : ''}\n` +
@@ -134,8 +134,8 @@ export async function registerOneDriveTools(
   registerDocumentTools(server, context, auth, {
     prefix: 'onedrive',
     title: 'OneDrive',
-    // Unlike SharePoint, "the drive" is unambiguous here, so every selector
-    // is optional and the tools default to the caller's own OneDrive.
+    // why: unlike SharePoint, "the drive" is unambiguous here, so every
+    // selector is optional and the tools default to the caller's own OneDrive.
     usesMyDrive: true,
     slotKind: 'onedrive-document',
   });

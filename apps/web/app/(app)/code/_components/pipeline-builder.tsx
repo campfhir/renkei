@@ -1,18 +1,5 @@
 'use client';
 
-/**
- * A branch's pipeline builder, the "Pipeline" tab of a code space's
- * Environments page (environments-page.tsx picks the environment and the
- * branch): what was found on the branch, its pipeline as rows of the
- * organization's blocks — on every pull request into it, then on a merge
- * to it, which deploys the environment it is assigned to — or the file it
- * writes, the checks before it runs, and Save and "Open a pull request"
- * against the branch. One column on a phone; the checks beside the rows
- * on a wide screen. Editors get the assistant in the app's floating dock
- * (components/assistant-dock), which tailors the blocks to the source. What
- * the page decides is pipeline-builder.model.ts.
- */
-
 import { Fragment, useCallback, useEffect, useReducer, useRef, type Dispatch } from 'react';
 import Link from 'next/link';
 import ExternalLink from '@/components/external-link';
@@ -58,10 +45,8 @@ import {
   type AssistantMessage,
 } from './pipeline-assistant.model';
 
-/** How often the page asks how the assistant's answer is going. */
 const ASSISTANT_POLL_MS = 1_200;
 
-/** What GET …/pipeline-builder/assistant/[jobId] answers. */
 type AssistantJob =
   | { status: 'running'; step: string | null }
   | { status: 'succeeded'; answer: AssistantAnswer }
@@ -109,14 +94,12 @@ export default function PipelineBuilder({
 }: {
   spaceId: string;
   host: 'bitbucket' | 'github';
-  /** The branch whose pipeline this is; it is assigned to an environment. */
+  /** invariant: assigned to an environment. */
   branch: string;
-  /** Offers making one of the space's blocks a building block for every space. */
   operator: boolean;
 }) {
   const [state, dispatch] = useReducer(builderReducer, initialBuilder);
   const [assistant, assistantDispatch] = useReducer(assistantReducer, initialAssistant);
-  // The branch's own pipeline file, when it was not built here (existing-pipeline.tsx).
   const [existing, existingDispatch] = useReducer(existingReducer, initialExisting);
   const nextId = useRef(0);
   const dock = useAssistantDock();
@@ -135,7 +118,8 @@ export default function PipelineBuilder({
     [url, onBranch]
   );
   useEffect(() => {
-    // A load an unmount (or React's second dev-mode run) superseded is dropped.
+    // why: a load that an unmount, or React's second dev-mode run, superseded
+    // is dropped.
     let live = true;
     void load(undefined, () => live);
     return () => {
@@ -174,12 +158,14 @@ export default function PipelineBuilder({
     }
     const updated = Boolean(result.data.updated);
     dispatch({ type: 'pullRequestOpened', url: result.data.url, updated });
-    // What the host has now: the file is the pull request's, not the branch's yet.
+    // why: the reload shows what the host has now: the file is the pull
+    // request's, not the branch's yet.
     await load(pullRequestNotice(updated));
   };
 
   const ask = async (text: string) => {
-    // On a pipeline written by hand the question is about its file, as the editor has it.
+    // invariant: on a pipeline written by hand the question is about its file,
+    // as the editor has it.
     const file = state.mode === 'existing' ? fileOnScreen(existing) : null;
     if (state.mode === 'existing' ? !file : !state.spec) return;
     const id = `m${(nextId.current += 1)}`;
@@ -204,8 +190,8 @@ export default function PipelineBuilder({
     await follow(job);
   };
 
-  // The answer is worked out on the server; follow its job until it ends,
-  // or until a new conversation or leaving the page gives it up.
+  // why: the answer is worked out on the server, so its job is followed until
+  // it ends, or until a new conversation or leaving the page gives it up.
   const following = useRef<string | null>(null);
   useEffect(
     () => () => {
@@ -221,7 +207,8 @@ export default function PipelineBuilder({
       if (following.current !== job) return;
       const read = await getJson<AssistantJob>(`${url}/assistant/${job}`);
       if (!read.data) {
-        // A blip (a deploy, the network) is waited out; a job that is gone is not.
+        // why: a blip (a deploy, the network) is waited out; a job that is
+        // gone is not.
         misses += 1;
         if (misses < 5 && read.error !== 'That question is not here any more; ask again.') continue;
         assistantDispatch({ type: 'failed', job, error: read.error ?? 'The assistant stopped.' });
@@ -249,7 +236,8 @@ export default function PipelineBuilder({
 
   const apply = (message: AssistantMessage) => {
     if (message.file) {
-      // The edited file goes into the editor, to be looked over and committed.
+      // invariant: the edited file goes into the editor, to be looked over and
+      // committed.
       existingDispatch({
         type: 'proposalApplied',
         name: message.file.name,
@@ -296,7 +284,6 @@ export default function PipelineBuilder({
         ) : null}
 
         {data?.canEdit ? (
-          // The assistant floats above the page, in the app's dock.
           <AssistantDockPanel id="pipeline-assistant" title="Pipeline assistant">
             <PipelineAssistant
               state={assistant}
@@ -811,7 +798,6 @@ function Editor({
 const fieldLabelClass =
   'flex flex-col gap-1 text-xs font-semibold text-gray-700 dark:text-gray-300';
 
-/** One of the space's own blocks, changed where its step is: its name, where it runs and its commands. */
 function OwnBlockFields({
   own,
   dispatch,
@@ -918,7 +904,6 @@ function OwnBlockFields({
   );
 }
 
-/** The blocks the assistant wrote for this space, and making one reusable (operators). */
 function OwnBlocks({
   state,
   operator,

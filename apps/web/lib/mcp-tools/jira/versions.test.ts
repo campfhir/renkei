@@ -1,15 +1,14 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * jira_create_version: create goes to POST /version with the numeric
- * projectId resolved from the key (the per-project path only answers GET),
- * and `released` — which Jira ignores on create — becomes a follow-up PUT.
+ * vendor: create goes to POST /version with the numeric projectId resolved from
+ * the key, because the per-project path only answers GET. Jira ignores
+ * `released` on create, so it becomes a follow-up PUT.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -62,7 +61,8 @@ function stubAuth(): JiraAuth {
       };
       calls.push(call);
       const { status, body } = responder(call);
-      // jiraFetch throws on any non-2xx Atlassian answer (jira-auth.ts).
+      // invariant: jiraFetch throws on any non-2xx Atlassian answer
+      // (jira-auth.ts).
       if (status >= 400) throw new Error(`Jira API error ${status}`);
       return new Response(JSON.stringify(body), { status });
     },
@@ -134,7 +134,7 @@ describe('jira_create_version', () => {
       description: 'First cut',
       releaseDate: '2026-10-15',
     });
-    // Never the GET-only per-project path the tool used to POST to.
+    // vendor: the per-project path the tool used to POST to is GET-only.
     expect(calls.some((call) => call.path.includes('/project/SCRUM/version'))).toBe(false);
     expect(post?.scopes).toContain('write:project-version:jira');
     const text = result.content[0]?.text ?? '';

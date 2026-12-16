@@ -1,8 +1,3 @@
-/**
- * The tools' side of images in a body: look up the page's attachments when
- * the Markdown or the body has an image that names one, then convert
- * (markdown.ts does the converting and holds the rules).
- */
 import type { MCPToolContext } from '../common';
 import type { ConfluenceAccess } from './client';
 import { listAttachmentFiles } from './attachments';
@@ -21,9 +16,8 @@ export type ContentType = 'page' | 'blogpost';
 const WHERE: Record<ContentType, string> = { page: 'page', blogpost: 'blog post' };
 
 /**
- * Markdown -> a body for the page or blog post `contentId` (or a comment on
- * it), its images resolved against the files attached there. Refused, with
- * what to do, when an image names a file that is not attached.
+ * invariant: a write is refused, with what to do, when an image names a file
+ * that is not attached to the page or blog post `contentId`.
  */
 export async function bodyForWrite(
   context: MCPToolContext,
@@ -45,9 +39,9 @@ export async function bodyForWrite(
 }
 
 /**
- * The attachments' names by media file id, when any of `bodies` shows an
- * attached file; otherwise, or when they cannot be read, undefined and the
- * images read as `[attachment: …]` — a read is not refused over them.
+ * invariant: undefined when none of `bodies` shows an attached file, or when
+ * the attachments cannot be read. The images then read as `[attachment: …]`;
+ * a read is not refused over them.
  */
 export async function fileNamesFor(
   context: MCPToolContext,
@@ -61,7 +55,6 @@ export async function fileNamesFor(
   return 'error' in files ? undefined : files.byId;
 }
 
-/** A body read for a model, its attached images named. */
 export async function bodyForRead(
   context: MCPToolContext,
   access: ConfluenceAccess,

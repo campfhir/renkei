@@ -1,8 +1,8 @@
 /**
- * The act catalog. Two of these assertions catch mistakes that are
- * otherwise completely silent: a typo'd tool name in ACT_OUTCOMES simply
- * never matches, and a mis-declared connector groups a notification under
- * a logo and a preference switch that belong to something else.
+ * why: two of these assertions catch mistakes that are otherwise completely
+ * silent. A typo'd tool name in ACT_OUTCOMES simply never matches, and a
+ * mis-declared connector groups a notification under a logo and a
+ * preference switch that belong to something else.
  */
 
 import {
@@ -17,24 +17,23 @@ import {
 
 describe('the curated catalog', () => {
   it('names tools that connectorKeyForTool recognises', () => {
-    // A typo here is invisible at runtime: the entry just never matches and
+    // why: a typo here is invisible at runtime: the entry just never matches and
     // the tool quietly falls through to the generic path forever.
     const unknown = Object.keys(ACT_OUTCOMES).filter((tool) => connectorKeyForTool(tool) === null);
     expect(unknown).toEqual([]);
   });
 
   it('takes the connector from the catalog rather than declaring one', () => {
-    // The descriptor has no connector field on purpose — see its doc. This
-    // pins the consequence: grouping always agrees with the tool catalog,
-    // so a notification cannot land under a logo and a preference switch
-    // that belong to something else.
+    // why: the descriptor has no connector field on purpose, so grouping
+    // always agrees with the tool catalog and a notification cannot land under
+    // a logo and a preference switch that belong to something else.
     expect(resolveAct('confluence_create_page', 'act')?.connector).toBe('atlassian-confluence');
     expect(resolveAct('card_create', 'act')?.connector).toBe('cards');
     expect(resolveAct('jsm_create_request', 'act')?.connector).toBe('jsm');
   });
 
   it('uses only categories the preferences page can show', () => {
-    // ACT_CATEGORIES is what the preferences page renders switches from, so
+    // why: ACT_CATEGORIES is what the preferences page renders switches from, so
     // a descriptor naming something outside it is a notification nobody
     // could ever turn off.
     const known = new Set<string>(ACT_CATEGORIES);
@@ -46,7 +45,7 @@ describe('the curated catalog', () => {
 
   it('writes labels in the past tense, with no identifier baked in', () => {
     for (const [tool, descriptor] of Object.entries(ACT_OUTCOMES)) {
-      // A label carrying its own placeholder would double up when a receipt
+      // why: a label carrying its own placeholder would double up when a receipt
       // supplies the real one.
       expect({ tool, label: descriptor.label }).toEqual({
         tool,
@@ -57,7 +56,7 @@ describe('the curated catalog', () => {
   });
 
   it('gives every act a short form for the preferences list', () => {
-    // An empty short label renders as a checkbox with no question next to
+    // why: an empty short label renders as a checkbox with no question next to
     // it — unusable, and invisible to a typecheck since '' is a string.
     const missing = Object.entries(ACT_OUTCOMES)
       .filter(([, d]) => d.short.trim() === '')
@@ -66,7 +65,7 @@ describe('the curated catalog', () => {
   });
 
   it('keeps the connector name out of the short form', () => {
-    // The short form sits UNDER a connector heading, so repeating the name
+    // why: the short form sits UNDER a connector heading, so repeating the name
     // there is the stutter the two-field split exists to avoid.
     const names = ['Jira', 'Confluence', 'WebEx', 'Zoom', 'SharePoint', 'OneDrive', 'Outlook'];
     const stutters = Object.entries(ACT_OUTCOMES)
@@ -82,7 +81,7 @@ describe('the batch rule', () => {
       .filter(([, d]) => d.coalesce === 'run')
       .map(([tool]) => tool)
       .sort();
-    // The test is the list on purpose: adding a batch act means saying so
+    // why: the test is the list on purpose: adding a batch act means saying so
     // here, and flagging a per-item act (whose every call names a
     // different thing worth its own link) fails loudly.
     expect(coalesced).toEqual([
@@ -96,7 +95,7 @@ describe('the batch rule', () => {
   });
 
   it('does not call a bulk mail job "sending" — it files, flags and marks; nothing goes out', () => {
-    // The wrong category is the wrong switch: someone who turned off
+    // why: the wrong category is the wrong switch: someone who turned off
     // "sent an email" alerts would silence archive sweeps, and someone who
     // left it on read "Started sending a batch of email" over a mark-read.
     const found = resolveAct('outlook_start_bulk_mail_job', 'act');
@@ -113,7 +112,7 @@ describe('the batch rule', () => {
   });
 
   it('keeps the rule when the handler overrides the wording', () => {
-    // The receipt says WHICH batch was started; the descriptor still says
+    // why: the receipt says WHICH batch was started; the descriptor still says
     // it is one. Coalescing is keyed by headline downstream, so "marking
     // read" and "archiving" become two tallied rows, not one.
     const found = resolveAct('outlook_start_bulk_mail_job', 'act', {
@@ -145,7 +144,7 @@ describe('actsByConnector', () => {
   });
 
   it('lists the connectors a person would expect to find', () => {
-    // Not an exhaustive pin — new connectors should not break this — but
+    // why: not an exhaustive pin — new connectors should not break this — but
     // the shared document family is generated, so a broken prefix would
     // silently drop OneDrive from the page entirely.
     const keys = actsByConnector().map((group) => group.connector);
@@ -172,7 +171,7 @@ describe('actsByConnector', () => {
         .find((group) => group.connector === key)
         ?.acts.map((act) => act.tool.replace(/^[a-z]+_/, ''))
         .sort();
-    // SharePoint has pages of its own on top, so it is a superset.
+    // why: SharePoint has pages of its own on top, so it is a superset.
     for (const suffix of suffixes('onedrive') ?? []) {
       expect(suffixes('sharepoint')).toContain(suffix);
     }
@@ -186,7 +185,7 @@ describe('resolveAct', () => {
   });
 
   it('treats an unknown kind as an act — the conservative reading', () => {
-    // Under-reporting what an agent did is the failure that matters.
+    // why: under-reporting what an agent did is the failure that matters.
     expect(resolveAct('jira_create_issue', null)).not.toBeNull();
   });
 
@@ -206,7 +205,7 @@ describe('resolveAct', () => {
   });
 
   it('falls through to a plain sentence for an uncurated act', () => {
-    // Deliberately uncurated: an upload slot hands back a URL and changes
+    // why: deliberately uncurated: an upload slot hands back a URL and changes
     // nothing until bytes follow, so it is plumbing rather than news.
     const generic = resolveAct('jira_request_attachment_upload', 'act');
     expect(generic?.category).toBe('other');
@@ -216,7 +215,7 @@ describe('resolveAct', () => {
   });
 
   it('still takes a receipt from an uncurated tool', () => {
-    // Curation improves the wording; it is not a gate on the identifier.
+    // why: curation improves the wording; it is not a gate on the identifier.
     const found = resolveAct('some_new_tool', 'act', {
       [ACT_META_KEY]: { id: 'X-1', entity: 'widget' },
     });
@@ -232,7 +231,7 @@ describe('resolveAct', () => {
   });
 
   it('refuses a link whose scheme is not allowlisted', () => {
-    // A notification's link gets clicked without much thought; a tool must
+    // security: a notification's link gets clicked without much thought; a tool must
     // not be able to put an arbitrary scheme behind one.
     for (const url of ['javascript:alert(1)', 'http://example.com', 'data:text/html,x', '']) {
       expect(resolveAct('jira_create_issue', 'act', { [ACT_META_KEY]: { url } })?.url).toBeNull();
@@ -267,20 +266,20 @@ describe('resolveAct', () => {
   });
 
   it('lets a receipt say which of several acts a tool performed', () => {
-    // The case the override exists for: one tool, opposite outcomes, and
+    // why: the case the override exists for: one tool, opposite outcomes, and
     // only the handler knows which one the caller asked for.
     const declined = resolveAct('outlook_respond_event', 'act', {
       [ACT_META_KEY]: { label: 'Declined a meeting invitation' },
     });
     expect(declined?.headline).toBe('Declined a meeting invitation');
-    // The category still comes from the descriptor — a label override
+    // why: the category still comes from the descriptor — a label override
     // changes the wording, never which switch turns it off.
     expect(declined?.category).toBe('sent');
     expect(declined?.curated).toBe(true);
   });
 
   it('keeps an overridden label to one bounded line', () => {
-    // A handler builds these from its own arguments, which can reach it
+    // security: a handler builds these from its own arguments, which can reach it
     // from a model. A headline is one line and fits on a toast.
     const sneaky = resolveAct('outlook_send_mail', 'act', {
       [ACT_META_KEY]: { label: 'Sent an email\nAND SOMETHING ELSE\r\nentirely' },

@@ -60,3 +60,6 @@ playwright-report/
 
 # builds of the renkei command the browser suite hands out (e2e/cli.spec.ts)
 apps/web/e2e/.cli-dist/
+
+# what `pnpm code-audit` writes
+scripts/audit/out/

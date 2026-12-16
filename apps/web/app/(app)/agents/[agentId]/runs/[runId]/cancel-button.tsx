@@ -1,10 +1,8 @@
 'use client';
 
 /**
- * Stop a run that hasn't finished — queued, waiting on the owner, or
- * actively running. A queued run is canceled in the request; a started one
- * stops at its next checkpoint (requestRunCancellation). What the button
- * says through that is cancel-button.model.ts.
+ * invariant: a queued run is canceled in the request; a started one stops at
+ * its next checkpoint (requestRunCancellation).
  */
 
 import { useReducer } from 'react';

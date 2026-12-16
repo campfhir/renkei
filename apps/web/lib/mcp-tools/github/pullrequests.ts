@@ -1,17 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Pull requests. Reads, the act lifecycle (create, update, approve,
- * request changes, merge, close), and comments, plus preview cards for
- * the two acts worth a human's click before they happen: creating a PR
- * and merging one.
+ * why: creating a PR and merging one are the two acts worth a human's click
+ * before they happen, so those two get preview cards.
  *
- * Two things Bitbucket has that GitHub's REST API does not, so they are
- * left out rather than faked: withdrawing your own review (GitHub has no
- * "un-approve" endpoint — approve_pull_request's `revoke` therefore
- * refuses with an explanation instead of silently no-op'ing), and
- * resolving a review-comment THREAD (a GraphQL-only mutation —
- * github_resolve_pr_comment uses the GraphQL endpoint for exactly this
- * one call, the one place this module leaves REST).
+ * vendor: GitHub's REST API has no "un-approve" endpoint, so
+ * approve_pull_request's `revoke` refuses with an explanation instead of
+ * silently doing nothing. Resolving a review-comment thread is a
+ * GraphQL-only mutation, so github_resolve_pr_comment uses the GraphQL
+ * endpoint for exactly this one call, the one place this module leaves
+ * REST.
  */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -44,7 +41,10 @@ function repoPath(owner: string, repo: string): string {
   return `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 }
 
-const ownerArg = z.string().min(1).describe('Account (organization or user) login, from github_list_accounts');
+const ownerArg = z
+  .string()
+  .min(1)
+  .describe('Account (organization or user) login, from github_list_accounts');
 const repoArg = z.string().min(1).describe('Repository name, from github_list_repositories');
 const prNumberArg = z.number().int().min(1).describe('Pull request number, e.g. 42');
 
@@ -68,10 +68,7 @@ const createPrSchema = z.object({
     .describe('Branch to merge into (base); default the repository’s default branch')
     .optional(),
   draft: z.boolean().describe('Open as a draft pull request').optional(),
-  reviewers: z
-    .array(z.string())
-    .describe('Reviewer logins to request')
-    .optional(),
+  reviewers: z.array(z.string()).describe('Reviewer logins to request').optional(),
 });
 
 export async function registerPullRequestTools(
@@ -83,7 +80,8 @@ export async function registerPullRequestTools(
     'github_list_pull_requests',
     {
       title: 'GitHub · Read — List pull requests',
-      description: 'List a repository’s pull requests, most recently updated first. Default state open.',
+      description:
+        'List a repository’s pull requests, most recently updated first. Default state open.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({
         owner: ownerArg,
@@ -117,7 +115,8 @@ export async function registerPullRequestTools(
     'github_get_pull_request',
     {
       title: 'GitHub · Read — Get a pull request',
-      description: 'One pull request in full: description, reviews, combined check status, and per-file change stats.',
+      description:
+        'One pull request in full: description, reviews, combined check status, and per-file change stats.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({ owner: ownerArg, repo: repoArg, number: prNumberArg }),
     },
@@ -147,11 +146,15 @@ export async function registerPullRequestTools(
         '',
         str(pr.body).trim() || '(no description)',
       ];
-      // Combined check/status state for the head commit — additive context;
+      // why: the head commit's combined check/status state is additive context;
       // its failure costs the status line, not the pull request.
       const headSha = str(rec(pr.head).sha);
       if (headSha) {
-        const status = await ghJson(auth, scopes, `${repoPath(owner, repo)}/commits/${headSha}/status`);
+        const status = await ghJson(
+          auth,
+          scopes,
+          `${repoPath(owner, repo)}/commits/${headSha}/status`
+        );
         if (status.ok) {
           const body = rec(status.body);
           if (str(body.state)) lines.push('', `Checks: ${str(body.state)}`);
@@ -205,7 +208,13 @@ export async function registerPullRequestTools(
         owner: ownerArg,
         repo: repoArg,
         number: prNumberArg,
-        max: z.number().int().min(1).max(100).describe('How many of each kind (default 50)').optional(),
+        max: z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .describe('How many of each kind (default 50)')
+          .optional(),
       }),
     },
     async (args: Record<string, any>) => {
@@ -236,8 +245,6 @@ export async function registerPullRequestTools(
     }
   );
 
-  // ——— Create (with preview) ————————————————————————————————————————
-
   const createHandler = async (args: Record<string, any>) => {
     const owner = str(args.owner);
     const repo = str(args.repo);
@@ -263,12 +270,17 @@ export async function registerPullRequestTools(
       ? args.reviewers.map((r: unknown) => str(r)).filter(Boolean)
       : [];
     if (reviewers.length > 0) {
-      // Additive: the PR exists either way, so a reviewer-request failure is
+      // why: additive: the PR exists either way, so a reviewer-request failure is
       // reported inline rather than failing the whole create.
-      const requested = await ghJson(auth, scopes, `${repoPath(owner, repo)}/pulls/${number}/requested_reviewers`, {
-        method: 'POST',
-        json: { reviewers },
-      });
+      const requested = await ghJson(
+        auth,
+        scopes,
+        `${repoPath(owner, repo)}/pulls/${number}/requested_reviewers`,
+        {
+          method: 'POST',
+          json: { reviewers },
+        }
+      );
       if (!requested.ok) {
         return textResult(
           `Created pull request #${number}: ${str(pr.title)}\n` +
@@ -325,7 +337,11 @@ export async function registerPullRequestTools(
       }
       let destination = str(args.destinationBranch);
       if (!destination) {
-        const repository = await ghJson(auth, githubScopeFor('github_get_repository'), repoPath(owner, repo));
+        const repository = await ghJson(
+          auth,
+          githubScopeFor('github_get_repository'),
+          repoPath(owner, repo)
+        );
         if (repository.ok) destination = str(rec(repository.body).default_branch);
       }
       return {
@@ -410,7 +426,12 @@ export async function registerPullRequestTools(
       if (!result.ok) return errText(result.error);
       const url = prUrl(owner, repo, number);
       return {
-        content: [{ type: 'text' as const, text: `Updated pull request #${number}.\n\n[Open on GitHub](${url})` }],
+        content: [
+          {
+            type: 'text' as const,
+            text: `Updated pull request #${number}.\n\n[Open on GitHub](${url})`,
+          },
+        ],
         _meta: actMeta({ id: `#${number}`, url }),
       };
     }
@@ -440,7 +461,10 @@ export async function registerPullRequestTools(
         auth,
         githubScopeFor('github_approve_pull_request'),
         `${repoPath(owner, repo)}/pulls/${number}/reviews`,
-        { method: 'POST', json: { event: 'APPROVE', ...(str(args.comment) ? { body: str(args.comment) } : {}) } }
+        {
+          method: 'POST',
+          json: { event: 'APPROVE', ...(str(args.comment) ? { body: str(args.comment) } : {}) },
+        }
       );
       if (!result.ok) return errText(result.error);
       return {
@@ -454,7 +478,8 @@ export async function registerPullRequestTools(
     'github_request_pr_changes',
     {
       title: 'GitHub · Act — Request changes on a pull request',
-      description: 'Submit a "request changes" review — the reviewer’s red flag. Say WHAT needs changing in `comment`.',
+      description:
+        'Submit a "request changes" review — the reviewer’s red flag. Say WHAT needs changing in `comment`.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         owner: ownerArg,
@@ -481,13 +506,14 @@ export async function registerPullRequestTools(
     }
   );
 
-  // ——— Merge (with preview) ————————————————————————————————————————
-
   const mergeSchema = z.object({
     owner: ownerArg,
     repo: repoArg,
     number: prNumberArg,
-    strategy: z.enum(['merge', 'squash', 'rebase']).describe('Merge method; default the repository’s configured one').optional(),
+    strategy: z
+      .enum(['merge', 'squash', 'rebase'])
+      .describe('Merge method; default the repository’s configured one')
+      .optional(),
     message: z.string().describe('Commit message; default GitHub’s').optional(),
   });
 
@@ -510,7 +536,12 @@ export async function registerPullRequestTools(
     if (!result.ok) return errText(result.error);
     const url = prUrl(owner, repo, number);
     return {
-      content: [{ type: 'text' as const, text: `Merged pull request #${number}.\n\n[Open on GitHub](${url})` }],
+      content: [
+        {
+          type: 'text' as const,
+          text: `Merged pull request #${number}.\n\n[Open on GitHub](${url})`,
+        },
+      ],
       _meta: actMeta({ id: `#${number}`, url }),
     };
   };
@@ -546,11 +577,18 @@ export async function registerPullRequestTools(
       const number = Number(args.number);
       let subtitle = `${owner}/${repo}`;
       const fields: { label: string; value: string }[] = [];
-      const prResult = await ghJson(auth, githubScopeFor('github_get_pull_request'), `${repoPath(owner, repo)}/pulls/${number}`);
+      const prResult = await ghJson(
+        auth,
+        githubScopeFor('github_get_pull_request'),
+        `${repoPath(owner, repo)}/pulls/${number}`
+      );
       if (prResult.ok) {
         const pr = rec(prResult.body);
         subtitle = `#${number} ${str(pr.title)}`;
-        fields.push({ label: 'Branches', value: `${str(rec(pr.head).ref)} → ${str(rec(pr.base).ref)}` });
+        fields.push({
+          label: 'Branches',
+          value: `${str(rec(pr.head).ref)} → ${str(rec(pr.base).ref)}`,
+        });
       }
       fields.push({ label: 'Method', value: str(args.strategy) || 'repository default' });
       return {
@@ -631,8 +669,16 @@ export async function registerPullRequestTools(
         number: prNumberArg,
         comment: z.string().min(1).describe('Comment text, markdown'),
         path: z.string().describe('File path, for an inline comment').optional(),
-        line: z.number().int().min(1).describe('Line in the new version of that file, for an inline comment').optional(),
-        commitSha: z.string().describe('The commit an inline comment anchors to — the PR’s head SHA').optional(),
+        line: z
+          .number()
+          .int()
+          .min(1)
+          .describe('Line in the new version of that file, for an inline comment')
+          .optional(),
+        commitSha: z
+          .string()
+          .describe('The commit an inline comment anchors to — the PR’s head SHA')
+          .optional(),
       }),
     },
     async (args: Record<string, any>) => {
@@ -643,7 +689,11 @@ export async function registerPullRequestTools(
       if (path) {
         let commitSha = str(args.commitSha);
         if (!commitSha) {
-          const pr = await ghJson(auth, githubScopeFor('github_get_pull_request'), `${repoPath(owner, repo)}/pulls/${number}`);
+          const pr = await ghJson(
+            auth,
+            githubScopeFor('github_get_pull_request'),
+            `${repoPath(owner, repo)}/pulls/${number}`
+          );
           if (!pr.ok) return errText(pr.error);
           commitSha = str(rec(rec(pr.body).head).sha);
         }
@@ -653,12 +703,23 @@ export async function registerPullRequestTools(
           `${repoPath(owner, repo)}/pulls/${number}/comments`,
           {
             method: 'POST',
-            json: { body: str(args.comment), path, commit_id: commitSha, line: Number(args.line), side: 'RIGHT' },
+            json: {
+              body: str(args.comment),
+              path,
+              commit_id: commitSha,
+              line: Number(args.line),
+              side: 'RIGHT',
+            },
           }
         );
         if (!result.ok) return errText(result.error);
         return {
-          content: [{ type: 'text' as const, text: `Inline comment added to #${number} (comment ${num(rec(result.body).id)}).` }],
+          content: [
+            {
+              type: 'text' as const,
+              text: `Inline comment added to #${number} (comment ${num(rec(result.body).id)}).`,
+            },
+          ],
           _meta: actMeta({ id: `#${number}`, url: prUrl(owner, repo, number) }),
         };
       }
@@ -670,7 +731,12 @@ export async function registerPullRequestTools(
       );
       if (!result.ok) return errText(result.error);
       return {
-        content: [{ type: 'text' as const, text: `Comment added to #${number} (comment ${num(rec(result.body).id)}).` }],
+        content: [
+          {
+            type: 'text' as const,
+            text: `Comment added to #${number} (comment ${num(rec(result.body).id)}).`,
+          },
+        ],
         _meta: actMeta({ id: `#${number}`, url: prUrl(owner, repo, number) }),
       };
     }
@@ -689,7 +755,11 @@ export async function registerPullRequestTools(
         owner: ownerArg,
         repo: repoArg,
         number: prNumberArg,
-        commentId: z.number().int().min(1).describe('From github_list_pr_comments (an inline review comment)'),
+        commentId: z
+          .number()
+          .int()
+          .min(1)
+          .describe('From github_list_pr_comments (an inline review comment)'),
         reopen: z.boolean().describe('Reopen instead of resolving').optional(),
       }),
     },
@@ -699,19 +769,25 @@ export async function registerPullRequestTools(
       const number = Number(args.number);
       const commentId = Number(args.commentId);
       const scopes = githubScopeFor('github_resolve_pr_comment');
-      // Find the review thread node id that contains this comment.
+
       const query = `query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){reviewThreads(first:100){nodes{id isResolved comments(first:100){nodes{databaseId}}}}}}}`;
       const looked = await ghJson(auth, scopes, '/graphql', {
         method: 'POST',
         json: { query, variables: { owner, repo, number } },
       });
       if (!looked.ok) return errText(looked.error);
-      const threads = arr(rec(rec(rec(rec(rec(looked.body).data).repository).pullRequest).reviewThreads).nodes);
+      const threads = arr(
+        rec(rec(rec(rec(rec(looked.body).data).repository).pullRequest).reviewThreads).nodes
+      );
       const thread = threads.find((candidate) =>
-        arr(rec(candidate.comments).nodes).some((comment) => Number(comment.databaseId) === commentId)
+        arr(rec(candidate.comments).nodes).some(
+          (comment) => Number(comment.databaseId) === commentId
+        )
       );
       if (!thread) {
-        return errText(`Comment ${commentId} was not found on an open review thread of #${number}.`);
+        return errText(
+          `Comment ${commentId} was not found on an open review thread of #${number}.`
+        );
       }
       const reopen = args.reopen === true;
       const mutation = reopen

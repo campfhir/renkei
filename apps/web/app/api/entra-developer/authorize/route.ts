@@ -1,10 +1,9 @@
 /**
- * Start an Entra Developer user-grant flow: "let Renkei provision Entra
- * applications as me." The microsoft authorize route for the SECOND Entra
- * app registration (lib/entra-developer-app.ts): signed-in caller,
- * single-use state carrying the subject, provider recorded so the shared
- * callback knows which app's token endpoint to visit. The authority is the
- * org's own directory, never `common`.
+ * why: this is the second Entra app registration
+ * (lib/entra-developer-app.ts), so the provider is recorded for the shared
+ * callback to know which app's token endpoint to visit.
+ *
+ * security: the authority is the org's own directory, never `common`.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -19,8 +18,8 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  // The resulting grant is bound to whoever completes this flow, so the
-  // caller must already be signed in.
+  // security: the resulting grant is bound to whoever completes this flow, so
+  // the caller must already be signed in.
   const session = await getSessionFromRequest(request);
   if (!session) {
     return NextResponse.json(
@@ -49,8 +48,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // The user may narrow the org's scope ceiling, never widen it — enforced
-  // here, not in the picker. Required scopes always ride along.
+  // security: the user may narrow the org's scope ceiling, never widen it.
+  // That is enforced here, not in the picker. Required scopes always ride
+  // along.
   const ceiling = new Set(app.scopes.split(/\s+/));
   const requestedParam = new URL(request.url).searchParams.get('scopes');
   let effectiveScopes = app.scopes;
@@ -91,6 +91,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   authUrl.searchParams.append('state', state);
   authUrl.searchParams.append('prompt', 'select_account');
 
-  // Bound to this browser: the callback requires the cookie this sets.
+  // security: bound to this browser: the callback requires the cookie this
+  // sets.
   return await redirectToConsent(authUrl, state);
 }

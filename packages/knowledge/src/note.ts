@@ -1,21 +1,21 @@
 /**
- * Authored knowledge — notes written INTO Renkei by a person or their
- * agent over MCP, as opposed to everything else in knowledge_chunks,
- * which is ingested FROM a provider by the pipeline.
+ * invariant: provider 'note' marks authored knowledge, written into Renkei
+ * by a person or their agent over MCP. Everything else in knowledge_chunks
+ * is ingested from a provider by the pipeline.
  *
- * Provider 'note' is the discriminator. The gate default-denies providers
- * with no registered verifier, so authored rows are invisible to search
- * until this verifier is wired in — and the verifier is a pure ownership
- * check: the ref bakes the author's email in as `${ownerEmail}/${noteId}`
- * (the zoom pattern — email cannot contain '/', so the first '/' always
- * ends the owner segment) and only the author reads their notes. An
- * agent's notes belong to its OWNER: agents act under the owner's
- * identity, so what they write is readable exactly where the owner reads.
+ * security: the gate default-denies providers with no registered verifier,
+ * so authored rows are invisible to search until this verifier is wired in.
+ * The verifier is a pure ownership check: the ref bakes the author's email
+ * in as `${ownerEmail}/${noteId}` (the zoom pattern: an email cannot
+ * contain '/', so the first '/' always ends the owner segment) and only the
+ * author reads their notes. An agent's notes belong to its owner: agents
+ * act under the owner's identity, so what they write is readable exactly
+ * where the owner reads.
  *
- * Immutability of ingested knowledge falls out of construction, not
- * checking: the note tools never take a provider argument and only ever
- * address `note` refs under the caller's own email prefix, so jira/
- * confluence/microsoft/webex/zoom rows are simply unreachable from them.
+ * security: ingested knowledge is immutable by construction, not by a
+ * check. The note tools never take a provider argument and only ever
+ * address `note` refs under the caller's own email prefix, so
+ * jira/confluence/microsoft/webex/zoom rows are unreachable from them.
  * AUTHORED_PROVIDERS names the writable set for the day a second authored
  * provider exists.
  */
@@ -26,15 +26,15 @@ import type { Result } from '@campfhir/safe-functions/types';
 
 export const NOTE_KNOWLEDGE_PROVIDER = 'note';
 
-/** The providers whose rows MCP write tools may touch. */
+/** security: the only providers whose rows MCP write tools may touch. */
 export const AUTHORED_PROVIDERS: readonly string[] = [NOTE_KNOWLEDGE_PROVIDER];
 
 /**
- * Notes chunk WITHOUT overlap, unlike pipeline content: an edit surface
- * must reconstruct the exact original by concatenating chunks in order,
- * and overlap would weld duplicated seams into every re-save. Retrieval
- * loses a little cross-chunk context; notes are short and titled, so the
- * trade goes the other way from mail and documents.
+ * why: notes chunk without overlap, unlike pipeline content. An edit
+ * surface must reconstruct the exact original by concatenating chunks in
+ * order, and overlap would weld duplicated seams into every re-save.
+ * Retrieval loses a little cross-chunk context; notes are short and titled,
+ * so the trade goes the other way from mail and documents.
  */
 export const NOTE_CHUNKING = { maxChars: 2_000, overlap: 0 } as const;
 
@@ -42,7 +42,7 @@ export function noteRefId(ownerEmail: string, noteId: string): string {
   return `${ownerEmail.toLowerCase()}/${noteId}`;
 }
 
-/** The owner segment of a note ref — chunk suffixes (`#0001`) don't disturb it. */
+/** invariant: chunk suffixes (`#0001`) don't disturb the owner segment. */
 export function ownerOfNoteRefId(refId: string): string | null {
   const slash = refId.indexOf('/');
   return slash > 0 ? refId.slice(0, slash).toLowerCase() : null;

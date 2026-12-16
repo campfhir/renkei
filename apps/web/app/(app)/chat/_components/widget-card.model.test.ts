@@ -1,11 +1,3 @@
-/**
- * The host half of a preview card's protocol (widget-card.model.ts): what
- * the chat does when the card in its frame says something. These were
- * the browser suite's (widget-card.spec.ts, widget-card-resolve.spec.ts);
- * the specs keep one real press through the frame and what only a
- * browser shows.
- */
-
 import {
   DEFAULT_HEIGHT,
   MAX_HEIGHT,
@@ -116,7 +108,8 @@ describe('the result the card is handed', () => {
     expect(resolvedKeyOf(RESULT)).toBeNull();
     const decided = resolvedKeyOf({ ...RESULT, resolved: RECEIPT });
     expect(decided).not.toBeNull();
-    // A re-render with the same receipt in a new object posts nothing new.
+    // why: a re-render hands over the same receipt in a new object, which
+    // posts nothing new.
     expect(resolvedKeyOf({ ...RESULT, resolved: { ...RECEIPT } })).toBe(decided);
     expect(
       resolvedKeyOf({ ...RESULT, resolved: { ...RECEIPT, headline: 'Created by hand' } })

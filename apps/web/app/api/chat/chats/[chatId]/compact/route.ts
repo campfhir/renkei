@@ -1,10 +1,8 @@
 /**
- * Force a compaction pass on this chat right now — asked for in chat text
- * ("compact this") or /compact (chat-thread.tsx, prompt-picker.tsx), never
- * a button. Answers 202 with the new turn's id, same shape as Send
- * (turns/route.ts): the page streams its progress and completion from
- * turns/[turnId]/stream exactly like a reply, and runCompactionTurn does
- * the work after the response (compaction.ts).
+ * why: answers 202 with the new turn's id, the same shape as Send
+ * (turns/route.ts), so the page streams its progress and completion from
+ * turns/[turnId]/stream exactly like a reply. runCompactionTurn does the
+ * work after the response (compaction.ts).
  */
 
 import type { NextRequest } from 'next/server';
@@ -24,7 +22,7 @@ export async function POST(
   if (!ready.ok) return ready.response;
   const { session } = ready.context;
 
-  // `sendId`: the client's id for this /compact, the same on a retry.
+  // invariant: `sendId` is the same on a retry of this /compact.
   const body = await readJsonBody(request);
   const started = await startCompactionTurn({
     session: { subject: session.subject, roles: session.roles },

@@ -1,19 +1,16 @@
 /**
- * Background indexing progress for the signed-in user's own connectors.
- *
- * Syncing is otherwise invisible: a user connects a mailbox or watches a
+ * why: syncing is otherwise invisible. A user connects a mailbox or watches a
  * space, nothing appears to happen for several minutes, and there is no way
  * to tell "still working" from "broken". These are running counts, never a
- * percentage — no provider tells you up front how many items a delta or a
+ * percentage: no provider tells you up front how many items a delta or a
  * space will yield, so a denominator would be fiction.
  *
- * Strictly the caller's own rows: watches belong to their subject. An admin
- * who wants a fleet view has the admin surfaces; this is the "is my stuff
- * working" answer.
+ * security: strictly the caller's own rows: watches belong to their subject.
+ * An admin who wants a fleet view has the admin surfaces.
  *
- * Nothing Microsoft is listed: the only Outlook subscription left is the
- * inbox trigger feed, which indexes nothing — mail, calendar and To Do are
- * personal and never enter the index — so "N indexed" beside it would be
+ * why: nothing Microsoft is listed. The only Outlook subscription left is the
+ * inbox trigger feed, which indexes nothing (mail, calendar and To Do are
+ * personal and never enter the index), so "N indexed" beside it would be
  * false. SharePoint libraries report through the watch manager.
  */
 
@@ -23,7 +20,7 @@ import { getSessionFromRequest } from '@/lib/session';
 
 export interface SyncProgressItem {
   label: string;
-  /** 'idle' | 'syncing' | 'error' | 'paused' */
+  /** invariant: 'idle' | 'syncing' | 'error' | 'paused' */
   status: string;
   lastSyncedAt: string | null;
   lastRunItems: number;

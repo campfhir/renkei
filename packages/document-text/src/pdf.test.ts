@@ -1,15 +1,14 @@
 /**
- * PDF extraction against real pdfjs — the one dependency this package keeps,
- * so the integration is worth proving rather than mocking.
+ * why: pdfjs is the one dependency this package keeps, so the integration is
+ * proven against the real thing rather than mocked.
  *
- * The fixture is BUILT here, not committed: a valid PDF is plain text plus a
- * correct xref table, so generating it keeps the repo free of binaries and
- * makes the test's subject legible in the diff.
+ * why: the fixture is BUILT here, not committed. A valid PDF is plain text
+ * plus a correct xref table, so generating it keeps the repo free of binaries
+ * and makes the test's subject legible in the diff.
  */
 
 import { extractText } from './index';
 
-/** A minimal single-page PDF with one text-showing operator. */
 function buildPdf(text: string, pages = 1): Uint8Array {
   const kids = Array.from({ length: pages }, (_, i) => `${4 + i * 2} 0 R`).join(' ');
   const objects: string[] = [
@@ -51,9 +50,9 @@ describe('pdf extraction', () => {
   }, 30_000);
 
   it('does not libel a short but readable PDF as a scan', async () => {
-    // The scanned check is per-page for exactly this reason: a one-line memo
-    // is short AND perfectly readable, and an absolute document-wide floor
-    // would flag it. (A page of two or three characters really is
+    // why: the scanned check is per-page for exactly this reason: a one-line
+    // memo is short AND perfectly readable, and an absolute document-wide
+    // floor would flag it. (A page of two or three characters really is
     // indistinguishable from an empty scan, and is meant to be flagged.)
     const result = await extractText(buildPdf('Approved by Finance.'), {
       fileName: 'short.pdf',
@@ -62,7 +61,7 @@ describe('pdf extraction', () => {
   }, 30_000);
 
   it('flags a page with no text layer as scanned instead of erroring', async () => {
-    // A scan is a valid document we cannot read — reporting it lets the
+    // why: a scan is a valid document we cannot read. Reporting it lets the
     // caller index the filename and record why. There is no OCR here.
     const result = await extractText(buildPdf(''), { fileName: 'scan.pdf' });
 
@@ -74,11 +73,12 @@ describe('pdf extraction', () => {
   }, 30_000);
 
   it("leaves the caller's bytes intact after extraction", async () => {
-    // pdfjs transfers the buffer it is given to its worker, and the fake
-    // worker Node runs still detaches it. A caller that extracts text and
-    // then stores the same bytes (the chat upload does exactly this) would
-    // otherwise store nothing. The input here must own its whole buffer:
-    // pdfjs copies a partial view itself, so only a full one shows the bug.
+    // vendor: pdfjs transfers the buffer it is given to its worker, and the
+    // fake worker Node runs still detaches it. A caller that extracts text
+    // and then stores the same bytes (the chat upload does exactly this)
+    // would otherwise store nothing. The input here must own its whole
+    // buffer: pdfjs copies a partial view itself, so only a full one shows
+    // the bug.
     const bytes = new Uint8Array(buildPdf('Kept for storage'));
     expect(bytes.byteLength).toBe(bytes.buffer.byteLength);
     const before = bytes.byteLength;

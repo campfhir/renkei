@@ -1,9 +1,6 @@
 /**
- * The org's file shares as this caller sees them — the REST twin of what
- * the connectors card and files browser render. Every enabled share is
- * listed (discovery is not the gate in this model — credentials are),
- * marked with whether the caller has connected it and, where they have,
- * the account name and their LLM-exposure choice.
+ * why: every enabled share is listed, because discovery is not the gate in
+ * this model; credentials are.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

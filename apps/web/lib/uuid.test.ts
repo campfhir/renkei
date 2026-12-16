@@ -1,7 +1,7 @@
 /**
- * The uuid URL hygiene the proxy and the query seams rely on. The trailing
- * period case is the production one: a pasted URL that picked up sentence
- * punctuation from an autolinker, which Postgres met with a 22P02 → 500.
+ * why: the trailing period case is the production one: a pasted URL that picked
+ * up sentence punctuation from an autolinker, which Postgres met with a 22P02
+ * and the app with a 500.
  */
 
 import { isUuid, hasMalformedUuidSegment } from './uuid';
@@ -33,7 +33,8 @@ describe('hasMalformedUuidSegment', () => {
     expect(
       hasMalformedUuidSegment('/api/upload/fb38968e-2dde-4c84-a1de-e78cc30a54a9/content')
     ).toBe(false);
-    // Trees whose first segment is a name, not an id, are not guarded.
+    // invariant: trees whose first segment is a name, not an id, are not
+    // guarded.
     expect(hasMalformedUuidSegment('/api/mcp/oauth/authorize')).toBe(false);
     expect(hasMalformedUuidSegment('/api/webhooks/microsoft/acct-1')).toBe(false);
     expect(hasMalformedUuidSegment('/api/health')).toBe(false);

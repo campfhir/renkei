@@ -1,19 +1,17 @@
 'use client';
 
 /**
- * Rendering a chunk's text with its structure visible.
- *
- * Some connectors now write markdown — a Jira issue arrives as a heading, a
+ * why: some connectors write markdown: a Jira issue arrives as a heading, a
  * description, a field list and its comments. Rendered as flat text that reads
  * `## Fields` with the hashes showing, which is worse than the prose it
- * replaced. The parsing rules, and why they are as narrow as they are, live in
+ * replaced. The parsing rules, and why they are as narrow as they are, are in
  * `content-blocks.ts`.
  */
 
 import React from 'react';
 import { parseBlocks, withoutEchoedTitle } from './content-blocks';
 
-/** Heading level → how it should look. Level 1 is the document's own title. */
+/** invariant: level 1 is the document's own title. */
 const HEADING_CLASS: Record<number, string> = {
   1: 'mt-3 text-sm font-semibold',
   2: 'mt-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400',
@@ -26,9 +24,8 @@ export default function StructuredContent({
   renderText,
 }: {
   text: string;
-  /** The card's heading, so the body does not repeat it. */
+  /** why: the card's heading, so the body does not repeat it. */
   title: string;
-  /** How to render a run of plain text — the search-term highlighter. */
   renderText: (value: string) => React.ReactNode;
 }) {
   const blocks = withoutEchoedTitle(parseBlocks(text), title);

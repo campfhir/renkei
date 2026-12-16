@@ -1,12 +1,11 @@
 /**
- * Graph change-notification subscription lifecycle.
+ * vendor: subscriptions expire aggressively and by design, and every
+ * resource type has its own ceiling (mail about 10,070 minutes, calendar
+ * and To Do about 4,230).
  *
- * Subscriptions are how Graph pushes "something changed" at Renkei so delta
- * rounds run on events instead of polls. They expire aggressively and by
- * design: every resource type has its own ceiling (mail ~10,070 minutes,
- * calendar/todo ~4,230), so a uniform lifetime under the lowest ceiling keeps
- * renewal logic identical across resources instead of encoding a per-resource
- * table that drifts against Microsoft's documentation.
+ * why: a uniform lifetime under the lowest ceiling keeps renewal identical
+ * across resources. A per-resource table would drift against Microsoft's
+ * documentation.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -15,19 +14,19 @@ import type { AuthedFetch } from '@renkei/delegate-client';
 import { graphRequest } from './client';
 import { isRecord } from '@renkei/guards';
 
-/** Uniform subscription lifetime: ~2.9 days, safely under every resource's ceiling. */
+/** why: about 2.9 days, under every resource's ceiling. */
 export const GRAPH_SUBSCRIPTION_MINUTES = 4200;
 
 export interface CreateSubscriptionOptions {
-  /** e.g. "/me/mailFolders('inbox')/messages" — what to watch. */
+  /** example: "/me/mailFolders('inbox')/messages" */
   resource: string;
-  /** e.g. 'created,updated,deleted'. */
+  /** example: 'created,updated,deleted' */
   changeType: string;
-  /** Where Graph POSTs change notifications (must answer the validation handshake). */
+  /** vendor: Graph POSTs change notifications here, and it must answer the validation handshake. */
   notificationUrl: string;
-  /** Where Graph POSTs lifecycle events (reauthorizationRequired, missed, removed). */
+  /** vendor: Graph POSTs lifecycle events here (reauthorizationRequired, missed, removed). */
   lifecycleNotificationUrl: string;
-  /** Echoed back on every notification — how receipt is authenticated. */
+  /** security: Graph echoes this back on every notification, which is how receipt is authenticated. */
   clientState: string;
   expirationMinutes?: number;
 }
@@ -38,10 +37,10 @@ export interface GraphSubscription {
   expirationDateTime: string;
   clientState?: string;
   /**
-   * Where Graph delivers it. Load-bearing for reconciliation: one Entra app
-   * registration is commonly shared by several deployments, so "not in my
-   * table" is NOT sufficient grounds to delete a subscription — it might be
-   * another environment's. The notificationUrl is what says whose it is.
+   * invariant: reconciliation depends on this. One Entra app registration
+   * is commonly shared by several deployments, so "not in my table" is not
+   * grounds to delete a subscription: it might be another environment's.
+   * The notificationUrl is what says whose it is.
    */
   notificationUrl?: string;
 }
@@ -109,8 +108,8 @@ export async function deleteGraphSubscription(
   const result = await graphRequest(auth, `/subscriptions/${encodeURIComponent(subscriptionId)}`, {
     method: 'DELETE',
   });
-  // A 404 means the subscription is already gone — Graph reaps expired ones
-  // itself, so "not found" is the desired end state, not a failure.
+  // vendor: a 404 means the subscription is already gone. Graph reaps
+  // expired ones itself, so "not found" is the desired end state.
   if (!result.ok) {
     if (result.err.cause === 404) return ok();
     return result;

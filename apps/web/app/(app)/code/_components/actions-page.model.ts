@@ -1,14 +1,7 @@
 /**
- * A branch's GitHub Actions runs (actions-page.tsx, the Runs tab of a
- * branch on the Environments page): the setup as GitHub last answered
- * it, the open workflow-file editor, what the last change did, and what
- * is in flight. The Bitbucket panel's model (pipelines-page.model.ts) is
- * its twin; what is here is what GitHub changes: many workflow files
- * where Bitbucket has one (so the editor carries a name), and no run
- * form. Variables and secrets are the Variables tab's
- * (variables-editor.model.ts).
- *
- * Tested in actions-page.model.test.ts.
+ * why: the Bitbucket panel's model (pipelines-page.model.ts) is this one's
+ * twin. What differs is what GitHub changes: many workflow files where
+ * Bitbucket has one (so the editor carries a name), and no run form.
  */
 
 import type { ActionsSetup, WorkflowFile } from '@/lib/code/github-actions';
@@ -17,14 +10,19 @@ import type { Committed } from './pipelines-page.model';
 
 export interface ActionsPageSetup extends ActionsSetup {
   access: {
-    /** Why the switch and the variables cannot be changed from here; null when they can. */
+    /**
+     * invariant: why the switch and the variables cannot be changed from here;
+     * null when they can.
+     */
     configureNeeds: string | null;
   };
 }
 
-/** The workflow file being written: its name, text and commit message. */
 export interface WorkflowDraft {
-  /** True for a file that is not on the branch yet: its name is still the person's to set. */
+  /**
+   * invariant: true for a file that is not on the branch yet: its name is still
+   * the person's to set.
+   */
   isNew: boolean;
   name: string;
   text: string;
@@ -59,7 +57,7 @@ export type ActionsAction =
   | { type: 'fileOpenFailed'; error: string }
   | {
       type: 'fileOpened';
-      /** The file's name, or null for a new one. */
+      /** invariant: null for a new file. */
       name: string | null;
       text: string | null;
     }
@@ -98,7 +96,8 @@ export function actionsReducer(state: ActionsState, action: ActionsAction): Acti
     case 'fileChanged': {
       if (!state.fileDraft) return state;
       const next = { ...state.fileDraft, [action.field]: action.value };
-      // A new file's commit message follows its name until the person writes their own.
+      // invariant: a new file's commit message follows its name until the
+      // person writes their own.
       if (
         action.field === 'name' &&
         state.fileDraft.isNew &&
@@ -115,15 +114,11 @@ export function actionsReducer(state: ActionsState, action: ActionsAction): Acti
   }
 }
 
-/** The commit message a new file starts with: its name when it has one. */
 export function commitMessageFor(name: string): string {
   const file = workflowFileName(name);
   return file ? `Add ${file}` : 'Add a workflow';
 }
 
-// ── The workflow file ──
-
-/** Commit can be pressed: a usable file name, something in the box, nothing in flight. */
 export function canCommitWorkflow(state: ActionsState): boolean {
   const draft = state.fileDraft;
   return (
@@ -131,7 +126,6 @@ export function canCommitWorkflow(state: ActionsState): boolean {
   );
 }
 
-/** What Commit sends: the file's name, the box as it is, and the message trimmed. */
 export function workflowRequest(draft: WorkflowDraft): {
   name: string;
   text: string;
@@ -144,7 +138,7 @@ export function workflowRequest(draft: WorkflowDraft): {
   };
 }
 
-/** Why a new file's name cannot be used yet; null when it can, or while nothing is typed. */
+/** invariant: null when the name can be used, or while nothing is typed. */
 export function workflowNameProblem(
   draft: WorkflowDraft,
   existing: readonly WorkflowFile[]
@@ -158,19 +152,14 @@ export function workflowNameProblem(
   return null;
 }
 
-/** The status after a commit, past the link: a reminder when Actions is off. */
 export function committedReminder(state: ActionsState): string {
   return state.setup?.enabled === false ? ' Turn Actions on above to run it.' : '';
 }
 
-// ── The page ──
-
-/** An editor may change the switch only when GitHub lets the grant do so. */
 export function canConfigure(state: ActionsState, canEdit: boolean): boolean {
   return canEdit && state.setup?.access.configureNeeds === null;
 }
 
-/** The workflows line: how many, or why none could be listed. */
 export function workflowsLine(
   setup: Pick<ActionsSetup, 'workflows' | 'workflowsError'>,
   branchLabel: string
@@ -180,7 +169,6 @@ export function workflowsLine(
   return `${setup.workflows.length} on ${branchLabel}.`;
 }
 
-/** The space's branch as sentences name it. */
 export function branchLabel(branch: string): string {
   return branch || 'the default branch';
 }

@@ -1,8 +1,3 @@
-/**
- * The Code page's list (code-index.model.ts): what a search finds, how
- * the list pages, and where its links go.
- */
-
 import type { SpaceListItem } from '@/lib/chat/sidebar';
 import {
   codeIndexHref,

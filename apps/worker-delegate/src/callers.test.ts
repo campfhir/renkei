@@ -1,10 +1,3 @@
-/**
- * The per-caller allow-list, pinned: the web app runs everything, a worker
- * runs what its call sites need and never a key-destroying or
- * token-minting op, an unknown name runs nothing, and the development key
- * is refused in production.
- */
-
 import { callerMayRun, developmentKeyRefusal, CALLER_OPS, DEVELOPMENT_KEY } from './callers';
 
 describe('callerMayRun', () => {

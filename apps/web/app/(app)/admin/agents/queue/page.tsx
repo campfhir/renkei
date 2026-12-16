@@ -10,11 +10,8 @@ import { isLiveTab, liveTabWords, queueRows, tabLabels, type LiveTab } from './o
 import OrgQueueTable from './org-queue-table';
 
 /**
- * Every agent's queue at once, for an operator: each live run in the
- * organization (queued, running, waiting), oldest first, with its agent,
- * owner, status and how long it has waited — and a halt, per run or for
- * the runs picked, to clear a backlog. No run content: names, owners,
- * states and times only. ROLE_OPERATOR, like the rest of admin/agents.
+ * security: no run content: names, owners, states and times only.
+ * ROLE_OPERATOR, like the rest of admin/agents.
  */
 export default async function OrgQueuePage({
   searchParams,
@@ -35,7 +32,6 @@ export default async function OrgQueuePage({
     countOrgQueue(),
   ]);
   const loadedAt = Date.now();
-  // How many runs the tab matches across every page, for "Pick all".
   const matching = counts
     .filter((row) => (tab ? row.status === tab : isLiveTab(row.status)))
     .reduce((sum, row) => sum + row.count, 0);

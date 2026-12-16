@@ -1,17 +1,13 @@
 /**
- * Admin › Briefings: an operator writes the organization's own words for
- * what one connector is read for, saves, finds them there after a reload,
- * and puts the built-in words back.
+ * why: this keeps what only a browser shows: the page renders for an operator,
+ * a save reaches the route with only what changed, and the stored words come
+ * back. The page's rules are admin/briefing/briefing-admin.model.test.ts; the
+ * route's are app/api/admin/briefing/route.test.ts.
  *
- * What only a browser shows: the page renders for an operator, a save
- * reaches the route with only what changed, and the stored words come
- * back. The page's rules are admin/briefing/briefing-admin.model.test.ts;
- * the route's are app/api/admin/briefing/route.test.ts.
- *
- * The settings are the whole organization's, shared by every test on the
- * one server: this spec only rewrites one connector's words (which no
- * other spec reads) and leaves them as it found them. It never turns
- * briefings or a connector off.
+ * invariant: the settings are the whole organization's, shared by every test on
+ * the one server. This spec only rewrites one connector's words (which no other
+ * spec reads) and leaves them as it found them. It never turns briefings or a
+ * connector off.
  */
 
 import { test, expect } from './fixtures';
@@ -56,7 +52,6 @@ test('an operator rewrites what a connector is read for, and puts it back', asyn
     const again = page.getByRole('main').getByRole('region', { name: 'Confluence' });
     await expect(again.getByLabel('What to look for')).toHaveValue(WORDS);
 
-    // Back to the built-in words: the organization's are taken away.
     await again.getByRole('button', { name: 'Put the built-in words back' }).click();
     const restored = savedTo();
     await page.getByRole('main').getByRole('button', { name: 'Save' }).click();
@@ -65,7 +60,6 @@ test('an operator rewrites what a connector is read for, and puts it back', asyn
     });
     await expect(again.getByText('Built-in')).toBeVisible();
 
-    // It fits a phone.
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(again.getByLabel('What to look for')).toBeVisible();
     const overflow = await page.evaluate(

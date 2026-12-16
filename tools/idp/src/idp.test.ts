@@ -1,8 +1,3 @@
-/**
- * The identity provider CLI's behaviour, on a database of its own per test: a record
- * created the way the app creates it, changed the way the terminal asks.
- */
-
 import { randomBytes } from 'node:crypto';
 import {
   AAD_PURPOSE,
@@ -42,7 +37,7 @@ async function configured(): Promise<DataStore> {
 async function storedSecret(store: DataStore): Promise<string | null> {
   const record = await store.oidcConfig.get();
   if (!record) return null;
-  // Written as the web app reads it: bound to its purpose, never the legacy form.
+  // invariant: written as the web app reads it: bound to its purpose, never the legacy form.
   if (!isBoundEnvelope(record.clientSecret)) return null;
   const opened = decryptBoundValue(
     record.clientSecret,

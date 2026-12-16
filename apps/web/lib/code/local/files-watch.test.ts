@@ -45,7 +45,7 @@ describe('watching a local space’s files', () => {
     expect(filesWatchEvents(seen, machine({ disconnectedAt: at(12) }), at(9)).events).toEqual([
       { type: 'machine', machine: { label: 'laptop', root: '/home/ada/site', connected: false } },
     ]);
-    // Not seen for too long reads as gone too.
+    // invariant: not seen for too long reads as gone too.
     expect(filesWatchEvents(seen, machine(), at(11)).events[0]).toMatchObject({
       machine: { connected: false },
     });

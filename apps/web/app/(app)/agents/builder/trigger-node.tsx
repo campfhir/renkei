@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * "When should it run?" — the builder's trigger list. Each trigger is one
- * collapsed row; clicking a row opens the editor panel on that trigger,
- * "+ Add a trigger" opens it in chooser mode. Each row also says what the
- * trigger hands the agent, which is what its instructions can refer to.
- */
-
 import {
   describeSchedule,
   describeTriggerMatch,
@@ -37,10 +30,11 @@ export function providesOf(draft: TriggerDraft): string[] {
 }
 
 /**
- * The trigger's deterministic narrowing, as a phrase, or null when it runs
- * on everything. The same sentence the filter panel prints — one
- * implementation in `@renkei/agents`, so the card and the editor cannot
- * describe one filter two ways.
+ * invariant: null when the trigger runs on everything.
+ *
+ * why: the same sentence the filter panel prints. One implementation in
+ * `@renkei/agents`, so the card and the editor cannot describe one filter two
+ * ways.
  */
 export function filterSummaryOf(draft: TriggerDraft): string | null {
   if (draft.kind !== 'event') return null;
@@ -52,7 +46,7 @@ export function summaryOf(draft: TriggerDraft, otherAgents: AgentChoice[]): stri
     case 'event':
       return triggerEventById(draft.eventId)?.label ?? draft.eventId;
     case 'schedule':
-      // The shared humanizer — the same prose the LLM description uses.
+      // why: the shared humanizer, the same prose the LLM description uses.
       return describeSchedule(draft);
     case 'agent': {
       const name = otherAgents.find((agent) => agent.id === draft.callerAgentId)?.name;
@@ -74,9 +68,12 @@ export function TriggerList({
 }: {
   triggers: BuilderTrigger[];
   otherAgents: AgentChoice[];
-  /** The bot may watch what happens to a person: not one the organization owns. */
+  /**
+   * invariant: false for a bot the organization owns, which may not watch what
+   * happens to a person.
+   */
   events: boolean;
-  /** Which trigger row is open in the editor panel, if any. */
+
   selectedIndex: number | null;
   issues: string[];
   onSelect: (index: number) => void;
@@ -125,10 +122,10 @@ export function TriggerList({
                   <span className="truncate">{providesOf(trigger.draft).join(' · ') || '—'}</span>
                 </span>
                 {/*
-                  Only when the trigger is actually narrowed. An unfiltered
-                  trigger saying "only when: everything" would be a line of
-                  chrome on every card that never means anything.
-                */}
+                 * why: only when the trigger is actually narrowed. An
+                 * unfiltered trigger saying "only when: everything" would be a
+                 * line of chrome on every card that never means anything.
+                 */}
                 {filterSummaryOf(trigger.draft) ? (
                   <span className="mt-0.5 flex items-center gap-1 overflow-hidden text-xs text-gray-500">
                     <span aria-hidden="true" className="shrink-0">

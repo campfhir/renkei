@@ -1,9 +1,4 @@
-/**
- * The Power BI scope catalog: every option names Power BI's own delegated
- * permissions qualified by its resource (a Power BI token cannot carry a
- * Graph scope), nothing asked for writes except the one Power BI demands to
- * export a report's file, and reading a model's data starts off.
- */
+/** vendor: a Power BI token cannot carry a Graph scope. */
 
 import {
   DEFAULT_POWERBI_SCOPES,

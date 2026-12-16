@@ -1,15 +1,15 @@
 /**
- * A host that refuses a call is logged with the request it refused, so the
- * refusal can be understood. A call that carries a variable's value is the
- * exception: neither what was sent nor what the host said back (which may
- * quote it) is written down — on either host, and for a plain variable as
- * much as a secret, since which it is is the person's to say.
+ * security: a host that refuses a call is logged with the request it refused,
+ * so the refusal can be understood. A call that carries a variable's value is
+ * the exception: neither what was sent nor what the host said back (which may
+ * quote it) is written down, on either host, and for a plain variable as much
+ * as a secret, since which it is is the person's to say.
  */
 
 const warn = jest.fn();
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn, error: jest.fn(), debug: jest.fn() },
-  // The wrapper that marks a field as sensitive: here it shows what it was given.
+
   secure: (value: unknown) => value,
 }));
 jest.mock('@/lib/mcp-tools/common', () => ({

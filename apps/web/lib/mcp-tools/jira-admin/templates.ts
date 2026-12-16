@@ -1,11 +1,8 @@
 /**
- * Space templates: save a space's configuration under a name, list and
- * delete them, and check a space against one.
- *
- * A template is Renkei's own record (migration 124, lib/jira-admin/
- * space-templates.ts) — saving or deleting one changes nothing in Jira, so
- * these need no review page. They are still Act tools, so org read-only
- * mode hides them with every other write.
+ * why: a template is Renkei's own record (migration 124,
+ * lib/jira-admin/space-templates.ts). Saving or deleting one changes nothing
+ * in Jira, so these need no review page. They are still Act tools, so org
+ * read-only mode hides them with every other write.
  */
 
 import { z } from 'zod';
@@ -32,7 +29,6 @@ import {
   type TemplateDocument,
 } from '@/lib/jira-admin/space-templates';
 
-/** A template's contents, one line per scheme and role. */
 export function templateLines(document: TemplateDocument): string[] {
   const lines = [`Type: ${document.projectTypeKey}`];
   for (const key of SCHEME_KEYS) {

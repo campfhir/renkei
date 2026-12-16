@@ -1,18 +1,15 @@
 /**
- * Zoom webhook receipt — deliberately thin (RENKEI.md Decision #17):
- * verify, INSERT an event row, acknowledge. All processing — resolving the
- * host's grant, downloading the transcript, embedding — happens in the
- * worker.
+ * invariant: this route only verifies, enqueues the event and acknowledges
+ * (RENKEI.md Decision #17). Resolving the host's grant, downloading the
+ * transcript and embedding happen in the worker.
  *
- * Zoom's protocol has two extras over the WebEx shape this copies:
- * - Every delivery is signed: x-zm-signature = 'v0=' + HMAC-SHA256 of
- *   'v0:{timestamp}:{rawBody}' under the app's Secret Token, and the
- *   timestamp must be fresh (replay window).
- * - Saving the endpoint URL in the Marketplace app fires an
- *   endpoint.url_validation event that must be answered with an HMAC
- *   challenge response — handled inline, never enqueued.
+ * vendor: every Zoom delivery is signed: x-zm-signature = 'v0=' + HMAC-SHA256
+ * of 'v0:{timestamp}:{rawBody}' under the app's Secret Token, and the timestamp
+ * must be fresh (replay window). Saving the endpoint URL in the Marketplace app
+ * fires an endpoint.url_validation event that must be answered with an HMAC
+ * challenge response; it is handled inline, never enqueued.
  *
- * The Secret Token is per-tenant connector configuration from the database
+ * invariant: the Secret Token is connector configuration from the database
  * (connector_configs), not an environment variable.
  */
 
@@ -43,8 +40,8 @@ import { isRecord } from '@renkei/guards';
 const eventsQueue = webhookEventsQueue();
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  // Throttle, then the credential's shape, then a bounded body — all before
-  // any config or database read (lib/webhook-intake.ts).
+  // invariant: throttle, then the credential's shape, then a bounded body, all
+  // before any config or database read (lib/webhook-intake.ts).
   const verdict = checkWebhookLimit('zoom', request);
   if (!verdict.allowed) return tooManyRequests(verdict);
   const signature = request.headers.get('x-zm-signature');
@@ -56,7 +53,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return malformedSignature();
   }
 
-  // The signature covers the raw bytes; parse only after it verifies.
+  // security: the signature covers the raw bytes; parse only after it verifies.
   const bodyResult = await readWebhookBody(request);
   if (!bodyResult.ok) return payloadTooLarge();
   const rawBody = bodyResult.val;
@@ -95,8 +92,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Zoom connector not configured' }, { status: 503 });
   }
 
-  // Signature + freshness on EVERY delivery, url_validation included — the
-  // challenge proves possession of the Secret Token in both directions.
+  // security: signature and freshness on every delivery, url_validation
+  // included. The challenge proves possession of the Secret Token in both
+  // directions.
   if (!verifyZoomSignature(rawBody, signature, timestamp, secretToken)) {
     logger.warn(
       'A Zoom webhook delivery was rejected (401) because its signature did not verify against the Secret Token or its timestamp was stale; dropped',
@@ -114,7 +112,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Malformed JSON body' }, { status: 400 });
   }
 
-  // Marketplace endpoint validation: answer the challenge, enqueue nothing.
   const plainToken = urlValidationTokenOf(body);
   if (plainToken !== null) {
     return NextResponse.json(buildUrlValidationResponse(plainToken, secretToken));
@@ -125,14 +122,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Malformed webhook payload' }, { status: 400 });
   }
 
-  // The full delivery body is the event payload: the worker re-parses it
-  // and re-fetches everything of substance from the API under the host's
-  // grant — webhook contents are routing hints, not trusted data.
+  // security: webhook contents are routing hints, not trusted data. The worker
+  // re-parses the body and re-fetches everything of substance from the API
+  // under the host's grant.
   const enqueued = await eventsQueue.producer.enqueue({
     source: ZOOM_CONNECTOR,
     type: payload.val.type,
     payload: isRecord(body) ? body : {},
-    // One meeting's transcript/summary events process in order.
+    // invariant: one meeting's transcript/summary events process in order.
     orderingKey: payload.val.meetingUuid ? `zoom/${payload.val.meetingUuid}` : null,
   });
   if (!enqueued.ok) {

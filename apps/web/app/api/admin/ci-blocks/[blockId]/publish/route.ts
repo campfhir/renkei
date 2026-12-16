@@ -1,8 +1,5 @@
 /**
- * Publish a CI building block's draft as its next version — operators
- * only. Refused, naming every problem, when the draft does not read whole.
- *
- *   POST → { version }; 400 { error, problems } for a draft that does not read;
+ * example: POST → { version }; 400 { error, problems } for a draft that does not read;
  *          409 when there is no draft to publish
  */
 

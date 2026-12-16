@@ -1,9 +1,3 @@
-/**
- * The wording a person reads about a batch — in a notification, an email,
- * a trigger variable. Kind-aware: an OCR batch talks about documents; an
- * unknown kind falls back to items without inventing a label.
- */
-
 import { batchKindLabel, describeBatchOutcome } from './describe';
 
 const ocr = (over: Partial<Parameters<typeof describeBatchOutcome>[0]> = {}) => ({

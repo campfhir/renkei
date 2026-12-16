@@ -1,15 +1,12 @@
 /**
- * The client's half of turning "permission granted" into an actual push
- * subscription — the step that was missing before: granting
- * `Notification.permission` says a browser WILL show one if asked, but
- * asking requires `PushManager.subscribe()` and telling the server the
- * result, which is what this does.
+ * why: granting `Notification.permission` says a browser will show a
+ * notification if asked, but asking needs `PushManager.subscribe()` and
+ * telling the server the result. That step was missing before.
  *
- * Deliberately separate from desktop-notifications-storage.ts: that file is
- * one flag this browser remembers about itself, synchronous and
- * dependency-free; this one talks to the network and the service worker,
- * and both the checkbox in Preferences and the corner nudge need the exact
- * same sequence, which is the point of pulling it out once.
+ * why: apart from desktop-notifications-storage.ts, which is one synchronous,
+ * dependency-free flag this browser remembers about itself. This file talks
+ * to the network and the service worker, and the checkbox in Preferences and
+ * the corner nudge both need the exact same sequence.
  */
 
 import { reportFetchFailure } from '@/lib/fetch-json';
@@ -26,14 +23,13 @@ function supportsPush(): boolean {
   );
 }
 
-/** VAPID keys travel base64url; `applicationServerKey` wants raw bytes. */
+/** vendor: VAPID keys travel base64url; `applicationServerKey` wants raw bytes. */
 function urlBase64ToUint8Array(base64url: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64url.length % 4)) % 4);
   const base64 = (base64url + padding).replace(/-/g, '+').replace(/_/g, '/');
   const raw = window.atob(base64);
-  // The explicit <ArrayBuffer> matters: applicationServerKey's
-  // ArrayBufferView<ArrayBuffer> refuses the wider
-  // Uint8Array<ArrayBufferLike> the plain constructor call would otherwise
+  // vendor: applicationServerKey's ArrayBufferView<ArrayBuffer> refuses the
+  // wider Uint8Array<ArrayBufferLike> the plain constructor call would
   // infer (it excludes SharedArrayBuffer, which ArrayBufferLike allows).
   const bytes = new Uint8Array<ArrayBuffer>(new ArrayBuffer(raw.length));
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
@@ -41,8 +37,7 @@ function urlBase64ToUint8Array(base64url: string): Uint8Array<ArrayBuffer> {
 }
 
 /**
- * Subscribes THIS browser and tells the server, assuming permission is
- * already granted. Safe to call opportunistically — `subscribe()` on an
+ * why: safe to call opportunistically. `subscribe()` on an
  * already-subscribed device returns the existing subscription rather than
  * minting a new one, and the server upserts by endpoint either way.
  */
@@ -106,10 +101,8 @@ export async function ensurePushSubscription(): Promise<boolean> {
 }
 
 /**
- * The full opt-in: request permission (a user gesture, per browser rules —
- * callers must only invoke this from a click), then subscribe. Mirrors
- * `ensurePushSubscription` for the "already granted" half rather than
- * duplicating it.
+ * vendor: browsers allow a permission request only from a user gesture, so
+ * callers must invoke this only from a click.
  */
 export async function enableDesktopNotifications(): Promise<EnableOutcome> {
   if (!supportsPush()) return 'unsupported';
@@ -129,8 +122,10 @@ export async function enableDesktopNotifications(): Promise<EnableOutcome> {
   return subscribed ? 'granted' : 'subscribe-failed';
 }
 
-/** Best-effort: unsubscribes this browser's device and tells the server,
- *  even if one half fails — a stale row just gets pruned on its next 404. */
+/**
+ * why: best-effort, each half tried even if the other fails. A stale row
+ * gets pruned on its next 404.
+ */
 export async function disableDesktopNotifications(): Promise<void> {
   if (!supportsPush()) return;
   try {
@@ -146,7 +141,7 @@ export async function disableDesktopNotifications(): Promise<void> {
       body: JSON.stringify({ endpoint }),
     }).catch(() => undefined);
   } catch {
-    // Nothing left to try — the localStorage flag going off is what
-    // actually stops this browser from acting on arrivals either way.
+    // why: nothing left to try. The localStorage flag going off is what
+    // stops this browser from acting on arrivals either way.
   }
 }

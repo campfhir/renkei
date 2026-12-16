@@ -1,15 +1,10 @@
 /**
- * Prompt libraries in the composer's picker, as a person sees them: a
- * library offered in "Code spaces only" shows in a code space's chat
- * and not in an ordinary one, a library with many prompts folds and opens,
- * and the keyboard takes a row into the box. The test's own person made
- * the libraries through the routes the library pages call; libraries are
- * per-person, so nothing needs cleaning up.
+ * why: only what needs a browser is here: the scope reaching the real
+ * picker route, and the keys. Grouping, folding, search ranking and which
+ * row Enter takes are prompt-picker.model.test.ts's; variables are
+ * lib/chat/prompt-variables.test.ts's.
  *
- * The rules — grouping, folding, search ranking, which row Enter takes —
- * are prompt-picker.model.test.ts's; variables are
- * lib/chat/prompt-variables.test.ts's. Here only what needs a browser:
- * the scope reaching the real picker route, and the keys.
+ * why: libraries are per-person, so nothing needs cleaning up.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -50,7 +45,7 @@ async function openPicker(page: Page): Promise<void> {
   if (await hide.isVisible()) await hide.click();
   await page.getByRole('button', { name: 'Insert a prompt' }).filter({ visible: true }).click();
   await expect(page.getByRole('listbox', { name: 'Prompts' })).toBeVisible();
-  // The first request to the picker's route can wait on a dev compile.
+  // why: the first request to the picker's route can wait on a dev compile.
   await expect(page.getByText('Loading prompts…')).toBeHidden({ timeout: 30_000 });
 }
 
@@ -102,7 +97,7 @@ test('a code library is offered in a code space’s chat and not in an ordinary 
   await openPicker(page);
   await expect(list.getByRole('option', { name: new RegExp(`Summarise ${tag}`) })).toBeVisible();
   await expect(list.getByRole('option', { name: new RegExp(`Review ${tag}`) })).toBeVisible();
-  // The code library is marked, under its own heading.
+
   await expect(list.getByRole('region', { name: `Development ${tag}` })).toContainText('code');
 });
 
@@ -112,7 +107,7 @@ test('the arrow keys and Enter put a prompt in the box', async ({ page }) => {
   await openPicker(page);
 
   await page.getByPlaceholder('Search prompts').fill(tag);
-  // Two libraries, one row each, Development first (libraries sort by name).
+
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(composer(page)).toHaveValue('Summarise this thread in three lines.');
@@ -173,7 +168,7 @@ test('a prompt with variables asks first, then puts the filled-in text in the bo
 
   const form = page.getByRole('dialog');
   await expect(form.getByLabel('File')).toBeVisible();
-  // Nothing is in the box yet, and a missing required answer is refused under its field.
+
   await expect(composer(page)).toHaveValue('');
   await form.getByRole('button', { name: 'Insert' }).click();
   await expect(form.getByText('Needs an answer.')).toBeVisible();
@@ -216,12 +211,10 @@ test('the assistant asks a form in the chat, and the answers go back as the next
   );
   await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
 
-  // The form is drawn in the thread, and the turn is over: nothing was guessed.
   const form = page.getByRole('region', { name: 'Questions for you' });
   await expect(form.getByText('Two things before I plan it.')).toBeVisible({ timeout: 60_000 });
   await expect(form.getByLabel('security')).toBeVisible();
 
-  // A required question left blank is refused under its field; nothing is sent.
   await form.getByRole('button', { name: 'Send answers' }).click();
   await expect(form.getByText('Needs an answer.')).toBeVisible();
 
@@ -231,8 +224,6 @@ test('the assistant asks a form in the chat, and the answers go back as the next
   await form.getByLabel('db').check();
   await form.getByRole('button', { name: 'Send answers' }).click();
 
-  // The answers go to the model as the next turn, but are not a bubble in the thread:
-  // the form collapses to one line, opened on a click to what was asked and said.
   await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText('My answers:')).toHaveCount(0);
   const answered = page.getByRole('region', { name: 'Questions for you' });
@@ -247,7 +238,6 @@ test('the assistant asks a form in the chat, and the answers go back as the next
   await expect(answered.getByText('performance')).toBeVisible();
   await expect(answered.getByText('api, db')).toBeVisible();
 
-  // After a reload it is the same collapsed record, read back from the stored message.
   await page.reload();
   const again = page.getByRole('region', { name: 'Questions for you' });
   await expect(again.getByRole('button', { name: /Answered 3 of 3 questions/ })).toHaveAttribute(
@@ -282,7 +272,6 @@ test('Refine rewrites a prompt so it asks, and Draft writes one from a descripti
     prompts: [],
   });
 
-  // What the model would say, answered where the request leaves the browser.
   const asked: { title: string; body: string; guidance?: string }[] = [];
   await page.route('**/prompts/refine', async (route) => {
     const sent = route.request().postDataJSON();
@@ -296,7 +285,6 @@ test('Refine rewrites a prompt so it asks, and Draft writes one from a descripti
   await page.getByRole('button', { name: 'New prompt' }).click();
   const editor = page.getByRole('dialog', { name: 'New prompt' });
 
-  // With no text it is Draft: nothing is asked until the editor says what the prompt is for.
   await expect(editor.getByRole('button', { name: 'Draft with AI' })).toBeVisible({
     timeout: 30_000,
   });
@@ -311,7 +299,7 @@ test('Refine rewrites a prompt so it asks, and Draft writes one from a descripti
   const recommended = drafting.getByLabel('Recommended prompt');
   await expect(recommended).toHaveText(REFINED, { timeout: 30_000 });
   expect(asked[0]).toMatchObject({ body: '', guidance: 'reviews a file and asks which one' });
-  // The questions it would ask, read by the same parser the form uses.
+
   const questions = drafting.getByRole('region', { name: 'Questions it asks' });
   await expect(questions.getByText('File', { exact: true })).toBeVisible();
   await expect(questions.getByText('Short text · required')).toBeVisible();
@@ -320,7 +308,6 @@ test('Refine rewrites a prompt so it asks, and Draft writes one from a descripti
   ).toBeVisible();
   await expect(questions.getByText('Review a file')).toBeVisible();
 
-  // Accept fills the empty title and the text, still unsaved; Save keeps them.
   await drafting.getByRole('button', { name: 'Accept' }).click();
   await expect(drafting).toBeHidden();
   await expect(editor.getByPlaceholder('Title')).toHaveValue('Review a file');
@@ -331,7 +318,6 @@ test('Refine rewrites a prompt so it asks, and Draft writes one from a descripti
   await expect(editor).toBeHidden();
   await expect(page.getByRole('main').getByText('Review a file').first()).toBeVisible();
 
-  // Editing it again: Refine asks as it opens, with the text as it stands, and Try again steers it.
   await page.getByRole('button', { name: 'Edit prompt' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit prompt' });
   await edit.getByPlaceholder(/The prompt text/).fill('review the file for bugs');
@@ -345,7 +331,6 @@ test('Refine rewrites a prompt so it asks, and Draft writes one from a descripti
   await expect.poll(() => asked.length).toBe(3);
   expect(asked[2]).toMatchObject({ guidance: 'ask which file' });
 
-  // Cancel leaves the editor's text as it was.
   await refining.getByRole('button', { name: 'Cancel' }).click();
   await expect(refining).toBeHidden();
   await expect(edit.getByPlaceholder(/The prompt text/)).toHaveValue('review the file for bugs');

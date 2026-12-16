@@ -1,17 +1,15 @@
 /**
- * Rendering Jira field values as text.
- *
- * Sits on top of ./adf.ts. Rich text is only one of the shapes a field arrives
- * in: select fields come as `{ value: "Approved" }`, users as
- * `{ displayName: ... }`, and each needs unwrapping to the label a reader
- * expects. Anything unrecognised falls back to its raw JSON, so an unfamiliar
- * shape stays legible instead of becoming `[object Object]`.
+ * why: rich text (./adf.ts) is only one of the shapes a field arrives in.
+ * Select fields come as `{ value: "Approved" }`, users as `{ displayName: ...
+ * }`, and each needs unwrapping to the label a reader expects. Anything
+ * unrecognised falls back to its raw JSON, so an unfamiliar shape stays
+ * legible instead of becoming `[object Object]`.
  */
 
 import { adfToMarkdown } from './adf';
 import { isRecord } from '@renkei/guards';
 
-/** Fields `jira_get_issue` always prints, and so always asks for. */
+/** why: `jira_get_issue` always prints these, and so always asks for them. */
 export const STANDARD_ISSUE_FIELDS = [
   'summary',
   'status',
@@ -23,16 +21,13 @@ export const STANDARD_ISSUE_FIELDS = [
   'description',
 ];
 
-/** Does this look like an ADF node — a typed container of child content? */
 function looksLikeAdf(value: Record<string, unknown>): boolean {
   return typeof value.type === 'string' && Array.isArray(value.content);
 }
 
 /**
- * Render any issue field value as text.
- *
- * Returns an empty string for a field that is absent or empty, so callers can
- * decide whether to print a placeholder or skip the line entirely.
+ * invariant: an empty string for a field that is absent or empty, so callers
+ * can decide whether to print a placeholder or skip the line entirely.
  */
 export function renderFieldValue(value: unknown): string {
   if (value === null || value === undefined) return '';
@@ -42,7 +37,7 @@ export function renderFieldValue(value: unknown): string {
   if (Array.isArray(value)) {
     const items = value.map(renderFieldValue).filter(Boolean);
     if (items.length === 0) return '';
-    // Multi-line members would run together on one comma-separated line.
+    // why: multi-line members would run together on one comma-separated line.
     return items.some((item) => item.includes('\n'))
       ? items.map((item) => `- ${item}`).join('\n')
       : items.join(', ');
@@ -50,11 +45,11 @@ export function renderFieldValue(value: unknown): string {
 
   if (!isRecord(value)) return '';
 
-  // Rich text first: an ADF node also has a `type`, which the label shapes
+  // why: rich text first: an ADF node also has a `type`, which the label shapes
   // below would otherwise match on.
   if (looksLikeAdf(value)) return adfToMarkdown(value);
 
-  // Select and radio fields. A cascading select nests the second level in
+  // vendor: select and radio fields. A cascading select nests the second level in
   // `child`, and losing it would report only half the answer.
   if ('value' in value) {
     const own = renderFieldValue(value.value);
@@ -64,23 +59,22 @@ export function renderFieldValue(value: unknown): string {
     return child ? `${own} → ${child}` : own;
   }
 
-  // Users, then the `{ name }` shape shared by status, priority, issue type,
+  // vendor: users, then the `{ name }` shape shared by status, priority, issue type,
   // components, versions and resolutions.
   if (typeof value.displayName === 'string') return value.displayName;
   if (typeof value.name === 'string') return value.name;
   if (typeof value.text === 'string') return value.text;
 
-  // Nothing recognisable — show what Jira actually sent. An unfamiliar shape is
+  // why: nothing recognisable — show what Jira actually sent. An unfamiliar shape is
   // a prompt to add a case here, which `[object Object]` never was.
   return JSON.stringify(value);
 }
 
 /**
- * Display rows for a `jira_create_issue`/`jira_update_issue` call, out of
- * its own arguments — no live Jira fetch, just what the call already
- * carries. Shared by the MCP preview card (write.ts's `*_preview` tools,
- * which add `oldValue` for an update) and the agent approval card
- * (cards.tsx), which show the very same call two different ways.
+ * why: built out of the call's own arguments, with no live Jira fetch. Shared
+ * by the MCP preview card (write.ts's `*_preview` tools, which add `oldValue`
+ * for an update) and the agent approval card (cards.tsx), which show the very
+ * same call two different ways.
  */
 export function jiraIssueFieldRows(
   args: Record<string, unknown>
@@ -110,9 +104,7 @@ export function jiraIssueFieldRows(
 }
 
 /**
- * Accept the several ways a custom field gets referred to.
- *
- * A bare `12013` and the JQL spelling `cf[12013]` both become
+ * example: a bare `12013` and the JQL spelling `cf[12013]` both become
  * `customfield_12013`; anything else (`labels`, `customfield_12013`, a field
  * name) is passed through untouched.
  */

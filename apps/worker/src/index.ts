@@ -1,17 +1,15 @@
 /**
- * The Renkei interactive worker — the long-running half of the Decision #17
- * topology, consuming the webhook `events` queue.
+ * why: everything that must keep running lives here, the long-running half of
+ * the Decision #17 topology, never in a web request handler: the events-queue
+ * consumer, schedulers-as-producers and provider subscription renewal. The web
+ * app's only queue role is producing events.
  *
- * Everything that must keep running lives here, never in a web request
- * handler: the events-queue consumer, schedulers-as-producers and provider
- * subscription renewal. The web app's only queue role is producing events.
- *
- * Embedding/ingestion work does NOT live here (Decision #20): handlers
- * enqueue `knowledge/*` jobs onto the embedding queue (`embedding_jobs`),
- * consumed by the separate embedding worker process
+ * invariant: embedding and ingestion work does not live here (Decision #20).
+ * Handlers enqueue `knowledge/*` jobs onto the embedding queue
+ * (`embedding_jobs`), consumed by the separate embedding worker process
  * (embeddings-worker.ts), so a slow org-configured embeddings endpoint can
- * never delay a reply. Both queues claim with row locks, so more instances
- * of either process can be added without coordination.
+ * never delay a reply. Both queues claim with row locks, so more instances of
+ * either process can be added without coordination.
  */
 
 import { checkDataStore, closeDataStore } from '@renkei/db';
@@ -55,8 +53,8 @@ const loop = createEventLoop({
 });
 
 async function main(): Promise<void> {
-  // The delegate key is this process's identity to the key service; the
-  // compose file's development default is refused in production
+  // security: the delegate key is this process's identity to the key service;
+  // the compose file's development default is refused in production
   // (docs/delegate-key-design.md, "Callers").
   const delegateKeyRefusal = developmentDelegateKeyRefusal();
   if (delegateKeyRefusal) {
@@ -64,28 +62,27 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   await attachPersistentLogging();
-  // Every adapter starts at info, which holds only for the few seconds
-  // before the database is reachable; once it is, the org `logLevel` dial
-  // (packages/settings) governs, polled and reapplied here so a saved
-  // change takes effect without restarting this process.
+  // why: every adapter starts at info, which holds only for the few seconds
+  // before the database is reachable. Once it is, the org `logLevel` dial
+  // (packages/settings) governs, polled and reapplied here so a saved change
+  // takes effect without restarting this process.
   watchLogLevel(logger);
   registerConnectorHandlers();
-  // application/version/commit ride on every line as global attrs (see
-  // logger.ts) — this boot line just makes the plain-English announcement.
+  // why: application, version and commit ride on every line as global attrs
+  // (logger.ts); this boot line only makes the plain-English announcement.
   logger.info(
     'started {application} {version}, consuming the events queue and running the health sweeps',
     {
       component: 'worker/loop',
     }
   );
-  // Independent of the poll loop below — see schedulePeriodicSweep's doc
-  // comment for why. Stopped only once event processing has wound down, so
-  // "stopped" in the log means everything actually stopped.
+  // why: stopped only once event processing has wound down, so "stopped" in
+  // the log means everything actually stopped.
   const stopSweeps = [
-    // The provider-facing sweeps are list-then-create against external
-    // systems, so with multiple worker replicas they run under an advisory
-    // lock — one runner per pass, or duplicate webhook registrations
-    // double-deliver every event (see sweep-lock.ts).
+    // why: the provider-facing sweeps are list-then-create against external
+    // systems, so with several worker replicas they run under an advisory lock:
+    // one runner per pass, or duplicate webhook registrations double-deliver
+    // every event (sweep-lock.ts).
     schedulePeriodicSweep(
       'webhook health',
       'webex/webhook-health',
@@ -104,15 +101,15 @@ async function main(): Promise<void> {
       CONTENT_WATCH_INTERVAL_MS,
       withSweepLock('content-watches', sweepContentWatches)
     ),
-    // One runner per pass: two replicas draining the same dirty windows
-    // would enqueue every rebuild twice.
+    // why: one runner per pass, because two replicas draining the same dirty
+    // windows would enqueue every rebuild twice.
     schedulePeriodicSweep(
       'webex windows',
       'webex/window-sweep',
       WEBEX_WINDOW_SWEEP_INTERVAL_MS,
       withSweepLock('webex-windows', sweepWebexWindows)
     ),
-    // Under the advisory lock like the provider sweeps: purge jobs are
+    // why: under the advisory lock like the provider sweeps. Purge jobs are
     // resumable, but two replicas planning the same purge is still waste.
     schedulePeriodicSweep(
       'log retention',
@@ -120,8 +117,7 @@ async function main(): Promise<void> {
       LOG_RETENTION_SWEEP_INTERVAL_MS,
       withSweepLock('log-retention', sweepLogRetention)
     ),
-    // Finished rows of the queues this process and its siblings consume,
-    // past their window (the agents worker prunes agent_jobs the same way).
+
     schedulePeriodicSweep(
       'queue retention',
       'queue/retention-sweep',
@@ -135,7 +131,7 @@ async function main(): Promise<void> {
         })
       )
     ),
-    // Deletes are idempotent, but one runner per pass keeps the log line
+    // why: deletes are idempotent, but one runner per pass keeps the log line
     // per deleted grant single, so the advisory lock rides along.
     schedulePeriodicSweep(
       'expired grants',
@@ -144,7 +140,6 @@ async function main(): Promise<void> {
       withSweepLock('expired-grants', sweepExpiredGrants)
     ),
     ...(() => {
-      // Row hygiene: fail stalled mail runs, expire/prune upload slots.
       return checkDataStore().ok
         ? [
             schedulePeriodicSweep(
@@ -171,7 +166,7 @@ async function main(): Promise<void> {
               WEBEX_SENT_SWEEP_INTERVAL_MS,
               createWebexSentSweep()
             ),
-            // Each row is leased before it is looked at (claimDue's SKIP
+            // why: each row is leased before it is looked at (claimDue's SKIP
             // LOCKED), so replicas share the work without an advisory lock.
             schedulePeriodicSweep(
               'Fabric operations',
@@ -179,8 +174,8 @@ async function main(): Promise<void> {
               FABRIC_OPERATIONS_SWEEP_INTERVAL_MS,
               createFabricOperationsSweep()
             ),
-            // Applications that stopped checking in. The announced state
-            // moves by compare-and-set, so replicas need no lock.
+            // why: the announced state moves by compare-and-set, so replicas
+            // need no lock.
             schedulePeriodicSweep(
               'deployment health',
               'deployments/health-sweep',
@@ -197,7 +192,7 @@ async function main(): Promise<void> {
   logger.info('stopped: the events queue is no longer consumed and the sweeps are off', {
     component: 'worker/loop',
   });
-  // Drain the adapters — the HttpAdapter's queue especially — while the
+  // why: the adapters drain, the HttpAdapter's queue especially, while the
   // database and event loop are still alive to receive them.
   await logger.flush();
   await closeDataStore();

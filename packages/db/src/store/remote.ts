@@ -1,34 +1,23 @@
 /**
- * A data store with no database behind it: every repository call is sent
- * to another process that has one, and its answer returned.
+ * security: a sandbox runs other people's code, so it holds no database URL
+ * and no route to Postgres (docs/sandbox-orchestrator-design.md). The store
+ * registered there is this one, and the orchestrator decides whether that
+ * sandbox may make each call (`dispatchStoreCall` and its policy).
  *
- * This is what a sandbox uses (docs/sandbox-orchestrator-design.md). A
- * sandbox runs other people's code, so it holds no database URL and no
- * route to Postgres: its worker still reads and writes through
- * `getDataStore()`, as every process does, but the store registered there
- * is this one, and each call goes to the orchestrator — which decides
- * whether that sandbox may make it (`dispatchStoreCall` and its policy:
- * the repositories the sandbox database role was granted, every call
- * held to the subjects that sandbox serves) and runs it on its own store.
- *
- * The wire is JSON with the few values JSON has no word for written as
- * tagged objects (`encodeWire` / `decodeWire`): a Date, bytes, a bigint,
- * a Map (the organization's settings, `settings.all`, are one).
- * `undefined` travels as absent, as it does into a SQL statement. A
- * refusal a caller acts on — a duplicate's SQLSTATE — comes back as the
- * thrown error's `code`, so the callers that check for 23505 still do.
+ * invariant: `undefined` travels as absent, as it does into a SQL
+ * statement. A duplicate's SQLSTATE comes back as the thrown error's
+ * `code`, so the callers that check for 23505 still do.
  */
 
 import type { DataStore } from './types';
 
-/** One repository call, as it is sent. */
 export interface StoreCall {
   domain: string;
   method: string;
   args: unknown[];
 }
 
-/** How a call reaches the process that has the database; resolves to the decoded answer. */
+/** invariant: resolves to the decoded answer (`decodeWire` already applied). */
 export type StoreTransport = (call: StoreCall) => Promise<unknown>;
 
 type Tagged =
@@ -38,8 +27,7 @@ type Tagged =
   | { $map: Array<[unknown, unknown]> };
 
 /**
- * A plain object — one JSON would write as `{…}` — wherever it was made:
- * parsed JSON can come from another realm, whose `Object.prototype` is
+ * why: parsed JSON can come from another realm, whose `Object.prototype` is
  * not this one's, so the prototype is known by what it is, not which.
  */
 function isJsonObject(value: unknown): value is Record<string, unknown> {
@@ -47,11 +35,10 @@ function isJsonObject(value: unknown): value is Record<string, unknown> {
   if (Object.prototype.toString.call(value) !== '[object Object]') return false;
   const proto: unknown = Object.getPrototypeOf(value);
   if (proto === null) return true;
-  // The root prototype: nothing above it. A class instance has one more.
+  // why: the root prototype has nothing above it; a class instance has one more.
   return Object.getPrototypeOf(proto) === null;
 }
 
-/** A value as JSON can carry it: Dates, bytes, bigints and Maps tagged, the rest as it is. */
 export function encodeWire(value: unknown): unknown {
   if (value === undefined || value === null) return null;
   if (value instanceof Date) {
@@ -89,7 +76,6 @@ export function encodeWire(value: unknown): unknown {
   return value;
 }
 
-/** The value `encodeWire` was given, back from its JSON. */
 export function decodeWire(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(decodeWire);
   if (!isJsonObject(value)) return value;
@@ -115,7 +101,6 @@ export function decodeWire(value: unknown): unknown {
   return out;
 }
 
-/** An error from the far side, with the `code` a caller may check. */
 export class RemoteStoreError extends Error {
   constructor(
     message: string,
@@ -128,9 +113,9 @@ export class RemoteStoreError extends Error {
 }
 
 /**
- * The store whose every call goes through `transport`. Any repository and
- * any method can be named here; whether the call is allowed is the far
- * side's to say, and a refused one rejects like a failed query.
+ * invariant: any repository and any method can be named here. Whether the
+ * call is allowed is the far side's to say, and a refused one rejects like
+ * a failed query.
  */
 export function createRemoteDataStore(transport: StoreTransport): DataStore {
   const domains = new Map<string, object>();
@@ -154,7 +139,7 @@ export function createRemoteDataStore(transport: StoreTransport): DataStore {
     {
       get(target, property) {
         if (property === 'kind') return target.kind;
-        // Not a thenable: only repositories live here.
+        // why: a `then` here would make the store a thenable to whoever awaits it.
         if (typeof property !== 'string' || property === 'then') return undefined;
         return domainOf(property);
       },
@@ -163,20 +148,19 @@ export function createRemoteDataStore(transport: StoreTransport): DataStore {
       },
     }
   );
-  // The proxy answers every repository the DataStore type names, by
+  // why: the proxy answers every repository the DataStore type names, by
   // forwarding it: that is the whole of this implementation, and no type
   // can say so of a Proxy.
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
   return store as unknown as DataStore;
 }
 
-/** The sandbox that is calling: what it is for, and whom it serves. */
 export interface StoreCaller {
-  /** `system` is the sandbox of calls made for no caller; it serves no subject. */
+  /** invariant: `system` is the sandbox of calls made for no caller; it serves no subject. */
   kind: 'user' | 'agent' | 'space' | 'system';
   /**
-   * The subjects whose rows it may touch: the people, and the code
-   * space, it has been asked to work for (`sandboxes.subjects`).
+   * invariant: the subjects whose rows it may touch: the people, and the
+   * code space, it has been asked to work for (`sandboxes.subjects`).
    */
   subjects: readonly string[];
 }
@@ -184,7 +168,8 @@ export interface StoreCaller {
 type Owners = (store: DataStore, ids: string[]) => Promise<string[]>;
 
 /**
- * How one repository method is held to the calling sandbox's own scope.
+ * invariant: how one repository method is held to the calling sandbox's
+ * own scope.
  *
  *  - `open`: nothing of any one subject's — the organization's settings,
  *    a count for a batch whose id the caller already holds.
@@ -233,12 +218,9 @@ const crawlOwners: Owners = async (store, ids) => {
 };
 
 /**
- * What a sandbox may ask of the store, and how each call is held to that
- * sandbox's own scope. The repositories are the ones the sandbox database
- * role was granted (roles.ts, SANDBOX_TABLE_GRANTS) — its files,
- * checkouts, services, secrets and crawls, the organization's settings
- * and a checkout's approved size to read — and every method is listed:
- * one that is not here is refused, so a new method is unreachable from a
+ * security: the repositories are the ones the sandbox database role was
+ * granted (roles.ts, SANDBOX_TABLE_GRANTS), and every method is listed. One
+ * that is not here is refused, so a new method is unreachable from a
  * sandbox until someone decides how it is scoped.
  *
  * Two calls reach across subjects by design, and only ever answer a
@@ -281,7 +263,7 @@ export const SANDBOX_STORE_POLICY: StorePolicy = {
     touch: owned(0, serviceOwners),
     deleteById: owned(0, serviceOwners),
     listExpired: ROWS,
-    // The containers the sandbox's own subjects claim: what its own engine may hold.
+    // security: only the containers the sandbox's own subjects claim, which is what its own engine may hold.
     listClaimedContainerIds: {
       kind: 'custom',
       run: async (store, caller) => {
@@ -304,7 +286,7 @@ export const SANDBOX_STORE_POLICY: StorePolicy = {
     getByName: subject(0),
     touchUsed: owned(0, secretOwners),
     delete: subject(0),
-    // Expired ids, of the subjects the sandbox serves only.
+    // security: expired ids of the subjects the sandbox serves only.
     listExpiredIds: {
       kind: 'custom',
       run: async (store, caller, args) => {
@@ -364,7 +346,6 @@ export const SANDBOX_STORE_POLICY: StorePolicy = {
   codeSpaces: { approvedSizes: subject(0) },
 };
 
-/** A call that is not allowed, is not this sandbox's, or names nothing the store has. */
 export class StoreCallRefused extends Error {
   constructor(message: string) {
     super(message);
@@ -372,7 +353,7 @@ export class StoreCallRefused extends Error {
   }
 }
 
-/** A repository's own method, by name: nothing inherited, nothing that is not a function. */
+/** security: a repository's own method only: nothing inherited, nothing that is not a function. */
 function methodOf(
   store: DataStore,
   call: StoreCall
@@ -399,12 +380,6 @@ function subjectOfRow(row: unknown): string | null {
   return isJsonObject(row) && typeof row.subject === 'string' ? row.subject : null;
 }
 
-/**
- * Run one call from a sandbox on `store`, if `policy` admits it and it is
- * within what `caller` serves. Refused otherwise — the same refusal
- * whether the method is unknown, not allowed, or another scope's, so a
- * refusal says nothing about what exists.
- */
 export async function dispatchStoreCall(
   store: DataStore,
   policy: StorePolicy,
@@ -445,9 +420,9 @@ export async function dispatchStoreCall(
 }
 
 /**
- * `value` without its trailing slashes. A loop, not `/\/+$/`: on a long
- * run of slashes that does not end the string, that expression backtracks
- * over it again and again, and these values come from outside.
+ * security: a loop, not `/\/+$/`. On a long run of slashes that does not
+ * end the string, that expression backtracks over it again and again, and
+ * these values come from outside.
  */
 function withoutTrailingSlashes(value: string): string {
   let end = value.length;
@@ -455,14 +430,7 @@ function withoutTrailingSlashes(value: string): string {
   return value.slice(0, end);
 }
 
-/**
- * The transport a sandbox's worker uses: each call POSTed to the
- * orchestrator's `/sandbox/v1/store`, as that sandbox (its id, and its
- * own key as the bearer). A refusal or a failed call rejects with the far
- * side's words, and with the `code` it named.
- */
 export function createHttpStoreTransport(options: {
-  /** The orchestrator's address as the sandbox reaches it. */
   url: string;
   sandboxId: string;
   sandboxKey: string;

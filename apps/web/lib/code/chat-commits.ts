@@ -1,45 +1,43 @@
 /**
- * What a chat did to the repository, read off its own transcript: every
- * commit its code_git_commit calls made, in order, and whether a later
- * push in the same chat carried each one. No table records this — the
- * tool results already say "Committed on <branch>: <sha> <subject>" and
- * "Pushed <branch> to origin/<branch>", and the transcript is the one
- * record that survives everything but the chat's own deletion — so the
- * Changes panel and the milestone cards derive it here. Pure; the
- * browser runs it over the thread's messages as they stream.
+ * why: no table records what a chat did to the repository. The tool results
+ * already say "Committed on <branch>: <sha> <subject>" and "Pushed <branch>
+ * to origin/<branch>", and the transcript is the one record that survives
+ * everything but the chat's own deletion, so the Changes panel and the
+ * milestone cards derive it here.
  *
- * A commit or push the person made from the code pane counts too: the
- * pane writes a note row (lib/code/notes.ts) whose first line is the
+ * invariant: pure; the browser runs it over the thread's messages as they
+ * stream.
+ *
+ * invariant: a commit or push the person made from the code pane counts too:
+ * the pane writes a note row (lib/code/notes.ts) whose first line is the
  * tool's own sentence, so the same parsers read it.
  *
- * The transcript's word is this chat's own, not git's: a push from
- * another chat, or a commit made outside the app, is not here. The
- * worker's `git-show` verb (`…/diff?commit=`) is what says where a commit
- * stands now — pushed by anyone, on the current branch or not — and the
- * panel asks it per commit.
+ * invariant: the transcript's word is this chat's own, not git's: a push from
+ * another chat, or a commit made outside the app, is not here. The worker's
+ * `git-show` verb (`…/diff?commit=`) is what says where a commit stands now
+ * (pushed by anyone, on the current branch or not), and the panel asks it per
+ * commit.
  */
 
 import type { ChatBlock, ChatMessageView } from '@/lib/chat/views';
 import { milestoneSummary } from './milestones';
 
 export interface ChatCommit {
-  /** The hash as the commit tool answered it — usually the short form. */
+  /** invariant: the hash as the commit tool answered it, usually the short form. */
   sha: string;
   branch: string;
   subject: string;
-  /** The tool_use id of the commit call, for finding it in the thread. */
   toolUseId: string;
   turnId: string | null;
-  /** When the commit's row was written — close enough to the commit itself. */
+  /** invariant: when the commit's row was written, close enough to the commit itself. */
   at: string;
-  /** A push of this branch later in the chat carried the commit. */
   pushedInChat: boolean;
 }
 
 const COMMITTED = /^Committed on (\S+): ([0-9a-f]{4,40}) ?(.*)$/i;
 const PUSHED = /^Pushed (\S+) to origin\/([^\s.]+(?:\.[^\s.]+)*)\.?$/i;
 
-/** The `Committed on …` line of a commit tool's result, parsed; null for anything else. */
+/** invariant: null for anything but a commit tool's `Committed on …` line. */
 export function parseCommitResult(
   content: string
 ): { branch: string; sha: string; subject: string } | null {
@@ -49,7 +47,6 @@ export function parseCommitResult(
   return { branch: match[1] ?? '', sha: match[2] ?? '', subject: (match[3] ?? '').trim() };
 }
 
-/** The `Pushed … to origin/…` line of a push tool's result, parsed. */
 export function parsePushResult(content: string): { branch: string; remoteBranch: string } | null {
   const first = content.split('\n').find((line) => line.trim() !== '') ?? '';
   const match = PUSHED.exec(first.trim());
@@ -64,11 +61,10 @@ export type ChatPullRequestState = 'open' | 'merged';
 
 export interface ChatPullRequest {
   number: number;
-  /** Known from the create call's own result; null on a merge-only match. */
+  /** invariant: known from the create call's own result; null on a merge-only match. */
   title: string | null;
   state: ChatPullRequestState;
   host: 'github' | 'bitbucket';
-  /** The tool's own "[Open on GitHub/Bitbucket]" link, when it gave one. */
   url: string | null;
   toolUseId: string;
   turnId: string | null;
@@ -84,12 +80,6 @@ const PR_TOOL_NAMES = new Set([
   'bitbucket_merge_pull_request',
 ]);
 
-/**
- * A pull-request create/merge tool's result, parsed the same way
- * parseCommitResult/parsePushResult read their own tools' first line —
- * plus the tool's own "[Open on GitHub/Bitbucket]" link
- * (milestones.ts's milestoneSummary already extracts it generically).
- */
 function parsePrResult(
   toolName: string,
   content: string
@@ -119,10 +109,9 @@ function parsePrResult(
 }
 
 /**
- * This chat's most recent pull request — the last create or merge call
- * to succeed, newest first, whichever PR it names. Chats can touch
- * several PRs over time; this is deliberately just the one to show
- * inline, not a full history (the space screen's Pulls page is that).
+ * why: chats can touch several PRs over time; this is deliberately just the
+ * one to show inline (the last create or merge call to succeed, whichever PR
+ * it names), not a full history. The space screen's Pulls page is that.
  */
 export function latestPrInTranscript(messages: ChatMessageView[]): ChatPullRequest | null {
   const ordered = [...messages].sort((a, b) => b.seq - a.seq);
@@ -154,9 +143,9 @@ export function latestPrInTranscript(messages: ChatMessageView[]): ChatPullReque
 }
 
 /**
- * The commits this chat made, oldest first. A commit counts once its
- * result arrived without error; a push of the same branch later in the
- * transcript marks every earlier commit on that branch as pushed here.
+ * invariant: oldest first. A commit counts once its result arrived without
+ * error; a push of the same branch later in the transcript marks every
+ * earlier commit on that branch as pushed here.
  */
 export function commitsInTranscript(messages: ChatMessageView[]): ChatCommit[] {
   const ordered = [...messages].sort((a, b) => a.seq - b.seq);

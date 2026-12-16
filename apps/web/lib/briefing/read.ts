@@ -1,10 +1,10 @@
 /**
- * A person's Home briefing as Home reads it: the latest one, opened, and
- * what state it is in. Strictly their own: a briefing is sealed under the
+ * security: strictly the person's own. A briefing is sealed under the
  * person's key and read by subject.
  *
- * Writing one is the agents worker's (apps/worker-agents/src/briefing.ts);
- * this side reads the row and asks for a fresh one.
+ * invariant: writing one is the agents worker's
+ * (apps/worker-agents/src/briefing.ts); this side reads the row and asks
+ * for a fresh one.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -21,22 +21,24 @@ import { agentJobsQueue } from '@renkei/queue';
 import { getOrgSettings } from '@renkei/settings';
 import { getBriefingPrefs } from '@renkei/user-prefs';
 
-/** How long a briefing "being written" is believed: past it the writer is taken for dead. */
+/**
+ * invariant: how long a briefing "being written" is believed; past it the
+ * writer is taken for dead.
+ */
 const WRITING_MINUTES = 20;
 
 /**
- * How long after a briefing is written before the person may ask for
- * another by hand. A briefing is many model calls, paid for by the
- * organization and outside the person's own limits, so the button is not
- * one to lean on. The briefings due by the clock are not held to this:
- * they are the sweep's, not a press.
+ * why: a briefing is many model calls, paid for by the organization and
+ * outside the person's own limits, so the button to ask for another by
+ * hand is not one to lean on. The briefings due by the clock are not held
+ * to this: they are the sweep's, not a press.
  */
 export const REFRESH_COOLDOWN_MINUTES = 60;
 
 /**
- * When a fresh briefing may next be asked for by hand: an hour after the
- * last one was written, whoever asked for that one. Null when it may be
- * asked for now: none written yet, or the hour is up.
+ * invariant: the wait runs from when the last one was written, whoever
+ * asked for that one. Null when a fresh one may be asked for now: none
+ * written yet, or the wait is over.
  */
 export function refreshAllowedAt(lastWritten: Date | null, now: Date): Date | null {
   if (!lastWritten) return null;
@@ -45,28 +47,24 @@ export function refreshAllowedAt(lastWritten: Date | null, now: Date): Date | nu
 }
 
 export interface BriefingView {
-  /** False when the person turned their briefing off: Home shows the chat box alone. */
   enabled: boolean;
-  /** The latest briefing; null before their first, or when it would not open. */
+  /** invariant: null before their first, or when it would not open. */
   document: BriefingDocument | null;
   generatedAt: string | null;
-  /** When the next one is due; null when none is scheduled yet. */
+  /** invariant: null when none is scheduled yet. */
   nextAt: string | null;
   /**
-   * The zone their times are read in; null until a browser of theirs has
-   * said where they are (Home saves it on a first visit).
+   * invariant: null until a browser of theirs has said where they are (Home
+   * saves it on a first visit).
    */
   timeZone: string | null;
-  /** The hours they are at work, as minutes after midnight: the stretch Home draws their day in. */
+  /** invariant: minutes after midnight. */
   activeHours: { from: number; to: number };
-  /** When a fresh one may next be asked for by hand; null when it may be asked for now. */
+  /** invariant: null when a fresh one may be asked for now. */
   refreshAt: string | null;
-  /** One is being written now. */
+
   updating: boolean;
-  /**
-   * Why the last attempt wrote nothing, when it did not: 'needs-sign-in'
-   * (their key is not delegated; signing in again renews it) or 'failed'.
-   */
+  /** invariant: 'needs-sign-in' when their key is not delegated; signing in again renews it. */
   problem: 'needs-sign-in' | 'failed' | null;
 }
 
@@ -79,9 +77,8 @@ function parsed(text: string): unknown {
 }
 
 /**
- * Whether the organization lets anyone have a briefing. Settings that
- * cannot be read say yes: the person's own preference then decides, and
- * the worker asks again before it reads anything.
+ * why: settings that cannot be read say yes. The person's own preference
+ * then decides, and the worker asks again before it reads anything.
  */
 export async function briefingsAllowed(): Promise<boolean> {
   const settings = await getOrgSettings();
@@ -90,7 +87,6 @@ export async function briefingsAllowed(): Promise<boolean> {
 
 export async function readBriefing(subject: string, now: Date = new Date()): Promise<BriefingView> {
   const prefs = await getBriefingPrefs(subject, { fresh: true });
-  // Off for them, or for everyone: Home is the chat box either way.
   if (!prefs.enabled || !(await briefingsAllowed())) {
     return {
       enabled: false,
@@ -132,10 +128,10 @@ export async function readBriefing(subject: string, now: Date = new Date()): Pro
 export type RefreshOutcome = 'queued' | 'off' | 'too-soon' | 'unavailable';
 
 /**
- * Ask for a fresh briefing now. Pressed twice, or while one is being
- * written, it queues one briefing behind the one in hand (the job
- * coalesces), never a pile. Within the hour of the last one written it
- * queues nothing: 'too-soon'.
+ * invariant: pressed twice, or while one is being written, it queues one
+ * briefing behind the one in hand (the job coalesces), never a pile.
+ * Within the cooldown of the last one written it queues nothing:
+ * 'too-soon'.
  */
 export async function refreshBriefing(
   subject: string,
@@ -150,25 +146,26 @@ export async function refreshBriefing(
 }
 
 /**
- * What a message sent from Home carries for the model beside the person's
- * words: the briefing they were looking at, so "draft my reply to her" has
- * something to stand on. It rides as an `<attachment>` block, as a file's
- * excerpt does, so the thread, a copy and a resend all show what the
- * person typed and nothing else. Nothing when there is no briefing, or
- * nothing in it.
+ * why: a message sent from Home carries the briefing the person was
+ * looking at, so "draft my reply to her" has something to stand on. It
+ * rides as an `<attachment>` block, as a file's excerpt does, so the
+ * thread, a copy and a resend all show what the person typed and nothing
+ * else.
+ *
+ * invariant: nothing when there is no briefing, or nothing in it.
  */
 export async function briefingPromptBlocks(subject: string): Promise<LlmContentBlock[]> {
   const view = await readBriefing(subject);
   if (!view.document || isQuietBriefing(view.document)) return [];
-  // The text is a model's, written from what tools returned: it cannot be
-  // trusted to hold no closing tag of its own.
+  // security: the text is a model's, written from what tools returned. It
+  // cannot be trusted to hold no closing tag of its own.
   const text = briefingAsText(view.document).replace(/<\/(\s*attachment)/gi, '<\\/$1');
   return [
     {
       type: 'text',
-      // The opening tag is what the thread knows a briefing by
-      // (lib/chat/copy-text.ts's `carriesBriefing`): it shows the person
-      // a mark that their message took this with it.
+      // invariant: the opening tag is what the thread knows a briefing by
+      // (lib/chat/copy-text.ts's `carriesBriefing`): it shows the person a
+      // mark that their message took this with it.
       text:
         `<attachment name="Home briefing" kind="briefing" written="${view.generatedAt ?? ''}">\n` +
         'The briefing on the person\u2019s home page when they wrote this message, put together ' +
@@ -179,7 +176,6 @@ export async function briefingPromptBlocks(subject: string): Promise<LlmContentB
   ];
 }
 
-/** What a chat's model is told when it asks for the person's briefing (renkei_my_briefing). */
 export type BriefingForChat =
   | { state: 'off' }
   | { state: 'none-yet' }
@@ -187,9 +183,8 @@ export type BriefingForChat =
   | { state: 'written'; generatedAt: string | null; text: string };
 
 /**
- * The person's latest briefing for a chat that asks for it: the same words
- * a message sent from Home carries. It reads what is there and never asks
- * for a new one to be written.
+ * invariant: the same words a message sent from Home carries. It reads
+ * what is there and never asks for a new one to be written.
  */
 export async function briefingForChat(subject: string): Promise<BriefingForChat> {
   const view = await readBriefing(subject);
@@ -203,7 +198,6 @@ export async function briefingForChat(subject: string): Promise<BriefingForChat>
   };
 }
 
-/** Whether this person has a briefing at all: on for them, and for the organization. */
 export async function briefingOn(subject: string): Promise<boolean> {
   const prefs = await getBriefingPrefs(subject);
   return prefs.enabled && (await briefingsAllowed());

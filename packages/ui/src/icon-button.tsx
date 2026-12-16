@@ -1,10 +1,9 @@
 /**
- * An icon button: a press with no words on it — close, copy, delete a
- * row, open a menu. Grey until the pointer is on it. `sm` sits in a dense
- * row or beside small text; `md` is the usual one.
- *
- * It has no words, so it must be named for a screen reader: `label` is
+ * why: it has no words, so it must be named for a screen reader: `label` is
  * required, and is the tooltip too.
+ *
+ * invariant: `sm` sits in a dense row or beside small text; `md` is the usual
+ * one.
  */
 
 import type { ButtonHTMLAttributes } from 'react';
@@ -19,7 +18,6 @@ export function iconButtonClass(size: IconButtonSize = 'md'): string {
 }
 
 export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** What it does, for a screen reader and the tooltip. */
   label: string;
   size?: IconButtonSize;
 }

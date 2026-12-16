@@ -1,25 +1,22 @@
 /**
- * sandbox_run_python — a Python script the model wrote, run by the sandbox
- * worker over copies of the caller's own staged files, as the caller's
- * own unprivileged uid, with no network, a memory and time ceiling, in a
- * directory that exists for the run and no longer (apps/worker-sandbox/
- * src/scripts.ts). Whatever it writes under `out/` is staged back under
- * the same quota as any other file and answered by id, so the model
- * can send it on with sandbox_send_to_upload exactly as it would a
- * rendered document.
+ * why: this is the data-level step the text tools cannot be: matching two
+ * spreadsheets by a key column, filtering thousands of rows, totalling a
+ * column. Retyping values from a text dump silently puts the wrong value on the
+ * wrong row. The script does the matching; the model only ever sees what it
+ * prints and what it names.
  *
- * This is the data-level step the text tools cannot be: matching two
- * spreadsheets by a key column, filtering thousands of rows, totalling
- * a column — work where retyping values from a text dump silently puts
- * the wrong value on the wrong row. The script does the matching; the
- * model only ever sees what it prints and what it names.
+ * security: the worker runs the script over copies of the caller's own staged
+ * files, as the caller's own unprivileged uid, with a memory and time ceiling,
+ * in a directory that exists for the run and no longer
+ * (apps/worker-sandbox/src/scripts.ts). Whatever it writes under `out/` is
+ * staged back under the same quota as any other file.
  *
- * Registered only where the organization has scripts on and the worker
- * can serve them (@renkei/sandbox-client sandboxFeatures) — closed, never
- * open. The description promises the model no network only where that is
- * so: where the organization accepted runs on the worker's network (the
- * worker could not isolate a run), the description says the script has
- * the worker's network, and every such result says it too.
+ * invariant: registered only where the organization has scripts on and the
+ * worker can serve them (@renkei/sandbox-client sandboxFeatures): closed, never
+ * open. The description promises the model no network only where that is so:
+ * where the organization accepted runs on the worker's network (the worker
+ * could not isolate a run), the description says the script has the worker's
+ * network, and every such result says it too.
  */
 
 import { z } from 'zod';
@@ -42,11 +39,9 @@ import { errText, fileLine, str, targetOf, textResult } from './shared';
 import { sbRunScript, clientFailure, type WireScriptResult } from '@/lib/sandbox/service-client';
 
 /**
- * The one paragraph both document tools point at: what a script can make
- * of a document that the Markdown renderers cannot. Said in
- * sandbox_run_python's own description, and — shorter — in
- * sandbox_render_document's and chat_write_file's, so the model that
- * reaches for the text renderer first learns there is a richer road.
+ * why: said in sandbox_run_python's own description and, shorter, in
+ * sandbox_render_document's and chat_write_file's, so the model that reaches
+ * for the text renderer first learns there is a richer road.
  */
 export const DOCUMENT_SCRIPT_LINE =
   'This is also how to AUTHOR a document richer than Markdown can express, or UPDATE an ' +
@@ -62,11 +57,9 @@ export const DOCUMENT_SCRIPT_LINE =
   `network share or handed to you — opened, changed and saved under ${SCRIPT_OUTPUT_DIR}/ ` +
   'as the new version with its formatting kept, then sent back where it came from. ';
 
-/** What a result says when the run was not cut off from the network. */
 export const NETWORK_SHARED_NOTE =
   'NETWORK: this script ran WITH the sandbox worker’s network access, not offline — it could reach any host the worker can';
 
-/** What the model reads back: the exit, the streams clipped to budget, and what came out. */
 export function renderScriptRun(
   result: WireScriptResult,
   maxChars: number
@@ -112,7 +105,10 @@ export function renderScriptRun(
 export function registerSandboxScriptTools(
   server: McpServer,
   context: MCPToolContext,
-  /** Whether a run here has the worker's network (the org accepted that where no isolation works). */
+  /**
+   * invariant: networkShared means a run here has the worker's network (the org
+   * accepted that where no isolation works).
+   */
   options: { networkShared: boolean }
 ): void {
   server.registerTool(
@@ -195,8 +191,8 @@ export function registerSandboxScriptTools(
         typeof args.maxChars === 'number'
           ? Math.min(SCRIPT_OUTPUT_MAX_CHARS, Math.max(200, Math.floor(args.maxChars)))
           : SCRIPT_OUTPUT_DEFAULT_CHARS;
-      // The worker kills the script when this call goes away, so a client
-      // that gives up on the request takes the run with it rather than
+      // invariant: the worker kills the script when this call goes away, so a
+      // client that gives up on the request takes the run with it rather than
       // leaving it to its timeout.
       const ran = await sbRunScript(target, {
         code,

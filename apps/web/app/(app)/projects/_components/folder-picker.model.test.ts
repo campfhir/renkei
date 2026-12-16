@@ -75,7 +75,7 @@ describe('choosing a project’s SharePoint folder', () => {
     expect(crumbs(pickerReducer(deep, { type: 'backTo', depth: 2 }))).toEqual([SITE, LIBRARY]);
     expect(crumbs(pickerReducer(deep, { type: 'backTo', depth: 1 }))).toEqual([SITE]);
     expect(pickerReducer(deep, { type: 'backTo', depth: 0 })).toEqual(initPicker());
-    // The crumb the person is on goes nowhere.
+    // invariant: the crumb the person is on goes nowhere.
     expect(pickerReducer(deep, { type: 'backTo', depth: 4 })).toBe(deep);
   });
 

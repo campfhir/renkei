@@ -27,7 +27,7 @@ export function postgresActivityLogs(db: () => Kysely<DB>): ActivityLogStore {
       });
     },
     shippingRegistrations() {
-      // The registration table is bored-logs' own (migration 004_e2e_clients)
+      // why: the registration table is bored-logs' own (migration 004_e2e_clients)
       // and lives in this same database, outside the generated DB types.
       // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
       return new PsqlE2ERegistrationStore(db() as unknown as Kysely<LoggerTables>);
@@ -47,9 +47,9 @@ export function postgresActivityLogs(db: () => Kysely<DB>): ActivityLogStore {
       }));
     },
     async purgeBefore(until, limit) {
-      // The `batch` CTE captures the ids once; the three DELETEs share its
-      // snapshot (a WITH clause's siblings do), so every delete targets
-      // exactly those rows and nothing is half-deleted across the tables.
+      // why: the `batch` CTE captures the ids once; the three DELETEs share its
+      // snapshot (a WITH clause's siblings do), so every delete targets exactly
+      // those rows and nothing is half-deleted across the tables.
       const result = await sql<{ deleted: string }>`
         WITH batch AS (
           SELECT log_id FROM logs

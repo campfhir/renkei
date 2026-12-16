@@ -1,26 +1,15 @@
 /**
- * A Bitbucket code space's runs and variables, by branch, in a browser:
- * the space page links to its Environments page (and carries no
- * pipeline card); production's branch's Runs tab draws that branch's
- * runs and the setup on the real server; its Variables tab takes one
- * press through — several lines typed into the bulk edit box, one row
- * locked, saved: the request
- * reaching the route and the stand-in, the names drawn and the secured
- * value never on the page; the rest of a set-up repository (the switch
- * on, the file committed to the branch, a run started on it) is staged
- * through the routes the page calls and drawn after a reload; then the
- * Runs tab at phone width, the runs as cards; and a code chat's More menu
- * opening the page in a new tab. Bitbucket is the stub in
- * sandbox-stub.mjs (the app is pointed at it with
- * BITBUCKET_API_BASE_URL), which keeps one pipelines row per repository;
- * each test's person makes a space on a repository of its own, so no
- * two tests share state.
+ * why: the rules are tested elsewhere. The file box, the commit and run
+ * requests and when they can be sent, how a run's state and duration read
+ * are app/(app)/code/_components/pipelines-page.model.test.ts; the
+ * variable rows, the lock and what Save sends are
+ * variables-editor.model.test.ts; what the host is asked is
+ * lib/code/host-variables.test.ts.
  *
- * Where its rules went: the file box, the commit and run requests and
- * when they can be sent, how a run's state and duration read —
- * app/(app)/code/_components/pipelines-page.model.test.ts; the variable
- * rows, the lock and what Save sends — variables-editor.model.test.ts;
- * what the host is asked — lib/code/host-variables.test.ts.
+ * invariant: Bitbucket is the stub in sandbox-stub.mjs (the app is pointed
+ * at it with BITBUCKET_API_BASE_URL), which keeps one pipelines row per
+ * repository. Each test's person makes a space on a repository of its own,
+ * so no two tests share state.
  */
 
 import path from 'node:path';
@@ -36,7 +25,7 @@ import {
 } from './support/code-host';
 import { reviewShot } from './support/screens';
 
-// The catalog's admin page is an operator's.
+// why: the catalog's admin page is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -49,8 +38,7 @@ interface Ids {
 }
 
 /**
- * A space on a repository of its own, production deploying from main.
- * The repository must be one the stub's pipelines answer for
+ * invariant: the repository must be one the stub's pipelines answer for
  * (`acme/pipelines-demo-*`).
  */
 async function stage(page: Page, testInfo: TestInfo): Promise<Ids> {
@@ -68,10 +56,10 @@ async function stage(page: Page, testInfo: TestInfo): Promise<Ids> {
 }
 
 /**
- * Nothing scrolls sideways — the document, and the frame's own scroll
- * container inside it (a wide table there would not show on the document,
- * but focusing a field beside it would drag the whole page's content off
- * the left edge).
+ * why: the frame's own scroll container is checked as well as the
+ * document. A wide table there would not show on the document, but
+ * focusing a field beside it would drag the whole page's content off the
+ * left edge.
  */
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   const overflow = await page.evaluate(() => {
@@ -95,7 +83,7 @@ test.describe('Code space pipelines', () => {
   test('the space page link, a branch’s Runs tab, variables saved from the bulk edit box, a set-up repository drawn, phone width', async ({
     page,
   }, testInfo) => {
-    // A dev server compiles each route the first time it is asked for one.
+    // why: a dev server compiles each route the first time it is asked for one.
     test.setTimeout(180_000);
     const shot = (name: string) =>
       reviewShot(page, {
@@ -112,8 +100,6 @@ test.describe('Code space pipelines', () => {
     const main = page.getByRole('main');
     const runsPath = `/code/${ids.spaceId}/environments?env=production&branch=main&tab=runs`;
 
-    // ── The space page: no pipeline card on its Repository tab, only a
-    //    link to the space's Environments page in the repository strip ──
     await page.goto(`/code/${ids.spaceId}`);
     await expect(page.getByRole('heading', { level: 1, name: ids.name })).toBeVisible({
       timeout: 30_000,
@@ -121,8 +107,7 @@ test.describe('Code space pipelines', () => {
     const strip = main.getByTestId('code-repo-strip');
     const link = strip.getByRole('link', { name: 'Pipelines', exact: true });
     await expect(link).toHaveAttribute('href', `/code/${ids.spaceId}/environments`);
-    // The Repository tab is drawn once its Environment card is: no runs,
-    // setup or variables beside it.
+    // why: the Repository tab is drawn once its Environment card is.
     await main.getByRole('tab', { name: 'Repository' }).click();
     await expect(main.getByRole('heading', { level: 2, name: 'Environment' }).first()).toBeVisible({
       timeout: 30_000,
@@ -134,8 +119,6 @@ test.describe('Code space pipelines', () => {
     await shot('code-pipelines-card.png');
     await main.getByRole('tab', { name: /^Chats/ }).click();
 
-    // ── Its Environments page, production's branch, the Runs tab: that
-    //    branch's runs and the setup ──
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/code/${ids.spaceId}/environments`), {
       timeout: 30_000,
@@ -149,7 +132,7 @@ test.describe('Code space pipelines', () => {
     );
     const runs = main.getByRole('region', { name: 'Recent runs' });
     const rows = runs.getByRole('row');
-    // The branch's own runs: the one on main, not the feature branch's.
+    // why: two is the branch's own runs, the ones on main and not the feature branch's.
     await expect(rows).toHaveCount(2, { timeout: 30_000 });
     await expect(runs.getByRole('list')).toBeHidden();
     await expect(rows.nth(1)).toContainText('#1');
@@ -163,10 +146,6 @@ test.describe('Code space pipelines', () => {
     await expectNoHorizontalOverflow(page);
     await shot('code-pipelines-page.png');
 
-    // ── The one press through, on the Variables tab: several lines typed into the bulk edit box of
-    //    the repository's set, a row locked by hand, saved. The names
-    //    appear, the bad line is reported, the secured value is never on
-    //    the page again ──
     await main.getByRole('tab', { name: 'Variables' }).click();
     const repository = main.getByTestId('variables-repository');
     const production = main.getByTestId('variables-environment-production');
@@ -194,8 +173,6 @@ test.describe('Code space pipelines', () => {
     );
     expect(await page.content()).not.toContain('npm_secret_value_123');
 
-    // The box again: it opens on the plain variables (the secret is not
-    // listed); a line adds, and a commented line removes the variable it names.
     await repository.getByRole('button', { name: 'Bulk edit' }).click();
     const box = repository.getByLabel('Repository variables as text');
     await expect(box).toHaveValue('API_BASE_URL=https://api.example.test');
@@ -213,9 +190,6 @@ test.describe('Code space pipelines', () => {
     await expectNoHorizontalOverflow(page);
     await shot('code-pipelines-variables.png');
 
-    // ── The rest, staged through the routes the page calls: the switch on,
-    //    the file committed to the branch, a run started on it, production's
-    //    secured variable ──
     const api = `/api/code/spaces/${ids.spaceId}/pipelines`;
     const ok = async (response: Promise<APIResponse>) => {
       const answered = await response;
@@ -247,7 +221,7 @@ test.describe('Code space pipelines', () => {
       })
     );
 
-    // ── Drawn after a reload: the stub is the truth, not the page ──
+    // why: read after a reload, because the stub is the truth, not the page.
     await page.reload();
     await expect(production.getByLabel('Value of DEPLOY_KEY')).toHaveValue('', {
       timeout: 30_000,
@@ -265,8 +239,6 @@ test.describe('Code space pipelines', () => {
     await expect(rows.nth(1)).toContainText('E2E Dev');
     await shot('code-pipelines-set.png');
 
-    // ── Phone width: the tab again, one column, the runs as cards
-    //    rather than a table, nothing sideways ──
     await page.setViewportSize(MOBILE_VIEWPORT);
     await page.goto(runsPath);
     await expect(runs).toBeVisible({ timeout: 30_000 });
@@ -275,7 +247,7 @@ test.describe('Code space pipelines', () => {
     await expect(runCards).toHaveCount(2);
     await expect(runCards.nth(0)).toContainText('#3');
     await expect(runCards.nth(1)).toContainText('#1');
-    // The run form fits the phone too, and starts on this branch.
+
     await runs.getByRole('button', { name: 'Run pipeline' }).click();
     await expect(runs.getByRole('form', { name: 'Run pipeline' })).toBeVisible();
     await runs.getByRole('button', { name: 'Cancel' }).click();
@@ -286,7 +258,7 @@ test.describe('Code space pipelines', () => {
   test('a code chat’s overflow menu opens the space’s environments in a new tab', async ({
     page,
   }) => {
-    // A dev server compiles each route the first time it is asked for one.
+    // why: a dev server compiles each route the first time it is asked for one.
     test.setTimeout(180_000);
     const chatId = await createChat(page.request, { spaceId: ids.spaceId, title: 'Draft CI' });
     await page.goto(`/chat/${chatId}`);
@@ -301,7 +273,7 @@ test.describe('Code space pipelines', () => {
       timeout: 30_000,
     });
     await expect(there.getByRole('tab', { name: 'Variables' })).toBeVisible();
-    // The chat stays where it was.
+
     await expect(page).toHaveURL(new RegExp(`/chat/${chatId}$`));
     await tab.close();
   });

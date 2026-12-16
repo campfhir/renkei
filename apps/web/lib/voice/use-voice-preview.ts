@@ -1,12 +1,11 @@
 'use client';
 
 /**
- * Hearing a voice before choosing it: one sentence in the voice's own
- * language (sample-phrase.ts), through a speech queue of its own so it
- * never disturbs a reply being read. `preview` plays a voice — or stops
- * it, pressed again while it plays — and `previewing` names the voice
- * playing so the picker can show Stop on its row. Null as the voice is
- * the org's default; its key is the empty string.
+ * why: the sample plays through a speech queue of its own so it never
+ * disturbs a reply being read.
+ *
+ * invariant: null as the voice is the org's default; its key is the empty
+ * string.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -15,15 +14,13 @@ import { SpeechQueue } from './speech-queue';
 
 export const DEFAULT_VOICE_KEY = '';
 
-export function useVoicePreview(
-  options: {
-    rate: number;
-    /** This device's chosen speaker; null for the default. */
-    outputDevice?: string | null;
-    /** Called as a sample starts — to stop a reply being read, say. */
-    onBeforePlay?: () => void;
-  }
-): {
+export function useVoicePreview(options: {
+  rate: number;
+  /** invariant: null for the default speaker. */
+  outputDevice?: string | null;
+  /** why: called as a sample starts, so the caller can stop a reply being read. */
+  onBeforePlay?: () => void;
+}): {
   previewing: string | null;
   error: string | null;
   preview: (voice: string | null, locale: string) => void;
@@ -72,7 +69,7 @@ export function useVoicePreview(
       setError(null);
       queue.configure({ voice, rate, locale });
       queue.prime();
-      // begin() silences what was playing, which reads as idle for a
+      // why: begin() silences what was playing, which reads as idle for a
       // moment; the playing mark is set only once the piece is queued.
       queue.begin('preview');
       queue.enqueue(samplePhrase(locale));

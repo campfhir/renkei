@@ -1,9 +1,8 @@
 /**
- * The description-regeneration rules of the one save path: a save that
- * changes nothing the author can see (the list's on/off toggle, stored
- * instructions merely re-normalized) must not spend a model call; an
- * explicit refresh or a real content change must. And the save validates
- * the tool selection against the owner's own projection.
+ * invariant: a save that changes nothing the author can see (the list's
+ * on/off toggle, stored instructions merely re-normalized) must not spend a
+ * model call; an explicit refresh or a real content change must. The save
+ * validates the tool selection against the owner's own projection.
  */
 
 jest.mock('next/server', () => ({ after: (task: () => unknown) => void task() }));
@@ -43,7 +42,7 @@ const existing = {
   description: 'Thinks.',
   descriptionStatus: 'failed',
   reviewNotes: null,
-  // Stored with trailing whitespace on purpose: normalization trims it,
+  // why: stored with trailing whitespace on purpose. Normalization trims it,
   // and that alone must not read as an edit.
   instructions: '## Goal\n\nThink it through.\n\n',
   tools: ['jira_search_issues'],
@@ -86,8 +85,9 @@ describe('saveAgent description regeneration', () => {
       agentId: 'agent-1',
     });
     expect(result.outcome).toBe('saved');
-    // Even with descriptionStatus 'failed' on the row: retries belong to a
-    // real edit or the builder's re-check, never to the on/off toggle.
+    // invariant: even with descriptionStatus 'failed' on the row, retries
+    // belong to a real edit or the builder's re-check, never to the on/off
+    // toggle.
     expect(describeMock.generateAgentDescription).not.toHaveBeenCalled();
     expect(storeMock.updateAgent).toHaveBeenCalledWith(
       'auth0|alice',

@@ -21,27 +21,21 @@ import { FormNodeView } from './question-form';
 import { buttonClass } from '@renkei/ui';
 
 /**
- * The decision controls of a QUESTION card — an `ask_person` call's form,
- * waiting on an answer. Renders the `FormNode` tree the model built at run
- * time: paragraphs for context, one level of groups to cluster related
- * fields, and fields answered the same way a drafted form's would be.
- *
- * Validates HERE with the same function the server uses
+ * why: validates here with the same function the server uses
  * (`checkQuestionAnswers` in @renkei/agents), so a bad number is caught
  * under the control that holds it rather than as a banner after a round
- * trip. The server still checks: this copy is for the pointing, never for
- * the trust — and it is why the 422 path below can also mark fields.
+ * trip. It is also why the 422 path below can mark fields.
  *
- * What the card decides (answers, marks, what a send's answer leaves on
- * screen) is question-actions.model.ts, tested in node.
+ * security: the server still checks. This copy is for the pointing, never
+ * for the trust.
  *
- * A 502 still refreshes: the answer is durably recorded and the worker's
- * sweep resumes the run on its own — the warning is about latency, not
- * loss.
+ * why: a 502 still refreshes. The answer is durably recorded and the
+ * worker's sweep resumes the run on its own, so the warning is about
+ * latency, not loss.
  *
- * On a server-rendered page an answer refreshes the page. A card that
- * keeps itself current (the one a bot's ask puts in a chat) passes
- * `onDecided` instead.
+ * invariant: on a server-rendered page an answer refreshes the page. A
+ * card that keeps itself current (the one a bot's ask puts in a chat)
+ * passes `onDecided` instead.
  */
 export default function QuestionActions({
   itemId,

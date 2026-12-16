@@ -1,22 +1,16 @@
 'use client';
 
 /**
- * Commit from the code pane: the working tree's changed files — the
- * person's and the chat's alike, since the checkout is one — with
- * checkboxes, a message, and the branch it lands on or a new one first
- * (`POST …/commit`, authored as the person like the chat's own tool).
- * Then what the same dialog becomes: the hash on its branch, a Push
- * button (`POST …/push`, the person's own grant on the space's git
- * host), and the ask
- * that has the chat push and open the pull request. Files this browser
- * saved are tagged "edited here", files the chat's tools wrote in this
- * chat "by the chat"; git cannot say who changed a file in a shared
- * working tree, so the tags are what the page knows, never a claim.
- * Unsaved edits are not on disk and so not in the commit: the dialog
- * says so and offers to save them first.
+ * why: the changed files are the person's and the chat's alike, since the
+ * checkout is one. Git cannot say who changed a file in a shared working tree,
+ * so the tags ("edited here" for files this browser saved, "by the chat" for
+ * files the chat's tools wrote) are what the page knows, never a claim. Unsaved
+ * edits are not on disk and so not in the commit: the dialog says so and offers
+ * to save them first.
  *
- * What a commit sends or refuses, how the ticks follow the working tree,
- * the tags and the buttons' words are commit-dialog.model.ts.
+ * invariant: a commit (`POST …/commit`) is authored as the person, like the
+ * chat's own tool; a push (`POST …/push`) uses the person's own grant on the
+ * space's git host.
  */
 
 import { useEffect, useReducer, useState } from 'react';
@@ -68,9 +62,9 @@ export default function CommitDialog({
   personName: string | null;
   onClose: () => void;
   onSaveAll: () => Promise<boolean>;
-  /** The commit, then the push, for the chat's transcript. */
+  /** invariant: the commit, then the push. */
   onNote: (note: ChatNote) => void;
-  /** Send the chat the push-and-pull-request ask; null when the person cannot. */
+  /** invariant: null when the person cannot. */
   onAsk: ((text: string) => Promise<boolean>) | null;
 }) {
   const [state, dispatch] = useReducer(commitReducer, changed, initialCommit);
@@ -88,7 +82,8 @@ export default function CommitDialog({
   } = state;
   const [saving, setSaving] = useState(false);
 
-  // Files that arrive after the dialog opened (a save while it is up) start selected too.
+  // why: files that arrive after the dialog opened (a save while it is up)
+  // start selected too.
   useEffect(() => dispatch({ type: 'changed', files: changed }), [changed]);
 
   const count = selected.size;
@@ -369,7 +364,6 @@ function Tag({ children }: { children: string }) {
   );
 }
 
-/** One file's working-tree diff against HEAD, fetched when its fold opens. */
 export function FileDiffInline({ base, path }: { base: string; path: string }) {
   const [diff, setDiff] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

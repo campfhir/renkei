@@ -1,9 +1,3 @@
-/**
- * The verifier's contract: ownership encoded in the refId is the whole ACL —
- * the owner is granted, everyone else and everything malformed is denied,
- * and the comparison is case- and whitespace-insensitive on the user side.
- */
-
 import { createMicrosoftAccessVerifier } from './verifier';
 import { microsoftRefId } from './refs';
 

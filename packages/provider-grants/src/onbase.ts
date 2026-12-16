@@ -1,29 +1,24 @@
 /**
- * The OnBase implementations of ProviderAdapter — two of them, one per
- * Hyland connector (RENKEI.md Decision #9: Renkei talks to OnBase's
- * Document Management API and its Administration API as two separate
- * connectors, exactly as Jira/JSM/Confluence/Bitbucket are four separate
- * Atlassian connectors — because they genuinely are separate OAuth clients
- * on the customer's Hyland IdP, connected and revoked independently).
+ * why: two adapters, one per Hyland connector (RENKEI.md Decision #9). The
+ * Document Management API and the Administration API are separate OAuth clients
+ * on the customer's Hyland IdP, connected and revoked independently, as Jira,
+ * JSM, Confluence and Bitbucket are four separate Atlassian connectors.
  *
- * OnBase tokens come from a customer-hosted Hyland IdP that the web process
- * deliberately never dials — every request to it goes through the OnBase
- * egress worker. So unlike the SaaS adapters, these do no HTTP of their
- * own: the caller constructs one with a refresh closure that speaks to the
- * worker, and the adapter's job is only to fit that closure into the generic
+ * security: the web process never dials the customer-hosted Hyland IdP. Every
+ * request to it goes through the OnBase egress worker, so these adapters do no
+ * HTTP of their own: the caller constructs one with a refresh closure that
+ * speaks to the worker, and the adapter only fits that closure into the generic
  * grant lifecycle (locking, revoked-grant cleanup, rotation storage).
  *
- * The `clientId` parameter is unused: the worker resolves the tenant's
- * stored IdP registration (issuer, client id, optional secret) itself, so a
- * caller cannot point the refresh at a different client.
+ * security: the `clientId` parameter is unused. The worker resolves the
+ * tenant's stored IdP registration (issuer, client id, optional secret) itself,
+ * so a caller cannot point the refresh at a different client.
  */
 
 import type { Result } from '@campfhir/safe-functions/types';
 import type { ProviderAdapter, RefreshedTokens, RefreshError } from './types';
 
-/** The Document Management API connector — search, read, file documents. */
 export const ONBASE = 'onbase';
-/** The Administration API connector — document types, keyword types, etc. */
 export const ONBASE_ADMIN = 'onbase-admin';
 
 export type OnBaseRefresh = (

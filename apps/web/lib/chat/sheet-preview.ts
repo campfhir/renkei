@@ -1,10 +1,11 @@
 /**
- * The first sheet of a workbook, or a CSV, as the corner of a spreadsheet
- * the thread draws in place of the file: the top-left window of cells,
- * with what makes a sheet read as one — column widths, bold, numbers set
- * right. Only that corner is ever drawn, so only that corner is read.
- * Values are what a reader would see: a formula's last result (the formula
- * itself when it was never computed — a workbook we wrote), a date as a date, rich text flattened; never HTML (the thread renders text nodes).
+ * why: only the top-left corner of the first sheet is ever drawn, so only
+ * that corner is read.
+ *
+ * invariant: values are what a reader would see: a formula's last result
+ * (the formula itself when it was never computed, as in a workbook we
+ * wrote), a date as a date, rich text flattened. Never HTML: the thread
+ * renders text nodes.
  */
 
 import { Readable } from 'node:stream';
@@ -13,23 +14,22 @@ import JSZip from 'jszip';
 
 export const MAX_ROWS = 40;
 export const MAX_COLUMNS = 15;
-/** Excel's default column width, in characters. */
+/** vendor: Excel's default column width, in characters. */
 const DEFAULT_WIDTH = 8.43;
 
 export interface PreviewCell {
   v: string;
-  /** Bold in the file. */
   b?: true;
-  /** A number (or a date): set right, as a spreadsheet does. */
+  /** invariant: a number or a date, set right as a spreadsheet does. */
   n?: true;
 }
 
 export interface PreviewSheet {
   name: string;
   rows: PreviewCell[][];
-  /** Each column's width, in Excel's character units. */
+  /** invariant: in Excel's character units. */
   widths: number[];
-  /** How many sheets the file has; only the first is drawn. */
+  /** invariant: counts every sheet in the file, though only the first is drawn. */
   sheetCount: number;
 }
 
@@ -57,19 +57,21 @@ function cellOf(value: ExcelJS.CellValue): PreviewCell {
   return { v: String(value) };
 }
 
-/** What a workbook may inflate to, summed over its entries (exceljs inflates it all in memory). */
+/** why: exceljs inflates the whole workbook in memory, so this caps the sum over its entries. */
 export const MAX_XLSX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024;
 export const MAX_XLSX_ENTRIES = 5_000;
-/** Per-entry deflate ratio; real sheets of repeated cells stay well under it. */
+/** why: a per-entry deflate ratio that real sheets of repeated cells stay well under. */
 export const MAX_XLSX_RATIO = 1_000;
 
 /**
- * Reads only the zip's central directory and refuses an archive that would
- * inflate past the budget, before exceljs (which has no cap of its own)
- * touches it. The declared sizes are checked while inflating, so a header
- * that understates its entry fails there instead of passing here.
+ * why: exceljs has no cap of its own, so assertWorkbookWithinBudget refuses
+ * an archive whose headers say it would inflate past the budget before
+ * exceljs touches it.
+ *
+ * vendor: the declared sizes are checked while inflating, so a header that
+ * understates its entry fails there instead of passing here.
  */
-/** The sizes an entry's header declares (jszip keeps them on its internal `_data`); 0 when absent. */
+/** vendor: jszip keeps the sizes an entry's header declares on its internal `_data`; 0 here when absent. */
 function declaredSizes(entry: unknown): { size: number; packed: number } {
   const data = typeof entry === 'object' && entry !== null && '_data' in entry ? entry._data : null;
   const read = (key: string): number =>
@@ -122,7 +124,7 @@ export async function sheetFromXlsx(bytes: Uint8Array): Promise<PreviewSheet | n
 
 const NUMERIC = /^[-+]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?%?$/;
 
-/** RFC 4180-ish: quoted fields, doubled quotes, CRLF or LF, a quoted newline kept. */
+/** invariant: RFC 4180-ish: quoted fields, doubled quotes, CRLF or LF, a quoted newline kept. */
 export function sheetFromCsv(text: string, name: string): PreviewSheet {
   const grid: string[][] = [];
   let row: string[] = [];

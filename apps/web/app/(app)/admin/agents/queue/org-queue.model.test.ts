@@ -54,7 +54,6 @@ describe('the organization queue rows', () => {
       stuck: true,
     });
     expect(running).toMatchObject({ age: 'working 12 min', stuck: false });
-    // A run waiting on a person is never stuck, however long.
     expect(waiting).toMatchObject({ age: 'waiting 3 d', stuck: false });
   });
 
@@ -142,7 +141,6 @@ describe('halting from the queue view', () => {
       error: null,
     });
     expect(haltRequest(state, rows).runs).toEqual([]);
-    // With every row halted there is nothing for the box to pick.
     expect(selectAllState(orgQueueReducer(state, { type: 'toggleAll', runIds: ids }), ids)).toBe(
       'none'
     );

@@ -16,17 +16,6 @@ import {
   withOtherAnswer,
 } from './question-actions.model';
 
-/**
- * The controls of a question form, drawn from a `FormNode` tree: paragraphs,
- * one level of groups, and fields — text, long text, number, date, a choice
- * as radio buttons, several as checkboxes, each with its label, a required
- * star, help and the mark a failed check leaves under it. Shared by the
- * question card an agent's `ask_person` raises (question-actions.tsx) and the
- * form a prompt's variables open in the chat (prompt-form-dialog.tsx); what
- * either does with the answers is its own.
- */
-
-/** One FormNode entry: a paragraph, a one-level group, or an answerable field. */
 export function FormNodeView({
   node,
   answers,
@@ -76,10 +65,8 @@ const CONTROL_CLASS =
   'w-full rounded-md border bg-white px-2 py-1.5 text-sm dark:bg-gray-900 disabled:opacity-50';
 
 /**
- * One control, chosen by the field's type.
- *
- * Single choice is RADIO BUTTONS rather than a select, and multi is
- * checkboxes: the option list is capped small enough to show, and a person
+ * why: single choice is radio buttons rather than a select, and multi is
+ * checkboxes. The option list is capped small enough to show, and a person
  * answering a question their agent stopped to ask should see what the
  * choices are without opening anything. A native `<select>` hides exactly
  * the information that makes the answer possible.
@@ -103,7 +90,6 @@ function FormFieldControl({
     ]
       .filter(Boolean)
       .join(' ') || undefined;
-  // A batch question (q1, q2, …) reads as a numbered question.
   const numbered = questionNumber(field.name);
   const border = error
     ? 'border-red-400 dark:border-red-700'
@@ -219,10 +205,9 @@ function FormFieldControl({
 }
 
 /**
- * A choice question's "Something else": one more radio (or checkbox) that,
- * when picked, opens a box for the person's own answer — stored as
- * "Something else: what they wrote" (otherAnswer), so the answer still
- * travels as the one string (or one pick) the field binds.
+ * why: the person's own answer is stored as "Something else: what they
+ * wrote" (otherAnswer), so it still travels as the one string (or one
+ * pick) the field binds.
  */
 function OtherChoice({
   field,

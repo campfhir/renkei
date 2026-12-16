@@ -1,9 +1,3 @@
-/**
- * The cuts and the clock behind gapless speech, pinned: a vendor's
- * padding is trimmed to the sound plus a margin, a silent piece is left
- * whole, and a late piece starts now rather than in the past.
- */
-
 import {
   LEAD_MARGIN_S,
   PIECE_GAP_S,
@@ -16,7 +10,6 @@ import {
 
 const RATE = 24_000;
 
-/** `seconds` of silence, then `seconds` of tone, then `seconds` of silence. */
 function padded(silence: number, tone: number, trailing = silence): Float32Array {
   const out = new Float32Array(Math.round((silence + tone + trailing) * RATE));
   const from = Math.round(silence * RATE);

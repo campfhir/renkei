@@ -6,32 +6,26 @@ import { clientLogger } from '@/lib/client-logger';
 import { buttonClass, fieldClass } from '@renkei/ui';
 
 /**
- * A list of values, entered as chips — the app's first multi-select.
+ * why: typed (`allowFreeText`) and picked (`loadOptions`) lists are one
+ * component because they differ only in where values come from, and the
+ * difference should not be two components to keep in step. They compose: a mail
+ * sender list is typed with a directory to search, and the directory is a
+ * convenience, never a gate, since no directory has every address somebody
+ * might want to filter on.
  *
- * Two shapes, one component, because they differ only in where values come
- * from and the difference should not be two components to keep in step:
+ * invariant: for a picked value, the thing a person recognises (a space's
+ * title) and the thing stored (its opaque id) are different. Typing an id is
+ * still allowed where it makes sense: a picker that cannot list something must
+ * not make it unreachable.
  *
- *  - **typed** (`allowFreeText`) — addresses, names, anything the person
- *    knows. Enter commits what was typed.
- *  - **picked** (`loadOptions`) — values the provider owns, where the thing
- *    a person recognises (a space's title) and the thing we must store (its
- *    opaque id) are different. Typing an id is still allowed where it makes
- *    sense: a picker that cannot list something must not make it
- *    unreachable.
- *
- * The two compose. A mail sender list is typed WITH a directory to search,
- * and the directory is a convenience, never a gate — no directory has every
- * address somebody might want to filter on.
- *
- * `emptyMeans` exists because an empty list is ambiguous in exactly the way
- * that matters here: it could read as "nothing gets through". Every caller
- * must say what empty does, in words, on the screen.
+ * why: `emptyMeans` exists because an empty list is ambiguous in the way that
+ * matters here: it could read as "nothing gets through". Every caller must say
+ * what empty does, in words, on the screen.
  */
 
 export interface ChipOption {
-  /** The value stored. For a picker this is the provider's id. */
   key: string;
-  /** What a person recognises. */
+
   label: string;
   hint?: string;
 }
@@ -58,21 +52,20 @@ export default function ChipListInput({
   hint?: string;
   placeholder?: string;
   max?: number;
-  /** Applied before a value is stored, so the list is canonical as typed. */
+  /** why: applied before a value is stored, so the list is canonical as typed. */
   normalize?: (raw: string) => string;
-  /** Returns a problem to show, or null. Runs on the normalized value. */
+  /** invariant: runs on the normalized value; returns a problem to show, or null. */
   validate?: (value: string) => string | null;
   allowFreeText?: boolean;
   /**
-   * Fetches options for a query. Called lazily — on first browse, and once
-   * on mount when the list already holds values, so stored ids can be shown
-   * as the names they were chosen by rather than as raw ids.
+   * why: called lazily: on first browse, and once on mount when the list
+   * already holds values, so stored ids can be shown as the names they were
+   * chosen by rather than as raw ids.
    */
   loadOptions?: (query: string) => Promise<ChipOption[]>;
-  /** The browse button's wording, e.g. "Choose from your spaces". */
+  /** example: "Choose from your spaces". */
   browseLabel?: string;
   searchPlaceholder?: string;
-  /** What an empty list means, in words. Required — see the note above. */
   emptyMeans: string;
   disabled?: boolean;
 }) {
@@ -84,9 +77,9 @@ export default function ChipListInput({
   const [optionsError, setOptionsError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   /**
-   * key → label for everything we have ever seen from the picker. Kept
-   * outside `options` so a chip stays readable after a search narrows the
-   * option list away from it.
+   * why: key → label for everything ever seen from the picker, kept outside
+   * `options` so a chip stays readable after a search narrows the option list
+   * away from it.
    */
   const knownLabels = useRef(new Map<string, string>());
 
@@ -112,9 +105,9 @@ export default function ChipListInput({
     [loadOptions]
   );
 
-  // One resolve pass on mount when there is something to name. Best-effort:
-  // a failure leaves the chips showing their stored values, which is worse
-  // to read but never wrong, and never blocks editing.
+  // why: the one resolve pass on mount is best-effort. A failure leaves the
+  // chips showing their stored values, which is worse to read but never wrong,
+  // and never blocks editing.
   const resolved = useRef(false);
   useEffect(() => {
     if (resolved.current || !loadOptions || values.length === 0) return;
@@ -206,7 +199,7 @@ export default function ChipListInput({
                 commit(draft);
                 return;
               }
-              // Backspace on an empty box removes the last chip — the
+              // why: Backspace on an empty box removes the last chip, the
               // convention every chip input has, and the only way to undo a
               // typo without reaching for the mouse.
               if (event.key === 'Backspace' && draft === '' && values.length > 0) {

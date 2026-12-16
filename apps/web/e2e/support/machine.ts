@@ -1,9 +1,6 @@
 /**
- * A person's machine on the line, as the Renkei CLI holds it
- * (`POST /api/code/local/spaces/:id/machine`): the event stream kept
- * open with the person's own session, the calls it is handed, and the
- * answers posted back. Playwright's request context reads a response
- * whole, so the stream is Node's own fetch with the browser's cookies.
+ * vendor: Playwright's request context reads a response whole, so the
+ * event stream is Node's own fetch with the browser's cookies.
  */
 
 import type { Page } from '@playwright/test';
@@ -11,7 +8,7 @@ import { APP_BASE_URL } from '../constants';
 
 export interface MachineCall {
   id: string;
-  /** The chat whose turn made the call; null for the page's own (a code pane's reads). */
+  /** invariant: null for the page's own call (a code pane's reads). */
   chatId: string | null;
   tool: string;
   input: Record<string, unknown>;
@@ -19,19 +16,19 @@ export interface MachineCall {
 
 export interface ConnectedMachine {
   id: string;
-  /** The next call handed to the machine. */
+
   nextCall(): Promise<MachineCall>;
   /**
-   * The next call a chat's turn made. The page's own calls before it (the
-   * code pane reading the folder as a local chat opens) are turned away with
-   * an error, for a test about a turn and not about the pane.
+   * why: the page's own calls before a turn's (the code pane reading the
+   * folder as a local chat opens) are turned away with an error, for a test
+   * about a turn and not about the pane.
    */
   nextTurnCall(): Promise<MachineCall>;
-  /** Post a call's answer; resolves to the status. */
+  /** invariant: resolves to the HTTP status. */
   answer(call: MachineCall, text: string, isError?: boolean): Promise<number>;
-  /** Say the folder changed, as the CLI's watch does; resolves to the status. */
+  /** invariant: resolves to the HTTP status. */
   changed(): Promise<number>;
-  /** Close the line, as the CLI exiting does. */
+
   disconnect(): void;
 }
 
@@ -86,7 +83,7 @@ export async function connectMachine(
       }
     }
   };
-  // Ends with the line: an aborted read is the disconnect, not a failure.
+  // why: the read ends with the line. An aborted read is the disconnect, not a failure.
   void read(response.body).catch(() => {});
 
   const id = await announced;

@@ -1,23 +1,24 @@
 /**
- * The optimization job: durability for an analysis that lives in the web app.
+ * why: the analysis lives in the web app, as the draft job's does
+ * (draft.ts). Turning a report into a revision needs the owner's tool
+ * catalog, and the report itself reads run content under the owner's
+ * visibility rules; both are the web app's module graph. This handler
+ * owns retries, ordering, and a process that outlives the browser tab,
+ * and asks the web app to do the analysis over the internal URL the run
+ * engine already uses for MCP.
  *
- * Same shape as the draft job (draft.ts), for the same reason. Turning a
- * report into a revision needs the owner's TOOL CATALOG, and the report
- * itself reads run content under the owner's visibility rules — both are
- * the web app's module graph. This handler owns retries, ordering, and a
- * process that outlives the browser tab, and asks the web app to do the
- * analysis over the internal URL the run engine already uses for MCP.
- *
- * The optimization ROW is the source of truth throughout; this handler
- * never touches it. The web route claims it, does the work, and records
- * the outcome.
+ * invariant: the optimization row is the source of truth throughout and
+ * this handler never touches it. The web route claims it, does the work,
+ * and records the outcome.
  */
 
 import { actorAttrs, agentAttrs, getDataStore } from '@renkei/db';
 import { mintRunToken, revokeRunToken } from './token';
 import { logger } from './logger';
 
-/** An analysis is one long model call; the token must outlast it. */
+/**
+ * why: an analysis is one long model call; the token must outlast it.
+ */
 const TOKEN_TTL_SECONDS = 20 * 60;
 
 interface OptimizeJobPayload {
@@ -33,9 +34,9 @@ function payloadOf(value: unknown): OptimizeJobPayload | null {
 }
 
 /**
- * Which subject the token should name — read from the row, never the
- * payload, because the subject decides whose run content the analysis may
- * read and whose catalog a revision is built against.
+ * security: the subject the token names is read from the row, never the
+ * payload, because the subject decides whose run content the analysis
+ * may read and whose catalog a revision is built against.
  */
 async function ownerOf(
   optimizationId: string
@@ -73,8 +74,8 @@ export function createOptimizeHandler(deps: { webBaseUrl: string; fetchImpl?: Po
 
     const token = await mintRunToken({
       subject: owner.subject,
-      // The analysis acts as the PERSON: it reads their agent's history and
-      // may start a revision draft on their behalf, exactly as they could.
+      // security: the analysis acts as the person. It reads their agent's history
+      // and may start a revision draft on their behalf, exactly as they could.
       agentId: null,
       ttlSeconds: TOKEN_TTL_SECONDS,
     });
@@ -89,10 +90,10 @@ export function createOptimizeHandler(deps: { webBaseUrl: string; fetchImpl?: Po
         body: '{}',
       });
       if (!response.ok) {
-        // Thrown so the queue retries; the web route records a terminal
-        // failure on the row before returning 500, so a retry finds the
-        // row claimed and stops — the retry is for a request that never
-        // arrived at all.
+        // why: thrown so the queue retries. The web route records a terminal
+        // failure on the row before returning 500, so a retry finds the row
+        // claimed and stops; the retry is for a request that never arrived at
+        // all.
         throw new Error(
           `optimization failed for ${payload.optimizationId}: HTTP ${response.status}`
         );

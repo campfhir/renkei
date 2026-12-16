@@ -3,14 +3,12 @@ import { join } from 'node:path';
 import { COACH_MARK_TOURS } from './tours';
 
 /**
- * docs/coach-mark-coverage.md is the list of features and which tour, if
- * any, explains each. It is the map for growing the coach marks, so it
- * must not drift from the registry: a tour that ships has to be on the
+ * why: docs/coach-mark-coverage.md is the map for growing the coach marks, so
+ * it must not drift from the registry: a tour that ships has to be on the
  * list, and the list must not name a tour that no longer exists.
  */
 const DOC = join(__dirname, '..', '..', '..', '..', 'docs', 'coach-mark-coverage.md');
 
-/** Every backticked id in a "Tour" column across the doc's tables. */
 function tourIdsInDoc(markdown: string): Set<string> {
   const ids = new Set<string>();
   let tourColumn = -1;

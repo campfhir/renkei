@@ -1,14 +1,5 @@
-/**
- * What a local code space's page is told about its files
- * (`…/files/watch`): whether the viewer's machine is there and which
- * folder it is in, and that the folder changed. `filesWatchEvents` says
- * what to send given what was last sent, so the route is only the loop
- * around it.
- */
-
 import { getDataStore, type CodeMachineRecord } from '@renkei/db';
 
-/** The machine as the page shows it: last known, connected now or not. */
 export interface WatchedMachine {
   label: string;
   root: string;
@@ -19,17 +10,17 @@ export type FilesWatchEvent =
   { type: 'machine'; machine: WatchedMachine | null } | { type: 'changed'; at: string };
 
 export interface FilesSeen {
-  /** The machine as last sent, serialized; undefined before the first. */
+  /** invariant: serialized; undefined before the first send. */
   machine: string | undefined;
-  /** When the folder last changed, as last seen; undefined before the first look. */
+  /** invariant: undefined before the first look. */
   changedAt: string | null | undefined;
-  /** The in-process wake this stream listens on, once it knows the machine. */
+  /** invariant: set once the stream knows the machine. */
   wakeKey?: string;
 }
 
 export const NOTHING_SEEN: FilesSeen = { machine: undefined, changedAt: undefined };
 
-/** A machine is connected when its CLI has not gone and was seen since `seenSince`. */
+/** invariant: a machine is connected when its CLI has not gone and was seen since `seenSince`. */
 export function watchedMachine(
   machine: CodeMachineRecord | null,
   seenSince: Date
@@ -42,7 +33,6 @@ export function watchedMachine(
   };
 }
 
-/** The person's machine for the space as last connected, for a page drawn on the server. */
 export async function lastWatchedMachine(
   spaceId: string,
   subject: string,

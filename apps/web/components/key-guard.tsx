@@ -1,27 +1,17 @@
 'use client';
 
 /**
- * The browser's keeper of the person's encryption key
- * (docs/delegate-key-design.md). Mounted on every tenant page; it reads
- * GET /api/keys and does whatever the moment needs, with
- * as little ceremony as the design allows:
+ * why: the page's server data is refreshed after it changes anything, so a
+ * chat that read as "key not connected" comes back without a reload.
  *
- *   - not enrolled           → enroll now, silently, and keep the key on
- *                              this device; then a banner asks the person
- *                              to write the key down (the reveal stays in
- *                              Preferences until they confirm);
- *   - enrolled, key here     → seal fresh delegations whenever a live
- *                              instance lacks this session's (sign-in, a
- *                              delegate restart), renewing the automation
- *                              window; answer other devices' asks;
- *   - enrolled, key elsewhere→ a banner: type the key, or approve from a
- *                              device that holds it;
- *   - a pre-enrollment key on a passphrase → the passphrase once, then
- *                              enrollment moves everything.
- *
- * It checks on mount, when the tab regains focus, and every minute, and
- * refreshes the page's server data after it changes anything, so a chat
- * that read as "key not connected" comes back without a reload.
+ * invariant: the design is docs/delegate-key-design.md. Not enrolled:
+ * enroll silently and keep the key on this device, then ask the person to
+ * write it down. Enrolled with the key here: seal fresh delegations
+ * whenever a live instance lacks this session's (sign-in, a delegate
+ * restart), renewing the automation window, and answer other devices' asks.
+ * Enrolled with the key elsewhere: type the key, or approve from a device
+ * that holds it. A pre-enrollment key on a passphrase: the passphrase once,
+ * then enrollment moves everything.
  */
 
 import { useCallback, useEffect, useReducer, useRef } from 'react';
@@ -74,20 +64,16 @@ function enrollAnswer(result: Awaited<ReturnType<typeof enrollInBrowser>>): Enro
 
 export default function KeyGuard() {
   const router = useRouter();
-  // The attention-demanding states open front and center as a dialog.
-  // Dismissing one (the key is needed, but not for this page) leaves a
-  // banner with a way back; the shown-once key cannot be dismissed, only
-  // confirmed written down. The rules are key-guard.model.ts's.
   const [state, dispatch] = useReducer(keyGuardReducer, initialKeyGuard);
   const { banner, busy, failure, typed, passphrase, ask } = state;
   const statusRef = useRef<KeyStatusView | null>(null);
   const checking = useRef(false);
 
   /**
-   * The key just became available to the delegate. A page that rendered
-   * its content as unavailable keeps that in client state (the chat
-   * thread holds its messages), so a server refresh is not enough there:
-   * reload it. Anywhere else, refreshing the server data is.
+   * why: a page that rendered its content as unavailable keeps that in
+   * client state (the chat thread holds its messages), so a server refresh
+   * is not enough there: reload it. Anywhere else, refreshing the server
+   * data is.
    */
   const settle = useCallback(() => {
     if (document.querySelector('[data-testid="chat-key-unavailable-notice"]')) {
@@ -160,7 +146,6 @@ export default function KeyGuard() {
     };
   }, [check]);
 
-  // Polling an ask this device made of the person's other devices.
   useEffect(() => {
     if (!ask) return;
     let cancelled = false;
@@ -235,7 +220,8 @@ export default function KeyGuard() {
         const approved = await approveDeviceAsk(requestId, code, deviceKey);
         if (!approved.ok) {
           dispatch({ type: 'approval-refused', failure: approved.failure });
-          // A closed request (too many wrong codes) leaves the list on the next check.
+          // why: a closed request (too many wrong codes) leaves the list on
+          // the next check.
           if (approvalRechecks(approved.failure)) await check();
           return;
         }
@@ -252,7 +238,6 @@ export default function KeyGuard() {
     dispatch({ type: 'written-down' });
   }
 
-  /** The person compared the fingerprints and says this is their key service. */
   async function trustAndContinue(unknown: UnknownInstance[]): Promise<void> {
     const status = statusRef.current;
     if (!status) return;

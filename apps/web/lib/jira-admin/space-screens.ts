@@ -1,19 +1,15 @@
 /**
- * The screens a company-managed space shows its work types on, and which
- * other spaces show the same screens — for putting a field on a space
- * (lib/jira-admin/space-field.ts).
+ * vendor: a space reaches its screens through two schemes. Its work type
+ * screen scheme maps each work type (or "default") to a screen scheme, and
+ * a screen scheme names a screen for creating, editing and viewing an
+ * issue (falling back to its default screen). Reading screens and their
+ * tabs takes manage:jira-project; the scheme lookups take
+ * manage:jira-configuration.
  *
- * A space reaches its screens through two schemes: its work type screen
- * scheme maps each work type (or "default") to a screen scheme, and a
- * screen scheme names a screen for creating, editing and viewing an issue
- * (falling back to its default screen). Screens are shared freely — one
- * screen can sit in several screen schemes, each used by several spaces —
- * and adding a field to a screen puts it in front of every space that uses
- * it. So the other spaces are found from the screen up, not from the
- * space's own schemes down.
- *
- * Reading screens and their tabs takes manage:jira-project; the scheme
- * lookups take manage:jira-configuration.
+ * why: screens are shared freely. One screen can sit in several screen
+ * schemes, each used by several spaces, and adding a field to a screen
+ * puts it in front of every space that uses it. So the other spaces are
+ * found from the screen up, not from the space's own schemes down.
  */
 
 import {
@@ -39,19 +35,17 @@ export interface ScreenTab {
 export interface SpaceScreen {
   id: string;
   name: string;
-  /** What the space shows it for, for the work types asked about. */
+  /** invariant: what the space shows it for, for the work types asked about. */
   uses: ScreenUse[];
-  /** In the screen's order; the first is where a field goes by default. */
+  /** invariant: in the screen's order; the first is where a field goes by default. */
   tabs: ScreenTab[];
 }
 
 const USES: ScreenUse[] = ['create', 'edit', 'view'];
 
 /**
- * The screens this space uses for these work types (issue type ids), each
- * with its tabs — or why they could not all be read. Like reading a space,
- * it is the whole picture or nothing: a screen left out is a screen the
- * field would silently not be on.
+ * invariant: the whole picture or nothing, like reading a space. A screen
+ * left out is a screen the field would silently not be on.
  */
 export async function readSpaceScreens(
   scope: LogScope,
@@ -134,25 +128,20 @@ export async function readSpaceScreens(
         .filter((tab) => tab.id),
     });
   }
-  // Creating first, then editing, then viewing — the order people meet them.
+  // why: creating first, then editing, then viewing, the order people meet them.
   const rank = (screen: SpaceScreen) => USES.indexOf(screen.uses[0] ?? 'view');
   return { ok: true, screens: screens.sort((a, b) => rank(a) - rank(b)) };
 }
 
-/** The most work type screen schemes looked up for their spaces. */
 const MAX_SCHEME_LOOKUPS = 25;
 
 export interface ScreenSharing {
-  /** Keys of the other spaces that show this screen. */
   spaces: string[];
-  /** True when there may be more than `spaces` names. */
   more: boolean;
 }
 
 /**
- * For each screen, the OTHER spaces that show it: every screen scheme
- * naming the screen, the work type screen schemes using those, and the
- * spaces on them. Null when Jira would not say — which a caller treats as
+ * invariant: null when Jira would not say, which a caller treats as
  * possibly shared, never as private.
  */
 export async function otherSpacesOnScreens(

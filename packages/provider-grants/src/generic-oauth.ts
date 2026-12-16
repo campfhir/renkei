@@ -1,11 +1,11 @@
 /**
- * A ProviderAdapter for a provider nobody wrote an adapter for: the token
- * endpoint, the client and how it authenticates are all handed in. This is
- * what a remote MCP server gets — the endpoint came out of that server's own
- * authorization discovery, so it is data, not code.
+ * why: for a provider nobody wrote an adapter for, so the token endpoint, the
+ * client and how it authenticates are all handed in. A remote MCP server gets
+ * this: the endpoint came out of that server's own authorization discovery, so
+ * it is data, not code.
  *
- * `invalid_grant` is the only verdict that deletes the grant (the
- * ProviderAdapter contract); everything else is a transient REFRESH_FAILED.
+ * invariant: `invalid_grant` is the only verdict that deletes the grant (the
+ * ProviderAdapter contract). Everything else is a transient REFRESH_FAILED.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -31,10 +31,10 @@ export class GenericOAuthAdapter implements ProviderAdapter {
   }
 
   /**
-   * A token for the client itself (RFC 6749 §4.4): nobody signs in, the
-   * client ID and secret are the credential. There is no refresh token to
-   * keep; when the access token runs out, this is asked again. `resource`
-   * names the server the token is for (RFC 8707), where one is given.
+   * vendor: the client credentials grant (RFC 6749 §4.4). Nobody signs in, the
+   * client ID and secret are the credential, and there is no refresh token to
+   * keep: when the access token runs out, this is asked again. `resource` names
+   * the server the token is for (RFC 8707), where one is given.
    */
   async clientCredentials(
     clientId: string,
@@ -46,7 +46,6 @@ export class GenericOAuthAdapter implements ProviderAdapter {
     return this.tokens(clientId, form, '');
   }
 
-  /** One request to the token endpoint, authenticated as the client. */
   private async tokens(
     clientId: string,
     form: URLSearchParams,

@@ -1,19 +1,16 @@
 /**
- * The Renkei embedding worker — the other half of Decision #20, consuming
- * the `embedding_jobs` queue.
+ * why: everything network-bound against the org-configured embeddings
+ * endpoint lives here (RENKEI.md Decision #20): chunk-and-embed ingestion,
+ * index deletes and purges, and the asynchronous related-items back-fill on
+ * actionable items. The endpoint is arbitrary org infrastructure. When it
+ * is slow, this process is slow and nothing else is: the interactive worker
+ * never waits on it.
  *
- * Everything network-bound against the org-configured embeddings endpoint
- * lives here: chunk-and-embed ingestion, index deletes and purges, and the
- * asynchronous related-items back-fill on actionable items. The endpoint is
- * arbitrary org infrastructure — when it is slow, this process is slow, and
- * nothing else is: the interactive worker never waits on it.
- *
- * Scale this process horizontally at will: claims are row-locked, and the
+ * invariant: this process scales horizontally. Claims are row-locked, and the
  * ordering keys producers set (per mailbox, per object) keep
  * purge/ingest/delete sequences serial regardless of instance count.
  *
- * No sweeps run here; those stay with the interactive worker. This process
- * is a pure queue consumer.
+ * invariant: no sweeps run here; those stay with the interactive worker.
  */
 
 import { closeDataStore } from '@renkei/db';

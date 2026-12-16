@@ -1,12 +1,3 @@
-/**
- * The web-search form's test-search route, on a test database, with the
- * provider answered by a stubbed fetch: that it runs one search with the
- * stored configuration (switched off included), sends what a `web_search`
- * call sends, and reports the answer — or the failure and the endpoint it
- * went to. The panel's rules are
- * app/(app)/admin/connectors/forms/web-search-test.model.test.ts.
- */
-
 jest.mock('@/lib/access', () => ({
   checkAccess: jest.fn(),
   ROLE_OPERATOR: 'renkei-operator',

@@ -1,21 +1,9 @@
 /**
- * A pipeline made of the organization's blocks, written once and rendered
- * as the whole file each host runs: `bitbucket-pipelines.yml`, or a
- * GitHub Actions workflow.
- *
- * A pipeline has two parts:
- * - checks, run on every pull request; nothing deploys;
- * - environments, each a branch whose merges deploy somewhere (usually
- *   `develop` → dev and `main` → production). Renkei never deploys:
- *   merging to the branch starts the host's pipeline, which does.
- *
- * Each part is a row of steps, run in order; a step is one use of a
- * block at the version it was picked at, with its inputs and, for a block
- * that runs on a target, the target's name.
- *
- * Beside the renderers: what to check before the file runs, against what
- * the host says (pipelineChecks), and a first pipeline suggested from the
- * repository's files (suggestPipeline).
+ * invariant: a pipeline is checks, run on every pull request, where
+ * nothing deploys, and environments, each a branch whose merges deploy
+ * somewhere (usually `develop` to dev and `main` to production). Renkei
+ * never deploys: merging to the branch starts the host's pipeline, which
+ * does.
  */
 
 import { Document, isMap, isScalar, isSeq } from 'yaml';
@@ -26,54 +14,45 @@ import { BITBUCKET_OUTCOME, GITHUB_OUTCOME, reportCommand, type ReportTo } from 
 import type { Runner, TargetLabels } from './targets';
 
 export interface PipelineStep {
-  /** The block's key. */
   block: string;
-  /** The block's published version it was picked at. */
   version: number;
-  /** Input values by name; one left out takes the block's default. */
+  /** invariant: an input left out takes the block's default. */
   inputs: Record<string, string>;
-  /** The target's name, for a block that runs on one. */
+  /** invariant: the target's name, set only for a block that runs on one. */
   target?: string;
 }
 
 export interface PipelineEnvironment {
-  /** As the host names it: `dev`, `production`. */
+  /** invariant: as the host names it: `dev`, `production`. */
   name: string;
-  /** The branch whose merges deploy it. */
   branch: string;
   steps: PipelineStep[];
 }
 
 export interface PipelineSpec {
-  /** Run on every pull request; nothing deploys. */
   checks: PipelineStep[];
   environments: PipelineEnvironment[];
   /**
-   * Blocks of this space's own — written for its source (the pipeline
-   * builder's assistant drafts them) and kept with its pipeline, not in
-   * the organization's catalogue. A step names one by its key, and it
-   * comes before an organization block of the same key; its version is
-   * the draft's, and a step uses whichever the pipeline holds. Left out
-   * when there are none.
+   * invariant: a step names one by its key, and it comes before an
+   * organization block of the same key, at whichever version the pipeline
+   * holds. Left out when there are none.
    */
   blocks?: SpaceBlock[];
 }
 
-/** A block as the pipeline needs it: what the store keeps at one version. */
 export interface PipelineBlock {
   key: string;
   name: string;
   version: number;
   definition: BlockDefinition;
-  /** True for a block of the space's own (PipelineSpec.blocks). */
+  /** invariant: set for a block of the space's own (PipelineSpec.blocks). */
   space?: true;
 }
 
-/** A block of the space's own, as its pipeline keeps it. */
 export interface SpaceBlock {
   key: string;
   name: string;
-  /** What it does, and anything a person must check. */
+
   description?: string;
   version: number;
   definition: BlockDefinition;
@@ -81,11 +60,11 @@ export interface SpaceBlock {
 
 export interface PipelineContext {
   host: Host;
-  /** The block at that version, or null when the organization has no such block. */
+  /** invariant: null when the organization has no such block. */
   block: (key: string, version: number) => PipelineBlock | null;
-  /** A target's labels by its name, or null when there is no such target. */
+  /** invariant: null when there is no such target. */
   target: (name: string) => TargetLabels | null;
-  /** Where each deploy step reports to (report.ts); none writes no reports. */
+  /** invariant: none writes no reports. */
   report?: ReportTo | null;
 }
 
@@ -107,12 +86,9 @@ export const MAX_STEPS = 12;
 export const MAX_ENVIRONMENTS = 6;
 export const MAX_SPACE_BLOCKS = 12;
 
-/** Where a step sits, as a person would say it: “Pull requests, step 1”. */
 export function partName(environment: string | null): string {
   return environment === null ? 'Pull requests' : environment;
 }
-
-// ——— reading a stored or sent pipeline ———
 
 function readStep(value: unknown, where: string, errors: string[]): PipelineStep | null {
   if (!isRecord(value)) {
@@ -144,7 +120,7 @@ function readSteps(value: unknown, part: string, errors: string[]): PipelineStep
     .filter((step): step is PipelineStep => step !== null);
 }
 
-/** A pipeline as stored or sent, checked for shape (not against the blocks or the host). */
+/** invariant: checks the shape only, not against the blocks or the host. */
 export function readPipelineSpec(value: unknown): Read<PipelineSpec> {
   const errors: string[] = [];
   if (!isRecord(value)) return { ok: false, errors: ['The pipeline is not one.'] };
@@ -192,7 +168,6 @@ export function readPipelineSpec(value: unknown): Read<PipelineSpec> {
       };
 }
 
-/** A pipeline's own blocks, each definition read whole as a published one is. */
 export function readSpaceBlocks(value: unknown, errors: string[]): SpaceBlock[] {
   const list = Array.isArray(value) ? value : [];
   if (list.length > MAX_SPACE_BLOCKS) {
@@ -241,8 +216,8 @@ export function readSpaceBlocks(value: unknown, errors: string[]): SpaceBlock[] 
 }
 
 /**
- * The block a step uses: the space's own of that key, at whatever
- * version the pipeline holds, else the organization's at the step's.
+ * invariant: the space's own block of a key wins, at whatever version the
+ * pipeline holds; else it is the organization's at the step's version.
  */
 export function blockOfStep(
   spec: PipelineSpec,
@@ -263,9 +238,7 @@ export function blockOfStep(
   };
 }
 
-// ——— rendering ———
-
-/** Letters, digits and -: for a GitHub job's id. */
+/** vendor: a GitHub job's id takes letters, digits and - only. */
 function slug(value: string): string {
   return trimDashes(value.toLowerCase().replace(/[^a-z0-9]+/g, '-')).slice(0, 40) || 'step';
 }
@@ -288,7 +261,6 @@ interface RenderedStep {
   use: BlockUse;
 }
 
-/** Each part's steps resolved against the blocks and targets, or what stops each. */
 function resolveParts(
   spec: PipelineSpec,
   context: PipelineContext
@@ -335,7 +307,10 @@ function resolveParts(
   return errors.length > 0 ? { ok: false, errors } : { ok: true, value: resolved };
 }
 
-/** The same labels in two steps are written out twice, not as an anchor and an alias. */
+/**
+ * vendor: yaml would otherwise write the same labels in two steps as an
+ * anchor and an alias.
+ */
 const NO_ALIASES = { aliasDuplicateObjects: false } as const;
 
 function marker(rendered: RenderedStep): string {
@@ -344,7 +319,6 @@ function marker(rendered: RenderedStep): string {
   return ` block: ${rendered.block.key}@v${rendered.block.version}${own}${target}`;
 }
 
-/** A Bitbucket deploy step that reports: signed with its own OIDC token, before and after. */
 function bitbucketReporting(
   step: unknown,
   report: ReportTo,
@@ -371,8 +345,8 @@ function bitbucketReporting(
 }
 
 /**
- * Bitbucket takes a deployment environment once in a pipeline. A branch
- * with two deploy steps (metadata to one place, the application to
+ * vendor: Bitbucket takes a deployment environment once in a pipeline. A
+ * branch with two deploy steps (metadata to one place, the application to
  * another) is therefore one stage that names the environment, with every
  * step of the branch inside it and none naming it again: each step then
  * gets the environment's variables. One deploy step, or none, needs no stage.
@@ -393,7 +367,7 @@ function bitbucketFile(
   report: ReportTo | null
 ): string {
   const caches: Record<string, unknown> = {};
-  // Bitbucket has one `docker` service for the file: it gets the most any step asks for.
+  // vendor: Bitbucket has one `docker` service for the file, so it gets the most any step asks for.
   let dockerMemory: number | null = null;
   const markers: { path: (string | number)[]; text: string }[] = [];
   const pipelines: Record<string, unknown> = {};
@@ -403,7 +377,7 @@ function bitbucketFile(
     const items: Record<string, unknown>[] = [];
     const texts: string[] = [];
     steps.forEach((rendered, index) => {
-      // Bitbucket says “deployment: production”; a step only names one in a branch's pipeline.
+      // vendor: Bitbucket says “deployment: production”; a step only names one in a branch's pipeline.
       const out = renderBitbucketStep(rendered.block.definition, rendered.use);
       if (!out.ok) {
         errors.push(...out.errors.map((e) => `${where}, step ${index + 1}: ${e}`));
@@ -451,7 +425,6 @@ function bitbucketFile(
   return doc.toString({ lineWidth: 0 });
 }
 
-/** A GitHub deploy job that reports: allowed an OIDC token, before its step and always after. */
 function githubReporting(
   job: Record<string, unknown>,
   report: ReportTo,
@@ -474,7 +447,7 @@ function githubReporting(
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(job)) {
     if (key === 'steps') {
-      // Naming permissions takes every other away: checkout still needs to read.
+      // vendor: naming permissions takes every other away, and checkout still needs to read.
       out.permissions = { contents: 'read', 'id-token': 'write' };
       out.steps = steps;
     } else {
@@ -534,7 +507,6 @@ function githubFile(
   return doc.toString({ lineWidth: 0, nullStr: '' });
 }
 
-/** The whole file a host runs for this pipeline, or every reason it cannot be written yet. */
 export function renderPipeline(spec: PipelineSpec, context: PipelineContext): Read<string> {
   const resolved = resolveParts(spec, context);
   if (!resolved.ok) return resolved;
@@ -546,26 +518,21 @@ export function renderPipeline(spec: PipelineSpec, context: PipelineContext): Re
   return errors.length > 0 ? { ok: false, errors } : { ok: true, value: text };
 }
 
-// ——— before it runs ———
-
-/** What the host says, as the checks need it. */
 export interface HostFacts {
   host: Host;
-  /** The space's branch: where the pull request goes. */
   branch: string;
-  /** The repository's variables and secrets, by name; null when they could not be read. */
+  /** invariant: null when they could not be read. */
   repoVariables: string[] | null;
-  /** Deployment environments with their variables' and secrets' names; null when unread. */
+  /** invariant: null when unread. */
   environments: { name: string; variables: string[] }[] | null;
-  /** The repository's branches; null when unread. */
+  /** invariant: null when unread. */
   branches: string[] | null;
-  /** The pipeline file on the space's branch; null when there is none. */
+  /** invariant: null when there is none. */
   existingFile: string | null;
-  /** What Renkei last wrote to that file; null when it never has. */
+  /** invariant: null when Renkei never wrote it. */
   lastWritten: string | null;
 }
 
-/** A target as the checks need it: its labels and its runners on this host. */
 export interface CheckTarget {
   name: string;
   labels: TargetLabels;
@@ -573,26 +540,24 @@ export interface CheckTarget {
 }
 
 export type CheckState = 'ok' | 'warn' | 'fail';
-/** Where the page sends a person to fix it. */
 export type CheckFix = 'targets' | 'variables' | 'update' | null;
 
 export interface PipelineCheck {
   state: CheckState;
   text: string;
   fix: CheckFix;
-  /** For a fix that names a step: where it is. */
+  /** invariant: the step, for a fix that names one. */
   at?: { environment: string | null; index: number };
   /**
-   * For a missing variable: its name, whether a block reads it as a secret,
-   * and where it is missing — environment names, null for pull requests
-   * (the repository's own variables).
+   * invariant: set for a missing variable. `secured` is whether a block
+   * reads it as a secret; `missingIn` holds environment names, with null
+   * for pull requests (the repository's own variables).
    */
   variable?: { name: string; secured: boolean; missingIn: (string | null)[] };
 }
 
 const lower = (value: string) => value.toLowerCase();
 
-/** Everything to know before the file runs, worst first within each kind. */
 export function pipelineChecks(
   spec: PipelineSpec,
   blocks: { latest: (key: string) => PipelineBlock | null; at: PipelineContext['block'] },
@@ -612,7 +577,6 @@ export function pipelineChecks(
   const targetByName = new Map(targets.map((t) => [t.name, t]));
   const blockAt = blockOfStep(spec, blocks.at);
 
-  // The file itself.
   const rendered = renderPipeline(spec, {
     host,
     block: blocks.at,
@@ -634,8 +598,8 @@ export function pipelineChecks(
     part.steps.forEach((step, index) => {
       const at = { environment: environmentName, index };
       const block = blockAt(step.block, step.version);
-      if (!block) return; // said above
-      // A space's own block has no published versions to fall behind.
+      if (!block) return; // why: the render's errors above already say it
+      // why: a space's own block has no published versions to fall behind.
       const latest = block.space ? null : blocks.latest(step.block);
       if (latest && latest.version > step.version) {
         add(
@@ -655,7 +619,6 @@ export function pipelineChecks(
       }
       for (const artifact of block.definition.produces) produced.add(artifact.name);
 
-      // Its target, on this host.
       if (
         block.definition.runsOn.type === 'target' &&
         step.target &&
@@ -694,7 +657,6 @@ export function pipelineChecks(
         }
       }
 
-      // The variables its commands read.
       if (facts.repoVariables) {
         const environment = environmentName
           ? facts.environments?.find((e) => lower(e.name) === lower(environmentName))
@@ -704,7 +666,7 @@ export function pipelineChecks(
           ...(environment ? environment.variables : []),
         ]);
         for (const variable of block.definition.variables) {
-          // An optional one is the block's to do without: unset, it holds nothing up.
+          // why: an optional one is the block's to do without: unset, it holds nothing up.
           if (!variable.optional && !has.has(variable.name)) {
             const missing = missingVariables.get(variable.name) ?? {
               secured: false,
@@ -733,7 +695,6 @@ export function pipelineChecks(
     );
   }
 
-  // Environments and their branches.
   if (spec.environments.length === 0) {
     add('warn', 'Nothing deploys yet: add an environment, a branch that deploys somewhere.');
   }
@@ -773,7 +734,6 @@ export function pipelineChecks(
     );
   }
 
-  // What the pull request replaces.
   const file = PIPELINE_FILE[host];
   if (facts.existingFile === null) {
     add('ok', `${file} is a new file on ${facts.branch}.`);
@@ -798,8 +758,6 @@ export function pipelineChecks(
     .map(({ check }) => check);
 }
 
-// ——— a first pipeline ———
-
 const LANGUAGES: { name: string; files: RegExp }[] = [
   { name: 'go', files: /^go\.mod$/ },
   { name: 'node', files: /^package\.json$/ },
@@ -809,7 +767,7 @@ const COMPOSE_FILE = /^(docker-)?compose\.ya?ml$/;
 
 export interface Suggestion {
   spec: PipelineSpec;
-  /** What was found in the repository, as the page says it: “Go · go.mod”. */
+  /** example: “Go · go.mod”, what was found as the page says it. */
   found: string[];
 }
 
@@ -821,20 +779,14 @@ function blocksFor(language: string, blocks: PipelineBlock[]): PipelineBlock[] {
   );
 }
 
-/**
- * A first pipeline from the repository's top-level files and the
- * organization's blocks: each language's test and build blocks on pull
- * requests; dev from `develop` and production from the space's branch,
- * each building then deploying to a target that has runners on this host.
- */
 export function suggestPipeline(input: {
   host: Host;
-  /** File names at the repository's top level. */
+  /** invariant: file names at the repository's top level only. */
   files: string[];
-  /** The space's branch: production deploys from it. */
+  /** invariant: production deploys from it. */
   branch: string;
   repoName: string;
-  /** The organization's published blocks, at their latest versions. */
+  /** invariant: at their latest versions. */
   blocks: PipelineBlock[];
   targets: CheckTarget[];
 }): Suggestion {

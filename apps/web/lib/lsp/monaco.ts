@@ -1,17 +1,9 @@
 /**
- * Monaco as a language client. One attachment per server session:
- * registers the providers the server's capabilities allow for the
- * Monaco languages it covers (completion, hover, signature help, go to
- * definition / type / implementation, references, highlights,
- * formatting, code actions with edits, semantic tokens) and draws the
- * server's diagnostics as markers; keeps the documents the pane has open
- * in step with the server (`didOpen`, a debounced whole-text
- * `didChange`, `didSave`, `didClose`). The providers answer only for
- * models this attachment synced, so a second server for the same
- * language elsewhere on the page never gets the wrong file.
+ * invariant: the providers answer only for models this attachment synced, so a
+ * second server for the same language elsewhere on the page never gets the
+ * wrong file.
  *
- * Positions cross one boundary here: the protocol counts lines and
- * characters from zero, Monaco from one.
+ * vendor: the protocol counts lines and characters from zero, Monaco from one.
  */
 
 import type * as Monaco from 'monaco-editor';
@@ -45,23 +37,23 @@ const CHANGE_DEBOUNCE_MS = 150;
 export interface AttachOptions {
   monaco: MonacoApi;
   client: LspClient;
-  /** The Monaco language ids this server takes. */
+
   languages: readonly string[];
-  /** The Monaco URI the pane gives a checkout path's model. */
+
   modelUriForPath: (path: string) => Monaco.Uri;
-  /** A checkout file as a model, fetched if need be (cross-file navigation); null when it cannot be. */
+  /** invariant: null when the file cannot be fetched as a model. */
   loadModel: (path: string) => Promise<Monaco.editor.ITextModel | null>;
 }
 
 export interface LanguageServerAttachment {
   readonly client: LspClient;
-  /** Keep a model in step with the server from now until `release` or dispose. Idempotent. */
+  /** invariant: idempotent. The model stays in step until `release` or dispose. */
   syncModel(model: Monaco.editor.ITextModel, path: string, lspLanguageId: string): void;
-  /** The pane closed the file: the server hears `didClose` and its markers go. */
+
   release(path: string): void;
-  /** The pane saved the file. */
+
   saved(path: string): void;
-  /** Whether this attachment answers for a model. */
+
   covers(model: Monaco.editor.ITextModel): boolean;
   dispose(): void;
 }
@@ -105,7 +97,10 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
   const docOf = (model: Monaco.editor.ITextModel): Doc | undefined =>
     docs.get(model.uri.toString());
 
-  /** A change the debounce is holding, sent now: a request must read the text as it is. */
+  /**
+   * why: a request must read the text as it is, so a change the debounce is
+   * holding is sent now.
+   */
   const flush = (doc: Doc): void => {
     if (!doc.dirty) return;
     if (doc.timer) clearTimeout(doc.timer);
@@ -120,7 +115,10 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
 
   const textDocument = (doc: Doc) => ({ uri: doc.uri });
 
-  /** The request's answer, or null for a cancellation or a refusal; the editor shows nothing either way. */
+  /**
+   * invariant: null stands for a cancellation or a refusal; the editor shows
+   * nothing either way.
+   */
   const ask = async <T>(
     doc: Doc,
     method: string,
@@ -142,9 +140,10 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
     }
   };
 
-  // ─── Locations across files ────────────────────────────────────────────
-
-  /** A server's location as Monaco's, the file loaded as a model so a jump or a peek has something to show. */
+  /**
+   * why: the file is loaded as a model so a jump or a peek has something to
+   * show.
+   */
   const toLocationLink = async (
     entry: LspLocation | LspLocationLink
   ): Promise<Monaco.languages.LocationLink | null> => {
@@ -153,7 +152,8 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
       'targetUri' in entry ? (entry.targetSelectionRange ?? entry.targetRange) : entry.range;
     const path = pathForUri(rootUri, uri);
     if (path === null) {
-      // Outside the checkout (a library, a decompiled class): named, not opened.
+      // why: outside the checkout (a library, a decompiled class): named, not
+      // opened.
       return { uri: monaco.Uri.parse(uri), range: toRange(range) };
     }
     const model = await options.loadModel(path);
@@ -208,8 +208,6 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
     }
   };
 
-  // ─── Providers ─────────────────────────────────────────────────────────
-
   if (caps.completionProvider) {
     const K = monaco.languages.CompletionItemKind;
     const KINDS: Monaco.languages.CompletionItemKind[] = [
@@ -239,7 +237,7 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
       K.Operator,
       K.TypeParameter,
     ];
-    /** The server's item behind each of Monaco's, for resolve. */
+    /** why: resolve needs the server's item behind each of Monaco's. */
     const originals = new WeakMap<Monaco.languages.CompletionItem, LspCompletionItem>();
     const toItem = (
       item: LspCompletionItem,
@@ -284,7 +282,7 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
           {
             position: toPosition(position),
             context: {
-              // Monaco counts from 0 where the protocol counts from 1.
+              // vendor: Monaco counts from 0 where the protocol counts from 1.
               triggerKind: context.triggerKind + 1,
               triggerCharacter: context.triggerCharacter,
             },
@@ -504,9 +502,9 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
     const resolves =
       typeof caps.codeActionProvider === 'object' &&
       caps.codeActionProvider.resolveProvider === true;
-    /** The server's action behind each of Monaco's, for resolve. */
+    /** why: resolve needs the server's action behind each of Monaco's. */
     const originalActions = new WeakMap<Monaco.languages.CodeAction, LspCodeAction>();
-    /** A workspace edit the editor can apply: every file loaded as a model, edits mapped. */
+
     const toWorkspaceEdit = async (
       edit: LspWorkspaceEdit | undefined
     ): Promise<Monaco.languages.WorkspaceEdit | undefined> => {
@@ -521,7 +519,7 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
       for (const { uri, edits: textEdits } of byUri) {
         const path = pathForUri(rootUri, uri);
         const model = path === null ? null : await options.loadModel(path);
-        if (!model) return undefined; // A file the pane cannot reach: the action is not offered.
+        if (!model) return undefined; // why: a file the pane cannot reach: the action is not offered.
         for (const textEdit of textEdits) {
           edits.push({ resource: model.uri, textEdit: toTextEdit(textEdit), versionId: undefined });
         }
@@ -534,7 +532,7 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
     const toAction = async (
       entry: LspCodeAction | { title: string; command: string }
     ): Promise<Monaco.languages.CodeAction | null> => {
-      if (isCommand(entry)) return null; // A bare command: nothing here runs one.
+      if (isCommand(entry)) return null; // why: a bare command: nothing here runs one.
       const edit = await toWorkspaceEdit(entry.edit);
       if (!edit && !resolves) return null;
       const made: Monaco.languages.CodeAction = {
@@ -619,8 +617,6 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
     }
   }
 
-  // ─── Diagnostics ───────────────────────────────────────────────────────
-
   const S = monaco.MarkerSeverity;
   const SEVERITY = [S.Error, S.Warning, S.Info, S.Hint];
   unsubscribes.push(
@@ -660,8 +656,6 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
       );
     })
   );
-
-  // ─── Documents ─────────────────────────────────────────────────────────
 
   function syncModel(model: Monaco.editor.ITextModel, path: string, lspLanguageId: string): void {
     const key = model.uri.toString();

@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The two Jira collectors, and the distinction between them.
- *
- * A sprint is a state with its own dates; work items are a window. The tests
- * that matter are the ones proving each honours the right notion of time.
+ * invariant: a sprint is a state with its own dates; work items are a
+ * window. The tests that matter are the ones proving each honours the right
+ * notion of time.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -30,7 +29,7 @@ const context = (): MCPToolContext =>
 
 const json = (body: unknown) => ({ ok: true, json: async () => body });
 
-/** The Agile sprint field as Jira reports it in /field. */
+/** vendor: the Agile sprint field as Jira reports it in /field. */
 const FIELD_LIST = [
   { id: 'customfield_10020', schema: { custom: 'com.pyxis.greenhopper.jira:gh-sprint' } },
   { id: 'customfield_10001', schema: { custom: 'something.else' } },
@@ -72,12 +71,12 @@ describe('collectSprint', () => {
 
     expect(section?.lines[0]).toContain('Sprint 14');
     expect(section?.lines[0]).toContain('2026-08-10 → 2026-08-24');
-    // The number people actually want from a sprint header.
+    // why: the number people actually want from a sprint header.
     expect(section?.lines[0]).toContain('7d left');
   });
 
   it('still lists issues when the sprint field cannot be resolved', async () => {
-    // Dates are worth having, not worth failing over.
+    // why: dates are worth having, not worth failing over.
     mockFetch
       .mockResolvedValueOnce({ ok: false })
       .mockResolvedValueOnce(json({ issues: [issue('ENG-1')] }))
@@ -93,7 +92,7 @@ describe('collectSprint', () => {
 
     await collectSprint(context(), resolvePeriod({ period: 'yesterday' }));
 
-    // Every JQL sent is scoped by openSprints(), never by a date.
+    // invariant: every JQL sent is scoped by openSprints(), never by a date.
     const jqls = mockFetch.mock.calls
       .map((call) => String(call[2]?.body ?? ''))
       .filter(Boolean)
@@ -122,8 +121,8 @@ describe('collectSprint', () => {
   });
 
   it('keeps unassigned sprint work in the rest of the sprint', async () => {
-    // JQL `!=` never matches an empty field, so the "elsewhere" search needs
-    // an explicit EMPTY arm or unassigned issues vanish from the summary.
+    // vendor: JQL `!=` never matches an empty field, so the "elsewhere" search
+    // needs an explicit EMPTY arm or unassigned issues vanish from the summary.
     mockFetch
       .mockResolvedValueOnce(json(FIELD_LIST))
       .mockResolvedValueOnce(json({ issues: [] }))
@@ -150,7 +149,7 @@ describe('collectWorkItems', () => {
     const jql = String(JSON.parse(String(mockFetch.mock.calls[0]![2]?.body)).jql);
     expect(jql).toContain('updated >= "2026-08-11 00:00"');
     expect(jql).toContain('updated < "2026-08-12 00:00"');
-    // Jira rejects a raw ISO instant in JQL, so the T must be gone.
+    // vendor: Jira rejects a raw ISO instant in JQL, so the T must be gone.
     expect(jql).not.toContain('T00:00');
   });
 

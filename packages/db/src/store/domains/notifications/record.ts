@@ -49,7 +49,10 @@ export function notificationValues(
   };
 }
 
-/** `where id in ()` is a syntax error in Postgres; an empty id list reaches nothing anyway. */
+/**
+ * vendor: `where id in ()` is a syntax error in Postgres; an empty id list
+ * reaches nothing anyway.
+ */
 export function isEmptyTarget(target: NotificationTarget): boolean {
   return 'ids' in target && target.ids.length === 0;
 }

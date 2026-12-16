@@ -1,26 +1,14 @@
 /**
- * The UI model seam, held statically across the web app.
+ * why: what a screen does lives in a `*.model.ts` beside the component so
+ * that it is tested in node, in milliseconds (`*.model.test.ts`), and those
+ * tests are the authority on behaviour. The Playwright suite is left with
+ * what only a browser can show.
  *
- * What a screen DOES — which fields a form enables, what a card adds or
- * takes off, what a list shows after a click, what request a Save sends,
- * what an error leaves on screen — lives in a `*.model.ts` beside the
- * component: a state type, an action union, a reducer, and selectors. The
- * component renders from it (`useReducer(reducer, props, init)`) and
- * dispatches what the person did and what the server answered.
- *
- * Models are tested here, in node, in milliseconds (`*.model.test.ts`),
- * and those tests are the authority on behaviour. The Playwright suite is
- * left with what only a browser can show: that the page renders, routes,
- * fits a phone, and that one path end to end reaches the server.
- *
- * So a model:
- *   - imports no React, Next, component or browser-only module, and
- *     touches no `window`, `document`, storage, timers or network — the
- *     component does that and dispatches the outcome;
- *   - has a `*.model.test.ts` beside it.
- *
- * A model that genuinely needs one of these goes in ALLOWED with the
- * reason, not around this test.
+ * invariant: a model imports no React, Next, component or browser-only
+ * module, touches no `window`, `document`, storage, timers or network (the
+ * component does that and dispatches the outcome), and has a
+ * `*.model.test.ts` beside it. A model that genuinely needs one of these goes
+ * in ALLOWED with the reason, not around this test.
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -28,7 +16,7 @@ import { join, relative, sep } from 'node:path';
 
 const WEB = join(__dirname, '..');
 
-/** Web-relative model paths excused from a rule below, and why. */
+/** invariant: a web-relative model path, to the reason it is excused from a rule below. */
 const ALLOWED: Record<string, string> = {};
 
 const FORBIDDEN: [RegExp, string][] = [
@@ -57,7 +45,7 @@ function models(dir: string): string[] {
 
 const found = models(WEB).map((path) => relative(WEB, path).split(sep).join('/'));
 
-/** A comment's text is prose, not code: `window.` in a doc comment is fine. */
+/** why: a comment's text is prose, not code: `window.` in a doc comment is fine. */
 function code(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 }

@@ -1,22 +1,12 @@
 /**
- * The pipeline builder's assistant, end to end in a browser, on a
- * Bitbucket repository: an operator asks it to tailor the pipeline; the
- * assistant opens from the app's floating dock; the question reaches the server with the pipeline on screen; the model (the
- * stub, on the space's own model) lists and reads the repository
- * through the stand-in host and proposes a pipeline with a block of the
- * space's own; applied, the block is in its row and in the file the
- * builder writes, and Save keeps it; asked to make it reusable, it
- * proposes a building block that saves as a draft in the organization's
- * catalogue; and the panel fits a phone.
+ * why: the rules are elsewhere. The conversation, proposals and what each
+ * button sends are pipeline-assistant.model.test.ts's; the space's blocks in
+ * the rows, picker and file are pipeline-builder.model.test.ts's; the tool
+ * loop and what it refuses are lib/ci/pipeline-assistant.test.ts's; space
+ * blocks in the file are packages/ci-blocks pipeline.test.ts's.
  *
- * Where the rules went: the conversation, proposals and what each button
- * sends — pipeline-assistant.model.test.ts; the space's blocks in the
- * rows, picker and file — pipeline-builder.model.test.ts; the tool loop
- * and what it refuses — lib/ci/pipeline-assistant.test.ts; space blocks
- * in the file — packages/ci-blocks pipeline.test.ts.
- *
- * The block, the model and the drafted building block are
- * organization-wide: they carry this run's tag and go again through the
+ * invariant: the block, the model and the drafted building block are
+ * organization-wide, so they carry this run's tag and go again through the
  * admin routes at the end.
  */
 
@@ -75,7 +65,6 @@ test('pipeline assistant: tailor a block to the source, apply it, make it reusab
   await prepareCodeHost(request);
   await connectBitbucket(page);
   try {
-    // One published organization block, as an operator makes it.
     const testId = await created(page.request, '/api/admin/ci-blocks', {
       key: testKey,
       name: `Test ${tag}`,
@@ -96,7 +85,6 @@ test('pipeline assistant: tailor a block to the source, apply it, make it reusab
     const published = await page.request.post(`/api/admin/ci-blocks/${testId}/publish`);
     expect(published.ok(), await published.text()).toBe(true);
 
-    // A space with its pipeline saved, answering on the stub model.
     const spaceId = await createCodeSpace(page.request, {
       name: `Assistant demo (${tag})`,
       repository: `acme/pipeline-assist-${tag}`,
@@ -117,7 +105,7 @@ test('pipeline assistant: tailor a block to the source, apply it, make it reusab
 
     await page.goto(pipelineTab(spaceId));
     const main = page.getByRole('main');
-    // The assistant floats in the dock, collapsed until its button is pressed.
+
     const cta = page.getByRole('button', { name: 'Open the Pipeline assistant' });
     await expect(main.getByRole('region', { name: 'Found in this repository' })).toBeVisible({
       timeout: 30_000,
@@ -126,7 +114,6 @@ test('pipeline assistant: tailor a block to the source, apply it, make it reusab
     const panel = page.getByRole('dialog', { name: 'Pipeline assistant' });
     await expect(panel).toContainText('It reads this repository’s source');
 
-    // --- Tailor it: the model reads the repository, then proposes. ---
     const ownBlock = {
       key: ownKey,
       name: `Build billing ${tag}`,
@@ -157,7 +144,8 @@ test('pipeline assistant: tailor a block to the source, apply it, make it reusab
             input: {
               summary: 'Adds a pnpm build after the tests.',
               checks: [check, { block: ownKey, version: 1, inputs: {} }],
-              // This branch's pipeline alone: the one environment it deploys.
+              // why: the proposal is this branch's pipeline alone, so it names the one
+              // environment it deploys.
               environments: [{ name: 'production', branch: 'main', steps: [] }],
               blocks: [ownBlock],
             },
@@ -174,19 +162,19 @@ test('pipeline assistant: tailor a block to the source, apply it, make it reusab
     );
     await panel.getByRole('button', { name: 'Ask' }).click();
     const answer = await asked;
-    // Taken as a job and worked out in the background; the page follows it.
+    // why: the question is taken as a job and worked out in the background;
+    // the page follows it.
     expect(answer.status()).toBe(202);
     const { jobId } = await answer.json();
     expect(typeof jobId).toBe('string');
-    // The pipeline on screen went with the question.
-    // The pipeline on screen is this branch's: its checks and the one environment it deploys.
+
     expect(answer.request().postDataJSON().spec).toEqual({
       checks: [check],
       environments: [{ name: 'production', branch: 'main', steps: [] }],
     });
 
-    // The answer is worked out in the background and followed: a dev server compiles
-    // the job's route the first time it is asked for.
+    // why: a dev server compiles the job's route the first time it is asked
+    // for.
     await expect(panel).toContainText(
       'The README builds with pnpm, so I wrote a build block for it.',
       { timeout: 30_000 }
@@ -197,7 +185,6 @@ test('pipeline assistant: tailor a block to the source, apply it, make it reusab
     await expect(proposal).toContainText(`Pull requests: Test ${tag} → Build billing ${tag}`);
     await expect(proposal).toContainText(`Build billing ${tag} (new)`);
 
-    // --- Applied: in its row, marked as the space's own, and in the file. ---
     await proposal.getByRole('button', { name: 'Apply to the builder' }).click();
     await expect(proposal.getByRole('button', { name: 'Applied to the builder' })).toBeDisabled();
     const pullRequests = main.getByRole('region', { name: 'On every pull request' });
@@ -212,10 +199,10 @@ test('pipeline assistant: tailor a block to the source, apply it, make it reusab
     await expect(file).toContainText(`# block: ${ownKey}@v1, this space’s own`);
     await main.getByRole('tab', { name: 'Builder' }).click();
 
-    // The window floats over the page: collapse it to reach Save.
+    // why: the window floats over the page, so it is collapsed to reach Save.
     await panel.getByRole('button', { name: 'Collapse the Pipeline assistant' }).click();
     await expect(panel).toBeHidden();
-    // Save keeps it with the space; a reload shows it saved.
+
     const saved = page.waitForResponse(
       (r) => r.url().includes('/pipeline-builder?branch=main') && r.request().method() === 'PUT'
     );
@@ -228,8 +215,7 @@ test('pipeline assistant: tailor a block to the source, apply it, make it reusab
       { timeout: 30_000 }
     );
 
-    // --- Reusable: an operator has it made a building block, saved as a draft. ---
-    // A reload leaves the dock collapsed and the conversation new.
+    // why: a reload leaves the dock collapsed and the conversation new.
     await page.getByRole('button', { name: 'Open the Pipeline assistant' }).click();
     const reuse = scripted(`Make Build billing ${tag} reusable for other spaces.`, [
       {
@@ -270,7 +256,6 @@ test('pipeline assistant: tailor a block to the source, apply it, make it reusab
 
     await shot(page, testInfo, 'pipeline-assistant-01-building-block');
 
-    // At a phone's width: the panel is there, and nothing scrolls sideways.
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(panel).toBeInViewport({ ratio: 1 });
     const overflow = await page.evaluate(() => {

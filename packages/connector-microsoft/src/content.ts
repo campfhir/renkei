@@ -1,28 +1,25 @@
 /**
- * Downloading a drive item's bytes — the one thing graphRequest structurally
- * cannot do (it forces `Accept: application/json` and calls `response.json()`,
- * so a PDF comes back as "Graph API returned no JSON").
+ * why: graphRequest cannot download bytes. It forces
+ * `Accept: application/json` and calls `response.json()`, so a PDF comes
+ * back as "Graph API returned no JSON".
  *
- * Two properties of Graph's download surface shape this file:
+ * security: `GET /drives/{d}/items/{i}/content` answers 302 to a
+ * pre-authenticated URL on a different host. That URL must not receive the
+ * grant's Authorization header: it carries its own credential, it is a
+ * different origin, and Azure blob endpoints reject requests bearing both.
+ * Node's fetch strips cross-origin auth headers on redirect in recent
+ * undici, but that is version-dependent and too load-bearing to inherit
+ * silently, so the redirect is followed by hand with a bare second request
+ * through plain `fetch`, never through the grant's fetcher.
  *
- * 1. `GET /drives/{d}/items/{i}/content` answers **302** to a pre-authenticated
- *    URL on a different host. That URL must NOT receive the grant's
- *    Authorization header — it carries its own credential, it is a different
- *    origin, and Azure blob endpoints reject requests bearing both. Node's
- *    fetch strips cross-origin auth headers on redirect in recent undici, but
- *    that is version-dependent and far too load-bearing to inherit silently,
- *    so the redirect is followed manually with a bare second request through
- *    plain `fetch`, never through the grant's fetcher.
+ * vendor: asking for the item with `$select=@microsoft.graph.downloadUrl`
+ * returns the same pre-authenticated URL inside ordinary JSON, with the
+ * item's current `cTag` and `size` the caller needs anyway for change
+ * detection. That is the preferred path: one round trip, no redirect.
  *
- * 2. The preferred path avoids the redirect altogether: asking for the item
- *    with `$select=@microsoft.graph.downloadUrl` returns the same
- *    pre-authenticated URL inside ordinary JSON, and returns the item's
- *    current `cTag`/`size` in the very same call the caller needs anyway for
- *    change detection. One round trip, no redirect semantics to get wrong.
- *
- * The size ceiling is enforced TWICE — from the item's declared size before
- * any transfer, and again while streaming. A missing or lying Content-Length
- * must not be able to exhaust the worker's heap.
+ * security: the size ceiling is enforced twice, from the item's declared
+ * size before any transfer and again while streaming. A missing or lying
+ * Content-Length must not be able to exhaust the worker's heap.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -34,24 +31,24 @@ import { graphErrorDetail } from './fetch';
 import { isRecord } from '@renkei/guards';
 
 /**
- * Deliberately separate from client.ts's 15s JSON budget: a 25MB file over a
- * slow link legitimately exceeds it, and a download is not an API call whose
+ * why: separate from client.ts's 15s JSON budget. A 25MB file over a slow
+ * link legitimately exceeds it, and a download is not an API call whose
  * latency says anything about Graph's health.
  */
 const CONTENT_TIMEOUT_MS = 60_000;
 
-/** Anything larger is skipped rather than indexed. */
+/** invariant: anything larger is skipped rather than indexed. */
 export const DRIVE_CONTENT_MAX_BYTES = 25 * 1024 * 1024;
 
 /**
- * Its own pair of buckets, not client.ts's. The CDN fetch is not a Graph API
- * call and must not spend Graph's rate budget — but a burst of documents
- * still must not open fifty sockets at once.
+ * why: its own pair of buckets, not client.ts's. The CDN fetch is not a
+ * Graph API call and must not spend Graph's rate budget, but a burst of
+ * documents still must not open fifty sockets at once.
  *
- * Split by lane for the same reason as everywhere else, and it bites harder
- * here: at two concurrent downloads, a worker indexing a document library
- * would make `sharepoint_download_document` wait behind the whole backlog.
- * A person downloading one file should not queue behind a bulk re-index.
+ * why: split by lane because at two concurrent downloads a worker indexing
+ * a document library would make `sharepoint_download_document` wait behind
+ * the whole backlog. A person downloading one file should not queue behind
+ * a bulk re-index.
  */
 const downloadLimiter = new LaneLimiter({
   interactive: { capacity: 4, refillPerSecond: 4 },
@@ -59,7 +56,7 @@ const downloadLimiter = new LaneLimiter({
 });
 
 export interface GraphDownloadOptions {
-  /** Defaults to 'background'; MCP download tools pass 'interactive'. */
+  /** invariant: defaults to 'background'. */
   lane?: RequestLane;
   maxBytes?: number;
   timeoutMs?: number;
@@ -68,11 +65,11 @@ export interface GraphDownloadOptions {
 export interface GraphContent {
   bytes: Uint8Array;
   contentType: string | null;
-  /** The item as Graph reported it at download time — cTag, size, name… */
+  /** invariant: the item as Graph reported it at download time (cTag, size, name). */
   item: Record<string, unknown>;
 }
 
-/** Read a body with a hard ceiling, aborting rather than trusting Content-Length. */
+/** security: a hard ceiling while reading, aborting rather than trusting Content-Length. */
 async function readCapped(
   response: Response,
   maxBytes: number
@@ -112,7 +109,7 @@ async function readCapped(
   return ok(bytes);
 }
 
-/** Fetch a pre-authenticated URL with NO Authorization header. */
+/** security: no Authorization header goes to a pre-authenticated URL. */
 async function fetchUnauthenticated(
   url: string,
   maxBytes: number,
@@ -153,11 +150,10 @@ async function fetchUnauthenticated(
 }
 
 /**
- * Download one drive item's bytes, plus the item metadata as of this moment.
- *
- * The caller must persist the cTag from `item`, never the one it already had:
- * the file can change between a sync round and this download, and recording
- * the older tag would mean skipping a version that was never indexed.
+ * invariant: the caller must persist the cTag from `item`, never the one it
+ * already had. The file can change between a sync round and this download,
+ * and recording the older tag would mean skipping a version that was never
+ * indexed.
  */
 export async function graphDownload(
   auth: AuthedFetch,
@@ -177,7 +173,6 @@ export async function graphDownload(
   if (!metadata.ok) return metadata;
   const item = isRecord(metadata.val) ? metadata.val : {};
 
-  // Refuse before transferring anything when Graph already told us it is too big.
   const size = typeof item.size === 'number' ? item.size : null;
   if (size !== null && size > maxBytes) {
     return err('CONTENT_TOO_LARGE' as const, {
@@ -192,8 +187,9 @@ export async function graphDownload(
     return ok({ bytes: fetched.val.bytes, contentType: fetched.val.contentType, item });
   }
 
-  // Fallback: /content through the grant's fetcher, following the 302 by
-  // hand so the pre-authenticated target never sees the grant's credential.
+  // security: the fallback is /content through the grant's fetcher, following
+  // the 302 by hand so the pre-authenticated target never sees the grant's
+  // credential.
   await downloadLimiter.take(options?.lane);
   let redirect: Response;
   try {
@@ -221,7 +217,7 @@ export async function graphDownload(
     });
   }
 
-  // Some drives answer 200 with the bytes inline rather than redirecting.
+  // vendor: some drives answer 200 with the bytes inline rather than redirecting.
   const read = await readCapped(redirect, maxBytes);
   if (!read.ok) return read;
   return ok({

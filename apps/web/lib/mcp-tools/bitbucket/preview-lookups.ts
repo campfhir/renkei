@@ -1,9 +1,6 @@
 /**
- * The names behind the ids a Bitbucket act's preview card carries (see
- * ../lookup.ts): a pull request's title, the comment being resolved or
- * replied to, the pipeline being stopped, the person being given access, a
- * project's name. Each lookup only reads, and a failure just leaves the
- * name out — the card then says "the comment", never an id.
+ * invariant: each lookup only reads (see ../lookup.ts), and a failure just
+ * leaves the name out. The card then says "the comment", never an id.
  */
 
 import type { MCPToolContext } from '../common';
@@ -17,7 +14,7 @@ const EXCERPT = 80;
 const repoPath = (args: Args) =>
   `/repositories/${encodeURIComponent(text(args.workspace))}/${encodeURIComponent(text(args.repoSlug))}`;
 
-/** Brace-wrapped, then encoded — the API's own shape for a uuid segment. */
+/** vendor: the API wants a uuid path segment brace-wrapped, then encoded. */
 function uuidSegment(raw: string): string {
   return encodeURIComponent(/^\{.*\}$/.test(raw) ? raw : `{${raw}}`);
 }

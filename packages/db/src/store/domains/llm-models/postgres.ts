@@ -3,7 +3,8 @@ import type { DB } from '../../../db.types';
 import { isLabelConflict, llmModelFromRow, llmModelValues } from './record';
 import type { LlmModelStore, LlmModelUse } from './types';
 
-// The twins of @renkei/agent-llm's chat/image split.
+// invariant: the twins of @renkei/agent-llm's chat/image split; the two must
+// agree.
 const imageSurface = sql<SqlBool>`coalesce(settings->>'apiSurface', '') in ('images', 'flux')`;
 const chatSurface = sql<SqlBool>`coalesce(settings->>'apiSurface', '') not in ('images', 'flux')`;
 
@@ -68,7 +69,8 @@ export function postgresLlmModels(db: () => Kysely<DB>): LlmModelStore {
               .where('id', '=', id)
               .executeTakeFirst();
             if (Number(result.numUpdatedRows ?? 0) === 0) {
-              // Nothing to point the default at: undo the clearing above.
+              // why: nothing to point the default at, so the throw undoes the
+              // clearing above.
               throw new NotFound();
             }
             return 'updated' as const;
@@ -104,7 +106,8 @@ export function postgresLlmModels(db: () => Kysely<DB>): LlmModelStore {
         .transaction()
         .execute(async (trx) => {
           if (replacementId) {
-            // Before the delete: its foreign keys would null these first.
+            // why: before the delete, whose foreign keys would null these
+            // first.
             for (const table of ['spaces', 'chats', 'agents'] as const) {
               await trx
                 .updateTable(table)

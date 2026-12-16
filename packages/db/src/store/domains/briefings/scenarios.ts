@@ -31,7 +31,6 @@ const digest = (subject: string, connector: string, minute: number) => ({
   generated_at: at(minute),
 });
 
-// ann is due first, bob after her, cat has hers turned off, dan has none yet.
 const fixture = () => ({
   identities: [person('ann'), person('bob'), person('cat'), person('dan'), person('eve')],
   briefings: [
@@ -47,7 +46,6 @@ const fixture = () => ({
   ],
 });
 
-/** A row made during the run: everything but when it was made. */
 async function made(store: DataStore, subject: string) {
   const row = await store.briefings.get(subject);
   if (!row) return null;

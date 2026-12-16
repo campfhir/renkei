@@ -1,7 +1,6 @@
 /**
- * ADManager Plus instance registry CRUD — operator-only, connection
- * details only. No credential ever passes through here: each person
- * connects an instance with their own authtoken on the connectors page.
+ * security: no credential ever passes through here: each person connects an
+ * instance with their own authtoken on the connectors page.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -50,9 +49,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const parsed = parseInstancePayload(body);
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
-  // Transport security off (certificate verification, or plaintext HTTP)
-  // is a recorded decision for a lab server on a private network and
-  // nothing else: never for a production instance, never for a public host.
+  // security: transport security off (certificate verification, or
+  // plaintext HTTP) is a recorded decision for a lab server on a private
+  // network and nothing else: never for a production instance, never for a
+  // public host.
   const insecureModes = insecureTransportModes(parsed.input);
   const transport = await checkInsecureTransport({
     modes: insecureModes,

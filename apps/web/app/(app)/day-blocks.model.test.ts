@@ -37,7 +37,7 @@ describe('the strip', () => {
 describe('a block', () => {
   it('sits at its start and is as tall as it is long', () => {
     const [block] = layoutDay([event('11:00', 90, 'Budget call')], ACTIVE).blocks;
-    // 11:00 is 3 hours into a 12-hour strip; 90 minutes is an eighth of it.
+    // why: 11:00 is 3 hours into a 12-hour strip; 90 minutes is an eighth of it.
     expect(block).toMatchObject({
       title: 'Budget call',
       when: '11:00 AM to 12:30 PM',
@@ -73,7 +73,7 @@ describe('meetings that overlap', () => {
       [event('10:00', 60, 'A'), event('10:30', 30, 'B'), event('11:00', 30, 'C')],
       ACTIVE
     );
-    // C starts as A ends: it takes A's column, in the same group of two.
+    // why: C starts as A ends: it takes A's column, in the same group of two.
     expect(day.blocks.map((b) => [b.title, b.column, b.columns])).toEqual([
       ['A', 0, 2],
       ['B', 1, 2],
@@ -97,7 +97,6 @@ describe('meetings that overlap', () => {
       ['C', 2, 3],
     ]);
     expect(day.more).toEqual([{ count: 2, top: 0.5 }]);
-    // The list behind the popup still has all five.
     expect(day.all.map((entry) => entry.title)).toEqual(['A', 'B', 'C', 'D', 'E']);
   });
 

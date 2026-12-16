@@ -1,28 +1,24 @@
 /**
- * `/onboard/<token>` — where a tenant operator configures their own identity
- * provider, and the only page in Renkei a signed-in nobody can reach.
- *
- * There is no session here and no cookie. The unguessable single-use token in the
- * URL is the whole authorization, which is the same shape the device-approval page
- * uses: it carries the token in a hidden field instead of a CSRF token, because
- * possession of the token is the thing being demonstrated and a second secret would
- * protect nothing that the first does not.
+ * security: `/onboard/<token>` has no session and no cookie, and is the only
+ * page in Renkei a signed-in nobody can reach. The unguessable single-use
+ * token in the URL is the whole authorization, the same shape the
+ * device-approval page uses: it carries the token in a hidden field instead
+ * of a CSRF token, because possession of the token is the thing being
+ * demonstrated and a second secret would protect nothing that the first does
+ * not.
  */
 
 import type { ReactNode } from 'react';
 import { Page, Section } from '../layout.js';
 
 export interface OnboardingFormView {
-  /** Echoed into the form. The page's own authorization. */
+  /** security: the page's own authorization, echoed into the form. */
   token: string;
   tenantName: string;
   tenantSlug: string;
-  /** The two URIs the tenant must register with their provider. */
   consoleCallback: string;
   deviceCallback: string;
-  /** True when this link may repoint an existing provider. */
   replacing: boolean;
-  /** From a failed attempt: what went wrong, and what to put back in the fields. */
   error: string | null;
   values: {
     issuer: string;
@@ -74,7 +70,6 @@ export function onboardingFormPage(view: OnboardingFormView): ReactNode {
 
       <Section title="Then, its details">
         <form method="post" action="/onboard">
-          {/* The link itself is the authorization; see the file comment. */}
           <input type="hidden" name="token" value={view.token} />
 
           <fieldset>
@@ -182,12 +177,10 @@ export function onboardingDonePage(options: { tenantName: string; consoleUrl: st
 }
 
 /**
- * One page for every dead-token reason.
- *
- * Expired, already used, revoked, out of attempts, and never existed all render the
- * same words: telling a caller which one it was turns this into an oracle for
- * probing links, and there is nothing the legitimate holder of a dead link can do
- * differently in any of the five cases.
+ * security: expired, already used, revoked, out of attempts, and never
+ * existed all render the same words: telling a caller which one it was turns
+ * this into an oracle for probing links, and there is nothing the legitimate
+ * holder of a dead link can do differently in any of the five cases.
  */
 export function onboardingRefusedPage(): ReactNode {
   return (

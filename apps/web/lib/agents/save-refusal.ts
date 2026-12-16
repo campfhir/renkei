@@ -1,11 +1,11 @@
 /**
- * Why a save of a bot was refused, in one line for the screen that sent it.
+ * invariant: the save (PUT /api/agents/{id}) answers a refusal two ways: `{
+ * error }` for a request it could not read at all, and `{ issues: [{ path,
+ * message }] }` for a bot it read and will not store (a watch with no rule, a
+ * name already taken).
  *
- * The save (PUT /api/agents/{id}) answers a refusal two ways: `{ error }`
- * for a request it could not read at all, and `{ issues: [{ path, message }] }`
- * for a bot it read and will not store (a watch with no rule, a name
- * already taken). A screen that changes one thing has one place to say
- * why, so the issues are read out one after the other.
+ * why: a screen that changes one thing has one place to say why, so the
+ * issues are read out one after the other.
  */
 
 import { isRecord, isString } from '@renkei/guards';

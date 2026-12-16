@@ -1,21 +1,21 @@
 /**
- * The key-encryption keys from before a person held their own
- * (docs/user-encryption-keys-design.md): `managed`, derived from the
- * deployment master and the person's salt, and `own`, derived from a
- * passphrase. Nothing in the application opens a row under either any
- * more. Two things still need them, and only they import this module:
+ * why: the key-encryption keys from before a person held their own
+ * (docs/user-encryption-keys-design.md): `managed`, derived from the deployment
+ * master and the person's salt, and `own`, derived from a passphrase. Nothing
+ * in the application opens a row under either any more.
  *
- *   - `enroll` (enrollment.ts), which opens a person's existing rows one
- *     last time to move them under the key the browser just made;
- *   - the rollout sweep (scripts/rekey-chats.ts), which moves rows from
- *     before per-user keys under a managed key for a person who has not
- *     enrolled yet, so that enrollment finds everything in one place.
+ * invariant: two things still need them, and only they import this module:
+ * `enroll` (enrollment.ts), which opens a person's existing rows one last time
+ * to move them under the key the browser just made; and the rollout sweep
+ * (scripts/rekey-chats.ts), which moves rows from before per-user keys under a
+ * managed key for a person who has not enrolled yet, so that enrollment finds
+ * everything in one place.
  *
- * The master, USER_KEY_ENCRYPTION_KEY, is therefore optional on the
- * delegate: set it while people with pre-enrollment rows remain, remove
- * it once `maintenance/enrollment` reports none. Without it, a person on
- * a managed key cannot enroll (MIGRATION_UNAVAILABLE) rather than enrol
- * with their history unreadable.
+ * why: the master, USER_KEY_ENCRYPTION_KEY, is therefore optional on the
+ * delegate: set it while people with pre-enrollment rows remain, remove it once
+ * `maintenance/enrollment` reports none. Without it, a person on a managed key
+ * cannot enroll (MIGRATION_UNAVAILABLE) rather than enrol with their history
+ * unreadable.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -44,13 +44,12 @@ export interface LegacyKeyRow {
 }
 
 export type LegacyKekError =
-  /** A managed row with no master in this process: the operator removed it too soon. */
+  /** invariant: a managed row with no master in this process: the operator removed it too soon. */
   | 'MIGRATION_UNAVAILABLE'
-  /** An own-key row, locked, and no passphrase given. */
+  /** invariant: an own-key row, locked, and no passphrase given. */
   | 'KEY_LOCKED'
   | 'WRONG_PASSPHRASE';
 
-/** The KEK a pre-enrollment row yields, for the one read that moves everything off it. */
 export function legacyKekOf(
   row: LegacyKeyRow,
   domain: string,
@@ -81,26 +80,25 @@ export function legacyKekOf(
 }
 
 /**
- * The domain the pre-enrollment KEKs were derived under: the id of the
- * organization row this deployment had while it was multi-tenant, kept in
- * the `legacy_key_domain` setting by the migration that removed tenants.
- * A deployment born single-organization has no such rows and no setting;
- * the empty string then derives nothing anyone stored.
+ * invariant: the domain the pre-enrollment KEKs were derived under: the id of
+ * the organization row this deployment had while it was multi-tenant, kept in
+ * the `legacy_key_domain` setting by the migration that removed tenants. A
+ * deployment born single-organization has no such rows and no setting; the
+ * empty string then derives nothing anyone stored.
  */
 export async function legacyKeyDomain(): Promise<string> {
   const value = await getDataStore().settings.get('legacy_key_domain');
   return typeof value === 'string' ? value : '';
 }
 
-/** Is the master present, so managed rows can still be moved? */
 export function legacyMasterAvailable(): boolean {
   return userKeyMaster().ok;
 }
 
 /**
- * The rollout sweep's half: a MANAGED key for a person who has not
- * enrolled, created if they have none. A person already enrolled or on
- * their own key is not this function's to touch.
+ * invariant: the rollout sweep's half: a MANAGED key for a person who has not
+ * enrolled, created if they have none. A person already enrolled or on their
+ * own key is not this function's to touch.
  */
 export async function legacyManagedKek(
   subject: string
@@ -123,7 +121,7 @@ export async function legacyManagedKek(
   });
 }
 
-/** The sweep's seal: a `uenc1:` value under the person's managed key. */
+/** invariant: the sweep's seal is a `uenc1:` value under the person's managed key. */
 export async function legacySealForSubject(
   subject: string,
   plaintext: string
@@ -134,10 +132,9 @@ export async function legacySealForSubject(
 }
 
 /**
- * The sweep's resource key: minted for the owner under their managed key,
- * or the existing one opened; `legacyShareResourceKey` wraps it for a
- * grantee the same way. Enrollment later moves each wrapping to the
- * person's held key.
+ * invariant: minted for the owner under their managed key, or the existing one
+ * opened; `legacyShareResourceKey` wraps it for a grantee the same way.
+ * Enrollment later moves each wrapping to the person's held key.
  */
 export async function legacyEnsureResourceKey(
   ref: { kind: string; resourceId: string },
@@ -156,8 +153,8 @@ export async function legacyEnsureResourceKey(
   if (existing) return err('DECRYPTION_ERROR' as const, { message: 'key held by others only' });
   const key = generateDataKey();
   const inserted = await store.insertIfAbsent(ref.kind, ref.resourceId);
-  // Another writer minted it between the read and here: the sweep runs alone,
-  // so this is a second sweep racing — fail the row rather than guess.
+  // why: another writer minted it between the read and here. The sweep runs
+  // alone, so this is a second sweep racing: fail the row rather than guess.
   if (inserted === null) throw new Error(`resource key for ${ref.kind} ${ref.resourceId} exists`);
   await store.upsertWrapping({
     resourceKeyId: inserted,

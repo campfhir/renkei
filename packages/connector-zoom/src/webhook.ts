@@ -1,15 +1,15 @@
 /**
- * Zoom webhook mechanics: signature verification, endpoint URL validation,
- * and payload parsing.
+ * vendor: Zoom signs each delivery as `v0=` + HMAC-SHA256 of
+ * `v0:{timestamp}:{raw body}` with the app's secret token, sent in
+ * x-zm-signature alongside x-zm-request-timestamp.
  *
- * Zoom signs each delivery as `v0=` + HMAC-SHA256 of `v0:{timestamp}:{raw
- * body}` with the app's secret token, sent in x-zm-signature alongside
- * x-zm-request-timestamp. Verification runs over the RAW body string —
- * re-serializing parsed JSON would change byte order and break the digest.
- * Because the timestamp is part of the signed message, checking it against
- * the clock (Zoom documents a 5-minute window) also defeats replay of a
- * captured delivery: an old timestamp is rejected, and a rewritten one no
- * longer matches the signature.
+ * invariant: verification runs over the raw body string. Re-serializing
+ * parsed JSON would change byte order and break the digest.
+ *
+ * security: the timestamp is part of the signed message, so checking it
+ * against the clock (Zoom documents a 5-minute window) also defeats replay
+ * of a captured delivery: an old timestamp is rejected, and a rewritten
+ * one no longer matches the signature.
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -17,7 +17,7 @@ import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import { isRecord } from '@renkei/guards';
 
-/** Zoom's documented replay window: reject deliveries older than 5 minutes. */
+/** vendor: Zoom's documented replay window is 5 minutes. */
 const REPLAY_WINDOW_MS = 300_000;
 
 export function verifyZoomSignature(
@@ -45,10 +45,10 @@ export function verifyZoomSignature(
 }
 
 /**
- * Answer Zoom's endpoint.url_validation challenge: echo the plainToken with
- * its HMAC-SHA256 under the secret token. Zoom re-validates periodically, so
- * the receiving endpoint must keep answering this for its whole life, not
- * just at registration.
+ * vendor: Zoom's endpoint.url_validation challenge wants the plainToken
+ * echoed with its HMAC-SHA256 under the secret token. Zoom validates again
+ * periodically, so the receiving endpoint must keep answering this for its
+ * whole life, not just at registration.
  */
 export function buildUrlValidationResponse(
   plainToken: string,
@@ -61,17 +61,16 @@ export function buildUrlValidationResponse(
 }
 
 export interface ZoomWebhookEvent {
-  /** Zoom's event name, e.g. 'recording.transcript_completed'. */
+  /** example: Zoom's event name, as in 'recording.transcript_completed'. */
   type: string;
   hostId: string | null;
   hostEmail: string | null;
-  /** The meeting's (recurring, reusable) numeric id, as a string. */
+  /** invariant: the meeting's numeric id, as a string; a recurring meeting reuses it. */
   meetingId: string | null;
-  /** The meeting INSTANCE uuid — may contain '/', '=', '+'. */
+  /** vendor: the uuid of one meeting instance; it may contain '/', '=', '+'. */
   meetingUuid: string | null;
-  /** Short-lived token some events carry for fetching the referenced asset. */
+  /** vendor: a short-lived token some events carry for fetching the referenced asset. */
   downloadToken: string | null;
-  /** The raw `payload.object`, kept whole on the event row. */
   data: Record<string, unknown>;
 }
 
@@ -80,9 +79,8 @@ function optionalString(value: unknown): string | null {
 }
 
 /**
- * Narrow a parsed webhook body to the fields the pipeline needs. Returns an
- * error rather than throwing: a malformed body is a caller problem to report
- * with a 400, not a crash.
+ * why: answers an error rather than throwing, because a malformed body is
+ * a caller problem to report with a 400, not a crash.
  */
 export function parseZoomWebhookPayload(
   body: unknown
@@ -97,7 +95,7 @@ export function parseZoomWebhookPayload(
   const payload = isRecord(body.payload) ? body.payload : {};
   const object = isRecord(payload.object) ? payload.object : {};
 
-  // Zoom sends the meeting id as a JSON number; keep it as a string so it
+  // vendor: Zoom sends the meeting id as a JSON number; keep it as a string so it
   // survives as an identifier, not arithmetic.
   const rawId = object.id;
   const meetingId =
@@ -119,9 +117,10 @@ export function parseZoomWebhookPayload(
 }
 
 /**
- * The one event whose substance lives in `payload` directly instead of
- * `payload.object`: endpoint.url_validation carries payload.plainToken.
- * Kept as a separate narrow helper so ZoomWebhookEvent doesn't grow a field
+ * vendor: endpoint.url_validation is the one event whose substance lives
+ * in `payload` directly (payload.plainToken) instead of `payload.object`.
+ *
+ * why: a separate narrow helper, so ZoomWebhookEvent doesn't grow a field
  * that is null on every real event.
  */
 export function urlValidationTokenOf(body: unknown): string | null {

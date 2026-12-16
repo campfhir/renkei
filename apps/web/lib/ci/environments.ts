@@ -1,10 +1,6 @@
 /**
- * A code space's environments, on the server: the list as the space
- * keeps it (environment-rules.ts holds the rules), saving it against the
- * branches the repository's host lists, and the Environments page's data —
- * each environment with its branches, what the builder keeps for each
- * branch, and what the pipelines' deploy steps last reported there
- * (deployment-reports.ts). Renkei deploys nothing itself.
+ * invariant: Renkei deploys nothing itself. The page shows what the pipelines'
+ * deploy steps last reported (deployment-reports.ts).
  */
 
 import { getDataStore, type CiDeploymentRecord, type CiHealthRecord } from '@renkei/db';
@@ -48,9 +44,12 @@ export interface DeploymentView {
 
 export interface BranchView {
   name: string;
-  /** False when the host no longer lists it; null when the host could not say. */
+  /**
+   * invariant: false when the host no longer lists it; null when the host could
+   * not say.
+   */
   onRemote: boolean | null;
-  /** What the builder keeps for the branch; null when no pipeline was built for it here. */
+  /** invariant: null when no pipeline was built for it here. */
   pipeline: { pullRequestUrl: string | null; written: boolean } | null;
 }
 
@@ -58,25 +57,27 @@ export interface EnvironmentView {
   name: string;
   production: boolean;
   branches: BranchView[];
-  /** The newest deployment its pipelines reported, whatever came of it. */
+  /**
+   * invariant: the newest deployment its pipelines reported, whatever came of
+   * it.
+   */
   latest: DeploymentView | null;
-  /** The newest that succeeded: what runs there now. */
+  /** invariant: the newest that succeeded, which is what runs there now. */
   running: DeploymentView | null;
-  /** Its health check-ins, when a token was issued for it; null when it has none. */
+  /** invariant: null when no token was issued for it. */
   health: HealthView | null;
 }
 
-/** What GET /api/code/spaces/[id]/environments answers. */
 export interface EnvironmentsPage {
   host: Host;
   space: { name: string; repo: string };
   canEdit: boolean;
   environments: EnvironmentView[];
-  /** The repository's branches as its host lists them; null when it could not. */
+  /** invariant: null when the host could not list them. */
   remoteBranches: string[] | null;
-  /** Why the branches could not be listed. */
+
   branchesError: string | null;
-  /** The newest deployments across the environments, newest first. */
+  /** invariant: newest first. */
   history: DeploymentView[];
 }
 
@@ -98,13 +99,13 @@ function view(record: CiDeploymentRecord): DeploymentView {
   };
 }
 
-/** The environment's check-ins, matched by name whatever its case. */
+/** invariant: matched by name whatever its case. */
 function healthOf(records: CiHealthRecord[], environment: string): HealthView | null {
   const found = records.find((r) => r.environment.toLowerCase() === environment.toLowerCase());
   return found ? healthView(found) : null;
 }
 
-/** The space's environments, as the rules hold them; a space that saved none has its production one. */
+/** invariant: a space that saved none has its production one. */
 export async function spaceEnvironments(spaceId: string): Promise<SpaceEnvironment[]> {
   const records = await getDataStore().ciEnvironments.list(spaceId);
   return normalizeEnvironments(
@@ -137,7 +138,7 @@ export async function environmentsPage(
     store.ciHealth.listForSpace(space.id),
   ]);
   const listed = remote.ok ? new Set(remote.branches) : null;
-  // An application that went quiet is noticed by the worker's sweep; a
+  // why: an application that went quiet is noticed by the worker's sweep; a
   // person looking at the page is as good a moment to notice it.
   const now = new Date();
   await Promise.all(health.map((record) => settleHealth(record, now)));
@@ -183,9 +184,9 @@ export type SaveOutcome =
   | { ok: false; problems: string[] };
 
 /**
- * Save the space's list, when the rules hold for it: a branch newly
- * assigned must be one the host lists (one assigned before is kept even
- * when it has since gone, so a deleted branch can still be taken off).
+ * invariant: a branch newly assigned must be one the host lists. One assigned
+ * before is kept even when it has since gone, so a deleted branch can still be
+ * taken off.
  */
 export async function saveEnvironments(
   host: Host,
@@ -196,7 +197,7 @@ export async function saveEnvironments(
   const before = await spaceEnvironments(space.id);
   const assignedBefore = assignedBranches(before);
   const fresh = assignedBranches(list).some((branch) => !assignedBefore.includes(branch));
-  // The host is asked only when a branch is being assigned.
+
   const remote = fresh ? await remoteBranches(host, caller, space.repo.fullName) : null;
   if (remote && !remote.ok) {
     return {
@@ -215,7 +216,6 @@ export async function saveEnvironments(
   return { ok: true, environments: list, before };
 }
 
-/** One line a change, for the audit log: what was added, removed, renamed away, assigned and taken off. */
 export function environmentChanges(
   before: readonly SpaceEnvironment[],
   after: readonly SpaceEnvironment[]

@@ -1,12 +1,8 @@
 /**
- * The organization's CI building blocks, as the admin pages and the code
- * spaces read them (the ciBlocks store domain; @renkei/ci-blocks says
- * what a definition is).
- *
- * A block is edited as a draft and published as a numbered version that
- * never changes afterwards; a pipeline built from v2 keeps v2 until
- * someone updates it. A draft is saved as it stands — half-finished work
- * is still work — and only a definition that reads whole is published.
+ * invariant: a block is edited as a draft and published as a numbered version
+ * that never changes afterwards; a pipeline built from v2 keeps v2 until
+ * someone updates it. A draft is saved as it stands, since half-finished work
+ * is still work, and only a definition that reads whole is published.
  */
 
 import { getDataStore, type CiBlockRecord } from '@renkei/db';
@@ -24,10 +20,10 @@ export interface BlockSummary {
   kind: string;
   latestVersion: number;
   hasDraft: boolean;
-  /** From the draft if there is one, else the latest version. */
+  /** invariant: from the draft if there is one, else the latest version. */
   runsOn: 'hosted' | 'target' | null;
   image: string | null;
-  /** Variable names it needs, a secured one marked "(secured)". */
+  /** invariant: variable names it needs, a secured one marked "(secured)". */
   needs: string[];
   updatedAt: string;
 }
@@ -45,9 +41,9 @@ export interface BlockDetail {
   description: string | null;
   kind: string;
   latestVersion: number;
-  /** The definition being edited, or null. */
+  /** invariant: the definition being edited, or null. */
   draft: unknown;
-  /** The latest published definition, or null before the first. */
+  /** invariant: the latest published definition, or null before the first. */
   published: unknown;
   versions: BlockVersionView[];
 }
@@ -62,7 +58,10 @@ export interface BlockPayload {
 
 const blocks = () => getDataStore().ciBlocks;
 
-/** Who published, as people know them: a name, else an email; the starter blocks are Renkei's own. */
+/**
+ * invariant: a publisher is named as people know them: a name, else an email.
+ * The starter blocks are Renkei's own.
+ */
 async function personName(subject: string): Promise<string> {
   if (subject === 'renkei') return 'Renkei (a starter block)';
   const identity = await getIdentityDisplay(subject);
@@ -127,7 +126,6 @@ export async function getBlock(id: string): Promise<BlockDetail | null> {
   };
 }
 
-/** A create or save body: the name and kind checked, the definition kept as given (a draft). */
 export function parseBlockPayload(
   body: unknown,
   options: { create: boolean }
@@ -151,7 +149,7 @@ export function parseBlockPayload(
     typeof body.description === 'string' && body.description.trim()
       ? body.description.trim().slice(0, 1000)
       : null;
-  // The definition's own kind follows the block's.
+  // invariant: the definition's own kind follows the block's.
   return { key, name, description, kind, definition: { ...body.definition, kind } };
 }
 
@@ -195,7 +193,6 @@ export type PublishOutcome =
   | { ok: false; error: 'not-found' | 'nothing-to-publish' }
   | { ok: false; error: 'invalid'; problems: string[] };
 
-/** The draft as the next version — only when it reads whole. */
 export async function publishBlock(id: string, subject: string): Promise<PublishOutcome> {
   const record = await blocks().get(id);
   if (!record) return { ok: false, error: 'not-found' };

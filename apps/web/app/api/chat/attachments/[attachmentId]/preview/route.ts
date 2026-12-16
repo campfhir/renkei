@@ -1,9 +1,10 @@
 /**
- * What the thread draws inline for a file it cannot lay out from the raw
- * bytes in the browser: the corner of a workbook's first sheet (or a
- * CSV), or — for a legacy Office file — the text extracted at upload. Same access
- * as the download (whoever may read the chat or space); JSON only, so
- * nothing here is ever rendered as markup.
+ * why: the browser cannot lay these files out from the raw bytes, so the
+ * thread draws the corner of a workbook's first sheet (or a CSV), or for a
+ * legacy Office file the text extracted at upload.
+ *
+ * security: same access as the download (whoever may read the chat or
+ * space). JSON only, so nothing here is ever rendered as markup.
  */
 
 import type { NextRequest } from 'next/server';
@@ -16,7 +17,7 @@ import { sheetFromCsv, sheetFromXlsx } from '@/lib/chat/sheet-preview';
 
 export const runtime = 'nodejs';
 
-/** Enough of a long text to see what it is; the download has the rest. */
+/** why: enough of a long text to see what it is; the download has the rest. */
 const MAX_TEXT_CHARS = 20_000;
 
 export async function GET(

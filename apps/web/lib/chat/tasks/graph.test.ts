@@ -1,10 +1,3 @@
-/**
- * The task list's rules, as the model, the person and the page all meet
- * them: which status may follow which, what a dependency blocks, what a
- * cancel takes along, when a suspended chat's wait fires, and how the
- * list reads as text and Markdown.
- */
-
 import {
   dependencyRefusal,
   displayState,

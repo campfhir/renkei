@@ -1,8 +1,6 @@
 /**
- * The Jira and Service Management tickets a deliverable is tied to.
- * Anyone on the project reads them, each as Jira shows it to them
- * (`GET`); whoever changes the plan, or the deliverable's owner, ties
- * another by its key or link (`POST { ticket }`).
+ * security: anyone on the project reads the tickets, each as Jira shows it to
+ * them.
  */
 
 import type { NextRequest } from 'next/server';

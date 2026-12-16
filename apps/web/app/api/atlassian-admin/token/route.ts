@@ -1,13 +1,13 @@
 /**
- * The person's Atlassian API token, beside their Jira Administration grant
- * — the Automation API's only key (lib/mcp-tools/jira-admin/automation-client.ts).
+ * vendor: the person's Atlassian API token is the Automation API's only key
+ * (lib/mcp-tools/jira-admin/automation-client.ts).
  *
- * POST stores it through the delegate (grant/store: the secret travels
- * there once and never comes back), then checks it the only way the design
- * allows — a call to the Automation API through the delegate — and drops
- * it again on a 401, so a mistyped token is never kept. DELETE removes it.
- * Subject-scoped: the session decides whose token, never a parameter, and
- * it is tied to the Jira Administration grant's site.
+ * security: the secret travels to the delegate once (grant/store) and never
+ * comes back. It is checked the only way the design allows, a call to the
+ * Automation API through the delegate, and dropped again on a 401, so a
+ * mistyped token is never kept. Subject-scoped: the session decides whose
+ * token, never a parameter, and it is tied to the Jira Administration grant's
+ * site.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Enter the API token.' }, { status: 400 });
   }
 
-  // Tied to the Jira Administration grant: its site, its account.
+  // invariant: tied to the Jira Administration grant: its site, its account.
   const admin = await delegateGrants().describe({
     provider: ATLASSIAN_ADMIN,
     subject: session.subject,
@@ -85,7 +85,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Could not store the token.' }, { status: 500 });
   }
 
-  // Checked the only way the token may be used: a call through the delegate.
   const access = await resolveAutomationAccess({ subject: session.subject });
   if (typeof access === 'string') {
     logger.error(

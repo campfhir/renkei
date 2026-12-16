@@ -1,34 +1,24 @@
-/**
- * A sub-agent's run modal, with no React: what it shows while the run is
- * read, while its call has not started yet, and once the run is there;
- * when it keeps asking again; and Stop — offered to the chat's owner
- * while the sub-agent is still working, what pressing it leaves on screen,
- * and what a refusal says. subagent-modal.tsx renders from this and makes
- * the calls. Tested in subagent-modal.model.test.ts.
- */
-
 import type { SubagentRunView } from '@/lib/chat/subagent-runs';
 
 const NOT_RECORDED = 'No such helper bot run';
 
 export interface SubagentModalState {
   run: SubagentRunView | null;
-  /** The delegating call has not started its run yet: wait, and ask again. */
+  /** invariant: the delegating call has not started its run yet: wait, and ask again. */
   queued: boolean;
-  /** The run could not be read, in words. */
+
   error: string | null;
   /**
-   * Stop: not pressed, on its way, or asked — the sub-agent stops at its
-   * next step, so the run still reads "working" for a moment after.
+   * invariant: "asked" is not stopped: the sub-agent stops at its next
+   * step, so the run still reads "working" for a moment after.
    */
   stop: 'idle' | 'stopping' | 'asked';
-  /** A Stop the server refused, in its words; the run is still shown. */
+
   stopError: string | null;
 }
 
 export type SubagentModalAction =
   | { type: 'loaded'; run: SubagentRunView }
-  /** The read failed; `notStarted` says the delegating call is still waiting its turn. */
   | { type: 'loadFailed'; message: string | null; notStarted: boolean }
   | { type: 'stopPressed' }
   | { type: 'stopAsked' }
@@ -53,7 +43,7 @@ export function subagentModalReducer(
         run: action.run,
         queued: false,
         error: null,
-        // A run that has ended has nothing left to stop.
+        // why: a run that has ended has nothing left to stop.
         ...(action.run.status === 'running' ? {} : { stop: 'idle' as const, stopError: null }),
       };
     case 'loadFailed':
@@ -77,22 +67,18 @@ export function subagentModalReducer(
   }
 }
 
-/** Whether the modal asks again in a few seconds: a run still going, or one not started. */
 export function keepsAsking(state: SubagentModalState): boolean {
   return state.error === null && (state.queued || state.run?.status === 'running');
 }
 
-/** Whether Stop is on the page at all: the owner's, while the sub-agent works. */
 export function showsStop(state: SubagentModalState, isOwner: boolean): boolean {
   return isOwner && state.error === null && state.run?.status === 'running';
 }
 
-/** Whether Stop can be pressed now: shown, and not already pressed. */
 export function canStop(state: SubagentModalState, isOwner: boolean): boolean {
   return showsStop(state, isOwner) && state.stop === 'idle';
 }
 
-/** What the Stop button says. */
 export function stopLabel(state: SubagentModalState): string {
   return state.stop === 'idle' ? 'Stop helper bot' : 'Stopping…';
 }

@@ -1,11 +1,5 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * resolve_date: the tool a chat reaches for instead of hand-calculating a
- * relative date. It must resolve deterministically (a fixed "now" makes the
- * assertions exact regardless of when the suite runs), refuse a lone
- * "amount" with no "unit", and hand back a date-chip object an agent
- * author can paste straight into a step.
- */
+/** why: a fixed "now" makes the assertions exact regardless of when the suite runs. */
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from './common';
@@ -51,7 +45,7 @@ describe('resolve_date', () => {
   it('names the day of the week in the target zone', async () => {
     const handler = await resolveHandler();
 
-    // 02:00Z on Tuesday the 25th is still Monday evening in Los Angeles.
+    // why: 02:00Z on Tuesday the 25th is still Monday evening in Los Angeles.
     const result = await handler({
       timezone: 'America/Los_Angeles',
       anchor: '2026-08-25T02:00:00Z',

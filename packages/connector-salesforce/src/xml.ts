@@ -1,12 +1,13 @@
 /**
- * Just enough XML to read the Metadata API's SOAP answers: elements, text,
- * CDATA, entities and `xsi:nil`, read into the JSON shape the Tooling API's
- * `Metadata` field uses — an element holding only text is a string, one
- * holding elements an object keyed by their local names (a repeated name an
- * array), a nil element null — so metadata-xml.ts writes it back the same
- * way. Attributes otherwise, processing instructions and comments are
- * dropped. Not a general parser; the SOAP answers it reads are Salesforce's
- * own, well-formed. Pure.
+ * invariant: SOAP answers are read into the JSON shape the Tooling API's
+ * `Metadata` field uses, so metadata-xml.ts writes it back the same way. An
+ * element holding only text is a string, one holding elements an object
+ * keyed by their local names (a repeated name an array), a nil element
+ * null. Attributes other than `xsi:nil`, processing instructions and
+ * comments are dropped.
+ *
+ * why: not a general parser. The SOAP answers it reads are Salesforce's
+ * own, well-formed.
  */
 
 import { isRecord } from '@renkei/guards';
@@ -35,10 +36,10 @@ const localName = (name: string) => name.slice(name.indexOf(':') + 1);
 const NAME = /^[A-Za-z_][\w:.-]*/;
 
 /**
- * The document's root element, or null when there is none. Read with a
- * scanner, not a pattern over the whole text: each step finds the next `<`
- * and then its closer with indexOf, and stops reading at a construct that
- * never closes, so a crafted answer costs time in proportion to its length.
+ * security: read with a scanner, not a pattern over the whole text. Each
+ * step finds the next `<` and then its closer with indexOf, and stops
+ * reading at a construct that never closes, so a crafted answer costs time
+ * in proportion to its length.
  */
 export function parseXml(xml: string): XmlNode | null {
   const root: XmlNode = { name: '', nil: false, children: [], text: '' };
@@ -52,8 +53,7 @@ export function parseXml(xml: string): XmlNode | null {
       break;
     }
     if (open > at) top().text += decode(xml.slice(at, open));
-    // CDATA keeps its text as is; comments, processing instructions and
-    // declarations are skipped. One that never closes ends the document.
+    // invariant: an opener that never closes ends the document.
     const skip = (opener: string, closer: string): number | null => {
       if (!xml.startsWith(opener, open)) return null;
       const close = xml.indexOf(closer, open + opener.length);
@@ -99,7 +99,6 @@ export function parseXml(xml: string): XmlNode | null {
   return root.children[0] ?? null;
 }
 
-/** An element as the Tooling API's JSON would have it. */
 export function xmlToJson(node: XmlNode): unknown {
   if (node.nil) return null;
   if (node.children.length === 0) return node.text.trim();
@@ -115,16 +114,14 @@ export function xmlToJson(node: XmlNode): unknown {
   return out;
 }
 
-/** The child elements of `node` with this local name. */
 function childrenNamed(node: XmlNode, name: string): XmlNode[] {
   return node.children.filter((child) => localName(child.name) === name);
 }
 
 /**
- * The records of a readMetadata answer (`Envelope › Body ›
- * readMetadataResponse › result › records`), as JSON; a name that names
- * nothing comes back as a record without a `fullName`, or nil — null here.
- * A SOAP fault is returned as its message.
+ * vendor: the records sit at `Envelope › Body › readMetadataResponse ›
+ * result › records`. A name that names nothing comes back as a record
+ * without a `fullName`, or nil; both are null here.
  */
 export function readMetadataRecords(xml: string): Array<Json | null> | { fault: string } {
   const envelope = parseXml(xml);
@@ -145,10 +142,7 @@ export function readMetadataRecords(xml: string): Array<Json | null> | { fault: 
   });
 }
 
-/**
- * The `result` of a SOAP answer (`Envelope › Body › <operation>Response ›
- * result`), as JSON; a SOAP fault is returned as its message.
- */
+/** vendor: the result sits at `Envelope › Body › <operation>Response › result`. */
 export function soapResult(
   xml: string,
   operation: string

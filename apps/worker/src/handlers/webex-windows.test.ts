@@ -1,10 +1,3 @@
-/**
- * Room-day windows: the day key and ref, the transcript rendering, the
- * backwards page walk that stops at the day's start, and the rebuild
- * handler's outcomes — index the day, remove an emptied day, leave the
- * index alone when the watcher cannot read the room any more.
- */
-
 jest.mock('@renkei/knowledge', () => ({
   resolveEmbeddingProvider: jest.fn(),
   ingestObjectChunks: jest.fn(),
@@ -32,7 +25,7 @@ import {
 import type { ClaimedEvent } from '../queue';
 import { authedFetch } from '@renkei/delegate-client';
 
-/** A grant fetcher stand-in: the code under test only passes it through. */
+/** why: a stand-in, because the code under test only passes it through. */
 const auth = authedFetch(async () => new Response(), 'webex:tenant-1:auth0|w');
 
 const {
@@ -72,7 +65,7 @@ describe('windowDayOf / webexWindowRefId', () => {
   });
 
   it('falls back to today for an unparseable timestamp', () => {
-    // Pin "now" so the impl's own `new Date()` and this assertion's can't
+    // why: pin "now" so the impl's own `new Date()` and this assertion's can't
     // land on opposite sides of a UTC midnight and disagree by a day.
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-09-02T12:00:00.000Z'));
@@ -116,8 +109,9 @@ describe('fetchWindowMessages', () => {
       listMessagesBefore: async (_roomId, options = {}) => {
         calls.push(options);
         if (!options.beforeMessage) {
-          // A full page: the day's newest, a stray from the next day
-          // (WebEx `before` is not strict), and filler down to the cut.
+          // vendor: WebEx `before` is not strict, so a full page holds the
+          // day's newest, a stray from the next day, and filler down to the
+          // cut.
           return ok([
             message('m4', '2026-09-03T00:10:00Z', 'next day'),
             message('m3', '2026-09-02T22:00:00Z', 'late'),
@@ -182,7 +176,7 @@ describe('ingest.webex-window handler', () => {
     id: 'evt-1',
     source: 'knowledge:webex',
     type: 'ingest.webex-window',
-    // The same round-trip the real queue's jsonb column performs.
+    // why: the same round-trip the real queue's jsonb column performs.
     payload: JSON.parse(JSON.stringify(payload)),
     attempts: 1,
   });
@@ -247,7 +241,7 @@ describe('ingest.webex-window handler', () => {
       { maxChars: 4000, overlap: 400 }
     );
     expect(deleteLegacy).toHaveBeenCalledWith('room-1', '2026-09-02');
-    // Legacy rows go only AFTER the window is written.
+    // invariant: legacy rows go only after the window is written.
     expect(mockIngest.mock.invocationCallOrder[0]).toBeLessThan(
       deleteLegacy.mock.invocationCallOrder[0]
     );

@@ -1,6 +1,6 @@
 /**
- * The input fields the salesforce_ tools share, so every tool names an
- * object, a record and a person the same way.
+ * why: shared, so every tool names an object, a record and a person the
+ * same way.
  */
 
 import { z } from 'zod';
@@ -21,7 +21,7 @@ export const recordField = z
       'fields that identify it ("Acme visit March"). A name matching more than one record is refused with their ids.'
   );
 
-/** A record anywhere: an id alone (its prefix names the object), or object + record. */
+/** vendor: an id alone names a record anywhere, since its prefix names the object. */
 export const recordRefField = z
   .object({
     object: objectField
@@ -31,7 +31,6 @@ export const recordRefField = z
   })
   .describe('A record: { record: "<id>" }, or { object: "Contact", record: "Jane Doe" }.');
 
-/** Field values to write, keyed by API name or label. */
 export const fieldsField = z
   .record(z.string(), z.unknown())
   .describe(

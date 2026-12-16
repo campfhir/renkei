@@ -1,16 +1,15 @@
 /**
- * Where a notification opens when clicked from outside the app — the OS
- * banner's click, which arrives at the row's open route rather than at a
- * rendered card. The same precedence the notifications page applies to a
- * card's primary link (notifications-list.tsx), written down once so a
- * banner and a card land in the same place:
+ * why: the OS banner's click arrives at the row's open route rather than at a
+ * rendered card. The precedence the notifications page applies to a card's
+ * primary link (notifications-list.tsx) is written down once here so a banner
+ * and a card land in the same place.
  *
- *   the source application, when the row links to one and the person
- *   wants that (`openInSourceApp`); else in Renkei — the row's own in-app
- *   link (a chat), the batch or agent it is about, the run it came from,
- *   or failing all of those the notifications page.
+ * invariant: the source application, when the row links to one and the person
+ * wants that (`openInSourceApp`); else in Renkei: the row's own in-app link (a
+ * chat), the batch or agent it is about, the run it came from, or failing all
+ * of those the notifications page.
  *
- * Pure and client-safe: no database, no Node imports.
+ * invariant: pure and client-safe: no database, no Node imports.
  */
 
 import { isExternalNotificationUrl } from '@renkei/notifications';
@@ -30,11 +29,9 @@ export interface NotificationTargetRow {
 
 export interface NotificationTarget {
   url: string;
-  /** Outside Renkei — the provider's own link. */
   external: boolean;
 }
 
-/** The row's home inside Renkei, whatever the preference says. */
 export function notificationInAppPath(row: NotificationTargetRow): string {
   if (row.refUrl && row.refUrl.startsWith('/') && !row.refUrl.startsWith('//')) return row.refUrl;
   if (isBatchNotificationKind(row.kind)) {

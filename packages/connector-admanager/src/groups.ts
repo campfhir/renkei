@@ -1,18 +1,19 @@
 /**
- * Pure group-membership helpers — no I/O, so they are unit-tested without
- * a server. See docs/admanager-connector-design.md's "Group membership:
- * additive verbs, not a replace-the-list PATCH" for why group changes
- * never go through the ambiguous `memberOf` attribute: everything here
- * feeds the explicit addUsersToGroups/removeUsersFromGroups endpoints,
- * which are additive/subtractive by construction.
+ * why: group changes never go through the ambiguous `memberOf` attribute.
+ * Everything here feeds the explicit addUsersToGroups/removeUsersFromGroups
+ * endpoints, which are additive/subtractive by construction. See
+ * docs/admanager-connector-design.md's "Group membership: additive verbs,
+ * not a replace-the-list PATCH".
  */
 
 /**
- * ADManager Plus reports a user's MEMBER_OF as an array of group
+ * vendor: ADManager Plus reports a user's MEMBER_OF as an array of group
  * distinguished names (`CN=Finance-ReadOnly,OU=Groups,DC=corp,DC=example`).
  * The tools work in group NAMES (the CN), which is what
- * addUsersToGroups/removeUsersFromGroups take. A DN that doesn't parse as
- * expected is dropped rather than guessed at.
+ * addUsersToGroups/removeUsersFromGroups take.
+ *
+ * invariant: a DN that doesn't parse as expected is dropped rather than
+ * guessed at.
  */
 export function groupNamesFromDns(dns: readonly unknown[]): string[] {
   const names: string[] = [];
@@ -26,7 +27,7 @@ export function groupNamesFromDns(dns: readonly unknown[]): string[] {
   return names;
 }
 
-/** Case-insensitive de-duplication, preserving the first-seen casing. */
+/** invariant: names compare without case, and the first-seen casing is kept. */
 export function dedupeGroupNames(names: readonly string[]): string[] {
   const seen = new Map<string, string>();
   for (const name of names) {
@@ -39,10 +40,10 @@ export function dedupeGroupNames(names: readonly string[]): string[] {
 }
 
 /**
- * The groups a "copy membership" merge would actually add: every group
- * the source has that the target does not, case-insensitively. Never
- * removes a group the target already holds that the source doesn't —
- * copying grants what's missing, it does not narrow the target's access.
+ * invariant: only groups the source has and the target does not, compared
+ * without case. Never removes a group the target already holds that the
+ * source doesn't: copying grants what's missing, it does not narrow the
+ * target's access.
  */
 export function groupsToAdd(
   sourceGroups: readonly string[],
@@ -54,7 +55,6 @@ export function groupsToAdd(
   );
 }
 
-/** Group names actually present in `currentGroups` (case-insensitively) — for a remove preview. */
 export function groupsPresent(
   requestedGroups: readonly string[],
   currentGroups: readonly string[]

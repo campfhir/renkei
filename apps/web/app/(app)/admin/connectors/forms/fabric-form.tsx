@@ -25,8 +25,6 @@ import {
 } from './shared';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 
-/* ----------------------------------------------------------------------- */
-
 const SPEC: AppRegistrationSpec = {
   options: FABRIC_SCOPE_OPTIONS,
   alwaysScopes: FABRIC_REQUIRED_SCOPES,
@@ -35,9 +33,8 @@ const SPEC: AppRegistrationSpec = {
 const reducer = appRegistrationReducer(SPEC);
 
 /**
- * The Microsoft Fabric app registration — the entra-developer-form.tsx
- * shape for a THIRD Entra app: delegated Fabric permissions, which Entra
- * mints on a token of their own (Fabric is a separate resource from Graph).
+ * vendor: Entra mints delegated Fabric permissions on a token of their own
+ * (Fabric is a separate resource from Graph), so they take a third Entra app.
  */
 export function FabricForm({ origin }: { origin: string | null }) {
   const url = `/api/admin/connectors/fabric`;

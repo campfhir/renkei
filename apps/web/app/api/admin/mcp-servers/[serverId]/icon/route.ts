@@ -1,10 +1,10 @@
 /**
- * A server's uploaded picture — operator-only. PUT takes the file's bytes
- * as the request body and stores them; DELETE removes them. What the file
- * is comes from its own bytes, never from the name or type the browser
- * sent, and only a picture an icon can be is kept. The picture kept
- * elsewhere (`iconUrl`) is a field of the server's form, not this route:
- * this one is the fallback for where there is none or it does not load.
+ * security: what the file is comes from its own bytes, never from the name or
+ * type the browser sent, and only a picture an icon can be is kept.
+ *
+ * why: the picture kept elsewhere (`iconUrl`) is a field of the server's
+ * form, not this route. This one is the fallback for where there is none or
+ * it does not load.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

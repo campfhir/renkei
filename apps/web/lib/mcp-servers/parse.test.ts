@@ -61,7 +61,8 @@ describe('a server on the organization credential', () => {
     expect(
       input({ ...org, orgAuthKind: 'header', orgAuthHeader: 'X-API-Key', orgSecret: 'k' })
     ).toMatchObject({ orgAuthKind: 'header', orgAuthHeader: 'X-API-Key', orgSecret: 'k' });
-    // A sign-in's tokens come from the sign-in: a secret typed beside it is not kept.
+    // why: a sign-in's tokens come from the sign-in: a secret typed beside it
+    // is not kept.
     expect(input({ ...org, orgAuthKind: 'oauth', orgSecret: 'ignored' })).toMatchObject({
       orgAuthKind: 'oauth',
       orgSecret: null,
@@ -97,7 +98,8 @@ describe('a server on the organization credential', () => {
     expect(orgCredentialChange(stored, input({ ...org, orgAuthKind: 'bearer' }))).toEqual({
       kind: 'keep',
     });
-    // A new name for the header the key goes in is still the same key.
+    // invariant: a new name for the header the key goes in is still the same
+    // key.
     expect(
       orgCredentialChange(
         { ...stored, orgAuthKind: 'header' },

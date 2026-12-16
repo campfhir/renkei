@@ -1,11 +1,5 @@
 /**
- * The Preferences form's "What a chat may do", with no React: the rule
- * each tool has, the connector-wide "all", what a shut fold's line says,
- * the decisions kept for tools no longer listed, when Save is on, and
- * what a save leaves on screen. tool-permissions-form.tsx renders from
- * this and makes the PUT. Tested in tool-permissions-form.model.test.ts.
- *
- * Nothing is saved until Save: a person working through a connector
+ * why: nothing is saved until Save: a person working through a connector
  * should not fire a request per click.
  */
 
@@ -22,18 +16,18 @@ export type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
 
 export interface ToolPermissionsState {
   /**
-   * Tools that only read. They never ask, so for them Allow is the plain
+   * invariant: tools that only read never ask, so for them Allow is the plain
    * default (nothing stored) and Ask is not an answer; Block still is.
    */
   reads: string[];
   /**
-   * The organization's locked high-risk tools: they always ask, so Allow
+   * invariant: the organization's locked high-risk tools always ask, so Allow
    * is not an answer the person can give them here (Block still is).
    */
   locked: string[];
-  /** The lists as the person has them on screen. */
+
   prefs: ChatToolPermissionPrefs;
-  /** The lists as last stored. */
+
   saved: ChatToolPermissionPrefs;
   status: SaveStatus;
 }
@@ -42,14 +36,13 @@ export type ToolPermissionsAction =
   | { type: 'set-rule'; name: string; rule: ToolPermissionRule }
   | { type: 'set-all'; group: ActToolGroup; rule: ToolPermissionRule }
   | { type: 'save-started' }
-  /** The server stored the lists; `stored` is its answer, read as the lists. */
+  /** invariant: `stored` is the server's answer, read as the lists. */
   | { type: 'save-succeeded'; stored: unknown }
   | { type: 'save-failed' };
 
 export function initToolPermissions(input: {
   prefs: ChatToolPermissionPrefs;
   locked?: string[];
-  /** The listed groups: their reading tools are told apart. */
   groups?: ActToolGroup[];
 }): ToolPermissionsState {
   const reads = (input.groups ?? []).flatMap((group) =>
@@ -64,26 +57,19 @@ export function initToolPermissions(input: {
   };
 }
 
-/** Whether a tool only reads (never asks). */
 export function isReadTool(state: ToolPermissionsState, name: string): boolean {
   return state.reads.includes(name);
 }
 
-/**
- * The answer a tool's row shows: what is stored, except that a reading
- * tool with nothing stored shows Allow — it runs without asking.
- */
 export function shownRule(state: ToolPermissionsState, name: string): ToolPermissionRule {
   const rule = ruleFor(state.prefs, name);
   return rule === 'ask' && isReadTool(state, name) ? 'allow' : rule;
 }
 
-/** What to store for an answer: Allow or Ask on a reading tool is no decision at all. */
 function stored(state: ToolPermissionsState, name: string, rule: ToolPermissionRule) {
   return isReadTool(state, name) && rule !== 'deny' ? 'ask' : rule;
 }
 
-/** Whether Allow is closed to this tool: the organization locks it. */
 export function allowLocked(state: ToolPermissionsState, name: string): boolean {
   return state.locked.includes(name);
 }
@@ -122,7 +108,6 @@ export function toolPermissionsReducer(
   }
 }
 
-/** The lists on screen differ from the stored ones. */
 export function isDirty(state: ToolPermissionsState): boolean {
   return (
     state.prefs.alwaysAllow.join('\n') !== state.saved.alwaysAllow.join('\n') ||
@@ -130,20 +115,16 @@ export function isDirty(state: ToolPermissionsState): boolean {
   );
 }
 
-/** Save is on when something changed and no save is on its way. */
 export function canSave(state: ToolPermissionsState): boolean {
   return state.status !== 'saving' && isDirty(state);
 }
 
-/** What Save sends: both lists, whole. */
+/** invariant: both lists, whole. */
 export function saveBody(state: ToolPermissionsState): ChatToolPermissionPrefs {
   return state.prefs;
 }
 
-/**
- * A fold's line, so a shut fold still says where the decisions are:
- * "1 allowed, 1 blocked", or "N ask" when nothing is decided.
- */
+/** example: "1 allowed, 1 blocked", or "N ask" when nothing is decided. */
 export function groupSummary(group: ActToolGroup, prefs: ChatToolPermissionPrefs): string {
   const acts = group.tools.filter((tool) => !tool.read);
   const allowed = acts.filter((tool) => ruleFor(prefs, tool.name) === 'allow').length;
@@ -160,8 +141,8 @@ export function groupSummary(group: ActToolGroup, prefs: ChatToolPermissionPrefs
 }
 
 /**
- * Decisions saved for tools this build no longer lists (a connector
- * turned off, a tool renamed) — kept, and said, rather than silently
+ * why: decisions saved for tools this build no longer lists (a connector
+ * turned off, a tool renamed) are kept, and said, rather than silently
  * dropped on the next Save.
  */
 export function unlistedDecisions(

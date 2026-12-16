@@ -1,9 +1,3 @@
-/**
- * Salesforce through the organization's accounts, on a real database: an
- * account stands in for the org a person has not connected, with the
- * capabilities its ceiling leaves, and never beside their own connection.
- */
-
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { EMPTY_POLICY, type SalesforceOrg } from '@renkei/connector-salesforce';

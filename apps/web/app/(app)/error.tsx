@@ -1,15 +1,13 @@
 'use client';
 
 /**
- * The error boundary under the app shell: a page that throws while it
- * renders or loads its data lands here, inside the nav, instead of on
- * Next's bare "Application error" screen. Every page's data comes from
- * somewhere that can be momentarily away (the database, the delegate, a
- * git host, the sandbox worker), so the first offer is to try again,
- * which re-fetches and re-renders the page. A server-side error arrives
- * with its message replaced by a digest; the digest is shown so the
- * person can quote it, and instrumentation.ts's onRequestError logs the
- * same digest beside the real error for whoever looks it up.
+ * why: every page's data comes from somewhere that can be momentarily away
+ * (the database, the delegate, a git host, the sandbox worker), so the
+ * first offer is to try again, which re-fetches and re-renders the page.
+ *
+ * vendor: a server-side error arrives with its message replaced by a digest.
+ * The digest is shown so the person can quote it, and instrumentation.ts's
+ * onRequestError logs the same digest beside the real error.
  */
 
 import { useEffect } from 'react';
@@ -32,7 +30,7 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
   }, [error]);
 
   const digest = digestOf(error);
-  // A client-side error keeps its own words; a server-side one has only
+  // vendor: a client-side error keeps its own words; a server-side one has only
   // the digest, its message being Next's generic stand-in.
   const message = !digest && error instanceof Error && error.message ? error.message : null;
 

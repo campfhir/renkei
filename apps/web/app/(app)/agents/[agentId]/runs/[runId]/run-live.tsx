@@ -1,24 +1,16 @@
 'use client';
 
 /**
- * A task's page: what was asked, what came of it, and, behind one fold,
- * how the bot did it (lib/bots/task-story.ts says what each of those is).
+ * why: most people open a task for what was asked and what came of it, so those
+ * are the page (lib/bots/task-story.ts says what each is). "How it did it"
+ * stays shut until asked for.
  *
- * Most people open a task for the first two, so they are the page. A task
- * waiting on a person shows what it asks as a card to decide right here
- * (components/pending-ask.tsx). "How it did it" stays shut until asked
- * for: its steps as plain lines, then the whole conversation turn by turn
- * for whoever is working out why a bot did what it did, and the record to
- * copy when asking for help.
+ * why: there is no "do it again", because a task is asked for by messaging the
+ * bot.
  *
- * A task still under way can be stopped; one that failed can be picked
- * back up with a word on what to do differently. There is no "do it
- * again": a task is asked for by messaging the bot.
- *
- * Kept current by the server rather than by us asking for it: one
- * `EventSource` onto the task's stream route replaces the page's data
- * whenever the task, a turn, or its ask changes, and everything here
- * re-renders off that same state. No polling interval, no page reload.
+ * why: kept current by the server rather than by asking for it. One
+ * `EventSource` onto the task's stream route replaces the page's data whenever
+ * the task, a turn, or its ask changes. No polling interval, no page reload.
  */
 
 import { useEffect, useState } from 'react';
@@ -41,7 +33,6 @@ import type { OwnerRunPageData } from '@/lib/agents/run-page-data';
 import { clientLogger } from '@/lib/client-logger';
 import { cardClass } from '@renkei/ui';
 
-/** The small heading over a card of the page. */
 const LABEL_CLASS =
   'text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400';
 
@@ -56,22 +47,21 @@ export default function RunLive({
   runId: string;
   agentName: string;
   initialData: OwnerRunPageData;
-  /** When the server rendered the page: the clock "stuck" is read against. */
   loadedAt: number;
 }) {
   const [data, setData] = useState(initialData);
 
-  // A resume flips a settled run back to queued and refreshes the page:
-  // the fresh server data has to replace what this component captured on
-  // first mount, or the effect below reopens the stream against a state
-  // that still says "failed".
+  // why: a resume flips a settled run back to queued and refreshes the page.
+  // The fresh server data has to replace what this component captured on first
+  // mount, or the effect below reopens the stream against a state that still
+  // says "failed".
   useEffect(() => {
     setData(initialData);
   }, [initialData]);
 
   useEffect(() => {
-    // A run that already loaded settled will never move again — nothing
-    // for a stream to tell us.
+    // why: a run that already loaded settled will never move again, so a stream
+    // has nothing to tell us.
     if (isRunSettled(initialData.run.status)) return;
 
     const source = new EventSource(`/api/agents/${agentId}/runs/${runId}/stream`);
@@ -79,22 +69,21 @@ export default function RunLive({
       try {
         const parsed: OwnerRunPageData = JSON.parse(event.data);
         setData(parsed);
-        // The server ends the stream once a run settles, but a browser
-        // EventSource retries a server-closed connection by default —
-        // closing it ourselves the moment we see why is what stops that.
+        // vendor: a browser EventSource retries a server-closed connection by
+        // default. The server ends the stream once a run settles, so closing it
+        // ourselves the moment we see why is what stops the retry.
         if (isRunSettled(parsed.run.status)) source.close();
       } catch (error) {
         clientLogger.warn('agents/run-stream', 'malformed run event', error, { agentId, runId });
-        // A malformed payload is not worth tearing the view down for —
-        // the next event (or the server's own safety-net re-read) fixes it.
+        // why: a malformed payload is not worth tearing the view down for. The
+        // next event (or the server's own safety-net re-read) fixes it.
       }
     });
     return () => source.close();
   }, [agentId, runId, initialData.run.status]);
 
   const { run, pending } = data;
-  // The heading is the task's own name; a task nothing has named is "Task",
-  // and the small line under it says how it reached the bot either way.
+
   const named = taskName(run.title, run.triggerKind);
   const ask = taskAsk(run);
   const outcome = taskOutcome(run);
@@ -109,10 +98,9 @@ export default function RunLive({
             {named.source ? named.name : 'Task'}
           </h1>
           <StatusPill status={run.status} errorKind={run.errorKind} />
-          {/* A task that hasn't settled can be stopped. A cancel only asks,
-              and a stuck task is never reached to be asked: past two hours
-              up next or working, offer to close it out directly
-              (run-halt.ts). */}
+          {/* why: a cancel only asks, and a stuck task is never reached to be
+              asked. Past two hours up next or working, offer to close it out
+              directly (run-halt.ts). */}
           {!isRunSettled(run.status) ? (
             <>
               <CancelButton agentId={agentId} runId={runId} />
@@ -121,8 +109,6 @@ export default function RunLive({
               ) : null}
             </>
           ) : run.status === 'failed' ? (
-            // Pick THIS task back up where it stopped, keeping its
-            // conversation, with a word from the owner on how.
             <ResumeButton agentId={agentId} runId={runId} agentName={agentName} />
           ) : null}
         </div>
@@ -184,7 +170,7 @@ export default function RunLive({
         </p>
       ) : null}
 
-      {/* Open by itself only when a step broke: on a healthy task this is
+      {/* why: open by itself only when a step broke. On a healthy task this is
           reference material, on a broken one it is the first thing to read. */}
       <details
         open={story.steps.some((step) => step.state === 'failed')}
@@ -209,9 +195,9 @@ export default function RunLive({
             </div>
           </details>
           <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-            {/* Offered on EVERY task, not only failed ones. A bot that
-                "misbehaved" has usually succeeded at doing the wrong thing,
-                and that is exactly the task someone needs to paste somewhere. */}
+            {/* why: offered on every task, not only failed ones. A bot that
+                "misbehaved" has usually succeeded at doing the wrong thing, and
+                that is exactly the task someone needs to paste somewhere. */}
             <CopyDebugButton
               text={renderRunDebugMarkdown(agentName, run)}
               label="Copy for support"

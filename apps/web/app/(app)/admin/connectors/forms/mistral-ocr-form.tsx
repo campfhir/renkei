@@ -13,8 +13,6 @@ import {
 } from './shared';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 
-/* ----------------------------------------------------------------------- */
-
 interface MistralOcrConfig {
   configured: boolean;
   enabled: boolean;
@@ -49,7 +47,8 @@ export function MistralOcrForm() {
     const failure = await putJson(url, {
       endpoint: endpoint.trim(),
       model: model.trim(),
-      // Blank means keep the stored key — omit it from the payload.
+      // invariant: blank keeps the stored key: the server leaves it alone when the
+      // field is omitted.
       ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
       enabled,
     });

@@ -1,8 +1,8 @@
 /**
- * Every tool's input schema must convert to JSON Schema. One that does not
- * (a helper left uncalled, so a function sits where a schema should) makes
- * the MCP server's whole `tools/list` throw, and every chat that asks for
- * tools gets none — not just the one tool's connector.
+ * why: every tool's input schema must convert to JSON Schema. One that does
+ * not (a helper left uncalled, so a function sits where a schema should)
+ * makes the MCP server's whole `tools/list` throw, and every chat that asks
+ * for tools gets none, not just the one tool's connector.
  */
 
 jest.mock('kysely', () => ({
@@ -23,7 +23,6 @@ jest.mock('@/lib/logger', () => ({
   },
   secure: (value: unknown) => value,
 }));
-// No reachable database: every data-store method rejects.
 jest.mock('@renkei/db', () => ({
   getDataStore: () =>
     new Proxy(
@@ -56,7 +55,6 @@ const auth: SalesforceAuth = {
   resolve: async () => 'not connected',
 };
 
-/** Registers a connector's tools with every capability on; returns the names whose schema will not convert. */
 function unconvertibleTools(register: (server: McpServer, context: MCPToolContext) => void): {
   registered: number;
   failures: string[];

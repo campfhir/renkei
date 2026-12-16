@@ -18,8 +18,8 @@ describe('resolveLogCipher', () => {
     const resolved = resolveLogCipher(key);
     if (resolved.state !== 'on') throw new Error('expected cipher on');
     const plaintext = '{"fields":{"summary":"secret payload"}}';
-    // The adapter stores encrypt(...).toString('base64url') and hands that
-    // exact string back to decrypt — mirror it.
+    // vendor: the adapter stores encrypt(...).toString('base64url') and
+    // hands that exact string back to decrypt.
     const stored = resolved.cipher.encrypt(plaintext).toString('base64url');
     expect(stored).not.toContain('secret payload');
     expect(resolved.cipher.decrypt(stored)).toBe(plaintext);

@@ -1,9 +1,3 @@
-/**
- * The crawl store over a test's own Postgres data store: content
- * sealed at rest, every read scoped to its subject, recipes upserted by
- * name, and the sweeps.
- */
-
 import { randomBytes, randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';

@@ -98,7 +98,7 @@ describe('mergeOpenedDetail', () => {
     });
     expect(JSON.stringify(merged)).not.toContain('PROJ-42');
     expect(merged).not.toHaveProperty('sealed');
-    // A corrupt envelope is the same story as a locked one.
+    // why: a corrupt envelope is treated the same as a locked one.
     expect(mergeOpenedDetail(stored, '{not json', 'm')).toMatchObject({ llmSummary: 'm' });
   });
 

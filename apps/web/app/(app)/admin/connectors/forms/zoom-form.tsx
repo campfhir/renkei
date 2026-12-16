@@ -18,8 +18,6 @@ import {
 } from './shared';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 
-/* ----------------------------------------------------------------------- */
-
 interface ZoomConfig {
   configured: boolean;
   enabled: boolean;
@@ -36,7 +34,7 @@ export function ZoomForm({ origin }: { origin: string | null }) {
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
   const [secretToken, setSecretToken] = useState('');
-  // Checked scopes, user:read:user excluded — it is always sent, never a
+  // invariant: user:read:user is not in this set: it is always sent, never a
   // choice.
   const [checkedIds, setCheckedIds] = useState<Set<string>>(
     () => new Set(ZOOM_SCOPE_OPTIONS.map((option) => option.id))
@@ -78,7 +76,8 @@ export function ZoomForm({ origin }: { origin: string | null }) {
     const failure =
       (await putJson(url, {
         clientId: clientId.trim(),
-        // Blank means keep the stored secret — omit it from the payload.
+        // invariant: blank keeps the stored secret: the server leaves it alone when the
+        // field is omitted.
         ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
         ...(secretToken.trim() ? { secretToken: secretToken.trim() } : {}),
         enabled,

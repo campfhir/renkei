@@ -1,8 +1,7 @@
 /**
- * The two housekeeping sweeps: retention (delete run history past the
- * org's window) and the stuck-run janitor (close runs whose queue job is
- * gone). Both are idempotent and re-runnable, so N replicas sweeping at
- * once cost duplicate reads, never wrong writes.
+ * invariant: both housekeeping sweeps (retention, the stuck-run janitor)
+ * are idempotent and re-runnable, so N replicas sweeping at once cost
+ * duplicate reads, never wrong writes.
  */
 
 import { agentAttrs, getDataStore } from '@renkei/db';
@@ -12,22 +11,26 @@ import { deleteStaleChatPresence } from '@renkei/notifications';
 import { logger } from './logger';
 
 /**
- * Well past the org's `chatReplyPresenceWindowSeconds` (capped at 300s at
- * the admin API) — a presence row this old cannot satisfy the window, so
- * there is no setting to consult here, unlike the sweeps above.
+ * why: an hour is well past the org's `chatReplyPresenceWindowSeconds`
+ * (capped at 300s at the admin API). A presence row this old cannot
+ * satisfy the window, so there is no setting to consult here, unlike the
+ * sweeps above.
  */
 const CHAT_PRESENCE_MAX_AGE_MS = 60 * 60_000;
 
 const RETENTION_BATCH = 500;
 const DAY_MS = 86_400_000;
-/** A queued or running run this old with no live job has been abandoned. */
+/**
+ * invariant: a queued or running run this old with no live job has been
+ * abandoned.
+ */
 const STUCK_RUN_MS = 2 * 60 * 60_000;
 const ABANDONED_ERROR = 'The run was abandoned — its job left the queue without finishing.';
 
 /**
- * Delete runs older than agentRunRetentionDays. Batched so a neglected
- * table never produces one giant delete; steps go via cascade. One batch
- * per pass — the hourly cadence catches up quickly and a pass stays cheap.
+ * why: batched so a neglected table never produces one giant delete; steps
+ * go by cascade. One batch per pass, because the hourly cadence catches
+ * up quickly and a pass stays cheap.
  */
 export function createRetentionSweep() {
   return async function sweep(): Promise<void> {
@@ -53,16 +56,14 @@ export function createRetentionSweep() {
 }
 
 /**
- * Delete notifications older than agentNotificationRetentionDays — the
- * same shape as the run sweep above,
- * and unwrapped by `withSweepLock` for the same reason: a bounded DELETE is
- * idempotent, so two replicas running it cost a duplicate read and never a
- * wrong write.
+ * why: not wrapped in `withSweepLock`, like the run sweep: a bounded DELETE
+ * is idempotent, so two replicas running it cost a duplicate read and
+ * never a wrong write.
  *
- * A notification is deleted whether or not it was ever read. Retention is
- * about how long the record of an act lives, not about whether somebody got
- * round to looking — and an unread notification from three weeks ago is not
- * going to be read now.
+ * why: a notification is deleted whether or not it was ever read.
+ * Retention is about how long the record of an act lives, not about
+ * whether somebody got round to looking, and an unread notification from
+ * three weeks ago is not going to be read now.
  */
 export function createNotificationRetentionSweep() {
   return async function sweep(): Promise<void> {
@@ -88,18 +89,19 @@ export function createNotificationRetentionSweep() {
 }
 
 /**
- * Close runs the queue has forgotten. A 'running' run whose wall clock is
- * spent AND whose agent_jobs row no longer exists (completed, dead-lettered
- * with a stale payload, or manually purged) will never be claimed again —
- * without this it would sit as 'running' forever, holding its agent's
- * ordering key hostage in every human's mental model if not the queue's.
+ * why: a 'running' run whose wall clock is spent and whose agent_jobs row
+ * no longer exists (completed, dead-lettered with a stale payload, or
+ * manually purged) will never be claimed again. Without this it would sit
+ * as 'running' for ever.
  *
- * The live-job check is what keeps the janitor from racing a real worker:
- * a slow-but-alive run still has its processing row, and is left alone.
+ * invariant: the live-job check keeps the janitor from racing a real
+ * worker. A slow but alive run still has its processing row, and is left
+ * alone.
  *
- * A run with a cancel request is closed as canceled rather than failed:
- * the request only ever reaches a live worker, so without this a run whose
- * job died after someone pressed Stop would read as a failure nobody had.
+ * why: a run with a cancel request is closed as canceled rather than
+ * failed. The request only ever reaches a live worker, so without this a
+ * run whose job died after someone pressed Stop would read as a failure
+ * nobody had.
  */
 export function createStuckRunJanitor() {
   return async function sweep(): Promise<void> {
@@ -112,15 +114,12 @@ export function createStuckRunJanitor() {
     for (const run of stuck) {
       if (await store.queues.hasLiveAgentRunJob(run.id)) continue;
 
-      // A run someone asked to cancel ends canceled, as the engine would
-      // have ended it had a worker reached it: the request is honoured even
-      // though its job died first. Otherwise it failed.
       const closed = await store.agentRuns.closeAbandoned(run.id, {
         errorKind: 'timeout',
         error: ABANDONED_ERROR,
       });
-      if (closed === null) continue; // finished in the meantime
-      // The run log must agree with the run.
+      if (closed === null) continue; // why: null means it finished in the meantime
+      // invariant: the run log must agree with the run.
       await recordAgentRunOutcome(
         closed === 'canceled'
           ? {
@@ -152,12 +151,10 @@ export function createStuckRunJanitor() {
 }
 
 /**
- * Prune the usage ledgers — the run log (083), the token ledger (085)
- * the voice ledger (110) and the image ledger (132) — past the org's
- * agentUsageRetentionDays. The run sweep's shape: one bounded, idempotent
- * DELETE per table per pass. Longer than run retention by default (a year
- * vs 30 days) because these are what make a year of usage readable after
- * the runs are gone.
+ * why: the usage ledgers (the run log, the token, voice and image ledgers)
+ * are kept longer than runs by default, a year against 30 days, because
+ * they are what make a year of usage readable after the runs are gone.
+ * One bounded, idempotent DELETE per table per pass, as in the run sweep.
  */
 export function createUsageRetentionSweep() {
   return async function sweep(): Promise<void> {
@@ -192,11 +189,10 @@ export function createUsageRetentionSweep() {
 }
 
 /**
- * Prune `chat_presence` rows a chat's turn stream heartbeat left behind
- * (@renkei/notifications' presence.ts, touched by chats/[chatId]/turns/
- * [turnId]/stream/route.ts). Unlike the sweeps above this is hygiene on a
- * table nothing reads past a fixed, generous age, not a retention policy
- * an org has a reason to tune.
+ * why: unlike the sweeps above this is hygiene on a table nothing reads
+ * past a fixed, generous age, not a retention policy an org has a reason
+ * to tune. The rows are left by a chat's turn stream heartbeat
+ * (@renkei/notifications' presence.ts).
  */
 export function createChatPresenceSweep() {
   return async function sweep(): Promise<void> {

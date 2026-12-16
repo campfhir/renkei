@@ -5,10 +5,6 @@ import { resolveResourceAccess } from '@/lib/chat/access';
 import { getSpaceRow } from '@/lib/chat/spaces';
 import CommitsPage from '../../_components/commits-page';
 
-/**
- * A code space's recent commit history on its own branch, on a page
- * of its own — works for either host, through lib/code/repo-host.ts.
- */
 export default async function CodeSpaceCommitsPage({
   params,
 }: {

@@ -1,9 +1,3 @@
-/**
- * The building blocks catalogue: a draft saved as it stands, published
- * only when it reads whole, each version kept; what the list shows of a
- * block; a taken key refused.
- */
-
 import { useTestDataStore } from '@renkei/db/testing';
 import {
   createBlock,
@@ -47,9 +41,8 @@ const payload = (overrides: Partial<BlockPayload> = {}): BlockPayload => {
 useTestDataStore();
 
 /**
- * This test's block in the catalogue: the migrations put the starter blocks
- * there first (183-ci-blocks and those after), and the key above is not one
- * of theirs.
+ * why: the migrations put the starter blocks in the catalogue first
+ * (183-ci-blocks and those after), and the key above is not one of theirs.
  */
 const ours = async () => (await listBlocks()).filter((b) => b.key === 'restart-service');
 
@@ -74,7 +67,7 @@ describe('a block’s life', () => {
       draft: null,
       versions: [{ version: 1, publishedBy: 'ada@example.com' }],
     });
-    // The definition's kind follows the block's.
+
     expect(block?.published).toMatchObject({ kind: 'deploy' });
   });
 

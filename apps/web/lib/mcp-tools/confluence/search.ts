@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Full-text search and user lookup — both v1-only. Confluence's v2 API has
- * no search endpoint at all (confirmed against the docs, not assumed), so
- * these are the one place this connector deliberately calls
- * /wiki/rest/api/... instead of /wiki/api/v2/....
+ * vendor: Confluence's v2 API has no search endpoint at all (confirmed against
+ * the docs), so full-text search and user lookup are the one place this
+ * connector calls /wiki/rest/api/... instead of /wiki/api/v2/....
  */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -12,7 +11,6 @@ import { withPresentationHint } from '../common';
 import type { MCPToolContext } from '../common';
 import type { ConfluenceAuth } from './confluence-auth';
 
-/** Wraps a bare word/phrase in CQL text-search syntax; passes a caller-supplied CQL clause through untouched. */
 function cqlOf(query: string, looksLikeCql: boolean): string {
   return looksLikeCql ? query : `text ~ "${query.replace(/"/g, '\\"')}"`;
 }

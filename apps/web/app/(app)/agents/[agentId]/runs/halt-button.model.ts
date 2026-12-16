@@ -1,11 +1,7 @@
 /**
- * The Halt button: stuck runs (queued or running for over two hours)
- * closed out directly, because a cancel never reaches them. It asks first —
- * halting cannot be undone and does not wait for the run to agree —
- * then reports what happened.
- *
- * Press → confirming (Halt / Keep) → busy → done (how many) or failed
- * (why, with the button offered again).
+ * why: stuck runs (queued or running for over two hours) are closed out
+ * directly, because a cancel never reaches them. The button asks first, because
+ * halting cannot be undone and does not wait for the run to agree.
  */
 
 export type HaltState =
@@ -40,8 +36,8 @@ export function haltReducer(state: HaltState, action: HaltAction): HaltState {
 }
 
 /**
- * What the outcome line says. `single` is a button for one run (the run
- * page), otherwise it halts all of an agent's stuck runs.
+ * invariant: `single` is a button for one run (the run page); otherwise it
+ * halts all of an agent's stuck runs.
  */
 export function haltOutcome(state: HaltState, single: boolean): string | null {
   if (state.phase === 'failed') return state.error;
@@ -51,7 +47,6 @@ export function haltOutcome(state: HaltState, single: boolean): string | null {
   return `Halted ${state.count} stuck task${state.count === 1 ? '' : 's'}.`;
 }
 
-/** The confirmation's question. */
 export function haltQuestion(single: boolean): string {
   return single
     ? 'Halt this task? It stops where it is and cannot be resumed.'

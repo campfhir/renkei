@@ -1,13 +1,13 @@
 /**
- * What a tool's preview builder is, and the small helpers they share.
+ * invariant: a builder is a pure function from the call's arguments to the
+ * card its person should see (act-card.ts says what a card is made of). It
+ * does no I/O.
  *
- * A builder is a pure function from the call's arguments to the card its
- * person should see (act-card.ts says what a card is made of). It does no
- * I/O — registration enumerates builders without a database or a provider —
- * so it can only show what the arguments hold. Where a card would be better
- * for knowing the current state (the status an issue is in now, the title of
- * the message being moved), the argument is all there is and the card says
- * what it can: the key, the id, the name it was given.
+ * why: registration enumerates builders without a database or a provider, so
+ * a builder can only show what the arguments hold. Where a card would be
+ * better for knowing the current state (the status an issue is in now, the
+ * title of the message being moved), the argument is all there is and the
+ * card says what it can: the key, the id, the name it was given.
  */
 
 import type { ActCardSpec, Person, Ref } from '@/lib/mcp-widgets/src/act-card';
@@ -16,39 +16,32 @@ export type Args = Record<string, unknown>;
 
 export interface PreviewSpec extends ActCardSpec {
   /**
-   * Arguments added to the call the confirm button makes. For a tool with
-   * its own "preview, then call again with confirm: true" step (JSM Ops),
-   * the card IS that preview, so its button supplies the confirm.
+   * why: for a tool with its own "preview, then call again with confirm:
+   * true" step (JSM Ops), the card is that preview, so its button supplies
+   * the confirm.
    */
   confirmWith?: Args;
 }
 
 /**
- * Display names for the ids a call carries, looked up before the builder
- * runs (lookup.ts). Keyed `kind:id`; a missing entry means the lookup failed
- * or found nothing, and the builder then names the thing generically ("the
- * sprint") — an id is a handle for the confirm call, never wording for a
- * person.
+ * invariant: keyed `kind:id`, looked up before the builder runs
+ * (../lookup.ts). A missing entry means the lookup failed or found nothing,
+ * and the builder then names the thing generically ("the sprint"). An id is a
+ * handle for the confirm call, never wording for a person.
  */
 export type Names = Readonly<Record<string, string>>;
 
 export const nameKey = (kind: string, id: string): string => `${kind}:${id}`;
 
-/** The looked-up name of `id`, or '' when there is none. */
 export const named = (names: Names, kind: string, id: unknown): string =>
   names[nameKey(kind, text(id))] ?? '';
 
-/** The looked-up name of `id`, or `generic` ("the sprint") when there is none. */
 export const nameOr = (names: Names, kind: string, id: unknown, generic: string): string =>
   named(names, kind, id) || generic;
 
 export type PreviewBuilder = (args: Args, names: Names) => PreviewSpec;
 
-/**
- * A document an act sends from a staged file (the tool's lookup read it):
- * what the card says in place of the document, and the link that opens it.
- * Never the file's id.
- */
+/** invariant: the card says the staged file's name and links to it, never the file's id. */
 export function stagedDocument(
   names: Names,
   fileId: unknown
@@ -87,7 +80,6 @@ export function ref(label: string, title?: string, context?: string): Ref {
   };
 }
 
-/** The first `max` characters, with an ellipsis when something was cut. */
 export function clip(value: string, max = 4000): string {
   return value.length > max ? `${value.slice(0, max)}…` : value;
 }
@@ -96,7 +88,6 @@ export function people(values: string[], kind: Person['kind'] = 'user'): Person[
   return values.map((name) => ({ name, kind }));
 }
 
-/** A value for a card row; objects and arrays are shown as compact JSON. */
 export function show(value: unknown): string {
   if (typeof value === 'string') return value;
   if (value === undefined || value === null) return '';
@@ -105,7 +96,6 @@ export function show(value: unknown): string {
     : clip(JSON.stringify(value), 600);
 }
 
-/** "1 issue" / "3 issues". */
 export function count(n: number, noun: string, plural = `${noun}s`): string {
   return `${n} ${n === 1 ? noun : plural}`;
 }

@@ -10,8 +10,7 @@ interface ChatBucketRow {
   output_tokens: string;
 }
 
-/** A chat with no space is 'chat', a code space's 'code', any other space's 'space'. */
-// Built on use, not at import: the store barrel is imported everywhere,
+// why: built on use, not at import. The store barrel is imported everywhere,
 // including tests that stub kysely.
 const CHAT_BUCKET_CASE = () =>
   sql`
@@ -651,7 +650,7 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
       return {
         inputTokens: Number(tokens?.input_tokens ?? 0),
         outputTokens: Number(tokens?.output_tokens ?? 0),
-        // A bot's tokens are never a chat's.
+        // invariant: a bot's tokens are never a chat's.
         chatInputTokens: 0,
         chatOutputTokens: 0,
         runs: Number(runs?.runs ?? 0),
@@ -781,8 +780,8 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
     },
 
     async botAskers(agentId, window) {
-      // A task somebody asked for is theirs whatever carried the ask (a
-      // message, a tool, a rerun); only one nobody asked for is told apart
+      // invariant: a task somebody asked for is theirs whatever carried the ask
+      // (a message, a tool, a rerun); only one nobody asked for is told apart
       // by what started it.
       const rows = await sql<{
         asked_by_subject: string | null;
@@ -978,7 +977,8 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
           .where(inSpan('started_at', window))
           .groupBy('agent_id')
           .execute(),
-        // The newest failure per agent (ties by run id, newest last-written first).
+        // invariant: one row per agent, its newest failure (ties by run id, the
+        // higher first).
         sql<{
           agent_id: string;
           created_at: Date;

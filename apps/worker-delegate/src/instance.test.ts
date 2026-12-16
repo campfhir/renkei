@@ -1,11 +1,3 @@
-/**
- * The delegate's identity: a persistent instance derives the same keypair
- * and id from the same secret on every boot, registers once however often
- * it boots, and keeps its row on retire; an ephemeral one is new each boot
- * and takes its row with it. The development secret is refused in
- * production.
- */
-
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { keyVault } from '@renkei/user-keys';

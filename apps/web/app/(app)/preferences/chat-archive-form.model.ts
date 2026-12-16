@@ -1,12 +1,6 @@
 /**
- * The "Archive old chats" preference (chat-archive-form.tsx): the days as
- * typed, the days as last saved, and where a save stands. What the form
- * decides — what an entry means (empty is never), what it refuses before
- * it leaves the page (not a whole number, longer than the organization
- * keeps chats), when Save is allowed, what it sends, and what a refusal
- * leaves on screen — is here, and tested in chat-archive-form.model.test.ts.
- * The server refuses the same over-long window on its own
- * (app/api/preferences, route.test.ts beside it).
+ * invariant: an empty entry means never. The server refuses the same
+ * over-long window on its own (app/api/preferences).
  */
 
 import { recordOrNull } from '@renkei/guards';
@@ -15,7 +9,7 @@ export type ArchiveStatus = 'idle' | 'saving' | 'saved' | 'failed';
 
 export interface ChatArchiveState {
   input: string;
-  /** The entry as last saved, trimmed: Save is off while the field says the same. */
+
   saved: string;
   status: ArchiveStatus;
   problem: string | null;
@@ -25,7 +19,6 @@ export type ChatArchiveAction =
   | { type: 'typed'; input: string }
   | { type: 'sent' }
   | { type: 'stored' }
-  /** Refused before sending, by the server, or unreachable: the words to show. */
   | { type: 'failed'; problem: string };
 
 export function initChatArchive(afterDays: number | null): ChatArchiveState {
@@ -33,7 +26,7 @@ export function initChatArchive(afterDays: number | null): ChatArchiveState {
   return { input, saved: input, status: 'idle', problem: null };
 }
 
-/** The days to save (null for never), or the words saying why the entry cannot be saved. */
+/** invariant: null days means never archive. */
 export function parseArchiveDays(
   input: string,
   maxDays: number
@@ -74,18 +67,15 @@ export function saveLabel(state: ChatArchiveState): string {
   return state.status === 'saving' ? 'Saving…' : 'Save';
 }
 
-/** What Save sends to PATCH /api/preferences. */
 export function archiveRequest(days: number | null): { chatArchive: { afterDays: number | null } } {
   return { chatArchive: { afterDays: days } };
 }
 
-/** The server's refusal words, or a plain "Could not save." */
 export function refusalWords(body: unknown): string {
   const message = recordOrNull(body)?.error;
   return typeof message === 'string' ? message : 'Could not save.';
 }
 
-/** The note under the field: the organization's ceiling, or what empty means. */
 export function retentionNote(retentionDays: number): string {
   return retentionDays > 0
     ? `Your organization keeps chats for ${retentionDays} days, so this can be at most ${retentionDays}. Chats are deleted after that, whatever this is set to.`

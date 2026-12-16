@@ -4,12 +4,14 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import ModelForms from './model-forms';
 
 /**
- * Org-admin configuration of the models user-drafted agents run on
- * (llm_model_configs). Bring-your-own is the platform posture (Decision
- * #8): this page holds credentials to someone else's model, never a model.
- * Keys are write-only — the API reports presence, a blank field keeps the
- * stored one — and exactly one model is the org default agents fall back
- * to when they don't pin one.
+ * why: bring-your-own is the platform posture (Decision #8): this page holds
+ * credentials to someone else's model, never a model.
+ *
+ * security: keys are write-only. The API reports presence, and a blank field
+ * keeps the stored one.
+ *
+ * invariant: exactly one model is the org default, which agents fall back to
+ * when they don't pin one.
  */
 export default async function AdminLlmModelsPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {

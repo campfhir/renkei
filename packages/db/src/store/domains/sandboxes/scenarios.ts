@@ -233,7 +233,7 @@ export const sandboxScenarios: Scenario<DataStore>[] = [
       }),
       await store.sandboxes.list({ states: ['running', 'suspended', 'provisioning'], limit: 2 }),
       await store.sandboxes.list({ states: [], limit: 10 }),
-      // Made by another build, or by none that was recorded.
+      // why: covers a sandbox made by another build, or by none that was recorded.
       await store.sandboxes.list({
         states: ['running', 'suspended'],
         buildOtherThan: 'b2',
@@ -270,7 +270,7 @@ export const sandboxScenarios: Scenario<DataStore>[] = [
       await store.sandboxes.allowSubject(ID.ann, 'ann', 3),
       await store.sandboxes.allowSubject(ID.space, 'bob', 3),
       await store.sandboxes.allowSubject(ID.space, 'ann', 3),
-      // Full: a fourth is not added, and the call says so.
+      // why: the list is full, so a fourth is not added and the call says so.
       await store.sandboxes.allowSubject(ID.space, 'cy', 3),
       await store.sandboxes.allowSubject('00000000-0000-4000-8000-0000000000ff', 'ann', 3),
       await store.sandboxes.get(ID.ann),

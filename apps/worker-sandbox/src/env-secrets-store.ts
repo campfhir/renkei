@@ -1,9 +1,7 @@
 /**
- * Workspace environment secrets — the `sandbox_env_secrets` row: a
- * variable's name and its sealed value, through the data store
- * (`sandboxEnvSecrets`). Sealing and opening are env-secrets.ts's (this
- * worker's own key); nothing here reads a value. Every read and write is
- * scoped by subject.
+ * security: nothing here reads a value: sealing and opening are
+ * env-secrets.ts's (this worker's own key). Every read and write is scoped
+ * by subject.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -13,12 +11,11 @@ export interface EnvTarget {
   subject: string;
 }
 
-/** What a listing shows: the name and when — never the value. */
+/** security: a listing shows the name and when, never the value. */
 export type EnvSecretSummary = SandboxEnvSecretRecord;
 
 const envSecrets = () => getDataStore().sandboxEnvSecrets;
 
-/** Set a variable: a new row, or a new sealed value for the name the caller already holds. */
 export async function upsertEnvSecret(
   input: EnvTarget & { name: string; sealed: string }
 ): Promise<EnvSecretSummary> {
@@ -43,7 +40,7 @@ export async function hasEnvSecret(target: EnvTarget, name: string): Promise<boo
   return envSecrets().has(target.subject, name);
 }
 
-/** The sealed values, for the worker to open at exec time — the one read of `sealed`. */
+/** security: the one read of `sealed`, for the worker to open at exec time. */
 export async function listSealedEnv(
   target: EnvTarget
 ): Promise<Array<{ id: string; name: string; sealed: string }>> {

@@ -1,24 +1,19 @@
 /**
- * Concurrent chats in a code space (lib/code/turn.ts, migration 158):
- * every chat works in a git worktree of its own, so any number run at
- * once. Two seeded chats both open with composers and no "history"
- * anywhere; the space page lists both; New chat is not refused while
- * another chat is mid-reply, and opens on auto mode.
+ * invariant: every chat in a code space works in a git worktree of its own
+ * (lib/code/turn.ts, migration 158), so any number run at once.
  *
- * Which worktree each chat's tree is read from (its own, not the base clone
- * or the other chat's), that a chat outside the space is not reachable
- * through it, and that deleting a chat deletes its worktree and only its
- * own are route tests now
- * (app/api/code/spaces/[spaceId]/chats/[chatId]/tree/route.test.ts).
- * Real git is not needed for any of it: the isolation itself is the
- * sandbox worker's, which the browser suite only imitates with its stub
+ * why: which worktree each chat's tree is read from, that a chat outside
+ * the space is not reachable through it, and that deleting a chat deletes
+ * its worktree and only its own are route tests
+ * (app/api/code/spaces/[spaceId]/chats/[chatId]/tree/route.test.ts). Real
+ * git is not needed for any of it: the isolation itself is the sandbox
+ * worker's, which the browser suite only imitates with its stub
  * (sandbox-stub.mjs).
  *
- * The space and its chats are the test's own person's, made through the
- * Code routes after connecting Bitbucket (e2e/support/code-host.ts); a
- * first turn in each chat (the stand-in model, e2e/llm-stub.mjs) clones
- * the repository and gives the chat its worktree. A reply "in progress"
- * is a real turn parked on a permission ask for a tool the model called.
+ * invariant: a first turn in each chat (the stand-in model,
+ * e2e/llm-stub.mjs) clones the repository and gives the chat its worktree.
+ * A reply "in progress" is a real turn parked on a permission ask for a
+ * tool the model called.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -28,7 +23,7 @@ import { toolStep, removeModel, scripted } from './support/stub-model';
 import { setUpCode, stageCodeSpace } from './support/code-host';
 import { reviewShot } from './support/screens';
 
-// The stand-in model is staged by an operator.
+// why: the stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 interface Ids {
@@ -41,7 +36,6 @@ interface Ids {
   modelId: string;
 }
 
-/** The space's base clone, ready, and both chats' worktrees off it. */
 async function stage(page: Page, request: APIRequestContext, testInfo: TestInfo): Promise<Ids> {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const modelId = await setUpCode(page, request, tag);
@@ -63,8 +57,8 @@ async function stage(page: Page, request: APIRequestContext, testInfo: TestInfo)
 }
 
 /**
- * A reply in progress in the chat: auto mode off, and a turn whose model
- * calls a tool, parked on the person's permission (left unanswered).
+ * why: auto mode is off and the model calls a tool, so the turn stays
+ * parked on the person's permission, which is left unanswered.
  */
 async function startRunningTurn(page: Page, chatId: string, llmModelId: string): Promise<void> {
   const manual = await page.request.patch(`/api/chat/chats/${chatId}`, {
@@ -93,7 +87,6 @@ async function startRunningTurn(page: Page, chatId: string, llmModelId: string):
     .toBe(true);
 }
 
-/** The page never scrolls sideways. */
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -160,8 +153,9 @@ test.describe('code space concurrent chats', () => {
     await expect(page).toHaveURL(new RegExp(`/chat/[0-9a-f-]{36}$`), { timeout: 30_000 });
     expect(page.url().split('/').pop()).not.toBe(ids.firstChatId);
 
-    // Auto is its own chip where the composer has room; beside the code
-    // pane it is named on the model picker, whose settings hold the switch.
+    // invariant: Auto is its own chip where the composer has room; beside the
+    // code pane it is named on the model picker, whose settings hold the
+    // switch.
     const picker = page.getByRole('button', { name: 'Model', exact: true });
     await expect(picker).toBeVisible({ timeout: 30_000 });
     await expect(
@@ -172,7 +166,6 @@ test.describe('code space concurrent chats', () => {
     ).toBeVisible();
     await expect(page.getByTestId('chat-history-notice')).toHaveCount(0);
 
-    // The first chat is still there to continue, mid-reply and all.
     await page.goto(`/chat/${ids.firstChatId}`);
     await expect(page.getByRole('heading', { name: ids.firstChatTitle })).toBeVisible({
       timeout: 30_000,

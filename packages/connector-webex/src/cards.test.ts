@@ -1,7 +1,7 @@
 /**
- * The push card's contract: the Action.Submit payload carries routing only
- * (message to capture, reply target) plus the command; the parse side
- * accepts exactly that shape and nothing else.
+ * invariant: the Action.Submit payload carries routing only (message to
+ * capture, reply target) plus the command, and the parse side accepts
+ * exactly that shape and nothing else.
  */
 
 import { buildPushToRenkeiCard, parsePushAction, CARD_COMMAND_PUSH } from './cards';

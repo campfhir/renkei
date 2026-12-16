@@ -1,14 +1,13 @@
 /**
- * Whether a chat may merge a pull request, decided from what the host
- * reports about it (pr-snapshot.ts reads it) before code_pr_merge asks
- * the host to merge: open, not a draft, no conflicts, no reviewer asking
- * for changes, and every check on the head commit finished green. A
- * pull request with no checks at all is not "green" — nothing says it
- * is — so the chat leaves that merge to the person.
+ * invariant: a chat may merge only a pull request that is open, not a draft,
+ * without conflicts, with no reviewer asking for changes, and with every check
+ * on the head commit finished green. A pull request with no checks at all is
+ * not "green" (nothing says it is), so the chat leaves that merge to the
+ * person. The host's own branch rules apply on top.
  *
- * This is the deterministic half of "merge it when it passes": the model
+ * why: this is the deterministic half of "merge it when it passes": the model
  * decides when to try, and these rules decide whether it may. Pure;
- * pr-merge-gate.test.ts. The host's own branch rules apply on top.
+ * pr-merge-gate.test.ts.
  */
 
 export type CheckState = 'success' | 'failure' | 'running' | 'pending' | 'neutral';
@@ -20,11 +19,10 @@ export interface PrCheck {
 
 export interface PrReview {
   reviewer: string;
-  /** Lower-cased: approved, changes_requested, commented, dismissed. */
+  /** invariant: lower-cased: approved, changes_requested, commented, dismissed. */
   state: string;
 }
 
-/** A pull request as the host reports it now. */
 export interface PrSnapshot {
   number: number;
   title: string;
@@ -34,10 +32,13 @@ export interface PrSnapshot {
   sourceBranch: string;
   destinationBranch: string;
   headSha: string;
-  /** False when the host says it cannot merge cleanly; null when it has not worked it out. */
+  /**
+   * invariant: false when the host says it cannot merge cleanly; null when it
+   * has not worked it out.
+   */
   mergeable: boolean | null;
   checks: PrCheck[];
-  /** Each reviewer's latest standing. */
+  /** invariant: each reviewer's latest standing. */
   reviews: PrReview[];
 }
 
@@ -59,7 +60,7 @@ function names(checks: PrCheck[], states: CheckState[]): string {
     .join(', ');
 }
 
-/** Why the chat may not merge it, in words for the model to pass on; null when it may. */
+/** invariant: null when the chat may merge. */
 export function mergeRefusal(pr: PrSnapshot): string | null {
   if (pr.state === 'merged') return `Pull request #${pr.number} is already merged.`;
   if (pr.state === 'closed') return `Pull request #${pr.number} is closed.`;

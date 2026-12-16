@@ -6,13 +6,11 @@ import { reportFetchFailure } from '@/lib/fetch-json';
 import { buttonClass, fieldClass } from '@renkei/ui';
 
 /**
- * Approve/dismiss controls for one suggested card. Approval needs a Jira
- * project key — the classifier cannot know which project an issue belongs
- * in, so that choice stays with the human.
+ * why: approval needs a Jira project key because the classifier cannot know
+ * which project an issue belongs in, so that choice stays with the human.
  *
- * `dismissOnly` is the informational-card shape: nothing to execute, so
- * the project-key input and approve button never render and dismissing is
- * the acknowledgment.
+ * invariant: `dismissOnly` is the informational card: there is nothing to
+ * execute, and dismissing is the acknowledgment.
  */
 export default function CardActions({
   itemId,

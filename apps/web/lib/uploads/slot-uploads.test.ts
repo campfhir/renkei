@@ -1,10 +1,3 @@
-/**
- * An upload slot's file sent in parts: the bearer claims the slot once
- * and proves each part; a file the slot cannot take this way spends it
- * with why; finishing stores the file and starts its copy to where the
- * slot says, and the slot ends with what happened in words.
- */
-
 const uploads = { startUpload: jest.fn(), storePart: jest.fn(), completeUpload: jest.fn() };
 jest.mock('./uploads', () => ({
   startUpload: (...args: unknown[]) => uploads.startUpload(...args),
@@ -174,7 +167,7 @@ describe('finishing', () => {
       status: 'completed',
       result: expect.stringContaining('being copied to /in/scan.tiff on Scans'),
     });
-    // The slot is done: nothing more is taken on its bearer.
+    // invariant: the slot is done: nothing more is taken on its bearer.
     expect((await storeSlotPart(SLOT, TOKEN, 0, 64, null)).ok).toBe(false);
   });
 

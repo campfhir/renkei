@@ -1,21 +1,17 @@
 /**
- * @renkei/agents — the shared core of user-drafted agents.
+ * invariant: what lives here is what both the web app and the agents
+ * worker need to agree on: the agent definition and its validator, the
+ * staged action batch shape, recurrence math for schedule triggers, the
+ * trigger catalog (the builder's event vocabulary AND the worker's
+ * emission contract), and run creation with its guards. Not here: the LLM
+ * layer (@renkei/agent-llm), the execution engine (apps/worker-agents),
+ * tool catalog resolution (the web's mcp-tools, injected as
+ * ToolDescriptorLike), and any UI.
  *
- * What lives here is exactly what both the web app and the agents worker
- * need to agree on: the agent definition (instructions + tools) and the
- * validator that enforces the platform's rules on the way in, the staged
- * action batch shape, recurrence math for schedule triggers, the trigger
- * catalog (the builder's event vocabulary AND the worker's emission
- * contract), and run creation with its guards.
- *
- * What deliberately does NOT live here: the LLM layer (@renkei/agent-llm),
- * the execution engine (apps/worker-agents), tool catalog resolution (the
- * web's mcp-tools, injected as ToolDescriptorLike), and any UI.
- *
- * This barrel is CLIENT-SAFE on purpose — the builder imports it into the
- * browser bundle. Run creation (db + queue + settings) lives behind the
- * separate `@renkei/agents/runs` entry so importing the types can never
- * drag `pg` into a client component.
+ * invariant: this barrel is CLIENT-SAFE, because the builder imports it
+ * into the browser bundle. Run creation (db + queue + settings) lives
+ * behind the separate `@renkei/agents/runs` entry so importing the types
+ * can never drag `pg` into a client component.
  */
 
 export {

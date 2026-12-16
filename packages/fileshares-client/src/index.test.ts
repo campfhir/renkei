@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The fileshare worker client's own contract: every op is a bearer-authed
- * POST to the delegate's forward/fileshares ops, a missing config answers 'unconfigured'
- * rather than an open call, a non-2xx or malformed body maps to a typed
- * error instead of throwing, and clientFailure phrases each error tag the
- * same way for every caller.
+ * invariant: every op is a bearer-authed POST to the delegate's
+ * forward/fileshares ops, a missing config answers 'unconfigured' rather than
+ * an open call, a non-2xx or malformed body maps to a typed error instead of
+ * throwing, and clientFailure phrases each error tag the same way for every
+ * caller.
  */
 
 import {
@@ -273,7 +273,7 @@ describe('fsWriteFile', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(JSON.stringify({ path: '/new.txt' }), { status: 200 }));
 
-    const bytes = new Uint8Array([104, 105]); // "hi"
+    const bytes = new Uint8Array([104, 105]); // example: "hi"
     const result = await fsWriteFile(TARGET, '/new.txt', bytes);
 
     expect(result).toEqual({ ok: true, val: { path: '/new.txt' } });

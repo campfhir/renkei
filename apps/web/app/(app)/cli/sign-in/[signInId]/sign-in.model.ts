@@ -1,39 +1,28 @@
-/**
- * The page a person accepts a CLI sign-in on (lib/cli/sign-in.ts): which
- * machine asks, whether this browser can answer, and what a press of
- * Accept or Deny leaves on the screen.
- */
-
 export interface AskingMachine {
   label: string;
-  /** The machine's key code, as its terminal shows it. */
   code: string;
-  /** The machine's public key, base64: what the person's key is sealed to. */
+  /** invariant: base64. */
   publicKey: string;
   askedAt: string;
 }
 
 export type SignInPhase =
-  /** Not read yet. */
   | 'loading'
-  /** The machine waits for an answer. */
   | 'waiting'
   | 'accepting'
   | 'accepted'
   | 'denied'
-  /** Expired, answered elsewhere, or never there. */
+  /** invariant: expired, answered elsewhere, or never there. */
   | 'gone';
 
 export interface SignInState {
   phase: SignInPhase;
   machine: AskingMachine | null;
-  /** This browser holds the person's user key, which accepting hands on. */
   holdsKey: boolean;
-  /** Why the last press did nothing. */
   error: string | null;
   /**
-   * The code to type into the machine's terminal, once accepted: a machine
-   * the browser cannot be sent back to is told this way.
+   * invariant: the code to type into the machine's terminal, once accepted. A
+   * machine the browser cannot be sent back to is told this way.
    */
   code: string | null;
 }
@@ -47,10 +36,12 @@ export type SignInAction =
     }
   | { type: 'missing' }
   | { type: 'accept-pressed' }
-  /** `code` when the machine has to be typed its answer; null when the browser is sent to it. */
+  /**
+   * invariant: `code` when the machine has to be typed its answer; null when
+   * the browser is sent to it.
+   */
   | { type: 'accepted'; code: string | null }
   | { type: 'deny-pressed' }
-  /** The server would not take the answer; `gone` when the sign-in is no longer there to answer. */
   | { type: 'refused'; error: string; gone: boolean };
 
 export const initialSignIn: SignInState = {
@@ -84,7 +75,6 @@ export function signInReducer(state: SignInState, action: SignInAction): SignInS
   }
 }
 
-/** Accept is offered only for a waiting machine, from a browser that has the key to hand on. */
 export function canAccept(state: SignInState): boolean {
   return state.phase === 'waiting' && state.holdsKey;
 }

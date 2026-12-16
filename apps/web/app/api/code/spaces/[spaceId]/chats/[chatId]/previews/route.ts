@@ -1,6 +1,5 @@
 /**
- * The same route as the space's own (`/previews`), reached through a
- * chat: the chat's worktree is the checkout a preview runs in, rather
- * than the space's base clone. The handler reads `chatId` from the path.
+ * why: the space's own handler reads `chatId` from the path, so re-exported
+ * here it runs a preview in the chat's worktree rather than the space's base clone.
  */
 export { GET, POST } from '../../../previews/route';

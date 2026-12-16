@@ -1,8 +1,3 @@
-/**
- * A project's requests: ask for something (anyone on the project). It
- * waits for whoever runs the plan to answer (`[requestId]`).
- */
-
 import type { NextRequest } from 'next/server';
 import { readJsonBody } from '@/lib/chat/route-support';
 import { sendRequest } from '@/lib/projects/acting';

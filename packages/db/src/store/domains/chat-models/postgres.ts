@@ -2,7 +2,7 @@ import { sql, type Kysely, type SqlBool } from 'kysely';
 import type { DB } from '../../../db.types';
 import type { ChatModelStore, EnabledModelRecord } from './types';
 
-// The twins of @renkei/agent-llm's chatModelsOnly / imageModelsOnly.
+// invariant: the twins of @renkei/agent-llm's chatModelsOnly / imageModelsOnly.
 const imageSurface = sql<SqlBool>`coalesce(settings->>'apiSurface', '') in ('images', 'flux')`;
 const chatSurface = sql<SqlBool>`coalesce(settings->>'apiSurface', '') not in ('images', 'flux')`;
 

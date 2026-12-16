@@ -1,11 +1,10 @@
 /**
- * Meeting preview card (Zoom).
+ * why: same shape as the WebEx card. No server-side draft exists for a
+ * Zoom meeting: the preview tool only normalized the request, and Create
+ * runs zoom_create_meeting_confirm with the card's current values.
  *
- * Same shape as the WebEx card: no server-side draft exists, the preview tool
- * only normalized the request, and Create runs the app-only
- * zoom_create_meeting_confirm with the card's current values. Topic and
- * agenda are editable; the start time is shown as given (editing ISO-8601 by
- * hand in a card is a worse experience than asking the model to reschedule).
+ * why: the start time is shown as given, not editable: editing ISO-8601 by
+ * hand in a card is a worse experience than asking the model to reschedule.
  */
 
 import { WidgetBridge, resultText, type ToolResult } from './bridge';
@@ -49,7 +48,7 @@ function render(bridge: WidgetBridge, result: ToolResult): void {
   }
 
   const timezone = str(preview.timezone);
-  // Keyed by the id the preview tool minted for THIS card, not by its
+  // why: keyed by the id the preview tool minted for THIS card, not by its
   // content: two previews of the same kind used to share a receipt, so the
   // second rendered as already-decided with no fields and no button. No id
   // means an older server — render the live card rather than risk showing
@@ -78,7 +77,7 @@ function render(bridge: WidgetBridge, result: ToolResult): void {
   card.append(
     readonlyField('When', `${startTime}${timezone ? ` (${timezone})` : ''} — ${duration} min`)
   );
-  // The preview tool checked the repeat and worded it; the card shows the
+  // invariant: the preview tool checked the repeat and worded it; the card shows the
   // words and hands the checked object on to confirm untouched.
   const recurrenceText = str(preview.recurrenceText);
   const recurrence =

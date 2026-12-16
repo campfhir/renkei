@@ -6,10 +6,11 @@ import { JIRA_ADMIN_MCP_CONNECTOR } from '@/lib/mcp-tools/jira-admin';
 export type Gate = { ok: true } | { ok: false; reason: string };
 
 /**
- * May this person see Jira Administration's own records — the org's space
- * templates? The connector's off switch, its audience and a connected grant
- * decide, as they decide whether its tools register. Read-only mode does
- * not: looking changes nothing.
+ * security: who may see Jira Administration's own records (the org's space
+ * templates) is decided by the connector's off switch, its audience and a
+ * connected grant, as they decide whether its tools register.
+ *
+ * why: read-only mode does not gate it, since looking changes nothing.
  */
 export async function viewGate(subject: string): Promise<Gate> {
   const settingsResult = await getOrgSettings();

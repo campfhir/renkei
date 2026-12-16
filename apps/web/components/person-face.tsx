@@ -1,9 +1,8 @@
 'use client';
 
 /**
- * A person's round badge: the photo they chose for themselves
- * (components/photos.tsx), or their initials on blue. Decoration beside
- * their name, so it is hidden from a screen reader.
+ * why: decoration beside the person's name, so it is hidden from a screen
+ * reader.
  */
 
 import React, { useState } from 'react';
@@ -24,7 +23,7 @@ export default function PersonFace({
   className = '',
 }: {
   subject: string;
-  /** What the person is called: their name, else their email. */
+  /** invariant: the person's name, else their email. */
   name: string;
   size?: keyof typeof SIZES;
   className?: string;
@@ -39,7 +38,8 @@ export default function PersonFace({
     >
       {initialsOf(name)}
       {photo && failed !== photo ? (
-        // Plain <img>: a small picture served by the app's own route.
+        // why: a plain <img>: a small picture served by the app's own
+        // route.
         <img
           src={photo}
           alt=""

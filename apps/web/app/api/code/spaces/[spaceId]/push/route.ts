@@ -1,9 +1,6 @@
 /**
- * A push made by a person from the code pane: the checkout's current
- * branch to origin, with their own grant on the space's git host
- * riding one worker call, exactly as the chat's `code_git_push` tool
- * does it. Never force-pushes. Editors only; refused in org read-only
- * mode.
+ * invariant: never force-pushes, and pushes with the person's own grant on
+ * the space's git host, as the chat's `code_git_push` tool does.
  */
 
 import type { NextRequest } from 'next/server';

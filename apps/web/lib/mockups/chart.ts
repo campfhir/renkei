@@ -1,14 +1,9 @@
 /**
- * A chart in a chat: the model describes it (what kind, which columns,
- * the rows) and the thread draws it, live, in the same sealed frame a
- * mockup is drawn in. Pure — the tool that takes the request
- * (lib/chat/mockup-tools.ts), the route that serves the document and the
- * thread that finds the call again all read it through here.
+ * security: a chart is a mockup whose code the app wrote: one line that hands
+ * the request to `ChartView` (packages/ui). The rows go in as data, exactly as
+ * they were given, so nothing is retyped and nothing the rows say is ever run.
  *
- * A chart is a mockup whose code the app wrote: one line that hands the
- * request to `ChartView` (packages/ui). The rows go in as data, exactly
- * as they were given, so nothing is retyped and nothing the rows say is
- * ever run.
+ * invariant: pure.
  */
 
 import { isRecord } from '@renkei/guards';
@@ -24,20 +19,18 @@ import {
 
 export const CHART_TOOL = 'chat_show_chart';
 
-/** The width a chart is laid out at until its card says how wide it is. */
 export const CHART_WIDTH = 720;
 
-/** The most a chart's data may weigh, as JSON. */
+/** invariant: counted in characters of the data as JSON. */
 export const CHART_DATA_MAX_CHARS = 400_000;
 
-/** JSON that is also safe as a JavaScript expression in a module's source. */
+/** security: the JSON must also be safe as a JavaScript expression in a module's source. */
 function asSource(value: unknown): string {
   return JSON.stringify(value)
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
 }
 
-/** The mockup that draws a chart request. */
 export function chartMockupRequest(spec: ChartSpec): MockupRequest {
   return {
     title: spec.title,
@@ -46,7 +39,7 @@ export function chartMockupRequest(spec: ChartSpec): MockupRequest {
       `import { ChartView } from '${MOCKUP_UI_MODULE}';`,
       `const spec = ${asSource(spec)};`,
       'export default function Chart() {',
-      // The thread's card frames and names it already.
+      // why: frameless, because the thread's card frames and names it already.
       '  return <div className="p-4"><ChartView spec={spec} frameless /></div>;',
       '}',
     ].join('\n'),
@@ -72,15 +65,17 @@ export function parseChartRequest(input: unknown): MockupParse {
 }
 
 /**
- * Tools whose RESULT is a chart: the tool fetched the rows itself — a
- * query run as the person, a file read on the server, a service's own
- * figures — and answers with the request in its result's
- * `structuredContent.chart` (`chartToolResult`), so the model never holds
- * or copies the data. Named here, not discovered: only the app's own
- * tools draw this way, never a server someone else runs.
+ * security: named here, not discovered. Only the app's own tools draw this way,
+ * never a server someone else runs.
+ *
+ * invariant: a tool listed here fetched the rows itself (a query run as the
+ * person, a file read on the server, a service's own figures) and answers with
+ * the request in its result's `structuredContent.chart` (`chartToolResult`), so
+ * the model never holds or copies the data.
  */
 export const CHART_RESULT_TOOLS: readonly string[] = [
-  // With a `source` (a file, a pasted table) rather than rows of its own.
+  // invariant: listed for a call with a `source` (a file, a pasted table)
+  // rather than rows of its own.
   CHART_TOOL,
   'powerbi_show_visual',
   'mirth_show_statistics',
@@ -90,16 +85,11 @@ export function isChartResultTool(name: string): boolean {
   return CHART_RESULT_TOOLS.includes(name);
 }
 
-/** Whether a tool's calls may be drawn as a card in the thread. */
 export function drawsMockup(name: string): boolean {
   return name === MOCKUP_TOOL || isChartResultTool(name);
 }
 
-/**
- * The mockup a stored tool call draws — from the chart its result holds,
- * for a tool that fetched the rows, else from its own input — or null
- * when the call is not one that draws.
- */
+/** invariant: null when the call is not one that draws. */
 export function mockupOfStep(
   name: string,
   input: unknown,
@@ -110,11 +100,11 @@ export function mockupOfStep(
   if (isRecord(structuredContent) && structuredContent.chart !== undefined) {
     return parseChartRequest(structuredContent.chart);
   }
-  // Only the chat's own chart tool can carry its rows in the call itself.
+  // security: only the chat's own chart tool can carry its rows in the call
+  // itself.
   return name === CHART_TOOL ? parseChartRequest(input) : null;
 }
 
-/** The rows of a shown chart a tool gives the model back, to say what it shows. */
 export const CHART_ROWS_TOLD = 20;
 
 export type ChartToolResult =
@@ -122,11 +112,11 @@ export type ChartToolResult =
   | { ok: false; message: string };
 
 /**
- * What a tool that fetched a chart's rows answers with: the request for
- * the thread to draw (`structuredContent.chart`), and for the model a line
- * on what the person now sees and the first rows, so it can speak about
- * them without having carried them. `from` says where the rows came from
- * ("sales.csv", `"Sales model" in "Finance"`).
+ * why: the model gets a line on what the person now sees and the first rows, so
+ * it can speak about them without having carried them.
+ *
+ * example: `from` says where the rows came from: "sales.csv", `"Sales model" in
+ * "Finance"`.
  */
 export function chartToolResult(request: unknown, from: string): ChartToolResult {
   const parsed = parseChartSpec(request);

@@ -1,34 +1,14 @@
 /**
- * Getting files into a code space's checkout, and moving them about,
- * in a browser:
+ * why: the rules moved out. The dialog's destinations, paths, button words
+ * and the batch it sends are
+ * app/(app)/code/_components/add-files-modal.model.test.ts; each row's state,
+ * the table's summary and filter and every state of the indicator are
+ * components/uploads/upload-queue.model.test.ts; the empty-file refusal is
+ * app/api/code/spaces/[spaceId]/files/route.test.ts; where a drop or a move
+ * lands is repo-tree.model.test.ts.
  *
- * - Add files (the chat's title-bar button): three files into a folder of
- *   the checkout, sent for real — the dialog's table answering Added per
- *   row and Failed for the empty one the route refuses, the tree beside
- *   the chat showing the new folder without a reload, and the title
- *   bar's indicator keeping the failed batch until it is dismissed.
- * - A file dropped from the desktop on a folder row lands in that
- *   folder; a row dragged onto another folder moves there; dragged onto
- *   the tree's own box, to the root.
- * - `#` in the composer completes a path: the list opens above the box
- *   with the typed text marked in each path, Enter takes the row.
- * - A row's "⋯" menu, portalled out of the scrolling rail, is drawn on a
- *   surface of its own.
- *
- * The rules moved out: the dialog's destinations, paths, button words and
- * the batch it sends are app/(app)/code/_components/add-files-modal.model.test.ts;
- * each row's state, retry and stop, a clean batch clearing itself, the
- * table's summary and Failed filter, and every state of the indicator
- * (uploading, failed, uploaded) are components/uploads/upload-queue.model.test.ts;
- * the empty-file refusal is app/api/code/spaces/[spaceId]/files/route.test.ts;
- * where a drop or a move lands is repo-tree.model.test.ts.
- *
- * Real routes and the real (stubbed) sandbox worker throughout —
- * sandbox-stub.mjs's upload/ls/mv/find verbs carry the same overlay a
- * real checkout would. Staged the way people make it: the person's
- * code space through the Code routes after connecting Bitbucket
- * (e2e/support/code-host.ts), a first turn cloning it. The phone pass
- * is a resized viewport at the end (AGENTS.md).
+ * invariant: sandbox-stub.mjs's upload/ls/mv/find verbs carry the same
+ * overlay a real checkout would.
  */
 
 import path from 'node:path';
@@ -41,7 +21,7 @@ import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
-// The stand-in model is staged by an operator.
+// why: the stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 interface Ids {
@@ -66,7 +46,6 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   });
 }
 
-/** A drop of files from outside the page, as the browser would deliver it. */
 async function dropFiles(target: Locator, files: { name: string; text: string }[]): Promise<void> {
   const transfer = await target.evaluateHandle((_, list) => {
     const transfer = new DataTransfer();
@@ -111,7 +90,7 @@ test.describe('code uploads and the tree', () => {
     const tree = main.getByRole('tree', { name: 'Files' });
     await expect(tree.getByText('package.json')).toBeVisible({ timeout: 30_000 });
 
-    // Beside a wide code pane the chat's column is narrow, and the title
+    // why: beside a wide code pane the chat's column is narrow, and the title
     // bar folds Add files into "More"; on a wider column it is a button.
     const addFiles = async () => {
       const button = main.getByRole('button', { name: 'Add files' });
@@ -122,8 +101,6 @@ test.describe('code uploads and the tree', () => {
       }
     };
 
-    // ── Into the checkout: a folder, three files — one of them empty, which
-    //    the route refuses — then the table ──
     await addFiles();
     const dialog = page.getByRole('dialog', { name: 'Add files' });
     await dialog.getByLabel('Folder (optional)').fill('docs');
@@ -132,7 +109,7 @@ test.describe('code uploads and the tree', () => {
       { name: 'empty.md', mimeType: 'text/markdown', buffer: Buffer.alloc(0) },
       { name: 'notes.md', mimeType: 'text/markdown', buffer: Buffer.from('# Notes\n') },
     ]);
-    // The list scrolls on its own; the buttons stay put under it.
+    // why: the list scrolls on its own, so the buttons stay put under it.
     await expect(dialog.getByRole('button', { name: 'Add to repository (3)' })).toBeVisible();
     await shot(page, testInfo, 'code-add-files-picked.png');
     await dialog.getByRole('button', { name: 'Add to repository (3)' }).click();
@@ -147,7 +124,6 @@ test.describe('code uploads and the tree', () => {
     await dialog.getByRole('button', { name: 'Done' }).click();
     await expect(dialog).toHaveCount(0);
 
-    // ── The tree already has the folder: no reload ──
     const docsRow = tree.getByRole('button', { name: 'docs', exact: true });
     await expect(docsRow).toBeVisible();
     await docsRow.click();
@@ -156,12 +132,11 @@ test.describe('code uploads and the tree', () => {
     await expect(tree.getByRole('button', { name: /^empty\.md/ })).toHaveCount(0);
     await shot(page, testInfo, 'code-add-files-tree-refreshed.png');
 
-    // ── The title bar's indicator still carries the first batch: one of
-    //    its files failed, so it stays until dismissed (a batch with
-    //    nothing failed clears itself). Its dialog lists every batch ──
+    // why: one of the first batch's files failed, so the indicator keeps it
+    // until dismissed (a batch with nothing failed clears itself).
     const indicator = main.getByTestId('upload-indicator');
-    // Beside a wide pane the chat's title bar is compact: the pill shows the
-    // count alone and keeps the words as its name.
+    // why: beside a wide pane the chat's title bar is compact: the pill shows
+    // the count alone and keeps the words as its name.
     await expect(indicator).toHaveAccessibleName(/1 upload failed/);
     await indicator.click();
     const uploads = page.getByRole('dialog', { name: 'Uploads' });
@@ -169,7 +144,7 @@ test.describe('code uploads and the tree', () => {
     await shot(page, testInfo, 'code-uploads-dialog.png');
     const dismiss = uploads.getByRole('button', { name: 'Dismiss' });
     while ((await dismiss.count()) > 0) await dismiss.first().click();
-    // The last batch gone, the indicator goes — and the dialog is its.
+
     await expect(uploads).toHaveCount(0);
     await expect(indicator).toHaveCount(0);
   });
@@ -185,7 +160,6 @@ test.describe('code uploads and the tree', () => {
     const tree = main.getByRole('tree', { name: 'Files' });
     await expect(tree.getByText('package.json')).toBeVisible({ timeout: 30_000 });
 
-    // ── A file from the desktop, dropped on the src folder, lands in it ──
     const srcRow = tree.getByRole('button', { name: 'src', exact: true }).locator('xpath=..');
     await dropFiles(srcRow, [{ name: 'dropped.txt', text: 'hello' }]);
     await expect(tree.getByRole('button', { name: /^dropped\.txt/ })).toBeVisible();
@@ -193,23 +167,22 @@ test.describe('code uploads and the tree', () => {
       'aria-expanded',
       'true'
     );
-    // On the tree's own box: the root.
+
     const box = tree.locator('xpath=..');
     await dropFiles(box, [{ name: 'at-root.txt', text: 'top' }]);
     await expect(tree.getByRole('button', { name: /^at-root\.txt/ })).toBeVisible();
     await shot(page, testInfo, 'code-tree-dropped.png');
 
-    // ── A row dragged onto a folder moves into it; onto the box, to the root ──
     const readmeRow = tree.getByRole('button', { name: /^README\.md/ }).locator('xpath=..');
     await readmeRow.dragTo(srcRow);
-    // Moved, not yet committed: the file is at its new path, and its old
-    // place keeps a struck-through ghost tagged D until a commit, as a
-    // delete does (the row's title is the bare path; a ghost's says more).
+    // why: moved, not yet committed: the old place keeps a struck-through
+    // ghost tagged D until a commit, as a delete does. The row's title is the
+    // bare path; a ghost's says more.
     await expect(tree.locator('button[title="src/README.md"]')).toBeVisible();
     await expect(tree.getByRole('button', { name: /^README\.md/ })).toHaveCount(2);
     await expect(tree.getByTitle(/^README\.md — deleted/)).toBeVisible();
     const billingRow = tree.getByRole('button', { name: /^billing\.ts/ }).locator('xpath=..');
-    // Let go in the empty space under the last row: the box's own target.
+    // why: the empty space under the last row is the box's own target.
     const boxSize = await box.boundingBox();
     await billingRow.dragTo(box, {
       targetPosition: { x: 20, y: Math.max(1, (boxSize?.height ?? 40) - 6) },
@@ -217,7 +190,6 @@ test.describe('code uploads and the tree', () => {
     await expect(tree.locator('button[title="billing.ts"]')).toBeVisible();
     await shot(page, testInfo, 'code-tree-moved.png');
 
-    // ── # completes a path, the list above the box, the match marked ──
     const message = main.getByRole('textbox', { name: 'Message' });
     await message.click();
     await message.pressSequentially('Look at #bill');
@@ -231,9 +203,9 @@ test.describe('code uploads and the tree', () => {
     await shot(page, testInfo, 'code-composer-completions.png');
     await message.press('Enter');
     await expect(listbox).toHaveCount(0);
-    // billing.ts was moved to the root above, so that is its path now.
+    // why: billing.ts was moved to the root above, so that is its path now.
     await expect(message).toHaveValue('Look at #billing.ts ');
-    // Narrowing: more typing, fewer rows; Escape puts it away.
+
     await message.pressSequentially('and #src/');
     await expect(listbox.getByRole('option')).toHaveCount(3);
     await message.pressSequentially('ind');
@@ -243,7 +215,6 @@ test.describe('code uploads and the tree', () => {
     await expect(listbox).toHaveCount(0);
     await message.fill('');
 
-    // ── The row menu is drawn on its own surface, outside the rail ──
     await tree.getByRole('button', { name: 'More for package.json' }).click();
     const menu = page.getByRole('menu', { name: 'More for package.json' });
     await expect(menu).toBeVisible();
@@ -254,7 +225,6 @@ test.describe('code uploads and the tree', () => {
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
 
-    // ── A phone: the Code tab, the same tree, a drop still lands ──
     await page.setViewportSize(MOBILE_VIEWPORT);
     await main
       .getByRole('tablist', { name: 'Chat or code' })

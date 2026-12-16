@@ -1,10 +1,8 @@
 'use client';
 
 /**
- * Preferences › Briefing: whether Home opens with a briefing, when it is
- * written, and which of the person's connectors it reads. Off, Home is
- * the chat box alone and nothing is read in the background. What the form
- * decides is briefing-form.model.ts.
+ * invariant: with the briefing off, Home is the chat box alone and nothing
+ * is read in the background.
  */
 
 import { useReducer } from 'react';
@@ -21,7 +19,6 @@ import {
 } from './briefing-form.model';
 import { Notice, buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
-/** A connector the briefing can read: its key, its name, and what it holds. */
 export interface BriefingSourceOption {
   key: string;
   label: string;
@@ -29,10 +26,9 @@ export interface BriefingSourceOption {
 }
 
 /**
- * Two times side by side: two equal columns with a clear gap between them.
- * Each time is held to its column (`min-w-0` on the label and the field),
- * because a phone's own time picker is drawn wider than the field asks for
- * and would otherwise run up against its neighbour.
+ * why: each time is held to its column (`min-w-0` on the label and the
+ * field), because a phone's own time picker is drawn wider than the field
+ * asks for and would otherwise run up against its neighbour.
  */
 const TIME_PAIR = 'mt-2 grid max-w-sm grid-cols-2 gap-6';
 
@@ -42,9 +38,9 @@ export default function BriefingForm({
   offForEveryone = false,
 }: {
   initial: BriefingPrefs;
-  /** The person's connectors that offer a summary. */
+  /** invariant: only the person's connectors that offer a summary. */
   sources: BriefingSourceOption[];
-  /** The organization has turned briefings off: what is chosen here waits until it turns them on. */
+  /** invariant: what is chosen here waits until the organization turns briefings on. */
   offForEveryone?: boolean;
 }) {
   const [state, dispatch] = useReducer(briefingFormReducer, initial, initBriefingForm);

@@ -1,22 +1,22 @@
 /**
- * A read-only ZIP reader, because that is all an OOXML document needs.
+ * why: a read-only reader is all an OOXML document needs. docx, xlsx and pptx
+ * are ZIP archives of XML. Off-the-shelf readers exist, but they are halves
+ * of libraries built to WRITE these formats (compression, streaming,
+ * encryption, spreadsheet models) and they carry the dependency trees to
+ * match. Extracting text needs exactly three operations: find the entries,
+ * learn their sizes, and inflate the four or five we actually read. Node's
+ * zlib does the only hard part.
  *
- * docx, xlsx and pptx are ZIP archives of XML. Off-the-shelf readers exist,
- * but they are halves of libraries built to WRITE these formats — compression,
- * streaming, encryption, spreadsheet models — and they carry the dependency
- * trees to match. Extracting text needs exactly three operations: find the
- * entries, learn their sizes, and inflate the four or five we actually read.
- * Node's zlib does the only hard part.
+ * security: the central directory is what makes this both simple and safe. It
+ * records every entry's compressed AND uncompressed size up front, so the
+ * size and ratio limits are enforced BEFORE a single byte is inflated, a
+ * stronger position than inspecting output as it grows. Sizes are
+ * attacker-controlled, so the inflated result is re-checked against its
+ * declaration afterwards.
  *
- * The central directory is what makes this both simple and safe. It records
- * every entry's compressed AND uncompressed size up front, so the size and
- * ratio limits are enforced BEFORE a single byte is inflated — a stronger
- * position than inspecting output as it grows. Sizes are attacker-controlled,
- * so the inflated result is re-checked against its declaration afterwards.
- *
- * Deliberately unsupported: encryption, multi-disk archives, and Deflate64
- * (a rare non-standard method some old generators emit). Each fails loudly
- * rather than silently returning partial text.
+ * invariant: encryption, multi-disk archives and Deflate64 (a rare
+ * non-standard method some old generators emit) are deliberately unsupported.
+ * Each fails loudly rather than silently returning partial text.
  */
 
 import { inflateRawSync } from 'node:zlib';
@@ -25,25 +25,23 @@ import type { Result } from '@campfhir/safe-functions/types';
 
 export type ZipErrorTag = 'CORRUPT' | 'ENCRYPTED' | 'UNSUPPORTED_COMPRESSION' | 'ZIP_BOMB';
 
-/** One central-directory record, before anything is decompressed. */
 export interface ZipEntry {
   name: string;
   compressedSize: number;
   uncompressedSize: number;
-  /** 0 = stored, 8 = deflate. Anything else we refuse. */
+  /** vendor: 0 = stored, 8 = deflate. Anything else we refuse. */
   method: number;
   localHeaderOffset: number;
   encrypted: boolean;
 }
 
 export interface ZipLimits {
-  /** Entries examined in the central directory. */
   maxEntries?: number;
-  /** Largest single inflated entry. */
+  /** invariant: the largest single inflated entry. */
   maxEntryBytes?: number;
-  /** Largest total inflated across every entry read. */
+  /** invariant: the largest total inflated across every entry read. */
   maxTotalBytes?: number;
-  /** Largest uncompressed:compressed ratio for one entry. */
+  /** invariant: the largest uncompressed:compressed ratio for one entry. */
   maxRatio?: number;
 }
 
@@ -57,13 +55,13 @@ const DEFAULT_LIMITS: Required<ZipLimits> = {
 const SIG_EOCD = 0x06054b50;
 const SIG_CENTRAL = 0x02014b50;
 const SIG_LOCAL = 0x04034b50;
-/** Bit 0 of the general-purpose flags means the entry is encrypted. */
+/** vendor: bit 0 of the general-purpose flags means the entry is encrypted. */
 const FLAG_ENCRYPTED = 0x0001;
 
 /**
- * Locate the End Of Central Directory record. It sits at the very end unless
- * the archive carries a trailing comment, so scan backwards over the maximum
- * comment length (64KB) rather than assuming a fixed offset.
+ * vendor: the End Of Central Directory record sits at the very end unless the
+ * archive carries a trailing comment, so the scan runs backwards over the
+ * maximum comment length (64KB) rather than assuming a fixed offset.
  */
 function findEocd(bytes: Uint8Array, view: DataView): number | null {
   const minOffset = Math.max(0, bytes.length - (0xffff + 22));
@@ -74,8 +72,8 @@ function findEocd(bytes: Uint8Array, view: DataView): number | null {
 }
 
 /**
- * Read the archive's index. Nothing is decompressed here — this is the cheap
- * pass that decides what is worth inflating and what is a bomb.
+ * security: nothing is decompressed here. This is the cheap pass that decides
+ * what is worth inflating and what is a bomb.
  */
 export function readZipEntries(bytes: Uint8Array): Result<ZipEntry[], ZipErrorTag> {
   if (bytes.length < 22) return err('CORRUPT' as const, { message: 'too short to be a zip' });
@@ -134,10 +132,9 @@ export function readZipEntries(bytes: Uint8Array): Result<ZipEntry[], ZipErrorTa
 }
 
 /**
- * Inflate the entries whose names `wanted` accepts, applying every limit
- * before decompressing. Returns a map of name → bytes; entries the filter
+ * security: every limit is applied before decompressing. Entries the filter
  * rejects are never touched, which is where most of the bomb protection
- * actually comes from — media and embedded objects are simply never read.
+ * actually comes from: media and embedded objects are simply never read.
  */
 export function readZipFiles(
   bytes: Uint8Array,
@@ -173,7 +170,7 @@ export function readZipFiles(
         message: `entry ${entry.name} declares ${entry.uncompressedSize} bytes`,
       });
     }
-    // A stored entry has a 1:1 ratio; only compressed ones can lie about it.
+    // why: a stored entry has a 1:1 ratio; only compressed ones can lie about it.
     if (
       entry.compressedSize > 0 &&
       entry.uncompressedSize / entry.compressedSize > bounds.maxRatio
@@ -191,10 +188,10 @@ export function readZipFiles(
       });
     }
 
-    // The local header repeats the name and extra fields, and its extra
-    // length may DIFFER from the central directory's — so the data offset
-    // must be read from the local header itself, never computed from the
-    // central record.
+    // vendor: the local header repeats the name and extra fields, and its
+    // extra length may DIFFER from the central directory's, so the data
+    // offset must be read from the local header itself, never computed from
+    // the central record.
     const local = entry.localHeaderOffset;
     if (local + 30 > bytes.length || view.getUint32(local, true) !== SIG_LOCAL) {
       return err('CORRUPT' as const, { message: `bad local header for ${entry.name}` });
@@ -219,8 +216,9 @@ export function readZipFiles(
     } catch {
       return err('CORRUPT' as const, { message: `entry ${entry.name} failed to inflate` });
     }
-    // Declared sizes are attacker-controlled, so the limit checks above were
-    // only a cheap first pass. This is the one that actually holds.
+    // security: declared sizes are attacker-controlled, so the limit checks
+    // above were only a cheap first pass. This is the one that actually
+    // holds.
     if (inflated.byteLength > bounds.maxEntryBytes) {
       return err('ZIP_BOMB' as const, {
         message: `entry ${entry.name} inflated past its declared size`,

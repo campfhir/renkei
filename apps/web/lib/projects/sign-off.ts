@@ -1,9 +1,8 @@
 /**
- * Handing work in and signing it off. Whoever owns a deliverable hands
- * it in for a look; the product owner signs it off, which is what makes
- * it done, or sends it back with a note. A project with no product owner
- * is signed off by its project manager. And, read off the same facts,
- * what on a project is waiting on the person looking.
+ * invariant: whoever owns a deliverable hands it in for a look; the
+ * product owner signs it off, which is what makes it done, or sends it
+ * back with a note. A project with no product owner is signed off by its
+ * project manager.
  */
 
 import { isRecord, isString } from '@renkei/guards';
@@ -11,7 +10,6 @@ import { openCharter, type CharterView } from './charter';
 import type { MemberView, ProjectView } from './plan';
 import type { ProjectRole } from './roles';
 
-/** One line of what done looks like for a deliverable, and whether it is met yet. */
 export interface DoneWhenItem {
   text: string;
   met: boolean;
@@ -21,7 +19,6 @@ export const DONE_WHEN_MAX_ITEMS = 20;
 export const DONE_WHEN_MAX_CHARS = 300;
 export const REVIEW_NOTE_MAX_CHARS = 500;
 
-/** The list out of anything shaped like one, trimmed to its limits; null for anything else. */
 export function readDoneWhen(value: unknown): DoneWhenItem[] | null {
   if (!Array.isArray(value)) return null;
   return value
@@ -33,7 +30,7 @@ export function readDoneWhen(value: unknown): DoneWhenItem[] | null {
     .slice(0, DONE_WHEN_MAX_ITEMS);
 }
 
-/** The list as it was stored; empty when there is none or it could not be opened. */
+/** invariant: empty when there is none or it could not be opened. */
 export function parseDoneWhen(stored: string | null): DoneWhenItem[] {
   if (!stored) return [];
   try {
@@ -48,7 +45,6 @@ interface Member {
   role: ProjectRole;
 }
 
-/** Who signs work off: the product owners, or the project managers of a project with none. */
 export function signersOf<T extends Member>(members: readonly T[]): T[] {
   const owners = members.filter((member) => member.role === 'product_owner');
   return owners.length > 0 ? owners : members.filter((member) => member.role === 'manager');
@@ -57,7 +53,7 @@ export function signersOf<T extends Member>(members: readonly T[]): T[] {
 export const signsOff = (members: readonly Member[], subject: string): boolean =>
   signersOf(members).some((member) => member.subject === subject);
 
-/** "Grace Hopper", "Grace Hopper or Ada Lovelace", or "the product owner" when nobody is named. */
+/** example: "Grace Hopper", "Grace Hopper or Ada Lovelace", or "the product owner" when nobody is named. */
 export function signerNames(members: readonly MemberView[]): string {
   const names = signersOf(members).map((member) => member.name);
   if (names.length === 0) return 'the product owner';
@@ -66,7 +62,6 @@ export function signerNames(members: readonly MemberView[]): string {
     : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`;
 }
 
-/** Why this person may not send this deliverable back, or null when they may. */
 export function sendBackRefusal(
   members: readonly Member[],
   subject: string,
@@ -84,11 +79,10 @@ export type WaitingKind =
   | 'no_charter'
   | 'requests_to_answer';
 
-/** One thing on a project that is waiting on the person looking. */
 export interface Waiting {
   kind: WaitingKind;
   text: string;
-  /** The deliverable it is about, when it is about one. */
+  /** invariant: null when it is not about a deliverable. */
   deliverableId: string | null;
 }
 
@@ -97,7 +91,6 @@ type Looked = Pick<ProjectView, 'members' | 'milestones' | 'sponsors' | 'myRole'
   requests?: readonly { status: string }[];
 };
 
-/** What on this project is waiting on `subject`: theirs to approve, sign off or pick up again. */
 export function waitingOn(project: Looked, subject: string): Waiting[] {
   const waiting: Waiting[] = [];
   const open = openCharter(project.charters);

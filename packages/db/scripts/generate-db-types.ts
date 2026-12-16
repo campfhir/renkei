@@ -1,7 +1,4 @@
-/**
- * Generate TypeScript types from database schema using kysely-codegen.
- * Run: pnpm tsx scripts/generate-db-types.ts
- */
+/** example: pnpm tsx scripts/generate-db-types.ts */
 
 import { Cli } from 'kysely-codegen';
 

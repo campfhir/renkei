@@ -3,11 +3,6 @@ import { redirect } from 'next/navigation';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import TargetsPage from './targets-page';
 
-/**
- * The organization's CI targets (lib/ci/targets.ts): where deploy blocks
- * run — groups of self-hosted runners, read from Bitbucket and GitHub with
- * the organization's service accounts. Operators only.
- */
 export default async function AdminCiTargetsPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) redirect('/admin');
   return (

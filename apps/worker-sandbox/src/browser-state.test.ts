@@ -1,10 +1,3 @@
-/**
- * The on-disk browser session store: sealed per caller under a key derived
- * from the deployment's, so one caller's file never opens for another;
- * whole-file writes; a TTL both on read and in the sweep; and no store at
- * all without a key.
- */
-
 import { mkdtemp, readFile, readdir, rm, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -65,10 +58,14 @@ describe('createBrowserStateStore', () => {
     expect(bytes.startsWith('bstate1.')).toBe(true);
     expect(bytes).not.toContain('secret-session');
     expect(bytes).not.toContain('example.com');
-    // Bob has his own file name, and Alice's key opens nothing of his.
+    // why: Bob has his own file name, and Alice's key opens nothing of his.
     expect(await store.load(BOB)).toBeNull();
-    expect(browserStateKey(KEY, 'renkei', ALICE).equals(browserStateKey(KEY, 'renkei', BOB))).toBe(false);
-    expect(browserStateKey(KEY, 'renkei', ALICE).equals(browserStateKey(KEY, 'renkei', ALICE))).toBe(true);
+    expect(browserStateKey(KEY, 'renkei', ALICE).equals(browserStateKey(KEY, 'renkei', BOB))).toBe(
+      false
+    );
+    expect(
+      browserStateKey(KEY, 'renkei', ALICE).equals(browserStateKey(KEY, 'renkei', ALICE))
+    ).toBe(true);
   });
 
   it('drops a file that does not open under the caller’s key', async () => {

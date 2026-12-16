@@ -1,21 +1,15 @@
 /**
- * What a person has decided, ahead of time, about the tools a chat may
- * call — the act tools, the ones that change something.
+ * invariant: three answers per act tool: ask (the default: the turn parks and
+ * the card asks), always allow (runs unasked), or block (never offered to the
+ * model at all, and refused if it calls the name from memory).
  *
- * Three answers per tool: ask (the default: the turn parks and the card
- * asks), always allow (runs unasked), or block (never offered to the
- * model at all, and refused if it calls the name from memory). "Always"
- * lands here from the card's Always allow, and both lists are edited in
- * full on the Preferences page, where every act tool the person can reach
- * is listed by connector — so a tool can be allowed or blocked before it
- * has ever been called. Stored in `user_preferences` under its own key
- * next to 'chatTools' (see tool-prefs.ts for why it lives in apps/web
- * rather than @renkei/user-prefs: only the chat ever reads it).
+ * why: stored in `user_preferences` under its own key next to 'chatTools', in
+ * apps/web rather than @renkei/user-prefs, for the reason tool-prefs.ts gives:
+ * only the chat ever reads it.
  *
- * Same cache and `fresh` discipline as tool-prefs.ts: a turn reads it once
- * at its start (fresh — a person who just clicked Always in one chat expects
- * their next Send anywhere to honour it), and a route that saves must read
- * fresh too.
+ * invariant: a turn reads it once at its start, fresh, because a person who
+ * just clicked Always in one chat expects their next Send anywhere to honour
+ * it. A route that saves must read fresh too.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -48,7 +42,6 @@ const CACHE_TTL_MS = 60_000;
 const cache = new Map<string, { value: ChatToolPermissionDoc; expiresAt: number }>();
 const cacheKey = (subject: string) => subject;
 
-/** The whole document, every kind's lists. */
 async function readDoc(subject: string, fresh: boolean): Promise<ChatToolPermissionDoc | null> {
   const key = cacheKey(subject);
   const cached = cache.get(key);
@@ -64,10 +57,8 @@ async function readDoc(subject: string, fresh: boolean): Promise<ChatToolPermiss
 }
 
 /**
- * This person's lists for one kind of chat session (an ordinary chat by
- * default). Never fails loudly: a database problem reads as "nothing
- * decided", which only means the chat asks — the safe side of this
- * preference.
+ * why: never fails loudly. A database problem reads as "nothing decided", which
+ * only means the chat asks, the safe side of this preference.
  */
 export async function getChatToolPermissionPrefs(
   subject: string,
@@ -77,7 +68,7 @@ export async function getChatToolPermissionPrefs(
   return doc ? doc[options.kind ?? 'chat'] : DEFAULT_CHAT_TOOL_PERMISSION_PREFS;
 }
 
-/** Replace this person's lists for one kind wholesale; the other kinds keep theirs. */
+/** invariant: replaces one kind's lists wholesale; the other kinds keep theirs. */
 export async function setChatToolPermissionPrefs(
   subject: string,
   prefs: ChatToolPermissionPrefs,
@@ -97,11 +88,10 @@ export async function setChatToolPermissionPrefs(
 }
 
 /**
- * "Always allow" for one tool, for one kind of chat session: read fresh,
- * add, write back. The decision route calls this the moment the person
- * clicks, so the choice is durable even if the turn that asked dies before
- * it runs the call. A blocked tool never reaches the card, so there is no
- * both-lists case to resolve.
+ * why: the decision route calls this the moment the person clicks, so the
+ * choice is durable even if the turn that asked dies before it runs the call. A
+ * blocked tool never reaches the card, so there is no both-lists case to
+ * resolve.
  */
 export async function allowChatToolAlways(
   subject: string,
@@ -111,7 +101,7 @@ export async function allowChatToolAlways(
   return rememberChatTool(subject, toolName, 'allow', kind);
 }
 
-/** "Block always" from the card: the same, onto the blocked list (which wins over allowed). */
+/** invariant: the blocked list wins over allowed. */
 export async function blockChatToolAlways(
   subject: string,
   toolName: string,

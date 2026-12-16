@@ -1,9 +1,3 @@
-/**
- * The Targets page's pull request webhook line, as an operator uses it:
- * what it says for each standing, the one press it offers, and what
- * registering — or being refused — leaves on screen.
- */
-
 import {
   busyLabel,
   eventRows,

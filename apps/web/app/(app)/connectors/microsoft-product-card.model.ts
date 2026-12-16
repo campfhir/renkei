@@ -1,14 +1,5 @@
-/**
- * One product's panel on the Microsoft 365 card (microsoft-product-card.tsx):
- * which of its capabilities the org lets a person pick, how many are
- * granted and selected, and whether a changed checkbox is still a draft
- * Microsoft has not approved. Pure; tested in
- * microsoft-product-card.model.test.ts.
- */
-
 import { optionWithin, type ScopeOption } from '@/lib/scope-catalog';
 
-/** The options inside the org's ceiling: the only ones a person may pick. */
 export function pickableWithin(
   options: readonly ScopeOption[],
   ceiling: readonly string[]
@@ -18,9 +9,8 @@ export function pickableWithin(
 }
 
 /**
- * Whether the selection has diverged from what Microsoft holds. A null
- * `authorized` is a grant from before scopes were recorded: there is
- * nothing to diff against, so nothing is claimed to have changed.
+ * invariant: a null `authorized` is a grant from before scopes were recorded:
+ * there is nothing to diff against, so nothing is claimed to have changed.
  */
 export function selectionPending(
   pickable: readonly ScopeOption[],
@@ -39,18 +29,16 @@ export type ProductBadge = { kind: 'on'; text: string } | { kind: 'off'; text: '
 
 export interface ProductPanel {
   pickable: ScopeOption[];
-  /** "Not approved yet": a selection Microsoft's consent has not seen. */
   pending: boolean;
-  /** Connected only: how much of this product is granted. */
+  /** invariant: null unless connected. */
   badge: ProductBadge | null;
-  /** Before connecting: the picker's summary line. */
   pickerSummary: string;
 }
 
 /**
- * The panel, or null when every option is outside the org's ceiling: a
- * capability the org withheld is not this person's business, and an empty
- * panel invites a ticket about a feature they were never going to get.
+ * why: null when every option is outside the org's ceiling. A capability the
+ * org withheld is not this person's business, and an empty panel invites a
+ * ticket about a feature they were never going to get.
  */
 export function productPanel(input: {
   options: readonly ScopeOption[];

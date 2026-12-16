@@ -1,14 +1,3 @@
-/**
- * The directory action card's rules (directory-action-preview.ts), with no
- * DOM: what a preview from the ADManager tools shows (or why it shows only
- * an error), which receipt a card opens on instead of its buttons, exactly
- * what Confirm calls, and what the card leaves behind — the receipt and the
- * note to the model — when the person confirms or cancels. The card reads
- * the tool result, passes it here, and draws what comes back; the copy
- * button's label is here too, the clipboard itself stays in the card.
- * Tested in directory-action-preview.model.test.ts.
- */
-
 import { asRecord } from '@renkei/guards';
 import { doneStateOf, parseLinks, str, strings, type DoneState } from './ui';
 
@@ -17,7 +6,7 @@ export type GroupTone = 'add' | 'remove' | 'muted';
 export interface FieldRow {
   label: string;
   value: string;
-  /** The value before this change, shown as "was: …"; absent when unchanged or unknown. */
+  /** invariant: absent when unchanged or unknown. */
   oldValue?: string;
 }
 
@@ -25,9 +14,9 @@ export interface GroupList {
   label: string;
   groups: string[];
   tone: GroupTone;
-  /** The chip class each group in the list is drawn with. */
+
   chipClass: string;
-  /** What follows the label, so the size of a long, scrolled list is plain: "(120)". */
+  /** why: follows the label so the size of a long, scrolled list is plain: "(120)". */
   count: string;
 }
 
@@ -36,29 +25,26 @@ export interface Person {
   detail: string;
 }
 
-/** A preview the card can act on. */
 export interface DirectoryPreview {
   ok: true;
-  /** Where this card's decision is kept; '' for a preview with no id (nothing kept). */
+  /** invariant: '' for a preview with no id, for which nothing is kept. */
   stateKey: string;
   title: string;
   subtitle: string;
-  /** The action chip beside the title, or null for none. */
+
   action: { label: string; chipClass: string } | null;
   person: Person | null;
-  /** copy-group-membership's source account, with what it is to this action. */
   secondaryPerson: (Person & { label: string }) | null;
   fields: FieldRow[];
   secret: { label: string; value: string; note: string } | null;
-  /** Only the lists with any groups in them. */
+  /** invariant: only the lists with any groups in them. */
   groupLists: GroupList[];
   confirmTool: string;
   confirmLabel: string;
-  /** Passed to the confirm tool verbatim — the card edits nothing. */
+  /** invariant: passed to the confirm tool verbatim; the card edits nothing. */
   confirmArgs: Record<string, unknown>;
 }
 
-/** A preview the card can only report: the tool failed or named nothing to confirm. */
 export interface BrokenPreview {
   ok: false;
   title: string;
@@ -77,7 +63,6 @@ const GROUP_TONE_CLASS: Record<GroupTone, string> = {
   muted: 'neutral',
 };
 
-/** The line every reviewable card carries under its title. */
 export const REVIEW_NOTE = 'Review — nothing changes until you confirm.';
 
 function fieldRows(value: unknown): FieldRow[] {
@@ -114,10 +99,6 @@ function groupLists(value: unknown): GroupList[] {
   });
 }
 
-/**
- * What a preview tool's result shows. `errorText` is the result's own text,
- * which is what a failed preview says went wrong.
- */
 export function readPreview(
   structuredContent: unknown,
   isError: boolean,
@@ -141,9 +122,9 @@ export function readPreview(
   const secret = asRecord(preview.secret);
   return {
     ok: true,
-    // Keyed by the id the preview tool minted for THIS card: a content-based
-    // key would let a second preview of the same kind recall the first one's
-    // receipt (issue-preview.ts has the same rule).
+    // why: keyed by the id the preview tool minted for THIS card: a
+    // content-based key would let a second preview of the same kind recall the
+    // first one's receipt (issue-preview.model.ts's stateKeyOf has the same rule).
     stateKey: previewId ? `renkei-preview:${previewId}` : '',
     title,
     subtitle: str(preview.subtitle),
@@ -170,10 +151,10 @@ export function readPreview(
 }
 
 /**
- * The receipt a card opens on instead of its buttons, if it was decided:
- * the server's record (the preview's `resolved`, which a decision on
- * another device writes) outranks this browser's own remembered receipt,
- * which is only a same-device fallback for an older server that sends none.
+ * invariant: the server's record (the preview's `resolved`, which a
+ * decision on another device writes) outranks this browser's own
+ * remembered receipt, which is only a same-device fallback for an older
+ * server that sends none.
  */
 export function openingReceipt(
   structuredContent: unknown,
@@ -182,7 +163,6 @@ export function openingReceipt(
   return doneStateOf(asRecord(structuredContent).resolved) ?? remembered;
 }
 
-/** The tool Confirm calls and what it sends: the preview's own, untouched. */
 export function confirmCall(preview: DirectoryPreview): {
   name: string;
   args: Record<string, unknown>;
@@ -192,10 +172,9 @@ export function confirmCall(preview: DirectoryPreview): {
 
 export type Outcome =
   | { ok: true; done: DoneState; context: string }
-  /** The line the card shows; its buttons come back so the person can try again. */
+  /** invariant: the card shows this line and its buttons come back, so the person can try again. */
   | { ok: false; error: string };
 
-/** What the confirm tool's answer leaves: a receipt and a note, or the reason it failed. */
 export function confirmOutcome(
   preview: Pick<DirectoryPreview, 'title' | 'subtitle'>,
   answer: { isError: boolean; text: string }
@@ -215,7 +194,7 @@ export function confirmOutcome(
   };
 }
 
-/** Cancel calls nothing: the receipt says so, and so does the note to the model. */
+/** invariant: Cancel calls nothing. The receipt says so, and so does the note to the model. */
 export function cancelOutcome(preview: Pick<DirectoryPreview, 'title'>): {
   done: DoneState;
   context: string;
@@ -226,18 +205,15 @@ export function cancelOutcome(preview: Pick<DirectoryPreview, 'title'>): {
   };
 }
 
-/** How long the copy button says what happened before it reads Copy again. */
 export const COPY_FEEDBACK_MS = 1500;
 
-/** What the password's copy button last did. */
 export type CopyState = 'idle' | 'copied' | 'refused';
 
 export type CopyAction =
-  /** The clipboard took the password. */
   | { type: 'copied' }
-  /** No clipboard in this frame, or it refused (a sandboxed iframe may). */
+  /** vendor: no clipboard in this frame, or it refused (a sandboxed iframe may). */
   | { type: 'refused' }
-  /** COPY_FEEDBACK_MS after either. */
+  /** invariant: sent COPY_FEEDBACK_MS after either. */
   | { type: 'reset' };
 
 export function copyReducer(_state: CopyState, action: CopyAction): CopyState {

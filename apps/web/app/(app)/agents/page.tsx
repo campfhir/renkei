@@ -19,11 +19,9 @@ import { buttonClass } from '@renkei/ui';
 import { isOrganizationBot } from '@renkei/agents';
 
 /**
- * Your bots, as a team — every signed-in person's own (bots are per-person
- * creations acting on their own grants; the org-wide view is the admin's
- * oversight page) — plus, grouped separately, the bots colleagues shared
- * with them through access grants. Top to bottom: what is waiting for the
- * person, who is working now, then the team's cards.
+ * invariant: bots are per-person creations acting on their own grants; the
+ * org-wide view is the admin's oversight page. The bots colleagues shared with
+ * the person through access grants are grouped separately.
  */
 export default async function AgentsPage({
   searchParams,
@@ -40,8 +38,8 @@ export default async function AgentsPage({
     listAgentsSharedWith(session.subject),
   ]);
 
-  // What every bot has live, above the cards: the viewer's own bots and
-  // the ones shared with them, both access-resolved above.
+  // invariant: the viewer's own bots and the ones shared with them, both
+  // access-resolved above.
   const overviewAgents = [
     ...agents.map((agent) => ({
       id: agent.id,
@@ -49,7 +47,7 @@ export default async function AgentsPage({
       enabled: agent.enabled,
       shared: false,
     })),
-    // A bot the viewer can only ask shows none of its owner's tasks.
+    // security: a bot the viewer can only ask shows none of its owner's tasks.
     ...shared
       .filter((listing) => listing.access === 'manage')
       .map((listing) => ({
@@ -61,20 +59,18 @@ export default async function AgentsPage({
   ];
   const liveCounts = await listLiveRunCounts(overviewAgents.map((agent) => agent.id));
   const overview = overviewOf(overviewAgents, liveCounts, Date.now());
-  // Each card's status word comes from the same counts.
   const live = Object.fromEntries(
     overview.rows.map((row) => [
       row.agentId,
       { queued: row.queued, running: row.running, waiting: row.waiting },
     ])
   );
-  // An operator also gets the way to every bot's queue in the organization.
+
   const isOperator = session.roles.includes(ROLE_OPERATOR);
   const orgLive = isOperator
     ? (await countOrgQueue()).reduce((sum, row) => sum + row.count, 0)
     : null;
 
-  // Ten to a page, the working bots and the cards each with their own place.
   const requested = await searchParams;
   const inflightPage = listPage(overview.working, pageFromParam(requested.inflight));
   const cards = cardsPage(agents, shared, pageFromParam(requested.page));
@@ -85,12 +81,12 @@ export default async function AgentsPage({
   return (
     <div className="mx-auto max-w-3xl">
       {/*
-        The button belongs to the TITLE row, not to the title-plus-description
-        block. Centring it against both put it level with the gap between
-        them, so it read as floating next to the prose rather than as the
-        action for the heading. The description then spans the full width
-        beneath, where a line of prose wants to be anyway.
-      */}
+       * why: the button belongs to the title row, not to the
+       * title-plus-description block. Centring it against both put it level
+       * with the gap between them, so it read as floating next to the prose
+       * rather than as the action for the heading. The description then spans
+       * the full width beneath, where a line of prose wants to be anyway.
+       */}
       <div className="mb-1 flex items-center justify-between gap-3">
         <h1 className="min-w-0 truncate text-xl font-bold">Bots</h1>
         <div className="flex shrink-0 items-center gap-2">
@@ -135,7 +131,7 @@ export default async function AgentsPage({
         previousHref={inflightPage.hasPrevious ? inflightHref(inflightPage.page - 1) : null}
         nextHref={inflightPage.hasNext ? inflightHref(inflightPage.page + 1) : null}
       />
-      {/* The cards' pager lands here (#agents-list), not at the page top. */}
+      {/* why: the cards' pager lands here (#agents-list), not at the page top. */}
       <div id="agents-list" className="scroll-mt-4">
         <CoachTarget name="agents-list">
           <AgentsList

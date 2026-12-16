@@ -1,14 +1,10 @@
 /**
- * The picture an image call starts from, when the person's message builds
- * on one — "make it bluer", "same bear, but in winter". The chat model,
- * which can see the conversation, says so with `sourceImage` (a file's name
- * in this chat, or "last"); this finds that file among the chat's own
- * images, reads it back, and rebuilds it through the same validators as
- * anything else that comes from outside (so a user's upload loses its
- * metadata too) before it goes to the image model.
+ * security: the file is rebuilt through the same validators as anything else
+ * that comes from outside before it goes to the image model, so a user's upload
+ * loses its metadata too. Only this chat's files are searched: nothing from
+ * another chat or a space is reachable by name.
  *
- * Only PNG and JPEG, which every image model's edit takes. Only this chat's
- * files: nothing from another chat or a space is reachable by name.
+ * vendor: only PNG and JPEG, which every image model's edit takes.
  */
 
 import { sanitizeBytes } from '@renkei/document-render';
@@ -18,26 +14,25 @@ import { fileCipherFor } from './artifact-access';
 import { listAttachments, readAttachmentBytes, type AttachmentRow } from './attachments';
 import type { ContentCipher } from './content-crypto';
 
-/** What the picker needs of a stored file. */
 export interface ImageFile {
   filename: string;
   contentType: string;
-  /** 'model' for a picture a tool drew; anything else is the person's own upload. */
+  /** invariant: 'model' for a picture a tool drew; anything else is the person's own upload. */
   origin: string;
 }
 
 const EDITABLE = new Set(['image/png', 'image/jpeg']);
-/** How many names an "it is not there" message lists. */
+
 const NAMES_LISTED = 10;
 const LAST = new Set(['', 'last', 'previous', 'latest']);
 
 export type SourcePick<T extends ImageFile> = { ok: true; file: T } | { ok: false; reason: string };
 
 /**
- * Which of the chat's files `wanted` names. `files` is oldest first, as
- * listAttachments returns them. "last" (or nothing) is the newest picture a
- * tool drew, else the newest image of any kind; a name is matched exactly
- * (ignoring case), then as a part of a name, newest first.
+ * invariant: `files` is oldest first, as listAttachments returns them. "last"
+ * (or nothing) is the newest picture a tool drew, else the newest image of any
+ * kind. A name is matched exactly (ignoring case), then as a part of a name,
+ * newest first.
  */
 export function pickSourceImage<T extends ImageFile>(
   files: readonly T[],
@@ -80,12 +75,11 @@ export type SourceLoad = { ok: true; image: SourceImage } | { ok: false; reason:
 export interface SourceScope {
   subject: string;
   chatId: string;
-  /** The chat's cipher: what opens a picture still under the chat's key. */
+
   cipher: ContentCipher;
   spaceId?: string | null;
 }
 
-/** Reads the named picture back from the store and rebuilds it; or says why it cannot. */
 export async function loadSourceImage(scope: SourceScope, wanted: string): Promise<SourceLoad> {
   let rows: AttachmentRow[];
   try {
@@ -119,7 +113,7 @@ export async function loadSourceImage(scope: SourceScope, wanted: string): Promi
     };
   }
   const extension = picked.file.contentType === 'image/jpeg' ? 'jpg' : 'png';
-  // Rebuilt, not trusted: an upload may carry metadata or worse.
+  // security: rebuilt, not trusted: an upload may carry metadata or worse.
   const checked = sanitizeBytes(extension, Buffer.from(object.val));
   if (!checked.ok) {
     return {

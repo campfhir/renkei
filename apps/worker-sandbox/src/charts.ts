@@ -1,30 +1,27 @@
 /**
- * Charts: Mermaid text in, an SVG, PNG or PDF out — rendered in this
- * worker's own headless Chromium, the same binary the sandbox browser
- * uses (browser.ts), because Mermaid lays a diagram out with a real DOM
- * and real font metrics, and nothing in Node measures text the way a
- * browser does.
+ * why: rendered in this worker's own headless Chromium, the same binary
+ * the sandbox browser uses (browser.ts), because Mermaid lays a diagram out
+ * with a real DOM and real font metrics, and nothing in Node measures text
+ * the way a browser does.
  *
- * What keeps this narrower than the browser:
+ * security: nothing reaches the network. The page is authored here
+ * (`setContent`), the Mermaid bundle is injected from this package's own
+ * node_modules, and every request the page could still make (an image a
+ * label names, a font a theme names) is aborted by a catch-all route on
+ * the context. No proxy is needed because there is nothing to proxy.
+ * Mermaid runs at its `strict` security level: HTML in labels is
+ * sanitized, scripts and click bindings are dropped.
  *
- *  - Nothing reaches the network. The page is authored here
- *    (`setContent`), the Mermaid bundle is injected from this package's
- *    own node_modules, and every request the page could still make — an
- *    image a label names, a font a theme names — is aborted by a
- *    catch-all route on the context. No proxy is needed because there is
- *    nothing to proxy.
- *  - Mermaid runs at its `strict` security level: HTML in labels is
- *    sanitized, scripts and click bindings are dropped.
- *  - One browser, launched lazily on the first chart and closed after
- *    CHART_IDLE_MS without one; each render gets a fresh context (its own
- *    device scale factor) that is closed when the bytes are in hand; at
- *    most CHART_MAX_CONCURRENT renders run at once and a render past
- *    CHART_RENDER_TIMEOUT_MS is abandoned. A diagram wider or taller than
- *    CHART_MAX_DIMENSION_PX is refused rather than rasterized.
+ * invariant: one browser, launched lazily on the first chart and closed
+ * after CHART_IDLE_MS without one. Each render gets a fresh context (its
+ * own device scale factor) that is closed when the bytes are in hand. At
+ * most CHART_MAX_CONCURRENT renders run at once, and a render past
+ * CHART_RENDER_TIMEOUT_MS is abandoned. A diagram wider or taller than
+ * CHART_MAX_DIMENSION_PX is refused rather than rasterized.
  *
- * A diagram Mermaid cannot parse is answered with Mermaid's own message —
- * line, caret and expected tokens — so the model can correct the text and
- * try again, rather than a bare "failed".
+ * why: a diagram Mermaid cannot parse is answered with Mermaid's own
+ * message (line, caret and expected tokens), so the model can correct the
+ * text and try again, rather than a bare "failed".
  */
 
 import { existsSync } from 'node:fs';
@@ -59,25 +56,25 @@ export class ChartRenderError extends Error {
 export interface ChartRendered {
   bytes: Buffer;
   mediaType: string;
-  /** The diagram's own size in CSS pixels, padding included. */
+  /** invariant: CSS pixels, padding included. */
   width: number;
   height: number;
-  /** What Mermaid took the text to be: `flowchart-v2`, `xychart`, `gantt`, `pie`, … */
+  /** invariant: what Mermaid took the text to be: `flowchart-v2`, `xychart`, `gantt`, `pie`, … */
   diagramType: string;
 }
 
-/** The verbs the HTTP surface dispatches to — an interface so the server can be tested against a double. */
+/** why: an interface so the server can be tested against a double. */
 export interface ChartVerbs {
   render(request: ChartRequest): Promise<ChartRendered>;
 }
 
-/** The subset of a launched browser the renderer relies on — the test seam. */
+/** why: the test seam. */
 export type LaunchChartBrowser = () => Promise<Browser>;
 
 export interface ChartRendererDeps {
-  /** Default: playwright-core's chromium, headless, no proxy (the page has no network anyway). */
+  /** invariant: the default is playwright-core's chromium, headless, no proxy (the page has no network anyway). */
   launch?: LaunchChartBrowser;
-  /** Default: `mermaid/dist/mermaid.min.js` from this package's dependencies. */
+  /** invariant: the default is `mermaid/dist/mermaid.min.js` from this package's dependencies. */
   mermaidBundle?: string;
   idleMs?: number;
   maxConcurrent?: number;
@@ -85,12 +82,13 @@ export interface ChartRendererDeps {
 }
 
 /**
- * Where the Mermaid browser bundle is: an explicit SANDBOX_MERMAID_BUNDLE,
- * else resolved from this package's own dependencies (the process runs
- * with the package as its working directory, under pnpm and in the
- * image), else found by walking up from there. Null when nowhere — the
- * renderer then refuses every chart with "unavailable" rather than
- * failing on the first one.
+ * why: the process runs with the package as its working directory, under
+ * pnpm and in the image, so the bundle resolves from this package's own
+ * dependencies unless SANDBOX_MERMAID_BUNDLE names it; failing that it is
+ * found by walking up from there.
+ *
+ * invariant: null when it is nowhere. The renderer then refuses every
+ * chart with "unavailable" rather than failing on the first one.
  */
 export function resolveMermaidBundle(cwd = process.cwd()): string | null {
   const explicit = process.env.SANDBOX_MERMAID_BUNDLE?.trim();
@@ -98,7 +96,7 @@ export function resolveMermaidBundle(cwd = process.cwd()): string | null {
   try {
     return createRequire(join(cwd, 'package.json')).resolve('mermaid/dist/mermaid.min.js');
   } catch {
-    // Not a dependency of whatever package the working directory is; walk up.
+    // why: not a dependency of whatever package the working directory is; walk up.
   }
   let dir = cwd;
   for (;;) {
@@ -110,7 +108,6 @@ export function resolveMermaidBundle(cwd = process.cwd()): string | null {
   }
 }
 
-/** Chromium via browser-launch.ts, the same way browser.ts starts it. */
 export function defaultChartLaunch(): Promise<Browser> {
   return launchChromium({
     headless: true,
@@ -127,7 +124,6 @@ export function defaultChartLaunch(): Promise<Browser> {
   });
 }
 
-/** What the in-page render answers: the SVG and its natural size, or Mermaid's complaint. */
 export interface InPageRenderResult {
   ok: boolean;
   diagramType?: string;
@@ -138,17 +134,19 @@ export interface InPageRenderResult {
 }
 
 /**
- * Shipped to the page as source text (see browser-page-script.ts for why
- * not `page.evaluate(fn)` under tsx). It parses first so a bad diagram is
- * reported as such, renders into the container, then pins the SVG to its
- * own viewBox size — Mermaid emits `width="100%"` with a `max-width`, which
- * is right for a web page and wrong for a file — and measures it.
+ * why: shipped to the page as source text (see browser-page-script.ts for
+ * why not `page.evaluate(fn)` under tsx). It parses first so a bad diagram
+ * is reported as such.
+ *
+ * vendor: Mermaid emits `width="100%"` with a `max-width`, which is right
+ * for a web page and wrong for a file, so the SVG is pinned to its own
+ * viewBox size before it is measured.
  */
 export function chartScriptSource(source: string, theme: string, background: string): string {
   return `(() => { const __name = (fn) => fn; return (${renderChartInPage.toString()})(${JSON.stringify(source)}, ${JSON.stringify(theme)}, ${JSON.stringify(background)}); })()`;
 }
 
-/** Mermaid's browser global, as this file needs it. Declared, not asserted: the page defines it. */
+/** why: declared, not asserted: the page defines Mermaid's browser global. */
 declare const mermaid: {
   initialize(config: Record<string, unknown>): void;
   parse(text: string): Promise<{ diagramType: string } | false>;
@@ -165,7 +163,7 @@ export async function renderChartInPage(
       startOnLoad: false,
       theme,
       securityLevel: 'strict',
-      // Deterministic ids and no width fitting: the file is the whole chart.
+      // why: deterministic ids and no width fitting: the file is the whole chart.
       deterministicIds: true,
       suppressErrorRendering: true,
     });
@@ -208,7 +206,6 @@ export async function renderChartInPage(
   }
 }
 
-/** The page the chart is drawn on: nothing but a padded container on the asked-for background. */
 export function chartPageHtml(background: string): string {
   return (
     '<!doctype html><html><head><meta charset="utf-8"><style>' +
@@ -218,7 +215,6 @@ export function chartPageHtml(background: string): string {
   );
 }
 
-/** The SVG as a standalone file: an XML declaration in front of what Mermaid drew. */
 export function standaloneSvg(svg: string): Buffer {
   return Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>\n${svg}\n`, 'utf8');
 }
@@ -278,7 +274,7 @@ export class ChartRenderer implements ChartVerbs {
     }
   }
 
-  /** Where the Mermaid bundle was found, for the boot log; null when nowhere. */
+  /** invariant: null when the bundle was found nowhere. */
   get mermaidBundle(): string | null {
     return this.bundle;
   }
@@ -334,7 +330,7 @@ export class ChartRenderer implements ChartVerbs {
       this.browser = null;
       if (browser) {
         void browser.close().catch(() => {
-          // Already gone; nothing to release.
+          // why: already gone; nothing to release.
         });
       }
     }, this.idleMs);
@@ -391,7 +387,7 @@ export class ChartRenderer implements ChartVerbs {
         javaScriptEnabled: true,
         offline: true,
       });
-      // Belt and braces with `offline`: nothing the page names is fetched.
+      // security: belt and braces with `offline`: nothing the page names is fetched.
       await context.route('**/*', (route) => route.abort());
       const page = await context.newPage();
       await page.setContent(chartPageHtml(request.background), { waitUntil: 'load' });
@@ -458,13 +454,13 @@ export class ChartRenderer implements ChartVerbs {
     } finally {
       if (context) {
         await context.close().catch(() => {
-          // A context whose browser is already gone; nothing to release.
+          // why: a context whose browser is already gone; nothing to release.
         });
       }
     }
   }
 
-  /** Close the browser; every later render is refused. */
+  /** invariant: every later render is refused. */
   async shutdown(): Promise<void> {
     this.closed = true;
     if (this.idleTimer) clearTimeout(this.idleTimer);
@@ -473,7 +469,7 @@ export class ChartRenderer implements ChartVerbs {
     this.browser = null;
     if (browser) {
       await browser.close().catch(() => {
-        // Already gone.
+        // why: already gone.
       });
     }
   }

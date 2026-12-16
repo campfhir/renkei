@@ -1,42 +1,37 @@
 /**
- * Components, for a service desk.
+ * vendor: a service desk request is a Jira issue, and its project has
+ * components like any other. But the servicedeskapi does not expose them,
+ * and it does not accept arbitrary issue fields on create either:
+ * `requestFieldValues` only carries fields that the request type's own form
+ * declares.
  *
- * ## Why JSM needs its own path to these at all
- *
- * A service desk request IS a Jira issue, and its project has components
- * like any other. But the servicedeskapi does not expose them, and it does
- * not accept arbitrary issue fields on create either: `requestFieldValues`
- * only carries fields that the REQUEST TYPE's own form declares. So there
- * are two different questions with two different answers, and conflating
- * them is how a component silently fails to land:
+ * why: so there are two questions with two answers, and conflating them is
+ * how a component silently fails to land:
  *
  *   1. What components does this project have?  →  the platform API.
  *   2. What components can THIS request type set?  →  the request type's
- *      field metadata, which is authoritative and often a subset — or
- *      empty, when the form simply has no components field.
+ *      field metadata, which is authoritative and often a subset, or
+ *      empty, when the form has no components field.
  *
- * (2) is the one that decides whether a create can carry them, so it is
- * what `jsm_create_request` resolves against, and it costs no scope beyond
- * the JSM read the caller already has. (1) is the fuller answer a person
- * usually means by "list the components", and it needs a Jira project
- * scope the JSM app has to be granted — hence `PROJECT_COMPONENT_READ`
- * below, and the fallback wording when a grant predates it.
+ * (2) decides whether a create can carry them, so it is what
+ * `jsm_create_request` resolves against, and it costs no scope beyond the
+ * JSM read the caller already has. (1) is the fuller answer a person usually
+ * means by "list the components", and it needs a Jira project scope the JSM
+ * app has to be granted: hence `PROJECT_COMPONENT_READ` below, and the
+ * fallback wording when a grant predates it.
  */
 
 import { serviceDeskScopes, describeJsmAuthFailure, type JsmAuth } from './jsm-auth';
 import { isRecord } from '@renkei/guards';
 
 /**
- * The platform scope for reading a project's components.
- *
- * Cross-family, like `read:user:jira` already is in the JSM app: the
- * servicedeskapi genuinely cannot answer this one. A grant made before it
- * was added simply lacks it, and `JsmAuth.fetch` says so in words that name
- * the fix, which is why nothing here has to pre-check.
+ * why: a cross-family platform scope, like `read:user:jira` already is in
+ * the JSM app, because the servicedeskapi cannot answer this one. A grant
+ * made before it was added lacks it, and `JsmAuth.fetch` says so in words
+ * that name the fix, which is why nothing here has to pre-check.
  */
 export const PROJECT_COMPONENT_READ = 'read:project.component:jira';
 
-/** A component as both APIs eventually describe it. */
 export interface ComponentOption {
   id: string;
   name: string;
@@ -52,12 +47,13 @@ export interface ResolvedDesk {
 }
 
 /**
- * A service desk id or project key, resolved to the numeric id the write
- * endpoints insist on — plus the project key, which the platform component
- * listing needs and which the same response already carries.
+ * vendor: the write endpoints insist on the numeric service desk id, and
+ * `POST /request` answers a bare 400 for a project key.
  *
- * Models that used a key for `jsm_get_request_type_fields` pass it here too,
- * and `POST /request` answers a bare 400 for one. Resolving beats rejecting.
+ * why: models that used a key for `jsm_get_request_type_fields` pass it here
+ * too, so resolving beats rejecting. The project key comes back as well:
+ * the platform component listing needs it and the same response already
+ * carries it.
  */
 export async function resolveServiceDesk(
   auth: JsmAuth,
@@ -85,21 +81,18 @@ export async function resolveServiceDesk(
   return { ok: true, desk: { id: str(desk.id), projectKey: str(desk.projectKey) } };
 }
 
-/** A request type as the desk lists it. */
 export interface ResolvedRequestType {
   id: string;
   name: string;
 }
 
 /**
- * A request type id or NAME, resolved to the numeric id every request-type
- * endpoint insists on — the same posture `resolveServiceDesk` takes with a
- * project key, for the same reason.
+ * vendor: every request-type endpoint insists on the numeric id. Given a
+ * name, the API answers "Failed to convert 'requestTypeId'", a 400 that
+ * reads like a malformed payload rather than a skipped lookup.
  *
- * `jsm_list_request_types` shows "Application Error (ID: 42)", and a model
- * reading that naturally passes the name it just read. The API answers with
- * "Failed to convert 'requestTypeId'" — a 400 that reads like the payload
- * was malformed rather than like a lookup was skipped. Resolving beats
+ * why: `jsm_list_request_types` shows "Application Error (ID: 42)", and a
+ * model reading that naturally passes the name it just read. Resolving beats
  * rejecting: a numeric id passes straight through with no call at all, and
  * a name costs one listing of the desk's types, matched case-insensitively.
  */
@@ -132,9 +125,9 @@ export async function resolveRequestType(
 }
 
 /**
- * Every request type on a desk, id and name — all pages, because a desk
- * with more types than one page holds is exactly where a name lookup that
- * stops early would say "not found" about a type that exists.
+ * why: all pages, because a desk with more types than one page holds is
+ * exactly where a name lookup that stops early would say "not found" about
+ * a type that exists.
  */
 async function listRequestTypes(
   auth: JsmAuth,
@@ -165,18 +158,17 @@ async function listRequestTypes(
   return { ok: true, requestTypes };
 }
 
-/** What a request type's form says about one of its fields. */
 export interface RequestTypeComponents {
-  /** False when the form has no such field — then nothing can set one. */
+  /** invariant: false when the form has no such field; then nothing can set one. */
   present: boolean;
   options: ComponentOption[];
 }
 
 /**
- * The request type's whole form, one fetch — the authoritative list of the
- * fields a create can carry. Callers that need several fields (components
- * AND priority, say) extract each with `fieldOptionsOf` instead of paying
- * one fetch per field.
+ * why: the request type's whole form in one fetch, the authoritative list of
+ * the fields a create can carry. Callers that need several fields
+ * (components and priority, say) extract each with `fieldOptionsOf` instead
+ * of paying one fetch per field.
  */
 export async function loadRequestTypeForm(
   auth: JsmAuth,
@@ -191,7 +183,7 @@ export async function loadRequestTypeForm(
   if (!response.ok) return { ok: false, message: await describeJsmAuthFailure(response) };
 
   const payload: unknown = await response.json().catch(() => null);
-  // requestTypeFields is the real key; `.values` belongs to the paged
+  // vendor: requestTypeFields is the real key; `.values` belongs to the paged
   // endpoints and reading only that is how this once reported "0 fields".
   const fields =
     isRecord(payload) && Array.isArray(payload.requestTypeFields)
@@ -203,11 +195,11 @@ export async function loadRequestTypeForm(
 }
 
 /**
- * One field's presence and options, off an already-loaded form.
+ * vendor: `validValues` entries are `{value, label}`, the id and the name.
  *
- * `validValues` entries are `{value, label}` — the id and the name. An empty
- * options list with `present: true` is a real state and not an error: the
- * form has the field, the project just offers no values for it yet.
+ * invariant: an empty options list with `present: true` is a real state and
+ * not an error: the form has the field, the project just offers no values
+ * for it yet.
  */
 export function fieldOptionsOf(fields: readonly unknown[], fieldId: string): RequestTypeComponents {
   const field = fields.find((entry: unknown) => isRecord(entry) && str(entry.fieldId) === fieldId);
@@ -223,7 +215,6 @@ export function fieldOptionsOf(fields: readonly unknown[], fieldId: string): Req
   return { present: true, options };
 }
 
-/** The components THIS request type accepts, from its own form metadata. */
 export async function loadRequestTypeComponents(
   auth: JsmAuth,
   deskId: string,
@@ -234,7 +225,7 @@ export async function loadRequestTypeComponents(
   return { ok: true, components: fieldOptionsOf(form.fields, 'components') };
 }
 
-/** Every component on the desk's project, whether or not a form accepts it. */
+/** invariant: every component on the desk's project, whether or not a form accepts it. */
 export async function loadProjectComponents(
   auth: JsmAuth,
   projectKey: string
@@ -263,11 +254,9 @@ export async function loadProjectComponents(
 }
 
 /**
- * Match what the caller asked for against what the form accepts.
- *
- * Case-insensitive, and by id as readily as by name, because "Billing",
+ * why: case-insensitive, and by id as readily as by name, because "Billing",
  * "billing" and "10042" are all the same component and only one of them is
- * what somebody typed. Resolving to the ID is the point: a name that
+ * what somebody typed. Resolving to the id is the point: a name that
  * differs by a space is exactly the near-miss that used to be dropped.
  */
 export function matchComponents(
@@ -289,7 +278,7 @@ export function matchComponents(
   return { resolved, missing };
 }
 
-/** "Billing (10042), Platform (10043)" — the answer to "then what?". */
+/** example: "Billing (10042), Platform (10043)". */
 export function describeComponents(options: readonly ComponentOption[]): string {
   if (options.length === 0) return 'This project has no components.';
   return options.map((option) => `${option.name} (${option.id})`).join(', ');

@@ -1,13 +1,11 @@
 /**
- * A copy of the checkout to keep: `?path=` names a file, which comes as
- * its own bytes, or a folder — or nothing, the whole checkout — which
- * comes as a zip, made on the sandbox worker and streamed here as it is
- * made. The zip is the folder as it is on disk, so ignored files
- * (node_modules, build output) are in it — the point of an offline copy
- * — and `.git` is not; the repository's history is on its host. Under
- * `/chats/[chatId]/` it is that chat's worktree; at the space's own
- * address, the space's base clone. Any member may download; before a
- * clone there is no checkout to copy (409).
+ * why: the zip is the folder as it is on disk, so ignored files
+ * (node_modules, build output) are in it, the point of an offline copy, and
+ * `.git` is not; the repository's history is on its host.
+ *
+ * invariant: under `/chats/[chatId]/` the checkout is that chat's worktree;
+ * at the space's own address, the space's base clone. Any member may
+ * download; before a clone there is no checkout to copy (409).
  */
 
 import type { NextRequest } from 'next/server';
@@ -22,7 +20,6 @@ import { recordAuditEvent } from '@/lib/audit-events';
 import { downloadName } from '@/lib/code/download-name';
 import { logger } from '@/lib/logger';
 
-/** The name in a Content-Disposition header, ASCII-safe with the real one beside it. */
 function contentDisposition(name: string): string {
   const ascii = name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;

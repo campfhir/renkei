@@ -1,10 +1,7 @@
 /**
- * The renderers' promises, checked the way a person would: each file is
- * opened again by the platform's own reader (@renkei/document-text) and
- * the words that went in come back out. The block model is checked
- * directly for the shapes that matter to every renderer — nested lists,
- * styled runs, tables, entities undone — and the workbook parser for
- * the three inputs it tells apart.
+ * why: the renderers' promises are checked the way a person would. Each
+ * file is opened again by the platform's own reader (@renkei/document-text)
+ * and the words that went in come back out.
  */
 
 import { Readable } from 'node:stream';
@@ -47,9 +44,9 @@ Closing words & an ampersand.
 `;
 
 /**
- * The words pdfkit drew, read straight off the page streams: each is
- * inflated and its TJ hex chunks decoded — the platform's own PDF reader
- * needs pdfjs's ESM build, which Jest's CommonJS sandbox cannot load.
+ * why: the platform's own PDF reader needs pdfjs's ESM build, which Jest's
+ * CommonJS sandbox cannot load, so the words pdfkit drew are read straight
+ * off the page streams.
  */
 function pdfText(bytes: Buffer): string {
   const raw = bytes.toString('latin1');
@@ -59,7 +56,7 @@ function pdfText(bytes: Buffer): string {
     try {
       content = inflateSync(Buffer.from(content, 'latin1')).toString('latin1');
     } catch {
-      // Not a compressed stream; read as is.
+      // why: not a compressed stream; read as is.
     }
     for (const hex of content.matchAll(/<([0-9a-fA-F]+)>/g)) {
       out.push(Buffer.from(hex[1]!, 'hex').toString('latin1'));
@@ -253,8 +250,9 @@ describe('workbook parsing', () => {
   });
 
   it('keeps a blank line inside CSV data as an empty row, dropping only the ends', () => {
-    // A spacer row, or one a formula refers to by number: dropping it would
-    // move every row below it up by one. Stray blank lines at either end go.
+    // why: a blank line inside the data is a spacer row, or one a formula
+    // refers to by number: dropping it would move every row below it up by
+    // one. Stray blank lines at either end go.
     expect(parseCsv('\n\nMRN,Home,Mobile\n1001,,415-0202\n\n1003,,\n,,\n1005,x,y\n\n')).toEqual([
       ['MRN', 'Home', 'Mobile'],
       ['1001', '', '415-0202'],
@@ -322,7 +320,7 @@ describe('workbook parsing', () => {
     expect(workbook.getWorksheet('Summary')!.getCell('A2').value).toMatchObject({
       formula: 'Detail!D4',
     });
-    // Never opened in Excel, so no cached result: read back as the formula.
+    // why: never opened in Excel, so there is no cached result and the formula itself is read back.
     const text = await textOf(rendered.bytes, 'order.xlsx');
     expect(text).toContain('=SUM(D2:D3)');
     expect(text).toContain('=Detail!D4');

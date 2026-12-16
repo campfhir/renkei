@@ -1,24 +1,17 @@
 /**
- * The client for the sandbox worker (apps/worker-sandbox) — the ONLY way
- * any other process touches scratch-space bytes. This process holds no
- * scratch disk of its own; the worker resolves every operation against the
- * CALLER's own (tenantId, subject) scope, which is why every function here
- * carries the caller's `subject`.
+ * security: the ONLY way any other process touches scratch-space bytes. This
+ * process holds no scratch disk of its own; the worker (apps/worker-sandbox)
+ * resolves every operation against the CALLER's own (tenantId, subject) scope,
+ * which is why every function here carries the caller's `subject`.
  *
- * Shared between apps/web (the interactive sandbox_* tools) and apps/worker
- * (the document-ocr-pipeline batch handler staging OCR results) — both need
- * to reach the same isolated worker over the same authenticated HTTP seam.
+ * invariant: SANDBOX_WORKER_URL and SANDBOX_WORKER_API_KEY are absent or set
+ * together. A missing pair means every operation answers 'unconfigured': the
+ * sandbox is down, never open. A feature (browser, charts, workspaces, services,
+ * scripts) is served only where the organization's own settings turn it on AND
+ * the worker reports it can do it; `sandboxFeatures` is that check.
  *
- * Configuration: SANDBOX_WORKER_URL + SANDBOX_WORKER_API_KEY. Both
- * absent-or-set-together; a missing pair means every operation answers
- * 'unconfigured' — the sandbox is down, never open. Which of the worker's
- * features an organization gets (browser, charts, workspaces, services,
- * scripts) is the organization's own settings AND what the worker reports
- * it can do — `sandboxFeatures(tenantId)` is that check, and the web app
- * registers each feature's tools and pages only where it holds.
- *
- * Errors keep the worker's tag + message so each surface phrases its own
- * refusals; `clientFailure` gives callers one shared status+string mapping
+ * why: errors keep the worker's tag and message so each surface phrases its own
+ * refusals. `clientFailure` gives callers one shared status and string mapping
  * so a person and a model hear the same answer.
  */
 
@@ -86,11 +79,10 @@ export interface WireSandboxFile {
 }
 
 export type SandboxClientError =
-  /** SANDBOX_WORKER_URL / _API_KEY are not set. */
   | { kind: 'unconfigured' }
-  /** The worker could not be reached or answered garbage. */
+  /** invariant: the worker could not be reached or answered garbage. */
   | { kind: 'unreachable'; message: string }
-  /** The worker refused or failed the operation; type is the service tag. */
+  /** invariant: the worker refused or failed the operation; `type` is the service tag. */
   | { kind: 'op'; type: string; message: string | undefined; status: number };
 
 export type ClientResult<T> = { ok: true; val: T } | { ok: false; err: SandboxClientError };
@@ -98,29 +90,29 @@ export type ClientResult<T> = { ok: true; val: T } | { ok: false; err: SandboxCl
 export interface SandboxTarget {
   subject: string;
   /**
-   * The scratch space within the subject's (migration 169): `chat:<id>`,
-   * `space:<id>`, or '' / absent for the person's own. Staged files are
-   * listed and read back only in the scope they were staged in.
+   * invariant: the scratch space within the subject's (migration 169):
+   * `chat:<id>`, `space:<id>`, or '' / absent for the person's own. Staged files
+   * are listed and read back only in the scope they were staged in.
    */
   scope?: string;
   /**
-   * Which instance assignment the call goes by (routing.ts), when it is
-   * not the subject's own: an agent's runs act as the agent's owner — the
-   * owner's files, grants and uid — but are served by the instance the
-   * AGENT is assigned to (`agent:<id>`), as a code space is by its own.
-   * Never sent to the worker: it decides where a call goes, not whose it is.
+   * invariant: which instance assignment the call goes by (routing.ts) when it
+   * is not the subject's own. An agent's runs act as the agent's owner (the
+   * owner's files, grants and uid) but are served by the instance the AGENT is
+   * assigned to (`agent:<id>`), as a code space is by its own.
+   *
+   * security: never sent to the worker. It decides where a call goes, not whose
+   * it is.
    */
   route?: string;
 }
 
 const REQUEST_TIMEOUT_MS = 90_000;
 
-/** The assignment a call for `target` goes by: its route when it names one, else its subject (routing.ts). */
 function routeOf(target: { subject: string; route?: string; scope?: string }): Promise<string> {
   return sandboxRouteKey(target);
 }
 
-/** Where a call for `target` goes, asked for on behalf of the person it is for. */
 async function endpointFor(target: {
   subject: string;
   route?: string;
@@ -129,7 +121,6 @@ async function endpointFor(target: {
   return sandboxEndpointFor(await routeOf(target), undefined, target.subject);
 }
 
-/** A request body as the worker gets it: without the route, which is the client's business alone. */
 function wireBody(body: unknown): string {
   if (!isRecord(body) || !('route' in body)) return JSON.stringify(body);
   const { route: _route, ...rest } = body;
@@ -145,12 +136,12 @@ function optStr(value: unknown): string | undefined {
 }
 
 /**
- * What the worker CAN do, as it reports on `/health` (apps/worker-sandbox
- * features.ts): a feature is served only where the worker is able AND the
+ * invariant: a feature is served only where the worker is able AND the
  * organization has turned it on (org settings, admin → Settings → Sandbox).
- * `scripts` is three-valued because the worker may have an interpreter but
- * no way to start a run without a network; whether such a run is allowed
- * is the organization's `sandboxScriptsAllowNetwork`.
+ *
+ * why: `scripts` is three-valued because the worker may have an interpreter but
+ * no way to start a run without a network. Whether such a run is allowed is the
+ * organization's `sandboxScriptsAllowNetwork`.
  */
 export interface SandboxCapabilities {
   browser: boolean;
@@ -164,7 +155,6 @@ const CAPABILITIES_TTL_MS = 60_000;
 let capabilitiesCache: { at: number; value: SandboxCapabilities | null } | null = null;
 let capabilitiesRefresh: Promise<SandboxCapabilities | null> | null = null;
 
-/** Test-only: forget what the worker last said. */
 export function resetSandboxCapabilitiesForTests(): void {
   capabilitiesCache = null;
   capabilitiesRefresh = null;
@@ -184,7 +174,7 @@ function parseCapabilities(value: unknown): SandboxCapabilities | null {
   };
 }
 
-/** Ask the worker's /health what it can do; null when it cannot be asked or does not say. */
+/** invariant: null when the worker cannot be asked or does not say. */
 export async function sbCapabilities(): Promise<SandboxCapabilities | null> {
   const cfg = sandboxConfig();
   if (!cfg) return null;
@@ -198,10 +188,9 @@ export async function sbCapabilities(): Promise<SandboxCapabilities | null> {
 }
 
 /**
- * The worker's capabilities, remembered for a minute so a page or a tool
- * catalog does not ask on every call. Null until the worker has answered
- * once; a caller treats null as "capable" (the worker's own 503 is the
- * backstop), so a worker that is slow to answer withholds nothing.
+ * invariant: null until the worker has answered once. A caller treats null as
+ * "capable" (the worker's own 503 is the backstop), so a worker that is slow to
+ * answer withholds nothing.
  */
 async function cachedCapabilities(): Promise<SandboxCapabilities | null> {
   const now = Date.now();
@@ -220,11 +209,10 @@ async function cachedCapabilities(): Promise<SandboxCapabilities | null> {
 }
 
 /**
- * Which sandbox features this organization gets: each is the org's own
- * switch AND the worker's ability, with the worker configured at all.
- * `scriptsNetworkShared` is the one degraded mode: scripts served on the
- * worker's network because it cannot isolate one and the org accepted
- * that — the tool's description and every result say so.
+ * invariant: each feature is the org's own switch AND the worker's ability, with
+ * the worker configured at all. `scriptsNetworkShared` is the one degraded mode:
+ * scripts served on the worker's network because it cannot isolate one and the
+ * org accepted that. The tool's description and every result say so.
  */
 export interface SandboxFeatures {
   browser: boolean;
@@ -247,10 +235,11 @@ const NO_FEATURES: SandboxFeatures = {
 export async function sandboxFeatures(): Promise<SandboxFeatures> {
   if (!sandboxConfig()) return NO_FEATURES;
   const settings = await getOrgSettings();
-  // A settings outage opens nothing: closed, never open.
+  // security: a settings outage opens nothing: closed, never open.
   if (!settings.ok) return NO_FEATURES;
   const org = settings.val;
-  // Nothing on means nothing to serve: the worker is not asked what it can do.
+  // why: nothing on means nothing to serve, so the worker is not asked what it
+  // can do.
   if (
     !org.sandboxBrowserEnabled &&
     !org.sandboxChartsEnabled &&
@@ -279,27 +268,23 @@ export async function sandboxFeatures(): Promise<SandboxFeatures> {
   };
 }
 
-/** Whether this organization gets the sandbox browser (sandbox_browser_* tools). */
 export async function sandboxBrowserEnabled(): Promise<boolean> {
   return (await sandboxFeatures()).browser;
 }
 
-/** Whether this organization gets charts (sandbox_render_chart, chat_write_chart). */
 export async function sandboxChartsEnabled(): Promise<boolean> {
   return (await sandboxFeatures()).charts;
 }
 
-/** Whether this organization gets code workspaces (the Code section, the code_* tools). */
 export async function sandboxWorkspacesEnabled(): Promise<boolean> {
   return (await sandboxFeatures()).workspaces;
 }
 
-/** Whether this organization gets code space services (needs workspaces). */
+/** invariant: needs workspaces. */
 export async function sandboxServicesEnabled(): Promise<boolean> {
   return (await sandboxFeatures()).services;
 }
 
-/** Whether to offer sandbox_run_python to this organization at all. */
 export async function sandboxScriptsServed(): Promise<boolean> {
   return (await sandboxFeatures()).scripts;
 }
@@ -318,25 +303,25 @@ async function opFailure(response: Response): Promise<{ ok: false; err: SandboxC
       message = optStr(parsed.error.message);
     }
   } catch {
-    // A non-JSON failure body: keep the generic tag.
+    // why: a non-JSON failure body keeps the generic tag.
   }
   return { ok: false, err: { kind: 'op', type, message, status: response.status } };
 }
 
 /**
- * Retrying a call the worker never took. A worker restarting — a deploy,
- * a crash and its restart — refuses or resets connections for a few
- * seconds and answers 503 `shutting_down` while it drains; a read made
- * in that window would otherwise reach the model as "could not be
- * reached" and cost it a turn to try again. The delays add up to about
- * seven seconds, a container restart's worth. Only a call the caller
- * says is safe to repeat (`retry`): a read, never a command or a write,
- * which may have started before the connection dropped.
+ * why: a worker restarting (a deploy, a crash and its restart) refuses or resets
+ * connections for a few seconds and answers 503 `shutting_down` while it drains.
+ * A read made in that window would otherwise reach the model as "could not be
+ * reached" and cost it a turn to try again. The delays add up to about seven
+ * seconds, a container restart's worth.
+ *
+ * invariant: only a call the caller says is safe to repeat (`retry`) is retried:
+ * a read, never a command or a write, which may have started before the
+ * connection dropped.
  */
 const RETRY_DELAYS_MS = [1_000, 2_000, 4_000];
 let retryDelay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Test hook: the wait between retries, without real time passing. */
 export function setRetryDelayForTests(delay: ((ms: number) => Promise<void>) | null): void {
   retryDelay = delay ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
 }
@@ -350,7 +335,10 @@ const CONNECTION_FAILURE_CODES = new Set([
   'UND_ERR_CONNECT_TIMEOUT',
 ]);
 
-/** A fetch that never reached the worker's handler: refused, reset, or the socket gone. Not a timeout: that request may be running. */
+/**
+ * invariant: a fetch that never reached the worker's handler: refused, reset, or
+ * the socket gone. Not a timeout: that request may be running.
+ */
 export function isConnectionFailure(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   if (error.name === 'TimeoutError' || error.name === 'AbortError') return false;
@@ -365,7 +353,6 @@ async function callOp(
   body: unknown,
   options: { retry?: boolean } = {}
 ): Promise<ClientResult<Response>> {
-  // Whose instance: the call's route when its target names one, else its subject.
   const subject =
     isRecord(body) && typeof body.subject === 'string'
       ? await sandboxRouteKey({
@@ -394,7 +381,7 @@ async function callOp(
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch (error) {
-      // The caller's instance did not answer: the next call looks again
+      // why: the caller's instance did not answer, so the next call looks again
       // at where they are assigned, in case it has gone for good.
       if (isConnectionFailure(error)) forgetSandboxEndpoint(subject);
       if (mayRetry && isConnectionFailure(error)) {
@@ -534,8 +521,9 @@ export async function sbWriteFile(
     ...(input.source ? { source: input.source } : {}),
     ...(input.batchId ? { batchId: input.batchId } : {}),
   });
-  // Copy into a plain ArrayBuffer: BodyInit does not accept a view over a
-  // possibly-shared buffer, and the copy is bounded by the org's upload cap.
+  // vendor: BodyInit does not accept a view over a possibly-shared buffer, so
+  // the bytes are copied into a plain ArrayBuffer. The copy is bounded by the
+  // org's upload cap.
   const payload = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(payload).set(bytes);
   let response: Response;
@@ -570,13 +558,10 @@ export async function sbDeleteFile(
   return { ok: true, val: { id: str(value.id) } };
 }
 
-// ─── The browser ────────────────────────────────────────────────────────────
-
-/** Where a browser session's page is after a verb, and what is on it. */
 export interface WireBrowserPage {
   url: string;
   title: string;
-  /** The rendered snapshot — headings, text, and [eN]-ref'd interactive elements. */
+  /** invariant: headings, text, and [eN]-ref'd interactive elements. */
   snapshot: string;
   truncated: boolean;
 }
@@ -637,7 +622,7 @@ export function sbBrowserClick(
   return browserPageCall('click', target, input);
 }
 
-/** A type step's secret reference: which stored secret, which field — never a value. */
+/** security: names which stored secret and which field, never a value. */
 export interface WireSecretRef {
   name: string;
   field: string;
@@ -679,9 +664,8 @@ export function sbBrowserBack(
 }
 
 /**
- * One step of a sandbox_browser_run, as the wire carries it — the same
- * shape @renkei/connector-sandbox's `BrowserStep` validates on the worker,
- * spelled out here so this dependency-free package needs no import for it.
+ * why: the same shape @renkei/connector-sandbox's `BrowserStep` validates on the
+ * worker, spelled out here so this package needs no import for it.
  */
 export type WireBrowserStep =
   | { kind: 'navigate'; url: string }
@@ -693,7 +677,6 @@ export type WireBrowserStep =
   | { kind: 'wait'; ms?: number; text?: string }
   | { kind: 'back' };
 
-/** How far a run got, the page it ended on, and what stopped it. */
 export interface WireBrowserRun {
   completed: number;
   page: WireBrowserPage | null;
@@ -746,9 +729,7 @@ export async function sbBrowserClose(
   return { ok: true, val: { closed: value.closed } };
 }
 
-// ─── Browser secrets ────────────────────────────────────────────────────────
-
-/** One secret as the worker describes it: never a value, never the passphrase. */
+/** security: never a value, never the passphrase. */
 export interface WireSandboxSecret {
   id: string;
   name: string;
@@ -757,7 +738,7 @@ export interface WireSandboxSecret {
   createdAt: string;
   expiresAt: string;
   lastUsedAt: string | null;
-  /** ISO time the worker's in-memory key lapses; null when locked. */
+  /** invariant: ISO time the worker's in-memory key lapses; null when locked. */
   unlockedUntil: string | null;
 }
 
@@ -795,10 +776,9 @@ async function secretCall(
 }
 
 /**
- * Seal a new secret on the worker. The passphrase is optional: absent, the
- * worker generates one and returns it HERE, once — the only time any
- * Renkei response ever carries it. The values travel to the worker over
- * the internal seam and nowhere else.
+ * security: the passphrase is optional. Absent, the worker generates one and
+ * returns it HERE, once, the only time any Renkei response ever carries it. The
+ * values travel to the worker over the internal seam and nowhere else.
  */
 export async function sbSecretCreate(
   target: SandboxTarget,
@@ -860,14 +840,12 @@ export async function sbSecretRevoke(
   return { ok: true, val: { id: str(value.id), name: str(value.name) } };
 }
 
-// ─── Code workspaces ────────────────────────────────────────────────────────
-
-/** One workspace as the worker describes it — dates as ISO strings. */
+/** invariant: dates are ISO strings. */
 export interface WireWorkspace {
   id: string;
   provider: string;
   repoFullName: string;
-  /** The base clone a worktree hangs off; null for a clone. */
+  /** invariant: null for a clone. */
   parentId: string | null;
   branch: string;
   status: 'cloning' | 'ready' | 'failed';
@@ -876,7 +854,10 @@ export interface WireWorkspace {
   createdAt: string;
   lastUsedAt: string;
   expiresAt: string;
-  /** The worker instance that answered, when it says; two of them behind one address is a deployment fault this makes visible. */
+  /**
+   * why: the worker instance that answered, when it says. Two of them behind one
+   * address is a deployment fault this makes visible.
+   */
   worker: string | null;
 }
 
@@ -905,9 +886,9 @@ function workspaceOf(value: unknown): WireWorkspace | null {
 }
 
 /**
- * Workspace verbs that only read, retried through a worker restart (see
- * callOp). Everything else — a write, an edit, a command, git — runs
- * once: repeating it after a dropped connection could do it twice.
+ * invariant: only verbs that read are retried through a worker restart (see
+ * callOp). A write, an edit, a command or git runs once: repeating it after a
+ * dropped connection could do it twice.
  */
 const RETRIED_WORKSPACE_READS = new Set([
   'get',
@@ -935,18 +916,21 @@ async function workspaceCall(
 }
 
 /**
- * Start a clone. The worker answers at once with the row in `cloning`;
- * the clone itself runs on the worker, and `sbWorkspaceGet`/`sbWorkspaceList`
- * report when it is `ready` (or `failed`, with why). `gitProxy` is where
- * git goes instead of the host for the one clone — a delegate ticket the
- * web app asked for on the person's behalf; the sandbox holds no
- * credential (docs/delegate-key-design.md).
+ * invariant: `sbWorkspaceClone` is answered at once with the row in `cloning`.
+ * The clone itself runs on the worker, and `sbWorkspaceGet`/`sbWorkspaceList`
+ * report when it is `ready` (or `failed`, with why).
+ *
+ * security: its `gitProxy` is a delegate ticket the web app asked for on the
+ * person's behalf; the sandbox holds no credential
+ * (docs/delegate-key-design.md).
  */
 /**
- * Where a workspace's git goes instead of its host for one operation: the
- * delegate's git proxy, `url.<base>.insteadOf = <insteadOf>` in git's
- * terms (docs/delegate-key-design.md). The worker sets exactly that for
- * the one git process and keeps nothing.
+ * invariant: where a workspace's git goes instead of its host for one operation:
+ * the delegate's git proxy, `url.<base>.insteadOf = <insteadOf>` in git's terms
+ * (docs/delegate-key-design.md).
+ *
+ * security: the worker sets exactly that for the one git process and keeps
+ * nothing.
  */
 export interface GitProxy {
   base: string;
@@ -960,7 +944,10 @@ export async function sbWorkspaceClone(
     repoFullName: string;
     branch?: string;
     depth?: number;
-    /** Directories to keep in the working tree (a sparse, cone-mode checkout); absent means all of it. */
+    /**
+     * invariant: directories kept in a sparse, cone-mode checkout; absent means
+     * all of the tree.
+     */
     sparsePaths?: string[];
     cloneUrl: string;
     gitProxy: GitProxy;
@@ -973,12 +960,11 @@ export async function sbWorkspaceClone(
 }
 
 /**
- * A worktree of a ready base clone, on a new branch of its own — one per
- * chat working in a code space. Asked again for the same branch it
- * answers the worktree it already made. With a git proxy the remote is
- * fetched first so the branch starts where the remote is now; with
- * `startLocal` it starts at that local branch's last commit instead (a
- * sub-agent's worktree, off the chat's own branch).
+ * invariant: one worktree per chat working in a code space, on a new branch of
+ * its own. Asked again for the same branch it answers the worktree it already
+ * made. With a git proxy the remote is fetched first so the branch starts where
+ * the remote is now; with `startLocal` it starts at that local branch's last
+ * commit instead (a sub-agent's worktree, off the chat's own branch).
  */
 export async function sbWorkspaceWorktree(
   target: SandboxTarget,
@@ -1059,23 +1045,24 @@ export async function sbWorkspaceLs(
   return { ok: true, val: { path: str(result.val.path), entries } };
 }
 
-/** How long a download of a checkout may stream before it is given up on — a zip of a big tree takes a while. */
+/** why: a zip of a big tree takes a while. */
 const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 
 export interface WireWorkspaceDownload {
-  /** A file's own bytes, or a folder as a zip. */
+  /** invariant: a file's own bytes, or a folder as a zip. */
   kind: 'file' | 'dir';
   contentType: string;
-  /** Known for a file; a zip streams without one. */
+  /** invariant: known for a file; a zip streams without one. */
   sizeBytes: number | null;
   body: ReadableStream<Uint8Array> | null;
 }
 
 /**
- * A file of the checkout as its bytes, or a folder (`path` '' for the
- * whole checkout) as a zip, streamed from the worker as it is made —
- * the person's offline copy. Its own fetch rather than `callOp`: the
- * usual request timeout would cut a long zip short.
+ * invariant: `path` '' is the whole checkout; a folder comes as a zip, streamed
+ * from the worker as it is made.
+ *
+ * why: its own fetch rather than `callOp`, because the usual request timeout
+ * would cut a long zip short.
  */
 export async function sbWorkspaceDownload(
   target: SandboxTarget,
@@ -1205,7 +1192,7 @@ export async function sbWorkspaceWrite(
   };
 }
 
-/** An empty directory created in the checkout — mkdir -p semantics. */
+/** invariant: mkdir -p semantics. */
 export async function sbWorkspaceMkdir(
   target: SandboxTarget,
   input: { id: string; path: string }
@@ -1220,21 +1207,21 @@ export async function sbWorkspaceMkdir(
   };
 }
 
-/** How a piece of a file sent at an offset landed (`sbWorkspaceUploadPart`). */
 export interface WireUploadPart {
-  /** How much of the file the checkout's upload holds now. */
   offset: number;
-  /** The file is whole and in the checkout. */
   done: boolean;
   /**
-   * The piece did not start where the upload is and was not written;
+   * invariant: the piece did not start where the upload is and was not written;
    * `offset` says where the next one starts.
    */
   moved: boolean;
   created?: boolean;
 }
 
-/** Drops what has arrived of an upload in pieces to `path`; the checkout's files are not touched. */
+/**
+ * invariant: drops only what has arrived of an upload in pieces to `path`; the
+ * checkout's files are not touched.
+ */
 export async function sbWorkspaceUploadCancel(
   target: SandboxTarget,
   input: { id: string; path: string }
@@ -1243,15 +1230,14 @@ export async function sbWorkspaceUploadCancel(
   return result.ok ? { ok: true, val: undefined } : result;
 }
 
-/** One piece of a file may take this long: it is streamed, and a slow sender is not a dead one. */
+/** why: a piece is streamed, and a slow sender is not a dead one. */
 const UPLOAD_PART_TIMEOUT_MS = 10 * 60_000;
 
 /**
- * One piece of a file of any size, written at `offset` of the upload to
- * `path` as it arrives: `body` is passed on, never held. `total` is the
- * file's size; the piece that reaches it moves the file into the
- * checkout. The worker's count of what has arrived is the truth: a piece
- * that starts elsewhere comes back `moved` with where to carry on.
+ * invariant: `body` is passed on as it arrives, never held. `total` is the
+ * file's size; the piece that reaches it moves the file into the checkout. The
+ * worker's count of what has arrived is the truth: a piece that starts elsewhere
+ * comes back `moved` with where to carry on.
  */
 export async function sbWorkspaceUploadPart(
   target: SandboxTarget,
@@ -1278,7 +1264,8 @@ export async function sbWorkspaceUploadPart(
       method: 'POST',
       headers: { ...sandboxAuthHeaders(cfg), 'content-type': 'application/octet-stream' },
       body: input.body,
-      // A streamed body is sent as it is read: Node asks for this to be said.
+      // vendor: a streamed body is sent as it is read, and Node asks for this to
+      // be said.
       duplex: 'half',
       signal: AbortSignal.timeout(UPLOAD_PART_TIMEOUT_MS),
     };
@@ -1294,7 +1281,8 @@ export async function sbWorkspaceUploadPart(
     return unreachable('The sandbox service answered an unreadable response.');
   }
   if (!isRecord(value) || typeof value.offset !== 'number') {
-    // A 409 that is not about the offset (the checkout is still cloning) is a refusal like any other.
+    // why: a 409 that is not about the offset (the checkout is still cloning) is
+    // a refusal like any other.
     if (response.status === 409 && isRecord(value) && isRecord(value.error)) {
       return {
         ok: false,
@@ -1319,11 +1307,7 @@ export async function sbWorkspaceUploadPart(
   };
 }
 
-/**
- * A file uploaded into the checkout as bytes — a person's gesture from the
- * space page, not the model's. The body is the file; the target, the
- * workspace and the destination path ride the query string.
- */
+/** invariant: a person's gesture from the space page, not the model's. */
 export async function sbWorkspaceUpload(
   target: SandboxTarget,
   input: { id: string; path: string; bytes: Uint8Array<ArrayBuffer> }
@@ -1381,7 +1365,7 @@ export async function sbWorkspaceEdit(
   };
 }
 
-/** A file or folder removed from the checkout — recursively for a folder. */
+/** invariant: a folder is removed recursively. */
 export async function sbWorkspaceRemove(
   target: SandboxTarget,
   input: { id: string; path: string }
@@ -1396,7 +1380,6 @@ export async function sbWorkspaceRemove(
   };
 }
 
-/** A file or folder renamed or moved within the checkout. */
 export async function sbWorkspaceMove(
   target: SandboxTarget,
   input: { id: string; from: string; to: string }
@@ -1417,34 +1400,36 @@ export interface WireExecResult {
   stdout: string;
   stderr: string;
   timedOut: boolean;
-  /** The worker was stopped (a restart, a deploy) while the command ran and killed it: not finished, run it again. */
+  /**
+   * invariant: the worker was stopped (a restart, a deploy) while the command
+   * ran and killed it: not finished, run it again.
+   */
   interrupted: boolean;
   truncated: boolean;
   durationMs: number;
   timeoutMs: number;
   sizeBytes: number;
-  /** Variables whose sealed value no longer opens — named so the person can re-enter them. */
   unreadableEnv: string[];
 }
 
-/** Run one shell command in the workspace; a long command needs its own timeout, up to the worker's ceiling. */
+/** invariant: a long command needs its own timeout, up to the worker's ceiling. */
 export async function sbWorkspaceExec(
   target: SandboxTarget,
   input: { id: string; command: string; timeoutMs?: number },
   options: {
     /**
-     * Ends the call early — a chat turn stopped while the command ran.
-     * Dropping the connection is what tells the worker to kill the
-     * command (workspace-endpoints.ts watches for it), so the process
-     * does not run on after the person said stop.
+     * why: ends the call early when a chat turn stopped while the command ran.
+     * Dropping the connection is what tells the worker to kill the command
+     * (workspace-endpoints.ts watches for it), so the process does not run on
+     * after the person said stop.
      */
     signal?: AbortSignal;
   } = {}
 ): Promise<ClientResult<WireExecResult>> {
   const cfg = await endpointFor(target);
   if (!cfg) return { ok: false, err: { kind: 'unconfigured' } };
-  // The client waits a little beyond the command's own limit: the worker
-  // kills the process at timeoutMs and still has to answer.
+  // why: the client waits a little beyond the command's own limit, because the
+  // worker kills the process at timeoutMs and still has to answer.
   const wait = Math.min(15 * 60_000, (input.timeoutMs ?? 2 * 60_000) + 30_000);
   const timeout = AbortSignal.timeout(wait);
   let response: Response;
@@ -1490,7 +1475,6 @@ export async function sbWorkspaceExec(
   };
 }
 
-/** An operation git has left half-done in the checkout. */
 export type WireGitOperation = 'rebase' | 'merge' | 'cherry-pick' | 'revert';
 
 function gitOperationOf(value: unknown): WireGitOperation | null {
@@ -1506,11 +1490,11 @@ function stringList(value: unknown): string[] {
 }
 
 /**
- * What a checkout's `git status` says has changed: its lines without the
- * branch header. The worker runs `git status --porcelain=v1 --branch`,
- * whose first line is always `## <branch>...` — there on a clean tree
- * too — so the status text itself is never empty and cannot be the test
- * of whether anything is uncommitted. This is: '' for a clean tree.
+ * vendor: the worker runs `git status --porcelain=v1 --branch`, whose first line
+ * is always `## <branch>...`, on a clean tree too. So the status text itself is
+ * never empty and cannot be the test of whether anything is uncommitted.
+ *
+ * invariant: '' for a clean tree.
  */
 export function workingTreeChanges(status: string): string {
   return status
@@ -1525,16 +1509,21 @@ export async function sbWorkspaceGitStatus(
 ): Promise<
   ClientResult<{
     branch: string;
-    /** `git status --porcelain=v1 --branch` as git printed it: never empty, the branch line is always there. */
+    /**
+     * invariant: `git status --porcelain=v1 --branch` as git printed it: never
+     * empty, the branch line is always there.
+     */
     status: string;
-    /** The changed files' lines alone (`workingTreeChanges`): '' when nothing is uncommitted. */
+    /** invariant: '' when nothing is uncommitted. */
     changes: string;
     diff?: string;
     diffStat?: string;
     log?: string;
-    /** A rebase or merge left half-done, when one is (absent on an older worker's answer). */
+    /**
+     * invariant: null when nothing is half-done, and on an older worker's
+     * answer, which does not say.
+     */
     inProgress: WireGitOperation | null;
-    /** Files still in conflict. */
     conflicts: string[];
   }>
 > {
@@ -1565,9 +1554,9 @@ export interface WireDiffFile {
 }
 
 /**
- * The working tree against HEAD: one unified diff (untracked files
- * included, each against nothing) and per-file line counts. `context`
- * is the lines around each hunk; `paths` narrows to some files.
+ * invariant: the working tree against HEAD, untracked files included, each
+ * against nothing. `context` is the lines around each hunk; `paths` narrows to
+ * some files.
  */
 export async function sbWorkspaceGitDiff(
   target: SandboxTarget,
@@ -1605,24 +1594,22 @@ export async function sbWorkspaceGitDiff(
   };
 }
 
-/** One commit as the worker describes it (the `git-show` verb). */
 export interface WireCommit {
   sha: string;
   shortSha: string;
   subject: string;
-  /** The commit message past its subject line and the blank line after it, if any. */
+  /** invariant: the commit message past its subject line and the blank line after it, if any. */
   body: string;
   author: string;
-  /** ISO 8601, as git wrote it. */
+  /** invariant: ISO 8601, as git wrote it. */
   date: string;
   parents: string[];
 }
 
 /**
- * One commit of the checkout by its hash (or a prefix): its header, its
- * diff against its parent with per-file counts, and where it stands —
- * `pushed` when a remote branch holds it, `inHead` when the current
- * branch's history does. `statOnly` skips the diff text.
+ * invariant: the commit is named by its hash or a prefix. `pushed` when a remote
+ * branch holds it, `inHead` when the current branch's history does. `statOnly`
+ * skips the diff text.
  */
 export async function sbWorkspaceGitShow(
   target: SandboxTarget,
@@ -1702,7 +1689,10 @@ export async function sbWorkspaceGitPush(
     id: string;
     gitProxy: GitProxy;
     branch?: string;
-    /** Replace the remote branch (after a rebase), only while it is still where this checkout last saw it. Never a plain force. */
+    /**
+     * security: replaces the remote branch (after a rebase) only while it is
+     * still where this checkout last saw it. Never a plain force.
+     */
     forceWithLease?: boolean;
   }
 ): Promise<
@@ -1735,8 +1725,8 @@ export async function sbWorkspaceGitPull(
 }
 
 /**
- * Every uncommitted change on the checkout discarded — `git reset --hard`
- * plus `git clean -fd`. Irreversible; the caller has already confirmed.
+ * invariant: `git reset --hard` plus `git clean -fd`. Irreversible; the caller
+ * has already confirmed.
  */
 export async function sbWorkspaceGitDiscard(
   target: SandboxTarget,
@@ -1749,8 +1739,6 @@ export async function sbWorkspaceGitDiscard(
   return { ok: true, val: { branch: str(value.branch) } };
 }
 
-// ─── The rest of git ────────────────────────────────────────────────────────
-
 export interface WireLogEntry {
   sha: string;
   shortSha: string;
@@ -1758,7 +1746,6 @@ export interface WireLogEntry {
   author: string;
   email: string;
   date: string;
-  /** Branch and tag names at this commit. */
   refs: string[];
   parents: string[];
 }
@@ -1778,9 +1765,8 @@ function logEntryOf(value: unknown): WireLogEntry | null {
 }
 
 /**
- * The history as records: `ref` a revision or a range (`main..HEAD`),
- * `paths` to narrow it to some files, `grep` and `author` to filter,
- * `max`/`skip` to page. `all` walks every branch instead of `ref`.
+ * invariant: `ref` is a revision or a range (`main..HEAD`); `all` walks every
+ * branch instead of `ref`.
  */
 export async function sbWorkspaceGitLog(
   target: SandboxTarget,
@@ -1811,7 +1797,6 @@ export async function sbWorkspaceGitLog(
   };
 }
 
-/** Fetch origin (one branch, or all of it) with the person's own access; `prune` drops remote branches that are gone. */
 export async function sbWorkspaceGitFetch(
   target: SandboxTarget,
   input: { id: string; gitProxy: GitProxy; branch?: string; prune?: boolean }
@@ -1838,11 +1823,11 @@ export interface WireRemoteBranch {
 }
 
 /**
- * Branches: `list` answers the local ones (with their upstreams) and the
- * remote-tracking ones; `create` makes one at `start` (default HEAD);
- * `switch` checks one out — a remote branch by its short name becomes a
- * tracking branch, `create` makes a new one at `start` first; `delete`
- * removes a local branch, `force` even when unmerged.
+ * invariant: `list` answers the local branches (with their upstreams) and the
+ * remote-tracking ones. `create` makes one at `start` (default HEAD). `switch`
+ * checks one out: a remote branch by its short name becomes a tracking branch,
+ * and `create` makes a new one at `start` first. `delete` removes a local
+ * branch, `force` even when unmerged.
  */
 export async function sbWorkspaceGitBranch(
   target: SandboxTarget,
@@ -1888,10 +1873,9 @@ export async function sbWorkspaceGitBranch(
   };
 }
 
-/** How a rebase or merge stands after a step: done, or stopped on conflicts to resolve. */
 export interface WireGitOperationOutcome {
   branch: string;
-  /** The operation finished (or there was nothing to do). */
+  /** invariant: true also when there was nothing to do. */
   completed: boolean;
   inProgress: WireGitOperation | null;
   conflicts: string[];
@@ -1910,10 +1894,10 @@ function operationOutcomeOf(value: unknown): WireGitOperationOutcome | null {
 }
 
 /**
- * Rebase the current branch: `start` onto a revision (fetch first for a
- * remote one), then — when it stops on conflicts — `continue` after the
- * files are fixed and staged, `skip` the commit, or `abort` back to
- * where it was. Reapplied commits are committed as `author`.
+ * invariant: `start` rebases the current branch onto a revision (fetch first for
+ * a remote one). When it stops on conflicts: `continue` after the files are
+ * fixed and staged, `skip` the commit, or `abort` back to where it was.
+ * Reapplied commits are committed as `author`.
  */
 export async function sbWorkspaceGitRebase(
   target: SandboxTarget,
@@ -1931,7 +1915,7 @@ export async function sbWorkspaceGitRebase(
   return outcome ? { ok: true, val: outcome } : malformed();
 }
 
-/** Merge a revision into the current branch; the same continue/abort shape as a rebase when it stops on conflicts. */
+/** invariant: the same continue/abort shape as a rebase when it stops on conflicts. */
 export async function sbWorkspaceGitMerge(
   target: SandboxTarget,
   input: {
@@ -1950,11 +1934,7 @@ export async function sbWorkspaceGitMerge(
   return outcome ? { ok: true, val: outcome } : malformed();
 }
 
-/**
- * Move the branch (`soft` keeps the index, `mixed` the working tree,
- * `hard` nothing, `keep` the uncommitted work) to `target` (default
- * HEAD); with `paths`, unstage those files instead.
- */
+/** invariant: `target` defaults to HEAD. With `paths`, those files are unstaged instead. */
 export async function sbWorkspaceGitReset(
   target: SandboxTarget,
   input: {
@@ -1981,7 +1961,7 @@ export interface WireStash {
   date: string;
 }
 
-/** Stashes: list, push (the work away, `includeUntracked` for new files, `paths` for some), pop/apply/drop/show by position. */
+/** invariant: pop, apply, drop and show go by position. */
 export async function sbWorkspaceGitStash(
   target: SandboxTarget,
   input: {
@@ -2021,7 +2001,10 @@ export async function sbWorkspaceGitStash(
   };
 }
 
-/** Untracked files and folders removed (`dryRun: false`) or only named (the default); `ignored` takes ignored ones too. */
+/**
+ * invariant: only names what would go by default; `dryRun: false` removes.
+ * `ignored` takes ignored files too.
+ */
 export async function sbWorkspaceGitClean(
   target: SandboxTarget,
   input: { id: string; dryRun?: boolean; ignored?: boolean; paths?: string[] }
@@ -2040,7 +2023,7 @@ export async function sbWorkspaceGitClean(
   };
 }
 
-/** The sparse checkout: `list` what is kept, `set`/`add` directories (cone mode unless `cone: false`), `disable` for the whole tree. */
+/** invariant: `set`/`add` are cone mode unless `cone: false`; `disable` is the whole tree. */
 export async function sbWorkspaceGitSparseCheckout(
   target: SandboxTarget,
   input: {
@@ -2065,9 +2048,7 @@ export async function sbWorkspaceGitSparseCheckout(
   };
 }
 
-// ─── Workspace environment secrets ──────────────────────────────────────────
-
-/** One variable as the worker describes it: the name and when — never the value. */
+/** security: the name and when, never the value. */
 export interface WireEnvVariable {
   id: string;
   name: string;
@@ -2103,7 +2084,7 @@ export async function sbEnvList(target: SandboxTarget): Promise<ClientResult<Wir
   return { ok: true, val: variables };
 }
 
-/** Set (or replace) one variable. The value travels to the worker over the internal seam and nowhere else. */
+/** security: the value travels to the worker over the internal seam and nowhere else. */
 export async function sbEnvSet(
   target: SandboxTarget,
   input: { name: string; value: string }
@@ -2115,8 +2096,8 @@ export async function sbEnvSet(
 }
 
 /**
- * Replace the whole set — a pasted .env file. Every name given is set,
- * every name absent is removed; the worker refuses the lot if any entry
+ * invariant: replaces the whole set (a pasted .env file). Every name given is
+ * set, every name absent is removed, and the worker refuses the lot if any entry
  * is unacceptable. An empty map clears them.
  */
 export async function sbEnvReplace(
@@ -2144,8 +2125,6 @@ export async function sbEnvDelete(
   if (!isRecord(result.val) || !result.val.deleted) return malformed();
   return { ok: true, val: { name: str(result.val.name) } };
 }
-
-// ─── Code space services ──────────────────────────────────────────────────
 
 export type WireServiceStatus = 'starting' | 'running' | 'stopped' | 'failed' | 'gone';
 
@@ -2211,7 +2190,7 @@ function servicesOf(value: unknown): WireService[] | null {
   return services;
 }
 
-/** The space's services, each checked against the engine as it is listed. */
+/** invariant: each service is checked against the engine as it is listed. */
 export async function sbServiceList(target: SandboxTarget): Promise<ClientResult<WireService[]>> {
   const result = await callJson('services/list', { ...target });
   if (!result.ok) return result;
@@ -2220,9 +2199,10 @@ export async function sbServiceList(target: SandboxTarget): Promise<ClientResult
 }
 
 /**
- * Start a service: pull the image (against the organization's rules),
- * run it beside the checkout, answer where it is. A pull can take
- * minutes, so this waits well past the ordinary request timeout.
+ * security: the image is pulled against the organization's rules.
+ *
+ * why: a pull can take minutes, so this waits well past the ordinary request
+ * timeout.
  */
 export async function sbServiceStart(
   target: SandboxTarget,
@@ -2257,7 +2237,7 @@ export async function sbServiceStart(
   return service ? { ok: true, val: service } : malformed();
 }
 
-/** Stop a service: the container is stopped and removed with its data; the name is free again. */
+/** invariant: the container is removed with its data; the name is free again. */
 export async function sbServiceStop(
   target: SandboxTarget,
   name: string
@@ -2269,10 +2249,10 @@ export async function sbServiceStop(
 }
 
 /**
- * One service's recent lines, each stamped by the engine (the stamp is
- * what to pass as `since` next time). `since` is such a stamp or a
- * duration back from now (`5m`); `match` keeps only lines a word or a
- * regular expression matches, case-insensitively.
+ * invariant: each line is stamped by the engine, and the stamp is what to pass
+ * as `since` next time. `since` is such a stamp or a duration back from now
+ * (`5m`); `match` keeps only lines a word or a regular expression matches,
+ * case-insensitively.
  */
 export async function sbServiceLogs(
   target: SandboxTarget,
@@ -2305,15 +2285,15 @@ export async function sbServiceLogs(
 
 export interface WireServiceLogEntry {
   service: string;
-  /** RFC 3339 with nanoseconds, as the engine stamps it; the cursor for the next tail. */
+  /** vendor: RFC 3339 with nanoseconds, as the engine stamps it; the cursor for the next tail. */
   at: string;
   line: string;
 }
 
 /**
- * Every service's recent lines in one time-ordered stream; with `since`
- * (the `at` of the last entry already shown, or a duration such as `5m`)
- * only what came after it, with `match` only the lines it keeps.
+ * invariant: every service's lines in one time-ordered stream. `since` is the
+ * `at` of the last entry already shown, or a duration such as `5m`, and keeps
+ * only what came after it; `match` keeps only the lines it matches.
  */
 export async function sbServicesTail(
   target: SandboxTarget,
@@ -2344,21 +2324,19 @@ export async function sbServicesTail(
   };
 }
 
-// ─── The organization's image rules ─────────────────────────────────────────
-
-// ─── Previews: a checkout's own server, reached from outside ───────────────
-
 export type WirePreviewStatus = 'starting' | 'running' | 'exited';
 
-/** One of a preview's named ports: its number from the worker's pool and how it is reached. */
 export interface WirePreviewPort {
   name: string;
   port: number;
-  /** The port's share token, when the preview is public; null otherwise. */
+  /** invariant: null unless the preview is public. */
   token: string | null;
-  /** Where the web app serves this port — the public address when it has a token. */
+  /** invariant: the public address when it has a token. */
   url: string;
-  /** That address's path when the preview keeps it as the app's base path; null otherwise. */
+  /**
+   * invariant: that address's path when the preview keeps it as the app's base
+   * path; null otherwise.
+   */
   basePath: string | null;
 }
 
@@ -2367,9 +2345,9 @@ export interface WirePreview {
   name: string;
   workspaceId: string;
   command: string;
-  /** The ports, the first primary (`PORT`, the `…/app/` address). */
+  /** invariant: the first port is primary (`PORT`, the `…/app/` address). */
   ports: WirePreviewPort[];
-  /** The first port's number, token and address, for a reader that wants one of each. */
+  /** invariant: the first port's number, token and address, for a reader that wants one of each. */
   port: number;
   token: string | null;
   url: string;
@@ -2438,7 +2416,6 @@ export async function sbPreviewList(target: SandboxTarget): Promise<ClientResult
   return { ok: true, val: previews };
 }
 
-/** A port a start asks for: its name, where the web app will serve it, and its share token when public. */
 export interface PreviewPortRequest {
   name: string;
   url: string;
@@ -2446,12 +2423,11 @@ export interface PreviewPortRequest {
 }
 
 /**
- * Start a server in the checkout and wait (up to `waitMs`, the worker's
- * ceiling applies) for its first port to accept connections. `ports`
- * names the ports it needs, first one primary, each with where the web
- * app will serve it — told to the process as RENKEI_PREVIEW_URL(_<NAME>);
- * the numbers come from the worker's pool. Answers which ports listen
- * yet, and the first lines either way.
+ * invariant: waits up to `waitMs` (the worker's ceiling applies) for the first
+ * port to accept connections. `ports` names the ports the server needs, the
+ * first one primary, each with where the web app will serve it, told to the
+ * process as RENKEI_PREVIEW_URL(_<NAME>); the numbers come from the worker's
+ * pool. Answers which ports listen yet, and the first lines either way.
  */
 export async function sbPreviewStart(
   target: SandboxTarget,
@@ -2460,7 +2436,10 @@ export async function sbPreviewStart(
     name: string;
     command: string;
     ports: PreviewPortRequest[];
-    /** Ask the server for each address's whole path: the app's base path is that path. */
+    /**
+     * invariant: asks the server for each address's whole path; the app's base
+     * path is that path.
+     */
     basePath?: boolean;
     waitMs?: number;
   }
@@ -2525,21 +2504,21 @@ export async function sbPreviewStop(
   return preview ? { ok: true, val: preview } : malformed();
 }
 
-/** Which instance holds each share token, as last found; a preview lives minutes, not days. */
+/** why: a preview lives minutes, not days. */
 const TOKEN_HOLDER_TTL_MS = 60_000;
 const tokenHolders = new Map<string, { holder: SandboxEndpoint; until: number }>();
 
-/** Test-only: forget which instance held which share token. */
 export function resetPreviewTokenHoldersForTests(): void {
   tokenHolders.clear();
 }
 
 /**
- * The instance serving a share token's preview. A share link names no
- * caller, so there is no assignment to read: each live instance is asked
- * whether the token is one of its own, and the answer is remembered for
- * a minute. With one address to ask (no instance registered) that is
- * the answer; a token nobody holds goes to the first, which says so.
+ * why: a share link names no caller, so there is no assignment to read. Each
+ * live instance is asked whether the token is one of its own, and the answer is
+ * remembered for a minute.
+ *
+ * invariant: with one address to ask (no instance registered) that is the
+ * answer; a token nobody holds goes to the first, which says so.
  */
 async function tokenEndpoint(token: string): Promise<SandboxEndpoint | null> {
   const endpoints = await sandboxEndpoints();
@@ -2548,8 +2527,8 @@ async function tokenEndpoint(token: string): Promise<SandboxEndpoint | null> {
   if (endpoints.length === 1) return first;
   const now = Date.now();
   const known = tokenHolders.get(token);
-  // The holder as it was found, its own key and headers with it: behind
-  // an orchestrator each sandbox has a key of its own.
+  // why: the holder is kept as it was found, its own key and headers with it,
+  // because behind an orchestrator each sandbox has a key of its own.
   if (known && known.until > now) return known.holder;
   const answers = await Promise.all(
     endpoints.map(async (endpoint) => {
@@ -2574,13 +2553,9 @@ async function tokenEndpoint(token: string): Promise<SandboxEndpoint | null> {
 }
 
 /**
- * Where the web app relays a browser's request to a preview: the
- * worker's proxy path for a member's request (the subject rides a
- * header) — the first port, or a named one — or for a port's share
- * token, with the headers the worker needs. `path` is what follows the
- * preview's own prefix, query included. `bare` says the browser's address
- * ended at the prefix with no slash after it, which the worker passes on
- * to a preview that keeps its base path.
+ * invariant: `path` is what follows the preview's own prefix, query included.
+ * `bare` says the browser's address ended at the prefix with no slash after it,
+ * which the worker passes on to a preview that keeps its base path.
  */
 export async function sbPreviewProxyTarget(
   ref: { subject: string; name: string; port?: string | null } | { token: string },
@@ -2650,11 +2625,13 @@ export async function sbImageRulesList(): Promise<ClientResult<WireImageRule[]>>
 }
 
 /**
- * Add a rule (no id) or change one (with its id). A registry credential
- * travels to the worker over the internal seam and nowhere else; on a
- * change, an absent credential leaves the stored one alone and
- * `clearCredential` removes it. `dropped` says what the worker took off
- * the pattern (a tag, a digest) to make a rule of it.
+ * invariant: no id adds a rule, an id changes one. On a change, an absent
+ * credential leaves the stored one alone and `clearCredential` removes it.
+ * `dropped` says what the worker took off the pattern (a tag, a digest) to make
+ * a rule of it.
+ *
+ * security: a registry credential travels to the worker over the internal seam
+ * and nowhere else.
  */
 export async function sbImageRuleSet(input: {
   id?: string;
@@ -2681,7 +2658,7 @@ export async function sbImageRuleDelete(id: string): Promise<ClientResult<{ id: 
   return { ok: true, val: { id: str(result.val.id) } };
 }
 
-/** Put the seeded public images back, leaving what the organization added or kept. */
+/** invariant: puts the seeded public images back and leaves what the organization added or kept. */
 export async function sbImageRulesRestore(): Promise<
   ClientResult<{ added: number; rules: WireImageRule[] }>
 > {
@@ -2695,17 +2672,10 @@ export async function sbImageRulesRestore(): Promise<
   };
 }
 
-/**
- * One shared mapping from a client error to a model-facing refusal, so
- * every sandbox_* tool and every batch-pipeline caller phrases the same
- * failure the same way.
- */
-// ─── Scripts over staged files ──────────────────────────────────────────────
-
 export interface WireScriptInput {
   id: string;
   filename: string;
-  /** The path the script saw the file at, relative to its working directory (`in/<name>`). */
+  /** invariant: relative to the script's working directory (`in/<name>`). */
   path: string;
   sizeBytes: number;
 }
@@ -2716,25 +2686,28 @@ export interface WireScriptResult {
   stdout: string;
   stderr: string;
   timedOut: boolean;
-  /** The worker was stopped (a restart, a deploy) while the script ran and killed it: not finished, run it again. */
+  /**
+   * invariant: the worker was stopped (a restart, a deploy) while the script ran
+   * and killed it: not finished, run it again.
+   */
   interrupted: boolean;
   truncated: boolean;
   durationMs: number;
   timeoutMs: number;
   inputs: WireScriptInput[];
-  /** What the script left in `out/`, now staged. */
   outputs: WireSandboxFile[];
-  /** What it left there that could not be staged, and why. */
   skippedOutputs: { filename: string; reason: string }[];
-  /** False on a worker that cannot make a network namespace: the script had the container's network. */
+  /**
+   * security: false on a worker that cannot make a network namespace: the script
+   * had the container's network.
+   */
   networkIsolated: boolean;
-  /** False on an unprivileged worker: the script ran as the worker's own user. */
+  /** security: false on an unprivileged worker: the script ran as the worker's own user. */
   uidIsolated: boolean;
 }
 
 /**
- * Run a Python script on the worker over the caller's staged files; a
- * long run needs its own timeout, up to the worker's ceiling. Never
+ * invariant: a long run needs its own timeout, up to the worker's ceiling. Never
  * retried: the script may have started before a connection dropped.
  */
 export async function sbRunScript(
@@ -2742,18 +2715,18 @@ export async function sbRunScript(
   input: { code: string; files?: string[]; timeoutMs?: number },
   options: {
     /**
-     * Ends the call early — a chat turn stopped while the script ran.
+     * why: ends the call early when a chat turn stopped while the script ran.
      * Dropping the connection is what tells the worker to kill it
-     * (script-endpoints.ts watches for it), so the process does not run
-     * on after the person said stop.
+     * (script-endpoints.ts watches for it), so the process does not run on after
+     * the person said stop.
      */
     signal?: AbortSignal;
   } = {}
 ): Promise<ClientResult<WireScriptResult>> {
   const cfg = await endpointFor(target);
   if (!cfg) return { ok: false, err: { kind: 'unconfigured' } };
-  // The client waits a little beyond the script's own limit: the worker
-  // kills the process at timeoutMs, stages what it wrote, and answers.
+  // why: the client waits a little beyond the script's own limit, because the
+  // worker kills the process at timeoutMs, stages what it wrote, and answers.
   const wait = Math.min(15 * 60_000, (input.timeoutMs ?? 60_000) + 60_000);
   const timeout = AbortSignal.timeout(wait);
   let response: Response;
@@ -2846,7 +2819,6 @@ export function clientFailure(error: SandboxClientError): { status: number; mess
     };
   }
   switch (error.type) {
-    // The orchestrator, answering for a sandbox it could not bring up (routing.ts).
     case 'sandbox_starting':
       return {
         status: 503,
@@ -2982,36 +2954,34 @@ export function clientFailure(error: SandboxClientError): { status: number; mess
   }
 }
 
-// ─── Notebook kernels (the code pane's notebooks) ───────────────────────────
-
-/** The Python a notebook's cells run in. */
 export interface WireKernel {
-  /** A real Jupyter kernel in the checkout's environment, or the worker's built-in runner. */
+  /**
+   * invariant: `kernel` is a real Jupyter kernel in the checkout's environment;
+   * `builtin` is the worker's built-in runner.
+   */
   engine: 'kernel' | 'builtin';
-  /** The Python's version ("3.11.2"). */
+  /** example: "3.11.2" */
   python: string;
-  /** The sandbox instance holding it, as that instance names itself; '' from a worker that does not say. */
+  /** invariant: as that instance names itself; '' from a worker that does not say. */
   instance: string;
 }
 
 export interface WireKernelRun {
   kernel: WireKernel;
-  /** This run started the kernel: nothing earlier cells defined is there. */
+  /** invariant: this run started the kernel, so nothing earlier cells defined is there. */
   started: boolean;
   /**
-   * When this run started the kernel: what the answering worker knows became
-   * of the notebook's last one — 'idle' (reaped unused), 'ended' (exited,
-   * crashed or closed) — or null when that worker never had one.
+   * invariant: when this run started the kernel, what the answering worker knows
+   * became of the notebook's last one: 'idle' (reaped unused), 'ended' (exited,
+   * crashed or closed), or null when that worker never had one.
    */
   previous: 'idle' | 'ended' | null;
-  /** How long the answering worker has been up, to tell a restart from another replica. */
+  /** why: how long the answering worker has been up tells a restart from another replica. */
   workerUptimeMs: number;
-  /** The cell's outputs in nbformat's own shapes, as a notebook stores them. */
+  /** vendor: nbformat's own shapes, as a notebook stores them. */
   outputs: unknown[];
   executionCount: number | null;
-  /** The cell ran without raising. */
   succeeded: boolean;
-  /** The cell was interrupted by its time limit. */
   timedOut: boolean;
 }
 
@@ -3025,11 +2995,11 @@ function kernelOf(value: unknown): WireKernel | null {
 }
 
 /**
- * Run one cell in the kernel of the notebook at `path` (started when it
- * has none). The call lasts as long as the cell: the worker interrupts a
- * cell at `timeoutMs` and still answers, so the client waits a little
- * past that. A caller that goes away does not stop the cell — that is
- * `sbKernelInterrupt`.
+ * invariant: a kernel is started when the notebook at `path` has none. A caller
+ * that goes away does not stop the cell; that is `sbKernelInterrupt`.
+ *
+ * why: the call lasts as long as the cell. The worker interrupts a cell at
+ * `timeoutMs` and still answers, so the client waits a little past that.
  */
 export async function sbKernelExecute(
   target: SandboxTarget,
@@ -3037,7 +3007,8 @@ export async function sbKernelExecute(
 ): Promise<ClientResult<WireKernelRun>> {
   const cfg = await endpointFor(target);
   if (!cfg) return { ok: false, err: { kind: 'unconfigured' } };
-  // The cell's own limit, the interrupt's grace, and a first start's time on top.
+  // why: the cell's own limit, the interrupt's grace, and a first start's time
+  // on top.
   const wait = (input.timeoutMs ?? 10 * 60_000) + 150_000;
   let response: Response;
   try {
@@ -3057,7 +3028,7 @@ export async function sbKernelExecute(
   } catch {
     return unreachable('The sandbox service answered an unreadable response.');
   }
-  // The worker begins its answer before the cell ends (to keep the call
+  // vendor: the worker begins its answer before the cell ends (to keep the call
   // alive), so a refusal arrives as a body, not a status.
   if (isRecord(value) && isRecord(value.error)) {
     return {
@@ -3087,7 +3058,6 @@ export async function sbKernelExecute(
   };
 }
 
-/** The notebook's kernel, when it has a live one. */
 export async function sbKernelStatus(
   target: SandboxTarget,
   input: { id: string; path: string }
@@ -3101,7 +3071,7 @@ export async function sbKernelStatus(
   return { ok: true, val: isRecord(called.val) ? kernelOf(called.val.kernel) : null };
 }
 
-/** Stop the cell the notebook's kernel is running; the kernel and its state stay. False when there is no kernel. */
+/** invariant: the kernel and its state stay. False when there is no kernel. */
 export async function sbKernelInterrupt(
   target: SandboxTarget,
   input: { id: string; path: string }
@@ -3111,7 +3081,7 @@ export async function sbKernelInterrupt(
   return { ok: true, val: isRecord(called.val) && called.val.interrupted === true };
 }
 
-/** End the notebook's kernel and everything it holds. False when there was none. */
+/** invariant: ends everything the kernel holds. False when there was none. */
 export async function sbKernelClose(
   target: SandboxTarget,
   input: { id: string; path: string }
@@ -3121,23 +3091,20 @@ export async function sbKernelClose(
   return { ok: true, val: isRecord(called.val) && called.val.closed === true };
 }
 
-// ─── Language servers (the code pane's editor) ──────────────────────────────
-
-/** A language server session the worker runs for one editor in one checkout. */
+/** invariant: one session is for one editor in one checkout. */
 export interface WireLspSession {
   id: string;
   server: string;
   workspaceId: string;
-  /** The checkout as the server names it; every document URI is under it. */
+  /** invariant: the checkout as the server names it; every document URI is under it. */
   rootUri: string;
-  /** The server's `initialize` capabilities, verbatim, for the editor to register from. */
+  /** vendor: the server's `initialize` capabilities, verbatim, for the editor to register from. */
   capabilities: unknown;
   serverInfo: unknown;
-  /** The editor already had this server and got it back rather than a new one. */
   reused: boolean;
 }
 
-/** Which language servers the worker can start (the registry's ids). */
+/** invariant: the answer is the registry's ids. */
 export async function sbLspLanguages(target: SandboxTarget): Promise<ClientResult<string[]>> {
   const called = await callJson('workspaces/lsp/languages', target);
   if (!called.ok) return called;
@@ -3171,7 +3138,7 @@ export async function sbLspOpen(
   };
 }
 
-/** One message from the editor to its server; the worker checks it and answers 202. */
+/** vendor: the worker checks the message and answers 202. */
 export async function sbLspSend(
   target: SandboxTarget,
   input: { session: string; message: unknown }
@@ -3191,10 +3158,9 @@ export async function sbLspClose(
 }
 
 /**
- * The server's messages to the editor: the worker's text/event-stream,
- * handed over as the bytes arrive for the route to relay. No timeout —
- * the stream lives as long as the editor is open — but `signal` ends it
- * the moment the browser goes.
+ * invariant: the worker's text/event-stream, handed over as the bytes arrive for
+ * the route to relay. No timeout, because the stream lives as long as the editor
+ * is open, but `signal` ends it the moment the browser goes.
  */
 export async function sbLspEvents(
   target: SandboxTarget,
@@ -3219,9 +3185,7 @@ export async function sbLspEvents(
   return { ok: true, val: response.body };
 }
 
-// ─── Charts ─────────────────────────────────────────────────────────────────
-
-/** A chart render request as the worker takes it; see @renkei/connector-sandbox's parseChartRequest for the bounds. */
+/** invariant: the bounds are @renkei/connector-sandbox's parseChartRequest. */
 export interface WireChartRequest {
   source: string;
   format?: 'png' | 'svg' | 'pdf';
@@ -3245,7 +3209,7 @@ function chartMeasure(headers: Headers): { width: number; height: number; diagra
   try {
     diagramType = decodeURIComponent(headers.get('x-chart-diagram') ?? '') || 'unknown';
   } catch {
-    // A header nobody encoded; keep the default.
+    // why: a header nobody encoded keeps the default.
   }
   return {
     width: Number.isFinite(width) ? width : 0,
@@ -3254,7 +3218,6 @@ function chartMeasure(headers: Headers): { width: number; height: number; diagra
   };
 }
 
-/** Render a chart and answer its bytes — for a caller that keeps them itself (the chat). */
 export async function sbChartRender(
   target: SandboxTarget,
   input: WireChartRequest
@@ -3270,7 +3233,6 @@ export async function sbChartRender(
   }
 }
 
-/** Render a chart and stage it as a scratch-space file — for sandbox_render_chart. */
 export async function sbChartStage(
   target: SandboxTarget,
   input: WireChartRequest & { filename?: string }
@@ -3294,9 +3256,8 @@ export async function sbChartStage(
   };
 }
 
-// ── Web crawls (/v1/crawls/*) ─────────────────────────────────────────────
-// One staged sandbox_browser_crawl starts a crawl the worker runs in the
-// background (apps/worker-sandbox/src/crawler.ts); these read it back.
+// invariant: one staged sandbox_browser_crawl starts a crawl the worker runs in
+// the background (apps/worker-sandbox/src/crawler.ts); these read it back.
 
 export interface WireCrawlRecipe {
   origin: string;
@@ -3337,7 +3298,7 @@ export interface WireCrawlPage {
   textChars: number;
   tableCount: number;
   error: string | null;
-  /** Only from sbCrawlPages; null when the page failed or did not open. */
+  /** invariant: only from sbCrawlPages; null when the page failed or did not open. */
   content?: {
     title: string;
     region: string;
@@ -3454,13 +3415,12 @@ function crawlPagesOf(value: unknown): WireCrawlPage[] | null {
   return pages;
 }
 
-/** Name a crawl by id, or a saved recipe (its last crawl) by name. */
+/** invariant: a crawl by id, or a saved recipe (its last crawl) by name. */
 export interface CrawlRef {
   crawlId?: string;
   recipe?: string;
 }
 
-/** Start a crawl from a plan, or from a saved recipe; `saveAs` keeps the recipe by name. */
 export async function sbCrawlStart(
   target: SandboxTarget,
   input: { plan?: unknown; recipe?: string; saveAs?: string; maxPages?: number }
@@ -3494,7 +3454,6 @@ export async function sbCrawlStop(
   return { ok: true, val: { stopped: called.val.stopped === true, crawl } };
 }
 
-/** One crawl and its page list (waiting up to `waitMs` for it to finish). */
 export async function sbCrawlStatus(
   target: SandboxTarget,
   input: CrawlRef & { waitMs?: number; pageOffset?: number; pageLimit?: number }
@@ -3507,7 +3466,6 @@ export async function sbCrawlStatus(
   return crawl && pages ? { ok: true, val: { crawl, pages } } : malformed();
 }
 
-/** Recent crawls and saved recipes. */
 export async function sbCrawlList(
   target: SandboxTarget
 ): Promise<ClientResult<{ crawls: WireCrawl[]; recipes: WireSavedCrawlRecipe[] }>> {
@@ -3535,7 +3493,6 @@ export async function sbCrawlList(
   return { ok: true, val: { crawls, recipes } };
 }
 
-/** Pages' content: text and tables as rows, by URL or by position. */
 export async function sbCrawlPages(
   target: SandboxTarget,
   input: { crawlId: string; urls?: string[]; offset?: number; limit?: number }

@@ -9,11 +9,8 @@ import { waitingTitles } from '@/lib/notifications/waiting';
 import HomeBriefing from './home-briefing';
 
 /**
- * Where a signed-in user lands: their briefing, with the chat box docked
- * under it (home-briefing.tsx). The cards that wait on their decision live
- * at the top of Notifications; Home says only that some are waiting, and
- * links there. `?archived=1` and `?page=` are the card feed's old address
- * on this page, and are sent on to it.
+ * why: `?archived=1` and `?page=` are the card feed's old address on this
+ * page, so they are sent on to Notifications, where the cards now live.
  */
 export default async function HomePage({
   searchParams,
@@ -33,18 +30,16 @@ export default async function HomePage({
     redirect(`/notifications?${query.toString()}`);
   }
 
-  // A count Home cannot read is a line Home does not show: the cards are
+  // why: a count Home cannot read is a line Home does not show: the cards are
   // still in Notifications, which says so itself when it cannot read them.
   const waiting = await wrapAsync(() => waitingTitles(session.subject), 'DB_ERROR' as const);
   const identity = await getIdentityDisplay(session.subject);
 
   return (
     <>
-      {/*
-        What waits on the person changes from OUTSIDE this page: an agent
-        pausing for a go-ahead, a sweep suggesting something. Refreshing
-        the server component keeps the line a direct read.
-      */}
+      {/* why: what waits on the person changes from outside this page (an agent
+          pausing for a go-ahead, a sweep suggesting something). Refreshing
+          the server component keeps the line a direct read. */}
       <AutoRefresh />
       <HomeBriefing name={identity?.displayName ?? null} waiting={waiting.ok ? waiting.val : []} />
     </>

@@ -1,8 +1,9 @@
 /**
- * Stop one sub-agent that is still working, by the delegating call that
- * started it (lib/chat/subagent-stops.ts): the rest of the turn, and any
- * other sub-agent, carries on. Owner only — a viewer of a shared chat
- * reads a run, and stops nothing.
+ * invariant: stopping one sub-agent leaves the rest of the turn, and any
+ * other sub-agent, to carry on (lib/chat/subagent-stops.ts).
+ *
+ * security: owner only. A viewer of a shared chat reads a run, and stops
+ * nothing.
  */
 
 import type { NextRequest } from 'next/server';

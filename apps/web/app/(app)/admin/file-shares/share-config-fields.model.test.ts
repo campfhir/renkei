@@ -1,8 +1,7 @@
 /**
- * The file-share draft (share-config-fields.model.ts), as an operator
- * would describe it. These were file-shares.spec.ts's form steps (the
- * fingerprint field for SFTP only, its live verdict); what the share
- * routes store is app/api/admin/file-shares/[shareId]/route.test.ts.
+ * why: these were file-shares.spec.ts's form steps (the fingerprint field for
+ * SFTP only, its live verdict). What the share routes store is
+ * app/api/admin/file-shares/[shareId]/route.test.ts.
  */
 
 import {
@@ -16,7 +15,7 @@ import {
   visibleFields,
 } from './share-config-fields.model';
 
-/** A well-formed SHA256 host-key fingerprint, as `ssh-keygen -lf` prints one. */
+/** example: a well-formed SHA256 host-key fingerprint, as `ssh-keygen -lf` prints one. */
 const FINGERPRINT = 'SHA256:zgO0mL4RkHlb6yVSZS1Bz0Ys7gs0Ia0ZLyTRpFH9bXw';
 
 describe('a new share', () => {

@@ -1,22 +1,22 @@
 /**
- * The portable profile: what Renkei knows about a person, as one Markdown
- * file another assistant (ChatGPT, Claude, Gemini, …) can read to learn
- * about them — pasted into a chat, uploaded as a file, or added to that
- * assistant's own custom instructions or memory.
+ * why: the portable profile is one Markdown file another assistant (ChatGPT,
+ * Claude, Gemini, …) can read to learn about the person: pasted into a chat,
+ * uploaded as a file, or added to that assistant's own custom instructions or
+ * memory.
  *
- * It carries what the person's assistant remembers (the summary and every
- * memory entry), the spaces they own (with their instructions and
- * space memory), and their recent conversations as titles, dates and
- * what they asked — not whole transcripts, which belong to the zip. It
- * stays under a character budget so it fits another assistant's context:
- * memory first, then spaces, then conversations newest first until the
- * budget runs out, with a line saying how many were left out.
+ * invariant: it carries what the person's assistant remembers (the summary and
+ * every memory entry), the spaces they own (with their instructions and space
+ * memory), and their recent conversations as titles, dates and what they asked,
+ * not whole transcripts, which belong to the zip. It stays under a character
+ * budget so it fits another assistant's context: memory first, then spaces,
+ * then conversations newest first until the budget runs out, with a line saying
+ * how many were left out.
  *
- * Temporary chats are left out (they keep no memories by design), as are
- * chats whose key could not be opened.
+ * invariant: temporary chats are left out (they keep no memories by design), as
+ * are chats whose key could not be opened.
  *
- * The memory section is also what import-parse.ts reads back: a profile
- * exported here and imported again restores the memory entries.
+ * invariant: the memory section is also what import-parse.ts reads back. A
+ * profile exported here and imported again restores the memory entries.
  */
 
 import type { ExportChat, ExportData, ExportMessage } from './types';
@@ -35,7 +35,6 @@ export function clip(text: string, max: number): string {
 
 const day = (iso: string): string => iso.slice(0, 10);
 
-/** The person's own words in one message: its text blocks, joined. */
 export function messageText(message: Pick<ExportMessage, 'blocks'>): string {
   return message.blocks
     .map((block) => (block.type === 'text' ? block.text : ''))
@@ -83,7 +82,7 @@ export function renderProfileMarkdown(
 
   const memory: string[] = [`## ${PROFILE_MEMORY_HEADING}`];
   if (data.memory.summary) memory.push(data.memory.summary.trim());
-  // Oldest first reads as a story; the store lists newest first.
+  // why: oldest first reads as a story; the store lists newest first.
   const entries = [...data.memory.entries].reverse();
   if (entries.length > 0) {
     memory.push(entries.map((entry) => `- ${clip(entry.content, 1_000)}`).join('\n'));
@@ -117,7 +116,7 @@ export function renderProfileMarkdown(
     const kept: string[] = [];
     for (const chat of chats) {
       const section = chatSection(chat);
-      // Leave room for the closing line about what was left out.
+      // why: leave room for the closing line about what was left out.
       if (spent + section.length + 2 > maxChars - 120) break;
       kept.push(section);
       spent += section.length + 2;

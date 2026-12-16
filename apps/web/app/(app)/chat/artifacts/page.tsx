@@ -15,19 +15,8 @@ import { storageUse } from '@/lib/uploads/storage-use';
 import ArtifactsIndex from '../_components/artifacts-index';
 
 /**
- * Artifacts: the files this person uploaded and the files their chats
- * generated, with where each is used; and the ones shared with them
- * (docs/artifacts-design.md). One page at a time, chosen in the
- * database by what the URL asks for (artifact-library-params.ts):
- * `?q=` searches names and digests, `show`, `space` and `page` narrow
- * and turn; `?artifact=<id>` opens one — the link a notification
- * carries — on the page it sits on. With the organization's digest
- * switch on, rows on the page still waiting for their digest are asked
- * for after the response, a few at a time. The person's bulk jobs (delete,
- * OCR, add to a space over many files) come along, so the page shows how
- * far each got and what failed (lib/chat/artifact-bulk-job.ts). What the
- * person stores against the organization's allowance is shown beside the
- * count of their files (lib/uploads/storage-allowance.ts).
+ * why: `?artifact=<id>` is the link a notification carries, so it opens the
+ * artifact on the page it sits on (docs/artifacts-design.md).
  */
 export default async function ArtifactsPage({
   searchParams,

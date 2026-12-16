@@ -1,9 +1,3 @@
-/**
- * A space page's data: the space as the viewer may see it, its files,
- * its memory, the chats inside it (everyone's — the viewer's own open
- * normally, the others read-only), and the viewer's role.
- */
-
 import { getDataStore } from '@renkei/db';
 import type { SpaceAccess } from './access';
 import { listSpaceArtifacts, toAttachmentView } from './attachments';
@@ -20,7 +14,7 @@ export interface SpaceView {
     description: string | null;
     instructions: string | null;
     toolConfig: ChatToolConfigView | null;
-    /** The model the space's new chats start on; null for none of its own. */
+    /** invariant: null means the space has no model of its own. */
     llmModelId: string | null;
     ownerSubject: string;
     ownerName: string | null;
@@ -28,10 +22,9 @@ export interface SpaceView {
     updatedAt: string;
   };
   role: 'owner' | 'editor' | 'viewer';
-  /** Who is looking, so the page can tell their own artifacts from others'. */
+  /** why: the page tells the viewer's own artifacts from others' by it. */
   viewerSubject: string;
   files: SpaceArtifactView[];
-  /** Tokens the `always` artifacts take per turn, against the budget. */
   alwaysTokens: { used: number; budget: number };
   memory: {
     summary: string | null;
@@ -132,7 +125,7 @@ export async function loadSpaceView(
       spaceName: space.name,
       spaceKind: space.kind,
       ...(space.local ? { spaceLocal: true } : {}),
-      // The space page names the branch in its own repository section.
+      // why: the space page names the branch in its own repository section.
       spaceBranch: null,
       updatedAt: chat.updatedAt.toISOString(),
       lastMessageAt: chat.lastMessageAt ? chat.lastMessageAt.toISOString() : null,

@@ -1,41 +1,32 @@
 /**
- * Deterministic date arithmetic for agent steps.
+ * why: models are unreliable at exactly this. "Yesterday at 19:00 in
+ * America/Los_Angeles, as UTC" asks for a calendar shift, a wall-clock set
+ * and a DST-correct zone conversion, and a wrong answer looks plausible: an
+ * email search then silently covers the wrong window and nobody notices
+ * until the results are strange. So the model states its intent (which
+ * zone, which shift, which time of day) and this computes the instant.
  *
- * Models are unreliable at exactly this: "yesterday at 19:00 in
- * America/Los_Angeles, as UTC" asks for a calendar shift, a wall-clock set,
- * and a DST-correct zone conversion, and a wrong answer looks perfectly
- * plausible — an email search then silently covers the wrong window and
- * nobody notices until the results are strange. So the model is not asked
- * to compute a timestamp. It states its INTENT structurally (which zone,
- * which shift, which time of day) and this computes the instant.
- *
- * The zone math is deliberately not reimplemented here: `wallClockAt` and
+ * why: the zone math is not reimplemented here. `wallClockAt` and
  * `instantOfWallClock` come from recurrence.ts, which schedules already
  * depend on and which handles the awkward parts (offset refinement across a
  * transition, spring-forward gaps that never round-trip).
  *
- * ORDER OF OPERATIONS, fixed so the same request always means the same
- * thing:
- *   1. `anchor` — 'now', or an explicit ISO instant.
- *   2. `amount` + `unit` — one signed step. Days and larger move the WALL
- *      CLOCK in the target zone, so "yesterday" stays the same time of day
+ * invariant: the order of operations is fixed, so the same request always
+ * means the same thing:
+ *   1. `anchor`: 'now', or an explicit ISO instant.
+ *   2. `amount` + `unit`: one signed step. Days and larger move the wall
+ *      clock in the target zone, so "yesterday" stays the same time of day
  *      across a DST change; minutes and hours are exact elapsed time.
- *   3. `atTime` — set the wall clock to HH:MM in the target zone.
- *   4. `startOf` / `endOf` — snap to the boundary, when no atTime was given.
+ *   3. `atTime`: the wall clock is set to HH:MM in the target zone.
+ *   4. `startOf` / `endOf`: a snap to the boundary, when no atTime was given.
  */
 
 import { isValidTimezone, wallClockAt, instantOfWallClock } from './recurrence';
 
-/** How far to move, in units a person would say out loud. */
 export type TimeUnit = 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year';
 
 export const TIME_UNITS: readonly TimeUnit[] = ['minute', 'hour', 'day', 'week', 'month', 'year'];
 
-/**
- * Type guard for TIME_UNITS — narrows a plain string to `TimeUnit` without a
- * cast, for a caller that read `unit` off the wire (JSON, a token payload, an
- * MCP tool call) as a bare string.
- */
 export function isTimeUnit(value: string): value is TimeUnit {
   switch (value) {
     case 'minute':
@@ -51,39 +42,39 @@ export function isTimeUnit(value: string): value is TimeUnit {
 }
 
 export interface ResolveTimeRequest {
-  /** IANA zone every wall-clock field is read and written in. */
+  /** invariant: the IANA zone every wall-clock field is read and written in. */
   timezone: string;
-  /** 'now' (default) or an ISO 8601 instant to measure from. */
+  /** invariant: 'now' (the default) or an ISO 8601 instant. */
   anchor?: string;
-  /** Signed: -1 with unit 'day' is yesterday, 2 with 'week' is a fortnight out. */
+  /** example: -1 with unit 'day' is yesterday, 2 with 'week' is a fortnight out. */
   amount?: number;
   unit?: TimeUnit;
-  /** 'HH:MM' — the wall-clock time of day in `timezone`, after shifting. */
+  /** invariant: 'HH:MM' on the wall clock in `timezone`, applied after the shift. */
   atTime?: string;
-  /** Snap to the start of the unit; ignored when `atTime` is given. */
+  /** invariant: ignored when `atTime` is given. */
   startOf?: 'hour' | 'day' | 'week' | 'month';
-  /** Snap to the last instant of the unit; ignored when `atTime` is given. */
+  /** invariant: ignored when `atTime` is given. */
   endOf?: 'hour' | 'day' | 'week' | 'month';
 }
 
 export interface ResolvedTime {
-  /** The instant, UTC, ISO 8601 — what a tool call should actually use. */
+  /** invariant: UTC, ISO 8601; the form a tool call should use. */
   iso: string;
   epochMs: number;
-  /** How that instant reads on the wall clock in `timezone`, weekday first:
-   *  "Monday 2026-08-24 19:00 (UTC-07:00)". */
+  /** example: "Monday 2026-08-24 19:00 (UTC-07:00)", the wall clock in
+   *  `timezone`, weekday first. */
   local: string;
-  /** The day of the week in `timezone` — "Monday". Stated outright because a
-   *  model asked "which day is 2026-08-24?" will name one confidently, and
-   *  is wrong often enough to schedule a meeting on the wrong day. */
+  /** why: stated outright because a model asked "which day is 2026-08-24?"
+   *  will name one confidently, and is wrong often enough to schedule a
+   *  meeting on the wrong day. */
   weekday: string;
   timezone: string;
-  /** Minutes east of UTC at that instant, e.g. -420 for PDT. */
+  /** invariant: minutes east of UTC at that instant, e.g. -420 for PDT. */
   offsetMinutes: number;
 }
 
 const TIME_OF_DAY = /^([01]\d|2[0-3]):([0-5]\d)$/;
-/** Bounds on a shift, so a typo cannot ask for the year 400,000. */
+/** why: bounds a shift, so a typo cannot ask for the year 400,000. */
 const MAX_UNITS = 10_000;
 
 function clampUnit(value: unknown): number {
@@ -95,7 +86,7 @@ function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-/** English weekday names, indexed like `Date#getUTCDay` and recurrence.ts. */
+/** invariant: indexed like `Date#getUTCDay` and recurrence.ts. */
 export const WEEKDAY_NAMES = [
   'Sunday',
   'Monday',
@@ -106,7 +97,6 @@ export const WEEKDAY_NAMES = [
   'Saturday',
 ] as const;
 
-/** The day of the week `instant` falls on in `timezone` (UTC by default). */
 export function weekdayOf(instant: Date, timezone = 'UTC'): string {
   return WEEKDAY_NAMES[wallClockAt(instant, timezone).weekday] ?? 'Sunday';
 }
@@ -116,10 +106,11 @@ function pad(value: number, width = 2): string {
 }
 
 /**
- * The computed instant, or a message naming what was wrong with the
- * request. Never throws: the caller hands the message straight back to the
- * model, which is expected to correct itself and call again (this tool is
- * free, so a correction costs nothing but a turn).
+ * invariant: never throws; a bad request comes back as a message.
+ *
+ * why: the caller hands the message straight back to the model, which is
+ * expected to correct itself and call again. The tool is free, so a
+ * correction costs nothing but a turn.
  */
 export function resolveTime(
   request: ResolveTimeRequest,
@@ -159,10 +150,10 @@ export function resolveTime(
   }
   const amount = unit === undefined ? 0 : clampUnit(request.amount);
 
-  // Minutes and hours are EXACT elapsed time; days and larger move the WALL
-  // CLOCK, so "1 day ago" is the same time yesterday even when a DST change
-  // makes that 23 or 25 actual hours. Conflating the two is the classic way
-  // date arithmetic goes an hour wrong twice a year.
+  // why: minutes and hours are exact elapsed time; days and larger move the
+  // wall clock, so "1 day ago" is the same time yesterday even when a DST
+  // change makes that 23 or 25 actual hours. Conflating the two is the classic
+  // way date arithmetic goes an hour wrong twice a year.
   const elapsed = unit === 'minute' ? amount * 60_000 : unit === 'hour' ? amount * 3_600_000 : 0;
   let wall = wallClockAt(new Date(anchor.getTime() + elapsed), timezone);
 
@@ -172,7 +163,7 @@ export function resolveTime(
     const total = wall.year * 12 + (wall.month - 1) + months;
     const year = Math.floor(total / 12);
     const month = (total % 12) + 1;
-    // "Jan 31 + 1 month" clamps to Feb 28/29 — the calendar convention.
+    // why: "Jan 31 + 1 month" clamps to Feb 28/29, the calendar convention.
     wall = { ...wall, year, month, day: Math.min(wall.day, daysInMonth(year, month)) };
   }
   if (days !== 0) {
@@ -200,7 +191,7 @@ export function resolveTime(
       hour = toStart ? 0 : 23;
       minute = toStart ? 0 : 59;
     } else if (unit === 'week') {
-      // Weeks start Sunday, matching Recurrence's weekday numbering.
+      // invariant: weeks start Sunday, matching Recurrence's weekday numbering.
       const weekdayNow = new Date(Date.UTC(wall.year, wall.month - 1, wall.day)).getUTCDay();
       const delta = toStart ? -weekdayNow : 6 - weekdayNow;
       const moved = new Date(Date.UTC(wall.year, wall.month - 1, wall.day + delta));
@@ -250,10 +241,10 @@ export function resolveTime(
 }
 
 /**
- * A date chip in words, for the builder pill and for previews/history —
- * "yesterday 19:00 America/Los_Angeles". Derived from the parameters rather
- * than stored alongside them, so the label can never drift from what the
- * chip actually resolves to.
+ * example: "yesterday 19:00 America/Los_Angeles".
+ *
+ * why: derived from the parameters rather than stored beside them, so the
+ * label can never drift from what the chip resolves to.
  */
 export function describeDateSegment(segment: {
   amount: number;

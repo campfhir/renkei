@@ -1,11 +1,9 @@
 'use client';
 
 /**
- * The runs list's search box — a small client island over an otherwise
- * server-rendered page. It writes the text into the URL (?q=) debounced,
- * so the filtered view stays linkable and back-button-able and the
- * filtering itself stays in the query seam with its redaction rules;
- * the active status tab rides along untouched.
+ * why: the text goes into the URL (?q=) debounced, so the filtered view stays
+ * linkable and back-button-able and the filtering itself stays in the query
+ * seam with its redaction rules.
  */
 
 import { useRouter } from 'next/navigation';
@@ -19,9 +17,9 @@ export default function RunsSearch({
   status,
   initialQ,
 }: {
-  /** The runs page path without query, e.g. `/agents/${agentId}/runs`. */
+  /** example: `/agents/${agentId}/runs`, the runs page path without query. */
   basePath: string;
-  /** The active status filter, kept in the URL alongside the search. */
+
   status?: string;
   initialQ: string;
 }) {
@@ -30,7 +28,7 @@ export default function RunsSearch({
   const searchAnchor = useCoachAnchor('runs-search');
 
   useEffect(() => {
-    // Nothing to do when the URL already says what the box holds
+    // why: nothing to do when the URL already says what the box holds
     // (runsSearchHref): a page load, or text typed back to the search.
     const href = runsSearchHref(basePath, { status, typed: value, inUrl: initialQ });
     if (href === null) return;

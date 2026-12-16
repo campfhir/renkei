@@ -1,22 +1,21 @@
 /**
- * The rest of git, as bounded verbs: the history (`git-log`), the remote
- * (`git-fetch`), branches (`git-branch`), rewriting and joining history
- * (`git-rebase`, `git-merge`), undoing (`git-reset`, `git-stash`,
- * `git-clean`) and narrowing a checkout (`git-sparse-checkout`). Each is
- * dispatched from workspace-endpoints.ts beside status, diff, commit,
- * push and pull, under the same three rules: the caller's row first, text
- * out scrubbed, a credential riding one request. Every argument a caller
- * supplies passes a validator from @renkei/connector-sandbox before git
- * sees it — a revision is a name or a hash with `~N`/`^N` steps and never
- * an option; a path is inside the checkout; a stash is a position.
+ * security: each verb is dispatched from workspace-endpoints.ts under the
+ * same three rules as status, diff, commit, push and pull: the caller's
+ * row first, text out scrubbed, a credential riding one request. Every
+ * argument a caller supplies passes a validator from
+ * @renkei/connector-sandbox before git sees it: a revision is a name or a
+ * hash with `~N`/`^N` steps and never an option; a path is inside the
+ * checkout; a stash is a position.
  *
- * Rebase and merge are the two that can leave the checkout half-done.
+ * why: rebase and merge are the two that can leave the checkout half-done.
  * They answer the operation's state rather than failing: `inProgress`
  * names it and `conflicts` the files, so a model resolves the conflicts
- * with the file tools and continues, skips or aborts with the same verb —
- * the way a developer finishes a rebase. Nothing here ever opens an
- * editor: GIT_EDITOR and GIT_SEQUENCE_EDITOR are `true`, so a message
- * git would have asked for is taken as it is.
+ * with the file tools and continues, skips or aborts with the same verb,
+ * the way a developer finishes a rebase.
+ *
+ * invariant: nothing here ever opens an editor: GIT_EDITOR and
+ * GIT_SEQUENCE_EDITOR are `true`, so a message git would have asked for is
+ * taken as it is.
  */
 
 import type { ServerResponse } from 'node:http';
@@ -52,7 +51,6 @@ export type WorkspaceVerb = (
   response: ServerResponse
 ) => Promise<void>;
 
-/** What the verbs borrow from workspace-endpoints.ts: how a git process is built and the row kept current. */
 export interface GitVerbContext {
   runInputFor(
     workspace: StoredWorkspace,
@@ -61,7 +59,6 @@ export interface GitVerbContext {
     extra?: Partial<RunInput>
   ): RunInput;
   currentBranch(workspace: StoredWorkspace, env: OpenedEnv): Promise<string>;
-  /** Measure the checkout again after something that moved many files. */
   refreshSize(workspace: StoredWorkspace): Promise<number>;
   touch(workspaceId: string, patch: { branch?: string; sizeBytes?: number }): Promise<void>;
 }
@@ -84,16 +81,14 @@ function sendError(response: ServerResponse, status: number, type: string, messa
   sendJson(response, status, { error: { type, message } });
 }
 
-/** Git's answer for the model: both streams, bounded; the caller scrubs. */
+/** security: scrubbing is the caller's. */
 export function gitText(result: RunResult): string {
   const text = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join('\n');
   return clipOutput(text, GIT_OUTPUT_MAX_CHARS).text;
 }
 
-/** No editor ever: a message git would ask for is taken as given. */
 const NO_EDITOR = { GIT_EDITOR: 'true', GIT_SEQUENCE_EDITOR: 'true' };
 
-/** The person a commit (or a reapplied commit) is authored as, from the request. */
 export function authorEnv(body: Body): Record<string, string> {
   const author = isRecord(body.author) ? body.author : {};
   const name = str(author.name).trim() || 'Renkei';
@@ -108,15 +103,13 @@ export function authorEnv(body: Body): Record<string, string> {
 
 export interface OperationState {
   inProgress: GitOperation | null;
-  /** Paths with unresolved conflicts (`git diff --diff-filter=U`). */
   conflicts: string[];
 }
 
 /**
- * Whether git has an operation half-done in the checkout — the marker
- * directories and files git itself keeps under the (work)tree's git dir,
- * asked by `git rev-parse --git-path` so a worktree's own are found — and
- * which files are still in conflict.
+ * vendor: git keeps the marker directories and files of a half-done
+ * operation under the (work)tree's git dir; `git rev-parse --git-path` is
+ * asked so a worktree's own are found.
  */
 export async function operationState(input: RunInput): Promise<OperationState> {
   const markers: Array<[GitOperation, string]> = [
@@ -142,7 +135,7 @@ export async function operationState(input: RunInput): Promise<OperationState> {
         inProgress = markers[index]![0];
         break;
       } catch {
-        // Not that one.
+        // why: not that one.
       }
     }
   }
@@ -158,12 +151,10 @@ export interface LogEntry {
   author: string;
   email: string;
   date: string;
-  /** Decorations: branch and tag names at this commit. */
   refs: string[];
   parents: string[];
 }
 
-/** `git log` with the format below, one record a line group, into entries. */
 export function parseLog(stdout: string): LogEntry[] {
   const entries: LogEntry[] = [];
   for (const record of stdout.split('\x1e')) {
@@ -194,7 +185,7 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
   const failed = (response: ServerResponse, env: OpenedEnv, result: RunResult, fallback: string) =>
     sendError(response, 409, 'git_failed', scrubEnv(gitText(result), env) || fallback);
 
-  /** The checkout's paths from a body's `paths`, validated; null when one is bad (the refusal sent). */
+  /** invariant: null when a path is bad; the refusal is already sent. */
   function pathsOf(body: Body, response: ServerResponse, max = 200): string[] | null {
     const paths: string[] = [];
     if (!Array.isArray(body.paths)) return paths;
@@ -233,15 +224,13 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
     });
   }
 
-  /** `git add` of every file still marked in conflict; null when that went fine (or there were none). */
+  /** invariant: null when the `git add` went fine, or nothing was in conflict. */
   async function stageResolved(input: RunInput): Promise<RunResult | null> {
     const { conflicts } = await operationState(input);
     if (conflicts.length === 0) return null;
     const added = await runGit(input, ['add', '--', ...conflicts]);
     return added.exitCode === 0 ? null : added;
   }
-
-  // ─── History ──────────────────────────────────────────────────────────
 
   const gitLog: WorkspaceVerb = async (workspace, env, body, response) => {
     const range = validateGitRange(body.ref);
@@ -285,8 +274,6 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
     });
   };
 
-  // ─── The remote ───────────────────────────────────────────────────────
-
   const gitFetch: WorkspaceVerb = async (workspace, env, body, response) => {
     const gitProxy = parseGitProxy(body.gitProxy);
     if (!gitProxy) return sendError(response, 400, 'bad_request');
@@ -309,8 +296,6 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
       output: scrubEnv(gitText(fetched), env) || 'Already up to date.',
     });
   };
-
-  // ─── Branches ─────────────────────────────────────────────────────────
 
   const gitBranch: WorkspaceVerb = async (workspace, env, body, response) => {
     const action = str(body.action) || 'list';
@@ -347,7 +332,7 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
           }),
         remote: remote.stdout
           .split('\n')
-          // origin/HEAD is a pointer at the default branch, not a branch.
+          // vendor: origin/HEAD is a pointer at the default branch, not a branch.
           .filter((line) => line && !line.split('\0')[0]?.endsWith('/HEAD'))
           .map((line) => {
             const [, name, sha, subject] = line.split('\0');
@@ -376,7 +361,7 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
           ...(start ? [start] : []),
         ]);
       } else {
-        // A local branch, or — when only the remote has it — a tracking
+        // vendor: a local branch, or, when only the remote has it, a tracking
         // branch made from it, as `git switch` does itself.
         result = await runGit(input, ['switch', ref.ref]);
       }
@@ -391,8 +376,6 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
     await ctx.touch(workspace.id, { branch, ...(sizeBytes !== undefined ? { sizeBytes } : {}) });
     sendJson(response, 200, { branch, output: scrubEnv(gitText(result), env) });
   };
-
-  // ─── Rebase and merge ─────────────────────────────────────────────────
 
   const gitRebase: WorkspaceVerb = async (workspace, env, body, response) => {
     const action = str(body.action) || 'start';
@@ -420,7 +403,7 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
         break;
       }
       case 'continue': {
-        // The resolved files are staged here: the caller edits them with the
+        // why: the resolved files are staged here: the caller edits them with the
         // file tools and has no `git add` of its own.
         const staged = await stageResolved(input);
         if (staged) return failed(response, env, staged, 'git add failed');
@@ -480,8 +463,6 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
     await answerState(workspace, env, input, result, response);
   };
 
-  // ─── Undoing ──────────────────────────────────────────────────────────
-
   const gitReset: WorkspaceVerb = async (workspace, env, body, response) => {
     const mode = str(body.mode) || 'mixed';
     if (!['soft', 'mixed', 'hard', 'keep'].includes(mode)) {
@@ -497,7 +478,7 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
     if (!paths) return;
     const input = ctx.runInputFor(workspace, env, 120_000);
     const result = paths.length
-      ? // Paths: the index only (unstage), whatever the mode said.
+      ? // invariant: with paths, the index only (unstage), whatever the mode said.
         await runGit(input, ['reset', target, '--', ...paths])
       : await runGit(input, ['reset', `--${mode}`, target]);
     if (result.exitCode !== 0) return failed(response, env, result, 'git reset failed');
@@ -568,7 +549,7 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
         );
     }
     if (result && result.exitCode !== 0) {
-      // A pop or apply that conflicted leaves the stash and the conflict in place; say which files.
+      // vendor: a pop or apply that conflicted leaves the stash and the conflict in place; say which files.
       const state = await operationState(input);
       if (state.conflicts.length === 0)
         return failed(response, env, result, `git stash ${action} failed`);
@@ -593,7 +574,7 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
   const gitClean: WorkspaceVerb = async (workspace, env, body, response) => {
     const paths = pathsOf(body, response);
     if (!paths) return;
-    // Dry by default: nothing is removed unless the caller said dryRun: false.
+    // invariant: dry by default: nothing is removed unless the caller said dryRun: false.
     const dryRun = body.dryRun !== false;
     const args = ['clean', '-d', dryRun ? '-n' : '-f'];
     if (body.ignored === true) args.push('-x');
@@ -611,8 +592,6 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
     });
   };
 
-  // ─── Sparse checkout ──────────────────────────────────────────────────
-
   const gitSparseCheckout: WorkspaceVerb = async (workspace, env, body, response) => {
     const action = str(body.action) || 'list';
     const input = ctx.runInputFor(workspace, env, 5 * 60_000);
@@ -624,7 +603,7 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
       case 'add': {
         const paths = validateSparsePaths(body.paths);
         if (!paths.ok) return sendError(response, 400, 'bad_request', paths.message);
-        // git leaves in place any file whose index entry looks stale ("not up
+        // vendor: git leaves in place any file whose index entry looks stale ("not up
         // to date … left despite sparse patterns"), and an entry looks stale
         // whenever the file's owner or change time moved under it — a checkout
         // handed to the space's uid after it was cloned, or one brought back
@@ -632,7 +611,7 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
         // index first makes it compare contents, so only files that really
         // changed stay. It exits non-zero when some did; that is not a failure.
         await runGit(input, ['update-index', '-q', '--refresh']);
-        // `set` chooses the mode; `add` keeps whatever mode is on.
+        // vendor: `set` chooses the mode; `add` keeps whatever mode is on.
         result = await runGit(input, [
           'sparse-checkout',
           action,

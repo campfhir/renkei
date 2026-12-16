@@ -1,24 +1,20 @@
 /**
- * Turning "who" into an accountId.
+ * vendor: Jira Cloud dropped name/email identification in field objects for
+ * GDPR: `{ name: 'amanda@nems.org' }` and `{ accountId: 'amanda@nems.org' }`
+ * are both accepted by the API and both write nothing. No error: the field
+ * stays empty while the response says the issue was updated. So every
+ * user-typed field is resolved before the write rather than optimistically
+ * passed through.
  *
- * Jira Cloud dropped name/email identification in field objects for GDPR:
- * `{ name: 'amanda@nems.org' }` and `{ accountId: 'amanda@nems.org' }` are
- * both accepted by the API and both write NOTHING. No error — the field
- * simply stays empty while the response says the issue was updated. That
- * silent no-op is why every user-typed field has to be resolved before the
- * write rather than optimistically passed through.
+ * why: Reporter and every custom user picker once refused the value and told
+ * the caller to call `jira_search_users` themselves. That is work the tool
+ * holds all the information to do, and handing it back produced the "could not
+ * be resolved" note this module exists to stop.
  *
- * The assignee path has done this for a while. Every OTHER user field —
- * Reporter, and every custom user picker an org has added — did not: they
- * refused the value and told the caller to go and call `jira_search_users`
- * themselves. That is work the tool is holding all the information to do,
- * and handing it back produced exactly the "could not be resolved" note
- * this module exists to stop.
- *
- * Resolution stays strict. One match is a match; several is ambiguous and
- * reported with the names, because picking the first would eventually
- * assign someone else's ticket to the wrong person and nothing downstream
- * would notice.
+ * invariant: resolution stays strict. One match is a match; several is
+ * ambiguous and reported with the names, because picking the first would
+ * eventually assign someone else's ticket to the wrong person and nothing
+ * downstream would notice.
  */
 
 import { granularJiraScopes, type JiraAuth } from './jira-auth';
@@ -28,18 +24,14 @@ import { isRecord, isString, recordOrNull } from '@renkei/guards';
 export type UserResolution = { ok: true; id: string } | { ok: false; reason: string };
 
 /**
- * Does this already look like an Atlassian accountId?
- *
- * Deliberately loose: ids come in several shapes (`5b21a397…`,
- * `557058:2f1a…`, `qm:…`), and the cost of guessing wrong is only a search
- * that finds nothing. Anything containing `@` is a person's email, never an
- * id.
+ * why: deliberately loose: ids come in several shapes (`5b21a397…`,
+ * `557058:2f1a…`, `qm:…`), and the cost of guessing wrong is only a search that
+ * finds nothing. Anything containing `@` is a person's email, never an id.
  */
 export function looksLikeAccountId(value: string): boolean {
   return !value.includes('@') && /^[0-9a-zA-Z:_-]{16,128}$/.test(value);
 }
 
-/** How a candidate should be described when there is more than one. */
 function describe(user: Record<string, unknown>): string {
   const name = isString(user.displayName) ? user.displayName : '(no name)';
   const id = isString(user.accountId) ? user.accountId : '(no id)';
@@ -47,11 +39,10 @@ function describe(user: Record<string, unknown>): string {
 }
 
 /**
- * A resolver with a cache for the life of one tool call.
- *
- * A create that names the same person as reporter, assignee and approver
- * should cost one search, not three — and the searches are the slow part of
- * a write that is otherwise a single request.
+ * why: cached for the life of one tool call. A create that names the same
+ * person as reporter, assignee and approver should cost one search, not three,
+ * and the searches are the slow part of a write that is otherwise a single
+ * request.
  */
 export function createUserResolver(auth: JiraAuth): (value: string) => Promise<UserResolution> {
   const cache = new Map<string, Promise<UserResolution>>();
@@ -71,7 +62,7 @@ export async function resolveUserId(auth: JiraAuth, raw: string): Promise<UserRe
   if (!value) return { ok: false, reason: 'no user was given' };
   if (looksLikeAccountId(value)) return { ok: true, id: value };
 
-  // The search's whole scope set, not a marker: a Jira Service Management
+  // why: the search's whole scope set, not a marker: a Jira Service Management
   // grant made before it carried them all is told to reconnect, by name,
   // instead of being sent to Atlassian for a 401.
   const response = await auth.fetch(
@@ -93,14 +84,13 @@ export async function resolveUserId(auth: JiraAuth, raw: string): Promise<UserRe
     ? body.filter(isRecord).filter((user) => isString(user.accountId))
     : [];
 
-  // An exact email match wins outright — "amanda.wong@" must not be
+  // why: an exact email match wins outright: "amanda.wong@" must not be
   // ambiguous just because "amanda.wong.contractor@" also exists.
   //
-  // Only when the directory actually returns emails, though: a site with
-  // profile visibility restricted hides emailAddress entirely, and treating
-  // "no exact match" as failure there would break resolution for precisely
-  // the orgs most careful about privacy. When none is exposed, fall back to
-  // whatever the search matched on.
+  // vendor: a site with profile visibility restricted hides emailAddress
+  // entirely, and treating "no exact match" as failure there would break
+  // resolution for the orgs most careful about privacy. When no email is
+  // exposed, fall back to whatever the search matched on.
   const exact = candidates.filter(
     (user) =>
       isString(user.emailAddress) && user.emailAddress.trim().toLowerCase() === value.toLowerCase()

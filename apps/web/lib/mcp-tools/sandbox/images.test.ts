@@ -1,15 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * sandbox_generate_image's promises: registered only where the org has an
- * image generation model; an act tool; draws from the agent's own prompt
- * with the caller's saved model when the org still offers it, else the
- * first; takes the shape as pixels or a ratio and falls back to a size
- * the model will draw; keeps what comes back only as a rebuilt PNG or
- * JPEG, staged under the format's own extension and counted in the
- * ledger; builds on a staged picture when one is named; refuses a bad
- * input before spending anything; and turns every failure into words the
- * model can act on.
- */
 
 jest.mock('@/lib/sandbox/service-client', () => ({
   sandboxConfig: jest.fn(() => ({ url: 'http://sandbox.internal:8092', key: 'k' })),
@@ -74,7 +63,7 @@ const context = (subject: string | null = 'auth0|alice'): MCPToolContext =>
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAQMAAABIeJ9nAAAAA1BMVEX/AAAZ4gk3AAAADElEQVQI12NgYGAAAAAEAAEnNCcKAAAAAElFTkSuQmCC',
   'base64'
-); // a real 2x2 PNG
+); // invariant: a real 2x2 PNG
 const SCRIPT = Buffer.from('<script>alert(1)</script>');
 const SOURCE_ID = '11111111-1111-4111-8111-111111111111';
 const STAGED = {

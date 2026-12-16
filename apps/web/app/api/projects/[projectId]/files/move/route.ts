@@ -1,8 +1,6 @@
 /**
- * Move the files a project still keeps in Renkei into its SharePoint
- * folder, in the background. Choosing the folder does this by itself;
- * this is the project manager asking again for the ones that paused or
- * did not move.
+ * why: choosing the folder moves the files by itself; this is the project
+ * manager asking again for the ones that paused or did not move.
  */
 
 import type { NextRequest } from 'next/server';

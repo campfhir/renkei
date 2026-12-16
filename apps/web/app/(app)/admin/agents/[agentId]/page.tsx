@@ -15,13 +15,6 @@ import AdminAgentToggle from './admin-agent-toggle';
 
 const TOOL_USAGE_WINDOW_DAYS = 30;
 
-/**
- * One agent, from the operator's side: identity (name, owner, description)
- * and the same on/off control the oversight table's "Turn off" button
- * offers, plus the usage this agent has actually run up — token spend
- * (durable, content-free), split by model, and its tool calls by
- * connector.
- */
 export default async function AdminAgentDetailPage({
   params,
 }: {

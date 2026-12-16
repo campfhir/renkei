@@ -1,9 +1,9 @@
 /**
- * The card reads its links out of the confirm tool's own reply text, so
- * this parser is what stands between "Created ENG-789" and a clickable
- * ticket. It is also the only widget logic that can be tested without a
- * browser (this jest config runs testEnvironment: 'node' — no `document`),
- * which is reason enough to keep it, and `initials`, pure.
+ * why: the card reads its links out of the confirm tool's own reply text,
+ * so this parser is what stands between "Created ENG-789" and a clickable
+ * ticket. It and `initials` are kept pure because this jest config runs
+ * testEnvironment: 'node', with no `document`, and they are the only
+ * widget logic it can test.
  */
 
 import { initials, parseLinks } from './ui';
@@ -27,7 +27,7 @@ describe('parseLinks', () => {
   });
 
   it('ignores a non-http target rather than rendering an unopenable anchor', () => {
-    // javascript: and data: URLs in a card would be a real hazard, and a
+    // security: javascript: and data: URLs in a card would be a real hazard, and a
     // relative path means nothing inside a sandboxed iframe.
     expect(parseLinks('[click](javascript:alert(1))')).toEqual([]);
     expect(parseLinks('[docs](/local/path)')).toEqual([]);

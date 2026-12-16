@@ -1,13 +1,14 @@
 /**
- * A local code space's files, for its page's Files tab: the folders
- * listed, a file read and saved, on the person's own machine. Each is a
- * call the page makes through the machine's line, as a chat turn's tools
- * do (machine.ts), with no chat: input and answer are sealed under the
- * space's key while in flight, and nothing of the folder is kept.
+ * security: each call the page makes goes through the machine's line, as a
+ * chat turn's tools do (machine.ts), with no chat. Input and answer are
+ * sealed under the space's key while in flight, and nothing of the folder is
+ * kept.
  *
- * The CLI answers these tools (`fs_list`, `fs_read`, `fs_write`,
+ * vendor: the CLI answers these tools (`fs_list`, `fs_read`, `fs_write`,
  * apps/cli/internal/tools/page.go) in JSON, and keeps them to the space
- * folder. A save carries the checksum of the file as the page read it; a
+ * folder.
+ *
+ * invariant: a save carries the checksum of the file as the page read it; a
  * file changed on the machine since is not overwritten (`conflict`).
  */
 
@@ -25,7 +26,6 @@ import {
 
 export * from './files-parse';
 
-/** The tools a page calls on the machine: the Files tab's, and the code pane's (pane.ts). */
 export type PageTool =
   | 'fs_list'
   | 'fs_read'
@@ -39,13 +39,12 @@ export type PageTool =
   | 'git_commit'
   | 'git_push';
 
-/** How long a page waits for the machine to answer a call of its own. */
 const PAGE_CALL_MS = 30_000;
 const PATH_MAX = 1024;
-/** The largest file the page shows and saves, as the CLI holds it too. */
+/** invariant: the CLI holds the same limit. */
 export const FILE_MAX_BYTES = 1 << 20;
 
-/** A path as the page sends it: relative to the folder, forward slashes, nothing odd in it. */
+/** invariant: relative to the folder, forward slashes, no `..` part and no null byte. */
 export function pagePath(value: unknown): string | null {
   if (!isString(value) || value.length > PATH_MAX || value.includes('\0')) return null;
   const path = value.replace(/^\/+|\/+$/g, '');
@@ -54,9 +53,8 @@ export function pagePath(value: unknown): string | null {
 }
 
 /**
- * One call of the page's on the viewer's own machine for the space.
- * Refused when they cannot open the space, or no machine of theirs is
- * connected to it.
+ * security: refused when the viewer cannot open the space, or no machine of
+ * theirs is connected to it.
  */
 export async function pageCall<T>(
   subject: string,
@@ -65,9 +63,9 @@ export async function pageCall<T>(
   input: Record<string, unknown>,
   parse: (text: string) => T | null,
   options: {
-    /** How the machine's refusal reads; the Files tab's by default. */
+    /** invariant: the Files tab's refusal reader by default. */
     refusal?: (text: string) => FilesRefusal;
-    /** How long to wait for the machine: a push waits on the network. */
+    /** why: a push waits on the network, so its wait is longer. */
     waitMs?: number;
   } = {}
 ): Promise<FilesAnswer<T>> {
@@ -122,7 +120,7 @@ export function readFile(subject: string, spaceId: string, path: string) {
   return pageCall(subject, spaceId, 'fs_read', { path }, parseFile);
 }
 
-/** `base` is the checksum of the file as the page read it; empty for a new file. */
+/** invariant: `base` is the checksum of the file as the page read it; empty for a new file. */
 export function writeFile(
   subject: string,
   spaceId: string,

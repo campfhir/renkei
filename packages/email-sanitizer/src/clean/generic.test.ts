@@ -1,19 +1,17 @@
 /**
- * Link-rewriting gateways, unwrapped.
- *
- * Mail and calendar invites are mostly links, and every gateway an org puts
- * in front of them replaces a readable URL with a few hundred characters of
- * opaque token. Left in, that is what gets embedded — so these are not
- * cosmetic fixes, they decide whether a chunk carries meaning or noise.
+ * why: mail and calendar invites are mostly links, and every gateway an org
+ * puts in front of them replaces a readable URL with a few hundred characters
+ * of opaque token. Left in, that is what gets embedded, so unwrapping decides
+ * whether a chunk carries meaning or noise.
  */
 
 import { defluffUrls } from './generic';
 
 describe('defluffUrls — every gateway, including nested ones', () => {
   it('unwraps safelinks wrapping urldefense, which is what NEMS mail actually contains', () => {
-    // Taken from a real indexed calendar invite: two gateways in sequence.
-    // Peeling one layer leaves the other, so this is the case that proves
-    // the loop rather than a single unwrap.
+    // why: taken from a real indexed calendar invite, two gateways in sequence.
+    // Peeling one layer leaves the other, so this case proves the loop rather
+    // than a single unwrap.
     const nested =
       'https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Furldefense.com%2Fv3%2F__https%3A%2F%2Fdialin.teams.cloud.microsoft%2Fusp%2Fpstnconferencing__%3B!!Cqmyxg!d862OIt7i4XM1c7AB&data=05%7C02';
     const cleaned = defluffUrls(`Dial in: ${nested}`);
@@ -40,8 +38,8 @@ describe('defluffUrls — every gateway, including nested ones', () => {
   });
 
   it('reduces an irreversible Mimecast token to the domain it names', () => {
-    // The original cannot be recovered — it lives in their service — but a
-    // domain is still enormously more useful than an opaque token.
+    // vendor: the original cannot be recovered, it lives in Mimecast's service,
+    // but a domain is still far more useful than an opaque token.
     const wrapped = 'https://protect-eu.mimecast.com/s/AbC123XyZ?domain=example.com';
     const cleaned = defluffUrls(wrapped);
     expect(cleaned).toContain('example.com');

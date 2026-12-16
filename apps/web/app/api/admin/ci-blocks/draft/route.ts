@@ -1,9 +1,7 @@
 /**
- * Draft a CI building block from a description, on the organization's
- * default model (lib/ci/draft-block.ts) — operators only. Nothing is
- * saved: the editor fills its form with the answer.
+ * invariant: nothing is saved: the editor fills its form with the answer.
  *
- *   POST { description } → { key, name, description, definition }; 422 { error } when no usable draft came back
+ * example: POST { description } → { key, name, description, definition }; 422 { error } when no usable draft came back
  */
 
 import { NextRequest, NextResponse } from 'next/server';

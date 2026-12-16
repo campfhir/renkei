@@ -1,13 +1,10 @@
 /**
- * How a person's code spaces stand, for the tools that answer a chat or
- * an agent (lib/mcp-tools/deployments): each space's environments with
- * their branches, the last deployment a pipeline reported, what is running
- * there, and how the deployed application says it is — the same reading
- * the Environments page shows (health-rules.ts), from Renkei's own rows.
+ * security: nothing here is secret: no variable, no token (not even its hint),
+ * no pipeline text. A space is the person's when they own it or it is shared
+ * with them.
  *
- * Nothing here calls a code host, and nothing here is secret: no variable,
- * no token (not even its hint), no pipeline text. A space is the
- * person's when they own it or it is shared with them.
+ * invariant: nothing here calls a code host. It is the reading the Environments
+ * page shows (health-rules.ts), from Renkei's own rows.
  */
 
 import { getDataStore, type CiDeploymentRecord } from '@renkei/db';
@@ -31,11 +28,14 @@ export interface EnvironmentStatus {
   name: string;
   production: boolean;
   branches: string[];
-  /** The last deployment reported, whatever came of it. */
+  /** invariant: the last deployment reported, whatever came of it. */
   latest: DeploymentLine | null;
-  /** The last one that succeeded: what runs there. */
+  /** invariant: the last one that succeeded, which is what runs there. */
   running: DeploymentLine | null;
-  /** Null when the application has never been given a way to check in. */
+  /**
+   * invariant: null when the application has never been given a way to check
+   * in.
+   */
   health: {
     state: HealthState;
     missed: number;
@@ -66,7 +66,6 @@ function line(record: CiDeploymentRecord): DeploymentLine {
   };
 }
 
-/** The code spaces this person can open — all of them, or the one asked for. */
 export async function codeSpacesOf(subject: string, spaceId?: string): Promise<SpaceRow[]> {
   const ids = await listAccessibleSpaceIds(subject);
   const wanted = spaceId ? ids.filter((id) => id === spaceId) : ids;
@@ -116,7 +115,7 @@ export async function spaceStatus(space: SpaceRow, now: Date): Promise<SpaceStat
   };
 }
 
-/** One space's deployments as pipelines reported them, newest first. */
+/** invariant: newest first. */
 export async function deploymentHistory(
   spaceId: string,
   environment: string | null,
@@ -153,7 +152,6 @@ function deploymentWords(d: DeploymentLine): string {
   return parts.filter(Boolean).join(' ');
 }
 
-/** The status as a model reads it: plain lines, one space after another. */
 export function statusText(spaces: SpaceStatus[]): string {
   if (spaces.length === 0) return 'No code space of yours has anything to show.';
   const lines: string[] = [];

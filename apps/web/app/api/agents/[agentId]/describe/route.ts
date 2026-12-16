@@ -1,14 +1,8 @@
 /**
- * On-demand re-check: regenerate the summary and worth-checking notes for
- * the agent AS SAVED. The builder offers this beside the notes so a rule
- * change in the checker (or a fixed model config) can be re-applied
- * without editing anything — and it analyzes the stored version on
- * purpose: describing unsaved edits would pin a summary to steps that may
- * never be saved.
- *
- * Uses background job execution with 5-minute timeout to allow the LLM
- * generation to complete without HTTP timeout (3 minutes for generation +
- * buffer for DB operations and cleanup).
+ * why: the agent is analyzed as saved, on purpose: describing unsaved edits
+ * would pin a summary to steps that may never be saved. The builder offers
+ * this re-check beside the notes so a rule change in the checker, or a fixed
+ * model config, can be re-applied without editing anything.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -19,10 +13,10 @@ import { generateAgentDescription } from '@/lib/agents/describe';
 import { markDescriptionStale } from '@/lib/agents/store';
 
 /**
- * NextJS serverless function timeout.
- * Set to 5 minutes (300 seconds) to allow 3-minute LLM generation +
- * overhead for request setup, cleanup, and database operations.
- * This is only applicable to serverless/edge deployments.
+ * why: 5 minutes allows the 3-minute LLM generation plus overhead for request
+ * setup, cleanup and database operations.
+ *
+ * vendor: only applies to serverless and edge deployments.
  */
 export const maxDuration = 300;
 
@@ -38,8 +32,8 @@ export async function POST(
   if (!access) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const agent = access.agent;
 
-  // 'stale' is what the polling clients watch; set it before the response
-  // so their spinner starts on the very next poll.
+  // why: 'stale' is what the polling clients watch. Set before the response,
+  // it starts their spinner on the very next poll.
   await markDescriptionStale(agentId);
 
   after(() =>

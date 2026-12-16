@@ -1,12 +1,10 @@
 /**
- * The catalog behind the new-code-space instructions picker
- * (code_space_templates, admin-managed at /admin/space-templates).
- * Every tenant starts with a few seeded rows (migration 114) and an
- * operator can add, rewrite or delete any of them — there is no
- * separate "built-in" concept once seeded. Picking one only fills the
- * instructions textarea on the new-space form — nothing here is
- * referenced again once a space exists, so a template is a starting
- * point to re-author, not a link the space keeps.
+ * invariant: every tenant starts with a few seeded rows (migration 114) and
+ * an operator can add, rewrite or delete any of them; there is no separate
+ * "built-in" concept once seeded. Picking one only fills the instructions
+ * textarea on the new-space form. Nothing here is referenced again once a
+ * space exists, so a template is a starting point to re-author, not a link
+ * the space keeps.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -27,7 +25,7 @@ export async function listCodeSpaceTemplates(): Promise<CodeSpaceTemplate[]> {
   return getDataStore().codeTemplates.listSpaceTemplates();
 }
 
-/** A unique-name refusal (the store raises Postgres's 23505 for it). */
+/** vendor: the store raises Postgres's 23505 for a name already taken. */
 export function isUniqueViolation(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === '23505';
 }

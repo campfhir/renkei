@@ -1,22 +1,23 @@
 /**
- * SMB backend over @tryjsky/v9u-smb2 (pure-JS SMB2/3; the fork replaces the
- * upstream NTLM MD4 with js-md4, which OpenSSL 3 removed — plain v9u-smb2
- * cannot authenticate on Node 22+) — chosen over an smbclient CLI
- * wrapper because the runtime images are bare node:24-alpine and a binary
- * dependency would touch every stage of the Dockerfile. If the library
- * proves inadequate against a real server, this file is the whole blast
- * radius of a swap.
+ * vendor: @tryjsky/v9u-smb2 is pure-JS SMB2/3. The fork replaces the
+ * upstream NTLM MD4, which OpenSSL 3 removed, with js-md4; plain v9u-smb2
+ * cannot authenticate on Node 22+.
  *
- * Path discipline: callers hand in share-relative normalized Unix paths;
- * they are joined under root_path (containment re-verified) and only then
- * translated to the backslash-relative form SMB speaks. The library's
- * errors carry NT status codes as `code`, which map cleanly onto the typed
- * backend error union — STATUS_ACCESS_DENIED is the server saying no, not
- * the call breaking.
+ * why: chosen over an smbclient CLI wrapper because the runtime images are
+ * bare node:24-alpine and a binary dependency would touch every stage of the
+ * Dockerfile. If the library proves inadequate against a real server, this
+ * file is the whole blast radius of a swap.
  *
- * The library's own .d.ts under-declares its stat objects (size is present
- * at runtime, absent from the types), so fields are read through runtime
- * predicates rather than trusted declarations.
+ * invariant: callers hand in share-relative normalized Unix paths. They are
+ * joined under root_path (containment re-verified) and only then translated
+ * to the backslash-relative form SMB speaks.
+ *
+ * vendor: the library's errors carry NT status codes as `code`.
+ * STATUS_ACCESS_DENIED is the server saying no, not the call breaking.
+ *
+ * vendor: the library's own .d.ts under-declares its stat objects (size is
+ * present at runtime, absent from the types), so fields are read through
+ * runtime predicates rather than trusted declarations.
  */
 
 import SMB2 from '@tryjsky/v9u-smb2';
@@ -84,32 +85,33 @@ function mapError(operation: string, cause: unknown): { kind: BackendError; mess
   }
 }
 
-/** '/a/b' (already joined under root) → 'a\\b'; the share root is ''. */
+/** example: '/a/b' (already joined under root) becomes 'a\\b'; the share root is ''. */
 function toSmbRelative(joined: string): string {
   return joined === '/' ? '' : joined.slice(1).replace(/\//g, '\\');
 }
 
 /**
- * A loaded server may answer any request with STATUS_PENDING — SMB2's
+ * vendor: a loaded server may answer any request with STATUS_PENDING, SMB2's
  * async interim response, meaning "the real answer follows". The library
- * treats it as a terminal error instead of waiting — and worse, when the
- * real response arrives later the connection's dispatch state is left
- * wedged: every subsequent request on that client times out. Both were
- * found by stress-testing concurrent sessions against a real samba. So
- * the retry policy is: on STATUS_PENDING, DISCARD the client, reconnect
- * fresh, and reissue. Every operation here is safe to reissue — reads
- * are pure, mkdir converges, and writes open with FILE_OVERWRITE_IF.
+ * treats it as a terminal error instead of waiting, and when the real
+ * response arrives later the connection's dispatch state is left wedged:
+ * every subsequent request on that client times out. Both were found by
+ * stress-testing concurrent sessions against a real samba.
+ *
+ * why: so on STATUS_PENDING the client is discarded, a fresh one connects,
+ * and the request is reissued. Every operation here is safe to reissue:
+ * reads are pure, mkdir converges, and writes open with FILE_OVERWRITE_IF.
  */
 const PENDING_RETRIES = 3;
 const PENDING_RETRY_DELAY_MS = 150;
 
 /**
- * Statuses worth a fresh connection and a reissue. STATUS_PENDING per the
- * note above; STATUS_SHARING_VIOLATION because the library opens every
- * file with FILE_SHARE_NONE, so a handle left dangling on a wedged
- * connection (whose CREATE landed server-side before the wedge) blocks
- * the very retry that follows — the stale handle dies when the old socket
- * closes, which the retry's disconnect forces.
+ * vendor: the library opens every file with FILE_SHARE_NONE, so a handle
+ * left dangling on a wedged connection (whose CREATE landed server-side
+ * before the wedge) blocks the very retry that follows with
+ * STATUS_SHARING_VIOLATION. The stale handle dies when the old socket
+ * closes, which the retry's disconnect forces. STATUS_PENDING is retried per
+ * the note on PENDING_RETRIES.
  */
 function isRetryableStatus(cause: unknown): boolean {
   return (
@@ -118,7 +120,7 @@ function isRetryableStatus(cause: unknown): boolean {
   );
 }
 
-/** Hard-close a client's TCP socket (the .d.ts does not declare it). */
+/** vendor: the library's .d.ts does not declare the client's `socket`. */
 function destroySocket(client: unknown): void {
   if (!isRecord(client)) return;
   const socket = client.socket;
@@ -126,7 +128,7 @@ function destroySocket(client: unknown): void {
   try {
     socket.destroy();
   } catch {
-    // A socket that cannot even be destroyed is already gone.
+    // why: a socket that cannot even be destroyed is already gone.
   }
 }
 
@@ -148,38 +150,39 @@ export function openSmbBackend(
       username: credentials.username,
       password: credentials.password,
       ...(share.port !== null ? { port: share.port } : {}),
-      // The client dials lazily and re-dials as needed; keep idle sessions
-      // from lingering long past their one tool call.
+      // why: the client dials lazily and re-dials as needed; this keeps idle
+      // sessions from lingering long past their one tool call.
       autoCloseTimeout: CONNECT_TIMEOUT_MS,
     });
   let client = makeClient();
 
   /**
-   * Run one operation, replacing the client on a wedge. Two spellings of
-   * the same server behavior get a fresh connection and a reissue: a
-   * surfaced STATUS_PENDING, and a timeout — the interim response can
-   * also be swallowed entirely, leaving the request unresolved and the
-   * client's dispatch state poisoned for everything after it. Pending
-   * retries a few times (cheap, definitely transient); a timeout retries
-   * twice — it may equally mean the server is simply down (each attempt
-   * costs the full window, so the budget stays small), but under heavy
-   * CPU contention a healthy server can miss two windows in a row.
+   * vendor: the interim response can also be swallowed entirely, leaving the
+   * request unresolved and the client's dispatch state poisoned for
+   * everything after it. So a timeout is a second spelling of STATUS_PENDING
+   * and also gets a fresh connection and a reissue.
+   *
+   * why: pending retries a few times (cheap, definitely transient). A
+   * timeout retries twice: it may equally mean the server is simply down,
+   * and each attempt costs the full window, so the budget stays small, but
+   * under heavy CPU contention a healthy server can miss two windows in a
+   * row.
    */
   async function run<T>(operation: string, ms: number, work: (c: SMB2) => Promise<T>): Promise<T> {
     let lastCause: unknown;
     let timeouts = 0;
     for (let attempt = 0; attempt <= PENDING_RETRIES; attempt += 1) {
       if (attempt > 0) {
-        // disconnect() only socket.end()s — a graceful FIN a wedged
+        // vendor: disconnect() only socket.end()s, a graceful FIN a wedged
         // connection can sit in for ages, during which the server keeps the
         // session and its dangling open handles alive, and every retry's
         // CREATE queues behind them as more STATUS_PENDING. Destroying the
-        // socket makes the server tear the session (and its handles) down
-        // NOW, which is the whole point of retrying on a fresh connection.
+        // socket makes the server tear the session and its handles down now,
+        // which is the whole point of retrying on a fresh connection.
         try {
           client.disconnect();
         } catch {
-          // The wedged client may not even close cleanly.
+          // why: the wedged client may not even close cleanly.
         }
         destroySocket(client);
         client = makeClient();
@@ -242,7 +245,7 @@ export function openSmbBackend(
     async stat(path) {
       const target = resolve(path);
       if (!target.ok) return target;
-      // The share root itself has no open-able parent entry; it is a
+      // why: the share root itself has no open-able parent entry; it is a
       // directory by definition.
       if (target.val === '') {
         return ok({ name: '', kind: 'dir', size: null, modifiedAt: null });
@@ -256,8 +259,8 @@ export function openSmbBackend(
           kind: dir ? 'dir' : 'file',
           size: dir ? null : fieldNumber(stats, 'size'),
           modifiedAt: fieldDate(stats, 'mtime'),
-          // SMB2 reports a creation time; ownership would need a security
-          // descriptor query this library does not make.
+          // vendor: SMB2 reports a creation time; ownership would need a
+          // security descriptor query this library does not make.
           createdAt: fieldDate(stats, 'birthtime'),
           owner: null,
           group: null,
@@ -301,11 +304,12 @@ export function openSmbBackend(
       const target = resolve(path);
       if (!target.ok) return target;
       try {
-        // 'w' = FILE_OVERWRITE_IF. The library's default is 'wx' (exclusive
-        // create), which would refuse to overwrite an existing file — and
-        // would also collide with this operation's own first attempt when a
-        // STATUS_PENDING retry reissues it. The options type under-declares
-        // `flags`, hence the widened variable rather than a literal.
+        // vendor: 'w' is FILE_OVERWRITE_IF. The library's default is 'wx'
+        // (exclusive create), which would refuse to overwrite an existing
+        // file, and would also collide with this operation's own first attempt
+        // when a STATUS_PENDING retry reissues it. The options type
+        // under-declares `flags`, hence the widened variable rather than a
+        // literal.
         const overwrite: { encoding?: null; flags: string } = { flags: 'w' };
         await run('smb writeFile', TRANSFER_TIMEOUT_MS, (c) =>
           c.writeFile(target.val, Buffer.from(bytes), overwrite)
@@ -321,9 +325,9 @@ export function openSmbBackend(
       const target = resolve(path);
       if (!target.ok) return target;
       try {
-        // 'w' makes the file or empties it (FILE_OVERWRITE_IF); 'r+' opens
-        // the one that is there (FILE_OPEN). The handle is closed when the
-        // stream ends, so a reissue after a wedge opens its own.
+        // vendor: 'w' makes the file or empties it (FILE_OVERWRITE_IF); 'r+'
+        // opens the one that is there (FILE_OPEN). The handle is closed when
+        // the stream ends, so a reissue after a wedge opens its own.
         const options = { flags: offset === 0 ? 'w' : 'r+', start: offset };
         await run('smb write at offset', TRANSFER_TIMEOUT_MS, async (c) => {
           const stream = await c.createWriteStream(target.val, options);
@@ -364,11 +368,13 @@ export function openSmbBackend(
         return ok(undefined);
       } catch (cause) {
         const info = mapError('remove', cause);
-        // Convergent by contract: the desired end state is "absent", and a
-        // not_found here usually means a STATUS_PENDING retry reissued a
-        // remove whose first attempt had already landed. Callers stat first
-        // (they need the kind), so a genuinely-missing target is their
-        // answer to give.
+        // invariant: convergent by contract: the desired end state is
+        // "absent".
+        //
+        // why: a not_found here usually means a STATUS_PENDING retry
+        // reissued a remove whose first attempt had already landed. Callers
+        // stat first (they need the kind), so a genuinely-missing target is
+        // their answer to give.
         if (info.kind === 'not_found') return ok(undefined);
         return err(info.kind, { message: info.message });
       }
@@ -383,8 +389,9 @@ export function openSmbBackend(
         return err('protocol' as const, { message: 'Refusing to rename the share root.' });
       }
 
-      // Never clobber: probe the destination first so every server answers
-      // uniformly, then rename without replace so a race still refuses.
+      // why: never clobber. The destination is probed first so every server
+      // answers uniformly, then renamed without replace so a race still
+      // refuses.
       const collision = await backend.stat(toPath);
       if (collision.ok) {
         return err('exists' as const, { message: `"${toPath}" already exists.` });
@@ -399,8 +406,9 @@ export function openSmbBackend(
       } catch (cause) {
         const info = mapError('rename', cause);
         if (info.kind === 'not_found') {
-          // A retried rename whose first attempt landed reports not_found on
-          // the source; the destination existing now is the disambiguation.
+          // why: a retried rename whose first attempt landed reports
+          // not_found on the source; the destination existing now is the
+          // disambiguation.
           const healed = await backend.stat(toPath);
           if (healed.ok) return ok(undefined);
         }
@@ -412,7 +420,7 @@ export function openSmbBackend(
       try {
         client.disconnect();
       } catch {
-        // Closing a session that already died is not an event.
+        // why: closing a session that already died is not an event.
       }
     },
   };

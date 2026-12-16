@@ -1,17 +1,10 @@
-/**
- * Shared fixture rows for the chat and code domains'
- * scenarios (chats, chat-threads, spaces, resource-grants,
- * prompt-libraries, user-memory, artifacts, code-spaces): fixed ids and
- * times, so every answer is the same from run to run.
- */
+/** why: fixed ids and times, so every answer is the same from run to run. */
 
 import type { Row, TableRows } from '../../rows';
 
-/** A fixed v4-shaped uuid per number. */
 export const uid = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-/** A fixed instant, `minute` minutes into 2026. */
 export const at = (minute: number): Date => new Date(Date.UTC(2026, 0, 1, 0, minute));
-/** Far ahead and long ago, for expiry checks that must not depend on the clock. */
+/** why: far ahead and long ago, so expiry checks do not depend on the clock. */
 export const FUTURE = new Date(Date.UTC(2099, 0, 1));
 export const PAST = new Date(Date.UTC(2001, 0, 1));
 
@@ -31,7 +24,6 @@ export const CHAT = {
   annCode: uid(208),
 };
 
-/** A whole spaces row: the given columns over the table's defaults. */
 export function spaceRow(
   values: Pick<Row<'spaces'>, 'id' | 'owner_subject' | 'name'> & Partial<Row<'spaces'>>
 ): Row<'spaces'> {
@@ -54,7 +46,6 @@ export function spaceRow(
   };
 }
 
-/** A whole chats row: the given columns over the table's defaults. */
 export function chatRow(
   values: Pick<Row<'chats'>, 'id' | 'owner_subject'> & Partial<Row<'chats'>>
 ): Row<'chats'> {
@@ -79,7 +70,6 @@ export function chatRow(
   };
 }
 
-/** A whole resource_access_grants row: the given columns over the table's defaults. */
 export function grantRow(
   values: Pick<
     Row<'resource_access_grants'>,
@@ -90,14 +80,12 @@ export function grantRow(
   return { role: 'viewer', expires_at: null, created_at: at(0), ...values };
 }
 
-/** A whole identities row. */
 export function identityRow(
   values: Pick<Row<'identities'>, 'subject' | 'email'> & Partial<Row<'identities'>>
 ): Row<'identities'> {
   return { display_name: null, idp_groups: [], created_at: at(0), updated_at: at(0), ...values };
 }
 
-/** Spaces, chats and grants: ann owns most of it, bob shares, cat stands outside. */
 export function chatWorld(): TableRows {
   return {
     identities: [

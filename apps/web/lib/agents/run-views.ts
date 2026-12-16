@@ -1,25 +1,27 @@
 /**
- * The run list's quick filters: each run status, plus the "meta statuses"
- * a run's status alone does not say — Stuck (queued or running past the
- * stuck horizon), Halted (canceled because it was halted while stuck) and
- * Paused (waiting on its owner's sign-in, not on a decision). Canceled and
- * Waiting leave out the runs those meta views own, so no run shows in two
- * of them.
+ * invariant: the "meta statuses" are what a run's status alone does not say:
+ * Stuck (queued or running past the stuck horizon), Halted (canceled because
+ * it was halted while stuck) and Paused (waiting on its owner's sign-in, not
+ * on a decision). Canceled and Waiting leave out the runs those meta views
+ * own, so no run shows in two of them.
  *
- * One list for the runs page's tabs, the In flight overview's links and
- * the chat's agent_runs_list, so a view added here reaches all three.
- * Pure: the clock comes in as `nowMs`.
+ * why: one list for the runs page's tabs, the In flight overview's links and
+ * the chat's agent_runs_list, so a view added here reaches all three. Pure:
+ * the clock comes in as `nowMs`.
  */
 
 import { statusLabel } from './run-labels';
 import { STUCK_AFTER_MS } from './stuck';
 
-/** The error kind a halted run carries (force-halt.ts). */
+/** invariant: the error kind a halted run carries (force-halt.ts). */
 const HALTED = ['force_halted'];
-/** The error kind a run parked for its owner's sign-in carries (engine.ts). */
+/**
+ * invariant: the error kind a run parked for its owner's sign-in carries
+ * (engine.ts).
+ */
 const PAUSED = ['needs-sign-in'];
 
-/** Every quick filter, in the order the tabs show them. */
+/** invariant: in the order the tabs show them. */
 export const RUN_VIEWS = [
   'succeeded',
   'failed',
@@ -38,7 +40,6 @@ export function isRunView(value: unknown): value is RunView {
   return RUN_VIEWS.some((view) => view === value);
 }
 
-/** What a filter asks the run list for (agentRuns.list's options). */
 export interface RunViewFilter {
   status?: string;
   statuses?: readonly string[];
@@ -47,7 +48,6 @@ export interface RunViewFilter {
   clockStartedBefore?: Date;
 }
 
-/** The tab's words. */
 export function runViewLabel(view: RunView): string {
   switch (view) {
     case 'stuck':
@@ -61,7 +61,6 @@ export function runViewLabel(view: RunView): string {
   }
 }
 
-/** The run list filter behind `view` at `nowMs`. */
 export function runViewFilter(view: RunView, nowMs: number): RunViewFilter {
   switch (view) {
     case 'stuck':

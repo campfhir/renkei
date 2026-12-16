@@ -1,9 +1,8 @@
 /**
- * The browser-safe half of lib/insecure-transport.ts: which protections a
- * saved configuration has switched off, and whether an environment label
- * names production. Client components (the instance and connector admin
- * forms) import THIS for their banners; the DNS-backed verdict that gates
- * a save lives beside it on the server only.
+ * why: the browser-safe half of lib/insecure-transport.ts. Client
+ * components (the instance and connector admin forms) import this for
+ * their banners; the DNS-backed verdict that gates a save cannot run in a
+ * browser and stays on the server.
  */
 
 export type InsecureTransportMode = 'tls_verify_off' | 'plaintext_http';
@@ -13,7 +12,6 @@ export const INSECURE_MODE_LABELS: Record<InsecureTransportMode, string> = {
   plaintext_http: 'plaintext HTTP allowed',
 };
 
-/** Which insecure settings a saved configuration carries, if any. */
 export function insecureTransportModes(input: {
   tlsVerify?: boolean;
   allowInsecureHttp?: boolean;
@@ -25,11 +23,12 @@ export function insecureTransportModes(input: {
 }
 
 /**
- * Whether an environment label names production. Mirth and ADManager
- * instances carry a free label (`prod`, `test`, `site-a`…), defaulting to
- * `prod`; the production spellings are matched as whole words so `prod`,
- * `production`, `prd`, `us-prod` and `PROD 2` all count and `preprod` or
- * `product-test` do not.
+ * why: Mirth and ADManager instances carry a free label (`prod`, `test`,
+ * `site-a`…), defaulting to `prod`. The production spellings are matched
+ * as whole words.
+ *
+ * example: `prod`, `production`, `prd`, `us-prod` and `PROD 2` count;
+ * `preprod` and `product-test` do not.
  */
 export function isProductionLabel(environment: string): boolean {
   return /(^|[^a-z])(prod|production|prd|live)([^a-z]|$)/i.test(environment.trim());

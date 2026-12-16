@@ -42,7 +42,7 @@ const fixture = {
     },
   ],
 };
-/** What a save leaves, without the instants the database picks. */
+/** why: the database picks the instants, so they are left out of what is compared. */
 const kept = (record: CiPipelineRecord | null) =>
   record && {
     branch: record.branch,

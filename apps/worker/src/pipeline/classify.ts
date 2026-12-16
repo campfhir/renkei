@@ -1,14 +1,12 @@
 /**
- * Classification v1: does a chat message look like an issue report, and if
- * so, what Jira issue should it become?
- *
- * Deliberately a heuristic, not a model call — the pipeline's classify stage
+ * why: a heuristic on purpose, not a model call. The pipeline's classify stage
  * is pluggable, and RENKEI.md's LLM strategy (cheap classification on every
- * event, heavier reasoning only for survivors) starts honestly with the
- * cheapest possible tier: patterns. The contract that matters is the output
- * shape — a title, a summary, and one suggested action in tool-call form
- * with arguments the action executor accepts verbatim — because a suggestion
- * that cannot be executed as-is is worse than none.
+ * event, heavier reasoning only for survivors) starts with the cheapest
+ * possible tier: patterns.
+ *
+ * invariant: the output is a title, a summary and one suggested action in
+ * tool-call form, with arguments the action executor accepts verbatim. A
+ * suggestion that cannot be executed as-is is worse than none.
  */
 
 export interface SuggestedAction {
@@ -27,8 +25,7 @@ export interface MessageClassification {
 }
 
 /**
- * Phrases that make a message read as something going wrong. Word-boundaried
- * so "issue" matches but "tissue" does not.
+ * why: word-boundaried so "issue" matches but "tissue" does not.
  */
 const ISSUE_SIGNALS = new RegExp(
   '\\b(' +
@@ -52,7 +49,7 @@ const ISSUE_SIGNALS = new RegExp(
       'timed out',
       'stuck',
       'unable to',
-      'cannot', // "can't" is normalized to "cannot" before matching
+      'cannot', // invariant: "can't" is normalized to "cannot" before matching
       'not working',
       "doesn't work",
       'does not work',

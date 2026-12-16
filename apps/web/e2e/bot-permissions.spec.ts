@@ -1,21 +1,11 @@
 /**
- * "What it may do", a bot's tab of connectors, end to end in a browser —
- * what only a browser shows: the tab renders on the real server, one path
- * goes all the way through (add a connector, save, and it is still the
- * bot's after a reload; press its card and its dialog opens; remove it,
- * save, and it is gone), and the tab and its dialogs fit a phone.
- *
- * Then "Can also · Browse the web", the one capability with a switch:
- * on, saved, and still on after a reload, with none of what every bot is
- * given showing up as a connector or as something lost.
- *
- * A new bot has no connectors, so the tab starts empty and says so. Which
+ * why: a new bot has no connectors, so the tab starts empty. Which
  * connectors "Add a connector" offers depends on what this server has
  * connected; the spec takes the first one offered, whichever it is.
  *
- * Where the rules are (not pressed through here): which connectors a bot
- * has and which are offered, in what order, what adding one turns on,
- * what Discard brings back, the count of changes and the request —
+ * why: the rules (which connectors a bot has and which are offered, in what
+ * order, what adding one turns on, what Discard brings back, the count of
+ * changes and the request) are
  * app/(app)/agents/[agentId]/permissions.model.test.ts.
  */
 
@@ -44,7 +34,6 @@ test('a bot’s connectors: add one, save, remove it again', async ({
   ).toBeVisible();
   await hydrated(page);
 
-  // Add the first connector on offer; it leaves the dialog's list.
   await main.getByRole('button', { name: 'Add a connector' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a connector' });
   const first = dialog.getByRole('listitem').first();
@@ -69,7 +58,6 @@ test('a bot’s connectors: add one, save, remove it again', async ({
   expect((await saved).status()).toBe(200);
   await expect(bar).toBeHidden();
 
-  // It is the bot's own now: there after a reload, at a phone's width too.
   await page.setViewportSize(MOBILE_VIEWPORT);
   await page.reload();
   await expect(card).toBeVisible();
@@ -84,9 +72,9 @@ test('a bot’s connectors: add one, save, remove it again', async ({
   ).toBeLessThanOrEqual(0);
   await dialog.getByRole('button', { name: 'Done' }).click();
 
-  // Renkei's own tools are not connectors. Every bot has cards, its
-  // owner's memory and its files without their being drawn; the browser
-  // is the one switch, and it holds through a save.
+  // invariant: Renkei's own tools are not connectors. Every bot has cards,
+  // its owner's memory and its files without their being drawn; the browser
+  // is the one switch.
   const browser = main.getByRole('switch', { name: 'Browse the web' });
   await expect(browser).toHaveAttribute('aria-checked', 'false');
   await browser.click();
@@ -101,7 +89,6 @@ test('a bot’s connectors: add one, save, remove it again', async ({
   await expect(main.getByText('No longer available')).toHaveCount(0);
   await hydrated(page);
 
-  // The card is the way in to the connector's own permissions.
   await card.getByRole('button', { name: `${label}: change what it may do` }).click();
   const exact = page.getByRole('dialog', { name: label, exact: true });
   await expect(exact.getByRole('group', { name: `What it may do with ${label}` })).toBeVisible();
@@ -109,8 +96,6 @@ test('a bot’s connectors: add one, save, remove it again', async ({
     await exact.evaluate((element) => element.scrollWidth - element.clientWidth)
   ).toBeLessThanOrEqual(0);
 
-  // Remove is in there: the dialog shuts, and it is off the list at once,
-  // for good once saved.
   await exact.getByRole('button', { name: `Remove ${label}` }).click();
   await expect(exact).toBeHidden();
   await expect(card).toHaveCount(0);

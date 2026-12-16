@@ -1,13 +1,11 @@
 'use client';
 
 /**
- * The Services card on a code space's page: what runs beside the
- * checkout at a glance — how many, their names — with the space's
- * Services page a click away for the addresses, the logs, and starting
- * or stopping one. Read once on open (the route's `?view=summary`,
- * counts and names only). Where the deployment offers no services the
- * card says so in a line rather than hiding, so the feature is
- * discoverable and its switch named.
+ * why: where the deployment offers no services the card says so in a line
+ * rather than hiding, so the feature is discoverable and its switch named.
+ *
+ * invariant: read once on open (the route's `?view=summary`, counts and names
+ * only).
  */
 
 import Link from 'next/link';
@@ -19,14 +17,7 @@ import { badgeToneClass } from '@renkei/ui';
 
 const sectionClass = 'rounded-lg border border-gray-200 p-4 dark:border-gray-800';
 
-export default function ServicesSummaryCard({
-  href,
-  spaceId,
-}: {
-  /** The space's Services page. */
-  href: string;
-  spaceId: string;
-}) {
+export default function ServicesSummaryCard({ href, spaceId }: { href: string; spaceId: string }) {
   const [summary, setSummary] = useState<ServicesSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 

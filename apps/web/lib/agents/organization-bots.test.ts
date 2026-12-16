@@ -1,8 +1,3 @@
-/**
- * The organization's bots: who manages one, who may ask one, and who
- * never hears of it.
- */
-
 const keyStatus = jest.fn();
 jest.mock('@renkei/delegate-client', () => ({
   delegateClient: () => ({ organizationKeyStatus: keyStatus }),

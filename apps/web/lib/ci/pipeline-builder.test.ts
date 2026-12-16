@@ -1,14 +1,3 @@
-/**
- * The pipeline builder's service against a scripted host, for one branch's
- * pipeline: the page's data (a pipeline suggested from the branch's files
- * and held to the one environment the branch deploys, what the host says
- * for the checks), and opening the pull request on each host — a branch
- * from the pipeline's branch, the file committed there, a pull request
- * against it, the file recorded as written for that branch — then a second
- * open adding a commit to the same pull request, and a pipeline that
- * cannot be written refused with nothing sent.
- */
-
 jest.mock('@/lib/code/github-browse', () => ({
   ...jest.requireActual('@/lib/code/github-browse'),
   githubAuthOf: jest.fn(),
@@ -49,7 +38,6 @@ interface Call {
   form?: Record<string, string>;
 }
 
-/** A scripted host: answers by method and path (no query), and records every call. */
 function host(answers: Record<string, { status?: number; body: unknown }>) {
   const calls: Call[] = [];
   const fetch = jest.fn(
@@ -112,9 +100,8 @@ const systemd = {
 };
 
 /**
- * Publish this definition as the key's first version. The migrations hold
- * starter blocks under these keys (183-ci-blocks), so one that is there
- * makes way for it.
+ * why: the migrations hold starter blocks under these keys (183-ci-blocks),
+ * so one that is there makes way for it.
  */
 async function publish(key: string, name: string, kind: string, draft: unknown) {
   const blocks = getDataStore().ciBlocks;
@@ -133,7 +120,7 @@ const db = useTestDataStore();
 beforeEach(async () => {
   jest.clearAllMocks();
   invalidateConnectorConfigCache();
-  // What is saved for a branch belongs to the space's row, which the
+  // why: what is saved for a branch belongs to the space's row, which the
   // database requires to be there.
   const { id, ownerSubject, name, repo } = space(GITHUB);
   await db.seed({
@@ -227,7 +214,7 @@ describe('on GitHub', () => {
       found: ['Go · go.mod'],
       pullRequestUrl: null,
     });
-    // The suggestion names dev and production; this branch holds only its own.
+    // why: the suggestion names dev and production; this branch holds only its own.
     expect(page.spec.environments.map((e) => [e.name, e.branch])).toEqual([['production', 'main']]);
     expect(page.spec.environments[0]?.steps.map((s) => s.block)).toEqual([
       'go-test-build',
@@ -285,7 +272,7 @@ describe('on GitHub', () => {
     expect(
       github.calls.find((c) => c.method === 'POST' && c.path.endsWith('/pulls'))?.json
     ).toMatchObject({ base: 'develop' });
-    // Written for develop; main has no pipeline here.
+
     const saved = await getDataStore().ciPipelines.get(space(GITHUB).id, 'develop');
     expect(saved?.pullRequestUrl).toBe('https://github.com/acme/sync-worker/pull/7');
     expect(saved?.writtenText).toContain('dev-deploy-systemd:');
@@ -339,7 +326,6 @@ describe('on GitHub', () => {
     expect(saved?.writtenText).toContain('production-deploy-systemd:');
     expect(saved?.writtenText).toContain('https://renkei.example/api/deployments/report');
 
-    // While it is open, opening again adds a commit to it and opens nothing new.
     const again = host({
       ...answers,
       [`GET ${repo}/pulls`]: {
@@ -413,7 +399,8 @@ describe('on Bitbucket', () => {
     bitbucketBrowse.bitbucketAuthOf.mockReturnValue(bitbucket);
     const now = new Date('2026-11-18T10:04:00Z');
     const opened = await openPipelinePullRequest(caller, space(ATLASSIAN_BITBUCKET), spec, now);
-    // renkei/pipeline is taken by an old branch with no open pull request: a fresh one.
+    // why: renkei/pipeline is taken by an old branch with no open pull request, so a fresh
+    // one is made.
     expect(opened).toMatchObject({
       ok: true,
       url: 'https://bitbucket.org/acme/sync-worker/pull-requests/12',

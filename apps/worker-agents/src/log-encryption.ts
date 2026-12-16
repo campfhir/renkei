@@ -1,12 +1,13 @@
 import { encrypt, decrypt, parseKeyring } from '@renkei/crypto';
 
 /**
- * At-rest encryption for secure()-marked log attributes, worker edition —
- * the same LOG_ENCRYPTION_KEY contract as the web app's lib/log-encryption
- * (the two must agree byte-for-byte, since either side may write rows the
- * web viewer decrypts). Only the direct-Postgres fallback needs this: when
- * shipping over HTTP, secure values travel tagged and the web's ingest sink
- * encrypts them with its own copy of the key.
+ * invariant: the same LOG_ENCRYPTION_KEY contract as the web app's
+ * lib/log-encryption. The two must agree byte for byte, since either side
+ * may write rows the web viewer decrypts.
+ *
+ * why: only the direct-Postgres fallback needs this. When shipping over
+ * HTTP, secure values travel tagged and the web's ingest sink encrypts
+ * them with its own copy of the key.
  */
 export type LogCipher = {
   encrypt: (plaintext: string) => Buffer;
@@ -20,8 +21,9 @@ export function resolveLogCipher(
   env: string | undefined = process.env.LOG_ENCRYPTION_KEYS || process.env.LOG_ENCRYPTION_KEY
 ): LogCipherResult {
   if (!env) return { state: 'off' };
-  // A keyring: `<current>,<previous>,...` from LOG_ENCRYPTION_KEYS while a
-  // rotation is under way, the one key from LOG_ENCRYPTION_KEY otherwise.
+  // invariant: a keyring is `<current>,<previous>,...` from LOG_ENCRYPTION_KEYS
+  // while a rotation is under way, the one key from LOG_ENCRYPTION_KEY
+  // otherwise.
   const keyResult = parseKeyring(env);
   if (!keyResult.ok) {
     return {
@@ -47,12 +49,12 @@ export function resolveLogCipher(
 }
 
 /**
- * Boot-time guard for the direct-Postgres path, which writes secure()-marked
- * attributes to the logs table. At-rest encryption is REQUIRED there: a missing
- * or malformed LOG_ENCRYPTION_KEY is a fatal misconfiguration, never a silent
- * downgrade to plaintext. Returns the cipher, or throws — the boot call site
- * lets the throw crash the process (fail closed). The HTTP-ship path does not
- * call this: there the web app's ingest sink holds the key and encrypts.
+ * security: the direct-Postgres path writes secure()-marked attributes to
+ * the logs table, so at-rest encryption is required there. A missing or
+ * malformed LOG_ENCRYPTION_KEY throws and the boot call site lets it
+ * crash the process: fail closed, never a silent downgrade to plaintext.
+ * The HTTP-ship path does not call this; there the web app's ingest sink
+ * holds the key and encrypts.
  */
 export function requireLogCipher(
   env: string | undefined = process.env.LOG_ENCRYPTION_KEYS || process.env.LOG_ENCRYPTION_KEY

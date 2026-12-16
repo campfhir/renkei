@@ -1,9 +1,8 @@
 'use client';
 
 /**
- * The event monitor's table — a client component because every timestamp
- * renders in the VIEWER's zone (the audit page's rule), plus a status
- * filter that is pure view state.
+ * why: a client component because every timestamp renders in the viewer's zone
+ * (the audit page's rule).
  */
 
 import { useMemo, useState } from 'react';
@@ -16,13 +15,12 @@ export type EventStatus = 'queued' | 'processing' | 'processed' | 'skipped' | 'r
 export interface EventRow {
   id: string;
   source: string;
-  /** The handler namespace the event was handed off to. */
   type: string;
   status: EventStatus;
   attempts: number;
-  /** Owner display: email when resolvable, else the raw account hint. */
+  /** invariant: the email when resolvable, else the raw account hint. */
   user: string | null;
-  /** ISO instant the delivery was accepted. */
+  /** invariant: an ISO instant. */
   receivedAt: string;
 }
 

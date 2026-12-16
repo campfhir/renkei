@@ -1,54 +1,37 @@
 /**
- * Keeping one model request inside the model's context window.
+ * why: summarizing old history is the caller's job (it needs a model call and
+ * somewhere to keep the summary: apps/worker-agents' run compaction, the chat's
+ * compaction.ts). This module is the last line: a single recent turn can itself
+ * be too big (a dozen 30 000-character reads, one batch report), which no
+ * between-turns summary can fix.
  *
- * A conversation that only grows — an agent run's turns, one chat turn's
- * rounds of tool calls — eventually outgrows any model. Summarizing old
- * history is the caller's job (it needs a model call and somewhere to
- * keep the summary: apps/worker-agents' run compaction, the chat's
- * compaction.ts). What this module guarantees is the last line: whatever
- * history the caller hands it, the request it sends FITS — including when
- * a single recent turn is itself too big (a dozen 30 000-character reads,
- * one batch report), which no between-turns summary can fix.
- *
- * Nothing here drops a message or a block: alternation and every
+ * invariant: nothing here drops a message or a block. Alternation and every
  * tool_use/tool_result pair stay as they were, so the provider accepts the
- * result. What shrinks, in order, until the request fits:
- *   1. old tool results (outside the recent window) — to a short head;
- *   2. old tool-call inputs and old assistant text that are large — to a
- *      placeholder / head;
- *   3. the recent window's largest tool results — to a head and tail, the
- *      cut said in place;
- *   4. the recent window's largest remaining text — the same way.
- * Thinking blocks are never edited (their signature attests to their
- * text), only counted. Each cut says what was cut and how to get it back,
- * so the model knows a result is partial rather than reading it as whole.
+ * result. Thinking blocks are never edited (their signature attests to their
+ * text), only counted. Each cut says what was cut and how to get it back, so
+ * the model knows a result is partial rather than reading it as whole.
  *
- * Sizes are in characters, converted from tokens conservatively — a
- * request that fits by this count fits by the provider's.
+ * invariant: sizes are in characters, converted from tokens conservatively, so
+ * a request that fits by this count fits by the provider's.
  */
 
 import type { LlmContentBlock, LlmMessage } from './contract';
 
-/** Characters per token, on the safe side (English prose runs nearer 4). */
+/** why: on the safe side; English prose runs nearer 4. */
 export const CHARS_PER_TOKEN = 3;
-/** The window assumed for a model nothing better is known about. */
+
 export const DEFAULT_CONTEXT_WINDOW_TOKENS = 128_000;
-/** No budget is ever set below this: a model too small for it is not usable for tools. */
+/** why: a model too small for this is not usable for tools. */
 export const MIN_TRANSCRIPT_CHARS = 40_000;
-/** What an old result keeps of itself (step 1). */
+
 const OLD_RESULT_HEAD_CHARS = 600;
-/** An old tool input or assistant text above this is cut (step 2). */
+
 const OLD_BLOCK_MAX_CHARS = 2_000;
-/** A recent block is never cut below this (steps 3 and 4). */
+
 const RECENT_BLOCK_MIN_CHARS = 2_000;
-/** Messages at the end that count as "recent": the last three exchanges. */
+/** invariant: the last three exchanges. */
 export const RECENT_MESSAGES = 6;
 
-/**
- * The model's context window, in tokens: what the operator recorded on the
- * model (`settings.contextWindow`, the admin model form), else what the
- * model family is known to take, else a conservative default.
- */
 export function contextWindowOf(model: string, settings?: unknown): number {
   if (typeof settings === 'object' && settings !== null && !Array.isArray(settings)) {
     const configured: unknown = Reflect.get(settings, 'contextWindow');
@@ -67,21 +50,19 @@ export function contextWindowOf(model: string, settings?: unknown): number {
 }
 
 /**
- * When a conversation is folded into a summary — one rule for chat
- * (apps/web/lib/chat/compaction.ts) and agent runs (apps/worker-agents):
- * once the next request would fill this much of the room the window leaves
- * after the reply. Below it nothing is summarized; fitMessages is only the
+ * invariant: a fraction of the room the window leaves after the reply. One rule
+ * for chat (apps/web/lib/chat/compaction.ts) and agent runs
+ * (apps/worker-agents). Below it nothing is summarized; fitMessages is only the
  * last line for what a fold cannot shrink.
  */
 export const COMPACT_WINDOW_FRACTION = 0.85;
 /**
- * Characters per token for ESTIMATING a request's size where no call has
- * measured it — a middle reading, for deciding when to fold. The budget
- * fitMessages enforces uses the more conservative CHARS_PER_TOKEN.
+ * why: a middle reading, for deciding when to fold where no call has measured
+ * the request. The budget fitMessages enforces uses the more conservative
+ * CHARS_PER_TOKEN.
  */
 export const ESTIMATE_CHARS_PER_TOKEN = 3.5;
 
-/** Whether a request of `requestTokens` should be folded first, by COMPACT_WINDOW_FRACTION. */
 export function overCompactionThreshold(
   requestTokens: number,
   model: { contextWindow: number; maxOutputTokens: number }
@@ -90,15 +71,10 @@ export function overCompactionThreshold(
   return requestTokens > room * COMPACT_WINDOW_FRACTION;
 }
 
-/**
- * How many characters of messages one request may carry: the window less
- * the reply's room, a margin, and what the system prompt and tool
- * definitions already take.
- */
 export function transcriptBudgetChars(input: {
   contextWindowTokens: number;
   maxOutputTokens: number;
-  /** System prompt plus serialized tool definitions. */
+  /** invariant: system prompt plus serialized tool definitions. */
   fixedChars: number;
 }): number {
   const usable = Math.max(0, input.contextWindowTokens - input.maxOutputTokens);
@@ -106,7 +82,6 @@ export function transcriptBudgetChars(input: {
   return Math.max(MIN_TRANSCRIPT_CHARS, chars);
 }
 
-/** A block's size as the provider will read it. */
 export function blockChars(block: LlmContentBlock): number {
   switch (block.type) {
     case 'text':
@@ -120,8 +95,8 @@ export function blockChars(block: LlmContentBlock): number {
     case 'tool_result':
       return block.content.length;
     default:
-      // Attachments (documents, images) are sized by the provider in their own
-      // units; counted at a flat rate so they are not invisible.
+      // why: attachments (documents, images) are sized by the provider in its
+      // own units; a flat rate keeps them from being invisible.
       return 4_000;
   }
 }
@@ -133,7 +108,7 @@ export function messagesChars(messages: readonly LlmMessage[]): number {
   );
 }
 
-/** `text` in at most `keep` characters, the marker included: head and tail, the cut said between. */
+/** invariant: the result is at most `keep` characters, the marker included. */
 function headTail(text: string, keep: number, what: string): string {
   if (text.length <= keep) return text;
   const marker = (cut: number) =>
@@ -147,14 +122,14 @@ function headTail(text: string, keep: number, what: string): string {
 
 export interface FitResult {
   messages: LlmMessage[];
-  /** Characters cut; 0 when the messages already fit. */
+
   cut: number;
 }
 
 /**
- * The messages, shrunk until they fit `budget` characters — or as close
- * as they can get without dropping anything (a recent block is never cut
- * below RECENT_BLOCK_MIN_CHARS). The input is not modified.
+ * invariant: the input is not modified and nothing is dropped, so the result
+ * may stay over `budget`: a recent block is never cut below
+ * RECENT_BLOCK_MIN_CHARS.
  */
 export function fitMessages(
   input: readonly LlmMessage[],
@@ -176,7 +151,6 @@ export function fitMessages(
     messages[m].content[b] = next;
   };
 
-  // 1. Old tool results, oldest first, to a short head.
   for (let m = 0; m < recentFrom && total > budget; m += 1) {
     messages[m].content.forEach((block, b) => {
       if (total <= budget || block.type !== 'tool_result') return;
@@ -188,7 +162,6 @@ export function fitMessages(
     });
   }
 
-  // 2. Old large tool inputs and assistant text.
   for (let m = 0; m < recentFrom && total > budget; m += 1) {
     messages[m].content.forEach((block, b) => {
       if (total <= budget) return;
@@ -207,8 +180,6 @@ export function fitMessages(
     });
   }
 
-  // 3–4. The recent window: its largest blocks, results first, cut to an
-  // even share of what is left, head and tail kept.
   const passes: ReadonlySet<string>[] = [new Set(['tool_result']), new Set(['text', 'tool_use'])];
   for (const kinds of passes) {
     if (total <= budget) break;
@@ -218,7 +189,7 @@ export function fitMessages(
         if (kinds.has(block.type)) candidates.push([m, b]);
       });
     }
-    // Largest first; each pass cuts the biggest down toward an even share.
+
     candidates.sort(
       (a, b) => blockChars(messages[b[0]].content[b[1]]) - blockChars(messages[a[0]].content[a[1]])
     );

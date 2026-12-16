@@ -1,19 +1,18 @@
 /**
- * Deciding what a file actually is.
- *
- * Precedence is magic bytes → archive contents → extension → contentType, and
- * the order is load-bearing:
+ * why: precedence is magic bytes → archive contents → extension →
+ * contentType, and the order is load-bearing.
  *
  * - Magic bytes are the only signal the FILE provides. Everything else is a
  *   third party's claim about a file it never parsed.
  * - A ZIP's flavour must come from its entry names, never its extension, so
- *   .docm/.xlsm/.potx and renamed files all resolve correctly — and a .docx
+ *   .docm/.xlsm/.potx and renamed files all resolve correctly, and a .docx
  *   that is really a .xlsx (common in real tenants) parses as what it is.
- * - Graph's file.mimeType is LAST because SharePoint derives it from the
- *   extension and routinely reports application/octet-stream for perfectly
- *   good documents. Trusting it over the bytes would lose information.
  * - Extension only breaks ties inside the plain-text family, where the bytes
  *   genuinely cannot tell .csv from .md from .txt.
+ *
+ * vendor: Graph's file.mimeType is LAST because SharePoint derives it from
+ * the extension and routinely reports application/octet-stream for perfectly
+ * good documents. Trusting it over the bytes would lose information.
  */
 
 import type { DocumentFormat } from './types';
@@ -21,7 +20,7 @@ import { readZipEntries } from './zip';
 
 export type DetectResult =
   | { kind: 'format'; format: DocumentFormat }
-  /** A password-protected OOXML file: a CFB container, not a zip at all. */
+  /** vendor: a password-protected OOXML file is a CFB container, not a zip at all. */
   | { kind: 'encrypted' }
   | { kind: 'unsupported'; reason: string };
 
@@ -32,7 +31,7 @@ function startsWith(bytes: Uint8Array, signature: number[], offset = 0): boolean
   return signature.every((byte, index) => bytes[offset + index] === byte);
 }
 
-/** Some PDFs carry leading junk before %PDF; the spec tolerates it, so do we. */
+/** vendor: some PDFs carry leading junk before %PDF; the spec tolerates it, so do we. */
 function looksLikePdf(bytes: Uint8Array): boolean {
   const window = bytes.subarray(0, 1024);
   const text = new TextDecoder('latin1').decode(window);
@@ -49,7 +48,6 @@ function extensionOf(fileName: string | undefined): string {
   return dot === -1 ? '' : fileName.slice(dot + 1).toLowerCase();
 }
 
-/** Printable-enough to be text, with no NUL bytes. */
 function looksLikeText(bytes: Uint8Array): boolean {
   const window = bytes.subarray(0, 4096);
   if (window.length === 0) return false;
@@ -71,7 +69,7 @@ export function detectFormat(
 
   if (looksLikePdf(bytes)) return { kind: 'format', format: 'pdf' };
 
-  // PK\x03\x04 — a zip, so read the index to learn which OOXML flavour.
+  // vendor: PK\x03\x04 is a zip, and only its index says which OOXML flavour.
   if (startsWith(bytes, [0x50, 0x4b, 0x03, 0x04])) {
     const listed = readZipEntries(bytes);
     if (!listed.ok) return { kind: 'unsupported', reason: 'unreadable archive' };
@@ -85,12 +83,12 @@ export function detectFormat(
     return { kind: 'unsupported', reason: 'archive is not an Office document' };
   }
 
-  // OLE2/CFB. Either a password-protected OOXML file or a legacy binary
-  // Office document — a distinction worth making, because "encrypted" is
-  // actionable and "unsupported" is not.
+  // why: OLE2/CFB is either a password-protected OOXML file or a legacy
+  // binary Office document. The distinction is worth making, because
+  // "encrypted" is actionable and "unsupported" is not.
   if (startsWith(bytes, OLE2_MAGIC)) {
     const head = decodeAscii(bytes.subarray(0, 8192));
-    // The marker is UTF-16 inside CFB, so the name appears letter-spaced.
+    // vendor: the marker is UTF-16 inside CFB, so the name appears letter-spaced.
     if (
       head.includes('E\0n\0c\0r\0y\0p\0t\0e\0d\0P\0a\0c\0k\0a\0g\0e') ||
       head.includes('EncryptedPackage')
@@ -127,8 +125,9 @@ export function detectFormat(
 }
 
 /**
- * The PRE-DOWNLOAD gate: name, type and size only, no bytes. The drive sync
- * calls this against driveItem fields so a 400MB video is never fetched.
+ * why: the PRE-DOWNLOAD gate takes name, type and size only, no bytes. The
+ * drive sync calls this against driveItem fields so a 400MB video is never
+ * fetched.
  */
 export function isExtractableCandidate(item: {
   fileName?: string;
@@ -162,8 +161,9 @@ export function isExtractableCandidate(item: {
   ]);
   if (extension) return known.has(extension);
 
-  // No usable extension: fall back to the declared type rather than refusing,
-  // and let byte-level detection make the real call after download.
+  // why: with no usable extension, the declared type is the fallback rather
+  // than a refusal, and byte-level detection makes the real call after
+  // download.
   const contentType = (item.contentType ?? '').toLowerCase();
   return (
     contentType.startsWith('text/') ||

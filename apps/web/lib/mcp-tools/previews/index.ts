@@ -1,10 +1,8 @@
 /**
- * Every act tool's preview builder, by tool name.
- *
- * Each domain file owns its tools; this merges them and refuses a name
- * given twice. act-preview.ts generates the preview/confirm pair for every
- * tool named here, and a test fails when an act tool that should have a
- * card does not appear — a new act tool arrives with its card or not at all.
+ * invariant: each domain file owns its tools, and a name given twice is
+ * refused. act-preview.ts generates the preview/confirm pair for every tool
+ * named here, and a test fails when an act tool that should have a card does
+ * not appear.
  */
 
 import type { PreviewBuilder } from './card';

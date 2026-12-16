@@ -1,44 +1,46 @@
 /**
- * Testing a connector's connection the way the Administrator's "Test
- * Connection" / "Test Read" / "Test Write" buttons do: Mirth's connector
- * services (`POST /connectors/<type>/_test…`) take the connector's own
- * properties and try them from the Mirth server — open the TCP socket,
- * reach the HTTP or SOAP endpoint, read or write the directory over
- * file/FTP/SFTP/SMB/S3 — and answer SUCCESS, TIME_OUT or FAILURE with a
- * message. Only the sender types with a remote end and the file reader
- * have one; a listener, a database, a channel or JavaScript writer, JMS,
- * DICOM and SMTP do not, and the tool says so by name.
+ * vendor: Mirth's connector services (`POST /connectors/<type>/_test…`,
+ * behind the Administrator's "Test Connection" / "Test Read" / "Test
+ * Write" buttons) take the connector's own properties and try them from the
+ * Mirth server: open the TCP socket, reach the HTTP or SOAP endpoint, read
+ * or write the directory over file/FTP/SFTP/SMB/S3. They answer SUCCESS,
+ * TIME_OUT or FAILURE with a message. Only the sender types with a remote
+ * end and the file reader have one; a listener, a database, a channel or
+ * JavaScript writer, JMS, DICOM and SMTP do not.
  *
- * The properties travel as the XML the channel definition holds, because
- * that is exactly the document the servlet deserialises: the connector's
+ * why: the properties travel as the XML the channel definition holds,
+ * because that is the document the servlet deserialises: the connector's
  * `<properties class="com.mirth…TcpDispatcherProperties" version="…">`
- * element, re-rooted under its class name. Reading the channel as XML and
- * cutting that element out keeps every nested setting (plugin properties,
- * transmission mode, queue settings, scheme properties) byte for byte,
- * where a JSON round trip would have to rebuild XStream's dialect. The
- * scan is a balanced-tag cut, not a parser: a Mirth channel document is
- * machine-written, each connector's `<properties>` precedes its
- * transformer, and no connector or properties element nests inside
- * another of its own tag.
+ * element, re-rooted under its class name. Cutting that element out of the
+ * channel XML keeps every nested setting (plugin properties, transmission
+ * mode, queue settings, scheme properties) byte for byte, where a JSON
+ * round trip would have to rebuild XStream's dialect.
  *
- * Pure: index.ts fetches the channel and posts the test; this file cuts,
- * maps and phrases.
+ * invariant: the scan is a balanced-tag cut, not a parser. It relies on a
+ * Mirth channel document being machine-written, each connector's
+ * `<properties>` preceding its transformer, and no connector or properties
+ * element nesting inside another of its own tag.
+ *
+ * invariant: pure. index.ts fetches the channel and posts the test; this
+ * file cuts, maps and phrases.
  */
 
 import { isRecord } from '@renkei/guards';
 
-/** One connector as the channel XML describes it, with its properties element intact. */
 export interface ConnectorXml {
   metaDataId: number;
   role: 'source' | 'destination';
   name: string;
   transportName: string;
   enabled: boolean;
-  /** The Java class of the properties element (its `class` attribute). */
+
   propertiesClass: string;
-  /** The properties element's other attributes, verbatim (` version="4.5.2"`). */
+  /**
+   * example: ` version="4.5.2"`. The properties element's attributes other
+   * than `class`, verbatim.
+   */
   propertiesAttributes: string;
-  /** The properties element's inner XML, verbatim. */
+  /** invariant: inner XML, verbatim. */
   propertiesXml: string;
 }
 
@@ -48,11 +50,10 @@ export interface ChannelConnectors {
   connectors: ConnectorXml[];
 }
 
-/** What to post to Mirth to test one connector. */
 export interface ConnectionTestPlan {
-  /** The connector-service route, relative to /api. */
+  /** invariant: relative to /api. */
   path: string;
-  /** What Mirth is asked to do, for the line that reports it ("open a TCP connection to …"). */
+  /** example: "open a TCP connection to …", for the line that reports the test. */
   attempt: string;
   body: string;
   contentType: 'application/xml' | 'text/plain';
@@ -65,19 +66,16 @@ export interface ConnectionTestResult {
 }
 
 interface Cut {
-  /** The opening tag's attribute text, trimmed (`class="…" version="…"`). */
+  /** example: `class="…" version="…"`, trimmed. */
   attributes: string;
   inner: string;
-  /** Offset of the opening tag. */
+  /** invariant: offset of the opening tag. */
   start: number;
-  /** Offset just past the closing tag. */
+  /** invariant: offset just past the closing tag. */
   end: number;
 }
 
-/**
- * The first `<tag …>…</tag>` element at or after `from`, with nested
- * same-tag elements balanced; a self-closing `<tag …/>` has empty inner.
- */
+/** invariant: a self-closing `<tag …/>` has empty inner. */
 function cut(xml: string, tag: string, from = 0): Cut | null {
   const token = new RegExp(`<(/?)${tag}(?=[\\s/>])([^>]*)>`, 'g');
   token.lastIndex = from;
@@ -112,13 +110,16 @@ function cut(xml: string, tag: string, from = 0): Cut | null {
   return null;
 }
 
-/** The text of the first `<tag>` directly in `xml` (not descending for one), entity-decoded. */
+/**
+ * invariant: the first `<tag>` directly in `xml`, not one nested deeper.
+ * Entity-decoded.
+ */
 function textOfTag(xml: string, tag: string): string {
   const found = cut(xml, tag);
   return found ? unescapeXml(found.inner.trim()) : '';
 }
 
-/** Unescape the five XML entities (Mirth escapes names and addresses with them). */
+/** vendor: Mirth escapes names and addresses with the five XML entities. */
 export function unescapeXml(text: string): string {
   return text
     .replace(/&lt;/g, '<')
@@ -143,8 +144,8 @@ function withoutAttribute(attributes: string, name: string): string {
 function connectorOf(role: 'source' | 'destination', inner: string): ConnectorXml | null {
   const properties = cut(inner, 'properties');
   if (!properties) return null;
-  // The connector's own fields, with its properties (which hold names,
-  // enabled flags and ids of their own) out of the way.
+  // why: the properties hold names, enabled flags and ids of their own, so
+  // they are taken out of the way before the connector's own fields are read.
   const outside = inner.slice(0, properties.start) + inner.slice(properties.end);
   const metaDataId = Number(textOfTag(outside, 'metaDataId'));
   return {
@@ -160,9 +161,9 @@ function connectorOf(role: 'source' | 'destination', inner: string): ConnectorXm
 }
 
 /**
- * The channel's id, name and connectors from the XML `GET /channels/{id}`
- * answers (the Administrator's export). Null when the document is not a
- * channel.
+ * vendor: `GET /channels/{id}` answers the XML the Administrator exports.
+ *
+ * invariant: null when the document is not a channel.
  */
 export function channelConnectorsOf(channelXml: string): ChannelConnectors | null {
   const channel = cut(channelXml, 'channel');
@@ -185,12 +186,14 @@ export function channelConnectorsOf(channelXml: string): ChannelConnectors | nul
   return { id, name: textOfTag(channel.inner, 'name'), connectors };
 }
 
-/** The value of a property directly under the connector's properties element. */
 function property(connector: ConnectorXml, tag: string): string {
   return textOfTag(connector.propertiesXml, tag);
 }
 
-/** The connector's properties element re-rooted under its class, as the connector services take it. */
+/**
+ * vendor: the connector services take the properties element re-rooted
+ * under its class name.
+ */
 function propertiesDocument(connector: ConnectorXml): string {
   const root = connector.propertiesClass;
   const attributes = connector.propertiesAttributes ? ` ${connector.propertiesAttributes}` : '';
@@ -203,7 +206,7 @@ function fileTarget(connector: ConnectorXml): string {
   return scheme && scheme !== 'file' ? `${scheme}://${host}` : host;
 }
 
-/** The connector types Mirth can test, by the Java class of their properties. */
+/** invariant: keyed by the Java class of the connector's properties. */
 const CONNECTION_TESTS: Record<
   string,
   (connector: ConnectorXml) => Omit<ConnectionTestPlan, 'body' | 'contentType'>
@@ -234,14 +237,14 @@ const CONNECTION_TESTS: Record<
   }),
 };
 
-/** The transport names Mirth can test, for the refusal that names what it cannot. */
 export const TESTABLE_TRANSPORTS =
   'TCP Sender, HTTP Sender, Web Service Sender, File Reader, File Writer and Document Writer';
 
 /**
- * How to test this connector, or null when Mirth has no test for its type
- * (a listener, a database, a channel or JavaScript writer, JMS, DICOM,
- * SMTP…). The Document Writer's test takes only the directory, as text;
+ * invariant: null when Mirth has no test for the connector's type (a
+ * listener, a database, a channel or JavaScript writer, JMS, DICOM, SMTP…).
+ *
+ * vendor: the Document Writer's test takes only the directory, as text;
  * every other test takes the whole properties document.
  */
 export function connectionTestOf(connector: ConnectorXml): ConnectionTestPlan | null {
@@ -254,16 +257,21 @@ export function connectionTestOf(connector: ConnectorXml): ConnectionTestPlan | 
   return { ...route, body: propertiesDocument(connector), contentType: 'application/xml' };
 }
 
-/** `source "sourceConnector" (TCP Listener)` / `destination 2 "To Lab" (TCP Sender)`. */
+/**
+ * example: `source "sourceConnector" (TCP Listener)`, `destination 2 "To
+ * Lab" (TCP Sender)`.
+ */
 export function connectorLabel(connector: ConnectorXml): string {
   const where = connector.role === 'source' ? 'source' : `destination ${connector.metaDataId}`;
   return `${where} "${connector.name}" (${connector.transportName || connector.propertiesClass.split('.').pop() || 'unknown type'})${connector.enabled ? '' : ', disabled'}`;
 }
 
 /**
- * Mirth's ConnectionTestResponse — `{"type": "SUCCESS", "message": "…",
- * "connectionInfo": "…"}`, usually under its class name as the one key —
- * as a plain result. Anything else reads as UNKNOWN with the text kept.
+ * vendor: Mirth's ConnectionTestResponse is `{"type": "SUCCESS",
+ * "message": "…", "connectionInfo": "…"}`, usually under its class name as
+ * the one key.
+ *
+ * invariant: anything else reads as UNKNOWN with the text kept.
  */
 export function connectionTestResultOf(value: unknown): ConnectionTestResult {
   const root =
@@ -283,7 +291,6 @@ export function connectionTestResultOf(value: unknown): ConnectionTestResult {
   };
 }
 
-/** One readable line for a test's outcome. */
 export function connectionTestLine(
   connector: ConnectorXml,
   plan: ConnectionTestPlan,

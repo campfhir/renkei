@@ -1,13 +1,3 @@
-/**
- * Starting a project (new-project.tsx): what it is called and for, when
- * it needs to be done, who is on it and as what, and whether it begins
- * with a starter plan or a blank one.
- *
- * The form makes the call and dispatches what the person did and what
- * the server answered; who is suggested, what the first plan holds and
- * what Create sends are here, and tested in new-project.model.test.ts.
- */
-
 import type { ProjectRole } from '@/lib/projects/roles';
 import { personSuggestions, type Person } from '../../chat/_components/share-modal.model';
 
@@ -21,11 +11,11 @@ export interface TeamMember {
 export interface NewProjectState {
   name: string;
   goal: string;
-  /** As the date field holds it: `YYYY-MM-DD`, or empty. */
+  /** invariant: as the date field holds it: `YYYY-MM-DD`, or empty. */
   targetDate: string;
-  /** The other people on it, in the order they were added. */
+  /** invariant: in the order they were added. */
   team: TeamMember[];
-  /** The organization's people, to pick from. */
+
   people: Person[];
   query: string;
   plan: FirstPlan;
@@ -102,7 +92,6 @@ export function newProjectReducer(
   }
 }
 
-/** The people a search suggests: nobody already on the list. */
 export const teamSuggestions = (state: NewProjectState): Person[] =>
   personSuggestions(
     state.people,
@@ -117,9 +106,8 @@ export interface PlannedMilestone {
 }
 
 /**
- * The plan a project begins with. The starter is the two ends every
- * project has — agreeing what it is, and finishing it on its day — for
- * the person to fill in between; blank is no milestones at all.
+ * why: the starter is the two ends every project has, agreeing what it is and
+ * finishing it on its day, for the person to fill in between.
  */
 export function firstPlan(state: Pick<NewProjectState, 'plan' | 'targetDate'>): PlannedMilestone[] {
   if (state.plan === 'blank') return [];
@@ -133,11 +121,9 @@ export function firstPlan(state: Pick<NewProjectState, 'plan' | 'targetDate'>): 
   ];
 }
 
-/** Create is on once the project has a name, and off while a create is out. */
 export const canCreate = (state: NewProjectState): boolean =>
   state.name.trim() !== '' && !state.busy;
 
-/** What Create sends to `POST /api/projects`. */
 export function createRequest(state: NewProjectState) {
   return {
     name: state.name.trim(),

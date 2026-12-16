@@ -1,17 +1,7 @@
 /**
- * The notification feed's state (notifications-list.tsx): the older pages
- * "Show more" fetched, the rows deleted this visit, read state changed this
- * visit, the selection, the open row menu, the delete confirmation, and
- * what is in flight.
- *
- * The server page hands the component the newest PAGE_SIZE rows (`rows`),
- * re-queried on every refresh; they are never copied into this state, so
- * every selector that needs them takes them as an argument. The component
- * makes the calls and dispatches what the person did and what the server
- * answered; everything the feed decides from that — which rows show, which
- * read as unread, what the banner says, what each request sends, what a
- * refused delete leaves on screen, where a row's link goes — is here, and
- * tested in notifications-list.model.test.ts.
+ * invariant: the server page hands the component the newest PAGE_SIZE rows
+ * (`rows`), re-queried on every refresh. They are never copied into this state,
+ * so every selector that needs them takes them as an argument.
  */
 
 import { isRecord, isString } from '@renkei/guards';
@@ -26,28 +16,38 @@ import {
 export interface NotificationCard {
   id: string;
   /**
-   * 'run_started' | 'run_finished' | 'run_failed' | 'run_paused' | 'act' | 'agent_edited' |
-   * 'agent_disabled' | 'batch_started' | 'batch_finished' | 'batch_failed' |
-   * 'approval' | 'question' | 'chat_shared' | 'agent_shared' | 'chat_reply' |
-   * 'chat_permission' | 'artifact_shared' | 'artifact_copied' | 'artifact_transferred'.
+   * invariant: one of 'run_started' | 'run_finished' | 'run_failed' |
+   * 'run_paused' | 'act' | 'agent_edited' | 'agent_disabled' | 'batch_started'
+   * | 'batch_finished' | 'batch_failed' | 'approval' | 'question' |
+   * 'chat_shared' | 'agent_shared' | 'chat_reply' | 'chat_permission' |
+   * 'artifact_shared' | 'artifact_copied' | 'artifact_transferred'.
    */
   kind: string;
   connector: string | null;
-  /** Singular noun for the linked thing — 'issue', 'note', 'meeting', 'batch'. */
+  /**
+   * example: a singular noun for the linked thing: 'issue', 'note', 'meeting',
+   * 'batch'.
+   */
   entity: string | null;
   headline: string;
   refUrl: string | null;
   agentId: string | null;
   agentName: string | null;
   runId: string | null;
-  /** Batch-job rows carry their counts here — see lib/notifications/batch-meta.ts. */
+  /**
+   * invariant: batch-job rows carry their counts here
+   * (lib/notifications/batch-meta.ts).
+   */
   meta: unknown;
   unread: boolean;
-  /** ISO timestamp — serialized by the server page. */
+  /** invariant: an ISO timestamp. */
   createdAt: string;
 }
 
-/** One row as the polling/paging API (app/api/notifications/route.ts) shapes it. */
+/**
+ * invariant: one row as the polling and paging API
+ * (app/api/notifications/route.ts) shapes it.
+ */
 export interface NotificationApiRow {
   id: string;
   kind: string;
@@ -63,7 +63,7 @@ export interface NotificationApiRow {
   createdAt: string;
 }
 
-/** How many older rows one "Show more" asks for — the route's MAX_LIMIT. */
+/** invariant: the route's MAX_LIMIT. */
 export const MORE_LIMIT = 100;
 
 export function toCard(row: NotificationApiRow): NotificationCard {
@@ -86,8 +86,8 @@ export function toCard(row: NotificationApiRow): NotificationCard {
 const nullableString = (value: unknown): string | null => (isString(value) ? value : null);
 
 /**
- * The rows a "Show more" answer carries, as cards. A row missing its id,
- * kind, headline or timestamp is dropped rather than drawn half-empty.
+ * why: a row missing its id, kind, headline or timestamp is dropped, not drawn
+ * half-empty.
  */
 export function parseMorePage(body: unknown): NotificationCard[] {
   const list = isRecord(body) && Array.isArray(body.notifications) ? body.notifications : [];
@@ -115,26 +115,25 @@ export function parseMorePage(body: unknown): NotificationCard[] {
 }
 
 export interface FeedState {
-  /** "Show more" pages, appended after `rows`; only ever grow. */
+  /** invariant: appended after `rows`; only ever grows. */
   extraRows: NotificationCard[];
   hasMore: boolean;
   loadingMore: boolean;
-  /** Deleted this visit — hidden at once, gone for real on the next refresh. */
+  /** invariant: deleted this visit: hidden at once, gone for real on the next refresh. */
   removed: ReadonlySet<string>;
   selected: ReadonlySet<string>;
-  /** The row whose ⋯ menu is open; one at a time. */
+  /** invariant: one menu open at a time. */
   menuFor: string | null;
-  /** The ids the delete confirmation is asking about; null when it is closed. */
+  /** invariant: null when the delete confirmation is closed. */
   confirming: string[] | null;
   deleting: boolean;
   markingAll: boolean;
   /**
-   * "Mark all as read" answered: sits between the real unread count and
-   * "0 unread now", so a still-loading server refresh doesn't flash the
-   * button back.
+   * why: sits between the real unread count and "0 unread now", so a
+   * still-loading server refresh doesn't flash the button back.
    */
   allMarkedRead: boolean;
-  /** Read state changed this visit — id → is now read. */
+  /** invariant: read state changed this visit: id to whether it is now read. */
   readOverride: ReadonlyMap<string, boolean>;
 }
 
@@ -148,17 +147,17 @@ export type FeedAction =
   | { type: 'deleteCancelled' }
   | { type: 'deleteSent' }
   | { type: 'deleted'; ids: string[] }
-  /** The delete was refused or never arrived: nothing was deleted. */
+  /** invariant: the delete was refused or never arrived: nothing was deleted. */
   | { type: 'deleteFailed' }
-  /** Mark read or unread — optimistic: the row changes before the POST answers. */
+  /** invariant: optimistic: the row changes before the POST answers. */
   | { type: 'readChanged'; ids: string[]; read: boolean }
   | { type: 'markAllSent' }
-  /** `ids`: every row loaded, so each one dims at once. */
+  /** why: `ids` is every row loaded, so each one dims at once. */
   | { type: 'markedAll'; ids: string[] }
   | { type: 'markAllFailed' }
   | { type: 'moreSent' }
   | { type: 'moreLoaded'; rows: NotificationCard[] }
-  /** Leaves "Show more" up, so the person can just try again. */
+  /** why: leaves "Show more" up, so the person can just try again. */
   | { type: 'moreFailed' };
 
 export function initFeed(initialHasMore: boolean): FeedState {
@@ -206,7 +205,7 @@ export function feedReducer(state: FeedState, action: FeedAction): FeedState {
     case 'deleteAsked':
       return { ...state, menuFor: null, confirming: action.ids };
     case 'deleteCancelled':
-      // Not while the delete is on its way: the answer still has to land.
+      // why: not while the delete is on its way: the answer still has to land.
       return state.deleting ? state : { ...state, confirming: null };
     case 'deleteSent':
       return { ...state, deleting: true };
@@ -219,7 +218,7 @@ export function feedReducer(state: FeedState, action: FeedAction): FeedState {
         removed: new Set([...state.removed, ...action.ids]),
       };
     case 'deleteFailed':
-      // The dialog stays up, the rows stay, so the person can retry.
+      // why: the dialog stays up and the rows stay, so the person can retry.
       return { ...state, deleting: false };
     case 'readChanged':
       if (action.ids.length === 0) return state;
@@ -242,7 +241,7 @@ export function feedReducer(state: FeedState, action: FeedAction): FeedState {
         ...state,
         loadingMore: false,
         extraRows: [...state.extraRows, ...action.rows],
-        // Fewer than asked for means the table ran out, not the limit.
+        // why: fewer than asked for means the table ran out, not the limit.
         hasMore: state.hasMore && action.rows.length >= MORE_LIMIT,
       };
     case 'moreFailed':
@@ -251,17 +250,14 @@ export function feedReducer(state: FeedState, action: FeedAction): FeedState {
 }
 
 /**
- * Every loaded row, newest first: the server page's rows, then the older
- * pages. Deduped by id — a refresh can shift `rows`' window enough to
- * overlap the oldest page at the edges, and `rows` (always the current
- * truth) wins.
+ * why: deduped by id. A refresh can shift `rows`' window enough to overlap the
+ * oldest page at the edges, and `rows` (always the current truth) wins.
  */
 export function allRows(state: FeedState, rows: NotificationCard[]): NotificationCard[] {
   const seen = new Set(rows.map((row) => row.id));
   return [...rows, ...state.extraRows.filter((row) => !seen.has(row.id))];
 }
 
-/** What the feed shows: every loaded row but the ones deleted this visit. */
 export function visibleRows(state: FeedState, rows: NotificationCard[]): NotificationCard[] {
   return allRows(state, rows).filter((row) => !state.removed.has(row.id));
 }
@@ -271,20 +267,17 @@ export function isUnread(state: FeedState, row: NotificationCard): boolean {
   return override === undefined ? row.unread : !override;
 }
 
-/** The first selected row turns on checkboxes and the footer. */
 export function selectionMode(state: FeedState): boolean {
   return state.selected.size > 0;
 }
 
-/** The footer's toggle reads "Select none" once every shown row is selected. */
 export function allSelected(state: FeedState, rows: NotificationCard[]): boolean {
   return selectionMode(state) && state.selected.size === visibleRows(state, rows).length;
 }
 
 /**
- * The "N unread" line beside "Mark all as read", or null when there is
- * nothing to mark (or the selection footer has the floor). `unreadCount`
- * is the server's TRUE total, which can be more than are loaded.
+ * invariant: `unreadCount` is the server's true total, which can be more than
+ * are loaded.
  */
 export function markAllBanner(
   state: FeedState,
@@ -296,39 +289,36 @@ export function markAllBanner(
   return `${unreadCount} unread${unreadCount > shown ? ' (some not shown below)' : ''}`;
 }
 
-/** The floating "Show more" pill: more to load, scrolled to the end, no selection footer. */
 export function showMoreVisible(state: FeedState, nearBottom: boolean): boolean {
   return state.hasMore && nearBottom && !selectionMode(state);
 }
 
-/** The delete confirmation's words for this many notifications. */
 export function confirmWording(count: number): { title: string; body: string } {
   return count === 1
     ? { title: 'Delete this notification?', body: 'It disappears' }
     : { title: `Delete ${count} notifications?`, body: 'They disappear' };
 }
 
-/** What Mark as read / Mark as unread POSTs to /api/notifications. */
 export function readRequest(ids: string[], read: boolean): { ids: string[]; unread?: true } {
   return read ? { ids } : { ids, unread: true };
 }
 
 /**
- * "Mark all as read" POSTs one `{ all: true }`, reaching rows past the
- * page that never loaded — not one id per row.
+ * why: one `{ all: true }`, not one id per row, so it reaches rows past the
+ * page that never loaded.
  */
 export const MARK_ALL_REQUEST = { all: true } as const;
 
-/** What a delete sends (DELETE /api/notifications). */
 export function deleteRequest(ids: string[]): { ids: string[] } {
   return { ids };
 }
 
 /**
- * The query "Show more" sends: one page further back than the oldest row
- * loaded, cursored on its own timestamp so no row is skipped or repeated.
- * Null when there is nothing to ask: already loading, nothing more, or no
- * row to cursor on.
+ * why: cursored on the oldest loaded row's own timestamp so no row is skipped
+ * or repeated.
+ *
+ * invariant: null when there is nothing to ask: already loading, nothing more,
+ * or no row to cursor on.
  */
 export function moreQuery(
   state: FeedState,
@@ -341,10 +331,6 @@ export function moreQuery(
   return { before: oldest.createdAt, limit: String(MORE_LIMIT) };
 }
 
-/**
- * What a click on a row does: in selection mode, or with shift/cmd/ctrl
- * held, it selects; otherwise it opens the link (and marks the row read).
- */
 export function rowClick(
   state: FeedState,
   modifiers: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }
@@ -355,7 +341,7 @@ export function rowClick(
 }
 
 /**
- * A `refUrl` on this origin (a chat, a permission ask) opens in this tab,
+ * why: a `refUrl` on this origin (a chat, a permission ask) opens in this tab,
  * like every other in-app link; the provider's own link opens in a new one.
  */
 export function refLinkAttrs(refUrl: string): { target?: string; rel?: string } {
@@ -365,36 +351,31 @@ export function refLinkAttrs(refUrl: string): { target?: string; rel?: string } 
 }
 
 /**
- * Whether opening the row takes this tab away from the feed: a link in
- * the app does, the provider's own link opens beside it. A row that
- * leaves is marked read without redrawing the feed behind it — a redraw
- * landing while the next page is still loading can call the load off.
+ * why: a row that leaves the feed is marked read without redrawing the feed
+ * behind it. A redraw landing while the next page is still loading can call the
+ * load off.
  */
 export function openLeavesFeed(row: NotificationCard): boolean {
   if (row.refUrl) return refLinkAttrs(row.refUrl).target === undefined;
   return rowLinks(row).primaryInAppHref !== null;
 }
 
-/** Where one row's links go, and what its menu calls them. */
 export interface RowLinks {
-  /** The menu's label for `refUrl`. */
   openLabel: string;
-  /** The run the row belongs to, when it names one. */
   runHref: string | null;
-  /** The in-app thing the row is about: an agent, or a batch's own page. */
+  /** invariant: the in-app thing the row is about: an agent, or a batch's own page. */
   agentHref: string | null;
-  /** The menu's label for `agentHref`. */
   inAppLabel: string;
   /**
-   * What the headline (stretched over the whole row) opens when there is
-   * no `refUrl`: `agentHref`, else the run — a row with neither a link nor
-   * an agent still belongs to a run, and must not be unopenable.
+   * why: what the headline opens when there is no `refUrl`: `agentHref`, else
+   * the run. A row with neither a link nor an agent still belongs to a run, and
+   * must not be unopenable.
    */
   primaryInAppHref: string | null;
-  /** The run is already the headline's link, so the menu has no "Show run". */
+  /** why: the run is already the headline's link, so the menu has no "Show run". */
   runIsPrimary: boolean;
   batch: BatchNotificationMeta | null;
-  /** A batch row's counts ("3 of 10 done"); '' otherwise. */
+  /** example: a batch row's counts, "3 of 10 done"; '' otherwise. */
   batchProgress: string;
 }
 
@@ -426,7 +407,6 @@ export function rowLinks(row: NotificationCard): RowLinks {
   };
 }
 
-/** A day heading a person recognises without doing arithmetic. */
 export function dayLabel(when: Date, today: Date): string {
   const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
   const diff = Math.round((day(today).getTime() - day(when).getTime()) / 86_400_000);
@@ -435,7 +415,7 @@ export function dayLabel(when: Date, today: Date): string {
   return when.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 }
 
-/** The rows under day headings, in one pass, order kept — the rows arrive newest first. */
+/** invariant: the rows arrive newest first, and the order is kept. */
 export function groupByDay(
   rows: NotificationCard[],
   now: Date

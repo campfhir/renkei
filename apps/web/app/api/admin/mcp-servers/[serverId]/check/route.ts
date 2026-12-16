@@ -1,23 +1,23 @@
 /**
- * "Check this server" for an admin: is it there, does the credential work,
- * and does it list any tools.
+ * why: the server is asked for its tools with the credential people would
+ * reach it on, so a wrong key shows now, not when the first person tries. A
+ * server that lists no tools gives a chat nothing to find or call, so the
+ * answer says so.
  *
- *   1. Discovery now (and registration, where the server allows it) through
- *      the delegate: a wrong URL, an authorization server Renkei cannot
- *      register with, a client ID or secret still missing, or a server that
- *      turns out to need no sign-in.
- *   2. Then the server is asked for its tools with the credential people
- *      would reach it on: none for an open server, the organization's for a
- *      server on one (a token, a key, a sign-in, or the client's own
- *      credentials, which the delegate fetches a token with here for the
- *      first time). A wrong key shows now, not when the first person tries.
- *      A server each person signs in to is asked only where this admin is
- *      connected to it themselves: there is nobody else's token to use.
+ * invariant: discovery (and registration, where the server allows it) runs
+ * first, through the delegate. It catches a wrong URL, an authorization
+ * server Renkei cannot register with, a client ID or secret still missing, or
+ * a server that turns out to need no sign-in.
  *
- * A server that lists no tools gives a chat nothing to find or call, so the
- * answer says so. What is listed is the list at this moment: nothing here
- * is stored, and each person's own list is kept current as the server
- * changes it (lib/mcp-servers/remote.ts, watch.ts).
+ * invariant: the credential is none for an open server and the organization's
+ * for a server on one: a token, a key, a sign-in, or the client's own
+ * credentials, which the delegate fetches a token with here for the first
+ * time. A server each person signs in to is asked only where this admin is
+ * connected to it themselves: there is nobody else's token to use.
+ *
+ * invariant: nothing here is stored. What is listed is the list at this
+ * moment, and each person's own list is kept current as the server changes it
+ * (lib/mcp-servers/remote.ts, watch.ts).
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -66,7 +66,8 @@ export async function POST(
       server: serverSummary(server.val),
     });
   }
-  // What discovery just learned (the token endpoint, a registration) is on the row.
+  // why: read again, because what discovery just learned (the token endpoint,
+  // a registration) is on the row.
   const checked = await getServer(serverId);
   const current = checked.ok && checked.val ? checked.val : server.val;
   const open = prepared.val.authMode === 'none' && prepared.val.open === true;
@@ -78,13 +79,12 @@ export async function POST(
   });
 }
 
-/** How many tool names the answer carries; the count is always the whole list. */
+/** invariant: the answer's count is always the whole list. */
 const NAMED_TOOLS = 8;
 
 /**
- * The server's tools as the credential people would use lists them, or why
- * they could not be listed. Both null where there is no credential to try:
- * a server each person signs in to, checked by an admin who has not.
+ * invariant: both null where there is no credential to try: a server each
+ * person signs in to, checked by an admin who has not.
  */
 async function toolsOf(
   server: McpServer,
@@ -118,7 +118,8 @@ async function toolsOf(
             : 'The server refused your sign-in; connect it again from the Connectors page.',
     };
   }
-  // The delegate had nothing to send: nothing stored, or no token to be had.
+  // invariant: this message means the delegate had nothing to send: nothing
+  // stored, or no token to be had.
   if (listed.message === ORG_CREDENTIAL_MESSAGE) {
     return {
       tools: null,

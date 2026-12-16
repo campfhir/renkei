@@ -1,8 +1,6 @@
 /**
- * How two objects connect, from their describes alone: a direct lookup or
- * master-detail either way, a junction object both are parents of (a
- * many-to-many), or a shared parent. The org's own relationships, read —
- * never assumed from labels.
+ * why: how two objects connect is read from their describes alone, the
+ * org's own relationships, never assumed from labels.
  */
 
 import type { DescribeSObject } from './describe';
@@ -10,14 +8,17 @@ import type { DescribeSObject } from './describe';
 export type RelationshipPath =
   | {
       kind: 'lookup';
-      /** `from.<field>` points at `to`. */
+      /** invariant: `from.<field>` points at `to`. */
       field: string;
       relationshipName: string | null;
       description: string;
     }
   | {
       kind: 'children';
-      /** `to.<field>` points at `from`; `from`'s child relationship is `relationshipName`. */
+      /**
+       * invariant: `to.<field>` points at `from`; `from`'s child relationship is
+       * `relationshipName`.
+       */
       field: string;
       relationshipName: string | null;
       description: string;
@@ -25,9 +26,7 @@ export type RelationshipPath =
   | {
       kind: 'junction';
       junctionObject: string;
-      /** The junction's field pointing at `from`. */
       fromField: string;
-      /** The junction's field pointing at `to`. */
       toField: string;
       description: string;
     }
@@ -71,7 +70,7 @@ export function findRelationshipPaths(
     }
   }
 
-  // A junction: an object that is a child of both.
+  // invariant: a junction is an object that is a child of both.
   const fromChildren = new Map<string, string[]>();
   for (const rel of from.childRelationships ?? []) {
     if (rel.childSObject === to.name || rel.childSObject === from.name) continue;
@@ -91,7 +90,7 @@ export function findRelationshipPaths(
     }
   }
 
-  // A shared parent: both point at the same third object.
+  // invariant: a shared parent is a third object both point at.
   const fromParents = new Map<string, string>();
   for (const field of from.fields) {
     if (

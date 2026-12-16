@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The /v1/browser/* seam: dispatch to the verbs with the caller's own
- * target, a disabled browser answering 503 for every verb but status,
- * BrowserOpError types mapped to statuses, and a screenshot staged under
- * the same quota and cap as any other file. The browser itself is a
- * scripted double; disk and store are mocked as in server.test.ts.
- */
 
 jest.mock('./disk', () => ({
   newStorageKey: jest.fn(() => 'tenant-1/hashed-subject/shot-1'),

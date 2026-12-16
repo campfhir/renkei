@@ -1,30 +1,17 @@
 /**
- * The "an agent replied while you were away" ping — off by default, and
- * only ever a push: the pop-up pile and the in-app feed already cover a
- * tab that IS in front. `quiet: true` tells the service worker's own
- * visibility check (public/sw.js) to skip the OS banner specifically when
- * THIS chat is the page on screen — a Renkei tab in front on some other
- * page still gets the banner, since it isn't already showing the reply.
- * Email and WebEx make no sense for a single chat reply the way they do
- * for a run finishing, so unlike the run/share events this is a plain
- * switch (`chatReplyDesktop`) rather than a three-channel triple, and the
- * whole notification — the feed row too — is gated on it: off by default
- * means nothing happens here at all until a person opts in.
+ * why: only ever a push, and one switch (`chatReplyDesktop`), not the
+ * three channels the run and share events have. The pop-up pile and the
+ * in-app feed already cover a tab in front, and email or WebEx make no
+ * sense for a single chat reply. The feed row is gated on the switch too,
+ * so off, the default, means nothing happens here.
  *
- * A click on the banner opens the chat itself (the push's `appPath`), not
- * the notifications page: the reply is read there and nowhere else.
- *
- * That `quiet` check only answers "is the chat page open right now, at
- * the moment the push is DELIVERED" — it says nothing about someone who
- * watched the whole reply stream in live and then navigated away before
- * this function even ran. For that person the notification is pure noise:
- * they already saw it. `wasRecentlyWatchingChat` (@renkei/notifications'
- * presence.ts) answers that instead, off the turn stream route's own
- * heartbeat (chats/[chatId]/turns/[turnId]/stream/route.ts) — a
- * cross-replica-durable "were they connected to this exact chat's stream
- * a moment ago" — and when it says yes, this skips the notification
- * entirely: no feed row, no push, nothing to dismiss for something
- * already seen.
+ * why: `quiet` only answers "is the chat page open at the moment the push
+ * is delivered" (the service worker's check, public/sw.js). It says nothing
+ * of someone who watched the whole reply stream in and navigated away
+ * before this ran, for whom the notification is noise.
+ * `wasRecentlyWatchingChat` (@renkei/notifications' presence.ts) answers
+ * that from the turn stream route's heartbeat, which holds across
+ * replicas, and when it says yes there is no feed row and no push.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -37,7 +24,7 @@ import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 
 export function notifyChatReplyDesktop(input: {
-  /** The chat's owner — the only one who can send it a message. */
+  /** invariant: the chat's owner is the only one who can send it a message. */
   ownerSubject: string;
   chatId: string;
   chatTitle: string | null;
@@ -49,8 +36,8 @@ export function notifyChatReplyDesktop(input: {
     chat: input.chatTitle || 'New chat',
   });
   void (async () => {
-    // fresh: a person who just turned this on (or off) expects the very
-    // next reply to reflect it, not whatever the last minute cached.
+    // why: fresh, because a person who just turned this on (or off) expects
+    // the very next reply to reflect it, not whatever the last minute cached.
     const prefs = await getNotificationPrefs(input.ownerSubject, { fresh: true });
     if (!prefs.chatReplyDesktop) return;
 
@@ -87,8 +74,8 @@ export function notifyChatReplyDesktop(input: {
       meta: null,
     });
 
-    // Fire-and-forget, same as every other write in this app: a push
-    // service's own latency must never add to the turn it describes.
+    // why: fire-and-forget, because a push service's own latency must
+    // never add to the turn it describes.
     const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
     if (keyResult.ok) {
       const fields = await about();
@@ -101,10 +88,12 @@ export function notifyChatReplyDesktop(input: {
           tag: `chat-reply:${input.chatId}`,
           refUrl,
           notificationId: id,
-          // The reply is read in the chat, so the banner opens the chat.
+          // why: the reply is read in the chat and nowhere else, so the
+          // banner opens the chat, not the notifications page.
           appPath: refUrl,
-          // Already visible in the chat itself — skip the banner only when
-          // that exact chat is the page on screen.
+          // why: the banner is skipped only when that exact chat is the page
+          // on screen. A Renkei tab in front on some other page still gets
+          // it, since it is not already showing the reply.
           quiet: true,
         },
         { log: (message, meta) => logger.warn(message, { ...fields, ...meta }) }

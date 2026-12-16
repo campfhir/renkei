@@ -1,20 +1,20 @@
 'use client';
 
 /**
- * A section that folds: native `<details>` on desktop (the house accordion),
- * a button that opens a full modal on phones — where an accordion would just
- * push everything else off screen.
+ * why: native `<details>` on desktop, a button that opens a full modal on
+ * phones, where an accordion would just push everything else off screen.
  *
- * One `children` instance, chosen by matchMedia, never two: panels inside
- * are stateful (Knowledge fetches and mutates), and a render-both approach
+ * why: one `children` instance, chosen by matchMedia, never two. Panels
+ * inside are stateful (Knowledge fetches and mutates), and rendering both
  * would double-fetch and desync. SSR and the first client render always
- * produce the `<details>` form — `useMediaQuery` reports its default until
- * hydration — so there is no mismatch; on phones the summary row swaps into
- * a visually identical button a beat later.
+ * produce the `<details>` form, because `useMediaQuery` reports its
+ * default until hydration, so there is no mismatch; on phones the summary
+ * row swaps into a visually identical button a beat later.
  *
- * Children mount when their container mounts: on desktop at page load (a
- * collapsed <details> still mounts its content), on mobile when the modal
- * opens — which turns fetch-on-mount panels into fetch-on-open for free.
+ * invariant: children mount when their container mounts. On desktop that
+ * is at page load (a collapsed <details> still mounts its content); on
+ * mobile it is when the modal opens, which turns fetch-on-mount panels
+ * into fetch-on-open.
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
@@ -32,7 +32,7 @@ export default function CollapsibleSection({
   children,
 }: {
   title: string;
-  /** Muted line under the title in the summary row, e.g. a count. */
+  /** example: a count, shown muted under the title in the summary row. */
   hint?: string;
   defaultOpen?: boolean;
   children: ReactNode;

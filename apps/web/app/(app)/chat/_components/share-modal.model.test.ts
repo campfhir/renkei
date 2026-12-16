@@ -1,10 +1,3 @@
-/**
- * The sharing dialog (share-modal.model.ts), as the person sharing would
- * describe it. artifacts.spec.ts walked an artifact's share by pressing
- * ("they get use, never edit"); it keeps the dialog drawn at phone width,
- * and the rules are here.
- */
-
 import type { GrantView } from '@/lib/chat/access';
 import {
   canShare,

@@ -1,7 +1,7 @@
 /**
- * A person's high-risk tools: the act tools that still wait for them when
- * something of theirs runs on its own. Two lists, kept apart because they
- * answer different questions:
+ * invariant: a person's high-risk tools are the act tools that still wait
+ * for them when something of theirs runs on its own. Two lists, kept
+ * apart because they answer different questions:
  *
  *  - 'agents': an agent that accepts its own staged actions still has a
  *    person accept any batch holding one of these (@renkei/agents'
@@ -14,37 +14,36 @@
  *    (`sandbox_*`) and the chat's own housekeeping (`chat_*`: its files,
  *    memories, title). A tool this build has never seen is high risk too.
  *
- * Stored as the person's departures from that default — `marked` (high risk
- * though the default says not) and `unmarked` (not, though the default says
- * so) — so a tool added later takes the default rather than whatever the
- * list looked like the day it was saved.
+ * why: stored as the person's departures from that default, `marked`
+ * (high risk though the default says not) and `unmarked` (not, though the
+ * default says so), so a tool added later takes the default rather than
+ * whatever the list looked like the day it was saved.
  *
- * Above both sits the organization's locked list (@renkei/settings'
- * lockedHighRiskTools): a locked tool is high risk whatever the person's
- * list says, and the page shows it checked and unchangeable.
+ * security: above both sits the organization's locked list
+ * (@renkei/settings' lockedHighRiskTools): a locked tool is high risk
+ * whatever the person's list says, and the page shows it checked and
+ * unchangeable.
  *
- * Pure: no database. index.ts holds the accessors; the Preferences page
- * renders from this half in the browser.
+ * invariant: pure, no database. index.ts holds the accessors; the
+ * Preferences page renders from this half in the browser.
  */
 
 export type HighRiskKind = 'agents' | 'code';
 
-/** The user_preferences keys, one document per kind. */
 export const HIGH_RISK_KEYS: Readonly<Record<HighRiskKind, string>> = {
   agents: 'agentHighRisk',
   code: 'codeHighRisk',
 };
 
 export interface HighRiskPrefs {
-  /** High risk though the kind's default says not; sorted, unique. */
+  /** invariant: high risk though the kind's default says not; sorted, unique. */
   marked: string[];
-  /** Not high risk though the default says so; sorted, unique, never also in marked. */
+  /** invariant: not high risk though the default says so; sorted, unique, never also in marked. */
   unmarked: string[];
 }
 
 export const DEFAULT_HIGH_RISK_PREFS: HighRiskPrefs = { marked: [], unmarked: [] };
 
-/** Tool names as the model calls them. */
 const TOOL_NAME = /^[A-Za-z0-9_.-]{1,200}$/;
 
 export function isToolName(value: unknown): value is string {
@@ -57,8 +56,10 @@ function names(raw: unknown): string[] {
 }
 
 /**
- * Survives whatever jsonb hands back; anything unrecognisable is the
- * default. A name on both lists is marked: the safer answer wins.
+ * invariant: survives whatever jsonb hands back; anything unrecognisable
+ * is the default.
+ *
+ * security: a name on both lists is marked: the safer answer wins.
  */
 export function parseHighRiskPrefs(stored: unknown): HighRiskPrefs {
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
@@ -70,22 +71,20 @@ export function parseHighRiskPrefs(stored: unknown): HighRiskPrefs {
   return { marked, unmarked };
 }
 
-/** Prefixes a code space's Auto mode runs without asking unless the person says otherwise. */
+/** invariant: a tool with one of these prefixes runs in a code space's Auto mode without asking, unless the person says otherwise. */
 export const CODE_WORK_PREFIXES: readonly string[] = ['code_', 'sandbox_', 'chat_'];
 
-/** Whether a tool is high risk before the person has said anything about it. */
 export function highRiskByDefault(kind: HighRiskKind, name: string): boolean {
   if (kind === 'agents') return false;
   return !CODE_WORK_PREFIXES.some((prefix) => name.startsWith(prefix));
 }
 
-/** Whether the organization holds this tool as high risk for everyone. */
 export function isLockedHighRisk(locked: Iterable<string>, name: string): boolean {
   for (const entry of locked) if (entry === name) return true;
   return false;
 }
 
-/** Whether a tool is high risk for this person: locked, else their answer, else the default. */
+/** invariant: locked wins, else the person's answer, else the default. */
 export function isHighRisk(
   prefs: HighRiskPrefs,
   kind: HighRiskKind,
@@ -99,9 +98,9 @@ export function isHighRisk(
 }
 
 /**
- * The lists with one tool's answer changed. An answer that matches the
- * default is no departure, so it leaves both lists; anything else goes on
- * the one it departs to. Sorted and unique, like parse leaves them.
+ * invariant: an answer that matches the default is no departure, so it
+ * leaves both lists; anything else goes on the one it departs to. Sorted
+ * and unique, like parse leaves them.
  */
 export function withHighRisk(
   prefs: HighRiskPrefs,
@@ -118,8 +117,8 @@ export function withHighRisk(
 }
 
 /**
- * A predicate over tool names, for a caller deciding many calls at once
- * (a turn, a staged batch). The locked list is read once into a set.
+ * why: a caller deciding many calls at once (a turn, a staged batch)
+ * gets a predicate, so the locked list is read once into a set.
  */
 export function highRiskTest(
   prefs: HighRiskPrefs,

@@ -1,10 +1,3 @@
-/**
- * Raising a change, on a database of the test's own: an application's
- * check-in that says something new is queued once, for the worker to tell
- * people and wake agents; the same status again is not; and a change that
- * cannot be queued never costs the check-in.
- */
-
 const enqueue = jest.fn();
 jest.mock('@renkei/queue', () => ({
   webhookEventsQueue: () => ({ producer: { enqueue } }),
@@ -44,7 +37,7 @@ const record = async () => {
 const db = useTestDataStore();
 
 beforeEach(async () => {
-  // A space's check-ins belong to its row, which the database requires.
+  // why: a space's check-ins belong to its row, which the database requires.
   await db.seed({
     spaces: [{ id: SPACE, owner_subject: 'auth0|ada', name: 'Billing', kind: 'code' }],
   });

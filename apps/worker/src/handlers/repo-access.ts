@@ -1,12 +1,11 @@
 /**
- * A pull-request subscriber's own live GitHub or Bitbucket access, for
- * the worker to re-fetch authoritative pipeline state and — when opted
- * in — merge the PR, exactly as they would from the browser. Mirrors
- * zoom-access.ts/atlassian-access.ts's shape: describe the grant at the
- * delegate, throw on a delegate problem (surfaces on the dead-lettered
- * event's last_error), return null on no grant (skip, not a failure —
- * a retry cannot conjure one). The fetcher's credential lives at the
- * delegate, which refreshes it; the worker never sees a token.
+ * invariant: throws on a delegate problem (it surfaces on the dead-lettered
+ * event's last_error) and returns null on no grant, which is a skip, not a
+ * failure: a retry cannot conjure one. The same shape as zoom-access.ts and
+ * atlassian-access.ts.
+ *
+ * security: the fetcher's credential lives at the delegate, which refreshes
+ * it; the worker never sees a token.
  */
 
 import { delegateGrants, grantFetch, type AuthedFetch } from '@renkei/delegate-client';
@@ -18,7 +17,6 @@ import {
 } from '@renkei/provider-grants';
 
 export interface RepoSubjectAccess {
-  /** The subscriber's grant fetcher; the delegate behind it supplies the credential. */
   auth: AuthedFetch;
   login: string;
 }
@@ -44,14 +42,10 @@ async function resolveSubjectAccess(
   return { auth: grantFetch({ provider, accountId: grant.accountId }), login };
 }
 
-export function resolveGitHubSubjectAccess(
-  subject: string
-): Promise<RepoSubjectAccess | null> {
+export function resolveGitHubSubjectAccess(subject: string): Promise<RepoSubjectAccess | null> {
   return resolveSubjectAccess(subject, GITHUB);
 }
 
-export function resolveBitbucketSubjectAccess(
-  subject: string
-): Promise<RepoSubjectAccess | null> {
+export function resolveBitbucketSubjectAccess(subject: string): Promise<RepoSubjectAccess | null> {
   return resolveSubjectAccess(subject, ATLASSIAN_BITBUCKET);
 }

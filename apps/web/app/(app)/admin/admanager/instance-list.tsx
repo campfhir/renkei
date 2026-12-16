@@ -1,10 +1,9 @@
 'use client';
 
 /**
- * ADManager Plus instance registry list plus one draft form for creation,
- * with a reachability test that runs BEFORE anything is saved. Editing
- * an existing instance happens on its own page; the draft here only ever
- * creates.
+ * invariant: the reachability test runs BEFORE anything is saved, and the
+ * draft here only ever creates. Editing an existing instance happens on its
+ * own page.
  */
 
 import { useCallback, useEffect, useReducer } from 'react';
@@ -73,7 +72,8 @@ export default function InstanceList() {
 
   return (
     <div className="space-y-4">
-      {/* The tour's anchor covers the note too, so the step has a target while the list is empty. */}
+      {/* why: the tour's anchor covers the note too, so the step has a target
+          while the list is empty. */}
       <div {...listAnchor} className="space-y-4">
         {showsEmpty(state) ? (
           <p className="text-sm text-gray-600 dark:text-gray-400">No instances registered yet.</p>

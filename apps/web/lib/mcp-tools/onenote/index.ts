@@ -1,28 +1,24 @@
 /**
- * The OneNote MCP namespace.
+ * why: a capability connector separate from OneDrive even though a notebook
+ * is, physically, a folder in a drive. "This person has OneNote" is a
+ * question about the Notes.* scopes on their grant, not about a second
+ * connection (registry.ts, `onenoteAvailable`).
  *
- * A separate capability connector from OneDrive even though a notebook is,
- * physically, a folder in a drive: Graph's OneNote API is the only way to
- * read a page as text or write one (the `.one` files in the drive are
- * opaque), and "this person has OneNote" is a question about the Notes.*
- * scopes on their grant, not about a second connection (registry.ts,
- * `onenoteAvailable`).
+ * vendor: Graph's OneNote API is the only way to read a page as text or
+ * write one; the `.one` files in the drive are opaque. Page content is HTML
+ * in Graph's OneNote dialect.
  *
- * Nothing is indexed. Notebooks are personal or membership-scoped, so pages
- * are read live through the person's own grant — the Outlook rule — and
- * every write (a section, a page, an addition, a deletion) runs behind a
- * preview card; deleting a page is also on the agents' always-approve list.
+ * invariant: nothing is indexed. Notebooks are personal or
+ * membership-scoped, so pages are read live through the person's own grant,
+ * and every write (a section, a page, an addition, a deletion) runs behind
+ * a preview card. Deleting a page is also on the agents' always-approve
+ * list.
  *
- * Where a notebook lives is one of three roots, chosen by the optional
- * `site` / `groupId` every tool accepts: the person's own (`/me/onenote`,
- * the default), a SharePoint site's (`/sites/{id}/onenote`) or a Microsoft
- * 365 group's (`/groups/{id}/onenote`, which is where a team's notebook
- * is). Page content is HTML in Graph's OneNote dialect; it is flattened to
- * text with the same helper the SharePoint page reader uses, and written
- * from Markdown through the same renderer the Outlook composer uses.
- *
- * How each call authenticates is an injected `GraphAuth` (graph/graph-auth.ts),
- * as for SharePoint and OneDrive.
+ * invariant: a notebook lives under one of three roots, chosen by the
+ * optional `site` / `groupId` every tool accepts: the person's own
+ * (`/me/onenote`, the default), a SharePoint site's (`/sites/{id}/onenote`)
+ * or a Microsoft 365 group's (`/groups/{id}/onenote`, where a team's
+ * notebook is).
  */
 
 import { z } from 'zod';
@@ -56,10 +52,9 @@ import { onenoteScopeFor } from './scopes';
 
 export const ONENOTE_MCP_CONNECTOR = 'onenote';
 
-/** Graph's page-size ceiling for OneNote collections. */
+/** vendor: Graph's page-size ceiling for OneNote collections. */
 const PAGE_MAX = 100;
 
-/** The selector every tool takes for WHOSE notebooks: mine, a site's, a group's. */
 const whereSchema = {
   site: z
     .string()
@@ -73,7 +68,6 @@ const whereSchema = {
     .optional(),
 };
 
-/** `/me/onenote`, `/sites/{id}/onenote` or `/groups/{id}/onenote`, resolved. */
 async function rootOf(
   context: GraphCallContext,
   auth: AuthedFetch,
@@ -145,12 +139,11 @@ function pageLine(page: Record<string, unknown>): string {
   );
 }
 
-/** A OneNote page's HTML as a person reads it: its title, then its text. */
 function pageText(html: string, maxChars: number): { title: string; text: string } {
   const title = /<title>([\s\S]*?)<\/title>/i.exec(html)?.[1]?.trim() ?? '';
   const body = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(html)?.[1] ?? html;
-  // Images and embedded files are placeholders in the text: their names
-  // and alt text are what a reader can act on.
+  // why: images and embedded files become placeholders in the text,
+  // because their names and alt text are what a reader can act on.
   const described = body
     .replace(/<img\b[^>]*alt="([^"]*)"[^>]*>/gi, ' [image: $1] ')
     .replace(/<img\b[^>]*>/gi, ' [image] ')
@@ -158,7 +151,7 @@ function pageText(html: string, maxChars: number): { title: string; text: string
   return { title, text: htmlToDocumentText(described, maxChars).trim() };
 }
 
-/** The HTML Graph wants for a new page: a document with a title and a body. */
+/** vendor: Graph wants a new page as an HTML document with a title and a body. */
 function pageHtml(title: string, markdown: string): string {
   const escaped = title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return (
@@ -455,8 +448,8 @@ export async function registerOneNoteTools(
       const root = await rootOf(context, access.auth, args);
       if (!root.ok) return errText(root.error);
 
-      // Graph's OneNote PATCH is a list of edits against page elements;
-      // `body` is the page's outline and append/prepend adds to it.
+      // vendor: Graph's OneNote PATCH is a list of edits against page
+      // elements; `body` is the page's outline and append/prepend adds to it.
       const result = await graphPatch(
         context,
         access.auth,

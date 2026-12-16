@@ -1,19 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Zoom MCP tools over the caller's own user grant ("Renkei sees my meetings
- * as me"). Reading is the bulk of it — meetings, recordings, transcripts,
- * AI Companion summaries — plus the three scheduling actions the user asked
- * Renkei to be able to take: create, update, cancel a meeting. The acting
- * tools carry readOnlyHint false, so org read-only mode disables them.
+ * invariant: the acting tools (create, update, cancel a meeting) carry
+ * readOnlyHint false, so org read-only mode disables them.
  *
- * How each call authenticates is an injected `ZoomAuth` (see zoom-auth.ts),
- * not something this file resolves itself — production always passes
- * `oauthZoomAuth`; `zoom.no-sandbox.test.ts` passes `deniedZoomAuth` instead,
- * since no Zoom sandbox exists yet. Two tools — zoom_get_transcript and
- * zoom_get_meeting_summary — are a documented exception: they construct a
- * ZoomClient (for its lane limiting and VTT download) on the caller's own
- * grant fetcher, resolved via resolveZoomAccess rather than through
- * ZoomAuth.fetch() — see zoom-auth.ts's header.
+ * why: how each call authenticates is an injected `ZoomAuth` (zoom-auth.ts).
+ * Production passes `oauthZoomAuth`; `zoom.no-sandbox.test.ts` passes
+ * `deniedZoomAuth`, since no Zoom sandbox exists yet.
+ *
+ * why: zoom_get_transcript and zoom_get_meeting_summary are the exception. They
+ * construct a ZoomClient (for its lane limiting and VTT download) on the
+ * caller's own grant fetcher, resolved via resolveZoomAccess instead of
+ * ZoomAuth.fetch(). See zoom-auth.ts's header.
  */
 
 import { z } from 'zod';
@@ -57,7 +54,6 @@ function describeZoomFailure(status: number, detail: string): string {
   return detail ? `${base} Zoom said: "${detail}".` : base;
 }
 
-/** GET a path and parse its JSON body, translating a non-OK response uniformly. */
 async function zoomGet(
   auth: ZoomAuth,
   scopes: string[],
@@ -73,7 +69,6 @@ async function zoomGet(
   return { ok: true, body: body as Record<string, unknown> };
 }
 
-/** For callers that need the raw Response — a POST, or one whose caller reads the status itself. */
 async function zoomCall(
   auth: ZoomAuth,
   scopes: string[],
@@ -86,10 +81,10 @@ async function zoomCall(
   });
   if (response.ok) return { ok: true, response };
 
-  // Zoom's own {code, message} names the cause far better than a bare
-  // status — an MCP caller cannot read our logs, so it rides the error. The
-  // same body shape covers a synthetic auth-denial Response too (authFailure
-  // puts its text in `message`), so one read handles both.
+  // why: Zoom's own {code, message} names the cause far better than a bare
+  // status, and an MCP caller cannot read our logs, so it rides the error. A
+  // synthetic auth-denial Response has the same body shape (authFailure puts
+  // its text in `message`), so one read handles both.
   const responseBody = await response.text().catch(() => '');
   let detail = '';
   try {
@@ -99,19 +94,19 @@ async function zoomCall(
       detail = str((parsed as Record<string, unknown>).message);
     }
   } catch {
-    // non-JSON body — the status text will have to do
+    // why: a non-JSON body; the status text will have to do.
   }
   return { ok: false, error: describeZoomFailure(response.status, detail) };
 }
 
 /**
- * Best-effort: resolves a numeric meeting id to its latest UUID for
- * zoom_get_meeting_summary, which the summary endpoint requires. Failures
- * are silently ignored by the caller (the raw id is tried instead and
- * Zoom's own error names itself), so this needs no logging or detailed
- * error interpretation of its own — a small direct fetch rather than
- * routing a low-stakes, already-best-effort lookup through the full
- * ZoomAuth/zoomGet machinery.
+ * vendor: the summary endpoint requires the meeting's latest UUID, not its
+ * numeric id.
+ *
+ * why: best-effort. The caller ignores a failure (the raw id is tried instead
+ * and Zoom's own error names itself), so this is a small direct fetch with no
+ * logging or error interpretation, not a trip through the full ZoomAuth/zoomGet
+ * machinery.
  */
 async function tryResolveMeetingUuid(auth: AuthedFetch, meetingId: string): Promise<string | null> {
   try {
@@ -151,7 +146,7 @@ function num(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-/** Meeting length, 1-1440 minutes — also accepts a numeric string like "30". */
+/** invariant: 1-1440 minutes. A numeric string like "30" is accepted too. */
 function parseDurationMinutes(value: unknown): number | null {
   const parsed =
     typeof value === 'number'
@@ -165,9 +160,8 @@ function parseDurationMinutes(value: unknown): number | null {
 }
 
 /**
- * The POST body for a meeting — a one-off (type 2) or, with a repeat, a
- * fixed-time recurring meeting (type 8) whose start is the first
- * occurrence. Shared by zoom_create_meeting and the card's confirm.
+ * vendor: type 2 is a one-off; type 8 is a fixed-time recurring meeting whose
+ * start is the first occurrence.
  */
 function meetingBody(
   args: Record<string, unknown>,
@@ -213,8 +207,8 @@ function list(body: Record<string, unknown>, key: string): Record<string, unknow
 
 function meetingLine(meeting: Record<string, unknown>): string {
   const duration = num(meeting.duration);
-  // The uuid rides along because some endpoints (meeting_summary, per-
-  // occurrence lookups) only accept it — the numeric id is not enough.
+  // vendor: some endpoints (meeting_summary, per-occurrence lookups) only
+  // accept the uuid; the numeric id is not enough.
   return (
     `${str(meeting.topic) || '(no topic)'} — ${str(meeting.start_time) || '(no start time)'}` +
     (duration !== null ? ` — ${duration} min` : '') +
@@ -224,13 +218,8 @@ function meetingLine(meeting: Record<string, unknown>): string {
   );
 }
 
-/** How many of a series' occurrences zoom_get_meeting lists before summarizing the rest. */
 const MAX_OCCURRENCES_SHOWN = 30;
 
-/**
- * A recurring meeting's repeat and its occurrences, each with the id that
- * addresses it alone; nothing for a one-off.
- */
 function seriesLines(meeting: Record<string, unknown>): string {
   if (num(meeting.type) !== ZOOM_RECURRING_MEETING_TYPE) return '';
   const repeats = describeZoomRecurrence(meeting.recurrence, str(meeting.start_time));
@@ -254,14 +243,12 @@ function seriesLines(meeting: Record<string, unknown>): string {
   );
 }
 
-/** Which Zoom scope each tool stands on; used at both registration and call time. */
 export function zoomScopeFor(toolName: string): string[] {
   switch (toolName) {
     case 'zoom_list_meetings':
       return ['meeting:read:list_meetings'];
     case 'zoom_get_meeting':
       return ['meeting:read:meeting'];
-    // The preview/confirm pair stands on the same scope as the create it gates.
     case 'zoom_create_meeting':
     case 'zoom_create_meeting_preview':
     case 'zoom_create_meeting_confirm':
@@ -299,11 +286,10 @@ export async function registerZoomTools(
   context: MCPToolContext,
   auth: ZoomAuth
 ): Promise<void> {
-  // A tool whose scope the user's (possibly narrowed) selection lacks is
-  // never registered — Renkei-enforced narrowing, see the header comment.
+  // why: a tool whose scope the user's (possibly narrowed) selection lacks is
+  // never registered. The narrowing is enforced by Renkei.
   const server = withScopeGate(rawServer, context.zoomScopes, (name) => zoomScopeFor(name));
 
-  // The names the generated preview cards show in place of ids (../lookup.ts).
   registerZoomPreviewLookups(context, auth, zoomScopeFor);
 
   server.registerTool(
@@ -384,7 +370,8 @@ export async function registerZoomTools(
         'Create a scheduled meeting on the connected user’s calendar. A recurring meeting (a ' +
         'weekly 1:1, a monthly review) is one call with `recurrence` set — startTime is its ' +
         'first occurrence. Acts as the user — only schedule what they asked for.',
-      // Acting tool: readOnlyHint false, so org read-only mode disables it.
+      // why: an acting tool. readOnlyHint is false so org read-only mode
+      // disables it.
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         topic: z.string().min(1).describe('Meeting topic/title'),
@@ -430,7 +417,7 @@ export async function registerZoomTools(
       });
       return {
         ...textResult(scheduledLine(body, recurrence.val)),
-        // The join URL, not the numeric meeting id: what a person wants
+        // why: the join URL, not the numeric meeting id. What a person wants
         // from "an agent scheduled a meeting" is the way into it.
         _meta: actMeta({
           ...(str(body.topic) ? { id: `“${str(body.topic)}”` } : {}),
@@ -439,10 +426,6 @@ export async function registerZoomTools(
       };
     }
   );
-
-  // ——— Interactive preview (MCP Apps) ————————————————————————————————
-  // Zoom-side nothing is created at preview time; the card holds the
-  // normalized request and its Create button runs the confirm tool below.
 
   server.registerTool(
     'zoom_create_meeting_preview',
@@ -498,8 +481,6 @@ export async function registerZoomTools(
           durationMinutes,
           ...(str(args.timezone) ? { timezone: str(args.timezone) } : {}),
           ...(str(args.agenda) ? { agenda: str(args.agenda) } : {}),
-          // The checked repeat rides on the card to confirm, and its
-          // wording is what the card shows.
           ...(recurrence.val
             ? { recurrence: recurrence.val.input, recurrenceText: recurrence.val.description }
             : {}),
@@ -626,11 +607,11 @@ export async function registerZoomTools(
       if (str(args.agenda)) patch.agenda = str(args.agenda);
       let repeats: string | null = null;
       if (stopRepeating) {
-        patch.type = 2; // scheduled, once
+        patch.type = 2; // vendor: type 2 is a scheduled meeting that happens once.
         repeats = 'no longer repeats';
       } else if (repeatGiven) {
-        // The repeat's defaults (which weekday, which day of the month)
-        // come from the meeting's start — the new one, or the one it has.
+        // why: the repeat's defaults (which weekday, which day of the month)
+        // come from the meeting's start: the new one, or the one it has.
         let start = str(args.startTime);
         if (!start) {
           const current = await zoomGet(
@@ -790,7 +771,8 @@ export async function registerZoomTools(
     async (args: Record<string, any>) => {
       const meetingId = str(args.meetingId);
       if (!meetingId) return errText('meetingId is required');
-      // ZoomClient rides the caller's grant fetcher — see this file's header.
+      // why: ZoomClient rides the caller's grant fetcher. See this file's
+      // header.
       const access = await resolveZoomAccess(context);
       if (typeof access === 'string') return errText(access);
 
@@ -837,14 +819,16 @@ export async function registerZoomTools(
     async (args: Record<string, any>) => {
       const meetingId = str(args.meetingId);
       if (!meetingId) return errText('meetingId is required');
-      // ZoomClient rides the caller's grant fetcher — see this file's header.
+      // why: ZoomClient rides the caller's grant fetcher. See this file's
+      // header.
       const access = await resolveZoomAccess(context);
       if (typeof access === 'string') return errText(access);
 
-      // The summary endpoint 400s on numeric ids ("Invalid meeting id") —
-      // it wants the occurrence UUID. Best-effort resolution; a failed
-      // lookup falls through with the raw id and lets Zoom's error name
-      // itself.
+      // vendor: the summary endpoint 400s on numeric ids ("Invalid meeting
+      // id"); it wants the occurrence UUID.
+      //
+      // why: resolution is best-effort. A failed lookup falls through with the
+      // raw id and lets Zoom's error name itself.
       let summaryKey = meetingId;
       if (/^\d+$/.test(meetingId)) {
         const uuid = await tryResolveMeetingUuid(access.auth, meetingId);
@@ -932,7 +916,8 @@ export async function registerZoomTools(
       }),
     },
     async (args: Record<string, any>) => {
-      // Zoom 400s on created_* and modified_* together; say so before asking.
+      // vendor: Zoom 400s on created_* and modified_* together; say so before
+      // asking.
       const created = Boolean(str(args.createdAfter) || str(args.createdBefore));
       const modified = Boolean(str(args.modifiedAfter) || str(args.modifiedBefore));
       if (created && modified) {
@@ -941,7 +926,7 @@ export async function registerZoomTools(
             'Zoom refuses the two together. For a meeting’s note, filter by created.'
         );
       }
-      // The cross-meeting listing lives in the Canvas Search API — the
+      // vendor: the cross-meeting listing lives in the Canvas Search API. The
       // My Notes API itself can only list per meeting.
       const result = await zoomCall(auth, zoomScopeFor('zoom_search_notes'), '/docs/file_search', {
         method: 'POST',
@@ -957,10 +942,10 @@ export async function registerZoomTools(
         },
       });
       if (!result.ok) {
-        // "Route Not Found" here is Zoom's gateway hiding an entitlement-
-        // gated route (the Search API shipped 2026-08-03 but only resolves
-        // for accounts with Zoom Docs enabled) — a provisioning fact, not a
-        // data state.
+        // vendor: "Route Not Found" here is Zoom's gateway hiding an
+        // entitlement-gated route (the Search API shipped 2026-08-03 but only
+        // resolves for accounts with Zoom Docs enabled). It is a provisioning
+        // fact, not a data state.
         return errText(
           result.error.includes('404')
             ? `${result.error} The cross-meeting note search lives in the Zoom Docs (Canvas) ` +
@@ -987,8 +972,8 @@ export async function registerZoomTools(
               : '')
         );
       }
-      // A query's page is relevance-ranked and padded with weak matches —
-      // say so, or a model reads the top line as the answer.
+      // vendor: a query's page is relevance-ranked and padded with weak
+      // matches. Say so, or a model reads the top line as the answer.
       const rankedLine = str(args.query)
         ? '\n\nRanked by relevance; Zoom pads the page with weak matches, so a title that ' +
           'does not fit is not the note. For a meeting on a known day, search by created ' +
@@ -1085,7 +1070,6 @@ export async function registerZoomTools(
 
       const transcript = rec(note.transcript);
       if (Array.isArray(transcript.items) && transcript.items.length > 0) {
-        // Resolve speaker ids to names so the transcript reads as dialogue.
         const speakerNames = new Map<string, string>();
         if (Array.isArray(transcript.speakers)) {
           for (const entry of transcript.speakers) {
@@ -1139,8 +1123,8 @@ export async function registerZoomTools(
       if (noteIds.length === 0) return errText('noteIds is required');
       const unique = [...new Set(noteIds)].slice(0, 50);
 
-      // Zoom rate-limits per app; a bounded window keeps 50 notes polite
-      // while still finishing in a few round trips.
+      // vendor: Zoom rate-limits per app; a bounded window keeps 50 notes
+      // polite while still finishing in a few round trips.
       const CONCURRENCY = 4;
       const PER_NOTE_MAX_CHARS = 8_000;
       const sections: string[] = new Array<string>(unique.length);
@@ -1161,8 +1145,8 @@ export async function registerZoomTools(
             continue;
           }
           const note = result.body;
-          // The id is labelled `noteId` — the exact parameter name
-          // zoom_get_note takes — so the follow-up call is a copy, not a
+          // why: the id is labelled `noteId`, the exact parameter name
+          // zoom_get_note takes, so the follow-up call is a copy, not a
           // guessing game.
           const parts = [
             `## ${str(note.note_name) || '(untitled note)'} — noteId: ${noteId}` +
@@ -1183,7 +1167,7 @@ export async function registerZoomTools(
       );
 
       const failed = sections.filter((section) => section.includes('(Could not fetch:')).length;
-      // Partial failure is a report; TOTAL failure (revoked scope, dead
+      // why: partial failure is a report; TOTAL failure (revoked scope, dead
       // credential) is an error the caller must see as one.
       if (failed === unique.length) {
         return errText(`None of the ${unique.length} note(s) could be fetched:\n\n${sections[0]}`);
@@ -1287,9 +1271,12 @@ export async function registerZoomTools(
       const text = str(args.text);
       if (!text.trim()) return errText('text is required');
 
-      // The blocks API takes Zoom's XML block format; plain paragraphs wrapped
-      // as <text> elements cover the append-notes case without the block-id
-      // dance (block-level edits are future work if ever needed).
+      // vendor: the blocks API takes Zoom's XML block format.
+      //
+      // why: plain paragraphs wrapped as <text> elements cover the append-notes
+      // case without the block-id dance.
+      //
+      // todo: block-level edits, if ever needed.
       const escapeXml = (value: string) =>
         value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const blocks = text

@@ -8,11 +8,9 @@ import { ConnectScopePanel, ReconnectScopePanel } from './scope-connect-panel';
 import { GITHUB_SCOPE_GROUPS, GITHUB_SCOPE_OPTIONS } from '@/lib/github-scopes';
 
 /**
- * The user's own grant on Renkei's GitHub App: "Renkei acts on my
- * GitHub." Same shape as ZoomConnector/BitbucketConnector — a GitHub
- * App's real permissions are fixed on the App's registration, so
- * unchecking a capability here decides what Renkei USES, never what
- * GitHub grants (see github-scopes.ts).
+ * vendor: a GitHub App's real permissions are fixed on the App's
+ * registration, so unchecking a capability here decides what Renkei uses,
+ * never what GitHub grants (see lib/github-scopes.ts).
  */
 export default function GitHubConnector({
   connected,
@@ -22,9 +20,7 @@ export default function GitHubConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** The org's allowed capabilities — the most a user can grant. */
   ceiling: string[];
-  /** Capabilities on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
 }) {
   const authorizePath = `/api/github/authorize`;
@@ -63,9 +59,9 @@ export default function GitHubConnector({
           connectAnchor="github-connect"
           pickerNote={
             <>
-              Your organization allows at most these. Uncheck anything you don&apos;t want Renkei
-              to use — GitHub&apos;s own permissions are fixed on the App either way, but Renkei
-              only exercises what you check here.
+              Your organization allows at most these. Uncheck anything you don&apos;t want Renkei to
+              use — GitHub&apos;s own permissions are fixed on the App either way, but Renkei only
+              exercises what you check here.
             </>
           }
         />

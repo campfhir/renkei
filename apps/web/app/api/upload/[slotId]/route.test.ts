@@ -1,12 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The out-of-band upload endpoint. What matters here:
- *
- * - the claim is single-use and indistinguishable on miss (410 for wrong
- *   token, expired, reused, and nonexistent alike),
- * - an oversized body is refused at 413 before the executor ever runs,
- * - the executor's outcome is written back to the slot row.
- */
 
 jest.mock('@renkei/settings', () => ({
   getPublicBaseUrl: jest.fn(() => ''),
@@ -31,7 +23,6 @@ const TOKEN = 'token-abc';
 
 const db = useTestDataStore();
 
-/** The test's database holding one slot, minted for TOKEN. */
 async function seedSlot(extra: Record<string, unknown> = {}): Promise<void> {
   await db.seed({
     upload_slots: [
@@ -93,7 +84,7 @@ describe('POST /api/upload/[slotId]', () => {
     for (const response of [wrong, expired]) {
       expect(response.status).toBe(410);
       const body = (await response.json()) as { detail: string };
-      // One message on purpose — the reasons are indistinguishable.
+      // security: one message on purpose; the reasons are indistinguishable.
       expect(body.detail).toContain('wrong token, expired, or already used');
     }
     expect(mockCompleteUploadSlot).not.toHaveBeenCalled();
@@ -176,11 +167,12 @@ describe('GET /api/upload/[slotId]', () => {
     expect(response.headers.get('content-type')).toContain('text/html');
     expect(html).toContain('report.pdf');
     expect(html).toContain('type="file"');
-    // The page lifts the token from the fragment — never from a query param.
+    // security: the page lifts the token from the fragment, never from a
+    // query param.
     expect(html).toContain('location.hash');
-    // What the script goes by: the slot's limit, the direct limit, and no parts for a form destination.
+
     expect(html).toContain('{"max":1024,"direct":64,"parts":false}');
-    // The script is JavaScript that parses.
+
     const script = html.split('<script>')[1]?.split('</script>')[0] ?? '';
     expect(() => new Function(script)).not.toThrow();
   });

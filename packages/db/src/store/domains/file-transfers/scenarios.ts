@@ -15,7 +15,7 @@ function transfer(id: string, owner: string, created: Date, extra: Record<string
     destination_kind: 'workspace',
     destination: { spaceId: uid(60), path: 'data/scan.tiff' },
     filename: 'scan.tiff',
-    // Past what a 32-bit column holds: a file of several terabytes.
+    // why: past what a 32-bit column holds: a file of several terabytes.
     size_bytes: '3298534883328',
     offset_bytes: '0',
     status: 'queued',
@@ -31,7 +31,7 @@ const fixture = {
   file_transfers: [
     transfer(TRANSFER.queued, 'ann', at(1)),
     transfer(TRANSFER.running, 'ann', at(3), { status: 'running', offset_bytes: '4294967296' }),
-    // The same moment as the running one: the id breaks the tie.
+    // why: the same moment as the running one, so the id breaks the tie.
     transfer(TRANSFER.paused, 'ann', at(3), {
       status: 'paused',
       offset_bytes: '8388608',
@@ -46,7 +46,10 @@ const fixture = {
   ],
 };
 
-/** The update's and the finish's now(): only whether the finish is set is compared. */
+/**
+ * why: the update and the finish are stamped now(), so only whether the finish
+ * is set is compared.
+ */
 const settled = (record: FileTransferRecord | null) =>
   record ? { ...record, updatedAt: null, finishedAt: record.finishedAt !== null } : null;
 
@@ -100,7 +103,8 @@ export const fileTransferScenarios: Scenario<DataStore>[] = [
     name: 'unfinished and untouched since a moment, the longest idle first, ties by id',
     fixture,
     run: async (store) => ({
-      // queued (day 1), then running and paused (both day 3); done and day 5 are out.
+      // example: queued (day 1), then running and paused (both day 3); done and
+      // day 5 are out.
       idle: (await store.fileTransfers.listIdle(at(4), 10)).map((t) => t.id),
       one: (await store.fileTransfers.listIdle(at(4), 1)).map((t) => t.id),
       everyone: (await store.fileTransfers.listIdle(at(9), 10)).map((t) => t.id),

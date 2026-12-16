@@ -1,4 +1,4 @@
-/** One row of the PHI access trail (migration 141): identifiers and hashes, never content. */
+/** security: a row of the PHI access trail (migration 141) holds identifiers and hashes, never content. */
 export interface PhiAccessEventRecord {
   id: string;
   subject: string;
@@ -17,12 +17,12 @@ export interface PhiAccessEventRecord {
 
 export type NewPhiAccessEvent = Omit<PhiAccessEventRecord, 'id' | 'createdAt'>;
 
-/** The append-only PHI access trail (`phi_access_events`; a trigger refuses UPDATE and DELETE). */
+/** invariant: the trail is append-only; a trigger on `phi_access_events` refuses UPDATE and DELETE. */
 export interface PhiAccessStore {
   record(event: NewPhiAccessEvent): Promise<void>;
   /**
-   * Newest first (ties by id, descending), at most `limit`; `subject`
-   * narrows to one person, `before` to rows created strictly before it.
+   * invariant: newest first (ties by id, descending), at most `limit`.
+   * `before` keeps rows created strictly before it.
    */
   list(options: {
     subject?: string;

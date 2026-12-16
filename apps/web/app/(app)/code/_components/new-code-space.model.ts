@@ -1,22 +1,14 @@
 /**
- * The new-code-space form (new-code-space.tsx): the git host, the
- * repository chosen or created, the name, branch, pasted `.env`, the
- * tools, the template picker and the instructions.
- *
- * The component reads the hosts' lists, makes the creates and navigates;
- * what each choice does to the rest of the form, when Create is allowed,
- * what it sends and where it goes after, which listing a search reads,
- * and what "Create repository" makes are here, tested in
- * new-code-space.model.test.ts. The `.env` is sent exactly as pasted:
- * it is parsed on the server (packages/connector-sandbox's dotenv), whose
- * complaints come back as `envProblems` for the space page to show.
+ * invariant: the `.env` is sent exactly as pasted. It is parsed on the server
+ * (packages/connector-sandbox's dotenv), whose complaints come back as
+ * `envProblems` for the space page to show.
  */
 
 import type { RepoChoice } from '@/lib/code/bitbucket-browse';
 import type { CodeSpaceTemplate } from '@/lib/code/space-templates';
 import { repoSlugFromName } from '@/lib/code/repo-slug';
 
-/** A code space's repository provider, as provider_grants and repo_provider name it. */
+/** invariant: spelled as provider_grants and repo_provider name it. */
 export type RepoProvider = 'atlassian-bitbucket' | 'github';
 
 export interface Connected {
@@ -32,11 +24,11 @@ export interface NewSpaceState {
   branch: string;
   env: string;
   instructions: string;
-  /** null until the catalog answers. */
+  /** invariant: null until the catalog answers. */
   templates: CodeSpaceTemplate[] | null;
-  /** The picker's own choice: the instructions may move on from it. */
+  /** invariant: the picker's own choice; the instructions may move on from it. */
   templateId: string;
-  /** null: the space inherits the person's default tools for code spaces. */
+  /** invariant: null means the space inherits the person's default tools for code spaces. */
   connectors: string[] | null;
   busy: boolean;
   error: string | null;
@@ -45,7 +37,6 @@ export interface NewSpaceState {
 export type NewSpaceAction =
   | { type: 'provider'; provider: RepoProvider }
   | { type: 'repoMode'; mode: 'choose' | 'create' }
-  /** A repository browsed to, or just created. */
   | { type: 'chosen'; repo: RepoChoice }
   | { type: 'chooseAnother' }
   | { type: 'name'; value: string }
@@ -60,7 +51,6 @@ export type NewSpaceAction =
 
 export function initialNewSpace(connected: Connected & { instructions: string }): NewSpaceState {
   return {
-    // Whichever host is connected; both (or neither) starts on Bitbucket.
     provider:
       connected.bitbucketConnected || !connected.githubConnected ? 'atlassian-bitbucket' : 'github',
     repoMode: 'choose',
@@ -81,13 +71,13 @@ export function newSpaceReducer(state: NewSpaceState, action: NewSpaceAction): N
   switch (action.type) {
     case 'provider':
       if (action.provider === state.provider) return state;
-      // A repository of the other host is no choice here.
+      // why: a repository of the other host is no choice here.
       return { ...state, provider: action.provider, chosen: null, branch: '' };
     case 'repoMode':
       return { ...state, repoMode: action.mode };
     case 'chosen':
-      // The repository names the space until the person types over it:
-      // a value, not a placeholder, so it is what gets created.
+      // why: the repository names the space until the person types over it. It
+      // is a value, not a placeholder, so it is what gets created.
       return { ...state, chosen: action.repo, name: state.name || action.repo.name };
     case 'chooseAnother':
       return { ...state, chosen: null, branch: '' };
@@ -103,7 +93,7 @@ export function newSpaceReducer(state: NewSpaceState, action: NewSpaceAction): N
       return { ...state, templates: action.templates };
     case 'template': {
       const template = state.templates?.find((entry) => entry.id === action.templateId);
-      // "Pick a template…" leaves the text alone.
+      // why: "Pick a template…" leaves the text alone.
       return {
         ...state,
         templateId: action.templateId,
@@ -119,12 +109,10 @@ export function newSpaceReducer(state: NewSpaceState, action: NewSpaceAction): N
   }
 }
 
-/** The chosen host is connected for this person. */
 export function isConnected(state: NewSpaceState, connected: Connected): boolean {
   return state.provider === 'github' ? connected.githubConnected : connected.bitbucketConnected;
 }
 
-/** The host switch shows only when both are connected. */
 export function showsHostSwitch(connected: Connected): boolean {
   return connected.bitbucketConnected && connected.githubConnected;
 }
@@ -133,7 +121,7 @@ export function canCreate(state: NewSpaceState, connected: Connected): boolean {
   return !state.busy && isConnected(state, connected) && state.chosen !== null;
 }
 
-/** What Create space sends; null until a repository is chosen. */
+/** invariant: null until a repository is chosen. */
 export function createRequest(state: NewSpaceState): {
   name: string;
   provider: RepoProvider;
@@ -156,9 +144,8 @@ export function createRequest(state: NewSpaceState): {
 }
 
 /**
- * Where a created space opens: its page, or, when the server could not
- * read some `.env` lines, its Repository tab, where the Environment card
- * shows them.
+ * why: when the server could not read some `.env` lines, a created space opens
+ * on its Repository tab, where the Environment card shows them.
  */
 export function createdUrl(spaceId: string, envProblems: string[]): string {
   return `/code/${spaceId}${
@@ -168,12 +155,10 @@ export function createdUrl(spaceId: string, envProblems: string[]): string {
   }`;
 }
 
-/** The branch field's hint: the repository's main branch. */
 export function branchPlaceholder(state: NewSpaceState): string {
   return state.chosen?.mainBranch ?? 'main branch';
 }
 
-/** The template picker shows once the catalog has anything in it. */
 export function showsTemplates(state: NewSpaceState): boolean {
   return state.templates !== null && state.templates.length > 0;
 }
@@ -182,11 +167,7 @@ export function hostLabel(provider: RepoProvider): string {
   return provider === 'github' ? 'GitHub' : 'Bitbucket';
 }
 
-/**
- * The repository listing a browse reads, from the owner (workspace or
- * account), the Bitbucket project and the search text; null when there
- * is nothing to list yet.
- */
+/** invariant: null when there is nothing to list yet. */
 export function repoListUrl(input: {
   provider: RepoProvider;
   owner: string;
@@ -210,7 +191,6 @@ export function repoListUrl(input: {
   return `${path}?${parts.filter(Boolean).join('&')}`;
 }
 
-/** "Create repository": what it makes, whether it may, and the request. */
 export function createRepository(input: {
   provider: RepoProvider;
   owner: string;

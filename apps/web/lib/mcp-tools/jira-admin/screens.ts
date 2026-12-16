@@ -1,8 +1,4 @@
-/**
- * Screens: jira_admin_get_space_screens reads the screens a space shows its
- * work types on — each tab's fields, and which other spaces show the same
- * screen. Nothing changes in Jira here.
- */
+/** invariant: nothing changes in Jira here. */
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';

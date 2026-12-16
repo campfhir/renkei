@@ -1,18 +1,15 @@
 /**
- * Shares and per-user connections, through the data store
- * (`getDataStore().fileShares`): the store keeps and returns rows, this
- * file validates them into the connector's types. Everything returns
- * Result and every uncertain outcome denies: a storage error is an error
- * (not "no shares"), and a row that fails validation poisons the read
+ * invariant: every uncertain outcome denies. A storage error is an error,
+ * not "no shares", and a row that fails validation fails the whole read
  * rather than being skipped.
  *
- * There is no authorization model here. Admins register a share's
- * connection details; each person stores their OWN credential for it (the
- * connection row), and the file server is the sole authority on what that
- * account may do. What a connection row does carry besides the sealed
- * credential is the person's LLM-exposure choice — how much of their own
- * access the MCP tools may use — which the tool layer reads and the worker
- * deliberately does not.
+ * security: there is no authorization model here. Each person stores their
+ * own credential for a share, and the file server is the sole authority on
+ * what that account may do.
+ *
+ * invariant: a connection row also carries the person's LLM-exposure
+ * choice, how much of their own access the MCP tools may use. The tool
+ * layer reads it and the worker deliberately does not.
  */
 
 import { getDataStore, type FileShareRecord } from '@renkei/db';
@@ -71,31 +68,27 @@ function rowFromRecord(row: FileShareRecord): ShareRow | null {
   };
 }
 
-/** The data store's name-uniqueness refusal (the only unique key a write here can hit). */
+/**
+ * vendor: 23505 is Postgres's unique violation. The name is the only
+ * unique key a write here can hit.
+ */
 function isDuplicateName(cause: unknown): boolean {
   return isRecord(cause) && cause.code === '23505';
 }
-
-// ---------------------------------------------------------------------------
-// Per-user connections — the caller's own credential + exposure choice.
-// ---------------------------------------------------------------------------
 
 export interface ConnectedShare {
   share: ShareSummary;
   connection: ShareConnection;
 }
 
-/** Every enabled share, with this subject's connection where one exists. */
 export interface ShareWithConnection {
   share: ShareSummary;
   connection: ShareConnection | null;
 }
 
 /**
- * The connectors-page view: all enabled shares an admin has registered,
- * marked with whether THIS person has connected each. Listing a share's
- * existence to everyone is deliberate — discovery is not a secret in this
- * model, credentials are the gate.
+ * security: listing a share's existence to everyone is deliberate.
+ * Discovery is not a secret in this model; credentials are the gate.
  */
 export async function listSharesWithConnection(
   subject: string
@@ -121,7 +114,6 @@ export async function listSharesWithConnection(
   return ok(shares);
 }
 
-/** The shares this subject has connected — what the tools and browser list. */
 export async function listConnectedShares(
   subject: string
 ): Promise<Result<ConnectedShare[], StoreError>> {
@@ -134,7 +126,6 @@ export async function listConnectedShares(
   );
 }
 
-/** One connection's exposure row (no credential), or null if not connected. */
 export async function getConnection(
   shareId: string,
   subject: string
@@ -148,7 +139,7 @@ export async function getConnection(
   return connectionFromRecord(row.val);
 }
 
-/** The sealed credential for one connection — only the worker decrypts it. */
+/** security: only the worker decrypts this. */
 export async function readConnectionCiphertext(
   shareId: string,
   subject: string
@@ -162,15 +153,12 @@ export async function readConnectionCiphertext(
 }
 
 export interface ConnectionInput {
-  /** The sealed credential document (encryptCredentials output). */
   encryptedCredentials: string;
-  /** The account name, for display on the connectors card. */
   username: string;
   toolAccess: ShareConnection['toolAccess'];
   allowDelete: boolean;
 }
 
-/** Store or replace this subject's connection to a share. */
 export async function upsertConnection(
   shareId: string,
   subject: string,
@@ -190,7 +178,6 @@ export async function upsertConnection(
   return ok();
 }
 
-/** Change only the exposure choice, keeping the stored credential. */
 export async function updateConnectionExposure(
   shareId: string,
   subject: string,
@@ -209,7 +196,6 @@ export async function updateConnectionExposure(
   return ok(updated.val > 0);
 }
 
-/** Remove this subject's connection (credential included). */
 export async function deleteConnection(
   shareId: string,
   subject: string
@@ -222,20 +208,15 @@ export async function deleteConnection(
   return ok(deleted.val > 0);
 }
 
-/** Which tool families this subject's connections enable — see registry. */
 export interface ToolExposure {
-  /** Any connection at all: the read tools. */
+  /** invariant: true when the subject has any connection at all. */
   read: boolean;
-  /** Any connection exposing read/write: the write tools. */
+  /** invariant: true when any connection exposes read/write. */
   write: boolean;
-  /** Any read/write connection that also opted into delete. */
+  /** invariant: true when any read/write connection also opted into delete. */
   del: boolean;
 }
 
-/**
- * The availability question the MCP transport asks per connection setup:
- * which fileshare tool families should register for this subject?
- */
 export async function resolveToolExposure(
   subject: string
 ): Promise<Result<ToolExposure, StoreError>> {
@@ -256,9 +237,7 @@ export async function resolveToolExposure(
   return ok(exposure);
 }
 
-// ---------------------------------------------------------------------------
-// Admin accessors — used only behind ROLE_OPERATOR routes.
-// ---------------------------------------------------------------------------
+// security: the admin accessors below are used only behind ROLE_OPERATOR routes.
 
 export async function listShares(): Promise<Result<ShareRow[], StoreError>> {
   const rows = await wrapAsync(() => getDataStore().fileShares.list(), 'DB_ERROR' as const);
@@ -292,9 +271,9 @@ export interface ShareInput {
   caseInsensitive: boolean;
   enabled: boolean;
   /**
-   * The pinned SFTP host key (normalized `SHA256:...`); null clears it, so
-   * the next successful connection records the server's key afresh
-   * (trust-on-first-use). Always null for SMB.
+   * invariant: the pinned SFTP host key, normalized `SHA256:...`. Null
+   * clears it, so the next successful connection records the server's key
+   * afresh (trust-on-first-use). Always null for SMB.
    */
   hostKeyFingerprint: string | null;
 }
@@ -327,11 +306,11 @@ export async function updateShare(
 }
 
 /**
- * Trust-on-first-use: record the SSH host key a share's server presented
- * on the first successful connection — only where none is pinned yet, so
- * a race between two first connections cannot replace what the first one
- * saw, and an admin's explicit pin is never overwritten. True when this
- * call did the recording.
+ * security: trust-on-first-use records the key only where none is pinned
+ * yet, so a race between two first connections cannot replace what the
+ * first one saw, and an admin's explicit pin is never overwritten.
+ *
+ * invariant: true means this call did the recording.
  */
 export async function recordHostKeyFingerprint(
   shareId: string,

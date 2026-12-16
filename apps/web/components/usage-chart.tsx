@@ -1,10 +1,3 @@
-/**
- * The usage trend chart: stacked bars, one series at a time (tokens by
- * surface, agent runs, tool calls), no chart dependency. Shared by
- * Organization usage and My usage, which feed it the same buckets — the
- * only difference is whose rows were read, decided server side.
- */
-
 import type { OrgBucket } from '@/app/(app)/admin/usage/window';
 import { formatBytes } from '@/lib/usage/image-window';
 
@@ -31,9 +24,8 @@ const TOKEN_SEGMENTS: {
   { key: 'spaceTokens', label: 'Chat spaces', className: 'bg-teal-500' },
   { key: 'codeSpaceTokens', label: 'Code spaces', className: 'bg-amber-500' },
   { key: 'agentTokens', label: 'Bots', className: 'bg-purple-500' },
-  // Pink, distinct from the Agents purple; the breakdown's Images row and the leaderboard match.
+  // why: pink, distinct from the Agents purple; the breakdown's Images row and the leaderboard match.
   { key: 'imageTokens', label: 'Images', className: 'bg-pink-500' },
-  // Summaries and picture descriptions the model wrote; green, apart from the rest.
   { key: 'documentTokens', label: 'Documents', className: 'bg-emerald-500' },
 ];
 
@@ -41,7 +33,6 @@ interface Segment {
   label: string;
   value: number;
   className: string;
-  /** Said beside the figure in the tooltip — for images, how many and how big. */
   detail?: string;
 }
 
@@ -93,11 +84,10 @@ function segmentsOf(bucket: OrgBucket, series: UsageSeries): Segment[] {
 }
 
 /**
- * Stacked bars, one series at a time, no chart dependency — the same
- * inline-CSS shape every usage surface in this app already uses. Segments
- * are drawn in reverse order (last first in the DOM) so `justify-end`
- * anchors the base of the stack to the bar's bottom and the first-listed
- * category ends up on top, which is where its rounded corner belongs.
+ * why: segments are drawn in reverse order (last first in the DOM) so
+ * `justify-end` anchors the base of the stack to the bar's bottom and the
+ * first-listed category ends up on top, which is where its rounded corner
+ * belongs.
  */
 export function UsageChart({ points, series }: { points: OrgBucket[]; series: UsageSeries }) {
   const legend = legendFor(series);

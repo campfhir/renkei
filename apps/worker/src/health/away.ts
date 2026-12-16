@@ -1,19 +1,16 @@
 /**
- * Who has been away, for the sweeps that work on a person's own grant.
- *
- * A grant is opened with its holder's key, which the delegate holds only
+ * why: a grant is opened with its holder's key, which the delegate holds only
  * while that person keeps coming back (docs/delegate-key-design.md). The
- * upkeep sweeps (Graph subscriptions, the WebEx webhook) ask for every
- * grant on every pass, so for someone who has stopped using Renkei each
- * pass failed the same way and wrote the same two warnings, theirs and
- * the delegate's, for as long as the grant existed.
+ * upkeep sweeps (Graph subscriptions, the WebEx webhook) ask for every grant
+ * on every pass, so for someone who has stopped using Renkei each pass failed
+ * the same way and wrote the same two warnings, theirs and the delegate's, for
+ * as long as the grant existed. So a sweep leaves a person alone once they
+ * have not used a session for a week, before it asks the delegate at all.
  *
- * So a sweep leaves a person alone once they have not used a session for
- * a week, before it asks the delegate at all. Nothing of theirs is
- * removed: the first pass after they are back picks them up as before.
- * Only someone whose last use is KNOWN to be that old is left out. A
- * person with no session row (signed out, or never signed in here) is
- * still tried, since nothing says how long they have been gone.
+ * invariant: nothing of theirs is removed: the first pass after they are back
+ * picks them up as before. Only someone whose last use is known to be that old
+ * is left out. A person with no session row (signed out, or never signed in
+ * here) is still tried, since nothing says how long they have been gone.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -23,27 +20,23 @@ export const AWAY_AFTER_DAYS = 7;
 const AWAY_AFTER_MS = AWAY_AFTER_DAYS * 24 * 60 * 60_000;
 
 export interface AwayCheck {
-  /** Whether the holder of a grant has been away long enough to be left alone this pass. */
   isAway(subject: string | null | undefined): boolean;
   /**
-   * Say who was left alone, once the pass is over. Written when the list
-   * is not the one this process reported last, so a steady state is one
-   * line and not one a pass.
+   * why: written only when the list is not the one this process reported last,
+   * so a steady state is one line and not one a pass.
    */
   report(component: string, what: string): void;
 }
 
-/** What each sweep last reported, by component, so the same list is not said again. */
 const reported = new Map<string, string>();
 
-/** Test-only: forget what was reported. */
 export function resetAwayReportsForTests(): void {
   reported.clear();
 }
 
 /**
- * Each person's last session use, read once for the pass. When it cannot
- * be read nobody counts as away, and the pass goes on as it always did.
+ * invariant: when the last session uses cannot be read nobody counts as away,
+ * and the pass goes on as it always did.
  */
 export async function awayCheck(now: Date): Promise<AwayCheck> {
   const lastUsed = new Map<string, Date>();

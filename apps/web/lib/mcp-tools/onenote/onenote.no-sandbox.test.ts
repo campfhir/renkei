@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * OneNote, with no sandbox to test against. Mirrors
- * onedrive/onedrive.no-sandbox.test.ts — see that file for the reasoning:
- * every tool must fail cleanly on a denied credential, and the list here
- * is the registered surface.
+ * why: there is no OneNote sandbox to test against, so every tool must fail
+ * cleanly on a denied credential. The reasoning is in
+ * onedrive/onedrive.no-sandbox.test.ts.
  */
 
 jest.mock('@renkei/db', () => ({
@@ -65,7 +64,7 @@ const TOOLS = [
   'onenote_delete_page',
 ];
 
-/** Arguments that pass each tool's own validation, so the credential is what fails. */
+/** why: arguments that pass each tool's own validation, so the credential is what fails. */
 const ARGS: Record<string, Record<string, unknown>> = {
   onenote_read_page: { pageId: 'page-1' },
   onenote_create_section: { notebookId: 'nb-1', name: 'Meetings' },
@@ -98,8 +97,8 @@ describe('every OneNote tool, against a denied credential', () => {
   });
 
   it('gates every write tool explicitly on Notes.ReadWrite', async () => {
-    // A write missing from the switch would fall to the read default and
-    // register for anyone who can merely read notebooks.
+    // security: a write missing from the switch would fall to the read
+    // default and register for anyone who can merely read notebooks.
     const writes = TOOLS.filter((name) => /_(create|append|delete)_/.test(name));
     expect(writes.length).toBe(4);
     for (const name of writes) expect(onenoteScopeFor(name)).toEqual(['Notes.ReadWrite']);

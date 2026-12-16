@@ -1,19 +1,17 @@
 /**
- * A person's keys as the delegate holds them for one request
- * (docs/delegate-key-design.md): nothing derived, everything opened from
- * a delegation the browser sealed to this instance.
+ * security: nothing is derived; everything is opened from a delegation the
+ * browser sealed to this instance (docs/delegate-key-design.md). A session
+ * delegation carries the USER KEY itself, which opens the person's wrappings,
+ * their automation key and their private key: everything. An automation
+ * delegation carries the AUTOMATION KEY alone, which opens the wrappings made
+ * for background work (connector credentials, provider tokens, the chats agents
+ * write into) and nothing of the person's conversation history, memory or
+ * shares.
  *
- *   session     — the USER KEY itself. Opens the person's wrappings, their
- *                 automation key and their private key: everything.
- *   automation  — the AUTOMATION KEY alone. Opens the wrappings made for
- *                 background work (connector credentials, provider tokens,
- *                 the chats agents write into) and nothing of the person's
- *                 conversation history, memory or shares.
- *
- * `getKeyRing` prefers a session delegation and falls back to an
+ * invariant: `getKeyRing` prefers a session delegation and falls back to an
  * automation one when the caller can work with it. A person who has not
- * enrolled yet (`managed` or `own` row from before) has no key here at
- * all: NOT_ENROLLED, until their next sign-in enrolls them.
+ * enrolled yet (`managed` or `own` row from before) has no key here at all:
+ * NOT_ENROLLED, until their next sign-in enrolls them.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -27,31 +25,37 @@ export type KeyScope = 'session' | 'automation';
 
 export interface KeyRing {
   subject: string;
-  /** `user_encryption_keys.version`: which key the wrappings are stamped with. */
+  /** invariant: `user_encryption_keys.version`: which key the wrappings are stamped with. */
   version: number;
   scope: KeyScope;
-  /** Present for a session delegation only. */
+  /** invariant: present for a session delegation only. */
   userKey: Buffer | null;
   automationKey: Buffer;
   publicKey: Buffer;
-  /** The person's X25519 private key, for opening what was sealed to them; session scope only. */
+  /** invariant: X25519; session scope only. */
   privateKey(): Buffer | null;
 }
 
 export type KeyError =
-  /** The person has never had a key. */
+  /** invariant: the person has never had a key. */
   | 'NO_USER_KEY'
-  /** The person has a pre-enrollment row and no held key yet. */
+  /** invariant: the person has a pre-enrollment row and no held key yet. */
   | 'NOT_ENROLLED'
-  /** Enrolled, but no delegation for this instance is live: the browser must re-seal. */
+  /** invariant: enrolled, but no delegation for this instance is live: the browser must re-seal. */
   | 'NEEDS_DELEGATION'
-  /** Only an automation delegation is live and the operation needs the person present. */
+  /**
+   * invariant: only an automation delegation is live and the operation needs
+   * the person present.
+   */
   | 'NEEDS_SESSION'
-  /** This process holds no instance keypair (misconfigured delegate). */
+  /** invariant: this process holds no instance keypair (misconfigured delegate). */
   | 'NO_VAULT'
   | 'DECRYPTION_ERROR';
 
-/** How long after its last heartbeat an instance counts as alive for the browser to seal to. */
+/**
+ * invariant: how long after its last heartbeat an instance counts as alive for
+ * the browser to seal to.
+ */
 export const INSTANCE_LIVE_MS = 2 * 60_000;
 
 export interface HeldRow {
@@ -61,7 +65,10 @@ export interface HeldRow {
   wrapped_private_key: string | null;
   wrapped_automation_key: string | null;
   enrolled_at: Date | null;
-  /** For a held row: a verifier of the automation key (enrollment.ts, checkOwnAutomation). */
+  /**
+   * invariant: for a held row, a verifier of the automation key (enrollment.ts,
+   * checkOwnAutomation).
+   */
   verifier: string | null;
 }
 
@@ -96,10 +103,9 @@ async function liveDelegationsFor(subject: string, instanceId: string): Promise<
 }
 
 /**
- * Which of a person's live delegations this request may open
- * (request-scope.ts): a caller other than the web app sees no session
- * row; a request bound to a session sees that session's row and no other
- * session's. Outside a request scope, every row.
+ * security: a caller other than the web app sees no session row; a request
+ * bound to a session sees that session's row and no other session's. Outside a
+ * request scope, every row (request-scope.ts).
  */
 function usableDelegations(rows: DelegationRow[]): DelegationRow[] {
   const scope = keyRequestScope();
@@ -111,7 +117,6 @@ function usableDelegations(rows: DelegationRow[]): DelegationRow[] {
   });
 }
 
-/** The ring a held row and an opened user key make. */
 export function ringFromUserKey(
   subject: string,
   row: HeldRow,
@@ -155,11 +160,6 @@ function ringFromAutomationKey(
   });
 }
 
-/**
- * The person's keys for this request: from a session delegation when one
- * is live for this instance, else — when the caller accepts it — from an
- * automation delegation.
- */
 export async function getKeyRing(
   subject: string,
   need: 'any' | 'session' = 'any'
@@ -190,37 +190,34 @@ export async function getKeyRing(
 
 export interface LiveInstance {
   id: string;
-  /** Raw X25519 public key, base64. */
+  /** invariant: raw X25519 public key, base64. */
   publicKey: string;
 }
 
-/** The delegate instances a browser should seal to right now. */
 export async function liveInstances(): Promise<LiveInstance[]> {
   return getDataStore().userKeys.liveInstances(new Date(Date.now() - INSTANCE_LIVE_MS));
 }
 
 export interface DelegationStatus {
-  /** Enrolled: the person holds their key; the delegate derives nothing for them. */
   enrolled: boolean;
-  /** Pre-enrollment row present (managed or own): the next sign-in migrates it. */
+  /** invariant: a pre-enrollment row is present (managed or own); the next sign-in migrates it. */
   legacy: boolean;
-  /** For an `own` row from before: enrollment needs the passphrase to move its rows. */
+  /** invariant: for an `own` row from before: enrollment needs the passphrase to move its rows. */
   legacyNeedsPassphrase: boolean;
   publicKey: string | null;
   wrappedPrivateKey: string | null;
   wrappedAutomationKey: string | null;
   version: number;
   enrolledAt: Date | null;
-  /** Live instances holding a session delegation for this person (any session). */
+  /** invariant: live instances holding a session delegation for this person (any session). */
   sessionInstances: string[];
-  /** Live instances holding a session delegation for the session asked about. */
+  /** invariant: live instances holding a session delegation for the session asked about. */
   thisSessionInstances: string[];
-  /** Live instances holding an automation delegation, and when the latest expires. */
+  /** invariant: live instances holding an automation delegation, and when the latest expires. */
   automationInstances: string[];
   automationUntil: Date | null;
 }
 
-/** What is delegated for a person, across the live instances — for the browser and the agents worker. */
 export async function delegationStatus(
   subject: string,
   sessionId?: string

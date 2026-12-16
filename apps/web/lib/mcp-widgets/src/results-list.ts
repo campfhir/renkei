@@ -1,9 +1,5 @@
 /**
- * Read-results card (search results, request queues, comment threads).
- *
- * The read-side sibling of the issue-preview card, and generic the same way:
- * a `*_preview` read tool ships everything in structuredContent —
- *
+ * example:
  *   { kind: 'results', title, subtitle?,
  *     links?: [{ label, url }],                    // card-level (the issue)
  *     groups?: [{ label, chip?, rows }],           // e.g. grouped by status
@@ -16,12 +12,14 @@
  *          people?: [{ name, avatarUrl?, role? }], // assignee / reporter line
  *          links?: [{ label, url }] }              // Agent view / Portal / …
  *
- * — and one card renders Jira issues, JSM requests, and comment threads
- * alike. Chip tones are semantic ('todo' | 'progress' | 'done' | 'neutral'),
- * mapped server-side from Jira's status categories so colors stay right in
- * both themes. Avatars render initials first and layer the image on top —
- * an avatar host the CSP or network refuses degrades to initials, never to
- * a broken-image glyph. Nothing here mutates; links open via ui/open-link.
+ * invariant: chip tones are semantic ('todo' | 'progress' | 'done' |
+ * 'neutral'), mapped server-side from Jira's status categories so colors
+ * stay right in both themes. Nothing here mutates; links open via
+ * ui/open-link.
+ *
+ * why: avatars render initials first and layer the image on top, so an
+ * avatar host the CSP or network refuses degrades to initials, never to a
+ * broken-image glyph.
  */
 
 import { WidgetBridge, resultText, type ToolResult } from './bridge';
@@ -74,7 +72,6 @@ function initialsOf(name: string): string {
     .toUpperCase();
 }
 
-/** Initials circle with the image layered on top; a failed load peels back. */
 function avatarOf(name: string, avatarUrl: string): HTMLElement {
   const avatar = el('span', 'avatar', initialsOf(name) || '•');
   if (/^https:\/\//.test(avatarUrl)) {

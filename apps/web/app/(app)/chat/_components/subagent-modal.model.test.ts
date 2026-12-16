@@ -1,8 +1,3 @@
-/**
- * The sub-agent modal's behaviour, as a person meets it: the run read and
- * followed while it works, and Stop on one still working.
- */
-
 import type { SubagentRunView } from '@/lib/chat/subagent-runs';
 import {
   canStop,
@@ -73,7 +68,7 @@ describe('the helper bot modal', () => {
     expect(showsStop(working, true)).toBe(true);
     expect(canStop(working, true)).toBe(true);
     expect(stopLabel(working)).toBe('Stop helper bot');
-    // Someone the chat is shared with reads the run; they stop nothing.
+
     expect(showsStop(working, false)).toBe(false);
     for (const status of ['completed', 'failed', 'interrupted'] as const) {
       expect(showsStop(after({ type: 'loaded', run: run(status) }), true)).toBe(false);
@@ -88,7 +83,7 @@ describe('the helper bot modal', () => {
     expect(stopLabel(pressed)).toBe('Stopping…');
     expect(subagentModalReducer(pressed, { type: 'stopPressed' })).toBe(pressed);
 
-    // Asked: the sub-agent stops at its next step, so it still reads working.
+    // why: the sub-agent stops at its next step, so a run asked to stop still reads working.
     const asked = subagentModalReducer(pressed, { type: 'stopAsked' });
     expect(asked.stop).toBe('asked');
     expect(showsStop(asked, true)).toBe(true);

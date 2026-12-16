@@ -2,28 +2,24 @@ import React from 'react';
 import Link from 'next/link';
 
 /**
- * The frame every list-of-records table in the app draws in: a bordered
- * box whose body scrolls inside itself, with the column headings stuck to
- * its top and the pager stuck to the bottom of the viewport, and a table
- * on wide screens that turns into cards on narrow ones — the shape the
- * activity log viewer set (logs-viewer.tsx), made reusable.
+ * invariant: the body is capped at the viewport's height (BODY_MAX_HEIGHT)
+ * and scrolls internally, so a long page of runs never pushes the pager
+ * off the screen; the headings stay put while it scrolls (`Th` is sticky).
  *
- * - The body is capped at the viewport's height (BODY_MAX_HEIGHT) and
- *   scrolls internally, so a long page of runs never pushes the pager off
- *   the screen; the headings stay put while it scrolls (`Th` is sticky).
- * - The footer is `sticky bottom-0`: while the frame runs past the bottom
- *   of the viewport the pager rides the bottom edge, and it settles into
- *   place once the frame is fully in view.
- * - With `cards`, the table shows from `breakpoint` up and the cards below
- *   it (cards have no headings, so on a phone there is only the footer).
- *   Without `cards`, the table shows at every width.
+ * invariant: the footer is `sticky bottom-0`. While the frame runs past
+ * the bottom of the viewport the pager rides the bottom edge, and it
+ * settles into place once the frame is fully in view.
  *
- * Server-renderable: no state, no effects. What a row says is the caller's.
+ * invariant: with `cards`, the table shows from `breakpoint` up and the
+ * cards below it (cards have no headings, so on a phone there is only the
+ * footer). Without `cards`, the table shows at every width.
+ *
+ * invariant: server-renderable, with no state and no effects.
  */
 
 export type DataTableBreakpoint = 'sm' | 'md';
 
-// Literal class names (Tailwind reads them from source), one pair per breakpoint.
+// vendor: Tailwind reads class names from source, so they are literal, one pair per breakpoint.
 const TABLE_FROM: Record<DataTableBreakpoint, string> = {
   sm: 'hidden sm:block',
   md: 'hidden md:block',
@@ -33,7 +29,7 @@ const CARDS_UNTIL: Record<DataTableBreakpoint, string> = {
   md: 'md:hidden',
 };
 
-/** Tall enough to read, short enough that the top bar and the pager both fit. */
+/** why: tall enough to read, short enough that the top bar and the pager both fit. */
 const BODY_MAX_HEIGHT = 'max-h-[calc(100dvh-11rem)]';
 
 export function DataFrame({
@@ -47,34 +43,30 @@ export function DataFrame({
   bodyHeight = BODY_MAX_HEIGHT,
   className = '',
 }: {
-  /** The frame's accessible name, e.g. "Runs". */
+  /** example: "Runs". The frame's accessible name. */
   label: string;
-  /** A `DataTable`. */
   table?: React.ReactNode;
-  /** `<li>` cards for narrow screens; omit to show the table everywhere. */
+  /** invariant: `<li>` cards for narrow screens; omit to show the table everywhere. */
   cards?: React.ReactNode;
-  /** What to say when there is nothing to list (shown in place of the body). */
   empty?: React.ReactNode;
-  /** Usually a `Pager`. */
   footer?: React.ReactNode;
   breakpoint?: DataTableBreakpoint;
   /**
-   * Whether the footer rides the bottom edge of the viewport while the
-   * frame runs past it (the default). A short, fixed-height table turns it
-   * off, so its footer stays under its last row.
+   * why: on by default. A short, fixed-height table turns it off, so its
+   * footer stays under its last row.
    */
   stickyFooter?: boolean;
   /**
-   * The scrolling body's height, as Tailwind classes (literal, so they are
-   * read from source). The default caps it at the viewport; a list that
-   * shows a fixed few rows gives its own (`h-…`), the headings and the
-   * footer staying put as the rows scroll.
+   * invariant: Tailwind classes, literal so they are read from source. The
+   * default caps the body at the viewport; a list that shows a fixed few
+   * rows gives its own (`h-…`), the headings and the footer staying put as
+   * the rows scroll.
    */
   bodyHeight?: string;
   className?: string;
 }): React.ReactNode {
   return (
-    // A labelled group, not a landmark: the page around it has its own.
+    // why: a labelled group, not a landmark: the page around it has its own.
     <div
       role="group"
       aria-label={label}
@@ -103,12 +95,11 @@ export function DataFrame({
   );
 }
 
-/** The table inside a `DataFrame`: fixed layout, so the headings' widths hold on every page. */
+/** why: fixed layout, so the headings' widths hold on every page. */
 export function DataTable({
   head,
   children,
 }: {
-  /** The `Th` cells of the heading row. */
   head: React.ReactNode;
   children: React.ReactNode;
 }): React.ReactNode {
@@ -122,13 +113,12 @@ export function DataTable({
   );
 }
 
-/** A column heading, stuck to the top of the frame's scrolling body. */
 export function Th({
   children,
   className = '',
 }: {
   children?: React.ReactNode;
-  /** Width and alignment, e.g. "w-20 text-right". */
+  /** example: "w-20 text-right". */
   className?: string;
 }): React.ReactNode {
   return (
@@ -144,11 +134,13 @@ export function Th({
 const PAGER_BUTTON = 'rounded-md border border-gray-300 px-3 py-1.5 dark:border-gray-700';
 
 /**
- * Previous / range / Next. Always drawn when there is a range — a single
- * page says so, with both buttons shown but switched off — so a filtered
- * list never looks unpaged. `keepScroll` keeps the reader where they are
- * (a pager whose list stays put); otherwise the link's own hash, or the top
- * of the page, is where it lands.
+ * why: always drawn when there is a range, so a filtered list never looks
+ * unpaged: a single page says so, with both buttons shown but switched
+ * off.
+ *
+ * invariant: `keepScroll` keeps the reader where they are (a pager whose
+ * list stays put); otherwise the link's own hash, or the top of the page,
+ * is where it lands.
  */
 export function Pager({
   label,
@@ -160,9 +152,9 @@ export function Pager({
   keepScroll = false,
   className = '',
 }: {
-  /** The nav's accessible name, e.g. "Runs pages". */
+  /** example: "Runs pages". The nav's accessible name. */
   label: string;
-  /** "Runs 1–45", or null when there is nothing to page. */
+  /** example: "Runs 1–45". Null when there is nothing to page. */
   range: string | null;
   previousHref: string | null;
   nextHref: string | null;

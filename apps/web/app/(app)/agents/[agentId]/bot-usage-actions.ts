@@ -1,14 +1,11 @@
 'use server';
 
 /**
- * A bot's Usage tab: what My usage shows a person (utilization/actions.ts),
- * read for one bot whoever it worked for, and who used it.
- *
- * The caller is the session's person and must be able to see the bot's
- * page: its owner, or a colleague it was shared with. Whose asks they are
- * shown is bot-usage.model.ts's rule (an owner sees everyone, a colleague
- * only themselves), applied here so nobody else's name or count leaves
- * the server for a viewer who may not see it.
+ * security: the caller is the session's person and must be able to see the
+ * bot's page: its owner, or a colleague it was shared with. Whose asks they
+ * are shown (bot-usage.model.ts: an owner sees everyone, a colleague only
+ * themselves) is applied here, so nobody else's name or count leaves the
+ * server for a viewer who may not see it.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -24,21 +21,20 @@ import { activityCells, seriesGranularity, type ActivityCell } from '../../admin
 import { resolvePeriod } from '../../utilization/window';
 import { calendarDays, othersLine, usedByRows, type UsedByRow } from './bot-usage.model';
 
-/** How many models and tools the tab lists. */
 const LIST_LIMIT = 10;
 
 export interface BotUsageReport {
   periodKey: string;
   days: number;
-  /** The IANA zone every day in the report is bucketed in. */
+  /** invariant: an IANA zone; every day in the report is bucketed in it. */
   timeZone: string;
   totals: UtilizationTotals;
-  /** One square per day (or hour) of the window. */
+
   cells: ActivityCell[];
   byModel: ModelTokenRow[];
   topTools: OrgToolRow[];
   usedBy: UsedByRow[];
-  /** How many other people asked it; null for a viewer who is not told. */
+  /** invariant: null for a viewer who is not told. */
   othersLine: string | null;
   error?: string;
   signedOut?: boolean;
@@ -80,7 +76,7 @@ export async function getBotUsageReport(
   if (!access) return { ...empty, error: 'This bot is not yours to see' };
 
   const span = { days: period.days, endOffsetDays: period.endOffsetDays };
-  // One moment for the whole report, so the windows and the squares agree on today.
+  // why: one moment for the whole report, so the windows and the squares agree on today.
   const now = new Date();
   const window = { span, timeZone, now };
   const viewer = { subject: session.subject, isOwner: access.viewerIsOwner };
@@ -95,7 +91,7 @@ export async function getBotUsageReport(
       usage.botAskers(agentId, window),
       listAgents(access.ownerSubject),
     ]);
-    // A colleague is shown only their own row, which says "You": no
+    // security: a colleague is shown only their own row, which says "You": no
     // one else's name is looked up for them.
     const subjects = viewer.isOwner
       ? askers.flatMap((row) => (row.askedBySubject === null ? [] : [row.askedBySubject]))

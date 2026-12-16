@@ -1,14 +1,13 @@
 /**
- * Destructive entry operations from the files browser — the REST twins of
- * fileshare_move_entry / fileshare_rename_entry / the delete confirm. The
- * fileshare worker runs every operation on the caller's own credential,
- * so what a person may do here is exactly what their account may do on
- * the file server (and never clobbers; empty folders only for delete).
+ * security: the fileshare worker runs every operation on the caller's own
+ * credential, so what a person may do here is exactly what their account may
+ * do on the file server.
  *
- * DELETE removes a file or an EMPTY folder (a non-empty one is a 409, not
- * a tree delete). POST carries {op:'move'|'rename'} — one route because
- * both are the rename primitive under different spellings of the
- * destination.
+ * invariant: nothing is clobbered, and DELETE removes a file or an empty
+ * folder only. A non-empty folder is a 409, not a tree delete.
+ *
+ * why: move and rename share one POST because both are the rename primitive
+ * under different spellings of the destination.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

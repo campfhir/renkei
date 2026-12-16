@@ -1,21 +1,11 @@
 /**
- * The pipeline builder's assistant panel (pipeline-assistant.tsx): the
- * conversation, what each answer proposes, applying a proposal to the
- * builder, and — for an operator — saving a building block the assistant
- * made from one of the space's blocks as a draft in the organization's
- * catalogue. Tested in pipeline-assistant.model.test.ts.
- *
- * The conversation lives on the page only; each question sends it whole
- * with the pipeline as the builder has it now
- * (POST …/pipeline-builder/assistant), so the assistant always works from
- * what is on screen, applied or not. The server answers with a job and
- * works the answer out in the background; the page follows the job
- * (GET …/assistant/[jobId]), showing each step, until it ends.
+ * invariant: the conversation lives on the page only. Each question sends it
+ * whole with the pipeline as the builder has it now, so the assistant always
+ * works from what is on screen, applied or not.
  */
 
 import type { BlockDefinition, BlockKind, PipelineSpec } from '@renkei/ci-blocks';
 
-/** What POST …/pipeline-builder/assistant answers. */
 export interface AssistantAnswer {
   reply: string;
   proposal: { summary: string; spec: PipelineSpec; unfinished: string[] } | null;
@@ -27,7 +17,10 @@ export interface AssistantAnswer {
     definition: BlockDefinition;
     from: string | null;
   } | null;
-  /** A pipeline file written by hand, edited: the whole file (the conversation was about one). */
+  /**
+   * invariant: the whole file, edited, when the conversation was about a
+   * pipeline file written by hand.
+   */
   file?: { summary: string; name: string; text: string } | null;
   read: string[];
 }
@@ -46,31 +39,27 @@ export interface AssistantState {
   messages: AssistantMessage[];
   draft: string;
   busy: boolean;
-  /** The question being worked out on the server (…/assistant/[jobId]), while busy. */
+  /** invariant: the `[jobId]` of …/assistant/[jobId]; set only while busy. */
   job: string | null;
-  /** What the assistant is doing now ("Reading package.json"), while busy. */
+  /** invariant: as "Reading package.json"; set only while busy. */
   step: string | null;
   error: string | null;
-  /** What the refusal named, each in its words. */
   problems: string[];
-  /** Messages whose proposal the person applied. */
   applied: string[];
-  /** The message whose building block is being saved. */
   saving: string | null;
-  /** The catalogue's id of each saved building block, by message. */
+  /** invariant: the catalogue's id of each saved building block, by message id. */
   saved: Record<string, string>;
-  /** Why a building block was not saved, by message. */
+  /** invariant: by message id. */
   blockErrors: Record<string, string>;
 }
 
 export type AssistantAction =
   | { type: 'draft'; text: string }
-  /** The person asked; `text` is the draft unless a button asked for them. */
+  /** invariant: `text` is the draft unless a button asked for them. */
   | { type: 'asked'; id: string; text: string }
-  /** The server took the question as this job; its answer comes later. */
   | { type: 'started'; job: string }
   | { type: 'progressed'; job: string; step: string | null }
-  /** `job` names the question answered; an answer to one given up on is dropped. */
+  /** invariant: `job` names the question answered; an answer to one given up on is dropped. */
   | { type: 'answered'; id: string; answer: AssistantAnswer; job?: string }
   | { type: 'failed'; error: string; problems?: string[]; job?: string }
   | { type: 'applied'; id: string }
@@ -139,7 +128,8 @@ export function assistantReducer(state: AssistantState, action: AssistantAction)
       };
     case 'failed': {
       if (!state.busy || (action.job !== undefined && action.job !== state.job)) return state;
-      // The question stays in the box to send again; it leaves the thread.
+      // why: the question stays in the box to send again, so it leaves the
+      // thread.
       const last = state.messages[state.messages.length - 1];
       const unanswered = last?.role === 'user' ? last : null;
       return {
@@ -180,7 +170,6 @@ export function canAsk(state: AssistantState): boolean {
 
 type Turn = { role: 'user' | 'assistant'; text: string };
 
-/** The conversation in words: each answer's proposal noted with whether the person took it. */
 function conversationOf(state: AssistantState): Turn[] {
   return state.messages.map((m) => {
     const taken = state.applied.includes(m.id);
@@ -199,10 +188,6 @@ function conversationOf(state: AssistantState): Turn[] {
   });
 }
 
-/**
- * What a question sends: the conversation in words — an answer's proposal
- * noted with whether the person applied it — and the pipeline on screen.
- */
 export function askRequest(
   state: AssistantState,
   spec: PipelineSpec
@@ -210,10 +195,6 @@ export function askRequest(
   return { conversation: conversationOf(state), spec };
 }
 
-/**
- * What a question about a pipeline written by hand sends: the
- * conversation, and the file as the editor has it now — edited or not.
- */
 export function askFileRequest(
   state: AssistantState,
   file: { name: string; text: string }
@@ -224,12 +205,11 @@ export function askFileRequest(
 export interface FileCard {
   summary: string;
   name: string;
-  /** "42 lines". */
+  /** example: "42 lines". */
   size: string;
   applied: boolean;
 }
 
-/** An answer's edited file as the panel shows it. */
 export function fileCard(state: AssistantState, message: AssistantMessage): FileCard | null {
   const file = message.file;
   if (!file) return null;
@@ -242,12 +222,10 @@ export function fileCard(state: AssistantState, message: AssistantMessage): File
   };
 }
 
-/** The question the "Make it reusable" button asks about one of the space's blocks. */
 export function reuseQuestion(block: { key: string; name: string }): string {
   return `Turn the space’s block “${block.name}” (${block.key}) into a building block other spaces can reuse.`;
 }
 
-/** The catalogue's create body (POST /api/admin/ci-blocks) for a message's building block. */
 export function buildingBlockRequest(
   state: AssistantState,
   id: string
@@ -271,15 +249,14 @@ export function buildingBlockRequest(
 
 export interface ProposalCard {
   summary: string;
-  /** “Pull requests: Node: test → Build billing”, one line a row. */
+  /** example: “Pull requests: Node: test → Build billing”, one line a row. */
   rows: string[];
-  /** The space's own blocks it adds or changes, by name. */
+
   ownBlocks: { key: string; name: string; description: string | null; isNew: boolean }[];
   unfinished: string[];
   applied: boolean;
 }
 
-/** An answer's proposal as the panel shows it, against the pipeline on screen. */
 export function proposalCard(
   state: AssistantState,
   message: AssistantMessage,

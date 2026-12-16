@@ -1,11 +1,3 @@
-/**
- * The vault's contract: a key is held only after the passphrase proves
- * itself against the blob, only until its window closes, and never after
- * lock or close; nothing survives a wrong passphrase. With a shared key
- * store, a second vault (another replica) opens what the first unlocked,
- * and a lock on either locks both.
- */
-
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -82,18 +74,16 @@ describe('SecretVault', () => {
       expect(here.size()).toBe(0);
       expect(await there.open(ALICE, 's1', sealed)).toEqual(FIELDS);
       expect(await there.unlockedUntil(ALICE, 's1')).toEqual(new Date(6_000));
-      // Another owner's replica cannot open it under its own derivation.
-      expect(
-        await there.open({ subject: 'auth0|bob' }, 's1', sealed)
-      ).toBeNull();
+
+      expect(await there.open({ subject: 'auth0|bob' }, 's1', sealed)).toBeNull();
       await here.unlock(ALICE, 's1', sealed, PASSPHRASE, clock.now + 5000);
       expect(await there.lock('s1')).toBe(true);
       expect(await here.open(ALICE, 's1', sealed)).toBeNull();
-      // The window lapses for both.
+
       await here.unlock(ALICE, 's1', sealed, PASSPHRASE, clock.now + 500);
       clock.now += 500;
       expect(await there.open(ALICE, 's1', sealed)).toBeNull();
-      // A restart (close) does not lock what is on the shared disk.
+
       await here.unlock(ALICE, 's1', sealed, PASSPHRASE, clock.now + 5000);
       here.close();
       expect(await there.open(ALICE, 's1', sealed)).toEqual(FIELDS);

@@ -71,7 +71,7 @@ const fixture = {
 
 const numbersOf = (rows: { number: number; title: string }[]) =>
   rows.map((row) => [row.number, row.title]);
-/** A record without the time the store itself stamps. */
+/** why: the store itself stamps the update time. */
 const settled = <T extends { updatedAt: Date }>(row: T | null) => {
   if (!row) return null;
   const { updatedAt: _updatedAt, ...rest } = row;

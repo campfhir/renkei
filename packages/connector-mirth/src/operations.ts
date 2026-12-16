@@ -1,36 +1,34 @@
 /**
- * The Mirth Connect 4.5.2 REST API as a table of named operations — one
- * entry per route the curated tools do not already phrase, each with its
- * own path parameters, query parameters and body shape. The web app turns
- * every entry into a `mirth_<tool>` MCP tool with a real input schema, so
- * a model gets native-looking, validated tools for the whole API rather
- * than a generic "issue a request" escape hatch.
+ * why: one entry per route the curated tools do not already phrase. The
+ * web app turns every entry into a `mirth_<tool>` MCP tool with a real
+ * input schema, so a model gets validated tools for the whole API and no
+ * generic "issue a request" escape hatch.
  *
- * Transcribed from the 4.5.2 servlet interfaces
- * (`com.mirth.connect.client.core.api.servlets.*ServletInterface`); the
+ * invariant: transcribed from the 4.5.2 servlet interfaces
+ * (`com.mirth.connect.client.core.api.servlets.*ServletInterface`). The
  * server's own OpenAPI document for that version is checked in at
  * docs/mirth-connect-client-api-open-api-spec.json and operations.test.ts
  * holds every entry here against it. Paths are relative to `/api`;
  * `{name}` marks a path parameter and must have a matching `params` entry
  * with `in: 'path'`.
  *
- * Left out on purpose:
+ * why: left out on purpose are
  *   - the `POST … _getX` / `_search` / `_removeAllMessagesPost` variants
- *     that exist only so a very long id list can ride a body instead of a
- *     query string — the same operation, already named once;
+ *     that exist only so a very long id list can ride a body, the same
+ *     operation already named once;
  *   - login / logout / inactivityLogout, which the worker owns (the
  *     session is Renkei's to manage, never the model's);
- *   - `POST /extensions/_install`, which takes a zip upload — file bytes
- *     never travel through tool arguments here;
+ *   - `POST /extensions/_install`, which takes a zip upload, since file
+ *     bytes never travel through tool arguments here;
  *   - routes a curated tool already covers (marked in the tool module).
  *
- * `permission` is what the exposure gate reads (permissions.ts): the tool
- * registers when some connected instance grants it, and every call checks
- * it again on the instance named. `kind` says how the tool behaves: 'read'
- * is annotated read-only, 'act' writes, 'destructive' is preview + confirm
- * only — every DELETE and the writes that remove data, purge stores or
- * replace the server as a whole, the same classification
- * `isDestructiveRequest` makes.
+ * security: `permission` is what the exposure gate reads (permissions.ts).
+ * The tool registers when some connected instance grants it, and every
+ * call checks it again on the instance named. A 'destructive' `kind` is
+ * preview + confirm only: every DELETE and the writes that remove data,
+ * purge stores or replace the server as a whole, the same classification
+ * `isDestructiveRequest` makes. 'read' is annotated read-only and 'act'
+ * writes.
  */
 
 import type { HttpMethod } from './api';
@@ -43,27 +41,27 @@ export type ParamType =
   | 'string[]'
   | 'int[]'
   | 'iso-date'
-  /** One of the values; `multiple` makes it a repeatable list. */
   | { enum: readonly [string, ...string[]]; multiple?: boolean };
 
 export interface ParamSpec {
-  /** The argument name a model sees. */
   name: string;
   in: 'path' | 'query';
   type: ParamType;
   required?: boolean;
   description: string;
-  /** The query key Mirth reads, where it differs from `name` (`levels` rides as `level`). */
+  /** example: `levels` rides as `level`, the query key Mirth reads. */
   wire?: string;
 }
 
 /**
- * The one date form Mirth's Calendar query parameters parse:
- * `yyyy-MM-dd'T'HH:mm:ss.SSSZ` with an RFC 822 zone (`2015-10-21T07:28:00.000-0700`,
- * the spec's own example). Plain ISO 8601 — a trailing `Z`, a `+00:00`
- * zone, no milliseconds, a bare date — is rejected upstream, so every
- * date a model gives is normalised here, in UTC. Undefined when the value
- * is not a date at all.
+ * vendor: Mirth's Calendar query parameters parse one date form,
+ * `yyyy-MM-dd'T'HH:mm:ss.SSSZ` with an RFC 822 zone
+ * (`2015-10-21T07:28:00.000-0700`, the spec's own example). Plain ISO 8601
+ * (a trailing `Z`, a `+00:00` zone, no milliseconds, a bare date) is
+ * rejected upstream, so every date a model gives is normalised here, in
+ * UTC.
+ *
+ * invariant: undefined means the value is not a date at all.
  */
 export function toMirthDate(value: string): string | undefined {
   const parsed = new Date(value.trim());
@@ -72,13 +70,12 @@ export function toMirthDate(value: string): string | undefined {
 }
 
 export type BodySpec =
-  /** One verbatim document — the XML the Administrator exports, or plain text. */
   | { kind: 'xml' | 'text'; name: string; description: string; required?: boolean }
   /**
-   * One plain value — a string, or a flat string→string map — that Mirth
-   * reads as a Java String or Map<String,String>. Sent as the XStream XML
-   * the server deserialises (`<string>…</string>`, `<map><entry>…`), so a
-   * model gives the value, never the markup.
+   * vendor: one plain value, a string or a flat string→string map, that
+   * Mirth reads as a Java String or Map<String,String>. It is sent as the
+   * XStream XML the server deserialises (`<string>…</string>`,
+   * `<map><entry>…`), so a model gives the value, never the markup.
    */
   | {
       kind: 'xml-value';
@@ -87,17 +84,17 @@ export type BodySpec =
       required?: boolean;
       shape: 'string' | 'string-map';
     }
-  /** application/x-www-form-urlencoded fields. */
+  /** invariant: sent as application/x-www-form-urlencoded. */
   | { kind: 'form'; fields: ParamSpec[] }
-  /** multipart/form-data parts, each an XML document. */
+  /** invariant: sent as multipart/form-data, each part an XML document. */
   | { kind: 'multipart'; parts: { name: string; description: string; required?: boolean }[] };
 
 export type OperationKind = 'read' | 'act' | 'destructive';
 
 export interface OperationSpec {
-  /** The tool suffix: `mirth_<tool>`. */
+  /** invariant: the suffix only; the tool is `mirth_<tool>`. */
   tool: string;
-  /** The permission a connection must grant for the tool to register and run. */
+  /** security: a connection must grant this for the tool to register and run. */
   permission: MirthPermission;
   title: string;
   description: string;
@@ -106,7 +103,7 @@ export interface OperationSpec {
   params: ParamSpec[];
   body?: BodySpec;
   kind: OperationKind;
-  /** What to ask Mirth for; default application/json. */
+  /** invariant: unset means application/json. */
   accept?: 'application/json' | 'application/xml' | 'text/plain';
 }
 
@@ -132,7 +129,7 @@ const xml = (name: string, description: string, required = true): BodySpec => ({
 });
 
 const CHANNEL_ID = id('channelId', 'The channel id (from mirth_list_channels).');
-/** The attribute map the four PHI audit routes record — the request body, a flat map. */
+/** vendor: the four PHI audit routes record this attribute map, a flat map sent as the request body. */
 const AUDIT_ATTRIBUTES: BodySpec = {
   kind: 'xml-value',
   shape: 'string-map',
@@ -148,7 +145,7 @@ const MESSAGE_ID: ParamSpec = {
   description: 'The message id (from mirth_search_messages).',
 };
 
-/** The message filter Mirth accepts on its GET/DELETE/_reprocess/_export routes. */
+/** vendor: Mirth accepts this message filter on its GET/DELETE/_reprocess/_export routes. */
 const MESSAGE_FILTER: ParamSpec[] = [
   q('minMessageId', 'int', 'Lowest message id to match.'),
   q('maxMessageId', 'int', 'Highest message id to match.'),
@@ -217,7 +214,6 @@ const EVENT_FILTER: ParamSpec[] = [
 ];
 
 export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
-  // ---------------------------------------------------------------- channels
   {
     tool: 'get_channels',
     permission: 'channels.read',
@@ -353,7 +349,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     ],
     kind: 'read',
   },
-  // ---------------------------------------------------------------- messages
   {
     tool: 'process_raw_message',
     permission: 'messages.send',
@@ -615,7 +610,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     body: AUDIT_ATTRIBUTES,
     kind: 'act',
   },
-  // ---------------------------------------------------------------- statistics
   {
     tool: 'clear_channel_statistics',
     permission: 'messages.delete',
@@ -648,7 +642,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     params: [],
     kind: 'destructive',
   },
-  // ---------------------------------------------------------------- channel groups
   {
     tool: 'bulk_update_channel_groups',
     permission: 'channels.edit',
@@ -675,7 +668,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     },
     kind: 'destructive',
   },
-  // ---------------------------------------------------------------- server / configuration
   {
     tool: 'get_server_id',
     permission: 'server.read',
@@ -1049,7 +1041,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     params: [],
     kind: 'read',
   },
-  // ---------------------------------------------------------------- users
   {
     tool: 'create_user',
     permission: 'users.edit',
@@ -1221,7 +1212,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     ],
     kind: 'act',
   },
-  // ---------------------------------------------------------------- events
   {
     tool: 'get_max_event_id',
     permission: 'events.read',
@@ -1268,7 +1258,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     kind: 'act',
     accept: 'text/plain',
   },
-  // ---------------------------------------------------------------- alerts
   {
     tool: 'create_alert',
     permission: 'alerts.edit',
@@ -1360,7 +1349,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     params: [id('alertId', 'The alert id.')],
     kind: 'destructive',
   },
-  // ---------------------------------------------------------------- code templates
   {
     tool: 'get_code_template_library',
     permission: 'code_templates.read',
@@ -1467,7 +1455,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     },
     kind: 'destructive',
   },
-  // ---------------------------------------------------------------- extensions
   {
     tool: 'uninstall_extension',
     permission: 'server.restore',
@@ -1553,7 +1540,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     body: xml('properties', 'An XML <properties> map.'),
     kind: 'act',
   },
-  // ---------------------------------------------------------------- system / database tasks / usage
   {
     tool: 'get_system_info',
     permission: 'server.read',
@@ -1631,12 +1617,11 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
   },
 ];
 
-/** The `{name}` placeholders of a path template. */
 export function pathParamNames(path: string): string[] {
   return [...path.matchAll(/\{([A-Za-z]+)\}/g)].map((match) => match[1]);
 }
 
-/** Substitute path parameters, each encoded once. */
+/** invariant: each value is encoded exactly once. */
 export function fillPath(path: string, values: Record<string, string | number>): string {
   return path.replace(/\{([A-Za-z]+)\}/g, (_whole, name: string) =>
     encodeURIComponent(String(values[name]))

@@ -1,10 +1,11 @@
 'use client';
 
 /**
- * An element's live width, for layout decided by the room a component
- * actually has rather than by the window — a chat column beside an app
- * menu and a code pane is narrower than any media query knows. Null
- * until the first measurement lands (SSR has no boxes).
+ * why: layout is decided by the room a component actually has rather than by
+ * the window; a chat column beside an app menu and a code pane is narrower than
+ * any media query knows.
+ *
+ * invariant: null until the first measurement lands (SSR has no boxes).
  */
 
 import { useEffect, useState, type RefObject } from 'react';

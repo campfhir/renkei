@@ -10,18 +10,17 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
 /**
- * Authorize against the fourth Atlassian app ("Renkei Bitbucket") — a
- * Bitbucket Cloud OAuth consumer, on bitbucket.org rather than the 3LO
- * platform. One consequence shapes this route: Bitbucket scopes are fixed
- * on the consumer and the authorize URL takes no scope parameter, so the
- * user's narrowing here is recorded on the pending row (it becomes
- * requested_scopes, which the tool gate intersects with what the token
- * carries) but never travels to Bitbucket.
+ * vendor: the fourth Atlassian app ("Renkei Bitbucket") is a Bitbucket Cloud
+ * OAuth consumer, on bitbucket.org rather than the 3LO platform. Bitbucket
+ * scopes are fixed on the consumer and the authorize URL takes no scope
+ * parameter, so the user's narrowing here is recorded on the pending row (it
+ * becomes requested_scopes, which the tool gate intersects with what the
+ * token carries) but never travels to Bitbucket.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   let session: Awaited<ReturnType<typeof getSessionFromRequest>> = null;
   try {
-    // The resulting grant is bound to whoever completes this flow.
+    // security: the resulting grant is bound to whoever completes this flow.
     session = await getSessionFromRequest(request);
     if (!session) {
       return NextResponse.json(
@@ -50,7 +49,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // Narrowing only: any requested scope outside the org's set is refused.
+    // security: narrowing only: any requested scope outside the org's set is
+    // refused.
     const ceiling = new Set(app.scopes.split(/\s+/));
     const requestedParam = new URL(request.url).searchParams.get('scopes');
     let effectiveScopes = app.scopes;
@@ -81,8 +81,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       expiresAt: expiresAt,
     });
 
-    // No scope parameter, deliberately: Bitbucket ignores it — the consumer's
-    // configured scopes are what the token will carry, whatever is asked.
+    // vendor: no scope parameter, deliberately. Bitbucket ignores it: the
+    // consumer's configured scopes are what the token will carry, whatever is
+    // asked.
     const authUrl = new URL('https://bitbucket.org/site/oauth2/authorize');
     authUrl.searchParams.append('client_id', app.clientId);
     authUrl.searchParams.append('response_type', 'code');
@@ -94,7 +95,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       clientId: app.clientId,
       scopes: effectiveScopes,
     });
-    // Bound to this browser: the callback requires the cookie this sets.
+    // security: bound to this browser: the callback requires the cookie this
+    // sets.
     return await redirectToConsent(authUrl, state, app.redirectUri);
   } catch (error) {
     logger.error(

@@ -1,31 +1,27 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Plain Jira tools (projects, issues, comments) against a REAL Atlassian
- * sandbox.
+ * why: proves the DI conversion end to end against a real Atlassian sandbox:
+ * that `patJiraAuth` (a personal API token, Basic auth, against the same
+ * gateway URL, api.atlassian.com/ex/jira/{cloudId}, that production's
+ * `oauthJiraAuth` builds) actually authenticates, and that the real
+ * registered `jira_*` tools work unmodified against it. Nothing here mocks
+ * read.ts/write.ts/project.ts or ../common, so a bug in either fails this
+ * exactly as it would in production.
  *
- * Proves the DI conversion end to end: that `patJiraAuth` — a personal API
- * token, Basic auth, against the SAME gateway URL
- * (api.atlassian.com/ex/jira/{cloudId}) production's `oauthJiraAuth` builds —
- * actually authenticates, and that the real registered `jira_*` tools work
- * unmodified against it. Nothing here mocks read.ts/write.ts/project.ts or
- * ../common — a bug in either fails this exactly as it would in production.
+ * vendor: plain Jira sits behind the identical gateway classic JSM does,
+ * where Basic auth works (unlike Ops's gateway). CHG ("Change Advisory
+ * Board") is a plain business project, not a service desk, that this
+ * credential has create permission on (APT, a candidate business project,
+ * does not). Its Change Management issue type requires a description
+ * alongside summary, confirmed by a create attempt against the real sandbox.
  *
- * Confirmed directly against the sandbox before writing this file: plain
- * Jira sits behind the identical gateway classic JSM does, which already
- * confirmed Basic auth works fine there (unlike Ops's gateway) — nothing new
- * to confirm for auth itself. CHG ("Change Advisory Board") is a plain
- * business project — not a service desk — this credential has create
- * permission on (APT, a candidate business project, does not); its Change
- * Management issue type requires a description alongside summary, confirmed
- * by a create attempt against the real sandbox before writing this test.
- *
- * Needs TEST_JIRA_USER_NAME, TEST_JIRA_API_TOKEN and
- * TEST_JIRA_SANDBOX_API_BASE_URL in .env.development; run with
- * `pnpm test:integration`. Skips itself, rather than failing, when those are
- * absent — `pnpm test` never depends on this file.
+ * invariant: needs TEST_JIRA_USER_NAME, TEST_JIRA_API_TOKEN and
+ * TEST_JIRA_SANDBOX_API_BASE_URL in .env.development; run with `pnpm
+ * test:integration`. Skips itself, rather than failing, when those are
+ * absent, so `pnpm test` never depends on this file.
  */
 
-// read.ts/write.ts/project.ts import from ../common, which transitively
+// why: read.ts/write.ts/project.ts import from ../common, which transitively
 // imports @renkei/db for OTHER exports this file never touches — and
 // @renkei/db imports kysely, which ships ESM-only and jest's CJS runtime
 // cannot parse. Same guard jsm.integration.test.ts and
@@ -49,7 +45,7 @@ jest.setTimeout(30_000);
 
 const creds = sandboxCredentials();
 
-// This sandbox's known-good fixture: a plain business project (not a
+// vendor: this sandbox's known-good fixture: a plain business project (not a
 // service desk) whose Task issue type needs only project/issuetype/summary,
 // confirmed by reading its own issue types before writing this file.
 const PROJECT_KEY = 'CHG';
@@ -75,7 +71,7 @@ async function toolsOf(context: MCPToolContext, auth: JiraAuth): Promise<Map<str
 
 const textOf = (result: { content: { text: string }[] }): string => result.content[0]?.text ?? '';
 
-// Named so a skip shows WHY in test output, not just that it happened.
+// why: named so a skip shows WHY in test output, not just that it happened.
 const SUITE_NAME = creds
   ? 'Plain Jira tools (sandbox integration)'
   : 'Plain Jira tools (sandbox integration) — SKIPPED: set TEST_JIRA_USER_NAME, ' +
@@ -93,7 +89,7 @@ describeOrSkip(SUITE_NAME, () => {
     const cloudId = await resolveCloudId(testCreds);
     auth = patJiraAuth(testCreds, cloudId);
 
-    // siteUrl/tenantId/accountId are used for logging and the issue link
+    // invariant: siteUrl/tenantId/accountId are used for logging and the issue link
     // only — auth carries everything HTTP-related.
     const context = {
       accountId: 'integration-test',

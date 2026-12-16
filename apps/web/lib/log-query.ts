@@ -8,21 +8,20 @@ import {
 import { createHash } from 'node:crypto';
 
 /**
- * Keys that define a query's scope rather than narrowing it. A caller typing
- * `accountId:someone-else` is asking to read someone else's logs, so these are
- * stripped from whatever they typed and re-applied from the session.
+ * security: these keys define a query's scope rather than narrowing it. A
+ * caller typing `accountId:someone-else` is asking to read someone else's
+ * logs, so they are stripped from whatever was typed and re-applied from
+ * the session.
  */
 const RESTRICTED_KEYS = ['accountId', 'userId', 'subjectHash'];
 
-/** Level names are the keys of the level-rank map, so membership is the check. */
 const isKnownLevel = (level: string): level is LogLevel => level in LOG_LEVELS;
 
 /**
- * Parse a query string to a FilterExpr tree, or null if it is empty or does not
- * parse. Handles `&&` / `||` and parenthesised grouping.
+ * invariant: null when the query is empty or does not parse.
  *
- *   "level:error && tool:list_issues"
- *   "(level:error || level:warn) && tool:list_issues"
+ * example: "level:error && tool:list_issues",
+ * "(level:error || level:warn) && tool:list_issues"
  */
 export function parseLogQueryExpr(query: string): FilterExpr | null {
   if (!query || !query.trim()) return null;
@@ -32,11 +31,12 @@ export function parseLogQueryExpr(query: string): FilterExpr | null {
 }
 
 /**
- * Whose lines a scoped caller may read: those tagged with their Jira account
- * (connector traffic), with their own subject (everything the app does on
- * their behalf: uploads, OCR, chats), or with their subject's hash (the
- * delegate, which never logs a subject in the clear). A bare string is an
- * account id.
+ * security: a scoped caller may read the lines tagged with their Jira
+ * account (connector traffic), with their own subject (everything the app
+ * does on their behalf: uploads, OCR, chats), or with their subject's hash
+ * (the delegate, which never logs a subject in the clear).
+ *
+ * invariant: a bare string is an account id.
  */
 export interface LogOwner {
   accountId?: string | null;
@@ -44,9 +44,11 @@ export interface LogOwner {
 }
 
 /**
- * The delegate's stand-in for a subject: the first sixteen hex characters of
- * its SHA-256 (apps/worker-delegate/src/access-log.ts). Worked out here,
- * from the session, so the caller's own delegate lines are theirs too.
+ * invariant: the delegate's stand-in for a subject is the first sixteen
+ * hex characters of its SHA-256 (apps/worker-delegate/src/access-log.ts).
+ *
+ * why: worked out here, from the session, so the caller's own delegate
+ * lines are theirs too.
  */
 export function subjectHash(subject: string): string {
   return createHash('sha256').update(subject).digest('hex').slice(0, 16);
@@ -57,11 +59,11 @@ function ownerOf(owner: string | LogOwner | undefined): LogOwner {
 }
 
 /**
- * Build a filter tree with the caller's scope, when given, enforced:
+ * security: the caller's scope, when given, is enforced:
  * `(whatever the caller asked for) && (accountId || subject || subjectHash)`.
  *
- * Accepts either a raw query string or an already-parsed tree, since the
- * `LogSearchBar` component hands back a tree directly.
+ * why: accepts either a raw query string or an already-parsed tree, since
+ * the `LogSearchBar` component hands back a tree directly.
  */
 export function buildEnforcedLogQuery(
   userQuery: string | FilterExpr | null,
@@ -70,8 +72,8 @@ export function buildEnforcedLogQuery(
   const parsed = typeof userQuery === 'string' ? parseLogQueryExpr(userQuery) : userQuery;
   const scrubbed = parsed ? removeRestrictedFields(parsed, RESTRICTED_KEYS) : null;
 
-  // Splice the caller's own AND-ed branches in rather than nesting their whole
-  // tree, so the result stays in the parser's normal form.
+  // why: the caller's own AND-ed branches are spliced in rather than their
+  // whole tree nested, so the result stays in the parser's normal form.
   const userNodes = scrubbed ? (scrubbed.type === 'and' ? scrubbed.nodes : [scrubbed]) : [];
   const { accountId, subject } = ownerOf(owner);
   const leaves: FilterExpr[] = [
@@ -101,10 +103,6 @@ export function buildEnforcedLogQuery(
   return { type: 'and', nodes: [...userNodes, ...scope] };
 }
 
-/**
- * Remove restricted keys from a filter tree, collapsing any node left empty or
- * with a single child.
- */
 function removeRestrictedFields(tree: FilterExpr, restrictedKeys: string[]): FilterExpr | null {
   if (tree.type === 'filter') {
     return restrictedKeys.includes(tree.filter.key) ? null : tree;
@@ -119,11 +117,10 @@ function removeRestrictedFields(tree: FilterExpr, restrictedKeys: string[]): Fil
   return { type: tree.type, nodes };
 }
 
-/** Everything the viewer can vary beyond the query itself. */
 export interface LogQueryWindow {
-  /** From `LogLevelFilter`. Level is a column, so it has its own option. */
+  /** vendor: level is a column, so it has its own option. From `LogLevelFilter`. */
   levels?: string[];
-  /** ISO-8601 bounds from `LogDateRangePicker`. Omitting both is last 24h. */
+  /** vendor: ISO-8601 bounds from `LogDateRangePicker`. Omitting both is last 24h. */
   start?: string | null;
   end?: string | null;
   sort?: 'asc' | 'desc';
@@ -131,19 +128,17 @@ export interface LogQueryWindow {
 }
 
 /**
- * Build the options for `adapter.query()`, with the caller's scope enforced.
- *
- * The tree goes in `attributeFilter` — the option the adapter actually reads.
- * It was previously passed as `filter`, which the adapter ignores, so every
- * query ran unscoped and returned the whole table.
+ * vendor: the tree goes in `attributeFilter`, the option the adapter
+ * actually reads. It was previously passed as `filter`, which the adapter
+ * ignores, so every query ran unscoped and returned the whole table.
  */
 export function buildLogQueryOptions(
   userQuery: string | FilterExpr | null,
   owner?: string | LogOwner,
   window: LogQueryWindow = {}
 ): LogQueryOptions & { includeBinaryAttributes: boolean } {
-  // Unknown names are dropped rather than passed through: the adapter rejects
-  // the whole query on an unrecognised level.
+  // vendor: the adapter rejects the whole query on an unrecognised level, so
+  // unknown names are dropped rather than passed through.
   const levels = [...new Set((window.levels ?? []).filter(isKnownLevel))];
 
   return {
@@ -153,9 +148,9 @@ export function buildLogQueryOptions(
     end: window.end ?? undefined,
     sort: window.sort ?? 'desc',
     limit: window.limit ?? 1000,
-    // Attribute values past ~2KB live in log_attr_blob; without this the
-    // adapter never fetches them and the attribute silently vanishes from
-    // the viewer (which is how the failure request/response bodies went
+    // vendor: attribute values past ~2KB live in log_attr_blob. Without this
+    // the adapter never fetches them and the attribute silently vanishes
+    // from the viewer (which is how the failure request/response bodies went
     // missing).
     includeBinaryAttributes: true,
   };

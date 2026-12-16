@@ -1,6 +1,6 @@
 /**
- * The share modal's expiry: a date-time string, null for open-ended, or
- * `undefined` when the value is not a usable future instant.
+ * invariant: null means open-ended. `undefined` means the value is not a usable
+ * future instant.
  */
 
 export function parseExpiry(value: unknown): Date | null | undefined {

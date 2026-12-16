@@ -1,7 +1,7 @@
 /**
- * `value` without its trailing slashes. A loop, not `/\/+$/`: on a long
- * run of slashes that does not end the string, that expression backtracks
- * over it again and again, and these values come from outside.
+ * why: a loop, not `/\/+$/`. On a long run of slashes that does not end
+ * the string, that expression backtracks over it again and again, and
+ * these values come from outside.
  */
 export function withoutTrailingSlashes(value: string): string {
   let end = value.length;

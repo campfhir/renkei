@@ -6,13 +6,6 @@ import HaltButton from './halt-button';
 import QueuePanel from './queue-panel';
 import { queuePanel } from './queue-panel.model';
 
-/**
- * What is holding a bot's work, above its list of tasks: a warning with a
- * way out when tasks have sat queued or running past the stuck horizon,
- * and the Queue panel (queue-panel.model.ts) saying what is up next and
- * what the queue gave up on. Drawn on the bot's Tasks tab and on the page
- * of everything it has looked at; it draws nothing when nothing is held.
- */
 export default async function WhatHoldsIt({
   agentId,
 }: {
@@ -23,7 +16,7 @@ export default async function WhatHoldsIt({
     listLiveRunCounts([agentId]),
     listAgentQueue(agentId),
   ]);
-  // Anything queued or running past the stuck horizon: offer to clear it.
+
   const stuckSince = counts
     .filter((count) => count.status === 'queued' || count.status === 'running')
     .map((count) => loadedAt - Date.parse(count.oldestCreatedAt))

@@ -1,9 +1,3 @@
-/**
- * The retry policy every adapter shares: exponential backoff (30s, 60s,
- * 120s, ... capped at an hour) until the attempt budget is spent, then
- * dead-letter.
- */
-
 import { failureDisposition, DEFAULT_RETRY_POLICY } from './policy';
 
 describe('failureDisposition', () => {
@@ -15,8 +9,9 @@ describe('failureDisposition', () => {
   });
 
   it('caps the delay at an hour', () => {
-    expect(failureDisposition(9, { maxAttempts: 10, baseDelaySeconds: 30, maxDelaySeconds: 3600 }))
-      .toEqual({ status: 'retry', delaySeconds: 3600 });
+    expect(
+      failureDisposition(9, { maxAttempts: 10, baseDelaySeconds: 30, maxDelaySeconds: 3600 })
+    ).toEqual({ status: 'retry', delaySeconds: 3600 });
   });
 
   it('dead-letters once the budget is spent', () => {

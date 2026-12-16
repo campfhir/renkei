@@ -1,37 +1,31 @@
 /**
- * A sandbox's first step, before anything else of the worker is loaded.
- *
- * A sandbox the orchestrator made for one scope is created with almost
+ * why: a sandbox the orchestrator made for one scope is created with almost
  * nothing: its own bearer key, its id, and where the orchestrator is
- * (docs/sandbox-orchestrator-design.md). No database URL — a sandbox has
- * no database access — and no other secret: nothing a process listing,
- * the platform's own tooling or a scanner on the network could read.
+ * (docs/sandbox-orchestrator-design.md). So the rest of what the worker is
+ * started with (its key for the delegate, the key its workspace secrets are
+ * sealed with) is asked of the orchestrator and comes back sealed under this
+ * sandbox's own key (@renkei/connector-sandbox sealed-env.ts), and the data
+ * store is registered as a remote one (@renkei/db store/remote.ts): every
+ * repository call goes to the orchestrator, which runs the ones a sandbox may
+ * make.
  *
- * So, here:
+ * security: a sandbox is created with no database URL and no other secret:
+ * nothing a process listing, the platform's own tooling or a scanner on the
+ * network could read. What is opened goes into this process's environment,
+ * root's, which no caller's command can read.
  *
- *  1. The rest of what the worker is started with (its key for the
- *     delegate, the key its workspace secrets are sealed with) is asked
- *     of the orchestrator and comes back SEALED under this sandbox's own
- *     key (@renkei/connector-sandbox sealed-env.ts). It is opened in
- *     this process and put in its environment — root's, which no
- *     caller's command can read — before the modules that read the
- *     environment are loaded.
- *  2. The data store is registered as a REMOTE one (@renkei/db
- *     store/remote.ts): every repository call the worker makes goes to
- *     the orchestrator, which runs the ones a sandbox may make. Any
- *     DATABASE_URL that somehow reached this process is dropped.
- *
- * A worker many callers share (not orchestrated) does neither: it has
- * its environment and its database role as it always did.
+ * invariant: this runs before the modules that read the environment are
+ * loaded. A worker many callers share (not orchestrated) does neither step: it
+ * has its environment and its database role as it always did.
  */
 
 import { openSandboxEnv } from '@renkei/connector-sandbox';
 import { createHttpStoreTransport, createRemoteDataStore, registerDataStore } from '@renkei/db';
 
 /**
- * `value` without its trailing slashes. A loop, not `/\/+$/`: on a long
- * run of slashes that does not end the string, that expression backtracks
- * over it again and again, and these values come from outside.
+ * security: a loop, not `/\/+$/`: on a long run of slashes that does not end
+ * the string, that expression backtracks over it again and again, and these
+ * values come from outside.
  */
 function withoutTrailingSlashes(value: string): string {
   let end = value.length;
@@ -50,9 +44,8 @@ export interface SealedBootDeps {
 }
 
 /**
- * Do the two steps above when this is an orchestrated sandbox. Answers
- * what it did; throws, with why, when an orchestrated sandbox cannot be
- * brought up this way — it must not start half-configured.
+ * invariant: throws, with why, when an orchestrated sandbox cannot be brought
+ * up this way: it must not start half-configured.
  */
 export async function sealedBoot(deps: SealedBootDeps): Promise<'shared' | 'sandbox'> {
   const { env } = deps;
@@ -70,7 +63,7 @@ export async function sealedBoot(deps: SealedBootDeps): Promise<'shared' | 'sand
 
   let sealed: string | null = null;
   let last = 'no answer';
-  // The orchestrator may be a moment behind the sandbox it just made.
+  // why: the orchestrator may be a moment behind the sandbox it just made.
   for (let attempt = 0; attempt < ATTEMPTS && sealed === null; attempt += 1) {
     try {
       const response = await request(`${url}/sandbox/v1/bootstrap`, {
@@ -107,10 +100,11 @@ export async function sealedBoot(deps: SealedBootDeps): Promise<'shared' | 'sand
     );
   }
   for (const [name, value] of Object.entries(opened)) {
-    // What the sandbox was created with is never replaced by what it is handed.
+    // invariant: what the sandbox was created with is never replaced by what
+    // it is handed.
     if (env[name] === undefined) env[name] = value;
   }
-  // A sandbox has no database: whatever named one is not kept.
+  // security: a sandbox has no database: whatever named one is not kept.
   delete env.DATABASE_URL;
   (deps.register ?? registerDataStore)(
     createRemoteDataStore(createHttpStoreTransport({ url, sandboxId, sandboxKey }))

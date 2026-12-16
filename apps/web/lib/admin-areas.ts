@@ -1,10 +1,9 @@
 /**
- * The admin console's areas, by section: the Organization page lists them,
- * and the top-bar search finds them by name. One list, so the two cannot
- * drift apart.
+ * why: one list for the Organization page and the top-bar search, so the two
+ * cannot drift apart.
  */
 
-/** The icon an area shows in the console's sidebar: names in components/icons.tsx's ICONS. */
+/** invariant: the names are those in components/icons.tsx's ICONS. */
 export type AdminAreaIcon =
   | 'plug'
   | 'folder'
@@ -34,10 +33,6 @@ export interface AdminArea {
   label: string;
   detail: string;
   icon: AdminAreaIcon;
-  /**
-   * Pages outside `href` that belong to this area and are reached from it,
-   * so the sidebar keeps the area marked while one is open.
-   */
   under?: string[];
 }
 
@@ -46,11 +41,7 @@ export interface AdminSection {
   areas: AdminArea[];
 }
 
-/**
- * The console's areas in the order the sidebar and the Organization page
- * show them. The app menu does not carry them: it has the one
- * Organization link.
- */
+/** invariant: in the order the sidebar and the Organization page show them. */
 export function adminSections(): AdminSection[] {
   const admin = `/admin`;
   return [
@@ -195,10 +186,10 @@ export function adminSections(): AdminSection[] {
           label: 'Sensitive data',
           detail: 'What is masked before it reaches a model, and how.',
         },
-        // The Email sanitizer page (`${admin}/email-sanitizer`) is deliberately
-        // unlinked: it existed to clean mail on its way into the knowledge
-        // index, and mail is no longer indexed (it is personal — read live
-        // through each person's own grant). The route and its API still
+        // why: the Email sanitizer page (`${admin}/email-sanitizer`) is
+        // deliberately unlinked. It existed to clean mail on its way into the
+        // knowledge index, and mail is no longer indexed (it is personal, read
+        // live through each person's own grant). The route and its API still
         // exist pending their removal; nothing should lead a person there.
         {
           href: `${admin}/settings`,

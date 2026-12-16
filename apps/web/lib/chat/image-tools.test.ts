@@ -1,13 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions -- a null db for fakes that never touch it */
-/**
- * chat_generate_image's promises: offered only when the org has an image
- * generation model; draws from the person's own message word for word
- * (the chat model supplies no prompt), with the person's saved model when
- * the org still offers it; takes the shape as pixels or a ratio and falls
- * back to a size the model will draw; keeps what comes back only as a
- * rebuilt PNG or JPEG, counted in the ledger; and turns every failure
- * into words the model can act on.
- */
 
 import { err, ok } from '@campfhir/safe-functions/helpers';
 import type { generateImage, resolveImageModel } from '@renkei/agent-llm';
@@ -24,7 +15,7 @@ import {
 } from './image-tools';
 import { resourceCipher } from './content-crypto';
 
-/** A chat key for the fixtures: the ciphers under test only care that one is there. */
+/** why: the ciphers under test only care that a key is there. */
 const testCipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
@@ -33,7 +24,7 @@ const testCipher = resourceCipher({
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAQMAAABIeJ9nAAAAA1BMVEX/AAAZ4gk3AAAADElEQVQI12NgYGAAAAAEAAEnNCcKAAAAAElFTkSuQmCC',
   'base64'
-); // a real 2x2 PNG
+); // invariant: a real 2x2 PNG
 const SCRIPT = Buffer.from('<script>alert(1)</script>');
 const USER_TEXT = 'generate a picture of a cute polarbear';
 
@@ -374,7 +365,7 @@ describe('chat_generate_image — a size the model will not draw', () => {
     expect(result.isError).toBe(false);
     const sizes = (generate as unknown as jest.Mock).mock.calls.map((call) => call[1].size);
     expect(sizes).toEqual(['1792x1024', '1536x1024']);
-    // The fake draws 2x2, so the note names what was actually drawn.
+    // why: the fake draws 2x2, so the note names what was actually drawn.
     expect(result.content[0]?.text).toMatch(/does not draw 1792x1024, so it was drawn at 2x2/);
   });
 
@@ -441,7 +432,7 @@ describe('chat_generate_image — building on an earlier picture', () => {
       context({ userPrompt: 'make it bluer' })
     );
     expect(result.isError).toBe(false);
-    // Looked up in this chat, by what the chat model named.
+
     expect(loadSource).toHaveBeenCalledWith(
       expect.objectContaining({ chatId: 'c', subject: 'u', cipher: expect.anything() }),
       'last'
@@ -583,7 +574,6 @@ describe('chat_generate_image — when the image model fails', () => {
 });
 
 describe('chat_generate_image — an animated GIF', () => {
-  /** A real w×h PNG of one colour, the way an image model would answer. */
   const pngOf = (width: number, height: number, rgb: [number, number, number]) => {
     const data = new Uint8Array(width * height * 4);
     for (let i = 0; i < width * height; i++) data.set([...rgb, 255], i * 4);
@@ -597,7 +587,7 @@ describe('chat_generate_image — an animated GIF', () => {
     [0, 255, 255],
     [255, 0, 255],
   ];
-  /** Answers each call with the next colour, at the size asked for (or 1024 square). */
+
   const drawingFrames = (usage: { inputTokens: number; outputTokens: number } | null = null) => {
     let call = 0;
     return jest.fn(async (_config: unknown, request: { size?: string }) => {
@@ -629,15 +619,15 @@ describe('chat_generate_image — an animated GIF', () => {
     expect(result.isError).toBe(false);
     const calls = callsOf(generate);
     expect(calls).toHaveLength(4);
-    // 512 square, low quality, PNG frames.
+
     for (const call of calls) {
       expect(call).toMatchObject({ size: '512x512', quality: 'low', outputFormat: 'png' });
     }
-    // The person's words, then the tool's own frame line — never the chat model's.
+
     expect(calls[0]!.prompt).toBe(USER_TEXT + frameLine(1, 4));
     expect(calls[3]!.prompt).toBe(USER_TEXT + frameLine(4, 4));
     expect(frameLine(4, 4)).toMatch(/last frame/);
-    // Frame 1 is drawn anew; each later one is built on the frame before it.
+
     expect(calls[0]!.image).toBeUndefined();
     const second = decodePng(calls[1]!.image!.bytes);
     expect(second.ok && Array.from(second.image.data.subarray(0, 4))).toEqual([255, 0, 0, 255]);
@@ -654,7 +644,7 @@ describe('chat_generate_image — an animated GIF', () => {
     expect(result.content[0]?.text).toMatch(
       /Generated walk\.gif with Painter \(image\/gif, a looping animation of 4 frames at 512x512 px, 300 ms each, \d+ bytes\)/
     );
-    // Every frame was paid for, so every frame is counted.
+    // why: every frame was paid for, so every frame is counted.
     expect(recordImageUsage).toHaveBeenCalledTimes(4);
     expect(recordImageUsage).toHaveBeenCalledWith(
       expect.objectContaining({ width: 512, height: 512, inputTokens: 10, outputTokens: 200 })
@@ -675,10 +665,11 @@ describe('chat_generate_image — an animated GIF', () => {
     ]);
     const gif = gifOf(result.meta);
     expect([gif.readUInt16LE(6), gif.readUInt16LE(8)]).toEqual([512, 288]);
-    // The graphic control block's delay, in hundredths of a second.
+    // vendor: the GIF graphic control block holds the delay in hundredths of a
+    // second.
     const control = gif.indexOf(Buffer.from([0x21, 0xf9, 0x04]));
     expect(gif.readUInt16LE(control + 4)).toBe(12);
-    // A big size is shrunk to fit too.
+
     const big = drawingFrames();
     await tool(big).execute({ filename: 'b.gif', size: '1536x1024', frames: 2 }, context());
     expect(callsOf(big)[0]!.size).toBe('512x336');
@@ -687,7 +678,7 @@ describe('chat_generate_image — an animated GIF', () => {
   it('falls back once to a size the model draws, asks only that after, and shrinks it', async () => {
     let call = 0;
     const generate = jest.fn(async (_config: unknown, request: { size?: string }) => {
-      // gpt-image-1: no 512.
+      // vendor: gpt-image-1 has no 512.
       if (request.size === '512x512') return err('invalid_request' as never, { message: 'size' });
       return ok({
         bytes: pngOf(1024, 1024, COLOURS[call++]!),
@@ -703,7 +694,7 @@ describe('chat_generate_image — an animated GIF', () => {
       '1024x1024',
       '1024x1024',
     ]);
-    // The next frame is started from the small frame, not the big one.
+
     const source = decodePng(callsOf(generate)[2]!.image!.bytes);
     expect(source.ok && [source.image.width, source.image.height]).toEqual([512, 512]);
     const gif = gifOf(result.meta);

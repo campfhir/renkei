@@ -1,19 +1,18 @@
 /**
- * What this caller has, and what gets registered because of it.
+ * why: what this caller has, and what gets registered because of it, used
+ * to live inline in the MCP route, which was fine while the route was the
+ * only thing that needed them. The tools page needs the same two answers
+ * (which connectors is this person provisioned for, and which tools does
+ * that actually produce), and a second copy would drift the first time a
+ * connector was added, showing people a tool list their client does not
+ * have. So the route and the page call this, and there is one answer.
  *
- * Both halves used to live inline in the MCP route, which was fine while the
- * route was the only thing that needed them. The tools page needs the same two
- * answers — which connectors is this person provisioned for, and which tools
- * does that actually produce — and a second copy would drift the first time a
- * connector was added, showing people a tool list their client does not have.
- * So the route and the page call this, and there is one answer.
- *
- * Registration performs no I/O: every tool's network and database work happens
- * inside its handler, never at registration time. That is what lets the page
- * enumerate the real tool set by registering into a collector rather than
- * guessing from a static catalog — and `tool-catalog.ts` depends on it, so if
- * a future tool starts doing work at registration, that is the thing to fix
- * rather than working around here.
+ * invariant: registration performs no I/O. Every tool's network and
+ * database work happens inside its handler, never at registration time.
+ * That is what lets the page enumerate the real tool set by registering
+ * into a collector rather than guessing from a static catalog.
+ * `tool-catalog.ts` depends on it, so if a future tool starts doing work at
+ * registration, that is the thing to fix rather than working around here.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -160,7 +159,6 @@ import type { MCPToolContext } from '@/lib/mcp-tools/common';
 import { narrowedScopes } from '@/lib/mcp-tools/narrowed-scopes';
 import { withSchemaGuard } from '@/lib/mcp-tools/schema-guard';
 
-/** Which connectors this caller has connected, and on what scopes. */
 export interface ConnectorAvailability {
   knowledgeAvailable: boolean;
   webexAvailable: boolean;
@@ -168,79 +166,60 @@ export interface ConnectorAvailability {
   microsoftAvailable: boolean;
   graphScopes: string[];
   sharepointAvailable: boolean;
-  /**
-   * The scopes SharePoint's tools are gated on: the caller's own Microsoft
-   * grant's, or the organization account's that stands in for it.
-   */
   sharepointScopes: string[];
   onedriveAvailable: boolean;
   teamsAvailable: boolean;
   onenoteAvailable: boolean;
-  /** A SEPARATE connector/grant from microsoftAvailable — the second Entra app registration. */
+  /** invariant: a separate connector and grant from microsoftAvailable: the second Entra app registration. */
   entraDeveloperAvailable: boolean;
   entraDeveloperScopes: string[];
-  /** A SEPARATE connector/grant again — the third Entra app registration, Fabric's API alone. */
+  /** invariant: a separate connector and grant again: the third Entra app registration, Fabric's API alone. */
   fabricAvailable: boolean;
   fabricScopes: string[];
-  /** And again — the fourth Entra app registration, Power BI's API alone. */
+  /** invariant: and again: the fourth Entra app registration, Power BI's API alone. */
   powerbiAvailable: boolean;
   powerbiScopes: string[];
   zoomAvailable: boolean;
   zoomScopes: string[];
   confluenceAvailable: boolean;
   confluenceScopes: string[];
-  /** A SEPARATE connector/grant from Jira — the fifth Atlassian app, classic scopes. */
+  /** invariant: a separate connector and grant from Jira: the fifth Atlassian app, classic scopes. */
   jiraAdminAvailable: boolean;
   jiraAdminScopes: string[];
-  /** The person's own Atlassian API token, beside the admin grant — the Automation API's only key. */
+  /** vendor: the person's own Atlassian API token, beside the admin grant, is the Automation API's only key. */
   jiraAdminTokenAvailable: boolean;
   bitbucketAvailable: boolean;
   bitbucketScopes: string[];
   githubAvailable: boolean;
   githubScopes: string[];
   salesforceAvailable: boolean;
-  /** Renkei's own capabilities on the Salesforce grant (lib/salesforce-scopes.ts). */
+  /** invariant: Renkei's own capabilities on the Salesforce grant (lib/salesforce-scopes.ts). */
   salesforceScopes: string[];
-  /** Any connection to a Salesforce admin connector (org). */
   salesforceAdminAvailable: boolean;
-  /** The union of those connections' capabilities (lib/salesforce-admin-scopes.ts). */
   salesforceAdminScopes: string[];
   filesharesAvailable: boolean;
-  /** Whether any connected share exposes write tools / delete to the LLM. */
   fileshareWrite: boolean;
   fileshareDelete: boolean;
-  /** Same shape as file shares: the caller's own Mirth instance connections. */
   mirthAvailable: boolean;
-  /** The union of the permissions granted on the caller's connected instances. */
   mirthPermissions: string[];
-  /** The Mirth servers the caller connected: each a connector of its own. */
+  /** invariant: each Mirth server the caller connected is a connector of its own. */
   mirthInstanceIds: string[];
-  /** Same shape as Mirth: the caller's own ADManager Plus instance connections. */
   admanagerAvailable: boolean;
-  /** The union of the permissions granted on the caller's connected instances. */
   admanagerPermissions: string[];
-  /** The ADManager Plus servers the caller connected: each a connector of its own. */
+  /** invariant: each ADManager Plus server the caller connected is a connector of its own. */
   admanagerInstanceIds: string[];
   onbaseAvailable: boolean;
-  /** A SEPARATE connector/grant from onbaseAvailable — see registerRenkeiTools. */
+  /** invariant: a separate connector and grant from onbaseAvailable; see registerRenkeiTools. */
   onbaseAdminAvailable: boolean;
   sandboxAvailable: boolean;
-  /** Org-wide, like knowledge: provisioned when an admin configured the web-search connector. */
   webSearchAvailable: boolean;
   /**
-   * The remote MCP servers this caller can use, each with the tool list
-   * cached for them. One capability key per server (`mcp-<slug>`): a server
-   * is provisioned when the org enabled it and the caller either connected
-   * it or it needs no sign-in. Their tools were listed over the network
-   * earlier (mcp-servers/remote.ts); nothing here dials a server.
+   * invariant: one capability key per remote MCP server (`mcp-<slug>`).
+   * Their tools were listed over the network earlier
+   * (mcp-servers/remote.ts); nothing here dials a server.
    */
   mcpServers: McpServerRegistration[];
-  /**
-   * The Atlassian products this caller reaches through one of the
-   * organization's accounts, having connected none of their own
-   * (lib/organization-accounts/connection.ts). Absent = every connection
-   * is the caller's own.
-   */
+  /** invariant: absent means every connection is the caller's own. */
   organization?: {
     jira?: ProductConnection;
     jsm?: ProductConnection;
@@ -248,26 +227,24 @@ export interface ConnectorAvailability {
     sharepoint?: ProductConnection;
   };
   /**
-   * Connectors whose account allows reading only (an organization account
-   * with a read-only ceiling): nothing that changes something registers
-   * for them, whatever else the caller is allowed.
+   * invariant: connectors whose account allows reading only (an
+   * organization account with a read-only ceiling). Nothing that changes
+   * something registers for them, whatever else the caller is allowed.
    */
   readOnlyConnectors?: string[];
 }
 
 /**
- * The caller's remote MCP servers with their cached tools.
- *
- * A server is the caller's to use when the org enabled it and they took it
- * up: by signing in, where the server signs each person in; by adding it on
- * their Connectors page, where it needs no sign-in of theirs (an open
- * server, or one on a credential the organization holds). Adding is the
- * whole of taking up such a server, so here, and only for these, a
+ * invariant: a server is the caller's to use when the org enabled it and
+ * they took it up: by signing in, where the server signs each person in; by
+ * adding it on their Connectors page, where it needs no sign-in of theirs
+ * (an open server, or one on a credential the organization holds). Adding
+ * is the whole of taking up such a server, so here, and only for these, a
  * person's catalog selection decides whether tools register. A server on
  * the organization's credential that has none stored yet is nobody's.
  *
- * A server whose list is missing or stale is refreshed in the background —
- * never awaited, since this runs on every tools request.
+ * why: a server whose list is missing or stale is refreshed in the
+ * background, never awaited, since this runs on every tools request.
  */
 async function resolveMcpServers(subject: string): Promise<McpServerRegistration[]> {
   const servers = await listServers();
@@ -277,7 +254,7 @@ async function resolveMcpServers(subject: string): Promise<McpServerRegistration
   const [connected, lists, prefs] = await Promise.all([
     connectedServerIds(subject),
     getToolLists(subject),
-    // Fresh: the selection is saved by a route in another module graph, and
+    // why: fresh, because the selection is saved by a route in another module graph, and
     // an added server must be usable on the very next request.
     getConnectorPrefs(subject, { fresh: true }),
   ]);
@@ -289,7 +266,7 @@ async function resolveMcpServers(subject: string): Promise<McpServerRegistration
   for (const server of taken) {
     const cached = lists.val.get(server.id);
     if (!cached || isStale(cached.fetchedAt)) refreshInBackground(server, subject);
-    // Where the server announces tool changes, hear them (watch.ts); where
+    // why: where the server announces tool changes, hear them (watch.ts); where
     // it does not, the stale check above is the whole mechanism.
     ensureWatching(server, subject);
     if (!cached) continue;
@@ -306,7 +283,7 @@ async function resolveMcpServers(subject: string): Promise<McpServerRegistration
   return entries;
 }
 
-// The "requested ∩ granted, or requested alone when granted is unrecognized"
+// why: the "requested ∩ granted, or requested alone when granted is unrecognized"
 // rule for Zoom and Bitbucket lives in narrowed-scopes.ts so that the
 // code-space access check can share it without importing every tool;
 // re-exported here for the callers that reach it through the registry.
@@ -314,39 +291,33 @@ export { narrowedScopes };
 
 export async function resolveConnectorAvailability(
   subject: string,
-  /** Who a shared bot's task is for, when not `subject` (a run token's `askedBy`). */
+  /** invariant: who a shared bot's task is for, when not `subject` (a run token's `askedBy`). */
   askedBy: string | null = null,
-  /** The servers, orgs and accounts the caller's token is kept to; absent = every one. */
+  /** invariant: absent means every server, org and account. */
   only?: readonly string[]
 ): Promise<ConnectorAvailability> {
   const work = { subject, askedBy, only };
-  // The knowledge connector is provisioned org-wide when an embedding
-  // provider is configured — its capabilities register only then.
   const knowledgeAvailable = (await resolveEmbeddingProvider()) !== null;
 
-  // The WebEx user tools register only when this caller has connected
-  // their own WebEx account (the grant is per-user, unlike the org bot).
-  // Its scopes gate which of those tools register.
   const webexGrantRow = await grantRow(WEBEX_USER, subject);
   const webexAvailable = webexGrantRow !== undefined;
-  // Gate on what the token actually carries when that is known; the
+  // why: gate on what the token actually carries when that is known; the
   // request is only the fallback for opaque tokens.
   const webexScopes = webexGrantRow
     ? (webexGrantRow.granted_scopes ?? webexGrantRow.requested_scopes)
     : [];
 
-  // The Outlook tools register only when this caller has connected their
-  // own Microsoft account. Same granted-over-requested rule as WebEx.
   const microsoftGrantRow = await grantRow(MICROSOFT, subject);
   const microsoftAvailable = microsoftGrantRow !== undefined;
   const graphScopes = microsoftGrantRow
     ? (microsoftGrantRow.granted_scopes ?? microsoftGrantRow.requested_scopes)
     : [];
-  // One Microsoft grant backs three namespaces, so which of them a caller
-  // has is a question about the SCOPES on that grant, not about a separate
-  // connection: someone who connected for mail alone has no SharePoint.
+  // invariant: one Microsoft grant backs three namespaces, so which of them
+  // a caller has is a question about the scopes on that grant, not about a
+  // separate connection: someone who connected for mail alone has no
+  // SharePoint.
   //
-  // Where the caller has no SharePoint of their own, an organization
+  // invariant: where the caller has no SharePoint of their own, an organization
   // account of SharePoint may stand in (lib/organization-accounts): its own
   // Microsoft sign-in, carrying SharePoint's scopes alone. Outlook,
   // OneDrive, Teams and OneNote stay the caller's own, always.
@@ -360,57 +331,57 @@ export async function resolveConnectorAvailability(
     : (sharepointConnection?.row.granted_scopes ?? []);
   const onedriveAvailable =
     microsoftAvailable && graphScopes.some((scope) => scope.startsWith('Files.'));
-  // Teams and OneNote are the fourth and fifth namespaces on that grant,
-  // separated the same way: by the scope families that back them.
   const teamsAvailable = microsoftAvailable && grantsTeams(graphScopes);
   const onenoteAvailable =
     microsoftAvailable && graphScopes.some((scope) => scope.startsWith('Notes.'));
 
-  // Entra Developer: the second Entra app registration, its own grant —
-  // connecting Microsoft 365 does not connect it, and it does not need
-  // Microsoft 365 connected. Same granted-over-requested rule (Graph tokens
-  // carry scp); its tools resolve their access fresh per call too.
+  // invariant: Entra Developer is the second Entra app registration, with
+  // its own grant: connecting Microsoft 365 does not connect it, and it
+  // does not need Microsoft 365 connected.
+  //
+  // vendor: Graph tokens carry scp, so the same granted-over-requested rule
+  // holds; its tools resolve their access fresh per call too.
   const entraDeveloperGrantRow = await grantRow(ENTRA_DEVELOPER, subject);
   const entraDeveloperAvailable = entraDeveloperGrantRow !== undefined;
   const entraDeveloperScopes = entraDeveloperGrantRow
     ? (entraDeveloperGrantRow.granted_scopes ?? entraDeveloperGrantRow.requested_scopes)
     : [];
 
-  // Microsoft Fabric: the third Entra app registration, its own grant, and
-  // a token for Fabric's API alone. Granted over requested like the other
-  // two; the token names its scopes short (no resource prefix), so the
-  // requested ones are shortened to match when they answer instead.
+  // vendor: Microsoft Fabric is the third Entra app registration, its own
+  // grant, and a token for Fabric's API alone. Granted over requested like
+  // the other two; the token names its scopes short (no resource prefix), so
+  // the requested ones are shortened to match when they answer instead.
   const fabricGrantRow = await grantRow(FABRIC, subject);
   const fabricAvailable = fabricGrantRow !== undefined;
   const fabricScopes = fabricGrantRow
     ? (fabricGrantRow.granted_scopes ?? fabricGrantRow.requested_scopes).map(shortFabricScope)
     : [];
 
-  // Power BI: the fourth Entra app registration, on Fabric's rule exactly —
-  // its own grant, a token for Power BI's API alone, scopes named short.
+  // vendor: Power BI is the fourth Entra app registration, on Fabric's rule
+  // exactly: its own grant, a token for Power BI's API alone, scopes named
+  // short.
   const powerbiGrantRow = await grantRow(POWERBI, subject);
   const powerbiAvailable = powerbiGrantRow !== undefined;
   const powerbiScopes = powerbiGrantRow
     ? (powerbiGrantRow.granted_scopes ?? powerbiGrantRow.requested_scopes).map(shortPowerBiScope)
     : [];
 
-  // Zoom inverts the rule: the token ALWAYS carries the Marketplace app's
-  // full scope set (Zoom cannot narrow at consent), so bare granted would
-  // erase the user's narrowing. Requested ∩ granted when both are known;
-  // requested alone otherwise.
+  // vendor: Zoom inverts the rule. The token always carries the Marketplace
+  // app's full scope set (Zoom cannot narrow at consent), so bare granted
+  // would erase the user's narrowing. Requested ∩ granted when both are
+  // known; requested alone otherwise.
   const zoomGrantRow = await grantRow(ZOOM, subject);
   const zoomAvailable = zoomGrantRow !== undefined;
   const zoomScopes = zoomGrantRow
     ? narrowedScopes(zoomGrantRow.requested_scopes, zoomGrantRow.granted_scopes)
     : [];
 
-  // The Confluence tools register only when this caller has connected the
-  // third Atlassian app ("Renkei Confluence"). Same granted-over-requested
-  // rule as WebEx/Microsoft — Confluence resolves its own access token
-  // fresh per call (see confluence/client.ts), so only availability and
-  // scopes are needed here.
-  // The grant is the caller's own, or the organization's account for
-  // Confluence where they have none and an admin opened one to them.
+  // why: Confluence resolves its own access token fresh per call (see
+  // confluence/client.ts), so only availability and scopes are needed here.
+  //
+  // invariant: the grant is the caller's own, on the third Atlassian app
+  // ("Renkei Confluence"), or the organization's account for Confluence
+  // where they have none and an admin opened one to them.
   const confluenceConnection = await connectionFor('confluence', work);
   const confluenceGrantRow = confluenceConnection?.row;
   const confluenceAvailable = confluenceGrantRow !== undefined;
@@ -418,33 +389,36 @@ export async function resolveConnectorAvailability(
     ? (confluenceGrantRow.granted_scopes ?? confluenceGrantRow.requested_scopes)
     : [];
 
-  // Jira Administration: the fifth Atlassian app, its own grant — connecting
-  // Jira does not connect it, and it does not need Jira connected. Same
-  // granted-over-requested rule as Confluence (a 3LO consent narrows the
-  // token itself); its tools resolve their access fresh per call too.
+  // invariant: Jira Administration is the fifth Atlassian app, with its own
+  // grant: connecting Jira does not connect it, and it does not need Jira
+  // connected.
+  //
+  // vendor: a 3LO consent narrows the token itself, so the same
+  // granted-over-requested rule as Confluence holds; its tools resolve
+  // their access fresh per call too.
   const jiraAdminGrantRow = await grantRow(ATLASSIAN_ADMIN, subject);
   const jiraAdminAvailable = jiraAdminGrantRow !== undefined;
   const jiraAdminScopes = jiraAdminGrantRow
     ? (jiraAdminGrantRow.granted_scopes ?? jiraAdminGrantRow.requested_scopes)
     : [];
-  // The API token rides the admin connector: no grant without it means no
+  // invariant: the API token rides the admin connector: no grant without it means no
   // automation tools, however the token row stands.
   const jiraAdminTokenAvailable =
     jiraAdminAvailable && (await grantRow(ATLASSIAN_ADMIN_TOKEN, subject)) !== undefined;
 
-  // Bitbucket inverts the Atlassian rule the same way Zoom does: the token
-  // ALWAYS carries the OAuth consumer's full scope set (Bitbucket cannot
-  // narrow at consent), so bare granted would erase the user's narrowing —
-  // see narrowedScopes for the shared rule, including why an unrecognized
-  // granted format (observed for Bitbucket) falls back to requested alone
-  // instead of intersecting to nothing.
+  // vendor: Bitbucket inverts the Atlassian rule the same way Zoom does.
+  // The token always carries the OAuth consumer's full scope set (Bitbucket
+  // cannot narrow at consent), so bare granted would erase the user's
+  // narrowing. See narrowedScopes for the shared rule, including why an
+  // unrecognized granted format (observed for Bitbucket) falls back to
+  // requested alone instead of intersecting to nothing.
   const bitbucketGrantRow = await grantRow(ATLASSIAN_BITBUCKET, subject);
   const bitbucketAvailable = bitbucketGrantRow !== undefined;
   const bitbucketScopes = bitbucketGrantRow
     ? narrowedScopes(bitbucketGrantRow.requested_scopes, bitbucketGrantRow.granted_scopes)
     : [];
 
-  // GitHub follows the same inverted rule as Zoom/Bitbucket: a GitHub
+  // vendor: GitHub follows the same inverted rule as Zoom/Bitbucket: a GitHub
   // App's real permissions are fixed on the App's own registration, not
   // requested at authorize time, so the token always carries whatever
   // the App was configured with and bare granted would erase the user's
@@ -455,12 +429,12 @@ export async function resolveConnectorAvailability(
     ? narrowedScopes(githubGrantRow.requested_scopes, githubGrantRow.granted_scopes)
     : [];
 
-  // Salesforce: the token always carries `api` — the whole REST surface —
-  // so, as for GitHub, what the person asked for in Renkei's own picker is
-  // the narrowing. The token is opaque, so granted is null and requested
-  // is the answer.
+  // vendor: the Salesforce token always carries `api`, the whole REST
+  // surface, so, as for GitHub, what the person asked for in Renkei's own
+  // picker is the narrowing. The token is opaque, so granted is null and
+  // requested is the answer.
   //
-  // A person can hold one connection per Salesforce connector (production,
+  // invariant: a person can hold one connection per Salesforce connector (production,
   // each sandbox), so registration takes the union of their connections'
   // capabilities; each call is then checked against the one connection it
   // runs on (salesforce/org-choice.ts).
@@ -470,7 +444,7 @@ export async function resolveConnectorAvailability(
     requested_scopes: grant.requestedScopes,
     granted_scopes: grant.grantedScopes,
   }));
-  // Where the person has not connected an org themselves, the
+  // invariant: where the person has not connected an org themselves, the
   // organization's account for it stands in, with the capabilities its
   // ceiling leaves (lib/organization-accounts/salesforce.ts).
   const organizationSalesforce = await organizationSalesforceFor(work, () =>
@@ -486,7 +460,6 @@ export async function resolveConnectorAvailability(
     ]),
   ];
 
-  // The Salesforce admin connector: the same shape, on its own grants.
   const salesforceAdminGrantRows = (
     await getDataStore().providerGrants.listForSubject(subject, { provider: SALESFORCE_ADMIN })
   ).map((grant) => ({
@@ -502,22 +475,24 @@ export async function resolveConnectorAvailability(
     ),
   ];
 
-  // File shares are the one connector with no provider_grants row: the
-  // caller's own stored connections stand in for the OAuth grant, and the
-  // exposure they chose per share decides which tool FAMILIES register —
-  // any connection mounts the read tools; write and delete each need an
-  // explicit opt-in somewhere. Any error reads as "not provisioned" — the
-  // fail-closed direction.
+  // invariant: file shares are the one connector with no provider_grants
+  // row. The caller's own stored connections stand in for the OAuth grant,
+  // and the exposure they chose per share decides which tool families
+  // register: any connection mounts the read tools; write and delete each
+  // need an explicit opt-in somewhere.
+  //
+  // security: any error reads as "not provisioned", the fail-closed
+  // direction.
   const fileshareExposure = await resolveToolExposure(subject);
   const filesharesAvailable = fileshareExposure.ok && fileshareExposure.val.read;
   const fileshareWrite = fileshareExposure.ok && fileshareExposure.val.write;
   const fileshareDelete = fileshareExposure.ok && fileshareExposure.val.del;
 
-  // Mirth Connect follows the file-share shape exactly: no provider_grants
-  // row, the caller's own per-instance connections stand in for the grant,
-  // and the exposure they chose per instance decides which families
-  // register (act and destructive only on opt-in). Errors read as "not
-  // provisioned".
+  // invariant: Mirth Connect follows the file-share shape exactly: no
+  // provider_grants row, the caller's own per-instance connections stand in
+  // for the grant, and the exposure they chose per instance decides which
+  // families register (act and destructive only on opt-in). Errors read as
+  // "not provisioned".
   const mirthConnected = await listConnectedMirth(subject);
   const mirthServers = mirthConnected.ok ? mirthConnected.val : [];
   const mirthAvailable = mirthServers.length > 0;
@@ -526,7 +501,7 @@ export async function resolveConnectorAvailability(
   );
   const mirthInstanceIds = mirthServers.map((entry) => entry.instance.id);
 
-  // ADManager Plus follows the same shape as Mirth: no provider_grants
+  // invariant: ADManager Plus follows the same shape as Mirth: no provider_grants
   // row, the caller's own per-instance connections stand in for the
   // grant, and the exposure they chose per instance decides which
   // families register. Errors read as "not provisioned".
@@ -538,25 +513,25 @@ export async function resolveConnectorAvailability(
   );
   const admanagerInstanceIds = admanagerServers.map((entry) => entry.instance.id);
 
-  // OnBase carries one opaque IdP scope, so availability is simply "this
+  // vendor: OnBase carries one opaque IdP scope, so availability is simply "this
   // caller connected their OnBase account"; the API server enforces the
   // rest per request under their token.
   const onbaseGrantRow = await grantRow(ONBASE, subject);
   const onbaseAvailable = onbaseGrantRow !== undefined;
 
-  // onbase-admin is a separate Hyland OAuth client with its own grant —
-  // connecting one does not connect the other.
+  // invariant: onbase-admin is a separate Hyland OAuth client with its own
+  // grant: connecting one does not connect the other.
   const onbaseAdminGrantRow = await grantRow(ONBASE_ADMIN, subject);
   const onbaseAdminAvailable = onbaseAdminGrantRow !== undefined;
 
-  // The sandbox has no external account to grant — it's Renkei's own
-  // scratch space — so "available" just means this deployment runs the
+  // why: the sandbox has no external account to grant, it is Renkei's own
+  // scratch space, so "available" just means this deployment runs the
   // worker at all (a deployment-level env check, not a per-caller lookup).
   const sandboxAvailable = sandboxWorkerConfigured();
 
-  // Web search is provisioned org-wide, the embeddings/knowledge shape: an
-  // admin configures one Azure OpenAI deployment and key, and the tool
-  // registers for everyone — there is no per-user account to grant.
+  // invariant: web search is provisioned org-wide, the embeddings/knowledge
+  // shape: an admin configures one Azure OpenAI deployment and key, and the
+  // tool registers for everyone. There is no per-user account to grant.
   const webSearchAvailable = await webSearchConfigured();
 
   const mcpServers = await resolveMcpServers(subject);
@@ -612,11 +587,9 @@ export async function resolveConnectorAvailability(
 }
 
 /**
- * Where the organization's accounts stand in for this caller: Jira and
- * Service Management when the caller has connected neither themselves,
- * and Confluence and SharePoint as resolved above. Service Management's tools run on the
- * Jira connection where there is no connection of their own, so they
- * read only when that one does.
+ * invariant: Service Management's tools run on the Jira connection where
+ * there is no connection of their own, so they read only when that one
+ * does.
  */
 async function organizationStandIns(
   work: WorkFor,
@@ -648,35 +621,29 @@ async function organizationStandIns(
   };
 }
 
-/**
- * The connectors a caller is provisioned for.
- *
- * Jira is unconditional: reaching either caller path at all requires their own
- * Jira grant.
- */
 export function provisionedConnectorsFor(availability: ConnectorAvailability): string[] {
   return [
     JIRA_CONNECTOR,
-    // Service Management's tools run on its own grant where the caller has
+    // why: Service Management's tools run on its own grant where the caller has
     // one and on the Jira grant where not, so it is provisioned as Jira is.
     JSM_CONNECTOR,
-    // Cards live entirely in Renkei's own store — no external grant or
-    // config to wait for, so every caller is provisioned for them.
+    // why: cards live entirely in Renkei's own store, with no external grant
+    // or config to wait for, so every caller is provisioned for them.
     CARDS_CONNECTOR,
-    // Same for projects: plain Renkei rows, scoped by who is on each.
+    // why: the same for projects: plain Renkei rows, scoped by who is on each.
     PROJECTS_CONNECTOR,
-    // Same for agents: the definitions ARE Renkei rows.
+    // why: the same for agents: the definitions are Renkei rows.
     AGENTS_CONNECTOR,
-    // Same for batch jobs: batch_jobs is a plain Renkei table, no external
-    // grant or worker probe to wait for either.
+    // why: the same for batch jobs: batch_jobs is a plain Renkei table, no
+    // external grant or worker probe to wait for either.
     BATCH_JOBS_MCP_CONNECTOR,
-    // Same for logs: it reads Renkei's own log store, self-scoped from the
-    // caller's subject/accountId — no external grant to wait for either.
+    // why: the same for logs: it reads Renkei's own log store, self-scoped
+    // from the caller's subject/accountId, no external grant to wait for.
     LOGS_CONNECTOR,
-    // Same for user memory: chat_user_memories is a plain Renkei table,
-    // self-scoped from the caller's subject — no external grant either.
+    // why: the same for user memory: chat_user_memories is a plain Renkei
+    // table, self-scoped from the caller's subject, no external grant.
     USER_MEMORY_CONNECTOR,
-    // Deployments read Renkei's own rows, but are part of working on a
+    // why: deployments read Renkei's own rows, but are part of working on a
     // repository: for someone with a Bitbucket or GitHub connection only.
     ...(availability.bitbucketAvailable || availability.githubAvailable
       ? [DEPLOYMENTS_CONNECTOR]
@@ -705,23 +672,25 @@ export function provisionedConnectorsFor(availability: ConnectorAvailability): s
     ...(availability.onbaseAdminAvailable ? [ONBASE_ADMIN_MCP_CONNECTOR] : []),
     ...(availability.sandboxAvailable ? [SANDBOX_MCP_CONNECTOR] : []),
     ...(availability.webSearchAvailable ? [WEB_SEARCH_CONNECTOR] : []),
-    // One key per connected Mirth or ADManager Plus server, beside the
+    // invariant: one key per connected Mirth or ADManager Plus server, beside the
     // product's: the product's key carries its tools, the server's says
     // whether a call may reach that server (instanceAllowed).
     ...availability.mirthInstanceIds.map((id) => instanceKey('mirth', id)),
     ...availability.admanagerInstanceIds.map((id) => instanceKey('admanager', id)),
-    // One key per remote server — dynamic, so it is not in
+    // why: one key per remote server. They are dynamic, so they are not in
     // REGISTERED_CONNECTOR_KEYS (which lists the fixed ones).
     ...availability.mcpServers.map((entry) => mcpCapabilityKey(entry.slug)),
   ];
 }
 
 /**
- * Every capability key registerRenkeiTools can mount a namespace under — the
- * set the connector catalog must cover. A key here with no catalog entry is
- * one an admin cannot switch off, scope to an audience, or even see named;
- * `connector-catalog.test.ts` reads this so forgetting the catalog fails
- * the suite instead of shipping an unlabelled, ungovernable connector.
+ * invariant: every capability key registerRenkeiTools can mount a namespace
+ * under, which is the set the connector catalog must cover.
+ *
+ * why: a key here with no catalog entry is one an admin cannot switch off,
+ * scope to an audience, or even see named. `registry-keys.test.ts` reads
+ * this so forgetting the catalog fails the suite instead of shipping an
+ * unlabelled, ungovernable connector.
  */
 export const REGISTERED_CONNECTOR_KEYS: readonly string[] = [
   JIRA_CONNECTOR,
@@ -760,19 +729,15 @@ export const REGISTERED_CONNECTOR_KEYS: readonly string[] = [
 ];
 
 /**
- * Register every tool this caller should have, each namespace behind its own
- * capability gate.
+ * invariant: a call may reach one server of a product whose servers are
+ * connectors of their own when the caller connected it, and the
+ * organization has neither switched that server off nor kept it to an
+ * audience the caller is outside. Asked on every call, of the server the
+ * call names.
  *
- * The caller supplies the server, so the MCP route can hand in one wrapped in
- * usage tracking and the tools page can hand in one that only collects names.
- */
-/**
- * Whether a call may reach one server of a product whose servers are
- * connectors of their own: the caller connected it, and the organization
- * has neither switched that server off nor kept it to an audience the
- * caller is outside. Asked on every call, of the server the call names.
- * It is a question about reaching the server, so an organization that is
- * read-only still passes; what a tool may do there is the tool's own gate.
+ * why: it is a question about reaching the server, so an organization that
+ * is read-only still passes; what a tool may do there is the tool's own
+ * gate.
  */
 export function instanceAllowed(
   projection: CapabilityProjection,
@@ -784,6 +749,11 @@ export function instanceAllowed(
   };
 }
 
+/**
+ * why: the caller supplies the server, so the MCP route can hand in one
+ * wrapped in usage tracking and the tools page can hand in one that only
+ * collects names.
+ */
 export async function registerRenkeiTools(
   rawServer: McpServer,
   context: MCPToolContext,
@@ -791,19 +761,20 @@ export async function registerRenkeiTools(
   projection: CapabilityProjection
 ): Promise<void> {
   /*
-    Every tool registered below stamps its own results with read-or-act,
-    derived from the same `readOnlyHint` rule the capability gate reads.
-    Applied once, innermost — the capability gate wraps THIS, so a tool the
-    projection refuses is never registered and never stamped.
+    invariant: every tool registered below stamps its own results with
+    read-or-act, derived from the same `readOnlyHint` rule the capability
+    gate reads. Applied once, innermost: the capability gate wraps this, so
+    a tool the projection refuses is never registered and never stamped.
 
-    Registration is the only place that knows: `run-actions.ts` explains
-    why nothing downstream can work it out, and asks for exactly this.
+    why: registration is the only place that knows. `run-actions.ts`
+    explains why nothing downstream can work it out, and asks for exactly
+    this.
   */
   /*
-    Every act tool that has no preview card of its own gets a generated
-    one (generic-preview.ts), so chat can offer previews alone and an act
-    never reaches a person's systems without a card. Registered once
-    every module has run — see the flush at the end.
+    security: every act tool that has no preview card of its own gets a
+    generated one (act-preview.ts), so chat can offer previews alone and an
+    act never reaches a person's systems without a card. Registered once
+    every module has run; see the flush at the end.
   */
   const { server, flush: flushGenericPreviews } = withActPreviews(
     withKindStamp(withSchemaGuard(rawServer)),
@@ -846,38 +817,39 @@ export async function registerRenkeiTools(
     context
   );
   registerCardTools(withCapabilityGate(server, projection, CARDS_CONNECTOR), context);
-  // Projects are Renkei's own too: what a caller may do on one is its
+  // invariant: projects are Renkei's own too: what a caller may do on one is its
   // roles' to say (lib/projects), for a person and for their bot.
   registerProjectTools(withCapabilityGate(server, projection, PROJECTS_CONNECTOR), context);
   registerAgentTools(withCapabilityGate(server, projection, AGENTS_CONNECTOR), context);
-  // No worker-availability probe, unlike sandboxAvailable: batch_jobs is a
-  // plain DB table, always there once migrated, and per-batch failures
+  // why: no worker-availability probe, unlike sandboxAvailable. batch_jobs
+  // is a plain DB table, always there once migrated, and per-batch failures
   // (an unconfigured Mistral connector, an unreachable share) surface as a
   // failed batch, not a missing tool.
   registerBatchJobTools(withCapabilityGate(server, projection, BATCH_JOBS_MCP_CONNECTOR), context);
-  // log_search reads Renkei's own log store. It registers the same for
-  // every caller — the operator/tenant-wide branch is a runtime check
-  // inside the tool itself (context.roles, migration 091), not a
-  // registration-time gate: the tool exists for everyone, but what it
-  // returns depends on the caller's role, matching the web Logs page.
+  // security: log_search registers the same for every caller. The
+  // operator/tenant-wide branch is a runtime check inside the tool itself
+  // (context.roles, migration 091), not a registration-time gate: the tool
+  // exists for everyone, but what it returns depends on the caller's role,
+  // matching the web Logs page.
   registerLogTools(withCapabilityGate(server, projection, LOGS_CONNECTOR), context);
-  // user_memory_list reads (never writes) the same chat_user_memories a
-  // chat's own chat_memory_* local tools read and write (apps/web/lib/
-  // chat/user-memory-tools.ts) — owner-scoped from the caller's subject
-  // exactly like cards. An agent run may see this memory, never add to
-  // or remove from it; only the person's own chats or Memory page do that.
+  // security: user_memory_list reads (never writes) the same
+  // chat_user_memories a chat's own chat_memory_* local tools read and
+  // write (apps/web/lib/chat/user-memory-tools.ts), owner-scoped from the
+  // caller's subject exactly like cards. An agent run may see this memory,
+  // never add to or remove from it; only the person's own chats or Memory
+  // page do that.
   registerUserMemoryTools(withCapabilityGate(server, projection, USER_MEMORY_CONNECTOR), context);
-  // check_file_upload is cross-connector — any *_request_*_upload tool can
-  // mint the slot it reads — so it registers on the raw server, ungated,
-  // the way whoami does.
+  // why: check_file_upload is cross-connector (any *_request_*_upload tool
+  // can mint the slot it reads), so it registers ungated, the way whoami
+  // does.
   registerUploadStatusTool(server, context);
-  // resolve_date is a pure computation with no connector of its own — it
-  // registers ungated too, and CHAT_ALWAYS_TOOLS (tool-config.ts) keeps it
-  // offered on every chat turn whatever toolset is chosen, so a date is
-  // never something the model has to work out or hallucinate.
+  // why: resolve_date is a pure computation with no connector of its own,
+  // so it registers ungated too. CHAT_ALWAYS_TOOLS (chat/tool-config.ts)
+  // keeps it offered on every chat turn whatever toolset is chosen, so a
+  // date is never something the model has to work out or hallucinate.
   registerResolveDateTool(server, context);
   if (webexAvailable) {
-    // Production's one path: the caller's own WebEx grant. Anything else (a
+    // invariant: production's one path is the caller's own WebEx grant. Anything else (a
     // future sandbox credential) is injected by whoever calls
     // registerWebexUserTools directly — see webex.no-sandbox.test.ts.
     await registerWebexUserTools(
@@ -886,10 +858,10 @@ export async function registerRenkeiTools(
       oauthWebexAuth(context)
     );
   }
-  // Production's one path for all three Microsoft Graph connectors: the
-  // caller's own grant, one instance shared since Outlook/SharePoint/
-  // OneDrive all close over the same context. Same reasoning as WebEx/Zoom
-  // above — see graph/graph-auth.ts.
+  // invariant: production's one path for all three Microsoft Graph
+  // connectors is the caller's own grant, one instance shared since
+  // Outlook/SharePoint/OneDrive all close over the same context. The same
+  // reasoning as WebEx/Zoom; see graph/graph-auth.ts.
   const graphAuth = oauthGraphAuth(context);
   if (microsoftAvailable) {
     await registerOutlookTools(
@@ -899,9 +871,11 @@ export async function registerRenkeiTools(
     );
   }
 
-  // Composed from the SAME availability the tool registration uses,
-  // so the summary can never reach a source whose tools this caller
-  // does not have. Order is the order it reads in.
+  // security: composed from the same availability the tool registration
+  // uses, so the summary can never reach a source whose tools this caller
+  // does not have.
+  //
+  // invariant: order is the order it reads in.
   const declaredProviders: SummaryProvider[] = [
     ...(microsoftAvailable
       ? [
@@ -919,8 +893,8 @@ export async function registerRenkeiTools(
           },
         ]
       : []),
-    // Two Jira providers: a sprint is a STATE with its own dates,
-    // work items are a WINDOW. Splitting them is what lets "what
+    // why: two Jira providers, because a sprint is a state with its own
+    // dates and work items are a window. Splitting them is what lets "what
     // moved yesterday" be asked without dragging the whole sprint in.
     {
       connector: JIRA_CONNECTOR,
@@ -934,7 +908,7 @@ export async function registerRenkeiTools(
       toolName: 'work_item_summary',
       collect: collectWorkItems,
     },
-    // "What changed for me" is a person's own question: never asked of
+    // why: "what changed for me" is a person's own question: never asked of
     // the organization's account.
     ...(sharepointAvailable && !context.sharepointOrganizationAccountId
       ? [
@@ -978,14 +952,14 @@ export async function registerRenkeiTools(
       : []),
   ];
 
-  // Each provider is checked against its OWN connector before it is offered.
-  // Availability above only asks whether the caller connected the account;
-  // this asks whether the org still permits that connector at all. Without it
-  // an admin who switched Microsoft off would keep `outlook_mail_summary` —
-  // registered behind the Jira gate, since the summary tools share one
-  // registration — and it would go on calling Graph. Filtering here covers
-  // both the standalone tool and what `daily_summary` reaches, because the
-  // orchestrator loops over exactly this list.
+  // security: each provider is checked against its own connector before it
+  // is offered. Availability above only asks whether the caller connected
+  // the account; this asks whether the org still permits that connector at
+  // all. Without it an admin who switched Microsoft off would keep
+  // `outlook_mail_summary` (registered behind the Jira gate, since the
+  // summary tools share one registration) and it would go on calling Graph.
+  // Filtering here covers both the standalone tool and what `daily_summary`
+  // reaches, because the orchestrator loops over exactly this list.
   const summaryProviders = declaredProviders.filter((provider) =>
     projection.allows({ id: provider.toolName, connector: provider.connector, kind: 'read' })
   );
@@ -995,8 +969,9 @@ export async function registerRenkeiTools(
     summaryProviders
   );
 
-  // graphAuth (declared above, shared with Outlook) covers SharePoint,
-  // OneDrive, Teams and OneNote too — all five close over the same context.
+  // invariant: graphAuth (declared above, shared with Outlook) covers
+  // SharePoint, OneDrive, Teams and OneNote too: all five close over the
+  // same context.
   // SharePoint alone may go out on the organization's account instead,
   // where the caller has none of their own (resolveConnectorAvailability).
   if (sharepointAvailable) {
@@ -1030,8 +1005,8 @@ export async function registerRenkeiTools(
     );
   }
   if (zoomAvailable) {
-    // Production's one path: the caller's own Zoom grant. See webex's
-    // identical comment above — the same reasoning applies here.
+    // invariant: production's one path is the caller's own Zoom grant, for
+    // the same reason as WebEx's above.
     await registerZoomTools(
       withCapabilityGate(server, projection, ZOOM_MCP_CONNECTOR),
       context,
@@ -1046,10 +1021,10 @@ export async function registerRenkeiTools(
     );
   }
   if (jiraAdminAvailable) {
-    // A SEPARATE connector from Jira — its own Atlassian app (classic
-    // scopes), grant and capability gate, the onbase-admin arrangement — so
-    // it can be switched off or audience-limited on its own. Its scope gate
-    // sits inside registerJiraAdminTools, like Confluence's.
+    // why: a separate connector from Jira, with its own Atlassian app
+    // (classic scopes), grant and capability gate, the onbase-admin
+    // arrangement, so it can be switched off or audience-limited on its own.
+    // Its scope gate sits inside registerJiraAdminTools, like Confluence's.
     await registerJiraAdminTools(
       withCapabilityGate(server, projection, JIRA_ADMIN_MCP_CONNECTOR),
       context,
@@ -1057,9 +1032,9 @@ export async function registerRenkeiTools(
     );
   }
   if (entraDeveloperAvailable) {
-    // A SEPARATE connector from Microsoft 365 — the second Entra app
-    // registration, its own grant and capability gate, the jira-admin
-    // arrangement — so it can be switched off or audience-limited on its
+    // why: a separate connector from Microsoft 365, the second Entra app
+    // registration with its own grant and capability gate, the jira-admin
+    // arrangement, so it can be switched off or audience-limited on its
     // own. Its scope gate sits inside registerEntraDeveloperTools.
     await registerEntraDeveloperTools(
       withCapabilityGate(server, projection, ENTRA_DEVELOPER_MCP_CONNECTOR),
@@ -1068,9 +1043,9 @@ export async function registerRenkeiTools(
     );
   }
   if (fabricAvailable) {
-    // A SEPARATE connector again — the third Entra app registration, whose
-    // token is for Fabric's API alone. Its scope gate sits inside
-    // registerFabricTools.
+    // invariant: a separate connector again, the third Entra app
+    // registration, whose token is for Fabric's API alone. Its scope gate
+    // sits inside registerFabricTools.
     await registerFabricTools(
       withCapabilityGate(server, projection, FABRIC_MCP_CONNECTOR),
       context,
@@ -1078,7 +1053,7 @@ export async function registerRenkeiTools(
     );
   }
   if (powerbiAvailable) {
-    // The fourth Entra app registration, whose token is for Power BI's API
+    // invariant: the fourth Entra app registration, whose token is for Power BI's API
     // alone. Its scope gate sits inside registerPowerBiTools.
     await registerPowerBiTools(
       withCapabilityGate(server, projection, POWERBI_MCP_CONNECTOR),
@@ -1087,22 +1062,20 @@ export async function registerRenkeiTools(
     );
   }
   if (bitbucketAvailable || githubAvailable) {
-    // How the caller's code spaces stand — deployments reported, health
-    // check-ins — from Renkei's own rows, for someone with a code host.
     registerDeploymentsTools(
       withCapabilityGate(server, projection, DEPLOYMENTS_CONNECTOR),
       context
     );
-    // The pipeline-secrets card's Save (app-only): a value the person types
-    // there goes to the host from here, never through a model.
+    // security: the pipeline-secrets card's Save (app-only): a value the
+    // person types there goes to the host from here, never through a model.
     registerPipelineSecretsTools(
       withCapabilityGate(server, projection, DEPLOYMENTS_CONNECTOR),
       context
     );
   }
   if (bitbucketAvailable) {
-    // Production's one path: the caller's own Bitbucket grant. Same
-    // reasoning as WebEx/Zoom/Confluence above.
+    // invariant: production's one path is the caller's own Bitbucket grant,
+    // for the same reason as WebEx/Zoom/Confluence above.
     await registerBitbucketTools(
       withCapabilityGate(server, projection, BITBUCKET_MCP_CONNECTOR),
       context,
@@ -1110,8 +1083,8 @@ export async function registerRenkeiTools(
     );
   }
   if (githubAvailable) {
-    // Production's one path: the caller's own grant on Renkei's GitHub
-    // App. Same reasoning as WebEx/Zoom/Confluence/Bitbucket above.
+    // invariant: production's one path is the caller's own grant on Renkei's
+    // GitHub App, for the same reason as WebEx/Zoom/Confluence/Bitbucket.
     await registerGitHubTools(
       withCapabilityGate(server, projection, GITHUB_MCP_CONNECTOR),
       context,
@@ -1119,9 +1092,11 @@ export async function registerRenkeiTools(
     );
   }
   if (salesforceAvailable) {
-    // Production's one path: the caller's own grant on the organization's
-    // Salesforce app. Its capability gate sits inside registerSalesforceTools
-    // and fails closed on a missing capability list.
+    // invariant: production's one path is the caller's own grant on the
+    // organization's Salesforce app.
+    //
+    // security: its capability gate sits inside registerSalesforceTools and
+    // fails closed on a missing capability list.
     registerSalesforceTools(
       withCapabilityGate(server, projection, SALESFORCE_MCP_CONNECTOR),
       context,
@@ -1129,7 +1104,7 @@ export async function registerRenkeiTools(
     );
   }
   if (salesforceAdminAvailable) {
-    // The caller's own grants on the organization's admin connectors: reads only.
+    // invariant: the caller's own grants on the organization's admin connectors: reads only.
     registerSalesforceAdminTools(
       withCapabilityGate(server, projection, SALESFORCE_ADMIN_MCP_CONNECTOR),
       context,
@@ -1137,7 +1112,7 @@ export async function registerRenkeiTools(
     );
   }
   if (filesharesAvailable) {
-    // No scope gate: fileshares has no OAuth scopes. The caller's per-share
+    // security: no scope gate: fileshares has no OAuth scopes. The caller's per-share
     // exposure choice shapes which families register (write/delete only on
     // opt-in), and every act handler re-checks the choice fresh per call;
     // authorization itself is the file server judging the caller's own
@@ -1150,7 +1125,7 @@ export async function registerRenkeiTools(
     );
   }
   if (mirthAvailable) {
-    // The file-share arrangement again: no OAuth scopes, the caller's
+    // security: the file-share arrangement again: no OAuth scopes, the caller's
     // per-instance permissions decide which tools register (a tool mounts
     // when some connected instance grants its permission), every handler
     // re-checks the permission on the instance named fresh per call, and
@@ -1164,7 +1139,7 @@ export async function registerRenkeiTools(
     );
   }
   if (admanagerAvailable) {
-    // The file-share/Mirth arrangement again: no OAuth scopes, the
+    // security: the file-share/Mirth arrangement again: no OAuth scopes, the
     // caller's per-instance permissions decide which tools register,
     // every handler re-checks the permission on the instance named fresh
     // per call, and authorization itself is ADManager Plus judging the
@@ -1177,7 +1152,7 @@ export async function registerRenkeiTools(
     );
   }
   if (onbaseAvailable) {
-    // No scope gate: the Hyland IdP mints one opaque Document Management
+    // vendor: no scope gate: the Hyland IdP mints one opaque Document Management
     // scope, so there is nothing finer to gate on — document-level
     // authorization is OnBase's own, per request under the user's token.
     registerOnbaseTools(
@@ -1187,10 +1162,10 @@ export async function registerRenkeiTools(
     );
   }
   if (onbaseAdminAvailable) {
-    // A SEPARATE connector from onbaseAvailable above — its own Hyland
-    // OAuth client, its own grant, its own capability gate — exactly as
-    // Jira/JSM/Confluence/Bitbucket are four separate Atlassian connectors
-    // rather than one. A caller may have either without the other.
+    // invariant: a separate connector from onbaseAvailable above, with its
+    // own Hyland OAuth client, its own grant and its own capability gate,
+    // exactly as Jira/JSM/Confluence/Bitbucket are four separate Atlassian
+    // connectors rather than one. A caller may have either without the other.
     registerOnbaseAdminTools(
       withCapabilityGate(server, projection, ONBASE_ADMIN_MCP_CONNECTOR),
       context,
@@ -1198,7 +1173,7 @@ export async function registerRenkeiTools(
     );
   }
   if (sandboxAvailable) {
-    // No scope gate and no per-caller grant to check: every signed-in
+    // why: no scope gate and no per-caller grant to check: every signed-in
     // caller on a deployment that runs worker-sandbox gets the same
     // scratch space, scoped to their own (tenantId, subject).
     await registerSandboxTools(
@@ -1207,12 +1182,12 @@ export async function registerRenkeiTools(
     );
   }
   if (webSearchAvailable) {
-    // No scope gate and no per-caller grant: one org-wide deployment and
+    // why: no scope gate and no per-caller grant: one org-wide deployment and
     // key serve every caller, and the tool re-resolves that config per call
     // so an admin's rotation or disable bites within the config cache TTL.
     registerWebSearchTools(withCapabilityGate(server, projection, WEB_SEARCH_CONNECTOR), context);
   }
-  // Remote MCP servers: each its own capability key, so the org can switch
+  // why: remote MCP servers get each its own capability key, so the org can switch
   // one off, scope it to an audience, or the person hide a tool, per server.
   for (const entry of availability.mcpServers) {
     registerMcpServerTools(

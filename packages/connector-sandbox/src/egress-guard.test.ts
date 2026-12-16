@@ -8,10 +8,10 @@ describe('isBlockedIP', () => {
       '172.16.0.1',
       '172.31.255.255',
       '192.168.1.1',
-      '169.254.169.254', // cloud metadata
-      '100.64.0.1', // CGNAT
+      '169.254.169.254', // why: cloud metadata
+      '100.64.0.1', // why: CGNAT
       '0.0.0.0',
-      '224.0.0.1', // multicast
+      '224.0.0.1', // why: multicast
     ]) {
       expect(isBlockedIP(ip)).toBe(true);
     }

@@ -1,91 +1,61 @@
-/**
- * The chat composer's state (composer.tsx): the text in the box, the files
- * staged for the message (uploading, uploaded, being OCR'd), the two
- * questions a choice of files can raise — where they go, in a space, and
- * whether a mass upload is wanted — the dictation microphone, and the
- * small dialogs it opens (the prompt picker, the attachment list, the
- * queue).
- *
- * The component makes the calls (uploads, OCR, deletes, transcription,
- * the browser's remembered drop choice) and dispatches what the person did
- * and what came back; what the composer decides from that — where a choice
- * of files goes, whether chips fold into a counter, what the button in the
- * send slot is and whether it is on, what Send does with files still being
- * placed, what the box says while idle, running or dictating — is here,
- * and tested in composer.model.test.ts.
- */
-
 import type { AttachmentView } from '@/lib/chat/views';
 import type { PromptVariables } from '@/lib/chat/prompt-variables';
 
-/** What the composer hands its caller on Send. */
 export interface ComposerSubmit {
   text: string;
   attachments: AttachmentView[];
-  /** Said, not typed: from a voice conversation, so the reply is written to be heard. */
+  /** invariant: set for a message said in a voice conversation, so the reply is written to be heard. */
   voice?: boolean;
-  /** Addressed to one of the person's agents (agent-mention.model.ts). */
   agentId?: string;
 }
 
-/** One queued send, shown in order with what it will do and how to drop it. */
 export interface QueuedComposerItem {
   id: number;
   label: string;
   isCompact: boolean;
 }
 
-/** From this many files on, the chips collapse into one counter chip that opens the full list. */
 export const FOLD_AT = 3;
-/** Files sent to the server at once in a mass upload. */
 export const UPLOAD_CONCURRENCY = 4;
-/** Files OCR'd per request; the server takes at most this many. */
+/** why: the server takes at most this many files in one OCR request. */
 export const OCR_BATCH = 12;
 
-/** In a space, where a dropped file goes: kept as a space artifact, or this message only. */
+/** invariant: 'space' keeps a dropped file as a space artifact; 'message' attaches it to this message only. */
 export type DropDestination = 'space' | 'message';
 
-/** The least a staged file needs for the composer to talk about it. */
 export interface NamedFile {
   name: string;
 }
 
 export interface ComposerState<F extends NamedFile = NamedFile> {
   text: string;
-  /** Uploaded and staged for the next Send. */
   attachments: AttachmentView[];
-  /** Files sent to the server and not answered yet. */
   uploading: number;
-  /** Files in the uploads under way, answered or not: the denominator of "Uploading 3/14". */
+  /** invariant: files in the uploads under way, answered or not: the denominator of "Uploading 3/14". */
   uploadTotal: number;
-  /** Files whose OCR has not come back yet. */
   ocrPending: number;
   uploadError: string | null;
-  /** A mass upload waiting on the person's OK. */
   pendingBatch: F[] | null;
-  /** Whether the held mass upload keeps its files as space artifacts. */
   keepChoice: boolean;
-  /** In a space: files waiting for the person to say where they go. */
   pendingDrop: F[] | null;
   dropChoice: DropDestination;
-  /** The destination this browser remembers for the space; the switch shows it, on until there is one. */
+  /** invariant: null until one was chosen. */
   remembered: DropDestination | null;
-  /** Send was pressed while files were still being placed: send once they have uploaded. */
   sendWhenUploaded: boolean;
   listOpen: boolean;
   queueOpen: boolean;
   /**
-   * Files being dragged over the chat window: how many of its elements the
-   * drag has entered and not yet left. Moving from one message to the next
-   * enters the new one before leaving the old, so the count stays above
-   * zero until the drag leaves the window, is dropped or is called off.
+   * invariant: how many elements of the chat window a drag of files has
+   * entered and not yet left.
+   *
+   * vendor: moving from one element to the next enters the new one before
+   * leaving the old, so the count stays above zero until the drag leaves
+   * the window, is dropped or is called off.
    */
   dragDepth: number;
   prompts: boolean;
-  /** A picked prompt with variables, waiting on the form that fills them. */
   variables: { title: string; body: string; variables: PromptVariables } | null;
   dictating: boolean;
-  /** The microphone hears speech right now. */
   hearing: boolean;
   dictationError: string | null;
 }
@@ -119,67 +89,49 @@ export function initialComposer<F extends NamedFile = NamedFile>(
 
 export type ComposerAction<F extends NamedFile = NamedFile> =
   | { type: 'typed'; text: string }
-  /** An earlier prompt is being rewritten: its text fills the box. */
   | { type: 'editStarted'; text: string }
   | { type: 'editCancelled' }
-  /** The caller took what was sent: the box and its files are cleared. */
   | { type: 'submitted' }
-  // Files chosen — by the picker, a drop or a paste. Which of these three
-  // follows is `filesChosen`'s call.
   | { type: 'destinationAsked'; files: F[] }
   | { type: 'batchHeld'; files: F[]; keep: boolean }
   | { type: 'uploadStarted'; files: F[]; keep: boolean }
-  // The space question.
   | { type: 'rememberedLoaded'; choice: DropDestination | null }
   | { type: 'dropChoiceChanged'; choice: DropDestination }
-  /** The person answered (Add, or Send): in a space the answer is remembered. */
   | { type: 'dropConfirmed'; inSpace: boolean }
   | { type: 'dropCancelled' }
-  /** The switch was pressed: uploads go to the other place from now on. */
   | { type: 'dropSwitched' }
-  // The mass-upload question.
   | { type: 'batchConfirmed' }
   | { type: 'batchCancelled' }
-  // What the uploads answered.
   | { type: 'fileUploaded'; attachment: AttachmentView }
   | { type: 'fileFailed'; filename: string; error: string | null }
-  /** Every file of one upload has been answered. */
+  /** invariant: sent once every file of one upload has been answered. */
   | { type: 'uploadSettled'; count: number }
   | { type: 'ocrStarted'; count: number }
   | {
       type: 'ocrAnswered';
-      /** How many files this request carried. */
+      /** invariant: how many files the request carried. */
       count: number;
       results: { id: string; extractStatus: string }[];
     }
   | { type: 'attachmentRemoved'; id: string }
-  /** Send was pressed while the space question was open: answer it, then send. */
+  /** invariant: Send was pressed while the space question was open. */
   | { type: 'sendQueuedBehindUploads' }
-  /** The send that waited on the uploads has gone. */
   | { type: 'sendAfterUploadTaken' }
-  // Dialogs and the drop zone.
   | { type: 'listOpened' }
   | { type: 'listClosed' }
   | { type: 'queueOpened' }
   | { type: 'queueClosed' }
   | { type: 'queueLengthChanged'; length: number }
-  /** Files dragged onto an element of the chat window. */
   | { type: 'dragEntered' }
-  /** …and off one. */
   | { type: 'dragLeft' }
-  /** Dropped, or the drag was called off: nothing is over the window any more. */
   | { type: 'dragEnded' }
   | { type: 'promptsOpened' }
   | { type: 'promptsClosed' }
   | { type: 'promptPicked'; body: string }
-  /** A chart or mockup in the thread offered a question: it joins the box, for the person to send. */
   | { type: 'questionOffered'; text: string }
-  /** The picked prompt asks questions first: the picker closes and the form opens. */
   | { type: 'promptNeedsAnswers'; title: string; body: string; variables: PromptVariables }
-  /** The form was filled in: its text goes in the box like a picked prompt. */
   | { type: 'promptFilled'; text: string }
   | { type: 'promptFormClosed' }
-  // Dictation.
   | { type: 'dictationStarted' }
   | { type: 'speechHeard' }
   | { type: 'utteranceEnded' }
@@ -188,12 +140,10 @@ export type ComposerAction<F extends NamedFile = NamedFile> =
   | { type: 'dictationStopped' }
   | { type: 'dictationFailed'; error: string };
 
-/** What the box holds after dictation hears `spoken`: appended with one space, or the words alone. */
 export function appendSpoken(current: string, spoken: string): string {
   return current.trim() ? `${current.replace(/\s+$/, '')} ${spoken}` : spoken;
 }
 
-/** A prompt from the library lands on a line of its own below what is typed. */
 export function insertPrompt(current: string, body: string): string {
   return current ? `${current}\n${body}` : body;
 }
@@ -202,7 +152,7 @@ function withAttachments<F extends NamedFile>(
   state: ComposerState<F>,
   attachments: AttachmentView[]
 ): ComposerState<F> {
-  // An emptied list has nothing left to show in its dialog.
+  // why: an emptied list has nothing left to show in its dialog.
   return { ...state, attachments, listOpen: attachments.length === 0 ? false : state.listOpen };
 }
 
@@ -220,7 +170,6 @@ export function composerReducer<F extends NamedFile>(
     case 'submitted':
       return withAttachments({ ...state, text: '' }, []);
     case 'destinationAsked':
-      // Each new question starts on "keep it in the space".
       return {
         ...state,
         dropChoice: 'space',
@@ -308,7 +257,7 @@ export function composerReducer<F extends NamedFile>(
     case 'queueClosed':
       return { ...state, queueOpen: false };
     case 'queueLengthChanged':
-      // Down to one item (or none), that item belongs inline again, not behind a dialog.
+      // why: down to one item (or none), that item belongs inline again, not behind a dialog.
       return action.length <= 1 ? { ...state, queueOpen: false } : state;
     case 'dragEntered':
       return { ...state, dragDepth: state.dragDepth + 1 };
@@ -321,7 +270,6 @@ export function composerReducer<F extends NamedFile>(
     case 'promptsClosed':
       return { ...state, prompts: false };
     case 'questionOffered':
-      // As a library prompt does: below what is typed, never over it.
       return { ...state, text: insertPrompt(state.text, action.text) };
     case 'promptPicked':
       return {
@@ -360,13 +308,13 @@ export function composerReducer<F extends NamedFile>(
 }
 
 /**
- * Where a choice of files goes. In a space whose destination this
- * browser does not remember, files that were dropped or pasted ask first;
- * files picked through the paperclip do not, since its menu holds the
- * switch: they go where the switch points. Otherwise past the
- * threshold (files staged, uploading and chosen together) they are asked
- * whether a mass upload is wanted — slow, and its files reach the model as
- * a list, not inline text; otherwise the files upload at once.
+ * why: files picked through the paperclip do not ask where they go, since
+ * its menu holds the switch; dropped or pasted files had no such chance. A
+ * mass upload asks because it is slow, and its files reach the model as a
+ * list, not inline text.
+ *
+ * invariant: the threshold counts files staged, uploading and chosen
+ * together.
  */
 export function filesChosen<F extends NamedFile>(
   state: ComposerState<F>,
@@ -375,7 +323,7 @@ export function filesChosen<F extends NamedFile>(
     inSpace: boolean;
     remembered: DropDestination | null;
     threshold: number;
-    /** Chosen in the file picker (the paperclip), not dropped or pasted. */
+    /** invariant: chosen in the file picker (the paperclip), not dropped or pasted. */
     picked?: boolean;
   }
 ): ComposerAction<F> | null {
@@ -391,14 +339,13 @@ export function filesChosen<F extends NamedFile>(
   );
 }
 
-/** The files the space question was answered for, and where they go: a mass upload still asks. */
 export function proceedWith<F extends NamedFile>(
   state: ComposerState<F>,
   files: F[],
   keep: boolean,
   threshold: number
 ): ComposerAction<F> {
-  // While a mass upload waits on the warning, more files join it: the
+  // why: while a mass upload waits on the warning, more files join it: the
   // warning is about everything chosen, not only what came first.
   if (state.pendingBatch || state.attachments.length + state.uploading + files.length > threshold) {
     return { type: 'batchHeld', files, keep };
@@ -406,8 +353,6 @@ export function proceedWith<F extends NamedFile>(
   return { type: 'uploadStarted', files, keep };
 }
 
-/** Files are waiting for the person to say where they go. */
-/** Files are held over the chat window: it shows where they will land. */
 export function dropShown(state: ComposerState): boolean {
   return state.dragDepth > 0;
 }
@@ -416,23 +361,16 @@ export function placing(state: ComposerState): boolean {
   return (state.pendingDrop?.length ?? 0) > 0;
 }
 
-/** Something to send — typed text, an attachment, or files being placed. */
 export function hasDraft(state: ComposerState): boolean {
   return state.text.trim().length > 0 || state.attachments.length > 0 || placing(state);
 }
 
-/**
- * What Send does right now: nothing (disabled, an empty box, a file still
- * uploading); answer the open space question and send once the files
- * are up; or hand the trimmed text and the staged files to the caller —
- * who queues it while a reply runs.
- */
 export type SendStep =
   { kind: 'nothing' } | { kind: 'placeThenSend' } | { kind: 'submit'; input: ComposerSubmit };
 
 export function sendStep(state: ComposerState, disabled: boolean, blocked = false): SendStep {
-  // `blocked`: nothing may be sent (the model in use is at a token limit),
-  // though the box still takes typing — Enter does what the button does.
+  // invariant: `blocked` means the model in use is at a token limit. The
+  // box still takes typing, so Enter must be refused as the button is.
   if (disabled || blocked) return { kind: 'nothing' };
   if (placing(state)) return { kind: 'placeThenSend' };
   const text = state.text.trim();
@@ -440,10 +378,6 @@ export function sendStep(state: ComposerState, disabled: boolean, blocked = fals
   return { kind: 'submit', input: { text, attachments: state.attachments } };
 }
 
-/**
- * The send that waited on the files may go: the space question answered,
- * the mass upload's own warning answered, every upload finished.
- */
 export function readyToSendAfterUpload(state: ComposerState): boolean {
   return (
     state.sendWhenUploaded &&
@@ -455,12 +389,12 @@ export function readyToSendAfterUpload(state: ComposerState): boolean {
 }
 
 /**
- * The button in the send slot. Stop takes it ONLY while a reply runs and
- * there is nothing to send: the moment something is typed it is the blue
- * send button again, and pressing it queues — a thumb trained on "the
- * button on the right sends" must never stop the reply it meant to queue
- * behind. Stop does not go away then: it moves one place to the left
+ * invariant: Stop takes the send slot only while a reply runs and there is
+ * nothing to send. With something typed it moves one place to the left
  * (`stopBesideSend`).
+ *
+ * why: a thumb trained on "the button on the right sends" must never stop
+ * the reply it meant to queue behind.
  */
 export type SendButton =
   { kind: 'stop' } | { kind: 'queue'; disabled: boolean } | { kind: 'send'; disabled: boolean };
@@ -471,23 +405,22 @@ export function sendButton(
 ): SendButton {
   const draft = hasDraft(state);
   if (context.running && !draft) return { kind: 'stop' };
-  // Blocked (the model in use is at a token limit): Send and Queue are off
-  // whatever is typed, until another model is picked; Stop still stops.
+  // invariant: blocked (the model in use is at a token limit), Send and
+  // Queue are off whatever is typed, until another model is picked. Stop
+  // still stops.
   const busy = context.disabled || context.blocked === true || state.uploading > 0;
   if (context.running) return { kind: 'queue', disabled: busy };
   return { kind: 'send', disabled: busy || !draft };
 }
 
 /**
- * Stop, drawn to the left of the blue button: while a reply runs and
- * something is typed, so the reply can still be stopped without emptying
- * the box first. The rightmost button stays the one that sends.
+ * why: so the reply can still be stopped without emptying the box first.
+ * The rightmost button stays the one that sends.
  */
 export function stopBesideSend(state: ComposerState, context: { running: boolean }): boolean {
   return context.running && hasDraft(state);
 }
 
-/** What the empty box says. */
 export function placeholder(state: ComposerState, running: boolean): string {
   if (state.dictating) {
     return state.hearing
@@ -497,10 +430,9 @@ export function placeholder(state: ComposerState, running: boolean): string {
   return running ? 'Replying… Enter queues the next message' : 'Message Renkei';
 }
 
-/** The staged files' row: chips or one counter chip, and what is still under way. */
 export interface StagingRow {
   shown: boolean;
-  /** A row of chips would crowd out the text box: one counter chip opens the full list. */
+  /** why: a row of chips would crowd out the text box, so one counter chip opens the full list. */
   folded: boolean;
   counter: string;
   uploading: string | null;
@@ -521,7 +453,6 @@ export function stagingRow(state: ComposerState): StagingRow {
   };
 }
 
-/** The mass-upload warning's words for the held files. */
 export function batchWarning(
   files: NamedFile[],
   threshold: number
@@ -533,7 +464,6 @@ export function batchWarning(
   };
 }
 
-/** The space question's heading: the file by name, or how many. */
 export function dropQuestion(files: NamedFile[]): string {
   return `Where should ${files.length === 1 ? files[0].name : `these ${files.length} files`} go?`;
 }
@@ -543,27 +473,21 @@ export function otherDestination(destination: DropDestination): DropDestination 
 }
 
 /**
- * Where the switch points: the remembered destination, and until there is
- * one the space's artifacts, the answer the question starts on too.
+ * invariant: until a destination is remembered the switch points at the
+ * space's artifacts, the answer the question starts on too.
  */
 export function switchDestination(remembered: DropDestination | null): DropDestination {
   return remembered ?? 'space';
 }
 
-/**
- * The destination as a switch: on keeps uploads in the space's
- * artifacts, off attaches them to the message only.
- */
 export function dropSwitch(remembered: DropDestination | null): { on: boolean; name: string } {
   return { on: switchDestination(remembered) === 'space', name: 'Keep uploads in artifacts' };
 }
 
-/** The uploaded files still waiting on OCR, by id. */
 export function needsOcr(stored: AttachmentView[]): string[] {
   return stored.filter((entry) => entry.extractStatus === 'needs_ocr').map((entry) => entry.id);
 }
 
-/** OCR requests for `ids`, at most OCR_BATCH files each, in order. */
 export function ocrBatches(ids: string[], size: number = OCR_BATCH): string[][] {
   const batches: string[][] = [];
   for (let start = 0; start < ids.length; start += size)
@@ -571,20 +495,17 @@ export function ocrBatches(ids: string[], size: number = OCR_BATCH): string[][] 
   return batches;
 }
 
-/** How the queue shows across the top of the box: one item inline, more as a summary that opens the list. */
 export function queueRow(length: number): 'none' | 'inline' | 'summary' {
   if (length === 0) return 'none';
   return length === 1 ? 'inline' : 'summary';
 }
 
-/** A file's size the way a chip shows it. */
 export function sizeOf(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** What the attachment list says about a file's text, or null when it was read. */
 export function extractStatusLabel(status: string): string | null {
   if (status === 'done') return null;
   if (status === 'needs_ocr') return 'Waiting for OCR';

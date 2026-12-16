@@ -11,9 +11,8 @@ import {
 export const runtime = 'nodejs';
 
 /**
- * POST: delete, run OCR on, or add to a space many library files at
- * once. Checked and queued here, answered 202 with the job's id; the job
- * runs after the answer (lib/chat/artifact-bulk-job.ts), and the library
+ * why: checked and queued here and answered 202 with the job's id, because
+ * the job runs after the answer (lib/chat/artifact-bulk-job.ts). The library
  * shows how far it got.
  */
 export async function POST(request: NextRequest): Promise<Response> {
@@ -29,7 +28,6 @@ export async function POST(request: NextRequest): Promise<Response> {
   return NextResponse.json({ ok: true, jobId }, { status: 202 });
 }
 
-/** GET: the person's jobs the library shows — live ones, and finished ones not yet closed. */
 export async function GET(request: NextRequest): Promise<Response> {
   const ready = await chatRequestContext(request);
   if (!ready.ok) return ready.response;

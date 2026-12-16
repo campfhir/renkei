@@ -1,94 +1,88 @@
 /**
- * The contract every voice vendor is held to. The chat, its routes and the
- * preferences page speak only this: a list of voices, text in → audio out,
- * audio in → text out. Which service answers is the org's business
- * (`config.ts`), and swapping Azure for another vendor is a new file beside
- * `azure-speech.ts` plus one case in `createVoiceProvider` — nothing above
- * this line changes.
+ * invariant: the chat, its routes and the preferences page speak only this
+ * contract. Which service answers is the org's business (`config.ts`), and
+ * swapping Azure for another vendor is a new file beside `azure-speech.ts`
+ * plus one case in `createVoiceProvider`.
  *
- * Deliberately narrow. No streaming recognition session, no SSML in the
- * request: the immersive voice mode cuts the microphone into utterances in
- * the browser and transcribes each one whole, which every vendor can do
- * with one HTTP call — told the language, or asked to hear which one it
- * was. A vendor-specific extra (styles, pitch) belongs in the vendor file
- * until a second vendor needs it too.
+ * why: deliberately narrow. No streaming recognition session, no SSML in
+ * the request: the immersive voice mode cuts the microphone into utterances
+ * in the browser and transcribes each one whole, which every vendor can do
+ * with one HTTP call, told the language or asked to hear which one it was.
+ * A vendor-specific extra (styles, pitch) belongs in the vendor file until
+ * a second vendor needs it too.
  */
 
 export interface VoiceInfo {
-  /** The identifier the vendor wants back in a synthesis request. */
+  /** invariant: the identifier the vendor wants back in a synthesis request. */
   id: string;
-  /** What a person sees in a picker. */
   name: string;
-  /** BCP-47, e.g. `en-US`. */
+  /** invariant: BCP-47, e.g. `en-US`. */
   locale: string;
   gender: 'female' | 'male' | 'neutral' | null;
   /**
-   * What the voice is like, in the vendor's words when it has any —
-   * "Warm, friendly · conversation, customer service" — for a picker to
-   * show and search; null when the vendor says nothing.
+   * invariant: in the vendor's words when it has any ("Warm, friendly ·
+   * conversation, customer service"); null when the vendor says nothing.
    */
   description: string | null;
-  /** Speaks other languages than its own well, so a language change need not drop it. */
   multilingual: boolean;
 }
 
 /**
- * How the audio comes back. `mp3` is small and played once it has all
- * arrived; `pcm` is the raw samples (PCM_SAMPLE_RATE, 16-bit, mono) the
- * browser can play from the first chunk, for a piece the person is
- * waiting on — eight times the bytes, so only for that piece.
+ * invariant: `mp3` is played once it has all arrived; `pcm` is the raw
+ * samples (PCM_SAMPLE_RATE, 16-bit, mono) the browser can play from the
+ * first chunk.
+ *
+ * why: `pcm` is eight times the bytes, so it is only for a piece the person
+ * is waiting on.
  */
 export type SpeechFormat = 'mp3' | 'pcm';
-/** The rate of `pcm` audio, every vendor's: what the browser plays it at. */
+/** invariant: samples a second of `pcm` audio, every vendor's: what the browser plays it at. */
 export const PCM_SAMPLE_RATE = 24_000;
 
 export interface SynthesisRequest {
   text: string;
-  /** A `VoiceInfo.id`; the vendor chooses when null. */
+  /** invariant: a `VoiceInfo.id`; the vendor chooses when null. */
   voice: string | null;
-  /** 1 is the vendor's natural pace; 0.5 is half speed, 2 double. */
+  /** invariant: 1 is the vendor's natural pace; 0.5 is half speed, 2 double. */
   rate: number;
-  /** The text's language, for vendors that need it beside the voice. */
+  /** why: some vendors need the text's language beside the voice. */
   locale: string;
-  /** See SpeechFormat; `mp3` when absent. */
+  /** invariant: `mp3` when absent (see SpeechFormat). */
   format?: SpeechFormat;
   signal?: AbortSignal;
 }
 
 export interface SynthesisResult {
   contentType: string;
-  /** The encoded audio, streamed as the vendor hands it over. */
   body: ReadableStream<Uint8Array>;
   /**
-   * The encoding's constant bitrate, when it has one: what turns the
-   * bytes streamed into seconds of audio for the usage ledger without
-   * decoding. Absent for a variable-rate encoding.
+   * invariant: the encoding's constant bitrate; absent for a variable-rate
+   * encoding.
+   *
+   * why: it turns the bytes streamed into seconds of audio for the usage
+   * ledger without decoding.
    */
   bitrateKbps?: number;
 }
 
 export interface TranscriptionRequest {
-  /** The recording's bytes, whole: an utterance is a few hundred KB at most. */
+  /** invariant: the recording's bytes, whole; an utterance is a few hundred KB at most. */
   audio: ArrayBuffer;
-  /** What the browser recorded — the routes accept only 16 kHz mono PCM WAV. */
+  /** invariant: the routes accept only 16 kHz mono PCM WAV. */
   contentType: string;
   /**
-   * BCP-47 language to recognise — or, with `detectLanguage`, the language
-   * to fall back to when the vendor cannot tell which one was spoken.
+   * invariant: the BCP-47 language to recognise or, with `detectLanguage`,
+   * the one to fall back to when the vendor cannot tell which was spoken.
    */
   locale: string;
-  /**
-   * Let the vendor hear which language was spoken instead of being told:
-   * the person says something in any language and gets it back as said.
-   */
   detectLanguage: boolean;
   signal?: AbortSignal;
 }
 
 export interface TranscriptionResult {
-  /** Empty when the vendor heard no speech. */
+  /** invariant: empty when the vendor heard no speech. */
   text: string;
-  /** The language the words were recognised in; null when the vendor did not say. */
+  /** invariant: null when the vendor did not say. */
   locale: string | null;
 }
 
@@ -109,17 +103,15 @@ export interface VoiceError {
 export type VoiceOutcome<T> = { ok: true; val: T } | { ok: false; error: VoiceError };
 
 export interface VoiceProvider {
-  /** Which vendor this is, for logs and the admin page. */
   readonly kind: string;
   listVoices(signal?: AbortSignal): Promise<VoiceOutcome<VoiceInfo[]>>;
   synthesize(request: SynthesisRequest): Promise<VoiceOutcome<SynthesisResult>>;
   transcribe(request: TranscriptionRequest): Promise<VoiceOutcome<TranscriptionResult>>;
 }
 
-/** The one fetch shape the vendor files take, so tests can hand in a fake. */
+/** why: one fetch shape for the vendor files, so tests can hand in a fake. */
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
-/** The playback speeds a person may pick; anything outside is clamped. */
 export const MIN_RATE = 0.5;
 export const MAX_RATE = 2;
 
@@ -128,7 +120,6 @@ export function clampRate(rate: unknown): number {
   return Math.min(MAX_RATE, Math.max(MIN_RATE, Math.round(value * 100) / 100));
 }
 
-/** Where an HTTP status lands in the error taxonomy, shared by the vendors. */
 export function errorKindOf(status: number, body: string): VoiceErrorKind {
   if (status === 401 || status === 403) return 'auth';
   if (status === 404) return 'not_found';
@@ -140,7 +131,6 @@ export function errorKindOf(status: number, body: string): VoiceErrorKind {
   return 'provider_error';
 }
 
-/** A fetch failure as an outcome: aborts are timeouts, the rest is network. */
 export function fetchFailure(error: unknown): VoiceError {
   if (error instanceof Error && error.name === 'AbortError') {
     return { kind: 'timeout', message: 'The voice service did not answer in time.' };

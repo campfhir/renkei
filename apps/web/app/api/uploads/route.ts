@@ -1,11 +1,3 @@
-/**
- * Start an upload in parts (docs/streaming-uploads-design.md). The JSON
- * body names the file (`filename`, `contentType`, `sizeBytes`) and where
- * it goes (`chatId`, `spaceId`, `keep`, `mode`), as the one-shot
- * upload's query does; the answer says how to cut it: the part size and
- * the part count.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { chatRequestContext } from '@/lib/chat/route-support';

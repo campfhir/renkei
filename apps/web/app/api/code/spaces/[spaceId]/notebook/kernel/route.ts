@@ -1,29 +1,11 @@
 /**
- * A notebook's kernel, for the code pane: the Python the sandbox keeps
- * running for one notebook of the checkout, so its cells run one at a
- * time and each sees what the ones before it defined.
+ * invariant: a cell that raises is a finished run with `succeeded: false`,
+ * not an error. `started` says the kernel is new, so nothing earlier cells
+ * defined is there. Nothing is written to the checkout: the outputs are the
+ * pane's unsaved edits until the person saves.
  *
- * GET `?path=`: `{kernel}` — the notebook's live kernel (`engine`,
- * `python`), or null when it has none. Any member may ask.
- *
- * POST `{path, action}`:
- *  - `execute` with `code`: one cell's code run in the notebook's
- *    kernel, which the worker starts when there is none (in the
- *    notebook's folder, as the space's uid with the space's
- *    environment). Answers `{run: {outputs, executionCount, succeeded,
- *    started, timedOut, kernel}}` — `outputs` in nbformat's shapes, for
- *    the pane to put into the notebook; a cell that raises is a finished
- *    run with `succeeded: false`, not an error. `started` says the
- *    kernel is new, so nothing earlier cells defined is there. Nothing
- *    is written to the checkout: the outputs are the pane's unsaved
- *    edits until the person saves. The answer is always a 200 begun at
- *    once and kept alive with spaces while the cell runs; a run the
- *    sandbox refused is `{error, code, status}` in that body.
- *  - `interrupt`: stop the running cell; the kernel and its state stay.
- *  - `restart`: end the kernel; the next `execute` starts a fresh one.
- *
- * Running a cell is running code as the space, so POST is a write:
- * editors only, the chat's owner in a chat's worktree, refused in the
+ * security: running a cell is running code as the space, so POST is a
+ * write: editors only, the chat's owner in a chat's worktree, refused in the
  * organization's read-only mode. A kernel's start is on the audit log
  * (`code.notebook.run`); its cells are not, one by one.
  */
@@ -49,7 +31,6 @@ import { who } from '@/lib/log-actor';
 import { logger } from '@/lib/logger';
 import type { Session } from '@/lib/session';
 
-/** How long one cell may run before the worker interrupts it. */
 const CELL_TIMEOUT_MS = 10 * 60_000;
 
 export const maxDuration = 800;
@@ -77,7 +58,7 @@ export async function GET(request: NextRequest, { params }: Params): Promise<Res
     id: workspaceId,
     path: path.path,
   });
-  // Not knowing is not an error worth a banner: the pane shows no kernel.
+  // why: not knowing is not an error worth a banner: the pane shows no kernel.
   return NextResponse.json({ kernel: status.ok ? status.val : null });
 }
 
@@ -120,7 +101,7 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Re
       if (body.code.length > WRITE_MAX_CHARS)
         return jsonError(413, 'too-large', 'The cell is too long to run.');
       const code = body.code;
-      // A cell may run for minutes. The answer begins at once and is kept
+      // why: a cell may run for minutes. The answer begins at once and is kept
       // alive with a space every few seconds (whitespace before a JSON
       // value is still that value), so no proxy or client between here and
       // the page gives up on it; a refusal therefore rides in the body,
@@ -153,7 +134,6 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Re
 
 const KEEPALIVE_MS = 15_000;
 
-/** A 200 whose JSON body is whatever `work` answers, with spaces sent ahead of it while it is awaited. */
 function keptAlive(work: () => Promise<unknown>): Response {
   const encoder = new TextEncoder();
   let alive: ReturnType<typeof setInterval> | null = null;
@@ -163,7 +143,7 @@ function keptAlive(work: () => Promise<unknown>): Response {
         try {
           controller.enqueue(encoder.encode(' '));
         } catch {
-          // The page went away; the cell runs on in its kernel.
+          // why: the page went away; the cell runs on in its kernel.
         }
       }, KEEPALIVE_MS);
       void work()
@@ -174,7 +154,7 @@ function keptAlive(work: () => Promise<unknown>): Response {
             controller.enqueue(encoder.encode(JSON.stringify(value)));
             controller.close();
           } catch {
-            // Nobody is reading any more.
+            // why: nobody is reading any more.
           }
         });
     },
@@ -187,7 +167,7 @@ function keptAlive(work: () => Promise<unknown>): Response {
     headers: {
       'content-type': 'application/json',
       'cache-control': 'no-store',
-      // Ask a buffering proxy to pass the keep-alive through as it comes.
+      // why: asks a buffering proxy to pass the keep-alive through as it comes.
       'x-accel-buffering': 'no',
     },
   });

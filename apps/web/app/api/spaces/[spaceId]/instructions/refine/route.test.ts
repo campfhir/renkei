@@ -1,9 +1,3 @@
-/**
- * Asking for refined space instructions, on a test database: the
- * draft as it stands in the field goes to the model, the proposal comes
- * back, its tokens are recorded, and nothing is saved.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/token-limits/refusal', () => ({ tokenLimitRefusal: jest.fn(async () => null) }));
 jest.mock('@renkei/agent-llm', () => ({

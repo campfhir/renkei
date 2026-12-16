@@ -1,13 +1,10 @@
 /**
- * renkei_link — where things are in the app, as links the person can
- * follow: the pages of the menu, a setting or connector down to the element
- * that holds it (lib/app-places.ts, the top-bar search's own index), and the
- * person's own spaces, code spaces and prompt libraries by name.
+ * why: every link is absolute, built on the address the person reached the app
+ * at. The app stands behind a proxy, and a model left to guess a host would
+ * invent one.
  *
- * Every link is absolute, built on the address the person reached the app
- * at (shared.ts's linkTo): the app stands behind a proxy, and a model left
- * to guess a host would invent one. The organization's pages are listed
- * for operators only, the same rule the search applies.
+ * invariant: the organization's pages are listed for operators only, the same
+ * rule the search applies.
  */
 
 import { matchPlaceEntries } from '@/lib/app-places';
@@ -21,13 +18,11 @@ export const LINK_TOOL = 'renkei_link';
 export interface AppPage {
   title: string;
   href: string;
-  /** What the page is for, in a line the model can repeat. */
   about: string;
   keywords: string;
   operatorOnly?: boolean;
 }
 
-/** The pages of the menu (app/(app)/nav.tsx) and the doors beside them. */
 export const APP_PAGES: readonly AppPage[] = [
   {
     title: 'Home',
@@ -187,7 +182,7 @@ interface Destination {
   label: string;
   href: string;
   detail: string;
-  /** What a query is matched against, lower-cased. */
+  /** invariant: lower-cased. */
   haystack: string;
   title: string;
 }
@@ -202,7 +197,6 @@ function pageDestinations(operator: boolean): Destination[] {
   }));
 }
 
-/** The person's own spaces, code spaces and prompt libraries, by name. */
 async function ownDestinations(subject: string): Promise<Destination[]> {
   const [sidebar, libraries] = await Promise.all([
     loadChatSidebar(subject).catch(() => null),
@@ -234,9 +228,8 @@ async function ownDestinations(subject: string): Promise<Destination[]> {
 }
 
 /**
- * The destinations every word of the query appears in: title matches
- * first, then the rest, pages before settings before the person's own
- * things within each.
+ * invariant: title matches first, then the rest; pages before settings before
+ * the person's own things within each.
  */
 export function matchDestinations(query: string, candidates: Destination[]): Destination[] {
   const needle = query.trim().toLowerCase();
@@ -295,7 +288,8 @@ export function navigationTools(): LocalTool[] {
           ...places,
           ...matchDestinations(query, await ownDestinations(context.subject)),
         ];
-        // A place can be reached two ways (a page and its own setting): once each.
+        // why: a place can be reached two ways (a page and its own setting); it
+        // is listed once.
         const seen = new Set<string>();
         const unique = found.filter((entry) =>
           seen.has(entry.href) ? false : (seen.add(entry.href), true)

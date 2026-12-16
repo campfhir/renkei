@@ -1,10 +1,6 @@
 /**
- * recordWidgetModelContext against a real database (skipped without
- * DATABASE_URL and TOKEN_ENCRYPTION_KEY): a preview card's decision is a
- * note row that opens a turn of its own — the model's cue to reply — a
- * running turn refuses it, and a chat with no usable model keeps the
- * note on its own, with no turn. The turn's model work is captured
- * through `defer` and never run: what is under test is the rows.
+ * why: the turn's model work is captured through `defer` and never run. What is
+ * under test is the rows.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -20,12 +16,12 @@ import {
 import { insertMessage } from './messages';
 import { chatCipherById } from './chat-keys';
 
-// The delegate is the one process that holds keys; the web app reaches it
-// over HTTP, so these tests run it in-process on a loopback port, one per
+// why: the delegate is the one process that holds keys and the web app reaches
+// it over HTTP, so these tests run it in-process on a loopback port, one per
 // describe block (each block opens and closes its own database pool).
 import { useTestDelegate } from '@/lib/test-support/delegate';
 
-/** A chat row with no key yet (its owner's first access mints one), titled by its owner; its id. */
+/** invariant: the chat row has no key yet; its owner's first access mints one. */
 async function newChat(ownerSubject: string, title: string): Promise<string> {
   const store = getDataStore();
   const id = await store.chats.create({
@@ -40,7 +36,6 @@ async function newChat(ownerSubject: string, title: string): Promise<string> {
   return id;
 }
 
-/** An enabled default chat model, the way the admin page adds one; its id. */
 async function addDefaultModel(label: string): Promise<string> {
   const key = parseEncryptionKey(process.env.TOKEN_ENCRYPTION_KEY ?? '');
   if (!key.ok) throw new Error('TOKEN_ENCRYPTION_KEY must decode to 32 bytes.');
@@ -59,7 +54,6 @@ async function addDefaultModel(label: string): Promise<string> {
   return id;
 }
 
-/** Switch one model on or off, the admin page's edit with everything else kept. */
 async function setModelEnabled(id: string, enabled: boolean): Promise<void> {
   const store = getDataStore();
   const model = await store.llmModels.get(id);
@@ -80,7 +74,6 @@ async function setModelEnabled(id: string, enabled: boolean): Promise<void> {
   });
 }
 
-/** The ids of the turns the chat's messages belong to, sorted. */
 async function turnIdsOf(chatId: string): Promise<string[]> {
   const messages = await getDataStore().chatThreads.listMessages(chatId);
   return [...new Set(messages.flatMap((m) => (m.turnId ? [m.turnId] : [])))].sort();
@@ -105,7 +98,7 @@ maybe('recordWidgetModelContext', () => {
     'The user confirmed "Create Jira issue" on the preview card. Result: Created issue OPS-1.';
 
   beforeAll(async () => {
-    // The default model is the organization's, cached: the block before
+    // why: the default model is the organization's and cached; the block before
     // this one configured (and then removed) its own.
     invalidateLlmCache();
     await delegate.enroll(me);
@@ -116,7 +109,7 @@ maybe('recordWidgetModelContext', () => {
 
   afterAll(async () => {
     const store = getDataStore();
-    // A chat's messages, turns and decisions go with it.
+    // why: a chat's messages, turns and decisions go with it.
     await store.chats.delete(me, chatId);
     await store.chats.delete(me, modellessChatId);
     await store.llmModels.delete(modelId);
@@ -136,7 +129,7 @@ maybe('recordWidgetModelContext', () => {
     expect(recorded.message.kind).toBe('decision');
     expect(recorded.message.turnId).toBe(recorded.turn?.turnId ?? null);
     expect(recorded.message.blocks).toEqual([{ type: 'text', text: DECISION }]);
-    // The model work was handed off, not run here.
+
     expect(deferred).toHaveLength(1);
 
     const store = getDataStore();
@@ -170,8 +163,6 @@ maybe('recordWidgetModelContext', () => {
   });
 
   it('keeps the note without a turn when the organization has no usable model', async () => {
-    // The one model switched off for the length of this test: the chat
-    // (any chat) has nothing to answer with.
     await setModelEnabled(modelId, false);
     invalidateLlmCache();
     let recorded: Awaited<ReturnType<typeof recordWidgetModelContext>>;
@@ -198,21 +189,13 @@ maybe('recordWidgetModelContext', () => {
       turnId: row.turnId,
     }));
     expect(rows).toEqual([{ role: 'user', kind: 'decision', turnId: null }]);
-    // No turn was opened: none is running, and no message belongs to one.
+
     expect(await store.chatThreads.getActiveTurn(modellessChatId)).toBeNull();
     expect(await turnIdsOf(modellessChatId)).toEqual([]);
     expect(deferred).toHaveLength(1);
   });
 });
 
-/**
- * A card's decision, durable across devices (chat_widget_decisions): the
- * write path a card's Confirm or Cancel reports through (widget-tools.ts's
- * `recordWidgetDecision`), and the two read paths that keep a second device
- * from re-showing live buttons — `getWidgetDecision` (confirmWidgetTool's
- * own guard against running a confirm tool twice) and `listWidgetDecisions`
- * (chat-view.ts's batch read for one chat's whole message list).
- */
 maybe('chat widget decisions', () => {
   const delegate = useTestDelegate();
   const suiteId = randomUUID();
@@ -222,7 +205,7 @@ maybe('chat widget decisions', () => {
   const stateKey = `renkei-preview:${randomUUID()}`;
 
   beforeAll(async () => {
-    // The default model is the organization's, cached: the block before
+    // why: the default model is the organization's and cached; the block before
     // this one configured (and then removed) its own.
     invalidateLlmCache();
     await delegate.enroll(me);
@@ -276,15 +259,15 @@ maybe('chat widget decisions', () => {
         ],
       ])
     );
-    // A different chat in the same tenant never sees another chat's card.
+
     expect(await listWidgetDecisions(otherChatId)).toEqual(new Map());
   });
 
   it('keeps the first decision when a second is reported for the same key', async () => {
-    // A race between two devices, or a retry — by the time a second report
-    // for one state_key could arrive, whatever it reported already
-    // happened once (a tool call, or nothing, for Cancel); recording a
-    // later, different report over it would rewrite that history.
+    // why: by the time a second report for one state_key could arrive (a race
+    // between two devices, or a retry), whatever the first reported already
+    // happened once (a tool call, or nothing, for Cancel). Recording a later,
+    // different report over it would rewrite that history.
     const recorded = await recordWidgetDecision({
       chatId,
       subject: me,
@@ -301,10 +284,9 @@ maybe('chat widget decisions', () => {
 });
 
 /**
- * One reply presenting two cards at once: deciding the first must not open
- * a turn while the second is still undecided (the model would answer
- * having seen only one of them), and deciding the second — now that both
- * have a recorded decision — opens exactly one turn, informed by both.
+ * why: a turn opened on the first of two decisions would have the model answer
+ * having seen only one of them. The turn opens once both have a recorded
+ * decision, informed by both.
  */
 maybe('recordWidgetModelContext: batches decisions from one reply', () => {
   const delegate = useTestDelegate();
@@ -324,14 +306,14 @@ maybe('recordWidgetModelContext: batches decisions from one reply', () => {
   };
 
   beforeAll(async () => {
-    // The default model is the organization's, cached: the block before
+    // why: the default model is the organization's and cached; the block before
     // this one configured (and then removed) its own.
     invalidateLlmCache();
     await delegate.enroll(me);
     modelId = await addDefaultModel(`Card model ${suiteId}`);
     chatId = await newChat(me, 'Two cards at once');
     const store = getDataStore();
-    // The reply that presented both cards — already finished, so a new
+    // why: the reply that presented both cards is already finished, so a new
     // turn is free to start once both are decided.
     replyTurnId = await store.chatThreads.createTurn({
       chatId,
@@ -414,7 +396,6 @@ maybe('recordWidgetModelContext: batches decisions from one reply', () => {
     expect(recorded.message.turnId).toBeNull();
     expect(deferred).toHaveLength(0);
 
-    // Still just the one (already-finished) reply turn — none opened yet.
     expect(await getDataStore().chatThreads.getActiveTurn(chatId)).toBeNull();
     expect(await turnIdsOf(chatId)).toEqual([replyTurnId]);
   });
@@ -438,12 +419,12 @@ maybe('recordWidgetModelContext: batches decisions from one reply', () => {
     if (!recorded.ok) return;
     expect(recorded.turn).not.toBeNull();
     expect(recorded.message.turnId).toBe(recorded.turn?.turnId ?? null);
-    // The model work for THIS turn was handed off, not run.
+
     expect(deferred).toHaveLength(1);
 
     const store = getDataStore();
     const newTurnId = recorded.turn?.turnId ?? '';
-    // Exactly one NEW turn opened across both decisions, not one each.
+
     expect((await store.chatThreads.getActiveTurn(chatId))?.id).toBe(newTurnId);
     expect(await turnIdsOf(chatId)).toEqual([replyTurnId, newTurnId].sort());
 

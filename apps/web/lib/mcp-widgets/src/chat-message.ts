@@ -1,11 +1,8 @@
 /**
- * Chat message preview card (WebEx).
- *
- * Unlike email there is no server-side draft to point at — WebEx has no
- * draft concept — so the preview tool only resolved the destination (room
- * title, or the 1:1 recipient) and the card holds the message itself. Send
- * posts it through the app-only webex_send_message_confirm with whatever the
- * text says at that moment; Cancel sends nothing and nothing needs cleanup.
+ * vendor: WebEx has no draft concept, so unlike email there is no
+ * server-side draft to point at. The preview tool only resolved the
+ * destination (room title, or the 1:1 recipient) and the card holds the
+ * message itself; Cancel sends nothing and nothing needs cleanup.
  */
 
 import { WidgetBridge, resultText, type ToolResult } from './bridge';
@@ -48,7 +45,7 @@ function render(bridge: WidgetBridge, result: ToolResult): void {
   }
 
   const destination = roomId ? str(preview.roomTitle) || 'a Webex room' : toPersonEmail;
-  // Keyed by the id the preview tool minted for THIS card, not by its
+  // why: keyed by the id the preview tool minted for THIS card, not by its
   // content: two previews of the same kind used to share a receipt, so the
   // second rendered as already-decided with no fields and no button. No id
   // means an older server — render the live card rather than risk showing

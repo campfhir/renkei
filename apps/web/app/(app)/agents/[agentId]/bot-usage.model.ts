@@ -1,21 +1,14 @@
 /**
- * A bot's Usage tab (bot-usage.tsx): My usage's figures read for one bot,
- * and under them who used it.
+ * invariant: "who used it" is a row for each person who asked the bot for
+ * something, each bot that handed it a task, and each way it started with
+ * nobody asking (something it watches, its schedule, another system).
  *
- * "Who used it" is a row for each person who asked it for something, each
- * bot that handed it a task, and each way it started with nobody asking
- * (something it watches, its schedule, another system). The store
- * (`usage.botAskers`) says who by subject and bot id; this gives each a
- * name and the words for how they reached it, and decides whose rows a
- * viewer sees: the bot's owner sees everyone, a colleague it was shared
- * with sees their own asks and nobody else's.
- *
- * Tested in bot-usage.model.test.ts.
+ * security: the bot's owner sees everyone; a colleague it was shared with
+ * sees their own asks and nobody else's.
  */
 
 import { taskSource } from '@/lib/bots/task-words';
 
-/** One source of the bot's tasks, as the store counts it (BotAskerRow in @renkei/db). */
 export interface AskerCount {
   askedBySubject: string | null;
   askedByAgentId: string | null;
@@ -27,11 +20,10 @@ export interface AskerCount {
   lastAt: string;
 }
 
-/** The names the page could find for the people and bots in the counts. */
 export interface AskerNames {
-  /** A person's name or, without one, their email, by subject. */
+  /** invariant: a person's name or, without one, their email, by subject. */
   people: Readonly<Record<string, string>>;
-  /** A bot's name, by id. */
+  /** invariant: keyed by bot id. */
   bots: Readonly<Record<string, string>>;
 }
 
@@ -42,29 +34,24 @@ export interface AskerViewer {
 
 export interface UsedByRow {
   key: string;
-  /** Who: a person, a bot, or "Nobody asked". */
+  /** invariant: a person, a bot, or "Nobody asked". */
   who: string;
-  /** Whether this row is the viewer's own asks. */
+
   you: boolean;
-  /** How the tasks reached the bot. */
+
   how: string;
   tasks: number;
   failures: number;
   tokens: number;
-  /** When the newest of them started (ISO). */
+  /** invariant: ISO; when the newest of them started. */
   lastAt: string;
 }
 
-/** The viewer's own asks; a person's when it has a subject and it is theirs. */
 function isOwn(row: AskerCount, viewer: AskerViewer): boolean {
   return row.askedBySubject !== null && row.askedBySubject === viewer.subject;
 }
 
-/**
- * The rows of "Who used it", in the store's order (most tasks first). A
- * person with no recorded name is "Someone who has not signed in since";
- * a bot the owner no longer has is "A bot that is gone".
- */
+/** invariant: in the store's order (most tasks first). */
 export function usedByRows(
   counts: readonly AskerCount[],
   names: AskerNames,
@@ -106,11 +93,6 @@ export function usedByRows(
     });
 }
 
-/**
- * How many other people asked it in the period, for the line over the
- * table: only the owner is told, and only people count (not bots, not
- * what it watches).
- */
 export function othersLine(rows: readonly UsedByRow[], viewer: AskerViewer): string | null {
   if (!viewer.isOwner) return null;
   const others = rows.filter((row) => row.key.startsWith('person:') && !row.you).length;
@@ -120,7 +102,6 @@ export function othersLine(rows: readonly UsedByRow[], viewer: AskerViewer): str
     : `${others} other people asked it in this period.`;
 }
 
-/** One bucket of the bot's series (UtilizationDay in @renkei/db). */
 export interface BotDay {
   day: string;
   inputTokens: number;
@@ -131,11 +112,7 @@ export interface BotDay {
   toolErrors: number;
 }
 
-/**
- * The bot's series in the shape the activity calendar is drawn from
- * (OrgDay): everything a bot spends is bot tokens, and no other surface
- * has any.
- */
+/** why: everything a bot spends is bot tokens, and no other surface has any. */
 export function calendarDays(days: readonly BotDay[]) {
   return days.map((day) => ({
     day: day.day,
@@ -160,7 +137,7 @@ export function calendarDays(days: readonly BotDay[]) {
   }));
 }
 
-/** "3 failed (12%)", "none failed", or nothing to say when there was nothing. */
+/** example: "3 failed (12%)", "none failed", or nothing to say when there was nothing. */
 export function failedHint(failed: number, total: number): string | undefined {
   if (total <= 0) return undefined;
   if (failed <= 0) return 'none failed';

@@ -1,8 +1,12 @@
 /**
- * The Azure provider against a REAL sandbox group: one smallest-size
- * sandbox is made from Microsoft's public `ubuntu` image, seen running,
- * suspended, resumed and removed — removed whatever happens, in
- * `afterAll`. Skipped unless SANDBOX_LIVE_AZURE_SUBSCRIPTION_ID is set.
+ * why: this is how the provider's assumptions about a preview service are
+ * checked, so what the platform answered at each step is printed. One
+ * smallest-size sandbox is made in a real sandbox group from Microsoft's
+ * public `ubuntu` image and removed whatever happens, in `afterAll`. It
+ * costs what one XS sandbox costs for the minute it lives.
+ *
+ * invariant: skipped unless SANDBOX_LIVE_AZURE_SUBSCRIPTION_ID is set. The
+ * run reads:
  *
  *   SANDBOX_LIVE_AZURE_SUBSCRIPTION_ID, _RESOURCE_GROUP, _SANDBOX_GROUP, _REGION
  *   SANDBOX_LIVE_AZURE_TOKEN   optional: a data-plane token
@@ -10,12 +14,8 @@
  *        --query accessToken -o tsv); without it, DefaultAzureCredential.
  *   SANDBOX_LIVE_AZURE_IMAGE   optional, default the public `ubuntu`.
  *
- * Needs Node 24, as the images run: on an older Node, jest cannot load
- * one of the Azure SDK's ESM-only dependencies.
- *
- * It costs what one XS sandbox costs for the minute it lives. What the
- * platform answered at each step is printed, since this is also how the
- * provider's assumptions about a preview service are checked.
+ * vendor: needs Node 24, as the images run. On an older Node, jest cannot
+ * load one of the Azure SDK's ESM-only dependencies.
  */
 
 import {
@@ -28,7 +28,7 @@ const env = process.env;
 const live = env.SANDBOX_LIVE_AZURE_SUBSCRIPTION_ID ? describe : describe.skip;
 
 function say(step: string, detail: unknown): void {
-  // The record of the run: what a preview service really answered.
+  // why: the record of the run, what a preview service really answered.
   console.log(
     `[azure live] ${step}: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`
   );
@@ -67,12 +67,12 @@ live('a sandbox in a real Azure sandbox group', () => {
     made = new AzureSandboxProvider({
       diskImage: env.SANDBOX_LIVE_AZURE_IMAGE ?? 'ubuntu',
       diskImagePublic: !env.SANDBOX_LIVE_AZURE_IMAGE,
-      // The smallest tier: 0.25 cores, 0.5 GiB, 5 GiB.
+      // vendor: the smallest tier is 0.25 cores, 0.5 GiB, 5 GiB.
       cpu: '250m',
       memory: '512Mi',
       disk: '5Gi',
       suspendMode: 'Disk',
-      // Entra on the port is a separate question; this run is the lifecycle.
+      // why: Entra on the port is a separate question; this run is the lifecycle.
       portAuth: 'anonymous',
       deployment,
       client,
@@ -80,7 +80,7 @@ live('a sandbox in a real Azure sandbox group', () => {
   });
 
   afterAll(async () => {
-    // Whatever happened above, nothing this run made is left behind.
+    // why: whatever happened above, nothing this run made is left behind.
     // Nothing to clean when the client itself could not be made.
     const provider = made;
     if (!provider) return;
@@ -116,7 +116,7 @@ live('a sandbox in a real Azure sandbox group', () => {
     );
     say('running', running);
     expect(running).toMatchObject({ providerId, state: 'running', sandboxId });
-    // Its worker port has an address the moment it runs.
+    // vendor: its worker port has an address the moment it runs.
     expect(running?.address).toMatch(/^https:\/\//);
 
     expect((await provider.list()).map((machine) => machine.providerId)).toContain(providerId);

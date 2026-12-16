@@ -1,8 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
-/**
- * Version (release) tools for Jira MCP.
- * List and manage project versions and releases.
- */
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -21,7 +17,6 @@ export async function registerVersionTools(
   context: MCPToolContext,
   auth: JiraAuth
 ): Promise<void> {
-  // jira_list_versions
   server.registerTool(
     'jira_list_versions',
     {
@@ -61,9 +56,9 @@ export async function registerVersionTools(
         const response = await auth.fetch(granularJiraScopes('jira_list_versions', true), path);
         if (!response.ok) return errText(await describeJiraAuthFailure(response));
         const data = (await response.json()) as any;
-        // /project/{key}/versions returns a plain ARRAY — and on an array,
-        // `.values` resolves to Array.prototype.values (a function), which
-        // made the old `data.values || []` explode on .map.
+        // vendor: /project/{key}/versions returns a plain ARRAY, and on an
+        // array `.values` resolves to Array.prototype.values (a function),
+        // which made the old `data.values || []` explode on .map.
         const versions = Array.isArray(data)
           ? data
           : Array.isArray(data?.values)
@@ -105,7 +100,6 @@ export async function registerVersionTools(
     }
   );
 
-  // jira_create_version
   server.registerTool(
     'jira_create_version',
     {
@@ -142,8 +136,8 @@ export async function registerVersionTools(
           };
         }
 
-        // Create is POST /version with the numeric projectId in the body:
-        // /project/{key}/version only answers GET, and the key-bearing
+        // vendor: create is POST /version with the numeric projectId in the
+        // body. /project/{key}/version only answers GET, and the key-bearing
         // `project` body field is deprecated.
         const project = await resolveProject(auth, String(projectKey));
         if (!project.ok) return errText(project.reason);
@@ -166,9 +160,11 @@ export async function registerVersionTools(
 
         let version = (await response.json()) as any;
 
-        // Jira ignores `released` on create ("not applicable when creating a
-        // version"), so releasing takes a second call. The version exists by
-        // now either way — a failed release is reported, never thrown.
+        // vendor: Jira ignores `released` on create ("not applicable when
+        // creating a version"), so releasing takes a second call.
+        //
+        // invariant: the version exists by now either way, so a failed release
+        // is reported, never thrown.
         let releaseNote = '';
         if (released === true && version?.id) {
           try {
@@ -204,7 +200,6 @@ export async function registerVersionTools(
     }
   );
 
-  // jira_get_version
   server.registerTool(
     'jira_get_version',
     {

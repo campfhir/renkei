@@ -1,12 +1,11 @@
 /**
- * Sharing a chat, read-only: who has it, and giving it to someone. The
- * role is always viewer — a shared chat can be read and watched, never
- * continued by anyone but its owner.
+ * invariant: the role is always viewer. A shared chat can be read and
+ * watched, never continued by anyone but its owner.
  *
- * A share is two writes: the access grant (who may), and the chat's key
- * rewrapped for the grantee (how they open it — chat-keys.ts). The grant
- * is the decision; if the rewrap fails here, the grantee's first read
- * heals it from the grant.
+ * why: a share is two writes, the access grant (who may) and the chat's key
+ * rewrapped for the grantee (how they open it, chat-keys.ts). The grant is
+ * the decision; if the rewrap fails here, the grantee's first read heals it
+ * from the grant.
  */
 
 import type { NextRequest } from 'next/server';

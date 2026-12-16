@@ -1,7 +1,5 @@
 /**
- * The prompt picker's behaviour: what the list shows for a search, how it
- * is grouped by library, what a group folds away, and which row Enter
- * takes. Built so a person with hundreds of prompts can still find one by
+ * why: built so a person with hundreds of prompts can still find one by
  * typing, by narrowing to a library, or by arrowing through a short list.
  */
 
@@ -15,15 +13,14 @@ export interface PickerPrompt {
 }
 
 export interface PickerState {
-  /** null until the list has loaded. */
+  /** invariant: null until the list has loaded. */
   prompts: PickerPrompt[] | null;
   error: string | null;
   query: string;
-  /** Narrowed to one library, or all of them. */
+  /** invariant: null means all libraries. */
   libraryId: string | null;
-  /** Libraries whose folded rows are shown in full. */
   expanded: string[];
-  /** Index into the visible rows. */
+  /** invariant: an index into the visible rows. */
   active: number;
 }
 
@@ -37,10 +34,9 @@ export type PickerAction =
   | { type: 'movedTo'; to: 'first' | 'last' }
   | { type: 'pointed'; index: number };
 
-/** A library shows this many prompts before it folds the rest behind "Show all". */
 export const GROUP_LIMIT = 6;
 
-/** More libraries than this earns a library filter beside the search box. */
+/** invariant: more libraries than this earns a library filter beside the search box. */
 export const LIBRARY_FILTER_FROM = 2;
 
 export function initialPicker(): PickerState {
@@ -51,10 +47,10 @@ export interface PickerGroup {
   libraryId: string;
   libraryName: string;
   libraryScope: 'any' | 'code';
-  /** Every prompt in the library that matches. */
+  /** invariant: every prompt in the library that matches, folded or not. */
   total: number;
   rows: PickerPrompt[];
-  /** How many matches are folded away. */
+
   hidden: number;
   expanded: boolean;
 }
@@ -63,7 +59,7 @@ function words(query: string): string[] {
   return query.toLowerCase().split(/\s+/).filter(Boolean);
 }
 
-/** 0 when every word is in the title, 1 when in the title or body, null for no match. */
+/** invariant: 0 when every word is in the title, 1 when in the title or body, null for no match. */
 function rank(prompt: PickerPrompt, needles: string[]): 0 | 1 | null {
   if (needles.length === 0) return 0;
   const title = prompt.title.toLowerCase();
@@ -80,13 +76,13 @@ function matching(state: PickerState): PickerPrompt[] {
     const found = rank(prompt, needles);
     if (found !== null) ranked.push({ prompt, rank: found });
   }
-  // Title matches first; the author's order is kept inside each rank.
+  // invariant: title matches come first; the author's order is kept inside each rank.
   return [...ranked.filter((r) => r.rank === 0), ...ranked.filter((r) => r.rank === 1)].map(
     (r) => r.prompt
   );
 }
 
-/** Groups by library, libraries by name, each folded to GROUP_LIMIT unless opened or alone. */
+/** invariant: libraries are ordered by name, and each folds to GROUP_LIMIT unless opened or alone. */
 export function pickerGroups(state: PickerState): PickerGroup[] {
   const byLibrary = new Map<string, { first: PickerPrompt; list: PickerPrompt[] }>();
   for (const prompt of matching(state)) {
@@ -116,7 +112,7 @@ export function pickerGroups(state: PickerState): PickerGroup[] {
     );
 }
 
-/** The rows on screen, top to bottom: what the arrow keys walk. */
+/** invariant: the rows on screen, top to bottom, which is what the arrow keys walk. */
 export function visibleRows(state: PickerState): PickerPrompt[] {
   return pickerGroups(state).flatMap((group) => group.rows);
 }
@@ -125,7 +121,6 @@ export function activePrompt(state: PickerState): PickerPrompt | null {
   return visibleRows(state)[state.active] ?? null;
 }
 
-/** The libraries the filter offers, with how many prompts each holds. */
 export function pickerLibraries(state: PickerState): { id: string; name: string; count: number }[] {
   const counts = new Map<string, { id: string; name: string; count: number }>();
   for (const prompt of state.prompts ?? []) {
@@ -140,7 +135,6 @@ export function showLibraryFilter(state: PickerState): boolean {
   return pickerLibraries(state).length >= LIBRARY_FILTER_FROM;
 }
 
-/** What the list says when it has no rows. */
 export function emptyMessage(state: PickerState): string | null {
   if (state.prompts === null) return null;
   if (visibleRows(state).length > 0) return null;

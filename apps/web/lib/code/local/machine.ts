@@ -1,23 +1,19 @@
 /**
- * A local code space's machine: the person's own computer, held on the
- * line by the Renkei CLI (migration 220).
- *
- * The CLI keeps one event stream open to the web app
- * (`POST /api/code/local/spaces/[spaceId]/machine`), and while it is
- * open the person's chats in that space have somewhere to work. A turn
- * runs here as any turn does; when the model calls a file or command
- * tool (tools.ts), `callMachine` stores the call, the stream hands it to
- * the CLI, the CLI runs it there and posts the answer
+ * invariant: the Renkei CLI keeps one event stream open to the web app (`POST
+ * /api/code/local/spaces/[spaceId]/machine`), and while it is open the
+ * person's chats in that space have somewhere to work. When the model calls a
+ * file or command tool (tools.ts), `callMachine` stores the call, the stream
+ * hands it to the CLI, the CLI runs it there and posts the answer
  * (`…/machines/[machineId]/calls/[callId]`), and the turn carries on.
  *
- * The turn and the stream may be in different processes, so the call
- * travels as a row: the stream looks for new ones every second, the turn
- * for its answer. In the same process the two wake each other at once
- * (`wake`), so the row is the road and the second is only the fallback.
+ * why: the turn and the stream may be in different processes, so the call
+ * travels as a row: the stream looks for new ones every second, the turn for
+ * its answer. In the same process the two wake each other at once (`wake`),
+ * so the second is only the fallback.
  *
- * A call's input and answer are the chat's content — file text, command
- * output — and sit in the row as ciphertext under the chat's key, for the
- * moments the call is in flight; the transcript keeps them after.
+ * security: a call's input and answer are the chat's content (file text,
+ * command output) and sit in the row as ciphertext under the chat's key, for
+ * the moments the call is in flight. The transcript keeps them after.
  */
 
 import { getDataStore, type CodeMachineRecord } from '@renkei/db';
@@ -26,20 +22,18 @@ import { resolveChatAccess, resolveSpaceAccess } from '@/lib/chat/access';
 import type { ContentCipher } from '@/lib/chat/content-crypto';
 import { errorResult } from '@/lib/chat/local-tools';
 
-/** How often a stream says it is still there, and looks for calls it was not woken for. */
 export const MACHINE_POLL_MS = 1_000;
-/** A machine whose stream has not been seen for this long reads as gone. */
 export const MACHINE_SEEN_WITHIN_MS = 45_000;
 
 export interface MachineCallEvent {
   id: string;
-  /** Null for a call the space page made itself (files.ts). */
+  /** invariant: null for a call the space page made itself (files.ts). */
   chatId: string | null;
   tool: string;
   input: Record<string, unknown>;
 }
 
-// On globalThis, like the turn channels: Next keeps separate module
+// why: on globalThis, like the turn channels. Next keeps separate module
 // graphs for routes and for the turn, and they must find each other.
 declare global {
   var __renkeiCodeMachineWakers: Map<string, Set<() => void>> | undefined;
@@ -49,7 +43,7 @@ function wakers(): Map<string, Set<() => void>> {
   return (globalThis.__renkeiCodeMachineWakers ??= new Map());
 }
 
-/** Something changed for this machine or call: whoever waits on it in this process looks now. */
+/** invariant: wakes only whoever waits on this machine or call in this process. */
 export function wake(key: string): void {
   for (const listener of wakers().get(key) ?? []) listener();
 }
@@ -64,7 +58,6 @@ export function onWake(key: string, listener: () => void): () => void {
   };
 }
 
-/** Resolves when woken, when `ms` has passed or when `signal` aborts, whichever is first. */
 function woken(key: string, ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     const done = () => {
@@ -79,7 +72,6 @@ function woken(key: string, ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
-/** The machine as a page shows it: what it is called, its folder, and whether its CLI sends the queue. */
 export interface MachineView {
   label: string;
   root: string;
@@ -92,7 +84,7 @@ export function machineView(machine: CodeMachineRecord | null): MachineView | nu
     : null;
 }
 
-/** The person's machine for this space, when its CLI is connected now. */
+/** invariant: null unless the machine's CLI is connected now. */
 export async function connectedMachine(
   spaceId: string,
   subject: string
@@ -108,13 +100,10 @@ const GONE =
   'The person’s machine is no longer connected, so this did not run. Do not call another ' +
   'code_* tool in this turn; tell the person, and the work carries on when their Renkei CLI is connected again.';
 
-/**
- * Run one tool call on the machine and wait for its answer. Stop
- * (`signal`) and the deadline both tell the machine to give the call up.
- */
+/** invariant: Stop (`signal`) and the deadline both tell the machine to give the call up. */
 export async function callMachine(input: {
   machine: CodeMachineRecord;
-  /** Null for the space page's own call, sealed under the space's key. */
+  /** invariant: null for the space page's own call, sealed under the space's key. */
   chatId: string | null;
   cipher: ContentCipher;
   tool: string;
@@ -141,8 +130,8 @@ export async function callMachine(input: {
   const deadline = Date.now() + input.waitMs;
   for (;;) {
     const row = await store.getCall(call.id);
-    // The row goes with its machine: the stream closed, or was replaced
-    // and the call lost with the old one.
+    // why: the row goes with its machine. No row means the stream closed, or
+    // was replaced and the call lost with the old one.
     if (!row) return errorResult(GONE);
     if (row.answeredAt && row.result !== null) {
       await store.deleteCall(call.id);
@@ -162,10 +151,9 @@ export async function callMachine(input: {
 }
 
 /**
- * The key a call travels under, for the person whose machine it is: its
- * chat's, which only the chat's owner may open; the space's, for a
- * call the page made (no chat). Null when they may not, or it is not
- * available.
+ * security: a call travels under its chat's key, which only the chat's owner
+ * may open, or under the space's for a call the page made (no chat). Null
+ * when the person may not open it, or the key is not available.
  */
 export async function callCipher(
   subject: string,
@@ -180,7 +168,7 @@ export async function callCipher(
   return space && !space.cipher.unavailable ? space.cipher : null;
 }
 
-/** The machine's answer to a call. False when the call is not open any more (stopped, or timed out). */
+/** invariant: false when the call is not open any more (stopped, or timed out). */
 export async function answerMachineCall(input: {
   machine: CodeMachineRecord;
   callId: string;

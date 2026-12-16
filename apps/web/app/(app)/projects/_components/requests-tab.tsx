@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * A project's Requests tab: what people asked for and how each was
- * answered. Who asks, who answers and what an answer sends are
- * requests-tab.model.ts's.
- */
-
 import { useReducer } from 'react';
 import Link from 'next/link';
 import Modal from '@/components/modal';

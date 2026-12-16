@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The one place batch_start_document_pipeline (an agent's MCP tool call)
- * and POST /api/batch-jobs (a human's form submit) meet:
- * both must produce the identical createBatch config shape and enqueue the
- * discovery message the same way, or the two paths silently diverge.
+ * invariant: batch_start_document_pipeline (an agent's MCP tool call) and
+ * POST /api/batch-jobs (a human's form submit) meet here. Both must produce
+ * the identical createBatch config shape and enqueue the discovery message
+ * the same way, or the two paths silently diverge.
  */
 
 jest.mock('@renkei/batch-jobs-store', () => ({
@@ -46,8 +46,8 @@ describe('startDocumentOcrPipeline', () => {
         shareId: 'share-1',
         path: '/inbox',
         grouping: { strategy: 'whole-file' },
-        // The two optional behaviours are always stored explicitly, at their
-        // defaults: the ledger on, the source left alone.
+        // invariant: the two optional behaviours are always stored explicitly,
+        // at their defaults: the ledger on, the source left alone.
         skipProcessed: true,
         afterProcessing: { action: 'keep' },
       },

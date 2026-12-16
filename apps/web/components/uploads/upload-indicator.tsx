@@ -1,16 +1,5 @@
 'use client';
 
-/**
- * A small pill for a toolbar that says uploads are running — "Uploading
- * 3 of 10" over a thin bar — and, once they are done, how many failed
- * until that is looked at. Clicking it opens every batch the queue
- * holds (upload-queue.tsx), each as the live table (upload-table.tsx),
- * with Retry on what failed, Stop on what is still going and Dismiss on
- * what is finished. Nothing is rendered while the queue is empty, so it
- * costs a toolbar nothing to carry one. Any toolbar may: the chat's
- * title bar does.
- */
-
 import { useEffect, useState } from 'react';
 import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';
@@ -25,14 +14,13 @@ export default function UploadIndicator({
   compact = false,
 }: {
   className?: string;
-  /** A phone's title bar: the count alone ("3/8"), the words in the tooltip. */
   compact?: boolean;
 }) {
   const queue = useOptionalUploadQueue();
   const [open, setOpen] = useState(false);
   const view = queue ? indicatorView(queue.batches) : null;
   const empty = view === null;
-  // The last batch dismissed closes the dialog for good: the pill is gone
+  // why: the last batch dismissed closes the dialog for good: the pill is gone
   // with it, and the next batch must not find the dialog already open.
   useEffect(() => {
     if (empty) setOpen(false);
@@ -83,7 +71,7 @@ export default function UploadIndicator({
   );
 }
 
-/** Every batch the queue holds, newest first. */
+/** invariant: newest first. */
 function UploadsModal({ onClose }: { onClose: () => void }) {
   const queue = useOptionalUploadQueue();
   const batches = queue ? [...queue.batches].reverse() : [];

@@ -1,12 +1,10 @@
 /**
- * What an agent remembers, for the owner's pages: the rolling summary and
- * the newest entries, read through the data store and opened as the
- * owner — the same answer `readAgentMemory` (@renkei/agents/memory) gives
+ * invariant: the same answer `readAgentMemory` (@renkei/agents/memory) gives
  * the worker, which keeps reading the table itself.
  *
- * Sealed under the owner's automation key; opened through the delegate. A
- * key that is not available comes back as `unavailable`, never as a
- * half-read memory.
+ * security: sealed under the owner's automation key and opened through the
+ * delegate. A key that is not available comes back as `unavailable`, never as
+ * a half-read memory.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -44,7 +42,6 @@ export async function readAgentMemoryView(
   };
 }
 
-/** Forget everything the agent remembers; returns how many rows went. */
 export async function clearAgentMemory(agentId: string): Promise<number> {
   return getDataStore().agents.clearMemory(agentId);
 }

@@ -1,23 +1,9 @@
-/**
- * The Sources tab of Knowledge (sources/sources-list.tsx): the Jira
- * projects, Confluence spaces and SharePoint libraries a person keeps
- * indexed, as last loaded, the filter over them, the "Index a source"
- * picker, and what is in flight.
- *
- * The component makes the calls and dispatches what the person did and
- * what the server answered; what the page says of a source (its status,
- * how much of it is searchable, when it was last checked), the four
- * figures above the list, which actions a row offers and what each one
- * says when it is done are here, and tested in sources.model.test.ts.
- */
-
 export type WatchProvider = 'jira' | 'confluence' | 'sharepoint';
 
-/** What the page knows of the person's grants, by the connection each manager reads through. */
 export interface SourceConnections {
   jira: boolean;
   confluence: boolean;
-  /** The Microsoft grant's scopes, null on a grant from before scopes were recorded; no grant, no entry. */
+  /** invariant: null on a grant from before scopes were recorded; no grant, no entry. */
   microsoft?: { scopes: string[] | null };
 }
 
@@ -27,17 +13,17 @@ export interface IndexableSource {
 }
 
 /**
- * SharePoint's library picker needs Sites.Read.All on the grant: without
- * it listing sites and the background sweep can only end in a 403. A grant
- * from before scopes were recorded is offered it, and the picker's own
- * error does the explaining.
+ * vendor: SharePoint's library picker needs Sites.Read.All on the grant.
+ * Without it, listing sites and the background sweep can only end in a 403.
+ *
+ * why: a grant from before scopes were recorded is offered it, and the picker's
+ * own error does the explaining.
  */
 function readsSharePoint(microsoft: SourceConnections['microsoft']): boolean {
   if (!microsoft) return false;
   return microsoft.scopes === null || microsoft.scopes.includes('Sites.Read.All');
 }
 
-/** The kinds of source this person can add, in the order the picker offers them. */
 export function indexableSources(connections: SourceConnections): IndexableSource[] {
   const sources: IndexableSource[] = [];
   if (connections.jira) sources.push({ provider: 'jira', title: 'Jira' });
@@ -48,47 +34,45 @@ export function indexableSources(connections: SourceConnections): IndexableSourc
   return sources;
 }
 
-// ——— the list ———
-
-/** One watched scope, as GET /api/watches answers it. */
 export interface Source {
   provider: WatchProvider;
   scopeKey: string;
   scopeLabel: string | null;
   enabled: boolean;
   lastSyncedAt: string | null;
-  /** In the index and findable now. */
   indexedObjects: number;
-  /** Read from the tool, not yet indexed. */
   queuedObjects: number;
   syncStatus: string;
 }
 
-/** One choice in the picker: a project or space, or a library of the chosen site. */
 export interface SourceOption {
   key: string;
   label: string;
   hint: string;
 }
 
-/** The "Index a source" picker while it is open. */
 export interface Picker {
   provider: WatchProvider;
-  /** null until the list answers; SharePoint never loads one (its site picker asks for its own). */
+  /**
+   * invariant: null until the list answers; SharePoint never loads one (its
+   * site picker asks for its own).
+   */
   options: SourceOption[] | null;
-  /** Why the list could not be read; the key is then typed instead. */
+  /** invariant: when the list could not be read, the key is typed instead. */
   optionsError: string | null;
   choice: string;
   typedKey: string;
 }
 
 export interface SourcesState {
-  /** null until the first load answers: "Nothing indexed yet." must not flash before then. */
+  /**
+   * why: null until the first load answers, so "Nothing indexed yet." does not
+   * flash before then.
+   */
   sources: Source[] | null;
-  /** The kinds the list is narrowed to; none means every kind. */
+  /** invariant: none means every kind. */
   filter: readonly WatchProvider[];
   picker: Picker | null;
-  /** The source whose Remove is waiting for its confirmation, by row id. */
   removing: string | null;
   busy: boolean;
   notice: string | null;
@@ -96,7 +80,7 @@ export interface SourcesState {
 
 export type SourcesAction =
   | { type: 'loaded'; sources: Source[] }
-  /** A load failed: what is on screen stays, and an empty first load reads as no sources. */
+  /** invariant: what is on screen stays, and an empty first load reads as no sources. */
   | { type: 'loadFailed' }
   | { type: 'filterToggled'; provider: WatchProvider }
   | { type: 'filterCleared' }
@@ -106,17 +90,16 @@ export type SourcesAction =
   | { type: 'optionsFailed'; error: string }
   | { type: 'choiceChanged'; choice: string }
   | { type: 'typedKeyChanged'; value: string }
-  /** A change went out. */
   | { type: 'sent' }
   | { type: 'added'; provider: WatchProvider; created: boolean }
   | { type: 'stopped' }
   | { type: 'resumed' }
   | { type: 'rebuilt'; provider: WatchProvider; purged: number; discarded: number }
-  /** Remove was pressed on a row: nothing goes until it is confirmed. */
+  /** invariant: nothing goes until it is confirmed. */
   | { type: 'removeAsked'; id: string }
   | { type: 'removeCancelled' }
   | { type: 'removed'; provider: WatchProvider }
-  /** A change was refused; the list stays as it was. */
+  /** invariant: the list stays as it was. */
   | { type: 'failed'; error: string };
 
 export const initialSources: SourcesState = {
@@ -128,7 +111,6 @@ export const initialSources: SourcesState = {
   notice: null,
 };
 
-/** What a kind's sources and their items are called. */
 const WORDS: Record<WatchProvider, { tool: string; one: string; many: string; items: string }> = {
   jira: { tool: 'Jira', one: 'project', many: 'projects', items: 'issues' },
   confluence: { tool: 'Confluence', one: 'space', many: 'spaces', items: 'pages' },
@@ -200,7 +182,8 @@ export function sourcesReducer(state: SourcesState, action: SourcesAction): Sour
           : `That ${WORDS[action.provider].one} was already being indexed.`,
       };
     case 'stopped':
-      // Only the reading stops: without saying so, stopping looks like a delete.
+      // why: only the reading stops. Without saying so, stopping looks like a
+      // delete.
       return {
         ...state,
         busy: false,
@@ -235,19 +218,17 @@ export function sourcesReducer(state: SourcesState, action: SourcesAction): Sour
         notice: `Removed from your knowledge. Nothing changed in ${WORDS[action.provider].tool}.`,
       };
     case 'failed':
-      // A refused removal closes its question: the answer is the notice.
+      // why: a refused removal closes its question; the answer is the notice.
       return { ...state, busy: false, removing: null, notice: action.error };
   }
 }
 
-/** Whether the picker's "Start indexing" can be pressed: something chosen, or a key typed. */
 export function canAdd(state: SourcesState): boolean {
   const picker = state.picker;
   if (!picker || state.busy) return false;
   return (picker.optionsError !== null ? picker.typedKey.trim() : picker.choice) !== '';
 }
 
-/** The key "Start indexing" sends. */
 export function keyToAdd(picker: Picker): string {
   return picker.optionsError !== null ? picker.typedKey.trim() : picker.choice;
 }
@@ -255,10 +236,9 @@ export function keyToAdd(picker: Picker): string {
 export type SourceStatus = 'up-to-date' | 'indexing' | 'failing' | 'stopped';
 
 /**
- * Stopped by the person comes first: a source they stopped is not failing,
- * whatever its last pass said. A failing source says so even with work
- * queued, since that is what wants doing. One never read yet, or with
- * items still to index, is indexing.
+ * why: stopped by the person comes first: a source they stopped is not failing,
+ * whatever its last pass said. A failing source says so even with work queued,
+ * since that is what wants doing.
  */
 export function statusOf(source: Source): SourceStatus {
   if (!source.enabled) return 'stopped';
@@ -277,7 +257,7 @@ const STATUS: Record<
   stopped: { label: 'Stopped', tone: 'neutral' },
 };
 
-/** How long ago, in words: "just now", "4 minutes ago", "3 days ago". */
+/** example: "just now", "4 minutes ago", "3 days ago". */
 export function ago(iso: string, now: number): string {
   const elapsed = now - new Date(iso).getTime();
   const minutes = Number.isFinite(elapsed) ? Math.floor(elapsed / 60_000) : 0;
@@ -292,28 +272,29 @@ export function ago(iso: string, now: number): string {
 }
 
 export interface SourceRow {
-  /** Unique on the page: a key is only unique within its kind. */
+  /** why: a key is only unique within its kind. */
   id: string;
   provider: WatchProvider;
   scopeKey: string;
   name: string;
-  /** "Jira project ENG": the kind, and the key where it is one a person knows. */
+  /**
+   * example: "Jira project ENG". The key is given only where it is one a person
+   * knows.
+   */
   kind: string;
   status: SourceStatus;
   statusLabel: string;
   tone: 'green' | 'blue' | 'amber' | 'neutral';
-  /** "1,342 issues", or "310 of 5,800 issues" while more are being indexed. */
+  /** example: "1,342 issues", or "310 of 5,800 issues" while more are being indexed. */
   searchable: string;
-  /** When it was last checked, or why it stopped. */
   detail: string;
   canStop: boolean;
   canResume: boolean;
-  /** Read it through this person's own connection instead (not SharePoint, which always is). */
 }
 
 /**
- * A Jira project's key is how people name it; a Confluence space's id and a
- * SharePoint library's drive id are not, so those go unsaid.
+ * why: a Jira project's key is how people name it; a Confluence space's id and
+ * a SharePoint library's drive id are not, so those go unsaid.
  */
 function kindOf(source: Source): string {
   const words = WORDS[source.provider];
@@ -322,9 +303,9 @@ function kindOf(source: Source): string {
 }
 
 /**
- * "Of" counts the work that exists (indexed and queued), not what the sweep
- * has read: that counter re-counts every item its overlap window re-reads,
- * so a finished source would look stuck short of it for good.
+ * why: "of" counts the work that exists (indexed and queued), not what the
+ * sweep has read. That counter re-counts every item its overlap window
+ * re-reads, so a finished source would look stuck short of it for good.
  */
 function searchableOf(source: Source): string {
   const items = WORDS[source.provider].items;
@@ -334,8 +315,8 @@ function searchableOf(source: Source): string {
 }
 
 function detailOf(source: Source, status: SourceStatus, now: number): string {
-  // In Renkei's words, never the vendor's error: the connection that failed
-  // may be somebody else's, and who else has a source is not shown.
+  // security: in Renkei's words, never the vendor's error. The connection that
+  // failed may be somebody else's, and who else has a source is not shown.
   if (status === 'failing') {
     return `Renkei could not read it. Check ${WORDS[source.provider].tool} is still connected on Connectors; it is tried again every few minutes.`;
   }
@@ -365,7 +346,6 @@ function rowOf(source: Source, now: number): SourceRow {
 
 const ORDER: readonly WatchProvider[] = ['jira', 'confluence', 'sharepoint'];
 
-/** The rows on the page: the kinds the filter keeps, Jira first, each kind by name. */
 export function sourceRows(state: SourcesState, now: number): SourceRow[] {
   const kept = (state.sources ?? []).filter(
     (source) => state.filter.length === 0 || state.filter.includes(source.provider)
@@ -379,11 +359,7 @@ export function sourceRows(state: SourcesState, now: number): SourceRow[] {
     );
 }
 
-/**
- * The source the confirmation is asking about, or null: its row, and the
- * tool nothing changes in. A source that has left the list meanwhile is
- * not asked about.
- */
+/** invariant: a source that has left the list meanwhile is not asked about. */
 export function removalOf(
   state: SourcesState,
   now: number
@@ -395,7 +371,7 @@ export function removalOf(
   return row ? { row, tool: WORDS[row.provider].tool } : null;
 }
 
-/** The four figures above the list, over every source whatever the filter. */
+/** invariant: over every source, whatever the filter. */
 export function sourceTotals(state: SourcesState): {
   upToDate: number;
   searchable: number;
@@ -412,7 +388,6 @@ export function sourceTotals(state: SourcesState): {
   };
 }
 
-/** The filter's pills: each kind the person has a source of, with how many. */
 export function filterOptions(
   state: SourcesState
 ): { provider: WatchProvider; label: string; count: number; on: boolean }[] {

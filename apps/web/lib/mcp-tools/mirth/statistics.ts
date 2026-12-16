@@ -1,14 +1,12 @@
 /**
- * Mirth's channel statistics as a table for a chart: a row per channel by
- * its name, a column per count asked for, the busiest first. Pure — the
- * tool that reads them from Mirth and shows them is index.ts's
- * mirth_show_statistics.
+ * invariant: pure. The tool that reads the statistics from Mirth and shows
+ * them is index.ts's mirth_show_statistics.
  */
 
 import { isRecord } from '@renkei/guards';
 import type { TableCell } from '@renkei/ui/pure';
 
-/** The counts Mirth keeps per channel, by its own keys. */
+/** vendor: the counts Mirth keeps per channel, by its own keys. */
 export const MIRTH_COUNTS = ['received', 'filtered', 'queued', 'sent', 'error'] as const;
 export type MirthCount = (typeof MIRTH_COUNTS)[number];
 
@@ -28,16 +26,14 @@ function count(value: unknown): number {
 export interface StatisticsTable {
   columns: string[];
   rows: TableCell[][];
-  /** How many channels had statistics, before the top N was kept. */
+  /** invariant: how many channels had statistics, before the top N was kept. */
   total: number;
-  /** Whether some channels were left out. */
   cut: boolean;
 }
 
 /**
- * The statistics Mirth returned, as rows of [channel name, …counts],
- * sorted by the first count, largest first, and cut to `top`. A channel
- * with no name on record keeps its id.
+ * invariant: sorted by the first count, largest first, and cut to `top`. A
+ * channel with no name on record keeps its id.
  */
 export function statisticsTable(
   entries: readonly unknown[],
@@ -51,7 +47,7 @@ export function statisticsTable(
       const id = typeof entry.channelId === 'string' ? entry.channelId : String(entry.channelId);
       return [nameOf.get(id) ?? id, ...counts.map((name) => count(entry[name]))];
     })
-    // Indexed, so channels that tie keep the order Mirth gave them.
+    // why: indexed, so channels that tie keep the order Mirth gave them.
     .map((row, index) => ({ row, index }))
     .sort((a, b) => count(b.row[1]) - count(a.row[1]) || a.index - b.index)
     .map((entry) => entry.row);

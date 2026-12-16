@@ -1,17 +1,13 @@
 /**
- * jira_admin_get_space_configuration — how one space is put together: its
- * work types, the schemes it runs on (work types, workflows, screens, field
- * configuration, permissions, notifications) and who holds each role.
+ * why: the sharing counts are the point of reading a space's configuration
+ * before any change. A scheme is not the space's own: every space using it
+ * changes with it. The two schemes most often edited for one space's sake,
+ * workflows and screens, say how many spaces share them, so a proposal can
+ * default to copying a shared scheme rather than changing it under everyone.
  *
- * The sharing counts are the point of reading this before any change. A
- * scheme is not the space's own: every space using it changes with it. The
- * two schemes most often edited for one space's sake — workflows and screens
- * — say how many spaces share them, so a proposal can default to copying a
- * shared scheme rather than changing it under everyone.
- *
- * Team-managed spaces carry their configuration inside the space itself;
- * site schemes do not apply to them, and this says so instead of listing
- * the defaults Jira reports.
+ * vendor: team-managed spaces carry their configuration inside the space
+ * itself; site schemes do not apply to them, and this says so instead of
+ * listing the defaults Jira reports.
  */
 
 import { z } from 'zod';
@@ -21,11 +17,9 @@ import type { JiraAdminAuth } from './jira-admin-auth';
 import type { JiraAdminAccess, JiraAdminResult } from './client';
 import { errText, jiraAdminGet, rec, records, str, textResult } from './client';
 
-/** Roles described, and members listed per role. */
 const MAX_ROLES = 12;
 const MAX_ACTORS = 20;
 
-/** The one scheme a per-project lookup names for this space, if any. */
 function schemeOf(result: JiraAdminResult, key: string): Record<string, unknown> | null {
   if (!result.ok) return null;
   const first = records(result.body)[0];
@@ -38,7 +32,7 @@ function schemeLabel(scheme: Record<string, unknown> | null): string {
   return `"${str(scheme.name) || '(unnamed)'}" (id ${str(scheme.id)})`;
 }
 
-/** "used by this space only" / "shared by 7 spaces" from a usage lookup. */
+/** example: "used by this space only" / "shared by 7 spaces". */
 function sharingNote(count: number | null, more: boolean): string {
   if (count === null) return '';
   if (count <= 1 && !more) return ' — used by this space only';
@@ -79,7 +73,6 @@ async function screenSchemeSharing(
   return sharingNote(total, false);
 }
 
-/** Every role on the space with its members, users and groups alike. */
 async function roleLines(
   context: MCPToolContext,
   access: JiraAdminAccess,
@@ -91,7 +84,7 @@ async function roleLines(
     `/rest/api/3/project/${encodeURIComponent(spaceKey)}/role`
   );
   if (!roles.ok) return [`Roles: could not be read (${roles.error})`];
-  // { "Administrators": "https://…/role/10002", … } — the id is the URL's tail.
+  // vendor: the body is { "Administrators": "https://…/role/10002", … }; the id is the URL's tail.
   const entries = Object.entries(rec(roles.body))
     .map(([name, url]) => ({ name, id: /\/role\/(\d+)$/.exec(str(url))?.[1] ?? '' }))
     .filter((role) => role.id);
@@ -222,8 +215,8 @@ export async function registerSpaceTools(
           screenSchemeSharing(context, access, str(screens?.id)),
         ]);
 
-        // A space on the system default field configuration has no scheme
-        // row at all — that is an answer, not a failure.
+        // vendor: a space on the system default field configuration has no scheme
+        // row at all. That is an answer, not a failure.
         const fieldConfig = fieldScheme.ok
           ? (() => {
               const scheme = schemeOf(fieldScheme, 'fieldConfigurationScheme');

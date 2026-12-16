@@ -1,12 +1,9 @@
 import { badgeShapeClass, badgeToneClass } from '@renkei/ui';
 
 /**
- * Human wording and color for batch_jobs/batch_job_items statuses — the
- * batch-jobs twin of @/lib/agents/run-labels.ts and the agents run
- * timeline's StatusPill. Covers both a batch's own statuses (queued,
- * discovering, running, succeeded, partial, failed, canceled — see
- * docs/batch-jobs-design.md) and an item's (pending, processing,
- * succeeded, failed) in one map since neither set collides.
+ * invariant: covers both a batch's own statuses (queued, discovering, running,
+ * succeeded, partial, failed, canceled) and an item's (pending, processing,
+ * succeeded, failed) in one map, since neither set collides.
  */
 
 const STATUS_LABELS: Record<string, string> = {
@@ -16,9 +13,10 @@ const STATUS_LABELS: Record<string, string> = {
   pending: 'Pending',
   processing: 'Processing',
   succeeded: 'Succeeded',
-  // An item an earlier batch already processed — deliberately not run.
+  // invariant: an item an earlier batch already processed, deliberately not
+  // run.
   skipped: 'Skipped',
-  // A batch that finished with a mix of successes and failures — neither
+  // why: a batch that finished with a mix of successes and failures is neither
   // the green of a clean run nor the red of a total loss.
   partial: 'Partially succeeded',
   failed: 'Failed',
@@ -44,7 +42,7 @@ function statusTone(status: string): string {
     case 'processing':
       return badgeToneClass('blue');
     default:
-      // queued, pending, canceled
+      // invariant: queued, pending, canceled.
       return badgeToneClass();
   }
 }
@@ -55,7 +53,7 @@ export function BatchStatusPill({ status }: { status: string }) {
   );
 }
 
-/** "12/40 (11 ok, 1 failed)", or "discovering…" before totals are known. */
+/** example: "12/40 (11 ok, 1 failed)", or "discovering…" before totals are known. */
 export function batchProgress(batch: {
   total: number | null;
   succeeded: number;

@@ -1,11 +1,7 @@
 /**
- * The PHI access trail against a real database (skipped without
- * DATABASE_URL): a row lands with ids only, the run id is taken from the
- * call's context only for an agent's call, and the operator's listing
- * comes back newest first for one person. The trail is append-only (the
- * table's trigger refuses UPDATE and DELETE); the store offers no way to
- * change or remove a row, so the subjects here are per run and their rows
- * stay, as every real row does.
+ * why: the trail is append-only (the table's trigger refuses UPDATE and
+ * DELETE) and the store offers no way to change or remove a row, so the
+ * subjects here are per run and their rows stay, as every real row does.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -38,7 +34,7 @@ maybe('phi_access_events', () => {
         messageId: 4711,
       })
     ).toBe(true);
-    // A person's own call inside a run context (impossible in practice;
+    // why: a person's own call inside a run context (impossible in practice;
     // the header is the runner's) still records no run.
     await withRun(runId, () =>
       recordPhiAccess({
@@ -89,8 +85,8 @@ maybe('phi_access_events', () => {
     const bobs = await listPhiAccessEvents({ subject: bob });
     expect(bobs).toHaveLength(1);
     expect(bobs[0]).toMatchObject({ subject: bob, toolName: 'onbase_search_documents' });
-    // The listing is per person: Alice's rows are not Bob's, and the
-    // unfiltered listing holds both.
+    // invariant: the listing is per person: Alice's rows are not Bob's, and
+    // the unfiltered listing holds both.
     expect(await listPhiAccessEvents({ subject: alice })).toHaveLength(3);
     const everyone = await listPhiAccessEvents({ limit: 500 });
     expect(everyone.filter((row) => row.subject === alice || row.subject === bob)).toHaveLength(4);

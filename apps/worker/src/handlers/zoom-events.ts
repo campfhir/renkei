@@ -1,16 +1,13 @@
 /**
- * The zoom/* event handlers: transcripts and AI Companion summaries into
- * the knowledge layer.
+ * security: webhook payloads are routing hints (whose meeting, which uuid).
+ * Content is always re-fetched from the API under the host's own grant, never
+ * trusted from the delivery and never fetched with a shared credential. The
+ * payload's download_token is deliberately unused: the transcript endpoint
+ * hands back a download_url the host's grant authorizes.
  *
- * Webhook payloads are routing hints (whose meeting, which uuid) — content
- * is always re-fetched from the API under the HOST's own grant, never
- * trusted from the delivery and never fetched with a shared credential.
- * The payload's download_token is deliberately unused: the transcript
- * endpoint hands back a download_url the host's grant authorizes.
- *
- * refIds are `${hostEmail}/${uuid}/transcript` and `.../summary` — distinct
- * bases so re-ingesting one never clears the other's chunks, both owned by
- * the host for the pure ACL check.
+ * invariant: refIds are `${hostEmail}/${uuid}/transcript` and `.../summary`.
+ * The bases are distinct so re-ingesting one never clears the other's chunks,
+ * and both are owned by the host for the pure ACL check.
  */
 
 import { ZoomClient, vttToText, parseZoomWebhookPayload } from '@renkei/connector-zoom';
@@ -28,7 +25,7 @@ import type { ActorFields } from '@renkei/db';
 
 const COMPONENT = 'zoom/ingest';
 
-/** Transcript chunks run larger than chat messages; keep speaker context. */
+/** why: transcript chunks run larger than chat messages; keep speaker context. */
 const TRANSCRIPT_CHUNKING = { maxChars: 4000, overlap: 400 };
 
 interface ZoomEventFacts {
@@ -57,10 +54,6 @@ function factsOf(event: ClaimedEvent): ZoomEventFacts {
   };
 }
 
-/**
- * The host as log attributes: the Renkei user behind the grant when it has
- * one, else the host's Zoom address — never nobody.
- */
 async function hostFields(access: ZoomHostAccess): Promise<ActorFields> {
   if (access.subject) return whoIs(access.subject);
   return {
@@ -71,7 +64,6 @@ async function hostFields(access: ZoomHostAccess): Promise<ActorFields> {
   };
 }
 
-/** What every line about a meeting carries: the host, the meeting's name and ids. */
 async function about(access: ZoomHostAccess, facts: ZoomEventFacts) {
   return {
     component: COMPONENT,
@@ -94,8 +86,8 @@ export function createZoomTranscriptHandler(
 
     const access = await resolveZoomHostAccess(facts.hostId, facts.hostEmail);
     if (!access) {
-      // No grant means no owner subject either — nothing to ingest AND no
-      // agents to fire under the owner-scoped fan-out rule.
+      // why: no grant means no owner subject either, so there is nothing to
+      // ingest and no agents to fire under the owner-scoped fan-out rule.
       logger.info(
         'the Zoom host {hostEmail} has not connected Zoom; the transcript of "{meeting}" was skipped and no agent fired',
         {
@@ -109,11 +101,12 @@ export function createZoomTranscriptHandler(
     }
 
     const client = new ZoomClient(access.auth);
-    // The uuid names the exact occurrence; the transcript endpoint accepts it.
+    // vendor: the uuid names the exact occurrence; the transcript endpoint
+    // accepts it.
     const transcript = await client.getMeetingTranscript(facts.meetingUuid);
     if (!transcript.ok) {
-      // NOT_FOUND right after transcript_completed is usually propagation
-      // lag — throwing rides the retry/backoff budget, which fits.
+      // vendor: NOT_FOUND right after transcript_completed is usually
+      // propagation lag. Throwing rides the retry/backoff budget, which fits.
       throw new Error(
         transcript.err.type === 'NOT_FOUND'
           ? `transcript not available yet for meeting ${facts.meetingUuid}`
@@ -130,13 +123,13 @@ export function createZoomTranscriptHandler(
       );
     }
 
-    // Knowledge indexing is optional (the embedder may be off, the text may
-    // be empty) — agent triggers below fire regardless, so the embedder
-    // check gates ONLY this enqueue.
+    // invariant: knowledge indexing is optional (the embedder may be off, the
+    // text may be empty). Agent triggers below fire regardless, so the
+    // embedder check gates only this enqueue.
     const embedder = await resolveEmbeddingProvider();
     if (embedder && text.trim()) {
-      // Embedding is deferred to the embedding queue (Decision #20): the
-      // bounded Zoom fetch/download above stays here, the network-bound
+      // why: embedding is deferred to the embedding queue (Decision #20). The
+      // bounded Zoom fetch/download above stays here; the network-bound
       // chunk-and-embed does not.
       const refId = `${access.hostEmail}/${facts.meetingUuid}/transcript`;
       await enqueueKnowledgeEvent(
@@ -156,8 +149,8 @@ export function createZoomTranscriptHandler(
           sourceAt: facts.startTime || null,
           chunking: TRANSCRIPT_CHUNKING,
         },
-        // Redeliveries of the same transcript stay serial; different meetings
-        // embed in parallel.
+        // why: redeliveries of the same transcript stay serial; different
+        // meetings embed in parallel.
         `zoom/${refId}`
       );
       logger.info(
@@ -171,10 +164,11 @@ export function createZoomTranscriptHandler(
       );
     }
 
-    // The handler's LAST act (the retry contract in domain-events.ts): the
-    // host's event-triggered agents fire even when knowledge is off or the
-    // transcript came back empty — they refetch by id under their own grant.
-    // `data` keys mirror the trigger catalog's provides, minus `trigger.`.
+    // invariant: the handler's last act (the retry contract in
+    // domain-events.ts). The host's event-triggered agents fire even when
+    // knowledge is off or the transcript came back empty; they refetch by id
+    // under their own grant. `data` keys mirror the trigger catalog's
+    // provides, minus `trigger.`.
     if (!access.subject) return;
     await publish({
       provider: 'zoom',
@@ -208,7 +202,8 @@ export function createZoomSummaryHandler(
 
     const access = await resolveZoomHostAccess(facts.hostId, facts.hostEmail);
     if (!access) {
-      // No grant → no owner subject → no agents to fire either; skip whole.
+      // why: no grant means no owner subject and so no agents to fire either;
+      // skip whole.
       logger.info(
         'the Zoom host {hostEmail} has not connected Zoom; the AI summary of "{meeting}" was skipped and no agent fired',
         {
@@ -258,8 +253,8 @@ export function createZoomSummaryHandler(
       );
     }
 
-    // As in the transcript handler: the embedder gates ONLY the knowledge
-    // enqueue; the domain event below publishes regardless.
+    // invariant: as in the transcript handler, the embedder gates only the
+    // knowledge enqueue; the domain event below publishes regardless.
     const embedder = await resolveEmbeddingProvider();
     if (embedder && text.trim()) {
       const refId = `${access.hostEmail}/${facts.meetingUuid}/summary`;
@@ -292,7 +287,8 @@ export function createZoomSummaryHandler(
       );
     }
 
-    // Last act — see the transcript handler. Keys mirror the catalog row.
+    // invariant: last act, as in the transcript handler. Keys mirror the
+    // catalog row.
     if (!access.subject) return;
     await publish({
       provider: 'zoom',

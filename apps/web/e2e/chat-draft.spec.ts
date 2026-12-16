@@ -1,17 +1,12 @@
 /**
- * The composer's unsent text, kept per chat on the server
- * (lib/chat/drafts.ts): what is typed reaches the server and comes back
- * after a reload and in a second browser context (another device) with
- * the same sign-in; clearing the box removes it. When a save goes out —
- * after a pause, not per keystroke; at once on clearing; one at a time,
- * the newest last; a failure retried on the next change — is
- * draft-sync.model.test.ts's. What is stored is read back the way the page reads it, as
- * the chat's `draft` (GET /api/chat/chats/:id); that it is sealed at rest
- * is lib/chat/drafts.ts's own tests' to show.
+ * why: only the draft reaching the server and coming back is here. When a save
+ * goes out (after a pause, not per keystroke; at once on clearing; one at a
+ * time, the newest last; a failure retried on the next change) is
+ * draft-sync.model.test.ts's, and that it is sealed at rest is
+ * lib/chat/drafts.ts's own tests' to show.
  *
- * "Another device" is a fresh browser context carrying the same session
- * cookie; "phone width" is a resized viewport (see AGENTS.md's "UI
- * changes"). The chat is the test's own person's.
+ * invariant: "another device" is a fresh browser context carrying the same
+ * session cookie; "phone width" is a resized viewport.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -25,7 +20,7 @@ import { reviewShot } from './support/screens';
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const DRAFT = 'Remind me which endpoint posts refunds, and who owns it';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 let modelId = '';
@@ -90,7 +85,6 @@ test('another device sees the draft, and clearing the box removes it', async ({
   await page.getByLabel('Message').filter({ visible: true }).fill(DRAFT);
   await saved;
 
-  // A second browser context with the same sign-in, at phone width.
   const state = await page.context().storageState();
   const phone = await browser.newContext({
     reducedMotion: 'reduce',
@@ -104,7 +98,6 @@ test('another device sees the draft, and clearing the box removes it', async ({
     await expect(other.getByLabel('Message').filter({ visible: true })).toHaveValue(DRAFT);
     await shot(other, testInfo, 'chat-draft-phone');
 
-    // Clearing is saved at once and drops the draft.
     const cleared = other.waitForResponse(
       (response) => isDraftSave(response.url(), response.request().method()) && response.ok()
     );

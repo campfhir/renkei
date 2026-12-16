@@ -1,30 +1,18 @@
 /**
- * Standalone, not part of the suite or CI (playwright.config.ts ignores it
- * unless E2E_TOURS is set): run it with `pnpm --filter renkei e2e:tours`
- * when tours change, to review their copy and placement.
+ * why: standalone, not part of the suite or CI (playwright.config.ts
+ * ignores it unless E2E_TOURS is set). Run it with
+ * `pnpm --filter renkei e2e:tours` when tours change. A tour is copy and
+ * placement, and the only way to judge either is to look, so each step is
+ * captured under test-results/screens/<project>/tour-<id>-<n>-<step>.png.
  *
- * Every tour in the registry, walked: started by id on the page it
- * belongs on, stepped through to Finish, each step captured under
- * test-results/screens/<project>/tour-<id>-<n>-<step>.png. The pictures
- * are the point — a tour is copy and placement, and the only way to
- * judge either is to look — but the walk also proves each tour's steps
- * come in the order the registry says, and that a step whose target the
- * staged page carries gets its spotlight.
+ * why: a tour whose page needs data the suite's server has no way to make
+ * (a pending permission ask) is walked anyway. Every step then falls back
+ * to the centred card, and its WALKS entry says so in `spotlight`.
  *
- * Which page each tour is walked on comes from WALKS below: most start
- * on the tour's own start path, and the ones about a particular record
- * (an agent's page, its runs, a space, a prompt library) stage that
- * record for the test's own person through the routes the UI uses — a
- * code space's chat among them, on a Bitbucket the person connects
- * through the suite's fake OAuth (e2e/support/code-host.ts). A
- * tour whose page needs data the suite's server has no way to make (a
- * pending permission ask) is walked anyway — every step then falls back
- * to the centred card — and says so in `spotlight`.
- *
- * Each test signs in a person of its own, with auto-start off, so no
- * page's own tour greets the walker before the one it came for. The tours
- * switch is organization-wide: each test holds the suite's shared lock on
- * it (coach-marks-off.spec.ts flips it).
+ * invariant: each test signs in a person of its own with auto-start off,
+ * so no page's own tour greets the walker before the one it came for. The
+ * tours switch is organization-wide: each test holds the suite's shared
+ * lock on it (coach-marks-off.spec.ts flips it).
  */
 
 import path from 'node:path';
@@ -52,7 +40,7 @@ import {
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 
-// The console tours are an operator's.
+// why: the console tours are an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function created(
@@ -68,12 +56,11 @@ async function created(
   return String(value);
 }
 
-/** Models a test put on the org's roster, taken off again after it. */
 let staged: string[] = [];
 
 /**
- * An agent of the person's own that has run once (its page's runs card
- * and the runs page's filters show only then), run on the stand-in model.
+ * why: the agent has run once because its page's runs card and the runs
+ * page's filters show only then.
  */
 async function stageAgent(page: Page): Promise<string> {
   const modelId = await addStubModel(page.request, `tour-${randomUUID().slice(0, 8)}`);
@@ -94,34 +81,32 @@ async function stageAgent(page: Page): Promise<string> {
 }
 
 /**
- * Where to walk each tour, and whether its first targeted step should
- * find its target on that page. A tour absent from this map is walked on
- * its own start path with the spotlight expected.
+ * invariant: a tour absent from this map is walked on its own start path
+ * with the spotlight expected.
  */
 interface Walk {
-  /** Where to land, or how to stage what the page is about and where it is. */
   path: string | ((page: Page, request: APIRequestContext) => Promise<string>);
-  /** Whether at least one step should find its target on this page. */
+
   spotlight: boolean;
-  /** The address to wait for first, when `path` redirects (a client-side hop). */
+  /**
+   * why: needed when `path` redirects by a client-side hop.
+   */
   settle?: RegExp;
   /**
-   * What to open on the page before the tour can begin, for a tour pinned
-   * to something that is not there on arrival (the catalog modal). Such a
-   * tour is asked for the way the Tutorials page asks — a pending request
-   * the engine picks up as soon as the anchor mounts — rather than by
-   * `?tour=`, which starts at once wherever it is.
+   * why: for a tour pinned to something that is not there on arrival (the
+   * catalog modal). Such a tour is asked for the way the Tutorials page
+   * asks, a pending request the engine picks up as soon as the anchor
+   * mounts, rather than by `?tour=`, which starts at once wherever it is.
    */
   open?: (page: Page) => Promise<void>;
   /**
-   * Why the tour cannot start on anything the suite's server can stage: it
-   * needs an anchor that only mounts on a record a vendor's grant makes.
+   * why: the tour needs an anchor that only mounts on a record a vendor's
+   * grant makes, which the suite's server cannot stage.
    */
   unreachable?: string;
 }
 const THREAD = /\/chat\/[0-9a-f-]{36}$/;
 
-/** Connect something for the person, then walk on their Connectors page. */
 function onConnectors(
   connect: (page: Page, request: APIRequestContext) => Promise<void>
 ): (page: Page, request: APIRequestContext) => Promise<string> {
@@ -164,11 +149,11 @@ const WALKS: Record<string, Walk> = {
     path: async (page) => `/agents/${await stageAgent(page)}/runs`,
     spotlight: true,
   },
-  // No file shares are registered for the person: the browser shows its empty note.
+  // why: no file shares are registered for the person, so the browser shows its empty note.
   files: { path: `/files`, spotlight: true },
   chat: { path: `/chat/new`, spotlight: true, settle: THREAD },
   'chat-composer-more': { path: `/chat/new`, spotlight: true, settle: THREAD },
-  // A permission ask exists only while a turn waits on one; walked on a
+  // why: a permission ask exists only while a turn waits on one; walked on a
   // plain thread, every step sits centred.
   'chat-permission': { path: `/chat/new`, spotlight: false, settle: THREAD },
   space: {
@@ -199,12 +184,13 @@ const WALKS: Record<string, Walk> = {
     },
     spotlight: true,
   },
-  // No Bitbucket or GitHub is connected for the person: the index shows
-  // its access notice and has no New code space link, and /code/new
+  // why: no Bitbucket or GitHub is connected for the person, so the index
+  // shows its access notice and has no New code space link, and /code/new
   // has nothing to offer.
   code: { path: `/code`, spotlight: false },
-  // Starts only where the file tree's "new file" button is mounted: a code
-  // project's chat, cloned by its first turn, on a connected Bitbucket.
+  // invariant: starts only where the file tree's "new file" button is
+  // mounted: a code project's chat, cloned by its first turn, on a
+  // connected Bitbucket.
   'code-tree': {
     path: async (page, request) => {
       const tag = randomUUID().slice(0, 8);
@@ -222,8 +208,9 @@ const WALKS: Record<string, Walk> = {
     },
     spotlight: true,
   },
-  // Starts only where a notebook is open in the code pane for someone who
-  // may run it: the seeded notebook of a cloned code space's chat.
+  // invariant: starts only where a notebook is open in the code pane for
+  // someone who may run it: the seeded notebook of a cloned code space's
+  // chat.
   'code-notebook': {
     path: async (page, request) => {
       const tag = randomUUID().slice(0, 8);
@@ -247,9 +234,8 @@ const WALKS: Record<string, Walk> = {
     },
   },
   'code-new': { path: `/code`, spotlight: false },
-  // The card tours of the products a person connects with a sign-in of
-  // their own: connected first (the suite's fake OAuth), so the
-  // card is on the page for the tour to light up.
+  // why: connected first (the suite's fake OAuth), so the card is on the
+  // page for the tour to light up.
   'connect-jira': { path: onConnectors((page) => connectJira(page)), spotlight: true },
   'connect-jsm': { path: onConnectors(atlassianApp('atlassian-jsm')), spotlight: true },
   'connect-confluence': {
@@ -259,7 +245,7 @@ const WALKS: Record<string, Walk> = {
   'connect-bitbucket': { path: onConnectors(codeHost('bitbucket')), spotlight: true },
   'connect-github': { path: onConnectors(codeHost('github')), spotlight: true },
   'connect-microsoft': { path: onConnectors(microsoft), spotlight: true },
-  // The rest are walked on a page without their card, every step centred.
+  // why: the rest are walked on a page without their card, every step centred.
   'connect-salesforce-admin': { path: `/connectors`, spotlight: false },
   'connect-jira-admin': { path: `/connectors`, spotlight: false },
   'connect-entra-developer': { path: `/connectors`, spotlight: false },
@@ -271,13 +257,13 @@ const WALKS: Record<string, Walk> = {
   'connect-fileshares': { path: `/connectors`, spotlight: false },
   'connect-mirth': { path: `/connectors`, spotlight: false },
   'browser-secrets': { path: `/connectors`, spotlight: false },
-  // A connector's own page: the seed registers Atlassian.
+  // why: the seed registers Atlassian, so its page exists.
   'admin-connector-detail': { path: `/admin/connectors/atlassian`, spotlight: true },
 };
 
 let release: Release | undefined;
 test.beforeEach(async () => {
-  // The lock can be held for a while by the spec that switches tours off.
+  // why: the lock can be held for a while by the spec that switches tours off.
   test.setTimeout(300_000);
   release = await holdShared('tours');
 });
@@ -288,7 +274,7 @@ test.afterEach(async ({ page }) => {
 });
 
 async function shot(page: Page, space: string, name: string): Promise<void> {
-  // The spotlight slides between steps: let it land.
+  // why: the spotlight slides between steps and must land first.
   await settled(page);
   await page.screenshot({
     path: path.join(RESULTS, 'screens', space, `${name}.png`),
@@ -302,8 +288,8 @@ for (const tour of COACH_MARK_TOURS) {
     const walk: Walk = WALKS[tour.id] ?? { path: tour.startPath, spotlight: true };
     test.skip(walk.unreachable !== undefined, walk.unreachable);
     const landing = typeof walk.path === 'string' ? walk.path : await walk.path(page, request);
-    // Land first, then ask: a start path that redirects ('/chat/new' makes
-    // a thread and goes there) would drop the query on the way.
+    // why: land first, then ask. A start path that redirects ('/chat/new'
+    // makes a thread and goes there) would drop the query on the way.
     await page.goto(landing);
     if (walk.settle) await page.waitForURL(walk.settle);
     await page.waitForLoadState('domcontentloaded');
@@ -319,11 +305,11 @@ for (const tour of COACH_MARK_TOURS) {
       await page.goto(landed.toString());
     }
     const card = page.getByTestId('coach-mark');
-    // A page's first visit compiles it on a dev server.
+    // why: a page's first visit compiles it on a dev server.
     await expect(card).toBeVisible({ timeout: 30_000 });
     await expect(card).toHaveAttribute('data-coach-tour', tour.id);
 
-    // A step's target may be absent by design on this page (the attach
+    // why: a step's target may be absent by design on this page (the attach
     // button needs storage, the dictation button a voice service), so the
     // check is that the tour lit SOMETHING up, not that every step did.
     let lit = 0;
@@ -333,11 +319,11 @@ for (const tour of COACH_MARK_TOURS) {
       await shot(page, testInfo.project.name, `tour-${tour.id}-${index + 1}-${step.id}`);
       if (step.target && (await page.getByTestId('coach-mark-spotlight').count()) > 0) lit += 1;
       const last = index === tour.steps.length - 1;
-      // Finish sends its completion report as a keepalive fetch, which
+      // why: Finish sends its completion report as a keepalive fetch, which
       // survives a navigation but not the browser context this test tears
-      // down the instant the card is gone; waiting for its answer lets it
-      // land, so the tutorials report the last walk screenshots shows what
-      // a person stepping through would have produced.
+      // down the instant the card is gone. Waiting for its answer lets it
+      // land, so the tutorials report shows what a person stepping through
+      // would have produced.
       const reported = last
         ? page.waitForResponse(
             (response) =>

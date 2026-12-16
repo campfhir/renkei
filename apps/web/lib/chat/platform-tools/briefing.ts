@@ -1,14 +1,12 @@
 /**
- * renkei_my_briefing — the person's Home briefing, as text the model can
- * answer from: what a message sent from Home carries with it, for a chat
- * that was started somewhere else.
+ * security: whose briefing is never an input: it is the subject the turn runs
+ * as.
  *
- * Whose briefing is never an input: it is the subject the turn runs as.
- * It is built only for a regular chat of a person who has a briefing
- * (index.ts): a space's thread is read by its other members and a
- * briefing is made of one person's mail and calendar, and a temporary
- * chat reaches for nothing of the person's. It checks both again when
- * called. It only reads: a new briefing is asked for on Home, not here.
+ * invariant: built only for a regular chat of a person who has a briefing, and
+ * both are checked again when called. A space's thread is read by its other
+ * members and a briefing is made of one person's mail and calendar; a temporary
+ * chat reaches for nothing of the person's. It only reads: a new briefing is
+ * asked for on Home, not here.
  */
 
 import { briefingForChat } from '@/lib/briefing/read';

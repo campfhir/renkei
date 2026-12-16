@@ -1,11 +1,9 @@
 /**
- * The filter path's first coverage that runs without a database.
- *
- * `apps/worker-agents/src/event-fanout.test.ts` is `describe.skip` unless
- * DATABASE_URL is set, so before this file a filter bug survived a clean
- * `pnpm test`. The weight here is on the NEGATIVE direction — an event that
- * must NOT fire — because a filter that lets everything through looks
- * exactly like no filter at all, and nothing downstream notices.
+ * why: `apps/worker-agents/src/event-fanout.test.ts` is `describe.skip` unless
+ * DATABASE_URL is set, so before this file a filter bug survived a clean `pnpm
+ * test`. The weight is on the negative direction, an event that must not fire,
+ * because a filter that lets everything through looks exactly like no filter at
+ * all and nothing downstream notices.
  */
 
 import {
@@ -48,9 +46,9 @@ const webex = (over: Record<string, unknown> = {}) => ({
 
 describe('the catalog binds filters to the payload', () => {
   it('only filters on keys the event actually provides', () => {
-    // The binding the catalog's doc comment claims. Without this a filter
-    // can name a key the fan-out never sets, which fails closed forever —
-    // an agent that never fires, with nothing anywhere saying why.
+    // why: without this a filter can name a key the fan-out never sets, which
+    // fails closed forever: an agent that never fires, with nothing anywhere
+    // saying why.
     const offenders = TRIGGER_EVENT_CATALOG.flatMap((event) => {
       const provided = new Set(event.provides.map((v) => v.name.replace(/^trigger\./, '')));
       return event.filters
@@ -76,7 +74,7 @@ describe('the catalog binds filters to the payload', () => {
   });
 
   it('gives every select field fixed options, one of them the empty "any"', () => {
-    // The empty option is how the panel offers "no constraint"; a select
+    // why: the empty option is how the panel offers "no constraint"; a select
     // without one is a filter that can be set but never cleared.
     for (const event of TRIGGER_EVENT_CATALOG) {
       for (const field of event.filters) {
@@ -107,8 +105,8 @@ describe('no constraint means no constraint', () => {
   });
 
   it('never means "match nothing"', () => {
-    // The failure direction that matters: an agent silently ceasing to fire
-    // is worse than one firing too often, so empty must stay permissive.
+    // why: an agent silently ceasing to fire is worse than one firing too
+    // often, so empty must stay permissive.
     expect(matchesTriggerEvent(MAIL, { fromAddresses: [] }, mail())).toBe(true);
     expect(isEmptyMatch(triggerFilterFields(MAIL), { fromAddresses: [] })).toBe(true);
   });
@@ -126,8 +124,8 @@ describe('the negative direction, one per matcher', () => {
   });
 
   it('address-domain: a domain that is only a suffix does not fire', () => {
-    // 'notcustomer.example' ends with 'customer.example' as a string, so the
-    // '@' in the comparison is load-bearing.
+    // why: 'notcustomer.example' ends with 'customer.example' as a string, so
+    // the '@' in the comparison is load-bearing.
     expect(
       matchesTriggerEvent(
         MAIL,
@@ -181,9 +179,9 @@ describe('within a field OR, between fields AND', () => {
   it('requires every constrained field', () => {
     const match = { fromDomain: 'customer.example', subjectContains: 'invoice' };
     expect(matchesTriggerEvent(MAIL, match, mail())).toBe(true);
-    // Right sender, wrong subject.
+
     expect(matchesTriggerEvent(MAIL, match, mail({ subject: 'Holiday party' }))).toBe(false);
-    // Right subject, wrong sender.
+
     expect(matchesTriggerEvent(MAIL, match, mail({ from: 'eve@other.example' }))).toBe(false);
   });
 });
@@ -203,8 +201,8 @@ describe('case folding is per matcher', () => {
   });
 
   it('does NOT fold opaque provider ids', () => {
-    // A WebEx room id is base64 of a URN. Lowercasing one yields a filter
-    // that silently never matches, which is the worst possible outcome.
+    // vendor: a WebEx room id is base64 of a URN. Lowercasing one yields a
+    // filter that silently never matches.
     const stored = normalizeMatchForEvent(WEBEX, { roomIds: ['RoomAbc'] });
     expect(stored.roomIds).toEqual(['RoomAbc']);
     expect(matchesTriggerEvent(WEBEX, stored, webex({ roomId: 'RoomAbc' }))).toBe(true);
@@ -224,7 +222,7 @@ describe('fail closed on a missing payload key', () => {
 
 describe('fail open on an unknown field id', () => {
   it('ignores the unknown one and still applies its siblings', () => {
-    // The rollback case: deploy N-1 reading a filter deploy N wrote.
+    // why: the rollback case, deploy N-1 reading a filter deploy N wrote.
     const match = { somethingNewer: 'x', subjectContains: 'invoice' };
     expect(matchesTriggerEvent(MAIL, match, mail())).toBe(true);
     expect(matchesTriggerEvent(MAIL, match, mail({ subject: 'Holiday party' }))).toBe(false);
@@ -338,8 +336,8 @@ describe('describing', () => {
 });
 
 describe('golden: the behaviour the deleted matches() had', () => {
-  // event-fanout.ts carried its own copy of this logic. These are the exact
-  // cases it handled, asserted against the unified implementation so the
+  // why: event-fanout.ts carried its own copy of this logic. These are the
+  // exact cases it handled, asserted against the unified implementation so the
   // deletion cannot have changed what an existing saved trigger does.
   const legacy = (
     filters: { fromDomain?: string; subjectContains?: string },
@@ -376,9 +374,9 @@ describe('golden: the behaviour the deleted matches() had', () => {
   });
 
   it('differs only where the old code was wrong: a missing payload key', () => {
-    // The old code coerced a missing `from` to '' and then asked whether ''
-    // ended with '@domain' — false, same as here. Kept as a note that the
-    // fail-closed rule did not change this case.
+    // why: the old code coerced a missing `from` to '' and then asked whether
+    // '' ended with '@domain': false, same as here. The fail-closed rule did
+    // not change this case.
     expect(matchesTriggerEvent(MAIL, { fromDomain: 'x.example' }, {})).toBe(
       legacy({ fromDomain: 'x.example' }, {})
     );
@@ -395,12 +393,9 @@ describe('the primitives work without the catalog', () => {
 });
 
 /**
- * All-or-any on a keyword field.
- *
- * The mode lives beside the entries under the field's `modeKey` rather than
- * as a field of its own, so these also pin that it stays inert: it is not a
- * constraint, not something `isEmptyMatch` counts, and not a line in the
- * description.
+ * invariant: the mode lives beside the entries under the field's `modeKey`
+ * rather than as a field of its own, and stays inert: it is not a constraint,
+ * not something `isEmptyMatch` counts, and not a line in the description.
  */
 describe('keyword filters with an all/any mode', () => {
   const keywords: TriggerFilterField = {
@@ -443,7 +438,7 @@ describe('keyword filters with an all/any mode', () => {
   });
 
   it('matches a multi-word keyword as a phrase', () => {
-    // No pattern on the field, so a phrase is a legitimate keyword and has
+    // why: no pattern on the field, so a phrase is a legitimate keyword and has
     // to survive normalization intact.
     const match = normalizeMatch(fields, { textKeywords: ['on call'] });
     expect(matchesFilters(fields, match, post('who is On Call tonight?'))).toBe(true);
@@ -451,8 +446,8 @@ describe('keyword filters with an all/any mode', () => {
   });
 
   it('reads an unusable mode as ANY, never as ALL', () => {
-    // The whole point of the default: a mode nobody can read must widen the
-    // filter. Reading junk as ALL would quietly stop an agent firing.
+    // why: a mode nobody can read must widen the filter. Reading junk as ALL
+    // would quietly stop an agent firing.
     for (const mode of ['ALL', 'every', '', 42, null, ['all']]) {
       const match = { textKeywords: ['deploy', 'rollback'], textKeywordsMode: mode };
       expect(matchesFilters(fields, match, post('deploy only'))).toBe(true);
@@ -470,7 +465,7 @@ describe('keyword filters with an all/any mode', () => {
   });
 
   it('drops a mode with no keywords to apply it to', () => {
-    // A mode alone is not a filter, and a row carrying one would read as
+    // why: a mode alone is not a filter, and a row carrying one would read as
     // configured while constraining nothing.
     expect(normalizeMatch(fields, { textKeywordsMode: 'all' })).toEqual({});
   });
@@ -487,7 +482,7 @@ describe('keyword filters with an all/any mode', () => {
     expect(describeFilters(fields, { textKeywords: ['a', 'b'], textKeywordsMode: 'all' })).toBe(
       'mentioning all 2 keywords'
     );
-    // One keyword reads the same either way, so the mode must not intrude.
+    // why: one keyword reads the same either way, so the mode must not intrude.
     expect(describeFilters(fields, { textKeywords: ['a'], textKeywordsMode: 'all' })).toBe(
       'mentioning "a"'
     );
@@ -507,12 +502,11 @@ describe('keyword filters with an all/any mode', () => {
 });
 
 /**
- * Negated fields, and the asymmetry they introduce deliberately.
+ * invariant: a constraint applies only where it can be positively established.
+ * An inclusion over unreadable data turns the event away, and an exclusion over
+ * the same data does not apply.
  *
- * One rule covers both directions: a constraint applies only where it can
- * be POSITIVELY established. So an inclusion over unreadable data turns the
- * event away, and an exclusion over the same data does not apply. The
- * alternative — an exclusion that fires on a payload it could not read —
+ * why: the alternative, an exclusion that fires on a payload it could not read,
  * silences an agent for a reason nobody can see.
  */
 describe('negated filters', () => {
@@ -560,8 +554,6 @@ describe('negated filters', () => {
   });
 
   it('does not apply when the payload cannot be read', () => {
-    // The asymmetry, stated as a test: unreadable data cannot establish an
-    // exclusion, so nothing is excluded.
     const fields = [except];
     const match = normalizeMatch(fields, { exceptSenders: ['builds@example.com'] });
     expect(matchesFilters(fields, match, {})).toBe(true);
@@ -570,14 +562,13 @@ describe('negated filters', () => {
   });
 
   it('still fails an INCLUSION on the same unreadable payload', () => {
-    // Both behaviours in one place, because the pair is the design.
     const fields = [only];
     const match = normalizeMatch(fields, { senders: ['dana@example.com'] });
     expect(matchesFilters(fields, match, {})).toBe(false);
   });
 
   it('composes with its positive twin, both narrowing', () => {
-    // "Only these two people, except one of them" is contradictory but
+    // why: "only these two people, except one of them" is contradictory but
     // legal; the AND between fields has to resolve it to "nothing".
     const fields = [only, except];
     const match = normalizeMatch(fields, {
@@ -647,11 +638,9 @@ describe('the webex catalog entry offers both directions', () => {
 });
 
 /**
- * The space-type filter: direct messages in, or direct messages out.
- *
- * One select over WebEx's two room types covers both asks — "only my DMs"
- * is {spaceType: 'direct'}, "never my DMs" is {spaceType: 'group'} — so
- * the negative direction is pinned for each reading.
+ * why: one select over WebEx's two room types covers both asks ("only my DMs"
+ * is {spaceType: 'direct'}, "never my DMs" is {spaceType: 'group'}), so the
+ * negative direction is pinned for each reading.
  */
 describe('the space-type filter separates direct messages from group spaces', () => {
   it('set to direct, fires on a DM and not on a group space', () => {
@@ -667,8 +656,8 @@ describe('the space-type filter separates direct messages from group spaces', ()
   });
 
   it('fails closed when the payload carries no room type', () => {
-    // A stated inclusion an event cannot positively satisfy turns it away —
-    // same rule as every other inclusion here.
+    // why: a stated inclusion an event cannot positively satisfy turns it away,
+    // the same rule as every other inclusion here.
     expect(matchesTriggerEvent(WEBEX, { spaceType: 'direct' }, webex())).toBe(false);
     expect(matchesTriggerEvent(WEBEX, { spaceType: 'group' }, webex({ roomType: '' }))).toBe(false);
   });

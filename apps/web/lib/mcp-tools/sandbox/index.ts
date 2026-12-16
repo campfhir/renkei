@@ -1,59 +1,39 @@
 /**
- * The sandbox_* tools — a per-caller scratch space (apps/worker-sandbox)
- * for staging a file mid-task, e.g. pulling it off a network file share
- * (which only offers a download link) and handing it to a connector that
- * only accepts staged upload bytes (OnBase, Jira, ...). Nothing here is a
- * general shell: every operation is one named, bounded thing the worker
- * does itself — download a URL, read back what's staged, forward it into
- * an already-requested upload — never an arbitrary command.
+ * why: a per-caller scratch space (apps/worker-sandbox) for staging a file
+ * mid-task, e.g. pulling it off a network file share (which only offers a
+ * download link) and handing it to a connector that only accepts staged upload
+ * bytes (OnBase, Jira, ...).
  *
- * File bytes never travel as tool arguments here either: sandbox_download_url
- * and sandbox_fetch_from_fileshare have the WORKER (or the web app, for the
- * fileshare pull) fetch the bytes itself, sandbox_render_document has the web
- * app RENDER them from text the model wrote (Markdown/CSV/JSON — never
- * base64), and sandbox_send_to_upload reads them back out and forwards them
- * into an upload slot server-side. The model only ever sees filenames,
+ * why: sandbox_run_python (./scripts.ts) is the one script here, because
+ * matching one spreadsheet against another by a key is work a model must not do
+ * by retyping text dumps. With the document libraries the image carries
+ * (python-docx, python-pptx, reportlab, pypdf, Pillow, matplotlib) it is also
+ * how a document richer than sandbox_render_document's Markdown comes to be,
+ * and how an existing file pulled from a share is updated in place and sent
+ * back.
+ *
+ * security: nothing here is a general shell: every operation is one named,
+ * bounded thing the worker does itself, never an arbitrary command. The browser
+ * tools (./browser.ts) take named verbs by element ref, never a selector or a
+ * script. The Python script runs over COPIES of the caller's own staged files
+ * in a directory made for the run, as the caller's own uid, with a memory and
+ * time ceiling, and what it writes is staged back under the same quota as
+ * everything else; the containment is the one code workspaces built, narrowed
+ * (docs/sandbox-connector-design.md, "sandbox_run_python").
+ *
+ * security: file bytes never travel as tool arguments: the worker or the web
+ * app fetches them itself, or the web app renders them from text the model
+ * wrote (Markdown/CSV/JSON, never base64), and sandbox_send_to_upload forwards
+ * them into an upload slot server-side. The model only ever sees filenames,
  * sizes, and ids.
  *
- * sandbox_render_chart (./charts.ts) is the same door for a chart or a
- * diagram: Mermaid text the model wrote, drawn by the worker's own Chromium
- * into a PNG, an SVG or a PDF and staged here. sandbox_generate_image
- * (./images.ts) is the door for a picture: the model's description, drawn
- * by the organization's image generation model and staged here, so a
- * script can place it in a document.
- *
- * sandbox_render_document is how an agent authors a Word document, a slide
- * deck, a PDF or a workbook: write Markdown or tabular text, stage the
- * rendered file here, then move it anywhere a *_request_*_upload tool
- * reaches — a SharePoint or OneDrive library, a Jira/JSM/Confluence
- * attachment, a network share, OnBase — with sandbox_send_to_upload.
- *
- * Staged files are short-lived on purpose (see
+ * invariant: staged files are short-lived on purpose (see
  * docs/sandbox-connector-design.md): a fixed TTL and a per-caller quota,
  * enforced by the worker's own sweep, not left to the caller to clean up.
  *
- * The sandbox_browser_* tools (./browser.ts) are the same shape applied to
- * a headless browser the worker owns: named verbs by element ref, never a
- * selector or a script, with screenshots landing in this same scratch space.
- *
- * sandbox_run_python (./scripts.ts) is the one script here, and it is
- * not a shell: Python the model wrote, run by the worker over COPIES of
- * the caller's own staged files in a directory made for the run — as
- * the caller's own uid, with no network, a memory and time ceiling —
- * with what it writes staged back under the same quota as everything
- * else. It exists because matching one spreadsheet against another by a
- * key is work a model must not do by retyping text dumps; the
- * containment is the one code workspaces built, narrowed
- * (docs/sandbox-connector-design.md, "sandbox_run_python"). With the
- * document libraries the image carries (python-docx, python-pptx,
- * reportlab, pypdf, Pillow, matplotlib) it is also how a document richer
- * than sandbox_render_document's Markdown comes to be — a picture or a
- * chart placed, a template filled — and how an existing file pulled from
- * a share is updated in place and sent back.
- *
- * The worker's code workspaces are deliberately NOT here: a repository is
- * worked in from a code space's chats through the code_* local tools
- * (apps/web/lib/code/tools.ts), never through the MCP surface.
+ * invariant: the worker's code workspaces are deliberately NOT here: a
+ * repository is worked in from a code space's chats through the code_* local
+ * tools (apps/web/lib/code/tools.ts), never through the MCP surface.
  */
 
 import { z } from 'zod';
@@ -99,21 +79,19 @@ import {
   sandboxFeatures,
 } from '@/lib/sandbox/service-client';
 
-/** The connector key the sandbox capabilities register under. */
 export const SANDBOX_MCP_CONNECTOR = 'sandbox';
 
-/** Whether this deployment runs a sandbox worker at all — gates registration. */
 export function sandboxWorkerConfigured(): boolean {
   return sandboxConfig() !== null;
 }
 
-/** A display name for what a URL points at; the worker validates it again. */
+/** invariant: a display name only; the worker validates it again. */
 function filenameOfUrl(url: string): string {
   try {
     const last = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop() ?? '');
     if (last.includes('.') && validateFilename(last).ok) return last;
   } catch {
-    // Fall through to the default.
+    // why: a URL that does not parse takes the default name below.
   }
   return 'page.html';
 }
@@ -124,25 +102,24 @@ export async function registerSandboxTools(
   server: McpServer,
   context: MCPToolContext
 ): Promise<void> {
-  // Which of the worker's features this organization gets: its own
-  // settings (admin → Settings → Sandbox) and what the worker reports it
-  // can do, resolved once per catalog (@renkei/sandbox-client).
+  // invariant: an organization gets a feature only where its own settings
+  // (admin → Settings → Sandbox) have it on and the worker reports it can do
+  // it, resolved once per catalog (@renkei/sandbox-client).
   const features = await sandboxFeatures();
-  // The browser verbs register only where the worker runs one — see ./browser.ts.
-  // Crawls run in that browser on the worker — see ./crawl.ts.
+  // invariant: crawls run in the worker's browser (./crawl.ts), so both
+  // register only where the worker runs one (./browser.ts).
   if (features.browser) {
     registerSandboxBrowserTools(server, context);
     registerSandboxCrawlTools(server, context);
   }
-  // Likewise the chart renderer — see ./charts.ts.
+
   if (features.charts) registerSandboxChartTools(server, context);
-  // And scripts over staged files, told the truth about their network — see ./scripts.ts.
+
   if (features.scripts) {
     registerSandboxScriptTools(server, context, { networkShared: features.scriptsNetworkShared });
   }
-  // A picture from the organization's image generation model, staged here
-  // for a script to place in a document — only where the org has such a
-  // model (see ./images.ts).
+  // invariant: registers only where the org has an image generation model (see
+  // ./images.ts).
   registerSandboxImageTools(server, context, { models: await sandboxImageModels() });
 
   server.registerTool(
@@ -215,8 +192,8 @@ export async function registerSandboxTools(
       const fetched = await sbFetchUrl(target, { url, filename });
       if (!fetched.ok) return errText(clientFailure(fetched.err).message);
       const read = await sbReadFile(target, fetched.val.id);
-      // The page was only ever passing through: it leaves the scratch space
-      // whatever happened to the read.
+      // why: the page was only ever passing through: it leaves the scratch
+      // space whatever happened to the read.
       await sbDeleteFile(target, fetched.val.id);
       if (!read.ok) return errText(clientFailure(read.err).message);
 

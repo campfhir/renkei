@@ -1,7 +1,6 @@
 /**
- * The page's three sets, without a database: what may be added, what is
- * connected, and what is shown — and the one rule that matters most, that a
- * connection somebody already has never loses its card to a preference.
+ * invariant: the rule that matters most is that a connection somebody already
+ * has never loses its card to a preference.
  */
 
 import type { McpServer } from '@renkei/connector-mcp';
@@ -72,7 +71,8 @@ describe('availableEntries', () => {
 
 describe('connectedKeys', () => {
   it('maps a grant provider to every product it backs', () => {
-    // One Microsoft consent is Outlook, SharePoint, OneDrive, Teams and OneNote.
+    // invariant: one Microsoft consent is Outlook, SharePoint, OneDrive, Teams
+    // and OneNote.
     expect([...connectedKeys(new Set(['microsoft']), false)].sort()).toEqual([
       'microsoft',
       'onedrive',
@@ -108,7 +108,7 @@ describe('shownKeys', () => {
   });
 
   it('hides a card the org no longer offers, added or connected', () => {
-    // The grant stays; the projection already unregistered the tools.
+    // why: the grant stays, and the projection already unregistered the tools.
     expect([...shownKeys(['onbase'], new Set(['atlassian-bitbucket']), offered)]).toEqual([]);
   });
 });

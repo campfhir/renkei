@@ -1,17 +1,11 @@
 /**
- * A code space's services — the containers running beside its
- * checkout — for the space's Services page: GET lists them (checked
- * against the engine as they are listed) with the images the
- * organization allows, or with `?view=summary` just what the space
- * page's card shows (any member); POST starts one (editors), the way a
- * chat's code_service_start would, so a person can have the database
- * up before asking for the work. One service by name — its logs, and
- * stopping it — is [name]/route.ts beside this.
+ * why: POST starts a service the way a chat's code_service_start would, so a
+ * person can have the database up before asking for the work.
  *
- * The worker is the authority on what may run: the image is matched
- * against the organization's rules there, with the registry credential
- * it holds; nothing here sees a credential, and the allow-list comes
- * back as patterns only.
+ * security: the worker is the authority on what may run. The image is matched
+ * against the organization's rules there, with the registry credential it
+ * holds. Nothing here sees a credential, and the allow-list comes back as
+ * patterns only.
  */
 
 import type { NextRequest } from 'next/server';

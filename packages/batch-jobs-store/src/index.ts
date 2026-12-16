@@ -1,11 +1,9 @@
 /**
- * @renkei/batch-jobs-store — the generic batch_jobs / batch_job_items read
- * model, shared between whatever creates a batch (an MCP tool in
- * apps/web) and whatever runs it (the queue handlers in
- * apps/worker/src/handlers/batch-jobs.ts). `kind` dispatch (which handler
- * runs a given batch's items) is worker-only — see
- * apps/worker/src/batch-jobs/kinds.ts — this package only ever reads/writes
- * rows.
+ * invariant: this package only reads and writes batch_jobs / batch_job_items
+ * rows, shared between whatever creates a batch (an MCP tool in apps/web) and
+ * whatever runs it (the queue handlers in
+ * apps/worker/src/handlers/batch-jobs.ts). Which handler runs a batch's `kind`
+ * is worker-only: apps/worker/src/batch-jobs/kinds.ts.
  */
 
 export {

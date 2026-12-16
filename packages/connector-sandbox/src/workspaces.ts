@@ -1,99 +1,87 @@
 /**
- * Code workspaces — a repository a person cloned into the sandbox so a
- * model can work in it the way a developer would: list and search files,
- * read and edit them, run the space's own commands, commit and push.
- * The pure half: bounds, the vocabulary the worker and the web app both
- * speak, and the validators that keep a caller-supplied path, ref, name
- * or command inside the lines. Disk, git and processes are
- * apps/worker-sandbox's (src/workspaces.ts); the tools and the UI are
- * apps/web's; both go through exactly this code so a bad path is refused
- * the same way everywhere.
+ * why: the worker (apps/worker-sandbox, src/workspaces.ts) and the web
+ * app both validate through exactly this code, so a bad path, ref, name
+ * or command is refused the same way everywhere.
  *
- * Environment secrets ride alongside: variables a person hands their
- * commands (`NPM_TOKEN`, `DATABASE_URL` for a test database) that the
- * worker puts in a command's environment and NOWHERE else — the model
+ * security: an environment secret (`NPM_TOKEN`, `DATABASE_URL` for a test
+ * database) goes into a command's environment and nowhere else. The model
  * sees names, and every value is scrubbed from every output the worker
- * returns (`scrubSecretValues`, the browser secrets' own discipline).
+ * returns (`scrubSecretValues`).
  */
 
 import { createHash } from 'node:crypto';
 
-// ─── Bounds ─────────────────────────────────────────────────────────────────
-
-/** Workspaces one (tenantId, subject) may hold at once. */
+/** invariant: counted per (tenantId, subject). */
 export const WORKSPACE_MAX_PER_SUBJECT = 3;
 
-/** Worktrees one subject may hold at once — one per chat working in a code space, apart from the clones above. */
+/** invariant: one worktree per chat working in a code space, counted apart from the clones above. */
 export const WORKTREE_MAX_PER_SUBJECT = 50;
 
-/** A checkout's lifetime since its last use; the worker's sweep removes it after. */
-export const WORKSPACE_TTL_MS = 7 * 24 * 60 * 60_000; // 7 days
+/** invariant: measured from a checkout's last use; the worker's sweep removes it after. */
+export const WORKSPACE_TTL_MS = 7 * 24 * 60 * 60_000;
 
 /**
- * What one checkout may grow to before further work is refused, when the
- * org has not set its own (`sandboxWorkspaceMaxBytes` in @renkei/settings).
+ * invariant: applies when the org has not set its own
+ * (`sandboxWorkspaceMaxBytes` in @renkei/settings). Past it, further work
+ * in the checkout is refused.
  */
-export const WORKSPACE_DEFAULT_MAX_BYTES = 8 * 1_073_741_824; // 8GB
+export const WORKSPACE_DEFAULT_MAX_BYTES = 8 * 1_073_741_824;
 
-/** The range an org admin may set the limit within, and a person may ask for. */
-export const WORKSPACE_LIMIT_MIN_BYTES = 1 * 1_073_741_824; // 1GB
-export const WORKSPACE_LIMIT_MAX_BYTES = 64 * 1_073_741_824; // 64GB
+export const WORKSPACE_LIMIT_MIN_BYTES = 1 * 1_073_741_824;
+export const WORKSPACE_LIMIT_MAX_BYTES = 64 * 1_073_741_824;
 
-/** Longest reason a person may give when asking for a larger checkout. */
 export const SIZE_REQUEST_REASON_MAX_CHARS = 1_000;
 
-/** Commits fetched by default — a shallow clone is what most tasks need; `depth: 0` asks for everything. */
+/** why: a shallow clone is what most tasks need; `depth: 0` asks for everything. */
 export const CLONE_DEFAULT_DEPTH = 100;
 export const CLONE_TIMEOUT_MS = 10 * 60_000;
 
 export const EXEC_DEFAULT_TIMEOUT_MS = 2 * 60_000;
 export const EXEC_MAX_TIMEOUT_MS = 10 * 60_000;
 export const EXEC_COMMAND_MAX_CHARS = 8_000;
-/** Output a command may answer with; longer output keeps its head and tail and says so. */
+/** invariant: longer output keeps its head and tail and says so. */
 export const EXEC_OUTPUT_DEFAULT_CHARS = 30_000;
 export const EXEC_OUTPUT_MAX_CHARS = 100_000;
-/** Processes one caller's command tree may hold (RLIMIT_NPROC, per uid). */
+/** invariant: enforced as RLIMIT_NPROC, which counts per uid: one caller's whole command tree. */
 export const EXEC_MAX_PROCESSES = 512;
-/** The largest file a command may write (RLIMIT_FSIZE), in bytes. */
+/** invariant: bytes, enforced as RLIMIT_FSIZE. */
 export const EXEC_MAX_FILE_BYTES = 512 * 1_048_576;
 
 export const READ_DEFAULT_CHARS = 60_000;
 export const READ_MAX_CHARS = 200_000;
-/** A file the read tool refuses outright — a binary or a bundle is not something to read as text. */
+/** why: a binary or a bundle is not something to read as text, so the read tool refuses it outright. */
 export const READ_MAX_BYTES = 4 * 1_048_576;
 export const WRITE_MAX_CHARS = 1_000_000;
-/** A file a person uploads into the checkout from the space page, as bytes. */
+
 export const UPLOAD_MAX_BYTES = 50 * 1_048_576;
 export const FIND_MAX_RESULTS = 500;
 export const GREP_MAX_MATCHES = 200;
 export const GREP_MAX_LINE_CHARS = 400;
 export const GREP_PATTERN_MAX_CHARS = 512;
 export const GIT_OUTPUT_MAX_CHARS = 40_000;
-/** The working tree's diff, as the worker returns it, for the page and the model alike. */
+/** invariant: one bound on the working tree's diff, for the page and the model alike. */
 export const DIFF_MAX_CHARS = 400_000;
-/** Context lines around a hunk a caller may ask for. */
+
 export const DIFF_DEFAULT_CONTEXT = 3;
 export const DIFF_MAX_CONTEXT = 200;
-/** Untracked files diffed one by one; past this the rest are named only. */
+/** invariant: untracked files are diffed one by one; past this the rest are named only. */
 export const DIFF_MAX_UNTRACKED = 200;
 export const COMMIT_MESSAGE_MAX_CHARS = 4_000;
 
 export const PATH_MAX_CHARS = 1_024;
 export const GIT_REF_MAX_CHARS = 200;
 
-// ─── Environment secrets ────────────────────────────────────────────────────
-
 export const ENV_NAME_PATTERN = /^[A-Z_][A-Z0-9_]{0,63}$/;
 export const ENV_VALUE_MAX_CHARS = 8_192;
-/** Variables one (tenantId, subject) may hold at once. */
+/** invariant: counted per (tenantId, subject). */
 export const ENV_MAX_PER_SUBJECT = 50;
 
 /**
- * Names a person's variable may not take, because the worker sets them
- * itself and a caller-controlled value would change what runs rather than
- * what it is told: the loader and shell knobs that would let a value
- * reach into the worker's own processes, and the git plumbing the worker
- * uses to carry a token to a clone or push.
+ * security: the worker sets these itself, and a caller-controlled value
+ * would change what runs rather than what it is told. They are the loader
+ * and shell knobs that would let a value reach into the worker's own
+ * processes, and the git plumbing the worker uses to carry a token to a
+ * clone or push.
  */
 const ENV_RESERVED_NAMES = new Set([
   'PATH',
@@ -156,22 +144,18 @@ export function validateEnvValue(
   return { ok: true, value: input };
 }
 
-// ─── Workspaces ─────────────────────────────────────────────────────────────
-
 export type WorkspaceStatus = 'cloning' | 'ready' | 'failed';
 
-/** One workspace as the store and the worker both describe it. */
 export interface SandboxWorkspaceSummary {
   id: string;
-  /** The grant provider the checkout came from — `atlassian-bitbucket` today. */
+  /** invariant: `atlassian-bitbucket` today. */
   provider: string;
-  /** `workspace/repo`, as the provider names it. */
+  /** invariant: `workspace/repo`, as the provider names it. */
   repoFullName: string;
-  /** The base clone a worktree hangs off; null for a clone. */
+  /** invariant: null for a clone. */
   parentId: string | null;
   branch: string;
   status: WorkspaceStatus;
-  /** Why the clone failed, when it did. */
   error: string | null;
   sizeBytes: number;
   createdAt: Date;
@@ -186,7 +170,7 @@ export function isWorkspaceProvider(value: unknown): value is WorkspaceProvider 
   return typeof value === 'string' && WORKSPACE_PROVIDERS.some((provider) => provider === value);
 }
 
-/** `workspace/repo` — two slug halves, the shape Bitbucket's own URLs use. */
+/** vendor: `workspace/repo`, two slug halves, is the shape Bitbucket's own URLs use. */
 const REPO_FULL_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/;
 
 export function validateRepoFullName(
@@ -206,10 +190,9 @@ export function validateRepoFullName(
 }
 
 /**
- * A branch or tag name a caller may pass to git. Git's own rules
- * (check-ref-format) are looser and stranger than this; the aim is a name
- * that can never read as an option (`-`), a path escape, or a ref-spec
- * with intent (`:`, `^`, `~`, `..`).
+ * security: git's own rules (check-ref-format) are looser and stranger
+ * than this. The aim is a name that can never read as an option (`-`), a
+ * path escape, or a ref-spec with intent (`:`, `^`, `~`, `..`).
  */
 export function validateGitRef(
   input: unknown
@@ -226,7 +209,7 @@ export function validateGitRef(
     ref.includes('..') ||
     ref.includes('//') ||
     ref.includes('@{') ||
-    // Control characters are exactly what a ref must never carry.
+    // why: control characters are exactly what a ref must never carry.
     // eslint-disable-next-line no-control-regex
     /[\s~^:?*[\\\x00-\x1f\x7f]/.test(ref)
   ) {
@@ -236,10 +219,11 @@ export function validateGitRef(
 }
 
 /**
- * A path inside the workspace: relative, forward slashes, no traversal,
- * normalized (`./a//b/` → `a/b`). The empty path (or `.`) is the root.
- * Writes additionally refuse the `.git` directory (`forWrite`): a model
- * editing git's own state by hand is never what a task means.
+ * invariant: the answer is normalized (`./a//b/` → `a/b`), and the empty
+ * path (or `.`) is the root.
+ *
+ * why: writes also refuse the `.git` directory (`forWrite`), because a
+ * model editing git's own state by hand is never what a task means.
  */
 export function validateWorkspacePath(
   input: unknown,
@@ -281,7 +265,6 @@ export function validateCommand(
   return { ok: true, command };
 }
 
-/** Bound a caller's timeout request to what one tool call may wait for. */
 export function execTimeoutMs(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
     return EXEC_DEFAULT_TIMEOUT_MS;
@@ -295,9 +278,8 @@ export function outputCharsOf(value: unknown, fallback = EXEC_OUTPUT_DEFAULT_CHA
 }
 
 /**
- * Keep the head and the tail of an over-long output. A build log's
- * interesting lines are at the end (the error) and the start (what ran);
- * the middle is the part a person scrolls past.
+ * why: a build log's interesting lines are at the end (the error) and the
+ * start (what ran); the middle is the part a person scrolls past.
  */
 export function clipOutput(text: string, maxChars: number): { text: string; clipped: boolean } {
   if (text.length <= maxChars) return { text, clipped: false };
@@ -310,37 +292,37 @@ export function clipOutput(text: string, maxChars: number): { text: string; clip
   };
 }
 
-// ─── Identity on disk ───────────────────────────────────────────────────────
-
-/** Where per-caller uids start; nothing on a stock image lives up there. */
+/** why: nothing on a stock image lives up there. */
 export const EXEC_UID_BASE = 100_000;
-/** How many uids the derivation spreads callers across. */
+
 export const EXEC_UID_SPAN = 1_000_000_000;
 
 /**
- * The unprivileged uid a caller's commands run as, derived from their
- * identity so it is stable across restarts and workspaces without a
- * table: files a command writes belong to this uid, other callers'
+ * why: the uid is derived from the caller's identity so it is stable
+ * across restarts and workspaces without a table.
+ *
+ * security: files a command writes belong to this uid, other callers'
  * workspaces (mode 0700, other uids) are unreadable from it, and the
  * environment of one caller's process is not another's to read. A
- * collision between two callers would merely put them in one uid — the
- * span makes that a rounding error, not a plan. `domain` is the key
- * domain (@renkei/settings getKeyDomain): the organization id these uids
- * were first derived under, so files already on disk keep their owner.
+ * collision would put two callers in one uid; the span makes that a
+ * rounding error.
+ *
+ * invariant: `domain` is the key domain (@renkei/settings getKeyDomain),
+ * the organization id these uids were first derived under, so files
+ * already on disk keep their owner.
  */
 export function execUidFor(domain: string, subject: string): number {
   const digest = createHash('sha256').update(`${domain}\n${subject}`).digest();
-  // Eight bytes are plenty for a modulus far below 2^53.
+  // why: eight bytes are plenty for a modulus far below 2^53.
   const value = Number(digest.readBigUInt64BE(0) % BigInt(EXEC_UID_SPAN));
   return EXEC_UID_BASE + value;
 }
 
-/** The on-disk name of one caller — a hash, never the subject itself. */
+/** security: the on-disk name of one caller is a hash, never the subject itself. */
 export function subjectSegmentOf(subject: string): string {
   return createHash('sha256').update(subject).digest('hex');
 }
 
-/** A glob for `find`: bounded, no traversal, no absolute paths. */
 export function validateGlob(
   input: unknown
 ): { ok: true; glob: string } | { ok: false; message: string } {
@@ -368,7 +350,7 @@ export function validateGrepPattern(
   return { ok: true, pattern };
 }
 
-/** Text that is not text: a NUL in the first 8k is how `grep` decides too. */
+/** vendor: a NUL in the first 8k is how `grep` decides too. */
 export function looksBinary(bytes: Uint8Array): boolean {
   const limit = Math.min(bytes.byteLength, 8_192);
   for (let index = 0; index < limit; index += 1) {
@@ -377,28 +359,22 @@ export function looksBinary(bytes: Uint8Array): boolean {
   return false;
 }
 
-// ─── More git: revisions, ranges, stashes, sparse checkouts ─────────────────
-
-/** Commits `git-log` answers by default, and the most it will. */
 export const GIT_LOG_DEFAULT_COUNT = 20;
 export const GIT_LOG_MAX_COUNT = 200;
-/** A `--grep` or `--author` filter on the log. */
+
 export const GIT_LOG_FILTER_MAX_CHARS = 200;
 export const STASH_MESSAGE_MAX_CHARS = 200;
-/** Stash entries are addressed by position; nobody keeps more than this. */
+/** why: stash entries are addressed by position; nobody keeps more than this. */
 export const STASH_MAX_INDEX = 100;
-/** Directories one sparse checkout may name. */
+
 export const SPARSE_PATHS_MAX = 200;
 
-/** An operation git has left half-done in the checkout, as `git status` would say. */
 export type GitOperation = 'rebase' | 'merge' | 'cherry-pick' | 'revert';
 
 /**
- * Where a revision's `~N` / `^N` steps begin: the index of the first
- * step, or the revision's length when it has none. Each step is a `~` or
- * `^` followed by digits; the scan walks back over digits and step marks
- * and then forward to drop a leading run of digits, which belong to the
- * name (`abc12`, `v2`), not to a step.
+ * invariant: answers the index of the first `~N` / `^N` step, or the
+ * revision's length when it has none. A run of digits right after the
+ * name belongs to the name (`abc12`, `v2`), not to a step.
  */
 function stepsStart(revision: string): number {
   let index = revision.length;
@@ -407,7 +383,7 @@ function stepsStart(revision: string): number {
     if (char === '~' || char === '^' || (char >= '0' && char <= '9')) index -= 1;
     else break;
   }
-  // Digits right after the name are the name's own.
+
   while (index < revision.length) {
     const char = revision[index]!;
     if (char >= '0' && char <= '9') index += 1;
@@ -417,18 +393,19 @@ function stepsStart(revision: string): number {
 }
 
 /**
- * A revision a caller may hand to git where a commit is meant: a branch or
- * tag name (`validateGitRef`'s rules), a remote-tracking name
- * (`origin/main`), `HEAD` or one of git's other upper-case heads
- * (`FETCH_HEAD`, `ORIG_HEAD`), or a commit hash — each optionally followed
- * by `~N` / `^N` steps (`HEAD~3`, `main^2`). Never an option, a range, a
- * path or a reflog expression; those have verbs and arguments of their own.
+ * invariant: a revision is a branch or tag name (`validateGitRef`'s
+ * rules), a remote-tracking name (`origin/main`), `HEAD` or one of git's
+ * other upper-case heads (`FETCH_HEAD`, `ORIG_HEAD`), or a commit hash,
+ * each optionally followed by `~N` / `^N` steps (`HEAD~3`, `main^2`).
+ *
+ * security: never an option, a range, a path or a reflog expression;
+ * those have verbs and arguments of their own.
  */
 export function validateGitRevision(
   input: unknown
 ): { ok: true; revision: string } | { ok: false; message: string } {
   const revision = typeof input === 'string' ? input.trim() : '';
-  // The steps are read off the end by hand rather than by a nested
+  // why: the steps are read off the end by hand rather than by a nested
   // quantifier, which is quadratic on a long run of `^`.
   const base = revision.slice(0, stepsStart(revision));
   if (!base || revision.length > GIT_REF_MAX_CHARS) {
@@ -440,10 +417,7 @@ export function validateGitRevision(
   return { ok: true, revision };
 }
 
-/**
- * What `git-log` may be asked to walk: one revision, or a range between
- * two (`main..feature`, `v1...v2`), each half a `validateGitRevision`.
- */
+/** example: `main`, `main..feature`, `v1...v2`; each half is a `validateGitRevision`. */
 export function validateGitRange(
   input: unknown
 ): { ok: true; range: string } | { ok: false; message: string } {
@@ -466,7 +440,6 @@ export function validateGitRange(
   return { ok: true, range: `${left.revision}${dots}${right.revision}` };
 }
 
-/** A `--grep` / `--author` filter for the log: bounded, printable, never an option of its own. */
 export function validateGitLogFilter(
   input: unknown
 ): { ok: true; filter: string } | { ok: false; message: string } {
@@ -512,11 +485,7 @@ export function validateStashMessage(
   return { ok: true, message: text };
 }
 
-/**
- * The directories a sparse checkout keeps: workspace paths, none empty
- * (the root would mean "everything", which is `disable`), de-duplicated,
- * at most SPARSE_PATHS_MAX.
- */
+/** why: the root is refused because it would mean "everything", which is `disable`. */
 export function validateSparsePaths(
   input: unknown
 ): { ok: true; paths: string[] } | { ok: false; message: string } {
@@ -541,7 +510,7 @@ export function validateSparsePaths(
   return { ok: true, paths };
 }
 
-/** The lines `git clean` names, with or without `-n`: the paths it removed or would remove. */
+/** vendor: `git clean` names a path as `Removing x`, or as `Would remove x` under `-n`. */
 export function parseCleanOutput(text: string): string[] {
   const paths: string[] = [];
   for (const line of text.split('\n')) {

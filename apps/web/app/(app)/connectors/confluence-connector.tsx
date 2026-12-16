@@ -11,11 +11,8 @@ import {
 } from '@/lib/atlassian-scopes';
 
 /**
- * The user's grant on the third Atlassian app ("Renkei Confluence") —
- * Confluence's own product API on its own dedicated grant, a different
- * product from Jira/JSM rather than a scope-budget split. Same shape as
- * the JSM card: connection state server-rendered, connect link with scope
- * narrowing, confirm-gated disconnect.
+ * why: Confluence is a different product from Jira/JSM on its own dedicated
+ * grant, not a scope-budget split.
  */
 export default function ConfluenceConnector({
   connected,
@@ -25,9 +22,7 @@ export default function ConfluenceConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** The org's allowed scopes — the most a user can grant. */
   ceiling: string[];
-  /** Scopes on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
 }) {
   const authorizePath = `/api/atlassian-confluence/authorize`;

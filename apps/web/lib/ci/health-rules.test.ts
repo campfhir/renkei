@@ -99,7 +99,8 @@ describe('when a check-in counts from', () => {
     expect(sent('2026-11-23T09:59:00Z')).toBe(ARRIVED.toISOString());
     expect(sent('yesterday-ish')).toBe(ARRIVED.toISOString());
     expect(sent({ at: 1 })).toBe(ARRIVED.toISOString());
-    // A day old, to the minute, is still believed: a check-in queued while offline.
+    // why: a day old, to the minute, is still believed: a check-in queued while
+    // offline.
     expect(sent('2026-11-23T10:00:00Z')).toBe('2026-11-23T10:00:00.000Z');
   });
 });

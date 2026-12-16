@@ -1,10 +1,8 @@
 /**
- * The ciphers over the envelopes, strictly: a chat's cipher seals `renc2`
- * under its key and opens only rows under that key — a row under another
- * key, under the retired deployment key, or in plaintext is a marker,
- * never bytes and never a throw; a person's cipher does the same over
- * `uenc1`; an unavailable cipher refuses to seal and names why it cannot
- * open.
+ * invariant: a cipher opens only rows under its own key. A row under another
+ * key, under the retired deployment key, or in plaintext is a marker, never
+ * bytes and never a throw. An unavailable cipher refuses to seal and names why
+ * it cannot open.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -56,7 +54,7 @@ describe('resourceCipher', () => {
     expect(shown).toContain('content unavailable');
     expect(shown).toContain('another key');
     expect(shown).not.toContain('theirs');
-    // Same id, wrong bytes: an opaque failure.
+    // why: same id, wrong bytes: an opaque failure.
     const forged = sealText('x', resourceCipher({ id: chatKey.id, key: randomBytes(32) }));
     if (!forged.ok) throw new Error('seal');
     expect(openText(forged.val, cipher)).toBe('[content unavailable: decryption failed]');
@@ -70,7 +68,7 @@ describe('resourceCipher', () => {
     const sealed = sealBlocks(blocks, cipher);
     if (!sealed.ok) throw new Error('seal');
     expect(openBlocks(sealed.val, cipher)).toEqual(blocks);
-    // A marker reads back as one text block, so a thread still renders.
+    // why: a marker reads back as one text block, so a thread still renders.
     expect(openBlocks('plain', cipher)).toEqual([
       { type: 'text', text: expect.stringContaining('content unavailable') },
     ]);
@@ -108,7 +106,7 @@ describe('unavailableCipher', () => {
     expect(!sealed.ok && sealed.err.type).toBe('CONTENT_KEY');
     expect(openText('anything', locked)).toContain('not connected');
     expect(openText('anything', locked)).toContain('sign in again');
-    // A file is refused before any of it is read.
+    // invariant: a file is refused before any of it is read.
     const sealing = locked.sealStream(cut(Buffer.from('x'), 1));
     expect(!sealing.ok && sealing.err.type).toBe('CONTENT_KEY');
     const opening = locked.openStream(cut(Buffer.from('x'), 1));

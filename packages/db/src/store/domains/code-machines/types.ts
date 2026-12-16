@@ -1,37 +1,40 @@
-/** A person's own computer, connected to a local code space through the CLI. */
 export interface CodeMachineRecord {
   id: string;
   spaceId: string;
   subject: string;
-  /** What the CLI calls the machine. */
   label: string;
-  /** The directory the CLI was started in, as that machine spells it. */
+  /** invariant: as that machine spells it. */
   root: string;
-  /** The stream that holds the machine now; connecting again replaces it. */
+  /** invariant: connecting again replaces it. */
   connection: string;
   connectedAt: Date;
   seenAt: Date;
   /**
-   * The CLI's full screen sends its chats' queue when a reply ends; while
-   * it is connected the page holds back (migration 223).
+   * why: the CLI's full screen sends its chats' queue when a reply ends;
+   * while it is connected the page holds back.
    */
   sendsQueue: boolean;
-  /** When its CLI went; null while connected (migration 224). The row stays, so the folder is still known. */
+  /**
+   * invariant: null while connected. The row stays when its CLI goes, so the
+   * folder is still known.
+   */
   disconnectedAt: Date | null;
-  /** When the CLI last said the folder changed; null before it ever did. */
+  /** invariant: null before the CLI ever said the folder changed. */
   filesChangedAt: Date | null;
 }
 
-/** One tool call a chat turn handed to a machine. */
 export interface CodeMachineCallRecord {
   id: string;
   machineId: string;
-  /** Null for a call the space page made itself: then sealed under the space's key. */
+  /**
+   * invariant: null for a call the space page made itself, which is sealed
+   * under the space's key.
+   */
   chatId: string | null;
   tool: string;
-  /** Ciphertext under the chat's key (the space's, for a page's call). */
+  /** security: ciphertext under the chat's key (the space's, for a page's call). */
   input: string;
-  /** The machine's answer, sealed as its input is; null until it answers. */
+  /** invariant: sealed as its input is; null until the machine answers. */
   result: string | null;
   isError: boolean;
   createdAt: Date;
@@ -41,15 +44,14 @@ export interface CodeMachineCallRecord {
 }
 
 /**
- * Connected machines and the calls in flight to them (migration 220).
- * Who may connect, call or answer is the caller's to decide; ids arrive
- * from URLs and a malformed one is refused (22P02).
+ * invariant: who may connect, call or answer is the caller's to decide. Ids
+ * arrive from URLs and a malformed one is refused (22P02).
  */
 export interface CodeMachineStore {
   /**
-   * This person's machine for the space, held by `connection` from
-   * `now`: a new row, or theirs taken over by this stream. A call the
-   * stream before was handed and never answered is handed out again.
+   * invariant: a new row, or this person's existing one taken over by this
+   * stream. A call the stream before was handed and never answered is handed
+   * out again.
    */
   connect(input: {
     spaceId: string;
@@ -60,18 +62,18 @@ export interface CodeMachineStore {
     sendsQueue: boolean;
     now: Date;
   }): Promise<CodeMachineRecord>;
-  /** The stream is still there at `now`; false when another holds the machine, it went, or none. */
+  /** invariant: false when another stream holds the machine, it went, or there is none. */
   touch(id: string, connection: string, now: Date): Promise<boolean>;
   /**
-   * The stream closed at `now`: the machine is marked gone and its calls
-   * dropped, unless another stream holds it. The row stays, for the folder.
+   * invariant: the machine is marked gone and its calls dropped, unless
+   * another stream holds it. The row stays, for the folder.
    */
   disconnect(id: string, connection: string, now: Date): Promise<void>;
-  /** This person's machine for the space, when connected and its stream seen at or after `since`. */
+  /** invariant: only when connected and its stream was seen at or after `since`. */
   getForSpace(spaceId: string, subject: string, since: Date): Promise<CodeMachineRecord | null>;
-  /** This person's machine for the space as it was last connected, gone or not. */
+  /** invariant: as it was last connected, gone or not. */
   getLastForSpace(spaceId: string, subject: string): Promise<CodeMachineRecord | null>;
-  /** Its CLI said the folder changed at `now`; false when the machine is gone, or none. */
+  /** invariant: false when the machine is gone, or there is none. */
   markFilesChanged(id: string, now: Date): Promise<boolean>;
   get(id: string): Promise<CodeMachineRecord | null>;
 
@@ -83,11 +85,11 @@ export interface CodeMachineStore {
   }): Promise<CodeMachineCallRecord>;
   getCall(id: string): Promise<CodeMachineCallRecord | null>;
   /**
-   * Hand out the machine's calls nobody was handed yet (not canceled),
-   * marking them delivered at `now`; oldest first, ties by id.
+   * invariant: only calls nobody was handed yet and not canceled, marked
+   * delivered at `now`; oldest first, ties by id.
    */
   claimCalls(machineId: string, now: Date): Promise<CodeMachineCallRecord[]>;
-  /** The machine's answer to one of its calls not answered or canceled yet; how many rows changed. */
+  /** invariant: only a call not answered or canceled yet; returns how many rows changed. */
   answerCall(input: {
     id: string;
     machineId: string;
@@ -95,14 +97,13 @@ export interface CodeMachineStore {
     isError: boolean;
     now: Date;
   }): Promise<number>;
-  /** The turn gave up on a call not answered yet; how many rows changed. */
+  /** invariant: only a call not answered yet; returns how many rows changed. */
   cancelCall(id: string, now: Date): Promise<number>;
   /**
-   * The ids of the machine's canceled calls it had been handed, for
-   * telling it to stop; they are dropped with this, as are canceled calls
-   * it never saw. Sorted.
+   * invariant: the ids of the machine's canceled calls it had been handed,
+   * sorted. They are dropped with this, as are canceled calls it never saw.
    */
   takeCanceled(machineId: string): Promise<string[]>;
-  /** Drop a call the turn has read. */
+
   deleteCall(id: string): Promise<void>;
 }

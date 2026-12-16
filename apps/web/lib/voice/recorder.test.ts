@@ -1,18 +1,14 @@
 /**
- * The timing of the detector, pinned: how long a pause must be before an
- * utterance is sent (a breath mid-sentence must not be), what a manual
- * take does and does not do on its own, and the ten-second silence that
- * closes one unasked. Frames are fed straight into the detector — there
- * is no microphone here — at the rate it judges, 50 ms each.
+ * invariant: frames are fed straight into the detector (there is no microphone
+ * here) at the rate it judges, 50 ms each.
  */
 
 import { UtteranceRecorder, type RecorderOptions, type SpeechEndReason } from './recorder';
 
-const FRAME = 800; // 50 ms at 16 kHz
-const SECOND = 20; // frames
-const HELD = 16; // loud frames before an utterance counts as words
+const FRAME = 800; // invariant: 50 ms at 16 kHz
+const SECOND = 20; // invariant: frames
+const HELD = 16; // invariant: loud frames before an utterance counts as words
 
-/** The detector without a microphone: fed frames by hand. */
 function harness(over: Partial<RecorderOptions> = {}) {
   const starts: number[] = [];
   const held: number[] = [];
@@ -49,36 +45,38 @@ describe('UtteranceRecorder (auto)', () => {
     feed(3, true);
     expect(starts).toHaveLength(1);
     feed(SECOND, true);
-    // An 800 ms pause used to end the utterance; now it is a breath.
+    // why: an 800 ms pause used to end the utterance; now it is a breath.
     feed(16, false);
     expect(ends).toHaveLength(0);
     expect(utterances).toHaveLength(0);
     feed(SECOND, true);
-    // 1.2 s of quiet is the end.
+    // invariant: 1.2 s of quiet is the end.
     feed(23, false);
     expect(ends).toHaveLength(0);
     feed(1, false);
     expect(ends).toEqual(['pause']);
     expect(utterances).toHaveLength(1);
-    // Pre-roll, the speech and the closing silence are all in the take.
+    // why: pre-roll, the speech and the closing silence are all in the take.
     expect(utterances[0]).toBeGreaterThan(3_000);
   });
 
   it('holds only once a few words’ worth of voice has been heard, once per utterance', () => {
     const { feed, starts, held, ends } = harness();
     feed(SECOND, false);
-    // Speech starts on the third loud frame; a short sound never holds.
+    // invariant: speech starts on the third loud frame; a short sound never
+    // holds.
     feed(10, true);
     expect(starts).toHaveLength(1);
     expect(held).toHaveLength(0);
-    // A pause inside the utterance counts for nothing: only voice does.
+    // invariant: a pause inside the utterance counts for nothing: only voice
+    // does.
     feed(8, false);
     expect(held).toHaveLength(0);
-    // Sixteen loud frames in all — 0.8 s of sound — and it is handed
-    // over to be judged, the whole utterance so far as WAV (a 44-byte
-    // header, two bytes a sample): the six pre-roll frames (three quiet,
-    // the three loud ones that started it), the seven loud after those,
-    // the eight-frame pause, and these six.
+    // why: sixteen loud frames in all (0.8 s of sound) and it is handed over to
+    // be judged, the whole utterance so far as WAV (a 44-byte header, two bytes
+    // a sample): the six pre-roll frames (three quiet, the three loud ones that
+    // started it), the seven loud after those, the eight-frame pause, and these
+    // six.
     feed(6, true);
     expect(held).toHaveLength(1);
     expect(held[0]).toBe(44 + 2 * FRAME * (6 + 7 + 8 + 6));
@@ -86,7 +84,6 @@ describe('UtteranceRecorder (auto)', () => {
     expect(held).toHaveLength(1);
     feed(32, false);
     expect(ends).toEqual(['pause']);
-    // The next utterance holds again on its own.
     feed(HELD, true);
     expect(starts).toHaveLength(2);
     expect(held).toHaveLength(2);
@@ -96,17 +93,15 @@ describe('UtteranceRecorder (auto)', () => {
     const { feed, pauses, ends, utterances, sameAsPause } = harness();
     feed(SECOND, false);
     feed(SECOND, true);
-    // Eleven quiet frames are a breath; the twelfth is a pause, and
-    // everything so far goes out for an early recognition: the six
-    // pre-roll frames (three quiet, the three loud that started it),
-    // the seventeen loud after those, and the twelve quiet.
+    // why: eleven quiet frames are a breath; the twelfth is a pause, and
+    // everything so far goes out for an early recognition: the six pre-roll
+    // frames (three quiet, the three loud that started it), the seventeen loud
+    // after those, and the twelve quiet.
     feed(11, false);
     expect(pauses).toHaveLength(0);
     feed(1, false);
     expect(pauses).toHaveLength(1);
     expect(pauses[0]).toBe(44 + 2 * FRAME * (6 + 17 + 12));
-    // The quiet goes on to the close, which sends the utterance and says
-    // its words are the ones already handed over.
     feed(12, false);
     expect(pauses).toHaveLength(1);
     expect(ends).toEqual(['pause']);
@@ -120,7 +115,6 @@ describe('UtteranceRecorder (auto)', () => {
     feed(SECOND, true);
     feed(12, false);
     expect(pauses).toHaveLength(1);
-    // More words: what was handed over is no longer the whole.
     feed(SECOND, true);
     feed(12, false);
     expect(pauses).toHaveLength(2);
@@ -128,7 +122,7 @@ describe('UtteranceRecorder (auto)', () => {
     feed(24, false);
     expect(ends).toEqual(['pause']);
     expect(utterances).toHaveLength(1);
-    // The close came 1.2 s after the last words: the pause fired at 0.6 s
+    // why: the close came 1.2 s after the last words. The pause fired at 0.6 s
     // of that same quiet, so the hand-off is current.
     expect(pauses).toHaveLength(3);
     expect(sameAsPause).toEqual([true]);
@@ -174,9 +168,9 @@ describe('UtteranceRecorder (manual)', () => {
     expect(starts).toHaveLength(1);
     expect(recorder.taking).toBe(true);
     feed(SECOND, true);
-    // A take is words by definition; the button already interrupted.
+    // why: a take is words by definition; the button already interrupted.
     expect(held).toHaveLength(0);
-    // A long pause to think is not the end of the take — and nothing is
+    // why: a long pause to think is not the end of the take, and nothing is
     // handed over early: the button decides when the take is whole.
     feed(5 * SECOND, false);
     expect(ends).toHaveLength(0);

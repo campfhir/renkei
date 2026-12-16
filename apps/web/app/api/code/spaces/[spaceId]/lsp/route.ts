@@ -1,17 +1,8 @@
 /**
- * Language servers for the code pane's editor.
- *
- * GET: which servers the sandbox worker can start, and whether the
- * space's checkout is ready for one — the pane decides from this
- * whether a file gets a language server or the tokenizer alone.
- *
- * POST `{ server, clientId }`: start a server (or get the editor's
- * existing one back) for the space's checkout; answers the session's
- * id and the server's capabilities. The server runs on the worker as
- * the space's own uid, in its checkout, and speaks to the editor
- * through `…/lsp/[sessionId]`. Any member of the space may have one:
- * it reads the repository the way the tree and the files route do, and
- * writes nothing the editor does not save through the files route.
+ * security: any member of the space may have a server. It runs on the
+ * worker as the space's own uid, in its checkout, reads the repository the
+ * way the tree and the files route do, and writes nothing the editor does
+ * not save through the files route.
  */
 
 import type { NextRequest } from 'next/server';

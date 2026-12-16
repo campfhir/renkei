@@ -1,21 +1,19 @@
 /**
- * The batch-job kind registry — one entry per `batch_jobs.kind`, the same
- * dispatch-by-kind shape upload-executors.ts's `executeUpload` uses for
- * upload slots. document-ocr-pipeline (batch-jobs/document-ocr-pipeline.ts)
- * is the first kind; a future batch job type registers itself here and
- * needs no change to the queue handler, the store, or the schema.
+ * why: dispatch is by `batch_jobs.kind`, so a future batch job type registers
+ * itself here and needs no change to the queue handler, the store, or the
+ * schema.
  */
 
 import type { BatchJobItemRow, BatchJobRow } from './store';
 
 export interface DiscoverOutcome {
   ok: boolean;
-  /** Payload for each item to create, in the order they should run. */
+  /** invariant: in the order they should run. */
   items?: Record<string, unknown>[];
   /**
-   * Payloads discovery decided NOT to run — recorded as items with status
-   * 'skipped' (so the batch page lists them) but never enqueued. Each
-   * should say why in `skipReason`.
+   * invariant: payloads discovery decided not to run. They are recorded as
+   * items with status 'skipped' (so the batch page lists them), never
+   * enqueued, and each should say why in `skipReason`.
    */
   skipped?: Record<string, unknown>[];
   error?: string;
@@ -23,16 +21,16 @@ export interface DiscoverOutcome {
 
 export interface RunItemOutcome {
   ok: boolean;
-  /** Deliberately not processed (already done by an earlier batch). */
+  /** invariant: true means deliberately not processed (already done by an earlier batch). */
   skipped?: boolean;
   result?: Record<string, unknown>;
   error?: string;
 }
 
 export interface BatchJobKindHandler {
-  /** List/group the batch's source into items — called once per batch. */
+  /** invariant: called once per batch. */
   discover(batch: BatchJobRow): Promise<DiscoverOutcome>;
-  /** Do the work for one item — called once per item, fanned out across the queue. */
+  /** invariant: called once per item, fanned out across the queue. */
   runItem(batch: BatchJobRow, item: BatchJobItemRow): Promise<RunItemOutcome>;
 }
 

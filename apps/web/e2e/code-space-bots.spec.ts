@@ -1,10 +1,6 @@
 /**
- * Bots in a code space, end to end: a bot is put on the space's team
- * from its settings and let change files there; a message addressed to
- * it with `@` in one of the space's chats is handed over, the bot's own
- * file call reaches the person's machine, and its reply is drawn in the
- * thread under its name. What a bot may call with which grant, and who
- * may be asked, is lib/code/bot-ask.test.ts's; the card's switches are
+ * why: one path end to end is here. What a bot may call with which grant, and
+ * who may be asked, is lib/code/bot-ask.test.ts's; the card's switches are
  * space-team.model.test.ts's.
  */
 
@@ -27,7 +23,7 @@ test('a bot on a code space’s team is let change files, asked with @, and work
   const botName = `Reviewer ${tag}`;
   const reply = `Wrote the notes for ${tag}.`;
   const modelId = await addStubModel(page.request, tag);
-  // The bot's own turn: one file written, then its reply.
+
   const agentId = await createAgent(page.request, {
     name: botName,
     instructions: `Keep the notes tidy. ${stubScript([
@@ -44,7 +40,6 @@ test('a bot on a code space’s team is let change files, asked with @, and work
   const main = page.getByRole('main');
 
   try {
-    // ── The space's Team: the bot is added, reads, and is let change files ──
     await page.goto(`/code/${spaceId}?tab=settings`);
     await hydrated(page);
     const team = main.locator('[data-space-team]');
@@ -69,11 +64,10 @@ test('a bot on a code space’s team is let change files, asked with @, and work
     expect((await granted).request().postDataJSON()).toEqual({ mayWrite: true, mayUseGit: false });
     await expect(write).toHaveAttribute('aria-checked', 'true');
     await expect(git).toHaveAttribute('aria-checked', 'false');
-    // The grant is the space's: it is there after a reload.
+
     await page.reload();
     await expect(write).toHaveAttribute('aria-checked', 'true');
 
-    // ── A chat of the space: `@` is a bot here too ──
     const machine = await connectMachine(page, spaceId, {
       label: `laptop-${tag}`,
       root: '/home/ada/site',
@@ -103,8 +97,8 @@ test('a bot on a code space’s team is let change files, asked with @, and work
       await page.getByRole('button', { name: 'Send', exact: true }).click();
       expect((await turn).postDataJSON()).toMatchObject({ agentId });
 
-      // The bot's own call, on the asking person's machine (past the code
-      // pane's reads of the folder as the chat opened).
+      // why: the next turn call is past the code pane's reads of the folder
+      // as the chat opened.
       const call = await machine.nextTurnCall();
       expect(call).toMatchObject({
         chatId,
@@ -113,7 +107,6 @@ test('a bot on a code space’s team is let change files, asked with @, and work
       });
       expect(await machine.answer(call, 'Wrote NOTES.md (1 line).')).toBe(204);
 
-      // Its reply, under its name, then the chat's own sentence.
       await expect(main.getByText(`${botName} replied`)).toBeVisible({ timeout: 60_000 });
       await expect(main.getByText(reply).filter({ visible: true }).first()).toBeVisible();
       await expect(main.getByText(`${botName} has written the notes.`)).toBeVisible({

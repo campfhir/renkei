@@ -21,27 +21,11 @@ import LocalFiles from '../_components/local-files';
 import { DEFAULT_CODE_INSTRUCTIONS } from '@/lib/code/default-instructions';
 
 /**
- * One code space, a tab at a time (space-view.tsx): the chats first
- * (what the page is opened for) under the repository's checkout as a
- * strip; a Repository tab of pulls, commits, services, the environment
- * and the README; then the Knowledge and Settings tabs a chat space's
- * page has — instructions, files, memory; model, tool permissions,
- * delete. Editors change it; viewers read it and start their own chats
- * in it.
- *
- * The page paints as soon as the database has answered — the space,
- * its chats, its spend — and streams in the three parts that cross the
- * network behind Suspense boundaries of their own: the checkout's state
- * and the environment's names from the sandbox worker, the README from
- * the git host (code-islands.tsx). The rail's other cards read their own
- * data in the browser already. A slow worker or host no longer holds the
- * whole page.
- *
- * A local code space (its files on the person's own machine) is the
- * same page without the parts a checkout or a git host answers for: a
- * strip saying where the files are and whether that machine is connected,
- * its chats, a Files tab reading and saving the folder there through the
- * CLI, instructions, memory and sharing.
+ * why: the page paints as soon as the database has answered (the space, its
+ * chats, its spend). The three parts that cross the network stream in behind
+ * Suspense boundaries of their own (code-islands.tsx): the checkout's state and
+ * the environment's names from the sandbox worker, the README from the git
+ * host. A slow worker or host no longer holds the whole page.
  */
 export default async function CodeSpacePage({
   params,
@@ -78,9 +62,8 @@ export default async function CodeSpacePage({
   const core = await loadCodeSpaceCore(session.subject, spaceId, access);
   if (!core) notFound();
   const canEdit = core.view.role !== 'viewer';
-  // The elements handed to the client view carry keys: React checks
-  // server-made elements it finds among siblings on the client the way it
-  // checks a list, and a key is what satisfies it.
+  // vendor: React checks server-made elements it finds among siblings on the
+  // client the way it checks a list, and a key is what satisfies it.
   return (
     <SpaceView
       key={spaceId}

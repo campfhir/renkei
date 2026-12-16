@@ -1,7 +1,7 @@
 /**
- * A machine asks to be signed in (lib/cli/sign-in.ts). Nobody is signed
- * in on it yet, so this route takes no session: it only makes a row that
- * waits for a signed-in person to accept it on its page.
+ * why: nobody is signed in on the asking machine yet, so this route takes no
+ * session. It only makes a row that waits for a signed-in person to accept
+ * it on its page.
  */
 
 import type { NextRequest } from 'next/server';

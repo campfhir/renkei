@@ -1,9 +1,3 @@
-/**
- * Finding channels by their wiring: the address each connector type
- * shows, and what a host, port or fragment matches — including a
- * listener on every interface and localhost's other spellings.
- */
-
 import { connectorEndpointsOf, endpointLine, matchesEndpoint, splitHostPort } from './endpoints';
 
 const channels = {

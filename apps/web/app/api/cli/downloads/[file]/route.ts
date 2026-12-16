@@ -1,6 +1,5 @@
 /**
- * One build of the renkei command (lib/cli/downloads.ts). No session: see
- * there for why.
+ * security: no session; lib/cli/downloads.ts says why.
  */
 
 import { readFile } from 'node:fs/promises';
@@ -12,9 +11,10 @@ type Params = { params: Promise<{ file: string }> };
 
 export async function GET(_request: NextRequest, { params }: Params): Promise<Response> {
   const { file } = await params;
-  // Only the names on the list: nothing of the request reaches the disk.
+  // security: only the names on the list resolve, so nothing of the request
+  // reaches the disk.
   const path = cliDownloadPath(file);
-  // A build is a few megabytes: read whole, not streamed.
+  // why: a build is a few megabytes, so it is read whole, not streamed.
   const bytes = path ? await readFile(path).catch(() => null) : null;
   if (!bytes) {
     return jsonError(404, 'not_found', 'This server does not have that build of the CLI.');

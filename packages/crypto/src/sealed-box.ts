@@ -1,14 +1,14 @@
 /**
- * Sealed boxes for key delegation (docs/delegate-key-design.md): bytes
- * sealed to an X25519 public key, which only the matching private key
- * opens. The browser seals a person's user key to each live delegate
- * instance's public key; a delegate instance opens what was sealed to it
- * and nobody else — not the database, not another instance, not the web
- * app in between. The same construction wraps a resource key to a
- * grantee's public key for sharing, and a user key to a new device's
+ * security: bytes sealed to an X25519 public key open only with the matching
+ * private key. The browser seals a person's user key to each live delegate
+ * instance's public key; a delegate instance opens what was sealed to it and
+ * nobody else does: not the database, not another instance, not the web app in
+ * between (docs/delegate-key-design.md). The same construction wraps a resource
+ * key to a grantee's public key for sharing, and a user key to a new device's
  * ephemeral key during device approval.
  *
- * Wire format, shared with the browser half (`browser/webcrypto.ts`):
+ * invariant: the wire format is shared with the browser half
+ * (`browser/webcrypto.ts`):
  *   sbox1:<ephemeral public key, base64>:<secretbox>
  * where the secretbox (`v1.<iv>.<tag>.<ciphertext>`, AES-256-GCM) holds
  * base64(plaintext) under
@@ -32,14 +32,17 @@ export const SEALED_BOX_PREFIX = 'sbox1:';
 const INFO = Buffer.from('renkei/sealed-box/v1', 'utf8');
 const PUBLIC_KEY_BYTES = 32;
 
-/** DER prefixes node needs around a raw X25519 key. */
+/** vendor: node needs these DER prefixes around a raw X25519 key. */
 const SPKI_PREFIX = Buffer.from('302a300506032b656e032100', 'hex');
 const PKCS8_PREFIX = Buffer.from('302e020100300506032b656e04220420', 'hex');
 
 export interface X25519KeyPair {
-  /** Raw 32 bytes, as stored in `delegate_instances.public_key` and `user_encryption_keys.public_key`. */
+  /**
+   * invariant: raw 32 bytes, as stored in `delegate_instances.public_key` and
+   * `user_encryption_keys.public_key`.
+   */
   publicKey: Buffer;
-  /** Raw 32 bytes; a delegate instance's lives in memory only. */
+  /** invariant: raw 32 bytes; a delegate instance's lives in memory only. */
   privateKey: Buffer;
 }
 
@@ -66,12 +69,13 @@ function privateKeyObject(raw: Buffer): KeyObject {
 }
 
 /**
- * The keypair a secret stands for: the private key is HKDF-SHA256 of the
- * secret under `info`, so the same secret always gives the same pair and
- * two uses of one secret (different `info`) never share a key. For a key
- * that must outlive a process — a delegate instance's, so a restart opens
- * what was sealed to it before — without the private key being written
- * anywhere: only the secret it is derived from is configured.
+ * why: for a key that must outlive a process (a delegate instance's, so a
+ * restart opens what was sealed to it before) without the private key being
+ * written anywhere: only the secret it is derived from is configured.
+ *
+ * invariant: the private key is HKDF-SHA256 of the secret under `info`, so the
+ * same secret always gives the same pair and two uses of one secret (different
+ * `info`) never share a key.
  */
 export function x25519KeyPairFromSecret(secret: Buffer | string, info: string): X25519KeyPair {
   const ikm = typeof secret === 'string' ? Buffer.from(secret, 'utf8') : secret;
@@ -81,7 +85,6 @@ export function x25519KeyPairFromSecret(secret: Buffer | string, info: string): 
   return { publicKey: x25519PublicKeyOf(privateKey), privateKey };
 }
 
-/** The public half of a raw private key, for a stored private key whose public half is wanted. */
 export function x25519PublicKeyOf(privateKey: Buffer): Buffer {
   const spki = createPublicKey(privateKeyObject(privateKey)).export({
     type: 'spki',
@@ -99,7 +102,6 @@ export function isSealedBox(value: string): boolean {
   return value.startsWith(SEALED_BOX_PREFIX);
 }
 
-/** Bytes sealed to a recipient's public key. */
 export function sealToPublicKey(recipientPublic: Buffer, plaintext: Buffer): string {
   if (recipientPublic.byteLength !== PUBLIC_KEY_BYTES) {
     throw new Error(`an X25519 public key is ${PUBLIC_KEY_BYTES} bytes`);
@@ -114,7 +116,6 @@ export function sealToPublicKey(recipientPublic: Buffer, plaintext: Buffer): str
   return `${SEALED_BOX_PREFIX}${ephemeral.publicKey.toString('base64')}:${box}`;
 }
 
-/** The inverse, with the recipient's keypair. */
 export function openSealedBox(
   recipient: X25519KeyPair,
   sealed: string

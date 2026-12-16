@@ -1,8 +1,3 @@
-/**
- * The verifier's contract: the ref's host segment IS the ACL — the meeting
- * host owns the transcript, everyone else is denied, no network involved.
- */
-
 import { createZoomAccessVerifier, hostOfZoomRefId, zoomRefId } from './verifier';
 
 describe('zoomRefId / hostOfZoomRefId', () => {

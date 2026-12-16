@@ -1,30 +1,13 @@
 'use client';
 
 /**
- * The sections that make a space a code space, in two pieces the
- * page places by how often they are touched (space-view.tsx lays them
- * out): `CodeRepoStrip`, a one-line strip over the chats on the Chats
- * tab, and `CodeRail`, the cards of the Repository tab, two abreast on a
- * wide screen and one stack on a narrow one.
+ * why: two pieces, placed by how often they are touched (space-view.tsx lays
+ * them out). The strip is about the repository as a whole, so it carries no
+ * branch picker, or mention of a branch at all; a chat's title bar is where the
+ * checkout's current branch lives and switches.
  *
- * The strip is the repository (fixed when the space was made — this page is
- * about the repository as a whole, so it carries no branch picker, or
- * mention of a branch at all; a chat's title bar is where the checkout's
- * current branch lives and switches) and the state of its checkout on
- * the sandbox — none until the first chat clones it, then ready,
- * cloning, or failed with why — with a link to the space's Environments
- * page, where each environment's branches are and, by branch, its
- * pipeline, runs and variables.
- *
- * The rail, most-looked-at first: a card summarizing the space's open pull
- * requests (pulls-summary.tsx / pulls-page.tsx) and its recent commits
- * (commits-summary.tsx / commits-page.tsx), both read through the
- * host-agnostic RepoHostAdapter (lib/code/repo-host.ts); a card summarizing
- * its services — the containers beside the checkout — opening its
- * Services page (services-summary.tsx, services-page.tsx); and last the
- * environment: the names of the variables the space's commands run
- * with, replaced by pasting a `.env` again. Values are never shown; the
- * worker sealed them and only a command ever sees them.
+ * security: the environment's values are never shown; the worker sealed them
+ * and only a command ever sees them.
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
@@ -52,13 +35,12 @@ function bytes(value: number): string {
   return `${(value / 1_073_741_824).toFixed(2)} GB`;
 }
 
-/** The repository and its checkout's state: one line under the header. */
 export function CodeRepoStrip({
   spaceId,
   code,
 }: {
   spaceId: string;
-  /** The repository, whether workspaces run here, and the clone as the worker has it. */
+
   code: CodeCheckoutState &
     Pick<CodeSpaceView['code'], 'repoFullName' | 'repoProvider' | 'enabled'>;
 }) {
@@ -67,7 +49,7 @@ export function CodeRepoStrip({
   const workspace = code.workspace;
   const cloning = workspace?.status === 'cloning';
 
-  // While a chat's clone runs, follow it: the worker flips the row on its
+  // why: while a chat's clone runs, follow it: the worker flips the row on its
   // own, and the page's server data is the truth.
   useEffect(() => {
     if (!cloning) return;
@@ -112,7 +94,7 @@ export function CodeRepoStrip({
         <span className="font-mono text-sm">{code.repoFullName}</span>
         {statusPill}
         <span className="ml-auto flex items-center gap-3">
-          {/* Its Environments page, named as the host names what runs there: each environment's branches, and a branch's pipeline, runs and variables. */}
+          {/* why: the link is named as the host names what runs there. */}
           <Link
             href={`/code/${spaceId}/environments`}
             className="text-xs font-medium whitespace-nowrap text-blue-600 hover:underline dark:text-blue-400"
@@ -159,10 +141,9 @@ export function CodeRepoStrip({
 }
 
 /**
- * The cards beside (or below) the chats: pulls, commits, CI, services —
- * each reading its own data in the browser — then the environment, which
- * the page streams in as `environment` (an EnvironmentCard behind a
- * Suspense boundary, since its names come from the sandbox worker).
+ * why: each card reads its own data in the browser, except the environment,
+ * which the page streams in as `environment` (an EnvironmentCard behind a
+ * Suspense boundary), since its names come from the sandbox worker.
  */
 export function CodeRail({
   spaceId,
@@ -171,7 +152,7 @@ export function CodeRail({
 }: {
   spaceId: string;
   code: Pick<CodeSpaceView['code'], 'repoProvider' | 'branch' | 'enabled'>;
-  /** The Environment card, or its skeleton while it loads. */
+
   environment: ReactNode;
 }) {
   return (
@@ -186,7 +167,6 @@ export function CodeRail({
   );
 }
 
-/** The Environment card while its names are on their way from the sandbox worker. */
 export function EnvironmentCardSkeleton() {
   return (
     <section className={sectionClass} aria-busy="true" data-testid="environment-loading">
@@ -200,9 +180,8 @@ export function EnvironmentCardSkeleton() {
 }
 
 /**
- * The names of the variables the space's commands run with, replaced
- * by pasting a `.env` again or pruned one at a time. Values are never
- * shown; the worker sealed them and only a command ever sees them.
+ * security: values are never shown; the worker sealed them and only a command
+ * ever sees them.
  */
 export function EnvironmentCard({
   spaceId,
@@ -215,7 +194,6 @@ export function EnvironmentCard({
   env: CodeEnvVariableView[];
   enabled: boolean;
   canEdit: boolean;
-  /** Lines of a just-pasted .env that were not variables, reported once. */
   envProblems: string[];
 }) {
   const router = useRouter();

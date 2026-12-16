@@ -1,13 +1,8 @@
 /**
- * What the cards under "Needs you" (cards.tsx) say: a proposed batch's actions
- * and each action's arguments, laid out for its tool family — a Jira/JSM
- * issue as a project/type header, summary, description and field rows; an
- * Outlook mail as To/Cc/Bcc, subject and body; anything else as a plain
- * `key: value` list where no value ever reads "[object Object]" — plus the
- * line a decided approval or question leaves, and an executed card's result.
+ * invariant: no argument value ever reads "[object Object]".
  *
- * No state: the feed is server-rendered, so these are pure functions the
- * component draws from, tested in cards.model.test.ts.
+ * why: no state. The feed is server-rendered, so these are pure functions
+ * the component (cards.tsx) draws from.
  */
 
 import {
@@ -24,20 +19,18 @@ export interface FieldRow {
   value: string;
 }
 
-/** One staged action, as its card lists it. */
 export interface ProposedAction {
   tool: string;
-  /** "Create issue", "Send mail" — what it would do, in words. */
+  /** example: "Create issue", "Send mail". */
   label: string;
   reason: string;
   call: ProposedCallView;
 }
 
-/** One action's arguments, laid out for its tool family. */
 export type ProposedCallView =
   | {
       kind: 'issue';
-      /** "CIO · Project" — or the issue key, on an update. '' when neither. */
+      /** example: "CIO · Project", or the issue key on an update; '' when neither. */
       subtitle: string;
       summary: string;
       description: string;
@@ -46,7 +39,6 @@ export type ProposedCallView =
   | { kind: 'email'; rows: FieldRow[]; subject: string; body: string }
   | { kind: 'fields'; rows: FieldRow[] };
 
-/** Tools whose args are a Jira/JSM issue — the shape the issue-preview card renders. */
 const ISSUE_ARG_TOOLS = new Set([
   'jira_create_issue',
   'jira_create_issue_confirm',
@@ -56,7 +48,6 @@ const ISSUE_ARG_TOOLS = new Set([
   'jsm_create_request_confirm',
 ]);
 
-/** Tools whose args are an outgoing email — the fields the email-compose card renders. */
 const EMAIL_ARG_TOOLS = new Set([
   'outlook_send_mail',
   'outlook_send_mail_confirm',
@@ -74,14 +65,14 @@ const addresses = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter(isString) : [];
 
 /**
- * A value as one line of text: a string or number as itself, anything
- * structured as JSON — `String()` on an object gives "[object Object]".
+ * why: `String()` on an object gives "[object Object]", so anything
+ * structured goes out as JSON.
  */
 export function formatArgValue(value: unknown): string {
   return value === null || typeof value !== 'object' ? String(value) : JSON.stringify(value);
 }
 
-/** A Jira/JSM create-or-update call, as written — no live Jira fetch. */
+/** invariant: the call as written; no live Jira fetch. */
 function issueCall(args: Record<string, unknown>): ProposedCallView {
   const subtitle =
     [text(args.projectKey), text(args.issueType)].filter(Boolean).join(' · ') ||
@@ -96,9 +87,9 @@ function issueCall(args: Record<string, unknown>): ProposedCallView {
 }
 
 /**
- * An outgoing email. Reply/reply-all/forward fill their primary
- * recipients server-side from the message replied to, so `additionalTo`
- * stands in for `to` when that's all the call carries.
+ * why: reply, reply-all and forward fill their primary recipients
+ * server-side from the message replied to, so `additionalTo` stands in for
+ * `to` when that is all the call carries.
  */
 function emailCall(args: Record<string, unknown>): ProposedCallView {
   const to = addresses(args.to);
@@ -129,7 +120,7 @@ export function proposedCallView(tool: string, args: Record<string, unknown>): P
   };
 }
 
-/** The batch an approval card proposes, in the order accepting would run it. */
+/** invariant: in the order accepting would run them. */
 export function proposedActions(suggestedAction: unknown): ProposedAction[] {
   const record = isRecord(suggestedAction) ? suggestedAction : {};
   return parseStoredActions(record.actions).map((action) => ({
@@ -140,12 +131,10 @@ export function proposedActions(suggestedAction: unknown): ProposedAction[] {
   }));
 }
 
-/** The form an ask_person call snapshotted onto its card. */
 export function questionFormFrom(suggestedAction: unknown): FormNode[] {
   return isRecord(suggestedAction) ? parseFormNodes(suggestedAction.form) : [];
 }
 
-/** What happened to a decided approval or question card — the feed's audit line. */
 export function pauseOutcomeWording(
   kind: 'approval' | 'question',
   status: string,
@@ -171,7 +160,6 @@ export function pauseOutcomeWording(
     : 'Nobody decided in time — none of the actions were made.';
 }
 
-/** An executed or failed card's result line. */
 export type ExecutionResultView =
   { kind: 'failed'; message: string } | { kind: 'created'; issueKey: string; url: string } | null;
 
@@ -189,7 +177,6 @@ export function executionResultView(result: unknown, failed: boolean): Execution
   return null;
 }
 
-/** The "Similar prior discussion" excerpts the pipeline attached to a card. */
 export function relatedExcerpts(evidence: unknown): string[] {
   if (!isRecord(evidence) || !Array.isArray(evidence.related)) return [];
   return evidence.related.flatMap((entry: unknown) =>

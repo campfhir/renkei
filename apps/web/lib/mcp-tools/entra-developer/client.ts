@@ -1,20 +1,18 @@
 /**
- * Microsoft Graph access for the entra_ tools, over the caller's own
- * delegated grant on the Entra Developer app registration — the SECOND
- * Entra app (lib/entra-developer-app.ts), on its own grant provider
- * (ENTRA_DEVELOPER), so nothing here ever reads the Microsoft 365 grant.
- *
- * The graph/client.ts pattern: access is resolved fresh on every call,
- * never captured in a handler closure, and no token is read here — the
- * delegate worker holds the grant and hands back an AuthedFetch that
+ * security: the entra_ tools run on the caller's own delegated grant on the
+ * Entra Developer app registration, the second Entra app
+ * (lib/entra-developer-app.ts), on its own grant provider (ENTRA_DEVELOPER),
+ * so nothing here ever reads the Microsoft 365 grant. Access is resolved fresh
+ * on every call, never captured in a handler closure, and no token is read
+ * here: the delegate worker holds the grant and hands back an AuthedFetch that
  * authenticates, refreshes and retries once on a 401
- * (docs/delegate-key-design.md). The request wrapper is this module's own
- * rather than graph/client.ts's because a
- * developer provisioning an application needs Graph's REASON — "Another
- * object with the same value for property identifierUris already exists",
- * "Insufficient privileges to complete the operation" — not just the
- * status, and the 403 wording has to name this connection, not Microsoft
- * 365.
+ * (docs/delegate-key-design.md).
+ *
+ * why: the request wrapper is this module's own rather than graph/client.ts's
+ * because a developer provisioning an application needs Graph's reason
+ * ("Another object with the same value for property identifierUris already
+ * exists", "Insufficient privileges to complete the operation"), not just the
+ * status, and the 403 wording has to name this connection, not Microsoft 365.
  */
 
 import { GRAPH_BASE_URL } from '@renkei/connector-microsoft';
@@ -28,33 +26,28 @@ import { REQUEST_TIMEOUT_MS, isTimeoutError, timeoutSignal } from '../fetch-guar
 const LABEL = 'Entra Developer';
 
 /**
- * Graph, less the path. A deployment may point it elsewhere
- * (ENTRA_DEVELOPER_API_BASE_URL) the way JIRA_ADMIN_API_BASE_URL serves a
- * stand-in site to the browser suite.
+ * why: a deployment may point it elsewhere (ENTRA_DEVELOPER_API_BASE_URL), the
+ * way JIRA_ADMIN_API_BASE_URL serves a stand-in site to the browser suite.
  */
 const API_BASE = process.env.ENTRA_DEVELOPER_API_BASE_URL?.replace(/\/+$/, '') || GRAPH_BASE_URL;
 
 export interface EntraAccess {
-  /** `fetch` on the caller's own Entra Developer grant; the delegate supplies the credential. */
+  /** invariant: the delegate supplies the credential. */
   auth: AuthedFetch;
-  /** The Microsoft account whose grant `auth` rides on (its oid). */
+  /** invariant: a Microsoft account's oid. */
   accountId: string;
-  /** The person's user principal name, for "connected as". */
   upn: string;
-  /** The Entra directory (Microsoft tenant) the grant was minted in. */
   tenantId: string;
 }
 
-/** What the request wrapper needs of its caller — an MCPToolContext satisfies it. */
 export interface EntraCallContext extends CallerContext {
   subject?: string;
   origin?: string;
 }
 
 /**
- * The caller's Entra Developer grant as a fetcher, plus what the grant
- * recorded about them. A string is a human-readable reason there is none,
- * handed straight to the model.
+ * invariant: a string is a human-readable reason there is no grant, handed
+ * straight to the model.
  */
 export async function resolveEntraAccess(context: EntraCallContext): Promise<EntraAccess | string> {
   if (!context.subject) return 'No signed-in identity on this request.';
@@ -79,10 +72,12 @@ export async function resolveEntraAccess(context: EntraCallContext): Promise<Ent
 
 export type EntraResult =
   | { ok: true; body: Record<string, unknown> }
-  /** `status` is Graph's answer when there was one; absent when Graph was unreachable. */
+  /**
+   * invariant: `status` is Graph's answer when there was one; absent when
+   * Graph was unreachable.
+   */
   | { ok: false; error: string; status?: number };
 
-/** Graph's own reason from its error envelope, when it carries one. */
 function graphReason(body: unknown): string {
   const error = rec(rec(body).error);
   const message = str(error.message).trim();
@@ -112,7 +107,7 @@ function truncateForLog(text: string): string {
 }
 
 /**
- * One Graph call. `pathAndQuery` is relative to the v1.0 root, or a full
+ * invariant: `pathAndQuery` is relative to the v1.0 root, or a full
  * `@odata.nextLink`. Empty answers (201 without a body, 204) come back as
  * `{}`; anything non-JSON with a 2xx does too.
  */
@@ -155,7 +150,7 @@ export async function entraRequest(
       : 'Could not reach graph.microsoft.com';
     return {
       ok: false,
-      // A write that timed out may still have landed; say so rather than
+      // why: a write that timed out may still have landed; say so rather than
       // implying nothing happened.
       error:
         method === 'GET' || !timedOut
@@ -163,7 +158,7 @@ export async function entraRequest(
           : `${reason} — the change may still have gone through; check Entra before retrying.`,
     };
   }
-  // The delegate refusing (no grant, revoked, refresh failed) is not a
+  // why: the delegate refusing (no grant, revoked, refresh failed) is not a
   // Graph answer; the status words below would blame the wrong party.
   const refused = refusalTextOf(response, LABEL);
   if (refused) return { ok: false, error: refused, status: response.status };
@@ -172,7 +167,7 @@ export async function entraRequest(
   try {
     parsed = text ? JSON.parse(text) : null;
   } catch {
-    // Not JSON — the status decides what the caller hears.
+    // why: not JSON; the status decides what the caller hears.
   }
   if (!response.ok) {
     logger.warn(
@@ -203,9 +198,8 @@ export const entraGet = (
 ): Promise<EntraResult> => entraRequest(context, access, 'GET', path, undefined, headers);
 
 /**
- * Every record of a `value` listing, following `@odata.nextLink` until
- * Graph stops — `truncated` when there were more than `maxPages` pages, so
- * a caller can say "and more" rather than pretend it saw all.
+ * invariant: `truncated` when there were more than `maxPages` pages, so a
+ * caller can say "and more" rather than pretend it saw all.
  */
 export async function entraPages(
   context: EntraCallContext,
@@ -228,8 +222,6 @@ export async function entraPages(
   }
   return { ok: true, values: collected, truncated: next !== null };
 }
-
-// ——— shared shaping helpers ———
 
 export function textResult(text: string) {
   return { content: [{ type: 'text' as const, text }] };
@@ -261,17 +253,19 @@ export function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
 
-/** The `value` array of a Graph listing. */
 export function values(body: Record<string, unknown>): Record<string, unknown>[] {
   return recs(body.value);
 }
 
-/** A string literal inside an OData `$filter` — single quotes doubled. */
+/**
+ * vendor: OData escapes a single quote inside a `$filter` string literal by
+ * doubling it.
+ */
 export function odataString(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
 }
 
-/** A `$search` clause — Graph rejects a quote of the caller's own inside it. */
+/** vendor: Graph rejects a quote of the caller's own inside a `$search` clause. */
 export function searchClause(field: string, term: string): string {
   return `"${field}:${term.replace(/"/g, '').trim()}"`;
 }
@@ -279,5 +273,8 @@ export function searchClause(field: string, term: string): string {
 export const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isGuid = (value: string): boolean => GUID.test(value);
 
-/** `$search` and `$count` against directory objects need the eventual-consistency header. */
+/**
+ * vendor: `$search` and `$count` against directory objects need the
+ * eventual-consistency header.
+ */
 export const EVENTUAL = { ConsistencyLevel: 'eventual' };

@@ -1,22 +1,19 @@
 /**
- * Fabric definition fetches nobody is watching.
+ * vendor: getting a notebook's or pipeline's definition is a long-running
+ * operation in Fabric (packages/connector-fabric).
  *
- * Getting a notebook's or pipeline's definition is a long-running
- * operation in Fabric (packages/connector-fabric). While the person's
- * browser has the operation's page open, its event stream asks Fabric
- * whenever the row is due and marks the row watched on every tick. This
- * sweep takes the rest: running rows that are due and that no stream has
- * touched for WATCH_WINDOW_MS (the page closed, the tab slept, the fetch
- * was started by a tool in a chat). It takes each row's lease first
- * (`claimDue`), looks once, and — when that look ends the operation —
- * tells the owner through the notification framework: a feed row and a
- * push in the app, Outlook and WebEx if they asked, each by their
- * `fabricDefinitionReady` preference. Only the poller that wrote the end
- * reports it (`finish` returns the row to one caller), and `markNotified`
- * makes the notification once-only even so.
+ * why: while the person's browser has the operation's page open, its event
+ * stream asks Fabric whenever the row is due and marks the row watched on every
+ * tick. This sweep takes the rest: running rows that are due and that no stream
+ * has touched for WATCH_WINDOW_MS (the page closed, the tab slept, the fetch
+ * was started by a tool in a chat).
  *
- * Also, hourly in effect, finished rows older than RETENTION_DAYS go: a
- * definition is a snapshot, re-fetched when wanted.
+ * invariant: the owner is told once. Only the poller that wrote the end reports
+ * it (`finish` returns the row to one caller), and `markNotified` makes the
+ * notification once-only even so.
+ *
+ * why: finished rows older than RETENTION_DAYS go, because a definition is a
+ * snapshot, re-fetched when wanted.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -38,14 +35,13 @@ import { whoIs } from '../log-actor';
 const COMPONENT = 'fabric/operations-sweep';
 
 export const FABRIC_OPERATIONS_SWEEP_INTERVAL_MS = 15_000;
-/** A row a stream touched this recently is that stream's to poll. */
+/** invariant: a row a stream touched this recently is that stream's to poll. */
 export const WATCH_WINDOW_MS = 30_000;
-/** Rows looked at per pass; the rest wait for the next. */
+/** invariant: rows looked at per pass; the rest wait for the next. */
 const BATCH = 25;
 const RETENTION_DAYS = 7;
 const RETENTION_EVERY_PASSES = Math.round((60 * 60_000) / FABRIC_OPERATIONS_SWEEP_INTERVAL_MS);
 
-/** The `connector` a Fabric notification row wears. */
 export const FABRIC_CONNECTOR = 'fabric';
 
 export function headlineFor(operation: FabricOperationRecord): string {
@@ -55,7 +51,7 @@ export function headlineFor(operation: FabricOperationRecord): string {
     : `Fabric could not give the definition of the ${what}`;
 }
 
-/** Tell the owner an operation ended while they were away. Never throws. */
+/** invariant: never throws. */
 export async function notifyFinished(operation: FabricOperationRecord): Promise<void> {
   const owner = await whoIs(operation.subject);
   try {
@@ -183,7 +179,7 @@ export function createFabricOperationsSweep(options: { now?: () => Date } = {}) 
           await notifyFinished(advanced.operation);
         }
       } catch (error) {
-        // The lease lapses and the next pass looks again.
+        // why: the lease lapses and the next pass looks again.
         logger.warn(
           '{actor}\'s Fabric definition of "{item}" could not be checked this pass; it will be checked again: {error}',
           {

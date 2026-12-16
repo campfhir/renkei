@@ -1,19 +1,21 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * `sendNoteToSelf`'s room-finding: an existing solo room wins over
- * creating a new one, a 1:1-only account gets a fresh "Note to Self"
- * room, and a failure at any step surfaces rather than posting nowhere.
+ * invariant: in `sendNoteToSelf`'s room-finding an existing solo room
+ * wins over creating a new one, a 1:1-only account gets a fresh "Note to
+ * Self" room, and a failure at any step surfaces rather than posting
+ * nowhere.
  */
 
 import type { AuthedFetch } from '@renkei/delegate-client';
 import { WebexClient, sendNoteToPerson, webexNextPagePath } from './client';
 
 /**
- * Every WebexClient in the process shares one rate limiter (client.ts)
- * whose token buckets refill on the clock: past their burst, each call here
- * would wait real time. The file runs on Jest's fake timers instead, and
- * `settle` moves the fake clock from one timer to the next until a call is
- * done, so the limiter still paces the calls, only not in real time.
+ * why: every WebexClient in the process shares one rate limiter
+ * (client.ts) whose token buckets refill on the clock: past their burst,
+ * each call here would wait real time. The file runs on Jest's fake timers
+ * instead, and `settle` moves the fake clock from one timer to the next
+ * until a call is done, so the limiter still paces the calls, only not in
+ * real time.
  */
 beforeAll(() => {
   jest.useFakeTimers();
@@ -167,7 +169,7 @@ describe('WebexClient.sendNoteToSelf', () => {
     const result = await settle(client.sendNoteToSelf('**Hi**'));
 
     expect(result).toEqual({ ok: true, val: { id: 'msg-1', roomId: 'room-1' } });
-    // No POST /rooms — the existing solo room was reused.
+
     const posted = fetchMock.mock.calls.map(([input]) => String(input));
     expect(posted.some((url) => url.endsWith('/rooms'))).toBe(false);
   });
@@ -379,7 +381,7 @@ describe('WebexClient credential shapes', () => {
     for (const [url, init] of auth.mock.calls) {
       expect(url.startsWith('https://webexapis.com/v1/')).toBe(true);
       const headers = new Headers(init?.headers);
-      // The delegate behind the grant attaches the credential; we never do.
+      // invariant: the delegate behind the grant attaches the credential; we never do.
       expect(headers.get('Authorization')).toBeNull();
       expect(headers.get('Accept')).toBe('application/json');
       expect(init?.signal).toBeInstanceOf(AbortSignal);
@@ -410,7 +412,7 @@ describe('WebexClient credential shapes', () => {
     expect(init?.body).toBeInstanceOf(FormData);
     const headers = new Headers(init?.headers);
     expect(headers.get('Authorization')).toBeNull();
-    // The multipart boundary is fetch's to set, never ours.
+    // vendor: the multipart boundary is fetch's to set, never ours.
     expect(headers.get('Content-Type')).toBeNull();
   });
 
@@ -429,7 +431,7 @@ describe('WebexClient credential shapes', () => {
   });
 
   it('surfaces a grant fetcher refusal as WEBEX_API_ERROR', async () => {
-    // The delegate answers its own refusals as a Response (503 + x-delegate-error);
+    // vendor: the delegate answers its own refusals as a Response (503 + x-delegate-error);
     // a Response that is not ok is a failed call like any other.
     const auth = fakeAuth().mockResolvedValue(
       new Response('{}', { status: 503, headers: { 'x-delegate-error': 'GRANT_REVOKED' } })

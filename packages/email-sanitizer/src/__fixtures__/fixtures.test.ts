@@ -1,6 +1,6 @@
 /**
- * Data-driven tests: each JSON file under a stage's fixture directory is one
- * input/output pair. Adding a new fixture case never touches this file.
+ * invariant: each JSON file under a stage's fixture directory is one
+ * input/output pair, so adding a fixture case never touches this file.
  */
 
 import { readFileSync, readdirSync } from 'node:fs';
@@ -18,11 +18,10 @@ function loadFixtures<T>(dir: string): Array<T & { __file: string }> {
     .map((f) => ({ ...JSON.parse(readFileSync(join(full, f), 'utf8')), __file: f }));
 }
 
-// Only the DECODING cases remain here. The heuristic fixtures (banners,
+// why: only the decoding cases remain here. The heuristic fixtures (banners,
 // quoted chains, the signature delimiter, legal footers) went with the
-// heuristics themselves — they describe behaviour a tenant now owns in a
-// script, and a fixture asserting the package still does it would be
-// asserting the opposite of the design.
+// heuristics: a tenant now owns that behaviour in a script, and a fixture
+// asserting the package still does it would assert the opposite of the design.
 describe('generic-clean fixtures', () => {
   for (const fixture of loadFixtures<{ description: string; content: string; expected: string }>(
     'generic-clean'

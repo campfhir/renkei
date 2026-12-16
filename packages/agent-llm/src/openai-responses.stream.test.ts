@@ -1,14 +1,13 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The Responses API streaming path. The tool-call event sequence
- * (`response.created` → `output_item.added` → `function_call_arguments.delta`
- * ×N → `.done` → `output_item.done` → `response.completed`) below is the
- * REAL SSE trace captured from a live Azure gpt-6-astra-1 deployment
- * (trimmed to the lines this adapter reads), not written from
- * documentation — see openai-responses.ts's module doc. The text-delta
- * path has no equivalent real capture (every sample taken emitted a tool
- * call, never plain text over streaming) and is exercised here from the
- * same event family by inference.
+ * vendor: the tool-call event sequence below (`response.created` →
+ * `output_item.added` → `function_call_arguments.delta` ×N → `.done` →
+ * `output_item.done` → `response.completed`) is the real SSE trace captured
+ * from a live Azure gpt-6-astra-1 deployment, trimmed to the lines this adapter
+ * reads, not written from documentation (see openai-responses.ts's module doc).
+ * The text-delta path has no real capture (every sample taken emitted a tool
+ * call, never plain text over streaming) and is exercised here from the same
+ * event family by inference.
  */
 
 import { OpenAiResponsesProvider } from './openai-responses';

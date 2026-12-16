@@ -1,8 +1,6 @@
 /**
- * The ADManager Plus registry and its instance draft
- * (instance-list.model.ts), as an operator would describe them. These were
- * admanager.spec.ts's form steps; what the registry routes store and
- * refuse is app/api/admin/admanager/route.test.ts.
+ * why: these were admanager.spec.ts's form steps. What the registry routes
+ * store and refuse is app/api/admin/admanager/route.test.ts.
  */
 
 import {
@@ -215,7 +213,6 @@ describe('the list', () => {
     ]);
     expect(state.draft?.name).toBe('Lab');
     expect(state.error).toMatch(/production instance must use https/);
-    // The next try clears it.
     expect(instanceListReducer(state, { type: 'creating' }).error).toBeNull();
   });
 

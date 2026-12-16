@@ -1,13 +1,12 @@
 /**
- * Log lines read as sentences about people and agents (docs/logging.md).
+ * invariant: across every app and package, a log message template names
+ * nobody by an id placeholder and carries no `[bracket]` prefix
+ * (`component` is an attribute) (docs/logging.md).
  *
- * Statically, across every app and package: a message template names
- * nobody by an id placeholder — a `{subject}`, `{agentId}` or `{chatId}`
- * in the message is the thing a reviewer cannot read, and the attribute
- * is stored and searchable without being in the message — and carries
- * no `[bracket]` prefix (`component` is an attribute). What a line says
- * about a person or an agent is each area's own test's business; this
- * one holds the floor.
+ * why: a `{subject}`, `{agentId}` or `{chatId}` in the message is the
+ * thing a reviewer cannot read, and the attribute is stored and searchable
+ * without being in the message. What a line says about a person or an
+ * agent is each area's own test's business; this one holds the floor.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -25,7 +24,6 @@ const SKIPPED_DIRS = new Set([
   'playwright-report',
 ]);
 
-/** Ids a message never interpolates: the bag carries them, the sentence names the person or thing. */
 const ID_PLACEHOLDERS = [
   'subject',
   'ownerSubject',
@@ -51,8 +49,8 @@ function sources(dir: string): string[] {
 }
 
 /**
- * The message template of every `logger.<level>('…', …)` call whose
- * first argument is a plain string literal, with its line number.
+ * invariant: only `logger.<level>('…', …)` calls whose first argument is a
+ * plain string literal are seen.
  */
 function messages(source: string): { line: number; message: string }[] {
   const out: { line: number; message: string }[] = [];

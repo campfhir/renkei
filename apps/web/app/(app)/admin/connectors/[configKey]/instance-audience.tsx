@@ -6,9 +6,8 @@ import { instanceKey, type ServerProduct } from '@/lib/connectors/instance-keys'
 import AudienceControl from './audience-control';
 
 /**
- * Who may use one Mirth Connect or ADManager Plus server. Each server is a
- * connector of its own, so its audience is its own too: the same control a
- * product's setup page carries, saved under the server's key.
+ * why: each Mirth Connect or ADManager Plus server is a connector of its own,
+ * so its audience is its own too.
  */
 export default async function InstanceAudience({
   product,
@@ -17,7 +16,7 @@ export default async function InstanceAudience({
 }: {
   product: ServerProduct;
   instanceId: string;
-  /** What the control calls the server; the page already names it. */
+  /** why: the page already names the server; this is only what the control calls it. */
   label: string;
 }): Promise<React.ReactNode> {
   const capabilityKey = instanceKey(product, instanceId);
@@ -32,8 +31,8 @@ export default async function InstanceAudience({
       capabilityKey={capabilityKey}
       label={label}
       initialValues={audiences[capabilityKey] ?? []}
-      // null: no groups claim is configured, so a restricted audience closes
-      // the server to everyone. The control says so.
+      // invariant: null means no groups claim is configured, so a restricted
+      // audience closes the server to everyone. The control says so.
       groupsClaim={(oidcClaims.ok ? oidcClaims.val?.groupsClaim : null) || null}
       observedGroups={observedGroups.length}
     />

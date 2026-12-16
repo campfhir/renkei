@@ -64,7 +64,7 @@ describe('phiCoveredModelRefusal', () => {
     );
     expect(refusal).toContain('OnBase, file shares');
     expect(refusal).toContain('"gpt-6-astra-1"');
-    // A resolved model from before the field existed reads as uncovered.
+    // why: a resolved model from before the field existed reads as uncovered.
     expect(phiCoveredModelRefusal(true, ['mirth_search_messages'], { model: 'm' })).toContain(
       'Mirth'
     );

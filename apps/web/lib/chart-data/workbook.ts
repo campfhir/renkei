@@ -1,12 +1,12 @@
 /**
- * A sheet of an Excel workbook (.xlsx) as a table: its first row with
- * anything in it is the column names, the rows under it the data. A date
- * is written as a day ("2026-11-30"), or with its time when it has one; a
- * formula is its last calculated value; an error cell is empty.
+ * invariant: a sheet's first row with anything in it is the column names.
+ * A date is written as a day ("2026-11-30"), or with its time when it has
+ * one; a formula is its last calculated value; an error cell is empty.
  *
- * The text extracted from a spreadsheet at upload (packages/document-text)
- * is for reading and searching, and leaves dates as serial numbers; a
- * chart needs the cells themselves, so this reads the file again.
+ * why: the text extracted from a spreadsheet at upload
+ * (packages/document-text) is for reading and searching, and leaves dates
+ * as serial numbers. A chart needs the cells themselves, so this reads the
+ * file again.
  */
 
 import ExcelJS from 'exceljs';
@@ -19,7 +19,6 @@ function dateText(date: Date): string {
   return iso.endsWith('T00:00:00.000Z') ? iso.slice(0, 10) : iso.replace('.000Z', 'Z');
 }
 
-/** One cell as the value a person sees in it. */
 function cellOf(value: unknown): TableCell {
   if (value === null || value === undefined) return null;
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
@@ -27,11 +26,12 @@ function cellOf(value: unknown): TableCell {
   if (typeof value === 'string') return value.trim() === '' ? null : value.trim();
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : dateText(value);
   if (isRecord(value)) {
-    // A formula: what it last came to.
+    // vendor: a formula cell is an object; `result` is what it last came to.
     if ('result' in value) return cellOf(value.result);
     if ('formula' in value || 'sharedFormula' in value) return null;
     if ('error' in value) return null;
-    // Rich text, and a link's shown text.
+    // vendor: rich text is an object of runs, and a link keeps its shown text
+    // in `text`.
     if (Array.isArray(value.richText)) {
       const text = value.richText
         .map((run) => (isRecord(run) && typeof run.text === 'string' ? run.text : ''))
@@ -43,14 +43,13 @@ function cellOf(value: unknown): TableCell {
   return String(value);
 }
 
-/** The bytes as the buffer of their own the library reads (not a view into a larger one). */
+/** vendor: the library reads a buffer of its own, not a view into a larger one. */
 function bufferOf(bytes: Uint8Array): ArrayBuffer {
   const copy = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(copy).set(bytes);
   return copy;
 }
 
-/** The names of a workbook's visible sheets, in order. */
 export async function sheetNames(bytes: Uint8Array): Promise<string[]> {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(bufferOf(bytes));
@@ -59,10 +58,6 @@ export async function sheetNames(bytes: Uint8Array): Promise<string[]> {
     .map((sheet) => sheet.name);
 }
 
-/**
- * One sheet as a table: the sheet named (whatever its letters' case), or
- * the first visible one.
- */
 export async function readWorkbook(bytes: Uint8Array, sheetName?: string): Promise<TableRead> {
   const workbook = new ExcelJS.Workbook();
   try {
@@ -100,7 +95,8 @@ export async function readWorkbook(bytes: Uint8Array, sheetName?: string): Promi
   if (rows.length === 0) {
     return { ok: false, message: `Sheet "${sheet.name}" has a header row and no rows under it.` };
   }
-  // Columns with no name and nothing in them (formatting past the data) are dropped.
+  // why: formatting past the data leaves columns with no name and nothing in
+  // them.
   const names: string[] = header;
   const kept = names
     .map((name, index) => index)

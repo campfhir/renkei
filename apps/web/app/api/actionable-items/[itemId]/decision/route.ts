@@ -1,9 +1,8 @@
 /**
- * The approval gate on a curated card (RENKEI.md: suggest, then act on
- * approval). A decision is terminal: only a 'suggested' item can be decided,
- * the decider's OIDC subject and the time are recorded, and an approval
- * executes the suggested action as the approver — with the outcome, success
- * or failure, stored on the item for the audit trail.
+ * invariant: a decision is terminal (RENKEI.md: suggest, then act on
+ * approval). Only a 'suggested' item can be decided, and an approved
+ * action's outcome, success or failure, is stored on the item for the audit
+ * trail.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -35,10 +34,10 @@ export async function POST(
 
   const store = getDataStore().actionableItems;
 
-  // Same visibility rule as the feed: a caller may act only on a tenant-wide
-  // card (no owner) or their own. Scoping the fetch by owner means a private
-  // card owned by another user is 404 here, not decidable — without this a
-  // signed-in user could approve/dismiss someone else's private card by id.
+  // security: same visibility rule as the feed: a caller may act only on a
+  // tenant-wide card (no owner) or their own. Scoping the fetch by owner makes
+  // a private card owned by another user a 404 here. Without it a signed-in
+  // user could approve or dismiss someone else's private card by id.
   const found = await wrapAsync(
     () => store.findVisible(session.subject, itemId),
     'DB_ERROR' as const
@@ -64,7 +63,7 @@ export async function POST(
     return NextResponse.json({ error: `Item is already ${item.status}` }, { status: 409 });
   }
   if (item.kind === 'approval') {
-    // An approval card gates a PAUSED AGENT RUN — deciding it must go
+    // why: an approval card gates a paused agent run. Deciding it must go
     // through the approval route, which also wakes the run. Dismissing is
     // refused too: the run would wait for a card nobody can see.
     return NextResponse.json(
@@ -73,16 +72,17 @@ export async function POST(
     );
   }
   if (item.kind === 'question') {
-    // Same story as an approval card: a question gates a PAUSED AGENT
-    // RUN — answering it must go through the question route.
+    // why: same story as an approval card: a question gates a paused agent
+    // run, and answering it must go through the question route.
     return NextResponse.json(
       { error: 'This card resumes a bot run — use its answer controls' },
       { status: 422 }
     );
   }
   if (item.kind === 'info' && body.decision === 'approve') {
-    // Named early rather than falling through to "carries no executable
-    // action": an info card is WORKING as designed, not missing data.
+    // why: named early rather than falling through to "carries no
+    // executable action": an info card is working as designed, not missing
+    // data.
     return NextResponse.json(
       { error: 'This is an informational card — dismiss is its only action' },
       { status: 422 }
@@ -90,9 +90,9 @@ export async function POST(
   }
 
   if (body.decision === 'dismiss') {
-    // Dismissing also archives: one click both records the decision and
-    // removes the card from the default feed. The history view still shows
-    // it, so the audit trail loses nothing.
+    // why: dismissing also archives, so one click both records the decision
+    // and removes the card from the default feed. The history view still
+    // shows it, so the audit trail loses nothing.
     await store.decide(itemId, session.subject, 'dismissed');
     return NextResponse.json({ status: 'dismissed' });
   }
@@ -110,8 +110,8 @@ export async function POST(
     );
   }
 
-  // Claim the decision before executing so two approvers cannot both run the
-  // action: only the update that actually flips suggested → approved wins.
+  // why: claim the decision before executing so two approvers cannot both run
+  // the action: only the update that actually flips suggested → approved wins.
   const claimed = await store.decide(itemId, session.subject, 'approved');
   if (claimed === 0) {
     return NextResponse.json({ error: 'Item was already decided' }, { status: 409 });

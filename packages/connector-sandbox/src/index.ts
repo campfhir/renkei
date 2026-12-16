@@ -1,15 +1,6 @@
 /**
- * @renkei/connector-sandbox — the pure logic behind the agent scratch space:
- * filename hygiene, quota/TTL constants, the SSRF egress guard
- * `sandbox_download_url` and every browser navigation run their target
- * through, the browser snapshot vocabulary the sandbox_browser_* tools
- * read (browser.ts), a fetched page's text for `sandbox_fetch_page`
- * (page-text.ts), and how a browser secret is sealed and scoped
- * (secrets.ts).
- *
- * Deliberately dependency- and I/O-free, the connector-onbase shape: the
- * worker that owns the scratch disk and the Postgres metadata is
- * apps/worker-sandbox; the web app reaches it through
+ * why: the worker that owns the scratch disk and the Postgres metadata is
+ * apps/worker-sandbox, and the web app reaches it through
  * apps/web/lib/sandbox/service-client.ts. Both sides share exactly this
  * code so a filename or a blocked URL is refused the same way everywhere.
  */

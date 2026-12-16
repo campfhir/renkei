@@ -1,14 +1,5 @@
 'use client';
 
-/**
- * A temporary chat (lib/chat/temporary.ts): the switch on an empty chat's
- * composer that makes it one, or stops it being one, before its first
- * message — and the ghost in its title bar from then on: hovering it says
- * what a temporary chat is, clicking it says when this one will be deleted.
- * The menu's row carries the same ghost in place of the chat bubble
- * (chat-nav.tsx).
- */
-
 import { useCallback, useState } from 'react';
 import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';
@@ -18,7 +9,10 @@ import { iconButtonClass } from '@renkei/ui';
 export const TEMPORARY_NOTICE =
   'Temporary chat: it doesn’t read or save memories, and it is deleted 24 hours after its last activity.';
 
-/** lib/chat/temporary.ts TEMPORARY_CHAT_IDLE_HOURS, which the worker's sweep keeps. */
+/**
+ * invariant: must equal lib/chat/temporary.ts TEMPORARY_CHAT_IDLE_HOURS,
+ * which the worker's sweep keeps.
+ */
 const IDLE_MS = 24 * 60 * 60 * 1000;
 
 export function TemporaryChatToggle({
@@ -73,8 +67,8 @@ function formatIn(ms: number): string {
 }
 
 /**
- * The ghost in a temporary chat's title bar. The deletion time is read
- * fresh when it opens: every message moves the chat's last activity on.
+ * why: the deletion time is read fresh when the mark opens: every message
+ * moves the chat's last activity on.
  */
 export function TemporaryChatMark({
   chatId,
@@ -82,13 +76,12 @@ export function TemporaryChatMark({
   running,
 }: {
   chatId: string;
-  /** The chat's last activity as the page last knew it (ChatView.updatedAt). */
   updatedAt: string;
-  /** A reply is running: the clock starts again when it finishes. */
+  /** invariant: the clock starts again when the running reply finishes. */
   running: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  // Null while the fresh read is out, so a stale time is never shown.
+  // why: null while the fresh read is out, so a stale time is never shown.
   const [lastActivity, setLastActivity] = useState<string | null>(null);
   const show = useCallback(async () => {
     setLastActivity(null);

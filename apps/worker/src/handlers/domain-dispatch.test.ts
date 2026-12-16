@@ -1,8 +1,8 @@
 /**
- * The dispatch handler: domain events fan to their subscribers in a fixed
- * order — knowledge first (strict enqueue, safe to retry), agents second.
- * WebEx messages are the one knowledge-subscribed event; mail is agents-
- * only here because Microsoft's knowledge writes live in its sync round.
+ * invariant: domain events fan to their subscribers in a fixed order:
+ * knowledge first (strict enqueue, safe to retry), agents second. WebEx
+ * messages are the one knowledge-subscribed event; mail is agents-only here
+ * because Microsoft's knowledge writes live in its sync round.
  */
 
 jest.mock('@renkei/queue', () => ({
@@ -73,8 +73,8 @@ beforeEach(() => {
 test('webex message: its room-day is marked dirty first, then bots fan out', async () => {
   await createDomainDispatchHandler()(webexEvent());
 
-  // Not an ingest of the message itself: the day is rebuilt as one
-  // transcript by the window sweep, for the WATCHER the event names.
+  // invariant: not an ingest of the message itself. The day is rebuilt as one
+  // transcript by the window sweep, for the watcher the event names.
   expect(mockMarkDirty).toHaveBeenCalledWith('room-1', '2026-08-16', 'auth0|watcher');
   expect(mockFanOut).toHaveBeenCalledWith(
     expect.anything(),
@@ -84,10 +84,10 @@ test('webex message: its room-day is marked dirty first, then bots fan out', asy
       ownerSubject: 'auth0|watcher',
       payload: expect.objectContaining({ text: 'the message', roomId: 'room-1' }),
     }),
-    // The runs it starts are noted in the logs (debug).
+
     { log: expect.any(Function) }
   );
-  // Ordering matters: a knowledge failure must throw BEFORE any run starts.
+  // invariant: a knowledge failure must throw before any run starts.
   expect(mockMarkDirty.mock.invocationCallOrder[0]).toBeLessThan(
     mockFanOut.mock.invocationCallOrder[0]
   );
@@ -116,9 +116,10 @@ test('a malformed payload throws into the retry path', async () => {
 });
 
 /**
- * A filtered event used to vanish: no run row, and no line anywhere. That
- * makes "my agent didn't fire" unanswerable — a filter working exactly as
- * written and a filter that is quietly wrong look identical from outside.
+ * why: a filtered event used to vanish: no run row, and no line anywhere.
+ * That makes "my agent didn't fire" unanswerable, because a filter working
+ * exactly as written and a filter that is quietly wrong look identical from
+ * outside.
  */
 test('a trigger turned away by its own filters is logged as filtered', async () => {
   mockFanOut.mockResolvedValue({ started: [], filtered: 2 });
@@ -130,8 +131,8 @@ test('a trigger turned away by its own filters is logged as filtered', async () 
 });
 
 test('an event nothing was listening for stays quiet', async () => {
-  // The other half: no filter turned anything away, so there is nothing to
-  // report and the log must not imply otherwise.
+  // invariant: when no filter turned anything away there is nothing to report,
+  // and the log must not imply otherwise.
   mockFanOut.mockResolvedValue({ started: [], filtered: 0 });
   await createDomainDispatchHandler()(webexEvent());
   expect(mockLogger.info).not.toHaveBeenCalled();

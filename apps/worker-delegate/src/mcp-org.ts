@@ -1,23 +1,23 @@
 /**
- * The organization's credential on a remote MCP server (`auth_mode = 'org'`,
- * docs/mcp-connector-design.md): one credential for everybody, where a
- * person's grant is one credential each.
+ * invariant: the organization's credential on a remote MCP server
+ * (`auth_mode = 'org'`, docs/mcp-connector-design.md) is one credential for
+ * everybody, where a person's grant is one credential each. It lives on the
+ * server's own row and is opened only here.
  *
- * It is not a grant. A grant is sealed under its owner's key and opens only
- * while that person's key is delegated; this is sealed with the deployment
- * key (`TOKEN_ENCRYPTION_KEY`), like every secret that is the organization's
- * and nobody's in particular, so it works for whoever asks, whoever typed it
- * in, and any admin can replace or remove it. It lives on the server's own
- * row and is opened only here.
+ * security: it is not a grant. A grant is sealed under its owner's key and
+ * opens only while that person's key is delegated; this is sealed with the
+ * deployment key (`TOKEN_ENCRYPTION_KEY`), like every secret that is the
+ * organization's and nobody's in particular, so it works for whoever asks,
+ * whoever typed it in, and any admin can replace or remove it.
  *
- * Four kinds: a bearer token and an API key in a named header are sent as
- * typed and never change; the tokens of an OAuth sign-in an admin completed
- * for everybody are refreshed here when due (and once more when the server
- * answers 401), behind the same cross-process lock a grant's refresh takes;
- * and with client credentials there is no sign-in at all: the token is
- * asked for with the server's client ID and secret the first time it is
- * needed, kept here like a sign-in's, and asked for again when it runs out
- * or the server refuses it.
+ * invariant: four kinds. A bearer token and an API key in a named header
+ * are sent as typed and never change. The tokens of an OAuth sign-in an
+ * admin completed for everybody are refreshed here when due (and once more
+ * when the server answers 401), behind the same cross-process lock a
+ * grant's refresh takes. With client credentials there is no sign-in at
+ * all: the token is asked for with the server's client ID and secret the
+ * first time it is needed, kept here like a sign-in's, and asked for again
+ * when it runs out or the server refuses it.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -36,23 +36,23 @@ import type { ProviderAdapter, RefreshedTokens, RefreshError } from '@renkei/pro
 import type { DelegateLogger } from './grants';
 
 const COMPONENT = 'worker-delegate/mcp-org';
-/** Refresh ahead of expiry by this much, as a grant's refresh does. */
+/** why: the same margin ahead of expiry that a grant's refresh uses. */
 const REFRESH_MARGIN_MS = 2 * 60_000;
-/** The lock's `account_id`: there is one organization credential per server. */
+/** why: the lock's `account_id` is a constant because there is one organization credential per server. */
 const LOCK_ACCOUNT = 'organization';
-/** A lock older than this belongs to a crashed process and is taken over. */
+/** invariant: a lock older than this belongs to a crashed process and is taken over. */
 const STALE_LOCK_MS = 5 * 60_000;
 
 export type OrgCredentialError =
-  /** Nothing is stored: no key typed in, no sign-in completed. */
+  /** invariant: nothing is stored: no key typed in, no sign-in completed. */
   | 'NOT_CONFIGURED'
-  /** No key of the ring opens what is stored, or it is not what its kind says. */
+  /** invariant: no key of the ring opens what is stored, or it is not what its kind says. */
   | 'GRANT_UNREADABLE'
   | 'REFRESH_FAILED'
-  /** The server's authorization server withdrew the sign-in; an admin has to sign in again. */
+  /** invariant: the server's authorization server withdrew the sign-in; an admin has to sign in again. */
   | 'GRANT_REVOKED';
 
-/** The header a request carries, and whether a 401 is worth one refresh. */
+/** invariant: `refreshable` says whether a 401 is worth one refresh. */
 export interface OrgCredential {
   header: string;
   value: string;
@@ -62,20 +62,17 @@ export interface OrgCredential {
 export type OrgCredentialResult =
   { ok: true; credential: OrgCredential } | { ok: false; error: OrgCredentialError };
 
-/** What refreshing needs from the server's own registration. */
 export interface OrgRefresh {
   clientId: string;
-  /** Null when the server has no token endpoint on record (discovery never ran). */
+  /** invariant: null when the server has no token endpoint on record (discovery never ran). */
   adapter: ProviderAdapter | null;
   /**
-   * With client credentials: asks the token endpoint for a token for the
-   * client itself. Null when the client ID, its secret or the token
-   * endpoint is missing.
+   * invariant: null when the client ID, its secret or the token endpoint is
+   * missing.
    */
   mint?: (() => Promise<Result<RefreshedTokens, RefreshError>>) | null;
 }
 
-/** The server a credential is opened for. */
 export interface OrgServer {
   id: string;
   name: string;
@@ -110,9 +107,8 @@ export class OrgCredentials {
   ) {}
 
   /**
-   * The credential to send for this server, refreshed when it is an OAuth
-   * sign-in that is about to expire or `force` says the server just
-   * refused the one we had.
+   * invariant: `force` says the server just refused the credential we had,
+   * so an OAuth sign-in is refreshed whatever its expiry says.
    */
   async open(server: OrgServer, refresh: OrgRefresh, force = false): Promise<OrgCredentialResult> {
     if (server.orgAuthKind === 'client') return this.openClient(server, refresh, force);
@@ -134,8 +130,8 @@ export class OrgCredentials {
   }
 
   /**
-   * Client credentials: the token kept from last time while it lasts, else
-   * a new one. Nothing stored is not a fault here; it is the first use.
+   * why: with client credentials, nothing stored is not a fault; it is the
+   * first use.
    */
   private async openClient(
     server: OrgServer,
@@ -152,7 +148,6 @@ export class OrgCredentials {
     return this.renew(server, refresh, () => mint());
   }
 
-  /** Seal the tokens of an organization sign-in onto the server's row. */
   async store(serverId: string, tokens: McpOrgTokens): Promise<boolean> {
     const saved = await updateServer(serverId, {
       encryptedOrgCredential: encrypt(serializeOrgTokens(tokens), this.encryptionKey),
@@ -172,7 +167,7 @@ export class OrgCredentials {
     if (!stored.val) return { ok: false, error: 'NOT_CONFIGURED' };
     const opened = decrypt(stored.val.sealed, this.encryptionKey);
     if (!opened.ok) {
-      // A key dropped from the ring too early (DEPLOYMENT.md, "Rotating
+      // why: a key dropped from the ring too early (DEPLOYMENT.md, "Rotating
       // TOKEN_ENCRYPTION_KEY"): nothing here can fix it, an admin re-enters it.
       this.logger.error(
         'the organization credential of the MCP server "{serverName}" could not be opened with the deployment key; every request to the server is refused until an admin enters it again',
@@ -188,14 +183,14 @@ export class OrgCredentials {
       return { ok: true, kind: 'static', header: stored.val.header, value: opened.val };
     }
     const tokens = parseOrgTokens(opened.val);
-    // A key left over from before the server was switched to a sign-in.
+    // why: a key left over from before the server was switched to a sign-in.
     if (!tokens) return { ok: false, error: 'NOT_CONFIGURED' };
     return { ok: true, kind: 'oauth', tokens };
   }
 
   /**
-   * New tokens, from a refresh or from the client's own credentials, behind
-   * the lock: one process asks, the others wait and use what it stored.
+   * invariant: new tokens are asked for behind the lock: one process asks,
+   * the others wait and use what it stored.
    */
   private async renew(
     server: OrgServer,
@@ -218,7 +213,6 @@ export class OrgCredentials {
       .acquireRefreshLock(provider, LOCK_ACCOUNT, new Date())
       .catch(() => false);
     if (!held) {
-      // Someone else is asking: wait them out and use what they stored.
       await waitForLock(provider);
       const again = await this.read(server);
       if (!again.ok) return again;
@@ -228,7 +222,7 @@ export class OrgCredentials {
     try {
       const renewed = await ask(adapter);
       if (!renewed.ok) {
-        // A withdrawn sign-in will never work again, so it is removed. A
+        // why: a withdrawn sign-in will never work again, so it is removed. A
         // refused client is the admin's ID or secret: nothing of theirs is
         // removed, the token kept from before simply is not replaced.
         if (renewed.err.type === 'GRANT_REVOKED' && !byClient) {

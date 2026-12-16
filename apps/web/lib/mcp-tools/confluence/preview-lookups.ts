@@ -1,8 +1,6 @@
 /**
- * The names behind the ids a Confluence act's preview card carries (see
- * ../lookup.ts): the page being edited, the space it is created in, the
- * comment being deleted. Each lookup only reads; a failure just leaves the
- * name out and the card says "the page" rather than an id.
+ * invariant: each lookup only reads (see ../lookup.ts). A failure leaves the
+ * name out, and the card says "the page" rather than an id.
  */
 
 import type { MCPToolContext } from '../common';
@@ -22,9 +20,8 @@ const ENTITIES: Record<string, string> = {
 };
 
 /**
- * Plain text of Confluence storage/ADF-less HTML: tags dropped, whitespace
- * folded. Entities are decoded in ONE pass, so "&amp;lt;" reads "&lt;" and
- * not "<" (chained replaces would unescape it twice).
+ * why: entities are decoded in one pass, so "&amp;lt;" reads "&lt;" and not
+ * "<"; chained replaces would unescape it twice.
  */
 export function plain(html: string): string {
   return html
@@ -58,7 +55,6 @@ export function registerConfluencePreviewLookups(
   };
   const id = (value: unknown) => encodeURIComponent(text(value));
 
-  /** { kind:id → title } for a page, blog post, database, whiteboard or attachment. */
   const titled = async (kind: string, value: unknown): Promise<Names> => {
     if (!text(value) || !CONTENT_PATH[kind]) return {};
     const found = await get(`/api/v2/${CONTENT_PATH[kind]}/${id(value)}`);
@@ -71,7 +67,10 @@ export function registerConfluencePreviewLookups(
     return str(found?.name) ? { [nameKey('space', text(value))]: str(found?.name) } : {};
   };
 
-  /** Any content id (page, blog post or attachment) through the one v1 route that takes all. */
+  /**
+   * vendor: the one v1 route that takes any content id (page, blog post or
+   * attachment).
+   */
   const content = async (value: unknown): Promise<Names> => {
     if (!text(value)) return {};
     const found = await get(`/rest/api/content/${id(value)}`);
@@ -112,7 +111,8 @@ export function registerConfluencePreviewLookups(
     confluence_delete_whiteboard: (args) => titled('whiteboard', args.whiteboardId),
     confluence_delete_attachment: (args) => titled('attachment', args.attachmentId),
 
-    // A task has no title of its own: the page it sits on is what a person recognises.
+    // why: a task has no title of its own; the page it sits on is what a
+    // person recognises.
     confluence_update_task_status: async (args) => {
       const task = await get(`/api/v2/tasks/${id(args.taskId)}`);
       const pageId = str(task?.pageId);

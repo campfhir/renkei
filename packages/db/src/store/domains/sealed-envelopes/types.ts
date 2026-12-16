@@ -1,13 +1,13 @@
 /**
- * Columns of values sealed under a deployment key (TOKEN_ENCRYPTION_KEY,
- * the content and sandbox keys), as a key rotation walks them: page
- * through the values not yet under the current key, and swap a value for
- * its re-sealed form only if nobody changed it meanwhile. Values are
- * stored and returned sealed; @renkei/user-keys (rewrap.ts) opens and
- * re-seals them.
+ * why: a key rotation walks the columns sealed under a deployment key
+ * (TOKEN_ENCRYPTION_KEY, the content and sandbox keys). It pages through
+ * the values not yet under the current key, and swaps a value for its
+ * re-sealed form only if nobody changed it meanwhile.
+ *
+ * security: values are stored and returned sealed. @renkei/user-keys
+ * (rewrap.ts) opens and re-seals them.
  */
 
-/** Tables holding a column sealed under a deployment key. */
 export type SealedEnvelopeTable =
   | 'connector_configs'
   | 'llm_model_configs'
@@ -18,7 +18,7 @@ export type SealedEnvelopeTable =
   | 'mcp_servers'
   | 'delegate_signing_keys';
 
-/** One sealed column: its table, the columns that identify a row (in walk order), the column. */
+/** invariant: `idColumns` identify a row and are in walk order. */
 export interface SealedEnvelopeColumn {
   table: SealedEnvelopeTable;
   idColumns: readonly string[];
@@ -26,16 +26,15 @@ export interface SealedEnvelopeColumn {
 }
 
 export interface SealedEnvelopeRecord {
-  /** The row's id column values, in `idColumns` order, as text. */
+  /** invariant: in `idColumns` order, as text. */
   id: string[];
   value: string;
 }
 
 export interface SealedEnvelopeStore {
   /**
-   * The next `limit` rows whose value is set and NOT LIKE `notLike`, in
-   * id-column order, strictly after `after` (the last id of the previous
-   * page; null to start).
+   * invariant: only rows whose value is set; in id-column order, strictly
+   * after `after` (the last id of the previous page; null to start).
    */
   pageNotLike(
     column: SealedEnvelopeColumn,
@@ -43,7 +42,7 @@ export interface SealedEnvelopeStore {
     after: string[] | null,
     limit: number
   ): Promise<SealedEnvelopeRecord[]>;
-  /** Write `next` over one row's value only while it still holds `stored`; how many changed. */
+  /** invariant: written only while the row still holds `stored`. */
   replaceIfUnchanged(
     column: SealedEnvelopeColumn,
     id: string[],

@@ -1,16 +1,10 @@
 /**
- * The pipeline builder (pipeline-builder.tsx): one branch's pipeline as
- * rows of the organization's blocks — the pull-request checks, then the
- * steps that deploy the environment the branch is assigned to — the file
- * it writes onto that branch for the space's host, the checks before it
- * runs, and what Save and "Open a pull request" send. Which environment a
- * branch deploys is the Environments page's (environments-page.model.ts),
- * not the builder's. Tested in pipeline-builder.model.test.ts.
+ * invariant: which environment a branch deploys is the Environments page's
+ * (environments-page.model.ts), not the builder's.
  *
- * The file and the checks are @renkei/ci-blocks' own (renderPipeline,
- * pipelineChecks), worked out here from the page's data as the person
- * edits, the same as the server works them out when the pull request
- * opens.
+ * invariant: the file and the checks are @renkei/ci-blocks' own
+ * (renderPipeline, pipelineChecks), worked out here as the person edits the
+ * same as the server works them out when the pull request opens.
  */
 
 import {
@@ -36,11 +30,9 @@ import {
   type ReportTo,
 } from '@renkei/ci-blocks';
 
-/** What GET /api/code/spaces/[id]/pipeline-builder?branch= answers. */
 export interface BuilderData {
   host: Host;
   file: string;
-  /** The environment the branch is assigned to: what its merges deploy. */
   environment: string;
   spec: PipelineSpec;
   suggested: boolean;
@@ -50,15 +42,14 @@ export interface BuilderData {
   facts: HostFacts;
   unread: string[];
   pullRequestUrl: string | null;
-  /** Where each deploy step reports to; null writes no reports. */
+  /** invariant: null writes no reports. */
   report: ReportTo | null;
   canEdit: boolean;
   space: { name: string; repo: string; branch: string };
-  /** The pipeline files on the branch that the builder did not write, by name. */
   handwritten?: string[];
 }
 
-/** Which row: null for the pull-request checks, else an environment's name. */
+/** invariant: null for the pull-request checks, else an environment's name. */
 export type Part = string | null;
 
 export interface StepRef {
@@ -68,20 +59,18 @@ export interface StepRef {
 
 export interface BuilderState {
   data: BuilderData | null;
-  /** The pipeline as edited. */
+
   spec: PipelineSpec | null;
-  /** As last saved; null while it is only a suggestion. */
+  /** invariant: as last saved; null while it is only a suggestion. */
   saved: PipelineSpec | null;
   /**
-   * What the tab shows: the branch's own pipeline file, when it has one
-   * that was not built here and nothing is saved for it here; else the
-   * builder. Null until the first read says which.
+   * invariant: `existing` is the branch's own pipeline file, shown when it has
+   * one that was not built here and nothing is saved for it here. Null until
+   * the first read says which.
    */
   mode: 'existing' | 'builder' | null;
   view: 'builder' | 'file';
-  /** The step whose inputs are open below its row. */
   selected: StepRef | null;
-  /** The row whose block picker is open. */
   picking: { part: Part } | null;
   busy: 'load' | 'save' | 'pull-request' | null;
   error: string | null;
@@ -95,15 +84,16 @@ export type BuilderAction =
   | { type: 'loaded'; data: BuilderData; notice?: string }
   | { type: 'failed'; error: string; problems?: string[] }
   | { type: 'view'; view: BuilderState['view'] }
-  /** Build from blocks instead of the file on the branch, or go back to that file. */
   | { type: 'mode'; mode: 'existing' | 'builder' }
   | { type: 'select'; step: StepRef | null }
   | { type: 'openPicker'; part: Part }
   | { type: 'closePicker' }
   | { type: 'addStep'; part: Part; block: string }
-  /** A step of the space's own, written here: a block kept with this pipeline, opened to be filled in. */
+  /**
+   * invariant: a custom step is a block of the space's own, kept with this
+   * pipeline and opened to be filled in.
+   */
   | { type: 'addCustomStep'; part: Part }
-  /** A change to one of the space's own blocks, as its step's editor makes it. */
   | { type: 'editOwnBlock'; key: string; patch: OwnBlockPatch }
   | { type: 'removeStep'; step: StepRef }
   | { type: 'moveStep'; step: StepRef; by: -1 | 1 }
@@ -116,7 +106,6 @@ export type BuilderAction =
       url: string;
       updated: boolean;
     }
-  /** The assistant's pipeline, as the person applied it (pipeline-assistant.tsx). */
   | { type: 'applyProposal'; spec: PipelineSpec };
 
 export interface OwnBlockPatch {
@@ -128,9 +117,8 @@ export interface OwnBlockPatch {
   commands?: string;
 }
 
-/** The image a custom step starts in, until the person names the one it needs. */
 export const CUSTOM_STEP_IMAGE = 'ubuntu:24.04';
-/** A custom step starts with a command, so the pipeline still reads while it is written. */
+/** why: a custom step starts with a command, so the pipeline still reads while it is written. */
 export const CUSTOM_STEP_COMMANDS = 'echo "Replace this with the step’s commands"';
 
 export const initialBuilder: BuilderState = {
@@ -148,9 +136,6 @@ export const initialBuilder: BuilderState = {
   pullRequest: null,
 };
 
-// ——— editing the spec ———
-
-/** The block to add for a key: the space's own, else the organization's latest. */
 function latestOf(
   data: BuilderData,
   key: string,
@@ -197,7 +182,6 @@ function withStep(
   );
 }
 
-/** A target that has labels for this host and runners online, else one with labels, else none. */
 function defaultTarget(data: BuilderData): string | undefined {
   const onHost = data.targets.filter((t) => t.labels[data.host].length > 0);
   return (
@@ -206,7 +190,7 @@ function defaultTarget(data: BuilderData): string | undefined {
   )?.name;
 }
 
-/** A key and name no block of the space or the organization has: `custom-step`, then `custom-step-2`. */
+/** example: `custom-step`, then `custom-step-2`. */
 function customIdentity(data: BuilderData, spec: PipelineSpec): { key: string; name: string } {
   const taken = new Set([...(spec.blocks ?? []), ...data.blocks].map((b) => b.key));
   let n = 1;
@@ -216,7 +200,6 @@ function customIdentity(data: BuilderData, spec: PipelineSpec): { key: string; n
     : { key: `custom-step-${n}`, name: `Custom step ${n}` };
 }
 
-/** One of the space's own block definitions with a patch from its editor applied. */
 function patched(definition: BlockDefinition, patch: OwnBlockPatch): BlockDefinition {
   let runsOn = definition.runsOn;
   if (patch.runsOn === 'target') runsOn = { type: 'target' };
@@ -246,13 +229,13 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
     case 'sent':
       return { ...state, busy: action.busy, error: null, problems: [], notice: null };
     case 'loaded': {
-      // A reload after a save or pull request keeps what is on screen, and
-      // so does one that lands after the person started editing.
+      // why: a reload after a save or pull request keeps what is on screen,
+      // and so does one that lands after the person started editing.
       const keep = spec !== null && (Boolean(action.notice) || isDirty(state));
       return {
         ...state,
         data: action.data,
-        // Decided once, by the first read: a later one (after a save or a
+        // why: decided once, by the first read. A later one (after a save or a
         // pull request) does not move the person from where they chose to be.
         mode: state.mode ?? (opensOnExisting(action.data) ? 'existing' : 'builder'),
         spec: keep ? spec : action.data.spec,
@@ -298,7 +281,6 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
           withSteps(spec, action.part, (list) => [...list, step])
         ),
         picking: null,
-        // Open what still needs filling in.
         selected: block.definition.inputs.some((input) => input.default === undefined)
           ? { part: action.part, index: steps.length }
           : null,
@@ -328,7 +310,8 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
             name,
             version: 1,
             definition: {
-              // Pull requests only check; a branch's row builds until the person says it deploys.
+              // invariant: pull requests only check; a branch's row builds
+              // until the person says it deploys.
               kind: action.part === null ? 'check' : 'build',
               runsOn: { type: 'hosted', image: CUSTOM_STEP_IMAGE },
               inputs: [],
@@ -359,7 +342,8 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
             }
           : b
       );
-      // Its steps follow where it runs: a target block's steps name one, a hosted block's none.
+      // invariant: its steps follow where it runs: a target block's steps name
+      // one, a hosted block's none.
       const target = defaultTarget(data);
       const follow = (steps: PipelineStep[]): PipelineStep[] =>
         steps.map((step) => {
@@ -451,31 +435,26 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
   }
 }
 
-// ——— what the page derives ———
-
 /**
- * A branch whose pipeline was written elsewhere, with nothing saved for it
- * here, opens on that file: the builder would otherwise show a suggestion
- * as if nothing were there, one pull request from replacing it.
+ * why: a branch whose pipeline was written elsewhere opens on that file. The
+ * builder would otherwise show a suggestion as if nothing were there, one pull
+ * request from replacing it.
  */
 export function opensOnExisting(data: BuilderData): boolean {
   return data.suggested && (data.handwritten?.length ?? 0) > 0;
 }
 
-/** The files on the branch the builder did not write; the builder offers the way back to them. */
 export function existingFiles(state: BuilderState): string[] {
   return state.data?.handwritten ?? [];
 }
 
-/** What the page says once the pull request is opened or updated. */
 export function pullRequestNotice(updated: boolean): string {
   return updated ? 'The pull request has the new file.' : 'Pull request opened with the pipeline.';
 }
 
 /**
- * A pipeline as this branch holds it: one environment, the one the branch
- * is assigned to. A proposal that names others keeps only this branch's
- * steps.
+ * invariant: a branch holds one environment, the one it is assigned to. A
+ * proposal that names others keeps only this branch's steps.
  */
 function onItsBranch(spec: PipelineSpec, data: BuilderData | null): PipelineSpec {
   if (!data) return spec;
@@ -493,7 +472,7 @@ function organizationBlock(data: BuilderData) {
     data.blocks.find((b) => b.key === key && b.version === version) ?? null;
 }
 
-/** For the renderer and the checks, which find the space's own blocks in the spec themselves. */
+/** why: the renderer and the checks find the space's own blocks in the spec themselves. */
 function context(data: BuilderData) {
   return {
     host: data.host,
@@ -503,7 +482,6 @@ function context(data: BuilderData) {
   };
 }
 
-/** The file as it would be written now, or every reason it cannot be yet. */
 export function fileText(state: BuilderState): Read<string> | null {
   if (!state.data || !state.spec) return null;
   return renderPipeline(state.spec, context(state.data));
@@ -521,12 +499,8 @@ export function checks(state: BuilderState): PipelineCheck[] {
 }
 
 /**
- * Where a missing variable's "Set it" goes: the Variables tab of this
- * branch on the Environments page, told which variable, in which set (the
- * environment's, or the repository's for pull requests) and whether it is
- * a secret, so its row is there with the cursor in its value. One link
- * for each place it is missing, named by that place when there is more
- * than one.
+ * why: the link tells the Variables tab which variable, in which set and
+ * whether it is a secret, so its row is there with the cursor in its value.
  */
 export function variableLinks(
   check: PipelineCheck,
@@ -559,12 +533,14 @@ export function canSave(state: BuilderState): boolean {
   return Boolean(state.data?.canEdit) && state.busy === null && isDirty(state);
 }
 
-/** A pull request opens once the file can be written; failing checks are fixed before it merges. */
+/**
+ * why: failing checks are fixed before it merges, so a pull request opens once
+ * the file can be written.
+ */
 export function canOpenPullRequest(state: BuilderState): boolean {
   return Boolean(state.data?.canEdit) && state.busy === null && fileText(state)?.ok === true;
 }
 
-/** Under the button: what still needs doing before the pipeline can run. */
 export function pullRequestNote(state: BuilderState): string {
   if (!state.data?.canEdit) return 'Only the space’s editors change its pipeline.';
   const file = fileText(state);
@@ -583,14 +559,12 @@ export interface StepCard {
   key: string;
   name: string;
   kind: BlockKind | null;
-  /** “service_name: sync-worker · health_url: …”, or what is missing. */
+  /** example: “service_name: sync-worker · health_url: …”, or what is missing. */
   summary: string;
   target: string | null;
-  /** True when the block is not among the organization's any more. */
   missing: boolean;
-  /** A block of the space's own (the assistant wrote it). */
+
   own: boolean;
-  /** The newer published version, when there is one. */
   newer: number | null;
   version: number;
 }
@@ -657,7 +631,6 @@ export function partCards(state: BuilderState): PartCard[] {
   ];
 }
 
-/** The blocks the picker offers for a row: the latest of each, no deploys on pull requests. */
 export function blockChoices(
   state: BuilderState,
   part: Part
@@ -669,7 +642,7 @@ export function blockChoices(
     (key) => !own.some((b) => b.key === key)
   );
   const fits = (kind: BlockKind) => part !== null || kind !== 'deploy';
-  // The space's own first, then the organization's, each by name.
+  // invariant: the space's own first, then the organization's, each by name.
   return [
     ...own
       .filter((b) => fits(b.definition.kind))
@@ -701,11 +674,10 @@ export interface OwnBlockCard {
   description: string | null;
   kind: BlockKind;
   version: number;
-  /** Where the pipeline uses it: “Pull requests”, “production”. */
+  /** example: “Pull requests”, “production”. */
   usedIn: string[];
 }
 
-/** The blocks the space keeps of its own, with where each is used. */
 export function ownBlocks(state: BuilderState): OwnBlockCard[] {
   const spec = state.spec;
   if (!spec?.blocks) return [];
@@ -727,9 +699,12 @@ export interface StepEditor {
   ref: StepRef;
   name: string;
   where: string;
-  /** What the block says it does. */
+
   description: string | null;
-  /** The commands this step runs, as the file gets them: inputs filled in, one still empty left as `${input.NAME}`. */
+  /**
+   * invariant: the commands as the file gets them: inputs filled in, one still
+   * empty left as `${input.NAME}`.
+   */
   commands: string;
   fields: {
     name: string;
@@ -739,13 +714,16 @@ export interface StepEditor {
     hint: string | null;
     required: boolean;
   }[];
-  /** Null for a block that runs in a hosted image. */
+  /** invariant: null for a block that runs in a hosted image. */
   targets: { name: string; label: string }[] | null;
   target: string;
   canMoveBack: boolean;
   canMoveOn: boolean;
   newer: number | null;
-  /** The block itself, for one of the space's own: changed here, in every step that uses it. Null for an organization block. */
+  /**
+   * invariant: set for one of the space's own blocks, which is changed here in
+   * every step that uses it. Null for an organization block.
+   */
   own: OwnBlockEditor | null;
 }
 
@@ -753,14 +731,16 @@ export interface OwnBlockEditor {
   key: string;
   name: string;
   kind: BlockKind;
-  /** The kinds it may be: only a branch's row deploys, so not one used on pull requests. */
+  /**
+   * invariant: only a branch's row deploys, so a block used on pull requests
+   * may not be a deploy.
+   */
   kinds: BlockKind[];
   runsOn: 'hosted' | 'target';
   image: string;
   docker: boolean;
-  /** As written, placeholders and all. */
+  /** invariant: as written, placeholders and all. */
   commands: string;
-  /** What stops the pipeline from being saved with it, in the block editor's words. */
   problems: string[];
 }
 
@@ -834,7 +814,6 @@ function ownBlockEditor(spec: PipelineSpec, block: PipelineBlock): OwnBlockEdito
   };
 }
 
-/** The header's line about the file: what is on the branch now, and what the pull request does to it. */
 export function fileStatus(state: BuilderState): string {
   const data = state.data;
   if (!data) return '';
@@ -846,7 +825,6 @@ export function fileStatus(state: BuilderState): string {
   return `${data.file} on ${facts.branch} was not written here`;
 }
 
-/** Lines in the file it writes, for the file tab's header. */
 export function fileLines(state: BuilderState): number | null {
   const file = fileText(state);
   return file?.ok ? file.value.trimEnd().split('\n').length : null;

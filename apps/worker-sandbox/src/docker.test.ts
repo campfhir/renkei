@@ -1,15 +1,4 @@
-/**
- * The Docker client's pure edges: where the engine is read from, the
- * registry credential header, the pull stream's error lines, the log
- * stream's frames, and a memory size.
- */
-
-import {
-  demultiplexLogs,
-  parseDockerHost,
-  pullStreamError,
-  registryAuthHeader,
-} from './docker';
+import { demultiplexLogs, parseDockerHost, pullStreamError, registryAuthHeader } from './docker';
 
 describe('parseDockerHost', () => {
   it('defaults to the engine socket and reads a socket, a path or tcp', () => {

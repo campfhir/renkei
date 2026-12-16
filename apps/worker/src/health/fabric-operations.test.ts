@@ -1,10 +1,3 @@
-/**
- * The Fabric operations sweep: it follows the definition fetches nobody is
- * watching, leaves a watched one to its page, and tells the owner once —
- * in the app and by push, by their preference — when one ends while they
- * are away.
- */
-
 jest.mock('@renkei/user-prefs', () => {
   const actual = jest.requireActual<typeof import('@renkei/user-prefs/prefs')>(
     '@renkei/user-prefs/prefs'
@@ -23,7 +16,7 @@ jest.mock('../handlers/feed-url', () => ({
 jest.mock('../logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
-// Fabric itself: a fetcher answering from `replies`, in place of the person's grant.
+
 const replies: Record<string, { status: number; body?: unknown }[]> = {};
 const asked: string[] = [];
 jest.mock('@renkei/connector-fabric', () => {

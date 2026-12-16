@@ -1,14 +1,3 @@
-/**
- * The ADManager Plus instance registry's routes, on a test database:
- * create, read back, edit (the reset-password template set and cleared),
- * delete, the transport-security guard (plaintext refused for production
- * and for a public host, allowed for a private lab host, and refused again
- * on an edit that relabels it production), and the reachability test's
- * fail-closed answer with no worker. These were admanager.spec.ts's saves
- * read back through the page (and the retry loops they needed); the forms'
- * rules are app/(app)/admin/admanager/*.model.test.ts.
- */
-
 jest.mock('@/lib/access', () => ({
   checkAccess: jest.fn(),
   ROLE_OPERATOR: 'renkei-operator',

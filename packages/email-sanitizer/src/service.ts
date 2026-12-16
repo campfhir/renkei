@@ -1,9 +1,6 @@
 /**
- * The DB-touching entry point: load a tenant's rules and active templates,
- * run the pure pipeline, apply exact-hash dedup (and, when an embedder is
- * supplied, near-duplicate dedup via embedding cosine similarity), and
- * record the classification log row. Everything DB-shaped lives here so
- * `pipeline.ts` stays a pure function fixtures can exercise directly.
+ * why: everything DB-shaped lives here so `pipeline.ts` stays a pure function
+ * fixtures can exercise directly.
  */
 
 import { createHash } from 'node:crypto';
@@ -19,7 +16,6 @@ import { runCleanerScript } from './scripts/run';
 import type { CleanerScriptInput as CleanerScriptRunInput, CleanerScriptKind } from './scripts/run';
 import type { MessageOverride, RawEmail, SanitizeResult } from './types';
 
-/** How long an exact duplicate of a cleaned message is remembered before re-indexing is allowed again. */
 const DUPLICATE_LOOKBACK_DAYS = 30;
 
 function hashContent(content: string): string {
@@ -39,34 +35,39 @@ function excerptOf(raw: RawEmail): string {
 export interface SanitizeForTenantOptions {
   provider: string;
   refId: string;
-  /** The mailbox owner's identity — the only scope any later read of this message's log row will use. */
+  /**
+   * security: the mailbox owner's identity, the only scope any later read of this message's
+   * log row will use.
+   */
   ownerUpn: string;
-  /** The connector account/grant id for this owner, when the connector has one — lets an override re-resolve access later without a reverse lookup by identity. */
+  /**
+   * why: the connector account/grant id, when the connector has one, lets an override
+   * re-resolve access later without a reverse lookup by identity.
+   */
   accountId?: string | null;
   raw: RawEmail;
   override?: MessageOverride;
   /**
-   * When supplied, an extra near-duplicate check runs via embedding cosine
-   * similarity after the exact-hash check passes — catches recurring
-   * automated notifications that repeat almost verbatim but are never
-   * byte-identical (a timestamp or a name differs). Omit to keep exact-hash
-   * dedup only; a failed embed call degrades to that same behavior.
+   * why: exact-hash dedup misses recurring automated notifications that repeat
+   * almost verbatim but are never byte-identical (a timestamp or a name
+   * differs). When supplied, a near-duplicate check by embedding cosine
+   * similarity runs after the exact-hash check passes.
+   *
+   * invariant: omitted, or on a failed embed call, dedup is exact-hash only.
    */
   embedder?: EmbeddingProvider;
 }
 
 /**
- * Run a tenant's enabled cleaner scripts over an index-bound content string.
+ * invariant: the header (Subject/From/When, the first paragraph) is held back:
+ * scripts transform the body, not the metadata the index relies on. A script
+ * failure is recorded on the script's own row and the text passes through
+ * unchanged. A broken script is a visible no-op, never a lost message.
  *
- * The header (Subject/From/When, the first paragraph) is held back —
- * scripts transform the body, not the metadata the index relies on. Script
- * failures are recorded on the script's own row and the text passes through
- * unchanged; a broken script is a visible no-op, never a lost message.
- *
- * Shared by mail and by the calendar/task path, because the risky part —
- * sandbox, header split, failure-is-a-no-op — is identical and must not
- * drift between two copies. What differs is only which scripts are selected
- * and what fields the guest is handed.
+ * why: shared by mail and by the calendar/task path, because the risky part
+ * (sandbox, header split, failure-is-a-no-op) is identical and must not drift
+ * between two copies. Only which scripts are selected and what fields the
+ * guest is handed differ.
  */
 async function runScriptsOver(
   kind: CleanerScriptKind,
@@ -81,7 +82,7 @@ async function runScriptsOver(
   let body = separator >= 0 ? content.slice(separator + 2) : content;
 
   for (const script of scriptsResult.val) {
-    // compiled, never script: the source may be TypeScript, which QuickJS
+    // why: compiled, never script: the source may be TypeScript, which QuickJS
     // cannot parse. For plain-JS rows the two are the same string.
     const run = await runCleanerScript(script.compiled, { ...fields, text: body, kind });
     if (run.ok) {
@@ -110,12 +111,9 @@ async function applyCleanerScripts(
 }
 
 /**
- * The calendar/task entry point: a tenant's scripts over content that is
- * not mail and never passes through classification.
- *
- * Deliberately NOT the whole pipeline. Classification sorts mail into
+ * why: deliberately not the whole pipeline. Classification sorts mail into
  * human/notification/marketing and the extraction registry matches a known
- * sender's template — neither has any meaning for a meeting a colleague
+ * sender's template. Neither has any meaning for a meeting a colleague
  * scheduled, and running an invite through them would produce a confident
  * category nobody asked for. What an invite shares with mail is the need to
  * strip boilerplate, so that is what it gets.
@@ -134,10 +132,11 @@ export async function applyCleanerScriptsToItem(inputs: {
 }
 
 /**
- * The ref-id namespace a message dedupes within — everything up to its last
- * path segment, so 'alice@x.com/msg/AAA' compares only against that
- * mailbox's other mail. Derived rather than hardcoded so the shape stays
- * whatever the connector's refId builder decides.
+ * example: 'alice@x.com/msg/AAA' dedupes within 'alice@x.com/msg/', that
+ * mailbox's other mail.
+ *
+ * why: derived rather than hardcoded so the shape stays whatever the
+ * connector's refId builder decides.
  */
 function namespaceOf(refId: string): string {
   const lastSlash = refId.lastIndexOf('/');
@@ -156,10 +155,10 @@ function excludedAsDuplicate(result: Extract<SanitizeResult, { action: 'index' }
 }
 
 /**
- * The pure pipeline's result plus, when the near-duplicate check ran and the
- * message is still being indexed, the vector that check computed — the
- * content it embeds is exactly what gets ingested, so callers can reuse it
- * instead of paying for a second identical embedding call.
+ * why: when the near-duplicate check ran and the message is still being
+ * indexed, the vector that check computed comes back too. The content it
+ * embeds is exactly what gets ingested, so callers can reuse it instead of
+ * paying for a second identical embedding call.
  */
 export type TenantSanitizeResult = SanitizeResult & { embedding?: number[] };
 
@@ -180,9 +179,10 @@ export async function sanitizeEmailForTenant(
     override: options.override,
   });
 
-  // Tenant cleaner scripts run over the cleaned BODY (never the header),
-  // BEFORE hashing — dedup must see the content that will be indexed. Every
-  // failure is a recorded no-op: a broken script never eats a message.
+  // invariant: tenant cleaner scripts run over the cleaned body, never the
+  // header, and before hashing: dedup must see the content that will be
+  // indexed. Every failure is a recorded no-op; a broken script never eats a
+  // message.
   if (result.action === 'index') {
     result = { ...result, content: await applyCleanerScripts(options, result.content) };
   }
@@ -197,9 +197,6 @@ export async function sanitizeEmailForTenant(
     if (dupResult.ok && dupResult.val) {
       result = excludedAsDuplicate(result);
     } else if (options.embedder) {
-      // Not byte-identical to anything recent — check whether it's a
-      // near-duplicate (a recurring notification that varies only in a
-      // timestamp/name) before paying to index it as if it were new.
       const embedded = await options.embedder.embed([result.content]);
       if (embedded.ok && embedded.val[0]) {
         const nearDupResult = await hasNearDuplicateChunk(embedded.val[0], {

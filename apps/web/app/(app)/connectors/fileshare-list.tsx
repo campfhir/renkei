@@ -1,20 +1,19 @@
 'use client';
 
 /**
- * The live, stateful part of the file-shares card — where a person connects
- * an org share with their OWN credentials, the same gesture as every OAuth
- * card. The admin registers where a share lives; this list is who you are
- * on it. Connecting validates the credential against the live file server
- * before anything is stored (a wrong password fails here, not later), and
- * the two checkboxes are the person's LLM-exposure choice: whether the
- * model's tools may write, and separately whether they may delete. Reading
- * is what a connection is for, so it is always on; the file server still
- * judges every operation by the connected account.
+ * invariant: the admin registers where a share lives; a person connects it
+ * with their own credentials.
  *
- * Split out of fileshares-connector.tsx so that file's header/description
- * can be a server component; every row here manages its own live state
- * (open connect-form, in-flight save, optimistic exposure toggle), so
- * there's no static content left to hoist once you're past the heading.
+ * security: connecting validates the credential against the live file server
+ * before anything is stored, so a wrong password fails here, not later. The
+ * two checkboxes are the person's LLM-exposure choice: whether the model's
+ * tools may write, and separately whether they may delete. Reading is what a
+ * connection is for, so it is always on; the file server still judges every
+ * operation by the connected account.
+ *
+ * why: split out of fileshares-connector.tsx so that file's heading can be a
+ * server component; every row here manages its own live state (open connect
+ * form, in-flight save, optimistic exposure toggle).
  */
 
 import { useState } from 'react';
@@ -64,7 +63,6 @@ function targetOf(share: ConnectableShareView): string {
     : `sftp://${share.host}`;
 }
 
-/** The exposure checkbox pair, shared by the connect form and the row. */
 function ExposureBoxes({
   name,
   write,
@@ -159,7 +157,7 @@ export default function FileshareList({
   const saveExposure = async (share: ConnectableShareView, write: boolean, del: boolean) => {
     if (!share.connection) return;
     const previous = share.connection;
-    // Controlled checkboxes must flip on click; an error rolls back.
+    // why: controlled checkboxes must flip on click; an error rolls back.
     patchShare(share.id, {
       ...previous,
       toolAccess: write ? 'read_write' : 'read',

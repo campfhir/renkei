@@ -15,7 +15,7 @@ export function ciTargetFromRow(row: Selectable<CiTargets>): CiTargetRecord {
   };
 }
 
-/** A JSON column's value as pg is handed it. */
+/** vendor: pg is handed a JSON column's value as a string. */
 export function json(value: unknown): string {
   return JSON.stringify(value ?? null);
 }

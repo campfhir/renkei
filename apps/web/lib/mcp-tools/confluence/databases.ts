@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Confluence's "database" content type — confirmed metadata-only via
- * research: title, space, parent, version. There is no API for the
+ * vendor: Confluence's "database" content type is metadata-only (confirmed
+ * via research): title, space, parent, version. There is no API for the
  * database's actual rows/columns, so these three tools are the entire
  * surface; every description says so rather than implying more.
  */

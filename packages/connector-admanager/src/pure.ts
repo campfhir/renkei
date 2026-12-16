@@ -1,9 +1,10 @@
 /**
- * The browser-safe slice of the package: the domain types and the pure API
- * helpers — nothing that touches a socket, the database, or a credential.
- * Client components import THIS entry ('@renkei/connector-admanager/pure')
- * so their bundles never walk into kysely; the full barrel (index.ts) is
- * for server code and the ADManager Plus worker.
+ * invariant: nothing here touches a socket, the database, or a credential.
+ *
+ * why: client components import THIS entry
+ * ('@renkei/connector-admanager/pure') so their bundles never walk into
+ * kysely; the full barrel (index.ts) is for server code and the ADManager
+ * Plus worker.
  */
 
 export {
@@ -38,9 +39,4 @@ export {
   type HttpMethod,
 } from './api';
 
-export {
-  dedupeGroupNames,
-  groupNamesFromDns,
-  groupsPresent,
-  groupsToAdd,
-} from './groups';
+export { dedupeGroupNames, groupNamesFromDns, groupsPresent, groupsToAdd } from './groups';

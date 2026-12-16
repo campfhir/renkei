@@ -36,7 +36,10 @@ function commentLine(
   );
 }
 
-/** The page or blog post a comment is on: where its images' files are attached. */
+/**
+ * vendor: a comment's images are files attached to the page or blog post it
+ * is on.
+ */
 function commentParent(comment: Record<string, unknown>): { type: ContentType; id: string } | null {
   if (str(comment.pageId)) return { type: 'page', id: str(comment.pageId) };
   if (str(comment.blogPostId)) return { type: 'blogpost', id: str(comment.blogPostId) };
@@ -80,7 +83,7 @@ export async function registerCommentTools(
       );
       if (!result.ok) return errText(result.error);
       const comments = values(result.body);
-      // A comment's images are files attached to the page it is on.
+      // vendor: a comment's images are files attached to the page it is on.
       const fileNames = await fileNamesFor(
         context,
         access,

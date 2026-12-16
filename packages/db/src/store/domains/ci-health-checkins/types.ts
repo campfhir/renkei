@@ -1,30 +1,28 @@
 /**
- * Health check-ins (migration 193): one row an environment of a code
- * space — the token an application checks in with, as its hash, and the
- * last check-in it made. The caller hashes tokens, validates a check-in
- * and says when things happened; lateness is the caller's to read from the
- * last check-in and the clock.
+ * invariant: the store keeps a token only as its hash. The caller hashes
+ * tokens, validates a check-in and says when things happened; lateness is the
+ * caller's to read from the last check-in and the clock.
  */
 
 export interface CiHealthRecord {
   spaceId: string;
   environment: string;
-  /** The last characters of the token, to tell one from another. */
+  /** invariant: the last characters of the token. */
   tokenHint: string;
   issuedBy: string;
   issuedAt: Date;
-  /** What the last check-in said; null until the first. */
+  /** invariant: null until the first check-in. */
   status: string | null;
   message: string | null;
   version: string | null;
-  /** When the application says it sent it. */
+  /** invariant: when the application says it sent it; `receivedAt` is when it arrived. */
   sentAt: Date | null;
-  /** When it arrived. */
+
   receivedAt: Date | null;
-  /** How long until the next is due, as the application asked; null for the default. */
+  /** invariant: as the application asked; null for the default. */
   intervalSeconds: number | null;
   checkins: number;
-  /** The state people and agents were last told of; null before any was. */
+  /** invariant: null before people and agents were told of any state. */
   announcedState: string | null;
 }
 
@@ -38,26 +36,29 @@ export interface CiHealthCheckin {
 }
 
 export interface CiHealthStore {
-  /** The space's environments that have a token, by environment. */
+  /** invariant: only the environments that have a token, by environment. */
   listForSpace(spaceId: string): Promise<CiHealthRecord[]>;
   /**
-   * Issue the environment's token, in place of any it had: the old one
-   * stops working, and the last check-in is kept.
+   * invariant: replaces any token the environment had: the old one stops
+   * working, and the last check-in is kept.
    */
   issueToken(
     spaceId: string,
     environment: string,
     token: { hash: string; hint: string; issuedBy: string; at: Date }
   ): Promise<void>;
-  /** Take the environment's token away, and its last check-in with it. False when it had none. */
+  /** invariant: the last check-in goes with the token. False when it had none. */
   revoke(spaceId: string, environment: string): Promise<boolean>;
-  /** Record a check-in made with the token of that hash. Null when no environment has it. */
+  /** invariant: null when no environment has a token of that hash. */
   checkIn(tokenHash: string, checkin: CiHealthCheckin): Promise<CiHealthRecord | null>;
-  /** Every environment that has checked in at least once, by space then environment: what a sweep reads. */
+  /**
+   * invariant: only environments that have checked in at least once, by space
+   * then environment.
+   */
   listCheckedIn(): Promise<CiHealthRecord[]>;
   /**
-   * Move the announced state from `from` to `to`, when it still is `from`.
-   * True for the one caller that moved it: that caller announces the change.
+   * invariant: moves the announced state only when it still is `from`. True
+   * for the one caller that moved it: that caller announces the change.
    */
   announce(spaceId: string, environment: string, from: string | null, to: string): Promise<boolean>;
 }

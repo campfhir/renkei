@@ -10,17 +10,14 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
 /**
- * Authorize against the second Atlassian app ("Renkei JSM": JSM + Ops
- * scopes on their own grant — the split exists because all-of scope
- * enforcement × the consent-URL length cliff makes the combined union
- * unfittable on one app). Same shape as the Jira authorize route: the user
- * may narrow the org ceiling, never widen it, and the pending row records
- * provider + scopes for the shared callback.
+ * why: the JSM and Ops scopes sit on a second Atlassian app ("Renkei JSM")
+ * with a grant of its own. All-of scope enforcement and the consent URL's
+ * length limit make the combined set unfittable on one app.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   let session: Awaited<ReturnType<typeof getSessionFromRequest>> = null;
   try {
-    // The resulting grant is bound to whoever completes this flow.
+    // invariant: the resulting grant is bound to whoever completes this flow.
     session = await getSessionFromRequest(request);
     if (!session) {
       return NextResponse.json(
@@ -49,7 +46,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // Narrowing only: any requested scope outside the org's set is refused.
+    // security: narrowing only. The user may ask for less than the org's set,
+    // never for a scope outside it.
     const ceiling = new Set(app.scopes.split(/\s+/));
     const requestedParam = new URL(request.url).searchParams.get('scopes');
     let effectiveScopes = app.scopes;
@@ -96,7 +94,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       scopes: effectiveScopes,
       urlLength: authUrl.toString().length,
     });
-    // Bound to this browser: the callback requires the cookie this sets.
+    // security: bound to this browser; the callback requires the cookie this sets.
     return await redirectToConsent(authUrl, state);
   } catch (error) {
     logger.error(

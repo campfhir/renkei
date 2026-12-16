@@ -1,28 +1,11 @@
 /**
- * Files a tool produced, shown in the reply that produced them as small
- * pictures of themselves — the first page, the first slide, the corner of
- * the first sheet — each with its Download right under it; end to end in a
- * browser:
- *
- *   - a PDF's first page painted by pdf.js; a Word file's first page laid
- *     out by docx-preview and a deck's first slide by pptx-preview, both in
- *     sandboxed frames; a workbook's first sheet as a spreadsheet grid
- *     (column letters, row numbers, numbers set right, a formula never
- *     computed shown as itself); Markdown on a page;
- *   - pages keep a page's shape and slides a slide's, with no border;
- *   - each Download sits under its own file, not in the reply's Copy row;
- *   - at a phone's width every picture stays inside the screen.
- *
- * The documents are real: the scripted stand-in model
+ * why: the documents are real: the scripted stand-in model
  * (e2e/support/stub-model.ts) asks chat_write_file for each, the app's own
  * tool renders them (@renkei/document-render) into the blob store, and the
  * page reads them back through the real routes, the workbook's /preview
- * included. (A legacy deck shown as the text extracted at upload, and a
- * zip shown as its name only, are files the write tool cannot make; their
- * cards are not reachable from a reply here.)
- *
- * Runs on one project; "mobile" is a resized viewport (see AGENTS.md's
- * "UI changes" section).
+ * included. A legacy deck shown as the text extracted at upload, and a zip
+ * shown as its name only, are files the write tool cannot make, so their
+ * cards are not reachable from a reply here.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -34,10 +17,10 @@ import { createChat, send } from './support/chat';
 import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
-/** The first hit on a route compiles it (`next dev` builds lazily). */
+/** why: the first hit on a route compiles it (`next dev` builds lazily). */
 const COLD = { timeout: 30_000 };
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const PROMPT = 'make me the quarter files';
@@ -54,7 +37,8 @@ const WORKBOOK = JSON.stringify({
         ['Region', 'Units'],
         ['EMEA', 1200],
         ['APAC', 900],
-        // A formula as the renderer writes one: no cached result until Excel opens it.
+        // vendor: a formula as the renderer writes one has no cached result until
+        // Excel opens it.
         ['Total', '=SUM(B2:B3)'],
       ],
     },
@@ -81,7 +65,6 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   });
 }
 
-/** The rendered picture's height over its width. */
 async function shapeOf(card: ReturnType<Page['getByTestId']>): Promise<number> {
   const box = await card.locator('> div').first().boundingBox();
   if (!box) throw new Error('The card has no picture on screen.');
@@ -111,7 +94,7 @@ test('the files a reply produced are shown as pictures of their first page, each
   ];
   try {
     const chatId = await createChat(page.request, { llmModelId: modelId, title: 'Quarter files' });
-    // Writing files acts, so each call asks first: allowed once, as the card would.
+    // why: writing files acts, so each call asks first: allowed once, as the card would.
     await send(page.request, chatId, scripted(PROMPT, steps), modelId, {
       allow: true,
       timeout: 120_000,
@@ -120,7 +103,6 @@ test('the files a reply produced are shown as pictures of their first page, each
     await page.goto(`/chat/${chatId}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Quarter files' })).toBeVisible();
 
-    // One card per file, in the order the tool kept them.
     const cards = page.getByTestId('artifact-inline');
     await expect(cards).toHaveCount(5);
     const kinds = ['pdf', 'docx', 'sheet', 'text', 'pptx'];
@@ -129,7 +111,6 @@ test('the files a reply produced are shown as pictures of their first page, each
     }
     const [pdf, docx, sheet, notes, deck] = kinds.map((_, index) => cards.nth(index));
 
-    // The PDF: its first page painted, not blank.
     await pdf.scrollIntoViewIfNeeded();
     const pageOne = pdf.getByRole('img', { name: 'Page 1' });
     await expect(pageOne).toBeVisible();
@@ -150,7 +131,6 @@ test('the files a reply produced are shown as pictures of their first page, each
       )
       .toBeGreaterThan(100);
 
-    // The Word file's first page and the deck's first slide, each in a frame nothing can run in.
     for (const testId of ['artifact-inline-docx', 'artifact-inline-pptx']) {
       await expect(page.getByTestId(testId)).toHaveAttribute('sandbox', 'allow-same-origin');
     }
@@ -164,7 +144,6 @@ test('the files a reply produced are shown as pictures of their first page, each
     await expect(slide.getByText('Roadmap for Q4')).toBeVisible();
     await expect(slide.getByText('Not drawn.')).toHaveCount(0);
 
-    // The workbook: the first sheet's corner as a spreadsheet, the rest counted.
     await sheet.scrollIntoViewIfNeeded();
     await expect(sheet.getByRole('columnheader', { name: 'A', exact: true })).toBeVisible();
     await expect(sheet.getByRole('rowheader', { name: '1', exact: true })).toBeVisible();
@@ -174,12 +153,11 @@ test('the files a reply produced are shown as pictures of their first page, each
     await expect(sheet).toContainText('+1 more');
     await expect(sheet.getByText('Checked by finance')).toHaveCount(0);
 
-    // Markdown on a page.
     await notes.scrollIntoViewIfNeeded();
     await expect(notes.getByRole('heading', { name: 'Release notes' })).toBeVisible();
 
-    // Shapes: a PDF keeps its own page's (A4, as the file tools make it), the
-    // other pages are Letter-shaped, a slide is 16:9, and nothing is boxed in.
+    // invariant: a PDF keeps its own page's shape (A4, as the file tools make
+    // it), the other pages are Letter-shaped, a slide is 16:9.
     expect(await shapeOf(pdf)).toBeCloseTo(Math.SQRT2, 2);
     for (const card of [docx, notes]) {
       expect(await shapeOf(card)).toBeCloseTo(11 / 8.5, 2);
@@ -189,7 +167,6 @@ test('the files a reply produced are shown as pictures of their first page, each
       await expect(card.locator('> div').first()).toHaveCSS('border-top-width', '0px');
     }
 
-    // Each Download is right under its own file, not in the Copy row.
     for (const card of [pdf, docx, sheet, notes, deck]) {
       const picture = await card.locator('> div').first().boundingBox();
       const link = await card.getByTestId('artifact-download').boundingBox();
@@ -204,7 +181,7 @@ test('the files a reply produced are shown as pictures of their first page, each
     expect((await saved).suggestedFilename()).toBe('memo.docx');
     await shot(page, testInfo, 'artifact-inline.png');
 
-    // Each card on its own: the thread scrolls inside the page, so a page shot shows only the last.
+    // why: the thread scrolls inside the page, so a page shot shows only the last card.
     for (const [index, card] of [pdf, docx, sheet, notes, deck].entries()) {
       await card.scrollIntoViewIfNeeded();
       await reviewShot(card, {
@@ -219,7 +196,6 @@ test('the files a reply produced are shown as pictures of their first page, each
       });
     }
 
-    // Phone width: every picture inside the screen, no sideways scroll.
     await page.setViewportSize(MOBILE_VIEWPORT);
     for (let index = 0; index < 5; index++) {
       const box = await cards.nth(index).boundingBox();

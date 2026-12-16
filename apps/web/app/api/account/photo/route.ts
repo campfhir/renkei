@@ -1,9 +1,6 @@
 /**
- * The signed-in person's own photo. PUT takes the picture's bytes as the
- * request body and keeps them in place of any they had; DELETE takes the
- * photo away and their letters are shown again. Nobody sets another
- * person's: the subject is the session's, never the request's. It is
- * served to colleagues from /api/people/[subject]/photo.
+ * security: nobody sets another person's photo: the subject is the
+ * session's, never the request's.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

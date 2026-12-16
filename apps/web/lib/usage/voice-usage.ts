@@ -1,21 +1,10 @@
-/**
- * Reading the voice ledger (migration 110) the way the usage pages read
- * the token ledger: totals over a span in the viewer's zone, org-wide or
- * for one person, and everyone's totals for the two leaderboards — who
- * listens the most (`speech`, by the second of audio delivered, with the
- * characters the vendor billed beside it), who talks to the chat the
- * most (`transcription`, by the second heard).
- */
-
 import { getDataStore } from '@renkei/db';
 import { labelOf, labelsBySubject } from './org-usage';
 import type { UsageWindow } from './user-utilization';
 import type { VoiceUserRow } from './voice-window';
 
 export interface VoiceTotals {
-  /** Replies read aloud: text to speech — the characters billed, the audio delivered. */
   speech: { calls: number; characters: number; audioMs: number };
-  /** The person's own voice recognised: speech to text. */
   transcription: { calls: number; audioMs: number };
 }
 
@@ -44,7 +33,6 @@ export async function getVoiceTotals(
   };
 }
 
-/** Everyone who used voice in the span, with both measures; unranked. */
 export async function getVoiceUsers(window: UsageWindow): Promise<VoiceUserRow[]> {
   const [usage, labels] = await Promise.all([
     getDataStore().usage.voiceBySubject(window),

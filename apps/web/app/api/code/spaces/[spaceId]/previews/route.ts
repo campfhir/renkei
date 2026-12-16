@@ -1,13 +1,7 @@
 /**
- * A code space's previews — the space's own server, run in a
- * checkout by the sandbox worker and served through this app. GET lists
- * them with the addresses to open (any member); POST starts one
- * (editors), the way a chat's code_preview_start would: the command,
- * the ports it needs by name (numbers come from the worker's pool), and
- * whether to mint share links. Through
- * `/chats/[chatId]/previews` the command runs in that chat's worktree;
- * here, in the space's base clone. One preview by name — its logs,
- * stopping it, and the relay itself — is [name]/ beside this.
+ * invariant: a start names the ports it needs; their numbers come from the
+ * worker's pool. Through `/chats/[chatId]/previews` the command runs in that
+ * chat's worktree; here, in the space's base clone.
  */
 
 import type { NextRequest } from 'next/server';
@@ -63,14 +57,14 @@ export async function GET(
     return jsonError(failure.status, 'sandbox', failure.message);
   }
   return NextResponse.json({
-    // Each port's addresses a browser opens; a token travels only inside its link.
+    // security: a share token travels only inside its link.
     previews: listed.val.map((preview) =>
       withAddresses(
         preview,
         origin.ok ? origin.val : '',
         { spaceId, chatId: chatId ?? null },
         previewHost,
-        // Orchestrated: a click goes through `open`, which knows who is signed in.
+        // why: orchestrated, a click goes through `open`, which knows who is signed in.
         sandboxOrchestratorConfig() !== null
       )
     ),
@@ -92,7 +86,7 @@ export async function POST(
   const origin = await getOrigin(request);
   if (!origin.ok)
     return jsonError(500, 'origin', 'The deployment’s address could not be determined.');
-  // One share token per port when public: each port's link is its own secret.
+  // security: one share token per port when public: each port's link is its own secret.
   const addresses = previewAddresses(
     origin.val,
     {

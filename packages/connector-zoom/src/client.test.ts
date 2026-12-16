@@ -1,5 +1,5 @@
 /**
- * ZoomClient's contract: every request leaves through the grant's fetcher
+ * invariant: every request leaves through the grant's fetcher
  * (never global fetch, never with an Authorization header of ours), meeting
  * ids are encoded the way Zoom's router needs, and 404 is a distinct outcome
  * where Zoom uses it to mean "not yet" rather than "broken".
@@ -14,7 +14,6 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
-/** A grant's fetcher as a test double: the mock IS the delegate. */
 function fakeAuth() {
   const send = jest.fn<Promise<Response>, [string, RequestInit?]>();
   return Object.assign(send, { grantKey: 'grant-1' });
@@ -29,7 +28,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // Nothing in this client may bypass the grant.
+  // security: nothing in this client may bypass the grant.
   expect(globalFetch).not.toHaveBeenCalled();
   jest.restoreAllMocks();
 });
@@ -64,7 +63,7 @@ describe('ZoomClient.getMeetingTranscript', () => {
     const [url, init] = auth.mock.calls[0]!;
     expect(url).toBe('https://api.zoom.us/v2/meetings/%252Fabc%253D%253D/transcript');
     const headers = new Headers(init?.headers);
-    // The delegate behind the grant attaches the credential; we never do.
+    // invariant: the delegate behind the grant attaches the credential; we never do.
     expect(headers.get('Authorization')).toBeNull();
     expect(headers.get('Accept')).toBe('application/json');
     expect(init?.signal).toBeInstanceOf(AbortSignal);

@@ -1,8 +1,7 @@
 /**
- * The browser's enrollment crypto, in node:crypto, for the sign-in helper
- * that enrolls a person as their browser would (./person.ts):
- * `@renkei/crypto`'s secretbox and sealed box, reproduced byte for byte so
- * Playwright's own transpilation never resolves a workspace package.
+ * why: `@renkei/crypto`'s secretbox and sealed box are reproduced here in
+ * node:crypto, byte for byte, so Playwright's own transpilation never
+ * resolves a workspace package.
  */
 
 import {
@@ -15,7 +14,7 @@ import {
   randomBytes,
 } from 'node:crypto';
 
-/** `@renkei/crypto`'s secretbox: `v1.<iv>.<tag>.<ciphertext>` (aes-256-gcm). */
+/** invariant: `@renkei/crypto`'s secretbox format: `v1.<iv>.<tag>.<ciphertext>` (aes-256-gcm). */
 export function secretbox(plaintext: string, key: Buffer): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
@@ -51,7 +50,10 @@ export function x25519Pair(privateKey?: Buffer): { publicKey: Buffer; privateKey
   };
 }
 
-/** `@renkei/crypto`'s sealed box: `sbox1:<ephemeral public>:<secretbox over base64(plaintext)>`. */
+/**
+ * invariant: `@renkei/crypto`'s sealed box format:
+ * `sbox1:<ephemeral public>:<secretbox over base64(plaintext)>`.
+ */
 export function sealToPublicKey(recipientPublic: Buffer, plaintext: Buffer): string {
   const ephemeral = x25519Pair();
   const shared = diffieHellman({

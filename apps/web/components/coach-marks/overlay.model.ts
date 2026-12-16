@@ -1,11 +1,3 @@
-/**
- * What one coach-mark step decides (overlay.tsx), with no React or DOM:
- * where the spotlight and the card go for a given viewport, which key
- * does what, and what the card's counter and buttons say. The overlay
- * measures (getBoundingClientRect, innerWidth/innerHeight) and hands the
- * numbers in. Tested in overlay.model.test.ts.
- */
-
 import type { CoachMarkPlacement } from '@/lib/coach-marks/types';
 
 export interface Box {
@@ -28,10 +20,12 @@ export interface CardPosition {
 export const SPOT_PAD = 6;
 export const GAP = 12;
 export const MARGIN = 16;
-/** The sticky top bar (nav.tsx's h-14) that a target scrolled to the top must clear. */
+/**
+ * invariant: the height of the sticky top bar (app/(app)/nav.tsx's h-14), which
+ * a target scrolled to the top must clear.
+ */
 export const TOP_BAR = 56;
 
-/** The spotlight around a target's rectangle: a little room on every side. */
 export function spotlightFor(rect: Box): Box {
   return {
     top: rect.top - SPOT_PAD,
@@ -52,15 +46,14 @@ export function sameBox(a: Box | null, b: Box): boolean {
 }
 
 /**
- * A target taller than the screen under the top bar (a settings grid, the
- * console's areas) is brought to the top rather than centred, so its
- * heading is what is read.
+ * why: a target taller than the screen under the top bar (a settings grid, the
+ * console's areas) is brought to the top rather than centred, so its heading is
+ * what is read.
  */
 export function isTall(targetHeight: number, viewportHeight: number): boolean {
   return targetHeight > viewportHeight - TOP_BAR - MARGIN;
 }
 
-/** How far to scroll a tall target, once at the top, so it clears the top bar; 0 when it does. */
 export function topBarCorrection(targetTop: number): number {
   return targetTop < TOP_BAR + MARGIN ? targetTop - TOP_BAR - MARGIN : 0;
 }
@@ -68,11 +61,10 @@ export function topBarCorrection(targetTop: number): number {
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 
 /**
- * On a narrow screen the card spans the width at the top or the bottom
- * edge. The bottom, as a rule — the top of a target is its heading, and
- * a card there hides what the target is — unless the bottom would cover
- * more than twice as much of the spotlight (the Chat group in the
- * drawer, which runs on down the screen).
+ * why: on a narrow screen the card goes at the bottom edge as a rule, because
+ * the top of a target is its heading and a card there hides what the target is.
+ * The exception is when the bottom would cover more than twice as much of the
+ * spotlight (the Chat group in the drawer, which runs on down the screen).
  */
 export function narrowEdgeFor(
   spot: Box,
@@ -89,11 +81,6 @@ export function narrowEdgeFor(
   return atTop * 2 < atBottom ? 'top' : 'bottom';
 }
 
-/**
- * Where the card goes beside its spotlight: the preferred side when it
- * fits, otherwise the first of the others that does (bottom, top, right,
- * left), otherwise below, clamped into the viewport either way.
- */
 export function placeCard(
   spot: Box,
   card: { width: number; height: number },
@@ -154,10 +141,8 @@ export type CardStyle =
   | { top: number; left: number; visibility: 'hidden' };
 
 /**
- * The card's own position: none when it sits centred (no spotlight); on a
- * narrow screen, full width at the chosen edge; otherwise where
- * `placeCard` put it — hidden for the one frame before it has been
- * measured, so it never flashes in the corner.
+ * why: hidden for the one frame before it has been measured, so it never
+ * flashes in the corner.
  */
 export function cardStyleFor(input: {
   spot: Box | null;
@@ -176,7 +161,6 @@ export function cardStyleFor(input: {
     : { top: MARGIN, left: MARGIN, visibility: 'hidden' };
 }
 
-/** Escape skips, → is Next (Finish on the last), ← is Back — except on the first step. */
 export function keyAction(key: string, index: number): 'skip' | 'next' | 'back' | null {
   if (key === 'Escape') return 'skip';
   if (key === 'ArrowRight') return 'next';
@@ -184,7 +168,7 @@ export function keyAction(key: string, index: number): 'skip' | 'next' | 'back' 
   return null;
 }
 
-/** What the card's controls say on step `index` (0-based) of `total`. */
+/** invariant: `index` is 0-based. */
 export function stepControls(index: number, total: number) {
   const isLast = index === total - 1;
   return {

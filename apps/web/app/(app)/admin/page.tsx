@@ -11,13 +11,14 @@ import { Icon, ICONS } from '@/components/icons';
 import { cardClass } from '@renkei/ui';
 
 /**
- * The Organization page: the admin console's front door, and the only
- * place the console's areas are listed — the app menu does not carry
- * them. A signed-in user without the operator role is told so rather
- * than being offered a sign-in that would change nothing; a signed-out
- * visitor is sent into the tenant's OIDC flow and comes back here (the
- * layout does this on a fresh load; this page does it for a session that
- * expired between two client-side navigations).
+ * invariant: this is the only place the console's areas are listed. The app
+ * menu does not carry them.
+ *
+ * why: a signed-in user without the operator role is told so rather than
+ * being offered a sign-in that would change nothing. A signed-out visitor is
+ * sent into the tenant's OIDC flow and comes back here: the layout does this
+ * on a fresh load, and this page does it for a session that expired between
+ * two client-side navigations.
  */
 export default async function AdminPage(): Promise<React.ReactNode> {
   const access = await checkAccess([ROLE_OPERATOR]);
@@ -31,8 +32,9 @@ export default async function AdminPage(): Promise<React.ReactNode> {
           organization is on the shared Activity page.
         </p>
         <CoachTarget name="admin-sections">
-          {/* A phone, where this list is how an area is reached: the groups as
-              cards, a row to each area, as Preferences lists its sections. */}
+          {/* why: on a phone this list is how an area is reached, so the
+              groups are cards with a row to each area, as Preferences lists
+              its sections. */}
           <div className="space-y-4 lg:hidden">
             {sections.map((section) => (
               <section
@@ -74,7 +76,8 @@ export default async function AdminPage(): Promise<React.ReactNode> {
               </section>
             ))}
           </div>
-          {/* A wide screen, where the sidebar is the way in: what each area is for. */}
+          {/* why: on a wide screen the sidebar is the way in, so this says
+              what each area is for. */}
           <div className="hidden lg:block">
             {sections.map((section) => (
               <section key={section.label} className="mb-8">

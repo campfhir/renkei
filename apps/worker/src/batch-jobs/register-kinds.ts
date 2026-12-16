@@ -1,8 +1,7 @@
 /**
- * Side-effect module: importing this registers every batch-job kind
- * (kinds.ts's registerBatchJobKind) the batch-jobs-worker knows how to
- * run. Add a new kind by importing its module here — no other wiring
- * needed, the queue handler dispatches purely off `batch_jobs.kind`.
+ * why: a side-effect module. A new kind is added by importing its module
+ * here and needs no other wiring, because the queue handler dispatches off
+ * `batch_jobs.kind`.
  */
 
 import './document-ocr-pipeline';

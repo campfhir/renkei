@@ -1,8 +1,3 @@
-/**
- * What the Connectors page offers a person to connect: the three most
- * people start with, the rest under a search, and what Connect sends.
- */
-
 import type { ConnectorEntry } from '@/lib/connector-catalog';
 import {
   addRequestOf,
@@ -87,7 +82,7 @@ describe('the three most people start with', () => {
   it('Jira connected, Jira Service Management is still offered, for the half that is missing', () => {
     const [offer] = starterOffers([{ ...JIRA, connected: true }, JSM]);
     expect(offer).toMatchObject({ id: 'jira', add: ['jsm'], row: 'jsm' });
-    // The card keeps the first product's icon.
+    // invariant: the card keeps the first product's icon.
     expect(offer.icon.capabilityKey).toBe('jira');
   });
 
@@ -181,7 +176,7 @@ describe('Connect', () => {
 
   it('a starter of two products goes where its first missing one goes', () => {
     const [, both] = starterOffers(EVERYTHING);
-    // Jira's own sign-in could not be gone to here, so its row opens.
+    // why: Jira's own sign-in could not be gone to here, so its row opens.
     expect(afterConnect(both)).toEqual({ kind: 'row', row: 'jira' });
     const [half] = starterOffers([{ ...JIRA, connected: true }, JSM]);
     expect(afterConnect(half)).toEqual({ kind: 'signIn', address: '/api/atlassian-jsm/authorize' });
@@ -189,7 +184,8 @@ describe('Connect', () => {
 
   it('a row says what the person gets, not what the catalog tells an admin', () => {
     expect(benefitOfItem(ZOOM)).toMatch(/^Find what was said in a meeting/);
-    // Nobody wrote a sentence for a server an admin added: its own words stand.
+    // why: nobody wrote a sentence for a server an admin added, so its own
+    // words stand.
     expect(benefitOfItem(item('mcp-acme', 'Acme'))).toBe('Acme things.');
   });
 });

@@ -1,10 +1,9 @@
 /**
- * Turning findings into text.
- *
- * Two properties carry the feature. Determinism — the same identifier always
- * becomes the same token, so a model can still tell that two tickets concern
- * one record. And containment — the token must not leak the value, must not
- * be stable across tenants, and must survive a second pass unchanged.
+ * invariant: two properties carry the feature. Determinism: the same
+ * identifier always becomes the same token, so a model can still tell that
+ * two tickets concern one record. Containment: the token must not leak the
+ * value, must not be the same under another redaction key, and must
+ * survive a second pass unchanged.
  */
 
 import { createPseudonymizer, deriveRedactionKey } from './pseudonym';
@@ -28,7 +27,7 @@ describe('redactText', () => {
   });
 
   it('gives one identifier the same token everywhere it appears', () => {
-    // This is what lets a model still say "these are the same person".
+    // why: this is what lets a model still say "these are the same person".
     const result = redactText('MRN: 4417732 today; earlier MRN: 4417732 too.', opts());
     const tokens = [...result.text.matchAll(/\[MRN-[0-9a-f]{8}\]/g)].map((m) => m[0]);
     expect(tokens).toHaveLength(2);
@@ -49,7 +48,7 @@ describe('redactText', () => {
   });
 
   it('does not produce the same token under two redaction keys', () => {
-    // One deployment's tokens must not be a lookup table for another's.
+    // security: one deployment's tokens must not be a lookup table for another's.
     const other = deriveRedactionKey(Buffer.from('b'.repeat(32)));
     const a = redactText('MRN: 4417732', opts()).text;
     const b = redactText('MRN: 4417732', opts(DEFAULT_MCP_POLICY, other)).text;
@@ -64,8 +63,8 @@ describe('redactText', () => {
   });
 
   it('is idempotent', () => {
-    // A second pass over redacted text must be a no-op, not a pseudonym of a
-    // pseudonym — results get re-read by summarizers and re-rendered.
+    // why: a second pass over redacted text must be a no-op, not a pseudonym
+    // of a pseudonym. Results get re-read by summarizers and re-rendered.
     const once = redactText('SSN 123-45-6789, MRN: 4417732', opts()).text;
     const twice = redactText(once, opts()).text;
     expect(twice).toBe(once);
@@ -106,7 +105,7 @@ describe('policy decisions', () => {
   });
 
   it('block strikes the value with no linkage at all', () => {
-    // There is no way to halt a tool call here, so block becomes the
+    // why: there is no way to halt a tool call here, so block becomes the
     // strongest edit available to a span: nothing left, not even a token to
     // correlate on. Stricter than anonymize, so nothing is weakened.
     const result = redactText('SSN 123-45-6789', opts(policyFor('block')));
@@ -114,8 +113,8 @@ describe('policy decisions', () => {
   });
 
   it('treats an unknown label as block rather than letting it through', () => {
-    // The gate's own rule (Decision #16): a classification nobody wrote a
-    // rule for is the case that must not slip out.
+    // security: the gate's own rule (Decision #16): a classification nobody
+    // wrote a rule for is the case that must not slip out.
     const empty: DisclosurePolicy = { rules: [], unlabeled: 'allow' };
     expect(redactText('SSN 123-45-6789', opts(empty)).text).toBe('SSN [SSN]');
   });
@@ -128,15 +127,15 @@ describe('deriveRedactionKey', () => {
   });
 
   it('does not hand back the secret it was given', () => {
-    // The bytes that encrypt OAuth tokens should not also key this namespace.
+    // security: the bytes that encrypt OAuth tokens should not also key this namespace.
     const secret = Buffer.from('b'.repeat(32));
     expect(deriveRedactionKey(secret).equals(secret)).toBe(false);
   });
 
   it('still redacts when no secret is configured', () => {
-    // Failing open would leak exactly what the module exists to hide, so an
-    // unconfigured deployment gets a per-process key: tokens stop being
-    // stable across restarts, and redaction still happens.
+    // security: failing open would leak exactly what the module exists to
+    // hide, so an unconfigured deployment gets a per-process key: tokens stop
+    // being stable across restarts, and redaction still happens.
     const first = createPseudonymizer(deriveRedactionKey(null));
     expect(first.anonymize(LABEL_MRN, '4417732')).toMatch(/\[MRN-[0-9a-f]{8}\]/);
   });

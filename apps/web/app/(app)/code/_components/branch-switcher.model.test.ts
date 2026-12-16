@@ -1,11 +1,3 @@
-/**
- * The Switch branch dialog (branch-switcher.model.ts), as a person using
- * it would describe it — including the dirty-tree refusal and the
- * discard that lets the switch through, which branch-switcher.spec.ts
- * walked in a browser before. The spec keeps the overflow menu opening
- * the dialog and one switch reaching the title bar's label.
- */
-
 import {
   blockedNotice,
   branchReducer,

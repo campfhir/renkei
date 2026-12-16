@@ -1,12 +1,7 @@
 /**
- * @renkei/provider-grants — the per-user OAuth grant lifecycle behind a
- * provider interface (RENKEI.md Decision #9: adding a provider means a new
- * adapter and new rows, never new bespoke plumbing).
- *
- * The generic parts: the encrypted subject-bound grant store, and
- * cross-process token refresh with distributed locking and revoked-grant
- * cleanup. The provider-specific part is the ProviderAdapter each connector
- * implements; AtlassianAdapter is the first.
+ * why: the per-user OAuth grant lifecycle sits behind a provider interface
+ * (RENKEI.md Decision #9), so adding a provider means a new adapter and new
+ * rows, never new bespoke plumbing.
  */
 
 export type {

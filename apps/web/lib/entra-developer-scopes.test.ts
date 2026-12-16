@@ -1,9 +1,9 @@
 /**
- * The Entra Developer scope catalog: every option names real delegated
- * Graph permissions in the form Graph's scope parameter takes (short names,
- * never resource-qualified URIs), the write bundle carries its read scope
- * so a "manage" grant still registers the read tools, and the default
- * ceiling is the union with the structural scopes, each once.
+ * vendor: Graph's scope parameter takes short names, never resource-qualified
+ * URIs.
+ *
+ * why: the write bundle carries its read scope so a "manage" grant still
+ * registers the read tools.
  */
 
 import {

@@ -1,5 +1,5 @@
 /**
- * The crawl extract in a real Chromium when one is at hand (as
+ * why: run in a real Chromium when one is at hand (as
  * browser-page-script.test.ts does): visibility and innerText are layout
  * questions a scripted DOM cannot answer. Skipped where no browser is
  * installed, as in CI.
@@ -22,14 +22,14 @@ function executable(): string | null {
   try {
     candidates.push(chromium.executablePath());
   } catch {
-    // No install of its own.
+    // why: no install of its own.
   }
   return candidates.find((path): path is string => !!path && existsSync(path)) ?? null;
 }
 
 const exe = executable();
 
-/** Shaped like a Caristix segment page: chrome around a <main> with a field table. */
+/** why: shaped like a Caristix segment page: chrome around a <main> with a field table. */
 const SEGMENT_PAGE = `<!doctype html><html><head><title>AIG - Segment (HL7 v2.3)</title>
 <style>.detail{display:none}</style></head><body>
 <header><a href="/console">Caristix Apps Home Page</a> Rotating banner text</header>
@@ -92,7 +92,7 @@ const SEGMENT_PAGE = `<!doctype html><html><head><title>AIG - Segment (HL7 v2.3)
     expect(page.title).toBe('AIG - Segment (HL7 v2.3)');
     expect(page.region).toBe('main');
     expect(page.text).toContain('The AIG segment contains information');
-    // Chrome outside <main>, and the table (kept as rows), are not in the text.
+
     expect(page.text).not.toContain('Rotating banner');
     expect(page.text).not.toContain('cookies');
     expect(page.text).not.toContain('AIG.1');
@@ -111,7 +111,7 @@ const SEGMENT_PAGE = `<!doctype html><html><head><title>AIG - Segment (HL7 v2.3)
   });
 
   it('harvests every row of a virtual list by scrolling its container', async () => {
-    // 300 rows, 30px each, in a 300px box: only the rows in view exist.
+    // why: 300 rows, 30px each, in a 300px box: only the rows in view exist.
     const html = `<html><body><main><div id="box" style="height:300px;overflow-y:auto">
       <div id="inner" style="position:relative;height:9000px"></div></div></main>
       <script>

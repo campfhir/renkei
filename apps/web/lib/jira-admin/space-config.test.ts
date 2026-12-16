@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Reading a space's configuration against a fake Jira site: all seven
- * schemes and every role, or a refusal — never a partial picture, since a
- * template missing its permission scheme would quietly build spaces on the
- * default one.
+ * invariant: a read is all seven schemes and every role, or a refusal,
+ * never a partial picture. A template missing its permission scheme would
+ * quietly build spaces on the default one.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -23,7 +22,7 @@ const access: JiraAdminAccess = {
   cloudId: 'cloud-1',
   siteUrl: 'https://acme.atlassian.net',
   accountId: 'acct-1',
-  // The delegate's fetcher stands in for the grant; the suite's global.fetch answers it.
+  // why: the delegate's fetcher stands in for the grant; the suite's global.fetch answers it.
   auth: authedFetch((url, init) => fetch(url, init), 'atlassian-admin:acct-1'),
 };
 const scope = { subject: 'subject-1' };
@@ -55,11 +54,11 @@ describe('readSpaceConfiguration', () => {
         issueTypeScheme: { id: '11', name: 'OPS work types' },
         issueTypeScreenScheme: { id: '12', name: 'OPS screens' },
         workflowScheme: { id: '13', name: 'OPS workflows' },
-        // No scheme row: the system default field configuration.
+        // vendor: no scheme row means the system default field configuration.
         fieldConfigurationScheme: null,
         permissionScheme: { id: '15', name: 'Internal permissions' },
         notificationScheme: { id: '16', name: 'Quiet notifications' },
-        // 404: no issue security — an answer, not a failure.
+        // vendor: 404 means no issue security, an answer and not a failure.
         issueSecurityScheme: null,
       },
       roles: [
@@ -76,7 +75,7 @@ describe('readSpaceConfiguration', () => {
           users: [],
         },
       ],
-      // By name, whatever order Jira lists them in.
+      // invariant: by name, whatever order Jira lists them in.
       components: [
         {
           id: '20000',

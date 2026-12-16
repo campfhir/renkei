@@ -4,11 +4,9 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import InstanceList from './instance-list';
 
 /**
- * Mirth Connect instances — the registry. Each row is one Mirth server
- * (dev, test, prod, one per site…): a name, an environment label and how
- * to reach its REST API. Who may use an instance is not decided here:
- * everyone connects it with their own Mirth account from the Connectors
- * page, and the Mirth server's roles judge each account.
+ * why: who may use an instance is not decided here. Everyone connects it with
+ * their own Mirth account from the Connectors page, and the Mirth server's
+ * roles judge each account.
  */
 export default async function AdminMirthPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {

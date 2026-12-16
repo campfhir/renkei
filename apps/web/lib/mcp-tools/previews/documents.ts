@@ -1,6 +1,6 @@
 /**
- * Preview cards for documents and files: OneDrive and SharePoint libraries
- * and pages (one family, registered under both prefixes) and file shares.
+ * invariant: OneDrive and SharePoint libraries and pages are one family,
+ * registered under both prefixes.
  */
 
 import type { FileItem } from '@/lib/mcp-widgets/src/act-card';
@@ -21,7 +21,6 @@ const SERVICES: Service[] = [
   { prefix: 'sharepoint', name: 'SharePoint' },
 ];
 
-/** The file or folder a call names, the way a person would: by its path, else its link. */
 function itemOf(args: Args, names: Names): { item: FileItem; where: string } {
   const path = text(args.path).replace(/^\/+/, '');
   const url = text(args.itemUrl);
@@ -484,7 +483,6 @@ function family(service: Service): Record<string, PreviewBuilder> {
   return builders;
 }
 
-/** A list as a person names it: its looked-up title, else the title given, else "the list". */
 function listName(args: Args, names: Names): string {
   const list = text(args.list);
   const looked = named(names, 'list', list);
@@ -493,7 +491,7 @@ function listName(args: Args, names: Names): string {
   return list;
 }
 
-/** "choice: Open, Done · required" — a column spec as a card row reads it. */
+/** example: "choice: Open, Done · required". */
 function columnSummary(column: Args): string {
   const choices = strings(column.choices);
   return [
@@ -510,7 +508,6 @@ function listWhere(args: Args, names: Names): string {
   return [siteLabel(names, args.site), list === 'the list' ? '' : list].filter(Boolean).join(' · ');
 }
 
-/** A page's title: the one the call is setting, else the one it has now. */
 function pageTitle(args: Args, names: Names): string {
   return text(args.title) || named(names, 'page', args.pageId);
 }
@@ -538,18 +535,17 @@ function watch(args: Args, on: boolean, subtitle: string, site: string): Preview
   };
 }
 
-/** Tags that end a line of text when closed or self-closed. */
+/** invariant: a block tag ends a line of text when closed or self-closed. */
 const BLOCK_TAGS = new Set(['p', 'div', 'li', 'tr', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', nbsp: ' ' };
 
 /**
- * Page HTML as the text a person would read, for a card that cannot render
- * it. A scanner rather than a chain of regular expressions: tags are
- * dropped by walking the string once (so no input can leave half a tag
- * behind), and entities are decoded in the same single pass over what is
- * left (so `&amp;lt;` becomes `&lt;`, never `<`). The result goes onto the
- * card through textContent and is never parsed as HTML.
+ * security: a scanner rather than a chain of regular expressions. Tags are
+ * dropped by walking the string once, so no input can leave half a tag
+ * behind, and entities are decoded in the same single pass over what is left,
+ * so `&amp;lt;` becomes `&lt;`, never `<`. The result goes onto the card
+ * through textContent and is never parsed as HTML.
  */
 export function htmlText(html: string): string {
   let out = '';

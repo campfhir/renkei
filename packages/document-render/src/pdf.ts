@@ -1,14 +1,7 @@
 /**
- * Blocks → a PDF, with pdfkit. A4 portrait with an inch of margin,
- * Helvetica for text and Courier for code, headings stepped down in
- * size, real bullets and numbers with hanging indents, tables drawn as a
- * grid that breaks across pages a row at a time, code on a grey ground,
- * quotes as an indented italic run beside a rule, and a page number in
- * the footer of every page.
- *
- * pdfkit's standard fonts cover the Latin-1 range (plus the usual
- * typographic punctuation); text outside it is reported to the caller
- * as a note rather than silently drawn as boxes.
+ * vendor: pdfkit's standard fonts cover the Latin-1 range (plus the usual
+ * typographic punctuation). Text outside it is reported to the caller as a
+ * note rather than silently drawn as boxes.
  */
 
 import PDFDocument from 'pdfkit';
@@ -34,7 +27,7 @@ const FONT = {
   code: 'Courier',
 } as const;
 
-/** What the standard fonts can draw: Latin-1 and the punctuation WinAnsi adds (whitespace aside). */
+/** vendor: the standard fonts can draw Latin-1 and the punctuation WinAnsi adds (whitespace aside). */
 const DRAWABLE =
   /^[\u0020-\u00ff\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u0192\u02c6\u02dc\u2013\u2014\u2018\u2019\u201a\u201c\u201d\u201e\u2020\u2021\u2022\u2026\u2030\u2039\u203a\u20ac\u2122]*$/;
 
@@ -68,7 +61,6 @@ function ensureRoom(doc: Doc, height: number): void {
   if (doc.y + height > bottom(doc)) doc.addPage();
 }
 
-/** Writes styled runs as one flowing paragraph at the current position. */
 function writeInlines(
   doc: Doc,
   inlines: Inline[],
@@ -94,9 +86,9 @@ function writeInlines(
       strike: Boolean(inline.strike),
       link: inline.href,
     };
-    // The first run sets the left edge; the rest continue from where it
-    // stopped. (pdfkit reads an undefined x as "the options", so a
-    // continued run must use the two-argument form or lose them.)
+    // vendor: pdfkit reads an undefined x as "the options", so a run that
+    // continues from where the first stopped must use the two-argument form
+    // or lose them.
     if (index === 0) doc.text(inline.text, x, undefined, textOptions);
     else doc.text(inline.text, textOptions);
   });
@@ -104,7 +96,7 @@ function writeInlines(
 }
 
 function heightOfInlines(doc: Doc, inlines: Inline[], size: number, width: number): number {
-  // An estimate for page-break decisions: measured in the widest font used.
+  // why: an estimate is enough for page-break decisions.
   const text = inlines.map((inline) => inline.text).join('') || ' ';
   const bold = inlines.some((inline) => inline.bold);
   doc.font(bold ? FONT.bold : FONT.regular).fontSize(size);
@@ -143,7 +135,7 @@ function writeList(
   const textX = x + LIST_INDENT;
   const width = doc.page.width - textX - doc.page.margins.right;
   items.forEach((item, index) => {
-    // Bullets the standard fonts can draw: WinAnsi has no ◦ or ▪.
+    // vendor: WinAnsi has no ◦ or ▪, so the bullets are ones the standard fonts can draw.
     const marker = ordered ? `${start + index}.` : depth === 0 ? '•' : depth === 1 ? '–' : '·';
     const height = heightOfInlines(doc, item.inlines, BODY_SIZE, width);
     ensureRoom(doc, Math.min(height, BODY_SIZE * 3));
@@ -172,7 +164,7 @@ function writeCode(doc: Doc, text: string, x: number): void {
   doc.font(FONT.code).fontSize(CODE_SIZE);
   const lines = text.split('\n');
   const lineHeight = doc.currentLineHeight(true) + 1;
-  // Fill the ground a page at a time so the block can break across pages.
+  // why: the ground is filled a page at a time so the block can break across pages.
   let index = 0;
   while (index < lines.length) {
     ensureRoom(doc, lineHeight * 2 + CELL_PAD * 2);
@@ -270,7 +262,7 @@ function writeQuote(doc: Doc, blocks: Block[], x: number): void {
     ),
     inset
   );
-  // The rule beside it, when the quote stayed on one page.
+  // invariant: the rule beside the quote is drawn only when it stayed on one page.
   if (doc.bufferedPageRange().count === page) {
     doc
       .moveTo(x + 4, start)
@@ -324,8 +316,9 @@ function pageNumbers(doc: Doc): void {
   const range = doc.bufferedPageRange();
   for (let index = 0; index < range.count; index += 1) {
     doc.switchToPage(range.start + index);
-    // Writing below the bottom margin would make pdfkit open a fresh page;
-    // the footer sits in the margin on purpose, so drop it while writing.
+    // vendor: writing below the bottom margin would make pdfkit open a fresh
+    // page. The footer sits in the margin on purpose, so the margin is
+    // dropped while writing.
     const bottomMargin = doc.page.margins.bottom;
     doc.page.margins.bottom = 0;
     const y = doc.page.height - bottomMargin + 24;

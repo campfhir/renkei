@@ -1,20 +1,16 @@
 /**
- * The operator's view of every agent's queue at once
- * (app/(app)/admin/agents/queue): the organization's live runs, oldest
- * first, with the agent's name and the owner; and halting a batch of them
- * to clear a backlog. Content-free reads; both callers gate on
- * ROLE_OPERATOR.
+ * security: content-free reads for the operator's queue page
+ * (app/(app)/admin/agents/queue). Both callers gate on ROLE_OPERATOR.
  */
 
 import { getDataStore } from '@renkei/db';
 import { forceHaltRun } from './force-halt';
 import { isUuid } from '@/lib/uuid';
 
-/** Rows per page of the queue view. */
 export const ORG_QUEUE_PAGE_SIZE = 50;
-/** The most runs one halt request takes (two pages' worth). */
+/** invariant: two pages' worth. */
 export const MAX_ORG_HALT = 100;
-/** Runs one "halt all" request halts; the page asks again until none are left. */
+/** invariant: the page asks again until none are left. */
 export const ALL_HALT_BATCH = 200;
 
 export interface OrgQueueRunView {
@@ -24,7 +20,7 @@ export interface OrgQueueRunView {
   ownerSubject: string;
   ownerEmail: string | null;
   status: string;
-  /** The task's name, null when it has none. */
+  /** invariant: null when the task has no name. */
   title: string | null;
   triggerKind: string;
   createdAt: string;
@@ -35,7 +31,6 @@ export interface OrgQueueRunView {
 
 const iso = (date: Date | null) => (date ? date.toISOString() : null);
 
-/** One page of the organization's live runs (`limit` rows from `offset`). */
 export async function listOrgQueue(options: {
   statuses?: readonly string[];
   limit: number;
@@ -58,7 +53,6 @@ export async function listOrgQueue(options: {
   }));
 }
 
-/** How many live runs the organization has in each live status. */
 export async function countOrgQueue(): Promise<{ status: string; count: number }[]> {
   return getDataStore().agentRuns.countLiveForOrg();
 }
@@ -69,8 +63,8 @@ export interface OrgHaltResult {
 }
 
 /**
- * Halt each of these runs as the operator (force-halt.ts), one at a time;
- * a run that already finished or is gone is reported, not fatal.
+ * invariant: one at a time (force-halt.ts); a run that already finished or is
+ * gone is reported, not fatal.
  */
 export async function haltRunsAsOperator(
   runs: readonly { agentId: string; runId: string }[],
@@ -96,10 +90,10 @@ export async function haltRunsAsOperator(
 }
 
 /**
- * One batch of "halt every run the tab matches": the oldest ALL_HALT_BATCH
- * live runs (of `statuses`, or every live status) halted as the operator,
- * and how many still match afterwards. Halted and refused runs both leave
- * the live list, so the next batch starts from the oldest again.
+ * invariant: takes the oldest ALL_HALT_BATCH live runs (of `statuses`, or
+ * every live status) and returns how many still match afterwards. Halted and
+ * refused runs both leave the live list, so the next batch starts from the
+ * oldest again.
  */
 export async function haltAllMatching(
   statuses: readonly string[] | undefined,

@@ -1,11 +1,12 @@
 /**
- * The predefined code themes: the VS Code themes the highlighter ships
- * (Shiki's bundled themes, each a published VS Code theme). A pick names
- * one as `builtin:<id>` (@renkei/user-prefs' code-themes.ts); its colours
- * are loaded by id where code is drawn (highlighter.ts), so this list is
- * only what the picker shows and what a save is checked against. Pure
- * data: the server checks a save with it without loading a theme.
- * catalog.test.ts holds it to the highlighter's own list.
+ * invariant: these are the VS Code themes the highlighter ships (Shiki's
+ * bundled themes, each a published VS Code theme). A pick names one as
+ * `builtin:<id>` (@renkei/user-prefs' code-themes.ts). catalog.test.ts holds
+ * the list to the highlighter's own.
+ *
+ * why: colours are loaded by id where code is drawn (highlighter.ts), so this
+ * list is only what the picker shows and what a save is checked against. It
+ * is pure data, so the server checks a save without loading a theme.
  */
 
 import type { CodeScheme } from '@renkei/user-prefs/prefs';
@@ -88,7 +89,6 @@ export function builtinCodeTheme(id: string): BuiltinCodeTheme | undefined {
   return BUILTIN_CODE_THEMES.find((theme) => theme.id === id);
 }
 
-/** Whether `id` is a predefined theme made for this scheme. */
 export function isBuiltinCodeTheme(id: string, scheme: CodeScheme): boolean {
   return builtinCodeTheme(id)?.scheme === scheme;
 }

@@ -1,24 +1,9 @@
 /**
- * POST: ask the pipeline builder's assistant (lib/ci/pipeline-assistant.ts)
- * — the conversation so far and the pipeline as the builder has it now.
- * It answers 202 { jobId } at once and works the answer out in the
- * background (lib/ci/assistant-jobs.ts); the page asks
- * GET …/assistant/[jobId] for its steps and, at the end, the reply and any
- * proposal it applies on the person's word. It reads the repository with
- * the person's own grant on the host and writes nothing: no pipeline is
- * saved, no block made.
- *
- * Editors only (a viewer cannot apply what it proposes). An operator is
- * also offered the tool that makes one of the space's blocks into a
- * building block for every space; the page saves that through the
+ * security: the assistant reads the repository with the person's own grant
+ * on the host and writes nothing: no pipeline is saved, no block made.
+ * Editors only, because a viewer cannot apply what it proposes. What an
+ * operator's building-block tool proposes is saved by the page through the
  * catalogue's own route (POST /api/admin/ci-blocks), as a draft.
- *
- * A branch whose pipeline was written by hand sends its file instead of a
- * pipeline of blocks; the assistant then edits that file, as text, and
- * proposes it whole for the person to review and commit.
- *
- *   POST { conversation: [{ role, text }], spec } → 202 { jobId }
- *   POST { conversation, file: { name, text } }    → 202 { jobId }
  */
 
 import type { NextRequest } from 'next/server';
@@ -45,7 +30,6 @@ import { meteredComplete, runAssistantJob, startAssistantJob } from '@/lib/ci/as
 import { builderBlocks, builderTargets } from '@/lib/ci/pipeline-builder';
 import { branchContext } from '@/lib/ci/pipeline-builder-access';
 
-/** The pipeline file a question is about, as sent: a plain file name and its text. */
 function readAssistantFile(value: unknown): { name: string; text: string } | null {
   if (!isRecord(value)) return null;
   const name = typeof value.name === 'string' ? value.name.trim() : '';
@@ -66,7 +50,7 @@ export async function POST(
   const body = await readJsonBody(request);
   const conversation = readConversation(body.conversation);
   if ('error' in conversation) return jsonError(400, 'conversation', conversation.error);
-  // A pipeline written by hand: the conversation is about its file, as text.
+
   const file = readAssistantFile(body.file);
   if (body.file !== undefined && !file) {
     return jsonError(400, 'file', 'Send the pipeline file open in the editor, by name.');
@@ -74,7 +58,7 @@ export async function POST(
   if (!file && !isRecord(body.spec)) {
     return jsonError(400, 'spec', 'Send the pipeline in the builder.');
   }
-  // A pipeline that does not read yet is when help is wanted most: the
+  // why: a pipeline that does not read yet is when help is wanted most: the
   // assistant gets it as it stands, with what is wrong, and must fix it.
   const spec = readPipelineSpec(file ? { checks: [], environments: [] } : body.spec);
 
@@ -95,7 +79,7 @@ export async function POST(
   const jobId = randomUUID();
   await startAssistantJob(jobId, subject, space.id, new Date());
 
-  // The answer is worked out after this response: the page asks for the
+  // why: the answer is worked out after this response: the page asks for the
   // job (…/assistant/[jobId]) rather than holding this request open.
   after(() =>
     runAssistantJob(

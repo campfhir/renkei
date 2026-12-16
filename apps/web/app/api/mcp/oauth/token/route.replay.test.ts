@@ -1,9 +1,8 @@
 /**
- * An authorization code is spent atomically: of two redemptions one is
- * issued tokens and the other refused, and the tokens the first was given
- * are revoked (RFC 6749 §4.1.2), whether the second arrives at the same
- * moment, after the first has finished, or while the first is still
- * writing its tokens.
+ * invariant: an authorization code is spent atomically. Of two redemptions one
+ * is issued tokens and the other refused, and the tokens the first was given
+ * are revoked (RFC 6749 §4.1.2), whether the second arrives at the same moment,
+ * after the first has finished, or while the first is still writing its tokens.
  */
 
 import { createHash } from 'node:crypto';
@@ -80,8 +79,8 @@ it('leaves no working token after two concurrent redemptions', async () => {
   await mintCode();
   const answers = await Promise.all([redeem(), redeem()]);
   const bodies = await Promise.all(answers.map((answer) => answer.json()));
-  // At most one is issued tokens; the other is refused as a replay. When
-  // the replay lands while the winner is still writing, the winner is
+  // invariant: at most one is issued tokens; the other is refused as a replay.
+  // When the replay lands while the winner is still writing, the winner is
   // refused too, having revoked what it wrote.
   const statuses = answers.map((answer) => answer.status);
   expect(statuses.filter((status) => status === 200).length).toBeLessThanOrEqual(1);
@@ -91,7 +90,7 @@ it('leaves no working token after two concurrent redemptions', async () => {
       error_description: 'Authorization code already used',
     })
   );
-  // Whatever was given went with the replay.
+
   for (const [i, body] of bodies.entries()) {
     if (statuses[i] === 200) expect((await refreshWith(body.refresh_token)).status).toBe(400);
   }
@@ -110,7 +109,7 @@ it('revokes what the first redemption was given when the code comes back after i
     error: 'invalid_grant',
     error_description: 'Authorization code already used',
   });
-  // The family the first refresh rotated into went with the replay too.
+
   const rotated = await (await refreshWith(issued.refresh_token)).json();
   expect(rotated).toMatchObject({ error: 'invalid_grant' });
 });
@@ -118,8 +117,8 @@ it('revokes what the first redemption was given when the code comes back after i
 it('refuses the winner when the replay lands while its tokens are still being written', async () => {
   await mintCode();
   const store = db.store;
-  // The second redemption runs, start to finish, between the winner
-  // spending the code and writing its refresh token: its revoke finds
+  // why: the second redemption runs, start to finish, between the winner
+  // spending the code and writing its refresh token, so its revoke finds
   // nothing yet.
   let replay: Promise<Response> | null = null;
   registerDataStore({
@@ -139,7 +138,8 @@ it('refuses the winner when the replay lands while its tokens are still being wr
   const winner = await redeem();
   expect(replay).not.toBeNull();
   expect((await replay!).status).toBe(400);
-  // The winner finds the mark once its tokens exist, revokes them and says so.
+  // why: the winner finds the mark once its tokens exist, revokes them and says
+  // so.
   expect(winner.status).toBe(400);
   expect(await winner.json()).toMatchObject({ error: 'invalid_grant' });
 });

@@ -1,8 +1,7 @@
 /**
- * Which capability(ies) each tool stands on — mirrors bitbucketScopeFor in
- * ../bitbucket/scopes.ts. Registration filters against the connection's
- * requested ∩ granted set via withScopeGate, and GitHubAuth.fetch
- * enforces the same list at call time.
+ * invariant: registration filters against the connection's requested ∩
+ * granted set via withScopeGate, and GitHubAuth.fetch enforces the same
+ * list at call time. Mirrors bitbucketScopeFor in ../bitbucket/scopes.ts.
  */
 export function githubScopeFor(toolName: string): string[] {
   switch (toolName) {
@@ -65,7 +64,7 @@ export function githubScopeFor(toolName: string): string[] {
       return ['repository:admin'];
 
     default:
-      // A new tool missing its mapping registers for nobody — the loud,
+      // security: a new tool missing its mapping registers for nobody, the loud,
       // fail-closed direction; the registration test names it.
       return ['__unmapped__'];
   }

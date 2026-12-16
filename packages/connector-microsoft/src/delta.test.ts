@@ -1,9 +1,3 @@
-/**
- * Delta rounds: initial URLs per resource kind, nextLink-following with
- * accumulation, the deltaLink handed back for the next round, and the
- * plain-text body preference sent on every page.
- */
-
 import { initialDeltaUrl, runDeltaRound } from './delta';
 import { GRAPH_BASE_URL } from './client';
 
@@ -20,11 +14,11 @@ function fakeAuth() {
 }
 
 /**
- * Graph calls go through the process-wide rate limiter (fetch.ts), whose
- * token buckets refill on the clock: past their burst, every page here
- * would wait real time. The file runs on Jest's fake timers instead, and
- * `settle` moves the fake clock from one timer to the next until a call is
- * done, so the limiter still paces the calls, only not in real time.
+ * why: Graph calls go through the process-wide rate limiter (fetch.ts),
+ * whose token buckets refill on the clock: past their burst, every page
+ * here would wait real time. On Jest's fake timers `settle` moves the clock
+ * from one timer to the next until a call is done, so the limiter still
+ * paces the calls, only not in real time.
  */
 beforeAll(() => {
   jest.useFakeTimers();
@@ -96,17 +90,17 @@ describe('initialDeltaUrl', () => {
   });
 
   it('selects cTag on drive delta — the field content-change detection needs', () => {
-    // eTag also bumps on a rename, so skipping on it would re-download and
-    // re-embed files whose content never changed.
+    // vendor: eTag also bumps on a rename, so skipping on it would re-download
+    // and re-embed files whose content never changed.
     const url = initialDeltaUrl('drive', { driveId: 'd1' });
     expect(url).toContain('cTag');
-    // `deleted` is how drive delta signals removal — mail's @removed never
-    // appears here, and missing this field means missing every deletion.
+    // vendor: `deleted` is how drive delta signals removal. Mail's @removed
+    // never appears here, and missing this field means missing every deletion.
     expect(url).toContain('deleted');
   });
 
   it('does not start from token=latest, which would skip existing content', () => {
-    // A new watch exists to index what is ALREADY in the library.
+    // why: a new watch exists to index what is already in the library.
     expect(initialDeltaUrl('drive', { driveId: 'd1' })).not.toContain('token=latest');
   });
 });
@@ -134,7 +128,6 @@ describe('runDeltaRound', () => {
       expect(result.val.nextLink).toBeNull();
     }
 
-    // The nextLink is followed verbatim as an absolute URL.
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1]![0]).toBe(page2);
   });
@@ -156,8 +149,8 @@ describe('runDeltaRound', () => {
     for (const [, init] of fetchMock.mock.calls) {
       const prefer = new Headers(init?.headers).get('Prefer') ?? '';
       expect(prefer).toContain('outlook.body-content-type="text"');
-      // Pages are size-capped too: unbounded pages of full mail bodies once
-      // outlived the client timeout, wedging a series on one heavy page.
+      // why: unbounded pages of full mail bodies once outlived the client
+      // timeout, wedging a series on one heavy page.
       expect(prefer).toContain('odata.maxpagesize=25');
     }
   });
@@ -175,7 +168,7 @@ describe('runDeltaRound', () => {
   });
 
   it('stops at the page cap and hands back the unfollowed nextLink to resume from', async () => {
-    // A fresh Response per call — a body is single-use.
+    // vendor: a Response body is single-use, so each call gets a fresh one.
     const fetchMock = auth.mockImplementation(async () =>
       jsonResponse(200, {
         value: [{ id: 'x' }],
@@ -188,8 +181,8 @@ describe('runDeltaRound', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.val.deltaLink).toBeNull();
-      // The continuation the cap cut off — the caller stores it as the
-      // cursor so the next round resumes instead of restarting the series.
+      // invariant: the caller stores the continuation the cap cut off as the
+      // cursor, so the next round resumes instead of restarting the series.
       expect(result.val.nextLink).toBe(`${GRAPH_BASE_URL}/delta?$skiptoken=again`);
       expect(result.val.items).toHaveLength(50);
     }
@@ -209,13 +202,13 @@ describe('runDeltaRound', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     if (result.ok) {
       expect(result.val.items).toHaveLength(3);
-      // The cursor still advances — a capped round resumes, never restarts.
+      // invariant: the cursor still advances; a capped round resumes, never restarts.
       expect(result.val.nextLink).toBe(`${GRAPH_BASE_URL}/delta?$skiptoken=again`);
     }
   });
 
   it('propagates a page failure', async () => {
-    // 500, not 503: a throttled page is now re-sent after a pause (fetch.ts),
+    // why: 500, not 503. A throttled page is re-sent after a pause (fetch.ts),
     // and this test is about the failure that reaches the caller.
     auth.mockResolvedValue(jsonResponse(500, {}));
 

@@ -1,8 +1,6 @@
 /**
- * Drops one device's push subscription — called when the switch in
- * Preferences goes off, or when the browser's own unsubscribe succeeds.
- * Deleting by (tenant, subject, endpoint) is structural scoping, same as
- * every other tenant route: a borrowed endpoint deletes nothing that isn't
+ * security: deleting by (tenant, subject, endpoint) is structural scoping, same
+ * as every other tenant route: a borrowed endpoint deletes nothing that isn't
  * the caller's own.
  */
 

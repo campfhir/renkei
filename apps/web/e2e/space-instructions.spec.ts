@@ -1,25 +1,12 @@
 /**
- * A chat space's instructions refined, and a loose chat moved into a
- * space, on the real server — what only a browser shows: Refine under
- * the instructions field opens a dialog that sends the draft as it stands
- * to the model and draws the rewrite beside it, Try again in the prompt
- * sends what the prompt says, Accept puts it in the field and Save keeps it
- * (still there after a reload); and the open chat's own ⋯ menu moves it
- * into a space and back out, the header following, at desktop and at
- * phone width.
- *
- * The rules are the model tests': the instructions' Save, Refine's states and
- * what it sends (space-about.model.test.ts), the move dialog's choices
- * and a refused move (move-chat-dialog.model.test.ts). The server's are
- * the routes' tests (instructions/refine/route.test.ts, and the move
+ * why: the rules are the model tests': the instructions' Save, Refine's
+ * states and what it sends (space-about.model.test.ts), the move dialog's
+ * choices and a refused move (move-chat-dialog.model.test.ts). The server's
+ * are the routes' tests (instructions/refine/route.test.ts, and the move
  * route's in chats/[chatId]/route.test.ts).
  *
- * The model is the stand-in, put on the roster with this test's tag and
- * taken off after; the draft carries the script that makes it answer
- * through propose_instructions (e2e/llm-stub.mjs). The roster the page
- * reads is answered with that stand-in alone (`page.route`), since the
- * real one is shared and moves under a running test. Spaces and chats
- * are the person's own.
+ * why: the draft carries the script that makes the stand-in answer through
+ * propose_instructions (e2e/llm-stub.mjs).
  */
 
 import { randomUUID } from 'node:crypto';
@@ -29,7 +16,7 @@ import { renameChat } from './support/chat';
 
 const PHONE = { width: 390, height: 844 };
 test.describe('space instructions', () => {
-  // Putting the stand-in on the roster is an operator's.
+  // why: putting the stand-in on the roster is an operator's.
   test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
   test('Refine rewrites the draft in the field, and Save keeps the rewrite', async ({
@@ -46,11 +33,11 @@ test.describe('space instructions', () => {
       expect(created.status(), await created.text()).toBe(201);
       const { spaceId } = await created.json();
 
-      // The roster is the organization's, and other tests add and remove
-      // models on it while this one runs. The dialog asks on whichever model
-      // the roster offers first, so one that is removed a moment later is
-      // refused ("That model is not available") and no rewrite is drawn. The
-      // roster this page reads is answered with this test's stand-in alone.
+      // why: the roster is the organization's, and other tests add and remove
+      // models on it while this one runs. The dialog asks on whichever model the
+      // roster offers first, so one that is removed a moment later is refused
+      // ("That model is not available") and no rewrite is drawn. So the roster
+      // this page reads is answered with this test's stand-in alone.
       await page.route('**/api/chat/models', async (route) => {
         const response = await route.fetch();
         const body: { models: { id: string }[] } = await response.json();
@@ -65,11 +52,10 @@ test.describe('space instructions', () => {
         });
       });
 
-      // The instructions are on the space's Knowledge tab.
       await page.goto(`/spaces/${spaceId}?tab=knowledge`);
       const field = page.getByLabel(/^Instructions/).filter({ visible: true });
       await expect(field).toHaveValue('be nice');
-      // An unsaved draft: what Refine works on is the field, not the stored text.
+
       const draft = `help w/ interviews. be nice\n\n${stubScript([
         {
           oneShot: true,
@@ -81,7 +67,8 @@ test.describe('space instructions', () => {
           ],
         },
       ])}`;
-      // Typed again until React holds it: a fill before the page hydrates is lost.
+      // why: a fill before the page hydrates is lost, so it is typed again until
+      // React holds it.
       await expect(async () => {
         await field.fill(draft);
         await expect(field).toHaveValue(draft, { timeout: 1_000 });
@@ -91,22 +78,22 @@ test.describe('space instructions', () => {
         page.waitForRequest(
           (sent) => sent.url().endsWith('/instructions/refine') && sent.method() === 'POST'
         );
-      // Opening the dialog asks at once, with the draft as it stands.
+
       const [first] = await Promise.all([
         refineRequest(),
         page.getByRole('button', { name: 'Refine', exact: true }).click(),
       ]);
       expect(JSON.stringify(first.postDataJSON())).toContain('help w/ interviews');
-      // It asks on this test's own model, which nobody else removes.
+
       expect(first.postDataJSON()).toMatchObject({ llmModelId: modelId });
       const dialog = page.getByRole('dialog', { name: 'Refine instructions' });
       await expect(dialog.getByLabel('Original instructions')).toContainText('help w/ interviews');
       const recommended = dialog.getByLabel('Recommended instructions');
       await expect(recommended).toHaveText(refined);
 
-      // Try again sits in the prompt and sends what it says, on the model chosen.
       await dialog.getByLabel(/Anything to change/).fill('make it warmer');
-      // The roster is the org's: pick this test's own stand-in when there is a choice.
+      // why: the roster is the org's: pick this test's own stand-in when there
+      // is a choice.
       const select = dialog.getByLabel('Model');
       if (await select.count()) await select.selectOption(modelId);
       const [again] = await Promise.all([
@@ -137,9 +124,9 @@ test.describe('space instructions', () => {
       await page.reload();
       await expect(page.getByLabel(/^Instructions/).filter({ visible: true })).toHaveValue(refined);
 
-      // Phone width: the dialog fits, the original stacked over the recommendation.
       await page.setViewportSize(PHONE);
-      // The saved text carries no script now: the stand-in answers its fixed reply.
+      // why: the saved text carries no script now, so the stand-in answers its
+      // fixed reply.
       await page.getByRole('button', { name: 'Refine', exact: true }).click();
       await expect(recommended).toBeVisible();
       const original = await dialog.getByLabel('Original instructions').boundingBox();
@@ -163,7 +150,7 @@ test('the open chat’s menu moves it into a space and back out', async ({
     data: { name: 'Budget planning' },
   });
   expect(space.status(), await space.text()).toBe(201);
-  // A chat in no space, as "New chat" makes it (no model named: the org's default).
+
   const created = await page.request.post('/api/chat/chats', { data: {} });
   expect(created.status(), await created.text()).toBe(201);
   const { chatId } = await created.json();
@@ -193,7 +180,6 @@ test('the open chat’s menu moves it into a space and back out', async ({
   await moveTo('Budget planning');
   await expect(header.getByRole('link', { name: 'Budget planning' })).toBeVisible();
 
-  // Phone width: the same menu, the dialog on screen, and back out of the space.
   await page.setViewportSize(PHONE);
   await moveTo('No space');
   await expect(header.getByRole('link', { name: 'Budget planning' })).toHaveCount(0);

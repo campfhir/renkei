@@ -1,6 +1,6 @@
 /**
- * The MCP client moved to @renkei/mcp-client so the web app's chat can
- * share it; this module keeps the engine's import path and the
+ * why: the MCP client moved to @renkei/mcp-client so the web app's chat
+ * can share it. This module keeps the engine's import path and the
  * `AgentMcpClient` name it has always used.
  */
 

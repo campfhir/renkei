@@ -1,12 +1,9 @@
 /**
- * The Code page's space list: one table — mine first, then the ones
- * shared with me — searched with `?q=` and paged ten at a time with
- * `?page=`, both in the URL so a view is linkable (the shape the runs list
- * has). The page loads every space the person can open; this narrows
- * and slices them, and says where the links go. Pure.
+ * why: the search (`?q=`) and the pages (`?page=`) are in the URL so a view is
+ * linkable (the shape the runs list has).
  *
- * Both tables page ten at a time; how many rows show at once (five of
- * mine, three shared) is the component's height, the rest scrolling inside.
+ * invariant: both tables page ten at a time. How many rows show at once (five
+ * of mine, three shared) is the component's height, the rest scrolling inside.
  */
 
 import type { SpaceListItem } from '@/lib/chat/sidebar';
@@ -17,15 +14,13 @@ export { pageFromParam };
 export const PAGE_SIZE = 10;
 
 export interface CodeIndexQuery {
-  /** The search text, trimmed; empty for none. */
+  /** invariant: trimmed; empty for none. */
   q: string;
-  /** 1-based, as asked (the view clamps it): my spaces' page … */
+  /** invariant: 1-based, as asked (the view clamps it). */
   page: number;
-  /** … and the shared ones', each table paging on its own. */
   sharedPage: number;
 }
 
-/** The query a request's search params spell: text trimmed, a bad page as the first. */
 export function codeIndexQuery(params: {
   q?: string;
   page?: string;
@@ -38,7 +33,6 @@ export function codeIndexQuery(params: {
   };
 }
 
-/** Every word typed must appear somewhere in the space's name, repository, description or owner. */
 export function matchingSpaces(spaces: SpaceListItem[], q: string): SpaceListItem[] {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return spaces;
@@ -70,7 +64,6 @@ function groupOf(all: SpaceListItem[], q: string, page: number): CodeIndexGroup 
   };
 }
 
-/** My spaces and the ones shared with me, each searched and paged on its own, in the order loaded. */
 export function codeIndexView(spaces: SpaceListItem[], query: CodeIndexQuery): CodeIndexView {
   return {
     mine: groupOf(
@@ -86,7 +79,6 @@ export function codeIndexView(spaces: SpaceListItem[], query: CodeIndexQuery): C
   };
 }
 
-/** A link to the list at this search and these pages (page 1 and an empty search left out of the URL). */
 export function codeIndexHref({ q, page, sharedPage }: CodeIndexQuery): string {
   const params = new URLSearchParams();
   if (q) params.set('q', q);
@@ -96,7 +88,6 @@ export function codeIndexHref({ q, page, sharedPage }: CodeIndexQuery): string {
   return `/code${search ? `?${search}` : ''}`;
 }
 
-/** Who a shared space belongs to, as the Owner column says it. */
 export function ownerLabel(space: SpaceListItem): string {
   return space.ownerName ?? 'Someone';
 }

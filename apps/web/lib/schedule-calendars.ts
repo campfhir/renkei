@@ -1,10 +1,8 @@
 /**
- * The org's holiday calendars, dates included — the schedule editor's live
- * next-run preview computes client-side with the same function the server
- * uses, so it needs the real blackout dates, not just names. Used by every
- * page that mounts ScheduleEditor (the agent builder's own fetch lives in
- * apps/web/lib/agents/builder-data.ts; this is the batch-job schedule pages'
- * copy of the same query).
+ * why: dates included, because the schedule editor's live next-run preview
+ * computes client-side with the same function the server uses, so it needs
+ * the real blackout dates, not just names. The agent builder has its own copy
+ * of this query (apps/web/lib/agents/builder-data.ts).
  */
 
 import { getDataStore } from '@renkei/db';

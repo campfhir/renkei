@@ -1,17 +1,6 @@
 /**
- * Permission sets and profiles: reading sets (what one grants, who has it),
- * proposing a new set, more access in an existing set or a profile, field
- * access taken away from one, and who has the sets.
- *
- * A new set deploys as metadata with its access inside it. Access in an
- * existing set is data — one FieldPermissions, ObjectPermissions or tab
- * setting row at a time — because deploying a set replaces everything in
- * it; the proposal reads what the set grants now and adds to it. A
- * profile's access hangs from its own permission set, so it is read and
- * written the same way. Nothing is taken away unless the proposal names it
- * (removeFields), and the review page shows each as its own line.
- * Assignments are data too, behind their own capability (user access),
- * which is off by default.
+ * vendor: a profile's access hangs from its own permission set, so it is
+ * read the same way as a set's.
  */
 
 import { z } from 'zod';
@@ -189,7 +178,7 @@ export function registerAdminPermissionTools(
           access,
           `SELECT Name, Visibility FROM PermissionSetTabSetting WHERE ParentId = ${parent} ORDER BY Name`
         ),
-        // A profile's people are the users on it; a set's, its assignments.
+        // vendor: a profile's people are the users on it; a set's, its assignments.
         profile
           ? sfQuery(
               context,
@@ -202,7 +191,7 @@ export function registerAdminPermissionTools(
               `SELECT Assignee.Name, Assignee.Username FROM PermissionSetAssignment WHERE PermissionSetId = ${parent} AND Assignee.IsActive = true ORDER BY Assignee.Name LIMIT 200`
             ),
       ]);
-      // The apps it may open: its SetupEntityAccess rows that name an app.
+      // vendor: the apps it may open are its SetupEntityAccess rows that name an app.
       const appAccess = await sfQuery(
         context,
         access,
@@ -288,7 +277,6 @@ export function registerAdminPermissionTools(
         if (typeof all === 'string') {
           lines.push('', `System permissions could not be read: ${all}`);
         } else {
-          // Every Permissions… checkbox of the row, a hundred fields a query.
           const on: string[] = [];
           let failed = '';
           for (let at = 0; at < all.length && !failed; at += 100) {

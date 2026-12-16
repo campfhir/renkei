@@ -1,19 +1,5 @@
 'use client';
 
-/**
- * Where the person writes: an auto-growing textarea (Enter sends,
- * Shift+Enter breaks a line; on a touch screen the button sends), files
- * dropped or picked are uploaded at once and shown as chips until Send
- * attaches them to the message, and the model/thinking control sits in
- * the same row. A prompt-library picker opens from the sparkle button or
- * by typing "/" into an empty box.
- *
- * What it decides — where chosen files go, chips or one counter, what the
- * send slot holds, what Send does with files still being placed — is
- * composer.model.ts, tested in composer.model.test.ts; this component makes
- * the calls and draws.
- */
-
 import {
   useCallback,
   useEffect,
@@ -75,25 +61,15 @@ import {
 } from './composer.model';
 import { badgeClass, buttonClass, chipClass, iconButtonClass } from '@renkei/ui';
 
-/**
- * Dictation, when the org has a voice service: a microphone beside the
- * box that turns what the person says into text IN the box — to read
- * over, fix and send like anything typed. The lighter way to talk to the
- * chat; the immersive conversation is a click away for anyone who wants
- * the big buttons and the voice read back.
- */
 export interface DictationSetup {
-  /** The language to recognise — or, when detecting, the one to fall back to. */
+  /** invariant: when detecting, the language to fall back to. */
   locale: string;
-  /** Hear which language each utterance is in, rather than assume `locale`. */
   detectLanguage: boolean;
-  /** The language an utterance was heard in, so a reply read aloud is spoken in it. */
+  /** why: told the language an utterance was heard in, so a reply read aloud is spoken in it. */
   onHeard: (locale: string) => void;
-  /** The person's own wave colour — the bars while they dictate. */
   accent: WaveAccent;
-  /** This device's echo-cancellation choice (lib/voice/device-settings.ts). */
   echoCancellation: boolean;
-  /** This device's chosen microphone, or null for the default. */
+  /** invariant: null is the device's default microphone. */
   microphone: string | null;
 }
 
@@ -101,13 +77,11 @@ export type { ComposerSubmit, QueuedComposerItem };
 
 const MAX_ROWS = 5;
 
-/** What waits behind the running reply, as a strip across the top of the box. */
 const QUEUE_STRIP =
   'flex items-center gap-2 rounded-t-[11px] border-b border-gray-200 bg-gray-50 px-3 py-1.5 text-xs text-gray-600 dark:border-gray-800 dark:bg-gray-950/40 dark:text-gray-400';
 
 const DROP_CHOICE_KEY = (spaceId: string) => `renkei.artifact-drop.${spaceId}`;
 
-/** The destination this browser remembers for the space, or null when it was never chosen. */
 function rememberedDropChoice(spaceId: string): DropDestination | null {
   try {
     const stored = window.localStorage.getItem(DROP_CHOICE_KEY(spaceId));
@@ -121,7 +95,7 @@ function rememberDropChoice(spaceId: string, choice: DropDestination): void {
   try {
     window.localStorage.setItem(DROP_CHOICE_KEY(spaceId), choice);
   } catch {
-    // Private windows and blocked storage: the question is simply asked again.
+    // why: private windows and blocked storage throw here; the question is simply asked again.
   }
 }
 
@@ -157,92 +131,68 @@ export default function Composer({
   chatId: string;
   disabled: boolean;
   /**
-   * Why nothing can be sent although the box still takes typing: the model
-   * in use is at a token limit. Send and Queue are off and carry this as
-   * their tooltip; picking another model clears it.
+   * invariant: set while the model in use is at a token limit. Send and
+   * Queue are off and carry this as their tooltip, the box still takes
+   * typing, and picking another model clears it.
    */
   sendBlocked?: string | null;
   running: boolean;
-  /** Sends waiting for the current turn to finish, oldest first — auto-sent one at a time, no click needed. */
+  /** invariant: oldest first. */
   queue: QueuedComposerItem[];
   onRemoveQueued: (id: number) => void;
   onClearQueue: () => void;
-  /** Files can be attached at all — false when the org has no storage. */
+  /** invariant: false when the org has no storage. */
   uploads: boolean;
-  /** More files than this in a chat is a mass upload: confirm first, OCR scans afterwards. */
+  /** invariant: more files than this in a chat is a mass upload, confirmed first. */
   massUploadThreshold: number;
-  /** While running, this queues instead of sending — the caller decides which. */
+  /** invariant: while a reply runs the caller queues instead of sending; true means the input was taken. */
   onSubmit: (input: ComposerSubmit) => Promise<boolean>;
-  /** Forces a compaction pass — /compact, or picked from the prompt picker. */
   onCompact: () => Promise<boolean>;
   onStop: () => Promise<void>;
   modelControl: ReactNode;
   /**
-   * The chat's mode switch as its own chip: Auto in a code space
-   * (auto-mode-toggle.tsx), Temporary on a chat not yet begun. A narrow
-   * composer hides it, so the model picker in `modelControl` is given the
-   * same switch as its `mode`.
+   * invariant: a narrow composer hides this chip, so the model picker in
+   * `modelControl` must be given the same switch as its `mode`.
    */
   modeControl?: ReactNode;
-  /** The speaker menu, when the org has a voice service; nothing otherwise. */
   voiceControl?: ReactNode;
-  /**
-   * The same speaker menu as the tools menu's second level (composer-tools-menu.tsx),
-   * which stands in for the attach, prompt and speaker buttons in a narrow composer.
-   */
   voicePanel?: (level: { onBack: () => void; onClose: () => void }) => ReactNode;
   onVoiceOpen?: () => void;
-  /** The microphone beside the box, when the org has a voice service. */
   dictation?: DictationSetup | null;
-  /** An earlier prompt being rewritten: its text fills the box, Send resends it. */
   editing: { text: string } | null;
   onCancelEdit: () => void;
   /**
-   * A question a chart or mockup in the thread offered, to put in the box
-   * for the person to send. A new object each time, so the same question
-   * offered twice arrives twice.
+   * invariant: a new object each time, so the same question offered twice
+   * arrives twice.
    */
   offered?: { text: string } | null;
   /**
-   * The space the chat is in, when it is in one: a dropped file may then
-   * be kept as a space artifact (every chat in the space reads it) or
-   * attached to this message only. The choice is remembered per space.
+   * invariant: in a space a dropped file is kept as a space artifact (every
+   * chat in the space reads it) or attached to this message only, and the
+   * choice is remembered per space.
    */
   space?: { id: string; name: string } | null;
-  /**
-   * No bar of its own: no background, border or padding around the box, for
-   * a composer that sits inside a dialog which has its own edges.
-   */
+  /** why: for a composer inside a dialog, which has its own edges. */
   bare?: boolean;
   /**
-   * The chat's saved unsent text (drafts.ts): given, the box starts with it
-   * and keeps it saved as the person types; left out, the box is not
-   * persisted at all (a throwaway composer in a dialog).
+   * invariant: given, the box starts with the chat's saved unsent text and
+   * keeps it saved as the person types. Left out, the box is not persisted
+   * at all (a throwaway composer in a dialog).
    */
   draft?: string;
-  /**
-   * In a code space's chat: `#` completes a path in the repository
-   * (path-autocomplete.tsx). Nothing elsewhere.
-   */
   pathCompletions?: PathCompletionScope | null;
   /**
-   * The window files can be dropped anywhere on to attach them — the whole
-   * chat column: the replies, the prompts, whatever sits above the box. It
-   * is drawn over while files are held above it, so it should be
-   * positioned (`relative`). Left out, only the box itself takes a drop.
+   * invariant: the zone is drawn over while files are held above it, so it
+   * must be positioned (`relative`). Left out, only the box itself takes a
+   * drop.
    */
   dropZone?: RefObject<HTMLElement | null>;
-  /**
-   * Agents in chat (agent-mention.tsx): `@` or "Ask an agent" addresses
-   * the next message to one of the person's agents. Null where agents are
-   * not offered: a chat the viewer only reads.
-   */
+  /** invariant: null where agents are not offered, as in a chat the viewer only reads. */
   agents?: {
     spaceId: string | null;
-    /** The bot this chat is a conversation with, if it is one (chat-members.model.ts). */
     conversationWith?: AskableAgent | null;
     addressRequest: AddressRequest | null;
-    /** Address the message to this agent once the list shows the person may ask it. */
+    /** invariant: addressed only once the list shows the person may ask this agent. */
     preferAgentId?: string | null;
   } | null;
 }) {
@@ -284,23 +234,20 @@ export default function Composer({
     preferAgentId: agents?.preferAgentId ?? null,
   });
   const addressee = mention.state.addressee;
-  // An earlier prompt being rewritten fills the box but is not a draft of the next one.
+  // why: an earlier prompt being rewritten fills the box but is not a draft of the next one.
   useDraftSync(chatId, text, draft !== undefined && !editing, draft ?? '');
   const composerAnchor = useCoachAnchor('chat-composer');
   const sendAnchor = useCoachAnchor('chat-send');
   const attachAnchor = useCoachAnchor('chat-attach');
   const promptAnchor = useCoachAnchor('chat-prompt');
   const voiceAnchor = useCoachAnchor('chat-voice');
-  // The row runs out of room in a narrow column — a phone, or a chat beside
-  // the code pane — so attaching, prompts and the speaker fold into one "+"
-  // menu below 30rem of the composer's own width (a container query, not
-  // the window's).
+  // why: the row runs out of room in a narrow column (a phone, or a chat
+  // beside the code pane), so attaching, prompts and the speaker fold into
+  // one "+" menu below 30rem of the composer's own width, not the window's.
   const foldTools = foldsTools({ canAttach: uploads, hasVoice: Boolean(voicePanel) });
 
-  // Dictation: one recorder while the microphone is on; each utterance
-  // is transcribed and appended to whatever is in the box.
   const recorder = useRef<UtteranceRecorder | null>(null);
-  // The microphone's loudness goes to the bars by subscription, never
+  // why: the microphone's loudness goes to the bars by subscription, never
   // through state: a render per reading would redraw the whole composer.
   const micLevels = useRef(new LevelEmitter());
   const stopDictation = useCallback(() => {
@@ -346,14 +293,13 @@ export default function Composer({
   }, [dictation, stopDictation]);
   useEffect(() => () => recorder.current?.stop(), []);
 
-  // An offered question joins the box, which takes the keyboard so Enter sends it.
+  // why: the box takes the keyboard so Enter sends the offered question.
   useEffect(() => {
     if (!offered) return;
     dispatch({ type: 'questionOffered', text: offered.text });
     textareaRef.current?.focus();
   }, [offered]);
 
-  // Editing starts with the old text in the box and the cursor at its end.
   useEffect(() => {
     if (!editing) return;
     dispatch({ type: 'editStarted', text: editing.text });
@@ -368,8 +314,8 @@ export default function Composer({
   }, [queue.length]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // One line when empty (a wrapping placeholder must not size the box), then
-  // grows with the text up to MAX_ROWS lines and scrolls past that.
+  // why: one line when empty, because a wrapping placeholder must not size
+  // the box.
   const grow = useCallback(() => {
     const element = textareaRef.current;
     if (!element) return;
@@ -385,7 +331,7 @@ export default function Composer({
   }, []);
   useEffect(grow, [text, grow]);
 
-  /** Files are OCR'd in the background; the send button waits on `uploading` only. */
+  /** invariant: OCR runs in the background; the send button waits on `uploading` only. */
   const runOcr = useCallback(
     async (ids: string[]) => {
       dispatch({ type: 'ocrStarted', count: ids.length });
@@ -397,7 +343,7 @@ export default function Composer({
     [chatId]
   );
 
-  /** Upload files the model has already counted in (`uploadStarted` or `batchConfirmed`). */
+  /** invariant: the model has already counted these files in (`uploadStarted` or `batchConfirmed`). */
   const runUpload = useCallback(
     async (list: File[], keep: boolean) => {
       const stored: AttachmentView[] = [];
@@ -405,8 +351,8 @@ export default function Composer({
       const lane = async () => {
         while (next < list.length) {
           const file = list[next++];
-          // Kept: an artifact of the person's, attached to the space as well
-          // as sent with this message (artifact-routes.ts).
+          // invariant: a kept file is an artifact of the person's, attached
+          // to the space as well as sent with this message.
           const result =
             keep && space
               ? await chatClient.uploadArtifact({ chatId, keep: true, spaceId: space.id }, file)
@@ -428,7 +374,6 @@ export default function Composer({
     [chatId, space, runOcr]
   );
 
-  /** Dispatch where the files go, and start them uploading when that is at once. */
   const place = useCallback(
     (action: ComposerAction<File> | null) => {
       if (!action) return;
@@ -440,10 +385,10 @@ export default function Composer({
 
   const upload = useCallback(
     (files: FileList | File[], via: 'picker' | 'drop' = 'drop') => {
-      // In a space, where a file goes is the person's call, remembered
-      // per space in this browser. The paperclip's menu holds the switch,
-      // so a file picked there goes where it points and that is remembered;
-      // a dropped or pasted file had no such chance, and asks the first time.
+      // why: the paperclip's menu holds the switch, so a file picked there
+      // goes where it points and that is remembered per space in this
+      // browser. A dropped or pasted file had no such chance, and asks the
+      // first time.
       const stored = space ? rememberedDropChoice(space.id) : null;
       const picked = via === 'picker';
       if (space && picked && files.length > 0 && stored === null) {
@@ -498,19 +443,17 @@ export default function Composer({
 
   const send = useCallback(async () => {
     const step = sendStep(state, disabled, sendBlocked !== null);
-    // Files still waiting for the person to say where they go: Send is
-    // the answer — the choice as it stands is taken, the files upload,
-    // and the message goes out once they are up.
+    // why: with files still waiting on where they go, Send is the answer.
+    // The choice as it stands is taken and the message goes out once the
+    // files are up.
     if (step.kind === 'placeThenSend') {
       dispatch({ type: 'sendQueuedBehindUploads' });
       confirmDrop();
       return;
     }
-    // Sending while running is not blocked here — the caller (onSubmit)
-    // queues it and returns true.
+    // why: sending while a reply runs is not blocked here: the caller
+    // (onSubmit) queues it and returns true.
     if (step.kind !== 'submit') return;
-    // Addressed to an agent: its name leads the message, and the chat is
-    // told whom it is for (agent-mention.model.ts).
     const ok = await onSubmit(
       addressee
         ? { ...step.input, text: addressedText(step.input.text, addressee), agentId: addressee.id }
@@ -524,16 +467,13 @@ export default function Composer({
 
   const sendAfterUpload = readyToSendAfterUpload(state);
   useEffect(() => {
-    // The send waits for the files: the chooser's answer taken, a mass
-    // upload's own warning answered, every upload finished. Cancelling the
-    // warning drops the pending send and leaves the message in the box.
     if (!sendAfterUpload) return;
     dispatch({ type: 'sendAfterUploadTaken' });
     void send();
   }, [sendAfterUpload, send]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    // The path list has first claim on arrows, Enter, Tab and Escape while it shows.
+    // invariant: the path list has first claim on arrows, Enter, Tab and Escape while it shows.
     if (completions.onKeyDown(event)) return;
     if (mention.onKeyDown(event)) return;
     if (event.key === '/' && text === '') {
@@ -542,18 +482,17 @@ export default function Composer({
       return;
     }
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-      // Touch keyboards have no Shift+Enter; there, Enter breaks a line
-      // and the button sends.
+      // vendor: touch keyboards have no Shift+Enter, so there Enter breaks
+      // a line and the button sends.
       if (window.matchMedia('(pointer: coarse)').matches) return;
       event.preventDefault();
       void send();
     }
   };
 
-  // Files dropped anywhere in the drop zone (or, without one, on the box)
-  // are attached. The listeners sit on the document, so they run after
-  // React's own: a drop target inside the zone that takes the files itself
-  // (it prevents the default, or stops the event) keeps them.
+  // why: the drop listeners sit on the document, so they run after React's
+  // own: a drop target inside the zone that takes the files itself (it
+  // prevents the default, or stops the event) keeps them.
   const boxRef = useRef<HTMLDivElement | null>(null);
   const anchorRef = composerAnchor.ref;
   const boxAndAnchorRef = useCallback(
@@ -662,11 +601,11 @@ export default function Composer({
                   path={item.isCompact ? ICONS.package : ICONS.chat}
                   className="mt-0.5 h-4 w-4 shrink-0 text-gray-400"
                 />
-                {/* Wraps rather than truncating — this is the one place meant
-                    for reading a queued item in full — but each item's own
+                {/* why: wraps rather than truncating, since this is the one
+                    place for reading a queued item in full. Each item's
                     height is capped and scrolls on its own, so one very long
-                    message can't push the rest of the list (or the modal)
-                    out; the list below has its own cap for many items. */}
+                    message cannot push the rest of the list or the modal
+                    out. */}
                 <div className="max-h-24 min-w-0 flex-1 overflow-y-auto py-0.5 break-words whitespace-pre-wrap">
                   {item.label}
                 </div>
@@ -982,17 +921,16 @@ export default function Composer({
             </button>
           ) : null}
           <div className="flex min-w-0 flex-1 items-center justify-end gap-1">
-            {/* A narrow composer has no room for the mode's own chip: the model picker names the mode and holds its switch. */}
+            {/* why: a narrow composer has no room for the mode's own chip: the model picker names the mode and holds its switch. */}
             {modeControl ? <div className="contents @max-[30rem]:hidden">{modeControl}</div> : null}
             {modelControl}
           </div>
           {slot.kind === 'stop' || stopBesideSend(state, { running }) ? (
-            // Stop is the send slot ONLY while there is nothing to send.
-            // The moment something is typed, that slot is the blue button
-            // again, pressing it queues, and Stop sits to its left. An
-            // earlier layout kept Stop in the slot and put a grey queue
-            // button beside it: thumbs trained on "the button on the right
-            // sends" stopped the reply they meant to queue behind.
+            // why: Stop is the send slot only while there is nothing to
+            // send; with something typed it sits to the left of the blue
+            // button. An earlier layout kept Stop in the slot and put a grey
+            // queue button beside it: thumbs trained on "the button on the
+            // right sends" stopped the reply they meant to queue behind.
             <button
               type="button"
               onClick={() => void onStop()}
@@ -1055,7 +993,7 @@ export default function Composer({
               });
               return;
             }
-            // No questions: the prompt goes in as written, minus any unused variables block.
+            // invariant: with no questions the prompt goes in as written, minus any unused variables block.
             dispatch({ type: 'promptPicked', body: variables.template });
             textareaRef.current?.focus();
           }}
@@ -1070,7 +1008,7 @@ export default function Composer({
           title={variables.title}
           variables={variables.variables}
           onAskInChat={() => {
-            // The template goes in as written, block and all: the assistant asks for the values.
+            // why: the template goes in as written, block and all, because the assistant asks for the values.
             dispatch({ type: 'promptPicked', body: variables.body });
             textareaRef.current?.focus();
           }}

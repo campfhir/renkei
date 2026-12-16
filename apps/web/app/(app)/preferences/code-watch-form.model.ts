@@ -1,11 +1,7 @@
 /**
- * The Pull requests section of Preferences › Code spaces
- * (code-watch-form.tsx), with no network or React: whether a code chat
- * watches the pipeline of a pull request it opens, and whether it may fix
- * a failing one, both without being asked. Fixing means nothing without
- * watching — a chat that is not woken has nothing to fix — so its box is
- * off limits while watching is off, and keeps what it was set to for when
- * watching comes back. Tested in code-watch-form.model.test.ts.
+ * why: fixing means nothing without watching (a chat that is not woken has
+ * nothing to fix), so its box is off limits while watching is off, and
+ * keeps what it was set to for when watching comes back.
  */
 
 import type { CodeWatchPrefs } from '@renkei/user-prefs/prefs';
@@ -13,7 +9,7 @@ import type { CodeWatchPrefs } from '@renkei/user-prefs/prefs';
 export interface CodeWatchFormState {
   watchPipelines: boolean;
   fixFailures: boolean;
-  /** What the server holds: Save is for a difference from this. */
+
   saved: CodeWatchPrefs;
   status: 'idle' | 'saving' | 'saved' | 'failed';
 }
@@ -47,7 +43,6 @@ export function codeWatchFormReducer(
   }
 }
 
-/** The fix box can be changed only while watching is on. */
 export function canFix(state: CodeWatchFormState): boolean {
   return state.watchPipelines;
 }
@@ -67,7 +62,6 @@ export function saveLabel(state: CodeWatchFormState): string {
   return state.status === 'saving' ? 'Saving…' : 'Save';
 }
 
-/** What Save PATCHes to /api/preferences. */
 export function requestBody(state: CodeWatchFormState): { codeWatch: CodeWatchPrefs } {
   return { codeWatch: { watchPipelines: state.watchPipelines, fixFailures: state.fixFailures } };
 }

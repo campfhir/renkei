@@ -1,9 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * A Fabric change as a pull request: the files land in one commit on a new
- * branch from the base, and the pull request goes into the base — on
- * GitHub through the Git data API, on Bitbucket through its src endpoint.
- */
 
 const calls: { method: string; path: string; body: unknown }[] = [];
 jest.mock('@/lib/mcp-tools/github/client', () => ({

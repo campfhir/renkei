@@ -1,9 +1,6 @@
 /**
- * The batch-job schedule sweep against a real database (skipped without
- * DATABASE_URL) — apps/worker-agents/src/schedule-sweep.test.ts's own
- * precedent, adapted to batch_job_schedules/batch_jobs. The property that
- * matters most: two sweeps racing the same due schedule fire ONE batch —
- * the optimistic advance is the lock.
+ * invariant: two sweeps racing the same due schedule fire one batch. The
+ * optimistic advance is the lock.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -21,7 +18,7 @@ maybe('batch-job schedule sweep', () => {
   const created: string[] = [];
 
   afterAll(async () => {
-    // Batches the sweep spawned stay, their schedule link cleared — the
+    // why: batches the sweep spawned stay, their schedule link cleared. The
     // subject is this run's own, so nothing else ever reads them.
     for (const id of created) await getDataStore().batchJobSchedules.delete(id);
     await closeDataStore();
@@ -68,7 +65,7 @@ maybe('batch-job schedule sweep', () => {
   it('two racing sweeps fire exactly one batch', async () => {
     const scheduleId = await seedSchedule();
     const queue = new InMemoryQueue();
-    // Both sweeps read the same due row before either advances it — the
+    // why: both sweeps read the same due row before either advances it, the
     // worst-case interleaving two replicas can produce.
     await Promise.all([
       createBatchScheduleSweep(queue.producer)(),

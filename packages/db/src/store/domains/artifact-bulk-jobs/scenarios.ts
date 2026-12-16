@@ -57,7 +57,7 @@ const fixture = {
   ],
 };
 
-/** A record without the times "now" stamps, which differ from run to run. */
+/** why: the times "now" stamps differ from run to run. */
 function settled(job: ArtifactBulkJobRecord | null) {
   if (!job) return null;
   const { updatedAt, finishedAt, dismissedAt, createdAt, ...rest } = job;

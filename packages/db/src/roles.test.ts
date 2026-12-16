@@ -55,7 +55,7 @@ describe('readRoleSpecs', () => {
 
 describe('scramVerifier', () => {
   it('matches the RFC 7677 test vector', () => {
-    // Salt and iteration count from the RFC's SCRAM-SHA-256 example.
+    // why: salt and iteration count from the RFC's SCRAM-SHA-256 example.
     const salt = Buffer.from('W22ZaJ0SNY7soEsUEjb6gQ==', 'base64');
     const verifier = scramVerifier('pencil', salt, 4096);
     expect(verifier).toBe(
@@ -126,7 +126,7 @@ describe('buildRoleStatements', () => {
     ]) {
       expect(text).not.toContain(`"${table}"`);
     }
-    // The grants come after the reset, never before.
+    // invariant: the grants come after the reset, never before.
     const reset = statements.findIndex((s) => s.startsWith('REVOKE ALL ON ALL TABLES'));
     const grant = statements.findIndex((s) =>
       s.startsWith('GRANT SELECT, INSERT, UPDATE, DELETE ON "')

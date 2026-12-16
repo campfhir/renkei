@@ -1,9 +1,7 @@
 /**
- * Asking for a larger checkout (POST /api/code/spaces/:id/size-request),
- * on a test database: what sandbox-size-requests.spec.ts checked through
- * a page before — one open ask per space (409), more than the current
- * limit and at most 64 GB, a reason required, and only a member's space.
- * The dialog's own rules are size-request.model.test.ts.
+ * why: these are the rules sandbox-size-requests.spec.ts checked through a
+ * page before, held here on a test database. The dialog's own rules are
+ * size-request.model.test.ts.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -90,7 +88,7 @@ describe('POST /api/code/spaces/:id/size-request', () => {
     expect(atLimit.status).toBe(400);
     expect((await atLimit.json()).error).toBe('Ask for more than the current limit');
 
-    // The limit is the organization's as stored now.
+    // invariant: the limit is the organization's as stored now.
     await setOrgSettings({ sandboxWorkspaceMaxBytes: 12 * GB });
     invalidateSettingsCache();
     expect((await ask(spaceId, { requestedBytes: 10 * GB, reason: 'more' })).status).toBe(400);

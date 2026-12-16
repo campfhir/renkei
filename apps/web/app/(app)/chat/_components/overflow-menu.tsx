@@ -1,20 +1,16 @@
 'use client';
 
 /**
- * The title bar's "More" button: a menu of actions that either don't fit
- * beside the chat's name on a small screen — Share, and a code chat's
- * Environment, Add files and Changes, which are buttons of their own on a
- * wide screen instead — or apply to the chat itself and always live here —
- * Rename, Archive and Delete. Picking an item closes the menu; the item's
- * own dialog, if any, is the caller's and outlives the menu.
+ * invariant: picking an item closes the menu; the item's own dialog, if any,
+ * is the caller's and outlives the menu.
  *
- * The compact variant — a file tree's per-row "⋯" — opens inside a
+ * why: the compact variant (a file tree's per-row menu) opens inside a
  * narrow, scrolling, sometimes dimmed column, where a menu rendered in
- * place inherits the row's opacity (an ignored entry is drawn at half),
- * is clipped by the column's overflow and fades into a same-coloured page
- * on dark. So that one is portalled to <body>, placed with
- * `position: fixed` beside its button (below it, or above when the button
- * is near the bottom edge), on a surface of its own with a visible ring.
+ * place inherits the row's opacity (an ignored entry is drawn at half), is
+ * clipped by the column's overflow and fades into a same-coloured page on
+ * dark. So that one is portalled to <body> and placed with
+ * `position: fixed` beside its button, on a surface of its own with a
+ * visible ring.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -29,19 +25,18 @@ import { useCoachAnchor } from '@/components/coach-marks/anchor';
 export interface OverflowItem {
   label: string;
   icon: string;
-  /** What the item does — or nothing of its own when it is a download (`href`). */
+  /** invariant: nothing of its own when the item is a download (`href`). */
   onSelect?: () => void;
   /**
-   * A download instead of an action: the item is a DownloadLink
-   * (components/download-link.tsx) to this URL — a real link, so the
-   * browser's download manager and the iOS home-screen app's share
-   * sheet both get it — saved as `filename`.
+   * why: a download is a DownloadLink (components/download-link.tsx) to this
+   * URL. It is a real link, so the browser's download manager and the iOS
+   * home-screen app's share sheet both get it.
    */
   href?: string;
   filename?: string;
-  /** Something beside the label — a diff's +added −deleted. */
+  /** example: a diff's +added and -deleted counts beside the label. */
   extra?: ReactNode;
-  /** A destructive action (delete): rendered in red, like the sidebar's. */
+
   danger?: boolean;
 }
 
@@ -55,18 +50,23 @@ export default function OverflowMenu({
   compact = false,
 }: {
   items: OverflowItem[];
-  /** The button's accessible name and tooltip — several of these can sit
-   * on one page (a file tree's per-row menu, say), so a caller with more
-   * than one gives each a distinct label. */
+  /**
+   * why: several of these can sit on one page (a file tree's per-row menu,
+   * say), so a caller with more than one gives each a distinct accessible
+   * name.
+   */
   label?: string;
-  /** Registers this button as the "chat-more" coach-mark tour step —
-   * true only for the title bar's own menu, the one the tour means;
-   * every other caller passes false so the tour does not latch onto
-   * whichever instance happened to mount last. */
+  /**
+   * invariant: true only for the title bar's own menu, the one the
+   * "chat-more" coach-mark tour means. Every other caller passes false so the
+   * tour does not latch onto whichever instance happened to mount last.
+   */
   anchored?: boolean;
-  /** A borderless, icon-sized button that fits inline with a line of
-   * text without stretching the row to its own height — a file tree's
-   * per-row menu, say, beside a name at text-xs. Its menu is portalled. */
+  /**
+   * why: a borderless, icon-sized button fits inline with a line of text
+   * without stretching the row to its own height (a file tree's per-row menu
+   * beside a name at text-xs). Its menu is portalled.
+   */
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -75,7 +75,7 @@ export default function OverflowMenu({
   const menuRef = useRef<HTMLDivElement>(null);
   const moreAnchor = useCoachAnchor('chat-more');
   useDismiss(open && !compact, ref, () => setOpen(false));
-  // The portalled menu is outside `ref`: a press inside it is the menu's own.
+  // why: the portalled menu is outside `ref`, so a press inside it must not count as one outside.
   useEffect(() => {
     if (!open || !compact) return;
     const onKey = (event: KeyboardEvent) => {
@@ -169,7 +169,7 @@ export default function OverflowMenu({
               role="menu"
               aria-label={label}
               data-placement={box?.placement}
-              // Above the dialogs' z-50 would cover a dialog opened from a
+              // why: above the dialogs' z-50 it would cover a dialog opened from a
               // row; z-40 keeps it under them and over the page.
               style={{
                 position: 'fixed',
@@ -189,11 +189,10 @@ export default function OverflowMenu({
 }
 
 /**
- * A download in the menu. In the iOS home-screen app the share sheet has
- * to open from the tap itself with the file already fetched, so the
- * fetch starts as the menu opens and the item waits, with a spinner,
- * until the file is in hand — then one tap shares it. Everywhere else
- * the file is "ready" at once and the item is a plain download link.
+ * vendor: in the iOS home-screen app the share sheet has to open from the
+ * tap itself with the file already fetched. So the fetch starts as the menu
+ * opens and the item waits, with a spinner, until the file is in hand.
+ * Everywhere else the file is ready at once.
  */
 function DownloadMenuItem({
   item,

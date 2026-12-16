@@ -1,23 +1,15 @@
 'use client';
 
 /**
- * The live, stateful part of the Mirth Connect card — where a person
- * connects each of the org's Mirth servers (dev, test, prod…) with their
- * OWN Mirth account, the same gesture as the file-shares card. The admin
- * registers where a server lives; this list is who you are on it.
- * Connecting validates the credential against the live server before
- * anything is stored (a wrong password fails here, not later).
+ * security: a tick in the permission grid can hide access the person's Mirth
+ * account holds; it can never add any. Mirth still judges every request by
+ * the connected account.
  *
- * The permission grid is the person's choice of what their LLM's tools
- * may do on that instance — named grants grouped by area (read channels,
- * deploy channels, delete messages, restore the server…), with presets
- * for the common shapes. A tick can hide access the person's Mirth
- * account holds; it can never add any — Mirth still judges every request
- * by the connected account.
+ * invariant: connecting validates the credential against the live server
+ * before anything is stored (a wrong password fails here, not later).
  *
- * Split out of mirth-connector.tsx so that file's header/description can be
- * a server component; every row here manages its own live state, so
- * there's no static content left to hoist once you're past the heading.
+ * why: split out of mirth-connector.tsx so that file's header and description
+ * can be a server component; every row here manages its own live state.
  */
 
 import { useState } from 'react';
@@ -65,10 +57,8 @@ function sameSet(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /**
- * The permission grid: one row per area, its verbs as checkboxes, and the
- * presets above it. `Read` is not forced on — a person may grant deploy
- * without read if that is what they mean — but the presets all start
- * from the reads.
+ * why: `Read` is not forced on. A person may grant deploy without read if
+ * that is what they mean, but the presets all start from the reads.
  */
 export function PermissionGrid({
   name,
@@ -145,7 +135,7 @@ export default function MirthList({
   anchored = true,
 }: {
   instances: ConnectableMirthInstanceView[];
-  /** Whether this list carries the tour's anchor: only the first of its kind on the page does. */
+  /** invariant: only the first list of its kind on the page carries the tour's anchor. */
   anchored?: boolean;
 }) {
   const router = useRouter();
@@ -179,7 +169,7 @@ export default function MirthList({
     patchInstance(instance.id, { username: draft.username, permissions: draft.permissions });
     setOpenId(null);
     setDraft(emptyDraft());
-    // The row's heading says Connected, and the page files it under that.
+    // why: the row's heading says Connected, and the page files it under that.
     router.refresh();
   };
 
@@ -189,7 +179,7 @@ export default function MirthList({
   ) => {
     if (!instance.connection) return;
     const previous = instance.connection;
-    // Controlled checkboxes must flip on click; an error rolls back.
+    // why: controlled checkboxes must flip on click; an error rolls back.
     patchInstance(instance.id, { ...previous, permissions });
     setError(null);
     const saveError = await sendJson(`/api/mirth/${instance.id}/connection`, 'POST', {

@@ -148,7 +148,7 @@ describe('buildHistory', () => {
   });
 
   it('settles the head after a compaction boundary: no leading assistant, no orphaned tool result', () => {
-    // The fold cut between an assistant's tool calls (now in the summary)
+    // why: the fold cut between an assistant's tool calls (now in the summary)
     // and their results: the first unfolded rows are the results, a text
     // reply, and only then the person's next prompt. Sent as they are,
     // the request opens with a tool result answering no call — the 400
@@ -359,14 +359,14 @@ describe('buildSystemPrompt', () => {
       hasSandbox: false,
       filesAllowed: false,
     };
-    // 00:41Z on Monday the 19th is still Sunday afternoon in Los Angeles.
+    // example: 00:41Z on Monday the 19th is still Sunday afternoon in Los Angeles.
     const now = new Date('2026-10-19T00:41:00Z');
     const local = buildSystemPrompt({ ...base, timeZone: 'America/Los_Angeles', now });
     expect(local).toContain(
       'for them it is Sunday 2026-10-18 17:00 (UTC-07:00), also rounded down to the hour'
     );
     expect(local).toContain('call resolve_date with timezone "America/Los_Angeles"');
-    // Still the same text all hour: the prompt cache keeps its prefix.
+    // why: the same text all hour, so the prompt cache keeps its prefix.
     expect(
       buildSystemPrompt({
         ...base,
@@ -375,7 +375,6 @@ describe('buildSystemPrompt', () => {
       })
     ).toBe(local);
 
-    // The working day is said beside the zone it is in, and not without one.
     const workday = { from: 480, to: 1200 };
     expect(buildSystemPrompt({ ...base, timeZone: 'America/Los_Angeles', workday, now })).toContain(
       'Their working day runs 08:00 to 20:00 in that zone'
@@ -388,7 +387,6 @@ describe('buildSystemPrompt', () => {
     const unknown = buildSystemPrompt({ ...base, timeZone: null, now });
     expect(unknown).toContain("The person's timezone is not known");
     expect(unknown).toContain('call resolve_date with timezone "UTC"');
-    // No tools, no instruction to call one.
     expect(buildSystemPrompt({ ...base, hasTools: false, now })).not.toContain('resolve_date');
   });
 
@@ -432,8 +430,8 @@ describe('buildSystemPrompt', () => {
     expect(withDelegate).toContain('the helper bots then run side by side');
     expect(withDelegate).toContain('creates, changes or sends something, which only you do');
     expect(buildSystemPrompt(base)).not.toContain('chat_delegate');
-    // A voice turn with a sub-agent to hand work to is told to keep its own
-    // calls to the quick ones — the person is waiting on the line.
+    // why: on a voice turn the person is waiting on the line, so with a
+    // sub-agent to hand work to the model keeps its own calls to the quick ones.
     const voice = buildSystemPrompt({ ...base, voice: true, hasDelegate: true });
     expect(voice).toContain('waiting on the line');
     expect(voice).toContain('hand anything that takes more than that');
@@ -471,7 +469,6 @@ describe('buildSystemPrompt', () => {
       },
     });
     expect(ready).toContain('code space on the repository acme/billing (branch main)');
-    // Watching the pull requests it opens is said only while the person's setting has it on.
     expect(ready).not.toContain('Watch the pull requests you open');
     const watching = buildSystemPrompt({
       ...base,
@@ -495,7 +492,6 @@ describe('buildSystemPrompt', () => {
     expect(ready).toContain('NPM_TOKEN');
     expect(ready).toContain('code_edit_file');
     expect(ready).toContain('code_delete_file and code_move_file');
-    // Health check-ins: always on offer in a code space, never added unasked.
     expect(ready).toContain('RENKEI_HEALTH_URL');
     expect(ready).toContain('Authorization: Bearer $RENKEI_HEALTH_TOKEN');
     expect(ready).toContain('"starting" | "healthy" | "degraded" | "error" | "stopping"');
@@ -526,7 +522,6 @@ describe('buildSystemPrompt', () => {
     expect(cloning).not.toContain('RENKEI_HEALTH_URL');
     expect(cloning).not.toContain('chat_sleep (minutes');
 
-    // A sandbox still starting is waited on: the model is told to sleep and look again.
     const starting = buildSystemPrompt({
       ...base,
       space: {
@@ -548,7 +543,6 @@ describe('buildSystemPrompt', () => {
     expect(starting).toContain('chat_sleep (minutes 3');
     expect(starting).toContain('do not sleep again');
 
-    // A chat outside a code space is told nothing of it.
     const plain = buildSystemPrompt({
       ...base,
       space: { name: 'Launch', instructions: null, memoryText: null, files: [] },
@@ -1012,12 +1006,12 @@ describe('buildSystemPrompt’s code brief', () => {
     expect(prompt).toContain('So delegate');
     expect(prompt).toContain('code_delegate');
     expect(prompt).toContain('trimmed from your context');
-    // Work only in the worktree is lost when the sandbox restarts mid-run.
+    // why: work only in the worktree is lost when the sandbox restarts mid-run.
     expect(prompt).toContain('Commit and push as the work goes');
     expect(prompt).toContain('commits its work as it goes and pushes');
     expect(prompt).toContain('works in a git worktree of its own');
     expect(prompt).toContain('code_git_merge');
-    // A wait holds the reply: the background road keeps the orchestrator and the person free.
+    // why: a wait holds the reply; the background road keeps the orchestrator and the person free.
     expect(prompt).toContain('with `background` true');
     expect(prompt).toContain('the chat is free for the person to write in');
     expect(prompt).toContain('the helper bots run side by side');

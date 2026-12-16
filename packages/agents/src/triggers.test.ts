@@ -1,10 +1,6 @@
 /**
- * triggerVariableDescriptors: every trigger kind contributes its variables
- * with descriptions, names dedupe across triggers, and triggerVariableNames
- * stays the descriptor list's name projection.
- *
- * Plus the wire guard, which is the boundary an event trigger's `match`
- * crosses on its way to the fan-out's hot path.
+ * why: the wire guard is the boundary an event trigger's `match` crosses on its
+ * way to the fan-out's hot path.
  */
 
 import {
@@ -70,8 +66,8 @@ describe('isTriggerDraft on an event trigger', () => {
     ['an array for the whole match', ['nope']],
     ['a string for the whole match', 'nope'],
   ])('refuses %s', (_label, match) => {
-    // Before this guard an arbitrary object rode through the payload parser
-    // into agent_triggers.config and on to the fan-out.
+    // why: before this guard an arbitrary object rode through the payload
+    // parser into agent_triggers.config and on to the fan-out.
     expect(isTriggerDraft({ kind: 'event', eventId, match })).toBe(false);
   });
 });
@@ -95,7 +91,8 @@ describe('validateTriggerDrafts reports filter problems against the catalog', ()
   });
 
   it('accepts a filter on an event that offers none', () => {
-    // Fail open: a filter the catalog no longer knows must not block a save.
+    // why: fail open. A filter the catalog no longer knows must not block a
+    // save.
     expect(
       validateTriggerDrafts([{ kind: 'event', eventId, match: { somethingNewer: 'x' } }])
     ).toEqual([]);
@@ -165,9 +162,17 @@ describe('triggerDraftIssue explains the rejection', () => {
     }
   });
 
+  it('names only kinds it would accept', () => {
+    const issue = triggerDraftIssue({ kind: 'cron' }) ?? '';
+    const named = [...issue.split('(got')[0].matchAll(/"([a-z]+)"/g)].map((match) => match[1]);
+    for (const kind of named.filter((word) => word !== 'kind')) {
+      expect(triggerDraftIssue({ kind })).not.toContain('"kind" must be');
+    }
+  });
+
   it('carries the rule number and the recurrence reason for a bad schedule', () => {
-    // The four-attempt discovery this replaces: a rejected rule said only
-    // "Malformed trigger", so the grammar had to be guessed key by key.
+    // why: a rejected rule used to say only "Malformed trigger", so the grammar
+    // had to be guessed key by key, over four attempts.
     expect(
       triggerDraftIssue({
         kind: 'schedule',
@@ -228,8 +233,8 @@ describe('validateTriggerDrafts carries the recurrence reason too', () => {
       {
         kind: 'schedule',
         timezone: 'America/Chicago',
-        // In range for the type, out of range for the calendar — the case
-        // only the validator can catch, and the one it used to call
+        // why: in range for the type, out of range for the calendar. That is
+        // the case only the validator can catch, and the one it used to call
         // "incomplete".
         recurrences: [
           { every: 'week', weekday: 0, at: '09:00' },

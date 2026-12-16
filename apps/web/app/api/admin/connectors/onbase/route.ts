@@ -1,11 +1,13 @@
 /**
- * Org-admin configuration of the OnBase connector. Unlike the SaaS
- * connectors there is no vendor console: the customer runs their own
- * OnBase API Server and Hyland IdP, so this row holds the API server base
- * URL, the IdP issuer, the client registered for Renkei on that IdP, and
- * the IdP scope name the API Server is configured to require. GET reports
- * presence only — the client secret never leaves the server — and a public
- * PKCE client (no secret at all) is a valid configuration.
+ * vendor: unlike the SaaS connectors there is no vendor console. The customer
+ * runs their own OnBase API Server and Hyland IdP, so this row holds the API
+ * server base URL, the IdP issuer, the client registered for Renkei on that
+ * IdP, and the IdP scope name the API Server is configured to require.
+ *
+ * security: GET reports presence only; the client secret never leaves the
+ * server.
+ *
+ * invariant: a public PKCE client (no secret at all) is a valid configuration.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -23,7 +25,6 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { isRecord } from '@renkei/guards';
 
-/** The connector as a log line names it. */
 const CONNECTOR_LABEL = 'OnBase';
 
 export async function GET(_request: NextRequest): Promise<NextResponse> {
@@ -79,7 +80,6 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
   });
 }
 
-/** An absolute http(s) URL; https unless the operator allows insecure HTTP. */
 function validBaseUrl(value: unknown, allowInsecureHttp: boolean): value is string {
   if (typeof value !== 'string' || value.length === 0) return false;
   let url: URL;
@@ -103,7 +103,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'JSON body required' }, { status: 400 });
   }
   const allowInsecureHttp = body.allowInsecureHttp === true;
-  // A production system never runs over plaintext; the flag is the admin's own word for it.
+  // security: a production system never runs over plaintext. The flag is the
+  // admin's own word for it.
   const production = body.production === true;
   const { apiBaseUrl, idpIssuer, clientId, idpScopeName, clientSecret } = body;
   if (!validBaseUrl(apiBaseUrl, allowInsecureHttp)) {
@@ -126,8 +127,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
   }
   const enabled = typeof body.enabled === 'boolean' ? body.enabled : true;
 
-  // Plaintext HTTP is a recorded decision for a lab server on a private
-  // network and nothing else: never for production, never for a public
+  // security: plaintext HTTP is a recorded decision for a lab server on a
+  // private network and nothing else: never for production, never for a public
   // host (lib/insecure-transport.ts).
   const insecureModes = insecureTransportModes({ allowInsecureHttp });
   const transport = await checkInsecureTransport({
@@ -151,9 +152,11 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
   }
 
-  // Secrets survive settings-only saves: a blank/omitted secret keeps the
-  // stored one. Unlike the SaaS connectors no secret is required at all —
-  // a Hyland IdP client may be public (PKCE only).
+  // why: a blank or omitted secret keeps the stored one, so a settings-only
+  // save does not lose it.
+  //
+  // vendor: unlike the SaaS connectors no secret is required at all, because a
+  // Hyland IdP client may be public (PKCE only).
   const existing = await getConnectorConfig(ONBASE_CONNECTOR, keyResult.val);
   const storedSecrets = existing.ok && existing.val ? existing.val.secrets : {};
   const mergedClientSecret =

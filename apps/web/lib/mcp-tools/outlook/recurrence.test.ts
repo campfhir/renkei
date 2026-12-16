@@ -1,12 +1,6 @@
-/**
- * parseRecurrence: the model's plain repeat becomes Graph's
- * patternedRecurrence, with what it left unsaid derived from the start
- * date, and every complaint naming the field at fault.
- */
-
 import { describeGraphRecurrence, parseRecurrence } from './recurrence';
 
-const START = '2026-09-16T11:00:00'; // a Wednesday
+const START = '2026-09-16T11:00:00'; // invariant: a Wednesday
 const TZ = 'America/Los_Angeles';
 
 function parsed(value: unknown, start = START) {
@@ -91,7 +85,7 @@ describe('parseRecurrence', () => {
     ).toMatchObject({
       pattern: { type: 'relativeMonthly', interval: 1, daysOfWeek: ['friday'], index: 'last' },
     });
-    // Weekdays alone, no date: the first such weekday.
+
     expect(parsed({ frequency: 'monthly', daysOfWeek: ['tuesday'] })).toMatchObject({
       pattern: { type: 'relativeMonthly', index: 'first' },
     });

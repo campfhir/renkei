@@ -1,14 +1,9 @@
 /**
- * chat_rename end to end: the person asks, the scripted stand-in model
- * (e2e/support/stub-model.ts) calls chat_rename, the app's own tool
- * renames the chat, and the new title shows in the heading and the
- * sidebar on the real server.
- *
- * That the rename reads as an ordinary call in the reply's fold (not a
- * card), with its pencil and its line, is message-list.model.test.ts's;
- * renaming from the title bar (the field, Escape, an empty or unchanged
- * name) is chat-title.model.test.ts's; the automatic first-prompt title is
- * lib/chat/titles.test.ts's.
+ * why: only chat_rename end to end is here. That the rename reads as an
+ * ordinary call in the reply's fold (not a card), with its pencil and its line,
+ * is message-list.model.test.ts's; renaming from the title bar (the field,
+ * Escape, an empty or unchanged name) is chat-title.model.test.ts's; the
+ * automatic first-prompt title is lib/chat/titles.test.ts's.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -16,7 +11,7 @@ import { test, expect } from './fixtures';
 import { addStubModel, toolStep, removeModel, scripted } from './support/stub-model';
 import { createChat, send } from './support/chat';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const PROMPT = 'Call this chat something about the budget review.';
@@ -30,7 +25,7 @@ test('chat rename: the new title the tool wrote shows in the heading and the sid
   const modelId = await addStubModel(page.request, tag);
   try {
     const chatId = await createChat(page.request, { llmModelId: modelId });
-    // The rename acts on the chat, so the turn asks first: allowed once, as the card would.
+    // why: the rename acts on the chat, so the turn asks first.
     const steps = [
       toolStep('chat_rename', { title }),
       { text: `Done — this chat is now called ${title}.` },

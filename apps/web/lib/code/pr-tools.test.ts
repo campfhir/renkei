@@ -1,11 +1,3 @@
-/**
- * The code_pr_* tools on a test database, as a chat uses them, with the
- * host's reads and merge stubbed: subscribing keeps the instruction sealed
- * under the chat's key and reads back in the status; a closed pull request
- * cannot be watched; the merge is refused by the gate before the host is
- * asked, and goes through when the host reports it green.
- */
-
 jest.mock('./pr-snapshot', () => ({ readPrSnapshot: jest.fn(), hasPipelineConfig: jest.fn() }));
 jest.mock('./repo-host', () => ({ hostAdapterFor: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
@@ -85,7 +77,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   readPrSnapshot.mockResolvedValue({ ok: true, pr: pr() });
   hasPipelineConfig.mockResolvedValue(true);
-  // Ann's code space, and two chats of hers in it.
+
   const store = getDataStore();
   SPACE = await store.spaces.create({
     ownerSubject: 'ann',
@@ -194,14 +186,15 @@ describe('code_pr_subscribe', () => {
 
   it('watches all the same when a check has reported, the host could not say, or reviews are watched too', async () => {
     hasPipelineConfig.mockResolvedValue(false);
-    // A check on the head commit: something runs, whatever the file says.
+    // why: a check on the head commit means something runs, whatever the file
+    // says.
     expect((await call('code_pr_subscribe', { number: 42, watch: ['pipelines'] })).isError).toBe(
       false
     );
     readPrSnapshot.mockResolvedValue({ ok: true, pr: pr({ checks: [] }) });
-    // Reviews can still arrive.
+    // why: reviews can still arrive.
     expect((await call('code_pr_subscribe', { number: 42 })).isError).toBe(false);
-    // The host could not be asked: not "none".
+    // why: the host could not be asked, which is not "none".
     hasPipelineConfig.mockResolvedValue(null);
     expect((await call('code_pr_subscribe', { number: 42, watch: ['pipelines'] })).isError).toBe(
       false

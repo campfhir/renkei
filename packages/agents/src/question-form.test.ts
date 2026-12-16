@@ -1,8 +1,7 @@
 /**
- * The dynamic form vocabulary an `ask_person` call builds at run time —
- * structural checks only (the answer-value rules live in
+ * why: structural checks only. The answer-value rules live in
  * question-answers.ts, which reads the flattened field list this module
- * hands back).
+ * hands back.
  */
 
 import {
@@ -37,9 +36,9 @@ describe('isFormNode', () => {
   });
 
   it('refuses anything that is not one of the three shapes', () => {
-    expect(isFormNode({ kind: 'field', name: 'a' })).toBe(false); // missing required QuestionField parts
-    expect(isFormNode({ kind: 'paragraph' })).toBe(false); // missing text
-    expect(isFormNode({ kind: 'group', label: 'x' })).toBe(false); // missing nodes
+    expect(isFormNode({ kind: 'field', name: 'a' })).toBe(false);
+    expect(isFormNode({ kind: 'paragraph' })).toBe(false);
+    expect(isFormNode({ kind: 'group', label: 'x' })).toBe(false);
     expect(isFormNode(null)).toBe(false);
     expect(isFormNode('a string')).toBe(false);
   });
@@ -86,7 +85,7 @@ describe('flattenFormFields', () => {
 describe('countFormNodes', () => {
   it('counts a group as itself plus its members', () => {
     const form: FormNode[] = [paragraph('p'), group('g', [field('a'), field('b')])];
-    // paragraph (1) + group (1) + its two fields (2) = 4
+    // example: paragraph (1) + group (1) + its two fields (2) = 4
     expect(countFormNodes(form)).toBe(4);
   });
 });

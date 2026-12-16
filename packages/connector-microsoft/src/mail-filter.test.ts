@@ -1,11 +1,8 @@
 /**
- * The mail query builder's load-bearing rules: date clauses lead the
- * $filter (Exchange answers 400 InefficientFilter when $orderby properties
- * trail others), quotes are escaped, and subjectContains never compiles
- * into $filter (Graph has no working contains() for mail subjects — callers
- * match client-side).
+ * vendor: Exchange answers 400 InefficientFilter when $orderby properties
+ * trail others in $filter, and Graph has no working contains() for mail
+ * subjects, so callers match the subject client-side.
  */
-
 import {
   buildMailQueryPath,
   clientSideSelect,
@@ -73,15 +70,13 @@ describe('buildMailQueryPath', () => {
 });
 
 /**
- * The half of Exchange's rule that used to be missing.
- *
- * Clause ORDER was handled; clause PRESENCE was not, so a search that named
- * no date range produced `$orderby=receivedDateTime desc` over a $filter
- * that never mentioned receivedDateTime. Reproduced live on 2026-08-26:
- * `{from}`, `{from, hasAttachments}` and `{flagStatus}` each answered a bare
- * 400 while `{isRead}` alone succeeded, which is why these assert on the
- * built path rather than on any live behaviour — the failure is Exchange's
- * to report and nothing here can provoke it.
+ * why: clause order was handled and clause presence was not, so a search
+ * that named no date range produced `$orderby=receivedDateTime desc` over a
+ * $filter that never mentioned receivedDateTime. Reproduced live on
+ * 2026-08-26: `{from}`, `{from, hasAttachments}` and `{flagStatus}` each
+ * answered a bare 400 while `{isRead}` alone succeeded. These assert on the
+ * built path because the failure is Exchange's to report and nothing here
+ * can provoke it.
  */
 describe('buildMailQueryPath keeps $orderby inside $filter', () => {
   const leads = (path: string) => filterOf(path).indexOf('receivedDateTime ge') === 0;
@@ -97,16 +92,17 @@ describe('buildMailQueryPath keeps $orderby inside $filter', () => {
   });
 
   it('excludes nothing with the bound it invents', () => {
-    // The clause exists to name the property, not to narrow the search, so
-    // it has to sit below any mail a mailbox could hold.
+    // why: the clause exists to name the property, not to narrow the
+    // search, so it has to sit below any mail a mailbox could hold.
     const filter = filterOf(buildMailQueryPath({ from: 'a@example.com' }, { top: 25 }));
     const bound = /receivedDateTime ge (\S+)/.exec(filter)?.[1] ?? '';
     expect(new Date(bound).getUTCFullYear()).toBeLessThanOrEqual(1970);
   });
 
   it('does not invent a bound when the caller gave one', () => {
-    // Two lower bounds would be redundant at best; if the invented one ever
-    // came second it would also break the ordering rule it exists to serve.
+    // why: two lower bounds would be redundant at best. If the invented one
+    // ever came second it would also break the ordering rule it exists to
+    // serve.
     const filter = filterOf(
       buildMailQueryPath(
         { from: 'a@example.com', receivedAfter: '2026-01-01T00:00:00Z' },
@@ -118,8 +114,8 @@ describe('buildMailQueryPath keeps $orderby inside $filter', () => {
   });
 
   it('still sends no $filter at all when nothing was asked for', () => {
-    // A bare $orderby has no combination to be rejected, so an unfiltered
-    // search must not acquire a filter it never needed.
+    // why: a bare $orderby has no combination to be rejected, so an
+    // unfiltered search must not acquire a filter it never needed.
     expect(buildMailQueryPath({}, { top: 25 })).not.toContain('$filter');
     expect(buildMailQueryPath({ subjectContains: 'invoice' }, { top: 25 })).not.toContain(
       '$filter'
@@ -128,18 +124,15 @@ describe('buildMailQueryPath keeps $orderby inside $filter', () => {
 });
 
 /**
- * The filters Exchange cannot apply.
+ * vendor: Exchange supports no filtering on the recipient collections at
+ * all, not equality and not a `toRecipients/any(...)` lambda. $search can
+ * ask the question, but $search and $filter are mutually exclusive on mail,
+ * so using it would cost every other filter in the type.
  *
- * `to` and `cc` are here rather than in $filter because Exchange supports
- * no filtering on the recipient COLLECTIONS at all — not equality, not a
- * `toRecipients/any(...)` lambda. $search can ask the question, but $search
- * and $filter are mutually exclusive on mail, so using it would cost every
- * other filter in the type.
- *
- * One implementation, shared by the interactive search and the worker's
- * bulk-job expansion. The stakes differ between them: a search that ignores
- * a filter returns a thin page, while an EXPANSION that ignores one selects
- * the wrong messages and the job then deletes or moves them.
+ * why: one implementation is shared by the interactive search and the
+ * worker's bulk-job expansion, and the stakes differ. A search that ignores
+ * a filter returns a thin page. An expansion that ignores one selects the
+ * wrong messages, and the job then deletes or moves them.
  */
 describe('matchesClientSide', () => {
   const message = {
@@ -166,15 +159,15 @@ describe('matchesClientSide', () => {
   });
 
   it('keeps To and Cc apart', () => {
-    // Asking for a Cc recipient on the To line has to fail, or "who was
-    // copied" and "who was addressed" stop being different questions.
+    // why: asking for a Cc recipient on the To line has to fail, or "who
+    // was copied" and "who was addressed" stop being different questions.
     expect(matchesClientSide(message, { to: 'finance@example.com' })).toBe(false);
     expect(matchesClientSide(message, { cc: 'finance@example.com' })).toBe(true);
     expect(matchesClientSide(message, { cc: 'dana@example.com' })).toBe(false);
   });
 
   it('does not match a display name', () => {
-    // Documented as an address match. Matching names too would make
+    // why: documented as an address match. Matching names too would make
     // "Dana" match every Dana in the company.
     expect(matchesClientSide(message, { to: 'Dana' })).toBe(false);
   });
@@ -193,8 +186,8 @@ describe('matchesClientSide', () => {
   });
 
   it('fails closed when the message carries no recipients at all', () => {
-    // A missing collection is not "matches anything" — that would hand a
-    // bulk job every message whose $select forgot the field.
+    // why: a missing collection is not "matches anything". That would hand
+    // a bulk job every message whose $select forgot the field.
     expect(matchesClientSide({ subject: 'x' }, { to: 'dana@example.com' })).toBe(false);
     expect(matchesClientSide({ toRecipients: 'nonsense' }, { to: 'dana@example.com' })).toBe(false);
     expect(matchesClientSide({ toRecipients: [{}, null] }, { to: 'dana@example.com' })).toBe(false);
@@ -209,8 +202,8 @@ describe('clientSideSelect', () => {
   });
 
   it('leaves the projection alone when nothing is matched here', () => {
-    // Recipient collections are the heaviest part of a message summary; a
-    // 1000-message survey must not carry them for nothing.
+    // why: recipient collections are the heaviest part of a message
+    // summary. A 1000-message survey must not carry them for nothing.
     expect(clientSideSelect({ from: 'a@b.com' }, 'id,subject')).toBe('id,subject');
   });
 

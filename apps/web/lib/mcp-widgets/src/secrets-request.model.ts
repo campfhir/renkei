@@ -1,14 +1,9 @@
 /**
- * The pipeline-secrets card's rules (secrets-request.ts), with no DOM: what
- * a request from a chat shows, what Save sends to
- * `code_pipeline_secrets_confirm`, what is refused before any call, and
- * the receipt and model note each answer leaves.
- *
- * The card exists so a secret never passes through a model: the chat names
- * the secrets a pipeline needs (code_pipeline_request_secrets), the person
- * types their values here, and they go from this card to the host and
- * nowhere else. So the note the model gets back, and the receipt, name the
- * secrets and never hold a value. Tested in secrets-request.model.test.ts.
+ * security: the card exists so a secret never passes through a model. The
+ * chat names the secrets a pipeline needs (code_pipeline_request_secrets),
+ * the person types their values here, and they go from this card to the
+ * host and nowhere else. So the note the model gets back, and the receipt,
+ * name the secrets and never hold a value.
  */
 
 import { asRecord, isRecord } from '@renkei/guards';
@@ -16,12 +11,10 @@ import { doneStateOf, str, type DoneState } from './ui';
 
 export const SECRETS_CONFIRM_TOOL = 'code_pipeline_secrets_confirm';
 
-/** One secret the chat asked for. */
 export interface RequestedSecret {
   key: string;
-  /** Why the pipeline needs it, in the chat's words. */
   why: string;
-  /** The host already has a secret of this name; a value typed here replaces it. */
+  /** invariant: a value typed here replaces the secret the host already has. */
   exists: boolean;
 }
 
@@ -30,7 +23,7 @@ export interface SecretsRequest {
   spaceId: string;
   repository: string;
   hostLabel: string;
-  /** The deployment environment the secrets go to; null for the repository's own. */
+  /** invariant: null for the repository's own. */
   environment: string | null;
   secrets: RequestedSecret[];
   stateKey: string;
@@ -72,7 +65,7 @@ export function readRequest(
   };
 }
 
-/** Where the secrets go, in words: "the repository acme/site" or "the production environment". */
+/** example: "the repository acme/site" or "the production environment". */
 export function destination(request: Pick<SecretsRequest, 'repository' | 'environment'>): string {
   return request.environment
     ? `the ${request.environment} environment of ${request.repository}`
@@ -84,9 +77,10 @@ export type SavePlan =
   | { ok: false; error: string };
 
 /**
- * What Save sends: the values typed, by name. An empty field is left out
- * (that secret is not set); a field of only spaces is refused rather than
- * saved as a secret nobody meant.
+ * invariant: an empty field is left out (that secret is not set).
+ *
+ * why: a field of only spaces is refused rather than saved as a secret
+ * nobody meant.
  */
 export function planSave(request: SecretsRequest, values: Record<string, string>): SavePlan {
   const secrets: Record<string, string> = {};
@@ -117,7 +111,7 @@ export function planSave(request: SecretsRequest, values: Record<string, string>
 
 export type Outcome = { ok: true; done: DoneState; context: string } | { ok: false; error: string };
 
-/** What a save leaves: the receipt, and the note to the chat — names only. */
+/** security: the receipt and the note to the chat hold names only, never a value. */
 export function saveOutcome(
   request: SecretsRequest,
   plan: Extract<SavePlan, { ok: true }>,
@@ -140,7 +134,6 @@ export function saveOutcome(
   };
 }
 
-/** What dismissing the card leaves. */
 export function dismissOutcome(request: SecretsRequest): Extract<Outcome, { ok: true }> {
   return {
     ok: true,

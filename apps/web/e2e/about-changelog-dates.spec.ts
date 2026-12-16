@@ -1,9 +1,8 @@
 /**
- * The About page's dated release headings fit a phone-width screen.
- *
- * That every release is headed by its calendar date (never a fallback such
+ * why: that every release is headed by its calendar date (never a fallback such
  * as "Unreleased"), and how a date is written, is lib/changelog.test.ts on
- * `releaseDate` and the CHANGELOG itself; only the layout is checked here.
+ * `releaseDate` and the CHANGELOG itself. Only the layout at phone width is
+ * checked here.
  */
 
 import { test, expect } from './fixtures';

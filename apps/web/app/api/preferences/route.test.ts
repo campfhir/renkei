@@ -1,10 +1,7 @@
 /**
- * Preferences through GET/PATCH /api/preferences, on a
- * test database: what chat-archive.spec.ts checked through a page before —
- * a window saves and reads back, a window longer than the organization
- * keeps chats is refused (so a stale page cannot save around the field's
- * own check), and null goes back to never. The form's rules are
- * chat-archive-form.model.test.ts.
+ * why: a window longer than the organization keeps chats is refused by the
+ * route too, so a stale page cannot save around the field's own check. The
+ * form's rules are chat-archive-form.model.test.ts.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -25,7 +22,8 @@ useTestDataStore();
 beforeEach(() => {
   jest.clearAllMocks();
   invalidateSettingsCache();
-  // A fresh person each test: the preference reader caches per subject.
+  // why: a fresh person each test, because the preference reader caches per
+  // subject.
   subject += 1;
   mockGetSession.mockResolvedValue({ subject: `person-${subject}@example.com`, roles: [] });
 });
@@ -218,7 +216,7 @@ describe('PATCH /api/preferences — every document', () => {
       darkCodeTheme: 'own:dusk',
       lightCodeTheme: 'builtin:github-light',
     });
-    // Picking again leaves the theme itself as it was.
+
     await patch({ theme: { darkCodeTheme: null } });
     expect((await all()).theme).toMatchObject({ codeThemes: [dusk], darkCodeTheme: null });
   });

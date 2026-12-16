@@ -1,27 +1,25 @@
 /**
- * The fileshare worker's HTTP surface — how the web app reaches SMB/SFTP
- * without ever opening a protocol session in a request handler.
- *
- * Plain node:http on purpose: a handful of POST endpoints and a health
+ * why: plain node:http on purpose. A handful of POST endpoints and a health
  * check need no framework, and this process's whole point is to stay small
- * and isolated. Two rules shape everything here:
+ * and isolated, so the web app never opens an SMB/SFTP session in a request
+ * handler.
  *
- *  - The service layer (@renkei/connector-fileshares) is the authority.
- *    This file parses, dispatches, and serializes; credential resolution
- *    and byte caps run inside the service functions, and authorization
- *    itself belongs to the file server judging the caller's own account —
- *    so a bug here can produce a wrong status code but not a wrong
- *    permission.
- *  - The bearer key is the trust boundary. Callers holding
- *    FILESHARES_WORKER_API_KEY are the web app, which has already
- *    authenticated its user (`subject`) — every operation runs on that
- *    person's own stored credential, which only THIS process decrypts. No
- *    key configured means no service — fail closed, never open. Keys are
- *    comma-separated so a rotation can overlap, the LOG_SHIP_API_KEY
- *    convention.
+ * invariant: the service layer (@renkei/connector-fileshares) is the
+ * authority. This file parses, dispatches and serializes; credential
+ * resolution and byte caps run inside the service functions, and
+ * authorization belongs to the file server judging the caller's own
+ * account. A bug here can produce a wrong status code but not a wrong
+ * permission.
  *
- * File bytes travel as raw request/response bodies (read answers
- * octet-stream, write accepts it), never as JSON-wrapped base64 — the same
+ * security: the bearer key is the trust boundary. Callers holding
+ * FILESHARES_WORKER_API_KEY are the web app, which has already
+ * authenticated its user (`subject`); every operation runs on that person's
+ * own credential. No key configured means no service: fail closed, never
+ * open. Keys are comma-separated so a rotation can overlap, the
+ * LOG_SHIP_API_KEY convention.
+ *
+ * invariant: file bytes travel as raw request/response bodies (read answers
+ * octet-stream, write accepts it), never as JSON-wrapped base64, the same
  * rule the MCP upload flow keeps.
  */
 
@@ -50,19 +48,18 @@ import { logger } from './logger';
 import { isRecord } from '@renkei/guards';
 
 export interface FileshareServerDeps {
-  /** Accepted bearer keys; empty means every request is refused. */
+  /** security: empty means every request is refused. */
   apiKeys: string[];
   /**
-   * The per-tenant transfer ceiling (the org's attachment limit). Injected
-   * so tests need no settings store; production uses orgTransferLimit.
+   * why: injected so tests need no settings store.
    */
   maxTransferBytes?: () => Promise<number>;
-  /** The largest file `/v1/write-part` takes in pieces; production uses orgUploadLimit. */
+  /** invariant: the largest file `/v1/write-part` takes in pieces. */
   maxUploadBytes?: () => Promise<number>;
 }
 
 const DEFAULT_TRANSFER_BYTES = 20_971_520;
-/** Operation requests are small JSON; anything bigger is not one of ours. */
+/** why: operation requests are small JSON; anything bigger is not one of ours. */
 const MAX_JSON_BYTES = 1_048_576;
 
 export async function orgTransferLimit(): Promise<number> {
@@ -70,13 +67,11 @@ export async function orgTransferLimit(): Promise<number> {
   return settings.ok ? settings.val.maxAttachmentBytes : DEFAULT_TRANSFER_BYTES;
 }
 
-/** The largest file a share takes in pieces: the organization's largest upload. */
 export async function orgUploadLimit(): Promise<number> {
   const settings = await getOrgSettings();
   return settings.ok ? settings.val.maxUploadBytes : DEFAULT_TRANSFER_BYTES;
 }
 
-/** Map a service error tag onto the HTTP status this server answers. */
 export function statusForServiceError(tag: ServiceError): number {
   switch (tag) {
     case 'no_share':
@@ -105,7 +100,7 @@ export function statusForServiceError(tag: ServiceError): number {
 
 const COMPONENT = 'worker-fileshares/server';
 
-/** A malformed path or a person not yet connected is no failure of the share. */
+/** why: a malformed path or a person not yet connected is no failure of the share. */
 const UNLOGGED_SERVICE_ERRORS: ReadonlySet<ServiceError> = new Set(['bad_path', 'not_connected']);
 
 function sendServiceError(
@@ -115,7 +110,7 @@ function sendServiceError(
 ): void {
   if (!UNLOGGED_SERVICE_ERRORS.has(error.type)) {
     const log = error.type === 'store' ? logger.error.bind(logger) : logger.warn.bind(logger);
-    // Synchronous on purpose (every handler returns through here); the
+    // why: synchronous on purpose (every handler returns through here); the
     // name lookup is cached and never throws, so the line follows at once.
     const subject = context.subject;
     void actorAttrs(subject).then((who) => {
@@ -140,10 +135,10 @@ function sendServiceError(
 }
 
 /**
- * The target plus the person's credential, which the delegate (the one
- * process that holds a key) opened and attached to the request. Absent,
- * the service answers `not_connected`: this process never reads a stored
- * credential itself.
+ * security: the person's credential comes attached to the request, opened by
+ * the delegate (the one process that holds a key). Absent, the service
+ * answers `not_connected`: this process never reads a stored credential
+ * itself.
  */
 function targetOf(body: Record<string, unknown>): SubjectTarget | null {
   const shareId = str(body.shareId);
@@ -152,7 +147,7 @@ function targetOf(body: Record<string, unknown>): SubjectTarget | null {
   return { shareId, subject, credentials: parseShareCredentials(body.credentials) };
 }
 
-/** For the raw `write` op, whose body is the file: the credential rides in a header. */
+/** why: the raw `write` op's body is the file, so the credential rides in a header. */
 function credentialsFromHeader(value: string | string[] | undefined): ShareCredentials | null {
   const text = Array.isArray(value) ? value[0] : value;
   if (!text) return null;
@@ -349,10 +344,10 @@ function makeJsonHandlers(transferLimit: () => Promise<number>): Record<string, 
     },
 
     async 'test-connection'(deps, body, response) {
-      // The connect flow's validation: a person's unsaved credential
-      // crosses the authenticated seam once, is re-validated here at the
-      // trust boundary, and is tried against the STORED share before the
-      // web app seals and saves it.
+      // security: the connect flow's validation. A person's unsaved credential
+      // crosses the authenticated seam once, is re-validated here at the trust
+      // boundary, and is tried against the stored share before the web app
+      // seals and saves it.
       const shareId = str(body.shareId);
       const credentials = parseShareCredentials(body.credentials);
       if (!shareId || !credentials) {
@@ -388,8 +383,8 @@ export function createFileshareServer(deps: FileshareServerDeps): Server {
       return sendJson(response, 405, { error: { type: 'method_not_allowed' } });
     }
 
-    // Write is the one endpoint whose body IS the file: metadata rides the
-    // query string so the payload needs no envelope (and no base64 tax).
+    // why: write is the one endpoint whose body is the file, so metadata rides
+    // the query string and the payload needs no envelope (and no base64 tax).
     if (url.pathname === '/v1/write') {
       const target: SubjectTarget = {
         shareId: url.searchParams.get('shareId') ?? '',
@@ -428,10 +423,10 @@ export function createFileshareServer(deps: FileshareServerDeps): Server {
       return sendJson(response, 200, { share: written.val.share, path: written.val.path });
     }
 
-    // A file in pieces (serviceWritePart): the body is one piece, passed
-    // on to the share as it arrives and never held; `offset` and `total`
-    // say where it goes. A piece that starts elsewhere is answered 409
-    // with where the share's copy ends.
+    // invariant: the body is one piece (serviceWritePart), passed on to the
+    // share as it arrives and never held; `offset` and `total` say where it
+    // goes. A piece that starts elsewhere is answered 409 with where the
+    // share's copy ends.
     if (url.pathname === '/v1/write-part') {
       const target: SubjectTarget = {
         shareId: url.searchParams.get('shareId') ?? '',
@@ -458,7 +453,7 @@ export function createFileshareServer(deps: FileshareServerDeps): Server {
         await uploadLimit()
       );
       if (!written.ok) {
-        // What is left of the body is not wanted; let the sender finish.
+        // why: what is left of the body is not wanted; let the sender finish.
         request.resume();
         return sendServiceError(response, written.err, {
           op: 'write-part',

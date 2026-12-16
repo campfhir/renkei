@@ -1,11 +1,9 @@
 /**
- * Org-admin configuration of the web-search connector — the Azure OpenAI
- * (or OpenAI) Responses API deployment whose built-in `web_search` tool
- * answers `web_search` calls. Same shape as embeddings/route.ts and
- * mistral-ocr/route.ts: one org-wide endpoint + deployment + API key, no
- * OAuth. GET reports presence only; the API key never leaves the server.
- * See lib/mcp-tools/web-search/config.ts for the settings/secrets keys this
- * mirrors — resolveWebSearchConfig reads this same connector_configs row.
+ * security: GET reports presence only; the API key never leaves the server.
+ *
+ * invariant: the settings and secrets keys mirror
+ * lib/mcp-tools/web-search/config.ts; resolveWebSearchConfig reads this same
+ * connector_configs row.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -32,7 +30,6 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { isRecord } from '@renkei/guards';
 
-/** The connector as a log line names it. */
 const CONNECTOR_LABEL = 'web search';
 
 function settingString(settings: Record<string, unknown> | undefined, key: string): string | null {
@@ -91,7 +88,10 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
   });
 }
 
-/** Every submitted domain must normalize; a silently dropped entry would narrow a search unseen. */
+/**
+ * why: every submitted domain must normalize, because a silently dropped entry
+ * would narrow a search unseen.
+ */
 function validateDomains(
   value: unknown,
   field: string
@@ -156,9 +156,9 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // The location is validated field by field: a country that is not two
-  // letters is rejected rather than silently dropped, since "US" vs "USA"
-  // is exactly the typo an admin cannot see once the form reloads.
+  // why: a country that is not two letters is rejected rather than silently
+  // dropped, since "US" vs "USA" is exactly the typo an admin cannot see once
+  // the form reloads.
   const rawLocation = isRecord(body.userLocation) ? body.userLocation : {};
   const country = typeof rawLocation.country === 'string' ? rawLocation.country.trim() : '';
   if (country && !/^[A-Za-z]{2}$/.test(country)) {
@@ -188,9 +188,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
   }
 
-  // Secrets survive settings-only saves: setConnectorConfig replaces secrets
-  // wholesale, so a blank/omitted secret is merged with the stored one here.
-  // A key is required only when none is stored yet.
+  // why: setConnectorConfig replaces secrets wholesale, so a blank or omitted
+  // key is merged with the stored one here and a settings-only save keeps it.
   const existing = await getConnectorConfig(WEB_SEARCH_CONNECTOR, keyResult.val);
   const storedSecrets = existing.ok && existing.val ? existing.val.secrets : {};
   const mergedApiKey = typeof apiKey === 'string' && apiKey ? apiKey : storedSecrets.apiKey;
@@ -243,13 +242,11 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
       apiKeyReplaced: typeof apiKey === 'string' && apiKey.length > 0,
     },
   });
-  // Web search is org-wide: this one save decides whether `web_search`
-  // registers for EVERY caller, and each of them may hold a cached tool
-  // catalog built before it existed (up to four hours old). Without this,
-  // the chat's tools picker, the Preferences page and every chat turn kept
-  // reading the stale list, and nobody saw the connector they had just
-  // been given — the same org-wide drop connector-availability/route.ts
-  // makes when a connector is switched off.
+  // why: web search is org-wide. This one save decides whether `web_search`
+  // registers for every caller, and each of them may hold a cached tool catalog
+  // built before it existed (up to four hours old). Without this, the chat's
+  // tools picker, the Preferences page and every chat turn kept reading the
+  // stale list, and nobody saw the connector they had just been given.
   invalidateToolCatalogCache();
   return NextResponse.json({ connector: WEB_SEARCH_CONNECTOR, configured: true, enabled });
 }

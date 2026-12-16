@@ -1,7 +1,7 @@
 /**
- * Live SFTP round-trip against the container from
- * docker-compose.fileshares-test.yaml. Skips itself without the env vars —
- * the Atlassian-sandbox convention — so CI without a server stays green.
+ * why: a live round-trip against the container from
+ * docker-compose.fileshares-test.yaml. Skips itself without the env vars
+ * (the Atlassian-sandbox convention) so CI without a server stays green.
  */
 
 import { openSftpBackend } from './sftp';
@@ -123,35 +123,30 @@ describeLive('sftp backend (live)', () => {
       expect((await backend.write(`${dir}/a.txt`, body)).ok).toBe(true);
       expect((await backend.write(`${dir}/blocker.txt`, body)).ok).toBe(true);
 
-      // Rename in place.
       expect((await backend.rename(`${dir}/a.txt`, `${dir}/b.txt`)).ok).toBe(true);
-      // Move into a subfolder.
+
       expect((await backend.rename(`${dir}/b.txt`, `${sub}/b.txt`)).ok).toBe(true);
       const moved = await backend.read(`${sub}/b.txt`, 1024);
       expect(moved.ok).toBe(true);
 
-      // Clobbering is refused.
       const clobber = await backend.rename(`${sub}/b.txt`, `${dir}/blocker.txt`);
       expect(clobber.ok).toBe(false);
       if (!clobber.ok) expect(clobber.err.type).toBe('exists');
 
-      // Rename a folder.
       expect((await backend.rename(sub, `${dir}/sub2`)).ok).toBe(true);
       const inRenamed = await backend.stat(`${dir}/sub2/b.txt`);
       expect(inRenamed.ok).toBe(true);
 
-      // A non-empty folder does not delete.
       const notEmpty = await backend.remove(`${dir}/sub2`, 'dir');
       expect(notEmpty.ok).toBe(false);
       if (!notEmpty.ok) expect(notEmpty.err.type).toBe('not_empty');
 
-      // Files, then the emptied folders, delete cleanly.
       expect((await backend.remove(`${dir}/sub2/b.txt`, 'file')).ok).toBe(true);
       expect((await backend.remove(`${dir}/blocker.txt`, 'file')).ok).toBe(true);
       expect((await backend.remove(`${dir}/sub2`, 'dir')).ok).toBe(true);
       expect((await backend.remove(dir, 'dir')).ok).toBe(true);
 
-      // Convergent contract: removing what is already gone succeeds.
+      // invariant: convergent contract: removing what is already gone succeeds.
       expect((await backend.remove(`${dir}/sub2/b.txt`, 'file')).ok).toBe(true);
     } finally {
       await backend.close();
@@ -170,7 +165,7 @@ describeLive('sftp backend (live)', () => {
       const dir = `/itest-parts-${Date.now()}`;
       expect((await backend.mkdir(dir)).ok).toBe(true);
       const partial = `${dir}/.big.bin.renkei-partial`;
-      // Three blocks that do not line up with the protocol's own write size.
+      // why: three blocks that do not line up with the protocol's own write size.
       const blocks = [1, 2, 3].map((value) => new Uint8Array(700_001).fill(value));
       let at = 0;
       for (const block of blocks) {
@@ -181,7 +176,7 @@ describeLive('sftp backend (live)', () => {
         const size = await backend.stat(partial);
         expect(size.ok && size.val.size).toBe(at);
       }
-      // A block at the start begins the file again.
+
       expect((await backend.writeAt(partial, 0, blocks[0]!)).ok).toBe(true);
       const again = await backend.stat(partial);
       expect(again.ok && again.val.size).toBe(700_001);

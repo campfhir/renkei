@@ -1,8 +1,7 @@
 /**
- * ADManager Plus on the connectors page: one row for each of the org's servers,
- * where a person connects it with their OWN authtoken. This file owns the
- * static heading; what is under it (`AdManagerList`) is a client island, since
- * it manages its own live connect/disconnect/permission state.
+ * why: only the heading is static. What is under it (`AdManagerList`) is a
+ * client island, since it manages its own live connect/disconnect/permission
+ * state.
  */
 
 import ConnectorIcon from '@/components/connector-icon';
@@ -18,7 +17,6 @@ export default function AdManagerConnector({
   first = true,
 }: {
   instance: ConnectableAdManagerInstanceView;
-  /** The first row of its kind carries the tour's anchors. */
   first?: boolean;
 }) {
   return (

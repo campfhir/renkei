@@ -1,12 +1,8 @@
 'use client';
 
 /**
- * "Tickets" on a deliverable: the Jira and Service Management tickets
- * it is tied to, for everyone on the project, each with its title and
- * where it stands as Jira shows it to the person looking; and, for
- * whoever may change the deliverable, the box to tie another. A ticket
- * only shows here: it never moves the deliverable. The rules are
- * tickets-card.model.ts's.
+ * invariant: a ticket only shows here: it never moves the deliverable.
+ * Each stands as Jira shows it to the person looking.
  */
 
 import { useCallback, useEffect, useReducer } from 'react';
@@ -41,7 +37,6 @@ export default function TicketsCard({
 }: {
   projectId: string;
   deliverableId: string;
-  /** Whether the person looking ties and unties tickets here. */
   mayTie: boolean;
 }) {
   const [state, dispatch] = useReducer(ticketsReducer, undefined, initTickets);

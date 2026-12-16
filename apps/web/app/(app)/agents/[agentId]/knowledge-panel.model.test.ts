@@ -1,9 +1,3 @@
-/**
- * The Knowledge panel's behaviour (knowledge-panel.model.ts), as a person
- * using it would describe it. The browser spec (knowledge-panel.spec.ts)
- * keeps only that the panel renders real notes and fits the page.
- */
-
 import {
   bulkRemoval,
   canSave,
@@ -182,7 +176,7 @@ describe('deleting', () => {
     const editing = run([{ type: 'edit', note: note('a') }], loaded('a', 'b'));
     expect(run([{ type: 'removed', removal: { noteIds: ['a'] } }], editing).draft).toBeNull();
     expect(run([{ type: 'removed', removal: { all: true } }], editing).draft).toBeNull();
-    // Deleting another note leaves it, and so does deleting anything under a new note's draft.
+
     expect(run([{ type: 'removed', removal: { noteIds: ['b'] } }], editing).draft?.noteId).toBe(
       'a'
     );

@@ -1,12 +1,10 @@
 /**
- * Sign the service account of one of the organization's accounts in.
- *
- * The admin is sent to the product's own consent page, exactly as a
- * person connecting their own account is, and signs in there AS THE
- * SERVICE ACCOUNT. The pending row is the admin's — the callback requires
- * the same browser session — with the account it is for in
- * `connectorKey` (`pendingKeyOf`), which is what makes the callback seal
- * the grant for the organization rather than for the admin.
+ * invariant: the admin signs in at the product's own consent page, exactly as
+ * a person connecting their own account does, but as the service account. The
+ * pending row is the admin's, because the callback requires the same browser
+ * session, with the account it is for in `connectorKey` (`pendingKeyOf`):
+ * that is what makes the callback seal the grant for the organization rather
+ * than for the admin.
  */
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -36,7 +34,10 @@ import {
   type OrganizationAccountProduct,
 } from '@/lib/organization-accounts/rules';
 
-/** The organization's app registration a product's sign-in goes through; null when it has none. */
+/**
+ * invariant: null when the organization has no app registration for the
+ * product.
+ */
 async function appFor(
   product: OrganizationAccountProduct,
   origin: string
@@ -124,11 +125,8 @@ export async function GET(
 }
 
 /**
- * The same for an account of a Salesforce org: that org's own consent
- * page, with PKCE as a person's connect to it has
- * (lib/salesforce-connect-authorize.ts). The account is offered every
- * capability the org's connector allows; its ceiling narrows them again
- * where it is used.
+ * invariant: the account is offered every capability the org's connector
+ * allows; its ceiling narrows them again where it is used.
  */
 async function salesforceSignIn(
   accountId: string,
@@ -168,19 +166,20 @@ async function salesforceSignIn(
     createHash('sha256').update(codeVerifier).digest('base64url')
   );
   authUrl.searchParams.append('code_challenge_method', 'S256');
-  // Ask for the login page even when the admin is signed in to the org:
+  // why: ask for the login page even when the admin is signed in to the org:
   // the point is to sign in as the service account, not as themselves.
   authUrl.searchParams.append('prompt', 'login');
   return redirectToConsent(authUrl, state);
 }
 
 /**
- * The same for a SharePoint account: the organization's Microsoft app,
- * asking for SharePoint's scopes alone and no more of them than the
+ * security: asks for SharePoint's scopes alone and no more of them than the
  * account's ceiling (rules.ts, `sharepointAccountScopes`), so the
  * organization's Microsoft sign-in is never a way into anybody's mail or
- * files. Microsoft is asked for its sign-in page even when the admin is
- * signed in, so that they sign in as the service account.
+ * files.
+ *
+ * why: Microsoft is asked for its sign-in page even when the admin is signed
+ * in, so that they sign in as the service account.
  */
 async function sharepointSignIn(
   accountId: string,

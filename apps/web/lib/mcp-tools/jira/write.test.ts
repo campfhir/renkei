@@ -4,7 +4,6 @@ import type { MCPToolContext } from '../common';
 
 const jiraFetchMock = jest.fn();
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -31,7 +30,6 @@ import type { JiraAuth } from './jira-auth';
 
 const apiBaseUrl = 'https://api.atlassian.com/ex/jira/cloud-1';
 
-/** A stub JiraAuth reconstructing the full URL, so assertions can stay unchanged. */
 function stubAuth(): JiraAuth {
   return {
     kind: 'oauth',
@@ -63,7 +61,6 @@ const STORY_POINTS = {
   clauseNames: ['cf[10016]', 'Story Points'],
 };
 
-/** A multi-line text custom field, exactly as Jira describes one. */
 const BACKOUT_PLAN = {
   id: 'customfield_10085',
   name: 'Backout Plan',
@@ -80,7 +77,6 @@ const DECISION = {
   clauseNames: ['cf[12013]'],
 };
 
-/** The system Components field, exactly as Jira describes one. */
 const COMPONENTS = {
   id: 'components',
   name: 'Components',
@@ -89,7 +85,6 @@ const COMPONENTS = {
   clauseNames: ['component'],
 };
 
-/** Jira's 400 for a field the project will not accept, as jiraFetch surfaces it. */
 class FakeJiraApiError extends Error {
   constructor(
     message: string,
@@ -102,17 +97,21 @@ class FakeJiraApiError extends Error {
 }
 
 interface ServeOptions {
-  /** Field ids the project refuses, reported in the `errors` map. */
+  /**
+   * vendor: these field ids are refused the way Jira reports them in the
+   * `errors` map.
+   */
   refuse?: string[];
-  /** Field ids refused with no errors map — named only in the message. */
+  /**
+   * vendor: refused with no errors map, the field ids named only in the
+   * message.
+   */
   refuseInProse?: string[];
-  /** Fail the comment endpoint, to prove the write still stands. */
+  /** why: fails the comment endpoint, to prove the write still stands. */
   breakComments?: boolean;
   /**
-   * Components the project offers, served through createmeta and editmeta.
-   *
-   * Omitted means the meta call answers with nothing, which is the real
-   * "option set unknown" case — a site this cannot read, or a field the
+   * invariant: omitted means the meta call answers with nothing, which is the
+   * real "option set unknown" case: a site this cannot read, or a field the
    * meta endpoint does not describe. Values then pass through for Jira to
    * judge, and writes that work today keep working.
    */
@@ -121,7 +120,6 @@ interface ServeOptions {
 
 let options: ServeOptions = {};
 
-/** Serve the field endpoint from `schema`, refusing whatever `options` says to. */
 function serve(schema: unknown[], serveOptions: ServeOptions = {}): void {
   calls = [];
   options = serveOptions;
@@ -136,8 +134,8 @@ function serve(schema: unknown[], serveOptions: ServeOptions = {}): void {
         return { ok: true, status: 200, json: async () => schema };
       }
 
-      // The allowed-value endpoints. An update reads editmeta (this exact
-      // issue); a create reads createmeta (project + issue type).
+      // invariant: an update reads editmeta (this exact issue); a create reads
+      // createmeta (project + issue type).
       const allowed = options.components ?? [];
       if (url.includes('/editmeta')) {
         return {
@@ -250,7 +248,7 @@ describe('jira_delete_issue preview/confirm', () => {
       confirmLabel: 'Delete permanently',
       title: 'Delete CHG-25 permanently',
     });
-    // The card must say there is no undo.
+    // invariant: the card must say there is no undo.
     expect(JSON.stringify(result.structuredContent)).toContain('permanent');
   });
 
@@ -276,7 +274,7 @@ describe('jira_update_issue', () => {
 
     expect(result.isError).toBeUndefined();
     expect(putFields()).toEqual({ summary: 'New title' });
-    // No field lookup is needed for fields whose ids are fixed.
+    // why: no field lookup is needed for fields whose ids are fixed.
     expect(calls.some((call) => call.url.endsWith('/field'))).toBe(false);
   });
 
@@ -296,7 +294,8 @@ describe('jira_update_issue', () => {
 
     const result = await update({ issueKey: 'CHG-20', storyPoints: 5 });
 
-    // Nothing was sendable, so no request was made — but the value survives.
+    // invariant: nothing was sendable, so no request was made, but the value
+    // survives.
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('jira_list_fields');
     expect(putBody()).toBeNull();
@@ -367,7 +366,8 @@ describe('jira_update_issue', () => {
     expect(result.isError).toBeUndefined();
     expect(putFields()).toEqual({ summary: 'applies anyway' });
     expect(result.content[0].text).toContain('Not set');
-    // The value survives on the issue even though the field would not take it.
+    // invariant: the value survives on the issue even though the field would
+    // not take it.
     expect(commentText()).toContain('Nonexistent');
   });
 
@@ -455,7 +455,7 @@ describe('fields a project will not accept', () => {
 
     expect(putBodies()).toHaveLength(2);
     expect(putFields()).toEqual({ summary: 'Keeps this', customfield_10016: 5 });
-    // The second attempt is the one that stands.
+
     expect(putBodies()[1]).toEqual({ fields: { summary: 'Keeps this' } });
     expect(result.isError).toBeUndefined();
     expect(result.content[0].text).toContain('Not set');
@@ -499,7 +499,7 @@ describe('fields a project will not accept', () => {
 
     const result = await update({ issueKey: 'CHG-20', storyPoints: 5 });
 
-    // One attempt, then nothing left to send — not an empty PUT.
+    // invariant: one attempt, then nothing left to send, not an empty PUT.
     expect(putBodies()).toHaveLength(1);
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('Nothing could be written');
@@ -534,12 +534,11 @@ describe('fields a project will not accept', () => {
 });
 
 /**
- * Components, through BOTH write tools, all the way to the REST payload.
- *
- * These exist because the failure they cover was invisible from every
- * other vantage point: the tool answered success, the issue existed, and
- * the component was simply not on it. Asserting the body Jira actually
- * receives is the only check that would have caught it.
+ * why: components are checked through BOTH write tools, all the way to the REST
+ * payload, because the failure these cover was invisible from every other
+ * vantage point: the tool answered success, the issue existed, and the
+ * component was simply not on it. Asserting the body Jira actually receives is
+ * the only check that would have caught it.
  */
 describe('components on both write tools', () => {
   const BILLING = { id: '10042', name: 'Billing' };
@@ -612,18 +611,19 @@ describe('components on both write tools', () => {
       components: ['Billling'],
     });
 
-    // The issue is still worth creating — that posture does not change.
+    // invariant: the issue is still worth creating; that posture does not
+    // change. What changes is that the reply answers "then what?".
     expect(result.isError).toBeUndefined();
     const fields = postBodies('/issue')[0]?.fields as Record<string, unknown>;
     expect(fields.components).toBeUndefined();
-    // What changes is that the reply answers "then what?".
+
     expect(result.content[0].text).toContain('Billing');
     expect(result.content[0].text).toContain('Platform');
   });
 
   it('reads the same from the fields escape hatch, by display name', async () => {
-    // Both spellings must land identically; a caller should not have to
-    // know which door it came through.
+    // invariant: both spellings must land identically; a caller should not have
+    // to know which door it came through.
     serve([COMPONENTS], { components: [BILLING] });
     const create = await createIssue();
 
@@ -655,9 +655,9 @@ describe('components on both write tools', () => {
   });
 
   it('still writes a name through when the option set is unknown', async () => {
-    // Enrichment failing must never become a refusal: Jira remains a
-    // perfectly good validator, and refusing here would break writes that
-    // work today against a site whose meta this cannot read.
+    // invariant: enrichment failing must never become a refusal. Jira remains a
+    // perfectly good validator, and refusing here would break writes that work
+    // today against a site whose meta this cannot read.
     serve([COMPONENTS]);
     const create = await createIssue();
 
@@ -673,8 +673,8 @@ describe('components on both write tools', () => {
   });
 
   it('drops the components rather than the issue when the project refuses them', async () => {
-    // The old behaviour, now reached only when Jira refuses a component
-    // this DID validate — a screen configuration rather than a bad name.
+    // why: the old behaviour, now reached only when Jira refuses a component
+    // this DID validate: a screen configuration rather than a bad name.
     serve([COMPONENTS], { components: [BILLING], refuse: ['components'] });
     const create = await createIssue();
 
@@ -687,7 +687,7 @@ describe('components on both write tools', () => {
 
     expect(result.isError).toBeUndefined();
     expect(result.content[0].text).toContain('Created issue CHG-25');
-    // Second attempt goes without them, and the loss is recorded.
+
     const attempts = postBodies('/issue');
     expect(attempts[attempts.length - 1]?.fields).toEqual({
       project: { key: 'CHG' },
@@ -747,7 +747,7 @@ describe('jira_create_issue', () => {
 
     const attempts = postBodies('/issue');
     expect(attempts).toHaveLength(2);
-    // The mandatory fields are on every attempt.
+    // invariant: the mandatory fields are on every attempt.
     expect(attempts[1]).toEqual({
       fields: { project: { key: 'CHG' }, issuetype: { name: 'Task' }, summary: 'Still created' },
     });
@@ -824,8 +824,9 @@ describe('rich-text custom fields', () => {
   });
 
   it('records the text, not [object Object], when the field is refused', async () => {
-    // The reported failure: six rich-text fields refused, and the comment meant
-    // to preserve their values recorded "[object Object]" for every one.
+    // why: the reported failure. Six rich-text fields were refused, and the
+    // comment meant to preserve their values recorded "[object Object]" for
+    // every one.
     serve([BACKOUT_PLAN], { refuse: ['customfield_10085'] });
     const update = await updateIssue();
 
@@ -844,7 +845,6 @@ describe('rich-text custom fields', () => {
 });
 
 describe('jira_update_comment', () => {
-  /** Serve the comment being edited, recording the PUT that follows. */
   function serveComment(existing: Record<string, unknown>): void {
     calls = [];
     jiraFetchMock.mockReset();
@@ -881,7 +881,8 @@ describe('jira_update_comment', () => {
       comment: 'Times in Pacific: 11:56',
     });
     expect(result.isError).toBeUndefined();
-    // The trailing project lookup only builds the issue-links footer.
+    // why: the trailing project lookup only builds the issue-links footer, so
+    // it is left out of the count.
     const commentCalls = calls.filter((c) => c.url.includes('/comment/'));
     expect(commentCalls.map((c) => [c.method, c.url])).toEqual([
       ['GET', `${apiBaseUrl}/rest/api/3/issue/CAS-25094/comment/9001`],

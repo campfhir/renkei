@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Start a project: what it is called and for, when it needs to be done,
- * who is on it, and the plan it begins with — shown beside the form as
- * it will be made. What the form decides is new-project.model.ts's.
- */
-
 import { useEffect, useReducer } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

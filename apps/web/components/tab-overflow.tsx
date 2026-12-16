@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * A row of tabs that keeps what fits and puts the rest under More, rather
- * than scrolling sideways on a phone. Which tabs go where is
- * tab-overflow.model.ts; this measures and draws the menu.
+ * why: a row too wide for a phone keeps what fits and puts the rest under More,
+ * rather than scrolling sideways. It measures a hidden copy of itself
+ * (`TabRuler`: every tab, then More), so it knows each tab's width even while
+ * some are under More.
  *
- * The row measures a hidden copy of itself (`TabRuler`: every tab, then
- * More), so it knows each tab's width even while some are under More:
+ * example:
  *
  *   const { row, ruler, shown, more } = useTabOverflow(ids, current);
  *   <div ref={row} className="relative flex">
@@ -30,7 +30,10 @@ import { Icon, ICONS } from '@/components/icons';
 import type { CoachAnchorProps } from '@/components/coach-marks/anchor';
 import { allShown, sameSplit, splitTabs, type TabSplit } from './tab-overflow.model';
 
-/** `ids` is every tab in order: one array for the page's life (a constant), not one made each render. */
+/**
+ * invariant: `ids` is one array for the page's life (a constant), not one made
+ * each render.
+ */
 export function useTabOverflow<T extends string>(ids: readonly T[], current: T) {
   const row = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLDivElement>(null);
@@ -53,7 +56,8 @@ export function useTabOverflow<T extends string>(ids: readonly T[], current: T) 
     setSplit((was) => (sameSplit(was, next) ? was : next));
   }, [ids, current]);
 
-  // Again when the row is resized, and when the copy is (a font arrives, a count changes).
+  // why: measured again when the row is resized, and when the copy is (a font
+  // arrives, a count changes).
   useLayoutEffect(() => {
     measure();
     const watching = new ResizeObserver(measure);
@@ -76,8 +80,7 @@ function MoreFace({ badge }: { badge?: ReactNode }) {
 }
 
 /**
- * The hidden copy the row measures: every tab as the row draws it, in
- * order, then More. Each child is one tab, so give it no wrappers.
+ * invariant: each child is one tab, so give it no wrappers.
  */
 export function TabRuler({
   rulerRef,
@@ -87,15 +90,15 @@ export function TabRuler({
   children,
 }: {
   rulerRef: RefObject<HTMLDivElement | null>;
-  /** The row's own gap, so the copy spaces its tabs the same. */
+  /** invariant: the row's own gap, so the copy spaces its tabs the same. */
   className: string;
-  /** How More is drawn, as in `MoreTabs`. */
+
   moreClassName: string;
-  /** What More carries when it has something to show, as in `MoreTabs`. */
+
   moreBadge?: ReactNode;
   children: ReactNode;
 }) {
-  // Clipped to the row's own box, so its full width never widens the page.
+  // why: clipped to the row's own box, so its full width never widens the page.
   return (
     <div
       aria-hidden
@@ -115,11 +118,13 @@ export function TabRuler({
 export interface MoreTab<T extends string> {
   id: T;
   label: ReactNode;
-  /** Where the tab is, for tabs that are addresses; otherwise `onPick` opens it. */
+  /**
+   * invariant: set for tabs that are addresses; without it `onPick` opens the
+   * tab.
+   */
   href?: string;
 }
 
-/** More, at the end of the row: the tabs that did not fit. Nothing when they all did. */
 export function MoreTabs<T extends string>({
   items,
   onPick,
@@ -130,12 +135,15 @@ export function MoreTabs<T extends string>({
 }: {
   items: MoreTab<T>[];
   onPick?: (id: T) => void;
-  /** Something under More that wants attention (requests waiting). */
+
   badge?: ReactNode;
-  /** How More is drawn: like a tab that is not open. */
+
   className: string;
   menuLabel: string;
-  /** A tour step's target that is on a tab under More: the tour points at More instead. */
+  /**
+   * why: a tour step whose target is on a tab under More points at More
+   * instead.
+   */
   anchor?: CoachAnchorProps;
 }) {
   const [open, setOpen] = useState(false);

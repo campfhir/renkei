@@ -1,38 +1,35 @@
 /**
- * The onbase_* tools — the customer's own Hyland OnBase document store,
- * reached exclusively through the OnBase egress worker (the API server
- * lives on the customer's network; see lib/onbase/service-client.ts).
+ * invariant: OnBase is reached only through the OnBase egress worker. The
+ * API server lives on the customer's network (lib/onbase/service-client.ts).
  *
- * The shape of the API drives the shape of the tools:
+ * vendor: there is no free-text search. A query names its scope (document
+ * type, type group, or a saved custom query) and constrains keyword values
+ * by numeric type id, so the tools resolve the names a model holds
+ * ("Vendor", "Invoice Amount") to ids from the tenant's own vocabulary and
+ * the caller never runs a lookup errand first.
  *
- *   - There is no free-text search. A query names its scope (document
- *     type, type group, or a saved custom query) and constrains KEYWORD
- *     values by numeric type id. The tools resolve the names a model holds
- *     ("Vendor", "Invoice Amount") to ids from the tenant's own vocabulary
- *     (cached ~5 minutes), so the caller never runs a lookup errand first.
- *   - `PUT /documents/{id}/keywords` REPLACES every keyword value on the
- *     document, and reports success either way. onbase_update_keywords
- *     therefore reads the current collection, merges, and writes the whole
- *     thing back — stated in its description so the model knows the
- *     semantics it is getting.
- *   - Uploads are three steps (stage, bytes, archive). The bytes ride the
- *     repo's upload-slot path — never a base64 tool argument — and the
- *     archive step completes from the slot's recorded staging reference.
- *   - Encrypted ("sensitive") note text is NEVER fetched: the API keeps it
- *     behind a separate endpoint on purpose, and this connector treats
- *     that as the author's intent.
+ * vendor: `PUT /documents/{id}/keywords` replaces every keyword value on
+ * the document, and reports success either way. onbase_update_keywords
+ * therefore reads the current collection, merges, and writes the whole
+ * thing back, and says so in its description.
  *
- * No scope gate: the IdP exposes one opaque Document Management scope, so
- * the availability probe (a grant row exists) plus the capability gate is
- * the whole story. Authorization inside OnBase — which document types and
- * documents this user may see — is OnBase's own, enforced by the API
- * server per request under the user's token (RENKEI.md Decision #2).
+ * invariant: upload bytes ride the upload-slot path, never a base64 tool
+ * argument. The archive step completes from the slot's recorded staging
+ * reference.
  *
- * Creating or configuring document types and keyword types is a SEPARATE
- * connector, `onbase-admin` (`./admin-tools.ts`) — a different Hyland OAuth
- * client against a different product (the Administration API), connected
- * and revoked independently of this one. Nothing here reaches it, and
- * nothing there reaches this.
+ * security: encrypted ("sensitive") note text is never fetched. The API
+ * keeps it behind a separate endpoint on purpose, and this connector treats
+ * that as the author's intent.
+ *
+ * why: no scope gate, because the IdP exposes one opaque Document
+ * Management scope. A grant row plus the capability gate is the whole
+ * check. Which document types and documents a user may see is enforced by
+ * the API server per request under the user's token (RENKEI.md Decision #2).
+ *
+ * invariant: creating or configuring document types and keyword types is a
+ * separate connector, `onbase-admin` (`./admin-tools.ts`): a different
+ * Hyland OAuth client against the Administration API, connected and revoked
+ * on its own. Nothing here reaches it, and nothing there reaches this.
  */
 
 import { z } from 'zod';
@@ -57,7 +54,6 @@ import type { OnBaseAuth } from './onbase-auth';
 import { phiActorOf, recordPhiAccess, type PhiAction } from '@/lib/phi-access';
 import { isRecord } from '@renkei/guards';
 
-/** The connector key the OnBase capabilities register under. */
 export const ONBASE_MCP_CONNECTOR = 'onbase';
 
 export function textResult(text: string) {
@@ -72,7 +68,6 @@ export function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** A documentId (or any other API-path segment) safe to place in a path. */
 export function idSegment(value: unknown): string | null {
   const id = str(value).trim();
   if (!id || /[/?#\s]/.test(id)) return null;
@@ -80,15 +75,16 @@ export function idSegment(value: unknown): string | null {
 }
 
 /**
- * One Document API call through the injected auth, answering parsed JSON
- * (null for 204) or a user-visible refusal. Non-2xx statuses become prose
- * carrying the server's problem+json detail — OnBase's own words beat a
- * generic failure.
+ * invariant: a string answer is a refusal to show the user; `json` is null
+ * for a 204.
+ *
+ * why: a non-2xx status becomes prose carrying the server's problem+json
+ * detail, because OnBase's own words beat a generic failure.
  */
 export async function apiJson(
-  // Structural, not OnBaseAuth itself, so the admin tools can pass
-  // `{ api: auth.adminApi }` and reuse this exact envelope/error handling
-  // against the Administration API instead of the Document API.
+  // why: structural, not OnBaseAuth itself, so the admin tools can pass
+  // `{ api: auth.adminApi }` and reuse this envelope and error handling
+  // against the Administration API.
   caller: Pick<OnBaseAuth, 'api'>,
   request: Parameters<OnBaseAuth['api']>[0],
   what: string
@@ -104,8 +100,8 @@ export async function apiJson(
     }
   }
   if (response.status >= 200 && response.status < 300) return { status: response.status, json };
-  // 300 is a real answer for archive/reindex (matched existing documents);
-  // hand it back for the caller to interpret rather than flattening it.
+  // vendor: 300 is a real answer for archive/reindex (matched existing
+  // documents), so the caller gets it to interpret.
   if (response.status === 300) return { status: 300, json };
   const detail =
     (isRecord(json) && (str(json.detail) || str(json.title))) ||
@@ -149,9 +145,11 @@ export function displayName(thing: NamedThing): string {
 }
 
 /**
- * Vocabulary cache, per tenant per kind. Five minutes of staleness on
- * admin-curated configuration is a fine trade against a catalog fetch on
- * every search. Only successes are cached (the CatalogCache contract).
+ * why: five minutes of staleness on admin-curated configuration is a fine
+ * trade against a catalog fetch on every search.
+ *
+ * invariant: per tenant per kind, and only successes are cached (the
+ * CatalogCache contract).
  */
 const catalogCache = new CatalogCache<NamedThing[]>();
 
@@ -225,7 +223,6 @@ const keywordValuesSchema = z.object({
     .describe('The COMPLETE new value list for this keyword type; [] blanks it.'),
 });
 
-/** Resolve keyword-constraint names to typed query keywords. */
 async function resolveConstraints(
   context: MCPToolContext,
   auth: OnBaseAuth,
@@ -251,7 +248,6 @@ async function resolveConstraints(
   return resolved;
 }
 
-/** Two-step query execution: submit, then fetch results. */
 async function runQuery(
   context: MCPToolContext,
   auth: OnBaseAuth,
@@ -264,7 +260,8 @@ async function runQuery(
 ): Promise<string> {
   const query = buildQueryInformation({
     ...options,
-    // Predictable result columns whatever the server has preconfigured.
+    // why: named here so the result columns do not depend on what the
+    // server has preconfigured.
     displayColumns: [
       { displayColumnType: 'DocumentName' },
       { displayColumnType: 'DocumentTypeName' },
@@ -318,14 +315,6 @@ export function registerOnbaseTools(
   context: MCPToolContext,
   auth: OnBaseAuth
 ): void {
-  /**
-   * The PHI access trail (lib/phi-access.ts): which document a person — or
-   * their agent — read, downloaded or searched for, by id. Written after
-   * the API answered and never in the way of the answer; the insert logs
-   * its own failure. A search records the scope it ran over (a document
-   * type, type group or custom query id), never the keyword values.
-   */
-  // The names the generated preview cards show in place of ids (../lookup.ts).
   registerOnbasePreviewLookups(context, {
     catalog: (kind) => loadCatalog(context, auth, isCatalogKind(kind) ? kind : 'document-types'),
     documentName: async (id) => {
@@ -340,6 +329,14 @@ export function registerOnbaseTools(
     },
   });
 
+  /**
+   * invariant: the PHI access trail (lib/phi-access.ts) is written after
+   * the API answered and never in the way of the answer; the insert logs
+   * its own failure.
+   *
+   * security: a search records the scope it ran over (a document type,
+   * type group or custom query id), never the keyword values.
+   */
   const actor = phiActorOf(context);
   const recordAccess = async (input: {
     action: PhiAction;
@@ -635,7 +632,7 @@ export function registerOnbaseTools(
       if (!context.origin) {
         return errText('This deployment has no public base URL, so no download link can be made.');
       }
-      // The link is the access: whoever follows it reads the bytes on
+      // why: the link is the access. Whoever follows it reads the bytes on
       // their own session, so the handing-out is what the trail records.
       await recordAccess({
         action: 'download',
@@ -836,8 +833,6 @@ export function registerOnbaseTools(
     }
   );
 
-  /* ------------------------------- Act ------------------------------- */
-
   server.registerTool(
     'onbase_request_document_upload',
     {
@@ -856,8 +851,8 @@ export function registerOnbaseTools(
       }),
     },
     async (args: { filename: string; contentType?: string }) => {
-      // The slot's destination starts empty: the executor records the OnBase
-      // staging reference into it once the bytes arrive.
+      // invariant: the slot's destination starts empty. The executor records
+      // the OnBase staging reference into it once the bytes arrive.
       const slot = await createUploadSlot(
         context,
         'onbase-document',
@@ -926,9 +921,9 @@ export function registerOnbaseTools(
       );
       if (typeof typeId !== 'string') return errText(typeId.refusal);
 
-      // The archive payload requires the COMPLETE keyword collection, so
-      // start from the type's defaults (which also carry the keywordGuid
-      // the server checks) and merge the caller's values over them.
+      // vendor: the archive payload requires the complete keyword collection.
+      // The type's defaults also carry the keywordGuid the server checks, so
+      // the caller's values are merged over them.
       const defaults = await apiJson(
         auth,
         { method: 'GET', path: `/document-types/${encodeURIComponent(typeId)}/default-keywords` },
@@ -947,8 +942,8 @@ export function registerOnbaseTools(
       const merged = mergeKeywordCollections(defaultCollection, updates);
       if (!merged.ok) return errText(merged.err.message ?? 'Could not merge the keywords.');
 
-      // Best-guess file type from the filename extension; the server can
-      // often infer, so a failed guess is dropped rather than fatal.
+      // why: the server can often infer the file type, so a failed guess
+      // from the filename extension is dropped rather than fatal.
       const extension = slot.filename.includes('.')
         ? slot.filename.slice(slot.filename.lastIndexOf('.') + 1)
         : '';
@@ -983,8 +978,8 @@ export function registerOnbaseTools(
       );
       if (typeof archived === 'string') return errText(archived);
       if (archived.status === 300) {
-        // NOT a success: OnBase found existing revisable/renditionable
-        // matches and stored nothing.
+        // vendor: not a success. OnBase found existing revisable or
+        // renditionable matches and stored nothing.
         const matches =
           isRecord(archived.json) && Array.isArray(archived.json.items)
             ? archived.json.items
@@ -1163,7 +1158,6 @@ export function registerOnbaseTools(
   );
 }
 
-/** Parse a KeywordCollection response into the package's shape, or null. */
 function collectionOf(value: unknown): OnBaseKeywordCollection | null {
   if (!isRecord(value) || typeof value.keywordGuid !== 'string' || !Array.isArray(value.items)) {
     return null;
@@ -1186,7 +1180,6 @@ function collectionOf(value: unknown): OnBaseKeywordCollection | null {
   return { keywordGuid: value.keywordGuid, items };
 }
 
-/** Resolve {type (name), values} updates to typed KeywordUpdates. */
 async function resolveKeywordUpdates(
   context: MCPToolContext,
   auth: OnBaseAuth,

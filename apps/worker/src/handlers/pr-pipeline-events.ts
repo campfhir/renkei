@@ -1,53 +1,41 @@
 /**
- * A GitHub or Bitbucket webhook delivery — a pipeline outcome or a review
- * on a pull request, and on Bitbucket a comment on it or its being merged
- * or declined — matched against pr_subscriptions and recorded as a
- * pr_pipeline_events row, then acted on per that subscription: an
- * automatic merge on a green pipeline when it asked for one, and, when it
- * asked to wake its chat, the row marked to wake it. Never trusts the
- * delivery's own contents — it re-reads the run, the commit's statuses or
- * the review under the SUBSCRIBER's own token before acting, the same
- * rationale every other webhook handler in this app follows (see e.g.
- * handlers/zoom-events.ts's header comment).
+ * security: never trusts the delivery's own contents. The run, the commit's
+ * statuses or the review is re-read under the subscriber's own token before
+ * acting, as every other webhook handler in this app does
+ * (handlers/zoom-events.ts).
  *
- * GitHub's `workflow_run` payload names the exact PR(s) a run belongs
+ * vendor: GitHub's `workflow_run` payload names the exact PR(s) a run belongs
  * to, so matching narrows to those PR numbers. Bitbucket has no single
- * "pipeline completed" webhook event — commit-status updates
- * (repo:commit_status_updated) are the closest signal, and they name a
- * commit, not a PR — so the Bitbucket path instead re-checks every
- * active subscription for the repository directly (bounded: a repo
- * rarely has more than a handful of subscribed PRs at once), reading
- * each PR's current head commit's build statuses. A review names its
- * pull request on both hosts.
+ * "pipeline completed" webhook event. Commit-status updates
+ * (repo:commit_status_updated) are the closest signal, and they name a commit,
+ * not a PR, so the Bitbucket path re-checks every active subscription for the
+ * repository, reading each PR's current head commit's build statuses. That is
+ * bounded: a repo rarely has more than a handful of subscribed PRs at once. A
+ * review names its pull request on both hosts.
  *
- * A comment reaches the watches that asked for reviews, as a review that
- * commented. A merge or a decline reaches every watch on the pull
- * request and does not end it: the chat is told and judges what is left
- * to do. Only a watch with no chat to tell is ended there.
+ * invariant: a comment reaches the watches that asked for reviews, as a review
+ * that commented. A merge or a decline reaches every watch on the pull request
+ * and does not end it: the chat is told and judges what is left to do. Only a
+ * watch with no chat to tell is ended there.
  *
- * One outcome is recorded once: a redelivery finds its record and does
- * nothing. A delivery that records nothing new for any watch — nobody
- * watches that pull request, it is a redelivery, or the host would not
- * show it to the watcher — is answered 'skipped', which is how it reads
- * on the Events page; 'processed' means a watch heard something. What names an outcome is githubRunKey / bitbucketRunKey — a
- * run and its attempt on GitHub; on Bitbucket, which has no run to name,
- * the head commit, how its statuses stand and, once they have ended, when
- * the last of them changed. So a commit seen while its pipeline was still
- * running is heard from again when it ends, and so is a second run on the
- * same commit.
+ * invariant: one outcome is recorded once; a redelivery finds its record and
+ * does nothing. A delivery that records nothing new for any watch (nobody
+ * watches that pull request, it is a redelivery, or the host would not show it
+ * to the watcher) is answered 'skipped', which is how it reads on the Events
+ * page. 'processed' means a watch heard something.
  *
- * This worker does not open the chat's turn itself: a turn runs in the
+ * why: this worker does not open the chat's turn itself. A turn runs in the
  * web app (apps/web/lib/chat/start-turn.ts), so the row is left with
  * wake_state 'pending' and the web app's sweep opens it
  * (apps/web/lib/code/pr-wakes.ts). A chat that has been woken for
- * MAX_FAILURE_WAKES failed pipelines on one pull request is not woken for
- * another: it gets a note saying so instead (chat-note.ts), so a fix that
- * keeps failing cannot spend turns without end.
+ * MAX_FAILURE_WAKES failed pipelines on one pull request gets a note saying so
+ * instead (chat-note.ts), so a fix that keeps failing cannot spend turns
+ * without end.
  *
- * A subscription ends on its own a week after the last thing arrived for
- * it (PR_WATCH_WINDOW_MS; the web app's sweep ends it), so each thing
- * recorded here pushes that end out; and one whose pull request this
- * handler merged is over, and is ended here.
+ * invariant: a subscription ends on its own a week after the last thing
+ * arrived for it (PR_WATCH_WINDOW_MS; the web app's sweep ends it), so each
+ * thing recorded here pushes that end out. One whose pull request this handler
+ * merged is over, and is ended here.
  */
 
 import {
@@ -95,13 +83,12 @@ type ActionTaken = 'merged' | 'merge_failed' | null;
 
 type SubscriptionRow = PrPipelineSubscriptionRecord;
 
-/** How many failed pipelines on one pull request wake its chat before it is only told. */
 export const MAX_FAILURE_WAKES = PR_MAX_FAILURE_WAKES;
 
-/** The review states that wake a chat; a dismissed or pending review does not. */
+/** invariant: a dismissed or pending review does not wake a chat. */
 const WAKING_REVIEW_STATES = new Set(['approved', 'changes_requested', 'commented']);
 
-/** The longest review text kept with the event (the chat can read the rest on the host). */
+/** why: the chat can read the rest of a longer review on the host. */
 const REVIEW_BODY_MAX = 4_000;
 
 function activeSubscriptions(
@@ -118,7 +105,10 @@ function activeSubscriptions(
   );
 }
 
-/** A redelivery (both GitHub and Bitbucket retry) is a no-op, not a second action. */
+/**
+ * vendor: both GitHub and Bitbucket retry a delivery. A redelivery is a no-op,
+ * not a second action.
+ */
 function alreadyRecorded(subscriptionId: string, providerRunId: string): Promise<boolean> {
   return getDataStore().codeSpaces.hasPrPipelineEvent(subscriptionId, providerRunId);
 }
@@ -131,7 +121,6 @@ function capNote(repoFullName: string, prNumber: number): string {
   );
 }
 
-/** Something arrived for the subscription: its week starts again. */
 function keepWatching(subscription: SubscriptionRow): Promise<void> {
   return getDataStore().codeSpaces.extendPrSubscription(
     subscription.id,
@@ -139,24 +128,23 @@ function keepWatching(subscription: SubscriptionRow): Promise<void> {
   );
 }
 
-/** Ended: a pipeline that passed or failed, which is what a chat is woken for. */
 export function isTerminal(conclusion: PipelineConclusion): boolean {
   return conclusion === 'success' || conclusion === 'failure';
 }
 
 /**
- * What names one GitHub run's outcome. A re-run keeps the run's id and
- * counts its attempt up, so each attempt after the first is its own.
+ * vendor: a GitHub re-run keeps the run's id and counts its attempt up, so
+ * each attempt after the first is an outcome of its own.
  */
 export function githubRunKey(runId: string, attempt: number): string {
   return attempt > 1 ? `${runId}:${attempt}` : runId;
 }
 
 /**
- * What names one outcome on a Bitbucket commit: the commit and how its
- * statuses stand, so "running" does not stand in for the "success" that
- * follows it; and for an ended pipeline, when the last status changed, so
- * a second run on the same commit is not taken for the first.
+ * why: Bitbucket has no run to name, so the key is the commit and how its
+ * statuses stand, so that "running" does not stand in for the "success" that
+ * follows it. For an ended pipeline it also holds when the last status
+ * changed, so a second run on the same commit is not taken for the first.
  */
 export function bitbucketRunKey(
   head: string,
@@ -167,9 +155,9 @@ export function bitbucketRunKey(
 }
 
 /**
- * Whether a recorded event is to wake its chat: never for a subscription
- * that did not ask or has no chat, nor for a pipeline still running; a
- * failed pipeline past the cap is 'skipped' (and the chat told).
+ * invariant: never wakes for a subscription that did not ask or has no chat,
+ * nor for a pipeline still running. A failed pipeline past the cap is
+ * 'skipped' (and the chat told).
  */
 async function wakeFor(
   subscription: SubscriptionRow,
@@ -272,7 +260,8 @@ async function actOnSubscription(
 
   const wakeState = await wakeFor(subscription, 'pipeline', conclusion);
   await record(actionTaken, wakeState);
-  // Merged here: nothing more is to come. The event still wakes the chat.
+  // why: merged here, so nothing more is to come. The event still wakes the
+  // chat.
   if (actionTaken === 'merged') {
     await getDataStore().codeSpaces.endPrSubscription(subscription.id, 'resolved');
   } else {
@@ -282,7 +271,6 @@ async function actOnSubscription(
   return true;
 }
 
-/** Record a review a subscription watches, read back from the host, and mark its chat to wake. */
 async function actOnReview(
   subscription: SubscriptionRow,
   providerReviewId: string,
@@ -363,14 +351,14 @@ export function createGitHubPrPipelineHandler(): EventHandler {
           }
         )) || heard;
     }
-    // Nothing new was recorded for anyone watching: the event reads skipped.
+
     return heard ? undefined : 'skipped';
   };
 }
 
 /**
- * A Bitbucket delivery matched a watch and nothing came of it. Said out
- * loud: on the Events page the event only reads "skipped".
+ * why: said out loud in the log, because on the Events page the event only
+ * reads "skipped".
  */
 async function unheard(subscription: SubscriptionRow, what: string, why: string): Promise<void> {
   logger.warn(
@@ -465,12 +453,11 @@ export function createBitbucketPrPipelineHandler(): EventHandler {
           { commit: head }
         )) || heard;
     }
-    // Nothing new was recorded for anyone watching: the event reads skipped.
+
     return heard ? undefined : 'skipped';
   };
 }
 
-/** The repository, pull request and review a GitHub `pull_request_review` delivery names. */
 export function parseGitHubReview(
   payload: Record<string, unknown>
 ): { repoFullName: string; prNumber: number; reviewId: string } | null {
@@ -509,16 +496,14 @@ export function createGitHubPrReviewHandler(): EventHandler {
         (await actOnReview(subscription, `review:${parsed.reviewId}`, review, event.payload)) ||
         heard;
     }
-    // Nothing new was recorded for anyone watching: the event reads skipped.
+
     return heard ? undefined : 'skipped';
   };
 }
 
 /**
- * The repository, pull request and reviewer a Bitbucket review delivery
- * (pullrequest:approved, pullrequest:changes_request_created) names, and
- * when — Bitbucket gives a review no id, so the reviewer and that moment
- * stand in for one.
+ * vendor: Bitbucket gives a review no id, so the reviewer and the moment of
+ * the review stand in for one.
  */
 export function parseBitbucketReview(
   payload: Record<string, unknown>
@@ -575,12 +560,11 @@ export function createBitbucketPrReviewHandler(): EventHandler {
           event.payload
         )) || heard;
     }
-    // Nothing new was recorded for anyone watching: the event reads skipped.
+
     return heard ? undefined : 'skipped';
   };
 }
 
-/** The repository and pull request a Bitbucket pull request delivery names. */
 export function parseBitbucketPullRequest(
   payload: Record<string, unknown>
 ): { repoFullName: string; prNumber: number } | null {
@@ -592,7 +576,6 @@ export function parseBitbucketPullRequest(
   return { repoFullName, prNumber };
 }
 
-/** Every active watch on one pull request, whatever it watches, by id once. */
 async function everyWatch(
   provider: string,
   repoFullName: string,
@@ -605,12 +588,6 @@ async function everyWatch(
   return watches.filter((watch, index) => watches.findIndex((w) => w.id === watch.id) === index);
 }
 
-/**
- * A Bitbucket pull request merged or declined (pullrequest:fulfilled,
- * pullrequest:rejected): recorded on every watch of it, as the host now
- * reports it, and the chat marked to wake — it decides whether to stop
- * watching or whether something is left to do.
- */
 export function createBitbucketPrClosedHandler(): EventHandler {
   return async (event: ClaimedEvent) => {
     const parsed = parseBitbucketPullRequest(rec(event.payload));
@@ -666,17 +643,17 @@ export function createBitbucketPrClosedHandler(): EventHandler {
           conclusion: read.state,
         }
       );
-      // A chat judges what is left to do; with none to tell, the watch is over.
+      // why: a chat judges what is left to do; with none to tell, the watch is
+      // over.
       heard = true;
       if (wakeState) await keepWatching(subscription);
       else await getDataStore().codeSpaces.endPrSubscription(subscription.id, 'resolved');
     }
-    // Nothing new was recorded for anyone watching: the event reads skipped.
+
     return heard ? undefined : 'skipped';
   };
 }
 
-/** The repository, pull request and comment a Bitbucket pullrequest:comment_created delivery names. */
 export function parseBitbucketComment(
   payload: Record<string, unknown>
 ): { repoFullName: string; prNumber: number; commentId: number } | null {
@@ -686,7 +663,6 @@ export function parseBitbucketComment(
   return { ...named, commentId };
 }
 
-/** A comment on a Bitbucket pull request: a review that commented, to the watches that asked for reviews. */
 export function createBitbucketPrCommentHandler(): EventHandler {
   return async (event: ClaimedEvent) => {
     const parsed = parseBitbucketComment(rec(event.payload));
@@ -723,7 +699,7 @@ export function createBitbucketPrCommentHandler(): EventHandler {
         (await actOnReview(subscription, `comment:${parsed.commentId}`, comment, event.payload)) ||
         heard;
     }
-    // Nothing new was recorded for anyone watching: the event reads skipped.
+
     return heard ? undefined : 'skipped';
   };
 }

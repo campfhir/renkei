@@ -1,33 +1,28 @@
 /**
- * Run compaction: folding a long run's older turns into a summary the
- * run's own model writes, so a run that reads a lot keeps working inside
- * its model's context window instead of losing what it read.
+ * why: a long run's older turns are folded into a summary the run's own
+ * model writes, so a run that reads a lot keeps working inside its model's
+ * context window instead of losing what it read.
  *
- * The engine (apps/worker-agents) decides WHEN — the conversation it
- * would send has outgrown the model's budget and there are turns old
- * enough to fold — and keeps the summary on the turn that made it (sealed
- * like the rest of the run's content), so a crash re-entry rebuilds the
- * same conversation: the run's opening, the summary, then every turn after
- * the ones it covers. The stored turns keep everything; only what the
- * model is sent gets shorter.
+ * invariant: the engine (apps/worker-agents) decides when to fold and keeps
+ * the summary on the turn that made it, sealed like the rest of the run's
+ * content, so a crash re-entry rebuilds the same conversation: the run's
+ * opening, the summary, then every turn after the ones it covers. The
+ * stored turns keep everything; only what the model is sent gets shorter.
  *
- * This module is the pure half: what the summarizer is told, and how the
- * folded turns are rendered for it — tool inputs and results clipped so
- * the folding call itself fits, in batches when the folded span is long,
- * each batch merged into the summary so far.
+ * why: tool inputs and results are clipped so the folding call itself fits,
+ * and a long span folds in batches, each merged into the summary so far.
  */
 
-/** The slice of a model reply's content blocks the fold reads (@renkei/agent-llm's LlmContentBlock). */
+/** invariant: the part of @renkei/agent-llm's LlmContentBlock the fold reads. */
 export type FoldBlock =
   | { type: 'text'; text: string }
   | { type: 'tool_use'; id: string; name: string; input: unknown }
   | { type: string };
 
-/** The most a run summary may hold. */
 export const RUN_SUMMARY_MAX_CHARS = 12_000;
-/** Turns at the end of the conversation never folded: the work in hand. */
+/** why: the last turns are the work in hand, so they are never folded. */
 export const RUN_KEEP_RECENT_TURNS = 3;
-/** One folding call's transcript at most; a longer span folds in batches. */
+/** invariant: one folding call's transcript at most; a longer span folds in batches. */
 export const RUN_FOLD_BATCH_CHARS = 120_000;
 const FOLD_INPUT_CHARS = 1_500;
 const FOLD_RESULT_CHARS = 4_000;
@@ -50,7 +45,6 @@ export const RUN_COMPACTION_SYSTEM = [
   `Stay under ${RUN_SUMMARY_MAX_CHARS} characters.`,
 ].join('\n');
 
-/** One turn, as much of it as the fold needs. */
 export interface FoldTurn {
   attempt: number;
   opening?: string;
@@ -74,7 +68,6 @@ function isToolUse(
   return block.type === 'tool_use' && 'id' in block && 'name' in block;
 }
 
-/** One turn as transcript text for the summarizer. */
 export function renderTurnForFold(turn: FoldTurn): string {
   const lines: string[] = [`## Turn ${turn.attempt}`];
   if (turn.opening) lines.push(`Note to the bot: ${clip(turn.opening, FOLD_TEXT_CHARS)}`);
@@ -97,7 +90,6 @@ export function renderTurnForFold(turn: FoldTurn): string {
   return lines.join('\n');
 }
 
-/** The folded turns rendered, in batches each under RUN_FOLD_BATCH_CHARS. */
 export function foldBatches(
   turns: readonly FoldTurn[],
   batchChars = RUN_FOLD_BATCH_CHARS
@@ -119,7 +111,6 @@ export function foldBatches(
   return batches;
 }
 
-/** The user message of one folding call. */
 export function foldRequestText(previous: string | null, batch: string): string {
   return [
     previous ? `The notes so far:\n\n${previous}` : 'There are no notes yet.',
@@ -128,7 +119,6 @@ export function foldRequestText(previous: string | null, batch: string): string 
   ].join('\n\n---\n\n');
 }
 
-/** How the summary opens the conversation the model is sent after a fold. */
 export function summaryOpening(summary: string, through: number): string {
   return (
     `[Your notes on turns 1–${through} of this run. The conversation grew too long for the ` +

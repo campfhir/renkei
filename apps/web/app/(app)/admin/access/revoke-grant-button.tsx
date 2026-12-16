@@ -5,11 +5,16 @@ import { useRefresh } from '@/lib/use-refresh';
 import { reportFetchFailure } from '@/lib/fetch-json';
 
 /**
- * The one interactive element on the Access page, split out because the
- * page is a server component. Revoking cuts the person's connector off
- * immediately (they reconnect any time), so it confirms first.
+ * why: split out because the page is a server component. Revoking cuts the
+ * person's connector off immediately (they reconnect any time), so it
+ * confirms first.
  */
-export default function RevokeGrantButton({ provider, providerLabel, accountId, displayName }: {
+export default function RevokeGrantButton({
+  provider,
+  providerLabel,
+  accountId,
+  displayName,
+}: {
   provider: string;
   providerLabel: string;
   accountId: string;
@@ -24,14 +29,11 @@ export default function RevokeGrantButton({ provider, providerLabel, accountId, 
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(
-        `/api/admin/grants/${encodeURIComponent(accountId)}/revoke`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ provider }),
-        }
-      );
+      const response = await fetch(`/api/admin/grants/${encodeURIComponent(accountId)}/revoke`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider }),
+      });
       const data: { success?: unknown; error?: unknown } = await response.json().catch(() => ({}));
       if (!response.ok || data.success !== true) {
         const message = typeof data.error === 'string' ? data.error : 'Revoke failed';

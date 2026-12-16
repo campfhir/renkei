@@ -1,10 +1,10 @@
 import { ImageResponse } from 'next/og';
 
 /**
- * iOS has no equivalent of `app/icon.svg`: home-screen and startup-screen
- * icons must be a raster the OS can composite (a rounded-square mask,
- * a icon a widget), so this generates one from the same mark and gradient
- * at the standard iPhone size instead of leaving iOS to screenshot the page.
+ * vendor: iOS has no equivalent of `app/icon.svg`. Home-screen and
+ * startup-screen icons must be a raster the OS can composite (a rounded-square
+ * mask), so this generates one from the same mark and gradient at the standard
+ * iPhone size instead of leaving iOS to screenshot the page.
  */
 export const size = { width: 180, height: 180 };
 export const contentType = 'image/png';

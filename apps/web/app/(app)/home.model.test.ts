@@ -166,7 +166,7 @@ describe('a fresh briefing', () => {
   });
 
   it('is not offered within the hour of the last one written', () => {
-    // NOW is 15:00; the server says the hour is up at 15:40.
+    // why: NOW is 15:00; the server says the hour is up at 15:40.
     const soon = after({
       type: 'read',
       briefing: briefing({ refreshAt: '2026-12-09T15:40:00.000Z' }),
@@ -189,7 +189,7 @@ describe('a fresh briefing', () => {
     const asked = after({ type: 'read', briefing: briefing() }, { type: 'refreshAsked' });
     expect(refreshOffered(asked, NOW)).toBe(true);
     expect(canRefresh(asked, NOW)).toBe(false);
-    // Written: the hour starts, and the button goes.
+
     const written = homeReducer(asked, {
       type: 'read',
       briefing: briefing({
@@ -214,7 +214,6 @@ describe('a fresh briefing', () => {
     expect(shouldPoll(asked)).toBe(true);
     expect(updatedLine(asked, NOW, ZONE)).toBe('Updating…');
 
-    // The same briefing read again: still waiting.
     const same = homeReducer(asked, { type: 'read', briefing: briefing() });
     expect(isUpdating(same)).toBe(true);
 
@@ -258,7 +257,7 @@ describe('a fresh briefing', () => {
 describe('the lines around the briefing', () => {
   it('greets by the day in the person’s zone and their first name', () => {
     expect(greeting(NOW, ZONE, 'Ada Lovelace')).toBe('Your Wednesday, Ada');
-    // 03:00 UTC on Thursday is still Wednesday evening in New York.
+    // why: 03:00 UTC on Thursday is still Wednesday evening in New York.
     expect(greeting(new Date('2026-12-10T03:00:00Z'), ZONE, 'Ada')).toBe('Your Wednesday, Ada');
   });
 

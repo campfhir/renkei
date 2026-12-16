@@ -1,7 +1,5 @@
 /**
- * @renkei/connector-webex — the WebEx connector's ingress surface.
- *
- * Data contract (RENKEI.md, connector contract):
+ * invariant: the data contract (RENKEI.md, connector contract):
  * 1. Content stored: message text is carried on events, into actionable
  *    items as evidence excerpts, and — for opted-in watchers — into the
  *    knowledge index as `webex` chunks (ref `${roomId}/${messageId}`).
@@ -22,7 +20,7 @@
  * indexed; changing what enters knowledge means changing that copy.
  */
 
-/** The connector key used in connector_configs, capability descriptors, and event rows. */
+/** invariant: the one key used in connector_configs, capability descriptors, and event rows. */
 export const WEBEX_CONNECTOR = 'webex';
 
 export {

@@ -1,17 +1,13 @@
 /**
- * Directory action preview card (ADManager Plus — unlock, reset password,
- * create/edit a user, security-group membership).
+ * why: purpose-built rather than reusing `issue-preview`'s generic
+ * work-item shape. These are identity and access actions against a real
+ * employee's AD account (ADManager Plus), not a ticket: a technician needs
+ * who the account belongs to front and center, a generated password shown
+ * plainly with a Copy button (the whole point is relaying it to the
+ * account holder, not hiding it from the technician who requested it), and
+ * group membership as a list of names, not a diff of two opaque strings.
  *
- * Purpose-built rather than reusing `issue-preview`'s generic work-item
- * shape: these are identity/access actions against a real employee's AD
- * account, not a ticket. What a Jira card needs (a summary line, a
- * description) is not what a technician needs here — who the account
- * belongs to, front and center, and two things no generic card renders at
- * all: a generated password (shown plainly with a Copy button — the whole
- * point is relaying it to the account holder, not hiding it from the
- * technician who requested it) and group membership as a list of names,
- * not a diff of two opaque strings.
- *
+ * example:
  *   { kind: 'directory_action', previewId,
  *     action, tone: 'positive' | 'caution' | 'neutral',  // the action chip
  *     title, subtitle?,
@@ -22,13 +18,9 @@
  *     groupLists?: [{ label, groups, tone? }],    // 'add' | 'remove' | 'muted'
  *     confirmTool, confirmLabel, confirmArgs }    // passed through verbatim
  *
- * Every field here is read-only on the card — the technician chose these
- * values (or reviewed a generated password) before the preview ever
+ * invariant: every field is read-only on the card. The technician chose
+ * these values (or reviewed a generated password) before the preview
  * rendered; there is nothing to edit in place, only to confirm or cancel.
- *
- * What the card shows, what Confirm sends and what each decision leaves
- * behind are decided in directory-action-preview.model.ts (tested beside
- * it); this file draws that and makes the calls.
  */
 
 import { WidgetBridge, resultText, type ToolResult } from './bridge';
@@ -73,7 +65,7 @@ function chipRow(list: GroupList): HTMLElement {
   return row;
 }
 
-/** Best-effort clipboard copy — a sandboxed iframe may deny it outright. */
+/** vendor: a sandboxed iframe may deny the clipboard outright, so the copy is best-effort. */
 function copyButton(value: string): HTMLButtonElement {
   let state: CopyState = 'idle';
   const button = el('button', 'link', copyLabel(state));
@@ -173,7 +165,7 @@ function render(bridge: WidgetBridge, result: ToolResult): void {
     const field = el('div', 'field');
     const label = el('div', 'field-label');
     label.append(document.createTextNode(list.label), el('span', 'group-count', list.count));
-    // Capped and scrollable (ui.ts's .chip-row), not just wrapping: a
+    // why: capped and scrollable (ui.ts's .chip-row), not just wrapping: a
     // technician copying membership from a long-tenured account can be
     // looking at dozens or hundreds of groups, and an unbounded pill grid
     // would either blow the card past a reviewable height or, worse,

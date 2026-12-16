@@ -1,5 +1,3 @@
-/** Approve or deny one request for a larger checkout. */
-
 import { NextRequest, NextResponse } from 'next/server';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { WORKSPACE_LIMIT_MAX_BYTES, WORKSPACE_LIMIT_MIN_BYTES } from '@renkei/connector-sandbox';

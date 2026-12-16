@@ -1,9 +1,3 @@
-/**
- * The dead-run sweep halts what will never finish — a day-old queued or
- * running run, a wait an hour past its deadline, an old wait with no
- * deadline — and leaves everything that still has a way forward alone.
- */
-
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { createDeadRunSweep } from './dead-run-sweep';
@@ -38,13 +32,13 @@ beforeEach(async () => {
       run(12, 'running', { started_at: ago(29 * HOUR) }),
       run(13, 'waiting', { waiting_until: ago(2 * HOUR) }),
       run(14, 'waiting'),
-      // Still has a way forward:
+      // invariant: these still have a way forward.
       run(21, 'queued', { created_at: ago(3 * HOUR) }),
       run(22, 'queued', { resumed_at: ago(HOUR) }),
       run(23, 'waiting', { waiting_until: ago(10 * 60_000) }),
       run(24, 'waiting', { waiting_until: new Date(NOW + 48 * HOUR) }),
       run(25, 'succeeded'),
-      // Parked until its owner signs in: no deadline, and not dead.
+      // invariant: parked until its owner signs in: no deadline, and not dead.
       run(26, 'waiting', { error_kind: 'needs-sign-in' }),
     ],
     agent_jobs: [
@@ -85,7 +79,7 @@ test('halts the dead runs, clears their jobs, and leaves the live ones', async (
     'succeeded',
     'waiting',
   ]);
-  // It reads as Halted, and nothing is left in the queue to resume it.
+
   const halted = await getDataStore().agentRuns.findDetail({
     agentId: AGENT,
     runId: id(11),

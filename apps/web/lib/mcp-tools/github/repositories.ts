@@ -1,13 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Accounts (installations), repositories, refs, commits, source, code
- * search — plus the repository writes (branches and file commits).
- *
- * "Accounts" stands in for Bitbucket's workspaces: a GitHub App is
- * installed per organization or user account, and only repositories that
- * installation was granted reach this caller — so it is the natural unit
- * to list first, and every other tool resolves `owner` to an
- * installation behind the scenes (installationIdFor).
+ * vendor: a GitHub App is installed per organization or user account, and
+ * only repositories that installation was granted reach this caller. So
+ * "accounts" stand in for Bitbucket's workspaces as the unit to list first,
+ * and every other tool resolves `owner` to an installation behind the
+ * scenes (installationIdFor).
  */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -30,17 +27,19 @@ import {
 } from './client';
 import { githubScopeFor } from './scopes';
 
-const ownerArg = z.string().min(1).describe('Account (organization or user) login, from github_list_accounts');
+const ownerArg = z
+  .string()
+  .min(1)
+  .describe('Account (organization or user) login, from github_list_accounts');
 const repoArg = z.string().min(1).describe('Repository name, from github_list_repositories');
 const RAW_ACCEPT = 'application/vnd.github.raw+json';
 const DIFF_ACCEPT = 'application/vnd.github.v3.diff';
 
-/** owner/repo path segment, both halves encoded. */
 function repoPath(owner: string, repo: string): string {
   return `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 }
 
-/** A ref (branch/tag) as a path segment: slash-separated names encoded piecewise. */
+/** why: a ref can hold slashes, so its names are encoded piecewise. */
 function refSegment(ref: string): string {
   return ref
     .split('/')
@@ -66,17 +65,19 @@ function commitLine(commit: Record<string, unknown>): string {
 }
 
 /**
- * `owner` resolves to the installation of Renkei's GitHub App that
- * covers it — found by listing the caller's accessible installations
- * (GET /user/installations) and matching the account login. Cached per
- * call site, never across calls: an admin adding/removing an
- * installation should be visible on the very next tool call.
+ * why: the installation list is read again on every call, never kept
+ * across calls: an admin adding or removing an installation should be
+ * visible on the very next tool call.
  */
 async function installationIdFor(
   auth: GitHubAuth,
   owner: string
 ): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
-  const result = await ghJson(auth, githubScopeFor('github_list_accounts'), '/user/installations?per_page=100');
+  const result = await ghJson(
+    auth,
+    githubScopeFor('github_list_accounts'),
+    '/user/installations?per_page=100'
+  );
   if (!result.ok) return result;
   const installations = arr(rec(result.body).installations);
   const match = installations.find(
@@ -121,7 +122,9 @@ export async function registerRepositoryTools(
         const account = rec(installation.account);
         return (
           `${str(account.login)} — ${str(account.type) || 'Organization'}` +
-          (str(installation.repository_selection) === 'selected' ? ' — selected repositories' : ' — all repositories')
+          (str(installation.repository_selection) === 'selected'
+            ? ' — selected repositories'
+            : ' — all repositories')
         );
       });
       if (lines.length === 0) {
@@ -186,7 +189,11 @@ export async function registerRepositoryTools(
     async (args: Record<string, any>) => {
       const owner = str(args.owner);
       const repo = str(args.repo);
-      const result = await ghJson(auth, githubScopeFor('github_get_repository'), repoPath(owner, repo));
+      const result = await ghJson(
+        auth,
+        githubScopeFor('github_get_repository'),
+        repoPath(owner, repo)
+      );
       if (!result.ok) return errText(result.error);
       const body = rec(result.body);
       const lines = [
@@ -226,14 +233,17 @@ export async function registerRepositoryTools(
       if (!result.ok) return errText(result.error);
       let branches = arr(result.body);
       const query = str(args.query).toLowerCase();
-      if (query) branches = branches.filter((branch) => str(branch.name).toLowerCase().includes(query));
+      if (query)
+        branches = branches.filter((branch) => str(branch.name).toLowerCase().includes(query));
       const lines = branches.map(
         (branch) =>
           `${str(branch.name)} — head ${str(rec(branch.commit).sha).slice(0, 12)}` +
           (branch.protected === true ? ' — protected' : '')
       );
       if (lines.length === 0) return textResult('No branches.');
-      return textResult(lines.join('\n') + moreLine(result.hasMore && !query, 'raise max to see more.'));
+      return textResult(
+        lines.join('\n') + moreLine(result.hasMore && !query, 'raise max to see more.')
+      );
     }
   );
 
@@ -338,7 +348,10 @@ export async function registerRepositoryTools(
           'Files:',
           ...files
             .slice(0, 100)
-            .map((file) => `  ${str(file.status)} ${str(file.filename)} (+${num(file.additions) || '0'}/-${num(file.deletions) || '0'})`)
+            .map(
+              (file) =>
+                `  ${str(file.status)} ${str(file.filename)} (+${num(file.additions) || '0'}/-${num(file.deletions) || '0'})`
+            )
         );
       }
       return textResult(lines.join('\n'));
@@ -426,8 +439,6 @@ export async function registerRepositoryTools(
         if (lines.length === 0) return textResult('Empty directory.');
         return textResult(lines.join('\n'));
       }
-      // A recursive tree walk, for maxDepth > 1: one call over the whole ref,
-      // filtered to the requested path prefix and depth.
       const treeResult = await ghJson(
         auth,
         githubScopeFor('github_browse_source'),
@@ -570,14 +581,22 @@ export async function registerRepositoryTools(
         owner: ownerArg,
         repo: z.string().describe('Narrow to one repository within owner').optional(),
         query: z.string().min(1).describe('Search terms and qualifiers'),
-        max: z.number().int().min(1).max(50).describe('How many matches per page (default 10)').optional(),
+        max: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .describe('How many matches per page (default 10)')
+          .optional(),
         page: z.number().int().min(1).describe('Page of results, 1-based (default 1)').optional(),
       }),
     },
     async (args: Record<string, any>) => {
       const max = typeof args.max === 'number' ? args.max : 10;
       const page = typeof args.page === 'number' ? args.page : 1;
-      const scope = str(args.repo) ? `repo:${str(args.owner)}/${str(args.repo)}` : `org:${str(args.owner)}`;
+      const scope = str(args.repo)
+        ? `repo:${str(args.owner)}/${str(args.repo)}`
+        : `org:${str(args.owner)}`;
       const result = await ghJson(
         auth,
         githubScopeFor('github_search_code'),
@@ -586,19 +605,21 @@ export async function registerRepositoryTools(
       if (!result.ok) return errText(result.error);
       const body = rec(result.body);
       const items = arr(body.items);
-      const lines = items.map((item) => `${str(rec(item.repository).full_name)} — ${str(item.path)}`);
+      const lines = items.map(
+        (item) => `${str(rec(item.repository).full_name)} — ${str(item.path)}`
+      );
       if (lines.length === 0) return textResult('No matches.');
       const seen = page * max;
       const total = Number(body.total_count) || 0;
       const remaining = total - seen;
       return textResult(
         lines.join('\n') +
-          (remaining > 0 ? `\n\n${remaining} more match(es) across further pages — raise page or narrow the query.` : '')
+          (remaining > 0
+            ? `\n\n${remaining} more match(es) across further pages — raise page or narrow the query.`
+            : '')
       );
     }
   );
-
-  // ——— Writes ————————————————————————————————————————————————————————
 
   server.registerTool(
     'github_create_branch',
@@ -620,9 +641,13 @@ export async function registerRepositoryTools(
       const scopes = githubScopeFor('github_create_branch');
       const target = str(args.target);
       let sha = target;
-      // A branch name (not already a SHA) needs resolving to its head commit.
+      // vendor: a branch name (not already a SHA) needs resolving to its head commit.
       if (!/^[0-9a-f]{7,40}$/i.test(target)) {
-        const resolved = await ghJson(auth, scopes, `${repoPath(owner, repo)}/git/ref/heads/${refSegment(target)}`);
+        const resolved = await ghJson(
+          auth,
+          scopes,
+          `${repoPath(owner, repo)}/git/ref/heads/${refSegment(target)}`
+        );
         if (!resolved.ok) return errText(resolved.error);
         sha = str(rec(rec(resolved.body).object).sha);
         if (!sha) return errText(`Could not resolve "${target}" to a commit.`);
@@ -635,7 +660,10 @@ export async function registerRepositoryTools(
       const url = `${repoUrl(owner, repo)}/tree/${encodeURIComponent(name)}`;
       return {
         content: [
-          { type: 'text' as const, text: `Created branch ${name} at ${sha.slice(0, 12)}\n\n[Open on GitHub](${url})` },
+          {
+            type: 'text' as const,
+            text: `Created branch ${name} at ${sha.slice(0, 12)}\n\n[Open on GitHub](${url})`,
+          },
         ],
         _meta: actMeta({ id: name, url }),
       };
@@ -650,7 +678,11 @@ export async function registerRepositoryTools(
         'Delete a branch. The commits stay reachable from anything else that references them, ' +
         'but the branch pointer is gone — there is no undo.',
       annotations: { readOnlyHint: false },
-      inputSchema: z.object({ owner: ownerArg, repo: repoArg, name: z.string().min(1).describe('Branch name to delete') }),
+      inputSchema: z.object({
+        owner: ownerArg,
+        repo: repoArg,
+        name: z.string().min(1).describe('Branch name to delete'),
+      }),
     },
     async (args: Record<string, any>) => {
       const name = str(args.name);
@@ -692,9 +724,13 @@ export async function registerRepositoryTools(
       const path = str(args.path).replace(/^\/+/, '');
       const scopes = githubScopeFor('github_commit_file');
       const contentsPath = `${repoPath(owner, repo)}/contents/${refSegment(path)}`;
-      // An overwrite needs the existing blob's sha; a 404 just means this is
-      // a new file.
-      const existing = await ghJson(auth, scopes, `${contentsPath}?ref=${encodeURIComponent(branch)}`);
+      // vendor: an overwrite needs the existing blob's sha; a 404 just means this
+      // is a new file.
+      const existing = await ghJson(
+        auth,
+        scopes,
+        `${contentsPath}?ref=${encodeURIComponent(branch)}`
+      );
       const sha = existing.ok ? str(rec(existing.body).sha) : '';
       const result = await ghJson(auth, scopes, contentsPath, {
         method: 'PUT',
@@ -708,7 +744,12 @@ export async function registerRepositoryTools(
       if (!result.ok) return errText(result.error);
       const url = `${repoUrl(owner, repo)}/blob/${encodeURIComponent(branch)}/${path}`;
       return {
-        content: [{ type: 'text' as const, text: `Committed ${path} to ${branch}.\n\n[Open on GitHub](${url})` }],
+        content: [
+          {
+            type: 'text' as const,
+            text: `Committed ${path} to ${branch}.\n\n[Open on GitHub](${url})`,
+          },
+        ],
         _meta: actMeta({ id: path, url }),
       };
     }
@@ -763,10 +804,10 @@ export async function registerRepositoryTools(
         return errText('Nothing to commit — pass files to write and/or delete.');
       }
 
-      // The Git Data API's low-level shape: the current commit and tree,
-      // one blob per new file, one new tree describing every change
-      // (writes AND deletions, the latter via sha:null on that path), a
-      // new commit over it, then the branch ref moved to point at it.
+      // vendor: the Git Data API's low-level shape: the current commit and tree,
+      // one blob per new file, one new tree describing every change (writes
+      // and deletions, the latter via sha:null on that path), a new commit
+      // over it, then the branch ref moved to point at it.
       const branchRef = await ghJson(auth, scopes, `${base}/git/ref/heads/${refSegment(branch)}`);
       if (!branchRef.ok) return errText(branchRef.error);
       const baseCommitSha = str(rec(rec(branchRef.body).object).sha);
@@ -828,7 +869,10 @@ export async function registerRepositoryTools(
         .join(', ');
       return {
         content: [
-          { type: 'text' as const, text: `Committed to ${branch}: ${summary}.\n\n[Open on GitHub](${url})` },
+          {
+            type: 'text' as const,
+            text: `Committed to ${branch}: ${summary}.\n\n[Open on GitHub](${url})`,
+          },
         ],
         _meta: actMeta({ id: branch, url }),
       };

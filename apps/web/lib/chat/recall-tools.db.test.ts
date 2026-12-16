@@ -1,10 +1,3 @@
-/**
- * chat_recall_chats against a real database (skipped without
- * DATABASE_URL): in a space it lists, searches and reads the space's
- * own chats — every member's — and nothing outside them, whatever id the
- * model hands in; outside a space it stays with the person's own chats.
- */
-
 import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import type { McpToolResult } from '@renkei/mcp-client';
@@ -14,8 +7,8 @@ import { chatCipherById } from './chat-keys';
 import { unavailableCipher } from './content-crypto';
 import { recallTools } from './recall-tools';
 
-// The delegate is the one process that holds keys; the web app reaches it
-// over HTTP, so these tests run it in-process on a loopback port, one per
+// why: the delegate is the one process that holds keys and the web app reaches
+// it over HTTP, so these tests run it in-process on a loopback port, one per
 // describe block (each block opens and closes its own database pool).
 import { useTestDelegate } from '@/lib/test-support/delegate';
 
@@ -32,22 +25,19 @@ maybe('chat_recall_chats', () => {
   const colleague = `colleague-${suiteId.slice(0, 8)}`;
   let spaceId = '';
   let otherSpaceId = '';
-  /** This conversation, in the space. */
+
   let thisChat = '';
-  /** A colleague's earlier chat in the same space. */
   let siblingChat = '';
-  /** My own chat outside any space. */
   let myOtherChat = '';
-  /** My own chat in another space. */
   let elsewhereChat = '';
-  /** A chat in the space nothing was ever said in. */
   let emptyChat = '';
 
   const tool = recallTools()[0]!;
   const contextFor = (chatId: string, inSpace: string | null): LocalToolContext => ({
     subject: me,
     chatId,
-    // The tool reads other chats as their owners; this chat's own cipher is unused here.
+    // why: the tool reads other chats as their owners; this chat's own cipher
+    // is unused here.
     cipher: unavailableCipher('no-key'),
     spaceId: inSpace,
     readOnly: false,
@@ -59,7 +49,7 @@ maybe('chat_recall_chats', () => {
     const store = getDataStore();
     await delegate.enroll(me);
     await delegate.enroll(colleague);
-    // A code space (a repository on it) and a plain chat space.
+
     spaceId = await store.spaces.create({
       ownerSubject: me,
       name: 'Ledger',
@@ -101,7 +91,7 @@ maybe('chat_recall_chats', () => {
         blocks: [{ type: 'text', text }],
       });
       if (!row) throw new Error('message not sealed — is TOKEN_ENCRYPTION_KEY set?');
-      // The send's touch: the chat now has a last message.
+      // why: the send's touch; the chat now has a last message.
       await store.chats.touch(chatId, {});
     };
     await say(thisChat, 'Close the books for March.');
@@ -136,8 +126,8 @@ maybe('chat_recall_chats', () => {
     const ok = await call(context, { chatId: siblingChat });
     expect(ok.isError).toBe(false);
     expect(textOf(ok)).toContain('clearing account');
-    // My own chats elsewhere are outside the space: the same answer as
-    // for an id that does not exist.
+    // security: my own chats elsewhere are outside the space and get the same
+    // answer as an id that does not exist.
     for (const outside of [myOtherChat, elsewhereChat, randomUUID()]) {
       const refused = await call(context, { chatId: outside });
       expect(refused.isError).toBe(true);

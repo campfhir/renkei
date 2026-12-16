@@ -1,11 +1,3 @@
-/**
- * The web-search form's "Test search" panel (web-search-test.tsx), with no
- * network or React: the query typed, when the search can be run, and what
- * the route's answer leaves on screen — the answer and its sources, or the
- * failure with the endpoint it went to. Tested in
- * web-search-test.model.test.ts.
- */
-
 import { isRecord, isString, recordOrNull } from '@renkei/guards';
 
 export interface TestCitation {
@@ -13,7 +5,6 @@ export interface TestCitation {
   title: string | null;
 }
 
-/** A search that came back: what the panel draws. */
 export interface TestAnswer {
   endpoint: string;
   model: string;
@@ -27,7 +18,6 @@ export interface TestAnswer {
   status: string | null;
 }
 
-/** A search that did not: the route's message, and where it went. */
 export interface TestFailure {
   message: string;
   kind: string | null;
@@ -71,12 +61,10 @@ export function webSearchTestReducer(
   }
 }
 
-/** A search runs once the connector is saved and something is typed, one at a time. */
 export function canRunTest(state: WebSearchTestState, configured: boolean): boolean {
   return configured && !state.running && state.query.trim() !== '';
 }
 
-/** What the run sends. */
 export function testBody(state: WebSearchTestState): { query: string } {
   return { query: state.query.trim() };
 }
@@ -85,7 +73,6 @@ function numberOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-/** The route's answer → what to dispatch. */
 export function testResult(status: number, ok: boolean, body: unknown): WebSearchTestAction {
   const record = recordOrNull(body) ?? {};
   const result = recordOrNull(record.result);
@@ -123,12 +110,11 @@ export function testResult(status: number, ok: boolean, body: unknown): WebSearc
   };
 }
 
-/** Seconds, to one place: "4.2 s". */
+/** example: "4.2 s". */
 export function seconds(durationMs: number): string {
   return `${(durationMs / 1000).toFixed(1)} s`;
 }
 
-/** The line over an answer: did it search, how much, how long. */
 export function answerSummary(answer: TestAnswer): string {
   const parts = [
     answer.searched ? 'Searched the web' : 'Answered without searching',
@@ -142,9 +128,8 @@ export function answerSummary(answer: TestAnswer): string {
 }
 
 /**
- * What the operator should know about an answer that came back but is not
- * a working search: the model never called the tool, it found nothing to
- * say, or the provider stopped short. Empty when the search worked.
+ * invariant: empty when the search worked. A warning is for an answer that
+ * came back but is not a working search.
  */
 export function answerWarnings(answer: TestAnswer): string[] {
   const warnings: string[] = [];
@@ -164,7 +149,6 @@ export function answerWarnings(answer: TestAnswer): string[] {
   return warnings;
 }
 
-/** A hint per failure kind, under the provider's own message. */
 export function failureHint(kind: string | null): string | null {
   switch (kind) {
     case 'auth':

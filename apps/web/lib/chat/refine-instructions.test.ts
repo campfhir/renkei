@@ -1,9 +1,3 @@
-/**
- * Refining a space's instructions: what the model is sent and how its
- * reply becomes a proposal. The route that asks for one is tested beside
- * it (app/api/spaces/[spaceId]/instructions/refine/route.test.ts).
- */
-
 import { buildRefinePrompt, parseRefineReply, REFINE_TOOL } from './refine-instructions';
 
 describe('the prompt', () => {

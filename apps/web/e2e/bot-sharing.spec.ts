@@ -1,21 +1,13 @@
 /**
- * Sharing a bot, end to end in two browsers — what only a browser shows:
- * sharing on the owner's Team tab renders on the real server and its dialog
- * sends the share that was chosen; the person it is shared with finds the
- * bot among their own, with Message and nothing else, and the bot's own
- * page takes them to messaging it; and when they ask it for something
- * that changes data, their chat says the task waits for the owner, by
- * name, with no way into the owner's task. The dialog fits a phone.
- *
- * The bot is scripted to want a change the moment it is asked (a card,
+ * why: the bot is scripted to want a change the moment it is asked (a card,
  * which it would post without asking for its owner), so "Ask me first" is
  * what holds it.
  *
- * Where the rules are (not pressed through here): what the dialog starts
- * as, offers and sends — app/(app)/agents/[agentId]/sharing.model.test.ts;
- * what each kind of share admits a person to —
- * lib/agents/access-grants.test.ts; what the bot may change for who asked
- * — packages/agents/src/asked-by.test.ts and the worker's engine test.
+ * why: the rules are tested elsewhere: what the dialog starts as, offers
+ * and sends (app/(app)/agents/[agentId]/sharing.model.test.ts), what each
+ * kind of share admits a person to (lib/agents/access-grants.test.ts), what
+ * the bot may change for who asked (packages/agents/src/asked-by.test.ts
+ * and the worker's engine test).
  */
 
 import { randomUUID } from 'node:crypto';
@@ -38,7 +30,7 @@ test('a bot shared to be asked: the owner shares it, the other person asks, and 
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const agentName = `Shared ${tag}`;
   const ownerName = `Olive Owner ${tag}`;
-  // An operator, to put the scripted model on the roster.
+  // why: an operator, to put the scripted model on the roster.
   const owner = await createPerson(request, {
     displayName: ownerName,
     roles: ['renkei-user', 'renkei-operator'],
@@ -75,7 +67,6 @@ test('a bot shared to be asked: the owner shares it, the other person asks, and 
   });
 
   try {
-    // The owner: the tab starts with nobody, and the dialog starts careful.
     await ownerPage.goto(`/agents/${agentId}?tab=team`);
     const tab = ownerPage.getByRole('main').getByRole('region', { name: 'Shared with' });
     await expect(tab.getByText('Only you have this bot for now.')).toBeVisible();
@@ -87,7 +78,6 @@ test('a bot shared to be asked: the owner shares it, the other person asks, and 
     await expect(dialog.getByText('This bot does the work as you', { exact: false })).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Share', exact: true })).toBeDisabled();
 
-    // At a phone's width the dialog still fits.
     await ownerPage.setViewportSize(MOBILE_VIEWPORT);
     expect(
       await ownerPage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -109,7 +99,6 @@ test('a bot shared to be asked: the owner shares it, the other person asks, and 
     const row = tab.getByRole('listitem').filter({ hasText: person.displayName });
     await expect(row).toContainText('Can ask it · changes ask you first');
 
-    // The other person: the bot is among their own, to message and no more.
     await page.goto('/agents');
     const card = page
       .getByRole('main')
@@ -122,13 +111,11 @@ test('a bot shared to be asked: the owner shares it, the other person asks, and 
     await expect(card.getByRole('button', { name: `More for ${agentName}` })).toHaveCount(0);
     await expect(card.getByRole('link', { name: agentName })).toHaveCount(0);
 
-    // Its page is its owner's: the way in is to message it.
-    // It lands on a new chat with the bot, which the app then opens as a
-    // chat of its own: wait for that one before going anywhere else.
+    // why: the bot's page lands on a new chat with the bot, which the app then
+    // opens as a chat of its own: wait for that one before going anywhere else.
     await page.goto(`/agents/${agentId}`);
     await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}(\?|$)/);
 
-    // Asked for a change, it prepares one, and that waits for the owner.
     const chatId = await createChat(page.request, {
       llmModelId: modelId,
       title: `Flag it ${tag}`,
@@ -157,7 +144,6 @@ test('a bot shared to be asked: the owner shares it, the other person asks, and 
     );
     await expect(ask.getByRole('link', { name: 'View task' })).toHaveCount(0);
 
-    // The owner changes their mind about this person: the row says so.
     await row.getByRole('button', { name: `Change for ${person.displayName}` }).click();
     const change = ownerPage.getByRole('dialog', { name: 'Change how it is shared' });
     await change.getByRole('radio', { name: /^Don’t allow/ }).check();
@@ -165,7 +151,6 @@ test('a bot shared to be asked: the owner shares it, the other person asks, and 
     await expect(change).toBeHidden();
     await expect(row).toContainText('Can ask it · no changes');
 
-    // And takes the bot back: nobody has it.
     await row.getByRole('button', { name: `Remove ${person.displayName}` }).click();
     await expect(tab.getByText('Only you have this bot for now.')).toBeVisible();
   } finally {

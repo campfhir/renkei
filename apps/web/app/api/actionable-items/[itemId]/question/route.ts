@@ -1,10 +1,8 @@
 /**
- * Answering an `ask_person` card — the web feed's half of a paused agent
- * run, and the `'question'` sibling of the approval route.
+ * why: the claim semantics live in `lib/agents/approvals.ts`, shared with
+ * the MCP tools.
  *
- * The claim semantics live in `lib/agents/approvals.ts`, shared with the
- * MCP tools. See that route's doc comment for the two rules worth
- * restating: a concurrent decision loses with 409 rather than silently
+ * invariant: a concurrent decision loses with 409 rather than silently
  * overwriting one that stands, and a failed enqueue is 502 with "will
  * resume automatically" rather than a rollback.
  */
@@ -30,8 +28,10 @@ export async function POST(
   }
 
   const body: unknown = await request.json().catch(() => null);
-  // { answers: { <fieldName>: string | string[] } }; the shape is checked
-  // against the card's own form in answerQuestion, the only place that has it.
+  // example: { answers: { <fieldName>: string | string[] } }
+  //
+  // why: the shape is checked against the card's own form in
+  // answerQuestion, the only place that has it.
   const answers = isRecord(body) && isRecord(body.answers) ? body.answers : {};
 
   const result = await answerQuestion(agentJobsQueue().producer, session.subject, {
@@ -41,8 +41,9 @@ export async function POST(
 
   switch (result.outcome) {
     case 'invalid-answers':
-      // 422: the request was understood and the form was not satisfied.
-      // Per-field messages travel with it — the card marks the controls.
+      // why: 422 because the request was understood and the form was not
+      // satisfied. Per-field messages travel with it so the card can mark
+      // the controls.
       return NextResponse.json(
         { error: 'Some answers need another look.', issues: result.issues },
         { status: 422 }

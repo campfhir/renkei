@@ -1,12 +1,9 @@
 /**
- * Notifications for a spec's person, written the way the app writes them:
- * somebody else — a person of their own, signed in through ./person.ts —
- * builds agents (POST /api/agents) and shares each one with the person
- * from its access panel (POST /api/agents/:id/access). Every share lands
- * as an "… shared the agent "…" with you" notification
- * (lib/agents/share-notification.ts), in the order shared, newest last.
+ * invariant: every share lands as an "… shared the agent "…" with you"
+ * notification (lib/agents/share-notification.ts), in the order shared,
+ * newest last.
  *
- * Agent names are unique across the organization, so each name gets a
+ * why: agent names are unique across the organization, so each name gets a
  * suffix of its own; the answered headline carries it. The notification
  * is written after the share answers, so this waits until the person's
  * feed (GET /api/notifications) carries each one.
@@ -19,9 +16,9 @@ import { createPerson, type Person } from './person';
 
 export interface SharedAgent {
   agentId: string;
-  /** The notification's headline, as the person's feed shows it. */
+
   headline: string;
-  /** The notification's id, for marking it through the feed's own route. */
+
   notificationId: string;
 }
 
@@ -50,7 +47,6 @@ async function feedOf(
   );
 }
 
-/** Share one new agent per name with `grantee`, in order; answers each notification. */
 export async function shareAgentsWith(
   request: APIRequestContext,
   grantee: Pick<Person, 'subject' | 'headers'>,
@@ -69,13 +65,13 @@ export async function shareAgentsWith(
     const { agentId } = await created.json();
     const granted = await request.post(`${APP_BASE_URL}/api/agents/${agentId}/access`, {
       headers: sharer.headers,
-      // To manage it: the person opens the bot's own page from the notification.
+      // why: manage access, because the person opens the bot's own page from the notification.
       data: { granteeSubject: grantee.subject, access: 'manage' },
     });
     expect(granted.status(), await granted.text()).toBe(200);
     const headline = `${sharerName} shared the bot "${name}" with you`;
     shared.push({ agentId, headline });
-    // One at a time, so the feed's order is the order shared.
+    // why: one at a time, so the feed's order is the order shared.
     await expect
       .poll(async () => (await feedOf(request, grantee)).some((row) => row.headline === headline))
       .toBe(true);

@@ -76,7 +76,6 @@ const STORED: SandboxesView = {
   check: null,
 };
 
-/** A test job as the orchestrator answers it. */
 const job = (
   state: CheckJob['state'],
   steps: string[] = [],
@@ -114,7 +113,8 @@ describe('the Sandboxes form', () => {
     expect(state.draft.idleSuspendMinutes).toBe('15');
     expect(state.draft.idleEvictHours).toBe('24');
     expect(state.draft.env.map((row) => row.name)).toEqual(SUGGESTED_ENV);
-    // A sandbox has no database access: no database URL is ever asked for.
+    // why: a sandbox has no database access, so no database URL is ever asked
+    // for.
     expect(SUGGESTED_ENV).not.toContain('DATABASE_URL');
     expect(badge(state)).toBe('Not configured');
   });
@@ -258,7 +258,6 @@ describe('saving and testing', () => {
     expect(runningTestId(running)).toBe('job-1');
     expect(running.notice).toBeNull();
     expect(running.error).toBeNull();
-    // Saving is not held up by a test.
     expect(canSubmit(running)).toBe(true);
   });
 
@@ -280,7 +279,8 @@ describe('saving and testing', () => {
     expect(passed.notice).toBe('Its worker answered.');
     expect(canTest(passed)).toBe(true);
     expect(testRunning(passed)).toBe(false);
-    // Read again after an edit cleared it, the same ended test is not shown twice.
+    // why: the page reads the same ended test again after an edit cleared its
+    // answer, and it must not be shown twice.
     const edited = run(
       passed,
       { type: 'setAzure', patch: { region: 'westus2' } },
@@ -421,7 +421,8 @@ describe('the disk image sandboxes boot from', () => {
     expect(imageLine(init(automatic({})))).toBe(
       `Sandboxes boot from the disk image built for build 12112db (img-1), from ${IMAGE.base}.`
     );
-    // While it is prepared, or when it failed, the orchestrator's own line says so instead.
+    // why: while it is prepared, or when it failed, the orchestrator's own
+    // line says so instead.
     expect(imageLine(init(automatic({ state: 'preparing' })))).toBeNull();
     expect(imageLine(init(STORED))).toBeNull();
   });

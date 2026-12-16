@@ -1,12 +1,10 @@
 /**
- * A card that failed, told to the model (POST …/card-error), on a test
- * database: the note it becomes, when it opens the model's turn, and
- * when it writes nothing. The rules are card-errors.ts's (tested in
- * card-errors.test.ts); this holds the route and the store to them.
+ * why: the rules are card-errors.ts's (tested in card-errors.test.ts); this
+ * holds the route and the store to them.
  *
- * Starting a turn reaches the model and the runner, which are not under
- * test: `startChatTurn` is replaced by one that writes the turn and its
- * note row the way it does, and finishes it, so turns can be counted.
+ * why: starting a turn reaches the model and the runner, which are not under
+ * test. `startChatTurn` is replaced by one that writes the turn and its note
+ * row the way it does, and finishes it, so turns can be counted.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -91,7 +89,6 @@ async function newChat(owner = ME): Promise<string> {
   });
 }
 
-/** The person asks, and the model's reply shows a mockup; the mockup's call id. */
 async function askAndShowMockup(chatId: string, ask = 'Sketch a signup form'): Promise<string> {
   const store = getDataStore();
   const turnId = await store.chatThreads.createTurn({

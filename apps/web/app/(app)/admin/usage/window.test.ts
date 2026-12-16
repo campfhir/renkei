@@ -128,7 +128,7 @@ describe('bucketOrgSeries', () => {
       'UTC'
     );
     const last = buckets[buckets.length - 1]!;
-    // 2026-08-31 is a Monday, so both days land in the same week.
+    // why: 2026-08-31 is a Monday, so both days land in the same week.
     expect(last.bucket).toBe('2026-08-31');
     expect(last.chatTokens).toBe(3);
     expect(last.runs).toBe(2);
@@ -221,7 +221,7 @@ describe('activityCells', () => {
       '2026-09-02',
     ]);
     expect(cells.map((cell) => cell.active)).toEqual([false, true, false, true, false, true, true]);
-    // Tool calls alone are the lightest shade; the busiest day is the darkest.
+    // invariant: tool calls alone are the lightest shade; the busiest day is the darkest.
     expect(cells.map((cell) => cell.level)).toEqual([0, 1, 0, 4, 0, 2, 1]);
     expect(cells[3]!.label).toBe('Aug 30');
     expect(activeSummary(cells)).toEqual({ active: 4, total: 7 });
@@ -253,12 +253,12 @@ describe('calendarMonths', () => {
     const months = calendarMonths(activityCells([], WEEK, NOW, 'UTC'));
     expect(months.map((month) => month.key)).toEqual(['2026-08', '2026-09']);
     const [august, september] = months;
-    // 1 Aug 2026 is a Saturday: five blank columns before it.
+    // why: 1 Aug 2026 is a Saturday: five blank columns before it.
     expect(august).toMatchObject({ label: 'Aug', leading: 5 });
     expect(august!.days).toHaveLength(31);
     expect(august!.days.slice(0, 26).every((day) => day === null)).toBe(true);
     expect(august!.days[26]!.key).toBe('2026-08-27');
-    // 1 Sep 2026 is a Tuesday.
+    // why: 1 Sep 2026 is a Tuesday.
     expect(september).toMatchObject({ label: 'Sep', leading: 1 });
     expect(september!.days).toHaveLength(30);
     expect(september!.days[1]!.key).toBe('2026-09-02');
@@ -339,7 +339,7 @@ describe('bucketOrgSeries — images', () => {
       images: 2,
       imageBytes: 3_000_000,
     });
-    // A picture from a model that bills no tokens still counts as a picture and its bytes.
+    // invariant: a picture from a model that bills no tokens still counts as a picture and its bytes.
     expect(buckets[14]).toMatchObject({ imageTokens: 0, images: 1, imageBytes: 500_000 });
     expect(buckets[0]).toMatchObject({ imageTokens: 0, images: 0, imageBytes: 0 });
   });
@@ -372,7 +372,7 @@ describe('bucketOrgSeries — images', () => {
       NOW,
       'UTC'
     );
-    // 2026-08-31 is a Monday: both days share a week.
+    // why: 2026-08-31 is a Monday: both days share a week.
     expect(buckets.find((b) => b.bucket === '2026-08-31')).toMatchObject({
       imageTokens: 17,
       images: 3,

@@ -1,8 +1,7 @@
 /**
- * This worker's binding of @renkei/worker-loop — the machinery moved to a
- * package when a third consumer process (apps/worker-agents) arrived, and
- * this module now only closes it over this process's logger so the two
- * dozen call sites and tests keep their signatures.
+ * why: the machinery moved to @renkei/worker-loop when a third consumer process
+ * (apps/worker-agents) arrived. This module only closes it over this process's
+ * logger, so the two dozen call sites and tests keep their signatures.
  */
 
 import {

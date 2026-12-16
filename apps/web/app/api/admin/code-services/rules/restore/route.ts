@@ -1,6 +1,6 @@
 /**
- * Put the seeded public images back into the allow-list — the ones that
- * are missing; whatever the organization added or kept stays. Operator-only.
+ * invariant: only the seeded public images that are missing are put back;
+ * whatever the organization added or kept stays.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

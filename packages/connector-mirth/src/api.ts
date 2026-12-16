@@ -1,17 +1,12 @@
 /**
- * The Mirth REST API's shape, as far as Renkei needs to know it: how a base
- * URL is normalized, which request paths are acceptable to forward, which
- * operations count as destructive, and how the XStream-flavoured JSON the
- * server answers with is unwrapped into plain arrays and maps.
- *
- * Everything here is pure and dependency-free so it can run in the worker
- * (which forwards the requests), the web app's tools (which phrase them),
- * and client components alike, and be tested without a server.
+ * invariant: everything here is pure and dependency-free, so it can run in
+ * the worker (which forwards the requests), the web app's tools (which
+ * phrase them) and client components alike, and be tested without a
+ * server.
  */
 
 import { isRecord } from '@renkei/guards';
 
-/** Every Mirth REST route lives under this prefix on the server. */
 export const MIRTH_API_PREFIX = '/api';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -21,11 +16,12 @@ export function isHttpMethod(value: unknown): value is HttpMethod {
 }
 
 /**
- * Parse an operator-supplied server URL. HTTPS is required unless the
- * operator has explicitly recorded `allowInsecureHttp` — a lab server on
- * plain 8080 exists, but sending a Mirth password over plaintext must be a
- * decision, not a default. Credentials, query strings and fragments in the
- * URL are refused; the result is origin + path with no trailing slash.
+ * security: HTTPS is required unless the operator has explicitly recorded
+ * `allowInsecureHttp`. A lab server on plain 8080 exists, but sending a
+ * Mirth password over plaintext must be a decision, not a default.
+ * Credentials, query strings and fragments in the URL are refused.
+ *
+ * invariant: the result is origin + path with no trailing slash.
  */
 export function parseBaseUrl(value: unknown, allowInsecureHttp: boolean): string | null {
   if (typeof value !== 'string' || value.trim().length === 0) return null;
@@ -38,17 +34,17 @@ export function parseBaseUrl(value: unknown, allowInsecureHttp: boolean): string
   if (url.protocol !== 'https:' && !(allowInsecureHttp && url.protocol === 'http:')) return null;
   if (url.username || url.password) return null;
   if (url.search || url.hash) return null;
-  // Operators often paste the API root itself; the prefix is added per
-  // request, so strip it here rather than end up at /api/api.
+  // why: operators often paste the API root itself. The prefix is added
+  // per request, so it is stripped here, or the request ends up at /api/api.
   const path = url.pathname.replace(/\/+$/, '').replace(/\/api$/, '');
   return url.origin + path;
 }
 
 /**
- * The one path filter between a caller and the Mirth server. Paths are API
- * routes relative to `/api` (`/channels`, `/server/version`): absolute,
- * never climbing, never a second URL, and never a query string — query
- * parameters travel separately so they are encoded exactly once.
+ * security: the one path filter between a caller and the Mirth server.
+ * Paths are API routes relative to `/api` (`/channels`, `/server/version`):
+ * absolute, never climbing, never a second URL, and never a query string.
+ * Query parameters travel separately so they are encoded exactly once.
  */
 export function validApiPath(path: string): boolean {
   if (typeof path !== 'string' || !path.startsWith('/')) return false;
@@ -63,13 +59,15 @@ export function validApiPath(path: string): boolean {
 }
 
 /**
- * Whether an API request is destructive — permanent on the Mirth side, or
- * wide enough that a person should have opted in separately. The list is
- * deliberately conservative in the widening direction: anything DELETE, and
- * the POST/PUT routes that remove data, purge stores, replace a whole
+ * invariant: destructive means permanent on the Mirth side, or wide enough
+ * that a person should have opted in separately. That is anything DELETE,
+ * and the POST/PUT routes that remove data, purge stores, replace a whole
  * server's configuration, install or uninstall an extension, run a
- * database task, or clear statistics. Deploying, undeploying, starting and
- * stopping channels are reversible and stay ordinary writes.
+ * database task, or clear statistics.
+ *
+ * why: the list is conservative in the widening direction on purpose.
+ * Deploying, undeploying, starting and stopping channels are reversible
+ * and stay ordinary writes.
  */
 const DESTRUCTIVE_WRITE_PATTERNS: RegExp[] = [
   /^\/channels\/_removeChannels$/,
@@ -92,28 +90,22 @@ export function isDestructiveRequest(method: HttpMethod, path: string): boolean 
   return DESTRUCTIVE_WRITE_PATTERNS.some((pattern) => pattern.test(path));
 }
 
-// ---------------------------------------------------------------------------
-// XStream JSON unwrapping.
-//
-// Mirth serializes with XStream, whose JSON dialect wraps a Java List as
-// `{"list": {"channel": [...]}}`, a Map as `{"map": {"entry": [...]}}` with
-// each entry either `{"string": ["k", "v"]}` (homogeneous) or
-// `{"string": "k", "<type>": v}` (mixed), and a Set as `{"set": {...}}`.
-// Worse, a single element is emitted as an object rather than a one-item
-// array. These helpers normalize all of that so a tool can reason about
-// plain arrays and records.
-// ---------------------------------------------------------------------------
+// vendor: Mirth serializes with XStream, whose JSON dialect wraps a Java
+// List as `{"list": {"channel": [...]}}`, a Map as
+// `{"map": {"entry": [...]}}` with each entry either
+// `{"string": ["k", "v"]}` (homogeneous) or `{"string": "k", "<type>": v}`
+// (mixed), and a Set as `{"set": {...}}`. A single element is emitted as an
+// object, not a one-item array.
 
-/** One element or an array of them, as an array; null/undefined/'' as empty. */
+/** invariant: null, undefined and '' are the empty array. */
 export function asArray(value: unknown): unknown[] {
   if (value === null || value === undefined || value === '') return [];
   return Array.isArray(value) ? value : [value];
 }
 
 /**
- * The elements of an XStream list/set envelope, whatever the element tag
- * (`channel`, `dashboardStatus`, `string`…). A bare array passes through;
- * an empty envelope (`{"list": ""}` / `{"list": null}`) is empty.
+ * vendor: the element tag varies (`channel`, `dashboardStatus`, `string`…),
+ * and an empty envelope arrives as `{"list": ""}` or `{"list": null}`.
  */
 export function unwrapList(value: unknown): unknown[] {
   if (Array.isArray(value)) return value;
@@ -128,9 +120,9 @@ export function unwrapList(value: unknown): unknown[] {
 }
 
 /**
- * An XStream map envelope as a plain record. Entries of a `Map<String,
- * String>` arrive as `{"string": ["k", "v"]}`; mixed maps as
- * `{"string": "k", "<type>": v}`; empty as `{"map": ""}`.
+ * vendor: entries of a `Map<String, String>` arrive as
+ * `{"string": ["k", "v"]}`, mixed maps as `{"string": "k", "<type>": v}`,
+ * and an empty map as `{"map": ""}`.
  */
 export function unwrapMap(value: unknown): Record<string, unknown> {
   if (!isRecord(value)) return {};
@@ -148,9 +140,9 @@ export function unwrapMap(value: unknown): Record<string, unknown> {
       if (Array.isArray(pair) && pair.length >= 1) result[String(pair[0])] = pair[1] ?? null;
       continue;
     }
-    // Mixed: XStream writes the key first and the value second, whatever
-    // their types ({"int": 0, "string": "sourceConnector"} is 0 → name), and
-    // JSON.parse keeps that order.
+    // vendor: in a mixed entry XStream writes the key first and the value
+    // second, whatever their types ({"int": 0, "string": "sourceConnector"}
+    // is 0 → name), and JSON.parse keeps that order.
     if (keys.length < 1) continue;
     const key = entry[keys[0]];
     if (typeof key !== 'string' && typeof key !== 'number') continue;
@@ -159,7 +151,6 @@ export function unwrapMap(value: unknown): Record<string, unknown> {
   return result;
 }
 
-/** Text of a value, for the model: strings as-is, everything else JSON. */
 export function textOf(value: unknown): string {
   if (typeof value === 'string') return value;
   if (value === null || value === undefined) return '';

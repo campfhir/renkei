@@ -1,29 +1,21 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * WebEx, with no sandbox to test against.
+ * vendor: WebEx has no equivalent of the personal API token that makes
+ * jira-service-management/ops.integration.test.ts possible; Cisco's OAuth app
+ * has no PAT-style credential a script can hold. Until a sandbox WebEx account
+ * exists there is nothing to run a REAL integration test against.
  *
- * There is no WebEx equivalent of the personal API token that makes
- * jira-service-management/ops.integration.test.ts possible — Cisco's OAuth
- * app has no PAT-style credential a script can hold. Until a sandbox WebEx
- * account exists (a stored OAuth credential this suite could inject the same
- * way ops.integration.test.ts injects patJsmOpsAuth — see webex-auth.ts's
- * docblock), there is nothing to run a REAL integration test against.
+ * why: what IS testable without one is that `deniedWebexAuth` drives the ACTUAL
+ * registered tool handlers (the closures registry.ts wires up in production) to
+ * a clean errText(), never a thrown exception, a garbled message or a wrong
+ * isError. A handler that skipped the `if (!response.ok)` check and read a
+ * field off a denied Response's body would crash here.
  *
- * What IS testable without one: that `deniedWebexAuth` — every call refused,
- * on purpose — drives the ACTUAL registered tool handlers (the same closures
- * registry.ts wires up in production, via the same registerWebexUserTools
- * this suite calls directly) to a clean errText(), never a thrown exception,
- * a garbled message, or a wrong isError. That is a real regression this
- * suite catches: a handler that skipped the `if (!response.ok)` check and
- * tried to read a field off a denied Response's body would crash here.
- *
- * This is a normal `pnpm test` suite, not `pnpm test:integration` — it needs
- * no credentials and no network, so there's no reason to gate it behind the
- * lane that does.
+ * why: a normal `pnpm test` suite, not `pnpm test:integration`: it needs no
+ * credentials and no network.
  */
 
 jest.mock('@renkei/db', () => ({
-  // Every data-store method rejects, as an unreachable database does.
   getDataStore: () =>
     new Proxy(
       {},
@@ -40,8 +32,8 @@ jest.mock('@renkei/db', () => ({
       }
     ),
 }));
-// A configured sandbox worker, so webex_download_attachments registers at
-// all — it fails on its message fetch here, long before any write.
+// why: a configured sandbox worker, so webex_download_attachments registers at
+// all. It fails on its message fetch here, long before any write.
 jest.mock('@/lib/sandbox/service-client', () => ({
   sandboxConfig: () => ({ url: 'http://sandbox.test', key: 'k' }),
   sbWriteFile: jest.fn(async () => {
@@ -78,7 +70,6 @@ async function tools(): Promise<Map<string, Handler>> {
 
 const textOf = (result: { content: { text: string }[] }): string => result.content[0]?.text ?? '';
 
-/** One plausible call per tool — enough to reach its auth.fetch(), never a live API. */
 const CALLS: { tool: string; args: Record<string, unknown> }[] = [
   { tool: 'webex_list_rooms', args: {} },
   { tool: 'webex_list_messages', args: { roomId: 'room-1' } },
@@ -88,13 +79,13 @@ const CALLS: { tool: string; args: Record<string, unknown> }[] = [
   { tool: 'webex_capture_message', args: { messageId: 'msg-1' } },
   { tool: 'webex_send_message', args: { roomId: 'room-1', markdown: 'hi' } },
   { tool: 'webex_note_to_self', args: { markdown: 'hi' } },
-  // Never reaches auth.fetch (it only mints a DB upload slot), so it fails
-  // on the mocked data store instead — still a clean errText(), never a
+  // why: it never reaches auth.fetch (it only mints a DB upload slot), so it
+  // fails on the mocked data store instead. Still a clean errText(), never a
   // thrown exception or an "undefined".
   { tool: 'webex_request_attachment_upload', args: { roomId: 'room-1', filename: 'notes.txt' } },
-  // The preview never has to reach auth (its room-title lookup is
+  // why: the preview never has to reach auth (its room-title lookup is
   // best-effort and a lookup failure still previews), so a denied credential
-  // cannot make it fail — empty args exercise its validation path instead.
+  // cannot make it fail. Empty args exercise its validation path instead.
   { tool: 'webex_send_message_preview', args: {} },
   { tool: 'webex_send_message_confirm', args: { roomId: 'room-1', markdown: 'hi' } },
   { tool: 'webex_list_meetings', args: {} },
@@ -105,9 +96,9 @@ const CALLS: { tool: string; args: Record<string, unknown> }[] = [
 
 describe('every WebEx tool, against a denied credential', () => {
   it('covers every tool registerWebexUserTools actually registers', async () => {
-    // A guard on the list above, not on the tools: a new tool added to
-    // index.ts and not added to CALLS would otherwise go unchecked here
-    // with nothing failing to say so.
+    // why: a guard on the list above, not on the tools. A new tool added to
+    // index.ts and not added to CALLS would otherwise go unchecked here with
+    // nothing failing to say so.
     const registered = [...(await tools()).keys()].sort();
     expect(CALLS.map((c) => c.tool).sort()).toEqual(registered);
   });

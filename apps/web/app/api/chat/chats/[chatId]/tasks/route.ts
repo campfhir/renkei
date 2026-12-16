@@ -1,10 +1,9 @@
 /**
- * A chat's task list (lib/chat/tasks/): the tasks, opened under the chat's
- * key, what the chat is waiting on when its model suspended on them, and
- * the turn running now and when the chat was last touched — so the tasks
- * dialog can show the plan and the thread can see a woken turn begin, or
- * that one came and went. `?format=markdown` answers the list
- * as a Markdown checklist to save. Anyone who may read the chat may read it.
+ * why: the turn running now and when the chat was last touched go out with
+ * the list, so the thread can see a woken turn begin, or that one came and
+ * went.
+ *
+ * security: the tasks are opened under the chat's key.
  */
 
 import type { NextRequest } from 'next/server';

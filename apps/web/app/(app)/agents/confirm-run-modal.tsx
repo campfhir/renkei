@@ -1,10 +1,8 @@
 'use client';
 
 /**
- * The guard on starting a task by hand: the bot already has a task up next
- * or under way, so a second press needs a beat before it lines up another
- * one behind it. Shared by the bots list and a bot's own page — both call
- * invokeAgentRun and open this on `needs-confirm`.
+ * why: the bot already has a task up next or under way, so a second press needs
+ * a beat before it lines up another one behind it.
  */
 
 import Modal from '@/components/modal';

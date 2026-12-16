@@ -1,9 +1,3 @@
-/**
- * Who a log line names: a person by name, email and id together; an agent
- * by its name and the person it runs as. Nothing here may throw, and nothing
- * here may hit the store twice for the same person inside the cache window.
- */
-
 import {
   actorFrom,
   actorFields,
@@ -18,7 +12,7 @@ import {
 import type { DataStore } from './store/types';
 import { useTestDataStore } from './testing';
 
-// agents.id is a uuid.
+// why: agents.id is a uuid.
 const AGENT_ID = '0a6e1700-0000-4000-8000-000000000001';
 
 const definition = {
@@ -111,6 +105,18 @@ describe('describing people for logs', () => {
   it('still answers, with the id, when the identity read fails', async () => {
     jest.spyOn(store.identities, 'get').mockRejectedValue(new Error('down'));
     expect((await describeActor('auth0|ada')).label).toBe('auth0|ada');
+  });
+
+  it('asks again after a failed read, rather than remembering the id as the name', async () => {
+    await store.identities.upsert({
+      subject: 'auth0|ada',
+      email: 'ada@example.com',
+      displayName: 'Ada Lovelace',
+      idpGroups: [],
+    });
+    jest.spyOn(store.identities, 'get').mockRejectedValueOnce(new Error('down'));
+    expect((await describeActor('auth0|ada')).label).toBe('auth0|ada');
+    expect((await describeActor('auth0|ada')).label).toBe('Ada Lovelace (ada@example.com)');
   });
 
   it('names the person behind a provider account through their grant', async () => {

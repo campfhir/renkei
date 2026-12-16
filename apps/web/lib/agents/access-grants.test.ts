@@ -1,7 +1,3 @@
-/**
- * Sharing a bot: what each kind of share admits a person to.
- */
-
 import { randomUUID } from 'node:crypto';
 import { useTestDataStore } from '@renkei/db/testing';
 import {
@@ -35,7 +31,6 @@ async function bot(name: string): Promise<string> {
   });
   return id;
 }
-
 
 const share = (agentId: string, access: 'ask' | 'manage', changes: 'deny' | 'ask' | 'allow') =>
   grantAgentAccess(ADA, agentId, { granteeSubject: GRACE, expiresAt: null, access, changes });

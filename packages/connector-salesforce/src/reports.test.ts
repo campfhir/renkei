@@ -1,6 +1,5 @@
 import { instanceStatus, shapeReportRun } from './reports';
 
-/** A summary report run, in the shape the Reports API answers (trimmed). */
 const summaryRun = {
   attributes: { reportId: '00O000000000001AAA', reportName: 'Open visits by stage' },
   allData: true,
@@ -95,7 +94,7 @@ describe('shapeReportRun', () => {
     const shaped = shapeReportRun({ ...summaryRun, allData: false }, { maxRows: 1 });
     expect(shaped.allData).toBe(false);
     expect(shaped.groups).toHaveLength(1);
-    expect(shaped.omittedRows).toBe(2); // one group, one detail row
+    expect(shaped.omittedRows).toBe(2); // why: one group, one detail row
   });
 
   it('reads matrix cells by row and column grouping', () => {

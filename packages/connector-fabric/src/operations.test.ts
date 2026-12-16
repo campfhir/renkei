@@ -32,7 +32,6 @@ const definitionBody = {
 
 type Reply = { status: number; body?: unknown; headers?: Record<string, string> };
 
-/** A Fabric that answers each request with the next reply for its path, recording calls. */
 function fakeFabric(routes: Record<string, Reply[]>) {
   const calls: string[] = [];
   const fetcher: FabricFetch = async (url, init) => {
@@ -178,7 +177,7 @@ describe('a definition fetch', () => {
       nextPollAt: at(10),
     });
 
-    // Not due yet: nothing is asked.
+    // why: not due yet, so nothing is asked.
     expect(await advanceIfDue(started.operation.id, fetcher, BASE, at(5))).toBeNull();
 
     const first = await advanceIfDue(started.operation.id, fetcher, BASE, at(10));
@@ -226,7 +225,7 @@ describe('a definition fetch', () => {
     });
     const started = await start(fetcher);
     if (!started.ok) throw new Error(started.error);
-    // Both hold the same row (a lease that lapsed mid-look, say).
+    // why: both hold the same row, as after a lease that lapsed mid-look.
     const [one, two] = await Promise.all([
       advanceOperation(started.operation, fetcher, BASE, at(30)),
       advanceOperation(started.operation, fetcher, BASE, at(30)),

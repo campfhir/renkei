@@ -1,20 +1,8 @@
 /**
- * The Access page's "Sign out everywhere": an operator ends another person's
- * browser sessions and MCP tokens from the row.
- *
- * Both people are the test's own. The target signs in (the test session
- * route) and holds an MCP client connection made the way a client makes
- * one: the client registers itself (e2e/support/mcp-client.ts), the
- * target allows it on the consent page in their own browser, and the
- * client exchanges the code for an access and a refresh token — the two
- * tokens the button ends, as its outcome line says. Then the operator's
- * own page still opens, and the row fits a phone.
- *
- * That they really stop working — the target's cookie, the bearer token
- * and the refresh token all refused afterwards — and the audit line are
- * app/api/admin/access/[subject]/revoke-sessions/route.test.ts, on
- * Postgres with the same authorize, consent and token routes.
- * Pinned Chromium; mobile is a viewport resize.
+ * why: that they really stop working (the target's cookie, the bearer token and
+ * the refresh token all refused afterwards) and the audit line are
+ * app/api/admin/access/[subject]/revoke-sessions/route.test.ts, on Postgres
+ * with the same authorize, consent and token routes.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -45,7 +33,6 @@ test('admin access: sign a person out everywhere', async ({ page, request, brows
   const target = await createPerson(request, { displayName: `Access Target ${tag}` });
   await signIn(page.context(), operator);
 
-  // The target connects an MCP client: consent in their browser, tokens to the client.
   const client = await registerClient(request, operator, `Revoke client ${tag}`, CALLBACK);
   const targetContext = await browser.newContext({
     reducedMotion: 'reduce',
@@ -71,7 +58,7 @@ test('admin access: sign a person out everywhere', async ({ page, request, brows
 
   const button = page.getByTestId(`revoke-sessions-${target.subject}`).filter({ visible: true });
   await expect(button).toBeVisible();
-  // Never offered on the operator's own row.
+
   await expect(page.getByTestId(`revoke-sessions-${operator.subject}`)).toHaveCount(0);
   await shot(page, testInfo, 'access-revoke-01-before');
 
@@ -82,7 +69,6 @@ test('admin access: sign a person out everywhere', async ({ page, request, brows
   await expect(outcome).toHaveText('Signed out: 1 session, 2 tokens');
   await shot(page, testInfo, 'access-revoke-02-after');
 
-  // The operator's own session survived the operation.
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Access' })).toBeVisible();
 

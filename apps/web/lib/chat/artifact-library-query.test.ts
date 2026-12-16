@@ -1,14 +1,11 @@
 /**
- * One page of a person's library (artifact-library-query.ts), on a test
- * database: what the Artifacts page shows for each filter, search,
- * page and link. These were artifacts.spec.ts's filter tabs, its pages of
- * 25, its search by name and by digest, and its link opening to the page
- * a file sits on; the spec keeps the list drawn on the real server and
- * scrolling in its own box.
+ * why: these were artifacts.spec.ts's filter tabs, its pages of 25, its search
+ * by name and by digest, and its link opening to the page a file sits on; the
+ * spec keeps the list drawn on the real server and scrolling in its own box.
  *
- * Files are made the way the store makes them (artifacts.create, a share
- * through grantResourceAccess, a digest through storeDigest), a second
- * apart, so the order is the one people see.
+ * why: files are made the way the store makes them (artifacts.create, a share
+ * through grantResourceAccess, a digest through storeDigest), a second apart,
+ * so the order is the one people see.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -35,7 +32,6 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-/** A file, a second after the last one. */
 async function make(
   filename: string,
   more: { owner?: string; origin?: 'upload' | 'model'; chatId?: string | null } = {}
@@ -75,7 +71,6 @@ const ask = (params: Record<string, string> = {}): LibraryQuery => parseLibraryQ
 const names = async (params: Record<string, string> = {}) =>
   (await queryLibrary(ME, ask(params))).artifacts.map((item) => item.filename);
 
-/** The staged library of the spec: an upload, a generated file, a colleague's shared manual. */
 async function library(): Promise<{ guide: string; report: string; manual: string }> {
   const guide = await make('schema-guide.md');
   const report = await make('rounding-analysis.md', { origin: 'model' });
@@ -149,7 +144,8 @@ describe('search', () => {
     await library();
     expect(await names({ q: 'jitter' })).toEqual(['vendor-sdk-manual.txt']);
     expect(await names({ q: 'monetary rounding' })).toEqual(['schema-guide.md']);
-    // "rounding" is in one name and one digest: both are found, owned first.
+    // why: "rounding" is in one name and one digest, so both are found, owned
+    // first.
     expect(await names({ q: 'rounding' })).toEqual(['rounding-analysis.md', 'schema-guide.md']);
   });
 
@@ -162,7 +158,10 @@ describe('search', () => {
 });
 
 describe('pages of 25', () => {
-  /** Thirty older uploads, then the spec's library: thirty-two of mine and one shared. */
+  /**
+   * why: thirty older uploads and then the spec's library make thirty-two of
+   * mine and one shared.
+   */
   async function backlog(): Promise<Record<number, string>> {
     const ids: Record<number, string> = {};
     for (let n = 30; n >= 1; n -= 1) {
@@ -206,7 +205,7 @@ describe('pages of 25', () => {
     const page = await queryLibrary(ME, ask({ artifact: ids[30] }));
     expect(page.page).toBe(2);
     expect(page.artifacts.some((item) => item.id === ids[30])).toBe(true);
-    // A newer one stays on the first page.
+
     expect((await queryLibrary(ME, ask({ artifact: ids[1] }))).page).toBe(1);
   });
 

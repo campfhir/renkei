@@ -1,23 +1,22 @@
 /**
- * The egress proxy every sandbox browser connection goes through — the
- * SSRF boundary for the browser, in the same spirit as the guard
- * `sandbox_download_url` runs its one URL through, but sitting where a
- * browser's traffic actually is: a page loads dozens of sub-resources,
- * follows redirects, opens websockets, and none of that passes back
- * through a tool argument we could inspect. So Chromium is launched with
- * NO direct network access of its own — every connection is a CONNECT (or
- * a plain-http request) to this loopback listener, which resolves the host
- * itself, refuses the localhost family and every private/reserved range
- * (`assertSafeHostname` / `isBlockedIP`, the shared egress guard), and then
- * dials the very address it verified. That last step is what a
- * resolve-then-fetch check cannot promise: there is no second lookup for
- * DNS rebinding to swap the answer on.
+ * security: this is the SSRF boundary for the browser, in the same spirit
+ * as the guard `sandbox_download_url` runs its one URL through, but sitting
+ * where a browser's traffic actually is. A page loads dozens of
+ * sub-resources, follows redirects, opens websockets, and none of that
+ * passes back through a tool argument we could inspect. So Chromium is
+ * launched with no direct network access of its own: every connection is a
+ * CONNECT (or a plain-http request) to this loopback listener, which
+ * resolves the host itself, refuses the localhost family and every
+ * private/reserved range (`assertSafeHostname` / `isBlockedIP`, the shared
+ * egress guard), and then dials the very address it verified. A
+ * resolve-then-fetch check cannot promise that last step: here there is no
+ * second lookup for DNS rebinding to swap the answer on.
  *
- * Deliberately tiny — no caching, no auth, no keep-alive cleverness —
+ * why: deliberately tiny, with no caching, auth or keep-alive cleverness,
  * because it listens on 127.0.0.1 inside the sandbox container and only
- * the worker's own browser process is ever pointed at it. TLS is untouched:
- * the browser does its own handshake through the tunnel, so certificate
- * validation stays exactly where Chromium keeps it.
+ * the worker's own browser process is ever pointed at it. TLS is
+ * untouched: the browser does its own handshake through the tunnel, so
+ * certificate validation stays exactly where Chromium keeps it.
  */
 
 import {
@@ -33,36 +32,34 @@ import { BlockedUrlError, resolvePublicAddress } from '@renkei/connector-sandbox
 import { logger } from './logger';
 
 /**
- * The resolver the proxy dials through — the shared guard's own, so the
+ * why: the proxy dials through the shared guard's own resolver, so the
  * browser, `sandbox_download_url` and the web app's guarded fetch all
  * refuse (and pin) exactly alike. Re-exported for the tests that drive it.
  */
 export { resolvePublicAddress };
 
 export interface EgressProxy {
-  /** The loopback port Chromium is pointed at. */
   port: number;
   close(): Promise<void>;
 }
 
-/** Resolve a hostname to the one public address the proxy will dial, or throw BlockedUrlError. */
+/** invariant: answers the one public address the proxy will dial, or throws BlockedUrlError. */
 export type AddressResolver = (hostname: string) => Promise<string>;
 
 export interface EgressProxyDeps {
-  /** Test seam: the default resolver does a real DNS lookup and applies the guard. */
+  /** why: a test seam. The default resolver does a real DNS lookup and applies the guard. */
   resolve?: AddressResolver;
 }
 
 const CONNECT_TIMEOUT_MS = 15_000;
 const IDLE_TIMEOUT_MS = 120_000;
 
-/** Ports the browser may reach: the web ports plus the unprivileged range. */
 function portAllowed(port: number): boolean {
   if (!Number.isInteger(port) || port <= 0 || port > 65535) return false;
   return port === 80 || port === 443 || port >= 1024;
 }
 
-/** `host:port` from a CONNECT target, with a bracketed IPv6 host kept intact. */
+/** invariant: a bracketed IPv6 host is kept intact. */
 function splitHostPort(target: string, defaultPort: number): { host: string; port: number } | null {
   const match = /^(\[[^\]]+\]|[^:]+)(?::(\d{1,5}))?$/.exec(target.trim());
   if (!match) return null;
@@ -96,9 +93,8 @@ export function startEgressProxy(deps: EgressProxyDeps = {}): Promise<EgressProx
     }
   }
 
-  // CONNECT — every https origin the browser reaches, tunnelled after the
-  // target is verified. `head` is any bytes the client already sent past
-  // the CONNECT line (a TLS ClientHello, typically); they belong upstream.
+  // invariant: `head` is any bytes the client already sent past the CONNECT
+  // line (a TLS ClientHello, typically); they belong upstream.
   function onConnect(request: IncomingMessage, clientSocket: Socket, head: Buffer): void {
     const target = splitHostPort(request.url ?? '', 443);
     if (!target) return refuse(clientSocket, 400, 'Bad Request');
@@ -125,7 +121,7 @@ export function startEgressProxy(deps: EgressProxyDeps = {}): Promise<EgressProx
         upstream.pipe(clientSocket);
         clientSocket.pipe(upstream);
       });
-      // `on`, not `once`: a socket can error more than once while being
+      // why: `on`, not `once`. A socket can error more than once while being
       // torn down, and a second error with no listener would throw out of
       // the event loop and take the worker with it.
       upstream.on('error', () => {
@@ -137,8 +133,7 @@ export function startEgressProxy(deps: EgressProxyDeps = {}): Promise<EgressProx
     });
   }
 
-  // Plain http:// — the browser sends the absolute URL; forward it to the
-  // verified address with the original Host header, streaming both ways.
+  // vendor: for plain http:// the browser sends the absolute URL.
   function onRequest(request: IncomingMessage, response: ServerResponse): void {
     let url: URL;
     try {
@@ -187,8 +182,8 @@ export function startEgressProxy(deps: EgressProxyDeps = {}): Promise<EgressProx
           try {
             response.writeHead(upstreamResponse.statusCode ?? 502, upstreamResponse.headers);
           } catch {
-            // A header Node refuses to re-emit: answer 502 rather than throw
-            // inside a callback, which would be an uncaught exception.
+            // vendor: Node refuses to re-emit some headers. Answer 502 rather than
+            // throw inside a callback, which would be an uncaught exception.
             upstreamResponse.destroy();
             if (!response.headersSent) response.writeHead(502, { connection: 'close' });
             response.end();

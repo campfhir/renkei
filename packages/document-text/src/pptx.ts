@@ -1,20 +1,18 @@
 /**
- * PowerPoint (.pptx) text.
- *
- * Two things here are easy to get wrong and hard to notice:
+ * why: two things here are easy to get wrong and hard to notice.
  *
  * 1. SLIDE ORDER comes from presentation.xml's `p:sldIdLst` resolved through
- *    the relationships — not from filenames. Filename numbering reflects
+ *    the relationships, not from filenames. Filename numbering reflects
  *    creation order and diverges the moment anyone reorders a deck, and
  *    sorting `slide10.xml` lexicographically puts it before `slide2.xml`.
  *
  * 2. SPEAKER NOTES are usually the most valuable text in the file. Slide
  *    bodies are fragments ("Q4 revenue", "Next steps"); the notes are where
  *    someone wrote prose. They are reached per-slide through that slide's own
- *    relationships — `notesSlideN` does NOT reliably correspond to `slideN`
+ *    relationships: `notesSlideN` does NOT reliably correspond to `slideN`
  *    when only some slides carry notes.
  *
- * Layouts and masters are skipped deliberately: they hold "Click to edit
+ * why: layouts and masters are skipped deliberately. They hold "Click to edit
  * Master title style", and extracting them would have every deck in the
  * tenant contribute the same placeholder text to the index.
  */
@@ -25,7 +23,15 @@ import { TextBudget } from './types';
 export const PPTX_PARTS =
   /^(ppt\/presentation\.xml|ppt\/_rels\/presentation\.xml\.rels|ppt\/slides\/slide\d+\.xml|ppt\/slides\/_rels\/slide\d+\.xml\.rels|ppt\/notesSlides\/notesSlide\d+\.xml)$/;
 
-/** Slide relationship ids in presentation order. */
+/**
+ * why: filenames sort slide10 before slide2, so the number is read out: the
+ * 12 of `ppt/slides/slide12.xml`.
+ */
+function slideIndex(name: string): number {
+  return Number(/slide(\d+)\.xml$/.exec(name)?.[1] ?? 0);
+}
+
+/** invariant: the slide relationship ids come back in presentation order. */
 function readSlideOrder(xml: string | undefined): string[] {
   if (!xml) return [];
   const ids: string[] = [];
@@ -48,7 +54,7 @@ function readRelationships(xml: string | undefined, base: string): Map<string, s
       const id = attribute(tag.attributes, 'Id');
       const target = attribute(tag.attributes, 'Target');
       if (!id || !target) return;
-      // Targets are relative to the part's folder: "../notesSlides/x.xml".
+      // vendor: targets are relative to the part's folder: "../notesSlides/x.xml".
       const resolved = target.startsWith('/')
         ? target.slice(1)
         : new URL(target, `file:///${base}/`).pathname.slice(1);
@@ -58,7 +64,6 @@ function readRelationships(xml: string | undefined, base: string): Map<string, s
   return map;
 }
 
-/** All `a:t` text in document order, with paragraph and line breaks honoured. */
 function readShapeText(xml: string, budget: TextBudget): void {
   let inText = false;
 
@@ -109,12 +114,15 @@ export function extractPptx(parts: Map<string, Uint8Array>, budget: TextBudget):
   const order = readSlideOrder(read('ppt/presentation.xml'));
   const presentationRels = readRelationships(read('ppt/_rels/presentation.xml.rels'), 'ppt');
 
-  // Fall back to filename order only when the relationship graph is missing —
-  // a malformed deck should still yield text, just possibly out of order.
+  // why: filename order is the fallback only when the relationship graph is
+  // missing. A malformed deck should still yield text, just possibly out of
+  // order.
   const slideParts =
     order.length > 0
       ? order.map((id) => presentationRels.get(id)).filter((name): name is string => Boolean(name))
-      : [...parts.keys()].filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name)).sort();
+      : [...parts.keys()]
+          .filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name))
+          .sort((a, b) => slideIndex(a) - slideIndex(b));
 
   let slideNumber = 0;
   for (const slidePart of slideParts) {

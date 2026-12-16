@@ -1,9 +1,3 @@
-/**
- * One space: read (any member), settings (editor+; publishing is the
- * owner's), delete (owner). A chat space and a code space alike: the
- * model their new chats start on is set here for both.
- */
-
 import type { NextRequest } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { isUuid } from '@/lib/uuid';

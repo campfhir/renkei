@@ -1,50 +1,49 @@
 /**
- * Salesforce connectors: an organization adds one per Salesforce org it
- * works in — its production org, and each sandbox — all of the same type.
- * Each is self-contained: its own My Domain (so its own host and token
- * endpoint), its own External Client App (consumer key here, secret under
- * `clientSecret:<key>`), its own on/off switch and its own capability
- * ceiling, and each person connects each one separately. Nothing is
- * inherited from another org's connector: a sandbox's app is a different
- * app from production's.
+ * invariant: an organization adds one connector per Salesforce org it works
+ * in (production, each sandbox), and each is self-contained: its own My
+ * Domain (so its own host and token endpoint), its own External Client App
+ * (consumer key here, secret under `clientSecret:<key>`), its own on/off
+ * switch and capability ceiling, and each person connects each one
+ * separately. Nothing is inherited from another org's connector: a
+ * sandbox's app is a different app from production's. They are kept as a
+ * list in one connector config's `settings.orgs`, read the same way by the
+ * web app and the delegate.
  *
- * They are kept as a list in one connector config's `settings.orgs`, read
- * the same way by the web app and the delegate. A token minted in one org
- * travels to that org's host alone; a grant is keyed `<orgId>/<userId>`
- * (a sandbox keeps production's user ids) and records which connector it
- * belongs to.
+ * security: a token minted in one org travels to that org's host alone. A
+ * grant is keyed `<orgId>/<userId>` (a sandbox keeps production's user ids)
+ * and records which connector it belongs to.
  */
 
 import { parseMyDomain } from './api';
 import { policyFromSettings, validatePolicy, type DataPolicy } from './policy';
 
 export interface SalesforceOrg {
-  /** Stable key, unique among the connectors: what tools, grants and URLs name. */
+  /** invariant: stable and unique among the connectors. */
   key: string;
   name: string;
-  /** `https://<domain>.my.salesforce.com`. */
+  /** example: `https://<domain>.my.salesforce.com`. */
   myDomain: string;
   host: string;
   sandbox: boolean;
   enabled: boolean;
-  /** This connector's consumer key (its own External Client App). */
   clientId: string;
-  /** Renkei's capability ceiling for this connector — a person can narrow it, never widen it. */
+  /**
+   * security: Renkei's capability ceiling for this connector. A person can
+   * narrow it, never widen it.
+   */
   scopes: string[];
-  /** What this connector keeps away from the model (policy.ts). */
   policy: DataPolicy;
   /**
-   * Tools switched off for this org, by name: the tools are one set that
-   * takes an `org`, and a call naming this org with one of these is
-   * refused where the call resolves its org, whatever the connection allows.
+   * security: the tools are one set that takes an `org`. A call naming this
+   * org with one of these is refused where the call resolves its org,
+   * whatever the connection allows.
    */
   disabledTools: string[];
 }
 
 /**
- * Whether a tool is switched off for an org. A change's confirm step goes
- * with its preview: with the preview off, a card drawn before it was
- * switched off confirms nothing.
+ * why: a change's confirm step goes with its preview. With the preview off,
+ * a card drawn before it was switched off confirms nothing.
  */
 export function toolOffFor(org: Pick<SalesforceOrg, 'disabledTools'>, tool: string): boolean {
   if (org.disabledTools.includes(tool)) return true;
@@ -58,9 +57,8 @@ export function toolOffFor(org: Pick<SalesforceOrg, 'disabledTools'>, tool: stri
 export const MAX_ORGS = 20;
 
 /**
- * A key from a name: lower-case letters and digits, runs of anything else
- * one dash, no dash at either end. Built in one pass rather than with
- * /^-+|-+$/, which backtracks on a long run of dashes.
+ * why: built in one pass rather than with /^-+|-+$/, which backtracks on a
+ * long run of dashes.
  */
 export function orgKeyOf(name: string): string {
   let key = '';
@@ -68,7 +66,7 @@ export function orgKeyOf(name: string): string {
   for (const ch of name.toLowerCase()) {
     if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')) {
       const next = pendingDash && key ? `-${ch}` : ch;
-      // At most 40 characters, and never ending in a dash.
+      // invariant: at most 40 characters, and never ending in a dash.
       if (key.length + next.length > 40) break;
       key += next;
       pendingDash = false;
@@ -79,7 +77,6 @@ export function orgKeyOf(name: string): string {
   return key || 'org';
 }
 
-/** The secret name a connector's consumer secret is stored under. */
 export function orgSecretName(key: string): string {
   return `clientSecret:${key}`;
 }
@@ -93,7 +90,6 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
 
-/** Every saved connector, defensively; bad entries are skipped. */
 export function orgsFromSettings(settings: unknown): SalesforceOrg[] {
   const listed = record(settings).orgs;
   const orgs: SalesforceOrg[] = [];
@@ -120,7 +116,6 @@ export function orgsFromSettings(settings: unknown): SalesforceOrg[] {
   return orgs;
 }
 
-/** The connector whose My Domain an instance URL is, or null. */
 export function orgForInstance(
   orgs: readonly SalesforceOrg[],
   instanceUrl: string
@@ -130,18 +125,12 @@ export function orgForInstance(
   return orgs.find((org) => org.host === parsed.host) ?? null;
 }
 
-/** A connector by key or (case-insensitive) name. */
 export function findOrg(orgs: readonly SalesforceOrg[], ref: string): SalesforceOrg | null {
   const wanted = ref.trim().toLowerCase();
   return orgs.find((org) => org.key === wanted || org.name.toLowerCase() === wanted) ?? null;
 }
 
-/**
- * One connector as an admin saves it, checked against the others: a name,
- * the org's own My Domain (not login.salesforce.com or test.salesforce.com),
- * a consumer key, and no other connector on the same domain or name. An
- * existing connector keeps its key, so renaming keeps everyone's connections.
- */
+/** why: an existing connector keeps its key, so renaming keeps everyone's connections. */
 export function validateOrg(
   input: unknown,
   others: readonly SalesforceOrg[],

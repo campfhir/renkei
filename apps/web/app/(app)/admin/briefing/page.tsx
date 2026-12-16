@@ -5,10 +5,6 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { readBriefingAdminView } from '@/lib/briefing/admin';
 import { BriefingAdminForm } from './briefing-admin-form';
 
-/**
- * Briefings: whether people get a Home briefing at all, which connectors
- * one may read, and what each connector's digest is told to look for.
- */
 export default async function BriefingAdminPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {
     redirect(`/admin`);

@@ -33,7 +33,7 @@ describe('attemptFromHeaders', () => {
     expect(
       attemptFromHeaders(headers({ [ATTEMPT_HEADER]: '1.5', [ATTEMPT_MAX_HEADER]: '3' }))
     ).toBeUndefined();
-    // An attempt past the ceiling is incoherent, not merely unusual.
+    // why: an attempt past the ceiling is incoherent, not merely unusual.
     expect(
       attemptFromHeaders(headers({ [ATTEMPT_HEADER]: '4', [ATTEMPT_MAX_HEADER]: '3' }))
     ).toBeUndefined();
@@ -61,8 +61,8 @@ describe('withAttempt', () => {
   });
 
   it('keeps concurrent scopes from seeing each other', async () => {
-    // Two runs of the same agent share one cached handler; this is the race
-    // a mutable field on the context would lose.
+    // why: two runs of the same agent share one cached handler; this is the
+    // race a mutable field on the context would lose.
     const seen: number[] = [];
     const one = withAttempt({ attempt: 1, maxAttempts: 3 }, async () => {
       await new Promise((resolve) => setTimeout(resolve, 5));

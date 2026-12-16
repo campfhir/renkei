@@ -1,8 +1,7 @@
 /**
- * The batch-jobs start route: session-gated, refuses an unknown/unconnected
- * share, validates the grouping shape, and otherwise delegates to
- * startDocumentOcrPipeline — the same helper batch_start_document_pipeline
- * uses, so this test only pins the HTTP seam around it.
+ * why: the route delegates to startDocumentOcrPipeline, the helper
+ * batch_start_document_pipeline uses, so this pins only the HTTP seam
+ * around it.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -118,7 +117,8 @@ test('starts the pipeline and returns the new batch id', async () => {
     shareId: SHARE_ID,
     path: '/inbox',
     grouping: { strategy: 'whole-file' },
-    // Stored explicitly at their defaults: the ledger on, the source kept.
+    // invariant: these are the defaults, stored explicitly: the ledger on, the
+    // source kept.
     skipProcessed: true,
     afterProcessing: { action: 'keep' },
   });

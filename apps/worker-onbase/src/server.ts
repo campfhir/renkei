@@ -1,40 +1,29 @@
 /**
- * The OnBase worker's HTTP surface — the only process that dials a
- * customer's OnBase API Server or Hyland IdP. Both usually live on a
- * private network, which the web app's SSRF guard (safe-fetch) rightly
- * refuses to touch; the guard stays intact because the dialing happens
- * here, behind an authenticated seam, against URLs resolved from the
- * tenant's STORED configuration — a caller can name a tenant, never a
- * host. (`test-connection` deliberately accepts unsaved URLs so the admin
- * form can test before saving; they pass the same parser.)
+ * security: this is the only process that dials a customer's OnBase API
+ * Server or Hyland IdP. Both usually live on a private network, which the
+ * web app's SSRF guard (safe-fetch) rightly refuses to touch; the guard
+ * stays intact because the dialing happens here, behind an authenticated
+ * seam, against URLs resolved from the tenant's stored configuration. A
+ * caller can name a tenant, never a host. `test-connection` deliberately
+ * accepts unsaved URLs so the admin form can test before saving; they pass
+ * the same parser.
  *
- * Plain node:http like worker-fileshares: a handful of POST ops and a
- * health check. The bearer key marks the caller as the web app, which has
+ * security: the bearer key marks the caller as the web app, which has
  * already authenticated its user; per-user authority is the OnBase access
- * token that rides each request — this worker holds no tokens of its own
- * and stores nothing.
+ * token that rides each request. This worker holds no tokens of its own.
  *
- * Ops:
- *   discover        — OIDC discovery for the tenant's IdP (or an explicit
- *                     issuer, for test-connection), cached ~10 minutes.
- *   token           — authorization-code (PKCE) exchange or refresh.
- *   revoke          — best-effort token revocation on disconnect.
- *   api             — one API request; JSON envelope back.
- *   content         — rendition bytes, streamed within the org's cap.
- *   put-bytes       — one file part into an OnBase upload staging slot.
- *   test-connection — reachability of IdP and API server, saved or unsaved.
+ * why: this worker serves two connectors: `onbase` (the Document Management
+ * API) and `onbase-admin` (the Administration API) are separate Hyland
+ * OAuth clients, resolved from separate `connector_configs` rows
+ * (config.ts). Every op takes an optional `connector` field (default
+ * `onbase`) rather than a second set of ops, because every op's shape
+ * (discover an issuer, exchange a code, proxy a request) is identical
+ * between them.
  *
- * This worker serves TWO connectors, not one: `onbase` (the Document
- * Management API) and `onbase-admin` (the Administration API) are separate
- * Hyland OAuth clients, resolved from separate `connector_configs` rows —
- * see config.ts. Every op above takes an optional `connector` field
- * (default `onbase`) naming which row to resolve; there is no third op for
- * the second connector, because every op's SHAPE (discover an issuer,
- * exchange a code, proxy a request) is identical between them. The one
- * behavioral difference is the OnBase document-session cookie: it belongs
- * to the Document API's session/licence model, which the Administration
- * API has no equivalent of, so `api`/`content` only read or write it when
- * `connector` is `onbase`.
+ * vendor: the OnBase document-session cookie belongs to the Document API's
+ * session/licence model, which the Administration API has no equivalent
+ * of, so `api`/`content` only read or write it when `connector` is
+ * `onbase`.
  */
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -60,12 +49,10 @@ import { forgetSession, hasOnBaseSession, rememberSession, sessionCookie } from 
 import { isRecord } from '@renkei/guards';
 
 /**
- * The `set-cookie` headers of a response, as a list.
- *
- * `Headers.getSetCookie()` is the correct reader — `get('set-cookie')` folds
- * multiple cookies into one comma-joined string, and cookie values may
- * legally contain commas (Expires dates do). The fallback keeps this working
- * on runtimes that predate it.
+ * vendor: `Headers.getSetCookie()` is the correct reader. `get('set-cookie')`
+ * folds multiple cookies into one comma-joined string, and cookie values
+ * may legally contain commas (Expires dates do). The fallback keeps this
+ * working on runtimes that predate it.
  */
 function setCookies(response: Response): string[] {
   const headers: { getSetCookie?: () => string[] } = response.headers;
@@ -75,20 +62,20 @@ function setCookies(response: Response): string[] {
 }
 
 export interface OnBaseServerDeps {
-  /** The parsed TOKEN_ENCRYPTION_KEY; opens the tenant's connector secrets. */
+  /** invariant: the parsed TOKEN_ENCRYPTION_KEY. */
   encryptionKey: Buffer;
-  /** Accepted bearer keys; empty means every request is refused. */
+  /** security: empty means every request is refused. */
   apiKeys: string[];
-  /** Injected in tests; production uses orgTransferLimit. */
+  /** why: injected in tests; production uses orgTransferLimit. */
   maxTransferBytes?: () => Promise<number>;
-  /** Injected in tests; production reads connector_configs. */
+  /** why: injected in tests; production reads connector_configs. */
   resolveConfig?: (connector: string) => Promise<Result<OnBaseTenantConfig, ConfigError>>;
-  /** Injected clock for discovery-cache tests. */
+  /** why: injected clock for discovery-cache tests. */
   now?: () => number;
 }
 
 const DEFAULT_TRANSFER_BYTES = 20_971_520;
-/** Operation requests are small JSON; anything bigger is not one of ours. */
+/** why: operation requests are small JSON; anything bigger is not one of ours. */
 const MAX_JSON_BYTES = 1_048_576;
 const DISCOVERY_TTL_MS = 10 * 60 * 1000;
 const IDP_TIMEOUT_MS = 15_000;
@@ -103,7 +90,7 @@ export async function orgTransferLimit(): Promise<number> {
 type WorkerErrorType =
   | 'bad_request'
   | 'unauthorized'
-  // Named by @renkei/worker-kit when a key's caller may not run an op; this
+  // why: named by @renkei/worker-kit when a key's caller may not run an op; this
   // worker does not tell callers apart, so it never answers it itself.
   | 'forbidden'
   | 'not_configured'
@@ -145,14 +132,14 @@ function statusForError(type: WorkerErrorType): number {
 
 const COMPONENT = 'worker-onbase/server';
 
-/** Refusals of the request itself are the caller's mistake, not a failure to log. */
+/** why: refusals of the request itself are the caller's mistake, not a failure to log. */
 const UNLOGGED_ERRORS: ReadonlySet<WorkerErrorType> = new Set([
   'bad_request',
   'unauthorized',
   'forbidden',
   'unknown_operation',
   'method_not_allowed',
-  // Answered only after the unhandled-error handler below has logged it.
+  // why: answered only after the unhandled-error handler below has logged it.
   'internal',
 ]);
 
@@ -164,7 +151,7 @@ function sendError(
 ): void {
   if (!UNLOGGED_ERRORS.has(type)) {
     const log = type === 'store' ? logger.error.bind(logger) : logger.warn.bind(logger);
-    // Synchronous on purpose (every handler returns through here); the
+    // why: synchronous on purpose (every handler returns through here); the
     // name lookup is cached and never throws, so the line follows at once.
     const subject = context?.subject;
     void actorAttrs(subject).then((who) => {
@@ -187,8 +174,8 @@ function sendError(
 }
 
 /**
- * The one path filter between a caller and the Document API. Paths are
- * OnBase API routes, not file paths, but the same discipline applies:
+ * security: the one path filter between a caller and the Document API. Paths
+ * are OnBase API routes, not file paths, but the same discipline applies:
  * absolute within the API base, never climbing, never a second URL.
  */
 function validApiPath(path: string): boolean {
@@ -221,7 +208,7 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
     deps.resolveConfig ??
     ((connector: string) => resolveOnBaseConfig(deps.encryptionKey, connector));
   const now = deps.now ?? Date.now;
-  // Only successes are cached: an error remembered as endpoints would not
+  // why: only successes are cached. An error remembered as endpoints would not
   // heal on its own.
   const discoveryCache = new Map<string, DiscoveryCacheEntry>();
 
@@ -265,8 +252,6 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
     body: Record<string, unknown>,
     response: ServerResponse
   ): Promise<OnBaseTenantConfig | null> {
-    // Which connector_configs row: 'onbase' (default, Document API) or
-    // 'onbase-admin' (Administration API) — see the top-of-file note.
     const connector = str(body.connector) || ONBASE_CONNECTOR;
     const config = await resolveConfig(connector);
     if (!config.ok) {
@@ -283,7 +268,7 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
     return config.val;
   }
 
-  /** The client-auth form fields; Hyland IdP accepts client_secret_post. */
+  /** vendor: Hyland IdP accepts client_secret_post. */
   function clientAuth(config: OnBaseTenantConfig): Record<string, string> {
     return {
       client_id: config.clientId,
@@ -292,14 +277,12 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
   }
 
   /**
-   * The shared body of the `api` and `content` handlers: validate
-   * method/path, forward to `baseUrl + path` with the caller's bearer
-   * token, and envelope the upstream status back (never passthrough — the
-   * web side's 401 refresh-and-retry depends on seeing the real upstream
-   * status rather than this worker's own). `withSession` is false for the
-   * `onbase-admin` connector: the Administration API has no
-   * document-session/licence concept, so no cookie is read, sent, or
-   * remembered for it.
+   * why: an envelope, never passthrough. The web side's 401 refresh-and-retry
+   * depends on seeing the real upstream status rather than this worker's own.
+   *
+   * vendor: `withSession` is false for the `onbase-admin` connector. The
+   * Administration API has no document-session/licence concept, so no
+   * cookie is read, sent, or remembered for it.
    */
   async function callUpstreamApi(
     baseUrl: string,
@@ -328,10 +311,12 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
       }
     }
 
-    // The session cookie is what stops every call building a NEW OnBase
-    // session and taking another license — see sessions.ts. Absent
-    // `subject` the cookie cannot be attributed safely, so the call goes
-    // out without one rather than risk reusing someone else's session.
+    // why: the session cookie is what stops every call building a new OnBase
+    // session and taking another license (sessions.ts).
+    //
+    // security: absent `subject` the cookie cannot be attributed safely, so the
+    // call goes out without one rather than risk reusing someone else's
+    // session.
     const subject = withSession ? str(body.subject) : '';
     const cookie = subject ? sessionCookie(subject) : undefined;
 
@@ -343,7 +328,7 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
           authorization: `Bearer ${accessToken}`,
           accept: str(body.accept) || 'application/json',
           ...(cookie ? { cookie } : {}),
-          // PATCH bodies are JSON Patch documents; OnBase requires that
+          // vendor: PATCH bodies are JSON Patch documents; OnBase requires that
           // media type explicitly, not plain application/json.
           ...(body.body !== undefined
             ? {
@@ -365,13 +350,13 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
       });
     }
     if (withSession && subject) {
-      // 401 is ambiguous between a dead token and a dead session; dropping
-      // the cookie makes the web side's retry build a fresh session rather
-      // than present a stale one again.
+      // vendor: 401 is ambiguous between a dead token and a dead session.
+      // Dropping the cookie makes the web side's retry build a fresh session
+      // rather than present a stale one again.
       if (upstream.status === 401) forgetSession(subject);
       else rememberSession(subject, setCookies(upstream));
     }
-    // An envelope, not passthrough: the web side needs the upstream status
+    // why: an envelope, not passthrough. The web side needs the upstream status
     // (401 drives its refresh-and-retry) without confusing it with this
     // worker's own statuses.
     const text = await upstream.text();
@@ -386,7 +371,7 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
 
   const handlers: Record<string, Handler> = {
     async discover(body, response) {
-      // An explicit issuer serves test-connection's unsaved form; anything
+      // why: an explicit issuer serves test-connection's unsaved form; anything
       // else resolves the stored tenant configuration.
       const explicit = str(body.issuer);
       let issuer: string;
@@ -472,8 +457,8 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
       }
       const payload: unknown = await tokenResponse.json().catch(() => null);
       if (!tokenResponse.ok) {
-        // Only an EXPLICIT invalid_grant means the code/refresh token is
-        // dead — the signal on which the caller may delete a grant.
+        // invariant: only an explicit invalid_grant means the code/refresh token is
+        // dead, the signal on which the caller may delete a grant.
         // Anything else stays token_failed (the Zoom-adapter discipline).
         const errorTag = isRecord(payload) ? str(payload.error) : '';
         if (errorTag === 'invalid_grant') {
@@ -495,7 +480,7 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
           op: 'token',
         });
       }
-      // Verbatim: the web side owns interpretation (id_token claims, expiry).
+      // why: verbatim, because the web side owns interpretation (id_token claims, expiry).
       sendJson(response, 200, payload);
     },
 
@@ -523,20 +508,20 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
         },
         IDP_TIMEOUT_MS
       );
-      // Best-effort by contract: disconnect proceeds either way, so failure
+      // why: best effort by contract. Disconnect proceeds either way, so failure
       // is reported, never thrown.
       sendJson(response, 200, { revoked: !('failed' in revokeResponse) && revokeResponse.ok });
     },
 
     /**
-     * Hand back this person's OnBase session, and its license, now rather
-     * than in five minutes' time.
+     * vendor: POST /session/disconnect is what actually frees the license, now
+     * rather than in five minutes' time; forgetting the cookie locally only
+     * stops us reusing it.
      *
-     * POST /session/disconnect is what actually frees the license; forgetting
-     * the cookie locally only stops us reusing it. Best-effort by contract —
-     * a failed disconnect costs an idle timeout, never a wrong answer — so
-     * this always reports success rather than surfacing an upstream problem
-     * to a caller that has already finished its work.
+     * why: best effort by contract. A failed disconnect costs an idle timeout,
+     * never a wrong answer, so this always reports success rather than
+     * surfacing an upstream problem to a caller that has already finished its
+     * work.
      */
     async disconnect(body, response) {
       const config = await configFor(body, response);
@@ -547,10 +532,10 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
         return sendError(response, 'bad_request', 'subject and accessToken are required');
       }
 
-      // The full jar goes out (the balancer cookie included, or the
+      // why: the full jar goes out (the balancer cookie included, or the
       // disconnect lands on a node that has no such session), but the
       // question asked first is specifically whether we hold an OnBase
-      // session: without one the API would build one just to be told to
+      // session. Without one the API would build one just to be told to
       // close it, taking a licence on the way in.
       const holds = hasOnBaseSession(subject);
       const cookie = sessionCookie(subject);
@@ -614,7 +599,7 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
       }
       if (!upstream.ok) {
         const detail = await upstream.text().catch(() => '');
-        // 401 is the web side's cue to refresh and retry, not a failure yet.
+        // why: 401 is the web side's cue to refresh and retry, not a failure yet.
         if (upstream.status !== 401) {
           const who = str(body.subject) ? await actorAttrs(str(body.subject)) : null;
           logger.warn(
@@ -628,7 +613,7 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
             }
           );
         }
-        // The upstream status is forwarded (a JSON body marks it as an
+        // invariant: the upstream status is forwarded (a JSON body marks it as an
         // error); 401 in particular must reach the web side's refresh logic.
         return sendJson(response, upstream.status, {
           error: { type: 'api_error', status: upstream.status, message: detail.slice(0, 500) },
@@ -660,8 +645,8 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
       const allowInsecureHttp =
         unsaved.allowInsecureHttp === true ||
         (unsaved.allowInsecureHttp === undefined && stored.ok && stored.val.allowInsecureHttp);
-      // The unsaved form payload wins over the stored row: the admin is
-      // testing what they are ABOUT to save (the fileshares discipline).
+      // why: the unsaved form payload wins over the stored row. The admin is
+      // testing what they are about to save (the fileshares discipline).
       const idpIssuer =
         parseHttpUrl(unsaved.idpIssuer, allowInsecureHttp) ??
         (stored.ok ? stored.val.idpIssuer : null);
@@ -682,10 +667,11 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
           ? { ok: false as const, error: endpoints.message }
           : { ok: true as const, tokenEndpoint: endpoints.tokenEndpoint };
 
-      // Unauthenticated on purpose; a 401 IS the healthy answer — it proves
-      // an OnBase API server is listening and demanding auth. The probe
-      // path differs by connector: the Administration API's document-types
-      // list lives under /api, the Document API's does not.
+      // why: unauthenticated on purpose. A 401 is the healthy answer: it proves
+      // an OnBase API server is listening and demanding auth.
+      //
+      // vendor: the probe path differs by connector. The Administration API's
+      // document-types list lives under /api, the Document API's does not.
       const pingPath =
         connector === ONBASE_ADMIN_CONNECTOR ? '/api/document-types' : '/document-types';
       const ping = await timedFetch(
@@ -712,7 +698,7 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
           }
         );
       }
-      // A failed test is a successful request.
+      // why: a failed test is a successful request.
       sendJson(response, 200, { idp, api });
     },
   };
@@ -724,10 +710,10 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
   ): Promise<void> {
     const uploadId = url.searchParams.get('uploadId') ?? '';
     const filePart = url.searchParams.get('filePart') ?? '1';
-    // The token rides a header, never the query string — query strings end
-    // up in access logs.
+    // security: the token rides a header, never the query string. Query strings
+    // end up in access logs.
     const accessToken = str(request.headers['x-onbase-token']);
-    // Same reasoning as the token: the subject rides a header, and it is
+    // why: same reasoning as the token: the subject rides a header. It is
     // optional so an older caller keeps working (it just gets its own
     // session, as it does today).
     const uploadSubject = str(request.headers['x-onbase-subject']);
@@ -736,7 +722,7 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
     }
     if (!/^\d+$/.test(filePart))
       return sendError(response, 'bad_request', 'filePart must be a number');
-    // Uploads exist only on the Document API — there is no admin-connector
+    // vendor: uploads exist only on the Document API. There is no admin-connector
     // upload path, so this always resolves the 'onbase' row.
     const config = await resolveConfig(ONBASE_CONNECTOR);
     if (!config.ok)
@@ -757,7 +743,7 @@ export function createOnBaseServer(deps: OnBaseServerDeps): Server {
     if (bytes.byteLength === 0)
       return sendError(response, 'bad_request', 'The file part is empty.');
 
-    // An upload part authenticates like any other request, so it builds a
+    // vendor: an upload part authenticates like any other request, so it builds a
     // session and takes a license unless it carries the cookie too.
     const uploadCookie = uploadSubject ? sessionCookie(uploadSubject) : undefined;
     const upstream = await timedFetch(

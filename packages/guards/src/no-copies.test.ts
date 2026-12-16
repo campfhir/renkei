@@ -1,12 +1,10 @@
 /**
- * One copy of each guard (./index.ts): a local `isRecord` in some module
- * is how there came to be 170 of them, in three slightly different
- * meanings (one let arrays through). Every app and package is scanned for
- * a definition of a name this package exports, or of the aliases those
- * copies went by; import it from '@renkei/guards' instead.
+ * why: a local `isRecord` in some module is how there came to be 170 of
+ * them, in three slightly different meanings (one let arrays through). The
+ * aliases those copies went by are scanned for as well.
  *
- * A module whose same-named function genuinely means something else goes
- * in ALLOWED with the reason.
+ * invariant: a module whose same-named function genuinely means something
+ * else goes in ALLOWED with the reason.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -16,7 +14,7 @@ const REPO = join(__dirname, '..', '..', '..');
 
 const NAMES = ['isRecord', 'asRecord', 'recordOrNull', 'isString', 'isPlainObject', 'plainObject'];
 
-/** Repo-relative path → why its definition is not a copy. */
+/** invariant: repo-relative path → why its definition is not a copy. */
 const ALLOWED: Record<string, string> = {
   'packages/connector-mcp/src/client.ts':
     'its asRecord reads a JSON-RPC response (isRpcResponse), not any record',
@@ -44,7 +42,7 @@ const scanned = ['apps', 'packages']
   .flatMap((group) => sources(join(REPO, group)))
   .map((path) => relative(REPO, path).split(sep).join('/'))
   .filter((path) => !path.startsWith('packages/guards/'))
-  // A migration is compiled on its own and run by the migrate image, which
+  // why: a migration is compiled on its own and run by the migrate image, which
   // holds no workspace package sources: it keeps its own copy
   // (packages/db/src/migrations-self-contained.test.ts).
   .filter((path) => !/^packages\/db\/src\/migrations\/\d{3}-/.test(path));

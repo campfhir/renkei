@@ -16,7 +16,8 @@ describe('unifiedDiff', () => {
     expect(files[0].path).toBe('notes.txt');
     expect(files[0].added).toBe(2);
     expect(files[0].deleted).toBe(1);
-    // Eight equal lines between the changes is more than twice the context: two hunks.
+    // why: eight equal lines between the changes is more than twice the
+    // context, so two hunks.
     expect(files[0].hunks).toHaveLength(2);
   });
 

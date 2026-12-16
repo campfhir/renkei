@@ -5,7 +5,6 @@ import { resolveResourceAccess } from '@/lib/chat/access';
 import { getLibrary, listPrompts } from '@/lib/chat/prompts';
 import LibraryView from '../../_components/library-view';
 
-/** One prompt library: its prompts, editable by editors, shareable by the owner. */
 export default async function PromptLibraryPage({
   params,
 }: {

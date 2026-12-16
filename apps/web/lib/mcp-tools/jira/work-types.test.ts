@@ -1,15 +1,9 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * jira_list_work_types: global vs project-scoped listing, key-to-id
- * resolution via project search, and the numeric-id fast path that skips
- * resolution entirely.
- */
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',

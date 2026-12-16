@@ -10,8 +10,8 @@ import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 /**
- * Monaco is a few megabytes and touches `window` on import, so it is loaded
- * client-side only and on demand — an admin who came here to add a
+ * why: Monaco is a few megabytes and touches `window` on import, so it is
+ * loaded client-side only and on demand. An admin who came here to add a
  * classifier rule should not pay for a code editor.
  */
 const ScriptEditor = dynamic(() => import('./script-editor'), {
@@ -33,13 +33,11 @@ interface CleanerScript {
 }
 
 /**
- * The parameter type for a given reach.
- *
- * One kind gets that kind's own type, so the calendar fields are reachable
- * without narrowing and unreachable when they would always be empty.
- * Several kinds get the union, which forces a `kind` check before touching
- * anything kind-specific — the same discipline as the warning under the
- * checkboxes, enforced by the compiler instead of by reading.
+ * why: one kind gets that kind's own type, so the calendar fields are
+ * reachable without narrowing and unreachable when they would always be
+ * empty. Several kinds get the union, which forces a `kind` check before
+ * touching anything kind-specific: the warning under the checkboxes,
+ * enforced by the compiler instead of by reading.
  */
 function typeForKinds(kinds: readonly CleanerScriptKind[]): string {
   if (kinds.length !== 1) return 'CleanerItem';
@@ -48,11 +46,11 @@ function typeForKinds(kinds: readonly CleanerScriptKind[]): string {
 }
 
 /**
- * Seeded into an empty editor. A NAMED function on purpose: it is valid
- * TypeScript on its own, which is what lets the language service check the
- * file and offer completions. An anonymous `function (email) {}` still
- * works everywhere else — the sandbox and the compiler both parenthesise
- * it — but the editor would flag it as a declaration missing a name.
+ * why: a named function on purpose. It is valid TypeScript on its own, which
+ * lets the language service check the file and offer completions. An
+ * anonymous `function (email) {}` still works everywhere else (the sandbox
+ * and the compiler both parenthesise it), but the editor would flag it as a
+ * declaration missing a name.
  */
 function starterFor(kinds: readonly CleanerScriptKind[]): string {
   return `function clean(item: ${typeForKinds(kinds)}): string {
@@ -64,14 +62,15 @@ function starterFor(kinds: readonly CleanerScriptKind[]): string {
 }
 
 /**
- * Sandboxed cleaner scripts — where every boilerplate decision now lives.
- * The pipeline itself only decodes (HTML to text, link gateways unwrapped)
- * and tidies whitespace; what counts as a signature, a footer or a
- * conferencing block is this organization's call, made here.
+ * invariant: every boilerplate decision lives in these scripts. The pipeline
+ * itself only decodes (HTML to text, link gateways unwrapped) and tidies
+ * whitespace; what counts as a signature, a footer or a conferencing block
+ * is this organization's call.
  *
- * Each script is a function (email) => string run in a QuickJS
- * WebAssembly sandbox (no network, no files, hard time and memory limits);
- * a failing script never eats a message — the text passes through
+ * security: each script runs in a QuickJS WebAssembly sandbox: no network,
+ * no files, hard time and memory limits.
+ *
+ * invariant: a failing script never eats a message: the text passes through
  * unchanged and the error shows here. The test box runs the script in the
  * exact production sandbox before anything is saved or enabled.
  */
@@ -81,30 +80,28 @@ export default function CleanerScripts({ canSuggest }: { canSuggest: boolean }) 
   const [error, setError] = useState<string | null>(null);
   const scriptsAnchor = useCoachAnchor('admin-sanitizer-scripts');
 
-  // Editor state — one shared form for create and edit.
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [source, setSource] = useState('');
   const [appliesTo, setAppliesTo] = useState<CleanerScriptKind[]>(['msg']);
   const [saving, setSaving] = useState(false);
 
-  // Test harness state. Header fields are settable so scripts keyed on
-  // them (reply-to domains, message-id tags) can be exercised too.
+  // why: header fields are settable so scripts keyed on them (reply-to
+  // domains, message-id tags) can be exercised too.
   const [sample, setSample] = useState('');
   const [testSubject, setTestSubject] = useState('');
   const [testFrom, setTestFrom] = useState('');
   const [testReplyTo, setTestReplyTo] = useState('');
   const [testMessageId, setTestMessageId] = useState('');
-  // Which kind the dry-run pretends to be. A script that branches on
-  // `email.kind` behaves differently per kind, so testing it as mail when
-  // it is meant for invites would prove nothing.
+  // why: a script that branches on `email.kind` behaves differently per kind,
+  // so testing it as mail when it is meant for invites would prove nothing.
   const [testKind, setTestKind] = useState<CleanerScriptKind>('msg');
   const [testOutput, setTestOutput] = useState<string | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
 
-  // Model drafting: sample (shared with the test box) + optional intent in,
-  // a pre-flown script out — landed in the editor, never auto-saved.
+  // invariant: a drafted script lands in the editor, never auto-saved. Its
+  // sample is the test box's.
   const [instructions, setInstructions] = useState('');
   const [drafting, setDrafting] = useState(false);
   const [draftRationale, setDraftRationale] = useState<string | null>(null);
@@ -122,9 +119,9 @@ export default function CleanerScripts({ canSuggest }: { canSuggest: boolean }) 
     setEditingId(script?.id ?? null);
     setName(script?.name ?? '');
     const kinds: CleanerScriptKind[] = script?.appliesTo?.length ? script.appliesTo : ['msg'];
-    // Monaco has no placeholder, so a new script starts from the starter
-    // rather than an empty box — which also means the first thing an author
-    // sees is the documented shape and a parameter typed for this reach.
+    // vendor: Monaco has no placeholder, so a new script starts from the starter
+    // rather than an empty box. The first thing an author sees is then the
+    // documented shape and a parameter typed for this reach.
     setSource(script?.script ?? starterFor(kinds));
     setAppliesTo(kinds);
     setTestKind(kinds[0]);
@@ -158,7 +155,7 @@ export default function CleanerScripts({ canSuggest }: { canSuggest: boolean }) 
       name: script.name,
       script: script.script,
       enabled: !script.enabled,
-      // Carried through unchanged: toggling availability must never
+      // invariant: carried through unchanged: toggling availability must never
       // quietly widen or narrow what a script is pointed at.
       appliesTo: script.appliesTo,
     });
@@ -175,12 +172,12 @@ export default function CleanerScripts({ canSuggest }: { canSuggest: boolean }) 
 
   function toggleKind(kind: CleanerScriptKind) {
     setAppliesTo((current) => {
-      // Re-seeding is safe only while the editor still holds an untouched
-      // starter: past that, the text is the author's and replacing it
-      // would throw away work.
+      // why: re-seeding is safe only while the editor still holds an untouched
+      // starter: past that, the text is the author's and replacing it would
+      // throw away work.
       const untouched = source.trim() === starterFor(current).trim();
-      // Never empty: a script pointed at nothing is a disabled script, and
-      // the Enable/Disable control already says that more clearly.
+      // invariant: never empty: a script pointed at nothing is a disabled script,
+      // and the Enable/Disable control already says that more clearly.
       const next = current.includes(kind)
         ? current.filter((entry) => entry !== kind)
         : [...current, kind];
@@ -215,7 +212,7 @@ export default function CleanerScripts({ canSuggest }: { canSuggest: boolean }) 
     if (!name.trim()) setName(result.data.name);
     setSource(result.data.script);
     setDraftRationale(result.data.rationale);
-    // The server already ran it on the sample — show the before/after now.
+    // why: the server already ran it on the sample.
     setTestOutput(result.data.sampleOutput);
   }
 

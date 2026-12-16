@@ -1,14 +1,11 @@
 /**
- * Tests for email → accountId resolution.
- *
- * The cases that matter here are the ones that would go wrong quietly: taking
- * the first of several matches attributes a comment or an approval to the wrong
- * person, and a cache keyed on email alone hands one tenant's account id to
- * another tenant.
+ * why: the cases that matter here are the ones that would go wrong quietly.
+ * Taking the first of several matches attributes a comment or an approval to
+ * the wrong person, and a cache keyed on email alone hands one tenant's
+ * account id to another tenant.
  */
 
 jest.mock('./common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -44,14 +41,13 @@ interface FakeUser {
   emailAddress?: string;
 }
 
-/** Queue a single `/user/search` response. */
 function respondWith(body: FakeUser[] | Record<string, unknown>): void {
   mockJiraFetch.mockResolvedValueOnce(new Response(JSON.stringify(body)));
 }
 
 const CONTEXT = {
   apiBaseUrl: 'https://api.atlassian.com/ex/jira/cloud-1',
-  // The grant's fetcher; never called here — jiraFetch is mocked.
+  // why: the grant's fetcher is never called here, because jiraFetch is mocked.
   jiraAuth: authedFetch(async () => new Response('[]'), 'atlassian:tenant-a:acct-a'),
 };
 
@@ -73,7 +69,7 @@ describe('searchUsers', () => {
   it('keeps only the fields it declares, dropping foreign shapes', async () => {
     respondWith([
       { accountId: 'acc-1', displayName: 'Sam', emailAddress: 'sam@example.com' },
-      // Jira omits emailAddress when profile visibility hides it.
+      // vendor: Jira omits emailAddress when profile visibility hides it.
       { accountId: 'acc-2', displayName: 'Ada' },
     ]);
 
@@ -122,7 +118,7 @@ describe('resolveAccountId', () => {
   });
 
   it('ignores substring near-misses that are not the exact address', async () => {
-    // Jira's search matches on fragments, so querying sam@example.com can
+    // vendor: Jira's search matches on fragments, so querying sam@example.com can
     // return sam@example.com.au.
     respondWith([
       { accountId: 'acc-9', displayName: 'Other Sam', emailAddress: 'sam@example.com.au' },
@@ -178,7 +174,7 @@ describe('resolveAccountId', () => {
     respondWith([{ accountId: 'acc-site-a', emailAddress: 'sam@example.com' }]);
     await expect(resolveAccountId(CONTEXT, 'sam@example.com')).resolves.toBe('acc-site-a');
 
-    // Same person, different Jira site, different account id.
+    // invariant: same person, different Jira site, different account id.
     respondWith([{ accountId: 'acc-site-b', emailAddress: 'sam@example.com' }]);
     await expect(resolveAccountId(siteB, 'sam@example.com')).resolves.toBe('acc-site-b');
 

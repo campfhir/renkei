@@ -1,21 +1,21 @@
 /**
- * Salesforce record ids: 15-character case-sensitive, or the 18-character
- * case-insensitive form with a three-letter checksum. Tools accept either and
- * answer with 18, and an id's first three characters (its key prefix) name
- * its object, so any id resolves to an object through describe-global.
+ * vendor: a Salesforce record id is 15 characters, case-sensitive, or 18
+ * characters, case-insensitive, with a three-letter checksum. An id's first
+ * three characters (its key prefix) name its object, so any id resolves to an
+ * object through describe-global.
+ *
+ * invariant: tools accept either form and answer with 18.
  */
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ012345';
 
-/** Whether `value` is shaped like a Salesforce id (15 or 18 alphanumerics). */
 export function isSalesforceId(value: string): boolean {
   return /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/.test(value);
 }
 
 /**
- * The 18-character form. Each 5-character chunk of the 15-character id
- * contributes one checksum character: bit i set when character i is an
- * uppercase letter.
+ * vendor: each 5-character chunk of the 15-character id contributes one
+ * checksum character: bit i set when character i is an uppercase letter.
  */
 export function to18(id: string): string {
   if (!isSalesforceId(id)) return id;
@@ -32,12 +32,10 @@ export function to18(id: string): string {
   return id + suffix;
 }
 
-/** Two ids name the same record whatever their length. */
 export function sameId(a: string, b: string): boolean {
   return to18(a).toLowerCase() === to18(b).toLowerCase() && a.slice(0, 15) === b.slice(0, 15);
 }
 
-/** The key prefix (first three characters) that names an id's object. */
 export function keyPrefix(id: string): string {
   return id.slice(0, 3);
 }

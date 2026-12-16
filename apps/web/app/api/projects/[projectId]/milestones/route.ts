@@ -1,8 +1,3 @@
-/**
- * A project's milestones: add one at the end of the plan (whoever
- * changes the plan).
- */
-
 import type { NextRequest } from 'next/server';
 import { readJsonBody } from '@/lib/chat/route-support';
 import { addMilestone } from '@/lib/projects/acting';

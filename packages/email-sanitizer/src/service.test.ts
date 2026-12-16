@@ -1,9 +1,8 @@
 /**
- * `sanitizeEmailForTenant`'s DB-touching behavior: dedup (exact-hash first,
- * then near-duplicate via embedding cosine similarity when an embedder is
- * supplied) and that the classification log always gets written. The pure
- * routing itself is covered by the pipeline fixtures — this only tests the
- * wrapper's own decisions.
+ * why: the pure routing is covered by the pipeline fixtures. This tests only
+ * the wrapper's own decisions: dedup (exact-hash first, then near-duplicate
+ * by embedding cosine similarity when an embedder is supplied) and that the
+ * classification log always gets written.
  */
 
 jest.mock('@renkei/knowledge', () => ({
@@ -64,10 +63,10 @@ beforeEach(() => {
 
 describe('sanitizeEmailForTenant — dedup', () => {
   /**
-   * The scoping arguments are the whole defence against a re-index pass
-   * deleting the mailbox it was asked to refresh: an already-indexed
-   * message finds its own chunk at distance 0, declares itself a
-   * duplicate, and gets removed — every step reporting success.
+   * why: the scoping arguments are the whole defence against a re-index pass
+   * deleting the mailbox it was asked to refresh: an already-indexed message
+   * finds its own chunk at distance 0, declares itself a duplicate, and gets
+   * removed, every step reporting success.
    */
   it('never compares a message against itself, or against another mailbox', async () => {
     mockHasRecentDuplicate.mockResolvedValue(ok(false));
@@ -87,7 +86,7 @@ describe('sanitizeEmailForTenant — dedup', () => {
     });
     expect(mockHasNearDuplicateChunk).toHaveBeenCalledWith(expect.any(Array), {
       refId: 'bob@example.com/msg/1',
-      // Mail compares only against this mailbox's own mail — not a
+      // invariant: mail compares only against this mailbox's own mail, not a
       // colleague's, and not calendar or task chunks from the same organization.
       refIdPrefix: 'bob@example.com/msg/',
     });
@@ -101,7 +100,7 @@ describe('sanitizeEmailForTenant — dedup', () => {
           id: 'script-1',
           name: 'shout',
           script: '(email) => email.text.toUpperCase()',
-          // The stage runs `compiled`, never `script` — a TypeScript source
+          // why: the stage runs `compiled`, never `script`, since a TypeScript source
           // would not parse in QuickJS. For plain JS the two match.
           compiled: '(email) => email.text.toUpperCase()',
           enabled: true,
@@ -119,7 +118,7 @@ describe('sanitizeEmailForTenant — dedup', () => {
 
     expect(result.action).toBe('index');
     if (result.action === 'index') {
-      // Body transformed by the real sandbox; the metadata header intact.
+      // invariant: the real sandbox transforms the body; the metadata header stays intact.
       expect(result.content).toContain('JUST CHECKING IN.');
       expect(result.content).toContain('Subject: Hello');
       expect(result.content).not.toContain('SUBJECT: HELLO');

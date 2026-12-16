@@ -9,11 +9,13 @@ import {
 const ALL = ['account', 'repository', 'repository:write', 'pullrequest', 'pullrequest:write'];
 
 /**
- * What Bitbucket actually reports as granted on a real, healthy token: a
- * vocabulary sharing no string with the classic names requested_scopes
- * stores. The registry already knew to fall back to requested for this;
- * the Code page once intersected against it and told a fully connected
- * person their connection carried none of the three checkboxes.
+ * vendor: what Bitbucket actually reports as granted on a real, healthy
+ * token: a vocabulary sharing no string with the classic names
+ * requested_scopes stores.
+ *
+ * why: the registry already knew to fall back to requested for this; the Code
+ * page once intersected against it and told a fully connected person their
+ * connection carried none of the three checkboxes.
  */
 const BITBUCKET_LEGACY_GRANTED = [
   'admin:pipeline-variable:bitbucket-legacy',
@@ -77,7 +79,7 @@ describe('codeSpaceAccessOf', () => {
   });
 
   it('is ok with every checkbox approved and Bitbucket reporting granted scopes in its own vocabulary', () => {
-    // The screenshot case: all checkboxes on, the Connectors page saying
+    // why: the screenshot case: all checkboxes on, the Connectors page saying
     // Connected, and the Code page nonetheless naming all three as missing.
     const access = codeSpaceAccessOf({
       requested_scopes: [

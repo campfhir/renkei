@@ -1,17 +1,18 @@
 /**
- * Where a click on an OS banner lands (public/sw.js → this): the row is
- * marked read — tapping is reading, the same rule the notifications page
- * applies — and the browser is sent on to what the notification is about:
- * the source application when the row links to one and the person has
- * "open in the source application" on (their default), else the thing's
- * place in Renkei (lib/notifications/targets.ts).
+ * invariant: a click on an OS banner lands here (public/sw.js). The row is
+ * marked read, since tapping is reading, the same rule the notifications page
+ * applies. The browser is then sent to the source application when the row
+ * links to one and the person has "open in the source application" on (their
+ * default), else to the thing's place in Renkei (lib/notifications/targets.ts).
  *
- * A GET on purpose: a banner click is a top-level navigation, not a fetch
- * the worker makes, so the session cookie rides along and a signed-out
- * browser is sent to sign in and back here. Strictly the caller's own
- * row — a borrowed id from someone else's feed is a 404.
+ * why: a GET on purpose. A banner click is a top-level navigation, not a fetch
+ * the worker makes, so the session cookie rides along and a signed-out browser
+ * is sent to sign in and back here.
  *
- * The preference is read at click time, not send time: the push carried
+ * security: strictly the caller's own row. A borrowed id from someone else's
+ * feed is a 404.
+ *
+ * why: the preference is read at click time, not send time: the push carried
  * only a hint for the worker about how to open the URL.
  */
 
@@ -33,14 +34,13 @@ export async function GET(
 ): Promise<Response> {
   const { notificationId } = await params;
 
-  // A banner click is a top-level navigation from whatever device the push
-  // landed on, not a same-process fetch — `request.url` is this Next server's
-  // OWN idea of the request (behind a reverse proxy that's routinely
-  // `http://localhost:<port>`, not the public address). Every other route
-  // that builds an absolute redirect resolves it through `getOrigin` instead;
-  // building one from `request.url` here sent every relative target — the
-  // sign-in bounce, and any notification whose row resolves in-app rather
-  // than to the provider's own link — to that unreachable internal address.
+  // why: `request.url` is this Next server's own idea of the request, which
+  // behind a reverse proxy is routinely `http://localhost:<port>`, not the
+  // public address. Building a redirect from it sent every relative target (the
+  // sign-in bounce, and any notification whose row resolves in-app rather than
+  // to the provider's own link) to that unreachable internal address. Every
+  // other route that builds an absolute redirect resolves it through
+  // `getOrigin`.
   const originResult = await getOrigin(request);
   if (!originResult.ok) {
     logger.error(
@@ -82,9 +82,9 @@ export async function GET(
   if (!target.external || isWebUrl(target.url)) {
     return NextResponse.redirect(new URL(target.url, origin), 302);
   }
-  // A custom scheme (webexteams://…) is not something every browser follows
-  // a redirect into; a page that navigates itself is, and it leaves a way
-  // back for a machine with no such application installed.
+  // vendor: a custom scheme (webexteams://…) is not something every browser
+  // follows a redirect into. A page that navigates itself is, and it leaves a
+  // way back for a machine with no such application installed.
   return new NextResponse(openerPage(target.url, `/notifications`), {
     status: 200,
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },

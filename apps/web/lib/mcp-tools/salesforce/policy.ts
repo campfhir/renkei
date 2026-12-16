@@ -1,20 +1,18 @@
 /**
- * Applying a connector's data policy (@renkei/connector-salesforce
- * policy.ts) to what the tools read: which fields of an object are hidden —
- * the ones the admin listed, and, with the Restricted switch on, the ones
- * the org's data classification marks Restricted or Mission Critical — and
- * queries that refuse to name hidden things and return without them.
+ * security: with the Restricted switch on, the fields the org's data
+ * classification marks Restricted or Mission Critical are hidden beside
+ * the ones the admin listed. When the classification cannot be read, the
+ * object is refused rather than shown unfiltered: the switch fails closed.
  *
- * The classification comes from FieldDefinition.SecurityClassification,
- * read as the person and cached per org and object for ten minutes (it is
- * org metadata, the same for everyone). When it cannot be read, the object
- * is refused rather than shown unfiltered: the switch fails closed.
+ * why: the classification (FieldDefinition.SecurityClassification) is read
+ * as the person and cached per org and object for ten minutes; it is org
+ * metadata, the same for everyone.
  *
- * schema.ts filters every describe through hiddenFields, so tools that work
- * from a describe (writes, record lookups, listings) never see a hidden
- * field or object; the query helpers here cover what a model writes itself
- * (SOQL) and what Salesforce returns beyond the describe (FIELDS(ALL),
- * relationship fields, subqueries).
+ * invariant: schema.ts filters every describe through hiddenFields, so
+ * tools that work from a describe (writes, record lookups, listings) never
+ * see a hidden field or object. The query helpers here cover what a model
+ * writes itself (SOQL) and what Salesforce returns beyond the describe
+ * (FIELDS(ALL), relationship fields, subqueries).
  */
 
 import {
@@ -40,12 +38,11 @@ import {
 const TTL_MS = 10 * 60_000;
 const classified = new Map<string, { names: string[]; at: number }>();
 
-/** Forget cached classifications (tests; an admin's classification change shows within the TTL otherwise). */
+/** why: for tests; an admin's classification change shows within the TTL otherwise. */
 export function resetClassifications(): void {
   classified.clear();
 }
 
-/** The object's fields with a hidden classification, or why they cannot be known. */
 async function restrictedFieldsOf(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -70,7 +67,7 @@ async function restrictedFieldsOf(
   return names;
 }
 
-/** Lower-cased names of the object's hidden fields, or a refusal for the whole object. */
+/** invariant: the names are lower-cased; a string is a refusal for the whole object. */
 export async function hiddenFields(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -93,10 +90,9 @@ type QueryPage =
   | { ok: false; error: string };
 
 /**
- * sfQuery under the policy: a query naming a hidden object or field is
- * refused before it runs, and what comes back has hidden fields, hidden
- * parents and hidden children taken out (FIELDS(ALL) included). The shape
- * is sfQuery's.
+ * security: a query naming a hidden object or field is refused before it
+ * runs, and what comes back has hidden fields, hidden parents and hidden
+ * children taken out (FIELDS(ALL) included).
  */
 export async function sfQueryPolicy(
   context: SalesforceCallContext,
@@ -121,10 +117,7 @@ export async function sfQueryPolicy(
   return { ...page, records: records.map(stripAttributes) };
 }
 
-/**
- * Records that still carry `attributes` (a query or search answer), with
- * what the policy hides taken out; `attributes` stay on.
- */
+/** invariant: the records must still carry `attributes` (a query or search answer), which stay on. */
 export async function scrubbed(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -141,7 +134,6 @@ export async function scrubbed(
   return scrubRecords(records, access.policy, byType);
 }
 
-/** The `attributes.type` of a raw record. */
 export function typeOf(record: Record<string, unknown>): string {
   return str(rec(record.attributes).type);
 }

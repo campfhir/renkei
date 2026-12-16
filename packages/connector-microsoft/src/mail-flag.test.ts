@@ -1,9 +1,3 @@
-/**
- * What a flag request becomes on the wire: the follow-up dates Outlook's
- * list sorts by, the reminder, and the requests that are refused before
- * Graph is asked.
- */
-
 import { describeFlag, followUpPatch } from './mail-flag';
 
 const patchOf = (input: Parameters<typeof followUpPatch>[0]) => {

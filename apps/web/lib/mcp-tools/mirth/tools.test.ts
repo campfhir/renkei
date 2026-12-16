@@ -1,15 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The Mirth tools' contract at the model boundary. Since the Mirth worker
- * owns the login and every request on the caller's own credentials, what
- * these tools own is what this suite pins: faithful forwarding of the
- * caller's target and the exact REST route, the unwrapping of Mirth's
- * XStream-flavoured JSON into readable lines, the mapping of worker and
- * upstream refusals onto model-readable messages, the per-instance
- * LLM-exposure gates (act and destructive opt-ins), the shaped
- * registration, the destructive classification of generic requests, and
- * the preview/confirm cards.
- */
 
 jest.mock('@/lib/mirth/service-client', () => ({
   mirthApi: jest.fn(),
@@ -87,7 +76,6 @@ function authOf(connection: InstanceConnection): MirthAuth {
   };
 }
 
-/** A fixed directory so names resolve without the worker: c1/c9 are channels, a1 an alert, t1 a template. */
 const directory: Directory = {
   async entries(_instanceId, kind) {
     switch (kind) {
@@ -113,7 +101,6 @@ const directory: Directory = {
   },
 };
 
-/** The scratch space of the registration under test: what a tool staged, what a test put there. */
 let scratch: MemoryXmlFiles;
 
 function register(
@@ -273,7 +260,8 @@ describe('mirth_get_channel', () => {
     });
     expect(textOf(result)).toContain('Channel "ADT In" staged as "ADT In.xml" — file file-1');
     expect(textOf(result)).not.toContain('<channel>');
-    // Whole, however long: nothing is clipped on the way to the file.
+    // invariant: whole, however long: nothing is clipped on the way to the
+    // file.
     expect(scratch.files.get('file-1')).toEqual({ filename: 'ADT In.xml', content: xml });
     expect(mirthApi).toHaveBeenCalledWith(TARGET, {
       method: 'GET',
@@ -530,7 +518,7 @@ describe('refusals', () => {
 
 describe('permission gates', () => {
   it('refuses a tool whose permission this instance lacks, naming it, before any call', async () => {
-    // Registered because the union says deploy is held somewhere; this
+    // why: registered because the union says deploy is held somewhere; this
     // instance's own connection does not grant it.
     const tools = register(connectionOf(READS), { permissions: [...READS, 'channels.deploy'] });
     const result = await tools.get('mirth_deploy_channels')!({
@@ -966,7 +954,7 @@ describe('statistics', () => {
       series: ['Received', 'Sent', 'Errored'],
       note: expect.stringMatching(/^Mirth · Prod · read /),
     });
-    // The busier channel first, each by its name.
+
     expect((chart as { rows: unknown[][] }).rows.map((row) => row[1])).toEqual([900, 120]);
     expect(textOf(result)).toContain('2 row(s) from Mirth instance "Prod"');
   });
@@ -993,7 +981,6 @@ describe('statistics', () => {
 });
 
 describe('names in place of ids', () => {
-  /** Every registered tool's input schema, by tool name. */
   function schemas(): Map<string, z.ZodObject<Record<string, z.ZodTypeAny>>> {
     const found = new Map<string, z.ZodObject<Record<string, z.ZodTypeAny>>>();
     const server = {
@@ -1015,7 +1002,8 @@ describe('names in place of ids', () => {
     for (const [tool, schema] of schemas()) {
       for (const field of Object.keys(schema.shape)) {
         if (!/Ids?$/.test(field)) continue;
-        // A staged file's id names a file in the scratch space, nothing in Mirth.
+        // why: a staged file's id names a file in the scratch space, nothing
+        // in Mirth.
         if (isXmlArg(field)) continue;
         expect({ tool, field, known: field in REF_ARGS || PLAIN_ID_ARGS.has(field) }).toEqual({
           tool,
@@ -1056,7 +1044,8 @@ describe('names in place of ids', () => {
       channelId: 'ADT In',
       includedMetaDataId: ['To Lab', 0],
     });
-    // Not the LAST call: a search is followed by Mirth's own PHI audit POST.
+    // why: not the last call: a search is followed by Mirth's own PHI audit
+    // POST.
     expect(mirthApi).toHaveBeenCalledWith(TARGET, {
       method: 'GET',
       path: '/channels/c1/messages',
@@ -1114,8 +1103,8 @@ describe('PHI access trail', () => {
     expect(JSON.stringify(event)).not.toContain('DOE');
     expect(JSON.stringify(event)).not.toContain('MSH');
 
-    // Mirth's own event log hears about it too: the accessed-PHI route,
-    // with the ids as audit attributes.
+    // invariant: Mirth's own event log hears about it too: the accessed-PHI
+    // route, with the ids as audit attributes.
     expect(mirthApi).toHaveBeenLastCalledWith(TARGET, {
       method: 'POST',
       path: '/channels/_auditAccessedPHIMessage',
@@ -1187,7 +1176,8 @@ describe('PHI access trail', () => {
         messageId: 9,
       })
     );
-    // A status-only tool (counting) is not a PHI read: nothing recorded.
+    // invariant: a status-only tool (counting) is not a PHI read: nothing
+    // recorded.
     recordPhiAccess.mockClear();
     mirthApi.mockResolvedValueOnce(answer(200, 3));
     await register().get('mirth_count_messages')!({ instanceId: INSTANCE_ID, channelId: 'c1' });

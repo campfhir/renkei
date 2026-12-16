@@ -1,9 +1,9 @@
 /**
- * A Markdown image from another site does not load by itself: the browser
- * would fetch it on render, which sends whatever a prompt-injected model put
- * in the URL out of the viewer's browser with no click. The reply here
- * carries one remote image and one from the app's own origin; the remote one is a button
- * until it is pressed, and no request leaves for its host before then.
+ * security: a Markdown image from another site must not load by itself. The
+ * browser would fetch it on render, which sends whatever a prompt-injected
+ * model put in the URL out of the viewer's browser with no click. The
+ * remote image is a button until it is pressed, and no request leaves for
+ * its host before then.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -14,7 +14,7 @@ import { createChat, send } from './support/chat';
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const REMOTE_HOST = 'images.attacker.test';
-// A one-pixel PNG.
+// invariant: a one-pixel PNG.
 const INLINE_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
@@ -33,7 +33,7 @@ test('a remote Markdown image waits for a click; a same-origin one loads', async
       body: Buffer.from(INLINE_PNG.split(',')[1], 'base64'),
     });
   });
-  // A path on the app's own origin: the other kind of image that loads unasked.
+  // invariant: an image on the app's own origin is the other kind, which loads unasked.
   await page.route('**/e2e-dot.png', (route) =>
     route.fulfill({
       status: 200,
@@ -65,7 +65,7 @@ test('a remote Markdown image waits for a click; a same-origin one loads', async
     const load = main.getByRole('button', { name: `Load image from ${REMOTE_HOST}` });
     await expect(load).toBeVisible();
     await expect(main.getByRole('img', { name: 'inline dot' })).toBeVisible();
-    // Nothing went to the remote host while the button was showing.
+
     expect(requested).toEqual([]);
     await expect(main.getByRole('img', { name: 'the leak' })).toHaveCount(0);
 
@@ -74,7 +74,6 @@ test('a remote Markdown image waits for a click; a same-origin one loads', async
     expect(requested).toHaveLength(1);
     await expect(load).toBeHidden();
 
-    // Phone width: the held image is a button, never a horizontal scroll.
     await page.setViewportSize({ width: 390, height: 844 });
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth

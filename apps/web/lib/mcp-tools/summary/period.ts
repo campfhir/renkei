@@ -1,17 +1,16 @@
 /**
- * Turning "today" into an instant range.
+ * why: "today" is not a property of the data (every provider stores UTC), it
+ * is a property of the person asking. Someone in Auckland asking at 09:00
+ * local wants a window that started 13 hours before UTC midnight, and
+ * computing it in UTC would hand them most of yesterday and none of this
+ * morning. So a zone is part of the request, and the resolved bounds carry
+ * it so the summary can say which day it actually meant.
  *
- * "Today" is not a property of the data — every provider stores UTC — it is a
- * property of the person asking. Someone in Auckland asking at 09:00 local
- * wants a window that started 13 hours before UTC midnight, and computing it
- * in UTC would hand them most of yesterday and none of this morning. So a
- * zone is part of the request, and the resolved bounds carry it so the
- * summary can say which day it actually meant.
- *
- * The zone maths uses Intl rather than a date library: format an instant in
- * the target zone, read it back as if it were UTC, and the difference is that
- * zone's offset at that moment. Applying it twice converges across a DST
- * boundary, where the offset at local midnight differs from the offset now.
+ * why: the zone maths uses Intl rather than a date library: format an
+ * instant in the target zone, read it back as if it were UTC, and the
+ * difference is that zone's offset at that moment. Applying it twice
+ * converges across a DST boundary, where the offset at local midnight
+ * differs from the offset now.
  */
 
 import type { SummaryPeriod } from './types';
@@ -26,7 +25,6 @@ export const PERIOD_PRESETS = [
 
 export type PeriodPreset = (typeof PERIOD_PRESETS)[number];
 
-/** A zone's offset from UTC at a given instant, in milliseconds. */
 function offsetMs(instant: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
@@ -40,7 +38,7 @@ function offsetMs(instant: Date, timeZone: string): number {
   }).formatToParts(instant);
 
   const read = (type: string): number => Number(parts.find((p) => p.type === type)?.value ?? '0');
-  // Intl renders midnight as hour 24 in some locales/zones; normalise it.
+  // vendor: Intl renders midnight as hour 24 in some locales/zones; normalise it.
   const hour = read('hour') % 24;
   const asIfUtc = Date.UTC(
     read('year'),
@@ -53,14 +51,13 @@ function offsetMs(instant: Date, timeZone: string): number {
   return asIfUtc - instant.getTime();
 }
 
-/** Midnight starting the local day that contains `instant`, as a UTC Date. */
 function startOfLocalDay(instant: Date, timeZone: string): Date {
   const firstGuess = new Date(instant.getTime() + offsetMs(instant, timeZone));
   firstGuess.setUTCHours(0, 0, 0, 0);
   const candidate = new Date(firstGuess.getTime() - offsetMs(instant, timeZone));
-  // Re-resolve using the offset AT that instant: across a DST change the
-  // offset now and the offset at local midnight differ by an hour, and using
-  // the wrong one puts the boundary in the wrong day.
+  // why: re-resolve using the offset AT that instant: across a DST change
+  // the offset now and the offset at local midnight differ by an hour, and
+  // using the wrong one puts the boundary in the wrong day.
   const corrected = new Date(firstGuess.getTime() - offsetMs(candidate, timeZone));
   return corrected;
 }
@@ -80,22 +77,22 @@ function isValidZone(timeZone: string): boolean {
 
 export interface PeriodRequest {
   period?: string;
-  /** ISO-8601; overrides the preset when both are given. */
+  /** invariant: ISO-8601; overrides the preset when both are given. */
   after?: string;
   before?: string;
-  /** IANA zone. Defaults to UTC, which is defensible but rarely what a person means. */
+  /** invariant: IANA zone. Defaults to UTC, which is defensible but rarely what a person means. */
   timeZone?: string;
 }
 
 /**
- * Resolve a request into concrete bounds. Falls back to today-in-UTC rather
- * than erroring: a summary with a slightly wrong window beats no summary, and
- * the label always states what was used so the model can say so.
+ * why: falls back to today-in-UTC rather than erroring: a summary with a
+ * slightly wrong window beats no summary, and the label always states what
+ * was used so the model can say so.
  */
 export function resolvePeriod(request: PeriodRequest, now: Date = new Date()): SummaryPeriod {
   const timeZone = request.timeZone && isValidZone(request.timeZone) ? request.timeZone : 'UTC';
 
-  // An explicit range wins: someone who names dates means them.
+  // why: an explicit range wins: someone who names dates means them.
   if (request.after || request.before) {
     const start = request.after ? new Date(request.after) : addDays(now, -7);
     const end = request.before ? new Date(request.before) : now;
@@ -110,8 +107,8 @@ export function resolvePeriod(request: PeriodRequest, now: Date = new Date()): S
   }
 
   const today = startOfLocalDay(now, timeZone);
-  // Matched against the tuple rather than asserted, so an unknown string
-  // falls back to today instead of reaching the switch as a lie.
+  // why: matched against the tuple rather than asserted, so an unknown
+  // string falls back to today instead of reaching the switch as a lie.
   const preset: PeriodPreset = PERIOD_PRESETS.find((known) => known === request.period) ?? 'today';
 
   switch (preset) {
@@ -135,7 +132,7 @@ export function resolvePeriod(request: PeriodRequest, now: Date = new Date()): S
     default:
       return {
         start: today.toISOString(),
-        // End of the local day, not `now`: calendar entries later today are
+        // why: end of the local day, not `now`: calendar entries later today are
         // the point of a morning summary, and cutting at the current instant
         // would hide every meeting still to come.
         end: addDays(today, 1).toISOString(),

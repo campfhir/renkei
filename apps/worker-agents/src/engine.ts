@@ -1,37 +1,31 @@
 /**
- * The run executor: claims a `{ runId }` job and lets the agent work.
+ * why: there is no plan for the engine to walk. A run is ONE conversation that
+ * ends with finish_run; what the engine enforces is the boundary around the
+ * agent's autonomy.
  *
- * An agent is instructions and tools (@renkei/agents' definition.ts). A
- * run is ONE conversation: the system prompt carries the frame, the
- * owner's guardrails, the instructions, knowledge and memory; the opening
- * message carries this run's input; then the model calls tools, reads
- * results, retries when something does not work, and ends with
- * finish_run. There is no plan for the engine to walk — what it enforces
- * is the boundary around the agent's autonomy:
+ * invariant: active time is the org's agentRunTimeoutMinutes, counted only
+ * while the agent holds control (`agent_runs.active_ms`). A wait on a person (a
+ * staged batch awaiting acceptance, a question awaiting an answer) and the
+ * batch's own execution stop the clock; it resumes when the run is handed back.
  *
- *  - ACTIVE TIME: the org's agentRunTimeoutMinutes, counted only while
- *    the agent holds control (`agent_runs.active_ms`). A wait on a person
- *    — a staged batch awaiting acceptance, a question awaiting an answer —
- *    and the batch's own execution stop the clock; it resumes when the
- *    run is handed back.
- *  - TOOL CALLS: the org's agentRunToolCallBudget, counted from the turn
- *    rows (every real tool call, and each staged action), never from an
- *    in-memory counter that could drift. Built-ins are free.
- *  - NO DIRECT WRITES: the agent's own MCP token is minted with its READ
- *    tools only. Every tool that changes something is staged with
- *    stage_actions into an `agent_action_batches` row, accepted by a
- *    person (or by auto-accept, where the org allows it), and run by the
- *    separate executor (actions.ts) under a token of its own; the agent
- *    reads each outcome when control comes back.
+ * invariant: tool calls are the org's agentRunToolCallBudget, counted from the
+ * turn rows (every real tool call, and each staged action), never from an
+ * in-memory counter that could drift. Built-ins are free.
  *
- * The database is the engine's memory. Each model turn is an
- * agent_run_steps row (step_id 'turn', attempt = turn number) written
- * BEFORE the model is called, updated as each tool result lands, and
- * sealed under the owner's automation key (turn-detail.ts). A redelivered
- * job — a crash, a deploy, a wake after a pause — rebuilds the
- * conversation from the rows and carries on from exactly where it was;
- * `unique(run_id, step_id, iteration, attempt)` makes a second executor of
- * the same run fail loudly instead of acting twice.
+ * security: the agent's own MCP token is minted with its READ tools only. Every
+ * tool that changes something is staged with stage_actions into an
+ * `agent_action_batches` row, accepted by a person (or by auto-accept, where
+ * the org allows it), and run by the separate executor (actions.ts) under a
+ * token of its own.
+ *
+ * invariant: the database is the engine's memory. Each model turn is an
+ * agent_run_steps row (step_id 'turn', attempt = turn number) written BEFORE
+ * the model is called, updated as each tool result lands, and sealed under the
+ * owner's automation key (turn-detail.ts). A redelivered job (a crash, a
+ * deploy, a wake after a pause) rebuilds the conversation from the rows and
+ * carries on from exactly where it was; `unique(run_id, step_id, iteration,
+ * attempt)` makes a second executor of the same run fail loudly instead of
+ * acting twice.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -166,34 +160,34 @@ import { logger, secure } from './logger';
 import { AWAITING_TEAMMATE, handToTeammate, loadRunTeam, type RunTeam } from './teammates';
 import { isRecord } from '@renkei/guards';
 
-/** The step_id every turn row carries: a run has turns, not steps. */
+/** why: a run has turns, not steps, so every turn row carries this one step_id. */
 export const TURN_STEP_ID = 'turn';
 /**
- * The per-field cap on what a turn row keeps for the timeline: previews of
- * tool arguments and results. A display bound only — what the model reads
- * is bounded by TOOL_RESULT_CHARS.
+ * invariant: a display bound only, on the previews of tool arguments and
+ * results a turn row keeps for the timeline. What the model reads is bounded by
+ * TOOL_RESULT_CHARS.
  */
 const PREVIEW_CHARS = 2_000;
-/** A sub-agent's system prompt and tool list, generously: its budget's fixed part. */
+/** why: a sub-agent's system prompt and tool list, generously: its budget's fixed part. */
 const SUB_AGENT_FIXED_CHARS = 60_000;
 const TOKEN_SLACK_SECONDS = 15 * 60;
-/** Parents walked to find a chained run's root trigger — past any org's chain depth. */
+/**
+ * why: the walk to a chained run's root trigger stops here, past any org's
+ * chain depth.
+ */
 const MAX_CHAIN_WALK = 10;
-/** Model turns in a row that call no tool before the run is ended as stuck. */
 const MAX_IDLE_TURNS = 3;
 /**
- * How long a bot waits for the teammate it asked to answer it. Under the
- * hour after which the approval sweep re-drives a waiting run that has no
- * card, so a wait on a teammate ends by its own deadline first.
+ * why: under the hour after which the approval sweep re-drives a waiting run
+ * that has no card, so a wait on a teammate ends by its own deadline first.
  */
 const TEAMMATE_WAIT_MS = 50 * 60_000;
-/** The statuses a teammate's run ends in. */
+
 const TEAMMATE_ENDED = ['succeeded', 'failed', 'stopped', 'canceled'];
 
-/** What a turn opens with after a reply that called no tool. */
 const IDLE_NUDGE =
   'Use your tools to make progress, stage the changes that are needed, or call finish_run if you are done.';
-/** The knowledge tool a run is given whenever its agent keeps notes. */
+
 const KNOWLEDGE_TOOL = 'agent_knowledge_list';
 
 export interface FinalizedRun {
@@ -201,79 +195,74 @@ export interface FinalizedRun {
   agentId: string;
   ownerSubject: string;
   /**
-   * 'stopped' = the agent found nothing to do — not a failure.
+   * invariant: 'stopped' = the agent found nothing to do, not a failure.
    * 'canceled' = someone asked it to stop; always carries `quiet: true`.
    */
   status: 'succeeded' | 'failed' | 'stopped' | 'canceled';
   errorKind: string | null;
   error: string | null;
-  /** What the run hands a chained agent: its summary and result. */
   vars: Record<string, string>;
   /**
-   * A deliberate silent stop: no notification, no chaining — "not
+   * invariant: a deliberate silent stop: no notification, no chaining. "Not
    * relevant, do nothing" ends invisibly everywhere except run history.
    */
   quiet: boolean;
 }
 
 export interface EngineDeps {
-  /** Base URL the worker reaches the web app on (RENKEI_WEB_INTERNAL_URL). */
   webBaseUrl: string;
-  /** Where accepted batches go for the action executor (actions.ts). */
   actionsProducer: QueueProducer;
   /**
-   * Where a run one bot hands a teammate is queued (teammates.ts). Left
-   * out, the actions producer: in the worker they are the one agents queue.
+   * invariant: left out, the actions producer: in the worker they are the one
+   * agents queue.
    */
   runProducer?: QueueProducer;
   createMcpClient?: (
     token: string,
     webBaseUrl: string,
-    /** The run the client acts for — stamped on each call for the PHI access trail. */
+    /**
+     * why: the run the client acts for is stamped on each call for the PHI
+     * access trail.
+     */
     runId?: string
   ) => McpClient;
   mintToken?: typeof mintRunToken;
   revokeToken?: typeof revokeRunToken;
   resolveLlm?: typeof resolveAgentLlm;
-  /** Called once per terminal run — chaining and the failure event. */
+  /** invariant: called once per terminal run. */
   onFinalized?: (run: FinalizedRun) => Promise<void>;
   /**
-   * Whether this process is shutting down. Polled at every checkpoint —
-   * before a model call and before a tool call — and true ends the run's
-   * execution here, to be resumed elsewhere: see ExecutorStopping.
+   * invariant: polled at every checkpoint, before a model call and before a
+   * tool call. True ends the run's execution here, to be resumed elsewhere: see
+   * ExecutorStopping.
    */
   stopRequested?: () => boolean;
-  /** The clock, for tests. */
+  /** why: tests set the clock. */
   now?: () => number;
 }
 
-/** The run as the executor holds it for one delivery. */
 type RunRow = AgentRunExecutionRecord;
 
-/** One tool call as the timeline shows it. */
 interface ToolCallRecord {
   tool: string;
   argsPreview: string;
   resultPreview: string;
-  /** The full length of the result text, so a reader can tell what the preview cut. */
+  /** invariant: the full length of the result text, so a reader can tell what the preview cut. */
   resultChars?: number;
   isError: boolean;
   durationMs: number;
-  /** Whether the call read or changed something, as the gateway stamped it. */
   kind?: 'read' | 'act';
-  /** A built-in, answered in-process and not billed. */
   free?: boolean;
-  /** stage_actions: how many actions it proposed (each billed once). */
+  /** invariant: stage_actions: how many actions it proposed (each billed once). */
   staged?: number;
   /**
-   * The tool_use this answers. The turn's sealed `results` hold the full
-   * result under the same id, so the run page shows all of it rather than
-   * the preview. Absent on a sub-agent's calls, whose results are not kept.
+   * invariant: the turn's sealed `results` hold the full result under the same
+   * id, so the run page shows all of it rather than the preview. Absent on a
+   * sub-agent's calls, whose results are not kept.
    */
   toolUseId?: string;
 }
 
-/** One model call, as the timeline reads it. */
 interface ModelCallRecord {
   durationMs: number;
   stopReason: string;
@@ -291,7 +280,6 @@ interface UsageTotals {
 type ToolUseBlock = Extract<LlmContentBlock, { type: 'tool_use' }>;
 type ToolResultBlock = Extract<LlmContentBlock, { type: 'tool_result' }>;
 
-/** What a turn is parked on. */
 type Pause =
   | { kind: 'actions'; toolUseId: string; batchId: string }
   | {
@@ -301,15 +289,13 @@ type Pause =
       form: FormNode[];
       timeoutHours?: number;
     }
-  /** Waiting for the teammate's run `runId` to end; its result is the call's answer. */
   | { kind: 'handoff'; toolUseId: string; runId: string; teammate: string };
 
-/** A turn row's detail, opened. */
 interface TurnDetail {
   opening?: string;
   assistant?: LlmContentBlock[];
   results?: ToolResultBlock[];
-  /** The tool_use the executor was inside when it last wrote — its outcome is unknown. */
+  /** invariant: its outcome is unknown. */
   inFlight?: string;
   pause?: Pause;
   finish?: 'done' | 'nothing_to_do' | 'failed';
@@ -320,7 +306,7 @@ interface TurnDetail {
   modelCalls?: ModelCallRecord[];
   usage?: UsageTotals;
   /**
-   * Made on this turn when the conversation outgrew the model: the turns
+   * invariant: made on this turn when the conversation outgrew the model: the turns
    * up to `through` folded into `summary` (run-compaction.ts). Every later
    * call is sent the run's opening, the summary, then the turns after.
    */
@@ -345,18 +331,17 @@ class RunAbort extends Error {
   }
 }
 
-/** The queue retries this one: nothing about the run is wrong. */
+/** why: the queue retries this one: nothing about the run is wrong. */
 class TransientFailure extends Error {}
 
 /**
- * Thrown at a checkpoint when this process has been told to stop: the run
+ * invariant: thrown at a checkpoint when this process has been told to stop: the run
  * stays `running`, its turn row as last written, and the job goes back to
  * the queue untouched (worker-loop's MessageReleased) for the next
  * executor to continue from the same point.
  */
 class ExecutorStopping extends Error {}
 
-/** A cancel click landed while the run was working. */
 class RunCanceled extends Error {}
 
 function clip(text: string, max: number): string {
@@ -364,9 +349,8 @@ function clip(text: string, max: number): string {
 }
 
 /**
- * The clip a tool result gets on its way to the model. The marker states
- * the loss, so a model knows the list it is reading is partial and can
- * page or filter.
+ * why: the marker states the loss, so a model knows the list it is reading is
+ * partial and can page or filter.
  */
 function clipForModel(text: string): string {
   if (text.length <= TOOL_RESULT_CHARS) return text;
@@ -375,7 +359,7 @@ function clipForModel(text: string): string {
 }
 
 /**
- * A sub-agent's report goes to its parent whole; only one past the model
+ * why: a sub-agent's report goes to its parent whole; only one past the model
  * result limit is cut, and the cut is stated so the parent can tell.
  */
 function clipSubAgentReport(text: string): string {
@@ -416,9 +400,9 @@ function textOf(result: McpToolResult): string {
 }
 
 /**
- * Documents a tool attached for the model to SEE — carried in the MCP
- * result's `_meta.renkeiDocuments`. Sent with the turn they arrive in;
- * not persisted (their extracted text rode the tool result), so a
+ * invariant: documents a tool attached for the model to SEE are carried in the
+ * MCP result's `_meta.renkeiDocuments`. They are sent with the turn they arrive
+ * in and not persisted (their extracted text rode the tool result), so a
  * conversation rebuilt after a pause reads the text alone.
  */
 const IMAGE_MEDIA_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
@@ -450,9 +434,9 @@ function attachmentBlocksOfMeta(meta: Record<string, unknown>): AttachmentBlock[
 }
 
 /**
- * Set to `true` to log the VERBATIM provider request body on a model error
- * (encrypted at rest through secure()). Off, the line carries only the
- * content-free summary — field names, sizes, roles, the URL.
+ * security: set to `true` to log the VERBATIM provider request body on a model
+ * error (encrypted at rest through secure()). Off, the line carries only the
+ * content-free summary: field names, sizes, roles, the URL.
  */
 const WIRE_DEBUG_ENV = 'AGENT_LLM_DEBUG_WIRE';
 
@@ -460,7 +444,6 @@ function wireDebugOn(env: NodeJS.ProcessEnv = process.env): boolean {
   return env[WIRE_DEBUG_ENV]?.trim().toLowerCase() === 'true';
 }
 
-/** The request fields for a model-error log line (see WIRE_DEBUG_ENV). */
 export function requestLogFieldOf(
   cause: unknown,
   env: NodeJS.ProcessEnv = process.env
@@ -500,9 +483,11 @@ function resolveTimeArgsOf(input: unknown): ResolveTimeRequest {
 }
 
 /**
- * Trailing tool-call markup a model sometimes leaves inside a string
- * argument (`</result>\n</invoke>`). Only closing tags at the very end
- * are stripped — markup mid-text is untouched.
+ * vendor: a model sometimes leaves trailing tool-call markup inside a string
+ * argument (`</result>\n</invoke>`).
+ *
+ * invariant: only closing tags at the very end are stripped; markup mid-text is
+ * untouched.
  */
 const TOOL_RESIDUE = /(?:\s*<\/[a-z_][\w:-]*>)+\s*$/i;
 
@@ -515,7 +500,7 @@ function finishArgsOf(input: unknown): {
   summary: string;
   result: string | null;
   quiet: boolean;
-  /** What the agent calls this task, tidied; kept only when the task has no name yet. */
+  /** invariant: kept only when the task has no name yet. */
   title: string | null;
 } | null {
   const args = argsOf(input);
@@ -535,17 +520,13 @@ function finishArgsOf(input: unknown): {
   };
 }
 
-/**
- * ask_person's arguments. Only `message` is required — a malformed `form`
- * degrades to a message-only question rather than refusing the call.
- */
 function rememberArgsOf(input: unknown): { note: string } | null {
   const args = argsOf(input);
   const note = typeof args.note === 'string' ? stripToolResidue(args.note).trim() : '';
   return note ? { note } : null;
 }
 
-/** A card's `result.answers` — the form reply keyed by field name. */
+/** invariant: a card's `result.answers` is the form reply keyed by field name. */
 function answersOf(result: unknown): Record<string, unknown> {
   const answers = isRecord(result) ? result.answers : undefined;
   return isRecord(answers) ? answers : {};
@@ -556,10 +537,9 @@ function commentOf(result: unknown): string | null {
   return typeof comment === 'string' && comment.trim() ? comment.trim() : null;
 }
 
-/** A stored detail → the turn's shape (fields that do not read are dropped). */
 function turnDetailOf(value: unknown): TurnDetail {
   if (!isRecord(value)) return {};
-  // The detail is the engine's own write, read back; the guards below are
+  // why: the detail is the engine's own write, read back; the guards below are
   // for the fields whose shape later code branches on.
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- engine-written JSON
   const detail = value as TurnDetail;
@@ -578,7 +558,6 @@ function turnDetailOf(value: unknown): TurnDetail {
   };
 }
 
-/** The latest fold any turn made, or null when the run was never compacted. */
 function latestCompaction(turns: readonly TurnRow[]): { summary: string; through: number } | null {
   let latest: { summary: string; through: number } | null = null;
   for (const turn of turns) {
@@ -588,7 +567,6 @@ function latestCompaction(turns: readonly TurnRow[]): { summary: string; through
   return latest;
 }
 
-/** Characters of one stored turn as the provider reads it. */
 function turnChars(turn: TurnRow): number {
   const blocks = [...(turn.detail.assistant ?? []), ...(turn.detail.results ?? [])];
   return (
@@ -597,16 +575,14 @@ function turnChars(turn: TurnRow): number {
 }
 
 /**
- * Tokens the next request will carry — the same reading chat's
- * estimateRequestTokens takes. The latest model call's usage is a
- * measurement of everything it read plus what it wrote, so only what came
- * after it (its tool results, any later turn) is estimated. A call made
- * before the newest fold measured a conversation that no longer exists,
- * so then — and before any call at all — the whole request is estimated
- * from its characters.
+ * why: the latest model call's usage is a measurement of everything it read
+ * plus what it wrote, so only what came after it (its tool results, any later
+ * turn) is estimated. A call made before the newest fold measured a
+ * conversation that no longer exists, so then, and before any call at all, the
+ * whole request is estimated from its characters. Chat's estimateRequestTokens
+ * takes the same reading.
  */
 export function estimateRunRequestTokens(turns: readonly TurnRow[], requestChars: number): number {
-  // The turn the newest fold was made on: calls before it predate the fold.
   let foldAt: { through: number; attempt: number } | null = null;
   for (const turn of turns) {
     const fold = turn.detail.compaction;
@@ -648,7 +624,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
   async function handleRun(message: { payload: Json }): Promise<void> {
     const payload = isRecord(message.payload) ? message.payload : {};
     if (typeof payload.runId !== 'string') {
-      // A malformed pointer can never become valid; log and complete.
+      // why: a malformed pointer can never become valid; log and complete.
       logger.error('an agent job arrived naming no run; it was dropped', {
         component: 'worker-agents/engine',
       });
@@ -664,14 +640,14 @@ export function createAgentRunHandler(deps: EngineDeps) {
       });
       return;
     }
-    // Idempotent redelivery: a terminal run is simply acknowledged.
+    // why: idempotent redelivery: a terminal run is simply acknowledged.
     if (['succeeded', 'failed', 'canceled', 'stopped'].includes(run.status)) return;
 
     try {
       await executeRun(run);
     } catch (error) {
       if (error instanceof TransientFailure) {
-        // Said with the owner's subject, so it shows in their own Activity:
+        // why: said with the owner's subject, so it shows in their own Activity:
         // the queue's own failure line names only the job, and "queued" on
         // the run says nothing of why it has not moved.
         logger.warn(
@@ -683,7 +659,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
             error: error.message,
           }
         );
-        throw error; // → queue backoff
+        throw error; // why: the queue backs off
       }
       if (error instanceof ExecutorStopping) {
         logger.info(
@@ -721,26 +697,24 @@ export function createAgentRunHandler(deps: EngineDeps) {
       await finalizeRun(run, 'failed', 'config', 'The saved instructions could not be read.', {});
       return;
     }
-    // A run started from a project may use the project tools too
-    // (@renkei/agents' project-work.ts).
     const onProject = projectOfRun(run) !== null;
     const runTools = toolsForRun(definition.tools, onProject);
 
-    // Guardrails and the question/auto-accept switches are LIVE-READ: a
+    // invariant: guardrails and the question/auto-accept switches are LIVE-READ: a
     // rule tightened mid-flight bites this run's next model call.
     const agentRow = await store().agents.findRunSettings(run.agentId);
     if (!agentRow) {
       await finalizeRun(run, 'failed', 'config', 'The bot no longer exists.', {});
       return;
     }
-    // The agent and its owner, for every line this run writes.
+
     const agent = await agentAttrsFor({
       agentId: run.agentId,
       agentName: agentRow.name,
       ownerSubject: run.ownerSubject,
     });
 
-    // The owner's key must be delegated for anything of theirs to open
+    // why: the owner's key must be delegated for anything of theirs to open
     // (docs/delegate-key-design.md). Without it the run is PARKED —
     // 'waiting', error_kind 'needs-sign-in' — and the owner's next sign-in
     // re-queues it. What the organization's bot keeps is under the
@@ -762,7 +736,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         runId,
         why: locked.why,
       });
-      // Told once, when the run first parks — not again each time a sweep
+      // why: told once, when the run first parks — not again each time a sweep
       // re-drives it and it parks the same way. The row is the record in
       // their feed; the push it triggers is what reaches a person who is
       // not in the app, which is exactly who this is for.
@@ -775,9 +749,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
       return;
     }
 
-    // A cancel request — or a disabled agent — wins over resuming.
-    // Run-status transitions belong to the ENGINE alone: the route that
-    // took the cancel click only set the flag and woke us.
+    // invariant: a cancel request, or a disabled agent, wins over resuming.
+    // Run-status transitions belong to the ENGINE alone: the route that took the
+    // cancel click only set the flag and woke us.
     const cancelReason = run.cancelRequestedAt
       ? 'canceled-by-owner'
       : !agentRow.enabled
@@ -818,12 +792,12 @@ export function createAgentRunHandler(deps: EngineDeps) {
     };
     const tokenTtl = settings.agentRunTimeoutMinutes * 60 + TOKEN_SLACK_SECONDS;
 
-    // The servers and orgs the agent is kept to ride on every token of the
+    // security: the servers and orgs the agent is kept to ride on every token of the
     // run: the gateway refuses a call that names another.
     const connectorInstances =
       agentRow.connectorInstances.length > 0 ? agentRow.connectorInstances : undefined;
 
-    // The PROBE token names every tool the agent selected (plus the
+    // security: the PROBE token names every tool the agent selected (plus the
     // notifier's own): it is how the engine learns which of them read and
     // which act, and it carries the notifier's mail/WebEx calls. The model
     // never reaches it.
@@ -845,23 +819,24 @@ export function createAgentRunHandler(deps: EngineDeps) {
         const info = toolsByName.get(name);
         return info ? [info] : [];
       });
-      // Who asked, and what the owner lets their asking lead to (asked-by.ts).
+
       const asker = await askerOf(run);
       const readTools = selected.filter((tool) => tool.kind === 'read');
-      // Unknown reads as act — the capability gate's own conservative call.
-      // None at all for a person the owner lets ask but not change anything.
+      // security: unknown reads as act, the capability gate's own conservative
+      // call. None at all for a person the owner lets ask but not change
+      // anything.
       const actTools = askerMayChange(asker.standing)
         ? selected.filter((tool) => tool.kind !== 'read')
         : [];
       const missing = runTools.filter((name) => !toolsByName.has(name));
 
       const context = await loadRunContext(run.agentId);
-      // Who this run may hand part of its task to (teammates.ts).
-      // Nobody, for a person it may only look things up for: a teammate
-      // could change what this bot may not.
+      // security: a run working for a person it may only look things up for
+      // hands work to nobody (teammates.ts): a teammate could change what this
+      // bot may not.
       const loadedTeam = await loadRunTeam(run, agentRow.teammates);
       const team = askerMayChange(asker.standing) ? loadedTeam : { ...loadedTeam, teammates: [] };
-      // The MODEL's token: read tools only. However the conversation goes,
+      // security: the MODEL's token: read tools only. However the conversation goes,
       // nothing the agent calls can change a system — the gateway does not
       // register an act tool for this token at all.
       const agentToken = await mint({
@@ -894,13 +869,12 @@ export function createAgentRunHandler(deps: EngineDeps) {
         ownerEmail: vars['user.email'],
       });
 
-      // Becoming 'running': a fresh run, a wake from a pause, a resume.
       const firstStart = run.status === 'queued' && run.startedAt === null;
       if (run.status === 'queued' || run.status === 'waiting') {
         await store().agentRuns.updateExecution(runId, {
           status: 'running',
           startedAt: run.startedAt ?? new Date(now()),
-          // waiting_until stays: a pause that is still pending re-parks
+          // why: waiting_until stays: a pause that is still pending re-parks
           // with the deadline it already had.
           llmModelId: llm.modelConfigId,
           ...(run.errorKind === 'needs-sign-in' ? { errorKind: null, error: null } : {}),
@@ -908,10 +882,10 @@ export function createAgentRunHandler(deps: EngineDeps) {
       }
       if (firstStart && run.resumedAt === null) void notifier.runStarted();
 
-      // Every bot may ask its owner a question; a row from when that was
+      // why: every bot may ask its owner a question; a row from when that was
       // a choice may still say otherwise, and is not read.
       const canAsk = true;
-      // An organization's bot keeps nothing of its own accord.
+      // invariant: an organization's bot keeps nothing of its own accord.
       const canRemember = keepsItsOwnNotes(run.ownerSubject);
       const offered: LlmToolDef[] = [
         FINISH_RUN_DEF,
@@ -929,7 +903,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         ...(canRemember ? [REMEMBER_DEF] : []),
         RESOLVE_TIME_DEF,
         ...(canAsk ? [ASK_PERSON_DEF] : []),
-        // Only worth offering when there is something to read.
+        // why: only worth offering when there is something to read.
         ...(callable.size > 0 ? [SPAWN_AGENT_DEF] : []),
         ...(team.teammates.length > 0 ? [HAND_TO_TEAMMATE_DEF] : []),
         ...[...callable.values()].map((tool) => ({
@@ -950,7 +924,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           .join('\n\n'),
         canAsk,
         canRemember,
-        // The actions this agent runs without asking its owner, read live:
+        // invariant: the actions this agent runs without asking its owner, read live:
         // a batch holding anything else waits, as does one with a tool the
         // organization locks (act-approval.ts).
         allowedActions: allowedActionsForRun(agentRow.allowedActions, onProject),
@@ -983,48 +957,52 @@ export function createAgentRunHandler(deps: EngineDeps) {
     run: RunRow;
     definition: AgentDefinition;
     agentName: string;
-    /** The agent and its owner as log attributes (docs/logging.md). */
+
     agent: AgentFields;
     guardrails: string;
     canAsk: boolean;
     canRemember: boolean;
-    /** The agent's allowed actions: they run without asking its owner. */
+    /** invariant: the agent's allowed actions run without asking its owner. */
     allowedActions: ReadonlySet<string>;
-    /** The organization's locked high-risk tools: a batch holding one always waits. */
+    /**
+     * invariant: a batch holding one of the organization's locked high-risk
+     * tools always waits.
+     */
     lockedTools: ReadonlySet<string>;
     externallyTriggered: boolean;
-    /** Every change waits for the owner: the asker is shared with on "ask me first". */
+    /** invariant: every change waits for the owner: the asker is shared with on "ask me first". */
     ownerDecides: boolean;
     actPolicy: 'externally_triggered' | 'all' | 'off';
     approvalWaitCapHours: number;
     limits: RunLimits;
     llm: ResolvedLlm;
-    /** The model's client — read tools only. */
+    /** security: the model's client: read tools only. */
     mcp: McpClient;
-    /** The probe/notifier client — never driven by the model. */
+    /** security: the probe/notifier client, never driven by the model. */
     probe: McpClient;
     toolsByName: Map<string, McpToolInfo>;
     callable: Map<string, McpToolInfo>;
     stageable: Set<string>;
     offered: LlmToolDef[];
-    /** Selected tools the owner no longer has — told to the agent once. */
+    /**
+     * invariant: selected tools the owner no longer has, told to the agent
+     * once.
+     */
     missing: string[];
     context: { memoryText: string; knowledgeText: string };
-    /** The bots this run may hand work to, and the chat its task came from. */
+
     team: RunTeam;
     notifier: Notifier;
     vars: Record<string, string>;
   }
 
   /**
-   * One execution of a run, from wherever it stands to the next point it
-   * finishes, pauses, or is handed back. A class only so the turn helpers
-   * share the run's state without a dozen parameters each.
+   * why: a class only so the turn helpers share the run's state without a dozen
+   * parameters each.
    */
   class RunLoop {
     private readonly input: LoopInput;
     private readonly segmentStartedAt = now();
-    /** Active time spent before this execution, in ms. */
     private readonly priorActiveMs: number;
 
     constructor(input: LoopInput) {
@@ -1044,7 +1022,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       return (this.input.limits.minutes * 60_000 - this.activeMs()) / 60_000;
     }
 
-    /** The checkpoints before anything that spends time or acts. */
+    /** invariant: run before anything that spends time or acts. */
     private async checkpoint(): Promise<void> {
       if (this.minutesLeft() <= 0) {
         throw new RunAbort(
@@ -1056,7 +1034,10 @@ export function createAgentRunHandler(deps: EngineDeps) {
       if (deps.stopRequested?.()) throw new ExecutorStopping();
     }
 
-    /** Persist the active-time clock — on every turn, and before control leaves. */
+    /**
+     * invariant: the active-time clock is persisted on every turn, and before
+     * control leaves.
+     */
     private async saveClock(): Promise<void> {
       await store().agentRuns.updateExecution(this.runRow.id, {
         activeMs: Math.round(this.activeMs()),
@@ -1091,7 +1072,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
 
     private async drive(): Promise<void> {
-      // Loaded once: this executor is the run's only writer (the unique
+      // invariant: loaded once: this executor is the run's only writer (the unique
       // turn index is the tripwire), so the rows in hand stay the truth.
       const turns = await this.loadTurns();
       let idleTurns = 0;
@@ -1099,21 +1080,21 @@ export function createAgentRunHandler(deps: EngineDeps) {
       for (;;) {
         const last = turns[turns.length - 1];
 
-        // Where the conversation stands decides what happens next. A turn
-        // from before an owner's resume is history: the run goes on past it.
+        // why: a turn from before an owner's resume is history: the run goes on
+        // past it.
         const resumedPast =
           last !== undefined &&
           this.runRow.resumedAt !== null &&
           new Date(this.runRow.resumedAt).getTime() > last.created_at.getTime();
         if (last && !resumedPast && last.status === 'succeeded' && last.detail.finish) {
-          // Finished, but the run row did not say so (a crash between the
+          // why: finished, but the run row did not say so (a crash between the
           // two writes): finalize from what the row recorded.
           await this.finalizeFrom(last.detail);
           return;
         }
         if (last && last.status === 'waiting') {
           if ((await this.resolvePause(last)) === 'waiting') return;
-          continue; // the turn is running again — continue its tool calls
+          continue; // why: the turn is running again; the next pass continues its tool calls
         }
         if (last && last.status === 'running' && last.detail.assistant) {
           const outcome = await this.continueTurn(last, turns);
@@ -1122,7 +1103,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         }
 
         await this.checkpoint();
-        // Out of tool calls: one last model turn, forced to finish_run, so
+        // why: out of tool calls: one last model turn, forced to finish_run, so
         // the run ends with the agent's own account of where it got to.
         const exhausted = this.budgetLeft(turns).toolCalls <= 0;
         if (exhausted) {
@@ -1135,7 +1116,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           }
         }
 
-        // A model call: into the open row a crash left without one, or a new row.
+        // why: a model call: into the open row a crash left without one, or a new row.
         let row: TurnRow;
         if (last && last.status === 'running' && !last.detail.assistant) {
           row = last;
@@ -1155,7 +1136,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       }
     }
 
-    /** Every turn row of this run, opened, oldest first. */
+    /** invariant: oldest first. */
     private async loadTurns(): Promise<TurnRow[]> {
       const rows = await store().agentRuns.listTurns(this.runRow.id, TURN_STEP_ID);
       const opened = await openDetails(this.runRow, rows);
@@ -1169,7 +1150,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       }));
     }
 
-    /** Tool calls billed since the run started — or since its last resume. */
+    /** invariant: counted since the run started, or since its last resume. */
     private toolCallsSpent(turns: TurnRow[]): number {
       const since = this.runRow.resumedAt ? new Date(this.runRow.resumedAt).getTime() : 0;
       return turns
@@ -1185,8 +1166,8 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
 
     /**
-     * A new turn row. The first carries the run's opening message; the
-     * first after a resume carries the resume note.
+     * invariant: the first turn carries the run's opening message; the first
+     * after a resume carries the resume note.
      */
     private async openTurn(turns: TurnRow[]): Promise<TurnRow> {
       const attempt = (turns[turns.length - 1]?.attempt ?? 0) + 1;
@@ -1205,7 +1186,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           guidance: this.runRow.resumeGuidance,
         });
       } else if (previous?.detail.assistant && toolUsesOf(previous.detail.assistant).length === 0) {
-        // The last reply called no tool: the conversation needs a user
+        // why: the last reply called no tool: the conversation needs a user
         // turn, and the agent needs telling what moves it on.
         detail.opening = IDLE_NUDGE;
       }
@@ -1219,7 +1200,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           detail: await sealedDetailJson(this.runRow, { ...detail }),
         });
       } catch (error) {
-        // The unique (run, step, iteration, attempt) tripwire: another
+        // why: the unique (run, step, iteration, attempt) tripwire: another
         // executor holds this run. Back off; the queue redelivers.
         throw new TransientFailure(
           `turn ${attempt} already exists: ${error instanceof Error ? error.message : String(error)}`
@@ -1242,7 +1223,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         if (vars[builtin.name]) facts[builtin.name] = vars[builtin.name];
       }
       facts.now = new Date(now()).toISOString();
-      // Named outright: a model works the weekday out from a date wrongly
+      // why: named outright: a model works the weekday out from a date wrongly
       // often enough to matter ("next Monday" is then off by a day).
       facts.weekday = `${weekdayOf(new Date(now()))} (UTC)`;
       const triggerValues = Object.fromEntries(
@@ -1258,11 +1239,10 @@ export function createAgentRunHandler(deps: EngineDeps) {
         : opening;
     }
 
-    /** The conversation so far, as the model is sent it. */
     private messagesOf(turns: TurnRow[]): LlmMessage[] {
       const messages: LlmMessage[] = [];
       let pending: LlmContentBlock[] = [];
-      // After a fold: the run's opening, the summary, then the turns after it.
+      // invariant: after a fold: the run's opening, the summary, then the turns after it.
       const fold = latestCompaction(turns);
       const opening = turns[0]?.detail.opening;
       const visible = fold ? turns.filter((turn) => turn.attempt > fold.through) : turns;
@@ -1277,7 +1257,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         if (pending.length > 0) messages.push({ role: 'user', content: pending });
         messages.push({ role: 'assistant', content: turn.detail.assistant });
         const results = [...(turn.detail.results ?? [])];
-        // A turn that ended before answering every call (a timeout, a
+        // why: a turn that ended before answering every call (a timeout, a
         // failure the owner resumed) still owes each one a result.
         if (!isLast || turn.status !== 'running') {
           const answered = new Set(results.map((result) => result.toolUseId));
@@ -1313,7 +1293,6 @@ export function createAgentRunHandler(deps: EngineDeps) {
       );
     }
 
-    /** Characters of conversation one request may carry, from the model's window. */
     private transcriptBudget(): number {
       const { llm } = this.input;
       return transcriptBudgetChars({
@@ -1324,11 +1303,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
 
     /**
-     * Fold the turns before the recent few into a summary the run's own
-     * model writes (run-compaction.ts), kept on `row`. Answers the fold's
-     * token usage, or null when there was nothing old enough to fold or
-     * the folding call failed — the request is then cut to fit instead,
-     * which loses more but never stops the run.
+     * invariant: null when there was nothing old enough to fold or the folding
+     * call failed. The request is then cut to fit instead, which loses more but
+     * never stops the run.
      */
     private async compact(row: TurnRow, turns: TurnRow[]): Promise<UsageTotals | null> {
       const { llm } = this.input;
@@ -1399,7 +1376,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       return usage;
     }
 
-    /** One model call into `row`. 'idle' when the reply called no tool. */
+    /** invariant: 'idle' when the reply called no tool. */
     private async callModel(
       row: TurnRow,
       turns: TurnRow[],
@@ -1409,9 +1386,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
       const budget = this.transcriptBudget();
       let foldUsage: UsageTotals | null = null;
       let conversation = this.messagesOf(turns);
-      // Fold when the next request would fill most of the window — the
-      // rule chat uses (overCompactionThreshold), on the run's measured
-      // usage where there is one.
+      // why: fold when the next request would fill most of the window, the rule
+      // chat uses (overCompactionThreshold), on the run's measured usage where
+      // there is one.
       const fixedChars = this.systemPrompt().length + JSON.stringify(this.input.offered).length;
       if (
         overCompactionThreshold(
@@ -1423,12 +1400,12 @@ export function createAgentRunHandler(deps: EngineDeps) {
         foldUsage = await this.compact(row, turns);
         if (foldUsage) conversation = this.messagesOf(turns);
       }
-      // Documents ride only on the turn they arrived in: this call sees
+      // invariant: documents ride only on the turn they arrived in: this call sees
       // them, a conversation rebuilt later reads their text alone.
       const attachments = this.pendingAttachments;
       this.pendingAttachments = [];
-      // Whatever is left over budget — a single turn too big on its own —
-      // is cut to fit (fitMessages); the stored turns keep everything.
+      // why: whatever is left over budget, a single turn too big on its own, is
+      // cut to fit (fitMessages); the stored turns keep everything.
       const fitted = (history: LlmMessage[], chars: number): LlmMessage[] => {
         const messages = fitMessages(history, chars).messages;
         const tail = messages[messages.length - 1];
@@ -1445,7 +1422,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         llm.provider.complete({
           system: this.systemPrompt(),
           messages: sent,
-          // The tool list never changes within a run: it heads the cached
+          // invariant: the tool list never changes within a run: it heads the cached
           // prefix. Exhaustion is expressed through tool_choice alone.
           tools: this.input.offered,
           toolChoice: finishOnly ? { name: FINISH_RUN_TOOL } : 'any',
@@ -1455,7 +1432,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         });
       let completion = await request(fitted(conversation, budget));
       if (!completion.ok && completion.err.type === 'context_length') {
-        // The estimate ran short for this model (the provider's own
+        // why: the estimate ran short for this model (the provider's own
         // context_length, chat's overflow recovery): fold what has not been
         // folded yet, then once more at half the budget.
         logger.warn(
@@ -1494,14 +1471,14 @@ export function createAgentRunHandler(deps: EngineDeps) {
         );
         if (kind === 'auth') throw new RunAbort('llm_auth', 'The model rejected the API key.');
         if (kind === 'rate_limit' || kind === 'overloaded' || kind === 'network') {
-          // The row stays open without a reply; the redelivery calls again.
+          // why: the row stays open without a reply; the redelivery calls again.
           throw new TransientFailure(`model ${kind}`);
         }
         throw new RunAbort('llm_error', completion.err.message ?? `The model failed (${kind}).`);
       }
       const usage = emptyUsage();
       addUsage(usage, completion.val.usage);
-      // The fold's own calls were recorded as they happened; the turn's
+      // why: the fold's own calls were recorded as they happened; the turn's
       // totals include them.
       if (foldUsage) addUsage(usage, foldUsage);
       const modelCall: ModelCallRecord = {
@@ -1518,7 +1495,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       const idle = toolUsesOf(content).length === 0;
       row.detail = {
         ...row.detail,
-        // An empty reply still has to be a message the provider accepts back.
+        // vendor: an empty reply still has to be a message the provider accepts back.
         assistant: content.length > 0 ? content : [{ type: 'text', text: '(no reply)' }],
         ...(text ? { llmSummary: clip(text, PREVIEW_CHARS) } : {}),
         modelCalls: [modelCall],
@@ -1533,10 +1510,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
 
     /**
-     * Work through the turn's tool calls in order, skipping those already
-     * answered. Each real call is recorded before it is made (inFlight) and
-     * its result written as soon as it lands, so a crash re-enters with no
-     * call made twice.
+     * invariant: each real call is recorded before it is made (inFlight) and
+     * its result written as soon as it lands, so a crash re-enters with no call
+     * made twice. Calls already answered are skipped.
      */
     private async continueTurn(
       row: TurnRow,
@@ -1550,7 +1526,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       let finishing: ReturnType<typeof finishArgsOf> = null;
       const spawns: ToolUseBlock[] = [];
 
-      // A call that was in flight when the last executor died: its outcome
+      // why: a call that was in flight when the last executor died: its outcome
       // is unknown, and making it again might act twice.
       if (row.detail.inFlight && !answered.has(row.detail.inFlight)) {
         results.push({
@@ -1588,7 +1564,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
             });
             continue;
           }
-          // Answered last: any other calls in the same reply still run.
+          // why: answered last: any other calls in the same reply still run.
           finishing = finish;
           continue;
         }
@@ -1716,7 +1692,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
                   toolUseId: use.id,
                 });
           if ('runId' in outcome && handOff?.replyTo === 'me') {
-            // The answer is this call's result: park until the teammate ends.
+            // why: the answer is this call's result: park until the teammate ends.
             await this.pauseForTeammate(row, use, outcome);
             return 'paused';
           }
@@ -1735,7 +1711,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         }
 
         if (use.name === SPAWN_AGENT_TOOL && this.input.callable.size > 0) {
-          // Run together once the turn's other calls are answered.
+          // why: run together once the turn's other calls are answered.
           spawns.push(use);
           continue;
         }
@@ -1774,7 +1750,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       if (spawns.length > 0) await this.runSpawns(row, turns, toolCalls, spawns, reply);
 
       if (finishing) {
-        // The agent's own name for the task, when nothing named it at the
+        // why: the agent's own name for the task, when nothing named it at the
         // start (a task started by hand or on a schedule). Before the turn
         // closes, so a finished task is never left without the name it gave.
         if (finishing.title && !this.runRow.title) {
@@ -1811,8 +1787,6 @@ export function createAgentRunHandler(deps: EngineDeps) {
         return 'finished';
       }
 
-      // Every call answered: the budget line rides on the results, then
-      // the turn closes and the next one is the model's.
       const withBudget = [...results];
       const lastResult = withBudget[withBudget.length - 1];
       if (lastResult) {
@@ -1830,7 +1804,6 @@ export function createAgentRunHandler(deps: EngineDeps) {
 
     private pendingAttachments: AttachmentBlock[] = [];
 
-    /** One real tool call through the agent's read-only client. */
     private async callTool(use: ToolUseBlock): Promise<{
       result: ToolResultBlock;
       record: ToolCallRecord;
@@ -1874,7 +1847,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         result: {
           type: 'tool_result',
           toolUseId: use.id,
-          // Fenced as data (untrusted.ts): a result can carry a stranger's words.
+          // security: fenced as data (untrusted.ts): a result can carry a stranger's words.
           content: untrustedBlock(`tool:${use.name}`, clipForModel(resultText)),
           ...(result.isError ? { isError: true } : {}),
         },
@@ -1894,12 +1867,12 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
 
     /**
-     * Run a turn's spawn_agent calls, at most MAX_CONCURRENT_SUB_AGENTS at
-     * once and MAX_SUB_AGENTS_PER_RUN over the run (counted like the tool
-     * budget: since the last resume). A spawn is not a tool call; the reads
-     * inside it are, deducted from the parent's budget as each is made —
-     * nothing is reserved, so a sub-agent that finishes early leaves the
-     * rest for the parent or the next sub-agent.
+     * invariant: at most MAX_CONCURRENT_SUB_AGENTS run at once and
+     * MAX_SUB_AGENTS_PER_RUN over the run (counted like the tool budget: since
+     * the last resume). A spawn is not a tool call; the reads inside it are,
+     * deducted from the parent's budget as each is made. Nothing is reserved,
+     * so a sub-agent that finishes early leaves the rest for the parent or the
+     * next sub-agent.
      */
     private async runSpawns(
       row: TurnRow,
@@ -1977,7 +1950,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       if (failed && failed.status === 'rejected') throw failed.reason;
     }
 
-    /** The facts a sub-agent is told, the same the parent's opening states. */
+    /** invariant: the same facts the parent's opening states. */
     private subAgentFacts(): Record<string, string> {
       const facts: Record<string, string> = {};
       for (const builtin of BUILTIN_VARIABLES) {
@@ -1989,13 +1962,14 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
 
     /**
-     * A read-only sub-agent: its own short conversation over some of the
-     * parent's read tools (plus the free resolve_time), ending in one
-     * written report. Each read is billed to the parent's turn row as it is
-     * made, so the budget counts it, and logged on it; its model calls
-     * ride the parent's usage. It has no stage, ask or spawn tools, so it
-     * cannot change anything or recurse. When its own cap or the parent's
-     * budget runs out mid-way it is told to stop and report.
+     * invariant: each read is billed to the parent's turn row as it is made, so
+     * the budget counts it, and logged on it; its model calls ride the parent's
+     * usage. When its own cap or the parent's budget runs out mid-way it is
+     * told to stop and report.
+     *
+     * security: it has only some of the parent's read tools (plus the free
+     * resolve_time) and no stage, ask or spawn tools, so it cannot change
+     * anything or recurse.
      */
     private async runSubAgent(
       row: TurnRow,
@@ -2051,7 +2025,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
               fixedChars: SUB_AGENT_FIXED_CHARS,
             })
           ).messages,
-          // Once told to wrap up, it can only answer.
+          // invariant: once told to wrap up, it can only answer.
           tools: wrapUp ? [] : defs,
           ...(wrapUp ? {} : { toolChoice: 'auto' as const }),
           promptCache: true,
@@ -2060,7 +2034,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         });
         if (!completion.ok) {
           const kind = completion.err.type;
-          // The same moment-bound failures that hand the parent's run back
+          // why: the same moment-bound failures that hand the parent's run back
           // to the queue do so here: the turn re-enters and only the spawns
           // still unanswered run again.
           if (kind === 'rate_limit' || kind === 'overloaded' || kind === 'network') {
@@ -2108,7 +2082,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
             });
             continue;
           }
-          // Deducted at use: the parent's budget as it stands now, shared
+          // invariant: deducted at use: the parent's budget as it stands now, shared
           // with the parent and any other sub-agent running beside this one.
           if (calls >= cap) stopReason = `your own cap of ${cap} tool calls`;
           else if (this.budgetLeft(turns).toolCalls <= 0) stopReason = "the run's tool budget";
@@ -2184,7 +2158,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       }
     }
 
-    /** Writes of one row land in the order they were asked for, even when sub-agents finish together. */
+    /** invariant: writes of one row land in the order they were asked for, even when sub-agents finish together. */
     private writeChain: Promise<void> = Promise.resolve();
 
     private writeTurn(row: TurnRow, status: string): Promise<void> {
@@ -2193,7 +2167,6 @@ export function createAgentRunHandler(deps: EngineDeps) {
       return next;
     }
 
-    /** Write the row: status, billed calls, the sealed detail. */
     private async writeTurnNow(row: TurnRow, status: string): Promise<void> {
       row.status = status;
       const usage = row.detail.usage ?? emptyUsage();
@@ -2216,9 +2189,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
 
     /**
-     * Stage a batch: the row, then — when a person must accept — the card,
-     * or an auto-accept straight to the executor. Either way the run waits
-     * and its clock stops.
+     * invariant: whether a person must accept (the card) or the batch is
+     * auto-accepted straight to the executor, the run waits and its clock
+     * stops.
      */
     private async stage(
       row: TurnRow,
@@ -2314,7 +2287,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         kind: 'approval',
         title: `${agentName} — ${actions.length === 1 ? 'wants to make a change' : `wants to make ${actions.length} changes`}`,
         summary: clip(summary, PREVIEW_CHARS),
-        // A snapshot: what a person is looking at keeps showing what it
+        // invariant: a snapshot: what a person is looking at keeps showing what it
         // showed. The executor reads the BATCH row, never this.
         suggestedAction: { batchId, summary, actions },
         ownerSubject: deciderOf(this.runRow),
@@ -2323,7 +2296,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         stepId: TURN_STEP_ID,
         attempt: turn,
       });
-      if (!raised) return; // a racing executor raised it already
+      if (!raised) return; // why: a racing executor raised it already
       const heading = `Bot “${agentName}” wants your go-ahead`;
       await writeNotificationRow(
         {
@@ -2389,9 +2362,8 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
 
     /**
-     * Park the run until the teammate it handed a task to has answered.
-     * Nothing is raised for a person: the teammate's ending wakes this run
-     * (finalize.ts), and the deadline does when it never ends.
+     * invariant: nothing is raised for a person: the teammate's ending wakes
+     * this run (finalize.ts), and the deadline does when it never ends.
      */
     private async pauseForTeammate(
       row: TurnRow,
@@ -2424,7 +2396,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         errorKind: AWAITING_TEAMMATE,
         error: `Waiting for ${handed.teammate} to answer.`,
       });
-      // A teammate that ended before this run was parked woke nobody: wake
+      // why: a teammate that ended before this run was parked woke nobody: wake
       // this run itself, and its re-entry reads the answer.
       const theirs = await store().agentRuns.findForExecution(handed.runId);
       if (!theirs || TEAMMATE_ENDED.includes(theirs.status)) {
@@ -2447,7 +2419,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       );
     }
 
-    /** The teammate's answer once its run has ended, or null while it works. */
+    /** invariant: null while the teammate's run has not ended. */
     private async resolveTeammate(
       pause: Extract<Pause, { kind: 'handoff' }>
     ): Promise<string | null> {
@@ -2464,7 +2436,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       if (theirs.status === 'canceled') {
         return `${name}’s task was stopped before it answered. Do that part yourself, or say it is still open.`;
       }
-      // What it wrote is sealed for its own owner; an answer that will not
+      // why: what it wrote is sealed for its own owner; an answer that will not
       // open is told as such, never waited on.
       let answer: string | null;
       try {
@@ -2536,9 +2508,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
 
     /**
-     * A parked turn's re-entry. Resolved → the pause's tool_result is
-     * written, the row runs again, and the loop continues its remaining
-     * calls. Still pending → the run re-parks with the same deadline.
+     * invariant: a parked turn's re-entry. Resolved: the pause's tool_result is
+     * written, the row runs again, and the loop continues its remaining calls.
+     * Still pending: the run re-parks with the same deadline.
      */
     private async resolvePause(row: TurnRow): Promise<'waiting' | 'resolved'> {
       const pause = row.detail.pause;
@@ -2565,13 +2537,13 @@ export function createAgentRunHandler(deps: EngineDeps) {
       await store().agentRuns.updateExecution(this.runRow.id, {
         status: 'running',
         waitingUntil: null,
-        // The wait on a teammate named itself on the run; it is over.
+        // why: the wait on a teammate named itself on the run; it is over.
         ...(pause.kind === 'handoff' ? { errorKind: null, error: null } : {}),
       });
       return 'resolved';
     }
 
-    /** The batch's report once it is settled, or null while it is not. */
+    /** invariant: null while the batch is not settled. */
     private async resolveBatch(
       row: TurnRow,
       pause: Extract<Pause, { kind: 'actions' }>
@@ -2590,7 +2562,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           row.attempt
         );
         if (!card) {
-          // A crash between the batch and its card: raise it now.
+          // why: a crash between the batch and its card: raise it now.
           await this.raiseBatchCard(row.attempt, batch.id, '', parseStoredActions(batch.actions));
           return null;
         }
@@ -2618,7 +2590,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       }
 
       if (status === 'accepted' || status === 'executing') {
-        // Handed to the executor (again, harmlessly, if the first enqueue
+        // why: handed to the executor (again, harmlessly, if the first enqueue
         // was lost — its claim is the arbiter). It wakes the run when done.
         await enqueueBatch(this.runRow, batch.id);
         await store().agentRuns.updateExecution(this.runRow.id, { waitingUntil: null });
@@ -2633,7 +2605,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       });
     }
 
-    /** The question's answer once it is in, or null while it is not. */
+    /** invariant: null while the question has no answer. */
     private async resolveQuestion(
       row: TurnRow,
       pause: Extract<Pause, { kind: 'question' }>
@@ -2677,13 +2649,11 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
   }
 
-  /** Why a run cannot start for want of a key, in the words each reader gets; null when the key is there. */
+  /** invariant: null when the key is there. */
   interface KeyPause {
-    /** The run's own line, on its page. */
     error: string;
-    /** The notice in the feed of whoever waits on it. */
     headline: string;
-    /** The rest of the log's sentence. */
+    /** invariant: the rest of the log's sentence. */
     why: string;
   }
 
@@ -2724,7 +2694,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
     };
   }
 
-  /** Model spend for one turn, on the token ledger. Best effort. */
+  /** invariant: best effort. */
   async function recordUsage(
     run: RunRow,
     usage: UsageTotals,
@@ -2733,7 +2703,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
   ): Promise<void> {
     if (usage.inputTokens === 0 && usage.outputTokens === 0) return;
     const ledger = await recordLlmCall({
-      // An organization's bot spends as the person who asked, and as the
+      // why: an organization's bot spends as the person who asked, and as the
       // organization alone when nobody did (organization-bot.ts).
       subject: spenderOf(run),
       agentId: run.agentId,
@@ -2769,16 +2739,16 @@ export function createAgentRunHandler(deps: EngineDeps) {
       source: `agents:${run.agentId}`,
       type: 'actions',
       payload: { batchId },
-      // Its own lane: a batch must never queue behind the run waiting on it.
+      // why: its own lane: a batch must never queue behind the run waiting on it.
       orderingKey: `batch:${batchId}`,
     });
     if (!enqueued.ok) throw new TransientFailure('could not enqueue the action batch');
   }
 
   async function cancelWaiting(run: RunRow, reason: string): Promise<void> {
-    // The run, its undecided cards, the batches nobody accepted (one
-    // already accepted is the executor's to finish or refuse — it checks
-    // the run first) and its open turns, together.
+    // invariant: the run, its undecided cards, the batches nobody accepted and
+    // its open turns are canceled together. A batch already accepted is the
+    // executor's to finish or refuse; it checks the run first.
     await store().agentRuns.cancelWaiting(run.id, reason);
     await recordAgentRunOutcome({
       agentId: run.agentId,
@@ -2793,7 +2763,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
     return Boolean(row?.cancelRequestedAt);
   }
 
-  /** Memory + knowledge notes, rendered and bounded; '' halves on failure. */
+  /** invariant: bounded; a half that fails to load is ''. */
   async function loadRunContext(
     agentId: string
   ): Promise<{ memoryText: string; knowledgeText: string }> {
@@ -2827,14 +2797,12 @@ export function createAgentRunHandler(deps: EngineDeps) {
   }
 
   /**
-   * Who a run's task came from, as the bot's permissions see them: the
-   * owner (or nobody in particular), or another person, with the share
-   * the owner gave them read live — a share taken away mid-task counts
-   * from the next thing the bot does. `rule` is what the bot is told when
-   * it may only look things up for them.
+   * invariant: the share the owner gave another person is read live: one taken
+   * away mid-task counts from the next thing the bot does. `rule` is what the
+   * bot is told when it may only look things up for them.
    */
   async function askerOf(run: RunRow): Promise<{ standing: AskerStanding; rule: string | null }> {
-    // The organization's bot has no owner for a share to come from: who
+    // why: the organization's bot has no owner for a share to come from: who
     // may ask it is its audience, and for them its own permissions apply.
     const other = isOrganizationBot(run.ownerSubject) ? null : otherAsker(run);
     if (!other) return { standing: 'owner', rule: null };
@@ -2858,16 +2826,15 @@ export function createAgentRunHandler(deps: EngineDeps) {
   }
 
   /**
-   * Whether a run started from outside the org's own hand (act-approval.ts).
-   * A chained run inherits its ROOT's provenance; a chain that cannot be
-   * walked reads as external — the fail-closed direction. So does a manual
-   * or chat run started by someone other than the owner (an access
-   * grantee pressing Run, or asking the agent from their chat): it
-   * acts on the owner's accounts, and the owner's "accept automatically"
-   * was never a decision about what a grantee asks for.
+   * security: a chained run inherits its ROOT's provenance; a chain that cannot
+   * be walked reads as external, the fail-closed direction (act-approval.ts).
+   * So does a manual or chat run started by someone other than the owner (an
+   * access grantee pressing Run, or asking the agent from their chat): it acts
+   * on the owner's accounts, and the owner's "accept automatically" was never a
+   * decision about what a grantee asks for.
    */
   async function runIsExternallyTriggered(run: RunRow): Promise<boolean> {
-    // A person asking the organization's bot is who it works for, not an
+    // why: a person asking the organization's bot is who it works for, not an
     // outsider on somebody's accounts: what it may run without asking is
     // the admins' decision about exactly this.
     if (personAskedFor(run) !== null) return false;
@@ -2889,10 +2856,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
     return isExternallyTriggered(kind);
   }
 
-  /** Builtins + trigger.* from initial_state. */
   async function baseVariables(run: RunRow): Promise<Record<string, string>> {
     const vars: Record<string, string> = { today: new Date(now()).toISOString().slice(0, 10) };
-    // Whose bot it is; for the organization's, the person it is working
+    // invariant: whose bot it is; for the organization's, the person it is working
     // for, and nobody on a schedule.
     const identity = await store().identities.get(deciderOf(run));
     if (identity?.displayName) vars['user.name'] = identity.displayName;
@@ -2933,7 +2899,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
     vars: Record<string, string>,
     quiet = false
   ): Promise<void> {
-    // No turn is ever left "running" under a run that is done.
+    // invariant: no turn is ever left "running" under a run that is done.
     await store().agentRuns.finishExecution(run.id, { status, errorKind, error });
     const agentName = await agentNameOf(run.agentId);
     const common = {
@@ -3000,14 +2966,13 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
   }
 
-  // Last, on purpose: the class and consts above must be initialized
+  // why: last, on purpose: the class and consts above must be initialized
   // before the handler can run.
   return handleRun;
 }
 
-/** How a run's opening message says it started. */
 function startedByText(triggerKind: string, handedOver = false): string {
-  // A teammate handing over part of its task is a chained run too, but it
+  // why: a teammate handing over part of its task is a chained run too, but it
   // is a request, not the end of another bot's work.
   if (triggerKind === 'agent' && handedOver) return HANDED_OVER_TEXT;
   switch (triggerKind) {
@@ -3027,11 +2992,10 @@ function startedByText(triggerKind: string, handedOver = false): string {
 }
 
 /**
- * A turn's detail, sealed for the row (turn-detail.ts): the content
- * fields as one `uenc1:` envelope under the run OWNER's automation key,
- * the structure beside it in the clear. A seal that fails is the
- * delegation lapsing mid-run: a transient, retried by the queue rather
- * than written around in the clear.
+ * security: the content fields are sealed as one `uenc1:` envelope under the
+ * run OWNER's automation key (turn-detail.ts), the structure beside it in the
+ * clear. A seal that fails is the delegation lapsing mid-run: a transient,
+ * retried by the queue rather than written around in the clear.
  */
 async function sealedDetailJson(
   run: Pick<RunRow, 'ownerSubject'>,
@@ -3047,10 +3011,8 @@ async function sealedDetailJson(
 }
 
 /**
- * Rows with their sealed content opened as the run's owner, in one
- * delegate call. An envelope that will not open is the owner's delegation
- * lapsing: transient — a run must never continue from a conversation it
- * cannot read.
+ * invariant: an envelope that will not open is the owner's delegation lapsing:
+ * transient. A run must never continue from a conversation it cannot read.
  */
 async function openDetails<T extends { detail: Json | null }>(
   run: Pick<RunRow, 'ownerSubject'>,

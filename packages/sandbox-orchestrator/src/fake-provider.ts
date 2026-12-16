@@ -1,8 +1,5 @@
 /**
- * A provider that makes nothing: sandboxes are entries in a map, each
- * "answering" at an address of its own. For the orchestrator's tests and
- * the orchestrator service's, which exercise the lifecycle rules without
- * an engine; never selected by configuration.
+ * invariant: never selected by configuration.
  */
 
 import {
@@ -24,13 +21,13 @@ interface Machine {
 export class FakeSandboxProvider implements SandboxProvider {
   readonly name = 'fake';
   readonly machines = new Map<string, Machine>();
-  /** Every call made, in order: `create:<sandboxId>`, `suspend:<providerId>`, … */
+  /** example: every call made, in order: `create:<sandboxId>`, `suspend:<providerId>`, … */
   readonly calls: string[] = [];
-  /** Set to make the next call of that name fail once. */
+  /** invariant: the next call of that name fails once. */
   failNext: Partial<
     Record<'create' | 'suspend' | 'resume' | 'destroy' | 'inspect' | 'list', string>
   > = {};
-  /** Tests assign these to stand in a provider with an ingress of its own, or a way to open ports. */
+  /** why: tests assign these to stand in a provider with an ingress of its own, or a way to open ports. */
   callerHeaders?: () => Promise<Record<string, string>>;
   exposePort?: (
     providerId: string,

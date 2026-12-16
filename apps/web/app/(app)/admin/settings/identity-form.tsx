@@ -1,10 +1,8 @@
 'use client';
 
 /**
- * The sign-in claim mappings, editable in place: which claim carries
- * roles, which values make an operator or a user, and — for connector
- * audiences — which claim carries groups. Nothing here touches the client
- * secret or the issuer; those were set when the organization was created.
+ * invariant: nothing here touches the client secret or the issuer; those were
+ * set when the organization was created.
  */
 
 import { useState, type FormEvent } from 'react';
@@ -24,7 +22,6 @@ export default function IdentityForm({
   observedGroups,
 }: {
   initial: IdentityClaimsValues;
-  /** How many distinct group values sign-ins have recorded so far. */
   observedGroups: number;
 }) {
   const [values, setValues] = useState(initial);

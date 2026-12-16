@@ -1,6 +1,5 @@
 import type { CoachMarkTour } from '../types';
 
-/** Bots, their tasks, knowledge search and the files browser. */
 export const WORKSPACE_TOURS: CoachMarkTour[] = [
   {
     id: 'agents',

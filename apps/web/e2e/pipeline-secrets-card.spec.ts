@@ -1,15 +1,13 @@
 /**
- * A code chat asks for a pipeline secret, and the person enters it on the
- * card, end to end in a browser on a Bitbucket repository: the stand-in
- * model calls code_pipeline_request_secrets; the card draws in its iframe
- * naming DEPLOY_TOKEN; the value typed and saved reaches the real
- * confirm route and the stand-in host as a secured variable; the chat is
- * told the name, and the value is nowhere in its transcript.
+ * security: the value typed on the card reaches the host as a secured
+ * variable. The chat is told the name, and the value is nowhere in its
+ * transcript.
  *
- * Where the rules went: what the card asks for, what Save sends and what
- * each answer leaves — lib/mcp-widgets/src/secrets-request.model.test.ts;
- * the request tool — lib/code/pipeline-tools.test.ts; who may save and
- * what is recorded — lib/code/pipeline-secrets.test.ts.
+ * why: the rules are elsewhere. What the card asks for, what Save sends and
+ * what each answer leaves are
+ * lib/mcp-widgets/src/secrets-request.model.test.ts's; the request tool is
+ * lib/code/pipeline-tools.test.ts's; who may save and what is recorded are
+ * lib/code/pipeline-secrets.test.ts's.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -19,7 +17,7 @@ import { setUpCode, stageCodeSpace } from './support/code-host';
 import { readChat } from './support/chat';
 import { pointerReaches } from './support/settle';
 
-// The stand-in model is staged by an operator.
+// why: the stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const COLD = { timeout: 30_000 };
@@ -30,7 +28,7 @@ test('a code chat’s secrets card takes a value to the host, not to the chat @s
   request,
   person: _person,
 }, testInfo) => {
-  // A dev server compiles each route the first time it is asked for one.
+  // why: a dev server compiles each route the first time it is asked for one.
   test.setTimeout(180_000);
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const modelId = await setUpCode(page, request, tag);
@@ -66,8 +64,8 @@ test('a code chat’s secrets card takes a value to the host, not to the chat @s
     await value.fill(SECRET_VALUE);
 
     const save = card.getByRole('button', { name: 'Save secrets' });
-    // The card has just opened and sized itself: wait until Chrome routes
-    // the pointer to the button as drawn now (AGENTS.md, "Pitfalls").
+    // vendor: the card has just opened and sized itself, and Chrome routes a
+    // press by what it last drew (AGENTS.md, "Pitfalls").
     await pointerReaches(page, save);
     const confirmed = page.waitForResponse(
       (response) =>
@@ -78,7 +76,6 @@ test('a code chat’s secrets card takes a value to the host, not to the chat @s
     expect((await confirmed).ok()).toBe(true);
     await expect(card.locator('.done-headline')).toHaveText('Saved 1 secret to Bitbucket');
 
-    // On the host as a secret, by name only.
     const variables = await page.request.get(`/api/code/spaces/${spaceId}/variables`);
     expect(variables.ok(), await variables.text()).toBe(true);
     const page_: {
@@ -90,7 +87,8 @@ test('a code chat’s secrets card takes a value to the host, not to the chat @s
       secured: true,
     });
 
-    // The chat is told the name and answers; the value is in none of its rows.
+    // security: the chat is told the name only; the value is in none of its
+    // rows.
     await expect
       .poll(async () => {
         const chat = await readChat(page.request, chatId);

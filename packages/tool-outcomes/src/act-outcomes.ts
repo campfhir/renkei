@@ -1,58 +1,49 @@
 /**
- * What an act tool DID — the success-side twin of `outcomeError`.
+ * why: a receipt lets a handler name the thing it produced, its key and a
+ * link to it. That is the difference between a finished run reading "7 tool
+ * calls across 3 tools" and reading "Created PROJ-1234 and emailed the
+ * reporter".
  *
- * `outcomeError` lets a handler name the condition it failed on. This lets
- * one name the thing it produced: "Created a Jira issue", and the key of
- * the issue, and a link to it. That is the difference between a finished
- * run reading "7 tool calls across 3 tools" and reading "Created PROJ-1234
- * and emailed the reporter".
- *
- * ## The layering, mirroring resolveOutcomes exactly
- *
- * 1. A RECEIPT the handler put in `_meta` — the only source that can carry
+ * invariant: three layers, mirroring resolveOutcomes.
+ * 1. A receipt the handler put in `_meta`: the only source that can carry
  *    an actual identifier, because only the handler saw the response.
- * 2. A CURATED descriptor, keyed by tool name — the category and the
+ * 2. A curated descriptor, keyed by tool name: the category and the
  *    wording, for a tool that has not been taught to emit a receipt yet.
- * 3. GENERIC — connector from `connectorKeyForTool`, category 'other', and
+ * 3. Generic: connector from `connectorKeyForTool`, category 'other', and
  *    the tool's friendly name as the sentence.
  *
- * The point of layer 3 is that coverage never depends on curation. Every
- * act tool produces a notification the day the stamp lands; curating one
- * upgrades its wording and gives it a link. What degrades is prose, never
- * whether the thing was recorded.
+ * why: layer 3 means coverage never depends on curation. Every act tool
+ * produces a notification the day the stamp lands; curating one upgrades
+ * its wording and gives it a link. What degrades is prose, never whether
+ * the thing was recorded.
  *
- * ## Why there is no regex over the result text
- *
- * It would be the fast way to get an issue key out of a hundred tools at
- * once, and it is the wrong one. Provider prose changes for reasons that
- * have nothing to do with us, and a silently WRONG identifier in a
- * notification — a link to somebody else's ticket — is worse than no
+ * why: no regex over the result text. Provider prose changes for reasons
+ * that have nothing to do with us, and a silently wrong identifier in a
+ * notification (a link to somebody else's ticket) is worse than no
  * identifier at all. A receipt or nothing.
  */
 
 import { connectorKeyForTool } from './tool-connector';
 
 /**
- * What an act did, coarsely.
+ * why: not what a person is offered as a switch. An early version made it a
+ * connector × category grid and it asked, in a table cell, what "Scheduled"
+ * means for Jira. Nothing does. Acts do not distribute evenly across
+ * categories, and a grid that pretends they do spends most of its cells on
+ * combinations that can never happen.
  *
- * This is NOT what a person is offered as a switch — an early version made
- * it a connector × category grid and it asked, in a table cell, what
- * "Scheduled" means for Jira. Nothing does. Acts do not distribute evenly
- * across categories, and a grid that pretends they do spends most of its
- * cells on combinations that can never happen.
+ * invariant: a category orders a connector's acts in the preferences list,
+ * and supplies the default for an act nobody has chosen for. That includes
+ * 'other', the uncurated remainder, the one category a person really does
+ * have a blanket opinion about.
  *
- * The two jobs a category is genuinely good at, and keeps: it ORDERS a
- * connector's acts in the preferences list, and it supplies the DEFAULT for
- * an act nobody has chosen for — including the one category a person really
- * does have a blanket opinion about, 'other', the uncurated remainder.
- *
- * Defined HERE, with the acts, and imported by @renkei/user-prefs where the
- * opinions are stored. Two copies would be a category with no switch, or a
- * switch for a category nothing ever emits.
+ * why: defined here, with the acts, and imported by @renkei/user-prefs
+ * where the opinions are stored. Two copies would be a category with no
+ * switch, or a switch for a category nothing ever emits.
  */
 export type ActCategory = 'created' | 'sent' | 'updated' | 'deleted' | 'scheduled' | 'other';
 
-/** Every category, in the order the preferences page shows them. */
+/** invariant: in the order the preferences page shows them. */
 export const ACT_CATEGORIES: ActCategory[] = [
   'created',
   'sent',
@@ -62,120 +53,110 @@ export const ACT_CATEGORIES: ActCategory[] = [
   'other',
 ];
 
-/** The `_meta` key a handler puts its receipt under. */
 export const ACT_META_KEY = 'renkei/act';
 
-/** What a handler knows about the thing it just produced. */
 export interface ActReceipt {
-  /** The identifier as a person says it — 'PROJ-1234', not a uuid. */
+  /** invariant: the identifier as a person says it: 'PROJ-1234', not a uuid. */
   id?: string;
   /**
-   * An absolute link to the thing, for the notification to point at — https
-   * for every provider's own web link, or one of the handful of other
-   * schemes this codebase itself builds a receipt out of (WebEx's
-   * `webexteams://` deep link; see `ALLOWED_URL_SCHEMES` below).
+   * invariant: an absolute link, https for every provider's own web link, or
+   * one of the handful of other schemes this codebase itself builds a receipt
+   * out of (WebEx's `webexteams://` deep link; see `ALLOWED_URL_SCHEMES`
+   * below).
    */
   url?: string;
-  /** Overrides the descriptor's entity, for a tool that acts on several. */
+  /** invariant: overrides the descriptor's entity, for a tool that acts on several. */
   entity?: string;
   /**
-   * Overrides the descriptor's sentence, for the handful of tools where one
-   * name covers several genuinely different acts.
+   * why: overrides the descriptor's sentence, for the handful of tools where
+   * one name covers several different acts. `outlook_respond_event` is the
+   * case that earns it: accepting and declining a meeting are opposite things
+   * to be told about, and only the handler knows which one happened. A
+   * descriptor could only ever say "answered an invitation", which is the
+   * least useful half of the news.
    *
-   * `outlook_respond_event` is the case that earns it: accepting and
-   * declining a meeting are opposite things to be told about, and only the
-   * handler knows which one happened. A descriptor could only ever say
-   * "answered an invitation", which is the least useful half of the news.
-   *
-   * Handlers are our own code, so this is not model output — but a handler
-   * could build one out of an argument that IS, so `receiptOf` caps the
+   * security: handlers are our own code, so this is not model output, but a
+   * handler could build one out of an argument that is. `receiptOf` caps the
    * length and strips line breaks rather than trusting the caller.
    */
   label?: string;
 }
 
-/** A headline has to fit on a toast; past this it is not a headline. */
+/** why: a headline has to fit on a toast; past this it is not a headline. */
 const MAX_LABEL = 120;
 
 /**
- * How a connector declares what one of its act tools did.
- *
- * The platform never switches on a tool name; adding a connector's acts is
- * entries in the record below. That is the same shape the trigger filters
- * use, and for the same reason: a per-connector feature should be data.
+ * why: the platform never switches on a tool name; adding a connector's
+ * acts is entries in the record below. That is the same shape the trigger
+ * filters use, and for the same reason: a per-connector feature should be
+ * data.
  */
 export interface ActOutcomeDescriptor {
   category: ActCategory;
   /**
-   * Singular lower-case noun: 'issue', 'email', 'page', 'meeting'.
+   * invariant: singular lower-case noun: 'issue', 'email', 'page', 'meeting'.
    *
-   * There is deliberately NO connector field. It would have to equal
+   * why: there is deliberately no connector field. It would have to equal
    * `connectorKeyForTool(name)` for a notification to be grouped under the
    * right logo and the right preference switch, so declaring it separately
-   * only creates a way to disagree with the catalog — silently. The first
+   * only creates a way to disagree with the catalog, silently. The first
    * draft of this file got two of them wrong ('confluence' for
-   * 'atlassian-confluence', 'card' for 'cards'), which is the argument.
+   * 'atlassian-confluence', 'card' for 'cards').
    */
   entity: string;
   /**
-   * Past tense, and WITHOUT an identifier. The renderer appends one when a
-   * receipt carried it, so a tool that yields none still reads correctly.
+   * invariant: past tense, and without an identifier. The renderer appends
+   * one when a receipt carried it, so a tool that yields none still reads
+   * correctly.
    *
-   * This one stands ALONE — in a toast, in a feed, next to notifications
-   * from six other connectors — so it names the connector: "Created a Jira
+   * why: this one stands alone (in a toast, in a feed, next to notifications
+   * from six other connectors), so it names the connector: "Created a Jira
    * issue", not "Created an issue".
    */
   label: string;
   /**
-   * The same act as it reads in the preferences list, where it sits UNDER a
-   * Jira heading among a dozen other Jira rows. "Created a Jira issue"
-   * there is a stutter; "Created an issue" is the sentence.
+   * why: in the preferences list the act sits under a Jira heading among a
+   * dozen other Jira rows. "Created a Jira issue" there is a stutter;
+   * "Created an issue" is the sentence.
    *
-   * Two fields rather than one derived from the other, because the
+   * why: two fields rather than one derived from the other, because the
    * derivation would be a regex over English and would get
    * `jsm_create_request` ("Raised a service request") wrong.
    */
   short: string;
   /**
-   * How repeats of this act inside ONE run are reported.
+   * invariant: absent, every call is its own notification, which is right
+   * for an act that names a distinct thing each time: forty comments on
+   * forty issues are forty links a person may want.
    *
-   * Absent: every call is its own notification, which is right for an act
-   * that names a distinct thing each time — forty comments on forty issues
-   * are forty links a person may want.
-   *
-   * 'run': the act is a BATCH — one call already acts on up to a thousand
-   * things, so a loop that starts thirteen of them (one per sender, one
-   * per sprint) is thirteen rows saying the same sentence. Those are
-   * folded into one row per run and headline, tallied in place ("×13"),
-   * with the email/WebEx copy and the push going out for the first only.
-   * The run record still lists every call; this is only what the feed
-   * says about them.
+   * why: 'run' is for a batch. One call already acts on up to a thousand
+   * things, so a loop that starts thirteen of them (one per sender, one per
+   * sprint) is thirteen rows saying the same sentence. Those are folded into
+   * one row per run and headline, tallied in place ("×13"), with the
+   * email/WebEx copy and the push going out for the first only. The run
+   * record still lists every call; this is only what the feed says about
+   * them.
    */
   coalesce?: 'run';
 }
 
-/** What a caller gets back: enough to render a line and link it. */
 export interface ResolvedAct {
   category: ActCategory;
   connector: string | null;
   entity: string | null;
-  /** 'Created a Jira issue PROJ-1234' */
+  /** example: 'Created a Jira issue PROJ-1234' */
   headline: string;
   id: string | null;
   url: string | null;
-  /** False when this came from the generic path. */
+  /** invariant: false when this came from the generic path. */
   curated: boolean;
-  /**
-   * The descriptor's batch rule (see `ActOutcomeDescriptor.coalesce`);
-   * null for an act reported once per call.
-   */
+  /** invariant: null for an act reported once per call. */
   coalesce: 'run' | null;
 }
 
 /**
- * The success helper handlers adopt, shaped like `outcomeError`. A handler
- * that uses it turns its notification from "ran jira_create_issue" into
- * "Created a Jira issue PROJ-1234" with a link.
+ * why: a handler that uses it turns its notification from "ran
+ * jira_create_issue" into "Created a Jira issue PROJ-1234" with a link.
  */
 export function actResult(
   text: string,
@@ -191,25 +172,24 @@ export function actResult(
 }
 
 /**
- * Just the `_meta` fragment, for a handler that already returns one.
- *
- * Plenty do — the Jira and JSM tools return a widget URI via
- * `previewToolMeta` — so `actResult` would clobber it. Those handlers
- * spread this instead: `_meta: { ...previewToolMeta(URI), ...actMeta({id}) }`.
+ * why: plenty of handlers already return a `_meta` (the Jira and JSM tools
+ * return a widget URI via `previewToolMeta`), which `actResult` would
+ * clobber. Those handlers spread this instead:
+ * `_meta: { ...previewToolMeta(URI), ...actMeta({id}) }`.
  */
 export function actMeta(receipt: ActReceipt): Record<string, unknown> {
   return { [ACT_META_KEY]: { ...receipt } };
 }
 
 /**
- * A short label needs the connector name stripped, and a standalone one
- * needs it present — for the two document namespaces that is the ONLY
+ * why: a short label needs the connector name stripped, and a standalone
+ * one needs it present. For the two document namespaces that is the only
  * difference between sixteen otherwise identical entries, so they are
  * generated rather than typed out twice.
  *
- * `graph/documents.ts` registers this set once against a prefix, which is
- * exactly why it is a family here too: a tool added there appears under
- * both connectors, and so should its wording.
+ * why: `graph/documents.ts` registers this set once against a prefix, so a
+ * tool added there appears under both connectors, and so should its
+ * wording.
  */
 function documentActs(prefix: string, service: string): Record<string, ActOutcomeDescriptor> {
   const family: [string, ActCategory, string, string][] = [
@@ -224,8 +204,8 @@ function documentActs(prefix: string, service: string): Record<string, ActOutcom
   ];
   const out: Record<string, ActOutcomeDescriptor> = {};
   for (const [suffix, category, entity, short] of family) {
-    // "Created a folder" → "Created a SharePoint folder": the article is
-    // already in the short form, so the service name slots after it.
+    // example: "Created a folder" → "Created a SharePoint folder". The article
+    // is already in the short form, so the service name slots after it.
     const label = short.replace(/^(\w+) an? /, `$1 a ${service} `);
     out[`${prefix}_${suffix}`] = { category, entity, label, short };
   }
@@ -233,27 +213,21 @@ function documentActs(prefix: string, service: string): Record<string, ActOutcom
 }
 
 /**
- * Every act Renkei has wording for, keyed by tool name.
- *
- * ## What belongs here, and what does not
- *
- * An entry earns its place when a person would recognise the act as
- * something that HAPPENED to their systems — a ticket filed, a page
+ * invariant: an entry earns its place when a person would recognise the act
+ * as something that happened to their systems: a ticket filed, a page
  * edited, an invitation answered. Plumbing does not qualify: the
  * `*_request_*_upload` tools hand back a URL and change nothing until
  * bytes follow, and the `*_preview` / `*_confirm` pairs are the app's own
  * card buttons, which an agent run never calls. Those fall through to the
  * generic path and land under "anything else", switched off by default.
  *
- * ## Why this is a flat record and not per-connector files
- *
- * Because `resolveAct` looks acts up by tool name, and the preferences
- * page groups them by `connectorKeyForTool`. One map serves both, and the
- * grouping can never disagree with the catalog — which is the same reason
+ * why: a flat record and not per-connector files, because `resolveAct`
+ * looks acts up by tool name, and the preferences page groups them by
+ * `connectorKeyForTool`. One map serves both, and the grouping can never
+ * disagree with the catalog, which is the same reason
  * `ActOutcomeDescriptor` has no connector field of its own.
  */
 export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
-  // ---- Jira -------------------------------------------------------------
   jira_create_issue: {
     category: 'created',
     entity: 'issue',
@@ -421,8 +395,7 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Deleted an issue',
   },
 
-  // ---- Jira Service Management -----------------------------------------
-  // A connector of its own ('jsm'), so these have their own preferences
+  // why: a connector of its own ('jsm'), so these have their own preferences
   // group beside Jira's.
   jsm_create_request: {
     category: 'created',
@@ -460,7 +433,7 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     label: 'Created a service desk customer',
     short: 'Created a customer',
   },
-  // Takes a LIST of emails: one call is already a batch of invitations,
+  // why: takes a list of emails. One call is already a batch of invitations,
   // so a loop over service desks is tallied like the Jira bulk tools.
   jsm_invite_customers_to_servicedesk: {
     category: 'sent',
@@ -524,7 +497,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Cancelled an alert maintenance window',
   },
 
-  // ---- Outlook / Microsoft 365 -----------------------------------------
   outlook_send_mail: {
     category: 'sent',
     entity: 'email',
@@ -549,7 +521,7 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     label: 'Forwarded an email',
     short: 'Forwarded an email',
   },
-  // A bulk job marks, flags, categorises, files or archives — it never
+  // why: a bulk job marks, flags, categorises, files or archives. It never
   // sends anything, so it is 'updated', and the mail-sending switch does
   // not govern it. The handler overrides the label with the action it
   // actually queued ("Started archiving a batch of email"); this wording
@@ -561,7 +533,7 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Started a bulk mail job (mark read, flag, file or archive many at once)',
     coalesce: 'run',
   },
-  // One tool, opposite acts. The handler overrides the label from the
+  // why: one tool, opposite acts. The handler overrides the label from the
   // response it chose, so a notification says "Declined" rather than the
   // useless middle ground a descriptor alone could offer.
   outlook_respond_event: {
@@ -661,7 +633,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Deleted a mail folder',
   },
 
-  // ---- Confluence -------------------------------------------------------
   confluence_create_page: {
     category: 'created',
     entity: 'page',
@@ -789,7 +760,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Deleted an attachment',
   },
 
-  // ---- Bitbucket ---------------------------------------------------------
   bitbucket_create_pull_request: {
     category: 'created',
     entity: 'pull request',
@@ -923,7 +893,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Stopped a pipeline',
   },
 
-  // ---- WebEx ------------------------------------------------------------
   webex_send_message: {
     category: 'sent',
     entity: 'message',
@@ -943,7 +912,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Captured a message into Renkei',
   },
 
-  // ---- Zoom -------------------------------------------------------------
   zoom_create_meeting: {
     category: 'scheduled',
     entity: 'meeting',
@@ -975,7 +943,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Appended to a doc',
   },
 
-  // ---- SharePoint -------------------------------------------------------
   sharepoint_create_page: {
     category: 'created',
     entity: 'page',
@@ -1056,10 +1023,8 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
   },
   ...documentActs('sharepoint', 'SharePoint'),
 
-  // ---- OneDrive ---------------------------------------------------------
   ...documentActs('onedrive', 'OneDrive'),
 
-  // ---- Teams ------------------------------------------------------------
   teams_send_chat_message: {
     category: 'sent',
     entity: 'message',
@@ -1073,7 +1038,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Posted in a channel',
   },
 
-  // ---- OneNote ----------------------------------------------------------
   onenote_create_section: {
     category: 'created',
     entity: 'section',
@@ -1099,7 +1063,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Deleted a page',
   },
 
-  // ---- Renkei’s own -----------------------------------------------------
   knowledge_create_note: {
     category: 'created',
     entity: 'note',
@@ -1202,30 +1165,27 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     label: 'Renamed a file or folder on a network share',
     short: 'Renamed a share entry',
   },
-  // fileshare_delete_entry_preview / _confirm are deliberately absent: the
-  // confirm is the app's own card button, which an agent run never calls
-  // (see the note above the Jira preview/confirm exclusions).
+  // why: fileshare_delete_entry_preview / _confirm are deliberately absent.
+  // The confirm is the app's own card button, which an agent run never calls
+  // (see the note on preview/confirm pairs above ACT_OUTCOMES).
 };
 
-/** One connector's acts, in the order the preferences page lists them. */
+/** invariant: acts are in the order the preferences page lists them. */
 export interface ConnectorActs {
   connector: string;
   acts: { tool: string; short: string; category: ActCategory }[];
 }
 
 /**
- * The catalog regrouped for a preferences page: connector, then the acts
- * that connector can perform.
+ * why: a grid of connector × category was the first attempt and it did not
+ * survive contact. It asked what "Scheduled" means for Jira, and the honest
+ * answer was "nothing". Acts do not distribute evenly across categories;
+ * each connector does a different handful of specific things, and those
+ * things are what a person has an opinion about.
  *
- * A grid of connector × category was the first attempt and it did not
- * survive contact — it asked what "Scheduled" means for Jira, and the
- * honest answer was "nothing". Acts do not distribute evenly across
- * categories; each connector does a different handful of specific things,
- * and those things are what a person has an opinion about.
- *
- * Categories survive as the ORDER within a connector (created, sent,
- * changed, deleted, scheduled) and as the default for an act nobody has
- * chosen for — both jobs they are good at, neither of them a grid.
+ * invariant: categories survive as the order within a connector (created,
+ * sent, changed, deleted, scheduled) and as the default for an act nobody
+ * has chosen for.
  */
 export function actsByConnector(): ConnectorActs[] {
   const groups = new Map<string, ConnectorActs>();
@@ -1237,8 +1197,8 @@ export function actsByConnector(): ConnectorActs[] {
     groups.set(connector, group);
   }
   for (const group of groups.values()) {
-    // Stable: equal categories keep their declaration order, which is the
-    // order a person would list them in.
+    // why: the sort is stable, so equal categories keep their declaration
+    // order, which is the order a person would list them in.
     group.acts.sort(
       (a, b) => ACT_CATEGORIES.indexOf(a.category) - ACT_CATEGORIES.indexOf(b.category)
     );
@@ -1247,12 +1207,12 @@ export function actsByConnector(): ConnectorActs[] {
 }
 
 /**
- * Schemes a receipt's link may use. A notification's link is clicked
- * without much thought, so a tool must never be able to put an arbitrary
- * scheme behind one — this is an allowlist, not a denylist. `https://`
- * covers every provider's own web link; `webexteams://` is WebEx's native
- * deep link (see `mcp-tools/webex/index.ts`'s `webexSpaceUrl`), the one
- * other scheme this codebase itself ever builds a receipt out of.
+ * security: a notification's link is clicked without much thought, so a
+ * tool must never be able to put an arbitrary scheme behind one. This is
+ * an allowlist, not a denylist. `https://` covers every provider's own web
+ * link; `webexteams://` is WebEx's native deep link (see
+ * `mcp-tools/webex/index.ts`'s `webexSpaceUrl`), the one other scheme this
+ * codebase itself ever builds a receipt out of.
  */
 const ALLOWED_URL_SCHEMES = ['https://', 'webexteams://'];
 
@@ -1261,9 +1221,9 @@ function receiptOf(meta: Record<string, unknown> | undefined): ActReceipt {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
   const record: Record<string, unknown> = { ...raw };
   const str = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
-  // A headline is one line. Collapsing whitespace rather than rejecting it
-  // keeps a handler that interpolated a subject line usable, while making
-  // it impossible to smuggle a second line into a notification.
+  // security: a headline is one line. Collapsing whitespace rather than
+  // rejecting it keeps a handler that interpolated a subject line usable,
+  // while making it impossible to smuggle a second line into a notification.
   const line = (value: unknown) => {
     const text = str(value)?.replace(/\s+/g, ' ').trim();
     if (!text) return undefined;
@@ -1279,9 +1239,9 @@ function receiptOf(meta: Record<string, unknown> | undefined): ActReceipt {
 }
 
 /**
- * A friendly-ish sentence for a tool nobody has curated. Deliberately
- * plain: "Ran jira add attachment" is honest about knowing nothing, where
- * an invented label would imply curation that has not happened.
+ * why: deliberately plain. "Ran jira add attachment" is honest about
+ * knowing nothing, where an invented label would imply curation that has
+ * not happened.
  */
 function genericHeadline(tool: string): string {
   const words = tool.replace(/_/g, ' ').trim();
@@ -1289,13 +1249,11 @@ function genericHeadline(tool: string): string {
 }
 
 /**
- * What this call did, or null when the tool only read.
- *
- * `kind` comes from the registration stamp (`renkei/kind`). Passing 'read'
- * yields null, so a caller can hand every call through this and let it
- * decide. A caller that does not KNOW the kind should pass null, which is
- * treated as an act — the conservative reading, matching the capability
- * gate: under-reporting an act is the failure that matters.
+ * invariant: `kind` comes from the registration stamp (`renkei/kind`).
+ * 'read' yields null, so a caller can hand every call through this and let
+ * it decide. A caller that does not know the kind passes null, which is
+ * treated as an act: the conservative reading, matching the capability
+ * gate. Under-reporting an act is the failure that matters.
  */
 export function resolveAct(
   tool: string,
@@ -1307,7 +1265,7 @@ export function resolveAct(
   const receipt = receiptOf(meta);
   const curated = ACT_OUTCOMES[tool];
   const entity = receipt.entity ?? curated?.entity ?? null;
-  // Receipt first, exactly as with the identifier: only the handler saw the
+  // why: receipt first, exactly as with the identifier: only the handler saw the
   // response, so only the handler can tell "accepted" from "declined".
   const label = receipt.label ?? curated?.label ?? genericHeadline(tool);
 

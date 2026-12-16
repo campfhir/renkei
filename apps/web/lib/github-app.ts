@@ -1,11 +1,8 @@
 /**
- * The GitHub App registration, from the database.
- *
- * Client id, and (Renkei's own capability ceiling) scopes live in
- * connector_configs (provider 'github'); the client secret is sealed with
- * the deployment key. A GitHub App also carries an App ID and a numeric
- * slug/name for building the installation link the connect card shows —
- * both non-secret, so they live in `settings` alongside the client id.
+ * invariant: client id and scopes (Renkei's own capability ceiling) live in
+ * connector_configs (provider 'github'); the client secret is sealed with the
+ * deployment key. The App ID and the slug for the installation link the connect
+ * card shows are not secret, so they live in `settings` beside the client id.
  */
 
 import { loadKeyring } from '@renkei/crypto';
@@ -20,19 +17,20 @@ export const GITHUB_CONNECTOR = 'github';
 export interface GitHubApp {
   clientId: string;
   clientSecret: string;
-  /** Renkei's own capability ceiling — never sent to GitHub (see github-scopes.ts). */
+  /** invariant: Renkei's own capability ceiling, never sent to GitHub (see github-scopes.ts). */
   scopes: string;
   redirectUri: string;
-  /** The App's public slug (github.com/apps/<slug>), for the install link. Empty until set. */
+  /** invariant: as in github.com/apps/<slug>. Empty until set. */
   appSlug: string;
-  /** Verifies inbound webhook deliveries (app/api/webhooks/github/route.ts); null until an operator sets one. */
+  /** invariant: null until an operator sets one. */
   webhookSecret: string | null;
 }
 
 /**
- * The tenant's GitHub App, or null when not (fully) configured — the caller
- * answers 503, because without an app registration no GitHub flow can
- * start. `origin` supplies the default redirect URI so authorize and
+ * invariant: null means the App is not fully configured. The caller answers
+ * 503, because without an app registration no GitHub flow can start.
+ *
+ * why: `origin` supplies the default redirect URI so authorize and
  * token-exchange always derive the same value.
  */
 export async function getGitHubApp(origin: string): Promise<GitHubApp | null> {

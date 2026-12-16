@@ -1,71 +1,63 @@
-/**
- * Building a Graph mail query path from structured filters — shared by the
- * web's outlook_bulk_search_messages and the worker's mail bulk jobs (which
- * expand a filter selection server-side before acting on it).
- */
-
 import { isRecord } from '@renkei/guards';
 
 export type MailOrder = 'newest' | 'oldest';
 
 export interface MailSearchFilters {
-  /** Folder id or well-known name; unset searches the whole mailbox. */
+  /** invariant: a folder id or well-known name; unset searches the whole mailbox. */
   folder?: string;
   isRead?: boolean;
   flagStatus?: string;
-  /** Messages carrying ALL of these categories. */
+  /** invariant: a message must carry all of these, not any. */
   categories?: string[];
   hasAttachments?: boolean;
-  /** Exact sender address. */
+  /** invariant: the whole sender address, matched exactly. */
   from?: string;
   /**
-   * The sender's domain (`example.com`, which also takes `mail.example.com`).
-   * Client-side, like the subject: Exchange's mail $filter compares a
-   * sender's address only whole, and $search, which can ask for a domain,
-   * cannot be combined with $filter on mail.
+   * example: `example.com` also takes `mail.example.com`.
+   *
+   * vendor: matched client-side, like the subject. Exchange's mail $filter
+   * compares a sender's address only whole, and $search, which can ask for
+   * a domain, cannot be combined with $filter on mail.
    */
   fromDomain?: string;
-  /** Which end to start from: newest (the default) or oldest. */
+  /** invariant: unset means newest first. */
   order?: MailOrder;
-  /** ISO-8601 — only messages received on/after this time. */
+  /** invariant: ISO-8601, inclusive. */
   receivedAfter?: string;
-  /** ISO-8601 — only messages received before this time. */
+  /** invariant: ISO-8601, exclusive. */
   receivedBefore?: string;
   /**
-   * Substring match on the subject. Deliberately NOT compiled into $filter:
-   * Graph's mail $filter has no working contains() for subject (it 400s),
-   * and $search — which does support subject: — cannot be combined with
-   * $filter on mail at all. Callers apply this client-side over the pages,
-   * which also gets true substring semantics rather than $search's
-   * word/prefix tokenization.
+   * vendor: never compiled into $filter. Graph's mail $filter has no
+   * working contains() for subject (it 400s), and $search, which does
+   * support subject:, cannot be combined with $filter on mail at all.
+   *
+   * why: callers apply this client-side over the pages, which also gets
+   * true substring matching where $search tokenizes by word and prefix.
    */
   subjectContains?: string;
   /**
-   * A recipient address on the To line. Client-side for a harder reason
-   * than subject: Exchange does not support $filter on the recipient
-   * COLLECTIONS at all — no `toRecipients/any(...)`, no equality — so there
-   * is no server-side form of this question to get right. $search can ask
-   * it (`to:someone@example.com`), but $search and $filter are mutually
-   * exclusive on mail, so reaching for it would cost every other filter in
-   * this type. Matching over the pages keeps them all.
+   * vendor: matched client-side. Exchange does not support $filter on the
+   * recipient collections at all, neither `toRecipients/any(...)` nor
+   * equality. $search can ask it (`to:someone@example.com`), but $search
+   * and $filter are mutually exclusive on mail, so reaching for it would
+   * cost every other filter in this type.
    */
   to?: string;
-  /** A recipient address on the Cc line. Client-side, exactly as `to`. */
+  /** vendor: matched client-side, for the same reason as `to`. */
   cc?: string;
 }
 
 /**
- * Whether anything here has to be matched after fetching rather than by
- * Exchange. Callers use it to widen their page size and scan budget, since
- * a client-side filter can discard most of a page.
+ * why: callers use this to widen their page size and scan budget, since a
+ * client-side filter can discard most of a page.
  */
 export function hasClientSideFilter(filters: MailSearchFilters): boolean {
   return Boolean(filters.subjectContains || filters.to || filters.cc || filters.fromDomain);
 }
 
 /**
- * A domain as a person may type it — `@Example.com`, `*.example.com`,
- * `example.com.` — as the bare lowercase domain, or '' when nothing is left.
+ * example: `@Example.com`, `*.example.com` and `example.com.` all give
+ * `example.com`; '' when nothing is left.
  */
 export function normalizeDomain(value: string): string {
   return value
@@ -75,7 +67,7 @@ export function normalizeDomain(value: string): string {
     .replace(/\.$/, '');
 }
 
-/** Whether an address is at a domain or one of its subdomains. */
+/** invariant: a subdomain of the domain counts as at it. */
 export function addressAtDomain(address: string, domain: string): boolean {
   const wanted = normalizeDomain(domain);
   if (!wanted) return false;
@@ -85,7 +77,7 @@ export function addressAtDomain(address: string, domain: string): boolean {
   return host === wanted || host.endsWith(`.${wanted}`);
 }
 
-/** A sender's domain, lowercased, or '' when the message carries no address. */
+/** invariant: lowercased; '' when the message carries no address. */
 export function senderDomainOf(message: Record<string, unknown>): string {
   const from = isRecord(message.from) ? message.from : {};
   const emailAddress = isRecord(from.emailAddress) ? from.emailAddress : {};
@@ -95,9 +87,9 @@ export function senderDomainOf(message: Record<string, unknown>): string {
 }
 
 /**
- * The filters out of a tool's arguments or a stored job's selection: the
- * one reading of them, so the search and the job that acts on what it
- * found cannot drift apart. Anything not of its type is left unset.
+ * invariant: the one reading of a tool's arguments or a stored job's
+ * selection, so the search and the job that acts on what it found cannot
+ * drift apart. Anything not of its type is left unset.
  */
 export function mailSearchFiltersOf(raw: Record<string, unknown>): MailSearchFilters {
   const text = (value: unknown) =>
@@ -124,11 +116,9 @@ export function mailSearchFiltersOf(raw: Record<string, unknown>): MailSearchFil
 }
 
 /**
- * The $select a client-side match needs on top of what the caller wanted.
- *
- * Recipient collections are only pulled when a recipient filter is
- * actually set: they are the heaviest thing on a message summary, and a
- * survey of 1000 messages should not carry them for nothing.
+ * why: recipient collections are only pulled when a recipient filter is
+ * set. They are the heaviest thing on a message summary, and a survey of
+ * 1000 messages should not carry them for nothing.
  */
 export function clientSideSelect(filters: MailSearchFilters, base: string): string {
   const fields = base.split(',').filter(Boolean);
@@ -143,11 +133,9 @@ export function clientSideSelect(filters: MailSearchFilters, base: string): stri
 }
 
 /**
- * Every address on a recipient collection, lowercased.
- *
- * Narrowed at each hop rather than asserted: this reads Graph's JSON, and a
- * $select that forgot the field or a shape that changed should yield no
- * addresses — which fails the match closed — instead of throwing.
+ * security: narrowed at each hop, not asserted. This reads Graph's JSON,
+ * and a $select that forgot the field or a shape that changed must yield no
+ * addresses, which fails the match closed, and must not throw.
  */
 function addressesOf(entries: unknown): string[] {
   if (!Array.isArray(entries)) return [];
@@ -163,18 +151,17 @@ function addressesOf(entries: unknown): string[] {
 }
 
 /**
- * The filters Exchange could not apply, applied here.
+ * why: one implementation on purpose. This used to be written out
+ * separately in the web tool and in the worker's job expansion. That is
+ * survivable for a search, where the worst case is a thin page, and not
+ * for a bulk job: a filter the expansion ignores selects the wrong
+ * messages, and the job then deletes or moves them. A caller that forgets
+ * to run this at all still gets that, so the field docs above say
+ * client-side out loud.
  *
- * ONE implementation on purpose. This used to be written out separately in
- * the web tool and in the worker's job expansion, which is survivable for a
- * search — the worst case is a thin page — and is not survivable for a bulk
- * job: a filter the expansion ignores selects the wrong messages, and the
- * job then deletes or moves them. A caller that forgets to run this at all
- * still gets that, so the field docs above say client-side out loud.
- *
- * Recipient matches are exact on the address and case-insensitive, the same
- * semantic `from` carries server-side. A display name is not an address and
- * does not match.
+ * invariant: recipient matches are exact on the address and
+ * case-insensitive, as `from` is server-side. A display name is not an
+ * address and does not match.
  */
 export function matchesClientSide(
   message: Record<string, unknown>,
@@ -201,41 +188,39 @@ export function matchesClientSide(
 export interface MailQueryOptions {
   top: number;
   withCount?: boolean;
-  /** $select list; defaults to the bulk-search projection. */
+  /** invariant: unset means the bulk-search projection. */
   select?: string;
 }
 
 /**
- * A lower bound old enough to exclude nothing.
- *
- * Its only job is to put `receivedDateTime` INTO the filter — see the rule
- * below — for a search that did not ask for a date range. Exchange's own
- * minimum is far earlier, so no real message is cut off by it.
+ * why: a lower bound old enough to exclude nothing. Its only job is to put
+ * `receivedDateTime` into the filter (the rule at buildMailQueryPath) for a
+ * search that did not ask for a date range. Exchange's own minimum is far
+ * earlier, so no real message is cut off by it.
  */
 const OPEN_LOWER_BOUND = '1970-01-01T00:00:00Z';
 
 /**
- * Filter clause order is load-bearing, not cosmetic: Graph documents that
- * when $filter and $orderby are combined on messages, every $orderby
- * property must also appear in $filter AND must come before any property
- * that isn't in the $orderby — otherwise Exchange answers 400
- * InefficientFilter ("The restriction or sort order is too complex for this
- * operation"). Since we always order by receivedDateTime, its clauses lead.
+ * vendor: Graph documents that when $filter and $orderby are combined on
+ * messages, every $orderby property must also appear in $filter and must
+ * come before any property that isn't in the $orderby. Otherwise Exchange
+ * answers 400 InefficientFilter ("The restriction or sort order is too
+ * complex for this operation"). The order is always by receivedDateTime, so
+ * its clauses lead.
  *
- * Both halves of that rule matter, and only the ORDER half used to be
- * implemented. When no date range was asked for there was no
- * receivedDateTime clause to lead with, so the $orderby property was absent
- * from $filter entirely and Exchange refused the query. Live reproduction,
- * 2026-08-26: `{from}` alone, `{from, hasAttachments}` and `{flagStatus}`
- * each answered a bare 400, while `{isRead}` alone succeeded — a plain
- * scalar restriction survives the combination where a restriction on a
- * complex path (from/…, flag/…, a categories/any lambda) does not.
+ * why: only the order half used to be implemented. With no date range
+ * there was no receivedDateTime clause to lead with, so the $orderby
+ * property was absent from $filter and Exchange refused the query. Live
+ * reproduction, 2026-08-26: `{from}` alone, `{from, hasAttachments}` and
+ * `{flagStatus}` each answered a bare 400, while `{isRead}` alone
+ * succeeded. A plain scalar restriction survives the combination where a
+ * restriction on a complex path (from/…, flag/…, a categories/any lambda)
+ * does not.
  *
- * So the fix is to satisfy the rule for EVERY filtered query rather than
- * only the ones that happen to name a date. Doing it uniformly is the
- * point: the alternative is classifying each clause as scalar-or-complex,
- * which silently reintroduces this bug the first time somebody adds a
- * filter and classifies it wrong.
+ * why: the rule is satisfied for every filtered query, not only the ones
+ * that name a date. The alternative is classifying each clause as scalar or
+ * complex, which silently reintroduces this bug the first time somebody
+ * adds a filter and classifies it wrong.
  */
 export function buildMailQueryPath(filters: MailSearchFilters, options: MailQueryOptions): string {
   const quote = (value: string) => value.replace(/'/g, "''");
@@ -259,12 +244,12 @@ export function buildMailQueryPath(filters: MailSearchFilters, options: MailQuer
     otherFilters.push(`hasAttachments eq ${filters.hasAttachments}`);
   }
   if (filters.from) otherFilters.push(`from/emailAddress/address eq '${quote(filters.from)}'`);
-  // subjectContains is deliberately absent — see the field's doc comment.
+  // why: subjectContains is absent on purpose; the field's doc comment says why.
 
-  // The $orderby property has to be in the filter whenever the filter
-  // exists at all. An unfiltered query is left alone: with no $filter there
-  // is no combination for Exchange to object to, and a bare $orderby is
-  // fine on its own.
+  // vendor: the $orderby property has to be in the filter whenever the
+  // filter exists at all. An unfiltered query is left alone: with no
+  // $filter there is no combination for Exchange to object to, and a bare
+  // $orderby is fine on its own.
   if (dateFilters.length === 0 && otherFilters.length > 0) {
     dateFilters.push(`receivedDateTime ge ${OPEN_LOWER_BOUND}`);
   }

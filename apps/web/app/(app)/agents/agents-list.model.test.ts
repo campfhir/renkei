@@ -186,7 +186,6 @@ describe('pressing things on the cards', () => {
       asked
     );
     expect(confirmed.confirmStart).toBeNull();
-    // Started, though the server did not say which task: nothing to link to.
     expect(startedFor(confirmed, 'a')).toEqual({ href: null });
   });
 

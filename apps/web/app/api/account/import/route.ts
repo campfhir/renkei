@@ -1,16 +1,10 @@
 /**
- * Bringing chats and memories in from another assistant. The body is the
- * file itself — a ChatGPT, Claude or Takeout export zip, one of their
- * JSON files, Renkei's own export, or Markdown/text (pasted text comes as
- * a body too) — named by `?name=`. Read and parsed the same way twice:
+ * why: the body is read with a running cap, so an oversized upload is
+ * refused without being buffered.
  *
- *   ?mode=preview  answers what it found (ImportPreview), writes nothing
- *   ?mode=import   writes it (ImportOutcome), choosing with
- *                  `memories=1`, `chats=1`, `archive=1`
- *
- * The body is read with a running cap, so an oversized upload is refused
- * without being buffered. Memories are redacted as the memory route
- * redacts them. Everything lands in the signed-in person's own account.
+ * invariant: a preview writes nothing. Memories are redacted as the memory
+ * route redacts them. Everything lands in the signed-in person's own
+ * account.
  */
 
 import type { NextRequest } from 'next/server';

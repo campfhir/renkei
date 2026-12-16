@@ -1,12 +1,10 @@
 /**
- * The Microsoft (Entra ID) implementation of ProviderAdapter.
- *
- * Refresh goes to the tenant-scoped v2.0 token endpoint — single-tenant app
- * registrations reject the `common` authority, so the directory (tenant) id
- * is part of the adapter's configuration, not of the per-grant row. Unlike
- * Atlassian, the endpoint speaks form-encoding, and unlike WebEx, Microsoft
- * ROTATES the refresh token on every use: the new one must be persisted or
- * the grant dies at the next refresh.
+ * vendor: single-tenant app registrations reject the `common` authority, so
+ * refresh goes to the tenant-scoped v2.0 token endpoint and the directory
+ * (tenant) id is part of the adapter's configuration, not of the per-grant row.
+ * Unlike Atlassian, the endpoint speaks form-encoding. Unlike WebEx, Microsoft
+ * rotates the refresh token on every use: the new one must be persisted or the
+ * grant dies at the next refresh.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -17,39 +15,37 @@ import { asRecord } from '@renkei/guards';
 
 export const MICROSOFT = 'microsoft';
 /**
- * A second Entra app registration ("Renkei Entra Developer"): application
- * provisioning — app registrations, enterprise applications, app roles and
- * who is assigned to them — on its own grant, the jira-admin/onbase-admin
- * arrangement. Its delegated permissions (Application.ReadWrite.All,
- * AppRoleAssignment.ReadWrite.All) are directory-wide and admin-consented,
- * far too much to ride the everyday Microsoft 365 grant, so an org admin
- * can switch it off or limit its audience without touching anyone's mail.
- * Same token endpoint and refresh mechanics; only the rows differ.
+ * security: a second Entra app registration ("Renkei Entra Developer") for
+ * application provisioning: app registrations, enterprise applications, app
+ * roles and who is assigned to them. Its delegated permissions
+ * (Application.ReadWrite.All, AppRoleAssignment.ReadWrite.All) are
+ * directory-wide and admin-consented, far too much to ride the everyday
+ * Microsoft 365 grant. On its own grant, an org admin can switch it off or
+ * limit its audience without touching anyone's mail. The token endpoint and
+ * refresh mechanics are the same; only the rows differ.
  */
 export const ENTRA_DEVELOPER = 'entra-developer';
 /**
- * A third Entra app registration ("Renkei Microsoft Fabric"): the Fabric
- * REST API (api.fabric.microsoft.com) as the person — workspaces,
- * notebooks, data pipelines, lakehouses. Entra mints one token per
- * resource, so a Fabric token can never also carry Graph scopes: it is
- * its own grant by necessity, not just by policy. Same token endpoint
- * and refresh mechanics as the other two.
+ * vendor: Entra mints one token per resource, so a token for the Fabric REST
+ * API (api.fabric.microsoft.com) can never also carry Graph scopes. This third
+ * app registration ("Renkei Microsoft Fabric") is its own grant by necessity,
+ * not just by policy.
  */
 export const FABRIC = 'fabric';
 /**
- * A fourth Entra app registration ("Renkei Power BI"): the Power BI REST
- * API (api.powerbi.com) as the person — reports, dashboards, apps and the
- * semantic models behind them. Its own resource in Entra too
- * (https://analysis.windows.net/powerbi/api), so its own grant, and one an
- * org admin can keep to the people who read reports without offering
+ * vendor: the Power BI REST API (api.powerbi.com) is its own resource in Entra
+ * too (https://analysis.windows.net/powerbi/api), so this fourth app
+ * registration ("Renkei Power BI") is its own grant.
+ *
+ * why: an org admin can keep it to the people who read reports without offering
  * them Fabric's notebooks and pipelines.
  */
 export const POWERBI = 'powerbi';
 
 export class MicrosoftAdapter implements ProviderAdapter {
-  // The provider key is a parameter because every Entra app registration
-  // (MICROSOFT, ENTRA_DEVELOPER) refreshes identically — only the rows
-  // differ, the AtlassianAdapter arrangement.
+  // why: the provider key is a parameter because every Entra app registration
+  // (MICROSOFT, ENTRA_DEVELOPER) refreshes identically. Only the rows differ,
+  // as with AtlassianAdapter.
   constructor(
     private readonly clientSecret: string,
     private readonly directoryTenantId: string,
@@ -84,7 +80,7 @@ export class MicrosoftAdapter implements ProviderAdapter {
             client_secret: this.clientSecret,
             refresh_token: refreshToken,
           }),
-          // Bounded like every connector client: a stalled token endpoint
+          // why: bounded like every connector client. A stalled token endpoint
           // must not hang the caller's whole request path.
           signal: AbortSignal.timeout(15_000),
         }
@@ -101,9 +97,9 @@ export class MicrosoftAdapter implements ProviderAdapter {
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => ({}));
       const record = asRecord(body);
-      // Only invalid_grant means the refresh token is genuinely dead (revoked,
-      // expired, or family-invalidated). Everything else — invalid_client,
-      // consent errors, 5xx — is ours to fix; reporting it as revoked would
+      // invariant: only invalid_grant means the refresh token is dead (revoked,
+      // expired, or family-invalidated). Everything else (invalid_client,
+      // consent errors, 5xx) is ours to fix, and reporting it as revoked would
       // make the orchestrator destroy a working grant.
       if (record.error === 'invalid_grant') {
         return err('GRANT_REVOKED' as const);
@@ -125,9 +121,9 @@ export class MicrosoftAdapter implements ProviderAdapter {
 
     return ok({
       accessToken,
-      // Microsoft rotates refresh tokens: the response carries the successor
-      // and the old one is invalidated. Persist the new one; fall back to the
-      // old only if the response omits it (spec-legal, rare in practice).
+      // vendor: Microsoft rotates refresh tokens. The response carries the
+      // successor and the old one is invalidated. The old one stands in only if
+      // the response omits it (spec-legal, rare in practice).
       refreshToken:
         typeof record.refresh_token === 'string' && record.refresh_token
           ? record.refresh_token

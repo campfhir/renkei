@@ -31,7 +31,8 @@ export function postgresUploadSlots(db: () => Kysely<DB>): UploadSlotStore {
       return row ? uploadSlotFromRow(row) : null;
     },
     async claim(slotId, proof) {
-      // Atomic single-use claim; the flip to 'completed' doubles as the busy marker.
+      // invariant: the claim is atomic and single-use; the flip to 'completed'
+      // doubles as the busy marker.
       let query = db()
         .updateTable('upload_slots')
         .set({ status: 'completed', completed_at: sql`NOW()` })

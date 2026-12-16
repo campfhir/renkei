@@ -1,8 +1,7 @@
 /**
- * One folder of a local code space, listed on the viewer's own machine
- * for the space page's Files tab (lib/code/local/files.ts). `?path=` is
- * relative to the space's folder; empty for the folder itself. 409
- * `machine-offline` while no machine of theirs is connected.
+ * invariant: `?path=` is relative to the space's folder, empty for the
+ * folder itself. 409 `machine-offline` while no machine of theirs is
+ * connected.
  */
 
 import type { NextRequest } from 'next/server';

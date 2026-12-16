@@ -1,9 +1,3 @@
-/**
- * One image rule: change it (PUT — its pattern, note, and credential
- * when one is given or `clearCredential` asks) or delete it (DELETE).
- * Operator-only; the worker does the work.
- */
-
 import { NextRequest, NextResponse } from 'next/server';
 import {
   clientFailure,

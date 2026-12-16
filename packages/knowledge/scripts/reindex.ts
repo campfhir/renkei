@@ -1,27 +1,17 @@
 /**
- * Reindex sweep over knowledge_chunks, from the command line — the same
- * batches the admin buttons on the Embeddings card run through the
- * embedding queue (src/reindex.ts holds the work; this is a loop around
- * it), for operators who would rather run it from a shell.
+ * invariant: --lexical touches only rows with no `search_text` (migration
+ * 079), so it is resumable, and needs only the content key. --keywords
+ * makes one call to the org's default model per object that has no keywords
+ * (migration 080) and is skipped with enrichment off. --embed recomputes
+ * the vector of every multi-chunk row with its contextual header, through
+ * the org's embeddings endpoint. --embed and --keywords also need
+ * TOKEN_ENCRYPTION_KEY: the connector and model configs are encrypted with
+ * it.
  *
- *   --lexical   Backfill `search_text` (migration 079) for rows that have
- *               none. Needs only the content key. Resumable: touches only
- *               NULL rows.
- *   --keywords  Extract search keywords (migration 080) for objects that
- *               have none, with the org's default model — one call per
- *               object. Honours the org's keyword settings: with
- *               enrichment off it is skipped.
- *   --embed     Recompute the vector of every multi-chunk row with its
- *               contextual header. Calls the org's embeddings endpoint.
- *
- * Run from packages/knowledge with DATABASE_URL, the content key
- * (CONTENT_ENCRYPTION_KEY or the TOKEN_ENCRYPTION_KEY fallback) and, for
- * --embed and --keywords, TOKEN_ENCRYPTION_KEY (the connector and model
- * configs are encrypted with it):
+ * example: run from packages/knowledge with DATABASE_URL and the content
+ * key (CONTENT_ENCRYPTION_KEY or the TOKEN_ENCRYPTION_KEY fallback) set:
  *
  *   DATABASE_URL=postgres://… pnpm reindex --lexical
- *   DATABASE_URL=postgres://… pnpm reindex --keywords
- *   DATABASE_URL=postgres://… pnpm reindex --embed
  *   DATABASE_URL=postgres://… pnpm reindex --lexical --keywords --embed
  */
 
@@ -158,7 +148,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  // Keywords before lexical: a row the keyword pass rebuilds already
+  // why: keywords before lexical. A row the keyword pass rebuilds already
   // carries its tsvector, so the lexical pass then has less to do.
   if (args.keywords) await keywords(key);
   if (args.lexical) await lexical(key);

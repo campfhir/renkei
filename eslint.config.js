@@ -2,12 +2,14 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import safeFunctions from '@campfhir/safe-functions';
 import logTemplateFields from './scripts/eslint-rules/log-template-fields.js';
+import commentTags from './scripts/eslint-rules/comment-tags.js';
 
 export default [
   {
     ignores: [
       '**/.next/**',
       '**/dist/**',
+      '**/next-env.d.ts',
       '**/node_modules/**',
       '.claude/worktrees/**',
       '**/*.config.js',
@@ -62,6 +64,9 @@ export default [
       // The local ESLint rules themselves — plain ESM consumed by this config,
       // outside every tsconfig project, same category as the scripts above.
       'scripts/eslint-rules/**',
+      // The audit (`pnpm code-audit`): plain Node ESM run by hand, and its
+      // own lint config — same category as the scripts above.
+      'scripts/audit/**',
     ],
   },
   js.configs.recommended,
@@ -90,7 +95,7 @@ export default [
       ...safeFunctions.configs.recommended.plugins,
       // Local rules live in scripts/eslint-rules. See that file for why a
       // type cannot catch what this one catches.
-      renkei: { rules: { 'log-template-fields': logTemplateFields } },
+      renkei: { rules: { 'log-template-fields': logTemplateFields, 'comment-tags': commentTags } },
     },
     rules: {
       // `application`, `version` and `commit` are handed to createLogger as
@@ -100,6 +105,9 @@ export default [
         'error',
         { globalAttributes: ['application', 'version', 'commit'] },
       ],
+      // A comment starts with what kind of comment it is (`why:`,
+      // `invariant:`, `security:`, `vendor:`, `example:`, `todo:`).
+      'renkei/comment-tags': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/consistent-type-assertions': [
         'error',
@@ -115,6 +123,12 @@ export default [
         },
       ],
     },
+  },
+  {
+    // A migration is history: it is never edited again, and its comment is
+    // the record of why the schema changed.
+    files: ['packages/db/src/migrations/**'],
+    rules: { 'renkei/comment-tags': 'off' },
   },
   {
     files: [

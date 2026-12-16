@@ -1,13 +1,3 @@
-/**
- * The file-share registry's routes, on a test database, for the SFTP
- * host-key pin (docs/fileshares-connector-design.md, "Host keys"): a
- * pasted fingerprint is stored normalized and read back as the key on
- * file; clearing it returns the share to trust-on-first-use; a malformed
- * one is refused. These were file-shares.spec.ts's reads of what the
- * forms saved; the forms' rules are
- * app/(app)/admin/file-shares/**\/*.model.test.ts.
- */
-
 jest.mock('@/lib/access', () => ({
   checkAccess: jest.fn(),
   ROLE_OPERATOR: 'renkei-operator',
@@ -23,7 +13,10 @@ const { checkAccess: mockCheckAccess } = jest.requireMock<{ checkAccess: jest.Mo
   '@/lib/access'
 );
 
-/** A well-formed SHA256 host-key fingerprint, as `ssh-keygen -lf` prints one. */
+/**
+ * vendor: a well-formed SHA256 host-key fingerprint, as `ssh-keygen -lf`
+ * prints one.
+ */
 const FINGERPRINT = 'SHA256:zgO0mL4RkHlb6yVSZS1Bz0Ys7gs0Ia0ZLyTRpFH9bXw';
 
 const request = (method: string, body?: unknown) =>
@@ -33,7 +26,10 @@ const request = (method: string, body?: unknown) =>
   });
 const params = (shareId: string) => ({ params: Promise.resolve({ shareId }) });
 
-/** What the create form sends for an SFTP share (share-config-fields.model.ts's draftPayload). */
+/**
+ * invariant: what the create form sends for an SFTP share
+ * (share-config-fields.model.ts's draftPayload).
+ */
 const sftp = (hostKeyFingerprint: string) => ({
   name: 'Reports SFTP',
   protocol: 'sftp',

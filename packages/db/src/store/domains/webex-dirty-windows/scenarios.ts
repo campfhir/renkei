@@ -13,11 +13,10 @@ const fixture = {
 
 type Window = Awaited<ReturnType<DataStore['webexDirtyWindows']['find']>>;
 
-/** A mark is stamped now(): compare whether it moved past the fixture's time. */
+/** why: a mark is stamped now(), so the view compares whether it moved past the fixture's time. */
 const view = (window: Window) =>
   window ? { ...window, markedAt: window.markedAt.getTime() > at(30).getTime() } : null;
 
-/** The windows sweep's marks. */
 const sweepFixture = {
   webex_dirty_windows: [
     { room_id: 'room-b', day: '2026-01-01', subject: 'ann', marked_at: at(1) },

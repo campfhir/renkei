@@ -1,17 +1,15 @@
 /**
- * A file staged in the signed-in person's scratch space, opened in a
- * browser tab: where a card's "Open the document" link goes
- * (lib/sandbox/staged-file-link.ts). A Mirth channel or alert runs to
- * thousands of lines of XML, which a card cannot show in a form a person
- * can read; the card names the file and links here instead.
+ * why: a Mirth channel or alert runs to thousands of lines of XML, which a
+ * card cannot show in a form a person can read; the card names the file and
+ * links here instead (lib/sandbox/staged-file-link.ts).
  *
- * The person is the session's and nothing in the link changes that: the
- * worker reads the file under their subject, so a link to somebody else's
- * file finds nothing. The scope and the agent in the link only say which
- * of their own scratch spaces it was staged in.
+ * security: the person is the session's and nothing in the link changes that:
+ * the worker reads the file under their subject, so a link to somebody else's
+ * file finds nothing. The scope and the agent in the link only say which of
+ * their own scratch spaces it was staged in.
  *
- * Always answered as plain text that the browser may neither sniff nor
- * run: a staged file is whatever a tool or a script wrote, and XML served
+ * security: always answered as plain text that the browser may neither sniff
+ * nor run: a staged file is whatever a tool or a script wrote, and XML served
  * as XML can carry script.
  */
 

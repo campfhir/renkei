@@ -1,10 +1,3 @@
-/**
- * One of a code space's previews, by name: GET its last log lines (any
- * member; `?lines=` up to the worker's ceiling), DELETE stops it
- * (editors) — what a chat's code_preview_logs and code_preview_stop do,
- * from the page. The relay that serves the preview itself is app/ below.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { validatePreviewName } from '@renkei/connector-sandbox';
@@ -82,8 +75,8 @@ export async function DELETE(
     }
     return jsonError(failure.status, 'sandbox', failure.message);
   }
-  // A port opened straight to members' browsers (open/ beside this) closes
-  // with its preview, and whoever was let in is let in no more.
+  // security: a port opened straight to members' browsers (open/ beside this)
+  // closes with its preview, and whoever was let in is let in no more.
   await Promise.all(
     stopped.val.ports.map((port) =>
       unexposeSandboxPort(codeSpaceTarget(spaceId).subject, port.port)

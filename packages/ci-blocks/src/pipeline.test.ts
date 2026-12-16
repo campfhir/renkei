@@ -122,13 +122,14 @@ describe('the file each host runs', () => {
       script: ['sudo systemctl restart sync-worker # dev'],
     });
     expect(file.pipelines.branches.main[1].step.deployment).toBe('production');
-    // Says where it came from, and which block each step is.
+
     expect(rendered.value).toMatch(/^# Built in Renkei/);
     expect(rendered.value).toContain('# block: deploy-systemd@v1, target onprem-workers');
   });
 
   it('Bitbucket: a branch with two deploy steps is one stage naming the environment once', () => {
-    // Bitbucket refuses a file whose environment occurs twice in a pipeline.
+    // vendor: Bitbucket refuses a file whose environment occurs twice in a
+    // pipeline.
     const metadata: PipelineBlock = {
       key: 'deploy-metadata',
       name: 'Deploy metadata',
@@ -166,15 +167,15 @@ describe('the file each host runs', () => {
       'Go: vet, test, build',
       'Deploy with systemd',
     ]);
-    // A step cannot name what its stage names.
+    // vendor: a step cannot name what its stage names.
     expect(steps.filter((s: Record<string, unknown>) => 'deployment' in s)).toEqual([]);
     expect(steps[0].script).toEqual(['deploy-metadata # sandbox']);
     expect(rendered.value.match(/deployment: sandbox/g)).toHaveLength(1);
-    // Each step still says which block it is.
+
     expect(rendered.value).toMatch(
       /steps:\n\s+# block: deploy-metadata@v1\n\s+- step:[\s\S]+# block: deploy-systemd@v1, target onprem-workers\n\s+- step:/
     );
-    // One deploy step stays a step of its own.
+
     expect(file.pipelines.branches.main[1].step.deployment).toBe('production');
   });
 
@@ -210,7 +211,8 @@ describe('the file each host runs', () => {
       )
     ).toEqual([['docker'], ['docker']]);
 
-    // One that names no memory takes Bitbucket's own, and the file defines nothing for it.
+    // vendor: a block that names no memory takes Bitbucket's own, and the file
+    // defines nothing for it.
     const plain = file(['default']);
     expect(plain.definitions).toBeUndefined();
     expect(plain.pipelines['pull-requests']['**'][0].step.services).toEqual(['docker']);
@@ -396,7 +398,7 @@ describe('before it runs', () => {
         .filter((c) => c.state === 'fail')
         .map((c) => c.text);
     expect(failed(['DEPLOY_NOTIFY_URL'])).toEqual([]);
-    // The one it cannot do without is still asked for, alone.
+
     expect(failed([])).toEqual(['DEPLOY_NOTIFY_URL is not set for dev, production.']);
   });
 

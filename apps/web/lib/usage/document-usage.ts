@@ -1,9 +1,7 @@
 /**
- * The document ledger (migration 168): what work the model and the OCR
- * connector did on files a person uploaded. Written by the artifact digest
- * and the OCR run, attributed to the uploader, never to whoever happened to
- * view the file. Read by the usage pages the way the image ledger is read:
- * totals over a span in the viewer's zone, org-wide or for one person.
+ * invariant: the work the model and the OCR connector did on a file is
+ * attributed to its uploader, never to whoever happened to view the file (the
+ * document ledger, migration 168).
  */
 
 import { getDataStore } from '@renkei/db';
@@ -11,11 +9,14 @@ import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import type { UsageWindow } from './user-utilization';
 
-/** `ocr`: a read by the OCR connector; `summary`: a digest of text; `describe`: a picture described. */
+/**
+ * invariant: `ocr`: a read by the OCR connector; `summary`: a digest of text;
+ * `describe`: a picture described.
+ */
 export type DocumentKind = 'ocr' | 'summary' | 'describe';
 
 export interface RecordDocumentUsageInput {
-  /** The uploader: the person the work is billed to. */
+  /** invariant: the uploader: the person the work is billed to. */
   subject: string;
   artifactId: string | null;
   kind: DocumentKind;
@@ -24,7 +25,7 @@ export interface RecordDocumentUsageInput {
   outputTokens?: number;
 }
 
-/** Writes one row. A failed write is logged and never fails the work it describes. */
+/** invariant: a failed write is logged and never fails the work it describes. */
 export async function recordDocumentUsage(input: RecordDocumentUsageInput): Promise<void> {
   try {
     await getDataStore().usage.recordDocument({
@@ -50,14 +51,11 @@ export async function recordDocumentUsage(input: RecordDocumentUsageInput): Prom
 }
 
 export interface DocumentTotals {
-  /** OCR reads run, and the pages those reads went over. */
   ocrReads: number;
   pages: number;
-  /** Summaries written of text a file already had. */
   summaries: number;
-  /** Pictures described by the model. */
   pictures: number;
-  /** What the model billed for summaries and descriptions. OCR bills pages, not tokens. */
+  /** invariant: OCR bills pages, not tokens. */
   inputTokens: number;
   outputTokens: number;
 }

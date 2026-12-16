@@ -1,19 +1,18 @@
 /**
- * The projects, spaces and libraries a user could watch, for the picker.
+ * why: a free-text key field would be the smaller change, but it puts the
+ * user back where the assistant was: guessing keys and reading provider
+ * errors. Listing what they can actually see makes the choice
+ * self-validating.
  *
- * A free-text key field would be the smaller change, but it puts the user
- * back where the assistant was: guessing keys and reading provider errors.
- * Listing what they can actually see makes the choice self-validating.
- *
- * SharePoint is the one provider that cannot be listed in a single step.
- * Graph has no "every site I can reach" call — /sites needs a search term —
- * and a tenant's libraries are not a flat set worth enumerating even if it
- * did. So it answers in two: sites for a query (or the ones the user
+ * vendor: SharePoint is the one provider that cannot be listed in a single
+ * step. Graph has no "every site I can reach" call (/sites needs a search
+ * term), and a tenant's libraries are not a flat set worth enumerating even
+ * if it did. So it answers in two: sites for a query (or the ones the user
  * follows, which is the closest thing to a useful default), then the
  * libraries on the chosen site.
  *
- * Deliberately not cached: which projects a person can see is exactly the
- * kind of thing that changes without Renkei being told.
+ * why: deliberately not cached. Which projects a person can see is exactly
+ * the kind of thing that changes without Renkei being told.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -30,10 +29,12 @@ import {
 } from '../sharepoint-access';
 
 export interface WatchOption {
-  /** What gets stored as scope_key — a project key, a space id, or a driveId. */
+  /**
+   * invariant: what gets stored as scope_key: a project key, a space id, or a
+   * driveId.
+   */
   key: string;
   label: string;
-  /** Shown beside the label: project type, space key, or library web URL. */
   hint: string;
 }
 
@@ -101,7 +102,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: `Confluence answered ${response.status}.` }, { status: 400 });
   }
   const options: WatchOption[] = listOf(response.body, 'results').map((space) => ({
-    // Space ID, not key: it is what the v2 page listing the poller uses
+    // why: space ID, not key: it is what the v2 page listing the poller uses
     // filters on.
     key: str(space.id),
     label: str(space.name) || str(space.key),
@@ -111,15 +112,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 }
 
 /**
- * SharePoint, in two steps.
+ * invariant: with `site`, the answer is that site's document libraries, keyed
+ * by driveId, which is what a watch stores.
  *
- * With `site`, the answer is that site's document libraries, keyed by
- * driveId — which is what a watch stores. Without it, the answer is sites:
- * a search when the user typed something, and otherwise the sites they
- * follow, so the picker opens with something in it rather than an empty box
- * demanding a query.
+ * why: without it, the answer is sites: a search when the user typed
+ * something, and otherwise the sites they follow, so the picker opens with
+ * something in it rather than an empty box demanding a query.
  *
- * Sites come back under `sites` rather than `options` so a caller cannot
+ * why: sites come back under `sites` rather than `options` so a caller cannot
  * mistake one for the other and POST a siteId as a scope key.
  */
 async function sharePointOptions(

@@ -1,12 +1,13 @@
 /**
- * Minimal Microsoft Graph request helper, delegated-grant scoped. Every call
- * rides a per-user `AuthedFetch` from the grant lifecycle (the delegate
- * worker holds the token and attaches it) — this connector has no org
- * credential, so nothing here can see more than the user can.
+ * security: every call rides a per-user `AuthedFetch` from the grant
+ * lifecycle (the delegate worker holds the token and attaches it). This
+ * connector has no org credential, so nothing here can see more than the
+ * user can.
  *
- * The helper accepts absolute https URLs untouched because delta and paging
- * continuations (`@odata.nextLink` / `@odata.deltaLink`) come back from Graph
- * as absolute URLs; rebasing them would corrupt their opaque tokens.
+ * vendor: delta and paging continuations (`@odata.nextLink` /
+ * `@odata.deltaLink`) come back from Graph as absolute URLs. They are
+ * passed through untouched because rebasing them would corrupt their
+ * opaque tokens.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -23,20 +24,19 @@ import {
 
 export { GRAPH_BASE_URL, graphUrl } from './fetch';
 
-/** Options accepted alongside a standard RequestInit. */
 export interface GraphRequestOptions {
-  /** Defaults to 'background'; verifiers and MCP tools pass 'interactive'. */
+  /** invariant: defaults to 'background'. */
   lane?: RequestLane;
   /**
-   * Per-call ceiling override, for requests Graph is legitimately slow to
-   * answer (delta pages of full mail bodies). The 15s default fits
-   * interactive calls; a background sync page is worth waiting longer for
-   * than it is worth failing, because a retry re-pays the same latency.
+   * why: for requests Graph is legitimately slow to answer (delta pages of
+   * full mail bodies). The 15s default fits interactive calls; a background
+   * sync page is worth waiting longer for than it is worth failing, because
+   * a retry re-pays the same latency.
    */
   timeoutMs?: number;
   /**
-   * Re-send a throttled (429/503) answer after its Retry-After. On by
-   * default for idempotent methods; a POST must opt in — see fetch.ts.
+   * invariant: re-sends a throttled (429/503) answer after its Retry-After.
+   * On by default for idempotent methods; a POST must opt in, see fetch.ts.
    */
   retry?: boolean;
 }
@@ -71,9 +71,9 @@ export async function graphRequest(
   }
 
   if (!response.ok) {
-    // The status rides on `cause` so callers with status-specific semantics
-    // (a DELETE finding the object already gone) can tell 404 from the rest
-    // without parsing the message.
+    // why: the status rides on `cause` so callers with status-specific
+    // semantics (a DELETE finding the object already gone) can tell 404 from
+    // the rest without parsing the message.
     const detail = await graphErrorDetail(response);
     return err('GRAPH_API_ERROR' as const, {
       message: `Graph API ${response.status} for ${url}${detail ? `: ${detail}` : ''}`,
@@ -81,7 +81,7 @@ export async function graphRequest(
     });
   }
 
-  // Deletes and some mutations answer 204 with no body.
+  // vendor: deletes and some mutations answer 204 with no body.
   if (response.status === 204) return ok(null);
 
   const parsed: unknown = await response.json().catch(() => null);

@@ -1,15 +1,12 @@
 /**
- * The Pulls page's state (pulls-page.tsx): the open pull requests as the
- * code host last answered, and what each row shows — its state pill,
- * whether it offers a subscription (only an open one does), its branches.
- * A failed read keeps what was shown and says why, with the host's own
- * words ("GitHub is not connected. …"). Tested in pulls-page.model.test.ts.
+ * invariant: a failed read keeps what was shown and says why, with the host's
+ * own words ("GitHub is not connected. …").
  */
 
 import type { HostPullRequest } from '@/lib/code/repo-host';
 
 export interface PullsState {
-  /** null until the first read answers. */
+  /** invariant: null until the first read answers. */
   pullRequests: HostPullRequest[] | null;
   loadError: string | null;
   busy: boolean;
@@ -33,7 +30,6 @@ export function pullsReducer(state: PullsState, action: PullsAction): PullsState
   }
 }
 
-/** What the page shows: the reason a read failed, Reading…, none open, or the list. */
 export function pullsView(state: PullsState): 'error' | 'reading' | 'empty' | 'list' {
   if (state.loadError) return 'error';
   if (state.pullRequests === null) return 'reading';
@@ -42,19 +38,16 @@ export function pullsView(state: PullsState): 'error' | 'reading' | 'empty' | 'l
 
 export type PillTone = 'green' | 'purple' | 'gray';
 
-/** A pull request's state as its pill reads: Merged, Closed (declined too), or Open. */
 export function pullStatePill(state: HostPullRequest['state']): { tone: PillTone; label: string } {
   if (state === 'merged') return { tone: 'purple', label: 'Merged' };
   if (state === 'declined' || state === 'closed') return { tone: 'gray', label: 'Closed' };
   return { tone: 'green', label: 'Open' };
 }
 
-/** A pull request's link text: its number and title. */
 export function pullTitle(pr: Pick<HostPullRequest, 'number' | 'title'>): string {
   return `#${pr.number} ${pr.title}`;
 }
 
-/** Where it merges from and to. */
 export function pullBranches(
   pr: Pick<HostPullRequest, 'sourceBranch' | 'destinationBranch'>
 ): string {

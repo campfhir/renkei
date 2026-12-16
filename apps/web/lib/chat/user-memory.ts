@@ -1,13 +1,13 @@
 /**
- * User memory — what a person's chats carry between conversations, shaped
- * exactly like space memory (memory.ts) and agent memory
+ * invariant: shaped like space memory (memory.ts) and agent memory
  * (packages/agents/src/memory.ts): append-only entries plus one rolling
  * summary, rendered into the prompt under a fixed character budget, newest
- * entries winning the leftover. Content is sealed at rest like every other
- * chat text. Scoped to `owner_subject` rather than a space, so it is the
- * same across every chat the person owns — except a chat inside a space,
- * which reads and writes the space's own memory instead (chatLocalTools
- * decides which set a turn gets; this module has no opinion).
+ * entries winning the leftover. Scoped to `owner_subject`, so it is the
+ * same across every chat the person owns, except a chat inside a space,
+ * which reads and writes the space's own memory (chatLocalTools decides
+ * which set a turn gets).
+ *
+ * security: content is sealed at rest like every other chat text.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -30,7 +30,7 @@ export interface UserMemoryEntry {
 
 export interface UserMemory {
   summary: string | null;
-  /** Newest first. */
+  /** invariant: newest first. */
   entries: UserMemoryEntry[];
 }
 
@@ -42,9 +42,11 @@ export async function readUserMemory(
   ownerSubject: string,
   options: { maxEntries?: number } = {}
 ): Promise<UserMemory> {
-  // A person's memory is theirs alone: sealed under their own key, never
-  // under a chat's or a space's — opened by the delegate, the one
-  // process that holds that key, in one batch for the page.
+  // security: a person's memory is theirs alone, sealed under their own key,
+  // never under a chat's or a space's.
+  //
+  // why: opened by the delegate, the one process that holds that key, in
+  // one batch for the page.
   const rows = await getDataStore().userMemory.list(
     ownerSubject,
     (options.maxEntries ?? USER_MEMORY_INJECT_MAX_ENTRIES) + 1
@@ -99,11 +101,11 @@ export async function appendUserMemory(input: {
 }): Promise<string | null> {
   const content = clip(input.content.trim(), USER_MEMORY_ENTRY_MAX_CHARS);
   if (!content) return null;
-  // Memory is the person's alone: under their user key, never the
+  // security: memory is the person's alone, under their user key, never the
   // automation key, so nothing unattended reads it.
   const sealed = await delegateClient().sealForSubject(input.ownerSubject, [content], 'session');
   if (!sealed.ok) return null;
-  // A hard cap keeps a long-lived account from growing without bound; the
+  // why: a hard cap keeps a long-lived account from growing without bound; the
   // oldest entries go first.
   return getDataStore().userMemory.append({
     ownerSubject: input.ownerSubject,

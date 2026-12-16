@@ -1,22 +1,19 @@
 /**
- * Changing a SharePoint list's shape: creating a list, adding a column,
- * removing one.
+ * vendor: creating a list and adding or removing a column stand on
+ * Sites.Manage.All, not the Sites.ReadWrite.All the item tools use (see
+ * lists.ts): Graph puts creating lists and their columns a permission above
+ * writing their rows, and an org can grant one without the other.
  *
- * These stand on Sites.Manage.All, not the Sites.ReadWrite.All the item
- * tools use (see lists.ts): Graph puts creating lists and their columns a
- * permission above writing their rows, and an org can grant one without the
- * other.
- *
- * Graph's column definition is a type FACET object (`text: {}`,
+ * vendor: Graph's column definition is a type FACET object (`text: {}`,
  * `choice: { choices }`, `dateTime: { format }` …) rather than a type name,
- * with a few settings that only make sense on some facets. The model is
- * given a flat spec — a type name and the settings a person would mention —
- * and `columnDefinition` builds the facet here, refusing a spec that would
+ * with a few settings that only make sense on some facets. The model is given a
+ * flat spec (a type name and the settings a person would mention) and
+ * `columnDefinition` builds the facet here, refusing a spec that would
  * otherwise reach Graph half-formed (a choice column with no choices).
  *
- * Removing a column takes every item's value in it with it, and SharePoint
- * has no recycle bin for columns. The tool says so, the preview card says
- * so, and it needs approval. Built-in columns (Title, read-only and sealed
+ * vendor: removing a column takes every item's value in it with it, and
+ * SharePoint has no recycle bin for columns. The tool says so, the preview card
+ * says so, and it needs approval. Built-in columns (Title, read-only and sealed
  * ones) are refused before Graph is asked.
  */
 
@@ -72,13 +69,14 @@ export const LIST_TEMPLATES = [
   'announcements',
 ] as const;
 
-/** SharePoint caps an internal column name at 32 characters. */
+/** vendor: SharePoint caps an internal column name at 32 characters. */
 const MAX_INTERNAL_NAME = 32;
 
 /**
- * The internal name SharePoint would otherwise mint from the display name
- * (spaces become `_x0020_`, which every later write then has to spell).
- * Letters and digits only, starting with a letter.
+ * vendor: SharePoint would otherwise mint the internal name from the display
+ * name (spaces become `_x0020_`, which every later write then has to spell).
+ *
+ * invariant: letters and digits only, starting with a letter.
  */
 export function internalNameFor(displayName: string): string {
   return displayName
@@ -87,7 +85,6 @@ export function internalNameFor(displayName: string): string {
     .slice(0, MAX_INTERNAL_NAME);
 }
 
-/** A flat column spec → Graph's columnDefinition, or why it cannot be one. */
 export function columnDefinition(
   spec: ColumnSpec
 ): { ok: true; body: Record<string, unknown> } | { ok: false; error: string } {
@@ -149,7 +146,7 @@ export function columnDefinition(
   };
 }
 
-/** One line per column for an answer: "Status (choice: Open, Done) — internal name: Status". */
+/** example: "Status (choice: Open, Done) — internal name: Status" */
 function describeColumn(body: Record<string, unknown>, type: ColumnType): string {
   const choices = rec(body.choice).choices;
   return (

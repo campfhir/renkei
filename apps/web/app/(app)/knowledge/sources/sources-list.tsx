@@ -32,19 +32,13 @@ import Modal from '@/components/modal';
 import SitePicker from './site-picker';
 
 /**
- * What this person keeps indexed, as one list: every Jira project,
- * Confluence space and SharePoint library, with what is searchable of it
- * now and what can be done with it. The rules are sources.model.ts's; this
- * makes the calls and draws.
- *
- * These are the rows the MCP tools write (jira_watch_project and its
- * siblings), through the same helpers: a source added here is the same as
- * one an assistant added.
+ * invariant: these are the rows the MCP tools write (jira_watch_project and its
+ * siblings), through the same helpers: a source added here is the same as one
+ * an assistant added.
  */
 
 const POLL_MS = 15_000;
 
-/** A change's answer: the body where it was accepted, or why it was not. */
 async function send(
   method: 'POST' | 'DELETE',
   path: string,
@@ -71,7 +65,8 @@ async function send(
 
 export default function SourcesList({ addable }: { addable: IndexableSource[] }) {
   const [state, dispatch] = useReducer(sourcesReducer, initialSources);
-  // When the list was last read: "Checked 4 minutes ago" is counted from it.
+  // invariant: when the list was last read; "Checked 4 minutes ago" is counted
+  // from it.
   const [now, setNow] = useState(0);
 
   const load = useCallback(async () => {
@@ -82,7 +77,7 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
       setNow(Date.now());
       dispatch({ type: 'loaded', sources: Array.isArray(data.watches) ? data.watches : [] });
     } catch {
-      // What is on screen stays; the next read is seconds away.
+      // why: what is on screen stays; the next read is seconds away.
       dispatch({ type: 'loadFailed' });
     }
   }, []);
@@ -106,7 +101,8 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
 
   async function openPicker(provider: WatchProvider) {
     dispatch({ type: 'pickerOpened', provider });
-    // SharePoint has no flat list: its picker asks for sites, then a site's libraries.
+    // why: SharePoint has no flat list. Its picker asks for sites, then a
+    // site's libraries.
     if (provider === 'sharepoint') return;
     const many = sourceWords(provider).many;
     try {
@@ -125,7 +121,10 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
     }
   }
 
-  /** `site` is SharePoint's second half: the server checks the library is one of that site's. */
+  /**
+   * invariant: `site` is SharePoint's second half: the server checks the
+   * library is one of that site's.
+   */
   async function add(provider: WatchProvider, scopeKey: string, site?: string) {
     dispatch({ type: 'sent' });
     const answer = await send('POST', '/api/watches', 'Could not start indexing.', {
@@ -162,7 +161,10 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
     await load();
   }
 
-  /** Renkei's own copy is dropped and read again; nothing is written to the tool. */
+  /**
+   * invariant: Renkei's own copy is dropped and read again; nothing is written
+   * to the tool.
+   */
   async function rebuild(row: SourceRow) {
     dispatch({ type: 'sent' });
     const answer = await send('POST', '/api/watches/reindex', 'Could not start the rebuild.', {
@@ -179,7 +181,10 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
     await load();
   }
 
-  /** Out of this person's search at once; Renkei's copy goes when nobody else has the source. */
+  /**
+   * invariant: out of this person's search at once; Renkei's copy goes when
+   * nobody else has the source.
+   */
   async function remove(row: SourceRow) {
     dispatch({ type: 'sent' });
     const answer = await send(

@@ -1,14 +1,8 @@
-/**
- * Agent memory against a real database (skipped without DATABASE_URL):
- * append/read round-trips, the one-summary invariant, the render budget,
- * and the compaction sweep folding old entries through a stubbed model.
- */
-
 jest.mock('@renkei/agent-llm', () => ({ resolveAgentLlm: jest.fn() }));
 /**
- * The delegate's `user-sealed` ops, faked as a reversible, visibly marked
- * transform: what the rows hold is then checkable as "not plaintext" and
- * still readable by the test. The real envelope is the delegate's.
+ * why: the delegate's `user-sealed` ops are faked as a reversible, visibly
+ * marked transform, so what the rows hold is checkable as "not plaintext"
+ * and still readable by the test. The real envelope is the delegate's.
  */
 const FAKE_SEAL = 'uenc1:test:';
 jest.mock('@renkei/delegate-client', () => ({
@@ -53,7 +47,7 @@ const maybe = process.env.DATABASE_URL ? describe : describe.skip;
 maybe('bot memory', () => {
   jest.setTimeout(20_000);
 
-  // Every test seeds a fresh agent under this run's own owner, so nothing
+  // why: every test seeds a fresh agent under this run's own owner, so nothing
   // needs deleting afterwards and a shared database never collides.
   let agentId: string;
   const owner = `mem-owner-${randomUUID().slice(0, 8)}`;
@@ -138,13 +132,13 @@ maybe('bot memory', () => {
   it('keeps exactly one summary row per bot across rewrites', async () => {
     await writeAgentMemorySummary(agentId, 'first');
     await writeAgentMemorySummary(agentId, 'second');
-    // The rewrite replaced the one summary rather than adding a second row.
+    // invariant: the rewrite replaces the one summary rather than adding a
+    // second row.
     expect(await getDataStore().agents.countMemory(agentId)).toEqual({
       entries: 0,
       hasSummary: true,
     });
     const { summary } = await getDataStore().agents.memorySlice(agentId, 10);
-    // Sealed at rest: the row is an envelope, not the text.
     expect(summary?.content).toMatch(/^uenc1:/);
     expect(summary?.content).not.toContain('second');
     expect((await readAgentMemory(agentId)).summary).toBe('second');
@@ -157,10 +151,10 @@ maybe('bot memory', () => {
     expect(stored[0].content).toMatch(/^uenc1:/);
     expect(stored[0].content).not.toContain('discharged');
 
-    // A row the rekey sweep has not reached yet reads as it is — nothing
-    // goes dark on deploy — and the duplicate check sees it too.
-    // (The store writes content as given; before sealing, the app gave it
-    // plaintext.)
+    // why: a row the rekey sweep has not reached yet must read as it is, so
+    // nothing goes dark on deploy, and the duplicate check must see it too.
+    // The store writes content as given; before sealing, the app gave it
+    // plaintext.
     await getDataStore().agents.addMemoryEntry({
       id: randomUUID(),
       agentId,
@@ -198,7 +192,7 @@ maybe('bot memory', () => {
     const doomed = before.entries.find((entry) => entry.content === 'forget me');
     const absent = randomUUID();
 
-    // A malformed id rides along: it must come back missing, not blow the
+    // why: a malformed id rides along. It must come back missing, not blow the
     // batch up on the uuid cast.
     const result = await forgetAgentMemory(agentId, {
       kind: 'entries',
@@ -285,7 +279,7 @@ maybe('bot memory', () => {
 
     const memory = await readAgentMemory(agentId);
     expect(memory.summary).toContain('merged');
-    // The newest window stays verbatim; the folded tail is gone.
+
     const remaining = (await getDataStore().agents.countMemory(agentId)).entries;
     expect(remaining).toBeLessThan(total);
     expect(remaining).toBeGreaterThanOrEqual(MEMORY_KEEP_RECENT);

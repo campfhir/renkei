@@ -1,12 +1,8 @@
 'use client';
 
 /**
- * "Thinks with" on a bot's What it knows tab: the model it works on. Its owner
- * picks another from the organization's models and the choice saves at
- * once, the way the On switch does (components/agent-enabled-toggle.tsx):
- * the bot as it stands with its model changed. The first choice is the
- * organization's default, which is what a bot with no model of its own
- * follows, whatever the default later becomes.
+ * invariant: the first choice is the organization's default, which is what a
+ * bot with no model of its own follows, whatever the default later becomes.
  */
 
 import { useState } from 'react';
@@ -23,7 +19,6 @@ export interface ModelChoice {
   isDefault: boolean;
 }
 
-/** What the first choice says: the organization's default, by name when there is one. */
 function defaultLabel(models: readonly ModelChoice[]): string {
   const standard = models.find((model) => model.isDefault);
   return standard ? `The organization’s default (${standard.label})` : 'The organization’s default';

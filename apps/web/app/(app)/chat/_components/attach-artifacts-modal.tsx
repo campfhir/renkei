@@ -1,9 +1,7 @@
 'use client';
 
 /**
- * Attach from the library: the viewer's own artifacts, the ones chats
- * generated, and the ones shared with them, each with where it is used
- * already. One copy, many spaces — attaching never re-uploads.
+ * invariant: one copy, many spaces. Attaching never re-uploads.
  */
 
 import { useEffect, useMemo, useState } from 'react';

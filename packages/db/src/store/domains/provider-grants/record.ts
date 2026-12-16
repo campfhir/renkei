@@ -24,12 +24,11 @@ export function grantSummaryFromRow(row: {
   };
 }
 
-/** `prefix%` as a LIKE pattern, its own wildcards escaped. */
 export function prefixPattern(prefix: string): string {
   return `${prefix.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
-/** jsonb `left || right` for a right-hand object, as Postgres computes it. */
+/** vendor: jsonb `left || right` for a right-hand object, as Postgres computes it. */
 export function jsonbConcat(left: unknown, right: Record<string, unknown>): unknown {
   if (typeof left === 'object' && left !== null && !Array.isArray(left)) {
     return { ...left, ...right };
@@ -60,7 +59,6 @@ export function sealedGrantFromRow(row: {
   };
 }
 
-/** The row a (re)connect inserts. */
 export function sealedGrantValues(provider: string, grant: ProviderGrantSealedInput, now: Date) {
   return {
     provider,

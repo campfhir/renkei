@@ -1,17 +1,15 @@
 /**
- * A turn, live: one `text/event-stream` GET per open thread.
+ * why: two paths behind one URL. When the turn is running in THIS process,
+ * the route subscribes to its channel and forwards events as they happen,
+ * replaying from the browser's `Last-Event-ID` after a reconnect. Otherwise
+ * (another replica is running it, the process restarted, or the ring no
+ * longer reaches back far enough) the route sends the turn's rows as a
+ * snapshot and re-reads them every second until the turn settles, emitting
+ * only when something changed (the run stream's `lastSent` trick). Same
+ * events, same reducer, coarser deltas.
  *
- * Two paths behind one URL. When the turn is running in THIS process,
- * the route subscribes to its channel and forwards events as they
- * happen, replaying from the browser's `Last-Event-ID` after a
- * reconnect. Otherwise — another replica is running it, the process
- * restarted, or the ring no longer reaches back far enough — the route
- * sends the turn's rows as a snapshot and re-reads them every second
- * until the turn settles, emitting only when something changed (the run
- * stream's `lastSent` trick). Same events, same reducer, coarser deltas.
- *
- * `runtime = 'nodejs'`: a ReadableStream held open for minutes is what
- * the edge runtime's budget is not built for.
+ * vendor: `runtime = 'nodejs'` because a ReadableStream held open for minutes
+ * is what the edge runtime's budget is not built for.
  */
 
 import type { NextRequest } from 'next/server';
@@ -81,18 +79,15 @@ export async function GET(
   const lastEventId = request.headers.get('last-event-id');
   const fromSeq = lastEventId && /^\d+$/.test(lastEventId) ? Number(lastEventId) : 0;
 
-  // Best-effort and never awaited inline with an event write: a slow
-  // presence upsert must never add latency to a token hitting the
-  // browser. `notifyChatReplyDesktop` (reply-notification.ts) is the only
-  // reader, and a missed touch there just costs a suppression, never a
-  // wrong send.
+  // why: best-effort and never awaited inline with an event write: a slow
+  // presence upsert must never add latency to a token hitting the browser.
+  // `notifyChatReplyDesktop` (reply-notification.ts) is the only reader, and
+  // a missed touch there just costs a suppression, never a wrong send.
   const touchPresence = () => {
-    // chat_presence is not behind the data store yet: the database is
-    // reached for here, lazily, and a store without one just skips it.
     try {
       void pingChatPresence(session.subject, chatId).catch(() => {});
     } catch {
-      // No database: no presence to record.
+      // why: no database means no presence to record.
     }
   };
 
@@ -102,8 +97,8 @@ export async function GET(
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      // The connection existing at all means this exact chat is open in
-      // front of someone — record that before anything else can race it.
+      // why: the connection existing at all means this exact chat is open in
+      // front of someone; record that before anything else can race it.
       touchPresence();
 
       const write = (chunk: string) => {
@@ -127,13 +122,13 @@ export async function GET(
         try {
           controller.close();
         } catch {
-          // Already closed from the other end.
+          // why: already closed from the other end.
         }
       };
-      // A stream held open is what keeps the listener from draining on
-      // shutdown. Closed here, the browser's EventSource reconnects — to
-      // the process that replaces this one, whose snapshot path shows
-      // the turn as the rows have it, resumed or not.
+      // why: a stream held open is what keeps the listener from draining on
+      // shutdown. Closed here, the browser's EventSource reconnects to the
+      // process that replaces this one, whose snapshot path shows the turn as
+      // the rows have it, resumed or not.
       const unsubscribeShutdown = onShutdown(() => close());
       const ping = setInterval(() => {
         write(': ping\n\n');
@@ -144,11 +139,11 @@ export async function GET(
       const unsubscribe = channel
         ? channel.subscribe(fromSeq, ({ seq, event }) => {
             send(seq, event);
-            // Freshest possible signal at the exact moment a reply
-            // finishes: the reply notification this same turn_end fires
-            // (start-turn.ts, on the turn's own completion) reads this
-            // row moments later, and it must not find it stale just
-            // because the last 15s heartbeat happened to land early.
+            // why: freshest possible signal at the exact moment a reply
+            // finishes. The reply notification this same turn_end fires
+            // (start-turn.ts, on the turn's own completion) reads this row
+            // moments later, and it must not find it stale just because the
+            // last 15s heartbeat happened to land early.
             if (event.type === 'turn_end') {
               touchPresence();
               close();
@@ -160,8 +155,8 @@ export async function GET(
           clearInterval(ping);
           unsubscribe();
         };
-        // A channel that closed before we subscribed already replayed its
-        // ending; a turn settled in the database says the same thing.
+        // why: a channel that closed before we subscribed already replayed
+        // its ending; a turn settled in the database says the same thing.
         if (channel.closed || isTurnSettled(turn.status)) {
           const snapshot = await snapshotOf(chatId, turnId, access.cipher);
           if (snapshot) send(null, snapshot);
@@ -172,7 +167,7 @@ export async function GET(
         return;
       }
 
-      // Snapshot path. Ids are omitted on purpose: a later reconnect then
+      // why: the snapshot path omits ids on purpose: a later reconnect then
       // replays from 0, which lands here again rather than in a ring that
       // never held these events.
       let lastSent = '';
@@ -217,7 +212,8 @@ export async function GET(
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
-      // Disables response buffering on nginx-fronted deployments.
+      // vendor: this header turns off response buffering on nginx-fronted
+      // deployments.
       'X-Accel-Buffering': 'no',
     },
   });

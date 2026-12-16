@@ -1,13 +1,9 @@
 /**
- * The language and voice pickers (chat/_components/voice-picker.tsx) as a
- * person sees them: closed, open, mid-search, and with a voice being
- * tried out — in the composer's speaker menu and on the Preferences page,
- * a screenshot at each step in a review run (`E2E_SCREENS`). The vendor
- * is answered at the browser edge (e2e/support/voice.ts), so the catalog
- * is the fixture's eleven voices in seven languages and a sample is a
- * silent WAV.
+ * invariant: the vendor is answered at the browser edge
+ * (e2e/support/voice.ts), so the catalog is the fixture's eleven voices in
+ * seven languages and a sample is a silent WAV.
  *
- * The rules moved to chat/_components/voice-picker.model.test.ts: the
+ * why: the rules moved to chat/_components/voice-picker.model.test.ts: the
  * order of the groups, what a search finds ("warm", "japan", "deutsch"),
  * what the closed picker shows, the keyboard's walk of the rows, and that
  * a voice of another language brings its language along. What stays here
@@ -22,7 +18,7 @@ import { removeModel } from './support/stub-model';
 import { CHAT_TITLE, mockVendor, shot, stageVoice, type VoiceChat } from './support/voice';
 
 test.use({
-  // The speech service and the chat's model are an operator's to stage.
+  // why: the speech service and the chat's model are an operator's to stage.
   roles: ['renkei-user', 'renkei-operator'],
   browserName: 'chromium',
   launchOptions: {
@@ -58,13 +54,10 @@ test('preferences: the language and voice pickers', async ({ page }, testInfo) =
   await expect(voices.getByText('Sonia')).toHaveCount(0);
   await shot(page, testInfo, 'pickers-03-preferences-voices-search-warm', false);
 
-  // Trying a voice: the row shows Stop while its sample plays.
   await voices.getByRole('button', { name: 'Hear Xiaoxiao (晓晓)' }).click();
   await expect(voices.getByRole('button', { name: 'Stop Xiaoxiao (晓晓)' })).toBeVisible();
   await shot(page, testInfo, 'pickers-04-preferences-voice-playing', false);
 
-  // Choosing it: the picker closes on the choice (and the language
-  // follows it, which the model test holds).
   await voices.getByText('Xiaoxiao (晓晓)').click();
   await expect(section.getByRole('combobox', { name: 'Voice' })).toContainText('Xiaoxiao');
   await shot(page, testInfo, 'pickers-05-preferences-chinese-chosen', false);
@@ -97,7 +90,6 @@ test('chat: the pickers in the speaker menu', async ({ page }, testInfo) => {
   await expect(voices).toBeVisible();
   await shot(page, testInfo, 'pickers-09-chat-voices-open', false);
 
-  // Escape closes the picker, not the menu around it.
   await page.getByRole('searchbox', { name: 'Search voice' }).fill('japan');
   await expect(voices.getByText('Nanami (七海)')).toBeVisible();
   await shot(page, testInfo, 'pickers-10-chat-voices-search-japan', false);
@@ -105,7 +97,6 @@ test('chat: the pickers in the speaker menu', async ({ page }, testInfo) => {
   await expect(voices).toHaveCount(0);
   await expect(menu).toBeVisible();
 
-  // Hear, beside the voice: the chosen voice says its sentence.
   await menu.getByRole('button', { name: 'Hear' }).click();
   await expect(menu.getByRole('button', { name: 'Stop' })).toBeVisible();
   await shot(page, testInfo, 'pickers-11-chat-hearing-sample', false);

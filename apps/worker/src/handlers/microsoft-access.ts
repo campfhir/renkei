@@ -1,14 +1,9 @@
 /**
- * Per-grant Microsoft access for the worker: describe the grant at the
- * delegate, hand back its fetcher plus the identity facts (upn, effective
- * scopes, indexing preferences) ingestion builds refIds and subscription
- * sets from.
+ * invariant: the worker holds no token (docs/delegate-key-design.md, "Phase
+ * 1 as built"): the fetcher rides the grant at the delegate, which attaches
+ * the credential, refreshes it when due and retries a 401 once.
  *
- * The worker holds no token (docs/delegate-key-design.md, "Phase 1 as
- * built"): the fetcher rides the grant at the delegate, which attaches the
- * credential, refreshes it when due and retries a 401 once.
- *
- * Throws with operator-readable reasons — a missing grant or an
+ * why: throws with operator-readable reasons: a missing grant or an
  * unreachable delegate surfaces on the dead-lettered event's last_error,
  * which is where an operator will look.
  */
@@ -17,20 +12,17 @@ import { delegateGrants, grantFetch, type AuthedFetch } from '@renkei/delegate-c
 import { MICROSOFT, outlookIndexingOf, type OutlookIndexingPrefs } from '@renkei/provider-grants';
 
 export interface MicrosoftAccess {
-  /** The grant's fetcher; the delegate behind it supplies the credential. */
   auth: AuthedFetch;
   accountId: string;
-  /** Lowercased — the refId owner segment and purge prefix. */
+  /** invariant: lowercased. */
   upn: string;
-  /** granted ?? requested: what tools and subscriptions may cover. */
+  /** invariant: granted ?? requested. */
   scopes: string[];
-  /** What the user opted into indexing; scope ∧ preference gates each category. */
+  /** invariant: scope ∧ preference gates each category. */
   indexing: OutlookIndexingPrefs;
 }
 
-export async function resolveMicrosoftAccess(
-  accountId: string
-): Promise<MicrosoftAccess> {
+export async function resolveMicrosoftAccess(accountId: string): Promise<MicrosoftAccess> {
   const grant = { provider: MICROSOFT, accountId };
   const described = await delegateGrants().describe(grant);
   if (!described.ok) {

@@ -1,9 +1,8 @@
 /**
- * The org's model roster (llm_model_configs) — operator-only.
+ * security: GET reports key presence, never keys (the embeddings-route rule).
  *
- * GET reports key PRESENCE, never keys (the embeddings-route rule). POST
- * creates a model; making it the default clears the previous default in
- * the same request, so the partial unique index never has to referee.
+ * why: making a model the default clears the previous default in the same
+ * request, so the partial unique index never has to referee.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -73,10 +72,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const models = getDataStore().llmModels;
 
-  // One connection, many model rows: the key can be borrowed from a sibling
-  // config instead of retyped. Copying the encrypted blob is enough — every
-  // row seals with the same deployment key — and the tenant predicate makes
-  // someone else's config id come back empty, not copied.
+  // why: one connection, many model rows: the key can be borrowed from a
+  // sibling config instead of retyped. Copying the encrypted blob is enough,
+  // because every row seals with the same deployment key.
+  //
+  // security: the tenant predicate makes someone else's config id come back
+  // empty, not copied.
   let encryptedSecrets = parsed.apiKey
     ? encrypt(
         JSON.stringify({ apiKey: parsed.apiKey }),

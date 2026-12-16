@@ -1,11 +1,12 @@
 'use client';
 
 /**
- * Live media-query state. Returns `defaultValue` until the first client
- * render commits (SSR has no viewport), then tracks the query. Callers that
- * only branch on user interaction — opening a panel, choosing modal vs
- * sidebar — never hit a hydration mismatch, because nothing query-dependent
- * is in the server HTML.
+ * invariant: `defaultValue` until the first client render commits (SSR has no
+ * viewport).
+ *
+ * why: callers that only branch on user interaction (opening a panel, choosing
+ * modal vs sidebar) never hit a hydration mismatch, because nothing
+ * query-dependent is in the server HTML.
  */
 
 import { useEffect, useState } from 'react';

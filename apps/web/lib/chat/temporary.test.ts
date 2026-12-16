@@ -1,10 +1,3 @@
-/**
- * A temporary chat's memory gates, on a test database: no memory or
- * recall tools among its local tools (an ordinary chat keeps them), no
- * user-memory connector on its tool surface, and other chats' recall
- * neither lists nor reads it.
- */
-
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import type { McpToolResult } from '@renkei/mcp-client';

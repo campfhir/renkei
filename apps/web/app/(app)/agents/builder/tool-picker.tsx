@@ -1,13 +1,10 @@
 'use client';
 
 /**
- * Which tools the agent may use — the agent's whole reach. A tool that is
- * not selected is not something a run can call or propose at all.
- *
- * Every tool says what it does to the world: "reads" tools the agent calls
- * itself while it works; "changes" tools it can only PROPOSE — they are
- * staged and carried out once accepted. Grouped by connector, searchable,
- * selected ones first so the current reach reads at a glance.
+ * invariant: the selected tools are the agent's whole reach. A tool that is not
+ * selected is not something a run can call or propose at all. "Reads" tools the
+ * agent calls itself while it works; "changes" tools it can only propose: they
+ * are staged and carried out once accepted.
  */
 
 import { useMemo, useState } from 'react';

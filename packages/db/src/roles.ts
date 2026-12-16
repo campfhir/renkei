@@ -1,10 +1,8 @@
 /**
- * Least-privilege database roles, ensured by the migrate step.
- *
- * One role owning everything and serving every process cannot keep an
+ * security: one role owning everything and serving every process cannot keep an
  * append-only trail append-only: a table's owner may disable or drop the
- * trigger that guards it. So the migrate step, running as the owner, can
- * also create and keep up to date two LOGIN roles that own nothing:
+ * trigger that guards it. So the migrate step, running as the owner, can also
+ * create and keep up to date two LOGIN roles that own nothing:
  *
  *  - the RUNTIME role (RENKEI_RUNTIME_DB_USER / _PASSWORD), which every
  *    service but `migrate` connects as: SELECT/INSERT/UPDATE/DELETE on
@@ -16,15 +14,15 @@
  *    container that runs other people's commands: the handful of tables
  *    the sandbox worker touches, and nothing else.
  *
- * Both are optional. With neither variable set nothing here runs and the
- * deployment keeps its single role, exactly as before. Every grant is
- * re-asserted on each run, in one transaction, so adding a table or
- * changing a list below takes effect with the next `migrate`.
+ * invariant: both are optional. With neither variable set nothing here runs and
+ * the deployment keeps its single role. Every grant is re-asserted on each run,
+ * in one transaction, so adding a table or changing a list below takes effect
+ * with the next `migrate`.
  *
- * Everything here is SQL text built from validated names; the statements
- * need a real server and a role allowed to create roles, so they are
- * exercised by hand against Postgres (see DEPLOYMENT.md), and the builders
- * by roles.test.ts.
+ * why: everything here is SQL text built from validated names; the statements
+ * need a real server and a role allowed to create roles, so they are exercised
+ * by hand against Postgres (see DEPLOYMENT.md), and the builders by
+ * roles.test.ts.
  */
 
 import { createHmac, createHash, pbkdf2Sync, randomBytes } from 'node:crypto';
@@ -35,10 +33,10 @@ import { getDatabase } from './client';
 import type { DB } from './db.types';
 
 /**
- * Tables the runtime role may only INSERT into and SELECT from. Every
- * table a migration guards with a BEFORE UPDATE OR DELETE trigger belongs
- * here (roles.test.ts holds the two lists together). Nothing in the
- * application updates or deletes these rows, retention included.
+ * invariant: tables the runtime role may only INSERT into and SELECT from.
+ * Every table a migration guards with a BEFORE UPDATE OR DELETE trigger belongs
+ * here (roles.test.ts holds the two lists together). Nothing in the application
+ * updates or deletes these rows, retention included.
  */
 export const APPEND_ONLY_TABLES = [
   'audit_events',
@@ -47,18 +45,17 @@ export const APPEND_ONLY_TABLES = [
   'platform_audit_log',
 ] as const;
 
-/** The migration ledger: readable (the status check), never writable by a service. */
+/** security: the migration ledger is readable (the status check), never writable by a service. */
 const LEDGER_READ_TABLE = 'kysely_migration';
 const LEDGER_LOCK_TABLE = 'kysely_migration_lock';
 
 /**
- * What the sandbox worker's own role may do, by table. Derived from the
- * stores `apps/worker-sandbox` calls (`sandboxFiles`, `sandboxWorkspaces`,
- * `sandboxServices`, `sandboxSecrets`, `sandboxEnvSecrets`,
- * `sandboxCrawls`, `codeServiceImageRules`), the organization settings it
- * polls (`settings`, `sandbox_size_requests` for a workspace's size
- * limit) and the log tables it writes. A table the worker starts to use
- * must be added here, or it fails on its first query.
+ * invariant: derived from the stores `apps/worker-sandbox` calls
+ * (`sandboxFiles`, `sandboxWorkspaces`, `sandboxServices`, `sandboxSecrets`,
+ * `sandboxEnvSecrets`, `sandboxCrawls`, `codeServiceImageRules`), the
+ * organization settings it polls (`settings`, `sandbox_size_requests` for a
+ * workspace's size limit) and the log tables it writes. A table the worker
+ * starts to use must be added here, or it fails on its first query.
  */
 export const SANDBOX_TABLE_GRANTS = {
   all: [
@@ -85,11 +82,10 @@ export interface RoleSpec {
 }
 
 export interface RoleContext {
-  /** The database the role may connect to. */
   database: string;
-  /** The role running these statements, which owns the tables. */
+  /** invariant: the role running these statements, which owns the tables. */
   owner: string;
-  /** Whether the role already exists (then it is altered, not created). */
+  /** invariant: an existing role is altered, not created. */
   exists: boolean;
 }
 
@@ -99,7 +95,10 @@ export function quoteIdent(name: string): string {
   return `"${name.replace(/"/g, '""')}"`;
 }
 
-/** The salted SCRAM-SHA-256 verifier Postgres stores, so the plaintext never appears in a statement or the server log. */
+/**
+ * security: the salted SCRAM-SHA-256 verifier Postgres stores, so the plaintext
+ * never appears in a statement or the server log.
+ */
 export function scramVerifier(
   password: string,
   salt: Buffer = randomBytes(16),
@@ -112,15 +111,15 @@ export function scramVerifier(
   return `SCRAM-SHA-256$${iterations}:${salt.toString('base64')}$${storedKey.toString('base64')}:${serverKey.toString('base64')}`;
 }
 
-/** A SQL string literal (standard_conforming_strings is set on for the transaction). */
+/** invariant: standard_conforming_strings is set on for the transaction. */
 function quoteLiteral(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
 }
 
 /**
- * The role specs the environment asks for. A user without a password (or a
- * password without a user) is an error rather than a silent skip, so a
- * half-set configuration never leaves a service on the owner role unseen.
+ * why: a user without a password (or a password without a user) is an error
+ * rather than a silent skip, so a half-set configuration never leaves a service
+ * on the owner role unseen.
  */
 export function readRoleSpecs(
   env: Record<string, string | undefined>
@@ -162,14 +161,13 @@ export function readRoleSpecs(
 
 const list = (names: readonly string[]): string => names.map(quoteIdent).join(', ');
 
-/** The role itself: created with its password, or its password and attributes re-asserted. */
 function roleStatement(spec: RoleSpec, exists: boolean): string {
   const attributes = 'LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION';
   const verb = exists ? 'ALTER' : 'CREATE';
   return `${verb} ROLE ${quoteIdent(spec.name)} WITH ${attributes} PASSWORD ${quoteLiteral(scramVerifier(spec.password))}`;
 }
 
-/** Grant USAGE and SELECT on the sequences that belong to these tables' columns only. */
+/** security: only the sequences that belong to these tables' columns. */
 function sequenceGrantStatement(tables: readonly string[], role: string): string {
   const tableArray = `ARRAY[${tables.map(quoteLiteral).join(', ')}]`;
   return `DO $renkei$
@@ -189,7 +187,6 @@ END
 $renkei$`;
 }
 
-/** Every statement that brings one role to its intended privileges, in order. */
 export function buildRoleStatements(spec: RoleSpec, context: RoleContext): string[] {
   const role = quoteIdent(spec.name);
   const common = [
@@ -205,14 +202,15 @@ export function buildRoleStatements(spec: RoleSpec, context: RoleContext): strin
       ...common,
       `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${role}`,
       `GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO ${role}`,
-      // The trails and the ledger are narrowed after the blanket grant, in
-      // the same transaction, so there is never a moment they are writable.
+      // security: the trails and the ledger are narrowed after the blanket
+      // grant, in the same transaction, so there is never a moment they are
+      // writable.
       `REVOKE UPDATE, DELETE ON ${list(APPEND_ONLY_TABLES)} FROM ${role}`,
       `REVOKE INSERT, UPDATE, DELETE ON ${quoteIdent(LEDGER_READ_TABLE)} FROM ${role}`,
       `REVOKE ALL ON ${quoteIdent(LEDGER_LOCK_TABLE)} FROM ${role}`,
-      // Tables a later migration creates (as the owner) arrive with the
-      // same blanket rights; a new append-only table joins
-      // APPEND_ONLY_TABLES in the same change, and the next migrate narrows it.
+      // why: tables a later migration creates (as the owner) arrive with the
+      // same blanket rights; a new append-only table joins APPEND_ONLY_TABLES
+      // in the same change, and the next migrate narrows it.
       `ALTER DEFAULT PRIVILEGES FOR ROLE ${owner} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${role}`,
       `ALTER DEFAULT PRIVILEGES FOR ROLE ${owner} IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO ${role}`,
     ];
@@ -221,7 +219,8 @@ export function buildRoleStatements(spec: RoleSpec, context: RoleContext): strin
   const { all, select, insertSelect } = SANDBOX_TABLE_GRANTS;
   return [
     ...common,
-    // Start from nothing so a table dropped from the lists loses its grant.
+    // why: start from nothing so a table dropped from the lists loses its
+    // grant.
     `REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${role}`,
     `REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${role}`,
     `GRANT SELECT, INSERT, UPDATE, DELETE ON ${list(all)} TO ${role}`,
@@ -231,7 +230,10 @@ export function buildRoleStatements(spec: RoleSpec, context: RoleContext): strin
   ];
 }
 
-/** Ensure the roles the environment names, as the connected (owner) role. Nothing to do when it names none. */
+/**
+ * invariant: runs as the connected (owner) role. Nothing to do when the
+ * environment names no role.
+ */
 export async function ensureRuntimeRoles(
   env: Record<string, string | undefined> = process.env
 ): Promise<Result<RoleSpec['name'][], 'ROLE_CONFIG_ERROR' | 'DB_INIT_ERROR' | 'ROLE_ERROR'>> {

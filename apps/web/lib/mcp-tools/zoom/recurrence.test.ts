@@ -1,12 +1,11 @@
 /**
- * parseZoomRecurrence: the shared repeat becomes Zoom's recurrence object,
- * and what Zoom cannot do (yearly, a long interval, several weekdays in a
+ * vendor: what Zoom cannot do (yearly, a long interval, several weekdays in a
  * month) is refused by field name before any request is made.
  */
 
 import { describeZoomRecurrence, parseZoomRecurrence } from './recurrence';
 
-const START = '2026-09-16T11:00:00'; // a Wednesday
+const START = '2026-09-16T11:00:00'; // example: 2026-09-16 is a Wednesday.
 
 function parsed(value: unknown) {
   const result = parseZoomRecurrence(value, START);

@@ -1,17 +1,14 @@
 /**
- * The one key pair that signs every push this deployment sends.
+ * why: VAPID keys authenticate the sender to the push service (Apple's,
+ * Google's, Mozilla's, whichever a subscriber's browser uses), not any one
+ * tenant or person, so they live in `platform_settings` rather than per-tenant
+ * storage. The pair is generated on first use so no operator has to run a setup
+ * step.
  *
- * VAPID keys authenticate the SENDER to the push service (Apple's, Google's,
- * Mozilla's — whichever a subscriber's browser uses), not any one tenant or
- * person, so they live in `platform_settings` rather than per-tenant
- * storage. The public half is harmless to hand to any browser that asks
- * (see the vapid-public-key route); the private half is sealed with
- * `@renkei/crypto`'s envelope the same way `connector_configs` seals OAuth
- * secrets, under the deployment's TOKEN_ENCRYPTION_KEY.
- *
- * Generated on first use rather than requiring an operator to run a setup
- * step — same reasoning as the notification preferences defaulting rather
- * than requiring a migration to seed them.
+ * security: the public half is harmless to hand to any browser that asks (the
+ * vapid-public-key route). The private half is sealed with `@renkei/crypto`'s
+ * envelope under the deployment's TOKEN_ENCRYPTION_KEY, the way
+ * `connector_configs` seals OAuth secrets.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -41,19 +38,17 @@ export interface VapidKeyPair {
   privateKey: string;
 }
 
-// One process, one pair, for the life of the process — decrypting on every
-// send would mean every push paying for a query and a decrypt it doesn't
-// need to.
+// why: one pair for the life of the process. Decrypting on every send would
+// make every push pay for a query and a decrypt it does not need.
 let cached: VapidKeyPair | null = null;
 
 /**
- * Reads the stored pair, or mints and stores one. The insert races on
- * `ON CONFLICT DO NOTHING` rather than upserting: two processes cold-starting
- * at once must not each write a DIFFERENT pair and leave the loser signing
- * with a key no subscription was ever created against (a subscription is
- * cryptographically bound to the public key the browser was given at
- * subscribe time). Whichever insert actually lands, every process re-reads
- * the row rather than trusting what it generated locally.
+ * invariant: the insert is `ON CONFLICT DO NOTHING`, not an upsert, and every
+ * process re-reads the row rather than trusting what it generated. Two
+ * processes cold-starting at once must not each write a different pair and
+ * leave the loser signing with a key no subscription was created against: a
+ * subscription is cryptographically bound to the public key the browser was
+ * given at subscribe time.
  */
 export async function getVapidKeys(encryptionKey: Buffer): Promise<VapidKeyPair> {
   if (cached) return cached;
@@ -85,7 +80,7 @@ export async function getVapidKeys(encryptionKey: Buffer): Promise<VapidKeyPair>
   return cached;
 }
 
-/** Test hook — also useful if the encryption key ever rotates. */
+/** why: a test hook, and also of use if the encryption key ever rotates. */
 export function invalidateVapidKeyCache(): void {
   cached = null;
 }

@@ -1,7 +1,6 @@
 /**
- * One access grant — DELETE revokes it. Owner only, structurally: the
- * delete is keyed by the caller's subject as owner, so someone else's
- * grant row is a 404.
+ * security: owner only, structurally: the delete is keyed by the caller's
+ * subject as owner, so someone else's grant row is a 404.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

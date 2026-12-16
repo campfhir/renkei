@@ -1,7 +1,6 @@
 /**
- * Organization Usage's period and bucket arithmetic — kept apart from the
- * server action so it runs in a test without a database, the same split
- * `utilization/window.ts` and `usage/window.ts` make.
+ * why: kept apart from the server action so it runs in a test without a
+ * database, the same split `utilization/window.ts` and `usage/window.ts` make.
  */
 
 import type { OrgDay, TopUserRow, UsageSpan } from '@/lib/usage/org-usage';
@@ -14,10 +13,8 @@ export interface UsagePeriod extends UsageSpan {
 }
 
 /**
- * The windows the page offers. Today and yesterday are single days drawn
- * by the hour; the rest run up to and including today. A one-day window
- * that ends before today is what `endOffsetDays` is for — "yesterday" is
- * the only period whose newest day is not today.
+ * invariant: "yesterday" is the only period whose newest day is not today.
+ * `endOffsetDays` is for a one-day window that ends before today.
  */
 export const ORG_USAGE_PERIODS: readonly UsagePeriod[] = [
   { key: 'today', label: 'Today', days: 1, endOffsetDays: 0 },
@@ -30,7 +27,7 @@ export const ORG_USAGE_PERIODS: readonly UsagePeriod[] = [
 
 export const DEFAULT_PERIOD_KEY = '1m';
 
-/** A period key as typed by a client call — never trusted, always resolved. */
+/** security: a period key typed by a client call is never trusted, always resolved. */
 export function resolvePeriod(key: string | undefined): UsagePeriod {
   return (
     ORG_USAGE_PERIODS.find((period) => period.key === key) ??
@@ -38,14 +35,14 @@ export function resolvePeriod(key: string | undefined): UsagePeriod {
   );
 }
 
-/** "Over the last 30 days", or "Today, by hour" for a one-day window. */
+/** example: "Over the last 30 days", or "Today, by hour" for a one-day window. */
 export function periodCaption(period: Pick<UsagePeriod, 'label' | 'days'>): string {
   return period.days <= 1 ? `${period.label}, by hour` : `Over the last ${period.label}`;
 }
 
 export type Granularity = 'hour' | 'day' | 'week' | 'month';
 
-/** How wide a bucket has to be for a bar chart of the period to stay readable. */
+/** why: buckets widen with the period so a bar chart of it stays readable. */
 export function granularityFor(days: number): Granularity {
   if (days <= 1) return 'hour';
   if (days <= 31) return 'day';
@@ -53,25 +50,24 @@ export function granularityFor(days: number): Granularity {
   return 'month';
 }
 
-/** What the SQL groups rows by: the hour for a one-day window, the day otherwise. */
 export function seriesGranularity(days: number): 'hour' | 'day' {
   return days <= 1 ? 'hour' : 'day';
 }
 
 export interface OrgBucket {
-  /** Bucket start, YYYY-MM-DD (or YYYY-MM-DDTHH by the hour) — the x-axis key. */
+  /** invariant: the bucket's start, YYYY-MM-DD (or YYYY-MM-DDTHH by the hour). */
   bucket: string;
-  /** "Aug 12", "Aug 2026" for a monthly bucket, or "1 PM" for an hourly one. */
+  /** example: "Aug 12", "Aug 2026" for a monthly bucket, or "1 PM" for an hourly one. */
   label: string;
   chatTokens: number;
   spaceTokens: number;
   codeSpaceTokens: number;
   agentTokens: number;
-  /** Tokens image generation models billed, and the pictures and bytes behind them. */
+
   imageTokens: number;
   images: number;
   imageBytes: number;
-  /** Tokens the model billed for summaries of uploaded files and descriptions of their pictures. */
+
   documentTokens: number;
   runs: number;
   failures: number;
@@ -80,10 +76,9 @@ export interface OrgBucket {
 }
 
 /**
- * The calendar day `back` days before `now` in the viewer's zone. Today is
- * read in that zone (en-CA renders ISO order), then stepped as UTC
- * midnights purely as calendar arithmetic — so a DST boundary in the
- * viewer's zone cannot drop or duplicate a day.
+ * why: today is read in the viewer's zone (en-CA renders ISO order), then
+ * stepped as UTC midnights purely as calendar arithmetic, so a DST boundary
+ * in the viewer's zone cannot drop or duplicate a day.
  */
 function localDay(now: Date, back: number, timeZone: string): string {
   const today = new Intl.DateTimeFormat('en-CA', {
@@ -97,7 +92,7 @@ function localDay(now: Date, back: number, timeZone: string): string {
   return at.toISOString().slice(0, 10);
 }
 
-/** Every calendar day of the span, oldest first. */
+/** invariant: oldest first. */
 function spanDays(span: UsageSpan, now: Date, timeZone: string): string[] {
   const days: string[] = [];
   for (let back = span.endOffsetDays + span.days - 1; back >= span.endOffsetDays; back -= 1) {
@@ -123,7 +118,7 @@ function bucketKeyOf(day: string, granularity: Granularity): string {
   const date = new Date(`${day}T00:00:00Z`);
   if (granularity === 'day' || granularity === 'hour') return day;
   if (granularity === 'month') return `${day.slice(0, 7)}-01`;
-  const weekday = (date.getUTCDay() + 6) % 7; // 0 = Monday
+  const weekday = (date.getUTCDay() + 6) % 7; // invariant: 0 = Monday
   date.setUTCDate(date.getUTCDate() - weekday);
   return date.toISOString().slice(0, 10);
 }
@@ -134,12 +129,11 @@ function labelOf(bucket: string, granularity: Granularity): string {
   return granularity === 'month' ? SHORT_MONTH.format(date) : SHORT_DATE.format(date);
 }
 
-/** The 24 hour keys of a calendar day, `YYYY-MM-DDTHH`. */
+/** invariant: an hour key is `YYYY-MM-DDTHH`. */
 function hoursOf(day: string): string[] {
   return Array.from({ length: 24 }, (_, hour) => `${day}T${String(hour).padStart(2, '0')}`);
 }
 
-/** The keys the source rows are cut into: hours of the one day, or every day of the span. */
 function seriesKeys(span: UsageSpan, now: Date, timeZone: string): string[] {
   const days = spanDays(span, now, timeZone);
   return span.days <= 1 ? hoursOf(days[0]!) : days;
@@ -180,11 +174,8 @@ function addRow(bucket: OrgBucket, row: OrgDay): void {
 }
 
 /**
- * Every calendar day in the window — quiet ones included, in the viewer's
- * zone — grouped into buckets sized for the period, oldest first; for a
- * one-day window, its 24 hours instead. Each surface's input and output
- * tokens are combined into one figure per bucket; the split still shows
- * in the headline stat tiles.
+ * invariant: every calendar day in the window is there, quiet ones included,
+ * in the viewer's zone, oldest first.
  */
 export function bucketOrgSeries(
   rows: OrgDay[],
@@ -208,23 +199,21 @@ export function bucketOrgSeries(
   return [...buckets.values()];
 }
 
-/** What share of the org signed in AND spent at least one token in the window. */
+/** invariant: active means signed in AND spent at least one token in the window. */
 export function activeUserPercent(activeUsers: number, totalUsers: number): number {
   if (totalUsers <= 0) return 0;
   return Math.round((activeUsers / totalUsers) * 100);
 }
 
 /**
- * One square of the activity calendar: a day (or an hour of a one-day
- * window), whether anything at all happened in it, and how much relative
- * to the busiest square — `level` 0 is quiet, 1–4 shade up by tokens.
- * A square with tool calls but no tokens (someone working from a chat
- * client, whose model spend is not ours) still counts as active, at the
- * lightest shade.
+ * invariant: `level` 0 is quiet, 1–4 shade up by tokens relative to the
+ * busiest square. A square with tool calls but no tokens (someone working
+ * from a chat client, whose model spend is not ours) still counts as
+ * active, at the lightest shade.
  */
 export interface ActivityCell {
   key: string;
-  /** "Sep 14", or "1 PM" for an hour. */
+  /** example: "Sep 14", or "1 PM" for an hour. */
   label: string;
   tokens: number;
   runs: number;
@@ -278,29 +267,29 @@ export function activityCells(
   return cells;
 }
 
-/** "5 / 7": squares with any activity against squares in the window. */
+/** example: "5 / 7": squares with any activity against squares in the window. */
 export function activeSummary(cells: readonly ActivityCell[]): { active: number; total: number } {
   return { active: cells.filter((cell) => cell.active).length, total: cells.length };
 }
 
 export interface CalendarMonth {
-  /** YYYY-MM. */
+  /** invariant: YYYY-MM. */
   key: string;
-  /** "Sep". */
+  /** example: "Sep". */
   label: string;
-  /** Empty columns before the 1st, so the 1st lands on its weekday (Monday first). */
+  /** invariant: empty columns before the 1st, so the 1st lands on its weekday (Monday first). */
   leading: number;
-  /** One entry per day of the month, in order; null for a day outside the window. */
+  /** invariant: null for a day outside the window. */
   days: (ActivityCell | null)[];
 }
 
 /**
- * Day cells laid out as tiny month calendars, one per month the window
- * touches, seven columns wide and aligned to the real weekday of each
- * date — so a square is read the way a calendar is, not by counting from
- * the left edge. Days of a month that fall outside the window are kept as
- * blanks so the shape of the month stays true. Only meaningful for day
- * cells; hourly cells are drawn as a single strip instead.
+ * why: aligned to the real weekday of each date, so a square is read the
+ * way a calendar is, not by counting from the left edge. Days of a month
+ * outside the window are kept as blanks so the shape of the month stays true.
+ *
+ * invariant: only meaningful for day cells; hourly cells are drawn as a
+ * single strip instead.
  */
 export function calendarMonths(cells: readonly ActivityCell[]): CalendarMonth[] {
   const byDay = new Map(cells.map((cell) => [cell.key, cell]));
@@ -327,14 +316,13 @@ export function calendarMonths(cells: readonly ActivityCell[]): CalendarMonth[] 
 }
 
 export interface RankedUserRow extends TopUserRow {
-  /** 1-based position among everyone who spent anything in the window. */
+  /** invariant: 1-based, among everyone who spent anything in the window. */
   rank: number;
 }
 
 /**
- * The leaderboard's top rows, plus where one person stands in the full
- * ranking — their own row with its rank, whether or not it made the top.
- * The rows in between are not returned: "#9" says enough on its own.
+ * why: the rows between the top and the person's own are not returned:
+ * "#9" says enough on its own.
  */
 export function rankUsers(
   rows: readonly TopUserRow[],

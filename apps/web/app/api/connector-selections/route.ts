@@ -1,17 +1,14 @@
 /**
- * A person's own catalog selections: which connectors show on their
- * connectors page.
+ * invariant: for a built-in connector a selection is a layout preference and
+ * never registers or unregisters a tool. For a remote MCP server that asks no
+ * sign-in of the person (open, or on the organization's credential) it is the
+ * taking up itself (`takenUp`, @renkei/connector-mcp): adding it makes its
+ * tools theirs and removing it takes them away, so the person's cached tool
+ * list is dropped either way.
  *
- * PUT adds one, DELETE removes one; both answer with the full list so the
- * page can replace its state rather than patch it. For a built-in connector
- * a selection is a layout preference: it never registers or unregisters a
- * tool. For a remote MCP server that asks no sign-in of the person (open,
- * or on the organization's credential) it is the taking up itself: adding
- * the server is what makes its tools theirs, and removing it takes them
- * away (`takenUp`, @renkei/connector-mcp), so the person's cached tool
- * list is dropped either way. The only validation is that the key names
- * something this person may actually add: a connector the org offers them,
- * per the same rules the page's catalog uses. Adding a hidden connector
+ * why: PUT and DELETE answer with the full list so the page can replace its
+ * state rather than patch it. The key must name a connector the org offers
+ * this person, by the rules the page's catalog uses: a hidden connector added
  * would put an empty card on the page and imply an entitlement that the
  * projection would then refuse.
  */
@@ -52,9 +49,8 @@ async function change(
     return NextResponse.json({ error: 'Unknown or unavailable connector' }, { status: 400 });
   }
 
-  // The catalog's reading of what is added: a product from before its
-  // servers were connectors of their own is already each of them here, so
-  // taking one off leaves the others.
+  // why: a product from before its servers were connectors of their own is
+  // already each of them in the catalog, so taking one off leaves the others.
   const added = apply(catalog.added, connector);
   const saved = await setConnectorPrefs(session.subject, { added });
   if (!saved.ok) {

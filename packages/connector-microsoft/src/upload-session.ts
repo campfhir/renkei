@@ -1,20 +1,20 @@
 /**
- * Graph upload sessions — the large-file write path. The simple endpoints
- * top out early (drive PUT :/content at 4MB, message attachment POST at
- * ~3MB); past that Graph requires createUploadSession + sequential
- * Content-Range PUTs. One generic runner covers both variants — callers
- * supply the createUploadSession path and body:
+ * vendor: the simple endpoints top out early (drive PUT :/content at 4MB,
+ * message attachment POST at about 3MB). Past that Graph requires
+ * createUploadSession and sequential Content-Range PUTs.
  *
+ * example: the two variants a caller supplies the path and body for.
  *   drive item:  POST /drives/{driveId}/items/{parentId}:/{name}:/createUploadSession
  *                { item: { '@microsoft.graph.conflictBehavior': … } }
  *   message att: POST /me/messages/{id}/attachments/createUploadSession
  *                { AttachmentItem: { attachmentType: 'file', name, size } }
  *
- * The session's uploadUrl is PRE-AUTHORIZED — chunks are PUT to it with
- * plain `fetch` and NO Authorization header (Graph rejects one on some
- * session hosts), so they bypass the grant's fetcher on purpose. Chunks
- * must be multiples of 320 KiB except the last; 5 MiB (16 × 320 KiB) keeps
- * the request count low without long single PUTs.
+ * security: the session's uploadUrl is pre-authorized. Chunks are PUT to it
+ * with plain `fetch` and no Authorization header (Graph rejects one on some
+ * session hosts), so they bypass the grant's fetcher on purpose.
+ *
+ * why: chunks must be multiples of 320 KiB except the last. 5 MiB (16 × 320
+ * KiB) keeps the request count low without long single PUTs.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -24,10 +24,10 @@ import { graphRequest, type GraphRequestOptions } from './client';
 import { graphErrorDetail } from './fetch';
 import { isRecord } from '@renkei/guards';
 
-/** 16 × 320KiB — Graph requires non-final chunks be 320KiB multiples. */
+/** vendor: 16 × 320KiB, since Graph requires non-final chunks be 320KiB multiples. */
 export const UPLOAD_SESSION_CHUNK_BYTES = 16 * 320 * 1024;
 
-/** Per-chunk transfer budget; a 5MiB chunk on a slow uplink is minutes-safe. */
+/** why: a per-chunk budget of minutes, for a 5MiB chunk on a slow uplink. */
 const CHUNK_TIMEOUT_MS = 120_000;
 
 export async function graphUploadViaSession(
@@ -54,8 +54,8 @@ export async function graphUploadViaSession(
   const total = bytes.byteLength;
   for (let start = 0; start < total; start += chunkBytes) {
     const end = Math.min(start + chunkBytes, total);
-    // Copy into a plain-ArrayBuffer view (a subarray of a larger buffer
-    // would otherwise upload the whole backing store).
+    // why: copied into a plain-ArrayBuffer view. A subarray of a larger
+    // buffer would otherwise upload the whole backing store.
     const chunk = new Uint8Array(end - start);
     chunk.set(bytes.subarray(start, end));
 
@@ -71,7 +71,7 @@ export async function graphUploadViaSession(
         signal: AbortSignal.timeout(CHUNK_TIMEOUT_MS),
       });
     } catch (error) {
-      // Best-effort cancel so Graph does not hold a dangling session.
+      // why: a best-effort cancel, so Graph does not hold a dangling session.
       await fetch(uploadUrl, { method: 'DELETE' }).catch(() => undefined);
       const timedOut = error instanceof Error && error.name === 'TimeoutError';
       return err('GRAPH_API_ERROR' as const, {
@@ -89,13 +89,13 @@ export async function graphUploadViaSession(
       });
     }
     if (end === total) {
-      // The final PUT answers 200/201 with the created item (drives) or
-      // 201 with the attachment; some variants answer with an empty body.
+      // vendor: the final PUT answers 200/201 with the created item (drives)
+      // or 201 with the attachment. Some variants answer with an empty body.
       const parsed: unknown = await response.json().catch(() => ({}));
       return ok(isRecord(parsed) ? parsed : {});
     }
-    // Non-final chunks answer 202 with nextExpectedRanges — sequential
-    // uploads never need to inspect them.
+    // vendor: non-final chunks answer 202 with nextExpectedRanges.
+    // Sequential uploads never need to inspect them.
   }
   return err('GRAPH_API_ERROR' as const, { message: 'upload session sent no bytes' });
 }

@@ -1,25 +1,23 @@
 /**
- * One in-flight redirect round trip (pending_oidc_signin): an OIDC sign-in
- * or a connector's OAuth connect, keyed by the single-use `state` it sent
- * the browser off with. Expiry is the caller's rule; the store keeps and
- * returns the row as written.
+ * invariant: expiry is the caller's rule; the store keeps and returns the
+ * row as written.
  */
 export interface PendingSigninRecord {
   state: string;
   nonce: string;
-  /** Who started a connect; null for a sign-in, where nobody is signed in yet. */
+  /** invariant: null for a sign-in, where nobody is signed in yet. */
   subject: string | null;
-  /** The connector the callback dispatches on; null for a sign-in (and pre-column Jira rows). */
+  /** invariant: null for a sign-in (and pre-column Jira rows). */
   provider: string | null;
   scopes: string | null;
-  /** The PKCE verifier the callback presents at the token endpoint, when the flow uses one. */
+  /** invariant: null when the flow uses no PKCE verifier. */
   codeVerifier: string | null;
-  /** Which of a provider's connectors (a Salesforce org) the flow is for, when it has several. */
+  /** invariant: set only when the provider has several connectors (a Salesforce org). */
   connectorKey: string | null;
   expiresAt: Date;
 }
 
-/** What a new round trip records; the optional fields default to null, `createdAt` to now. */
+/** invariant: the optional fields default to null, `createdAt` to now. */
 export interface PendingSigninInput {
   id: string;
   state: string;
@@ -34,10 +32,10 @@ export interface PendingSigninInput {
 }
 
 export interface PendingSigninStore {
-  /** Record a round trip. A second row with the same id or state is refused (23505). */
+  /** invariant: a second row with the same id or state is refused (23505). */
   create(pending: PendingSigninInput): Promise<void>;
-  /** The round trip this state names, expired or not; null when there is none. */
+  /** invariant: the round trip is returned expired or not. */
   findByState(state: string): Promise<PendingSigninRecord | null>;
-  /** Spend a state (single use); returns how many rows went. */
+  /** invariant: a state is single use. */
   deleteByState(state: string): Promise<number>;
 }

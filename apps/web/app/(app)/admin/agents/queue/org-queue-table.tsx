@@ -1,14 +1,8 @@
 'use client';
 
 /**
- * The operator's queue table: every live run in the organization. A press
- * on a row (or a card, on a phone) opens the run. Select turns that into
- * picking: the boxes show, a press anywhere on a row picks it, Select all
- * picks every run of the tab across its pages, and "Halt N selected" /
- * "Halt all N" halts them. What is picked and what a halt answered is
- * org-queue.model.ts's; this makes the calls and draws. Confirms first, as
- * the single-run Force halt does: a halt ends a run even while a worker
- * still looks to be on it.
+ * why: confirms first, as the single-run Force halt does: a halt ends a run
+ * even while a worker still looks to be on it.
  */
 
 import React, { useReducer } from 'react';
@@ -41,7 +35,6 @@ interface HaltAllAnswer extends HaltAnswer {
   remaining: number;
 }
 
-/** A batch can't take more than this many tries to empty a queue of `total`. */
 const MAX_BATCHES = 1_000;
 
 export default function OrgQueueTable({
@@ -52,9 +45,9 @@ export default function OrgQueueTable({
   footer,
 }: {
   rows: OrgQueueRow[];
-  /** How many runs the tab matches, across every page. */
+  /** invariant: how many runs the tab matches across every page, not this page's. */
   total: number;
-  /** The tab's status, or undefined for every live run. */
+  /** invariant: undefined means every live run. */
   status: string | undefined;
   empty: string | null;
   footer: React.ReactNode;
@@ -93,7 +86,6 @@ export default function OrgQueueTable({
     refresh();
   };
 
-  // Every run the tab matches, in batches on the server, until none are left.
   const haltAll = async () => {
     if (
       !window.confirm(
@@ -150,7 +142,8 @@ export default function OrgQueueTable({
       checked={isPicked(state, row.id)}
       disabled={rowHalted(row)}
       onChange={() => toggle(row)}
-      // The row's own press picks it; the box's press must not pick it twice.
+      // why: the row's own press picks it; the box's press must not pick it
+      // twice.
       onClick={(event) => event.stopPropagation()}
     />
   );
@@ -294,7 +287,8 @@ export default function OrgQueueTable({
                   {state.selecting ? (
                     <span className="font-medium">{row.agentName}</span>
                   ) : (
-                    // The keyboard's way in; a press anywhere on the row does the same.
+                    // why: the keyboard's way in; a press anywhere on the row
+                    // does the same.
                     <Link
                       href={runLink(row)}
                       onClick={(event) => event.stopPropagation()}
@@ -320,7 +314,6 @@ export default function OrgQueueTable({
         cards={rows.map((row) => (
           <li key={row.id}>
             {state.selecting ? (
-              // The whole card is the box's label: a press anywhere picks it.
               <label
                 className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2 ${
                   isPicked(state, row.id)

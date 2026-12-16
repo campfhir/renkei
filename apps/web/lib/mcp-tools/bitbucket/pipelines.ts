@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Pipelines — runs, steps, logs; trigger (preview-gated) and stop.
- * Pipeline and step identifiers are uuids in braces; the tools take them
- * with or without the braces and normalize.
+ * vendor: pipeline and step identifiers are uuids in braces. The tools take
+ * them with or without the braces and normalize.
  */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -36,7 +35,7 @@ function repoPath(workspace: string, repoSlug: string): string {
   return `/repositories/${encodeURIComponent(workspace)}/${encodeURIComponent(repoSlug)}`;
 }
 
-/** Uuid path segment: brace-wrapped, then encoded — the API's own shape. */
+/** vendor: the API wants a uuid path segment brace-wrapped, then encoded. */
 function uuidSegment(raw: string): string {
   const uuid = /^\{.*\}$/.test(raw) ? raw : `{${raw}}`;
   return encodeURIComponent(uuid);
@@ -189,8 +188,6 @@ export async function registerPipelineTools(
       return textResult(tail);
     }
   );
-
-  // ——— Trigger (with preview) ———————————————————————————————————————
 
   const triggerSchema = z.object({
     workspace: workspaceArg,

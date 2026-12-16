@@ -1,15 +1,11 @@
 /**
- * The entra_ provisioning tools: create an app registration (with, by
- * default, its enterprise application, and optionally its app roles),
- * change one, give an existing registration an enterprise application,
- * and add or remove app roles.
+ * why: every write is preview + confirm on the directory_action_preview card
+ * (the ADManager Plus rule, for the same reason): these are identity objects
+ * the whole organization signs in through, and a wrong redirect URI or a role
+ * handed to the wrong group has no undo history.
  *
- * Every write is preview + confirm on the directory_action_preview card
- * (the ADManager Plus rule, for the same reason: these are identity
- * objects the whole organization signs in through, and a wrong redirect
- * URI or a role handed to the wrong group has no undo history). The
- * preview resolves every reference and shows exactly what will be sent;
- * the confirm re-resolves and sends it.
+ * invariant: the preview resolves every reference and shows exactly what will
+ * be sent; the confirm re-resolves and sends it.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -38,7 +34,6 @@ import {
 import { applicationRefField, describeApplication } from './applications';
 import { apiPermissionsLink, secretsLink } from './portal';
 
-/** The directory_action_preview card's structuredContent (see mcp-widgets). */
 export interface DirectoryActionPreview {
   kind: 'directory_action';
   previewId: string;
@@ -124,7 +119,6 @@ function badRedirects(...lists: (string[] | undefined)[]): string[] {
   return lists.flatMap((list) => list ?? []).filter((uri) => !validRedirect(uri));
 }
 
-/** New app roles as Graph wants them, each with a fresh id. */
 function toGraphRoles(roles: AppRoleInput[]): Record<string, unknown>[] {
   return roles.map((role) => ({
     id: randomUUID(),
@@ -159,10 +153,6 @@ export async function registerProvisionTools(
   context: MCPToolContext,
   auth: EntraAuth
 ): Promise<void> {
-  // -------------------------------------------------------------------
-  // Create an app registration (and, by default, its enterprise application).
-  // -------------------------------------------------------------------
-
   const createSchema = z.object({
     displayName: z.string().min(1).max(120).describe('The application’s display name.'),
     signInAudience: z
@@ -348,10 +338,6 @@ export async function registerProvisionTools(
     createApplication
   );
 
-  // -------------------------------------------------------------------
-  // Update an app registration: name, redirect URIs, identifier URIs.
-  // -------------------------------------------------------------------
-
   const updateSchema = z.object({
     application: applicationRefField,
     displayName: z.string().min(1).max(120).optional().describe('A new display name.'),
@@ -365,7 +351,7 @@ export async function registerProvisionTools(
       .describe('The complete new list of Application ID URIs (api://… or a verified-domain URL).'),
   });
 
-  /** Only what the caller set, as Graph's PATCH body; null when nothing was. */
+  /** invariant: null when the caller set nothing. */
   function updateBody(args: z.infer<typeof updateSchema>): Record<string, unknown> | null {
     const body: Record<string, unknown> = {};
     if (args.displayName !== undefined) body.displayName = args.displayName;
@@ -500,10 +486,6 @@ export async function registerProvisionTools(
     }
   );
 
-  // -------------------------------------------------------------------
-  // Give an existing registration its enterprise application.
-  // -------------------------------------------------------------------
-
   const enterpriseSchema = z.object({ application: applicationRefField });
 
   server.registerTool(
@@ -585,10 +567,6 @@ export async function registerProvisionTools(
     }
   );
 
-  // -------------------------------------------------------------------
-  // Add app roles.
-  // -------------------------------------------------------------------
-
   const addRolesSchema = z.object({
     application: applicationRefField,
     appRoles: z.array(appRoleInput).min(1).max(50).describe('The roles to add.'),
@@ -668,8 +646,8 @@ export async function registerProvisionTools(
       if (duplicates.length > 0) {
         return errText(`App role values already taken or repeated: ${duplicates.join(', ')}`);
       }
-      // appRoles is replaced wholesale on PATCH, so the current roles ride
-      // along untouched — as Graph returned them, not re-shaped.
+      // vendor: appRoles is replaced wholesale on PATCH, so the current roles
+      // ride along untouched, as Graph returned them, not re-shaped.
       const merged = [
         ...(Array.isArray(app.appRoles) ? app.appRoles : []),
         ...toGraphRoles(args.appRoles),
@@ -699,9 +677,7 @@ export async function registerProvisionTools(
     }
   );
 
-  // -------------------------------------------------------------------
-  // Remove an app role (disable, then drop).
-  // -------------------------------------------------------------------
+  // invariant: an app role is removed in two steps: disabled, then dropped.
 
   const removeRoleSchema = z.object({
     application: applicationRefField,

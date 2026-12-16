@@ -1,18 +1,9 @@
 /**
- * The code themes screen (code-themes-editor.tsx), as a reducer: one
- * screen for two owners. A person picks the theme code is drawn in on a
- * light page and on a dark one — a predefined theme, one the organization
- * imported, or one they imported themselves — and imports and removes
- * their own (Preferences › Code spaces, under Appearance). An
- * administrator does the same with the organization's list, where the
- * pick is the organization's default for each scheme (Settings ›
- * General). Either may also give files of some extensions a theme of
- * their own: rules, each a box of extensions and a theme for each scheme.
+ * invariant: one screen for two owners. A person's pick is their own; an
+ * administrator's pick is the organization's default for each scheme.
  *
- * A theme is a VS Code colour theme and nothing here edits one: a custom
- * theme is a theme file, imported whole. What a theme is, how a file is
- * read and how a pick is resolved is @renkei/user-prefs' code-themes.ts;
- * this file is what the screen may do and what Save sends.
+ * invariant: a theme is a VS Code colour theme and nothing here edits one.
+ * A custom theme is a theme file, imported whole.
  */
 
 import {
@@ -40,37 +31,33 @@ export type ThemeOwner = 'person' | 'org';
 
 type Picks = Record<CodeScheme, string | null>;
 
-/** A rule by extension as the screen holds it. */
 export interface EditorRule {
-  /** The row's own handle; never saved. */
+  /** invariant: never saved. */
   id: string;
-  /** The extensions box as typed: `.sql, .ddl`. */
+  /** example: `.sql, .ddl`, as typed. */
   text: string;
-  /** The theme for each scheme, as a pick; null draws the usual theme. */
+  /** invariant: null draws the usual theme. */
   light: string | null;
   dark: string | null;
 }
 
 export interface ThemeEditorState {
   owner: ThemeOwner;
-  /** The imported themes this screen keeps: the person's own, or the organization's. */
   themes: ImportedCodeTheme[];
   /**
-   * The organization's themes and defaults as last read. A person is
-   * offered them and falls back to them; for an administrator this is the
-   * saved copy of what the screen edits.
+   * invariant: as last read. A person is offered them and falls back to
+   * them; for an administrator this is the saved copy of what the screen
+   * edits.
    */
   org: OrgCodeThemes;
   /**
-   * The theme for each scheme, as a pick (`builtin:<id>`, `org:<id>`,
-   * `own:<id>`): a person's, or the organization's default. Null follows
-   * the organization's default (a person) or the app's (an administrator).
+   * invariant: a pick is `builtin:<id>`, `org:<id>` or `own:<id>`. Null
+   * follows the organization's default (a person) or the app's (an
+   * administrator).
    */
   picks: Picks;
-  /** A different theme for files of some extensions. */
   rules: EditorRule[];
   saved: { themes: ImportedCodeTheme[]; picks: Picks; rules: EditorRule[] };
-  /** Why the last file chosen was not imported. */
   importError: string | null;
   status: 'idle' | 'saving' | 'saved' | 'failed';
   error: string | null;
@@ -78,7 +65,6 @@ export interface ThemeEditorState {
 
 export type ThemeEditorAction =
   | { type: 'picked'; scheme: CodeScheme; ref: string | null }
-  /** A theme file was chosen: its text, its name, and an id for the theme it becomes. */
   | { type: 'fileChosen'; id: string; fileName: string; text: string }
   | { type: 'fileUnreadable'; fileName: string }
   | { type: 'removed'; id: string }
@@ -120,17 +106,16 @@ export function initThemeEditor(init: ThemeEditorInit): ThemeEditorState {
   };
 }
 
-/** Extensions as the box shows them: `.sql, .ddl`. */
+/** example: `.sql, .ddl`. */
 function extensionsText(extensions: readonly string[]): string {
   return extensions.map((extension) => `.${extension}`).join(', ');
 }
 
-/** How this screen's own themes are named in a pick. */
 function ownSource(owner: ThemeOwner): 'org' | 'own' {
   return owner === 'org' ? 'org' : 'own';
 }
 
-/** The organization's side as the screen has it now: an administrator's edits count at once. */
+/** why: an administrator's edits count at once, before they are saved. */
 function orgNow(state: ThemeEditorState): OrgCodeThemes {
   if (state.owner === 'person') return state.org;
   return {
@@ -141,7 +126,7 @@ function orgNow(state: ThemeEditorState): OrgCodeThemes {
   };
 }
 
-/** The rules as they are stored: the extensions each box names, and each theme while it is still offered. */
+/** invariant: a rule is stored with a theme only while that theme is still offered. */
 function rulesToSave(state: ThemeEditorState): CodeThemeRule[] {
   return state.rules.map((rule) => ({
     extensions: splitCodeExtensions(rule.text).extensions,
@@ -150,10 +135,6 @@ function rulesToSave(state: ThemeEditorState): CodeThemeRule[] {
   }));
 }
 
-/**
- * The themes code would be drawn in with what is on screen now, saved or
- * not: what the samples show.
- */
 export function previewThemes(state: ThemeEditorState): PageCodeThemes {
   const person: PersonCodeThemes =
     state.owner === 'person'
@@ -167,7 +148,6 @@ export function previewThemes(state: ThemeEditorState): PageCodeThemes {
   return pageCodeThemes(person, orgNow(state));
 }
 
-/** What a pick is called: the theme's name, wherever it is kept. */
 function themeName(state: ThemeEditorState, ref: string): string {
   const parts = splitCodeThemeRef(ref);
   if (parts?.source === 'builtin') return builtinCodeTheme(parts.id)?.name ?? parts.id;
@@ -176,7 +156,7 @@ function themeName(state: ThemeEditorState, ref: string): string {
   return list.find((theme) => theme.id === parts?.id)?.name ?? 'a theme that is gone';
 }
 
-/** A name no theme of the list has yet: "Dracula", "Dracula 2", … */
+/** example: "Dracula", then "Dracula 2". */
 function freshName(themes: ImportedCodeTheme[], name: string): string {
   const taken = new Set(themes.map((theme) => theme.name.toLowerCase()));
   if (!taken.has(name.toLowerCase())) return name;
@@ -186,7 +166,7 @@ function freshName(themes: ImportedCodeTheme[], name: string): string {
   }
 }
 
-/** A file's name without its extensions: `dracula-color-theme.json` is `dracula-color-theme`. */
+/** example: `dracula-color-theme.json` is `dracula-color-theme`. */
 function baseName(fileName: string): string {
   return fileName.replace(/(\.jsonc?|\.json5|\.tmTheme)+$/i, '').trim();
 }
@@ -236,7 +216,7 @@ export function themeEditorReducer(
       return {
         ...state,
         themes: [...state.themes, theme],
-        // A person who imports a theme means to use it; an administrator
+        // why: a person who imports a theme means to use it; an administrator
         // adds to the list without changing everyone's default.
         picks:
           state.owner === 'person'
@@ -252,13 +232,13 @@ export function themeEditorReducer(
     case 'removed': {
       if (!state.themes.some((theme) => theme.id === action.id)) return state;
       const ref = codeThemeRef(ownSource(state.owner), action.id);
-      // A scheme that was drawn in the removed theme goes back to its default.
+      // invariant: a scheme that was drawn in the removed theme goes back to its default.
       const unpick = (pick: string | null) => (pick === ref ? null : pick);
       return {
         ...state,
         themes: state.themes.filter((theme) => theme.id !== action.id),
         picks: { light: unpick(state.picks.light), dark: unpick(state.picks.dark) },
-        // And a rule that named it draws that scheme in the usual theme.
+        // invariant: a rule that named the removed theme draws that scheme in the usual theme.
         rules: state.rules.map((rule) => ({
           ...rule,
           light: unpick(rule.light),
@@ -290,7 +270,7 @@ export function themeEditorReducer(
     case 'saveStarted':
       return canSaveThemes(state) ? { ...state, status: 'saving', error: null } : state;
     case 'saveSucceeded': {
-      // The boxes show the extensions as they were kept: `SQL .ddl` is `.sql, .ddl`.
+      // why: the boxes show the extensions as they were kept: `SQL .ddl` is `.sql, .ddl`.
       const rules = state.rules.map((rule) => ({
         ...rule,
         text: extensionsText(splitCodeExtensions(rule.text).extensions),
@@ -317,7 +297,6 @@ export function canAddRule(state: ThemeEditorState): boolean {
   return state.rules.length < MAX_CODE_THEME_RULES;
 }
 
-/** Why the screen cannot be saved as it stands, in its own words; null when it can. */
 export function themesProblem(state: ThemeEditorState): string | null {
   const taken = new Set<string>();
   for (const rule of state.rules) {
@@ -349,7 +328,7 @@ function sameRules(a: CodeThemeRule[], b: CodeThemeRule[]): boolean {
   );
 }
 
-/** An imported theme never changes under its id, so two lists are the same when their ids are. */
+/** why: an imported theme never changes under its id, so two lists are the same when their ids are. */
 function sameThemes(a: ImportedCodeTheme[], b: ImportedCodeTheme[]): boolean {
   return a.length === b.length && a.every((theme, index) => theme.id === b[index].id);
 }
@@ -368,22 +347,21 @@ export function canSaveThemes(state: ThemeEditorState): boolean {
 }
 
 export interface ThemeOption {
-  /** What picking it stores; null is the fallback. */
+  /** invariant: null is the fallback. */
   ref: string | null;
   label: string;
 }
 
-/** Options under one heading of a select. */
 export interface ThemeOptionGroup {
-  /** Null for the fallback, which stands alone above the groups. */
+  /** invariant: null for the fallback, which stands alone above the groups. */
   label: string | null;
   options: ThemeOption[];
 }
 
 /**
- * What a scheme's select offers, in order: the fallback, the themes this
- * screen imported for the scheme, the organization's (for a person), then
- * the predefined themes for the scheme.
+ * invariant: the order is the fallback, the themes this screen imported
+ * for the scheme, the organization's (for a person), then the predefined
+ * themes for the scheme.
  */
 export function themeOptions(state: ThemeEditorState, scheme: CodeScheme): ThemeOptionGroup[] {
   const imported = state.themes
@@ -417,16 +395,12 @@ function offered(groups: ThemeOptionGroup[], ref: string | null): boolean {
   return groups.some((group) => group.options.some((option) => option.ref === ref));
 }
 
-/** The pick a scheme's select shows: the stored one while its theme is still offered. */
+/** invariant: the stored pick shows only while its theme is still offered. */
 export function pickedOption(state: ThemeEditorState, scheme: CodeScheme): string | null {
   const pick = state.picks[scheme];
   return offered(themeOptions(state, scheme), pick) ? pick : null;
 }
 
-/**
- * What a rule's select offers for a scheme: the usual theme first, then
- * the themes a pick is offered.
- */
 export function ruleOptions(state: ThemeEditorState, scheme: CodeScheme): ThemeOptionGroup[] {
   return [
     { label: null, options: [{ ref: null, label: 'The usual theme' }] },
@@ -434,7 +408,7 @@ export function ruleOptions(state: ThemeEditorState, scheme: CodeScheme): ThemeO
   ];
 }
 
-/** The theme a rule's select shows: the stored one while it is still offered. */
+/** invariant: the stored theme shows only while it is still offered. */
 export function rulePick(
   state: ThemeEditorState,
   rule: EditorRule,
@@ -443,7 +417,6 @@ export function rulePick(
   return offered(ruleOptions(state, scheme), rule[scheme]) ? rule[scheme] : null;
 }
 
-/** Where an imported theme is in use, said in a few words; null when it is not. */
 export function themeUse(state: ThemeEditorState, theme: ImportedCodeTheme): string | null {
   const ref = codeThemeRef(ownSource(state.owner), theme.id);
   const usual = state.picks[theme.scheme] === ref;
@@ -454,8 +427,8 @@ export function themeUse(state: ThemeEditorState, theme: ImportedCodeTheme): str
 }
 
 /**
- * The organization's rules, said to a person in a line each: they apply
- * to every extension the person's own rules do not name.
+ * invariant: the organization's rules apply to every extension the
+ * person's own rules do not name.
  */
 export function orgRuleLines(state: ThemeEditorState): string[] {
   if (state.owner !== 'person') return [];
@@ -468,7 +441,7 @@ export function orgRuleLines(state: ThemeEditorState): string[] {
   });
 }
 
-/** What Save sends: a preferences patch for a person, the whole setting for the organization. */
+/** invariant: a preferences patch for a person, the whole setting for the organization. */
 export function themesRequest(state: ThemeEditorState): {
   url: string;
   method: 'PATCH' | 'PUT';

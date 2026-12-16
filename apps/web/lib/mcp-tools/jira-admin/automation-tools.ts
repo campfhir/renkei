@@ -1,12 +1,12 @@
 /**
- * Automation rules: two reads, on the person's Atlassian API token
- * (./automation-client.ts) — the Automation API refuses OAuth apps — and
- * offered only once a token is saved (index.ts). Nothing here writes.
+ * vendor: the Automation API refuses OAuth apps, so these two reads run on
+ * the person's Atlassian API token (./automation-client.ts) and are offered
+ * only once a token is saved (index.ts).
  *
- * Spaces and issues are named by key and resolved to ids on the Jira
- * Administration grant (the ARIs a rule is scoped to and run on carry
- * ids); rules are named by uuid or exact name, and a name that matches
- * several rules is refused, not guessed.
+ * invariant: nothing here writes. Spaces and issues are named by key and
+ * resolved to ids on the Jira Administration grant (the ARIs a rule is
+ * scoped to and run on carry ids). Rules are named by uuid or exact name,
+ * and a name that matches several rules is refused, not guessed.
  */
 
 import { z } from 'zod';
@@ -31,7 +31,7 @@ const MAX_PROJECT_PAGES = 5;
 
 type Resolved = { admin: JiraAdminAccess; automation: AutomationAccess };
 
-/** Both grants, or the sentence that says which is missing. */
+/** invariant: a string is the sentence that says which grant is missing. */
 async function resolveBoth(
   context: MCPToolContext,
   auth: JiraAdminAuth
@@ -49,7 +49,7 @@ async function resolveBoth(
   return { admin, automation };
 }
 
-/** Space keys by id, for naming the scopes rules carry; empty when Jira would not say. */
+/** invariant: empty when Jira would not say. */
 async function projectKeys(
   context: MCPToolContext,
   admin: JiraAdminAccess
@@ -64,7 +64,6 @@ async function projectKeys(
   return new Map(projects.values.map((project) => [str(project.id), str(project.key)]));
 }
 
-/** A space by key, as `{ id, key }`. */
 async function findProject(
   context: MCPToolContext,
   admin: JiraAdminAccess,
@@ -87,7 +86,7 @@ function scopeWords(summary: RuleSummary, keys: Map<string, string>): string {
   return summary.projectIds.map((id) => keys.get(id) ?? `space ${id}`).join(', ');
 }
 
-/** A rule by uuid or exact name, from the summaries; several of the name is refused. */
+/** invariant: a name several rules share is refused. */
 function pickRule(
   rules: RuleSummary[],
   reference: string

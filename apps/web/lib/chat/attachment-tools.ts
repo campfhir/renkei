@@ -1,11 +1,10 @@
 /**
- * chat_read_attachment — the model's eyes on the files a person uploaded:
- * reading pages through the text extracted at upload (so a document is
- * legible on any provider). It checks that the attachment belongs to this
- * chat or its space — an id from elsewhere is "not found". Staging a
- * file's bytes into the sandbox, and bringing a staged file back, is
- * sandbox-file-tools.ts (chat_attach_to_sandbox, chat_attach_from_sandbox),
- * which looks files up the same way.
+ * why: pages are read through the text extracted at upload, so a document is
+ * legible on any provider.
+ *
+ * security: the attachment must belong to this chat or its space; an id from
+ * elsewhere is "not found". sandbox-file-tools.ts (chat_attach_to_sandbox,
+ * chat_attach_from_sandbox) looks files up the same way.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -24,11 +23,10 @@ export interface FoundAttachment {
   blobKey: string;
   extractedText: string | null;
   extractStatus: string;
-  /** What opens its text and its bytes; null when no key reaches it. */
+  /** invariant: null when no key reaches it. */
   cipher: ContentCipher | null;
 }
 
-/** One of this chat's or its space's files by id, its text opened under the right key; null for any other id. */
 export async function findAttachment(
   context: LocalToolContext,
   attachmentId: string
@@ -36,7 +34,8 @@ export async function findAttachment(
   if (!/^[0-9a-f-]{36}$/i.test(attachmentId)) return null;
   const row = await getAttachment(attachmentId);
   if (!row) return null;
-  // The chat's own file, or one its space holds; anything else is "not found".
+  // security: the chat's own file, or one its space holds; anything else is
+  // "not found".
   if (row.chatId !== context.chatId) {
     if (!context.spaceId) return null;
     const held = await getDataStore().artifacts.getForSpace(context.spaceId, row.id);

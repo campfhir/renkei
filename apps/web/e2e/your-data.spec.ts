@@ -1,16 +1,10 @@
 /**
- * Your data, in a browser: reached from the link at the foot of
- * Preferences, the Your data page (/preferences/data) takes pasted text
- * and a Claude export file in, through Preview and Import, to the real
- * memory page and a real chat; its two links save real downloads (the zip
- * and the portable profile) holding what was imported; and the page fits
- * a phone. Real routes, the real delegate
- * sealing memory under the person's key.
- *
- * What each format parses to is lib/data-portability/import-parse.test.ts's;
- * what the routes write, refuse and export is
- * app/api/account/{import,export}/route.test.ts's; when Preview and Import
- * are allowed and what they send is your-data-section.model.test.ts's.
+ * why: this is the path end to end on real routes, with the real delegate
+ * sealing memory under the person's key. What each format parses to is
+ * lib/data-portability/import-parse.test.ts's; what the routes write, refuse
+ * and export is app/api/account/{import,export}/route.test.ts's; when Preview
+ * and Import are allowed and what they send is
+ * your-data-section.model.test.ts's.
  */
 
 import { readFile } from 'node:fs/promises';
@@ -21,7 +15,6 @@ test('pasted memories import, show on the memory page, and leave in the download
   page,
   person: _person,
 }) => {
-  // Reached from the foot of Preferences.
   await page.goto('/preferences');
   await page
     .getByRole('main')
@@ -32,7 +25,6 @@ test('pasted memories import, show on the memory page, and leave in the download
   const section = page.getByRole('region', { name: 'Import' });
   const exports = page.getByRole('region', { name: 'Export' });
 
-  // ── In: pasted text, previewed, then imported ──
   await section.getByRole('radio', { name: 'Paste text' }).check();
   await section.getByLabel('Text to import').fill('- Lives in Denver\n- Prefers metric units');
   const previewed = page.waitForResponse((r) =>
@@ -51,14 +43,12 @@ test('pasted memories import, show on the memory page, and leave in the download
   expect(new URL(answer.url()).searchParams.get('memories')).toBe('1');
   await expect(section.getByRole('status')).toContainText('Imported 2 memories.');
 
-  // ── On the memory page ──
   await section.getByRole('link', { name: 'See your memory' }).click();
   await expect(page).toHaveURL(/\/chat\/memory$/);
   const main = page.getByRole('main');
   await expect(main.getByText('Lives in Denver').filter({ visible: true })).toBeVisible();
   await expect(main.getByText('Prefers metric units').filter({ visible: true })).toBeVisible();
 
-  // ── Out: the zip ──
   await page.goto('/preferences/data');
   const zipSaved = page.waitForEvent('download');
   await exports.getByRole('link', { name: 'Download all my data (.zip)' }).click();
@@ -74,7 +64,6 @@ test('pasted memories import, show on the memory page, and leave in the download
   ]);
   expect(zip.file('README.md')).not.toBeNull();
 
-  // ── Out: the profile for other assistants ──
   const profileSaved = page.waitForEvent('download');
   await exports.getByRole('link', { name: 'Download profile for other assistants (.md)' }).click();
   const profileDownload = await profileSaved;
@@ -108,7 +97,7 @@ test('a Claude export file imports as a chat that opens like any other', async (
   await section.getByRole('button', { name: 'Preview' }).click();
   const found = section.getByRole('region', { name: 'What was found' });
   await expect(found).toContainText('Found 1 chat (2 messages) from Claude.');
-  // Keep it in the chat list rather than the archive.
+
   await found.getByRole('checkbox', { name: 'Put imported chats in the archive' }).uncheck();
   const imported = page.waitForResponse((r) => r.url().includes('/api/account/import?mode=import'));
   await found.getByRole('button', { name: 'Import' }).click();

@@ -37,7 +37,7 @@ describe('formatByteSize', () => {
     expect(formatByteSize(2_147_483_648)).toBe('2GB');
     expect(formatByteSize(524_288)).toBe('512KB');
     expect(formatByteSize(4_398_046_511_104)).toBe('4TB');
-    // 1.5TB is not a whole number of terabytes: the next unit down says it.
+    // why: 1.5TB is not a whole number of terabytes, so the next unit down says it.
     expect(formatByteSize(1_649_267_441_664)).toBe('1536GB');
   });
 

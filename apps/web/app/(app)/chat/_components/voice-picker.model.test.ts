@@ -1,13 +1,3 @@
-/**
- * The language and voice pickers (voice-picker.model.ts), as a person
- * choosing a voice would describe them — on the speaker menu and on
- * Preferences alike. The catalog is the browser specs' fixture
- * (e2e/support/voice.ts): eleven voices in seven languages. The browser
- * spec (voice-pickers.spec.ts) keeps how the pickers look open and
- * searched at both sizes, a sample playing, and that Escape closes only
- * the picker inside the menu.
- */
-
 import type { VoicePrefs } from '@renkei/user-prefs/prefs';
 import type { VoiceInfo } from '@renkei/voice';
 import { groupLocales, localeMatches } from '@/lib/voice/catalog';

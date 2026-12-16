@@ -6,20 +6,19 @@ import { invalidateToolCatalogCache } from '@/lib/mcp-tools/tool-catalog';
 import { grantProviderLabel, GRANT_PROVIDER_LABELS } from '@/lib/provider-labels';
 
 /**
- * Operator revoke of any user's connector grant — every provider, not just
- * Atlassian. POST /api/admin/grants/[grantId]/revoke with
- * { provider } in the body ('atlassian' assumed when absent, the shape the
- * old Jira-only page sent).
+ * why: an admin revoke is containment (cut Renkei's access now), not the
+ * user's own tidy exit, so it stays deliberately blunt: it deletes only the
+ * stored credential. The per-provider self-disconnect routes carry the deeper
+ * cleanup (subscriptions, indexed chunks).
  *
- * Deletes only the stored credential and does NOT call the provider's
- * revocation endpoint (the delegate's `grant/revoke` does that for Zoom,
- * Salesforce, OnBase and remote MCP servers on a person's own disconnect;
- * GitHub, Microsoft and Atlassian are revoked nowhere). The provider keeps
- * its own record of
- * the authorization until the user withdraws it there, and the per-provider
- * self-disconnect routes carry the deeper cleanup (subscriptions, indexed
- * chunks). An admin revoke is containment — cut Renkei's access now — not
- * the user's own tidy exit, so it stays deliberately blunt.
+ * vendor: the provider's revocation endpoint is not called here, so the
+ * provider keeps its own record of the authorization until the user withdraws
+ * it there. The delegate's `grant/revoke` calls it for Zoom, Salesforce,
+ * OnBase and remote MCP servers on a person's own disconnect; GitHub,
+ * Microsoft and Atlassian are revoked nowhere.
+ *
+ * invariant: `provider` in the body is 'atlassian' when absent, the shape the
+ * old Jira-only page sent.
  */
 export async function POST(
   request: NextRequest,
@@ -38,10 +37,10 @@ export async function POST(
     return NextResponse.json({ error: 'Unknown provider' }, { status: 400 });
   }
 
-  // The grant goes, and with it the subject's MCP bearer credentials: an
-  // access or refresh token issued to them keeps naming them as the caller
-  // for up to its lifetime, and the admin pressed this to cut access now,
-  // not at the next expiry. Every client's — one revoke, no survivors.
+  // why: an access or refresh token issued to the subject keeps naming them
+  // as the caller for up to its lifetime, and the admin pressed this to cut
+  // access now, not at the next expiry. So the subject's MCP bearer
+  // credentials go with the grant, every client's: one revoke, no survivors.
   const grant = await getDataStore().orgAccess.revokeGrant(provider, grantId);
   if (!grant) {
     return NextResponse.json({ error: 'Grant not found' }, { status: 404 });
@@ -52,19 +51,19 @@ export async function POST(
     action: 'connector.disconnected',
     targetKind: 'connector',
     targetLabel: provider,
-    // Whose access died, and that it was not their own doing — the two
+    // why: whose access died, and that it was not their own doing: the two
     // things the person will ask when their tools stop working.
     details: { byAdmin: true, subject: grant.subject, account: grant.displayName },
   });
-  // The GRANT's own subject lost the connector, not the admin who revoked it.
-  // A pre-per-user-ownership grant can carry no subject at all, in which
-  // case there is no cached caller to invalidate.
+  // why: the grant's own subject lost the connector, not the admin who
+  // revoked it. A grant from before per-user ownership can carry no subject
+  // at all, in which case there is no cached caller to invalidate.
   if (grant.subject) invalidateToolCatalogCache(grant.subject);
 
   return NextResponse.json({
     success: true,
-    // Honest about what happened: our copy of the credential is gone and the
-    // person's MCP sessions with it; the provider still lists the
+    // why: honest about what happened: our copy of the credential is gone and
+    // the person's MCP sessions with it; the provider still lists the
     // authorization (and an issued token stays valid there until it expires)
     // until the person, or an admin at the provider, withdraws it.
     message: `${grantProviderLabel(provider)} access for ${grant.displayName ?? grantId} was removed from Renkei. The provider's own authorization is not revoked: withdraw it at ${grantProviderLabel(provider)} to end it there.`,

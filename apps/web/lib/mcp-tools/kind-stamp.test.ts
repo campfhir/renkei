@@ -1,9 +1,8 @@
 /**
- * The read/act stamp. What matters most here is the MERGE: `_meta` already
- * carries widget URIs and `renkei/outcome` on real results, and clobbering
- * it would break interactive previews and failure classification at once —
- * in a way that looks like those regressing rather than like this file
- * being wrong.
+ * why: what matters most here is the MERGE. `_meta` already carries widget URIs
+ * and `renkei/outcome` on real results, and clobbering it would break
+ * interactive previews and failure classification at once, in a way that looks
+ * like those regressing rather than like this file being wrong.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -11,7 +10,6 @@ import { KIND_META_KEY, toolKindOf, withKindStamp } from './kind-stamp';
 
 type Handler = (...args: unknown[]) => unknown;
 
-/** A stand-in for the SDK server, recording what was registered. */
 function harness() {
   const handlers = new Map<string, Handler>();
   const stub = {
@@ -28,7 +26,6 @@ function harness() {
   return { server, handlers, stub };
 }
 
-/** Register through the stamp and return the wrapped handler. */
 function wrap(annotations: Record<string, unknown> | undefined, handler: Handler): Handler {
   const { server, handlers } = harness();
   const stamped = withKindStamp(server);
@@ -44,7 +41,6 @@ function wrap(annotations: Record<string, unknown> | undefined, handler: Handler
   return wrapped;
 }
 
-/** The `_meta` of a result, as a plain record — {} when it has none. */
 function metaOf(result: unknown): Record<string, unknown> {
   if (typeof result !== 'object' || result === null) return {};
   const meta: unknown = Reflect.get(result, '_meta');
@@ -64,17 +60,17 @@ describe('withKindStamp', () => {
   });
 
   it('stamps anything else as an act — an absent hint means mutating', async () => {
-    // The same conservative reading the capability gate uses. Roughly half
-    // the tools declare `readOnlyHint: false`; the rest of the acts declare
-    // nothing at all, and must not be mistaken for reads.
+    // invariant: the same conservative reading the capability gate uses.
+    // Roughly half the tools declare `readOnlyHint: false`; the rest of the
+    // acts declare nothing at all, and must not be mistaken for reads.
     expect(await kindFrom({ readOnlyHint: false })).toBe('act');
     expect(await kindFrom({})).toBe('act');
     expect(await kindFrom(undefined)).toBe('act');
   });
 
   it('MERGES into an existing _meta rather than replacing it', async () => {
-    // Not hypothetical: dozens of Jira and JSM tools return a widget URI in
-    // `_meta` via previewToolMeta(), and the failure classifier reads
+    // why: not hypothetical. Dozens of Jira and JSM tools return a widget URI
+    // in `_meta` via previewToolMeta(), and the failure classifier reads
     // `renkei/outcome` from the same place.
     const result: unknown = await wrap({ readOnlyHint: false }, () => ({
       ...text(),
@@ -131,8 +127,9 @@ describe('withKindStamp', () => {
 
 describe('toolKindOf', () => {
   it('returns null for anything that is not a stamp', () => {
-    // Null means NOT KNOWN, never "read": a caller that reads the absence as
-    // a read under-reports what an agent did, which is the wrong direction.
+    // invariant: null means NOT KNOWN, never "read". A caller that reads the
+    // absence as a read under-reports what an agent did, which is the wrong
+    // direction.
     expect(toolKindOf(undefined)).toBeNull();
     expect(toolKindOf({})).toBeNull();
     expect(toolKindOf({ [KIND_META_KEY]: 'sideways' })).toBeNull();

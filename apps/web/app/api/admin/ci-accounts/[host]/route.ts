@@ -1,8 +1,8 @@
 /**
- * A host's CI service accounts (lib/ci/accounts.ts) — operators only. A
- * secret is write-only: a blank one on save keeps what is stored.
- * Bitbucket has an account for each workspace; GitHub has the one.
+ * invariant: a secret is write-only: a blank one on save keeps what is
+ * stored. Bitbucket has an account for each workspace; GitHub has the one.
  *
+ * example:
  *   PUT /api/admin/ci-accounts/bitbucket { workspace, auth: 'oauth' | 'bearer' | 'basic', clientId?, email?, token? }
  *                                          → adds the workspace's account, or changes it
  *   PUT /api/admin/ci-accounts/github    { org, appId, privateKey? }

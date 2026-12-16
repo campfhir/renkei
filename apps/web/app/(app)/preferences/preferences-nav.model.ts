@@ -1,14 +1,7 @@
 /**
- * Preferences' sections, with no React: what the sidebar lists and in
- * which groups, which section a path is, and whether a path is the
- * section list itself. preferences-nav.tsx renders from this — the sidebar
- * beside the section on a wide screen, the list as the page on a phone —
- * and the overview page (page.tsx) lists the same sections with what each
- * holds now. Tested in preferences-nav.model.test.ts.
- *
- * Every section is its own page under /preferences, so it can be linked
- * to: an agent's settings point at Agents, a chat's permission card at
- * Tool permissions, the notifications page at Notifications.
+ * why: every section is its own page under /preferences, so it can be linked
+ * to: an agent's settings point at Agents, a chat's permission card at Tool
+ * permissions, the notifications page at Notifications.
  */
 
 export const PREFERENCES_PATH = '/preferences';
@@ -27,7 +20,7 @@ export type PreferencesSectionId =
   | 'security'
   | 'data';
 
-/** The icon each section shows: names in components/icons.tsx's ICONS. */
+/** invariant: names in components/icons.tsx's ICONS. */
 export type PreferencesIcon =
   | 'home'
   | 'sun'
@@ -46,7 +39,6 @@ export interface PreferencesSection {
   id: PreferencesSectionId;
   label: string;
   icon: PreferencesIcon;
-  /** What the section holds, for the overview when there is no state to say. */
   blurb: string;
 }
 
@@ -114,14 +106,12 @@ export const PREFERENCES_SECTIONS: readonly PreferencesSection[] = PREFERENCES_G
   (group) => group.sections
 );
 
-/** A section's page. */
 export function sectionHref(id: PreferencesSectionId): string {
   return `${PREFERENCES_PATH}/${id}`;
 }
 
 /**
- * The section a path is in (`/preferences/agents`, or anything under it),
- * or null for the section list and for any path outside Preferences.
+ * invariant: null for the section list and for any path outside Preferences.
  */
 export function currentSection(pathname: string): PreferencesSectionId | null {
   const rest = pathname.replace(/\/+$/, '');
@@ -130,15 +120,13 @@ export function currentSection(pathname: string): PreferencesSectionId | null {
   return PREFERENCES_SECTIONS.find((section) => section.id === first)?.id ?? null;
 }
 
-/** Whether the path is the section list itself (`/preferences`). */
 export function isSectionList(pathname: string): boolean {
   return pathname.replace(/\/+$/, '') === PREFERENCES_PATH;
 }
 
 /**
- * The cards the Notifications section holds, in page order, for the
- * sidebar's sub-list on a wide screen and the chips on a phone. Each id is
- * the card's element id (preferences-form.tsx), so a link scrolls to it.
+ * invariant: in page order. Each id is the card's element id
+ * (preferences-form.tsx), so a link scrolls to it.
  */
 export const NOTIFICATION_CARDS: readonly { id: string; label: string }[] = [
   { id: 'notify-runs', label: 'Bot tasks' },
@@ -152,20 +140,15 @@ export const NOTIFICATION_CARDS: readonly { id: string; label: string }[] = [
   { id: 'notify-browser', label: 'Browser notifications' },
 ];
 
-/** What the overview reads to say where each section stands. */
 export interface SectionState {
   theme: { mode: 'auto' | 'light' | 'dark'; codeLineNumbers: boolean };
   archiveAfterDays: number | null;
   permissions: { allowed: number; blocked: number };
-  /** How many of the person's agents run some actions without asking. */
   agentsAllowing: number;
-  /** Tools the person moved on or off the code spaces' default list. */
   codeChanges: number;
-  /** The briefing's line, as briefing-form.model.ts words it. */
   briefing: string;
 }
 
-/** One line per section for the overview; a section with no state to say gets its blurb. */
 export function sectionSummaries(state: SectionState): Record<PreferencesSectionId, string> {
   const blurb = (id: PreferencesSectionId) =>
     PREFERENCES_SECTIONS.find((section) => section.id === id)?.blurb ?? '';

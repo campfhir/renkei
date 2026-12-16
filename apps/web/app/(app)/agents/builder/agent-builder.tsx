@@ -1,22 +1,16 @@
 'use client';
 
 /**
- * The agent builder: an agent is its instructions and the tools it may
- * use. There is no plan to draw — the agent works out how to reach its
- * goal on each run, inside the org's hard limits — so the builder is a
- * document editor: the structured instructions, the tool selection, when it
- * runs, and the few switches around it.
+ * why: there is no plan to draw. The agent works out how to reach its goal on
+ * each run, inside the org's hard limits, so the builder is a document editor.
  *
- * What the builder decides — what a draft fills in, whether Save is on,
- * what Save and "Draft it for me" send, what a refused save leaves on
- * screen — is agent-builder.model.ts (tested in node); this component makes
- * the calls, runs the timers and renders.
- *
- * Validation runs the SAME @renkei/agents function the server treats as
- * authority, here only for inline hints; the server's answer (422 +
+ * security: validation runs the same @renkei/agents function the server treats
+ * as authority, here only for inline hints. The server's answer (422 with
  * issues) renders identically, so the client check being bypassed changes
- * nothing but latency. Save → the overview page; enabling is its own
- * deliberate act there.
+ * nothing but latency.
+ *
+ * why: a save goes to the overview page; enabling is its own deliberate act
+ * there.
  */
 
 import { useEffect, useMemo, useReducer } from 'react';
@@ -70,27 +64,25 @@ import { buttonClass, fieldClass as plainFieldClass, insetClass } from '@renkei/
 
 export interface AgentBuilderProps {
   tools: ToolDescriptor[];
-  /** The servers and orgs the owner is connected to, by connector. */
+  /** invariant: keyed by connector. */
   instances: Record<string, { key: string; label: string }[]>;
-  /** The caller's other agents (for agent-finished triggers). */
+
   otherAgents: AgentChoice[];
-  /** The org's holiday calendars (for schedule blackouts). */
+
   calendars: CalendarOption[];
-  /** Org models the agent may pin (label + id); empty hides the picker. */
+  /** invariant: empty hides the picker. */
   models: { id: string; label: string; isDefault: boolean }[];
-  /** The org's hard limits on every run. */
+
   runLimits: { minutes: number; toolCalls: number };
-  /** When the org makes a person accept staged actions anyway. */
+
   actApprovalPolicy: ActApprovalPolicy;
-  /** The organization's locked high-risk tools: they always wait. */
+  /** invariant: they always wait. */
   lockedTools: string[];
-  /** Present in edit mode. */
+  /** invariant: present in edit mode. */
   existing?: StoredAgent;
-  /** The bot is, or will be, the organization's own (an admin's page). */
   organization?: boolean;
 }
 
-/** The zone a drafted schedule with none stated is read in: the person's own. */
 function localTimezone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 }
@@ -108,7 +100,7 @@ export function AgentBuilder({
   organization,
 }: AgentBuilderProps) {
   const router = useRouter();
-  // The builder's tour targets (lib/coach-marks/tours/workspace.ts).
+
   const nameAnchor = useCoachAnchor('builder-name');
   const canvasAnchor = useCoachAnchor('builder-canvas');
   const saveAnchor = useCoachAnchor('builder-save');
@@ -143,7 +135,7 @@ export function AgentBuilder({
     draftNotes,
   } = state;
 
-  /** Watch a running draft — two seconds; the job outlives this page. */
+  /** why: the draft job outlives this page. */
   useEffect(() => {
     if (!draftId) return;
     let cancelled = false;
@@ -180,7 +172,7 @@ export function AgentBuilder({
         });
         return;
       }
-      // Taken, so it is not offered again on the next open.
+      // why: taken, so it is not offered again on the next open.
       void fetch(`/api/agents/draft/${draftId}/consume`, { method: 'POST' });
     }, 2_000);
     return () => {
@@ -189,7 +181,10 @@ export function AgentBuilder({
     };
   }, [draftId]);
 
-  /** Offer a draft that finished while this page was closed — never apply it unasked. */
+  /**
+   * invariant: a draft that finished while this page was closed is offered,
+   * never applied unasked.
+   */
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -269,7 +264,7 @@ export function AgentBuilder({
 
   const clientIssues = useMemo(
     () => clientIssuesOf(state, tools),
-    // The check reads only the agent's own fields, not the drafting clock.
+    // why: the check reads only the agent's own fields, not the drafting clock.
     [
       name,
       instructions,
@@ -290,7 +285,6 @@ export function AgentBuilder({
   const instructionIssues = instructionIssuesOf(state, issues);
   const triggerValues = useMemo(() => triggerValuesOf(state), [triggers]);
 
-  /** Persist and finish: navigate to the overview, or show minted keys. */
   const persistAndFinish = async () => {
     dispatch({ type: 'saveSent' });
     const { url, method, body } = saveRequestOf(state);
@@ -306,7 +300,7 @@ export function AgentBuilder({
     const saved = result.data;
     dispatch({ type: 'saved', response: saved });
     if ((saved.apiKeys ?? []).length > 0) return;
-    // `saving` stays on until the overview page takes over.
+    // why: `saving` stays on until the overview page takes over.
     router.push(overviewHref(saved.agentId ?? saved.agent?.id ?? agentId));
   };
 
@@ -503,9 +497,6 @@ export function AgentBuilder({
   return (
     <div data-wide-page className="pb-24 lg:pb-4">
       <div className="lg:flex lg:items-start lg:gap-6">
-        {/* The right rail: agent settings, or — while a trigger is open —
-            its editor, with Save pinned outside the scroll. Plain stacked
-            content on mobile. */}
         <div className="lg:sticky lg:top-4 lg:order-last lg:flex lg:max-h-[calc(100vh-7rem)] lg:w-[26rem] lg:shrink-0 lg:flex-col lg:self-start lg:rounded-lg lg:border lg:border-gray-200 lg:bg-white lg:dark:border-gray-800 lg:dark:bg-gray-950">
           <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:p-4">
             <div className={`space-y-6 lg:space-y-4 ${selection ? 'lg:hidden' : ''}`}>
@@ -537,7 +528,7 @@ export function AgentBuilder({
               </section>
 
               <div className="space-y-3">
-                {/* A fieldset is as wide as its longest row unless told otherwise. */}
+                {/* vendor: a fieldset is as wide as its longest row unless told otherwise. */}
                 <fieldset className="min-w-0">
                   <legend className="text-sm font-medium">Runs without asking</legend>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -835,7 +826,6 @@ export function AgentBuilder({
         </div>
       </div>
 
-      {/* Mobile-only: desktop's save bar lives in the rail above. */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-gray-800 dark:bg-gray-950/95 lg:hidden">
         {saveError && !saveModal ? (
           <p

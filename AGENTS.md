@@ -387,6 +387,27 @@ attribute is searchable without being in the message; a placeholder with
 no attribute prints literally, so a message only references keys that
 are always set. The helpers never throw and cache for five minutes.
 
+# Comments: a tag first, or say it in the code
+
+A comment starts with what kind of comment it is: `why:` (the reason the
+code is this way), `invariant:` (what must stay true), `security:`,
+`vendor:` (how an outside system really behaves), `example:` or `todo:`.
+A run of `//` lines is one comment, tagged on its first line; a comment
+for a tool (`eslint-disable`, `@ts-expect-error`) needs none. What a
+function does is its name and its types: a comment that only says that
+again has no tag to take, and is not written.
+
+A field or constant whose name cannot carry what its value means (a
+unit, what `null` stands for, the order of a list) says so under
+`invariant:`.
+
+`renkei/comment-tags` (`scripts/eslint-rules/comment-tags.js`) holds
+every comment to it in `pnpm lint`, with no exceptions but the
+migrations (`packages/db/src/migrations`), which are history and are not
+rewritten. `node scripts/audit/comments.mjs` lists the comments that say
+nothing (a line repeated, a file that has moved), and `--prune` deletes
+those.
+
 # CI and releases
 
 Everything that can fail runs on the pull request and again in the merge

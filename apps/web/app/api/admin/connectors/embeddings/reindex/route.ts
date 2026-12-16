@@ -1,28 +1,19 @@
 /**
- * Admin-started knowledge reindex: the buttons on the Embeddings card.
+ * invariant: the web process touches no embeddings endpoint and no model. It
+ * enqueues the first `knowledge/reindex.batch` link and the embedding worker
+ * chains the rest (apps/worker/src/handlers/knowledge-reindex.ts). Pause stops
+ * the chain after its in-flight link without discarding progress.
  *
- * POST `{ kind }` (action defaults to 'start') creates a
- * `knowledge_reindex_runs` row and enqueues the first `knowledge/reindex.batch`
- * link on the embedding queue; the embedding worker chains the rest
- * (apps/worker/src/handlers/knowledge-reindex.ts) and records progress on
- * the row, which GET reads back. The web process itself touches no
- * embeddings endpoint and no model — it only asks.
+ * why: one active run per kind per org. A second 'start' while one is running
+ * is answered 409 rather than doubled, since two chains over the same rows
+ * would do the same work twice and race on the tallies.
  *
- * One active run per kind per org: a second 'start' click while one is
- * running is answered 409 rather than doubled, since two chains over the
- * same rows would do the same work twice and race on the tallies.
- *
- * POST `{ kind, action: 'pause', runId }` stops the chain after its
- * in-flight link (apps/worker's handler re-checks status before enqueuing
- * the next one) without discarding progress. POST
- * `{ kind, action: 'resume', runId }` picks a paused or failed run back up
- * from its own stored `cursor` — the whole point: `embed` is the one kind
- * where a fresh run at cursor null would silently redo every chunk this run
- * already got through (a rate limit stopping a run partway is the case that
- * motivated this — see knowledge-reindex.ts). `lexical` and `keywords` have
- * no real cursor (they self-select remaining rows by what is still NULL),
- * so resuming them just re-enters the same idempotent sweep a fresh run
- * would.
+ * why: resume picks a paused or failed run back up from its own stored
+ * `cursor`. `embed` is the one kind where a fresh run at cursor null would
+ * silently redo every chunk the run already got through; a rate limit stopping
+ * a run partway is the case that motivated this. `lexical` and `keywords` have
+ * no real cursor (they select the rows still NULL), so resuming them re-enters
+ * the same idempotent sweep a fresh run would.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -37,7 +28,7 @@ import { recordAuditEvent } from '@/lib/audit-events';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
-/** Runs listed back, newest first — enough to show each kind's latest. */
+/** why: enough to show each kind's latest run. */
 const RECENT_RUNS = 12;
 
 export interface ReindexRunView {
@@ -88,7 +79,7 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
   return NextResponse.json({ runs: await listRuns() });
 }
 
-/** Say up front what the worker would otherwise discover one link in. */
+/** why: says up front what the worker would otherwise discover one link in. */
 async function unmetPrerequisite(kind: ReindexKind): Promise<string | null> {
   if (kind === 'embed' && !(await resolveEmbeddingProvider())) {
     return 'No embedding provider is configured; save one above first.';

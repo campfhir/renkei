@@ -1,12 +1,3 @@
-/**
- * A code space's pull requests (GET /api/code/spaces/:id/pulls), on
- * a test database with the code host's adapter stood in: the summary the
- * space page's card reads, the full list the Pulls page reads, and a
- * host that cannot be read — no grant, or an API failure — answered as a
- * 502 carrying the host's own reason, which the card and page show
- * (pulls-summary.model.ts, pulls-page.model.ts). Only a member's space.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/code/repo-host', () => ({ hostAdapterFor: jest.fn() }));
 

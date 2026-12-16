@@ -1,11 +1,7 @@
 /**
- * The project tools' contract: a person, or a bot they brought into the
- * project, does there what that person may; a bot that was not brought
- * in sees nothing; a bot changes only the work handed to it unless its
- * person changes the plan; and signing off is not something
- * project_deliverable_update can do. Run against a database of the
- * test's own, with the project key stood in for (text is kept as given)
- * and no bot actually started.
+ * invariant: these run against a database of the test's own, with the
+ * project key stood in for (text is kept as given) and no bot actually
+ * started.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -88,7 +84,6 @@ async function call(
   return { text: result.content[0]?.text ?? '', isError: result.isError === true };
 }
 
-/** A project run by Ada, with Kat doing the work and Sue watching; Kat's and Ada's bots are on it. */
 async function portal(): Promise<{ projectId: string; emails: string; flow: string }> {
   asked.length = 0;
   const bot = (id: string, owner: string, name: string) => ({
@@ -154,7 +149,7 @@ describe('who sees a project', () => {
     const refused = await call(as(KAT, STRANGER), 'project_read', { projectId });
     expect(refused).toMatchObject({ isError: true });
     expect(refused.text).toMatch(/not been brought into that project/);
-    // Nor does someone else's bot pass as its person's.
+    // why: nor does someone else's bot pass as its person's.
     expect((await call(as(KAT, PLANNER), 'project_read', { projectId })).isError).toBe(true);
   });
 
@@ -276,7 +271,7 @@ describe('what is a person’s to decide', () => {
   it('is not something moving a deliverable along can do', async () => {
     const { projectId, emails } = await portal();
     await db.store.projects.updateDeliverable(projectId, emails, { status: 'in_review' });
-    // Ada signs off here (there is no product owner), and so could her bot — but not this way.
+    // why: Ada signs off here (there is no product owner), and so could her bot, but not this way.
     const handler = as(ADA, PLANNER).get('project_deliverable_update');
     const smuggled = await handler?.({ projectId, deliverableId: emails, status: 'done' });
     expect(smuggled?.isError).toBe(true);

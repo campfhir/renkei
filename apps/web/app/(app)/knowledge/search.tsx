@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * Knowledge search: a box, the sources and dates to narrow by, and the
- * results as a list of documents, best match first. A press on one opens
- * the whole document in a dialog. What the page says of an answer is
- * search.model.ts; this makes the call and draws.
- */
-
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -51,7 +44,7 @@ import ExternalLink from '@/components/external-link';
 import { chatClient } from '@/lib/chat/client';
 import { clientLogger } from '@/lib/client-logger';
 
-/** A document's date as its reader writes dates: "12 Nov 2026". */
+/** example: "12 Nov 2026", or however the reader's locale writes dates. */
 function shortDate(raw: string): string {
   const parsed = new Date(raw);
   return Number.isNaN(parsed.getTime())
@@ -59,7 +52,6 @@ function shortDate(raw: string): string {
     : parsed.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-/** A text with the query's words marked. */
 function Marked({ parts }: { parts: TextPart[] }): React.ReactNode {
   return parts.map((part, index) =>
     part.hit ? (
@@ -73,9 +65,9 @@ function Marked({ parts }: { parts: TextPart[] }): React.ReactNode {
 }
 
 /**
- * The query-syntax help, as an (i) button rather than a permanent paragraph
- * under the search bar: that prose is long, most searches never need it,
- * and on a phone it used to push the actual results below the fold.
+ * why: an (i) button rather than a permanent paragraph under the search
+ * bar, because that prose is long, most searches never need it, and on a
+ * phone it used to push the actual results below the fold.
  *
  * Two ways in on purpose: a real mouse can just hover (`group-hover`, pure
  * CSS, no state) the way a desktop tooltip is expected to behave; a touch
@@ -99,7 +91,7 @@ function QueryHelpButton() {
         <Icon path={ICONS.info} className="h-4 w-4" />
       </button>
       <div
-        // Anchored to the button's RIGHT edge, extending leftward: the button
+        // why: anchored to the button's RIGHT edge, extending leftward: the button
         // sits mid-row, so a panel opening rightward from it would run off a
         // narrow phone screen.
         className={`absolute right-0 z-40 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-md border border-gray-200 bg-white p-3 text-xs text-gray-600 shadow-lg dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400 ${
@@ -137,7 +129,6 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-/** One document in the list: the whole row is the press that opens it. */
 function ResultLine({ row, onOpen }: { row: ResultRow; onOpen: () => void }) {
   return (
     <li>
@@ -168,7 +159,6 @@ function ResultLine({ row, onOpen }: { row: ResultRow; onOpen: () => void }) {
   );
 }
 
-/** The whole document, over the list. */
 function DocumentDialog({
   document,
   terms,
@@ -247,12 +237,12 @@ export default function KnowledgeSearch() {
   const [asking, setAsking] = useState(false);
   const router = useRouter();
   const { query, sources, date, k } = state;
-  // What the filters' own search asks again: the answer on the page, as it was asked.
+  // why: the filters' own search asks again for the answer on the page, as it was asked.
   const latest = useRef(state);
   latest.current = state;
 
   /**
-   * An empty query is a valid request, not a no-op: the server answers it
+   * invariant: an empty query is a valid request, not a no-op: the server answers it
    * with the newest indexed items, so the filters double as a browser.
    */
   const run = useCallback(
@@ -274,7 +264,7 @@ export default function KnowledgeSearch() {
     [sources, date, k]
   );
 
-  // Land on content rather than an empty box, and answer again whenever a
+  // why: land on content rather than an empty box, and answer again whenever a
   // filter changes: with no words that browses the newest ("show me the
   // newest from Jira"), with words it is the search on the page, narrowed.
   // Words being typed search only when Search is pressed.
@@ -284,7 +274,6 @@ export default function KnowledgeSearch() {
     else if (latest.current.answered) void run(latest.current.answered, latest.current.weak);
   }, [run, browsing]);
 
-  /** A new chat with a question about the document in its message box, not sent. */
   async function ask(document: DocumentDetail) {
     setAsking(true);
     const created = await chatClient.createChat({});
@@ -399,7 +388,7 @@ export default function KnowledgeSearch() {
             type="button"
             disabled={state.busy}
             onClick={() => {
-              // Of the words that were answered, which the box may no longer hold.
+              // why: asked of the words that were answered, which the box may no longer hold.
               dispatch({ type: 'weakAsked' });
               void run(state.answered, true);
             }}

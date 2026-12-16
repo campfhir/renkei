@@ -1,13 +1,5 @@
 /**
- * The app-wide upload queue (upload-queue.tsx), the table a batch is shown
- * as (upload-table.tsx) and the title bar's pill (upload-indicator.tsx).
- *
- * The provider holds the files, runs the sends, aborts them and keeps
- * the clear-after timer; what each file's row says at every step, which
- * file goes next, what a retry or a stop does to the rows, when a batch
- * clears itself, and what the table and the pill say about it all are
- * here, tested in upload-queue.model.test.ts. Ids and the start time come
- * in on the action.
+ * invariant: ids and the start time come in on the action.
  */
 
 export type UploadStatus = 'queued' | 'uploading' | 'done' | 'failed' | 'cancelled';
@@ -20,16 +12,19 @@ export interface UploadJob {
   size: number;
   label: string;
   status: UploadStatus;
-  /** Bytes sent so far. */
+  /** invariant: bytes. */
   loaded: number;
   error: string | null;
 }
 
 export interface UploadBatch {
   id: string;
-  /** What the batch is, for the indicator and its dialog: "Add files to acme/billing". */
+  /**
+   * example: "Add files to acme/billing", shown by the indicator and its
+   * dialog.
+   */
   title: string;
-  /** Where the files go, in a word: "checkout", "artifacts". */
+  /** example: "checkout", "artifacts". */
   destination: string;
   jobs: UploadJob[];
   startedAt: number;
@@ -48,12 +43,10 @@ export type QueueAction =
     }
   | { type: 'started'; batchId: string; jobId: string }
   | { type: 'progressed'; batchId: string; jobId: string; loaded: number }
-  /** A send answered; `aborted` when it was stopped on the way. */
   | { type: 'finished'; batchId: string; jobId: string; outcome: UploadOutcome; aborted: boolean }
-  /** The file to send is no longer held (the batch was dismissed under it). */
   | { type: 'lost'; batchId: string; jobId: string }
   | { type: 'retried'; batchId: string; jobId: string }
-  /** Stop: queued files never start (in-flight ones answer as aborted). */
+  /** invariant: queued files never start; in-flight ones answer as aborted. */
   | { type: 'cancelled'; batchId: string }
   | { type: 'dismissed'; batchId: string };
 
@@ -137,14 +130,12 @@ export function queueReducer(batches: UploadBatch[], action: QueueAction): Uploa
   }
 }
 
-/** What a thrown send means for its row. */
 export function thrownOutcome(error: unknown): UploadOutcome {
   if (error instanceof Error && error.name === 'AbortError')
     return { ok: false, error: 'Cancelled.' };
   return { ok: false, error: error instanceof Error ? error.message : 'The upload failed.' };
 }
 
-/** The next file a lane takes: the first still queued. */
 export function nextQueued(batch: UploadBatch | undefined): UploadJob | null {
   return batch?.jobs.find((job) => job.status === 'queued') ?? null;
 }
@@ -153,7 +144,6 @@ export function isFailed(job: UploadJob): boolean {
   return job.status === 'failed' || job.status === 'cancelled';
 }
 
-/** Counts a batch has: what is left to do, what failed. */
 export function batchProgress(batch: UploadBatch): {
   total: number;
   done: number;
@@ -185,12 +175,11 @@ export function isBatchFinished(batch: UploadBatch): boolean {
   return batch.jobs.every((job) => job.status !== 'queued' && job.status !== 'uploading');
 }
 
-/** A finished batch with nothing failed clears itself; one with failures waits to be read. */
+/** why: a batch with failures waits to be read. */
 export function clearsItself(batch: UploadBatch): boolean {
   return isBatchFinished(batch) && batchProgress(batch).failed === 0;
 }
 
-/** Files queued or uploading, across every batch. */
 export function activeCount(batches: UploadBatch[]): number {
   return batches.reduce(
     (sum, batch) =>
@@ -204,14 +193,13 @@ function percentOf(loaded: number, bytes: number): number {
   return bytes > 0 ? Math.min(100, (loaded / bytes) * 100) : 0;
 }
 
-/** What the table above a batch's rows says, and which rows it shows. */
 export function tableView(
   batch: UploadBatch,
   filter: UploadFilter
 ): {
   status: string;
   failedLabel: string;
-  /** null once nothing is left to send: no bar. */
+  /** invariant: null once nothing is left to send: no bar. */
   percent: number | null;
   rows: UploadJob[];
   empty: string | null;
@@ -232,7 +220,6 @@ export function tableView(
   };
 }
 
-/** One row's state, in words, and how far its bar is. */
 export function rowView(job: UploadJob): {
   percent: number;
   state: 'Queued' | 'Uploading' | 'Added' | 'Failed' | 'Stopped';
@@ -258,12 +245,12 @@ export function rowView(job: UploadJob): {
   };
 }
 
-/** The title bar's pill: null while the queue is empty. */
+/** invariant: null while the queue is empty. */
 export function indicatorView(batches: UploadBatch[]): {
   running: boolean;
-  /** The full words, the pill's name and tooltip. */
+
   label: string;
-  /** What a phone's narrow pill shows. */
+
   compact: string;
   percent: number;
   failed: boolean;

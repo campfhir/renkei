@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The sweep's contract, user-webhook edition: no stored public base URL
- * means no sweep (never register webhooks pointing somewhere wrong); each
- * opted-in grant is reconciled against its own per-user target with its
- * own per-grant secret; one grant's dead token doesn't stop the rest;
- * repairs are logged loudly, health is silent.
- */
 
 jest.mock('@renkei/settings', () => ({ getPublicBaseUrl: jest.fn(), getOrgSettings: jest.fn() }));
 jest.mock('../logger', () => ({
@@ -20,7 +13,7 @@ import { resetAwayReportsForTests } from './away';
 import { logger } from '../logger';
 import { authedFetch } from '@renkei/delegate-client';
 
-/** A grant fetcher stand-in: the code under test only passes it through. */
+/** why: a stand-in is enough, since the code under test only passes the fetcher through. */
 const auth = authedFetch(async () => new Response(), 'webex:tenant-1:acct-1');
 
 const { getPublicBaseUrl: mockGetPublicBaseUrl, getOrgSettings: mockGetOrgSettings } =
@@ -32,7 +25,7 @@ const { getPublicBaseUrl: mockGetPublicBaseUrl, getOrgSettings: mockGetOrgSettin
 interface GrantRow {
   provider_account_id: string;
   metadata: unknown;
-  /** Whose grant it is; nobody's when left out. */
+  /** invariant: nobody's when left out. */
   subject?: string;
 }
 
@@ -41,9 +34,8 @@ const db = useTestDataStore();
 const OLD_SESSION = '00000000-0000-4000-8000-0000000000a1';
 
 /**
- * The opted-in grants, seeded into the test's database (plus one webex grant
- * that has not opted in, which the sweep must never touch). Returns the
- * accounts whose check time the sweep recorded, read back afterwards.
+ * invariant: also seeds one webex grant that has not opted in, which the sweep
+ * must never touch.
  */
 async function dbWithGrants(rows: GrantRow[]) {
   const seeded = [
@@ -139,7 +131,7 @@ describe('sweepWebexWebhooks', () => {
 
     expect(created).toHaveLength(1);
     expect(created[0]).toMatchObject({ targetUrl: TARGET, secret: 'secret-1' });
-    // A repair is loud: events were being lost until now.
+    // why: a repair is loud because events were being lost until now.
     expect(logger.warn).toHaveBeenCalled();
   });
 
@@ -168,7 +160,7 @@ describe('sweepWebexWebhooks', () => {
         accountId === 'acct-dead' ? null : { auth, subject: 'subj-1', personEmail: null },
     });
 
-    // The dead grant registered nothing; the live one still got repaired.
+    // why: the dead grant registered nothing; the live one still got repaired.
     expect(created).toHaveLength(1);
     expect(created[0]).toMatchObject({ targetUrl: TARGET });
   });

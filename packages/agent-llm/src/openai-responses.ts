@@ -1,38 +1,34 @@
 /**
- * The Responses API adapter — for the OpenAI-compatible reasoning models
- * that cannot do function/tool calling on the chat-completions dialect at
- * all: a gpt-6-astra-1 Azure deployment answers a chat-completions request
- * carrying `tools` with "Function tools with reasoning_effort are not
- * supported ... To use function tools, use /v1/responses or set
- * reasoning_effort to 'none'" — and, once `reasoning_effort` is set to
- * "none" as instructed, answers THAT with "Unsupported value: 'none' ...
- * Supported values are: 'low', 'medium', 'high', and 'xhigh'". No
- * reasoning_effort value unlocks tool calling on that dialect for this
- * model; `/v1/responses` is the only documented path.
+ * vendor: some OpenAI-compatible reasoning models cannot do function/tool
+ * calling on the chat-completions dialect at all. A gpt-6-astra-1 Azure
+ * deployment answers a chat-completions request carrying `tools` with "Function
+ * tools with reasoning_effort are not supported ... To use function tools, use
+ * /v1/responses or set reasoning_effort to 'none'" and, once `reasoning_effort`
+ * is set to "none" as instructed, answers that with "Unsupported value: 'none'
+ * ... Supported values are: 'low', 'medium', 'high', and 'xhigh'". No
+ * reasoning_effort value unlocks tool calling on that dialect for this model;
+ * `/v1/responses` is the only documented path.
  *
- * This is a genuinely different wire format from openai.ts's dialect, not
- * a variant of it: `input` items instead of `messages`, tool defs declared
- * flat (`{type:'function', name, ...}`, no nested `function` object)
- * instead of externally tagged, an `output` array of typed items instead
- * of `choices[].message`, tool calls and their results correlated by
- * `call_id` as their own item types (`function_call` /
- * `function_call_output`) instead of inline `tool_calls` +
- * `role:'tool'`, and a `reasoning: {effort}` object instead of a
- * top-level `reasoning_effort` string. Streaming is typed SSE events
- * (`response.output_text.delta`, `response.function_call_arguments.delta`,
- * `response.completed`, ...) rather than generic `delta` chunks with a
- * `[DONE]` sentinel.
+ * vendor: this is a different wire format from openai.ts's dialect, not a
+ * variant of it: `input` items instead of `messages`, tool defs declared flat
+ * (`{type:'function', name, ...}`, no nested `function` object), an `output`
+ * array of typed items instead of `choices[].message`, tool calls and their
+ * results correlated by `call_id` as their own item types (`function_call` /
+ * `function_call_output`) instead of inline `tool_calls` + `role:'tool'`, and a
+ * `reasoning: {effort}` object instead of a top-level `reasoning_effort`
+ * string. Streaming is typed SSE events (`response.output_text.delta`,
+ * `response.function_call_arguments.delta`, `response.completed`, ...) rather
+ * than generic `delta` chunks with a `[DONE]` sentinel.
  *
- * The `output_item.added` / `function_call_arguments.delta` / `.done` /
+ * vendor: the `output_item.added` / `function_call_arguments.delta` / `.done` /
  * `output_item.done` / `response.completed` sequence below, and the
  * `function_call` → `function_call_output` round-trip shape, are verified
- * against a real Azure gpt-6-astra-1 deployment, not written from
- * documentation alone. The plain-text streaming path
- * (`response.output_text.delta`) and reasoning-summary items are inferred
- * from the same event family and OpenAI's published shape — every sample
- * pulled from the real deployment during development returned
- * `reasoning_tokens: 0` and never emitted a `reasoning` output item, so
- * that path has no real capture to verify against yet.
+ * against a real Azure gpt-6-astra-1 deployment, not written from documentation
+ * alone. The plain-text streaming path (`response.output_text.delta`) and
+ * reasoning-summary items are inferred from the same event family and OpenAI's
+ * published shape. Every sample pulled from the real deployment during
+ * development returned `reasoning_tokens: 0` and never emitted a `reasoning`
+ * output item, so that path has no real capture to verify against yet.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -62,31 +58,34 @@ const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
 const REQUEST_TIMEOUT_MS = 120_000;
 const STREAM_TIMEOUT_MS = 300_000;
 const STREAM_IDLE_MS = 90_000;
-/** Same cap as the chat-completions dialect (openai.ts) — no evidence this
- *  dialect's limit differs, and the engine's tool surface is assembled the
- *  same way regardless of which surface answers it. */
+/**
+ * why: the same cap as the chat-completions dialect (openai.ts). There is no
+ * evidence this dialect's limit differs, and the engine's tool surface is
+ * assembled the same way whichever surface answers it.
+ */
 const MAX_TOOLS = 128;
 
 export interface OpenAiResponsesConfig {
   apiKey: string;
-  /** Model id — for Azure AI Foundry, the deployment name. */
+  /** invariant: for Azure AI Foundry, the deployment name. */
   model: string;
   baseUrl?: string | null;
-  /** Azure surfaces version routes with ?api-version=; null = omit. */
+  /**
+   * vendor: Azure surfaces version their routes with ?api-version=; null omits
+   * it.
+   */
   apiVersion?: string | null;
-  /** Sent as `reasoning: {effort}`, never the chat dialect's bare field. */
+  /** vendor: sent as `reasoning: {effort}`, never the chat dialect's bare field. */
   reasoningEffort?: string | null;
 }
 
 type WireItem = Record<string, unknown>;
 
 /**
- * One contract message → one or more input items. Mirrors openai.ts's
- * toWireMessages, translated to this dialect's item shapes: a tool result
- * is its own `function_call_output` item keyed by `call_id` (confirmed
- * against a real deployment), a tool call is a `function_call` item
- * (confirmed), and everything else groups into `role`-carrying items with
- * a `content` array of typed parts.
+ * vendor: a tool result is its own `function_call_output` item keyed by
+ * `call_id`, and a tool call is a `function_call` item; both confirmed against
+ * a real deployment. Everything else groups into `role`-carrying items with a
+ * `content` array of typed parts.
  */
 function toWireItems(message: LlmMessage): WireItem[] {
   if (message.role === 'assistant') {
@@ -110,9 +109,10 @@ function toWireItems(message: LlmMessage): WireItem[] {
           arguments: JSON.stringify(block.input ?? {}),
         });
       }
-      // thinking / redacted_thinking: no wire form here — dropped, same as
-      // openai.ts (this dialect's own reasoning items are opaque anyway,
-      // carrying `encrypted_content` rather than text that could round-trip).
+      // why: thinking and redacted_thinking have no wire form here and are
+      // dropped, same as openai.ts. This dialect's own reasoning items are
+      // opaque anyway, carrying `encrypted_content` rather than text that could
+      // round-trip.
     }
     return items;
   }
@@ -140,10 +140,9 @@ function toWireItems(message: LlmMessage): WireItem[] {
         image_url: `data:${block.mediaType};base64,${block.dataBase64}`,
       });
     } else if (block.type === 'document') {
-      // No native document handling implemented yet — same placeholder
-      // degrade as openai.ts, kept consistent rather than adding a second
-      // untested path (this dialect does have its own `input_file` item,
-      // unverified here).
+      // todo: no native document handling yet. The same placeholder degrade as
+      // openai.ts, kept consistent rather than adding a second untested path;
+      // this dialect does have its own `input_file` item, unverified here.
       pendingParts.push({
         type: 'input_text',
         text:
@@ -151,7 +150,8 @@ function toWireItems(message: LlmMessage): WireItem[] {
           'cannot be displayed by this model provider — use the extracted text in the tool result.]',
       });
     }
-    // A tool_use in a user message has no wire form; the engine never builds one.
+    // why: a tool_use in a user message has no wire form; the engine never
+    // builds one.
   }
   flushParts();
   return items;
@@ -161,10 +161,9 @@ function toolChoiceOf(request: LlmRequest): unknown {
   if (request.toolChoice === undefined || request.tools.length === 0) return undefined;
   if (request.toolChoice === 'auto') return 'auto';
   if (request.toolChoice === 'any') return 'required';
-  // Flat, not nested under `function` — this dialect's tools are
-  // internally tagged (see the module doc); unverified against a real
-  // named tool_choice call, but consistent with the confirmed tool-def
-  // shape below.
+  // vendor: flat, not nested under `function`: this dialect's tools are
+  // internally tagged (see the module doc). Unverified against a real named
+  // tool_choice call, but consistent with the confirmed tool-def shape below.
   return { type: 'function', name: request.toolChoice.name };
 }
 
@@ -180,9 +179,11 @@ function errorKindOf(status: number, body = ''): LlmErrorKind {
   return 'provider_error';
 }
 
-/** The response's own `error` field — confirmed present on a `status:
- *  "failed"` response even with a 200 status, unlike the chat-completions
- *  dialect where a failure is always a non-2xx HTTP status. */
+/**
+ * vendor: the response's own `error` field is confirmed present on a `status:
+ * "failed"` response even with a 200 status, unlike the chat-completions
+ * dialect where a failure is always a non-2xx HTTP status.
+ */
 function responseErrorMessage(value: unknown): string | null {
   const error: { message?: unknown } = typeof value === 'object' && value !== null ? value : {};
   return typeof error.message === 'string' && error.message ? error.message : null;
@@ -209,11 +210,12 @@ function usageOf(value: unknown): Partial<LlmUsage> {
   return out;
 }
 
-/** A reasoning item's text, when it carries one — only present when the
- *  request asked for a summary (this adapter never does yet), so this
- *  will be empty on every capture taken so far. Not fatal either way: an
- *  item with no summary text is simply dropped, like an unsigned thinking
- *  block in anthropic.ts. */
+/**
+ * vendor: a reasoning item carries text only when the request asked for a
+ * summary, which this adapter never does yet, so this is empty on every capture
+ * taken so far. An item with no summary text is dropped, like an unsigned
+ * thinking block in anthropic.ts.
+ */
 function reasoningTextOf(summary: unknown): string {
   if (!Array.isArray(summary)) return '';
   return summary
@@ -225,9 +227,11 @@ function reasoningTextOf(summary: unknown): string {
     .join('\n');
 }
 
-/** One `output[]` item → zero or more contract blocks. Confirmed against a
- *  real deployment for `message` (text) and `function_call`; `reasoning`
- *  is handled defensively but never seen with content in practice. */
+/**
+ * vendor: confirmed against a real deployment for `message` (text) and
+ * `function_call`; `reasoning` is handled defensively but never seen with
+ * content in practice.
+ */
 function fromWireOutputItem(item: unknown): LlmContentBlock[] {
   if (typeof item !== 'object' || item === null) return [];
   const row: {
@@ -266,8 +270,8 @@ function fromWireOutputItem(item: unknown): LlmContentBlock[] {
     const text = reasoningTextOf(row.summary);
     return text ? [{ type: 'thinking', thinking: text }] : [];
   }
-  // Other item types (image_generation_call, mcp_call, ...): no contract
-  // shape to carry them yet — dropped, not fatal.
+  // why: other item types (image_generation_call, mcp_call, ...) have no
+  // contract shape to carry them yet; dropped, not fatal.
   return [];
 }
 
@@ -295,9 +299,9 @@ export class OpenAiResponsesProvider implements LlmProvider {
   private body(request: LlmRequest, stream: boolean): Record<string, unknown> {
     return {
       model: this.config.model,
-      // Never persist the exchange on the provider's side: prompts and tool
-      // results here can carry PHI, and Responses API requests are stored
-      // for retrieval by default unless told otherwise.
+      // security: never persist the exchange on the provider's side. Prompts
+      // and tool results here can carry PHI, and Responses API requests are
+      // stored for retrieval by default unless told otherwise.
       store: false,
       instructions: request.system,
       input: request.messages.flatMap(toWireItems),
@@ -321,12 +325,13 @@ export class OpenAiResponsesProvider implements LlmProvider {
     };
   }
 
-  /** `body`/`headers` are built by the caller (complete()/stream()) rather
-   *  than here, unlike openai.ts's version of this method — both need them
-   *  again after a successful fetch (this dialect's own `status: "failed"`
-   *  and `response.failed` cases arrive inside an otherwise-2xx/ok
-   *  response, see below), and they double as the `cause` attached to
-   *  every error. */
+  /**
+   * why: `body`/`headers` are built by the caller (complete()/stream()) rather
+   * than here, unlike openai.ts's version of this method. Both callers need
+   * them again after a successful fetch (this dialect's own `status: "failed"`
+   * and `response.failed` cases arrive inside an otherwise-2xx response), and
+   * they double as the `cause` attached to every error.
+   */
   private async post(
     url: string,
     headers: Record<string, string>,
@@ -352,10 +357,8 @@ export class OpenAiResponsesProvider implements LlmProvider {
       const text = await response.text().catch(() => '');
       return err(errorKindOf(response.status, text), {
         message: `OpenAI Responses endpoint ${response.status}: ${text.slice(0, 500)}`,
-        // The full request — URL (query params included), headers, and
-        // body — alongside a redacted summary of the body; see
-        // WireRequestCause's doc for why the credential in `headers`
-        // is the one part a caller must mask before logging this.
+        // security: the credential in `headers` is the one part a caller must
+        // mask before logging this; see WireRequestCause.
         cause: { summary: summarizeWireRequest(url, body), url, headers, request: body },
       });
     }
@@ -378,9 +381,9 @@ export class OpenAiResponsesProvider implements LlmProvider {
     const payload: { status?: unknown; output?: unknown; usage?: unknown; error?: unknown } =
       typeof raw === 'object' && raw !== null ? raw : {};
 
-    // A "failed" response arrives with a 2xx HTTP status here — the
-    // dialect's own status field, not the HTTP status, says whether it
-    // worked (see the module doc).
+    // vendor: a "failed" response arrives with a 2xx HTTP status here. The
+    // dialect's own status field, not the HTTP status, says whether it worked
+    // (see the module doc).
     if (payload.status === 'failed') {
       const message = responseErrorMessage(payload.error) ?? 'The response failed.';
       return err(looksLikeCredentialFailure(message) ? 'auth' : 'provider_error', {
@@ -421,9 +424,9 @@ export class OpenAiResponsesProvider implements LlmProvider {
       accumulator.apply(event);
       options.onEvent(event);
     };
-    // Unlike the chat-completions dialect, this one hands out a stable
-    // `output_index` per item at `output_item.added` — no synthetic index
-    // scheme needed.
+    // vendor: unlike the chat-completions dialect, this one hands out a stable
+    // `output_index` per item at `output_item.added`, so no synthetic index
+    // scheme is needed.
     const open = new Set<number>();
     const openBlock = (index: number, block: LlmContentBlock) => {
       if (open.has(index)) return;
@@ -456,9 +459,9 @@ export class OpenAiResponsesProvider implements LlmProvider {
         const index = typeof frame.output_index === 'number' ? frame.output_index : 0;
 
         switch (frame.type) {
-          // Confirmed shape: the item arrives fully identified (id, name,
-          // call_id for a function_call; empty content for a message) —
-          // deltas that follow only fill it in, so it opens here rather
+          // vendor: confirmed shape: the item arrives fully identified (id,
+          // name, call_id for a function_call; empty content for a message) and
+          // the deltas that follow only fill it in. So it opens here rather
           // than lazily on first delta the way the chat dialect must.
           case 'response.output_item.added': {
             const block = fromWireOutputItemSkeleton(frame.item);
@@ -519,8 +522,8 @@ export class OpenAiResponsesProvider implements LlmProvider {
             });
           }
           default:
-            // response.created, response.in_progress, content_part.*, and
-            // anything newer than this adapter.
+            // invariant: response.created, response.in_progress, content_part.*
+            // and anything newer than this adapter are skipped, not errors.
             break;
         }
         if (done) break;
@@ -544,11 +547,12 @@ export class OpenAiResponsesProvider implements LlmProvider {
   }
 }
 
-/** The empty skeleton a block opens with at `output_item.added`, before
- *  any deltas fill it in — mirrors fromWireOutputItem's type dispatch but
- *  never needs to parse `arguments`/`content` (both start empty on this
- *  event). A `reasoning` item without a requested summary opens nothing,
- *  matching fromWireOutputItem dropping it when its text is empty. */
+/**
+ * invariant: `arguments` and `content` both start empty on `output_item.added`,
+ * so nothing is parsed here. A `reasoning` item without a requested summary
+ * opens nothing, matching fromWireOutputItem dropping it when its text is
+ * empty.
+ */
 function fromWireOutputItemSkeleton(item: unknown): LlmContentBlock | null {
   if (typeof item !== 'object' || item === null) return null;
   const row: { type?: unknown; call_id?: unknown; name?: unknown } = item;

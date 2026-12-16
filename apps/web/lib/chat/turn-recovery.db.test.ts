@@ -1,11 +1,3 @@
-/**
- * The claim half of turn recovery against a real database (skipped
- * without DATABASE_URL): a suspended turn is claimed at once, a running
- * one with a fresh heartbeat is left alone, a stale heartbeat counts as
- * suspended, a claim is exclusive across two sweeps, and a turn past its
- * resume budget is ended instead — with its streaming rows.
- */
-
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { closeDataStore, getDataStore } from '@renkei/db';
@@ -19,7 +11,7 @@ maybe('turn recovery claims', () => {
   const chats: string[] = [];
 
   afterAll(async () => {
-    // A chat's turns and messages go with it.
+    // why: a chat's turns and messages go with it.
     const store = getDataStore();
     for (const chatId of chats) await store.chats.delete(subject, chatId);
     await closeDataStore();
@@ -38,8 +30,10 @@ maybe('turn recovery claims', () => {
     return id;
   }
 
-  /** The turns this suite made: claims are organization-wide, so other
-   *  suites' (and earlier runs') turns are filtered out of every answer. */
+  /**
+   * why: claims are organization-wide, so other suites' and earlier runs'
+   * turns are filtered out of every answer.
+   */
   const options = { staleSeconds: 60, maxResumes: 3, limit: 100 };
   const mine = new Set<string>();
   const claim = async (staleSeconds = options.staleSeconds) =>
@@ -70,17 +64,17 @@ maybe('turn recovery claims', () => {
       suspendedAt: null,
       runner: { roles: ['member'], voice: false },
     });
-    // Claimed: its heartbeat is fresh and its mark gone, so nobody else takes it.
+    // why: once claimed, its heartbeat is fresh and its mark gone, so nobody else takes it.
     expect(await claim()).toEqual([]);
   });
 
   it('treats a stale heartbeat as a dead process, and a live one as running', async () => {
     const chatId = await chat();
     const turnId = await turn(chatId);
-    // A live heartbeat: left alone.
+
     expect((await claim()).map((row) => row.id)).not.toContain(turnId);
-    // Its heartbeat older than the sweep's threshold (a second, here,
-    // rather than a minute): taken as a dead process's turn.
+    // why: a threshold of a second, rather than the sweep's minute, lets a
+    // short sleep make the heartbeat stale.
     await sleep(1_200);
     const claimed = (await claim(1)).filter((row) => row.id === turnId);
     expect(claimed.map((row) => row.id)).toEqual([turnId]);
@@ -116,7 +110,7 @@ maybe('turn recovery claims', () => {
       status: 'streaming',
       content: '',
     });
-    // Resumed as many times as the budget allows: lost and claimed back three times.
+
     for (let resumes = 1; resumes <= options.maxResumes; resumes += 1) {
       await suspendTurn(turnId, resumes);
       const claimed = (await claim()).filter((row) => row.id === turnId);

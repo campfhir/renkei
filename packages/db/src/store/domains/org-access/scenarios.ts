@@ -152,7 +152,7 @@ export const orgAccessScenarios: Scenario<DataStore>[] = [
         again,
         legacy: legacy?.subject,
         left: (await store.orgAccess.listGrants()).map((g) => [g.provider, g.accountId]),
-        // What is left of each subject's tokens, read by revoking them.
+        // why: revoking them is how the scenario reads what is left of each subject's tokens.
         ann: await store.sessions.revokeAll('ann'),
         bob: await store.sessions.revokeAll('bob'),
       };

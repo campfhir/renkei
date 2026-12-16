@@ -1,6 +1,6 @@
 /**
- * PowerPoint extraction: slide order and speaker notes, both of which come
- * from the relationship graph rather than filenames.
+ * why: slide order and speaker notes both come from the relationship graph
+ * rather than filenames.
  */
 
 import { extractText } from './index';
@@ -24,7 +24,7 @@ const textOf = async (bytes: Uint8Array): Promise<string> => {
 
 describe('pptx extraction', () => {
   it('follows presentation order, not filename order', async () => {
-    // slide10 sorts before slide2 lexicographically, and creation order
+    // why: slide10 sorts before slide2 lexicographically, and creation order
     // diverges from presentation order the moment a deck is rearranged.
     const bytes = buildZip({
       'ppt/presentation.xml':
@@ -45,8 +45,8 @@ describe('pptx extraction', () => {
   });
 
   it('includes speaker notes, resolved per slide', async () => {
-    // Notes are frequently the only prose in a deck — slide bodies are
-    // fragments — so they are the highest-value text in the file.
+    // why: notes are frequently the only prose in a deck, where slide bodies
+    // are fragments, so they are the highest-value text in the file.
     const bytes = buildZip({
       'ppt/presentation.xml':
         '<?xml version="1.0"?><p:presentation xmlns:p="p" xmlns:r="r"><p:sldIdLst>' +
@@ -56,8 +56,8 @@ describe('pptx extraction', () => {
       'ppt/slides/slide1.xml': slideXml('Q4 revenue'),
       'ppt/slides/_rels/slide1.xml.rels':
         '<?xml version="1.0"?><Relationships><Relationship Id="rN" Target="../notesSlides/notesSlide3.xml"/></Relationships>',
-      // Deliberately notesSlide3 for slide1: the numbering does NOT correspond
-      // when only some slides carry notes.
+      // why: deliberately notesSlide3 for slide1: the numbering does NOT
+      // correspond when only some slides carry notes.
       'ppt/notesSlides/notesSlide3.xml': slideXml(
         'Revenue rose because the EMEA renewal closed early.'
       ),
@@ -88,7 +88,7 @@ describe('pptx extraction', () => {
   });
 
   it('still extracts when the relationship graph is missing', async () => {
-    // A malformed deck should yield text, just possibly out of order — an
+    // why: a malformed deck should yield text, just possibly out of order. An
     // empty result would be worse than an imperfect one.
     const bytes = buildZip({
       'ppt/presentation.xml': '<?xml version="1.0"?><p:presentation xmlns:p="p"/>',
@@ -97,9 +97,20 @@ describe('pptx extraction', () => {
     expect(await textOf(bytes)).toContain('Orphaned slide');
   });
 
+  it('reads slide 2 before slide 10 when the relationship graph is missing', async () => {
+    const bytes = buildZip({
+      'ppt/presentation.xml': '<?xml version="1.0"?><p:presentation xmlns:p="p"/>',
+      'ppt/slides/slide10.xml': slideXml('I am the tenth'),
+      'ppt/slides/slide2.xml': slideXml('I am the second'),
+    });
+
+    const text = await textOf(bytes);
+    expect(text.indexOf('I am the second')).toBeLessThan(text.indexOf('I am the tenth'));
+  });
+
   it('never emits slide-master placeholder text', async () => {
-    // Masters hold "Click to edit Master title style"; extracting them would
-    // have every deck in the tenant contribute the same noise.
+    // why: masters hold "Click to edit Master title style"; extracting them
+    // would have every deck in the tenant contribute the same noise.
     const bytes = buildZip({
       'ppt/presentation.xml':
         '<?xml version="1.0"?><p:presentation xmlns:p="p" xmlns:r="r"><p:sldIdLst>' +

@@ -1,7 +1,7 @@
 /**
- * The disclosure gate's contract: deterministic policy evaluation,
- * most-restrictive-wins across labels, unknown labels blocked, and the
- * unlabeled case an explicit org choice. These tests are the gate's spec.
+ * invariant: policy evaluation is deterministic, the most restrictive decision
+ * wins across labels, unknown labels are blocked, and the unlabeled case is
+ * an explicit org choice. These tests are the gate's spec.
  */
 
 import { evaluateDisclosure, moreRestrictive } from './disclosure';
@@ -12,8 +12,8 @@ const policy: DisclosurePolicy = {
     { label: 'internal', decision: 'allow' },
     { label: 'pii', decision: 'anonymize' },
     { label: 'nda-covered', decision: 'allow' },
-    // NDA content may circulate internally but must not reach an external
-    // model API — the channel-specific rule overrides for that channel.
+    // why: NDA content may circulate internally but must not reach an external
+    // model API, so the channel-specific rule overrides for that channel.
     { label: 'nda-covered', channel: 'model-api', decision: 'block' },
     { label: 'patient-information', decision: 'escalate' },
   ],

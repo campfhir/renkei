@@ -1,23 +1,15 @@
 /**
- * Refine a library prompt: one model call that rewrites the draft an editor
- * has in the prompt editor — or, with no draft, writes one from what the
- * editor describes — into a clear prompt that asks for what changes each
- * time through variables (`{{name:type}}` and the trailing ```variables
- * block, lib/chat/prompt-variables.ts), so the prompt opens a form when it
- * is picked, or the assistant asks for the values with chat_ask_form when it
- * is sent as written. It never saves anything: the editor shows the proposal
- * beside the draft, and the editor takes it into the field (then Save) or
- * discards it, as Refine does for a space's instructions
- * (refine-instructions.ts).
+ * invariant: refining never saves anything. The editor shows the proposal
+ * beside the draft and takes it into the field (then Save) or discards it,
+ * as Refine does for a space's instructions (refine-instructions.ts).
  *
- * The call forces `propose_prompt`; a model that answers in plain text has
- * its text taken as the proposal. The proposal is read by the same parser
- * the picker and the form use; when it has problems — an unknown type, a
- * choice with no options, a block entry no placeholder uses — the model is
+ * why: the call forces `propose_prompt`, but a model that answers in plain
+ * text has its text taken as the proposal.
+ *
+ * why: the proposal is read by the same parser the picker and the form use
+ * (lib/chat/prompt-variables.ts). When it has problems (an unknown type, a
+ * choice with no options, a block entry no placeholder uses) the model is
  * told what they are and asked once more, so what reaches the editor works.
- *
- * Its tokens go to the usage ledger under purpose `prompt_refine`,
- * attributed to the editor who asked, one row per call.
  */
 
 import { resolveAgentLlm, type ResolvedLlm } from '@renkei/agent-llm';
@@ -30,28 +22,26 @@ import { parsePromptVariables } from './prompt-variables';
 import { PROMPT_BODY_MAX_CHARS, PROMPT_TITLE_MAX_CHARS, type PromptLibraryScope } from './prompts';
 
 export const REFINE_PROMPT_TOOL = 'propose_prompt';
-/** What the editor may add about what to change, cut before it is sent. */
 export const REFINE_PROMPT_GUIDANCE_MAX_CHARS = 2_000;
 
 export interface RefinePromptInput {
   libraryName: string;
   libraryDescription: string | null;
   scope: PromptLibraryScope;
-  /** The title in the editor ('' when none yet). */
+  /** invariant: '' when the editor has no title yet. */
   title: string;
-  /** The draft in the editor, saved or not ('' when there is none: the model writes one). */
+  /** invariant: the draft, saved or not; '' when there is none, and the model then writes one. */
   body: string;
-  /** What the editor wants ("ask which file", "shorter"), or what to write when there is no draft. */
+  /** invariant: with no draft, this is what to write, not what to change. */
   guidance: string | null;
 }
 
 export interface RefinePromptProposal {
   body: string;
-  /** A suggested title, only when the editor has none. */
+  /** invariant: set only when the editor has no title. */
   title: string | null;
 }
 
-/** What the model is told a fix is, for the second go. */
 interface Fix {
   previous: string;
   problems: string[];
@@ -111,7 +101,6 @@ export const REFINE_PROMPT_TOOL_DEF = {
   },
 };
 
-/** The user message: the library, the draft (or its absence), what was asked, and a fix when it is the second go. */
 export function buildRefinePromptMessage(input: RefinePromptInput, fix?: Fix): string {
   const lines = [
     `Library: ${input.libraryName}`,
@@ -149,7 +138,6 @@ export function buildRefinePromptMessage(input: RefinePromptInput, fix?: Fix): s
   return lines.join('\n');
 }
 
-/** The proposal out of the model's reply: the tool's input, else its text. */
 export function parseRefinePromptReply(
   content: readonly { type: string; text?: unknown; name?: unknown; input?: unknown }[]
 ): RefinePromptProposal | null {
@@ -173,7 +161,6 @@ export function parseRefinePromptReply(
   return text ? { body: text.slice(0, PROMPT_BODY_MAX_CHARS), title: null } : null;
 }
 
-/** What a proposal's variables got wrong, in the parser's own words. */
 export function proposalProblems(proposal: RefinePromptProposal): string[] {
   return parsePromptVariables(proposal.body).problems;
 }
@@ -257,11 +244,6 @@ async function askOnce(
   return { ok: true, proposal };
 }
 
-/**
- * The whole pass: the chosen model (the org's default when none) → a
- * proposal whose variables the parser reads cleanly, asking once more when
- * the first does not and keeping whichever of the two has fewer problems.
- */
 export async function refinePrompt(
   subject: string,
   input: RefinePromptInput,
@@ -286,7 +268,7 @@ export async function refinePrompt(
     previous: first.proposal.body,
     problems,
   });
-  // A failed second go is not a failed refine: the first answer still works, with its fallbacks.
+  // why: a failed second go is not a failed refine: the first answer still works, with its fallbacks.
   if (!second.ok) return { ok: true, proposal: first.proposal };
   const better =
     proposalProblems(second.proposal).length <= problems.length ? second.proposal : first.proposal;

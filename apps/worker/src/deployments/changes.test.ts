@@ -1,9 +1,3 @@
-/**
- * A deployment or health change, told: to the code space's owner and
- * everyone it is shared with who has a Bitbucket or GitHub connection, as
- * their Preferences say, and to their agents that listen for it.
- */
-
 jest.mock('@renkei/user-prefs', () => {
   const actual = jest.requireActual<typeof import('@renkei/user-prefs/prefs')>(
     '@renkei/user-prefs/prefs'
@@ -59,7 +53,7 @@ const SHARED = 'auth0|shared';
 const NO_HOST = 'auth0|no-host';
 const AT = '2026-11-24T10:00:00.000Z';
 
-/** Each person's settings; anyone not here has the defaults. */
+/** invariant: anyone not here has the defaults. */
 let prefs: Record<string, Partial<NotificationPrefs>> = {};
 
 async function connect(subject: string, provider: string): Promise<void> {
@@ -78,7 +72,6 @@ async function connect(subject: string, provider: string): Promise<void> {
   });
 }
 
-/** A code space of the owner's, shared with two people, one of whom has no code host. */
 async function space(): Promise<string> {
   const store = getDataStore();
   const id = await store.spaces.create({
@@ -162,7 +155,7 @@ describe('who is told', () => {
       },
     ]);
     expect(await rowsOf(SHARED)).toHaveLength(1);
-    // Shared with, but neither Bitbucket nor GitHub connected.
+    // why: shared with, but neither Bitbucket nor GitHub connected.
     expect(await rowsOf(NO_HOST)).toEqual([]);
     expect(sendPush).toHaveBeenCalledTimes(2);
   });

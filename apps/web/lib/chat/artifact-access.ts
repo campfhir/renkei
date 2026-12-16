@@ -1,22 +1,22 @@
 /**
- * Who may do what with an artifact, and the cipher its text opens under
- * (docs/artifacts-design.md). One row, four doors:
+ * security: who may do what with an artifact (docs/artifacts-design.md):
  *
  *   - its OWNER (the person who uploaded it, or whose chat produced it):
- *     everything — rename, replace, share, hand over, delete;
+ *     everything: rename, replace, share, hand over, delete;
  *   - a person it is SHARED with (resource_access_grants, kind
- *     `artifact`): may USE it — read it, attach it to their own spaces,
- *     copy it, take it off their own list — never change it;
+ *     `artifact`): may USE it (read it, attach it to their own spaces,
+ *     copy it, take it off their own list), never change it;
  *   - a MEMBER of a space that holds it: may READ it in that space;
  *     the space's owner and editors also attach, detach and set how the
  *     space's chats use it;
  *   - a READER of the chat it was uploaded to or produced in.
  *
- * The cipher follows the row's `key_kind`: its own key (opened as the
- * owner, through the share's wrapping, or through the space's or chat's
- * wrapping of it — chat-keys.ts), or the chat's or space's key for a
- * row that still lives under where it was uploaded. Nobody else
- * resolves: null, which routes surface as 404.
+ * A viewer who does not resolve gets null, which routes surface as 404.
+ *
+ * invariant: the cipher follows the row's `key_kind`: its own key (opened
+ * as the owner, through the share's wrapping, or through the space's or
+ * chat's wrapping of it, chat-keys.ts), or the chat's or space's key for a
+ * row that still lives under where it was uploaded.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -32,13 +32,12 @@ export interface ArtifactAccess {
   row: AttachmentRow;
   role: ArtifactRole;
   via: 'owner' | 'grant' | 'space' | 'chat' | 'project';
-  /** The space the viewer reads it through, with the viewer's role there. */
+  /** invariant: the space the viewer reads it through; null when they got in another way. */
   spaceId: string | null;
   spaceRole: ResourceRole | null;
   cipher: ContentCipher;
 }
 
-/** The cipher for a row, given how the viewer got in. */
 export async function artifactCipher(
   row: AttachmentRow,
   viewerSubject: string,
@@ -49,7 +48,7 @@ export async function artifactCipher(
     if (!row.keyRef) return unavailableCipher('no-key');
     const chat = await resolveChatAccess(viewerSubject, row.keyRef);
     if (chat) return chat.cipher;
-    // The owner of a row whose chat is gone from under them, or a reader
+    // why: the owner of a row whose chat is gone from under them, or a reader
     // the row reached another way: as the chat's owner, if that still opens.
     return chatCipherById(row.keyRef);
   }
@@ -76,9 +75,9 @@ export async function artifactCipher(
 }
 
 /**
- * How this viewer may reach the artifact, or null. `preferSpaceId`
- * names the space the viewer is working in, so a member reads a file
- * through the space they are in rather than another that also holds it.
+ * why: `preferSpaceId` names the space the viewer is working in, so a member
+ * reads a file through the space they are in rather than another that also
+ * holds it.
  */
 export async function resolveArtifactAccess(
   viewerSubject: string,
@@ -125,7 +124,7 @@ export async function resolveArtifactAccess(
     const chat = await resolveChatAccess(viewerSubject, row.chatId);
     if (chat) return done('read', 'chat', null, null, row.chatId);
   }
-  // A file a project holds is read by everyone on the project.
+  // invariant: a file a project holds is read by everyone on the project.
   const store = getDataStore();
   for (const projectId of await store.projects.listFileProjects(row.id)) {
     if (await store.projects.member(projectId, viewerSubject))
@@ -134,7 +133,6 @@ export async function resolveArtifactAccess(
   return null;
 }
 
-/** The cipher this reader opens the file's text with, or null when they may not read it. */
 export async function attachmentCipherFor(
   subject: string,
   row: AttachmentRow
@@ -144,9 +142,9 @@ export async function attachmentCipherFor(
 }
 
 /**
- * The cipher a turn's tool opens one of the chat's or its space's files
- * with: the chat's own cipher, which the turn already holds, for a file
- * still under the chat's key; else whatever access the person has to it.
+ * why: a file still under the chat's key opens with the chat's own cipher,
+ * which the turn already holds. Any other file goes by whatever access the
+ * person has to it.
  */
 export async function fileCipherFor(
   scope: {
@@ -162,7 +160,7 @@ export async function fileCipherFor(
   return access?.cipher ?? null;
 }
 
-/** Owner, or a person it is shared with: the two who may attach it to their own spaces. */
+/** invariant: the owner and a person it is shared with are the two who may attach it to their own spaces. */
 export function mayUse(access: ArtifactAccess): boolean {
   return access.role === 'owner' || access.role === 'use';
 }

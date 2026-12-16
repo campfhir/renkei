@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * Reading each host's runners with the organization's service accounts:
- * GitHub through the App's installation token, Bitbucket through its
- * workspace’s runners endpoint, signing in with a token or as an OAuth
- * consumer (client credentials, its token kept until it nearly expires);
- * what each refusal says; and the minute's cache.
- */
 
 import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { forgetRunners, githubAppJwt, readBitbucketRunners, readGithubRunners } from './runners';
@@ -81,7 +74,7 @@ describe('GitHub runners', () => {
       'GET /orgs/acme-labs/actions/runners?per_page=100&page=1',
     ]);
     expect(calls[2].authorization).toBe('Bearer ghs_install');
-    // Read once a minute.
+    // why: a read is kept a minute, so this one makes no call.
     await readGithubRunners(account);
     expect(calls).toHaveLength(3);
     await readGithubRunners(account, { fresh: true });

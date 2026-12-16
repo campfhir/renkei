@@ -11,7 +11,6 @@ function notFound(): Error {
   return Object.assign(new Error('not found'), { statusCode: 404 });
 }
 
-/** A sandbox group in memory, speaking the part of the SDK the provider calls. */
 function group() {
   const sandboxes = new Map<string, AzureSandbox>();
   const created: AzureCreateRequest[] = [];
@@ -216,7 +215,7 @@ describe('the Azure provider', () => {
       expect(await provider.callerHeaders()).toEqual({ authorization: 'Bearer token-1' });
       expect(await provider.callerHeaders()).toEqual({ authorization: 'Bearer token-1' });
       expires = Date.now() + 60_000;
-      // The remembered one is still good for an hour.
+      // why: the remembered one is still good for an hour.
       expect(await provider.callerHeaders()).toEqual({ authorization: 'Bearer token-1' });
       expect(asked).toBe(1);
     });
@@ -254,7 +253,7 @@ describe('the Azure provider', () => {
         [5173, ['ada@contoso.com', 'bob@contoso.com']],
       ]);
 
-      // The next person to open it is added; nobody is put out.
+      // invariant: the next person to open it is added; nobody is put out.
       await provider.exposePort('az-1', 5173, { emails: ['Cy@contoso.com', 'ada@contoso.com'] });
       expect(
         sandboxes.get('az-1')?.ports?.find((open) => open.port === 5173)?.auth?.entraId?.emails

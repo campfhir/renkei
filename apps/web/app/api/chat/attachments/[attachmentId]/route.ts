@@ -1,18 +1,20 @@
 /**
- * Download and delete. A download goes through the app under the
- * caller's session — to whoever may read the artifact (artifact-access.ts:
- * its owner, a person it is shared with, a member of a space holding
- * it, a reader of its chat), opened under the key their access resolves,
- * since the store holds the bytes sealed — as an attachment with the
- * content type forced to something a browser will not execute, unless it
- * is an image, a PDF or plain text it can safely show. The file is sent
- * as a stream, never held whole, and a `Range` request gets just those
- * bytes: that is what lets a browser pause a download, resume it, and
- * pick it up after a dropped connection, each part under a fresh session
- * check. Delete is the
- * owner's and removes the file for everyone; a space editor deleting
- * someone else's file detaches it from the space instead
- * (`?spaceId=`).
+ * security: a download goes through the app under the caller's session, to
+ * whoever may read the artifact (artifact-access.ts: its owner, a person it
+ * is shared with, a member of a space holding it, a reader of its chat). It
+ * is opened under the key their access resolves, since the store holds the
+ * bytes sealed. It is sent as an attachment with the content type forced to
+ * something a browser will not execute, unless it is an image, a PDF or
+ * plain text it can safely show.
+ *
+ * why: the file is sent as a stream, never held whole, and a `Range` request
+ * gets just those bytes. That is what lets a browser pause a download,
+ * resume it, and pick it up after a dropped connection, each part under a
+ * fresh session check.
+ *
+ * invariant: delete is the owner's and removes the file for everyone. A
+ * space editor deleting someone else's file detaches it from the space
+ * instead (`?spaceId=`).
  */
 
 import type { NextRequest } from 'next/server';
@@ -39,8 +41,8 @@ export async function GET(
   const access = await resolveArtifactAccess(session.subject, attachmentId);
   if (!access) return jsonError(404, 'not-found', 'No such file');
   const { row } = access;
-  // The file as it is now: a replaced file is another one, and a download
-  // of the old one does not resume into it.
+  // invariant: the etag names the file as it is now. A replaced file is
+  // another one, and a download of the old one does not resume into it.
   const etag = `"${row.id}-${row.updatedAt.getTime().toString(36)}"`;
   const asked = rangeStillApplies(request.headers.get('if-range'), etag)
     ? parseRange(request.headers.get('range'), row.sizeBytes)
@@ -75,9 +77,9 @@ export async function GET(
 }
 
 /**
- * The file's stream as a response body, read only as fast as the client
- * takes it. A file that stops opening half way errors the body, so the
- * response ends short of its Content-Length rather than looking whole.
+ * why: read only as fast as the client takes it. A file that stops opening
+ * half way errors the body, so the response ends short of its
+ * Content-Length rather than looking whole.
  */
 function responseBodyOf(source: AsyncIterable<Uint8Array>): ReadableStream<Uint8Array> {
   const chunks = source[Symbol.asyncIterator]();

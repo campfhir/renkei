@@ -1,19 +1,17 @@
 /**
- * Live, best-effort field-type info for an approval card's editable
- * fields — resolved fresh from the approver's own Jira grant when the
- * card renders, the same grant path `executeCreateIssue`
- * (lib/actionable-items.ts) already uses outside an MCP call. Never
- * throws: a card whose fetch fails, or whose Jira is not connected, still
- * renders — with its fields editable as plain text instead of the typed
- * picklist/checkbox/number controls a resolved schema enables.
+ * invariant: never throws. A card whose fetch fails, or whose Jira is not
+ * connected, still renders, with its fields editable as plain text instead of
+ * the typed picklist/checkbox/number controls a resolved schema enables. The
+ * schema is resolved fresh from the approver's own Jira grant when the card
+ * renders, the grant path `executeCreateIssue` (lib/actionable-items.ts) uses
+ * outside an MCP call.
  *
- * This is a live external call made from a page render, not a write
- * action — a deliberate choice (see the card feed's own review of it):
- * the alternative was showing customfield_10016 without knowing it is a
- * number, or "Anti-Kickback Review" without knowing its two valid values.
- * Both `loadFieldSchema` and `enrichFieldsWithAllowedValues` cache
- * (24h/5min) in-process, so only the first render of a given site/project
- * pays the round trip.
+ * why: a live external call from a page render, not a write action, is
+ * deliberate. The alternative was showing customfield_10016 without knowing it
+ * is a number, or "Anti-Kickback Review" without knowing its two valid values.
+ * Both `loadFieldSchema` and `enrichFieldsWithAllowedValues` cache (24h/5min)
+ * in-process, so only the first render of a given site/project pays the round
+ * trip.
  */
 
 import { ATLASSIAN, readAtlassianMetadata } from '@renkei/provider-grants';
@@ -35,8 +33,8 @@ export async function loadApprovalFieldSchema(
   source: EnrichmentSource
 ): Promise<JiraField[] | null> {
   try {
-    // The approver's own grant, by subject — described by the delegate for
-    // its site, fetched through the delegate for its token.
+    // security: the approver's own grant, by subject, described by the delegate
+    // for its site and fetched through the delegate for its token.
     const ref = { provider: ATLASSIAN, subject };
     const described = await delegateGrants().describe(ref);
     if (!described.ok) return null;

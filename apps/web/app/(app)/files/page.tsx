@@ -7,8 +7,7 @@ import CoachTarget from '@/components/coach-marks/anchor';
 import LibraryTabs from '@/components/library-tabs';
 
 /**
- * The files browser: the human face of the same seam the fileshare_* tools
- * ride. Everything on this page runs on the caller's own stored share
+ * security: everything on this page runs on the caller's own stored share
  * credentials through the tenant REST routes, so what a person can see and
  * do here is exactly what their account can do on the file server.
  */

@@ -1,19 +1,15 @@
 /**
- * A repo-wide guard against one specific, twice-made mistake.
+ * vendor: Kysely binds every `${…}` in a raw fragment as its own parameter. So
+ * a GROUP BY or ORDER BY that repeats a parameterised SELECT expression is NOT
+ * the same expression to Postgres: it sees `AT TIME ZONE $2` against `AT TIME
+ * ZONE $3`, or `->> $2` against `->> $3`, and rejects the query with "column …
+ * must appear in the GROUP BY clause".
  *
- * Kysely binds every `${…}` in a raw fragment as its own parameter. So a
- * GROUP BY or ORDER BY that repeats a parameterised SELECT expression is NOT
- * the same expression to Postgres — it sees `AT TIME ZONE $2` against `AT TIME
- * ZONE $3`, or `->> $2` against `->> $3`, and rejects the query with "column
- * … must appear in the GROUP BY clause".
- *
- * It reads as correct, typechecks, and fails only against a real database
- * with real parameters — which is why it shipped twice: once in the usage
- * trend chart, once in the connectors page, where it left the page with no
- * watches at all.
- *
- * The fix both times was to name the expression once in the SELECT and group
- * by that alias. This test enforces it by shape.
+ * why: it reads as correct, typechecks, and fails only against a real database
+ * with real parameters, which is why it shipped twice: once in the usage trend
+ * chart, once in the connectors page, where it left the page with no watches at
+ * all. The fix both times was to name the expression once in the SELECT and
+ * group by that alias. This test enforces it by shape.
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -39,7 +35,7 @@ function sourceFiles(dir: string, found: string[] = []): string[] {
   return found;
 }
 
-/** `groupBy(sql`…`)` / `orderBy(sql`…`)` whose fragment interpolates a value. */
+/** example: `groupBy(sql`…`)` / `orderBy(sql`…`)` whose fragment interpolates a value. */
 const OFFENDER = /\.(groupBy|orderBy)\(\s*sql`[^`]*\$\{[^`]*`/g;
 
 describe('raw GROUP BY / ORDER BY fragments', () => {

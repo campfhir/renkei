@@ -1,25 +1,21 @@
 /**
- * What a Salesforce connector keeps away from the model, whatever the
- * person could see in Salesforce (docs/salesforce-connectors-design.md,
+ * security: what a Salesforce connector keeps away from the model, whatever
+ * the person could see in Salesforce (docs/salesforce-connectors-design.md,
  * "Health and other sensitive records"): objects (a case-note or payroll
- * object), single fields (`Contact.Diagnosis__c`), and — with one switch —
+ * object), single fields (`Contact.Diagnosis__c`), and, with one switch,
  * every field the org's data classification marks Restricted or Mission
  * Critical. These only take things away; they never grant anything
  * Salesforce would refuse.
  *
- * Pure: the web layer fetches the classifications and describes, and asks
- * these functions what to drop or refuse. Names compare case-insensitively,
- * as Salesforce's do.
+ * invariant: names compare case-insensitively, as Salesforce's do.
  */
 
 import { isSoqlIdentifier } from './soql';
 
 export interface DataPolicy {
-  /** Object API names hidden from every tool. */
   excludedObjects: string[];
-  /** `Object.Field` API names hidden from every tool. */
+  /** invariant: `Object.Field` API names. */
   excludedFields: string[];
-  /** Hide fields classified Restricted or Mission Critical. */
   hideRestricted: boolean;
 }
 
@@ -29,7 +25,7 @@ export const EMPTY_POLICY: DataPolicy = {
   hideRestricted: false,
 };
 
-/** The data classifications the Restricted switch hides (FieldDefinition.SecurityClassification). */
+/** vendor: values of FieldDefinition.SecurityClassification. */
 export const HIDDEN_CLASSIFICATIONS = ['Restricted', 'MissionCritical'];
 
 export const MAX_EXCLUSIONS = 200;
@@ -44,7 +40,6 @@ function names(value: unknown): string[] {
   return list.map((v) => v.trim()).filter(Boolean);
 }
 
-/** A connector's saved policy, defensively: entries that are not names are dropped. */
 export function policyFromSettings(entry: unknown): DataPolicy {
   const org =
     typeof entry === 'object' && entry !== null && !Array.isArray(entry) ? { ...entry } : {};
@@ -65,7 +60,6 @@ function isFieldRef(value: string): boolean {
   return parts.length === 2 && parts.every(isObjectName);
 }
 
-/** An admin's policy input, normalized (deduplicated, sorted), or what is wrong with it. */
 export function validatePolicy(
   input: unknown
 ): { ok: true; policy: DataPolicy } | { ok: false; error: string } {
@@ -104,7 +98,7 @@ export function validatePolicy(
   };
 }
 
-/** True when the policy hides nothing — the tools can skip every check. */
+/** why: with nothing hidden the tools can skip every check. */
 export function isEmptyPolicy(policy: DataPolicy): boolean {
   return (
     policy.excludedObjects.length === 0 &&
@@ -119,9 +113,8 @@ export function isObjectHidden(policy: DataPolicy, object: string): boolean {
 }
 
 /**
- * The fields of `object` the policy hides, lower-cased: the ones listed by
- * name, and — when the switch is on — those `restricted` names (the
- * object's fields with a hidden classification, which the caller read).
+ * invariant: the names are lower-cased. `restricted` is the object's fields
+ * with a hidden classification, which the caller read.
  */
 export function hiddenFieldsOf(
   policy: DataPolicy,
@@ -140,9 +133,8 @@ export function hiddenFieldsOf(
 }
 
 /**
- * The identifiers a SOQL query names, outside string literals, each split
- * at its dots (`Account.Owner.Name` gives Account, Owner, Name) and
- * lower-cased — what the query reads, filters or groups by.
+ * example: `Account.Owner.Name` gives account, owner, name. Names inside
+ * string literals are not counted.
  */
 export function soqlIdentifierParts(soql: string): Set<string> {
   const parts = new Set<string>();
@@ -169,19 +161,19 @@ export function soqlIdentifierParts(soql: string): Set<string> {
   return parts;
 }
 
-/** The objects a query reads FROM, at the top level and in subqueries (relationship names included). */
+/** invariant: subqueries' FROM names are included, and those are relationship names. */
 export function soqlFromNames(soql: string): string[] {
   return [...soql.matchAll(/\bfrom\s+([A-Za-z][A-Za-z0-9_]*)/gi)].map((match) => match[1]);
 }
 
 /**
- * Why a model-written query may not run under the policy, or null. Refuses
- * a query that names a hidden object anywhere, or a hidden field anywhere —
- * by its own name, whichever object it is reached through. That is broader
- * than strictly needed (a same-named field on another object is refused
- * too), which is the safe direction: a filter on a hidden field would leak
- * it as surely as selecting it. `hiddenByObject` is each FROM object's
- * hidden fields (hiddenFieldsOf), lower-cased names.
+ * security: a hidden field is refused by its own name, whichever object it
+ * is reached through. That is broader than strictly needed (a same-named
+ * field on another object is refused too), which is the safe direction: a
+ * filter on a hidden field would leak it as surely as selecting it.
+ *
+ * invariant: `hiddenByObject` is each FROM object's hidden fields
+ * (hiddenFieldsOf), lower-cased names.
  */
 export function policyRefusalForQuery(
   soql: string,
@@ -201,14 +193,14 @@ export function policyRefusalForQuery(
     return `Your organization keeps these fields away from the assistant: ${named.join(', ')}. Leave them out of the query.`;
   }
   if (policy.excludedObjects.length > 0 && /\btypeof\b/i.test(soql)) {
-    // TYPEOF picks fields per polymorphic target; the targets it may reach
-    // are not all named in the query.
+    // security: TYPEOF picks fields per polymorphic target; the targets it may
+    // reach are not all named in the query.
     return 'TYPEOF cannot be used while some objects are kept away from the assistant.';
   }
   return null;
 }
 
-/** The record types (attributes.type) in a query or search answer, nested ones included. */
+/** invariant: nested records' types are included. */
 export function recordTypesIn(records: readonly unknown[]): Set<string> {
   const types = new Set<string>();
   const visit = (value: unknown): void => {
@@ -232,12 +224,13 @@ export function recordTypesIn(records: readonly unknown[]): Set<string> {
 }
 
 /**
- * Records with what the policy hides taken out, `attributes` still on:
- * fields hidden for the record's own type are dropped, and a nested record
- * of a hidden object (a parent through a lookup, a subquery's children) is
- * replaced by null. A top-level record of a hidden object is dropped.
- * `hiddenByType` is keyed by lower-cased type; a type missing from it hides
- * nothing (the caller fetched every type recordTypesIn reported).
+ * security: a nested record of a hidden object (a parent through a lookup,
+ * a subquery's children) is replaced by null, and a top-level one is
+ * dropped.
+ *
+ * invariant: `hiddenByType` is keyed by lower-cased type; a type missing
+ * from it hides nothing (the caller fetched every type recordTypesIn
+ * reported).
  */
 export function scrubRecords(
   records: readonly Record<string, unknown>[],
@@ -289,12 +282,11 @@ export function scrubRecords(
 }
 
 /**
- * The names in a report's definition (columns, groupings, filters,
- * aggregates — `ACCOUNT.NAME`, `Site_Visit__c.Notes__c`, `s!Amount`) that
- * touch what the policy hides by name. Reports carry their own column
- * names, so this matches each name's dot-separated parts against the
- * hidden objects and the hidden fields' names; a report is refused whole
- * rather than shown with holes.
+ * why: reports carry their own column names (`ACCOUNT.NAME`,
+ * `Site_Visit__c.Notes__c`, `s!Amount`), so each name's dot-separated parts
+ * are matched against the hidden objects and the hidden fields' names.
+ *
+ * security: a report is refused whole rather than shown with holes.
  */
 export function reportNamesHidden(policy: DataPolicy, reportNames: readonly string[]): string[] {
   const objects = new Set(policy.excludedObjects.map((name) => name.toLowerCase()));

@@ -1,31 +1,22 @@
 /**
- * The data store: the seam between the app and where its rows live.
- *
- * Callers that go through `getDataStore()` ask for domain records — a
- * session, a person's preference, a page of notifications — and never see
- * SQL. Every area (domains/<name>/) is a Kysely repository against the one
- * shared Postgres database; a sandbox reaches the same interface through
- * the orchestrator (remote.ts).
- *
- * Every method has scenarios (domains/<name>/scenarios.ts): fixture rows
- * and a call, run on a database of their own, the answer held to a
- * snapshot. A method without a scenario fails the coverage test.
- *
- * The interface is domain-shaped, not table-shaped: it says what a caller
- * needs. Business rules — the idle timeout, preference defaults, a tour's
- * reducer — stay with the callers; a store only keeps and returns what it
+ * invariant: callers ask for domain records and never see SQL. The
+ * interface is domain-shaped, not table-shaped: it says what a caller
+ * needs. Business rules (the idle timeout, preference defaults, a tour's
+ * reducer) stay with the callers; a store only keeps and returns what it
  * is given. Every list has a defined order (ties broken explicitly).
  *
- * Every method rejects on a storage failure (a dropped connection, a
- * constraint), as Kysely does, with the SQLSTATE on `code`. Callers wrap
- * them the way they wrapped the queries these replace.
+ * invariant: every method has scenarios (domains/<name>/scenarios.ts). A
+ * method without one fails the coverage test.
+ *
+ * invariant: every method rejects on a storage failure (a dropped
+ * connection, a constraint), as Kysely does, with the SQLSTATE on `code`.
  */
 
 import type { DOMAINS } from './domains';
 
 /**
- * Which implementation answered. `remote`: no database here; every call is
- * sent to a process that has one (store/remote.ts).
+ * invariant: `remote` means no database here; every call is sent to a
+ * process that has one (store/remote.ts).
  */
 export type DataStoreKind = 'postgres' | 'remote';
 

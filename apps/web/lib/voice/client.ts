@@ -1,8 +1,7 @@
 /**
- * The voice routes as the browser calls them, typed once. Audio comes back
- * as a Blob (a sentence of MP3, played straight from an object URL); the
- * rest is the `{ data, error }` shape the chat client uses — a failure is
- * a message the UI shows, never a throw.
+ * invariant: audio comes back as a Blob (a sentence of MP3, played straight
+ * from an object URL); the rest is the `{ data, error }` shape the chat client
+ * uses. A failure is a message the UI shows, never a throw.
  */
 
 import { getJson, reportFetchFailure, sendJsonFull } from '@/lib/fetch-json';
@@ -25,7 +24,6 @@ export interface SpeechRequest {
   locale: string | null;
 }
 
-/** The route's answer for a piece played as it arrives: raw samples, chunk by chunk. */
 export type SpeechStream = ReadableStream<Uint8Array>;
 
 const base = () => `/api/voice`;
@@ -49,7 +47,7 @@ function unreachable(url: string, error: unknown): { data: null; error: string |
 export const voiceClient = {
   status: () => getJson<VoiceStatus>(base()),
 
-  /** One piece of text as audio, whole (MP3). Aborting the signal drops the request. */
+  /** invariant: the whole piece as MP3. */
   synthesize: async (
     request: SpeechRequest,
     signal?: AbortSignal
@@ -71,10 +69,9 @@ export const voiceClient = {
   },
 
   /**
-   * One piece of text as raw samples (PCM_SAMPLE_RATE, 16-bit, mono),
-   * handed over as they arrive, for a piece the person is waiting on.
-   * Resolves once the vendor has started answering; the stream is the
-   * rest. Aborting the signal drops the request and ends the stream.
+   * invariant: raw samples (PCM_SAMPLE_RATE, 16-bit, mono). Resolves once the
+   * vendor has started answering; the stream is the rest. Aborting the signal
+   * drops the request and ends the stream.
    */
   synthesizeStream: async (
     request: SpeechRequest,
@@ -106,16 +103,19 @@ export const voiceClient = {
   },
 
   /**
-   * One utterance (16 kHz mono PCM WAV) as text; empty when nothing was
-   * said. Told the language, or with `detectLanguage` asked to hear which
-   * one it was, the named language being the fallback.
+   * invariant: the utterance is 16 kHz mono PCM WAV, and the text is empty when
+   * nothing was said. With `detectLanguage` the vendor is asked to hear which
+   * language it was, the named one being the fallback.
    */
   transcribe: async (
     wav: ArrayBuffer,
     hearing: { locale: string | null; detectLanguage: boolean },
     signal?: AbortSignal
   ): Promise<{
-    /** The words, and the language they were heard in when the vendor said. */
+    /**
+     * invariant: `locale` is the language the words were heard in, when the
+     * vendor said.
+     */
     data: { text: string; locale: string | null } | null;
     error: string | null;
   }> => {
@@ -148,7 +148,6 @@ export const voiceClient = {
     }
   },
 
-  /** Change some of this person's voice preferences: only the fields given. */
   savePrefs: (patch: Partial<VoicePrefs>) =>
     sendJsonFull<{ voice: VoicePrefs }>(`/api/preferences`, 'PATCH', {
       voice: patch,

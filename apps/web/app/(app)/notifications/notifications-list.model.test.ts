@@ -1,9 +1,7 @@
 /**
- * The notifications page's feed, as a person uses it: what they see, what
- * a press changes, and what each press sends. These were
- * notifications.spec.ts's and chat-notifications.spec.ts's rules (the
- * unread count, mark read and unread, mark all past the page, "Show more",
- * select and delete, the row menu's links); the specs keep only what a
+ * why: these were notifications.spec.ts's and chat-notifications.spec.ts's
+ * rules (the unread count, mark read and unread, mark all past the page, "Show
+ * more", select and delete, the row menu's links). The specs keep only what a
  * browser shows.
  */
 
@@ -58,7 +56,6 @@ const run = (actions: FeedAction[], state: FeedState = initFeed(false)): FeedSta
 
 const NO_KEYS = { shiftKey: false, metaKey: false, ctrlKey: false };
 
-/** A run of rows, newest first, one minute apart. */
 function page(count: number, from = 0): NotificationCard[] {
   return Array.from({ length: count }, (_, index) =>
     card(`n${from + index}`, {
@@ -90,7 +87,8 @@ describe('the unread count and "Mark all as read"', () => {
     const state = run([{ type: 'markAllSent' }, { type: 'markedAll', ids: ['a', 'b', 'c'] }]);
     expect(rows.map((row) => isUnread(state, row))).toEqual([false, false, false]);
     expect(state.markingAll).toBe(false);
-    // The server's count has not caught up yet: the button must not flash back.
+    // why: the server's count has not caught up yet, and the button must not
+    // flash back.
     expect(markAllBanner(state, rows, 2)).toBeNull();
   });
 
@@ -295,7 +293,6 @@ describe('selecting and deleting', () => {
       title: 'Delete this notification?',
       body: 'It disappears',
     });
-    // Nothing is gone yet.
     expect(visibleRows(state, rows)).toHaveLength(3);
   });
 

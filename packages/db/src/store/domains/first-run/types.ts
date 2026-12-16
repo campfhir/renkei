@@ -1,5 +1,4 @@
-/** What first-run setup asks of the store: whether there is anything left to set up. */
 export interface FirstRunStore {
-  /** Whether an identity provider (an `oidc_config` row) exists yet. */
+  /** invariant: an identity provider is an `oidc_config` row. */
   identityProviderConfigured(): Promise<boolean>;
 }

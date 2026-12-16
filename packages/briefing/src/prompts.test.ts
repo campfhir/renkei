@@ -7,7 +7,7 @@ describe('a connector’s summary, as the organization has it', () => {
 
   it('is none for a connector kept out of briefings', () => {
     expect(summaryFor('jira', { jira: { allowed: false, lookFor: null } })).toBeNull();
-    // Its own words do not bring it back.
+    // invariant: its own words do not bring it back.
     expect(
       summaryFor('jira', { jira: { allowed: false, lookFor: 'Anything urgent.' } })
     ).toBeNull();

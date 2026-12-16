@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The streaming path's promises: the Messages API's SSE vocabulary lands
- * on the contract's events one-to-one, the assembled result matches what
- * `complete` would return, thinking and prompt caching are requested the
- * way the API insists on, and cancel/timeout/error surface as their own
- * kinds rather than as a generic failure.
- */
 
 import { AnthropicProvider } from './anthropic';
 import type { LlmRequest, LlmStreamEvent } from './contract';
@@ -148,14 +141,15 @@ describe('AnthropicProvider.stream', () => {
         { type: 'tool_use', id: 'tu_1', name: 'a_tool', input: { q: 'x' } },
       ],
       stopReason: 'tool_use',
-      // 50 uncached + 40 read from the cache: inputTokens is the total read.
+      // invariant: 50 uncached plus 40 read from the cache; inputTokens is the
+      // total read.
       usage: { inputTokens: 90, outputTokens: 20, cacheReadInputTokens: 40 },
     });
     const body = JSON.parse(String((fetchSpy.mock.calls[0] as [string, RequestInit])[1].body));
     expect(body.stream).toBe(true);
   });
 
-  // The budget rules belong to the generation that takes one; the 4.6+
+  // why: the budget rules belong to the generation that takes one; the 4.6+
   // shapes are covered in anthropic.test.ts.
   const budgetProvider = new AnthropicProvider({ apiKey: 'sk-test', model: 'claude-haiku-4-5' });
 
@@ -166,7 +160,8 @@ describe('AnthropicProvider.stream', () => {
       { onEvent: () => {} }
     );
     const body = JSON.parse(String((fetchSpy.mock.calls[0] as [string, RequestInit])[1].body));
-    // Budget clamped under max_tokens, temperature dropped alongside thinking.
+    // why: the budget is clamped under max_tokens, and temperature is dropped
+    // alongside thinking.
     expect(body.thinking).toEqual({ type: 'enabled', budget_tokens: 8000 - 1024 });
     expect(body.temperature).toBeUndefined();
     expect(body.system).toEqual([
@@ -174,7 +169,8 @@ describe('AnthropicProvider.stream', () => {
     ]);
     expect(body.tools[0].cache_control).toBeUndefined();
     expect(body.tools[1].cache_control).toEqual({ type: 'ephemeral' });
-    // The moving breakpoint: the last block of the last message.
+    // invariant: the moving breakpoint sits on the last block of the last
+    // message.
     const lastMessage = body.messages[body.messages.length - 1];
     expect(lastMessage.content[lastMessage.content.length - 1].cache_control).toEqual({
       type: 'ephemeral',
@@ -204,7 +200,7 @@ describe('AnthropicProvider.stream', () => {
     const last = body.messages[body.messages.length - 1];
     expect(last.content[0].cache_control).toEqual({ type: 'ephemeral' });
     expect(last.content[1].cache_control).toBeUndefined();
-    // Only the last message carries the moving marker.
+    // invariant: only the last message carries the moving marker.
     expect(body.messages[0].content[0].cache_control).toBeUndefined();
   });
 

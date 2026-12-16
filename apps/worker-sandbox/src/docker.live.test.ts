@@ -1,13 +1,14 @@
 /**
- * The engine calls code space services make, against a real engine —
- * the Docker engine, or Podman's Docker-compatible API, which is what an
- * orchestrated sandbox runs inside itself (docs/sandbox-orchestrator-design.md).
- * Skipped unless SANDBOX_LIVE_ENGINE_HOST names one:
+ * why: Podman's Docker-compatible API is what an orchestrated sandbox
+ * runs inside itself (docs/sandbox-orchestrator-design.md), so the engine
+ * calls code space services make are run against a real engine. Skipped
+ * unless SANDBOX_LIVE_ENGINE_HOST names one.
  *
+ * example:
  *   podman system service --time=0 unix:///tmp/podman.sock &
  *   SANDBOX_LIVE_ENGINE_HOST=unix:///tmp/podman.sock pnpm test docker.live
  *
- * SANDBOX_LIVE_ENGINE_IMAGE is the service started (default
+ * invariant: SANDBOX_LIVE_ENGINE_IMAGE is the service started (default
  * docker.io/library/redis:7-alpine); it is pulled through the engine.
  */
 
@@ -18,7 +19,6 @@ const host = process.env.SANDBOX_LIVE_ENGINE_HOST;
 const image = process.env.SANDBOX_LIVE_ENGINE_IMAGE ?? 'docker.io/library/redis:7-alpine';
 const live = host ? describe : describe.skip;
 
-/** Whether something accepts a connection at the address: a service reached by its bridge address. */
 function reachable(ip: string, port: number): Promise<boolean> {
   return new Promise((resolve) => {
     const socket = connect({ host: ip, port, timeout: 3_000 });
@@ -76,7 +76,7 @@ live('a code space service on a real engine', () => {
     expect(state).toMatchObject({ running: true, status: 'running' });
     expect(state?.ip).toMatch(/^\d+\.\d+\.\d+\.\d+$/);
 
-    // The worker is not a container of this engine inside a sandbox: the
+    // why: the worker is not a container of this engine inside a sandbox: the
     // service is reached at its bridge address from the machine itself.
     let up = false;
     for (let attempt = 0; attempt < 20 && !up; attempt += 1) {

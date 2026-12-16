@@ -1,15 +1,14 @@
 /**
- * Stop watching: the person ends their chat's watch of a pull request
- * from the indicator above the message box — what code_pr_unsubscribe
- * does when the chat is asked (lib/code/pr-tools.ts). Owner only, and
- * only a watch of their own in this chat: a viewer of a shared chat sees
- * what is watched, and stops nothing. A watch that is already over
- * answers the same as one just stopped.
+ * security: owner only, and only a watch of their own in this chat. A viewer
+ * of a shared chat sees what is watched, and stops nothing.
  *
- * The chat is told, and answers: the stop is recorded on the watch as
- * something waiting to wake the chat, and the wake pass opens a note turn
- * for it (lib/code/pr-wakes.ts) — now, or once the turn that is running
- * has ended.
+ * invariant: a watch that is already over answers the same as one just
+ * stopped.
+ *
+ * invariant: the chat is told, and answers. The stop is recorded on the
+ * watch as something waiting to wake the chat, and the wake pass opens a
+ * note turn for it (lib/code/pr-wakes.ts), now or once the turn that is
+ * running has ended.
  */
 
 import type { NextRequest } from 'next/server';
@@ -67,7 +66,7 @@ export async function POST(
     pr: watch.prNumber,
     repo: watch.repoFullName,
   });
-  // Opened here rather than left for the sweep, so the chat answers at once.
+  // why: opened here rather than left for the sweep, so the chat answers at once.
   await firePendingPrWakes().catch((error: unknown) =>
     logger.warn(
       '{actor} stopped their chat watching pull request #{pr} on {repo}, but the chat could not be told just now; the next pass tells it: {error}',

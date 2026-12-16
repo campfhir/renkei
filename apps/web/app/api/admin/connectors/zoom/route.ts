@@ -1,10 +1,11 @@
 /**
- * Org-admin configuration of the Zoom app (a user-managed General app from
- * the Zoom Marketplace). GET reports presence only — secret values never
- * leave the server. The scopes saved here document the Marketplace app's
- * scope set and act as the org ceiling users narrow within; the Secret
- * Token (Features → Access in the Marketplace app) is what verifies
- * webhook deliveries and answers the url_validation challenge.
+ * security: GET reports presence only; secret values never leave the server.
+ *
+ * invariant: the scopes saved here document the Marketplace app's scope set and
+ * act as the org ceiling users narrow within.
+ *
+ * vendor: the Secret Token (Features → Access in the Marketplace app) is what
+ * verifies webhook deliveries and answers the url_validation challenge.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -20,7 +21,6 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { isRecord } from '@renkei/guards';
 
-/** The connector as a log line names it. */
 const CONNECTOR_LABEL = 'Zoom';
 
 export async function GET(_request: NextRequest): Promise<NextResponse> {
@@ -83,7 +83,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
   if (typeof clientId !== 'string' || clientId.length === 0) {
     return NextResponse.json({ error: 'clientId is required' }, { status: 400 });
   }
-  // Optional: OAuth works without it, but webhook ingestion refuses
+  // why: optional, since OAuth works without it. But webhook ingestion refuses
   // everything until it is set, so its absence is reported, not hidden.
   if (secretToken !== undefined && typeof secretToken !== 'string') {
     return NextResponse.json({ error: 'secretToken must be a string' }, { status: 400 });
@@ -105,10 +105,10 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
   }
 
-  // Secrets survive settings-only saves: setConnectorConfig replaces secrets
-  // wholesale, so a blank/omitted secret is merged with the stored one here.
-  // clientSecret is required only when none is stored yet; secretToken stays
-  // optional overall, but blank means keep the stored token, not clear it.
+  // why: setConnectorConfig replaces secrets wholesale, so a blank or omitted
+  // secret is merged with the stored one here and a settings-only save keeps it.
+  // secretToken stays optional overall, but blank means keep the stored token,
+  // not clear it.
   const existing = await getConnectorConfig(ZOOM_CONNECTOR, keyResult.val);
   const storedSecrets = existing.ok && existing.val ? existing.val.secrets : {};
   const mergedClientSecret =

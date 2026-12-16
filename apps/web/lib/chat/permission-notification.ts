@@ -1,17 +1,17 @@
 /**
- * The "a chat is waiting for your permission" ping. Not optional, and not
- * gated on a preference: like an agent's approval card, the turn is
- * physically parked behind the answer, so the row always lands and the
- * push always goes out. `quiet: true` has the service worker skip the OS
- * banner specifically when this chat is the page on screen, where the
- * pop-up pile and the chat itself already show the ask — a Renkei tab in
- * front on some other page still gets the banner. A click on the banner
- * opens the chat, not the notifications page — the ask is answered there
- * and nowhere else.
+ * invariant: not optional, and not gated on a preference. Like an agent's
+ * approval card, the turn is parked behind the answer, so the row always lands
+ * and the push always goes out.
  *
- * The row is keyed by the tool call (`ref_id` = the tool_use id) so the
- * decision route can mark it read the moment the person answers, from
- * whichever surface they answered on.
+ * why: `quiet: true` has the service worker skip the OS banner only when this
+ * chat is the page on screen, where the pop-up pile and the chat itself already
+ * show the ask. A Renkei tab in front on some other page still gets the banner.
+ * A click on the banner opens the chat, not the notifications page, because the
+ * ask is answered there and nowhere else.
+ *
+ * why: the row is keyed by the tool call (`ref_id` is the tool_use id) so the
+ * decision route can mark it read the moment the person answers, from whichever
+ * surface they answered on.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -25,7 +25,7 @@ import { whoIs } from '@/lib/log-actor';
 export const CHAT_PERMISSION_NOTIFICATION_KIND = 'chat_permission';
 
 export function notifyChatToolPermission(input: {
-  /** The chat's owner — the only one who can answer. */
+  /** invariant: the chat's owner is the only one who can answer. */
   ownerSubject: string;
   chatId: string;
   chatTitle: string | null;
@@ -64,7 +64,7 @@ export function notifyChatToolPermission(input: {
       meta: null,
     });
 
-    // Fire-and-forget: a push service's latency never adds to the wait.
+    // why: fire-and-forget, so a push service's latency never adds to the wait.
     const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
     if (keyResult.ok) {
       const fields = await about();
@@ -78,8 +78,8 @@ export function notifyChatToolPermission(input: {
           refUrl,
           notificationId: id,
           appPath: refUrl,
-          // Already visible in the chat itself — skip the banner only when
-          // that exact chat is the page on screen.
+          // why: the ask is already visible in the chat itself, so the banner
+          // is skipped only when that exact chat is the page on screen.
           quiet: true,
         },
         { log: (message, meta) => logger.warn(message, { ...fields, ...meta }) }
@@ -97,8 +97,7 @@ export function notifyChatToolPermission(input: {
 }
 
 /**
- * The ask was answered: its row is read, wherever the answer came from.
- * Best-effort, like every notification write — a row left unread costs a
+ * why: best-effort, like every notification write. A row left unread costs a
  * badge count, never the decision.
  */
 export async function markChatToolPermissionRead(

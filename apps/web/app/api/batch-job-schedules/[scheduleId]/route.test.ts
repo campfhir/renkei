@@ -1,9 +1,3 @@
-/**
- * One batch-job schedule's route: ownership-scoped GET/PUT/DELETE, and the
- * next_run_at recompute rule — recompute when scheduleConfig changes or a
- * disabled schedule is re-enabled, leave it alone otherwise.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@renkei/connector-fileshares', () => ({ listConnectedShares: jest.fn() }));
 jest.mock('@renkei/batch-jobs-store', () => ({

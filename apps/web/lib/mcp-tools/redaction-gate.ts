@@ -1,29 +1,27 @@
 /**
- * Redacting tool results on their way to the model — the fourth registerTool
- * proxy, alongside the capability, scope and usage gates.
+ * why: a registerTool proxy, the fourth alongside the capability, scope and
+ * usage gates, for the same reason the others are. There are 200-odd tools
+ * across nine namespaces, and a filter that must be remembered per tool is
+ * a filter that will be missing from the one that mattered. Wrapping
+ * registration means a tool cannot be added without passing through here.
  *
- * A proxy for the same reason the others are: there are 200-odd tools across
- * nine namespaces, and a filter that must be remembered per tool is a filter
- * that will be missing from the one that mattered. Wrapping registration means
- * a tool cannot be added without passing through here.
+ * invariant: it never blocks a call. The tool runs, the provider is
+ * queried, the result comes back. This is a filter on what reaches the
+ * model, not an access control: that job belongs to the capability gate and
+ * the ACL gate, both of which already ran.
  *
- * WHAT IT DOES NOT DO, deliberately:
+ * invariant: it never drops a response or asks a model to discard one. A
+ * tool that silently returns nothing is worse than one that returns text
+ * with the identifiers replaced, and instructing a model to throw away data
+ * is not a control, it is a request.
  *
- *   - It never blocks a call. The tool runs, the provider is queried, the
- *     result comes back. This is a filter on what reaches the model, not an
- *     access control — that job belongs to the capability gate and the ACL
- *     gate, both of which already ran.
- *   - It never drops a response or asks a model to discard one. A tool that
- *     silently returns nothing is worse than one that returns text with the
- *     identifiers replaced, and instructing a model to throw away data is not
- *     a control — it is a request.
- *   - It never fails a call. If redaction itself throws, the call still
- *     returns. Which raises the question of what to return, and the answer is
- *     below, because it is the one genuinely dangerous decision in this file.
+ * invariant: it never fails a call. If redaction itself throws, the call
+ * still returns; what it returns is decided in withRedaction, the one
+ * dangerous decision in this file.
  *
- * ARGUMENTS ARE NOT TOUCHED. They come FROM the model, so filtering them
- * protects nobody from anything; they are also what the provider needs in
- * order to answer.
+ * why: arguments are not touched. They come from the model, so filtering
+ * them protects nobody from anything; they are also what the provider needs
+ * in order to answer.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -40,7 +38,6 @@ export interface RedactionContext {
   pseudonymizer: Pseudonymizer;
 }
 
-/** A content block we are willing to rewrite. */
 function isTextBlock(block: unknown): block is { type: 'text'; text: string } {
   return (
     typeof block === 'object' &&
@@ -55,17 +52,18 @@ function isTextBlock(block: unknown): block is { type: 'text'; text: string } {
 const MAX_DEPTH = 64;
 
 /**
- * Rewrite a tool result: the text blocks of `content`, and every string
- * inside `structuredContent` and `_meta` — the two other places a result
- * carries data a client can read, which card-bearing tools fill with the
- * real rows (a terse text summary beside the full records). Shape,
- * ordering, isError, object keys and unknown block types are left exactly
- * as the tool produced them.
+ * security: `structuredContent` and `_meta` are filtered as well as the
+ * text blocks of `content`. They are the two other places a result carries
+ * data a client can read, and card-bearing tools fill them with the real
+ * rows (a terse text summary beside the full records).
  *
- * Non-text blocks pass through untouched because there is nothing honest to do
- * with them: an identifier inside an image or a binary resource is not
- * something pattern matching can reach, and pretending otherwise by dropping
- * the block would lose data the tool was asked for. No tool in this repo emits
+ * invariant: shape, ordering, isError, object keys and unknown block types
+ * are left exactly as the tool produced them.
+ *
+ * why: non-text blocks pass through untouched because there is nothing
+ * honest to do with them. An identifier inside an image or a binary
+ * resource is not something pattern matching can reach, and dropping the
+ * block would lose data the tool was asked for. No tool in this repo emits
  * one today; the branch exists so that the first one to do so degrades to
  * "unfiltered" rather than "mangled".
  */
@@ -90,7 +88,7 @@ function redactResult(result: unknown, context: RedactionContext): unknown {
     return outcome.text;
   };
 
-  /** Every string leaf of a JSON value; a value too deep to walk is withheld, not passed. */
+  /** security: a value too deep to walk is withheld, not passed unfiltered. */
   const redactValue = (value: unknown, depth: number): unknown => {
     if (typeof value === 'string') return redactString(value);
     if (typeof value !== 'object' || value === null) return value;
@@ -116,7 +114,7 @@ function redactResult(result: unknown, context: RedactionContext): unknown {
   }
 
   if (!changed) return result;
-  // Counts only — the labels and how many, never a value. A log line naming
+  // security: counts only, the labels and how many, never a value. A log line naming
   // what was redacted would put it back in exactly the place this exists to
   // keep it out of.
   logger.debug('the tool result was redacted before it left the server: {summary}', {
@@ -137,7 +135,7 @@ export function withRedaction(server: McpServer, context: RedactionContext): Mcp
           if (typeof handler !== 'function') return target.registerTool(...args);
 
           const filtered = async (...handlerArgs: unknown[]) => {
-            // The SDK types a handler as a union of result shapes, so
+            // vendor: the SDK types a handler as a union of result shapes, so
             // Parameters/ReturnType over it collapse to the wrong member.
             // These assertions restate what the wrapper guarantees — same
             // arguments in, same shape out — rather than claiming anything new.
@@ -147,8 +145,8 @@ export function withRedaction(server: McpServer, context: RedactionContext): Mcp
             try {
               return redactResult(result, context);
             } catch (error) {
-              // A bug in redaction must not fail the call — but it must not
-              // quietly hand over the unredacted result either, because the
+              // security: a bug in redaction must not fail the call, but it must
+              // not quietly hand over the unredacted result either, because the
               // caller cannot tell the difference and would read raw PHI as
               // filtered. Returning the tool's own error shape keeps the call
               // alive and says plainly that this result was withheld.

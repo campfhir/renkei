@@ -1,15 +1,14 @@
 /**
- * Shared wording for the Microsoft 365 cards (documents, OneNote, Outlook,
- * Teams): how a call's site or group reads to a person when the lookup could
- * or could not name it. Never an id.
+ * invariant: the wording the Microsoft 365 cards share for a site or group is
+ * never an id, whether or not the lookup could name it.
  */
 
 import type { Names } from './card';
 import { named, text } from './card';
 
 /**
- * A site, the way a person would say it: its looked-up name, else the last
- * piece of a pasted site address, else '' (an id says nothing to anyone).
+ * why: an id says nothing to anyone, so a site with neither a looked-up name
+ * nor a pasted address to take the last piece of is ''.
  */
 export function siteLabel(names: Names, site: unknown): string {
   const found = named(names, 'site', site);

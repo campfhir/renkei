@@ -1,12 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The admanager tools' contract at the model boundary: per-instance
- * LLM-exposure gates (a tool registers only when some connected instance
- * grants its permission), the preview/confirm cards for every write, the
- * additive-only group-membership semantics (never a guess at removing a
- * group the account was never in), and the mapping of worker/upstream
- * refusals onto model-readable messages.
- */
 
 jest.mock('@/lib/admanager/service-client', () => ({
   admanagerApi: jest.fn(),
@@ -96,7 +88,6 @@ function register(
   return handlers;
 }
 
-/** The tools with no reset-password template configured on the instance. */
 const registerWithoutResetTemplate = (): Map<string, Handler> =>
   register(connectionOf(), { permissions: ALL }, { resetPasswordTemplateName: null });
 
@@ -139,10 +130,10 @@ describe('registration gating', () => {
   });
 
   it('re-checks the permission on the instance named, per call, even if registered', async () => {
-    // Registered because SOME instance grants it, but this call's own
-    // connection lookup only ever sees the one instance in this test
-    // harness, so simulate a narrower per-call exposure by using a
-    // connection with the tool's permission removed.
+    // why: the tool is registered because some instance grants it, but this
+    // call's own connection lookup only ever sees the one instance in this test
+    // harness, so a narrower per-call exposure is simulated with a connection
+    // that has the tool's permission removed.
     const handlers = register(connectionOf([]), { permissions: ['accounts.unlock'] });
     const result = await handlers.get('admanager_unlock_account_preview')!({
       instanceId: INSTANCE_ID,
@@ -841,9 +832,9 @@ describe('generatePassword', () => {
   });
 
   it('does not leave the required classes in fixed slots', () => {
-    // 200 draws: the first character is a symbol-class pick about 1/16 of
-    // the time when shuffled, 0 of the time if the shuffle were missing
-    // (slot 0 would always be the uppercase pick).
+    // why: 200 draws. The first character is a symbol-class pick about 1/16 of
+    // the time when shuffled, 0 of the time if the shuffle were missing (slot 0
+    // would always be the uppercase pick).
     const firsts = new Set(Array.from({ length: 200 }, () => generatePassword()[0]));
     expect([...firsts].some((char) => !UPPER.test(char))).toBe(true);
   });

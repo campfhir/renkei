@@ -1,8 +1,7 @@
 /**
- * The sign-in re-queue against a real database (skipped without
- * DATABASE_URL): only THIS owner's runs parked for their key go back to
- * the queue, one message each; a run waiting on an approval, another
- * owner's parked run and a finished run are left alone.
+ * invariant: only this owner's runs parked for their key go back to the
+ * queue, one message each. A run waiting on an approval, another owner's
+ * parked run and a finished run are left alone.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -21,9 +20,8 @@ maybe('resumeRunsNeedingSignIn', () => {
   const definition = { instructions: '## Goal\n\nGo.', tools: [] };
 
   /**
-   * A run brought to `status` the engine's way: queued, then parked
-   * ('waiting', with `errorKind` when it waits for the owner's key) or
-   * started and finished.
+   * why: seeded the engine's way: queued, then parked ('waiting', with
+   * `errorKind` when it waits for the owner's key) or started and finished.
    */
   const seedRun = async (
     ownerSubject: string,
@@ -82,7 +80,7 @@ maybe('resumeRunsNeedingSignIn', () => {
   });
 
   afterAll(async () => {
-    // The agent's runs (the other owner's included) cascade with it.
+    // why: the agent's runs (the other owner's included) cascade with it.
     await getDataStore().agents.delete(owner, agentId);
     await closeDataStore();
   });
@@ -103,7 +101,7 @@ maybe('resumeRunsNeedingSignIn', () => {
     };
 
     expect(await resumeRunsNeedingSignIn(producer, owner)).toBe(2);
-    // By run id: the two runs re-queue in no particular order.
+    // why: by run id, because the two runs re-queue in no particular order.
     const runIdOf = (payload: unknown) =>
       typeof payload === 'object' && payload !== null && 'runId' in payload
         ? String(payload.runId)
@@ -119,7 +117,6 @@ maybe('resumeRunsNeedingSignIn', () => {
     expect(await stateOf(theirs)).toMatchObject({ status: 'waiting', errorKind: NEEDS_SIGN_IN });
     expect((await stateOf(done)).status).toBe('succeeded');
 
-    // Nothing left to re-queue the second time around.
     expect(await resumeRunsNeedingSignIn(producer, owner)).toBe(0);
     expect(sent).toHaveLength(2);
   });

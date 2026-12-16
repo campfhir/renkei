@@ -1,21 +1,17 @@
 'use client';
 
 /**
- * The code pane's state, held by the chat page rather than the pane:
- * the pane moves between a column beside the chat and a tab under its
- * title bar as the page is resized, and React remounts what moves, so
- * the open files and their unsaved edits live here and survive it.
+ * why: held by the chat page rather than the pane. The pane moves between a
+ * column beside the chat and a tab under its title bar as the page is resized,
+ * and React remounts what moves, so the open files and their unsaved edits live
+ * here and survive it.
  *
- * What it holds: the open files (text as edited, text as last read or
- * saved, and the etag of that), the working tree's changed files
- * (`…/diff?stat=1`, the same call the Changes badge makes), which files
- * this browser saved, and the save itself — `PUT …/files` with
- * `If-Match`, so a file the chat's turn rewrote underneath is never
- * overwritten unasked: the save is refused and the file is marked in
- * conflict, with the checkout's text kept for Compare, Reload theirs and
- * Keep mine. A turn ending (`refreshKey`) reads every open file again:
- * a clean one simply follows the checkout, a dirty one that moved is
- * marked the same way.
+ * invariant: a save is `PUT …/files` with `If-Match`, so a file the chat's turn
+ * rewrote underneath is never overwritten unasked: the save is refused and the
+ * file is marked in conflict, with the checkout's text kept for Compare, Reload
+ * theirs and Keep mine. A turn ending (`refreshKey`) reads every open file
+ * again: a clean one follows the checkout, a dirty one that moved is marked the
+ * same way.
  */
 
 import { codeSpaceUrl } from '@/lib/code/urls';
@@ -27,9 +23,8 @@ import { useLanguageServers, type LanguageServersHandle } from './use-language-s
 export interface CodePaneFile {
   path: string;
   state: 'loading' | 'ready' | 'error';
-  /** The text in the editor, unsaved edits included. */
   text: string;
-  /** The text as last read from, or saved to, the checkout. */
+  /** invariant: the text as last read from, or saved to, the checkout. */
   savedText: string;
   etag: string;
   language: string;
@@ -39,7 +34,10 @@ export interface CodePaneFile {
   truncated: boolean;
   error: string | null;
   saving: boolean;
-  /** The checkout's file is not the one this text was read from. */
+  /**
+   * invariant: non-null when the checkout's file is not the one this text was
+   * read from.
+   */
   conflict: { etag: string; text: string | null } | null;
 }
 
@@ -65,11 +63,14 @@ interface StatPayload {
   branch: string;
   files: ChangedFile[];
   available: boolean;
-  /** False for a local folder with no repository: files, nothing to commit. Absent is true. */
+  /**
+   * invariant: false for a local folder with no repository: files, nothing to
+   * commit. Absent is true.
+   */
   git?: boolean;
 }
 
-/** A place in a file: lines and columns count from 1. */
+/** invariant: lines and columns count from 1. */
 export interface FilePlace {
   line: number;
   column?: number | null;
@@ -81,17 +82,17 @@ export interface CodePaneHandle {
   active: string | null;
   files: Record<string, CodePaneFile>;
   changed: ChangedFile[];
-  /** The checkout is there to read and write; false before a clone, or while a local machine is away. */
+  /** invariant: false before a clone, or while a local machine is away. */
   available: boolean;
-  /** The files are in a git repository: changes to mark, something to commit. */
   git: boolean;
   branch: string | null;
   dirtyPaths: string[];
-  /** Files this browser saved from the pane, for the commit dialog's tags. */
   editedHere: ReadonlySet<string>;
-  /** Show a file, at a place in it when one is given (a file reference pressed in a reply). */
   open: (path: string, at?: FilePlace) => void;
-  /** The place last asked for, for the editor that has no Monaco to reveal it (code-editor.tsx). */
+  /**
+   * why: the place last asked for, for the editor that has no Monaco to reveal
+   * it (code-editor.tsx).
+   */
   place: (FilePlace & { path: string; seq: number }) | null;
   close: (path: string) => void;
   activate: (path: string | null) => void;
@@ -100,9 +101,7 @@ export interface CodePaneHandle {
   saveAll: () => Promise<boolean>;
   discard: (path: string) => void;
   reloadTheirs: (path: string) => void;
-  /** Read the changed files and every open file again. */
   refresh: () => void;
-  /** The language servers behind the editor (use-language-servers.ts). */
   lsp: LanguageServersHandle;
 }
 
@@ -153,14 +152,12 @@ export function useCodePane({
   onNote,
 }: {
   spaceId: string | null;
-  /** A local code space's chat: its owner's machine answers (no language servers there). */
   local?: boolean;
   chatId: string;
-  /** The pane is on screen somewhere; nothing is fetched before it is. */
+  /** invariant: nothing is fetched before the pane is on screen. */
   enabled: boolean;
-  /** Bumped when a turn ends: the checkout changed. */
+  /** invariant: bumped when a turn ends: the checkout changed. */
   refreshKey: number;
-  /** Tell the chat what was done to the checkout (a note row). */
   onNote: (note: ChatNote) => void;
 }): CodePaneHandle {
   const base = codeSpaceUrl(spaceId ?? '', chatId, { local });
@@ -177,7 +174,6 @@ export function useCodePane({
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
 
-  // The open files of this chat, from the last visit in this tab.
   const restored = useRef(false);
   useEffect(() => {
     if (!spaceId || restored.current) return;
@@ -191,7 +187,7 @@ export function useCodePane({
     try {
       sessionStorage.setItem(tabsKey(chatId), JSON.stringify({ tabs, active }));
     } catch {
-      // Storage may be unavailable; the tabs are then this visit's only.
+      // why: storage may be unavailable; the tabs are then this visit's only.
     }
   }, [chatId, spaceId, tabs, active]);
 
@@ -202,7 +198,6 @@ export function useCodePane({
     });
   }, []);
 
-  /** Read a file from the checkout; `follow` decides what to do with a dirty one. */
   const read = useCallback(
     async (path: string, follow: boolean) => {
       const result = await getJson<FilePayload>(`${base}/files?path=${encodeURIComponent(path)}`);
@@ -218,7 +213,8 @@ export function useCodePane({
         const payload = result.data;
         const dirty = file.state === 'ready' && file.text !== file.savedText;
         if (follow && dirty) {
-          // Unsaved edits stay; a changed checkout is a conflict to resolve.
+          // invariant: unsaved edits stay; a changed checkout is a conflict to
+          // resolve.
           if (payload.etag === file.etag) return current;
           return {
             ...current,
@@ -273,8 +269,6 @@ export function useCodePane({
     [read]
   );
 
-  // One language server per language the worker has, started as files
-  // of it are shown; a definition elsewhere opens that file here.
   const openRef = useRef(openTab);
   openRef.current = openTab;
   const lsp = useLanguageServers({
@@ -292,7 +286,7 @@ export function useCodePane({
       if (!at) return;
       const column = at.column ?? 1;
       const endLine = at.endLine ?? at.line;
-      // Monaco takes it from here; the text area reads `place`.
+      // why: Monaco takes it from here; the text area reads `place`.
       revealAt(path, {
         startLineNumber: at.line,
         startColumn: column,
@@ -304,7 +298,7 @@ export function useCodePane({
     [openTab, revealAt]
   );
 
-  // Restored tabs need their files read once the pane is on screen.
+  // why: restored tabs need their files read once the pane is on screen.
   useEffect(() => {
     if (!enabled) return;
     for (const path of tabs) {
@@ -431,7 +425,7 @@ export function useCodePane({
       const file = filesRef.current[path];
       if (!file?.conflict) return;
       if (file.conflict.text === null) {
-        // Gone or unreadable now: read again and let the result say.
+        // why: gone or unreadable now: read again and let the result say.
         patch(path, (current) => ({ ...current, conflict: null }));
         void read(path, false);
         return;
@@ -455,7 +449,6 @@ export function useCodePane({
     for (const path of Object.keys(filesRef.current)) void read(path, true);
   }, [read, refreshChanged]);
 
-  // A turn ended: the checkout changed.
   const firstRefresh = useRef(true);
   useEffect(() => {
     if (firstRefresh.current) {
@@ -465,7 +458,6 @@ export function useCodePane({
     if (enabled) refresh();
   }, [refreshKey, enabled, refresh]);
 
-  // Unsaved edits are lost with the page; say so on the way out.
   useEffect(() => {
     if (dirtyPaths.length === 0) return;
     const warn = (event: BeforeUnloadEvent) => {

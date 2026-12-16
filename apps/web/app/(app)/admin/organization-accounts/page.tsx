@@ -7,10 +7,9 @@ import { listSalesforceConnectors } from '@/lib/salesforce-app';
 import AccountsClient from './accounts-client';
 
 /**
- * The organization's own connector accounts (lib/organization-accounts):
- * service accounts an admin signs in once, for the people and groups the
- * admin names. A bot whose owner has not connected the product themselves
- * works through one of these, and never does more than its ceiling.
+ * invariant: a bot whose owner has not connected the product themselves works
+ * through one of these accounts (lib/organization-accounts), and never does
+ * more than its ceiling.
  */
 export default async function OrganizationAccountsPage({
   searchParams,

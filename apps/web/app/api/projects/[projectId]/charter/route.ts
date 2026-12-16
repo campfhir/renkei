@@ -1,8 +1,6 @@
 /**
- * A new version of a project's charter, as a draft: the first by the
- * project manager or product owner, a change to the one in force by
- * anyone on the project. One version is written at a time
- * (lib/projects/charter.ts has the rules).
+ * invariant: one version is written at a time (lib/projects/charter.ts has the
+ * rules).
  */
 
 import type { NextRequest } from 'next/server';

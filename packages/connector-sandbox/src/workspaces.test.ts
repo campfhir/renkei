@@ -1,7 +1,8 @@
 /**
- * The validators are the only thing between a model's tool arguments and
- * a path, a ref or a variable name the worker will hand to the filesystem,
- * git or a shell — so each refusal here is a boundary a test should pin.
+ * security: the validators are the only thing between a model's tool
+ * arguments and a path, a ref or a variable name the worker will hand to
+ * the filesystem, git or a shell, so each refusal here is a boundary a
+ * test should pin.
  */
 import {
   clipOutput,

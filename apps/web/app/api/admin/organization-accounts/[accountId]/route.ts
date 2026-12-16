@@ -1,7 +1,6 @@
 /**
- * One of the organization's connector accounts: change its name, its
- * ceiling or who may use it, or take it away (its service account's
- * sign-in goes with it).
+ * invariant: taking an account away takes its service account's sign-in with
+ * it.
  */
 
 import { invalidateToolCatalogCache } from '@/lib/mcp-tools/tool-catalog';
@@ -33,7 +32,8 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<N
   const updated = await updateOrganizationAccount(accountId, body);
   if (!updated.ok) return NextResponse.json({ error: updated.error }, { status: updated.status });
   const account = updated.value;
-  // Everyone's tool list may have changed with it (the catalog is cached per person).
+  // why: everyone's tool list may have changed with it (the catalog is cached
+  // per person).
   invalidateToolCatalogCache();
   logger.info(
     '{actor} changed the organization’s {product} account "{account}": it is now {ceiling}, open to {people} people and {groups} groups',
@@ -71,7 +71,8 @@ export async function DELETE(_request: NextRequest, { params }: Params): Promise
   const removed = await removeOrganizationAccount(accountId);
   if (!removed.ok) return NextResponse.json({ error: removed.error }, { status: removed.status });
   const { account, signedOut } = removed.value;
-  // Everyone's tool list may have changed with it (the catalog is cached per person).
+  // why: everyone's tool list may have changed with it (the catalog is cached
+  // per person).
   invalidateToolCatalogCache();
   logger.info('{actor} removed the organization’s {product} account "{account}"; {signIn}', {
     component: 'api/admin/organization-accounts',

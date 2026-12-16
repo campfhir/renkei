@@ -16,11 +16,10 @@ import {
 import { buttonClass } from '@renkei/ui';
 
 /**
- * The administrator's one irreversible act on the Access page: removing a
- * person's encryption key (docs/delegate-key-design.md, "Loss"). Everything
- * of theirs becomes unreadable, to them and to Renkei alike, so it asks
- * twice — once in words, once by typing the person's name. What it asks,
- * sends and shows is shred-key-button.model.ts's.
+ * why: removing a person's encryption key is irreversible
+ * (docs/delegate-key-design.md, "Loss"): everything of theirs becomes
+ * unreadable, to them and to Renkei alike. So it asks twice, once in words,
+ * once by typing the person's name.
  */
 export default function ShredKeyButton({
   subject,

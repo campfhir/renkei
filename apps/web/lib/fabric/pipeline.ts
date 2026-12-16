@@ -1,16 +1,11 @@
 /**
- * Fabric workspaces through CI: the pipeline on each environment's branch
- * gets the "Fabric: check items" block among its checks and a "Fabric:
- * deploy items to a workspace" step for that environment, whose inputs
- * name its workspace (made if it does not exist, or an existing one
- * renamed to it) and capacity. A pipeline file lives on its branch, so
- * each branch gets the pipeline builder's own pull request
- * (openPipelinePullRequest); merging it is what creates or changes the
- * workspace on the next merge to that branch.
+ * why: a pipeline file lives on its branch, so each branch gets the pipeline
+ * builder's own pull request (openPipelinePullRequest); merging it is what
+ * creates or changes the workspace on the next merge to that branch.
  *
- * Planning (`planFabricPipeline` for one pipeline, `planFabricPipelines`
- * for the space's branches) is apart from the call that writes, so what
- * a preview shows is what the confirm sends.
+ * why: planning (`planFabricPipeline` for one pipeline, `planFabricPipelines`
+ * for the space's branches) is apart from the call that writes, so what a
+ * preview shows is what the confirm sends.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -39,12 +34,12 @@ export const VALIDATE_BLOCK = 'fabric-validate';
 export const DEPLOY_BLOCK = 'fabric-deploy';
 
 export interface FabricEnvironment {
-  /** The environment's name in the pipeline: `dev`, `production`. */
+  /** example: `dev`, `production`. */
   name: string;
-  /** Its branch; needed only for an environment the pipeline does not have yet. */
+  /** invariant: needed only for an environment the pipeline does not have yet. */
   branch?: string;
   workspaceName: string;
-  /** An existing workspace this environment uses, renamed to `workspaceName`. */
+  /** invariant: an existing workspace this environment uses, renamed to `workspaceName`. */
   workspaceId?: string;
   capacityId?: string;
   description?: string;
@@ -52,22 +47,21 @@ export interface FabricEnvironment {
 
 export interface FabricPipelinePlan {
   spec: PipelineSpec;
-  /** One line per change, for the card. */
+
   changes: string[];
 }
 
-/** A value an input may hold: substituted into a shell word in single quotes, so never a quote. */
+/**
+ * security: the value is substituted into a shell word in single quotes, so it
+ * may never hold a quote.
+ */
 export function inputProblem(label: string, value: string): string | null {
   if (/['\n\r]/.test(value)) return `${label} may not hold a quote or a line break.`;
   if (value.length > 256) return `${label} is longer than 256 characters.`;
   return null;
 }
 
-/**
- * The spec with Fabric's blocks in it: the check once among the checks, and
- * one deploy step per environment named — replacing the one there, or
- * added after its other steps. A string says why it cannot be.
- */
+/** invariant: a string result says why the plan cannot be made. */
 export function planFabricPipeline(
   current: PipelineSpec | null,
   environments: FabricEnvironment[],
@@ -142,7 +136,7 @@ export function planFabricPipeline(
   return { spec, changes };
 }
 
-/** The published versions of the two Fabric blocks; a string when the organization has removed one. */
+/** invariant: a string when the organization has removed one of the two blocks. */
 export async function fabricBlockVersions(): Promise<
   { validate: number; deploy: number } | string
 > {
@@ -157,7 +151,6 @@ export async function fabricBlockVersions(): Promise<
   return { validate: validate.latestVersion, deploy: deploy.latestVersion };
 }
 
-/** One branch's pipeline with Fabric's blocks in it, for the environment the branch deploys. */
 export interface FabricBranchPlan {
   environment: string;
   branch: string;
@@ -166,19 +159,19 @@ export interface FabricBranchPlan {
 
 export interface FabricPipelinePlans {
   branches: FabricBranchPlan[];
-  /** The space's environments as they will be: a branch newly assigned, an environment added. */
+  /**
+   * invariant: the space's environments as they will be: a branch newly
+   * assigned, an environment added.
+   */
   environments: SpaceEnvironment[];
-  /** One line per change, for the card. */
+
   changes: string[];
 }
 
 /**
- * A pipeline file lives on a branch, so Fabric is set up branch by branch:
- * each named environment's branch — the one given, else the first assigned
- * to it — gets the check among its pipeline's checks and the deploy step
- * for that environment's workspace. An environment the space does not
- * have, or a branch not assigned to it yet, is added to the space's
- * environments. A string says why it cannot be.
+ * invariant: an environment's branch is the one given, else the first assigned
+ * to it. An environment the space does not have, or a branch not assigned to it
+ * yet, is added to the space's environments. A string says why it cannot be.
  */
 export async function planFabricPipelines(
   repo: RepoSpace,
@@ -235,11 +228,10 @@ export type FabricWriteOutcome =
       ok: false;
       error: string;
       problems?: string[];
-      /** Pull requests opened before the one that failed. */
+      /** invariant: pull requests opened before the one that failed. */
       opened: { branch: string; url: string; updated: boolean }[];
     };
 
-/** Save the environments as planned, then open (or add to) each branch's pipeline pull request. */
 export async function writeFabricPipelines(
   caller: Caller,
   repo: RepoSpace,

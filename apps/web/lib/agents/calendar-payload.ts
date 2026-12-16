@@ -1,7 +1,4 @@
-/**
- * The schedule-calendar admin payload: a name plus a BlackoutEntry[].
- * Shared by the collection and item routes so both validate identically.
- */
+/** why: shared by the collection and item routes so both validate identically. */
 
 import { isBlackoutEntry, type BlackoutEntry } from '@renkei/agents';
 

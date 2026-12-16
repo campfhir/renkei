@@ -1,6 +1,5 @@
 /**
- * The Voice section of Preferences (voice-form.model.ts), as a person
- * editing it would describe it. Choosing a language or voice is
+ * why: choosing a language or voice is
  * chat/_components/voice-picker.model.test.ts's. The browser spec
  * (voice.spec.ts) keeps that the section renders with what was saved.
  */

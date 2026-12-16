@@ -1,10 +1,10 @@
 /**
- * Wall-clock time in an IANA time zone, for the token limits' resets: an
- * organization says "Monday at 09:00, New York", and the instant that
- * names moves with daylight saving. Pure: Intl's zone data, no clock.
+ * why: an organization says "Monday at 09:00, New York", and the instant
+ * that names moves with daylight saving.
+ *
+ * invariant: pure. Intl's zone data, no clock.
  */
 
-/** Whether `Intl` knows this zone name. */
 export function isTimeZone(value: unknown): value is string {
   if (typeof value !== 'string' || value.length === 0) return false;
   try {
@@ -17,19 +17,18 @@ export function isTimeZone(value: unknown): value is string {
 
 export interface ZonedParts {
   year: number;
-  /** 1–12. */
+  /** invariant: 1–12. */
   month: number;
   day: number;
   hour: number;
   minute: number;
   second: number;
-  /** 0 Sunday … 6 Saturday. */
+  /** invariant: 0 Sunday … 6 Saturday. */
   weekday: number;
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** The date and time a clock on the wall in `timeZone` shows at `instant`. */
 export function zonedParts(instant: Date, timeZone: string): ZonedParts {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
@@ -54,7 +53,7 @@ export function zonedParts(instant: Date, timeZone: string): ZonedParts {
   };
 }
 
-/** How far `timeZone`'s wall clock is ahead of UTC at `instant`, in milliseconds. */
+/** invariant: milliseconds, positive when `timeZone`'s wall clock is ahead of UTC. */
 function offsetAt(instant: Date, timeZone: string): number {
   const wall = zonedParts(instant, timeZone);
   const asUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second);
@@ -62,10 +61,9 @@ function offsetAt(instant: Date, timeZone: string): number {
 }
 
 /**
- * The instant a wall clock in `timeZone` shows this date and time. `day`
- * and `month` may run past their ends (day 0, month 13): they carry, as
- * in `Date.UTC`. A time a spring-forward skips lands an hour later; one an
- * autumn fall-back repeats is the first of the two.
+ * invariant: `day` and `month` may run past their ends (day 0, month 13):
+ * they carry, as in `Date.UTC`. A time a spring-forward skips lands an hour
+ * later; one an autumn fall-back repeats is the first of the two.
  */
 export function zonedTime(
   timeZone: string,
@@ -76,13 +74,13 @@ export function zonedTime(
   minute = 0
 ): Date {
   const wallAsUtc = Date.UTC(year, month - 1, day, hour, minute);
-  // The offset at a first guess, then at the instant that guess names: the
-  // second pass settles a wall time close to a daylight-saving change.
+  // why: the offset at a first guess, then at the instant that guess names.
+  // The second pass settles a wall time close to a daylight-saving change.
   const first = wallAsUtc - offsetAt(new Date(wallAsUtc), timeZone);
   return new Date(wallAsUtc - offsetAt(new Date(first), timeZone));
 }
 
-/** The zone's short name at `instant`: "UTC", "EST", "GMT+5:30". */
+/** example: "UTC", "EST", "GMT+5:30". */
 export function zoneAbbreviation(instant: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,

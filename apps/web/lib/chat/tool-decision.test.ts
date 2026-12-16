@@ -2,7 +2,6 @@ import { decideTool, decidedBy, emptyLayers, type ToolLayers } from './tool-deci
 
 const set = (...names: string[]) => new Set(names);
 
-/** Layers built from a sketch: only what a case sets. */
 function layers(sketch: {
   locked?: string[];
   userAllow?: string[];
@@ -46,7 +45,8 @@ describe('a tool call in a chat', () => {
       userAllow: ['jira_create_issue'],
     });
     expect(decideTool(blocked, 'jira_create_issue', 'act')).toBe('refuse');
-    // Always blocked for this kind of session; allowing it here does not override that.
+    // invariant: always blocked for this kind of session; allowing it here
+    // does not override that.
     expect(decideTool(blocked, 'jira_search', 'read')).toBe('refuse');
   });
 
@@ -59,7 +59,7 @@ describe('a tool call in a chat', () => {
     });
     expect(decideTool(locked, 'outlook_send_mail', 'act')).toBe('ask');
     expect(decideTool(locked, 'outlook_list_mail', 'read')).toBe('ask');
-    // But a block still refuses it.
+    // invariant: a block still refuses it.
     expect(
       decideTool(
         layers({ locked: ['outlook_send_mail'], sessionDeny: ['outlook_send_mail'] }),
@@ -102,14 +102,16 @@ describe('a tool call in a chat', () => {
     const auto = layers({ autoHighRisk: ['github_merge_pull_request'] });
     expect(decideTool(auto, 'code_git_push', 'act')).toBe('run');
     expect(decideTool(auto, 'github_merge_pull_request', 'act')).toBe('ask');
-    // The organization's lock asks in Auto mode too, and a block still refuses.
+    // invariant: the organization's lock asks in Auto mode too, and a block
+    // still refuses.
     expect(
       decideTool(layers({ autoHighRisk: [], locked: ['code_git_push'] }), 'code_git_push', 'act')
     ).toBe('ask');
     expect(
       decideTool(layers({ autoHighRisk: [], userDeny: ['code_git_push'] }), 'code_git_push', 'act')
     ).toBe('refuse');
-    // A decision for the tool beats the Auto default: this chat's Ask holds it back.
+    // invariant: a decision for the tool beats the Auto default: this chat's
+    // Ask holds it back.
     expect(
       decideTool(
         layers({ autoHighRisk: [], sessionAsk: ['code_git_push'] }),

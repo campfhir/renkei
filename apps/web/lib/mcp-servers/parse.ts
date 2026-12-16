@@ -1,6 +1,6 @@
 /**
- * An admin's MCP server form, validated. Pure, so the route and its test
- * share one definition of what a server registration may be.
+ * why: pure, so the route and its test share one definition of what a server
+ * registration may be.
  */
 
 import {
@@ -34,19 +34,25 @@ export interface ServerInput {
   context: string;
   scopes: string | null;
   clientId: string | null;
-  /** A new secret to seal; null means "leave as is" unless `clearClientSecret`. */
+  /** invariant: null means "leave as is" unless `clearClientSecret`. */
   clientSecret: string | null;
   clearClientSecret: boolean;
   enabled: boolean;
-  /** A picture kept somewhere else; null for none. The uploaded one has its own route. */
+  /**
+   * invariant: a picture kept somewhere else; null for none. The uploaded one
+   * has its own route.
+   */
   iconUrl: string | null;
-  /** With `authMode: 'org'`: what the organization's credential is; null otherwise. */
+  /** invariant: null unless `authMode` is 'org'. */
   orgAuthKind: McpOrgAuthKind | null;
-  /** With `orgAuthKind: 'header'`: the header the key goes in; null otherwise. */
+  /** invariant: null unless `orgAuthKind` is 'header'. */
   orgAuthHeader: string | null;
-  /** A new token or key to seal; null means "leave as is" unless `clearOrgCredential`. */
+  /** invariant: null means "leave as is" unless `clearOrgCredential`. */
   orgSecret: string | null;
-  /** Remove the stored credential (a typed key, or the organization's sign-in). */
+  /**
+   * invariant: the stored credential is a typed key or the organization's
+   * sign-in.
+   */
   clearOrgCredential: boolean;
 }
 
@@ -89,8 +95,9 @@ export function parseServerPayload(body: unknown): { input: ServerInput } | { er
         return { error: 'Name the header the API key is sent in, such as X-API-Key.' };
       }
     }
-    // A token or a key is typed; a sign-in's tokens come from the sign-in,
-    // and client credentials are the client ID and secret, not this field.
+    // why: only a token or a key is typed. A sign-in's tokens come from the
+    // sign-in, and client credentials are the client ID and secret, not this
+    // field.
     if ((orgAuthKind === 'bearer' || orgAuthKind === 'header') && text(body.orgSecret)) {
       orgSecret = text(body.orgSecret);
       if (!isUsableSecret(orgSecret)) {
@@ -138,25 +145,22 @@ export function parseServerPayload(body: unknown): { input: ServerInput } | { er
   };
 }
 
-/** The slug a new server gets: the one typed, else derived from its name. */
 export function slugFor(input: ServerInput): string | null {
   const slug = input.slug ?? slugify(input.name);
   return isValidSlug(slug) ? slug : null;
 }
 
-/** What a save does to the organization's stored credential. */
 export type OrgCredentialChange =
   { kind: 'keep' } | { kind: 'clear' } | { kind: 'seal'; secret: string };
 
 /**
- * What saving the form does to the credential the organization holds. A
- * credential is for one server, held one way: it does not survive the
- * server moving to another origin, the sign-in mode changing, or the kind
- * of credential changing (a token is not an API key is not a sign-in), and
- * a sign-in, or a token kept for client credentials, does not survive a
- * different OAuth client or different scopes. A new token or key
- * typed into the form replaces whatever was there; a new header name alone
- * keeps the key. `before` is null for a server being created.
+ * invariant: a credential is for one server, held one way. It does not survive
+ * the server moving to another origin, the sign-in mode changing, or the kind
+ * of credential changing (a token is not an API key is not a sign-in), and a
+ * sign-in, or a token kept for client credentials, does not survive a different
+ * OAuth client or different scopes. A new token or key typed into the form
+ * replaces whatever was there; a new header name alone keeps the key. `before`
+ * is null for a server being created.
  */
 export function orgCredentialChange(
   before: Pick<McpServer, 'url' | 'authMode' | 'orgAuthKind' | 'clientId' | 'scopes'> | null,
@@ -179,9 +183,8 @@ export function orgCredentialChange(
 }
 
 /**
- * The pictures to try for a server, in order: the one kept elsewhere, then
- * the uploaded one. `version` changes when either does, so a browser does
- * not go on showing the old upload.
+ * why: `version` changes when either picture does, so a browser does not go on
+ * showing the old upload.
  */
 export function iconSources(
   server: Pick<McpServer, 'slug' | 'iconUrl' | 'hasIcon' | 'updatedAt'>
@@ -190,7 +193,10 @@ export function iconSources(
   return [...(server.iconUrl ? [server.iconUrl] : []), ...(server.hasIcon ? [uploaded] : [])];
 }
 
-/** What the admin screens may know about a server: everything but the secret. */
+/**
+ * security: the admin screens may know everything about a server but the
+ * secret.
+ */
 export function serverSummary(server: McpServer) {
   return {
     id: server.id,
@@ -210,7 +216,7 @@ export function serverSummary(server: McpServer) {
     orgAuthKind: server.orgAuthKind,
     orgAuthHeader: server.orgAuthHeader,
     hasOrgCredential: server.hasOrgCredential,
-    /** Whether people are offered it as set up; always true where each person signs in. */
+    /** invariant: always true where each person signs in. */
     ready: server.authMode === 'oauth' || readyWithoutSignIn(server),
     discovered: server.oauth !== null,
     issuer: server.oauth?.issuer ?? null,

@@ -1,11 +1,8 @@
 'use client';
 
 /**
- * Start a document-ocr-pipeline batch — the plain-form twin of the
- * batch_start_document_pipeline MCP tool, for someone who would rather
- * click through a form than ask an agent. POSTs to
- * /api/batch-jobs, which shares startDocumentOcrPipeline
- * with the MCP tool.
+ * invariant: POSTs to /api/batch-jobs, which shares startDocumentOcrPipeline
+ * with the batch_start_document_pipeline MCP tool.
  */
 
 import { useState } from 'react';

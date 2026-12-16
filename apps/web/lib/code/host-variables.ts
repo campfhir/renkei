@@ -1,23 +1,19 @@
 /**
- * The variables a code space's pipelines run with, as its host keeps
- * them — Bitbucket Pipelines' or GitHub Actions' — read and changed for
- * the Variables tab of the space's Environments page. Two sets: the
- * repository's own, which every branch's runs get, and one deployment
- * environment's (the host's environment of the same name as the
- * space's), which only the jobs deploying it get.
+ * invariant: two sets. The repository's own, which every branch's runs get,
+ * and one deployment environment's (the host's environment of the same name
+ * as the space's), which only the jobs deploying it get.
  *
- * A change is a list: names to set, each with its value and whether it is
- * a secret, and names to remove. The page builds it — by hand, or from a
- * `.env` file it parses in the browser — and sends it here once, on Save;
- * no model sees it, and a value is never logged or sent back.
+ * security: a change is built by the page, by hand or from a `.env` file it
+ * parses in the browser, and sent here once, on Save. No model sees it, and a
+ * value is never logged or sent back.
  *
- * What a secret is differs by host. Bitbucket keeps a variable with a
- * `secured` flag and never shows a secured value again. GitHub keeps
- * secrets apart from variables and takes one only sealed to the
- * repository's (or environment's) public key (sealed-box.ts); a name
- * moving between plain and secret is written in the one and removed from
- * the other. Either way a secret's value is write-only: it shows here by
- * name, and is replaced by typing a new one.
+ * vendor: what a secret is differs by host. Bitbucket keeps a variable with a
+ * `secured` flag and never shows a secured value again. GitHub keeps secrets
+ * apart from variables and takes one only sealed to the repository's (or
+ * environment's) public key (sealed-box.ts); a name moving between plain and
+ * secret is written in the one and removed from the other. Either way a
+ * secret's value is write-only: it shows here by name, and is replaced by
+ * typing a new one.
  */
 
 import { isRecord } from '@renkei/guards';
@@ -49,7 +45,7 @@ import { sealTo } from './sealed-box';
 
 export type VariablesHost = 'bitbucket' | 'github';
 
-/** One variable as the page lists it; a secret has no value to show. */
+/** invariant: a secret has no value to show. */
 export interface HostVariable {
   key: string;
   value: string | null;
@@ -58,17 +54,16 @@ export interface HostVariable {
 
 export interface VariableSet {
   variables: HostVariable[];
-  /** Why the set could not be read. */
+  /** invariant: null when the set was read. */
   error: string | null;
 }
 
-/** What GET /api/code/spaces/[id]/variables answers. */
 export interface VariablesPage {
   host: VariablesHost;
   repository: VariableSet;
-  /** The host's deployment environment of the name asked for; null when none was asked for. */
+  /** invariant: null when no environment was asked for. */
   environment: (VariableSet & { name: string; exists: boolean }) | null;
-  /** Why this person cannot change variables from here; null when they can. */
+  /** invariant: null when this person can change variables from here. */
   needs: string | null;
 }
 
@@ -87,7 +82,7 @@ export interface VariablesApplied {
   added: string[];
   changed: string[];
   removed: string[];
-  /** What the host refused, per name. */
+
   errors: string[];
 }
 
@@ -95,10 +90,10 @@ const KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 const VALUE_MAX_CHARS = 32_000;
 export const MAX_CHANGES = 300;
 
-/** A change as sent, read for shape; names and values are checked whole so nothing half-applies. */
+/** why: names and values are checked whole, so nothing half-applies. */
 export function readVariableChanges(
   body: unknown,
-  /** A request that only makes the host's deployment environment changes no variable. */
+  /** why: a request that only makes the host's deployment environment changes no variable. */
   options: { allowEmpty?: boolean } = {}
 ): { ok: true; changes: VariableChanges } | { ok: false; message: string } {
   const sent = isRecord(body) ? body : {};
@@ -143,8 +138,6 @@ const shown = (variables: readonly PipelineVariable[]): HostVariable[] =>
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-
-// ——— Bitbucket ———
 
 async function bitbucketEnvironment(
   auth: BitbucketAuth,
@@ -193,7 +186,10 @@ export async function readBitbucketVariables(
   };
 }
 
-/** Bitbucket's own kinds of environment: production's is Production, any other Test. */
+/**
+ * vendor: Bitbucket has its own kinds of environment: production's is
+ * Production, any other Test.
+ */
 async function createBitbucketEnvironment(
   auth: BitbucketAuth,
   base: string,
@@ -221,7 +217,7 @@ async function createBitbucketEnvironment(
 export async function applyBitbucketVariables(
   auth: BitbucketAuth,
   fullName: string,
-  /** The deployment environment's name and whether it is the production one; null for the repository's set. */
+  /** invariant: null for the repository's set. */
   environment: { name: string; production: boolean } | null,
   changes: VariableChanges
 ): Promise<
@@ -296,8 +292,6 @@ export async function applyBitbucketVariables(
   return { ok: true, applied, created };
 }
 
-// ——— GitHub ———
-
 type Repo = { owner: string; repo: string };
 
 function environmentPath(target: Repo, name: string): string {
@@ -309,7 +303,8 @@ async function githubEnvironmentExists(
   target: Repo,
   name: string
 ): Promise<{ ok: true; exists: boolean } | { ok: false; error: string }> {
-  // Whether it is there is read as the runs are; changing it is what stands on Configure Actions.
+  // why: whether it is there is read as the runs are; changing it is what
+  // stands on Configure Actions.
   const response = await auth.fetch([ACTIONS_READ_SCOPE], environmentPath(target, name));
   if (response.ok) return { ok: true, exists: true };
   if (response.status === 404) return { ok: true, exists: false };
@@ -365,7 +360,6 @@ export async function readGithubVariables(
   };
 }
 
-/** The key GitHub seals this set's secrets to. */
 async function sealingKey(
   auth: GitHubAuth,
   secretsPath: string
@@ -462,7 +456,6 @@ export async function applyGithubVariables(
         applied.errors.push(`${change.key}: ${await describeGitHubFailure(put)}`);
         continue;
       }
-      // It was a plain variable: the secret replaces it.
       const stale = variables.has(change.key) ? await drop(variablesBase, change.key) : null;
       if (stale)
         applied.errors.push(

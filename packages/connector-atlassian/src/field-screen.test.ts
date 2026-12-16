@@ -1,10 +1,9 @@
 /**
- * The per-project, per-issue-type field screen.
- *
- * The property that makes this affordable is the cache: editmeta is
- * documented per issue, and calling it per issue is impossible across tens of
- * thousands. The tests pin that one lookup serves a whole combination, and
- * that a failure degrades to "keep everything" rather than to silence.
+ * why: the property that makes the field screen affordable is the cache:
+ * editmeta is documented per issue, and calling it per issue is impossible
+ * across tens of thousands. The tests pin that one lookup serves a whole
+ * combination, and that a failure degrades to "keep everything" rather
+ * than to silence.
  */
 
 jest.mock('./client', () => ({
@@ -23,7 +22,7 @@ import {
 
 const mockFetch = jest.mocked(atlassianFetch);
 
-/** Never called — atlassianFetch is mocked; this only has to type as a grant's fetcher. */
+/** why: never called, since atlassianFetch is mocked; this only has to type as a grant's fetcher. */
 const auth: AuthedFetch = Object.assign(
   async () => {
     throw new Error('atlassianFetch is mocked');
@@ -66,13 +65,11 @@ describe('fieldScreenFor', () => {
     const screen = await fieldScreenFor(params);
     expect(screen?.fields.get('customfield_10029')?.name).toBe('Request participants');
     expect([...(screen?.customFieldIds ?? [])]).toEqual(['customfield_10029']);
-    // System fields are present too, for callers resolving an edit.
+    // why: system fields are present too, for callers resolving an edit.
     expect(screen?.fields.get('priority')?.schemaType).toBe('priority');
   });
 
   it('serves a whole combination from one call', async () => {
-    // The reason this is affordable at all: editmeta is per issue, and one
-    // call per issue is impossible across tens of thousands.
     mockFetch.mockResolvedValue(editmeta({ priority: { name: 'Priority' } }));
 
     await fieldScreenFor(params);
@@ -96,7 +93,7 @@ describe('fieldScreenFor', () => {
   });
 
   it('returns null when the screen cannot be read', async () => {
-    // Callers read null as "keep everything" — dropping fields because a
+    // why: callers read null as "keep everything". Dropping fields because a
     // metadata call failed is the wrong way to be wrong.
     mockFetch.mockResolvedValue({ ok: false as const, status: 403, error: 'forbidden' });
     expect(await fieldScreenFor(params)).toBeNull();
@@ -174,7 +171,7 @@ describe('createScreenFor', () => {
   });
 
   it('does not share a cache entry with the edit screen', async () => {
-    // They genuinely differ, and collapsing them would validate a create
+    // why: they genuinely differ, and collapsing them would validate a create
     // payload against the edit form.
     mockFetch.mockResolvedValueOnce(
       editmeta({ customfield_10029: { name: 'Request participants' } })

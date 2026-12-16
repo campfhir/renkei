@@ -1,12 +1,3 @@
-/**
- * The chat's task tools on a test database, as a model uses them: a plan
- * made with subtasks and dependencies, started only once its dependencies
- * are done, completed and cancelled by the rules; chat_task_wait ending the
- * turn and the chat woken when its tasks finish or the wait times out; and
- * a sub-agent handed a task — in the foreground or the background — whose
- * report completes it and wakes the waiting chat.
- */
-
 jest.mock('../chat-keys', () => ({
   chatCipherById: jest.fn(async () =>
     jest.requireActual('../content-crypto').resourceCipher({
@@ -33,7 +24,7 @@ import { subagentTaskTools, taskTools, TASK_TOOL_NAMES } from './tools';
 import { cancelTaskWait, getTaskWait, wakeIfReady, wakeSleepNow, type OpenWakeTurn } from './wake';
 import { chatBackground } from '../background';
 
-/** The model the sub-agents run on, as a run records it (a uuid). */
+/** invariant: a uuid, as a run records the model its sub-agent ran on. */
 const MODEL_CONFIG = '00000000-0000-4000-8000-0000000000e1';
 
 const cipher = resourceCipher({
@@ -43,7 +34,7 @@ const cipher = resourceCipher({
 
 let chatId = '';
 
-// The wait is let go before the test's database is dropped (hooks run in
+// why: the wait is let go before the test's database is dropped (hooks run in
 // the order they are declared).
 afterEach(async () => {
   await cancelTaskWait(chatId);
@@ -73,9 +64,8 @@ const context = (extra: Partial<LocalToolContext> = {}): LocalToolContext => ({
 });
 
 /**
- * Turns of the event loop until `check` holds: what a tool started and did
- * not wait for writes to the database in its own time. A check that never
- * holds fails on the test's timeout.
+ * why: what a tool started and did not wait for writes to the database in its
+ * own time. A check that never holds fails on the test's timeout.
  */
 async function eventually(check: () => boolean | Promise<boolean>): Promise<void> {
   while (!(await check())) await new Promise((resolve) => setImmediate(resolve));
@@ -184,7 +174,7 @@ describe('suspending on tasks', () => {
   const startChatTurn = jest.requireMock<{ startChatTurn: jest.Mock }>(
     '../start-turn'
   ).startChatTurn;
-  /** Let the tools' own look at the wait (wakeSoon) run to its end. */
+  /** why: the tools' own look at the wait (wakeSoon) must run to its end first. */
   const settle = async () => {
     for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve));
   };
@@ -283,12 +273,13 @@ describe('suspending on tasks', () => {
   it('a sleep keeps what it is waiting for, sealed, for whoever holds the chat’s key', async () => {
     await call(TASK_TOOL_NAMES.sleep, { minutes: 4, reason: '  the staging\n pipeline ' });
     expect((await getTaskWait(chatId, cipher))?.reason).toBe('the staging pipeline');
-    // Without the key the wait is still read, its reason withheld.
+    // invariant: without the key the wait is still read, its reason withheld.
     expect((await getTaskWait(chatId))?.reason).toBeNull();
     const stored = await getDataStore().chatTasks.getWait(chatId);
     expect(stored?.reason).toBeTruthy();
     expect(stored?.reason).not.toContain('pipeline');
-    // chat_task_wait's sleep takes one too; none given, none kept.
+    // invariant: chat_task_wait's sleep takes a reason too; none given, none
+    // kept.
     await call(TASK_TOOL_NAMES.wait, { timeout_minutes: 2, reason: 'the deployment' });
     expect((await getTaskWait(chatId, cipher))?.reason).toBe('the deployment');
     await call(TASK_TOOL_NAMES.sleep, { minutes: 2 });
@@ -338,7 +329,8 @@ describe('suspending on tasks', () => {
     const asleep = await chatBackground(chatId, cipher);
     expect(asleep.sleep?.reason).toBe('the pipeline');
     expect(new Date(asleep.sleep!.deadlineAt).getTime()).toBeGreaterThan(Date.now());
-    // A wait on tasks is not a sleep: the tasks dialog says what it waits on.
+    // invariant: a wait on tasks is not a sleep: the tasks dialog says what
+    // it waits on.
     await call(TASK_TOOL_NAMES.create, { title: 'Research', start: true });
     await call(TASK_TOOL_NAMES.wait, { tasks: [1] });
     expect((await chatBackground(chatId, cipher)).sleep).toBeNull();
@@ -362,7 +354,7 @@ describe('suspending on tasks', () => {
     expect(slept.text).toContain('Sleeping for 1 minute.');
     expect((await getTaskWait(chatId))?.taskIds).toEqual([]);
 
-    // Open tasks, but none named: a sleep all the same.
+    // invariant: open tasks, but none named: a sleep all the same.
     await call(TASK_TOOL_NAMES.create, { title: 'Still open', start: true });
     const named = await call(TASK_TOOL_NAMES.wait, { tasks: [], timeout_minutes: 3 });
     expect(named.text).toContain('Sleeping for 3 minutes');
@@ -378,7 +370,7 @@ describe('suspending on tasks', () => {
     await settle();
     expect(startChatTurn).toHaveBeenCalledTimes(1);
     expect(await getTaskWait(chatId)).not.toBeNull();
-    // The turn ended (start-turn.ts looks again): now it wakes.
+    // why: the turn ended (start-turn.ts looks again), so now it wakes.
     startChatTurn.mockResolvedValue(ok({ turnId: 'turn-3' }));
     expect(await wakeIfReady(chatId)).toBe(true);
   });
@@ -466,10 +458,10 @@ describe('a helper bot on a task', () => {
     const tasks = await listTasks(chatId, cipher);
     expect(tasks.map((task) => [task.number, task.status, task.createdBy])).toEqual([
       [1, 'completed', 'assistant'],
-      // Left open by the sub-agent: it ends with the task.
+      // why: left open by the sub-agent, so it ends with the task.
       [2, 'cancelled', 'subagent'],
     ]);
-    // The report itself, without the run's counts above it.
+    // invariant: the report itself, without the run's counts above it.
     expect(tasks[0].result).toBe('The file is about the roadmap.');
   });
 
@@ -535,7 +527,8 @@ describe('a helper bot on a task', () => {
       { task: 'Go through the logs for anything alarming', task_id: '#1', background: true },
       context({ llm: held, toolUseId: 'd-bg', subagents, holdTurn: () => () => (finished = true) })
     );
-    // A foreground one, waited on: it has reported by the time its call answers.
+    // invariant: a foreground one, waited on, has reported by the time its
+    // call answers.
     await delegate().execute(
       { task: 'Check one thing', task_id: 2 },
       context({ llm: llmReplying([done('Fine.')]), toolUseId: 'd-fg', subagents })
@@ -572,7 +565,7 @@ describe('a code space’s helper bot handed a task', () => {
     stopReason: 'end_turn',
     usage: { inputTokens: 3, outputTokens: 2 },
   });
-  /** A model whose one reply is held until the test lets it go. */
+
   function heldModel() {
     let release: (value: LlmResponse) => void = () => {};
     const llm: ResolvedLlm = {
@@ -625,7 +618,7 @@ describe('a code space’s helper bot handed a task', () => {
         },
       })
     );
-    // The call is back while the sub-agent has not said a word.
+
     expect(started.isError).toBe(false);
     expect(started.content[0]).toMatchObject({
       text: expect.stringContaining('Started a background helper bot on #1'),
@@ -663,7 +656,7 @@ describe('a code space’s helper bot handed a task', () => {
     expect(none.content[0]).toMatchObject({
       text: expect.stringContaining('not on a branch right now'),
     });
-    // Refused before the task was touched.
+    // invariant: refused before the task was touched.
     expect((await listTasks(chatId, cipher))[0].status).toBe('pending');
   });
 
@@ -686,7 +679,8 @@ describe('a code space’s helper bot handed a task', () => {
     await call(TASK_TOOL_NAMES.cancel, { task: 1 });
     for (let i = 0; i < 100 && !stopped; i += 1) await new Promise((r) => setTimeout(r, 5));
     expect(stopped).toBe(true);
-    // The person's cancel stands; the stopped run does not overwrite it.
+    // invariant: the person's cancel stands; the stopped run does not
+    // overwrite it.
     expect((await listTasks(chatId, cipher))[0].status).toBe('cancelled');
   });
 });

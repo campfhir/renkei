@@ -1,9 +1,10 @@
 /**
- * The zoom handlers' domain-event contract: every processed delivery ends
- * by publishing a domain event whose data keys are EXACTLY the trigger
- * catalog's provides (minus the `trigger.` prefix) — and that publish must
- * not depend on the knowledge layer being on. The catalog is imported and
- * compared directly so the promise stays executable, not conventional.
+ * invariant: every processed delivery ends by publishing a domain event whose
+ * data keys are exactly the trigger catalog's provides (minus the `trigger.`
+ * prefix), and that publish must not depend on the knowledge layer being on.
+ *
+ * why: the catalog is imported and compared directly so the promise stays
+ * executable, not conventional.
  */
 
 jest.mock('@renkei/provider-grants', () => ({ ZOOM: 'zoom' }));
@@ -26,7 +27,7 @@ import { createZoomTranscriptHandler, createZoomSummaryHandler } from './zoom-ev
 import type { ClaimedEvent } from '../queue';
 import { authedFetch } from '@renkei/delegate-client';
 
-/** A grant fetcher stand-in: the code under test only passes it through. */
+/** why: a stand-in, because the code under test only passes it through. */
 const auth = authedFetch(async () => new Response(), 'zoom:tenant-1:host-1');
 
 const { resolveZoomHostAccess: mockResolveAccess } = jest.requireMock<{
@@ -65,7 +66,6 @@ function claimedEvent(type: string): ClaimedEvent {
   };
 }
 
-/** Catalog provides for one event id, without the `trigger.` prefix. */
 function catalogKeys(eventId: string): string[] {
   const entry = TRIGGER_EVENT_CATALOG.find((event) => event.id === eventId);
   if (!entry) throw new Error(`catalog is missing ${eventId}`);

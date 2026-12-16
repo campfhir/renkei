@@ -1,26 +1,6 @@
 /**
- * The model roster's state (model-forms.tsx): the rows as last loaded, the
- * one draft form that serves both create and edit, and the two provider
- * checks the form can run before saving ("List available models" and
- * "Test connection").
- *
- * The component makes the calls and dispatches what the person did and
- * what the server answered; everything the screen decides from that is
- * here, and tested in model-forms.model.test.ts:
- *   - which fields the provider and API surface show (the API surface is
- *     OpenAI-dialect only; an image surface disables "Organization
- *     default" and "Test connection"), and the reasoning-effort hint and
- *     suggestions per provider;
- *   - what goes stale when: the credentials clear the model list and the
- *     test result, the model id and reasoning effort clear the test only;
- *   - typed token counts (200k, 1m, 4k, 8000) and what Save refuses;
- *   - what Save, List and Test send, isDefault included (never for an
- *     image model);
- *   - the roster rows' badges, the data-handling warning among them;
- *   - the empty draft (the first model is the organization default).
- *
- * The API key is write-only: the list shows presence, the edit form ships
- * blank and a blank submit keeps the stored key.
+ * security: the API key is write-only. The list shows presence, the edit form
+ * ships blank and a blank submit keeps the stored key.
  */
 
 import { parseTokenCount } from '@/lib/format-tokens';
@@ -60,81 +40,77 @@ export interface ModelDraft {
   apiVersion: string;
   reasoningEffort: string;
   /**
-   * Claude only. '' = automatic (on for a model id that takes deferred tools,
-   * on Anthropic's API or Azure); 'on' / 'off' say it outright, which a
-   * Foundry deployment with its own name needs. See deferToolsOf in
-   * @renkei/agent-llm.
+   * invariant: Claude only. '' is automatic (on for a model id that takes
+   * deferred tools, on Anthropic's API or Azure); 'on' and 'off' say it
+   * outright, which a Foundry deployment with its own name needs. See
+   * deferToolsOf in @renkei/agent-llm.
    */
   toolSearch: string;
   /**
-   * '' = chat-completions (the default); 'responses' = the Responses API;
-   * 'images' = the OpenAI Images API and 'flux' = Black Forest Labs FLUX on
-   * Azure AI Foundry — image generation models, not chat ones.
+   * invariant: '' is chat-completions (the default) and 'responses' the
+   * Responses API. 'images' is the OpenAI Images API and 'flux' is Black Forest
+   * Labs FLUX on Azure AI Foundry: image generation models, not chat ones.
    */
   apiSurface: string;
-  /**
-   * Data handling — the operator's statement, stored on the row's settings
-   * and read by the roster badge and the PHI-connector gate (org setting
-   * "Require a BAA-covered model for PHI connectors").
-   */
   dataResidency: string;
-  /** '' = unknown (the stored default); else one of PROVIDER_RETENTIONS. */
+  /** invariant: '' is unknown (the stored default); else one of PROVIDER_RETENTIONS. */
   providerRetention: string;
   baaCovered: boolean;
   notes: string;
   apiKey: string;
-  /** '' = type/keep a key; a config id = reuse that config's stored key. */
+  /** invariant: '' is type or keep a key; a config id reuses that config's stored key. */
   apiKeyFromId: string;
   enabled: boolean;
   isDefault: boolean;
 }
 
-/** One row of the provider's answer to "what models do you offer?". */
 export interface AvailableModelRow {
   id: string;
   displayName: string | null;
 }
 
 export interface ModelFormsState {
-  /** null until the first load answers: the empty state must not flash before then. */
+  /**
+   * invariant: null until the first load answers, so the empty state does not
+   * flash before then.
+   */
   models: ModelRow[] | null;
   loadError: string | null;
-  /** The row the form edits, 'new' for a model being added, null with the form closed. */
+  /**
+   * invariant: the row the form edits, 'new' for a model being added, null with
+   * the form closed.
+   */
   editingId: string | 'new' | null;
   draft: ModelDraft;
   saving: boolean;
   formError: string | null;
   /*
-    The provider's live model list, fetched on demand with whichever key
-    the form can reach — a freshly typed one, a sibling config's, or the
-    stored key of the row being edited. Cleared whenever the credentials it
-    was fetched with change: a list from the old key is not a smaller
-    inconvenience than no list, it is wrong with confidence.
+    invariant: cleared whenever the credentials it was fetched with change (a
+    freshly typed key, a sibling config's, or the stored key of the row being
+    edited). A list from the old key is not a smaller inconvenience than no
+    list, it is wrong with confidence.
   */
   available: AvailableModelRow[] | null;
   listing: boolean;
   listError: string | null;
   /*
-    The "Test connection" result: a real chat completion, so it goes stale
-    on anything that changes what would be sent — the same credential
-    fields that invalidate the model list, plus the model id and reasoning
-    effort (which the list doesn't depend on).
+    invariant: the test is a real chat completion, so its result goes stale on
+    anything that changes what would be sent: the credential fields that
+    invalidate the model list, plus the model id and reasoning effort, which the
+    list does not depend on.
   */
   testing: boolean;
   testError: string | null;
   testReply: string | null;
-  /** The removal being confirmed: null with its dialog closed. */
+  /** invariant: null with its dialog closed. */
   removing: ModelRemoval | null;
 }
 
-/** Who is still on a model, as the server counts them before it is removed. */
 export interface ModelUsage {
   people: number;
-  /** At most three of them by name; the rest are only counted. */
+  /** invariant: at most three of them by name; the rest are only counted. */
   names: string[];
-  /** People whose preferred chat model it is. */
   preferences: number;
-  /** People whose preferred code space model it is. */
   codePreferences: number;
   spaces: number;
   chats: number;
@@ -143,15 +119,14 @@ export interface ModelUsage {
 
 export interface ModelRemoval {
   row: ModelRow;
-  /** null until the server says who is on the model. */
+  /** invariant: null until the server says who is on the model. */
   usage: ModelUsage | null;
-  /** The model picked to replace it: '' is none, which reads as the organization default. */
+  /** invariant: '' is none, which reads as the organization default. */
   replacementId: string;
   sending: boolean;
   error: string | null;
 }
 
-/** One field of the draft changed to a value of its own type. */
 export type DraftEdit = {
   [K in keyof ModelDraft]: { type: 'edited'; field: K; value: ModelDraft[K] };
 }[keyof ModelDraft];
@@ -163,7 +138,6 @@ export type ModelFormsAction =
   | { type: 'startEdit'; row: ModelRow }
   | { type: 'closeForm' }
   | DraftEdit
-  /** A model id picked from the provider's live list. */
   | { type: 'picked'; model: string }
   | { type: 'listSent' }
   | { type: 'listed'; models: AvailableModelRow[] }
@@ -173,16 +147,15 @@ export type ModelFormsAction =
   | { type: 'testFailed'; error: string | null | undefined }
   | { type: 'saveSent' }
   | { type: 'saved' }
-  /** Save refused, by the form's own check or by the server; the draft stays as typed. */
+  /** invariant: the draft stays as typed. */
   | { type: 'saveFailed'; error: string }
-  /** Remove pressed on a row: its dialog opens and asks who is on the model. */
   | { type: 'removeAsked'; row: ModelRow }
   | { type: 'usageLoaded'; usage: ModelUsage }
   | { type: 'replacementPicked'; value: string }
   | { type: 'removeCancelled' }
   | { type: 'removeSent' }
   | { type: 'removed' }
-  /** The usage could not be read, or the removal was refused; the dialog stays and says why. */
+  /** invariant: the dialog stays and says why. */
   | { type: 'removeFailed'; error: string };
 
 export const emptyDraft: ModelDraft = {
@@ -223,13 +196,13 @@ export const initialModelForms: ModelFormsState = {
   removing: null,
 };
 
-/** Common model ids per provider, offered as suggestions — any id is accepted. */
+/** invariant: suggestions only; any id is accepted. */
 export const MODEL_SUGGESTIONS: Record<string, string[]> = {
   anthropic: ['claude-fable-5', 'claude-opus-5', 'claude-sonnet-5', 'claude-haiku-4-5-20251001'],
   openai: ['gpt-5', 'gpt-5-mini', 'gpt-4.1', 'gpt-4o'],
 };
 
-/** The draft a stored row opens as: settings as text, the key blank (blank keeps it). */
+/** why: the key opens blank, and a blank key keeps the stored one. */
 export function draftOf(row: ModelRow): ModelDraft {
   const settings = row.settings;
   const text = (value: unknown) => (typeof value === 'string' ? value : '');
@@ -257,12 +230,14 @@ export function draftOf(row: ModelRow): ModelDraft {
   };
 }
 
-/** The Images API and FLUX draw pictures; every other surface chats. */
 export function isImageSurface(apiSurface: string | undefined): boolean {
   return apiSurface === 'images' || apiSurface === 'flux';
 }
 
-/** The fields whose change makes a fetched model list (and so a test) answer for the wrong connection. */
+/**
+ * invariant: a change to one of these makes a fetched model list (and so a
+ * test) answer for the wrong connection.
+ */
 const CREDENTIAL_FIELDS: readonly (keyof ModelDraft)[] = [
   'provider',
   'baseUrl',
@@ -272,7 +247,10 @@ const CREDENTIAL_FIELDS: readonly (keyof ModelDraft)[] = [
   'apiVersion',
 ];
 
-/** The fields whose change makes only the test result stale: they change what a completion sends. */
+/**
+ * invariant: a change to one of these makes only the test result stale: they
+ * change what a completion sends.
+ */
 const TEST_FIELDS: readonly (keyof ModelDraft)[] = ['model', 'reasoningEffort'];
 
 const noChecks = {
@@ -284,18 +262,18 @@ const noChecks = {
 
 const noTest = { testError: null, testReply: null } satisfies Partial<ModelFormsState>;
 
-/** The draft after one edit, with the rules one field imposes on the others. */
 function editDraft(draft: ModelDraft, edit: DraftEdit): ModelDraft {
   const next = { ...draft, [edit.field]: edit.value };
   switch (edit.field) {
     case 'provider':
-      // The API surface is an OpenAI-dialect setting; switching away drops it.
+      // why: the API surface is an OpenAI-dialect setting; switching away drops
+      // it.
       return { ...next, apiSurface: edit.value === 'openai' ? draft.apiSurface : '' };
     case 'apiSurface':
-      // An image model cannot answer chat, so it can never be the default.
+      // why: an image model cannot answer chat, so it can never be the default.
       return { ...next, isDefault: isImageSurface(edit.value) ? false : draft.isDefault };
     case 'apiKeyFromId':
-      // A borrowed key replaces whatever was typed.
+      // why: a borrowed key replaces whatever was typed.
       return { ...next, apiKey: '' };
     case 'isDefault':
       return { ...next, isDefault: edit.value && !isImageSurface(draft.apiSurface) };
@@ -321,7 +299,8 @@ export function modelFormsReducer(
       return {
         ...state,
         ...noChecks,
-        // The first model is the organization default: agents cannot run without one.
+        // why: the first model is the organization default: agents cannot run
+        // without one.
         draft: { ...emptyDraft, isDefault: (state.models ?? []).length === 0 },
         editingId: 'new',
         formError: null,
@@ -387,7 +366,7 @@ export function modelFormsReducer(
         ? { ...state, removing: { ...state.removing, replacementId: action.value, error: null } }
         : state;
     case 'removeCancelled':
-      // A removal on its way cannot be called back.
+      // why: a removal on its way cannot be called back.
       return state.removing?.sending ? state : { ...state, removing: null };
     case 'removeSent':
       return state.removing
@@ -402,17 +381,14 @@ export function modelFormsReducer(
   }
 }
 
-/** The skeleton shows until the first load answers, one way or the other. */
 export function isLoading(state: ModelFormsState): boolean {
   return state.models === null && !state.loadError;
 }
 
-/** "No models configured yet" — only with the form closed. */
 export function showsEmpty(state: ModelFormsState): boolean {
   return (state.models ?? []).length === 0 && state.editingId === null;
 }
 
-/** The row being edited, if the form is open on one. */
 function editingRow(state: ModelFormsState): ModelRow | undefined {
   return state.editingId !== 'new'
     ? (state.models ?? []).find((row) => row.id === state.editingId)
@@ -420,52 +396,57 @@ function editingRow(state: ModelFormsState): ModelRow | undefined {
 }
 
 /**
- * Which stored config the listing (and a keyless save) can borrow a key
- * from: the reuse choice when one is made, else the row being edited —
- * its stored key is what a blank field means on save, so it is what the
- * list should answer for too.
+ * why: the row being edited is a config to borrow from too. Its stored key is
+ * what a blank field means on save, so it is what the list should answer for.
  */
 export function borrowFromId(state: ModelFormsState): string {
   const row = editingRow(state);
   return state.draft.apiKeyFromId || (row?.hasApiKey ? row.id : '');
 }
 
-/** Other configs whose stored key can be reused — the same connection serving another model row. */
 export function keyedSiblings(state: ModelFormsState): ModelRow[] {
   return (state.models ?? []).filter((row) => row.hasApiKey && row.id !== state.editingId);
 }
 
-/** "List available models" needs a key to ask with: typed, borrowed, or stored on this row. */
+/** why: listing needs a key to ask with: typed, borrowed, or stored on this row. */
 export function canList(state: ModelFormsState): boolean {
   return Boolean(state.draft.apiKey || borrowFromId(state));
 }
 
-/** "Test connection" sends a chat completion: a key, a model id, and not an image model. */
+/**
+ * why: the test sends a chat completion, so it needs a key, a model id, and a
+ * surface that is not an image one.
+ */
 export function canTest(state: ModelFormsState): boolean {
   return (
     canList(state) && Boolean(state.draft.model.trim()) && !isImageSurface(state.draft.apiSurface)
   );
 }
 
-/** What the draft's provider and surface put on the form. */
 export interface FormView {
-  /** Only the OpenAI dialect has an API surface to pick. */
+  /** invariant: only the OpenAI dialect has an API surface to pick. */
   showsApiSurface: boolean;
-  /** The image hint's flavour, or null on a chat surface. */
+  /** invariant: null on a chat surface. */
   imageSurface: 'images' | 'flux' | null;
-  /** The Responses API opt-in hint: an OpenAI chat surface only. */
+  /** invariant: an OpenAI chat surface only. */
   showsResponsesHint: boolean;
-  /** Which reasoning-effort hint: Claude's output_config.effort, or the GPT reasoning models'. */
+  /** invariant: Claude's output_config.effort, or the GPT reasoning models'. */
   reasoningHint: 'anthropic' | 'openai';
   reasoningSuggestions: string[];
-  /** The Tool search choice: a Claude model row only. */
+  /** invariant: a Claude model row only. */
   showsToolSearch: boolean;
-  /** The model id's suggestions: the provider's live answer once fetched, else the usual ids. */
+  /** invariant: the provider's live answer once fetched, else the usual ids. */
   modelSuggestions: string[];
-  /** The key field shows unless a stored key is being reused; a new model must have one. */
+  /**
+   * invariant: the key field shows unless a stored key is being reused; a new
+   * model must have one.
+   */
   showsKeyInput: boolean;
   keyRequired: boolean;
-  /** Why "List available models" or "Test connection" is off, when it is for a missing input. */
+  /**
+   * invariant: true only when "List available models" or "Test connection" is
+   * off for a missing input.
+   */
   listMissing: boolean;
   testMissing: boolean;
   defaultBox: { checked: boolean; disabled: boolean };
@@ -482,7 +463,8 @@ export function formView(state: ModelFormsState): FormView {
     showsResponsesHint: openai && !image,
     reasoningHint: anthropic ? 'anthropic' : 'openai',
     showsToolSearch: anthropic,
-    // Claude takes output_config.effort, which has no "none" or "minimal".
+    // vendor: Claude takes output_config.effort, which has no "none" or
+    // "minimal".
     reasoningSuggestions: [
       ...(anthropic ? [] : ['none', 'minimal']),
       'low',
@@ -502,7 +484,6 @@ export function formView(state: ModelFormsState): FormView {
   };
 }
 
-/** The endpoint the List and Test requests reach. */
 function connection(state: ModelFormsState) {
   const { draft } = state;
   return {
@@ -513,19 +494,18 @@ function connection(state: ModelFormsState) {
 }
 
 function keySource(state: ModelFormsState): { apiKey: string } | { modelConfigId: string } {
-  // A typed key wins — it is what a save would store; otherwise the server
-  // lends the borrowed config's stored key without it ever reaching the page.
+  // security: a typed key wins, being what a save would store. Otherwise the
+  // server lends the borrowed config's stored key without it ever reaching the
+  // page.
   return state.draft.apiKey
     ? { apiKey: state.draft.apiKey }
     : { modelConfigId: borrowFromId(state) };
 }
 
-/** The body "List available models" posts to /api/admin/llm-models/available. */
 export function listRequest(state: ModelFormsState): Record<string, unknown> {
   return { ...connection(state), ...keySource(state) };
 }
 
-/** The body "Test connection" posts to /api/admin/llm-models/test. */
 export function testRequest(state: ModelFormsState): Record<string, unknown> {
   const { draft } = state;
   return {
@@ -541,10 +521,6 @@ export type SaveRequest =
   | { ok: false; error: string }
   | { ok: true; method: 'POST' | 'PUT'; path: string; body: Record<string, unknown> };
 
-/**
- * What Save sends — a new model POSTs, an edit PUTs to its row — or why
- * the form refuses to send it: a token count that is not one.
- */
 export function saveRequest(state: ModelFormsState): SaveRequest {
   const { draft, editingId } = state;
   const contextWindow = draft.contextWindow.trim() ? parseTokenCount(draft.contextWindow) : null;
@@ -567,7 +543,8 @@ export function saveRequest(state: ModelFormsState): SaveRequest {
     ...(draft.temperature ? { temperature: Number(draft.temperature) } : {}),
     ...(draft.apiVersion.trim() ? { apiVersion: draft.apiVersion.trim() } : {}),
     ...(draft.reasoningEffort ? { reasoningEffort: draft.reasoningEffort } : {}),
-    // Left out for the OpenAI dialect, so a row switched over does not carry it.
+    // why: left out for the OpenAI dialect, so a row switched over does not
+    // carry it.
     ...(draft.provider === 'anthropic' && (draft.toolSearch === 'on' || draft.toolSearch === 'off')
       ? { toolSearch: draft.toolSearch }
       : {}),
@@ -579,7 +556,7 @@ export function saveRequest(state: ModelFormsState): SaveRequest {
     ...(draft.apiKey ? { apiKey: draft.apiKey } : {}),
     ...(draft.apiKeyFromId && !draft.apiKey ? { apiKeyFromId: draft.apiKeyFromId } : {}),
     enabled: draft.enabled,
-    // An image model is never the default, whatever the draft held.
+    // invariant: an image model is never the default, whatever the draft held.
     isDefault: draft.isDefault && !isImageSurface(draft.apiSurface),
   };
   return editingId === 'new' || editingId === null
@@ -588,9 +565,8 @@ export function saveRequest(state: ModelFormsState): SaveRequest {
 }
 
 /**
- * The roster's warning: no BAA recorded, or the retention left unknown.
- * Mirrors dataHandlingWarning in @renkei/agent-llm, which the server-side
- * gate reads; the wording here is what an operator sees on the row.
+ * invariant: mirrors dataHandlingWarning in @renkei/agent-llm, which the
+ * server-side gate reads. The wording here is what an operator sees on the row.
  */
 export function dataHandlingWarningOf(row: ModelRow): string | null {
   if (row.settings?.baaCovered !== true) return 'Not BAA-covered';
@@ -599,12 +575,11 @@ export function dataHandlingWarningOf(row: ModelRow): string | null {
   return null;
 }
 
-/** What one roster row says about itself. */
 export interface RowView {
   isDefault: boolean;
   imageGeneration: boolean;
   disabled: boolean;
-  /** The data-handling warning badge, or null when a BAA and a retention term are recorded. */
+  /** invariant: null when a BAA and a retention term are recorded. */
   warning: string | null;
   keyStored: boolean;
 }
@@ -619,8 +594,6 @@ export function rowView(row: ModelRow): RowView {
   };
 }
 
-// ── Removing a model ────────────────────────────────────────────────────
-
 const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 const listOf = (parts: string[]) =>
@@ -630,11 +603,11 @@ const listOf = (parts: string[]) =>
 
 export interface RemovalView {
   title: string;
-  /** Who is on the model, in a sentence; null while the server is still counting. */
+  /** invariant: null while the server is still counting. */
   summary: string | null;
-  /** Somebody is on it: the dialog offers a replacement and says they will be told. */
+
   inUse: boolean;
-  /** The replacement picker's options: the organization default first, then every model that can answer a chat. */
+  /** invariant: the organization default first, then every model that can answer a chat. */
   options: { value: string; label: string }[];
   confirmLabel: string;
   canConfirm: boolean;
@@ -661,7 +634,7 @@ export function removalView(state: ModelFormsState): RemovalView | null {
       ].filter((part) => part !== null)
     : [];
   const people = usage ? counted(usage.people, 'person').replace('persons', 'people') : '';
-  // A few people are named; past three the rest are a number.
+
   const named = (usage?.names ?? []).slice(0, 3);
   const unnamed = (usage?.people ?? 0) - named.length;
   const who =
@@ -690,7 +663,6 @@ export function removalView(state: ModelFormsState): RemovalView | null {
   };
 }
 
-/** What Remove sends: the model to delete and, when one was picked, what replaces it. */
 export function removeRequest(removing: ModelRemoval): { method: 'DELETE'; path: string } {
   const replacement = removing.replacementId
     ? `?replaceWith=${encodeURIComponent(removing.replacementId)}`

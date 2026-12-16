@@ -1,12 +1,10 @@
 /**
- * `email_extraction_templates`, through the data store
- * (`getDataStore().emailSanitizer`). These never touch message
- * content — a template's `spec` is boilerplate text plus field names, so
- * this module (and anything built on it, including the admin "template
- * health" view) is safe regardless of who calls it. Deriving a template's
- * `segments` from a real sample happens in `registry/template.ts`, driven
- * by whoever is looking at their own message — this module only persists
- * the result.
+ * security: `email_extraction_templates` never touch message content. A
+ * template's `spec` is boilerplate text plus field names, so this module, and
+ * anything built on it including the admin "template health" view, is safe
+ * whoever calls it. Deriving a template's `segments` from a real sample
+ * happens in `registry/template.ts`, driven by whoever is looking at their
+ * own message; this module only persists the result.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -24,15 +22,14 @@ function toTemplate(row: ExtractionTemplateRecord): ExtractionTemplate {
     id: row.id,
     senderKey: row.senderKey,
     version: row.version,
-    // A row's status only ever comes from saveTemplateVersion's own literal-union
-    // input, so this fallback is unreachable in practice.
+    // why: a row's status only ever comes from saveTemplateVersion's own
+    // literal-union input, so this fallback is unreachable in practice.
     status: isTemplateStatus(row.status) ? row.status : 'superseded',
     segments: Array.isArray(row.spec) ? row.spec : [],
     matchThreshold: row.matchThreshold,
   };
 }
 
-/** Every active template, keyed by senderKey — what the pipeline matches against. */
 export async function listActiveTemplates(): Promise<
   Result<Map<string, ExtractionTemplate>, 'DB_ERROR'>
 > {
@@ -49,15 +46,19 @@ export interface TemplateHealth {
   version: number;
   status: string;
   matchThreshold: number;
-  /** Count of log rows flagged needs_review for this sender in the lookback window — never content. */
+  /**
+   * security: a count of log rows flagged needs_review for this sender in the lookback
+   * window, never content.
+   */
   needsReviewCount: number;
 }
 
 /**
- * Content-free summary for the admin "template health" view: sender, active
- * version, status, threshold, and an aggregate drift count. Two independent
- * queries merged in memory — simpler and safer than a conditional join, and
- * neither query ever selects message content.
+ * security: content-free: sender, active version, status, threshold and an
+ * aggregate drift count. Neither query ever selects message content.
+ *
+ * why: two independent queries merged in memory, simpler and safer than a
+ * conditional join.
  */
 export async function listTemplateHealth(
   lookbackDays = 7
@@ -84,8 +85,7 @@ export interface SaveTemplateOptions {
 }
 
 /**
- * Save a new active version for a sender, superseding whatever was active
- * before it. Superseded versions are kept (audit trail) and never
+ * invariant: superseded versions are kept as an audit trail and never
  * auto-replayed against already-indexed mail.
  */
 export async function saveTemplateVersion(

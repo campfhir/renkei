@@ -1,18 +1,8 @@
 /**
- * The notifications page on the suite's own database: the feed renders on
- * the real server, and one press goes end to end — "Mark all as read" in,
- * the POST through the real route to the store, and a reload that shows
- * it stuck.
- *
- * Its rules moved out of the browser: what the feed shows and each press
- * sends (the unread count, mark read and unread, select and delete, the
- * empty feed) are app/(app)/notifications/notifications-list.model.test.ts;
+ * why: the feed's rules are not pressed through here. What it shows and each
+ * press sends are app/(app)/notifications/notifications-list.model.test.ts's;
  * the feed newest first and somebody else's rows never shown are
- * app/api/notifications/route.test.ts.
- *
- * The notifications are the app's own: a colleague shares agents with the
- * person through each agent's access route (e2e/support/share-agents.ts),
- * and one is marked read through the feed's route, as its menu does.
+ * app/api/notifications/route.test.ts's.
  */
 
 import path from 'node:path';
@@ -38,7 +28,7 @@ test('the feed renders, and Mark all as read sticks', async ({
   expect(markedRead.ok()).toBe(true);
 
   await page.goto('/notifications');
-  // A reload can leave a streamed copy of the count in the page for a
+  // why: a reload can leave a streamed copy of the count in the page for a
   // moment, hidden (AGENTS.md, "Pitfalls"): only the one shown counts.
   const unread = (text: string) => page.getByText(text, { exact: true }).filter({ visible: true });
   const headlines = page.getByText(/shared the bot "(Oldest|Middle|Newest):/);
@@ -49,9 +39,9 @@ test('the feed renders, and Mark all as read sticks', async ({
     fullPage: true,
   });
 
-  // On a cold dev server the first click can land before hydration; retry
-  // until the request has gone through — and the route, compiling on its
-  // first hit, answered it (the button hides on any answer).
+  // why: on a cold dev server the first click can land before hydration, and
+  // the route compiles on its first hit. The press is retried until the
+  // request has been answered (the button hides on any answer).
   await expect(async () => {
     const button = page.getByRole('button', { name: 'Mark all as read' });
     if ((await button.count()) === 0) await page.reload();

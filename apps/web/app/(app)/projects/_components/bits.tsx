@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * The small pieces the Projects screens share: how a project is going
- * and how far along a deliverable is, as badges; a plan's progress as a
- * bar; and the people on a project as a row of faces.
- */
-
 import PersonFace from '@/components/person-face';
 import { Badge, type BadgeTone } from '@renkei/ui';
 import { HEALTH_LABEL, type Health, type MemberView } from '@/lib/projects/plan';
@@ -33,7 +27,7 @@ export function StatusBadge({ status }: { status: DeliverableStatus }) {
   return <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>;
 }
 
-/** How far along, 0 to 1, as a bar; `label` is what a screen reader hears. */
+/** invariant: `value` is 0 to 1. */
 export function ProgressBar({ value, label }: { value: number; label: string }) {
   const percent = Math.round(value * 100);
   return (
@@ -50,7 +44,7 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
   );
 }
 
-/** The first few people on a project, overlapping, as decoration beside their count. */
+/** why: decoration beside their count, so only the first few people. */
 export function Faces({ members, most = 5 }: { members: MemberView[]; most?: number }) {
   return (
     <span className="flex -space-x-1">

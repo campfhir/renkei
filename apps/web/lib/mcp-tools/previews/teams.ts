@@ -1,9 +1,3 @@
-/**
- * Preview cards for Teams: the two tools that speak as the person, a chat
- * message and a channel post. Both are a comment card — words landing in a
- * conversation — with the words editable before they go.
- */
-
 import type { PreviewBuilder } from './card';
 import { named, ref, text } from './card';
 

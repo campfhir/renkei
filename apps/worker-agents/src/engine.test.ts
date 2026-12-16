@@ -1,21 +1,3 @@
-/**
- * The engine and the action executor against a real database (skipped
- * without DATABASE_URL) and a scripted model/MCP pair. What must hold:
- *
- *  - the agent works autonomously — reads, retries after a failed call,
- *    and ends with finish_run; every model turn is a sealed row;
- *  - it can never call an act tool: the model's token carries read tools
- *    only, and a direct call is refused with a pointer to stage_actions;
- *  - staged actions wait on one card for the whole batch (or are
- *    auto-accepted where the org allows), are executed by the separate
- *    executor in order, stop at the first failure, and come back to the
- *    agent as the stage_actions result;
- *  - the tool budget and the ACTIVE-time limit are hard, and time spent
- *    waiting on a person is not counted;
- *  - a crash, a stop, a pause or a resume re-enters exactly where the run
- *    was, never making a call twice.
- */
-
 import { randomUUID } from 'node:crypto';
 import { closeDataStore, getDataStore, type Json } from '@renkei/db';
 import { ok } from '@campfhir/safe-functions/helpers';
@@ -110,7 +92,6 @@ const finish = (
 
 const READS = ['jira_get_issue', 'jira_search_issues'];
 
-/** Tools as the gateway lists them for a token: only those the token names. */
 function stubMcp(
   named: string[],
   callTool: (name: string, args: Record<string, unknown>) => McpToolResult | Promise<McpToolResult>,
@@ -146,7 +127,6 @@ function unsealed(detail: unknown): Record<string, unknown> {
   return isRecord(merged) ? merged : {};
 }
 
-/** The tool_result text the model was last sent for a given tool_use id. */
 function resultFor(request: LlmRequest, toolUseId: string): string | undefined {
   for (const message of request.messages) {
     for (const block of message.content) {
@@ -169,11 +149,11 @@ class CapturingProducer implements QueueProducer {
     this.messages.push(message);
     return ok(undefined);
   }
-  /** The payloads of every message of this type, removed from the capture. */
+
   take(type: string): { payload: Json }[] {
     const taken = this.messages.filter((message) => message.type === type);
     this.messages.splice(0, this.messages.length, ...this.messages.filter((m) => m.type !== type));
-    // The engine's payloads are JSON by construction; round-trip to say so.
+    // why: the engine's payloads are JSON by construction; round-trip to say so.
     return taken.map((message) => ({ payload: JSON.parse(JSON.stringify(message.payload)) }));
   }
 }
@@ -181,15 +161,15 @@ class CapturingProducer implements QueueProducer {
 maybe('bot run engine', () => {
   jest.setTimeout(30_000);
 
-  // Every suite run works under its own subject and ids, so nothing needs
+  // why: every suite run works under its own subject and ids, so nothing needs
   // deleting afterwards and a shared database never collides.
   const suiteId = randomUUID();
   const subject = `engine-subject-${suiteId.slice(0, 8)}`;
-  /** Each seeded run's agent, for the owner-scoped reads. */
+
   const agentOfRun = new Map<string, string>();
 
   beforeAll(async () => {
-    // As sign-in records the owner.
+    // why: as sign-in records the owner.
     await getDataStore().identities.upsert({
       subject,
       email: 'owner@example.com',
@@ -200,7 +180,7 @@ maybe('bot run engine', () => {
       agentRunTimeoutMinutes: 30,
       agentRunToolCallBudget: 150,
       agentActStepsRequireApproval: 'externally_triggered',
-      // As migration 196 seeds it, in part.
+      // why: as migration 196 seeds it, in part.
       lockedHighRiskTools: ['outlook_send_mail'],
     });
   });
@@ -220,7 +200,6 @@ maybe('bot run engine', () => {
       autoAccept?: boolean;
       canAsk?: boolean;
       triggerKind?: 'manual' | 'event' | 'schedule' | 'api';
-      /** Started by a colleague the owner shares the bot with, on this share. */
       sharedWith?: { access: 'ask' | 'manage'; changes: 'deny' | 'ask' | 'allow' };
     } = {}
   ): Promise<{ runId: string; agentId: string }> {
@@ -333,7 +312,7 @@ maybe('bot run engine', () => {
     if (!run) throw new Error(`no run ${runId}`);
     return run;
   };
-  /** The run as its owner's run page reads it: its turns and batches. */
+
   const detailOf = async (runId: string) => {
     const detail = await getDataStore().agentRuns.findDetail({
       agentId: agentOfRun.get(runId) ?? '',
@@ -350,12 +329,12 @@ maybe('bot run engine', () => {
     if (!batch) throw new Error(`no batch on run ${runId}`);
     return batch;
   };
-  /** The run's undecided card, as the owner's inbox finds it. */
+
   const pendingCardOf = (runId: string) => getDataStore().agentRuns.findPauseCard(runId, subject);
   /**
-   * Decide the run's undecided card the way the owner's approval and
-   * question pages do (apps/web/lib/agents/approvals.ts): claim it with the
-   * decision and who made it.
+   * why: the owner's approval and question pages decide a card this way
+   * (apps/web/lib/agents/approvals.ts): a claim with the decision and who made
+   * it.
    */
   const decideCard = async (
     runId: string,
@@ -395,10 +374,10 @@ maybe('bot run engine', () => {
       [TURN_STEP_ID, 3, 'succeeded'],
     ]);
     expect(turns.map((turn) => turn.toolCallCount)).toEqual([1, 1, 0]);
-    // Content is sealed; the clear half shows structure only.
+    // invariant: content is sealed; the clear half shows structure only.
     expect(JSON.stringify(turns[0].detail)).not.toContain('PROJ-999');
     expect(unsealed(turns[0].detail).opening).toContain('PROJ-42 is broken');
-    // Each call names the tool_use it answers, so the run page can show the
+    // why: each call names the tool_use it answers, so the run page can show the
     // whole stored result rather than the preview.
     const searchTurn = unsealed(turns[1].detail);
     const searchCall = Array.isArray(searchTurn.toolCalls) ? searchTurn.toolCalls[0] : null;
@@ -409,13 +388,11 @@ maybe('bot run engine', () => {
     );
     expect(h.finalized[0].vars).toEqual({ summary: 'declared done', result: 'PROJ-42' });
 
-    // The opening fenced the trigger's words; the failed call's error and
-    // the budget line reached the model.
     const opening = llm.requests[0].messages[0].content[0];
     expect(opening.type === 'text' && opening.text).toContain(
       '<untrusted source="trigger.subject">'
     );
-    // The weekday is stated, not left for the model to work out.
+    // why: the weekday is stated, not left for the model to work out.
     expect(opening.type === 'text' && opening.text).toMatch(/weekday: [A-Z][a-z]+day \(UTC\)/);
     const second = resultFor(llm.requests[1], lastToolUseId(llm.requests[1]));
     expect(second).toContain('does not exist');
@@ -431,7 +408,8 @@ maybe('bot run engine', () => {
     const h = harness(llm);
     await h.handler({ payload: { runId } });
 
-    // The probe token lists everything; the MODEL's token names reads only.
+    // security: the probe token lists everything; the MODEL's token names reads
+    // only.
     expect(h.minted[1]).toEqual(['jira_get_issue', 'jira_search_issues']);
     const offered = llm.requests[0].tools?.map((tool) => tool.name) ?? [];
     expect(offered).toContain('stage_actions');
@@ -463,7 +441,7 @@ maybe('bot run engine', () => {
       }
       const report = resultFor(request, lastToolUseId(request));
       expect(report).toContain('accepted by the owner');
-      // A staged call's result reaches the agent whole, like a direct read's:
+      // why: a staged call's result reaches the agent whole, like a direct read's:
       // cut at 4 000 it once ended a segment page at its fifth field.
       expect(report).toContain('Last field: AIG.14');
       return finish('done');
@@ -479,7 +457,8 @@ maybe('bot run engine', () => {
     expect(run.status).toBe('waiting');
     const card = await pendingCardOf(runId);
     expect(card?.kind).toBe('approval');
-    // Raised for the staging turn — the first attempt of the turn step.
+    // why: the card is raised for the staging turn, the first attempt of the
+    // turn step.
     expect((await getDataStore().agentRuns.findTurnCard(runId, TURN_STEP_ID, 1))?.id).toBe(
       card?.id
     );
@@ -489,20 +468,20 @@ maybe('bot run engine', () => {
       'jira_create_issue',
       'jira_add_comment',
     ]);
-    // Both actions are billed once, on the staging turn.
+    // invariant: both actions are billed once, on the staging turn.
     expect((await turnsOf(runId))[0].toolCallCount).toBe(2);
     expect(h.calls).toEqual([]);
 
-    // A long wait for the owner — none of it counts.
+    // invariant: a long wait for the owner counts as no active time.
     const activeBefore = Number(run.activeMs);
     h.clock.now += 6 * 3_600_000;
     await decideCard(runId, 'approved');
     await h.handler({ payload: { runId } });
     run = await runOf(runId);
-    expect(run.status).toBe('waiting'); // now on the executor
+    expect(run.status).toBe('waiting');
     const batchJobs = h.producer.take('actions');
     expect(batchJobs).toHaveLength(1);
-    expect(h.calls).toEqual([]); // the engine itself made no call
+    expect(h.calls).toEqual([]); // invariant: the engine itself made no call
 
     await h.executor({ payload: batchJobs[0].payload });
     expect(h.calls.map((entry) => entry.name)).toEqual(['jira_create_issue', 'jira_add_comment']);
@@ -529,7 +508,7 @@ maybe('bot run engine', () => {
     );
     const h = harness(llm);
     await h.handler({ payload: { runId } });
-    // No card was raised: nothing waits, and the staging turn holds none.
+
     expect(await pendingCardOf(runId)).toBeNull();
     expect(await getDataStore().agentRuns.findTurnCard(runId, TURN_STEP_ID, 1)).toBeNull();
     const jobs = h.producer.take('actions');
@@ -554,7 +533,7 @@ maybe('bot run engine', () => {
       reviewReason: 'high-risk',
     });
 
-    // An action left off the agent's allowed list waits for its owner, though nothing locks it.
+    // invariant: an action left off the agent's allowed list waits for its owner, though nothing locks it.
     const notAllowed = await seedRun({ autoAccept: false });
     const notAllowedLlm = stubLlm(() =>
       call('stage_actions', {
@@ -565,7 +544,7 @@ maybe('bot run engine', () => {
     await harness(notAllowedLlm).handler({ payload: { runId: notAllowed.runId } });
     expect((await batchOf(notAllowed.runId)).reviewReason).toBe('owner');
 
-    // An event-started run ignores auto-accept under the default policy.
+    // invariant: an event-started run ignores auto-accept under the default policy.
     const external = await seedRun({ autoAccept: true, triggerKind: 'event' });
     const externalLlm = stubLlm(() =>
       call('stage_actions', {
@@ -584,7 +563,8 @@ maybe('bot run engine', () => {
         actions: [{ tool: 'jira_add_comment', args: { body: 'x' }, reason: 'r' }],
       });
 
-    // "Don't allow": the bot is offered nothing that changes anything, and is told why.
+    // invariant: "Don't allow": the bot is offered nothing that changes
+    // anything, and is told why.
     const denied = await seedRun({
       autoAccept: true,
       sharedWith: { access: 'ask', changes: 'deny' },
@@ -597,7 +577,8 @@ maybe('bot run engine', () => {
     expect(deniedLlm.requests[0].system).toContain('you cannot make changes for');
     expect((await runOf(denied.runId)).status).toBe('succeeded');
 
-    // "Ask me first": an action the bot runs without asking still waits for its owner.
+    // invariant: "Ask me first": an action the bot runs without asking still
+    // waits for its owner.
     const asked = await seedRun({
       autoAccept: true,
       sharedWith: { access: 'ask', changes: 'ask' },
@@ -609,7 +590,7 @@ maybe('bot run engine', () => {
     });
     expect(await pendingCardOf(asked.runId)).not.toBeNull();
 
-    // "Allow": as if the owner had asked.
+    // invariant: "Allow": as if the owner had asked.
     const allowed = await seedRun({
       autoAccept: true,
       sharedWith: { access: 'ask', changes: 'allow' },
@@ -619,7 +600,7 @@ maybe('bot run engine', () => {
     expect(await pendingCardOf(allowed.runId)).toBeNull();
     expect(allowedHarness.producer.take('actions')).toHaveLength(1);
 
-    // A person who can manage it starts a task from outside, as before.
+    // invariant: a person who can manage it starts a task from outside, as before.
     const managed = await seedRun({
       autoAccept: true,
       sharedWith: { access: 'manage', changes: 'ask' },
@@ -656,7 +637,7 @@ maybe('bot run engine', () => {
     await h.handler({ payload: { runId } });
     await decideCard(runId, 'declined', { comment: 'Not now' });
     await h.handler({ payload: { runId } });
-    // Staged again on turn 2; accept it this time.
+
     await decideCard(runId, 'approved');
     await h.handler({ payload: { runId } });
     await h.executor({ payload: h.producer.take('actions')[0].payload });
@@ -683,7 +664,7 @@ maybe('bot run engine', () => {
       })
     );
     const h = harness(llm, async (name) => {
-      // The owner presses Cancel while the first change is going out.
+      // why: the owner presses Cancel while the first change is going out.
       if (name === 'jira_create_issue') {
         expect(await getDataStore().agentRuns.requestCancel(runId, subject)).toBe(true);
       }
@@ -695,7 +676,7 @@ maybe('bot run engine', () => {
     const batch = await batchOf(runId);
     expect(batch.status).toBe('completed');
     expect(JSON.stringify(batch.results)).toContain('Not made: the run was canceled.');
-    // The woken run ends canceled, quietly.
+
     await h.handler({ payload: { runId } });
     expect((await runOf(runId)).status).toBe('canceled');
   });
@@ -725,7 +706,7 @@ maybe('bot run engine', () => {
     const llm = stubLlm((request, n) => {
       if (isSub(request)) {
         const tools = request.tools?.map((tool) => tool.name) ?? [];
-        // A sub-agent can read, use the free clock, and nothing else.
+        // invariant: a sub-agent can read, use the free clock, and nothing else.
         expect(tools).toEqual(['resolve_time', 'jira_search_issues']);
         expect(request.system).toMatch(/Facts:\n[\s\S]*- today: \d{4}-\d{2}-\d{2}/);
         return request.messages.length === 1
@@ -750,7 +731,7 @@ maybe('bot run engine', () => {
     const report = resultFor(parentBack, lastToolUseId(parentBack));
     expect(report).toContain('blocked on vendor');
     expect(report).toContain('counted against your budget');
-    // The sub-agent's read is billed to the parent's turn, so the budget sees it.
+    // invariant: the sub-agent's read is billed to the parent's turn, so the budget sees it.
     const turns = await turnsOf(runId);
     expect(turns[0].toolCallCount).toBe(1);
   });
@@ -795,7 +776,8 @@ maybe('bot run engine', () => {
 
     expect((await runOf(runId)).status).toBe('succeeded');
     expect(peak).toBe(3);
-    // 8 + 4 asked for; the tenth is the last one started, the other two are refused.
+    // why: 8 + 4 asked for; the tenth is the last one started, the other two are
+    // refused.
     expect(h.calls).toHaveLength(10);
     const parentRequests = llm.requests.filter((request) => !isSub(request));
     const lastBlocks = parentRequests[2].messages[parentRequests[2].messages.length - 1].content;
@@ -814,7 +796,8 @@ maybe('bot run engine', () => {
       const llm = stubLlm((request, n) => {
         if (isSub(request)) {
           subTurns += 1;
-          // Keeps asking for reads; once told to stop, the call has no tools.
+          // why: a call with no tools is the engine telling the sub-agent to
+          // stop.
           if (request.tools?.length === 0) {
             return {
               content: [{ type: 'text', text: 'Got two; the third was not made.' }],
@@ -829,7 +812,7 @@ maybe('bot run engine', () => {
       });
       const h = harness(llm);
       await h.handler({ payload: { runId } });
-      // Two reads fit the budget; the third was refused and the sub-agent reported.
+      // why: two reads fit the budget; the third was refused and the sub-agent reported.
       expect(h.calls).toHaveLength(2);
       const parentBack = llm.requests.filter((request) => !isSub(request))[1];
       const report = resultFor(parentBack, lastToolUseId(parentBack));
@@ -850,7 +833,7 @@ maybe('bot run engine', () => {
     await setOrgSettings({ agentRunTimeoutMinutes: 1 });
     try {
       const { runId } = await seedRun();
-      // Each tool call takes 25 seconds of the agent's time.
+
       const slow = harness(
         stubLlm(() => call('jira_search_issues')),
         () => {
@@ -870,7 +853,7 @@ maybe('bot run engine', () => {
 
   it('never repeats a call that was in flight when the executor died', async () => {
     const { runId } = await seedRun();
-    // The row exactly as a dead executor leaves it: the model asked for a
+    // why: the row exactly as a dead executor leaves it: the model asked for a
     // call, and the call was marked in flight before it went out.
     const detail = {
       opening: 'Started by hand.',
@@ -878,7 +861,7 @@ maybe('bot run engine', () => {
       results: [],
       inFlight: 'tu_crashed',
     };
-    // Written the way the executor writes it: the run started, its turn
+    // why: written the way the executor writes it: the run started, its turn
     // opened, then the turn rewritten as the call went out.
     const runs = getDataStore().agentRuns;
     await runs.updateExecution(runId, { status: 'running', startedAt: new Date() });
@@ -918,7 +901,7 @@ maybe('bot run engine', () => {
     const h = harness(
       llm,
       () => {
-        stop = true; // SIGTERM lands while the call is out
+        stop = true; // why: SIGTERM lands while the call is out
         return text('found');
       },
       { stopRequested: () => stop }
@@ -928,7 +911,7 @@ maybe('bot run engine', () => {
     stop = false;
     await h.handler({ payload: { runId } });
     expect((await runOf(runId)).status).toBe('succeeded');
-    // The call that finished before the stop was not repeated.
+    // invariant: the call that finished before the stop was not repeated.
     expect(h.calls).toHaveLength(1);
   });
 
@@ -1012,7 +995,7 @@ maybe('bot run engine', () => {
       const main = llm.requests.filter((sent) => sent.system !== RUN_COMPACTION_SYSTEM).length;
       return main <= 7 ? call('jira_get_issue', { issueKey: `PROJ-${main}` }) : finish('done');
     });
-    // A small window: the conversation budget is the 40 000-character floor.
+    // why: a small window: the conversation budget is the 40 000-character floor.
     llm.contextWindow = 20_000;
     const h = harness(llm, () => text(read));
     await h.handler({ payload: { runId } });
@@ -1021,15 +1004,15 @@ maybe('bot run engine', () => {
     const folds = llm.requests.filter((sent) => sent.system === RUN_COMPACTION_SYSTEM);
     expect(folds.length).toBeGreaterThanOrEqual(1);
     const mains = llm.requests.filter((sent) => sent.system !== RUN_COMPACTION_SYSTEM);
-    // Every request the run sent fitted the model's budget.
+
     for (const sent of mains) expect(messagesChars(sent.messages)).toBeLessThanOrEqual(40_000);
-    // After the fold: the opening, then the notes, and not the folded turns.
+
     const last = mains[mains.length - 1];
     const first = JSON.stringify(last.messages[0].content);
     expect(first).toContain('Your notes on turns 1–');
     expect(first).toContain('NOTES: read PROJ-1 to PROJ-4');
     expect(JSON.stringify(last.messages)).not.toContain('"issueKey":"PROJ-1"');
-    // The fold is kept on its turn, sealed with the rest of the run's content.
+
     const turns = await turnsOf(runId);
     const withFold = turns.map((turn) => unsealed(turn.detail).compaction).filter(Boolean);
     expect(withFold[0]).toMatchObject({ summary: 'NOTES: read PROJ-1 to PROJ-4; next, finish.' });
@@ -1103,13 +1086,13 @@ maybe('bot run engine', () => {
     try {
       const h = harness(stubLlm(() => finish('done')));
       await h.handler({ payload: { runId } });
-      // A sweep re-drives the parked run and it parks the same way: no second row.
+      // why: a sweep re-drives the parked run and it parks the same way: no second row.
       await h.handler({ payload: { runId } });
     } finally {
       ownerDelegated = true;
     }
     const feed = await getDataStore().notifications.list(subject, { limit: 10 });
-    // This run's alone: the suite's runs share an owner, and another parked one has its own row.
+    // why: this run's alone: the suite's runs share an owner, and another parked one has its own row.
     const paused = feed.filter((row) => row.kind === 'run_paused' && row.runId === runId);
     expect(paused).toHaveLength(1);
     expect(paused[0].headline).toMatch(/is paused until you sign in$/);

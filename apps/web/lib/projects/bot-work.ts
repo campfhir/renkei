@@ -1,10 +1,9 @@
 /**
- * A bot's work on a deliverable, server side: handing it a task and
- * reading back what it answered. The task is an ordinary run of the bot
- * (as a chat's ask is: lib/chat/agent-asks.ts), with its own tools and
- * guardrails on its owner's accounts, plus the project's own tools for
- * that run (`projectOfRun`, packages/agents/src/project-work.ts). Who
- * may ask is bots.ts's.
+ * invariant: the task is an ordinary run of the bot (as a chat's ask is:
+ * lib/chat/agent-asks.ts), with its own tools and guardrails on its
+ * owner's accounts, plus the project's own tools for that run
+ * (`projectOfRun`, packages/agents/src/project-work.ts). Who may ask is
+ * bots.ts's.
  */
 
 import { getDataStore, type ProjectBotAskRecord } from '@renkei/db';
@@ -21,11 +20,6 @@ import type { BotWorkView } from './bots';
 
 export type AskBotOutcome = { ok: true; runId: string } | { ok: false; error: string };
 
-/**
- * Start the bot on `task` for a deliverable and keep the ask beside it.
- * `task` is what the bot reads (the person's words and what they are
- * part of); `sealed` is the person's words as the project keeps them.
- */
 export async function askProjectBot(input: {
   subject: string;
   project: { id: string; name: string };
@@ -68,7 +62,7 @@ export async function askProjectBot(input: {
         message: input.task,
         from,
         chat: `${input.deliverable.name} (${input.project.name})`,
-        // What makes this a run on a project: the engine gives it the project's tools.
+        // why: what makes this a run on a project: the engine gives it the project's tools.
         project: input.project.id,
         deliverable: input.deliverable.id,
       },
@@ -132,7 +126,7 @@ async function readWork(
   };
 }
 
-/** What bots were asked on a deliverable and what they answered, oldest first, as `viewer` sees it. */
+/** invariant: oldest first, as `viewer` sees it. */
 export async function loadBotWork(
   projectId: string,
   deliverableId: string,

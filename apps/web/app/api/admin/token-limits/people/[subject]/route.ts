@@ -1,6 +1,6 @@
 /**
- * Exempt one person from the token limits, or put them back under them.
- * An exempt person's use is still counted and shown; nothing stops them.
+ * invariant: an exempt person's use is still counted and shown; nothing stops
+ * them.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -19,7 +19,8 @@ export async function PUT(
   const { subject: encoded } = await params;
   const session = await checkAccess([ROLE_OPERATOR]);
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  // After the guard, and never a throw: a malformed escape is "no such person".
+  // why: after the guard, and never a throw: a malformed escape is "no such
+  // person".
   let subject: string;
   try {
     subject = decodeURIComponent(encoded);

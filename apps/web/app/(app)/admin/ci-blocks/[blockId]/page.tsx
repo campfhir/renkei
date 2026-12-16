@@ -4,7 +4,6 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { isUuid } from '@/lib/uuid';
 import BlockEditor from '../block-editor';
 
-/** One building block's editor. */
 export default async function CiBlockPage({
   params,
 }: {

@@ -1,14 +1,5 @@
 'use client';
 
-/**
- * "Servers, orgs and accounts" on a bot's "What it may do" tab: a box for
- * each server, org or account of a connector its owner can reach more
- * than one of. Unticking one keeps the bot away from it; each tick saves
- * at once. Drawn only when there is a choice to make. What a tick does,
- * what is sent and what a refused save leaves behind are
- * accounts.model.ts.
- */
-
 import { useReducer } from 'react';
 import { cardClass } from '@renkei/ui';
 import { saveRefusal } from '@/lib/agents/save-refusal';
@@ -32,9 +23,9 @@ export default function AccountsPanel({
   canEdit,
 }: {
   agent: StoredAgent;
-  /** Every tool the owner could give it, with the connector each comes from. */
+
   catalog: { name: string; connector: string | null }[];
-  /** The servers, orgs and accounts open to the owner, by connector. */
+
   instances: Record<string, Instance[]>;
   canEdit: boolean;
 }): React.ReactNode {
@@ -43,7 +34,6 @@ export default function AccountsPanel({
   const choices = accountChoices(state, agent.tools, catalog, instances);
   if (choices.length === 0) return null;
 
-  // A change the model takes is a save: send the bot with it, then say how it went.
   const change = async (action: AccountsAction) => {
     const next = reducer(state, action);
     if (next === state) return;

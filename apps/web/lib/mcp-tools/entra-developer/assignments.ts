@@ -1,7 +1,6 @@
 /**
- * The entra_ assignment tools: give users and groups an app role on an
- * enterprise application, or take one away. Preview + confirm on the
- * directory_action_preview card, like every other write here.
+ * invariant: every write here is preview + confirm on the
+ * directory_action_preview card.
  */
 
 import { z } from 'zod';
@@ -48,12 +47,11 @@ const roleField = z
   );
 
 function principalLine(principal: Principal): string {
-  // An address says "user" and "security group" says "group" on their
+  // why: an address says "user" and "security group" says "group" on their
   // own; the type word only fills in when there is no detail to carry it.
   return `${principal.displayName} (${principal.detail || principal.type.toLowerCase()})`;
 }
 
-/** Every assignee resolved, or the first refusal. */
 async function resolveAssignees(
   context: MCPToolContext,
   access: Parameters<typeof findPrincipal>[1],
@@ -76,10 +74,6 @@ export async function registerAssignmentTools(
   context: MCPToolContext,
   auth: EntraAuth
 ): Promise<void> {
-  // -------------------------------------------------------------------
-  // Assign.
-  // -------------------------------------------------------------------
-
   const assignSchema = z.object({
     enterpriseApplication: servicePrincipalRefField,
     appRole: roleField,
@@ -233,10 +227,6 @@ export async function registerAssignmentTools(
         : textResult(lines.join('\n'));
     }
   );
-
-  // -------------------------------------------------------------------
-  // Remove an assignment.
-  // -------------------------------------------------------------------
 
   const removeSchema = z.object({
     enterpriseApplication: servicePrincipalRefField,

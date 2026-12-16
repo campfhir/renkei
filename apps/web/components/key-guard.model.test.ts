@@ -1,12 +1,3 @@
-/**
- * The key dialog (key-guard.model.ts): which of the person's key moments
- * is on screen and what each answer leaves there. keys.spec.ts walked
- * these through a browser (the dismissable dialog and its banner, a typed
- * key refused then taken, "Not now" on the trust dialog, then Review);
- * it keeps real enrollment, one typed key, one trust confirmation and the
- * phone-width fit.
- */
-
 import type { KeyStatusView } from '@/lib/keys/shared';
 import type { DeviceAsk, FlowFailure } from '@/lib/keys/browser/flows';
 import {

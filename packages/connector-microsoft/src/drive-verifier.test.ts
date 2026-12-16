@@ -1,7 +1,7 @@
 /**
- * The drive ACL verifier. Every test here is really the same question asked
- * from a different angle: does anything OTHER than an affirmative 200 from
- * Graph, asked through the caller's own grant, ever result in disclosure?
+ * security: every test here asks the same question from a different angle:
+ * does anything other than an affirmative 200 from Graph, asked through the
+ * caller's own grant, ever result in disclosure?
  */
 
 import { createSharepointAccessVerifier } from './drive-verifier';
@@ -15,7 +15,7 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
-/** A $batch envelope: Graph answers 200 even when sub-requests fail. */
+/** vendor: Graph answers a $batch with 200 even when sub-requests fail. */
 function batchResponse(statuses: number[]): Response {
   return jsonResponse(200, {
     responses: statuses.map((status, index) => ({ id: String(index), status })),
@@ -67,7 +67,7 @@ describe('createSharepointAccessVerifier', () => {
     expect(alice).toHaveBeenCalledTimes(1);
     const [url, init] = alice.mock.calls[0]!;
     expect(url).toBe(`${GRAPH_BASE_URL}/$batch`);
-    // The delegate behind the grant attaches the credential; we never do.
+    // security: the delegate behind the grant attaches the credential; we never do.
     expect(new Headers(init?.headers).get('Authorization')).toBeNull();
   });
 
@@ -83,7 +83,7 @@ describe('createSharepointAccessVerifier', () => {
 
     const body = JSON.parse(String(auth.mock.calls[0]![1]?.body));
     expect(body.requests).toHaveLength(1);
-    // …and one grant releases every chunk of that document.
+    // invariant: one grant releases every chunk of that document.
     expect(result.ok && result.val).toHaveLength(3);
   });
 
@@ -94,7 +94,7 @@ describe('createSharepointAccessVerifier', () => {
     const result = await verifier.verifyAccess('nograt@example.com', [ref('drive-1/item-1')]);
 
     expect(result.ok && result.val).toEqual([]);
-    // No credential, no disclosure — and no wasted Graph call.
+    // security: no credential, no disclosure, and no wasted Graph call.
     expect(auth).not.toHaveBeenCalled();
     expect(globalFetch).not.toHaveBeenCalled();
   });
@@ -108,7 +108,8 @@ describe('createSharepointAccessVerifier', () => {
   });
 
   it('denies a batch that fails outright, without failing batches that answered', async () => {
-    // 25 distinct documents => two batches (20 + 5). First fails, second answers.
+    // example: 25 distinct documents make two batches (20 + 5). The first
+    // fails, the second answers.
     const refs = Array.from({ length: 25 }, (_, i) => ref(`drive-1/item-${i}`));
     auth
       .mockResolvedValueOnce(jsonResponse(503, {}))
@@ -118,8 +119,8 @@ describe('createSharepointAccessVerifier', () => {
     const result = await verifier.verifyAccess('alice@example.com', refs);
 
     expect(result.ok).toBe(true);
-    // The 20 in the broken batch are unverified, hence denied; the 5 that
-    // answered are allowed. One bad batch must not deny a good one.
+    // invariant: the 20 in the broken batch are unverified, hence denied; the 5
+    // that answered are allowed. One bad batch must not deny a good one.
     if (result.ok) expect(result.val).toHaveLength(5);
   });
 
@@ -130,7 +131,7 @@ describe('createSharepointAccessVerifier', () => {
     const verifier = createSharepointAccessVerifier(lookup);
     await verifier.verifyAccess('alice@example.com', refs);
 
-    expect(auth).toHaveBeenCalledTimes(3); // 20 + 20 + 5
+    expect(auth).toHaveBeenCalledTimes(3); // why: 45 refs split as 20 + 20 + 5
     for (const [, init] of auth.mock.calls) {
       const body = JSON.parse(String(init?.body));
       expect(body.requests.length).toBeLessThanOrEqual(20);
@@ -151,8 +152,8 @@ describe('createSharepointAccessVerifier', () => {
     const verifier = createSharepointAccessVerifier(lookup);
     await verifier.verifyAccess('alice@example.com', [ref('drive-1/item-1')]);
 
-    // Without its own signal this would inherit client.ts's 15s timeout and
-    // burn the whole verification budget on one slow batch.
+    // why: without its own signal this would inherit client.ts's 15s timeout
+    // and burn the whole verification budget on one slow batch.
     expect(auth.mock.calls[0]![1]?.signal).toBeDefined();
   });
 });

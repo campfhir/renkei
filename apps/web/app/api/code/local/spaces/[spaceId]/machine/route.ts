@@ -1,27 +1,21 @@
 /**
- * A machine on the line: the Renkei CLI holds this open for as long as it
- * runs in a local code space's folder (lib/code/local/machine.ts).
+ * invariant: a POST answered with a `text/event-stream` that stays open.
+ * The body is `{ label, root, sendsQueue }`: `sendsQueue` is true from the
+ * CLI's full screen, which sends the chats' queue when a reply ends, so the
+ * page holds back while it is connected. Down the stream come
  *
- * A POST, answered with a `text/event-stream`: the body says what the
- * machine is called and which folder it was started in
- * (`{ label, root, sendsQueue }`: `sendsQueue` true from the CLI's full
- * screen, which sends the chats' queue when a reply ends, so the page
- * holds back while it is connected), and the answer stays open. Down it
- * come
- *
- *  - `machine` — once, first: the id the CLI answers calls under;
- *  - `call` — a tool call to run there: `{ id, chatId, tool, input }`;
- *  - `cancel` — a call it was handed is given up (Stop, or its time ran
+ *  - `machine`, once, first: the id the CLI answers calls under;
+ *  - `call`, a tool call to run there: `{ id, chatId, tool, input }`;
+ *  - `cancel`, a call it was handed is given up (Stop, or its time ran
  *    out): `{ id }`. Whatever is running for it is to be killed.
  *
- * Answers go up as their own requests (`…/machines/[machineId]/calls/[callId]`).
- * One stream per person and space: connecting again takes the machine
- * over, and the stream before it closes. While the stream is open the
- * person's chats in the space have their code_* tools; when it closes,
+ * invariant: one stream per person and space. Connecting again takes the
+ * machine over, and the stream before it closes. While the stream is open
+ * the person's chats in the space have their code_* tools; when it closes,
  * the machine is gone and calls still in flight are refused.
  *
- * `runtime = 'nodejs'`: a stream held open for hours is not what the edge
- * runtime's budget is built for.
+ * vendor: `runtime = 'nodejs'`, because a stream held open for hours is not
+ * what the edge runtime's budget is built for.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -105,7 +99,7 @@ export async function POST(
         }
       };
 
-      // One look at a time: a wake during a look asks for one more after it.
+      // invariant: one look at a time. A wake during a look asks for one more after it.
       let looking = false;
       let again = false;
       const look = async () => {
@@ -118,12 +112,12 @@ export async function POST(
         try {
           do {
             again = false;
-            // Another stream took the machine over, or its row is gone.
+            // why: false means another stream took the machine over, or its row is gone.
             if (!(await store.touch(machine.id, connection, new Date()))) return close();
             for (const id of await store.takeCanceled(machine.id)) send('cancel', { id });
             for (const call of await store.claimCalls(machine.id, new Date())) {
-              // The chat's own content, opened for its owner, who is on
-              // this line; or the space's, for a call its page made.
+              // security: the cipher is the chat's own content's, opened for its owner,
+              // who is on this line; or the space's, for a call its page made.
               const cipher = await callCipher(session.subject, machine, call);
               if (!cipher) {
                 await store.cancelCall(call.id, new Date());
@@ -166,7 +160,7 @@ export async function POST(
         try {
           controller.close();
         } catch {
-          // Already closed from the other end.
+          // why: already closed from the other end.
         }
       };
       request.signal.addEventListener('abort', close, { once: true });

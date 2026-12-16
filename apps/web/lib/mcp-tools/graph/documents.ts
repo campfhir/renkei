@@ -1,12 +1,10 @@
 /**
- * The document, folder, metadata and sharing tools — registered under BOTH
- * the SharePoint and OneDrive namespaces.
- *
- * They share one implementation because they are one API: a OneDrive is a
- * drive and a SharePoint document library is a drive, and once /me/drive has
- * been resolved to an id the calls are identical. What differs is the naming
- * a person expects and which scopes gate it, so each namespace supplies a
- * prefix, a title word, and how to find its default drive.
+ * why: one implementation under both the SharePoint and OneDrive namespaces
+ * because they are one API: a OneDrive is a drive and a SharePoint document
+ * library is a drive, and once /me/drive has been resolved to an id the calls
+ * are identical. What differs is the naming a person expects and which scopes
+ * gate it, so each namespace supplies a prefix, a title word, and how to find
+ * its default drive.
  */
 
 import { z } from 'zod';
@@ -41,13 +39,13 @@ import {
 import { createUploadSlot, throughAccount, type UploadSlotKind } from '../upload-slots';
 
 export interface NamespaceOptions {
-  /** 'sharepoint' | 'onedrive' */
+  /** invariant: 'sharepoint' | 'onedrive' */
   prefix: string;
-  /** 'SharePoint' | 'OneDrive' — the title word. */
+  /** invariant: 'SharePoint' | 'OneDrive' */
   title: string;
-  /** OneDrive resolves /me/drive; SharePoint requires an explicit site. */
+  /** vendor: OneDrive resolves /me/drive; SharePoint requires an explicit site. */
   usesMyDrive: boolean;
-  /** The upload-slot kind this namespace's request-upload tool mints. */
+
   slotKind: UploadSlotKind;
 }
 
@@ -56,11 +54,11 @@ type UploadPlan =
   | { ok: false; error: string };
 
 /**
- * Where a request-upload's bytes go. The selectors usually name a folder, but
- * a model given a link to a file passes that link: uploading "into" a file
- * is a path under a file, which Graph answers 404. So a file means its
- * folder — and, asked to replace it under its own name, the file itself,
- * written as a new version so its link, sharing and history stay.
+ * why: the selectors usually name a folder, but a model given a link to a
+ * file passes that link, and uploading "into" a file is a path under a file,
+ * which Graph answers 404. So a file means its folder and, asked to replace
+ * it under its own name, the file itself, written as a new version so its
+ * link, sharing and history stay.
  */
 export function uploadPlanFor(
   target: DriveItemRef,
@@ -98,7 +96,6 @@ export function uploadPlanFor(
   };
 }
 
-/** The selector fields every document tool accepts. See resolve.ts for why. */
 function selectorSchema(options: NamespaceOptions): Record<string, z.ZodTypeAny> {
   const base: Record<string, z.ZodTypeAny> = {
     itemUrl: z
@@ -142,7 +139,7 @@ function selectorOf(args: Record<string, unknown>): ItemSelector {
   };
 }
 
-/** parentReference.path → a human path ("/Specs/2026"), or '' when absent. */
+/** example: a parentReference.path gives "/Specs/2026"; '' when absent. */
 export function folderPathOf(entry: Record<string, unknown>): string {
   const raw = str(rec(entry.parentReference).path);
   if (!raw) return '';
@@ -154,9 +151,9 @@ export function folderPathOf(entry: Record<string, unknown>): string {
 }
 
 /**
- * One line per child in a listing. The id is labelled `itemId` — the exact
- * parameter name the other tools take — because a listing whose labels do
- * not match the parameters makes the follow-up call a guessing game.
+ * why: the id is labelled `itemId`, the exact parameter name the other tools
+ * take, because a listing whose labels do not match the parameters makes the
+ * follow-up call a guessing game.
  */
 function itemLine(entry: Record<string, unknown>): string {
   const isFolder = entry.folder !== undefined;
@@ -187,9 +184,8 @@ function permissionLine(entry: Record<string, unknown>): string {
 }
 
 /**
- * Resolve the drive a namespace works in when the caller gave no explicit
- * one. OneDrive has an obvious answer; SharePoint does not, and guessing
- * would silently act on the wrong library.
+ * why: OneDrive has an obvious default drive; SharePoint does not, and
+ * guessing would silently act on the wrong library.
  */
 async function defaultDriveFor(
   options: NamespaceOptions,
@@ -328,7 +324,7 @@ export function registerDocumentTools(
         access.auth,
         resolved.item.driveId,
         resolved.item.itemId,
-        // Someone asked for this file and is waiting; it must not queue
+        // why: someone asked for this file and is waiting; it must not queue
         // behind a library re-index.
         { lane: 'interactive' }
       );
@@ -346,7 +342,7 @@ export function registerDocumentTools(
         maxChars: num(args.maxChars) ?? 60_000,
       });
       if (!extracted.ok) {
-        // A broken PDF backend is the one failure here that is NOT about the
+        // why: a broken PDF backend is the one failure here that is NOT about the
         // file, and saying otherwise sends the reader off to fix a document
         // that was never the problem. Blaming the deployment out loud is also
         // the only way the person who can fix it ever hears about it.
@@ -367,7 +363,7 @@ export function registerDocumentTools(
               `file needs changing.\nLink: ${resolved.item.webUrl}`
           );
         }
-        // Each of the rest is a fact about the file, not a failure of the
+        // why: each of the rest is a fact about the file, not a failure of the
         // tool, so the model is told which one rather than "something went
         // wrong".
         const because: Record<string, string> = {
@@ -438,9 +434,9 @@ export function registerDocumentTools(
             `(${prefix}_list_folder shows what is inside).`
         );
       }
-      // Graph sometimes leaves the annotation off item metadata (seen on
-      // items shared from another drive) even though the file downloads
-      // fine — catch /content's 302 by hand before declaring defeat.
+      // vendor: Graph sometimes leaves the annotation off item metadata (seen on
+      // items shared from another drive) even though the file downloads fine, so
+      // /content's 302 is caught by hand before declaring defeat.
       let downloadUrl = str(body['@microsoft.graph.downloadUrl']);
       if (!downloadUrl) {
         const viaContent = await graphContentDownloadUrl(
@@ -782,7 +778,7 @@ export function registerDocumentTools(
       if (typeof access === 'string') return errText(access);
       const fallback = await defaultDriveFor(options, context, access.auth);
 
-      // Resolve the parent NOW so a bad folder fails at request time, not
+      // why: the parent is resolved now so a bad folder fails at request time, not
       // after the user has already pushed the bytes.
       const target = await resolveDriveItem(context, access.auth, selectorOf(args), fallback);
       if (!target.ok) return errText(target.error);
@@ -792,9 +788,9 @@ export function registerDocumentTools(
       const plan = uploadPlanFor(target.item, filename, ifNameTaken);
       if (!plan.ok) return errText(plan.error);
 
-      // A SharePoint upload through the organization's account remembers
-      // it, and who the work was for, so the file goes out on the same
-      // account when it arrives — and only if that account still may.
+      // why: a SharePoint upload through the organization's account remembers
+      // it, and who the work was for, so the file goes out on the same account
+      // when it arrives, and only if that account still may.
       const destination = throughAccount(
         plan.destination,
         options.slotKind === 'sharepoint-document'
@@ -810,8 +806,6 @@ export function registerDocumentTools(
       return textResult(`${plan.summary}\n${slot.instructions}`);
     }
   );
-
-  // ——— sharing ———
 
   server.registerTool(
     `${prefix}_list_document_access`,

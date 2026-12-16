@@ -1,8 +1,3 @@
-/**
- * The signed instance list: node signs, the browser half verifies the same
- * bytes, and anything moved, added or re-signed with another key fails.
- */
-
 import { randomUUID } from 'node:crypto';
 import { ed25519PublicKeyOf, generateEd25519KeyPair, signEd25519, verifyEd25519 } from './signing';
 import { instanceListMessage } from './browser/instance-list';

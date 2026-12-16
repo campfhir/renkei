@@ -1,17 +1,17 @@
 /**
- * The Renkei mark, inline.
+ * invariant: same path and gradient as `app/icon.svg`. Changing the mark
+ * means changing both.
  *
- * Same path and gradient as `app/icon.svg` — that file is the tab icon and
- * cannot be imported as a component, so the geometry is duplicated here on
- * purpose. Changing the mark means changing both; the alternative is an
- * `<img src="/icon.svg">`, which costs a request and cannot take a size or
+ * why: that file is the tab icon and cannot be imported as a component, so
+ * the geometry is duplicated here on purpose. The alternative is an `<img
+ * src="/icon.svg">`, which costs a request and cannot take a size or
  * inherit anything from its surroundings.
  *
- * The gradient id is suffixed per instance. SVG gradient ids are GLOBAL to
- * the document, so two marks on one page (the header and the drawer, which
- * are both mounted at once) would collide: the second definition wins for
- * both, and if either is ever unmounted the surviving mark loses its fill
- * and renders as nothing at all.
+ * vendor: SVG gradient ids are global to the document, so the id is
+ * suffixed per instance. Two marks on one page (the header and the drawer,
+ * both mounted at once) would collide: the second definition wins for both,
+ * and if either is ever unmounted the surviving mark loses its fill and
+ * renders as nothing at all.
  */
 
 import { useId } from 'react';
@@ -21,7 +21,10 @@ export default function RenkeiMark({
   title,
 }: {
   className?: string;
-  /** Given only when the mark stands alone; omit beside the wordmark. */
+  /**
+   * invariant: given only when the mark stands alone; omitted beside the
+   * wordmark.
+   */
   title?: string;
 }) {
   const gradientId = `renkei-mark-${useId()}`;

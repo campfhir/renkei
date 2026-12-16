@@ -1,13 +1,7 @@
 /**
- * A copy of the checkout to keep (GET …/code/spaces/[id]/archive, and
- * the same handler under …/chats/[chatId]/archive), with the sandbox
- * worker answered by a double. What code-downloads.spec.ts checked by
- * opening the downloaded files: the whole checkout comes as
- * `<repo>.zip`, ignored files such as node_modules in it; a folder as
- * `<folder>.zip` holding only that folder; a file as its own bytes under
- * its own name. Which files the worker puts in the zip is the worker's;
- * here the route is shown to ask for the right checkout and path and to
- * pass the worker's bytes through untouched, named for the browser.
+ * why: which files the worker puts in the zip is the worker's. Here the
+ * route is shown only to ask for the right checkout and path and to pass
+ * the worker's bytes through untouched, named for the browser.
  */
 
 jest.mock('@/lib/code/route-access', () => ({ codeSpaceContext: jest.fn() }));
@@ -31,7 +25,7 @@ const { recordAuditEvent } = jest.requireMock<{ recordAuditEvent: jest.Mock }>(
 );
 
 const SPACE = 'space-1';
-/** The checkout the worker holds, ignored files and all. */
+
 const CHECKOUT: Record<string, string> = {
   'README.md': '# Billing service\n',
   'package.json': '{\n  "name": "billing-service"\n}\n',
@@ -64,7 +58,6 @@ function stream(bytes: Uint8Array): ReadableStream<Uint8Array> {
   });
 }
 
-/** The worker: a file as its bytes, a folder (or the checkout) as a zip of every file under it. */
 async function worker(_target: unknown, input: { id: string; path: string }) {
   if (input.path in CHECKOUT) {
     const bytes = new TextEncoder().encode(CHECKOUT[input.path]);

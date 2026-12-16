@@ -1,10 +1,3 @@
-/**
- * The content scan against a real database (skipped without DATABASE_URL):
- * rows are sealed the way the app seals them, and the search must open
- * the right ones — prompts and replies, in the chats it was handed, newest
- * message first — and no others.
- */
-
 import { randomUUID } from 'node:crypto';
 import { closeDataStore, getDataStore } from '@renkei/db';
 import type { LlmContentBlock } from '@renkei/agent-llm';
@@ -23,8 +16,6 @@ maybe('searchChatMessages', () => {
   let chatC = '';
   let chatOutside = '';
   let ids: string[] = [];
-  // Each chat's rows under that chat's own key, the way the app writes them;
-  // the search is handed the same ciphers the sidebar's viewer would get.
   const ciphers = new Map<string, ContentCipher>();
 
   const seal = (chatId: string, blocks: LlmContentBlock[]): string => {
@@ -53,8 +44,6 @@ maybe('searchChatMessages', () => {
 
   beforeAll(async () => {
     const store = getDataStore();
-    // The keys are minted in this process: it registers a delegate instance
-    // of its own and enrolls the person as their browser would.
     const instance = await registerTestInstance();
     instanceId = instance.id;
     await enrollTestPerson({
@@ -83,7 +72,6 @@ maybe('searchChatMessages', () => {
       if (!key.ok) throw new Error('no chat key');
       ciphers.set(id, resourceCipher(key.val));
     }
-    // Chat A: the phrase appears in an early reply and a later prompt.
     await message(chatA, 'prompt', [{ type: 'text', text: 'Which issues slipped?' }]);
     await message(chatA, 'assistant', [
       { type: 'thinking', thinking: 'Rotate nothing; think about the webhook.' },
@@ -92,19 +80,16 @@ maybe('searchChatMessages', () => {
     await message(chatA, 'prompt', [
       { type: 'text', text: 'Then move the Zoom webhook rotation to the next sprint.' },
     ]);
-    // Chat B: only a prompt says it.
     await message(chatB, 'prompt', [{ type: 'text', text: 'Who owns the zoom WEBHOOK?' }]);
     await message(chatB, 'assistant', [{ type: 'text', text: 'Nobody yet.' }]);
-    // Chat C: the phrase only inside a tool result and a tool call — never opened.
     await message(chatC, 'assistant', [
       { type: 'tool_use', id: 't1', name: 'jira_search_issues', input: { jql: 'zoom webhook' } },
     ]);
     await message(chatC, 'tool_results', [
       { type: 'tool_result', toolUseId: 't1', content: '{"summary":"zoom webhook"}' },
     ]);
-    // A chat the caller did not list, however well it matches.
     await message(chatOutside, 'prompt', [{ type: 'text', text: 'zoom webhook zoom webhook' }]);
-    // Last touched oldest first — C, B, A, then the outside chat — the way
+    // why: touched oldest first (C, B, A, then the outside chat), the way
     // each chat's latest send touches it.
     for (const id of [chatC, chatB, chatA, chatOutside]) await store.chats.touch(id, {});
   });

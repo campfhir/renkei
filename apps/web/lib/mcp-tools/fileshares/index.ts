@@ -1,22 +1,18 @@
 /**
- * The fileshare_* tools — org-registered SMB/SFTP shares each person
- * connects with their OWN credentials (Connectors page). The file server
- * is the sole authorization authority: every operation crosses the
- * authenticated seam to apps/worker-fileshares, which resolves the
- * caller's stored credential fresh and lets the server judge the account.
+ * security: the file server is the sole authorization authority. Every
+ * operation crosses the authenticated seam to apps/worker-fileshares, which
+ * resolves the caller's stored credential fresh and lets the server judge
+ * the account.
  *
- * What this layer enforces is the person's LLM-EXPOSURE choice, stored on
- * the connection row: whether the model may use write tools on a share,
- * and whether it may delete there. Exposure can hide access the person
- * holds; it can never mint any — which is why it is checked here, per
- * call, and deliberately not in the worker. What stays here besides that
- * is the model-facing boundary: path normalization phrased as refusals a
- * model can act on, the upload-slot mint, the preview card, and the
- * store-only discovery reads.
+ * security: this layer enforces the person's LLM-exposure choice, stored on
+ * the connection row: whether the model may use write tools on a share, and
+ * whether it may delete there. Exposure can hide access the person holds
+ * and can never mint any, which is why it is checked here, per call, and
+ * deliberately not in the worker.
  *
- * Registration is additionally shaped by the aggregate exposure (see
- * registry.ts): a caller who exposed no write anywhere gets no write
- * tools at all, and likewise for delete — the tool list tells the truth.
+ * invariant: registration is also shaped by the aggregate exposure (see
+ * registry.ts). A caller who exposed no write anywhere gets no write tools
+ * at all, and likewise for delete, so the tool list tells the truth.
  */
 
 import { z } from 'zod';
@@ -48,10 +44,9 @@ import { NO_SUCH_SHARE } from './fileshare-auth';
 import type { FileshareAuth } from './fileshare-auth';
 import { hashPath, phiActorOf, recordPhiAccess, type PhiAction } from '@/lib/phi-access';
 
-/** The connector key the fileshare capabilities register under. */
 export const FILESHARES_MCP_CONNECTOR = 'fileshares';
 
-/** Which tool families the caller's aggregate exposure enables. */
+/** invariant: aggregate over the caller's shares, not one share's choice. */
 export interface FileshareToolExposure {
   write: boolean;
   del: boolean;
@@ -77,7 +72,6 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** Normalize a model-supplied path, or return the refusal to hand back. */
 function inputPath(raw: unknown): { ok: true; path: string } | { ok: false; error: string } {
   const normalized = normalizePath(str(raw));
   if (!normalized.ok) {
@@ -116,9 +110,8 @@ function shareLine(connected: ConnectedShare): string {
 }
 
 /**
- * Phrase a worker refusal or failure for the model. The worker's own
- * messages pass through — they are written user-facing at the source,
- * once, so REST and MCP agree.
+ * why: the worker's own messages pass through. They are written user-facing
+ * at the source, once, so REST and MCP agree.
  */
 function clientMessage(what: string, error: FileshareClientError): string {
   if (error.kind === 'unconfigured') {
@@ -130,7 +123,7 @@ function clientMessage(what: string, error: FileshareClientError): string {
   switch (error.type) {
     case 'no_share':
     case 'not_connected':
-      // One answer for "no such share" and "not yours": ids must not
+      // security: one answer for "no such share" and "not yours": ids must not
       // become an existence oracle for shares others connected.
       return NO_SUCH_SHARE;
     case 'bad_credentials':
@@ -164,11 +157,6 @@ export function registerFileshareTools(
   auth: FileshareAuth,
   exposure: FileshareToolExposure
 ): void {
-  /**
-   * The per-call exposure gate for act tools: the caller's own connection,
-   * read fresh, must expose the needed family on THIS share. A share the
-   * caller never connected answers the shared not-connected refusal.
-   */
   const exposureRefusal = async (
     shareId: string,
     need: 'write' | 'delete'
@@ -181,11 +169,11 @@ export function registerFileshareTools(
   };
 
   /**
-   * The PHI access trail (lib/phi-access.ts): which file a person — or
-   * their agent — read, downloaded or inspected, on which share. The path
-   * is stored as its SHA-256 only: on a clinical share a path is as often
-   * as not a patient's name, and the trail must not become a second copy
-   * of those. Written after the file server answered, never in the way of
+   * security: the PHI access trail (lib/phi-access.ts) stores the path as its
+   * SHA-256 only. On a clinical share a path is as often as not a patient's
+   * name, and the trail must not become a second copy of those.
+   *
+   * invariant: written after the file server answered, never in the way of
    * the answer; the insert logs its own failure.
    */
   const actor = phiActorOf(context);
@@ -399,7 +387,7 @@ export function registerFileshareTools(
 
       const base = context.origin;
       if (!base) return errText('This deployment has no public URL configured for links.');
-      // The link is the access: whoever follows it reads the bytes on
+      // why: the link is the access. Whoever follows it reads the bytes on
       // their own credentials, so the handing-out is what the trail records.
       await recordAccess({
         shareId: str(args.shareId),
@@ -416,10 +404,8 @@ export function registerFileshareTools(
     }
   );
 
-  // -------------------------------------------------------------------
-  // Act tools — registered only when the caller exposed the family
-  // somewhere, and re-gated per share on every call (exposureRefusal).
-  // -------------------------------------------------------------------
+  // invariant: act tools are registered only when the caller exposed the
+  // family somewhere, and re-gated per share on every call (exposureRefusal).
   if (!exposure.write) return;
 
   server.registerTool(
@@ -452,9 +438,9 @@ export function registerFileshareTools(
       if (!filename || filename.includes('/') || filename.includes('\\') || filename === '..') {
         return errText('The filename must be a plain name with no path separators.');
       }
-      // The slot records the folder; the worker re-resolves the caller's
-      // credential when the bytes arrive, and the file server judges the
-      // write itself.
+      // security: the slot records only the folder. The worker re-resolves the
+      // caller's credential when the bytes arrive, and the file server judges
+      // the write itself.
       const slot = await createUploadSlot(
         context,
         'fileshare-file',
@@ -576,14 +562,16 @@ export function registerFileshareTools(
     }
   );
 
-  /*
-    Deletion is preview + confirm only (the outlook_cancel_event shape):
-    file-server deletes have no recycle bin, so the card puts a human click
-    between the model and the irreversible act. Both registrations delete
-    through the worker's single delete operation — the confirm path IS the
-    delete path — and both re-check the per-share delete opt-in, because
-    the card can outlive a change of heart on the connectors page.
-  */
+  /**
+   * why: file-server deletes have no recycle bin, so deletion is preview +
+   * confirm only (the outlook_cancel_event shape): the card puts a human
+   * click between the model and the irreversible act.
+   *
+   * invariant: both registrations delete through the worker's single delete
+   * operation, so the confirm path is the delete path, and both re-check the
+   * per-share delete opt-in, because the card can outlive a change of heart
+   * on the connectors page.
+   */
   if (!exposure.del) return;
 
   const deleteEntrySchema = z.object({
@@ -632,9 +620,9 @@ export function registerFileshareTools(
       if (!path.ok) return errText(path.error);
       if (path.path === '/') return errText('The share root cannot be deleted.');
 
-      // Read-only enrichment: what exactly is on the card. The worker runs
-      // the stat the delete will, plus a non-empty-folder refusal — the
-      // card must never promise a deletion the confirm path would refuse.
+      // invariant: the card must never promise a deletion the confirm path
+      // would refuse, so the worker runs the stat the delete will, plus a
+      // non-empty-folder refusal.
       const looked = await fsPreviewRemove({ ...target, shareId: str(args.shareId) }, path.path);
       if (!looked.ok) return errText(clientMessage('delete it', looked.err));
       const entry = looked.val;

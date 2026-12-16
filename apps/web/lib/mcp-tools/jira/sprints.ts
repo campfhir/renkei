@@ -1,7 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/**
- * Sprint and board management tools for Jira MCP.
- */
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -20,21 +17,22 @@ const nameOf = (value: unknown): string =>
   isRecord(value) && typeof value.name === 'string' ? value.name : '';
 
 export interface SprintMembership {
-  /** False when neither source could answer; the caller must not read absence as "no sprint". */
+  /**
+   * invariant: false when neither source could answer; the caller must not read
+   * absence as "no sprint".
+   */
   resolved: boolean;
-  /** Sprints the issue is in now. More than one is possible across boards. */
+  /** invariant: more than one is possible across boards. */
   active: string[];
-  /** Sprints it was in, which stay on the issue and are not something to remove. */
+  /** invariant: they stay on the issue and are not something to remove. */
   closed: string[];
 }
 
 /**
- * Which sprints an issue belongs to.
- *
- * The Agile API answers this directly: its issue resource returns the agile
- * fields — `sprint`, `closedSprints`, `epic` — so nothing has to know the
- * per-instance customfield id that the Jira API would need. That id is the
- * fallback, for a site where the Agile API is unavailable.
+ * vendor: the Agile API's issue resource returns the agile fields (`sprint`,
+ * `closedSprints`, `epic`), so nothing has to know the per-instance customfield
+ * id that the Jira API would need. That id is the fallback, for a site where
+ * the Agile API is unavailable.
  */
 export async function sprintMembership(
   context: MCPToolContext,
@@ -70,9 +68,9 @@ export async function sprintMembership(
     );
   }
 
-  // Fallback: read the Sprint customfield, resolved by name against this site.
-  // It mixes active and closed sprints in one array, so everything found is
-  // reported as active — a removal attempt is then the thing that decides.
+  // vendor: the Sprint customfield mixes active and closed sprints in one
+  // array, so everything found is reported as active. A removal attempt is then
+  // the thing that decides.
   try {
     const field = lookupField(await loadFieldSchema(context, auth), 'Sprint');
     if (!field.ok) return { resolved: false, active: [], closed: [] };
@@ -94,12 +92,11 @@ export async function sprintMembership(
 }
 
 /**
- * The boards this issue's project has, as `name (id)`.
+ * why: answers the question that follows "it is not in a sprint": if someone is
+ * looking at it on a board, this is where to look.
  *
- * Answers the question that follows "it is not in a sprint": if someone is
- * looking at it on a board, this is where to look. Best-effort — an empty list
- * means either no boards or no answer, and the caller says so rather than
- * asserting the project has none.
+ * invariant: an empty list means either no boards or no answer, and the caller
+ * says so rather than asserting the project has none.
  */
 export async function projectBoards(auth: JiraAuth, issueKey: string): Promise<string[]> {
   const projectKey = issueKey.split('-')[0];
@@ -128,7 +125,6 @@ export async function registerSprintTools(
   context: MCPToolContext,
   auth: JiraAuth
 ): Promise<void> {
-  // jira_create_sprint
   server.registerTool(
     'jira_create_sprint',
     {
@@ -187,7 +183,6 @@ export async function registerSprintTools(
     }
   );
 
-  // jira_move_issue_to_sprint
   server.registerTool(
     'jira_move_issue_to_sprint',
     {
@@ -218,11 +213,12 @@ export async function registerSprintTools(
           };
         }
 
-        // The Agile API owns sprint membership. This used to PUT
-        // `fields: { sprint: sprintId }` on the issue, which cannot work: `sprint`
-        // is not a field id — it is a per-instance customfield — so Jira answered
-        // "Field 'sprint' cannot be set. It is not on the appropriate screen, or
-        // unknown" on every project, and the real reason was unguessable from it.
+        // vendor: the Agile API owns sprint membership. This used to PUT
+        // `fields: { sprint: sprintId }` on the issue, which cannot work:
+        // `sprint` is not a field id but a per-instance customfield, so Jira
+        // answered "Field 'sprint' cannot be set. It is not on the appropriate
+        // screen, or unknown" on every project, and the real reason was
+        // unguessable from it.
         const response = await auth.fetch(
           granularJiraScopes('jira_move_issue_to_sprint', false),
           `/rest/agile/1.0/sprint/${encodeURIComponent(String(sprintId))}/issue`,
@@ -244,7 +240,6 @@ export async function registerSprintTools(
     }
   );
 
-  // jira_remove_issue_from_sprint
   server.registerTool(
     'jira_remove_issue_from_sprint',
     {
@@ -274,9 +269,9 @@ export async function registerSprintTools(
           };
         }
 
-        // Which sprint, if any, before changing anything. "It is not in a sprint"
-        // is the answer to this request as often as a removal is, and attempting
-        // the move first turned that answer into a confusing rejection.
+        // why: "it is not in a sprint" is the answer to this request as often
+        // as a removal is, and attempting the move first turned that answer
+        // into a confusing rejection.
         const membership = await sprintMembership(context, auth, String(issueKey));
 
         if (membership.resolved && membership.active.length === 0) {
@@ -289,17 +284,15 @@ export async function registerSprintTools(
             );
           }
           if (boards.length > 0) {
-            // The follow-up question this otherwise leaves hanging: if someone
-            // sees it on a board, these are the boards it could be on.
             lines.push(`Boards in this project: ${boards.join(', ')}.`);
           }
 
           return { content: [{ type: 'text' as const, text: lines.join('\n') }] };
         }
 
-        // Moving to the backlog is how the Agile API removes sprint membership.
-        // The old PUT of `fields: { sprint: null }` named a field that does not
-        // exist and failed everywhere.
+        // vendor: moving to the backlog is how the Agile API removes sprint
+        // membership. The old PUT of `fields: { sprint: null }` named a field
+        // that does not exist and failed everywhere.
         const response = await auth.fetch(
           granularJiraScopes('jira_remove_issue_from_sprint', false),
           '/rest/agile/1.0/backlog/issue',
@@ -326,7 +319,6 @@ export async function registerSprintTools(
     }
   );
 
-  // jira_bulk_move_sprint_issues
   server.registerTool(
     'jira_bulk_move_sprint_issues',
     {
@@ -366,9 +358,9 @@ export async function registerSprintTools(
         const unique = [...new Set(issueKeys)].slice(0, 50);
         const sprintId = typeof args.sprintId === 'string' && args.sprintId ? args.sprintId : null;
 
-        // Both directions are one Agile API request for the whole batch —
-        // sprint membership is owned by these two endpoints, never by a
-        // `sprint` field PUT (see jira_move_issue_to_sprint's history).
+        // vendor: sprint membership is owned by these two Agile API endpoints,
+        // one request for the whole batch, never by a `sprint` field PUT (see
+        // jira_move_issue_to_sprint's history).
         const path = sprintId
           ? `/rest/agile/1.0/sprint/${encodeURIComponent(sprintId)}/issue`
           : '/rest/agile/1.0/backlog/issue';
@@ -399,7 +391,6 @@ export async function registerSprintTools(
     }
   );
 
-  // jira_complete_sprint
   server.registerTool(
     'jira_complete_sprint',
     {

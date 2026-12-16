@@ -1,9 +1,11 @@
 /**
- * Plans (Advanced Roadmaps, a Premium feature) through Atlassian's Plans
- * REST API — which is marked EXPERIMENTAL, requires Administer Jira, and
- * accepts classic scopes only (the reason this connector's app is classic,
- * lib/atlassian-scopes.ts). Reads for now; creating and updating plans,
- * teams and capacity is a later stage (docs/project-management-design.md).
+ * vendor: Atlassian's Plans REST API (Advanced Roadmaps, a Premium feature)
+ * is marked EXPERIMENTAL, requires Administer Jira, and accepts classic
+ * scopes only, the reason this connector's app is classic
+ * (lib/atlassian-scopes.ts).
+ *
+ * todo: reads for now; creating and updating plans, teams and capacity is a
+ * later stage (docs/project-management-design.md).
  */
 
 import { z } from 'zod';
@@ -13,7 +15,7 @@ import type { MCPToolContext } from '../common';
 import type { JiraAdminAuth } from './jira-admin-auth';
 import { errText, jiraAdminGet, rec, records, str, textResult } from './client';
 
-/** A plan's issue source, e.g. "Board 42" or "Project 10000" (resolved to a key when known). */
+/** example: "Board 42" or "Project 10000" (resolved to a key when known). */
 function sourceLabel(source: Record<string, unknown>, projectKeys: Map<string, string>): string {
   const type = str(source.type);
   const value = str(source.value);

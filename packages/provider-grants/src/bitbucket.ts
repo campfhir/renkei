@@ -1,15 +1,14 @@
 /**
- * The Bitbucket Cloud implementation of ProviderAdapter.
- *
- * Bitbucket sits in the Atlassian family in the UI, but its OAuth is its
- * own system, not the 3LO platform: consumers live on bitbucket.org, the
+ * vendor: Bitbucket sits in the Atlassian family in the UI, but its OAuth is
+ * its own system, not the 3LO platform. Consumers live on bitbucket.org, the
  * token endpoint authenticates the app with HTTP Basic (like Zoom, unlike
  * Atlassian's JSON body), the body is form-encoded, and access tokens are
- * short-lived (~2h) with long-lived refresh tokens. Scopes are fixed on
- * the consumer — the authorize step cannot narrow them — so the token
- * response's `scopes` field is the granted set and any user narrowing
- * lives in requested_scopes, the same requested ∩ granted arrangement
- * Zoom uses.
+ * short-lived (about 2h) with long-lived refresh tokens.
+ *
+ * vendor: scopes are fixed on the consumer and the authorize step cannot narrow
+ * them. The token response's `scopes` field is the granted set, and any user
+ * narrowing lives in requested_scopes, the requested ∩ granted arrangement Zoom
+ * uses.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -49,8 +48,8 @@ export class BitbucketAdapter implements ProviderAdapter {
           grant_type: 'refresh_token',
           refresh_token: refreshToken,
         }),
-        // Bounded like every connector client: a stalled token endpoint must
-        // not hang the caller's whole request path.
+        // why: bounded like every connector client. A stalled token endpoint
+        // must not hang the caller's whole request path.
         signal: AbortSignal.timeout(15_000),
       });
     } catch (error) {
@@ -65,8 +64,8 @@ export class BitbucketAdapter implements ProviderAdapter {
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => ({}));
       const record = asRecord(body);
-      // Only an explicit invalid_grant means the refresh token is genuinely
-      // dead — the one signal on which the lifecycle may delete the grant.
+      // invariant: only an explicit invalid_grant means the refresh token is
+      // dead, the one signal on which the lifecycle may delete the grant.
       // Everything else (client auth, network, 5xx) is ours to fix.
       if (record.error === 'invalid_grant') {
         return err('GRANT_REVOKED' as const);
@@ -89,8 +88,8 @@ export class BitbucketAdapter implements ProviderAdapter {
     const expiresIn = typeof record.expires_in === 'number' ? record.expires_in : 7200;
     return ok({
       accessToken,
-      // Bitbucket usually echoes the same refresh token back; fall back to
-      // the stored one when the response omits it.
+      // vendor: Bitbucket usually echoes the same refresh token back. The
+      // stored one stands in when the response omits it.
       refreshToken:
         typeof record.refresh_token === 'string' && record.refresh_token
           ? record.refresh_token
@@ -101,9 +100,10 @@ export class BitbucketAdapter implements ProviderAdapter {
 }
 
 /**
- * Bitbucket keeps its identity in the grant's `metadata` jsonb: the
- * username the web UI shows and API paths accept. Read defensively — the
- * column is provider-shaped, nothing guarantees the keys.
+ * invariant: `username` is the one the web UI shows and API paths accept.
+ *
+ * why: read defensively. The `metadata` jsonb is provider-shaped and nothing
+ * guarantees the keys.
  */
 export function readBitbucketMetadata(metadata: Record<string, unknown>): {
   username: string;

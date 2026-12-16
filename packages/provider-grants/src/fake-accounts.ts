@@ -1,17 +1,17 @@
 /**
- * The fake vendor accounts of the in-memory app's fake OAuth
- * (fake-oauth.ts): pure derivations from a person's subject, with nothing
- * to import but node:crypto, so a browser spec can name the account and
- * the Atlassian site its person connects as (the stand-in Jira keeps each
- * site's state apart) without reaching into the app.
+ * why: pure derivations from a person's subject, with nothing to import but
+ * node:crypto, so a browser spec can name the account and the Atlassian site
+ * its person connects as (the stand-in Jira keeps each site's state apart)
+ * without reaching into the app.
  */
 
 import { createHash } from 'node:crypto';
 
 /**
- * Providers that are one account at the vendor: a person's Jira, JSM,
- * Confluence and Jira Administration grants are one Atlassian account, as
- * their Microsoft 365, Entra Developer, Fabric and Power BI grants are one directory user.
+ * invariant: a family is one account at the vendor. A person's Jira, JSM,
+ * Confluence and Jira Administration grants are one Atlassian account, as their
+ * Microsoft 365, Entra Developer, Fabric and Power BI grants are one directory
+ * user.
  */
 export function familyOf(provider: string): string {
   if (provider === 'atlassian-bitbucket') return provider;
@@ -34,15 +34,14 @@ const LABELS: Readonly<Record<string, string>> = {
   onbase: 'OnBase',
 };
 
-/** A fake vendor account: stable per (person, provider family). */
+/** invariant: stable per (person, provider family). */
 export interface FakeAccount {
-  /** The vendor's durable account id, in that vendor's shape. */
+  /** invariant: the vendor's durable account id, in that vendor's shape. */
   id: string;
   displayName: string;
   email: string;
-  /** A login or username, for vendors that have one. */
   login: string;
-  /** Hex digits the rest is derived from. */
+  /** invariant: hex digits the rest is derived from. */
   seed: string;
 }
 
@@ -50,7 +49,6 @@ export function hash(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
-/** A version-4-shaped UUID from hex digits. */
 export function uuidOf(hex: string): string {
   return [
     hex.slice(0, 8),
@@ -61,7 +59,10 @@ export function uuidOf(hex: string): string {
   ].join('-');
 }
 
-/** Fifteen alphanumerics in Salesforce's id shape, with its key prefix. */
+/**
+ * vendor: a Salesforce id here is fifteen alphanumerics, starting with its key
+ * prefix.
+ */
 export function salesforceId(prefix: string, hex: string): string {
   return `${prefix}${hex.slice(0, 12).toUpperCase()}`;
 }
@@ -102,11 +103,10 @@ export function fakeAccount(subject: string, provider: string): FakeAccount {
 }
 
 /**
- * Who a person works for, as far as a vendor's sites go: their email
- * address's domain — people of one organization share its Atlassian site,
- * as they do in Jira — or, when their address is no more than their
- * subject (the browser suite's sign-in gives a person none of their own),
- * the person alone, in a site nobody else works in.
+ * invariant: an organization is the email address's domain: people of one
+ * organization share its Atlassian site, as they do in Jira. When the address
+ * is no more than the subject (the browser suite's sign-in gives a person none
+ * of their own), it is the person alone, in a site nobody else works in.
  */
 export function fakeOrganization(subject: string, email: string | null | undefined): string {
   const address = (email ?? '').trim().toLowerCase();
@@ -115,7 +115,6 @@ export function fakeOrganization(subject: string, email: string | null | undefin
   return address.slice(at + 1);
 }
 
-/** The Atlassian site an organization (`fakeOrganization`) works in. */
 export function fakeAtlassianSite(organization: string): { cloudId: string; url: string } {
   const seed = hash(`site:${organization}`);
   return {

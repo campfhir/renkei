@@ -1,27 +1,27 @@
 /**
- * Code space previews — the I/O half: a space's own server started
- * in its checkout as a long-lived process, the ports it listens on, its
- * output, and the HTTP proxy that carries a request from the web app to
- * it and the answer back. The pure half (bounds, names, the port pool,
- * what the process is told, header shaping) is @renkei/connector-sandbox's
- * previews.ts; the HTTP surface is preview-endpoints.ts.
+ * invariant: this is the I/O half of code space previews. The pure half
+ * (bounds, names, the port pool, what the process is told, header
+ * shaping) is @renkei/connector-sandbox's previews.ts; the HTTP surface is
+ * preview-endpoints.ts.
  *
- * A preview is a `code_run` that does not end: the same uid drop, the
- * same prelude and limits, the same environment built from nothing plus
- * the space's variables and its services' addresses — with `PORT` (and
- * `PORT_<NAME>` for each port it declared) set from this worker's pool
- * and `RENKEI_PREVIEW_URL` to where the web app serves it. The pool is
- * the system's (SANDBOX_PREVIEW_PORTS, 10000-10050 by default), handed
- * out lowest free first: a preview never picks a port, and the pool's
- * size is the ceiling on what runs at once. The process is reached only
- * from this worker's own loopback: nothing is published on the
- * container, and the web app's routes (which check the person's
- * session, or a port's share token) are the one way in from outside.
+ * security: a preview is a `code_run` that does not end: the same uid
+ * drop, the same prelude and limits, the same environment built from
+ * nothing plus the space's variables and its services' addresses, with
+ * `PORT` (and `PORT_<NAME>` for each port it declared) set from this
+ * worker's pool and `RENKEI_PREVIEW_URL` to where the web app serves it.
+ * The process is reached only from this worker's own loopback: nothing is
+ * published on the container, and the web app's routes (which check the
+ * person's session, or a port's share token) are the one way in from
+ * outside.
  *
- * It is working state kept in memory: a preview lives in this process's
- * table and process tree, for PREVIEW_TTL_MS past its last request, and
- * not past this worker. A restart takes every preview with it, and the
- * list says so by saying nothing.
+ * invariant: the pool is the system's (SANDBOX_PREVIEW_PORTS, 10000-10050
+ * by default), handed out lowest free first. A preview never picks a
+ * port, and the pool's size is the ceiling on what runs at once.
+ *
+ * invariant: it is working state kept in memory. A preview lives in this
+ * process's table and process tree, for PREVIEW_TTL_MS past its last
+ * request, and not past this worker. A restart takes every preview with
+ * it, and the list says so by saying nothing.
  */
 
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -66,7 +66,7 @@ export interface StoredPreview {
   workspaceId: string;
   name: string;
   command: string;
-  /** The ports, the first primary. */
+  /** invariant: the first port is the primary. */
   ports: PreviewPortBinding[];
   status: PreviewStatus;
   exitCode: number | null;
@@ -89,7 +89,7 @@ export class PreviewOpError extends Error {
 interface Running extends StoredPreview {
   child: ChildProcess | null;
   logs: PreviewLogLine[];
-  /** Resolves when the process has exited. */
+
   exited: Promise<void>;
 }
 
@@ -100,7 +100,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Whether something already listens on the port, from this worker's point of view. */
+/** invariant: free as this worker sees it: nothing else is bound to the port here. */
 export function portIsFree(port: number): Promise<boolean> {
   return new Promise((resolve) => {
     const probe = createServer();
@@ -111,7 +111,7 @@ export function portIsFree(port: number): Promise<boolean> {
   });
 }
 
-/** Whether something accepts a connection on the loopback at the port. */
+/** invariant: asked on the loopback, where the proxy reaches a preview. */
 export function portAccepts(port: number): Promise<boolean> {
   return new Promise((resolve) => {
     const socket = connect({ port, host: '127.0.0.1' });
@@ -125,7 +125,6 @@ export function portAccepts(port: number): Promise<boolean> {
   });
 }
 
-/** One port a start asks for: its name, and how the web app will serve it. */
 export interface PreviewPortRequest {
   name: string;
   token: string | null;
@@ -136,22 +135,20 @@ export interface PreviewStartInput {
   workspace: { id: string; cwd: string; home: string; identity: ExecIdentity | null };
   name: string;
   command: string;
-  /** The ports, by name, first one primary; each with where the web app serves it. */
+  /** invariant: the first port is the primary. */
   ports: PreviewPortRequest[];
-  /** Ask the server for each address's whole path, for an app whose base path that is. */
+  /** invariant: true asks the server for each address's whole path, for an app whose base path that is. */
   basePath?: boolean;
-  /** The caller's own variables (opened env secrets). */
   env: Record<string, string>;
-  /** The running services' and other previews' variables, over the caller's. */
+  /** invariant: laid over the caller's. */
   extraEnv: Record<string, string>;
-  /** How long to wait for the first port to accept connections before answering anyway. */
   waitMs: number;
 }
 
 export class PreviewManager {
   private readonly previews = new Map<string, Running>();
   private readonly ttlMs: number;
-  /** How often a start looks for its first port answering, until it does. */
+
   private readonly readyPollMs: number;
   readonly range: PreviewPortRange;
 
@@ -177,7 +174,7 @@ export class PreviewManager {
     return this.of(target).find((preview) => preview.name === name);
   }
 
-  /** Every port a preview on this worker holds, exited ones included until they are replaced. */
+  /** invariant: an exited preview holds its ports until it is replaced. */
   private heldPorts(): Set<number> {
     const held = new Set<number>();
     for (const preview of this.previews.values()) {
@@ -187,9 +184,9 @@ export class PreviewManager {
   }
 
   /**
-   * `count` ports from the pool, lowest free first: not held by a preview
-   * and nothing listening on them. Fewer than that free is a refusal
-   * that says how wide the pool is.
+   * invariant: lowest free first, where free is not held by a preview and
+   * nothing listening on it. Fewer than `count` free is a refusal that says
+   * how wide the pool is.
    */
   private async allocatePorts(count: number): Promise<number[]> {
     const held = this.heldPorts();
@@ -220,7 +217,7 @@ export class PreviewManager {
           `A preview named ${input.name} is already ${existing.status} on port ${existing.ports[0]?.port}; stop it first, or pick another name.`
         );
       }
-      // An exited one under that name makes way (and gives its ports back).
+      // why: an exited one under that name makes way, and gives its ports back.
       this.previews.delete(existing.id);
     }
     const live = this.of(target).filter((preview) => preview.status !== 'exited');
@@ -265,8 +262,8 @@ export class PreviewManager {
     );
     let child: ChildProcess;
     try {
-      // The space's own server command is the feature; what contains it
-      // is the uid drop and the limits wrapCommand puts around it.
+      // security: the space's own server command is the feature; what contains
+      // it is the uid drop and the limits wrapCommand puts around it.
       // codeql[js/command-line-injection] codeql[js/indirect-command-line-injection]
       child = spawn(wrapped.file, wrapped.args, {
         cwd: input.workspace.cwd,
@@ -315,8 +312,8 @@ export class PreviewManager {
       ports: ports.map((binding) => `${binding.name}=${binding.port}`).join(','),
     });
 
-    // The first port listening, the process exited, or the wait is up:
-    // whichever comes first. Then which ports answer right now.
+    // invariant: the wait ends when the first port listens, the process exits
+    // or the wait is up, whichever comes first. Then which ports answer right now.
     const deadline = Date.now() + input.waitMs;
     const primary = ports[0]!.port;
     while (preview.status !== 'exited' && Date.now() < deadline) {
@@ -370,14 +367,14 @@ export class PreviewManager {
     return this.summary(preview);
   }
 
-  /** The last `lines` of a preview's output, oldest first. */
+  /** invariant: oldest first. */
   logs(target: PreviewTarget, name: string, lines: number): PreviewLogLine[] {
     const preview = this.find(target, name);
     if (!preview) throw new PreviewOpError('not_found', `No preview named ${name} — see the list.`);
     return preview.logs.slice(-lines);
   }
 
-  /** The preview and port a share token names, if the preview is still up. */
+  /** invariant: null once the preview has exited. */
   byToken(token: string): { preview: StoredPreview; port: PreviewPortBinding } | null {
     for (const preview of this.previews.values()) {
       if (preview.status === 'exited') continue;
@@ -387,10 +384,7 @@ export class PreviewManager {
     return null;
   }
 
-  /**
-   * The preview and port a (subject, name, port name) names for the proxy,
-   * if the preview is still up; no port name means the first port.
-   */
+  /** invariant: null once the preview has exited; no port name means the first port. */
   reachable(
     target: PreviewTarget,
     name: string,
@@ -414,7 +408,7 @@ export class PreviewManager {
         try {
           child.kill(signal);
         } catch {
-          // Already gone.
+          // why: already gone.
         }
       }
     };
@@ -437,7 +431,6 @@ export class PreviewManager {
     return this.summary(preview);
   }
 
-  /** Every preview of a checkout, stopped — the checkout is going away. */
   async stopForWorkspace(workspaceId: string): Promise<void> {
     for (const preview of this.previews.values()) {
       if (preview.workspaceId !== workspaceId) continue;
@@ -447,9 +440,9 @@ export class PreviewManager {
   }
 
   /**
-   * What a command — or another preview — in the space is told about the
-   * previews that are up: PREVIEW_<NAME>_PORT / _URL for each and per
-   * named port, `except` the one being started itself.
+   * invariant: a command or another preview in the space is told
+   * PREVIEW_<NAME>_PORT / _URL for each preview that is up and per named
+   * port, `except` the one being started itself.
    */
   environmentFor(target: PreviewTarget, except?: string): Record<string, string> {
     return previewNeighbourEnvironment(
@@ -459,21 +452,21 @@ export class PreviewManager {
     );
   }
 
-  /** A request reached the preview: it lives on. */
+  /** why: a request reached the preview, so its lifetime starts again. */
   touch(id: string): void {
     const preview = this.previews.get(id);
     if (preview) preview.lastUsedAt = new Date();
   }
 
   /**
-   * One request to a port of the preview's server on the loopback, its
-   * answer streamed back as it comes. Hop-by-hop headers stop at each
-   * side; the `host` the server sees is its own loopback address, which
-   * is what a dev server's host check expects, and `x-forwarded-*` from
-   * the web app say where the request really came from. `rest` is what
-   * followed the port's prefix in the address (previewUpstreamPath): a
-   * port that keeps its base path is asked for the address's whole path,
-   * and its answer says so to the web app's relay.
+   * invariant: hop-by-hop headers stop at each side. `rest` is what followed
+   * the port's prefix in the address (previewUpstreamPath): a port that
+   * keeps its base path is asked for the address's whole path, and its
+   * answer says so to the web app's relay.
+   *
+   * vendor: the `host` the server sees is its own loopback address, which
+   * is what a dev server's host check expects; `x-forwarded-*` from the web
+   * app say where the request really came from.
    */
   proxy(
     preview: StoredPreview,
@@ -488,12 +481,12 @@ export class PreviewManager {
     const path = previewUpstreamPath(basePath, rest, search);
     const headers = upstreamRequestHeaders(request.headers);
     headers.host = `127.0.0.1:${port}`;
-    // The prefix is still on the path: a framework told it was taken off
-    // would put it on twice.
+    // vendor: the prefix is still on the path, and a framework told it was
+    // taken off would put it on twice.
     if (basePath) delete headers['x-forwarded-prefix'];
-    // A reverse proxy is the feature: the host is this worker's own
-    // loopback and the port one the pool handed the preview — neither is
-    // the request's — and the path is what the browser asked the preview's
+    // security: a reverse proxy is the feature. The host is this worker's own
+    // loopback and the port one the pool handed the preview, neither the
+    // request's, and the path is what the browser asked the preview's
     // server for, which is what a proxy relays.
     // codeql[js/request-forgery]
     const upstream = httpRequest(
@@ -506,7 +499,7 @@ export class PreviewManager {
       },
       (answer) => {
         const answered = stripHopByHop(answer.headers);
-        // The relay's own word, never the server's.
+        // security: the relay's own word, never the server's.
         delete answered[PREVIEW_BASE_PATH_HEADER];
         if (basePath) answered[PREVIEW_BASE_PATH_HEADER] = '1';
         response.writeHead(answer.statusCode ?? 502, answered);
@@ -538,7 +531,6 @@ export class PreviewManager {
     request.pipe(upstream);
   }
 
-  /** Previews past their lifetime stopped and forgotten; how many went. */
   async sweep(now = Date.now()): Promise<number> {
     let swept = 0;
     for (const preview of [...this.previews.values()]) {
@@ -555,7 +547,7 @@ export class PreviewManager {
     return swept;
   }
 
-  /** On shutdown: every preview's process tree, since none outlives this worker. */
+  /** why: none outlives this worker, so shutdown ends every preview's process tree. */
   async stopAll(): Promise<number> {
     const all = [...this.previews.values()];
     this.previews.clear();

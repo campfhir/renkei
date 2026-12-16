@@ -1,9 +1,7 @@
 /**
- * The Azure contract, pinned without a network: the URLs for a region and
- * for a custom endpoint, the SSML a request becomes (speed included, text
- * escaped), the voice list's shape, and how each HTTP outcome maps onto the
- * error kinds the routes turn into messages. A vendor change that breaks
- * any of these breaks a person's voice mode silently otherwise.
+ * why: a vendor change that breaks the URLs, the SSML, the voice list's
+ * shape or the mapping of HTTP outcomes onto error kinds breaks a person's
+ * voice mode silently otherwise.
  */
 
 import {
@@ -297,7 +295,7 @@ describe('AzureSpeechProvider', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.val.contentType).toBe('audio/pcm');
-    // 24 000 sixteen-bit samples a second: what the ledger turns bytes into seconds with.
+    // why: 24 000 sixteen-bit samples a second, what the ledger turns bytes into seconds with.
     expect(result.val.bitrateKbps).toBe(384);
     expect(headerOf(calls[0].init, 'X-Microsoft-OutputFormat')).toBe('raw-24khz-16bit-mono-pcm');
   });
@@ -355,12 +353,12 @@ describe('AzureSpeechProvider', () => {
       'https://eastus.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2024-11-15'
     );
     expect(headerOf(calls[0].init, 'Ocp-Apim-Subscription-Key')).toBe('secret-key');
-    // The boundary is fetch's to set; a Content-Type here would drop it.
+    // why: the boundary is fetch's to set; a Content-Type here would drop it.
     expect(headerOf(calls[0].init, 'Content-Type')).toBeUndefined();
     const form = calls[0].init.body;
     expect(form).toBeInstanceOf(FormData);
     if (!(form instanceof FormData)) return;
-    // No locale named: the vendor picks from every language it knows.
+    // vendor: with no locale named, the vendor picks from every language it knows.
     expect(JSON.parse(String(form.get('definition')))).toEqual({});
     const audio = form.get('audio');
     expect(audio).toBeInstanceOf(Blob);

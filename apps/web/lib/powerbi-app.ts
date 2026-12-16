@@ -1,15 +1,13 @@
 /**
- * The Power BI app registration, from the database.
+ * vendor: connector 'powerbi' is a fourth Entra app registration
+ * (entra.microsoft.com, App registrations, Web platform, delegated
+ * permissions on "Power BI Service", the API Power BI's scopes live
+ * under). It has its own app, row, grant provider (POWERBI) and capability
+ * key, as Entra Developer has, because an Entra token is minted for one
+ * resource: Power BI cannot ride the Microsoft 365 grant.
  *
- * Connector 'powerbi': a FOURTH Entra app registration (entra.microsoft.com →
- * App registrations, Web platform, delegated permissions on "Power BI
- * Service" — the API Power BI's scopes live under) through which a person
- * grants Renkei the right to work in Power BI as them. Its own app, row,
- * grant provider (POWERBI) and capability key, as Entra Developer has: an
- * Entra token is minted for one resource, so Power BI cannot ride the
- * Microsoft 365 grant even if it wanted to. The shape is the same: client
- * id, directory (tenant) id and scopes are settings; the client secret is
- * sealed with the deployment key.
+ * security: client id, directory (tenant) id and scopes are settings; the
+ * client secret is sealed with the deployment key.
  */
 
 import { loadKeyring } from '@renkei/crypto';
@@ -21,7 +19,7 @@ import type { MicrosoftApp } from '@/lib/microsoft-app';
 export const POWERBI_CONNECTOR = 'powerbi';
 export { DEFAULT_POWERBI_SCOPES };
 
-/** The tenant's Power BI app registration, or null when not (fully) configured. */
+/** invariant: null when the registration is not fully configured. */
 export async function getPowerBiApp(origin: string): Promise<MicrosoftApp | null> {
   const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
   if (!keyResult.ok) {

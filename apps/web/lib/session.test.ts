@@ -1,10 +1,3 @@
-/**
- * Browser-session resolution: the idle timeout (org setting
- * `sessionIdleTimeoutMinutes`) ends a session that has gone unused, inside
- * the absolute 30-day lifetime, and a settings outage falls back to the
- * default rather than to "never".
- */
-
 jest.mock('@renkei/settings', () => ({
   getOrgSettings: jest.fn(),
   DEFAULT_ORG_SETTINGS: { sessionIdleTimeoutMinutes: 720 },
@@ -31,7 +24,6 @@ interface SessionFixture {
 
 const db = useTestDataStore();
 
-/** The test's store holding this session too, recording what was deleted and touched. */
 async function stubStore(row: SessionFixture) {
   const deleted: string[] = [];
   const touched: Date[] = [];

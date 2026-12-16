@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * The project screen's dialogs, one at a time: the project's details, a
- * milestone, a deliverable, a person, and the yes-or-no before a person
- * or the project goes. Which is open, and what its Save sends, is
- * project-screen.model.ts's.
- */
-
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import Modal from '@/components/modal';

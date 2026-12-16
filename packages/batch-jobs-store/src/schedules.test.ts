@@ -1,7 +1,3 @@
-/**
- * batch_job_schedules CRUD on a test database.
- */
-
 import { useTestDataStore } from '@renkei/db/testing';
 import {
   createSchedule,

@@ -1,9 +1,9 @@
 /**
- * The browser-safe slice of the package: the path grammar and the domain
- * types — nothing that touches a socket, the database, or a credential.
- * Client components import THIS entry ('@renkei/connector-fileshares/pure')
- * so their bundles never walk into the protocol backends; the full barrel
- * (index.ts) is for server code and the fileshare worker.
+ * why: client components import this entry
+ * ('@renkei/connector-fileshares/pure') so their bundles never walk into the
+ * protocol backends. Nothing here touches a socket, the database, or a
+ * credential; the full barrel (index.ts) is for server code and the
+ * fileshare worker.
  */
 
 export {

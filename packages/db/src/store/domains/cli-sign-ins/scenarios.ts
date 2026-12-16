@@ -10,7 +10,7 @@ function ask(id: string, state: { accepted?: boolean; denied?: boolean; expires?
     machine_token_hash: `hash-${id.slice(-3)}`,
     public_key: `key-${id.slice(-3)}`,
     label: `laptop-${id.slice(-3)}`,
-    // The denied one asked with no port: its grant would have been typed.
+    // why: the denied one asked with no port: its grant would have been typed.
     callback_port: state.denied ? null : 40000 + Number(id.slice(-3)),
     subject: state.accepted ? 'ann' : null,
     session_id: state.accepted ? 'session-ann' : null,

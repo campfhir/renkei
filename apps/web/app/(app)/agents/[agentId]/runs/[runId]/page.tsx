@@ -7,14 +7,13 @@ import { getOwnerRunPageData } from '@/lib/agents/run-page-data';
 import RunLive from './run-live';
 
 /**
- * One run with every attempt's full content — the owner's view, which a
- * grantee through an unexpired access grant shares (unredacted run detail
- * is the whole point of a troubleshooting share).
+ * security: this is the owner's view, with every attempt's full content. A
+ * grantee through an unexpired access grant shares it, because unredacted run
+ * detail is the whole point of a troubleshooting share.
  *
- * Only fetches the FIRST paint; everything below the fold is then kept
- * current by RunLive's own live stream (its route re-runs this exact
- * projection — getOwnerRunPageData — on every change), not by this page
- * being asked to re-render.
+ * why: only the first paint is fetched here. After that RunLive's own live
+ * stream keeps the page current: its route re-runs this exact projection
+ * (getOwnerRunPageData) on every change.
  */
 export default async function AgentRunDetailPage({
   params,

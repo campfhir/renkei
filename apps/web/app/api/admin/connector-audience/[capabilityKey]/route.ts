@@ -1,16 +1,13 @@
 /**
- * One connector's audience: the IdP group values a person must carry (any
- * one of them) to be offered it. An empty list is everyone.
+ * invariant: a person needs any one of the listed IdP group values to be
+ * offered the connector. An empty list is everyone. A save takes effect at once
+ * for tools: a connected person outside the new audience loses them on their
+ * next request.
  *
- * Keyed by capability key, not config key, because that is what the gate
- * reads — SharePoint can be scoped without scoping mail, which shares its
- * Entra app — and mounted outside /connectors/<configKey>/ so the two
- * namespaces cannot collide ('jira' the capability vs 'atlassian' the
- * config).
- *
- * Takes effect immediately for tools (the catalog cache is invalidated
- * here and the settings row moves the tool-surface version) — a connected
- * person outside the new audience loses the tools on their next request.
+ * why: keyed by capability key, not config key, because that is what the gate
+ * reads: SharePoint can be scoped without scoping mail, which shares its Entra
+ * app. Mounted outside /connectors/<configKey>/ so the two namespaces cannot
+ * collide ('jira' the capability, 'atlassian' the config).
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -31,8 +28,8 @@ const MAX_VALUES = 50;
 const MAX_VALUE_CHARS = 255;
 
 /**
- * A product's key, or the key of a registered Mirth or ADManager Plus
- * server or of a Salesforce org: each is a connector of its own.
+ * why: a registered Mirth or ADManager Plus server, or a Salesforce org, is a
+ * connector of its own, so its key counts beside the products' keys.
  */
 async function knownKey(capabilityKey: string): Promise<boolean> {
   if (togglableConnectors().some((entry) => entry.capabilityKey === capabilityKey)) return true;
@@ -130,8 +127,8 @@ export async function PUT(
     );
     return NextResponse.json({ error: 'Could not read org settings' }, { status: 500 });
   }
-  // Rewrite the whole map: an emptied rule is dropped rather than kept as
-  // an empty list, so "everyone" has one representation.
+  // why: an emptied rule is dropped rather than kept as an empty list, so
+  // "everyone" has one representation.
   const connectorAudiences = { ...settings.val.connectorAudiences };
   if (claimValues.length === 0) delete connectorAudiences[capabilityKey];
   else connectorAudiences[capabilityKey] = claimValues;
@@ -150,8 +147,8 @@ export async function PUT(
     );
     return NextResponse.json({ error: 'Could not save org settings' }, { status: 500 });
   }
-  // Org-wide: every cached catalog in the tenant may now be wrong about
-  // which tools register for whom.
+  // why: org-wide, because every cached catalog in the tenant may now be wrong
+  // about which tools register for whom.
   invalidateToolCatalogCache();
   recordAuditEvent({
     actorSubject: session.subject,

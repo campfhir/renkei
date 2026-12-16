@@ -1,11 +1,7 @@
 /**
- * The code pane's layout at desktop width: the file tree's handle drags it
- * wider and narrower, stops before the editor falls under its minimum, and
- * the width is kept across a reload; and when the open files' tabs no longer
- * fit their row, an overflow button lists every open file and opens the one
- * picked. What the widths and keys mean is
+ * why: what the widths and keys mean is
  * app/(app)/code/_components/pane-layout.model.test.ts; this walks the
- * handle and the button in a real browser.
+ * handle and the overflow button in a real browser.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -15,7 +11,7 @@ import { removeModel } from './support/stub-model';
 import { setUpCode, stageCodeSpace } from './support/code-host';
 import { hydrated } from './support/settle';
 
-// The stand-in model is staged by an operator.
+// why: the stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 let chatId = '';
@@ -45,7 +41,7 @@ test.afterEach(async ({ page }) => {
 async function openPane(page: Page, ratio?: number): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
   if (ratio !== undefined) {
-    // A narrower code pane, so a few tabs fill its row.
+    // why: a narrower code pane, so a few tabs fill its row.
     await page.addInitScript(
       (value) => localStorage.setItem('code-pane:ratio', value),
       String(ratio)
@@ -77,20 +73,17 @@ test('the file tree is resized by its handle, within limits, and remembered', as
   const handle = main.getByRole('separator', { name: 'Resize the file tree' });
   const before = await widthOf(tree);
 
-  // Wider: dragging right grows the tree.
   const handleBox = await handle.boundingBox();
   if (!handleBox) throw new Error('The resize handle is not on screen.');
   await dragHandle(page, handle, handleBox.x + 120);
   await expect.poll(() => widthOf(tree)).toBeGreaterThan(before + 80);
 
-  // Narrower than its minimum is not allowed.
   const grown = await handle.boundingBox();
   if (!grown) throw new Error('The resize handle is not on screen.');
   await dragHandle(page, handle, 0);
   await expect.poll(() => widthOf(tree)).toBeLessThan(170);
   await expect.poll(() => widthOf(tree)).toBeGreaterThanOrEqual(160);
 
-  // Dragged as far right as it goes, the editor still keeps its minimum.
   const small = await handle.boundingBox();
   if (!small) throw new Error('The resize handle is not on screen.');
   await dragHandle(page, handle, 1400);
@@ -101,7 +94,6 @@ test('the file tree is resized by its handle, within limits, and remembered', as
   });
   expect(editorWidth).toBeGreaterThanOrEqual(320);
 
-  // The keyboard moves it too, and the width is kept on a reload.
   await handle.focus();
   const wide = await widthOf(tree);
   await page.keyboard.press('Home');
@@ -126,12 +118,10 @@ test('open files that no longer fit their row get an overflow button', async ({ 
   const tabs = main.getByRole('tablist', { name: 'Open files' });
   const overflow = main.getByRole('button', { name: /^All open files/ });
 
-  // One file open fits: no button.
   await tree.getByRole('button', { name: /^package\.json/ }).click();
   await expect(tabs.getByRole('tab', { name: /package\.json/ })).toBeVisible();
   await expect(overflow).toHaveCount(0);
 
-  // More files than the row holds.
   await tree.getByRole('button', { name: /^README\.md/ }).click();
   await tree.getByRole('button', { name: /^src$/ }).click();
   await tree.getByRole('button', { name: /^notebooks$/ }).click();
@@ -141,9 +131,8 @@ test('open files that no longer fit their row get an overflow button', async ({ 
   }
   await expect(overflow).toBeVisible();
 
-  // The menu names every open file; picking one makes it the active tab.
   await overflow.click();
-  // The menu is on the page body, not inside the pane, and stays in the viewport.
+  // invariant: the menu is on the page body, not inside the pane, and stays in the viewport.
   const menu = page.getByRole('menu', { name: 'Open files' });
   const box = await menu.boundingBox();
   const viewport = page.viewportSize();
@@ -158,7 +147,6 @@ test('open files that no longer fit their row get an overflow button', async ({ 
   await expect(tabs.getByRole('tab', { selected: true })).toContainText('package.json');
   await expect(tabs.getByRole('tab', { selected: true })).toBeInViewport();
 
-  // The button opens and closes it, and so does Escape, giving the focus back.
   await overflow.click();
   await expect(menu).toBeVisible();
   await overflow.click();
@@ -169,7 +157,6 @@ test('open files that no longer fit their row get an overflow button', async ({ 
 });
 
 test('under the pane’s minimum, the code and chat split into tabs', async ({ page }) => {
-  // A saved ratio too small for the tree and editor is held at their minimum.
   await openPane(page, 0.25);
   const main = page.getByRole('main');
   const handle = main.getByRole('separator', { name: 'Resize the file tree' });
@@ -182,7 +169,7 @@ test('under the pane’s minimum, the code and chat split into tabs', async ({ p
     });
   expect(paneWidth).toBeGreaterThanOrEqual(484);
 
-  // A frame too narrow for the pane and the chat together: Chat and Code tabs.
+  // why: a frame too narrow for the pane and the chat together shows Chat and Code tabs instead.
   await page.setViewportSize({ width: 1100, height: 800 });
   const tabs = main.getByRole('tablist', { name: 'Chat or code' });
   await expect(tabs).toBeVisible();

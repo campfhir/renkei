@@ -8,14 +8,13 @@ export interface AuditEventRow {
   id: string;
   action: string;
   targetLabel: string | null;
-  /** Small structured extras recorded with the event (never content). */
+  /** security: small structured extras recorded with the event, never content. */
   details: Record<string, unknown> | null;
-  /** ISO timestamp. */
+  /** invariant: ISO timestamp. */
   at: string;
   actor: string;
 }
 
-/** action + target → the sentence's predicate; the actor is the subject. */
 function describe(event: AuditEventRow): string {
   const details = event.details ?? {};
   const byAdmin = details.byAdmin === true;
@@ -76,12 +75,11 @@ function describe(event: AuditEventRow): string {
 }
 
 /**
- * The trail itself, client-side because DAYS are the viewer's: "Tuesday"
- * has to mean their Tuesday, and the server bucketing by its own zone put
- * late-evening events on the wrong day — the same server-clock bug as the
- * timestamps, one level up. Until mounted, events render under UTC days
- * with UTC times (deterministic, so hydration doesn't tear), then regroup
- * into the local zone.
+ * why: client-side because DAYS are the viewer's: "Tuesday" has to mean their
+ * Tuesday, and the server bucketing by its own zone put late-evening events
+ * on the wrong day. Until mounted, events render under UTC days with UTC
+ * times (deterministic, so hydration doesn't tear), then regroup into the
+ * local zone.
  */
 export default function AuditList({ events }: { events: AuditEventRow[] }) {
   const [mounted, setMounted] = useState(false);

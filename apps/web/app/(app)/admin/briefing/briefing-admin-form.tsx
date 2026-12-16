@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * Admin › Briefings: the switch for everyone's Home briefing, and a row
- * per connector a briefing can read: whether it may, and the words its
- * digest is told to look for, which an operator can write over.
- *
- * What the form decides is briefing-admin.model.ts.
- */
-
 import React, { useReducer } from 'react';
 import { Button, Notice, Textarea, cardClass } from '@renkei/ui';
 import { reportFetchFailure } from '@/lib/fetch-json';

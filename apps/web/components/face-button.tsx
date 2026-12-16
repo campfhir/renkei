@@ -1,11 +1,8 @@
 'use client';
 
 /**
- * A face that is pressed to change its photo: the bot's at the top of its
- * page for whoever may change the bot, and the person's own in
- * Preferences. It opens the photo dialog (photo-dialog.tsx), and when a
- * photo is saved or removed the page is read again so every face of it
- * redraws.
+ * why: when a photo is saved or removed the page is read again, so every
+ * face on it redraws.
  */
 
 import { useState, type ReactNode } from 'react';
@@ -26,14 +23,11 @@ export default function FaceButton({
 }: {
   kind: PhotoKind;
   id: string;
-  /** What a screen reader calls the button: "Change its photo". */
+  /** example: "Change its photo". What a screen reader calls the button. */
   label: string;
-  /** The dialog's title. */
   title: string;
   endpoint: string;
-  /** The face, large, for the dialog while there is no photo. */
   placeholder: ReactNode;
-  /** The face as the page draws it. */
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);

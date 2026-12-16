@@ -1,9 +1,3 @@
-/**
- * code_add_chat_file: only a file of this chat or its space, only to a
- * path inside the checkout, and what it starts is a transfer into the
- * chat's own checkout that tells the chat when it ends.
- */
-
 jest.mock('@/lib/chat/attachments', () => ({ getAttachment: jest.fn() }));
 jest.mock('@/lib/chat/spaces', () => ({ getSpaceRow: jest.fn() }));
 jest.mock('@/lib/transfers/transfers', () => ({ startWorkspaceTransfer: jest.fn() }));
@@ -38,7 +32,8 @@ const text = (result: { content: { type: string; text?: string }[] }) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  // The space holds no files: only the chat's own is the tool's to put.
+  // why: the space holds no files, so only the chat's own is the tool's to
+  // put.
   registerDataStore(fakeDataStore({ artifacts: { getForSpace: async () => null } }));
   getSpaceRow.mockResolvedValue({ id: SPACE, name: 'Billing API' });
   getAttachment.mockResolvedValue({

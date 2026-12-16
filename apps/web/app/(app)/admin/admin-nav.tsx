@@ -1,15 +1,5 @@
 'use client';
 
-/**
- * The frame every Organization page sits in. On a wide screen: the area
- * sidebar beside the page, the sidebar staying put while the page scrolls
- * (Settings lists its groups under it while it is open). On a phone the
- * area list is the /admin page itself (page.tsx), and an area opens with
- * a link back to it instead of the sidebar (a Settings group, back to
- * Settings). Which area is current is
- * admin-nav.model.ts's; the areas are lib/admin-areas.ts's.
- */
-
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';

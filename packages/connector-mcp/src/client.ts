@@ -1,17 +1,20 @@
 /**
- * A client for a REMOTE MCP server, over either remote transport: Streamable
- * HTTP (one POST per JSON-RPC message, answered as JSON or a short event
- * stream) and the legacy HTTP+SSE transport (a long-lived GET stream that
- * announces a POST endpoint and carries every answer).
+ * vendor: MCP has two remote transports. Streamable HTTP is one POST per
+ * JSON-RPC message, answered as JSON or a short event stream. The legacy
+ * HTTP+SSE transport is a long-lived GET stream that announces a POST
+ * endpoint and carries every answer.
  *
- * It holds no credential. Every byte goes through the `McpFetch` it is
- * given, which in production is the delegate's authed fetch for the person's
- * grant on this server: the delegate attaches the bearer token, refreshes it,
- * and refuses any host but the server's own. A 401 surfaces as
- * `McpAuthRequired` so the caller can send the person to connect.
+ * security: the client holds no credential. Every byte goes through the
+ * `McpFetch` it is given, which in production is the delegate's authed
+ * fetch for the person's grant on this server: the delegate attaches the
+ * bearer token, refreshes it, and refuses any host but the server's own.
+ * The server's own authorization is the only authorization.
  *
- * A session is cheap and short-lived: opened for one listing or one call,
- * then closed. The server's own authorization is the only authorization.
+ * why: a 401 surfaces as `McpAuthRequired` so the caller can send the
+ * person to connect.
+ *
+ * invariant: a session is short-lived, opened for one listing or one call
+ * and then closed.
  */
 
 import {
@@ -27,7 +30,6 @@ export const PROTOCOL_VERSION = '2025-06-18';
 const DEFAULT_TIMEOUT_MS = 60_000;
 const MAX_TOOL_PAGES = 20;
 
-/** The server wants a (new) access token. */
 export class McpAuthRequired extends Error {
   constructor(readonly resourceMetadataUrl: string | null) {
     super('The MCP server requires authorization.');
@@ -35,7 +37,6 @@ export class McpAuthRequired extends Error {
   }
 }
 
-/** The server or transport failed in a way that is not about authorization. */
 export class McpRemoteError extends Error {
   constructor(
     message: string,
@@ -55,7 +56,7 @@ export interface McpCallResult {
 export const TOOLS_LIST_CHANGED = 'notifications/tools/list_changed';
 
 export interface McpRemoteSession {
-  /** Whether the server said, at initialize, that it announces tool list changes. */
+  /** invariant: what the server said at initialize, not later. */
   readonly toolsListChanged: boolean;
   listTools(): Promise<McpListedTool[]>;
   callTool(name: string, args: Record<string, unknown>): Promise<McpCallResult>;
@@ -75,7 +76,6 @@ interface SseEvent {
   data: string;
 }
 
-/** Events from an SSE body, as they complete. */
 export async function* sseEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<SseEvent> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -130,7 +130,7 @@ function unwrap(response: RpcResponse): unknown {
   return response.result;
 }
 
-/** The method of a JSON-RPC notification (a message with no id), else null. */
+/** vendor: a JSON-RPC notification is a message with no id. */
 function notificationMethod(data: string): string | null {
   let parsed: unknown;
   try {
@@ -277,9 +277,8 @@ class StreamableHttpSession extends BaseSession {
   }
 
   /**
-   * The server-to-client stream (a GET on the same endpoint), calling
-   * `onNotification` for each notification until it ends or `signal`
-   * aborts. False when the server offers no such stream (405).
+   * invariant: false means the server offers no such stream (it answered 405
+   * or 404).
    */
   async listen(onNotification: (method: string) => void, signal: AbortSignal): Promise<boolean> {
     const headers = this.headers();
@@ -315,7 +314,7 @@ class StreamableHttpSession extends BaseSession {
       });
       await response.body?.cancel().catch(() => undefined);
     } catch {
-      // Best effort: the server expires idle sessions on its own.
+      // why: best effort, the server expires idle sessions on its own.
     }
   }
 }
@@ -326,9 +325,9 @@ class SseSession extends BaseSession {
   private ready!: Promise<string>;
   private readonly waiting = new Map<number, (value: RpcResponse) => void>();
   private streamError: Error | null = null;
-  /** Called for each notification the stream carries. */
+
   onNotification: (method: string) => void = () => undefined;
-  /** Settles when the event stream has ended, however it ended. */
+  /** invariant: settles when the event stream has ended, however it ended. */
   readonly ended: Promise<void>;
   private markEnded: () => void = () => undefined;
 
@@ -394,7 +393,7 @@ class SseSession extends BaseSession {
         }
       })();
     });
-    // The rejection above is observed by whoever awaits `ready`; one that
+    // why: the rejection above is observed by whoever awaits `ready`. One that
     // fires after a clean close must not surface as unhandled.
     this.ready.catch(() => undefined);
     await this.ready;
@@ -445,7 +444,7 @@ class SseSession extends BaseSession {
   }
 }
 
-/** An initialized session on a remote MCP server. Close it when done. */
+/** invariant: the caller closes the session when done. */
 export async function openMcpSession(options: OpenSessionOptions): Promise<McpRemoteSession> {
   const session =
     options.transport === 'sse' ? new SseSession(options) : new StreamableHttpSession(options);
@@ -459,7 +458,6 @@ export async function openMcpSession(options: OpenSessionOptions): Promise<McpRe
   return session;
 }
 
-/** One-shot helper: open, run, always close. */
 export async function withMcpSession<T>(
   options: OpenSessionOptions,
   run: (session: McpRemoteSession) => Promise<T>
@@ -474,17 +472,16 @@ export async function withMcpSession<T>(
 
 export interface WatchOptions extends OpenSessionOptions {
   signal: AbortSignal;
-  /** Called each time the server says its tool list changed. */
+
   onChange: () => void;
 }
 
 /**
- * Hold the server's notification stream and call `onChange` whenever it
- * announces `notifications/tools/list_changed`. 'unsupported' when the
- * server did not advertise `tools.listChanged` (or offers no stream), so
- * the caller falls back to refreshing on a timer and on demand; 'ended'
- * when the stream closed (reconnect, if still wanted). Never opens more
- * than one connection.
+ * invariant: 'unsupported' means the server did not advertise
+ * `tools.listChanged` or offers no stream, so the caller falls back to
+ * refreshing on a timer and on demand. 'ended' means the stream closed;
+ * the caller reconnects if it still wants it. Never opens more than one
+ * connection.
  */
 export async function watchToolListChanges(
   options: WatchOptions

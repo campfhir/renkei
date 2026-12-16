@@ -3,7 +3,6 @@ import type { DB } from '../../../db.types';
 import { ARTIFACT_COLUMNS, artifactFromRow, likePattern } from './record';
 import type { ArtifactChatSelection, ArtifactPatch, ArtifactStore, LibraryFilter } from './types';
 
-/** The columns a patch sets, updated_at stamped. */
 function patchValues(patch: ArtifactPatch) {
   return {
     ...(patch.keyKind !== undefined ? { key_kind: patch.keyKind } : {}),
@@ -26,7 +25,6 @@ const REFERENCE_COLUMNS = [
   ...ARTIFACT_COLUMNS.map((column) => `a.${column}` as const),
 ] as const;
 
-/** The rows a library filter admits (owned vs shared told apart by owner). */
 function filterWhere(eb: ExpressionBuilder<DB, 'artifacts'>, filter: LibraryFilter) {
   const owned = eb('owner_subject', '=', filter.viewerSubject);
   const shared = filter.sharedIds.length > 0 ? eb('id', 'in', filter.sharedIds) : eb.val(false);
@@ -264,9 +262,8 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
       return Number(row.count);
     },
     async libraryRows(filter, { limit, offset }) {
-      // The viewer's own artifacts first. Named once, as the query this
-      // replaced did: it orders, it doesn't repeat a SELECT expression
-      // (src/group-by-parameter.test.ts).
+      // why: named once, as the query this replaced did: it orders, it doesn't
+      // repeat a SELECT expression (src/group-by-parameter.test.ts).
       const ownedFirst = sql`(owner_subject = ${filter.viewerSubject}) desc`;
       const rows = await db()
         .selectFrom('artifacts')
@@ -403,7 +400,8 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
             .set({ owner_subject: newOwnerSubject, updated_at: new Date() })
             .where('id', '=', artifactId)
             .execute();
-          // Owners need no grant; the old owner keeps none of their wrappings.
+          // why: owners need no grant; the old owner keeps none of their
+          // wrappings.
           await trx
             .deleteFrom('resource_access_grants')
             .where('resource_kind', '=', 'artifact')
@@ -445,7 +443,8 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
               size_bytes: source.size_bytes,
               extracted_text: source.extracted_text,
               extract_status: source.extract_status,
-              // The old digest described the old bytes: start over.
+              // why: the old digest described the old bytes, so it starts
+              // over.
               summary: null,
               keywords: [],
               search_vector: null,
@@ -512,7 +511,7 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
       return claimed !== undefined;
     },
     async claimOcr(artifactId, now, staleBefore) {
-      // Conditional, so two requests at once start one run between them.
+      // why: conditional, so two requests at once start one run between them.
       const claimed = await db()
         .updateTable('artifacts')
         .set({ ocr_started_at: now, updated_at: now })

@@ -18,8 +18,6 @@ import {
 } from './shared';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 
-/* ----------------------------------------------------------------------- */
-
 interface MicrosoftConfig {
   configured: boolean;
   enabled: boolean;
@@ -36,12 +34,14 @@ export function MicrosoftForm({ origin }: { origin: string | null }) {
   const [clientId, setClientId] = useState('');
   const [directoryTenantId, setDirectoryTenantId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
-  // Checked scopes, openid/profile/email/offline_access/User.Read excluded —
-  // they are always sent, never a choice.
-  // Honour defaultChecked like the Atlassian form does. Seeding every option
-  // instead would silently pre-check scopes the Entra app has not been
-  // granted — and Microsoft rejects the whole consent when one is missing,
-  // so a new capability would break connecting rather than merely not work.
+  // invariant: openid, profile, email, offline_access and User.Read are not in
+  // this set: they are always sent, never a choice.
+  //
+  // why: honours defaultChecked, as the Atlassian form does. Seeding every
+  // option instead would pre-check scopes the Entra app has not been granted.
+  //
+  // vendor: Microsoft rejects the whole consent when one scope is missing, so
+  // a new capability would break connecting rather than merely not work.
   const [checkedIds, setCheckedIds] = useState<Set<string>>(
     () =>
       new Set(MICROSOFT_SCOPE_OPTIONS.filter((option) => option.defaultChecked).map((o) => o.id))
@@ -85,7 +85,8 @@ export function MicrosoftForm({ origin }: { origin: string | null }) {
       (await putJson(url, {
         clientId: clientId.trim(),
         directoryTenantId: directoryTenantId.trim(),
-        // Blank means keep the stored secret — omit it from the payload.
+        // invariant: blank keeps the stored secret: the server leaves it alone when the
+        // field is omitted.
         ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
         enabled,
         scopes,

@@ -34,7 +34,8 @@ describe('deploymentInstructions', () => {
     const text = deploymentInstructions(BASE)!;
     expect(text).toContain('### Deploy to `staging`');
     expect(text).toContain('### Deploy to `production`');
-    // A start and an end report for each environment: four posts to the endpoint.
+    // why: a start and an end report for each environment: four posts to the
+    // endpoint.
     const posts = text
       .split('\n')
       .filter((l) => l.includes('-X POST') && l.includes('deployments/report'));

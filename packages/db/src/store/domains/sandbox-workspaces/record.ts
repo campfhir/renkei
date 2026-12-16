@@ -38,7 +38,6 @@ export function sandboxWorkspaceValues(
   };
 }
 
-/** The optional size and branch of an update, as columns. */
 export function sizeAndBranch(change: { sizeBytes?: number; branch?: string }) {
   return {
     ...(change.sizeBytes !== undefined ? { size_bytes: change.sizeBytes } : {}),

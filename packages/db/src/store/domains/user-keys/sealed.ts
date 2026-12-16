@@ -1,10 +1,10 @@
 import type { UserKeySealedTable } from './types';
 
 /**
- * Where each table sealed for a person keeps them: the column naming the
- * person, the columns that identify a row (in order), and the sealed
- * columns. Add a table here (and to UserKeySealedTable) when a new column
- * is sealed for a subject; @renkei/user-keys says which key it goes under.
+ * invariant: add a table here (and to UserKeySealedTable) when a new column is
+ * sealed for a subject; @renkei/user-keys says which key it goes under. An
+ * entry names the column naming the person, the columns that identify a row (in
+ * order), and the sealed columns.
  */
 export const USER_KEY_SEALED_TABLES: Readonly<
   Record<
@@ -43,7 +43,6 @@ export const USER_KEY_SEALED_TABLES: Readonly<
   },
 };
 
-/** The tables in the order a change of keys walks them. */
 export const USER_KEY_SEALED_ORDER: readonly UserKeySealedTable[] = [
   'provider_grants',
   'mirth_instance_connections',

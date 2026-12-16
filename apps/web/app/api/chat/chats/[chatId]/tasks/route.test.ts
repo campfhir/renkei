@@ -1,11 +1,3 @@
-/**
- * The tasks dialog's routes on a test database: anyone who may read the
- * chat reads its list, its wait and the running turn, or the list as a
- * Markdown file; only the owner completes, cancels or deletes a task, by
- * the same rules the model's tools follow (a refusal answers 409 with
- * the reason) — and finishing a task wakes a chat suspended on it.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/chat/access', () => ({ resolveChatAccess: jest.fn() }));
 jest.mock('@/lib/chat/chat-keys', () => ({
@@ -40,7 +32,8 @@ const cipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
 });
-// Ann's chat, made for each test: the database keeps tasks only for a chat it has.
+// why: made for each test, since the database keeps tasks only for a chat it
+// has.
 let CHAT: string;
 
 function as(role: 'owner' | 'viewer') {
@@ -56,7 +49,8 @@ function as(role: 'owner' | 'viewer') {
   });
 }
 
-// Declared before the database, so it clears the wait and its timer while the database is still there.
+// why: declared before the database, so it clears the wait and its timer
+// while the database is still there.
 afterEach(async () => {
   await cancelTaskWait(CHAT);
 });
@@ -121,7 +115,7 @@ describe('GET tasks', () => {
     ]);
     expect(body.wait).toBeNull();
     expect(body.activeTurn).toBeNull();
-    // When the chat was last touched: how a page sees a turn that came and went.
+    // why: `updatedAt` is how a page sees a turn that came and went.
     expect(body.updatedAt).toBe('2026-12-07T10:00:00.000Z');
   });
 
@@ -166,7 +160,8 @@ describe('the owner acting on a task', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.tasks[1].status).toBe('completed');
-    // The wake runs after the answer, on its own round trips to the database.
+    // why: the wake runs after the answer, on its own round trips to the
+    // database.
     for (let i = 0; i < 200 && startChatTurn.mock.calls.length === 0; i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 5));
     }

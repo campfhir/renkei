@@ -1,9 +1,10 @@
 /**
- * A null cursor (the first batch of a run) used to reach the database as
- * `id > ''` — `id` is a uuid column, so Postgres rejected the empty string
- * before any row could be read. The cursor filter must be omitted entirely
- * on the first batch, not defaulted to an empty string. Runs on a test
- * database, so a malformed uuid is refused as it would be in production.
+ * why: a null cursor (the first batch of a run) used to reach the database
+ * as `id > ''`. `id` is a uuid column, so Postgres rejected the empty
+ * string before any row could be read. The cursor filter must be omitted
+ * entirely on the first batch, not defaulted to an empty string. This runs
+ * on a test database, so a malformed uuid is refused as it would be in
+ * production.
  */
 
 jest.mock('@renkei/crypto', () => ({
@@ -50,7 +51,7 @@ describe('reembedBatch cursor filter', () => {
   });
 
   it('continues after the cursor on a later batch, and re-embeds only multi-chunk rows', async () => {
-    // No store read returns an embedding, so the writes are watched instead.
+    // why: no store read returns an embedding, so the writes are watched instead.
     const written = jest.spyOn(db.store.knowledgeChunks, 'setEmbedding');
     const result = await reembedBatch(embedder, Buffer.alloc(32), id(3), 64);
 

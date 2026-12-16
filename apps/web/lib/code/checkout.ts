@@ -1,20 +1,19 @@
 /**
- * A code chat's checkout ahead of its first turn: the space's base
- * clone (made with the acting person's grant when there is none) and the
- * chat's own worktree of it, prepared in the background the moment a
- * chat is created or opened, so the first message finds the code_* tools
- * ready rather than paying for the clone itself. A turn that arrives
- * first (lib/code/turn.ts) waits a few seconds, then — rather than
- * holding the model for minutes — registers a wake here, tells the model
- * to say so and end its turn, and when the checkout settles a note turn
- * wakes the chat the way a task wait does (lib/chat/tasks/wake.ts): the
- * person sees "Checkout ready" as a line in the thread and the model
- * carries on with what they asked.
+ * why: the space's base clone (made with the acting person's grant when there
+ * is none) and the chat's own worktree of it are prepared in the background
+ * the moment a chat is created or opened, so the first message finds the
+ * code_* tools ready rather than paying for the clone itself. A turn that
+ * arrives first (lib/code/turn.ts) waits a few seconds, then, rather than
+ * holding the model for minutes, registers a wake here, tells the model to
+ * say so and ends its turn. When the checkout settles a note turn wakes the
+ * chat the way a task wait does (lib/chat/tasks/wake.ts): the person sees
+ * "Checkout ready" as a line in the thread and the model carries on with what
+ * they asked.
  *
- * One preparation per chat per process (`preparations`), joined by every
- * caller; a wake is kept in this process too, and the turn that registers
- * one also joins or starts the preparation here, so the process that
- * promised the wake is the one that delivers it. A restart loses a wake,
+ * invariant: one preparation per chat per process (`preparations`), joined by
+ * every caller. A wake is kept in this process too, and the turn that
+ * registers one also joins or starts the preparation here, so the process
+ * that promised the wake is the one that delivers it. A restart loses a wake,
  * and the next message does what the first turn always did.
  */
 
@@ -35,13 +34,10 @@ import { startSpaceClone, type CodeOutcome } from './spaces';
 import { codeSpaceTarget } from './scope';
 import { ensureChatWorktree } from './worktree';
 
-/** How long a clone is waited on before it is given up on for now. */
 export const CLONE_WAIT_MS = 5 * 60_000;
 export const CLONE_POLL_MS = 2_000;
-/** How often a wake that found the chat mid-turn tries again, and for how long. */
 const WAKE_RETRY_MS = 5_000;
 const WAKE_RETRY_FOR_MS = 10 * 60_000;
-/** How long a chat that was just found ready is not asked about again on open. */
 const READY_MEMORY_MS = 60_000;
 
 export type Actor = { subject: string; origin?: string };
@@ -53,8 +49,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
- * The checkout once its clone has settled — polled while `cloning`, up to
- * the deadline. Null when it disappeared from the worker meanwhile;
+ * invariant: null when the checkout disappeared from the worker meanwhile;
  * still `cloning` when the deadline passed first.
  */
 export async function awaitClone(
@@ -73,23 +68,22 @@ export async function awaitClone(
 }
 
 /**
- * Whether a refused call means the sandbox is on its way rather than
- * broken: 503 is what the client makes of a sandbox still starting or a
- * worker restarting (`clientFailure`), and what a wait is for. A sandbox
- * that could not be started at all (502) is not waited on.
+ * invariant: 503 is what the client makes of a sandbox still starting or a
+ * worker restarting (`clientFailure`), and what a wait is for. A sandbox that
+ * could not be started at all (502) is not waited on.
  */
 function sandboxComingUp(status: number): boolean {
   return status === 503;
 }
 
 /**
- * The space's base clone as it is: present, cloning, or — when it is
- * gone or failed — cloned again with the acting person's grant.
+ * invariant: gone means the worker answered that it has no such checkout.
+ * Only a gone or failed clone is cloned again, with the acting person's
+ * grant.
  *
- * Gone means the worker answered that it has no such checkout. A read that
- * got no answer about it — the sandbox still starting after a release, the
- * worker restarting — says nothing about the checkout, and is an error
- * here: cloning again on it would drop the clone the space has, and the
+ * why: a read that got no answer about it (the sandbox still starting after a
+ * release, the worker restarting) says nothing about the checkout, and is an
+ * error here: cloning again on it would drop the clone the space has, and the
  * chats' worktrees with it, for an outage a moment later would have ended.
  */
 export async function resolveBase(
@@ -127,20 +121,19 @@ export async function resolveBase(
 }
 
 /**
- * The worker's answer when the base clone's row reads ready and its files
- * are not on the worker's disk: a sandbox that was restarted or replaced
- * without them. The row alone cannot say so, so a worktree asked of it is
- * where it shows.
+ * why: the base clone's row can read ready while its files are not on the
+ * worker's disk: a sandbox that was restarted or replaced without them. The
+ * row alone cannot say so, so a worktree asked of it is where it shows.
  */
 export function baseLost(outcome: CodeOutcome<WireWorkspace>): boolean {
   return !outcome.ok && /base checkout is not ready/i.test(outcome.message);
 }
 
 /**
- * The chat's worktree of a ready base — and, when the worker turns out
- * not to have the base's files any more, the base cloned again and the
- * worktree made of the new clone. Without this a space whose sandbox
- * lost its disk stays unusable until someone clones it again by hand.
+ * why: when the worker turns out not to have the base's files any more, the
+ * base is cloned again and the worktree made of the new clone. Without this a
+ * space whose sandbox lost its disk stays unusable until someone clones it
+ * again by hand.
  */
 export async function worktreeOfBase(
   space: SpaceRow,
@@ -173,11 +166,7 @@ export type CheckoutPreparation =
   | { ok: true; worktree: WireWorkspace; cloned: boolean; seconds: number }
   | { ok: false; message: string; seconds: number };
 
-/**
- * The whole of it, once: the base clone found or started and waited on,
- * then the chat's worktree. Where the turn's own step does the same in
- * pieces, this is what runs in the background.
- */
+/** why: this is what runs in the background; the turn's own step does the same in pieces. */
 export async function prepareChatCheckout(
   space: SpaceRow,
   chat: Chat,
@@ -240,12 +229,10 @@ function registry(): Registry {
   return globalThis.__renkeiCheckoutRegistry;
 }
 
-/** Test-only: forget every preparation, wake and memory. */
 export function resetCheckoutRegistryForTests(): void {
   globalThis.__renkeiCheckoutRegistry = undefined;
 }
 
-/** What a woken turn is told, as the first line of the thread's note. */
 export function checkoutWakeText(repoFullName: string, outcome: CheckoutPreparation): string {
   if (outcome.ok) {
     return (
@@ -259,7 +246,7 @@ export function checkoutWakeText(repoFullName: string, outcome: CheckoutPreparat
   );
 }
 
-/** Whether the chat's worktree is ready now, remembered briefly so an open does not ask the worker each time. */
+/** why: remembered briefly so an open does not ask the worker each time. */
 async function alreadyReady(space: SpaceRow, chat: Chat): Promise<boolean> {
   const until = registry().readyUntil.get(chat.id);
   if (until !== undefined && until > Date.now()) return true;
@@ -270,20 +257,13 @@ async function alreadyReady(space: SpaceRow, chat: Chat): Promise<boolean> {
   return ready;
 }
 
-/**
- * Prepare a chat's checkout in the background — when the chat is created
- * or opened — unless it is ready already. Joins a preparation already
- * running for the chat in this process. When it settles, a wake left by a
- * turn that arrived first is delivered: a note turn opened as the person,
- * retried for a while if the chat is mid-turn.
- */
 export function startCheckoutPreparation(input: {
   chatId: string;
   subject: string;
   origin?: string;
-  /** How a woken turn is opened; the default goes through start-turn. */
+  /** invariant: the default goes through start-turn. */
   open?: OpenWakeTurn;
-  /** Test-only: how long a wake waits before trying again when the chat is mid-turn. */
+  /** invariant: test-only. */
   retryMs?: number;
 }): Promise<CheckoutPreparation | null> {
   const reg = registry();
@@ -338,7 +318,7 @@ export function startCheckoutPreparation(input: {
     .finally(() => {
       reg.preparations.delete(input.chatId);
     });
-  // Joined as a preparation while it runs; a null answer (nothing to do)
+  // why: joined as a preparation while it runs; a null answer (nothing to do)
   // is as good as done to a joiner.
   const nothing: CheckoutPreparation = { ok: false, message: 'nothing to prepare', seconds: 0 };
   const asPreparation = run.then((outcome) => outcome ?? nothing);
@@ -347,9 +327,8 @@ export function startCheckoutPreparation(input: {
 }
 
 /**
- * A turn found the checkout not ready and ended: wake the chat with a note
- * when the preparation settles. The preparation is joined or started here,
- * in this process, which is the one holding the wake.
+ * invariant: the preparation is joined or started here, in this process,
+ * which is the one holding the wake.
  */
 export function registerCheckoutWake(input: {
   chatId: string;
@@ -364,7 +343,7 @@ export function registerCheckoutWake(input: {
   });
 }
 
-/** Test-only: whether a wake is pending for the chat. */
+/** invariant: test-only. */
 export function hasCheckoutWake(chatId: string): boolean {
   return registry().wakes.has(chatId);
 }
@@ -386,7 +365,7 @@ async function deliverWake(
       });
       return;
     }
-    // Mid-turn (the turn that registered the wake is still answering):
+    // why: mid-turn (the turn that registered the wake is still answering):
     // try again shortly, for a while.
     if (!opened.running || Date.now() >= deadline) {
       logger.warn(

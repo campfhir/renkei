@@ -5,11 +5,8 @@ import { getOrigin } from '@/lib/get-origin';
 import { CODE_CHALLENGE_METHODS } from '@/lib/oauth-pkce';
 
 /**
- * OAuth Authorization Server Metadata (RFC 8414) for this deployment's MCP
- * server. Served at the origin root and in the path-insert form by the
- * rewrites in next.config.ts; the issuer carries the `/api/mcp` path so it
- * matches the `authorization_servers` entry of the protected-resource
- * document exactly.
+ * invariant: the issuer carries the `/api/mcp` path so it matches the
+ * `authorization_servers` entry of the protected-resource document exactly.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
@@ -43,8 +40,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post'],
       revocation_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post'],
       introspection_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post'],
-      // PKCE is required of every client, and only the S256 transform is
-      // accepted (lib/oauth-pkce.ts); `plain` sends the verifier itself.
+      // security: PKCE is required of every client, and only the S256 transform
+      // is accepted (lib/oauth-pkce.ts); `plain` sends the verifier itself.
       code_challenge_methods_supported: [...CODE_CHALLENGE_METHODS],
       scopes_supported: ['openid', 'profile', 'email'],
       claims_supported: ['sub', 'name', 'email', 'email_verified'],

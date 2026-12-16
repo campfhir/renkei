@@ -1,20 +1,21 @@
 /**
- * A person's user key as they write it down (docs/delegate-key-design.md,
- * "The user key"): thirty-two random bytes, shown once as fourteen groups
- * of four lowercase base32 characters — fifty-two for the key, four for a
- * checksum — so a typo on another device is caught before anything is
- * tried with the wrong key.
+ * invariant: a person's user key (docs/delegate-key-design.md, "The user
+ * key") is thirty-two random bytes, shown once as fourteen groups of four
+ * lowercase base32 characters: fifty-two for the key, four for a checksum.
+ * The alphabet is RFC 4648's (a–z, 2–7); parsing ignores case, spaces and
+ * dashes.
  *
+ * example:
  *   abcd-efgh-ijkl-mnop-qrst-uvwx-yz23-4567-abcd-efgh-ijkl-mnop-qrst-uvwx
  *
- * The alphabet is RFC 4648's (a–z, 2–7); parsing ignores case, spaces and
- * dashes. Pure, so the page that shows the key and the delegate that
- * never sees it share one definition.
+ * why: the checksum catches a typo on another device before anything is
+ * tried with the wrong key. The module is pure, so the page that shows the
+ * key and the delegate that never sees it share one definition.
  */
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567';
 export const USER_KEY_BYTES = 32;
-const KEY_CHARS = 52; // ceil(32 * 8 / 5)
+const KEY_CHARS = 52; // why: ceil(32 * 8 / 5)
 const CHECKSUM_CHARS = 4;
 const GROUP = 4;
 
@@ -29,7 +30,7 @@ function crc32(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** RFC 4648 base32 over the key alphabet (lowercase), unpadded. */
+/** invariant: RFC 4648 base32 over the key alphabet (lowercase), unpadded. */
 export function toBase32(bytes: Uint8Array): string {
   let out = '';
   let buffer = 0;
@@ -66,7 +67,7 @@ function fromBase32(text: string, byteLength: number): Uint8Array<ArrayBuffer> |
   return index === byteLength ? out : null;
 }
 
-/** The checksum: the top twenty bits of CRC-32 over the key, as four base32 characters. */
+/** invariant: the checksum is the top twenty bits of CRC-32 over the key, as four base32 characters. */
 function checksumOf(bytes: Uint8Array): string {
   const crc = crc32(bytes);
   const top = crc >>> 12;
@@ -78,7 +79,6 @@ function checksumOf(bytes: Uint8Array): string {
   );
 }
 
-/** The key as the person writes it down. */
 export function formatUserKey(bytes: Uint8Array): string {
   if (bytes.length !== USER_KEY_BYTES) throw new Error(`a user key is ${USER_KEY_BYTES} bytes`);
   const raw = toBase32(bytes) + checksumOf(bytes);
@@ -89,7 +89,6 @@ export function formatUserKey(bytes: Uint8Array): string {
 
 export type UserKeyParseError = 'WRONG_LENGTH' | 'BAD_CHARACTER' | 'CHECKSUM';
 
-/** The key as typed, forgiving case, spaces and dashes; the checksum catches a typo. */
 export function parseUserKey(
   text: string
 ): { ok: true; bytes: Uint8Array<ArrayBuffer> } | { ok: false; error: UserKeyParseError } {
@@ -104,17 +103,18 @@ export function parseUserKey(
   return { ok: true, bytes };
 }
 
-/** How many base32 characters a device code carries: fifty bits of the key's digest. */
+/** invariant: ten base32 characters carry fifty bits of the key's digest. */
 export const DEVICE_CODE_CHARS = 10;
 
 /**
- * A device code from the SHA-256 digest of a device's ephemeral public key
+ * invariant: the digest is SHA-256 of a device's ephemeral public key
  * (`deviceCodeOf`, here over WebCrypto and in `../device-code.ts` over
- * node's hash — the same bytes, which the tests prove): the first ten
- * base32 characters of the digest, upper-cased and grouped in fives, read
- * off the asking device and TYPED on the approving one. Taking the digest
- * rather than the key's own first bits means every bit of the key weighs
- * on the code, and fifty bits is not a space a stolen session can walk.
+ * node's hash; the same bytes, which the tests prove). The code is read
+ * off the asking device and typed on the approving one.
+ *
+ * security: taking the digest rather than the key's own first bits means
+ * every bit of the key weighs on the code, and fifty bits is not a space a
+ * stolen session can walk.
  */
 export function deviceCodeFromDigest(digest: Uint8Array): string {
   if (digest.length < 32) throw new Error('a device code wants a SHA-256 digest');
@@ -122,7 +122,7 @@ export function deviceCodeFromDigest(digest: Uint8Array): string {
   return `${chars.slice(0, 5)}-${chars.slice(5)}`;
 }
 
-/** The typed form of a code, forgiving case, spaces and dashes; null when it is not a code at all. */
+/** invariant: forgives case, spaces and dashes; null when the text is not a code at all. */
 export function normalizeDeviceCode(text: string): string | null {
   const clean = text.toUpperCase().replace(/[\s-]+/g, '');
   if (clean.length !== DEVICE_CODE_CHARS) return null;
@@ -130,7 +130,6 @@ export function normalizeDeviceCode(text: string): string | null {
   return `${clean.slice(0, 5)}-${clean.slice(5)}`;
 }
 
-/** The device code of a public key, over WebCrypto; see `deviceCodeFromDigest`. */
 export async function deviceCodeOf(publicKey: Uint8Array): Promise<string> {
   const copy = new Uint8Array(publicKey.byteLength);
   copy.set(publicKey);

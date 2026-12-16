@@ -1,15 +1,12 @@
 /**
- * Managing your own content watches from the UI.
+ * why: the MCP tools (jira_watch_project, confluence_watch_space) do the same
+ * thing, and both write the same rows through the same helpers, so a watch
+ * created here is indistinguishable from one an assistant created. Asking an
+ * LLM to change a setting is a fine option, not the only one.
  *
- * The MCP tools (jira_watch_project, confluence_watch_space) do the same
- * thing, and both write the same rows through the same helpers — a watch
- * created here is indistinguishable from one an assistant created, which is
- * the point. Asking an LLM to change a setting is a fine option, not the
- * only one.
- *
- * Every route is scoped to the caller's own subject. A watch belongs to the
- * user whose grant polls it, so there is nothing here an admin could
- * usefully do on someone else's behalf.
+ * security: every route is scoped to the caller's own subject. A watch
+ * belongs to the user whose grant polls it, so there is nothing here an admin
+ * could usefully do on someone else's behalf.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -47,14 +44,13 @@ function grantProviderFor(provider: AtlassianWatchProvider): AtlassianUserProvid
 const SCOPE_TYPE: Record<WatchProvider, 'project' | 'space' | 'drive'> = {
   jira: 'project',
   confluence: 'space',
-  // A SharePoint document library and a personal OneDrive are the same thing
-  // to Graph, and scope_key is the driveId for both.
+  // vendor: a SharePoint document library and a personal OneDrive are the
+  // same thing to Graph, and scope_key is the driveId for both.
   sharepoint: 'drive',
 };
 
 const PROVIDERS: readonly WatchProvider[] = ['jira', 'confluence', 'sharepoint'];
 
-/** Every watch the caller has, each naming its provider: the Sources tab's one read. */
 async function listEvery(session: Session): Promise<NextResponse> {
   const lists = await Promise.all(
     PROVIDERS.map((provider) => listWatches({ subject: session.subject, accountId: '' }, provider))
@@ -74,7 +70,6 @@ async function listEvery(session: Session): Promise<NextResponse> {
   });
 }
 
-/** GET — the caller's watches: one provider's with `?provider=`, every one's without. */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
@@ -105,9 +100,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 }
 
 /**
- * POST — start watching a scope.
- *
- * The scope is resolved against the provider first, as the tools do: it
+ * why: the scope is resolved against the provider first, as the tools do. It
  * proves the caller can actually see it, and supplies the display label so
  * the list never has to call out again to render.
  */
@@ -161,10 +154,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 }
 
 /**
- * Take up again a watch the caller stopped: the same row, its name and its
- * cursor kept, read through the connection they hold now. Only a watch of
- * their own is resumed; one they never had is added the usual way, where
- * the scope is checked against the provider.
+ * invariant: a resumed watch is the same row, its name and its cursor kept,
+ * read through the connection they hold now. Only a watch of their own is
+ * resumed; one they never had is added the usual way, where the scope is
+ * checked against the provider.
  */
 async function resumeWatch(
   session: Session,
@@ -211,9 +204,10 @@ async function resumeWatch(
 }
 
 /**
- * Take a source out of the caller's knowledge: their search and their
- * agents' search stop finding it at once. Renkei's copy is deleted when
- * theirs was the last; the answer does not say whether it was, since who
+ * invariant: their search and their agents' search stop finding the source at
+ * once. Renkei's copy is deleted when theirs was the last.
+ *
+ * security: the answer does not say whether theirs was the last, since who
  * else has a source is nobody else's to learn.
  */
 async function removeWatch(
@@ -223,8 +217,8 @@ async function removeWatch(
 ): Promise<NextResponse> {
   const removed = await removeSource(session.subject, provider, scopeKey);
   if (removed.purge && !removed.purge.ok) {
-    // Theirs is gone and nobody finds the source any more; what could not
-    // be cleared is unreachable until somebody adds the source again.
+    // why: theirs is gone and nobody finds the source any more; what could
+    // not be cleared is unreachable until somebody adds the source again.
     logger.error(
       '{actor} removed the {provider} source {scopeKey} from their knowledge and was the last to have it, but Renkei’s copy could not be fully cleared ({step}); the source is out of everyone’s search, and its leftover items stay stored: {error}',
       {
@@ -249,9 +243,9 @@ async function removeWatch(
 }
 
 /**
- * DELETE — stop watching (disables rather than deletes, keeping the cursor
- * and what is indexed), or with `remove=1` take the source out of the
- * caller's knowledge altogether.
+ * invariant: stopping disables rather than deletes, keeping the cursor and
+ * what is indexed. `remove=1` takes the source out of the caller's knowledge
+ * altogether.
  */
 export async function DELETE(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);
@@ -291,15 +285,13 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
 }
 
 /**
- * Start watching a SharePoint document library.
- *
- * The library is named by (site, driveId) rather than by driveId alone, and
- * the pair is checked against each other: the drive has to be one the SITE
- * actually lists. That is what makes the call self-validating — it proves the
- * caller can see the site, proves the drive is really one of its libraries,
- * and yields both display names in the one round trip, so the label matches
- * the "Site / Library" form sharepoint_watch_library writes. A bare driveId
- * would be accepted on faith and stored with no label at all.
+ * why: the library is named by (site, driveId) rather than by driveId alone,
+ * and the pair is checked against each other: the drive has to be one the
+ * site actually lists. That proves the caller can see the site, proves the
+ * drive is really one of its libraries, and yields both display names in the
+ * one round trip, so the label matches the "Site / Library" form
+ * sharepoint_watch_library writes. A bare driveId would be accepted on faith
+ * and stored with no label at all.
  */
 async function watchLibrary(owner: Session, site: string, driveId: string): Promise<NextResponse> {
   if (!site) {
@@ -357,10 +349,8 @@ async function watchLibrary(owner: Session, site: string, driveId: string): Prom
 }
 
 /**
- * Confirm the caller can see this scope, and get its label.
- *
- * Jira validates through the search endpoint rather than the project
- * endpoint on purpose — that is the call the poller makes, and the two need
+ * why: Jira validates through the search endpoint rather than the project
+ * endpoint on purpose. That is the call the poller makes, and the two need
  * different granular scopes (read:issue vs read:project), so checking with
  * the wrong one rejects projects the sync would read fine.
  */
@@ -387,8 +377,8 @@ async function resolveScope(
             : `Jira could not resolve project "${scopeKey}".`,
       };
     }
-    // Best-effort label: this is the read:project:jira call, and a missing
-    // display name must not block the watch.
+    // why: a best-effort label. This is the read:project:jira call, and a
+    // missing display name must not block the watch.
     const project = await atlassianFetch({
       product: 'jira',
       cloudId: access.cloudId,
@@ -402,8 +392,8 @@ async function resolveScope(
     };
   }
 
-  // Confluence watches are keyed by space id (what the v2 page listing
-  // filters on), but people know their spaces by key — accept either.
+  // why: Confluence watches are keyed by space id (what the v2 page listing
+  // filters on), but people know their spaces by key, so either is accepted.
   const byKey = await atlassianFetch({
     product: 'confluence',
     cloudId: access.cloudId,

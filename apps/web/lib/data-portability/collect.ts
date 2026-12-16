@@ -1,16 +1,15 @@
 /**
- * A person's data, gathered for export: who they are, every preference
- * they saved, their memory, the spaces they own (instructions and
- * space memory), and every chat they own — archived and temporary ones
- * too — with its messages opened under the chat's own key, the files
- * attached to each message listed (not their bytes), and its latest
- * compaction summary.
+ * invariant: the export holds who the person is, every preference they saved,
+ * their memory, the spaces they own (instructions and space memory), and every
+ * chat they own, archived and temporary ones too, with its messages opened
+ * under the chat's own key, the files attached to each message listed (not
+ * their bytes), and its latest compaction summary. Chats in someone else's
+ * space are the person's own and come too; other people's chats they can merely
+ * read do not.
  *
- * Everything is read as the owner, through the same modules the pages
- * use, so a chat whose key cannot be opened right now comes out with its
- * messages as markers and `keyUnavailable` set, rather than failing the
- * whole export. Chats in someone else's space are the person's own and
- * come too; other people's chats they can merely read do not.
+ * why: everything is read as the owner, through the same modules the pages use,
+ * so a chat whose key cannot be opened right now comes out with its messages as
+ * markers and `keyUnavailable` set, rather than failing the whole export.
  */
 
 import { getDataStore, type ChatRecord } from '@renkei/db';
@@ -22,9 +21,9 @@ import { SPACE_MEMORY_HARD_CAP, readSpaceMemory } from '@/lib/chat/memory';
 import { USER_MEMORY_HARD_CAP, readUserMemory } from '@/lib/chat/user-memory';
 import type { ExportAttachment, ExportChat, ExportData, ExportMemory, ExportSpace } from './types';
 
-/** Far above any real account; the store wants a bound. */
+/** why: far above any real account; the store wants a bound. */
 const MAX_CHATS = 100_000;
-/** Chats opened at once: each is a key fetch and a few reads. */
+/** why: each chat opened is a key fetch and a few reads. */
 const CONCURRENCY = 6;
 
 const iso = (date: Date): string => date.toISOString();

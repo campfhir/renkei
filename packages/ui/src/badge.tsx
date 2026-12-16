@@ -1,25 +1,19 @@
 /**
- * Badges: a word or two about a thing, in a pill.
- *
- * One spelling per tone. Five say a state, and mean the same everywhere:
- * `neutral` (nothing to say: idle, draft, default), `green` (good: on,
- * done, connected), `blue` (in hand: running, new, selected), `amber`
- * (look at this: waiting, disabled, a warning), `red` (wrong: failed,
- * stuck). Four more only tell kinds apart — a file's type, a block's
- * kind, where a search hit came from — and carry no judgement: `purple`,
+ * invariant: one spelling per tone. Five say a state, and mean the same
+ * everywhere: `neutral` (nothing to say: idle, draft, default), `green`
+ * (good: on, done, connected), `blue` (in hand: running, new, selected),
+ * `amber` (look at this: waiting, disabled, a warning), `red` (wrong:
+ * failed, stuck). Four more only tell kinds apart (a file's type, a block's
+ * kind, where a search hit came from) and carry no judgement: `purple`,
  * `indigo`, `orange`, `teal`.
  *
- * `soft` (a tinted fill) is the usual one; `outline` is a quieter label
- * beside a name ("default", "beta"). `xs` is for a count or a tag inside a
- * dense row.
+ * invariant: `soft` (a tinted fill) is the usual one; `outline` is a
+ * quieter label beside a name ("default", "beta"). `xs` is for a count or a
+ * tag inside a dense row.
  *
- * `badgeToneClass` is the colours alone, for a map from a state to its
- * tone's classes where the pill is written elsewhere; prefer keeping the
- * tone's NAME in the map and calling `badgeClass(tone)`.
- *
- * Two relatives that are not badges: `Count` (a number on a solid dot — the
- * unread count on a menu row) and `chipClass` (a pill that is pressed — a
- * filter, a suggestion).
+ * why: `badgeToneClass` is the colours alone, for a map from a state to its
+ * tone's classes where the pill is written elsewhere. Prefer keeping the
+ * tone's name in the map and calling `badgeClass(tone)`.
  */
 
 import type { HTMLAttributes } from 'react';
@@ -59,12 +53,10 @@ const SHAPE: Record<BadgeSize, string> = {
   sm: 'rounded-full px-2 py-0.5 text-xs font-medium',
 };
 
-/** The pill alone, for a badge whose colours come from a map (`badgeToneClass`). */
 export function badgeShapeClass(size: BadgeSize = 'sm'): string {
   return SHAPE[size];
 }
 
-/** A tone's colours alone. */
 export function badgeToneClass(
   tone: BadgeTone = 'neutral',
   variant: BadgeVariant = 'soft'
@@ -96,8 +88,6 @@ export function Badge({
   return <span className={cx(badgeClass(tone, variant, size), className)} {...rest} />;
 }
 
-// ——— a count ———
-
 export type CountTone = 'blue' | 'amber' | 'neutral';
 
 const COUNT: Record<CountTone, string> = {
@@ -106,7 +96,6 @@ const COUNT: Record<CountTone, string> = {
   neutral: 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900',
 };
 
-/** A number on a solid dot: how many are unread, waiting, changed. */
 export function countClass(tone: CountTone = 'blue'): string {
   return `rounded-full px-1.5 text-[10px] leading-4 font-semibold ${COUNT[tone]}`;
 }
@@ -119,9 +108,7 @@ export function Count({ tone = 'blue', className, ...rest }: CountProps) {
   return <span className={cx(countClass(tone), className)} {...rest} />;
 }
 
-// ——— a chip ———
-
-/** A pill that is pressed: a filter, a suggestion, "show more". On a <button> or a link. */
+/** invariant: on a <button> or a link. */
 export function chipClass(): string {
   return 'rounded-full border border-gray-300 px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800';
 }

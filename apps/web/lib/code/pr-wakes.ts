@@ -1,19 +1,17 @@
 /**
- * Waking a chat for what arrived on a pull request it subscribed to
- * (code_pr_subscribe, pr-tools.ts). The worker that matches a webhook
- * delivery records the event with wake_state 'pending'
- * (apps/worker/src/handlers/pr-pipeline-events.ts) — it cannot open a
- * turn, which runs here — and this pass, on the turn-recovery sweep of
- * every web process (turn-recovery.ts), opens it: one note turn per chat
- * however many of its events are waiting, the way a task wait fires
- * (lib/chat/tasks/wake.ts), as the chat's owner with their latest
- * session's roles.
+ * why: the worker that matches a webhook delivery records the event with
+ * wake_state 'pending' (apps/worker/src/handlers/pr-pipeline-events.ts); it
+ * cannot open a turn, which runs here. This pass, on the turn-recovery sweep of
+ * every web process (lib/chat/turn-recovery.ts), opens it: one note turn per
+ * chat however many of its events are waiting, the way a task wait fires
+ * (lib/chat/tasks/wake.ts), as the chat's owner with their latest session's
+ * roles.
  *
- * Each event is claimed (pending → woken) before the turn is opened, so
- * two processes sweeping at once wake a chat once. A chat whose turn is
- * still running gets its events back as pending, for the next pass after
- * that turn ends. A chat that is gone, or a subscription with no chat,
- * marks its events skipped.
+ * invariant: each event is claimed (pending → woken) before the turn is opened,
+ * so two processes sweeping at once wake a chat once. A chat whose turn is
+ * still running gets its events back as pending, for the next pass after that
+ * turn ends. A chat that is gone, or a subscription with no chat, marks its
+ * events skipped.
  */
 
 import { PR_MAX_FAILURE_WAKES, getDataStore, type PendingPrWakeRecord } from '@renkei/db';
@@ -25,7 +23,7 @@ import { openNoteTurn, type OpenWakeTurn } from '@/lib/chat/tasks/wake';
 import { stoppedNoteText, wakeNoteText } from './pr-wake-note';
 
 const COMPONENT = 'code/pr-wakes';
-/** The most events read in one pass; the rest wait for the next. */
+/** invariant: the rest wait for the next pass. */
 const PASS_LIMIT = 100;
 
 function groupByChat(pending: PendingPrWakeRecord[]): {
@@ -49,7 +47,7 @@ async function skipAll(wakes: PendingPrWakeRecord[]): Promise<void> {
     await getDataStore().codeSpaces.movePrWake(wake.id, 'pending', 'skipped');
 }
 
-/** Claim what no other process has; the claimed ones, oldest first. */
+/** invariant: the claimed ones come back oldest first. */
 async function claim(wakes: PendingPrWakeRecord[]): Promise<PendingPrWakeRecord[]> {
   const claimed: PendingPrWakeRecord[] = [];
   for (const wake of wakes) {
@@ -60,7 +58,6 @@ async function claim(wakes: PendingPrWakeRecord[]): Promise<PendingPrWakeRecord[
   return claimed;
 }
 
-/** The note for one chat's claimed events, one pull request after another. */
 async function noteFor(chatId: string, wakes: PendingPrWakeRecord[]): Promise<string> {
   const cipher = await chatCipherById(chatId);
   const bySubscription = new Map<string, PendingPrWakeRecord[]>();
@@ -88,13 +85,13 @@ async function noteFor(chatId: string, wakes: PendingPrWakeRecord[]): Promise<st
             'failure'
           ),
           maxFailureWakes: PR_MAX_FAILURE_WAKES,
-          // Read now, not when the chat subscribed: the setting applies to
+          // why: read now, not when the chat subscribed: the setting applies to
           // the watches already running.
           mayFix: (await getCodeWatchPrefs(first.subscriberSubject, { fresh: true })).fixFailures,
         })
       );
     }
-    // The person stopped the watch themselves: said last, after whatever
+    // why: the person stopped the watch themselves: said last, after whatever
     // had arrived and was still waiting.
     if (arrived.length < events.length) notes.push(stoppedNoteText(first));
   }
@@ -134,8 +131,6 @@ async function wakeChat(
       );
       return true;
     }
-    // Still answering something else, or refused: back to pending, for a
-    // later pass (a running turn ends; a refusal is retried and logged).
     for (const wake of claimed) {
       await getDataStore().codeSpaces.movePrWake(wake.id, 'woken', 'pending');
     }
@@ -158,7 +153,6 @@ async function wakeChat(
   }
 }
 
-/** One pass over the waiting events; how many chats were woken. */
 export async function firePendingPrWakes(open: OpenWakeTurn = openNoteTurn): Promise<number> {
   const pending = await getDataStore().codeSpaces.listPendingPrWakes(PASS_LIMIT);
   if (pending.length === 0) return 0;

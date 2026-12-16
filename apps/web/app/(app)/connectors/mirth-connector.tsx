@@ -1,10 +1,3 @@
-/**
- * Mirth Connect on the connectors page: one row for each of the org's servers,
- * where a person connects it with their OWN Mirth account. This file owns the
- * static heading; what is under it (`MirthList`) is a client island, since
- * it manages its own live connect/disconnect/permission state.
- */
-
 import ConnectorIcon from '@/components/connector-icon';
 import ConnectorStatusBadge from '@/components/connector-status-badge';
 import { Badge } from '@renkei/ui';
@@ -18,7 +11,6 @@ export default function MirthConnector({
   first = true,
 }: {
   instance: ConnectableMirthInstanceView;
-  /** The first row of its kind carries the tour's anchors. */
   first?: boolean;
 }) {
   return (

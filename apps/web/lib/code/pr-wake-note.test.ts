@@ -1,5 +1,3 @@
-/** What a chat is told when its pull request subscription wakes it. */
-
 import { wakeNoteText, type WakeEvent } from './pr-wake-note';
 
 const base = {

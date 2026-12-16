@@ -41,7 +41,7 @@ function AmountInput({
   label: string;
   value: string;
   onChange: (text: string) => void;
-  /** The pair this amount is in does not add up (monthly below weekly). */
+  /** invariant: the pair this amount is in does not add up (monthly below weekly). */
   conflict?: boolean;
 }) {
   const valid = isAmount(value) && !conflict;
@@ -83,7 +83,6 @@ function Row({
   );
 }
 
-/** A thin bar: how much of a limit is used. */
 function Bar({ percent, reached, near }: { percent: number; reached: boolean; near: boolean }) {
   const tone = reached ? 'bg-red-500' : near ? 'bg-amber-500' : 'bg-blue-600';
   return (
@@ -121,18 +120,12 @@ function Standing({
   );
 }
 
-/**
- * The Token limits page: the organization's limits under one Save, then
- * everyone with where they stand, each person's exemption and boosts
- * changed on their own row. What the page decides is token-limits.model.ts.
- */
 export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
   const [state, dispatch] = useReducer(tokenLimitsReducer, initial, initTokenLimits);
   const { draft, view } = state;
   const people = visiblePeople(state);
   const orgProblem = orgLimitProblem(state);
   const zone = view.policy.timeZone;
-  // The browser's list of zones; the stored one is offered even if it is not on it.
   const zones = useMemo(
     () =>
       timeZoneOptions(

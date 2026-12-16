@@ -1,12 +1,3 @@
-/**
- * "Tickets" on a deliverable's page (tickets-card.tsx): the Jira and
- * Service Management tickets the deliverable is tied to, each with its
- * title and where it stands as Jira shows it to the person looking, and
- * the box a ticket is tied from. The component loads the list and sends
- * the calls; what Add sends, when it may be pressed and what the card
- * says are here.
- */
-
 import type { ProjectView, DeliverableView } from '@/lib/projects/plan';
 import {
   TICKETS_MAX,
@@ -18,11 +9,10 @@ import {
 import type { Call } from './project-screen.model';
 
 export interface TicketsState {
-  /** Null until it is loaded. */
+  /** invariant: null until it is loaded. */
   view: TicketsView | null;
-  /** What the person is typing: a key or a pasted link. */
+  /** invariant: a key or a pasted link, as typed. */
   draft: string;
-  /** A call is on its way. */
   sending: boolean;
   error: string | null;
 }
@@ -30,9 +20,7 @@ export interface TicketsState {
 export type TicketsAction =
   | { type: 'loaded'; view: TicketsView }
   | { type: 'typed'; value: string }
-  /** A ticket is being tied or taken off. */
   | { type: 'sent' }
-  /** The server did it. */
   | { type: 'saved' }
   | { type: 'failed'; error: string };
 
@@ -58,7 +46,6 @@ export function ticketsReducer(state: TicketsState, action: TicketsAction): Tick
   }
 }
 
-/** Whether the person looking ties and unties this deliverable's tickets. */
 export const tiesTickets = (
   project: Pick<ProjectView, 'myRole'>,
   me: string,
@@ -68,10 +55,6 @@ export const tiesTickets = (
 const tied = (state: TicketsState): string[] =>
   (state.view?.tickets ?? []).map((ticket) => ticket.key);
 
-/**
- * Why what is typed cannot be added, for the line under the box; null
- * while the box is empty or names a ticket that can be.
- */
 export function draftProblem(state: TicketsState): string | null {
   if (!state.draft.trim()) return null;
   const key = ticketKeyOf(state.draft);
@@ -85,7 +68,6 @@ export function draftProblem(state: TicketsState): string | null {
 export const ticketsUrl = (projectId: string, deliverableId: string): string =>
   `/api/projects/${projectId}/deliverables/${deliverableId}/tickets`;
 
-/** What Add sends; null while there is nothing it can send or a call is on its way. */
 export function addCall(
   state: TicketsState,
   projectId: string,
@@ -101,7 +83,6 @@ export const removeCall = (projectId: string, deliverableId: string, key: string
   method: 'DELETE',
 });
 
-/** The line that says why tickets show as keys alone; null when Jira was asked. */
 export const unreadNotice = (state: TicketsState): string | null =>
   state.view !== null && !state.view.connected && state.view.tickets.length > 0
     ? 'Connect Jira to see what these tickets say and where they stand.'

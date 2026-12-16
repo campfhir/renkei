@@ -1,21 +1,17 @@
 /**
- * Building blocks, end to end in a browser: an operator finds the page
- * from the Organization page, starts a block by describing it (the
- * organization's model answering at the browser edge — the default model
- * is shared org state, and what the model says is all this needs), checks
- * the preview for both hosts, saves the draft, publishes it, sees it in the
- * list, and the editor fits a phone.
+ * why: the organization's model is answered at the browser edge, because the
+ * default model is shared org state and what the model says is all this needs.
  *
- * Where the rules went: what the form makes, what is wrong as you type,
- * when Save and Publish are offered, the preview — block-editor.model.test.ts;
- * the list's rows and filters — blocks-list.model.test.ts; drafts,
- * versions, refusals — lib/ci/blocks.test.ts; the renderers —
- * packages/ci-blocks; the AI's corrective round — lib/ci/draft-block.test.ts.
+ * why: the rules are not here. What the form makes, what is wrong as you type,
+ * when Save and Publish are offered, and the preview are
+ * block-editor.model.test.ts; the list's rows and filters are
+ * blocks-list.model.test.ts; drafts, versions and refusals are
+ * lib/ci/blocks.test.ts; the renderers are packages/ci-blocks; the AI's
+ * corrective round is lib/ci/draft-block.test.ts.
  *
- * Blocks are organization-wide: this run's block carries a key and name of
- * its own, assertions are scoped to it, and it is deleted through the
- * route at the end. Runs in desktop-light only, with the phone width as a
- * resized viewport.
+ * invariant: blocks are organization-wide. This run's block carries a key and
+ * name of its own, assertions are scoped to it, and it is deleted through the
+ * route at the end. Runs in desktop-light only.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -45,7 +41,6 @@ test('building blocks: draft with AI, preview both hosts, save, publish @smoke',
   let blockId = '';
 
   try {
-    // --- From the Organization page to the catalogue. ---
     await page.goto('/admin');
     await page
       .getByRole('navigation', { name: 'Organization areas' })
@@ -53,7 +48,6 @@ test('building blocks: draft with AI, preview both hosts, save, publish @smoke',
       .click();
     await expect(page.getByRole('heading', { name: 'Building blocks', level: 1 })).toBeVisible();
 
-    // --- A new block, drafted from a description. ---
     await page.route('**/api/admin/ci-blocks/draft', async (route) => {
       expect(route.request().postDataJSON()).toEqual({
         description:
@@ -87,7 +81,6 @@ test('building blocks: draft with AI, preview both hosts, save, publish @smoke',
     );
     await expect(page.getByLabel('Key')).toHaveValue(key);
 
-    // --- The preview, for each host. ---
     const preview = page.getByTestId('block-preview');
     await expect(preview).toContainText('runs-on:');
     await expect(preview).toContainText('self.hosted');
@@ -97,7 +90,6 @@ test('building blocks: draft with AI, preview both hosts, save, publish @smoke',
     await expect(preview).toContainText('actions/download-artifact@v4');
     await shot(page, testInfo, 'ci-blocks-01-drafted-github');
 
-    // --- A half-finished change is called out, and Publish waits for it. ---
     const commands = page.getByLabel('Commands', { exact: true });
     await commands.fill('sudo systemctl restart ${input.unit}');
     await expect(page.getByTestId('block-problems')).toContainText(
@@ -106,7 +98,6 @@ test('building blocks: draft with AI, preview both hosts, save, publish @smoke',
     await expect(page.getByRole('button', { name: 'Publish v1' })).toBeDisabled();
     await commands.fill('sudo systemctl restart ${input.service_name}');
 
-    // --- Saved as a draft, then published. ---
     const created = page.waitForResponse(
       (response) =>
         response.url().endsWith('/api/admin/ci-blocks') && response.request().method() === 'POST'
@@ -121,7 +112,6 @@ test('building blocks: draft with AI, preview both hosts, save, publish @smoke',
     await expect(page.getByRole('region', { name: 'Versions' })).toContainText('v1');
     await shot(page, testInfo, 'ci-blocks-02-published');
 
-    // --- In the list, as a deploy block on a target, at v1. ---
     await page.getByRole('link', { name: '← Building blocks' }).click();
     await page.getByLabel('Filter blocks').fill(tag);
     const row = page.getByTestId('ci-blocks').getByRole('row').filter({ hasText: name });
@@ -131,7 +121,6 @@ test('building blocks: draft with AI, preview both hosts, save, publish @smoke',
     await expect(row).toContainText('v1');
     await shot(page, testInfo, 'ci-blocks-03-list');
 
-    // --- The editor at a phone's width: no sideways scroll. ---
     await page.setViewportSize({ width: 390, height: 844 });
     await row.getByRole('link', { name }).click();
     await expect(page.getByTestId('block-status')).toHaveText('v1 published');
@@ -161,7 +150,6 @@ test('building blocks: a hosted block asks for Docker and leaves a variable opti
     await main.getByRole('textbox', { name: 'Container image' }).fill('docker:27-cli');
     await main.getByLabel('Commands', { exact: true }).fill('docker build .');
 
-    // --- Docker, with the memory its build needs: the step and the file's definitions show it. ---
     await main.getByLabel('Needs Docker: it builds or runs containers').check();
     await main.getByLabel('Memory for Docker (MB)').fill('3072');
     const preview = page.getByTestId('block-preview');
@@ -172,7 +160,6 @@ test('building blocks: a hosted block asks for Docker and leaves a variable opti
     await expect(preview).toContainText('/var/run/docker.sock:/var/run/docker.sock');
     await shot(page, testInfo, 'ci-blocks-05-docker-github');
 
-    // --- A variable it can do without. ---
     await main.getByRole('button', { name: '+ Add variable' }).click();
     await main.getByLabel('Variable 1 name').fill('BASE_PATH');
     await main.getByLabel('Variable 1 is optional').check();
@@ -183,7 +170,6 @@ test('building blocks: a hosted block asks for Docker and leaves a variable opti
     await main.getByLabel('Variable 1 description').fill('The prefix it is served under');
     await shot(page, testInfo, 'ci-blocks-06-optional-variable');
 
-    // --- Save sends both, and they are there when the block is opened again. ---
     const created = page.waitForResponse(
       (response) =>
         response.url().endsWith('/api/admin/ci-blocks') && response.request().method() === 'POST'

@@ -63,7 +63,7 @@ describe('readMetadataRecords', () => {
     ]);
     const sections = record?.sections;
     expect(Array.isArray(sections) && sections.length).toBe(2);
-    // One column in a section reads as an object, not an array of one.
+    // invariant: one column in a section reads as an object, not an array of one.
     expect(Array.isArray(sections) && sections[1]).toEqual({
       columns: { checkedByDefault: 'false', field: 'Client.Medicare_Status__c', table: 'Referral' },
       masterLabel: 'Account',
@@ -94,7 +94,7 @@ describe('parseXml on crafted input', () => {
       `<a ${'b="1" '.repeat(20_000)}`,
       `<${'a'.repeat(100_000)}`,
       `<a${' x'.repeat(50_000)}/`,
-      // CodeQL's cases: many openers that never close.
+      // why: CodeQL's cases, many openers that never close.
       `<r>${'<![CDATA[a'.repeat(30_000)}`,
       `<r>${'<!--'.repeat(30_000)}`,
       `<r>${'<?'.repeat(30_000)}`,

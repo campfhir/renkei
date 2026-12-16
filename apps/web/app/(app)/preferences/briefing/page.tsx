@@ -10,7 +10,6 @@ import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
 import { PreferencesSectionBody } from '../section-body';
 import BriefingForm from '../briefing-form';
 
-/** Preferences › Briefing: Home's briefing, when it is written and what it reads. */
 export default async function BriefingPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/preferences/briefing`));
@@ -20,8 +19,8 @@ export default async function BriefingPage(): Promise<React.ReactNode> {
     getOrgSettings(),
   ]);
   const rules = settings.ok ? settings.val.briefingConnectors : {};
-  // The person's connectors a briefing may read (the organization can keep
-  // one out), named as the catalog names them.
+  // why: the organization can keep a connector out of a briefing, so only
+  // those it may read are offered, named as the catalog names them.
   const sources = connectors.flatMap((connector) => {
     const summary = summaryFor(connector.key, rules);
     if (!summary) return [];

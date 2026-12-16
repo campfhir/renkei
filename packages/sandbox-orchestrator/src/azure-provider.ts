@@ -1,53 +1,55 @@
 /**
- * Sandboxes as Azure Container Apps sandboxes: a microVM per sandbox in
- * one sandbox group (`Microsoft.App/sandboxGroups`), made from a disk
- * image built from the sandbox's OCI image.
+ * vendor: an Azure Container Apps sandbox is a microVM in one sandbox
+ * group (`Microsoft.App/sandboxGroups`), made from a disk image built from
+ * the sandbox's OCI image.
  * https://learn.microsoft.com/azure/container-apps/sandboxes-overview
- *
  * The orchestrator's identity (a managed identity in production,
- * `az login` on a workstation — `DefaultAzureCredential`) needs the
+ * `az login` on a workstation: `DefaultAzureCredential`) needs the
  * "Container Apps SandboxGroup Data Owner" role on the group. Everything
- * here is the group's data plane, through `@azure/containerapps-sandbox`
- * (a preview SDK: pinned exactly, and held behind `AzureSandboxClient`
- * so a change in it lands in this file alone).
+ * here is the group's data plane.
  *
- * What the platform does that the Docker provider only imitates:
+ * why: `@azure/containerapps-sandbox` is a preview SDK. It is pinned
+ * exactly and held behind `AzureSandboxClient`, so a change in it lands
+ * in this file alone.
+ *
+ * vendor: what the platform does that the Docker provider only imitates:
  *  - suspend keeps memory as well as disk (`suspendMode: 'Memory'`), so
  *    a kernel or a dev server is still there on resume;
  *  - the group's egress proxy and VNet connection decide what a sandbox
  *    reaches (`vnetConnection`: the database and the delegate, on a
  *    private network);
- *  - the lifecycle policy suspends an idle sandbox by itself. It is set
- *    as a BACKSTOP, at twice the orchestrator's own interval: the
- *    orchestrator suspends on its schedule and records it; the platform
- *    only acts if the orchestrator is away. A sandbox the platform
- *    stopped is noticed on the next call (the orchestrator asks before
- *    trusting a row it has not checked lately). The platform's
- *    auto-delete is OFF: a sandbox is removed only by the orchestrator,
- *    once what it holds is archived.
+ *  - the lifecycle policy suspends an idle sandbox by itself.
  *
- * Who may call a sandbox is Microsoft Entra's to say, enforced by the
- * platform's ingress outside the sandbox (`portAuth: 'entra'`, the
+ * invariant: the platform's idle suspend is a backstop, set at twice the
+ * orchestrator's own interval. The orchestrator suspends on its schedule
+ * and records it; the platform only acts if the orchestrator is away. A
+ * sandbox the platform stopped is noticed on the next call (the
+ * orchestrator asks before trusting a row it has not checked lately). The
+ * platform's auto-delete is off: a sandbox is removed only by the
+ * orchestrator, once what it holds is archived.
+ *
+ * security: who may call a sandbox is Microsoft Entra's to say, enforced
+ * by the platform's ingress outside the sandbox (`portAuth: 'entra'`, the
  * default):
  *
- *  - The WORKER's port takes a bearer token for the ingress
+ *  - The worker's port takes a bearer token for the ingress
  *    (`https://auth.adcproxy.io`) from the identities allowed on it
  *    (`entraAllowed`: the orchestrator's and the web app's service
  *    identity). The orchestrator gets that token as itself and hands it
  *    to callers with the sandbox's address (`callerHeaders`). The ingress
  *    strips `authorization` before the request reaches the sandbox, so
- *    the worker's own per-sandbox key — still checked, as a second lock
- *    — rides `x-sandbox-key`.
- *  - A PREVIEW port (`exposePort`) is opened to named people, who sign
+ *    the worker's own per-sandbox key, still checked as a second lock,
+ *    rides `x-sandbox-key`.
+ *  - A preview port (`exposePort`) is opened to named people, who sign
  *    in to it in their own browsers as themselves.
  *
  * `portAuth: 'anonymous'` leaves the worker's port to the per-sandbox key
  * alone, optionally narrowed by source address (`allowedCidrs`).
  *
- * Preview-SDK limits as of 1.0.0-beta.1, to check on first contact: the
- * SDK sets allowed EMAILS (UPNs) only — a port's tenant id and allowed
- * object ids are set in the portal — and Microsoft's documentation
- * describes allowing users, not service principals.
+ * todo: preview-SDK limits as of 1.0.0-beta.1, to check on first contact.
+ * The SDK sets allowed emails (UPNs) only: a port's tenant id and allowed
+ * object ids are set in the portal. Microsoft's documentation describes
+ * allowing users, not service principals.
  */
 
 import { isString, recordOrNull } from '@renkei/guards';
@@ -66,13 +68,12 @@ export const AZURE_MANAGED_LABEL = 'renkei-orchestrator';
 const LABEL_ID = 'renkei-sandbox-id';
 const LABEL_KIND = 'renkei-kind';
 
-/** A port's guard, as the SDK reads and writes it. */
 export interface AzurePortAuth {
   anonymous?: boolean;
   entraId?: { enabled: boolean; emails: string[] };
 }
 
-/** A port as the SDK answers it; everything but `url` is sent back when the ports are set. */
+/** invariant: everything but `url` is sent back when the ports are set. */
 export interface AzurePort {
   port: number;
   url?: string;
@@ -89,7 +90,6 @@ export interface AzurePort {
   };
 }
 
-/** The sandbox as the SDK answers it — only what is read here. */
 export interface AzureSandbox {
   id: string;
   state?: string;
@@ -98,12 +98,11 @@ export interface AzureSandbox {
   createdAt?: string;
 }
 
-/** What a sandbox is created with — the fields of the SDK's CreateSandboxRequest this provider sets. */
 export interface AzureCreateRequest {
   /**
-   * The platform takes one of the group's own disk images by its `id` (the
-   * GUID the portal shows), and only Microsoft's public images by `name`
-   * — a `name` with `isPublic: false` is refused with a 400.
+   * vendor: the platform takes one of the group's own disk images by its
+   * `id` (the GUID the portal shows), and only Microsoft's public images by
+   * `name`. A `name` with `isPublic: false` is refused with a 400.
    */
   sourcesRef: { diskImage: { id: string } | { name: string; isPublic: true } };
   resources: { cpu: string; memory: string; disk: string };
@@ -129,53 +128,49 @@ interface Poller<T> {
   pollUntilDone(): Promise<T>;
 }
 
-/** The part of `SandboxGroupClient.sandboxes` this provider calls. */
 export interface AzureSandboxClient {
   get(sandboxId: string): Promise<AzureSandbox>;
   list(options?: { labels?: Record<string, string> }): AsyncIterable<AzureSandbox>;
   beginCreate(body: AzureCreateRequest): Poller<AzureSandbox>;
   delete(sandboxId: string): Promise<void>;
-  /** Set the sandbox's ports to exactly these (the SDK's bulk update replaces them all). */
+  /** vendor: the SDK's bulk update replaces them all, so the sandbox's ports become exactly these. */
   updatePorts(sandboxId: string, ports: AzurePort[]): Promise<AzurePort[]>;
   removePort(sandboxId: string, port: number): Promise<void>;
   beginStop(sandboxId: string): Poller<unknown>;
   beginResume(sandboxId: string): Poller<unknown>;
-  /** The group's disk images, for preparing the one sandboxes boot from (disk-image.ts). */
   diskImages?: DiskImageClient;
 }
 
 export interface AzureProviderOptions {
   /**
-   * The disk image sandboxes boot from: the sandbox OCI image, imported
-   * into the group — its id, the GUID the portal shows for it.
+   * invariant: the id (the GUID the portal shows) of the sandbox OCI image
+   * as imported into the group.
    */
   diskImage: string;
-  /** Whether `diskImage` is the name of one of Microsoft's public images rather than the id of the group's own. */
+  /** invariant: true when `diskImage` is the name of one of Microsoft's public images rather than the id of the group's own. */
   diskImagePublic?: boolean;
-  /** e.g. `2000m`, `4096Mi`, `40Gi`. */
+  /** example: `2000m`, `4096Mi`, `40Gi`. */
   cpu: string;
   memory: string;
   disk: string;
   suspendMode: 'Memory' | 'Disk';
-  /** The group's VNet connection sandboxes use to reach private resources; none when unset. */
   vnetConnection?: string | null;
-  /** How the worker's port is guarded by the platform; Entra unless told otherwise. */
+  /** invariant: Entra unless told otherwise. */
   portAuth?: 'entra' | 'anonymous';
-  /** With Entra: the identities (emails or UPNs) allowed to call the worker's port. */
+  /** invariant: with Entra, the identities (emails or UPNs) allowed to call the worker's port. */
   entraAllowed?: string[];
   /**
-   * With Entra: a token for the platform's ingress, as this process's
-   * own identity. Remembered until shortly before it expires.
+   * invariant: with Entra, answers a token for the platform's ingress as
+   * this process's own identity. Remembered until shortly before it expires.
    */
   ingressToken?: () => Promise<{ token: string; expiresOnTimestamp: number }>;
-  /** Source ranges allowed to call the worker's port; anyone otherwise let in when empty. */
+  /** security: when empty, anyone the port's guard otherwise lets in may call the worker's port. */
   allowedCidrs?: string[];
-  /** Names this deployment among others sharing a sandbox group. */
   deployment: string;
   client: AzureSandboxClient;
 }
 
-/** The platform's state word in the orchestrator's vocabulary; null for one that is going away. */
+/** invariant: null for a sandbox that is going away. */
 export function azureState(state: string | undefined): ProviderSandboxState | null {
   switch ((state ?? '').toLowerCase()) {
     case 'running':
@@ -195,7 +190,7 @@ export function azureState(state: string | undefined): ProviderSandboxState | nu
     case 'deleted':
       return null;
     default:
-      // Disabled, Failed, or a word this build has not met: it will not run for us.
+      // why: Disabled, Failed, or a word this build has not met. It will not run for us.
       return 'failed';
   }
 }
@@ -206,11 +201,11 @@ function statusOf(error: unknown): number {
 }
 
 /**
- * What the platform said about a refused request, in a line: its own
- * message (`{ error: { code, message } }`) or its validation errors
- * (`{ title, errors: { field: [why] } }`), else the body as it came. The
- * SDK's error keeps only "Unexpected status code: 400", so this is read
- * off the raw response (`onResponse`) and added to it.
+ * vendor: a refusal carries the platform's own message
+ * (`{ error: { code, message } }`) or its validation errors
+ * (`{ title, errors: { field: [why] } }`). The SDK's error keeps only
+ * "Unexpected status code: 400", so this is read off the raw response
+ * (`onResponse`) and added to it.
  */
 export function azureErrorDetail(body: unknown): string | null {
   if (typeof body === 'string') return body.trim().slice(0, 500) || null;
@@ -232,7 +227,6 @@ export function azureErrorDetail(body: unknown): string | null {
   return JSON.stringify(body).slice(0, 500);
 }
 
-/** The SDK's error with the platform's reason added, its status kept. */
 function withAzureDetail(error: unknown, detail: string | null): unknown {
   if (!detail || !(error instanceof Error)) return error;
   return Object.assign(new Error(`${error.message} (${detail})`), {
@@ -245,9 +239,8 @@ function wrap(error: unknown): ProviderError {
   return new ProviderError(error instanceof Error ? error.message : String(error), statusOf(error));
 }
 
-/** The audience of the token the platform's ingress takes on a port guarded by Entra. */
+/** vendor: the audience of the token the platform's ingress takes on a port guarded by Entra. */
 export const AZURE_INGRESS_SCOPE = 'https://auth.adcproxy.io/.default';
-/** A token this close to expiring is replaced rather than handed out. */
 const TOKEN_MARGIN_MS = 5 * 60_000;
 
 export class AzureSandboxProvider implements SandboxProvider {
@@ -282,15 +275,15 @@ export class AzureSandboxProvider implements SandboxProvider {
     access: { emails: string[] }
   ): Promise<{ url: string }> {
     try {
-      // One call can name one person; several need the bulk update, which
-      // replaces every port — so the ports there are (the worker's among
+      // vendor: one call can name one person; several need the bulk update,
+      // which replaces every port. So the ports there are (the worker's among
       // them) are sent back as they stand, with this one added.
       const current = (await this.client.get(providerId)).ports ?? [];
       const kept = current
         .filter((existing) => existing.port !== port)
         .map(({ url: _url, ...rest }) => rest);
-      // Whoever was let in already stays: each person is added as they
-      // open it, and the list empties when the port is closed.
+      // invariant: whoever was let in already stays. Each person is added as
+      // they open it, and the list empties when the port is closed.
       const already =
         current.find((existing) => existing.port === port)?.auth?.entraId?.emails ?? [];
       const emails = [
@@ -337,7 +330,7 @@ export class AzureSandboxProvider implements SandboxProvider {
 
   async check(): Promise<void> {
     try {
-      // One page of the group's sandboxes: the credential, the role and the group, in one call.
+      // why: one page of the group's sandboxes checks the credential, the role and the group in one call.
       for await (const _sandbox of this.client.list({
         labels: { [AZURE_MANAGED_LABEL]: this.options.deployment },
       })) {
@@ -366,7 +359,7 @@ export class AzureSandboxProvider implements SandboxProvider {
               interval: spec.idleSuspendSeconds * 2,
               mode: options.suspendMode,
             },
-            // Never by the platform: removal is the orchestrator's, after an archive.
+            // invariant: never by the platform. Removal is the orchestrator's, after an archive.
             autoDelete: { enabled: false },
           },
           labels: {
@@ -421,7 +414,7 @@ export class AzureSandboxProvider implements SandboxProvider {
     try {
       await this.client.beginStop(providerId).pollUntilDone();
     } catch (error) {
-      // Already stopped is what was asked for.
+      // why: already stopped is what was asked for.
       const now = await this.inspect(providerId).catch(() => null);
       if (now?.state === 'suspended') return;
       throw wrap(error);
@@ -467,20 +460,16 @@ export interface AzureClientConfig {
   subscriptionId: string;
   resourceGroup: string;
   sandboxGroup: string;
-  /** The group's region, e.g. `eastus2`; names the data-plane endpoint. */
+  /** invariant: names the data-plane endpoint, e.g. `eastus2`. */
   region: string;
-  /** The data-plane endpoint itself, when it is not the region's default. */
+  /** invariant: set when the data-plane endpoint is not the region's default. */
   endpoint?: string | null;
 }
 
 /**
- * The real client: the SDK and the identity library, loaded only here so
- * a Docker deployment never loads either.
- */
-/**
- * Who the orchestrator signs in to Azure as: a service principal when
- * one is given (the organization's stored configuration), else this
- * process's own identity — a managed identity where it runs in Azure.
+ * invariant: a service principal, given when the organization's stored
+ * configuration has one. Without it the orchestrator signs in as this
+ * process's own identity, a managed identity where it runs in Azure.
  */
 export interface AzureIdentity {
   tenantId: string;
@@ -490,8 +479,8 @@ export interface AzureIdentity {
 
 async function credentialFor(identity: AzureIdentity | null | undefined, staticToken?: string) {
   if (staticToken) {
-    // A token got elsewhere (`az account get-access-token`), for a one-off
-    // run where no identity is set up: good until it expires.
+    // why: a token got elsewhere (`az account get-access-token`), for a
+    // one-off run where no identity is set up. Good until it expires.
     return {
       getToken: async () => ({ token: staticToken, expiresOnTimestamp: Date.now() + 3_000_000 }),
     };
@@ -502,7 +491,6 @@ async function credentialFor(identity: AzureIdentity | null | undefined, staticT
     : new DefaultAzureCredential();
 }
 
-/** A way to get tokens for the platform's ingress as that identity. */
 export function azureIngressToken(
   identity?: AzureIdentity | null
 ): () => Promise<{ token: string; expiresOnTimestamp: number }> {
@@ -516,18 +504,18 @@ export interface AzureClientConfig {
   subscriptionId: string;
   resourceGroup: string;
   sandboxGroup: string;
-  /** The group's region, e.g. `eastus2`; names the data-plane endpoint. */
+  /** invariant: names the data-plane endpoint, e.g. `eastus2`. */
   region: string;
-  /** The data-plane endpoint itself, when it is not the region's default. */
+  /** invariant: set when the data-plane endpoint is not the region's default. */
   endpoint?: string | null;
   identity?: AzureIdentity | null;
-  /** A ready-made data-plane token, in place of an identity (a live test). */
+  /** why: a ready-made data-plane token in place of an identity, for a live test. */
   staticToken?: string;
 }
 
 /**
- * The real client: the SDK and the identity library, loaded only here so
- * a Docker deployment never loads either.
+ * why: the SDK and the identity library are loaded only here, so a Docker
+ * deployment never loads either.
  */
 export async function createAzureSandboxClient(
   config: AzureClientConfig
@@ -549,7 +537,7 @@ export async function createAzureSandboxClient(
     get: (id) => sandboxes.get(id),
     list: (options) => sandboxes.list(options),
     beginCreate: (body) => {
-      // The SDK drops a refusal's body; keep what the platform said.
+      // vendor: the SDK drops a refusal's body; keep what the platform said.
       let detail: string | null = null;
       const poller = sandboxes.beginCreate(body, {
         onResponse: (raw: { status: number; parsedBody?: unknown; bodyAsText?: string | null }) => {
@@ -571,7 +559,6 @@ export async function createAzureSandboxClient(
   };
 }
 
-/** A disk image as the SDK answers it — only what is read here. */
 interface SdkDiskImage {
   id: string;
   name?: string;
@@ -593,11 +580,10 @@ function diskImageView(image: SdkDiskImage): DiskImageView {
 const CREATED_WITHIN_MS = 2 * 60_000;
 
 /**
- * The SDK's disk images as disk-image.ts reads them. Its create resolves
- * only once the image is Ready, so it is started here and left to run,
- * and the new image is found by its name label: disk-image.ts then
- * follows its state itself, and a later start of the orchestrator finds
- * a build still under way the same way.
+ * vendor: the SDK's create resolves only once the image is Ready. So it is
+ * started here and left to run, and the new image is found by its name
+ * label. disk-image.ts then follows its state itself, and a later start of
+ * the orchestrator finds a build still under way the same way.
  */
 function azureDiskImages(operations: {
   list(): AsyncIterable<SdkDiskImage>;
@@ -622,7 +608,7 @@ function azureDiskImages(operations: {
     async create(base, name) {
       const before = new Set((await list()).map((image) => image.id));
       let refused: unknown = null;
-      // Its end is followed through get(); only a refusal to start matters here.
+      // why: its end is followed through get(); only a refusal to start matters here.
       operations
         .beginCreate(base, { name })
         .pollUntilDone()

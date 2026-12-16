@@ -20,7 +20,7 @@ describe('parseSetCookies', () => {
   });
 
   it('keeps EVERY cookie, not just the OnBase one', () => {
-    // The load balancer's cookie is what pins a request to the node holding
+    // why: the load balancer's cookie is what pins a request to the node holding
     // the session; dropping it was the bug this replaced.
     expect(parseSetCookies([SET('abc123'), 'FB_LB=node-7; path=/'])).toEqual(
       new Map([
@@ -60,7 +60,7 @@ describe('session reuse', () => {
   });
 
   it('renews the balancer cookie per response while the session holds still', () => {
-    // Opposite lifecycles: FB_LB is reissued on EVERY response, the OnBase
+    // vendor: opposite lifecycles. FB_LB is reissued on every response, the OnBase
     // session cookie keeps one value. A response carrying only the balancer
     // cookie must not lose the session.
     rememberSession('s1', [SET('abc'), 'FB_LB=node-7; path=/']);
@@ -74,7 +74,7 @@ describe('session reuse', () => {
 
   it('knows whether an OnBase session is actually held', () => {
     rememberSession('s1', ['FB_LB=node-7; path=/']);
-    // A balancer cookie alone is routing, not a session — disconnecting on it
+    // why: a balancer cookie alone is routing, not a session. Disconnecting on it
     // would make the API open a session just to close it.
     expect(hasOnBaseSession('s1')).toBe(false);
     rememberSession('s1', [SET('abc')]);
@@ -82,7 +82,7 @@ describe('session reuse', () => {
   });
 
   it('never hands one person another person’s session', () => {
-    // The licensing bug is expensive; this one would act in OnBase AS the
+    // security: the licensing bug is expensive; this one would act in OnBase as the
     // wrong user, so it is the property most worth pinning.
     rememberSession('s1', [SET('abc')]);
     expect(sessionCookie('s2')).toBeUndefined();

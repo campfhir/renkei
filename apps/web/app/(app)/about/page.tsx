@@ -11,7 +11,6 @@ import { badgeShapeClass, badgeToneClass } from '@renkei/ui';
 
 export const metadata: Metadata = { title: 'About' };
 
-/** Kind → the pill it renders as. Colour carries the same meaning throughout. */
 const KIND_STYLE: Record<ChangelogEntry['kind'], { label: string; className: string }> = {
   added: {
     label: 'New',
@@ -28,12 +27,9 @@ const KIND_STYLE: Record<ChangelogEntry['kind'], { label: string; className: str
 };
 
 /**
- * What Renkei is and what has changed in it lately.
- *
- * Reached from the avatar menu. Signed-in only — not because the changelog is
- * sensitive, but because every route behind this shell requires a session and
- * an unauthenticated exception here would be a surprise rather than a
- * feature.
+ * why: signed-in only, not because the changelog is sensitive, but because
+ * every route behind this shell requires a session and an unauthenticated
+ * exception here would be a surprise rather than a feature.
  */
 export default async function AboutPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
@@ -42,17 +38,14 @@ export default async function AboutPage(): Promise<React.ReactNode> {
   }
 
   return (
-    // The changelog easily runs taller than the viewport, and `<main>` (the
-    // shared shell in nav.tsx) puts it in ordinary document flow — a plain
-    // trailing footer there only reaches the very bottom of a long page,
-    // which is exactly the "scroll forever to see the version" bug this
-    // fixes. Instead this page becomes its own scroll region, sized to
-    // what's left below the sticky h-14 header (the same
-    // `h-[calc(100vh-3.5rem)]` the desktop nav column already uses), with
-    // negative margins cancelling `<main>`'s own padding so the region is
-    // exactly one viewport tall. The footer sits after that region, in
-    // normal flow — never inside the scrolling part — so it is on screen
-    // the moment the page loads, no matter how long the changelog grows.
+    // why: the changelog easily runs taller than the viewport, and a footer
+    // in `<main>`'s ordinary flow only showed at the very bottom of a long
+    // page: the "scroll forever to see the version" bug. So this page is its
+    // own scroll region, sized to what is left below the sticky h-14 header,
+    // with negative margins cancelling `<main>`'s padding so the region is
+    // exactly one viewport tall. The footer sits after that region, never
+    // inside the scrolling part, so it is on screen the moment the page
+    // loads.
     <div className="-mx-4 -my-6 flex h-[calc(100vh-3.5rem)] flex-col sm:-mx-6">
       <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
         <div className="mx-auto max-w-3xl">

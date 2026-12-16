@@ -1,8 +1,9 @@
 /**
- * One part of a slot's file: raw bytes, exactly as long as the part is,
- * sealed and stored as they arrive. Like a signed-in upload's part
- * (app/api/uploads/[uploadId]/parts/[index]/route.ts) this path is kept
- * out of the request proxy, which would hold the body whole. A part sent
+ * why: like a signed-in upload's part
+ * (app/api/uploads/[uploadId]/parts/[index]/route.ts) this path is kept out
+ * of the request proxy, which would hold the body whole.
+ *
+ * invariant: the body is exactly as long as the part is, and a part sent
  * again replaces the one before it.
  */
 
@@ -17,7 +18,7 @@ export const runtime = 'nodejs';
 
 type Context = { params: Promise<{ slotId: string; index: string }> };
 
-/** A request body read a chunk at a time; a reader that stops early lets go of it. */
+/** why: the cancel lets go of the body when a reader stops early. */
 async function* chunksOf(stream: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
   const reader = stream.getReader();
   try {

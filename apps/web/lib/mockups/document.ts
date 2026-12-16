@@ -1,40 +1,35 @@
 /**
- * A mockup as the one HTML document the thread's iframe loads. Server
- * only: React mockups are compiled here (esbuild), and the Tailwind
- * runtime is read off disk.
+ * invariant: server only. React mockups are compiled here (esbuild), and the
+ * Tailwind runtime is read off disk.
  *
- * The model writes one of three things — a React component styled with
- * Tailwind, plain HTML (Tailwind classes and its own CSS both work), or an
- * SVG — and gets back a document that needs nothing from the network:
- * Tailwind's browser build and, for React, the React runtime are inlined,
- * so a mockup renders the same offline and behind the organization's
- * proxy, and nothing it loads can leave the page. A React mockup may also
- * import Renkei's own components (`@renkei/ui`, packages/ui), inlined the
- * same way, so what it shows looks like the app.
+ * why: the document needs nothing from the network. Tailwind's browser build
+ * and, for React, the React runtime and Renkei's own components (`@renkei/ui`,
+ * packages/ui) are inlined, so a mockup renders the same offline and behind the
+ * organization's proxy, looks like the app, and nothing it loads can leave the
+ * page.
  *
- * A mockup that follows the theme (request.ts's `followsTheme`) is drawn
- * light or dark as the person's page is: the frame names the theme in its
+ * invariant: a mockup that follows the theme (request.ts's `followsTheme`) is
+ * drawn light or dark as the person's page is. The frame names the theme in its
  * URL, and the document carries it as `data-theme`, which `dark:` classes
  * answer to exactly as in the app.
  *
- * The document is untrusted code (the model wrote it, possibly from
- * text an attacker planted in a ticket), so it runs locked down twice
- * over: the route serves it with `MOCKUP_CSP` — no network of any kind, no
- * remote images, and `sandbox` so it has an opaque origin even if the URL
- * is opened directly — and the thread frames it with `sandbox="allow-scripts"`
- * and nothing else. Scripts are allowed because an interactive mockup (tabs,
- * a menu that opens) shows more than a still one; nothing they can reach is
- * worth having.
+ * security: the document is untrusted code (the model wrote it, possibly from
+ * text an attacker planted in a ticket), so it runs locked down twice over. The
+ * route serves it with `MOCKUP_CSP`: no network of any kind, no remote images,
+ * and `sandbox` so it has an opaque origin even if the URL is opened directly.
+ * The thread frames it with `sandbox="allow-scripts"` and nothing else. Scripts
+ * are allowed because an interactive mockup (tabs, a menu that opens) shows
+ * more than a still one; nothing they can reach is worth having.
  *
- * A small script the host controls rides inside every document
- * (`HOST_SCRIPT`): it reports the page's height so the card can fit it,
- * forwards zoom and Escape so the fullscreen viewer works while the
- * mockup has focus, stops links and forms from navigating the frame, and
- * gives the mockup its one way to speak to the chat: `renkei.ask(question)`
- * offers a follow-up, which the chat puts in the person's message box for
- * them to send or not (lib/mockups/message.ts's `offeredQuestion`).
- * An error the mockup's code throws is shown in the frame and posted to
- * the card, which tells the model (lib/chat/card-errors.ts).
+ * invariant: a small script the host controls rides inside every document
+ * (`HOST_SCRIPT`). It reports the page's height so the card can fit it,
+ * forwards zoom and Escape so the fullscreen viewer works while the mockup has
+ * focus, stops links and forms from navigating the frame, and gives the mockup
+ * its one way to speak to the chat: `renkei.ask(question)` offers a follow-up,
+ * which the chat puts in the person's message box for them to send or not
+ * (lib/mockups/message.ts's `offeredQuestion`). An error the mockup's code
+ * throws is shown in the frame and posted to the card, which tells the model
+ * (lib/chat/card-errors.ts).
  */
 
 import { readFileSync } from 'node:fs';
@@ -47,7 +42,7 @@ import { MOCKUP_UI_MODULE, followsTheme, type MockupRequest, type MockupTheme } 
 
 export type MockupBuild = { ok: true; html: string } | { ok: false; message: string };
 
-/** What the mockup document may do: run its own script and style, and nothing that leaves the page. */
+/** security: the document may run its own script and style, and nothing that leaves the page. */
 export const MOCKUP_CSP = [
   "default-src 'none'",
   "script-src 'unsafe-inline'",
@@ -62,8 +57,8 @@ export const MOCKUP_CSP = [
   'sandbox allow-scripts',
 ].join('; ');
 
-// Resolved from the app's own directory — the same place `next start`
-// runs from — so the packages are found the way the app finds them.
+// why: resolved from the app's own directory, the same place `next start` runs
+// from, so the packages are found the way the app finds them.
 const fromApp = createRequire(join(process.cwd(), 'package.json'));
 
 let tailwindRuntime: string | null = null;
@@ -72,7 +67,7 @@ function tailwindSource(): string {
   return tailwindRuntime;
 }
 
-/** A script body safe to sit inside a <script> element. */
+/** invariant: the result is safe to sit inside a <script> element. */
 function inlineScript(js: string): string {
   return js.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 }
@@ -168,26 +163,24 @@ const HOST_SCRIPT = `
 const FONT_CSS =
   'body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}';
 
-/** Under Tailwind's own layers: the page a mockup is drawn on, white unless it follows a dark theme. */
+/** invariant: sits under Tailwind's own layers. */
 const BASE_CSS: Record<MockupTheme, string> = {
   light: `:root{color-scheme:light}html,body{margin:0;background:#fff;color:#111827}${FONT_CSS}`,
-  // The app's own dark surface and text (app/globals.css).
+  // invariant: the app's own dark surface and text (app/globals.css).
   dark: `:root{color-scheme:dark}html,body{margin:0;background:#0a0a0a;color:#ededed}${FONT_CSS}`,
 };
 
 /**
- * `dark:` answers to `data-theme`, as in the app (app/globals.css), not to
- * the system's setting: a mockup on a white page stays light on a machine
- * set to dark.
+ * why: `dark:` answers to `data-theme`, as in the app (app/globals.css), not to
+ * the system's setting: a mockup on a white page stays light on a machine set
+ * to dark.
  */
 const DARK_VARIANT_CSS =
   "@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));";
 
 const SVG_CSS = 'svg{display:block;max-width:100%;height:auto}';
 
-// ── React ────────────────────────────────────────────────────────────────
-
-/** Where the compiled component finds React: the runtime bundle sets it before the component runs. */
+/** invariant: the runtime bundle sets it before the component runs. */
 const HOST_GLOBAL = '__RENKEI_MOCKUP__';
 
 const HOST_MODULES: Record<string, string> = {
@@ -199,7 +192,7 @@ const HOST_MODULES: Record<string, string> = {
 
 let reactRuntime: Promise<string> | null = null;
 
-/** React and its DOM renderer, once per process, exposed on the page for the component to use. */
+/** invariant: built once per process. */
 function reactRuntimeSource(): Promise<string> {
   reactRuntime ??= build({
     stdin: {
@@ -234,13 +227,12 @@ function notAvailable(path: string): string {
   return `Cannot import "${path}": a mockup is one self-contained file and only "react" and "${MOCKUP_UI_MODULE}" (Renkei's own components) are available. Inline anything else — icons as SVG, data as constants.`;
 }
 
-/** What a compiled file finds on the page instead of bundling: React, and Renkei's components. */
 const hostModules: Plugin = {
   name: 'mockup-imports',
   setup(hooks) {
-    // Only React and Renkei's components are on the page. Anything else — a
-    // package, another file, a URL — would be a network fetch or a file read
-    // the mockup has no business making, and is said so plainly.
+    // security: only React and Renkei's components are on the page. Anything
+    // else (a package, another file, a URL) would be a network fetch or a file
+    // read the mockup has no business making, and is said so plainly.
     hooks.onResolve({ filter: /.*/ }, (args) => {
       if (args.kind === 'entry-point') return null;
       if (args.path in HOST_MODULES) return { path: args.path, namespace: 'host' };
@@ -255,10 +247,7 @@ const hostModules: Plugin = {
 
 let uiRuntime: Promise<string> | null = null;
 
-/**
- * Renkei's components (packages/ui), once per process, on the page beside
- * React and using the page's React rather than a second copy.
- */
+/** invariant: built once per process, and uses the page's React rather than a second copy. */
 function uiRuntimeSource(): Promise<string> {
   uiRuntime ??= build({
     stdin: {
@@ -311,10 +300,7 @@ function isBuildFailure(error: unknown): error is BuildFailure {
 const compiled = new Map<string, { js: string; ui: boolean }>();
 const COMPILED_KEEP = 40;
 
-/**
- * The component's source as one script that defines `__mockup.default`
- * (and whether it uses Renkei's components), or what is wrong with it.
- */
+/** invariant: the script defines `__mockup.default`. */
 async function compileComponent(
   source: string
 ): Promise<{ ok: true; js: string; ui: boolean } | { ok: false; message: string }> {
@@ -347,9 +333,9 @@ async function compileComponent(
       logLevel: 'silent',
       plugins: [hostModules],
     });
-    // esbuild leaves a URL import (https://…) as an external import without
-    // asking the resolver above; the page's CSP would refuse to load it, but a
-    // mockup that only works by failing quietly is not one to show.
+    // vendor: esbuild leaves a URL import (https://…) as an external import
+    // without asking the resolver above. The page's CSP would refuse to load
+    // it, but a mockup that only works by failing quietly is not one to show.
     for (const input of Object.values(result.metafile.inputs)) {
       const external = input.imports.find((entry) => entry.external === true);
       if (external) return { ok: false, message: notAvailable(external.path) };
@@ -387,22 +373,21 @@ const MOUNT_SCRIPT = `
 })();
 `;
 
-// ── Assembly ─────────────────────────────────────────────────────────────
-
 function head(request: MockupRequest, theme: MockupTheme, extra = ''): string {
   const tailwind = request.format !== 'svg';
   return [
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<meta name="color-scheme" content="${theme}">`,
-    // On <html>, whoever wrote that element: a whole document of the model's has its own.
+    // why: set by script on <html>, whoever wrote that element: a whole
+    // document of the model's has its own.
     `<script>document.documentElement.setAttribute('data-theme','${theme}')</script>`,
     `<title>${escapeText(request.title)}</title>`,
     `<style>${BASE_CSS[theme]}${request.format === 'svg' ? SVG_CSS : ''}</style>`,
     tailwind ? `<script>${inlineScript(tailwindSource())}</script>` : '',
     tailwind ? `<style type="text/tailwindcss">${DARK_VARIANT_CSS}</style>` : '',
-    // Tailwind's browser build reads this: plain CSS passes through it, and
-    // @apply, @theme and the rest of the directives work as in a space.
+    // vendor: Tailwind's browser build reads this: plain CSS passes through it,
+    // and @apply, @theme and the rest of the directives work as in a space.
     request.css
       ? `<style type="${tailwind ? 'text/tailwindcss' : 'text/css'}">${request.css.replace(/<\/style/gi, '<\\/style')}</style>`
       : '',
@@ -414,7 +399,7 @@ function escapeText(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-/** The document for an HTML source — a whole page, or just what would sit in its <body>. */
+/** invariant: an HTML source is a whole page, or just what would sit in its <body>. */
 function htmlDocument(request: MockupRequest, theme: MockupTheme): string {
   const headHtml = head(request, theme);
   const tail = `<script>${inlineScript(HOST_SCRIPT)}</script>`;
@@ -431,8 +416,8 @@ function htmlDocument(request: MockupRequest, theme: MockupTheme): string {
 }
 
 /**
- * The document, drawn for `theme` — which only a mockup that follows the
- * theme takes up; any other is on its white page whatever is asked.
+ * invariant: only a mockup that follows the theme takes up `theme`; any other
+ * is on its white page whatever is asked.
  */
 export async function buildMockupDocument(
   request: MockupRequest,

@@ -1,16 +1,13 @@
 /**
- * The shipped default classifier rules, checked against real-world sender
- * shapes. The asymmetry that matters: a FALSE POSITIVE here refiles a
- * colleague's email as machine noise and buries it, while a false negative
- * merely leaves noise indexed. So the "does not misfire" cases are the
- * point of this file, not an afterthought.
+ * why: a false positive here refiles a colleague's email as machine noise and
+ * buries it, while a false negative merely leaves noise indexed. So the "does
+ * not misfire" cases are the point of this file, not an afterthought.
  */
 
 import { classify } from '../classify';
 import { DEFAULT_CLASSIFIER_RULES } from './seed';
 import type { ClassifierRule } from '../types';
 
-/** The shipped defaults as the classifier consumes them. */
 const RULES: ClassifierRule[] = DEFAULT_CLASSIFIER_RULES.map((rule, index) => ({
   id: `default-${index}`,
   category: rule.category,
@@ -36,7 +33,7 @@ describe('default rules catch machine senders', () => {
   });
 
   it('catches SharePoint share notices that impersonate a colleague', () => {
-    // Every visible header says a real person; only the Message-ID gives it away.
+    // why: every visible header says a real person; only the Message-ID gives it away.
     const result = classifyMail({
       fromAddress: 'murali.athuluri@nems.org',
       subject: 'Murali shared a file with you',
@@ -67,7 +64,7 @@ describe('default rules do NOT misfire on real correspondence', () => {
   });
 
   it('does not treat a person at a vendor domain as machine mail', () => {
-    // atlassian.com carries both; only automation.atlassian.com is filed.
+    // vendor: atlassian.com carries both; only automation.atlassian.com is filed.
     const result = classifyMail({
       fromAddress: 'a.person@atlassian.com',
       subject: 'About your renewal',
@@ -82,9 +79,9 @@ describe('default rules do NOT misfire on real correspondence', () => {
 
 describe('the shipped list itself', () => {
   it('never ships a marketing rule, which would exclude mail from indexing', () => {
-    // Marketing is dropped entirely, so a default rule with that category
+    // why: marketing is dropped entirely, so a default rule with that category
     // could silently destroy real mail. Any future addition must be a
-    // deliberate, separately-reviewed decision.
+    // deliberate, separately reviewed decision.
     expect(DEFAULT_CLASSIFIER_RULES.filter((rule) => rule.category === 'marketing')).toEqual([]);
   });
 

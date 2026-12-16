@@ -1,12 +1,10 @@
 /**
- * One chat's toolset as a list to read and switch: every connector the
- * person can offer the chat, whether it is on, and whether the chat's
- * space keeps it on. What the page's Tools dialog works out in the
- * browser (tools-dialog.model.ts), worked out here for a caller with no
- * catalog of its own: the CLI's `/tools`.
+ * why: what the page's Tools dialog works out in the browser
+ * (tools-dialog.model.ts) is worked out here for a caller with no catalog
+ * of its own: the CLI's `/tools`.
  *
- * Pure: the route reads the chat, its space and the person's default and
- * hands them in.
+ * invariant: pure. The route reads the chat, its space and the person's
+ * default and hands them in.
  */
 
 import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
@@ -15,16 +13,15 @@ import { lockedConnectors, type ChatToolConfig } from './tool-config';
 
 export interface ToolsetRow {
   key: string;
-  /** What the person calls it: the catalog's name, or a remote server's own. */
   label: string;
-  /** How many tools it brings. */
+
   tools: number;
   on: boolean;
-  /** On whatever the chat says: a code space's git hosts. */
+  /** invariant: on whatever the chat says: a code space's git hosts. */
   locked: boolean;
 }
 
-/** The rows `/tools` lists, by name. `effective` is the toolset the next turn runs with. */
+/** invariant: sorted by name. */
 export function toolsetRows(
   options: readonly { key: string; count: number; label?: string }[],
   effective: ChatToolConfig,
@@ -50,10 +47,8 @@ export type Switched =
   { ok: true; config: ChatToolConfig } | { ok: false; reason: 'unknown' | 'locked' };
 
 /**
- * The chat's own toolset after one connector is switched: the whole list
- * it ran with, with that one added or taken out. Switching a connector
- * off takes its choice of servers with it; one the space keeps on, or one
- * the person cannot offer, is refused.
+ * invariant: switching a connector off takes its choice of servers with
+ * it; one the space keeps on, or one the person cannot offer, is refused.
  */
 export function switched(
   rows: readonly ToolsetRow[],

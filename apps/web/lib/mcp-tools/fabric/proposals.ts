@@ -1,22 +1,14 @@
 /**
- * The fabric_ writes, as pull requests. Nothing here changes Fabric: a
- * change is committed to a code space's repository in Fabric's git format
- * (lib/fabric/repo.ts) and reaches Fabric when someone merges it to an
- * environment's branch and the space's pipeline runs its "Fabric: deploy
- * items to a workspace" block (packages/db migration 189), which also makes
- * the environment's workspace exist under its name.
+ * invariant: nothing here changes Fabric. A change is committed to a code
+ * space's repository in Fabric's git format (lib/fabric/repo.ts) and reaches
+ * Fabric only when someone merges it to an environment's branch and the
+ * space's pipeline runs its "Fabric: deploy items to a workspace" block
+ * (packages/db migration 189), which also makes the environment's workspace
+ * exist under its name.
  *
- *   - fabric_propose_items: notebooks and data pipelines, new or changed,
- *     written as their item folders.
- *   - fabric_export_items: items as they are in a workspace (their
- *     definitions in Fabric's git source format) brought into the
- *     repository — how a workspace built by hand starts being deployed.
- *   - fabric_setup_pipeline: the workspace and capacity each environment
- *     deploys to, written into the space's pipeline (the pipeline
- *     builder's own pull request).
- *
- * Each is preview + confirm on the directory_action_preview card. The
- * preview resolves every reference; the confirm acts on what it resolved.
+ * invariant: each write is preview + confirm on the
+ * directory_action_preview card. The preview resolves every reference; the
+ * confirm acts on what it resolved.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -81,7 +73,7 @@ const directoryField = z
   .describe(`Where the repository keeps its Fabric items; default "${DEFAULT_ITEMS_DIRECTORY}".`);
 const itemTypeField = z.enum(['Notebook', 'DataPipeline']);
 
-/** How long the export waits for Fabric to hand over each definition. */
+/** invariant: the wait is for each definition, not for the export as a whole. */
 const EXPORT_WAIT_MS = 45_000;
 
 const SCOPE_FOR_TYPE: Record<RepoItemType, string> = {
@@ -117,10 +109,6 @@ export async function registerProposalTools(
 ): Promise<void> {
   const caller = () => ({ subject: context.subject ?? '', origin: context.origin ?? '' });
 
-  // -------------------------------------------------------------------
-  // Notebooks and pipelines, new or changed.
-  // -------------------------------------------------------------------
-
   const itemInput = z.object({
     type: itemTypeField,
     displayName: z.string().min(1).max(256).describe('The item’s name in Fabric.'),
@@ -136,7 +124,7 @@ export async function registerProposalTools(
   });
   type ItemInput = z.infer<typeof itemInput>;
 
-  /** The items' files, keeping the logical id of an item the branch already has. */
+  /** invariant: an item the branch already has keeps its logical id. */
   async function itemFiles(
     repo: RepoSpace,
     base: string,
@@ -269,10 +257,6 @@ export async function registerProposalTools(
       );
     }
   );
-
-  // -------------------------------------------------------------------
-  // Items as they are in a workspace, brought into the repository.
-  // -------------------------------------------------------------------
 
   const exportRef = z.object({
     type: itemTypeField,
@@ -421,7 +405,7 @@ export async function registerProposalTools(
           workspaceName,
           itemId: item.id,
           itemName: item.displayName,
-          // Fabric's git source format: what its git integration and fabric-cicd read.
+          // vendor: Fabric's git source format is what its git integration and fabric-cicd read.
           format: item.type === 'Notebook' ? 'fabricGitSource' : null,
           fetcher: access.fetcher,
           base: access.base,
@@ -484,10 +468,6 @@ export async function registerProposalTools(
     }
   );
 
-  // -------------------------------------------------------------------
-  // Workspaces: each environment's, in the pipeline.
-  // -------------------------------------------------------------------
-
   const environmentInput = z.object({
     name: z
       .string()
@@ -515,7 +495,7 @@ export async function registerProposalTools(
   });
   type EnvironmentInput = z.infer<typeof environmentInput>;
 
-  /** The environments with every reference resolved to an id; a string says what did not resolve. */
+  /** invariant: a string says what did not resolve. */
   async function resolveEnvironments(
     inputs: EnvironmentInput[]
   ): Promise<FabricEnvironment[] | string> {
@@ -648,7 +628,7 @@ export async function registerProposalTools(
       if (typeof repo === 'string') return errText(repo);
       const blocks = await fabricBlockVersions();
       if (typeof blocks === 'string') return errText(blocks);
-      // Planned again on the pipeline as it is now, so a save made since the preview is kept.
+      // why: planned again on the pipeline as it is now, so a save made since the preview is kept.
       const plan = await planFabricPipelines(repo, environments, blocks, directory || '.');
       if (typeof plan === 'string') return errText(plan);
       const written = await writeFabricPipelines(caller(), repo, plan, new Date());

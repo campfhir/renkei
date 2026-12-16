@@ -1,24 +1,24 @@
 /**
- * Writing an import plan (import-parse.ts) into the person's account,
- * through the same modules the app writes with:
+ * invariant: an import plan (import-parse.ts) is written through the same
+ * modules the app writes with.
  *
- *   - Memories go in through `appendUserMemory`, sealed under the person's
- *     own key, after the caller's redaction (the memory route's rule).
- *     Memory holds at most USER_MEMORY_HARD_CAP entries and appending past
- *     it drops the oldest, so an import adds only as many as there is room
- *     for — it never pushes out what the person already has — and says how
- *     many it left out.
- *   - Chats are created as the person's own, outside any space, each
- *     with its own key, the messages written in order as complete prompts
- *     and replies (text only). The title says where the chat came from.
- *     They can be continued like any chat: the request builder joins rows
- *     of one role, and a chat ends wherever the export ended. With
- *     `archiveChats` they go straight to the archive, so a few hundred
- *     imported chats do not bury the sidebar.
+ * Memories go in through `appendUserMemory`, sealed under the person's own key,
+ * after the caller's redaction (the memory route's rule). Memory holds at most
+ * USER_MEMORY_HARD_CAP entries and appending past it drops the oldest, so an
+ * import adds only as many as there is room for. It never pushes out what the
+ * person already has, and says how many it left out.
  *
- * A chat whose key cannot be made (the person's session is not delegated)
- * stops the import there: the half-made chat is deleted, and what was
- * imported before it stays, counted.
+ * Chats are created as the person's own, outside any space, each with its own
+ * key, the messages written in order as complete prompts and replies (text
+ * only). They can be continued like any chat: the request builder joins rows of
+ * one role, and a chat ends wherever the export ended.
+ *
+ * why: with `archiveChats` they go straight to the archive, so a few hundred
+ * imported chats do not bury the sidebar.
+ *
+ * invariant: a chat whose key cannot be made (the person's session is not
+ * delegated) stops the import there. The half-made chat is deleted, and what
+ * was imported before it stays, counted.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -35,7 +35,6 @@ export interface ImportChoice {
   archiveChats: boolean;
 }
 
-/** The title an imported chat carries: its own, then where it came from. */
 export function importedTitle(chat: Pick<ImportedChat, 'title' | 'source'>): string {
   return chat.source === 'renkei' ? chat.title : `${chat.title} · ${sourceName(chat.source)}`;
 }

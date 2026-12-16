@@ -1,15 +1,12 @@
 /**
- * "Test search" for the web-search form: runs one real search with the
- * STORED configuration — the same request body and client a `web_search`
- * call sends — and hands back everything that came of it: the endpoint it
- * went to, how long it took, the answer, its citations, the queries the
- * model ran, and whether it searched at all. An operator sees from the
- * connector page whether the deployment answers, without a chat, an agent
- * or a model of their own in between.
+ * why: an operator sees from the connector page whether the deployment answers,
+ * without a chat, an agent or a model of their own in between. It runs on a
+ * saved but disabled configuration too, so a deployment can be proved before it
+ * is switched on for everyone, and reads the row uncached, so a test straight
+ * after a save tests what was just saved.
  *
- * Runs on a saved but disabled configuration too, so a deployment can be
- * proved before it is switched on for everyone. Reads the row uncached:
- * a test straight after a save tests what was just saved.
+ * invariant: the search uses the stored configuration and the same request body
+ * and client a `web_search` call sends.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

@@ -1,19 +1,17 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The SharePoint half of the watch routes, against a stubbed Graph.
+ * why: two of these guard traps that a passing build would not catch, because
+ * both fail by doing nothing rather than by erroring.
  *
- * Two of these guard traps that a passing build would not catch, because
- * both fail by doing nothing rather than by erroring:
+ * A library is named by (site, driveId) and the pair is checked against each
+ * other. Accepting a bare driveId would store an unvalidated, unlabelled watch
+ * that fails silently in the background forever.
  *
- *   - A library is named by (site, driveId) and the pair is checked against
- *     each other. Accepting a bare driveId would store an unvalidated,
- *     unlabelled watch that fails silently in the background forever — the
- *     thing confluence/watches.ts resolves spaces to avoid.
- *   - Re-index has to discard SharePoint's QUEUED work, which is
- *     `ingest.document` with the scope at the payload's top level. Jira and
- *     Confluence use `ingest.object` with the scope under `metadata`, and
- *     matching that shape here finds nothing, reports zero discarded, and
- *     lets the backlog rebuild everything the purge just deleted.
+ * Re-index has to discard SharePoint's queued work, which is `ingest.document`
+ * with the scope at the payload's top level. Jira and Confluence use
+ * `ingest.object` with the scope under `metadata`, and matching that shape here
+ * finds nothing, reports zero discarded, and lets the backlog rebuild
+ * everything the purge just deleted.
  */
 
 jest.mock('@/lib/session', () => ({
@@ -26,9 +24,7 @@ jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
   secure: (value: unknown) => value,
 }));
-// The delegate holds the Microsoft grant: it describes the account the
-// watch records, and its fetcher is what the route sends Graph calls
-// through — here, straight to the stubbed global fetch below.
+
 jest.mock('@renkei/delegate-client', () => {
   const actual =
     jest.requireActual<typeof import('@renkei/delegate-client')>('@renkei/delegate-client');
@@ -100,7 +96,7 @@ function postRequest(url: string, body: unknown): NextRequest {
   });
 }
 
-// The '?' matters: '/sites/site-1' alone is also a prefix of the site's
+// why: the '?' matters: '/sites/site-1' alone is also a prefix of the site's
 // /drives URL, so the site stub would answer the library listing too.
 const SITE = { match: '/sites/site-1?', body: { id: 'site-1', displayName: 'Eng' } };
 const DRIVES = {
@@ -131,8 +127,7 @@ describe('POST /watches — sharepoint', () => {
       scopeKey: 'drive-2',
       label: 'Eng / Policies',
     });
-    // scope_type 'drive', and the account whose grant the worker will poll
-    // with — taken from the same grant the delegate fetched with.
+
     expect(upsertWatch).toHaveBeenCalledWith(
       { subject: 'subject-1', accountId: 'acct-1' },
       'sharepoint',
@@ -143,7 +138,7 @@ describe('POST /watches — sharepoint', () => {
   });
 
   it('refuses a drive the site does not list', async () => {
-    // Otherwise a mistyped or stale driveId becomes a watch that polls
+    // why: otherwise a mistyped or stale driveId becomes a watch that polls
     // nothing, forever, with no label to show for it.
     routes = [SITE, DRIVES];
 
@@ -253,8 +248,8 @@ describe('POST /watches/reindex — sharepoint', () => {
     );
 
     expect(response.status).toBe(200);
-    // The message type and the scope path both differ from Jira/Confluence,
-    // and a mismatch on either silently discards nothing.
+    // why: the message type and the scope path both differ from
+    // Jira/Confluence, and a mismatch on either silently discards nothing.
     expect(discardPending).toHaveBeenCalledWith('ingest.document', [
       { path: ['provider'], value: 'sharepoint' },
       { path: ['scopeKey'], value: 'drive-2' },
@@ -264,7 +259,8 @@ describe('POST /watches/reindex — sharepoint', () => {
       discarded: 4,
       label: 'Eng / Documents',
     });
-    // The cursor goes last, and with it the tallies: the next sweep re-reads it all.
+    // invariant: the cursor goes last, and with it the tallies, so the next
+    // sweep re-reads it all.
     expect(
       await db.store.contentWatches.findForSubject('subject-1', 'sharepoint', 'drive-2')
     ).toMatchObject({

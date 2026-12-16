@@ -1,34 +1,28 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * JSM Operations tools, against a stubbed Ops API.
+ * invariant: an id a later tool requires must appear in the output of the tool
+ * documented as supplying it. That handoff is the only way a model can chain
+ * two calls, and it breaks silently: the listing looks complete, and the
+ * failure surfaces one tool later as a 404 from Atlassian that says nothing
+ * about which tool dropped the field.
  *
- * These test one property above all: an id a LATER tool requires must appear
- * in the output of the tool documented as supplying it. That handoff is the
- * only way a model can chain two calls, and it breaks silently — the listing
- * looks complete and helpful, and the failure surfaces one tool later as a
- * 404 from Atlassian that says nothing about which tool dropped the field.
- *
- * That is not hypothetical. jsm_ops_list_schedules printed every rotation's
- * name, type, length and participants, and omitted its id, while
- * jsm_ops_update_rotation required a rotationId and told the caller to get it
- * from jsm_ops_list_schedules. The documented path could not be walked. The
- * only move the listing left was to pass the rotation's NAME as the id, which
+ * why: jsm_ops_list_schedules printed every rotation's name, type, length and
+ * participants and omitted its id, while jsm_ops_update_rotation required a
+ * rotationId and told the caller to get it from jsm_ops_list_schedules. The
+ * only move the listing left was to pass the rotation's name as the id, which
  * Atlassian answered with `No schedule rotation exists with id
- * [Business%20Hours]` — an error that reads like the caller's mistake.
+ * [Business%20Hours]`, an error that reads like the caller's mistake.
  */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
   secure: (value: unknown) => value,
 }));
-// withPresentationHint is the only thing ops.ts still imports from ../common
-// (auth moved to the injected JsmOpsAuth — see ops-auth.ts) — but merely
-// importing ../common transitively pulls in @renkei/db for OTHER exports
-// this suite never touches, and @renkei/db imports kysely, which is
-// ESM-only and untransformed here. Mocked whole for that reason, not to
-// swap any behavior.
+// why: merely importing ../common transitively pulls in @renkei/db for exports
+// this suite never touches, and @renkei/db imports kysely, which is ESM-only
+// and untransformed here. Mocked whole for that reason, not to swap any
+// behavior.
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -61,12 +55,9 @@ type Handler = (args: Record<string, unknown>) => Promise<{
 const mockJiraFetch = jest.fn();
 
 /**
- * A stub `JsmOpsAuth`: unconditionally in-scope, every call routed to
- * `mockJiraFetch` with just the relative path (no base to reconstruct —
- * these tests never cared which base ops.ts used, only what it asked for).
- * What real auth wrapping looks like — base URL choice, the scope gate — is
- * ops-auth.test.ts's job, in isolation; this file is only about the tools'
- * own rendering and wizard logic, uninterested in how auth works.
+ * why: unconditionally in scope, with every call routed to `mockJiraFetch` by
+ * its relative path. Base URL choice and the scope gate are ops-auth.test.ts's
+ * job; this file is only about the tools' own rendering and wizard logic.
  */
 function stubAuth(): JsmOpsAuth {
   return {
@@ -105,7 +96,7 @@ function jsonResponse(body: unknown): Response {
   });
 }
 
-/** One schedule, two named rotations, shaped like the Ops API's expand=rotation. */
+/** vendor: shaped like the Ops API's expand=rotation answer. */
 const SCHEDULES = {
   values: [
     {
@@ -153,8 +144,8 @@ describe('jsm_ops_list_schedules', () => {
   });
 
   it('pairs each rotation id with its own name', async () => {
-    // Printing the ids somewhere in the blob is not enough: two rotations on
-    // one schedule means the caller has to know WHICH id is Business Hours,
+    // why: printing the ids somewhere in the blob is not enough. Two rotations
+    // on one schedule means the caller has to know which id is Business Hours,
     // and picking the wrong one silently edits the wrong rotation.
     const tools = await toolsOf();
 
@@ -175,7 +166,7 @@ describe('jsm_ops_list_schedules', () => {
   });
 
   it('keeps participants addressable by account id', async () => {
-    // update_rotation takes a REPLACEMENT participant list, so editing one
+    // why: update_rotation takes a replacement participant list, so editing one
     // safely means being able to read the current members back first.
     const tools = await toolsOf();
 
@@ -195,31 +186,33 @@ describe('jsm_ops_list_schedules', () => {
 
 describe('ops id handoffs', () => {
   it('emits every id another ops tool asks it for', async () => {
-    // A guard on the whole class rather than the one instance. Each entry is
-    // a promise made in some tool's inputSchema — "id from <this tool>" — and
+    // why: a guard on the whole class rather than the one instance. Each entry
+    // is a promise made in some tool's inputSchema ("id from <this tool>"), and
     // a listing that cannot keep it is unusable in a way no test of that
     // listing alone would notice.
     const cases: { tool: string; body: unknown; expected: string[] }[] = [
       {
         tool: 'jsm_ops_list_schedules',
         body: SCHEDULES,
-        // scheduleId → whos_on_call, list_overrides, create_override,
-        // update_rotation; rotationId → update_rotation, create_override.
+        // invariant: scheduleId goes to whos_on_call, list_overrides,
+        // create_override and update_rotation; rotationId to update_rotation
+        // and create_override.
         expected: ['999c5b32-383e-4662-939b-2b1cf1923931', 'a1b2c3d4-0000-4000-8000-000000000001'],
       },
       {
         tool: 'jsm_ops_list_alerts',
         body: { values: [{ id: 'alert-9', message: 'Disk full', status: 'open', priority: 'P1' }] },
-        // alertId → get_alert, acknowledge_alert, close_alert.
+        // invariant: alertId goes to get_alert, acknowledge_alert and
+        // close_alert.
         expected: ['alert-9'],
       },
       {
         tool: 'jsm_ops_list_teams',
-        // `platformTeams`, not `values` — the teams endpoint is the one Ops
-        // listing that does not use the common envelope. Writing this fixture
-        // wrong is how the test found out.
+        // vendor: `platformTeams`, not `values`. The teams endpoint is the one
+        // Ops listing that does not use the common envelope. Writing this
+        // fixture wrong is how the test found out.
         body: { platformTeams: [{ teamId: 'team-7', teamName: 'Development Team' }] },
-        // teamId → list_escalations.
+        // invariant: teamId goes to list_escalations.
         expected: ['team-7'],
       },
       {
@@ -234,7 +227,7 @@ describe('ops id handoffs', () => {
             },
           ],
         },
-        // alias → delete_override.
+        // invariant: alias goes to delete_override.
         expected: ['override-3'],
       },
     ];
@@ -250,13 +243,6 @@ describe('ops id handoffs', () => {
   });
 });
 
-/**
- * Maintenance windows — "put these alert sources in maintenance mode for a
- * while". The tools below drive a four-step wizard against the Ops API's
- * /maintenances (and /teams/{id}/maintenances) endpoints; what is tested is
- * the shape of each step, the request body the final step sends, and that
- * the id handoffs the schemas promise are kept.
- */
 describe('maintenance windows', () => {
   const INTEGRATIONS = {
     values: [
@@ -380,7 +366,6 @@ describe('maintenance windows', () => {
       expect(text).toContain('PREVIEW');
       expect(text).toContain('Datadog (51e9e162-767b-47a6-a00a-4cd8b6f94829)');
       expect(text).toContain('confirm: true');
-      // One GET per integration for the name — no POST.
       expect(mockJiraFetch).toHaveBeenCalledTimes(1);
       expect(mockJiraFetch.mock.calls[0]?.[0]).toBe(
         '/integrations/51e9e162-767b-47a6-a00a-4cd8b6f94829'

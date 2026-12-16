@@ -8,30 +8,27 @@ import { isRecord } from '@renkei/guards';
 import { cardClass } from '@renkei/ui';
 
 /**
- * The event monitor: every webhook delivery and internal event, its source,
- * who it belongs to, where it was handed off, and how it resolved —
- * queued / processing / processed / skipped / retrying / failed.
+ * security: detail-free on purpose: no payloads, no error bodies.
  *
- * Deliberately detail-free: no payloads, no error bodies. The queue rows
- * (migration 013) already carry everything shown here; failed events live in
- * the dead-letter table, so the page reads both. "Skipped" is a handler's own
- * verdict (no grant on file, stale notification, feature off) — completed
- * without doing work, distinct from processed so silence is never mistaken
- * for success.
+ * invariant: failed events live in the dead-letter table, so the page reads it
+ * and the queue. "Skipped" is a handler's own verdict (no grant on file, stale
+ * notification, feature off): completed without doing work, and kept apart from
+ * processed so silence is never mistaken for success.
  */
 
-/** The payload fields that name an owner, read without disclosing content. */
+/** security: reads only the payload fields that name an owner, never content. */
 function actorHintOf(payload: unknown): { accountId?: string; subject?: string; email?: string } {
   if (!isRecord(payload)) return {};
   const record = payload;
   if (typeof record.accountId === 'string' && record.accountId) {
     return { accountId: record.accountId };
   }
-  // Domain events carry the owner subject directly.
+  // invariant: domain events carry the owner subject directly.
   if (typeof record.ownerSubject === 'string' && record.ownerSubject) {
     return { subject: record.ownerSubject };
   }
-  // Zoom deliveries are the raw webhook body: payload.object.host_email.
+  // vendor: Zoom deliveries are the raw webhook body:
+  // payload.object.host_email.
   const inner = record.payload;
   if (typeof inner === 'object' && inner !== null && !Array.isArray(inner)) {
     const object: unknown = Reflect.get(inner, 'object');
@@ -58,7 +55,7 @@ export default async function EventsPage(): Promise<React.ReactNode> {
   const store = getDataStore();
 
   const LIMIT = 200;
-  // A named constant, not an inline literal: object-literal widening would
+  // why: a named constant, not an inline literal: object-literal widening would
   // otherwise erase the EventStatus type in the merge below.
   const failedStatus: EventStatus = 'failed';
   const loaded = await Promise.all([
@@ -100,10 +97,9 @@ export default async function EventsPage(): Promise<React.ReactNode> {
     .sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime())
     .slice(0, LIMIT);
 
-  // Owner display names, best effort: provider account ids resolve through
-  // provider_grants to a subject, subjects through identities to an email.
-  // A hint that resolves to nothing still shows raw rather than '—': an
-  // admin chasing one user's missing events needs SOMETHING to match on.
+  // why: best effort. A hint that resolves to nothing still shows raw rather
+  // than '—': an admin chasing one person's missing events needs something to
+  // match on.
   const accountIds = [...new Set(merged.flatMap((row) => row.hint.accountId ?? []))];
   const grantRows = await store.orgAccess.grantsForAccounts(accountIds);
   const subjectByAccount = new Map(grantRows.map((row) => [row.accountId, row.subject]));

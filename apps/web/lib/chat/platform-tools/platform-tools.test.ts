@@ -1,10 +1,3 @@
-/**
- * The platform tools (platform-tools/), on a test database: which of them
- * a turn has, which are offered up front and which wait behind find_tools,
- * and what each does for the person in the chat and refuses for anyone
- * else.
- */
-
 import { useTestDataStore } from '@renkei/db/testing';
 import { getThemePrefs } from '@renkei/user-prefs';
 import { UTILIZATION_PERIODS } from '@/app/(app)/utilization/window';
@@ -34,7 +27,7 @@ function contextFor(
     subject,
     roles: [ROLE_USER],
     chatId: '00000000-0000-4000-8000-000000000001',
-    // No tool here seals or opens chat content.
+    // why: no tool here seals or opens chat content.
     cipher: resourceCipher({
       id: '00000000-0000-4000-8000-00000000c1fe',
       key: Buffer.alloc(32, 7),
@@ -61,7 +54,7 @@ async function call(
   return { text, isError: result.isError === true };
 }
 
-/** The uuid a result names after `label`, e.g. "library id <uuid>". */
+/** example: for the label "library id", the uuid in "library id <uuid>". */
 function idAfter(text: string, label: string): string {
   const match = new RegExp(`${label} ([0-9a-f-]{36})`).exec(text);
   if (!match) throw new Error(`no ${label} in: ${text}`);
@@ -98,7 +91,7 @@ describe('which platform tools a turn has', () => {
       'renkei_org_usage',
       'renkei_save_prompt',
     ]);
-    // What is offered on every request is what the set declares; a deferred tool still runs.
+
     const set = createLocalToolSet(tools);
     expect(set.defs().map((def) => def.name)).not.toContain('renkei_save_prompt');
     expect(set.has('renkei_save_prompt')).toBe(true);

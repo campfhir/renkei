@@ -1,9 +1,3 @@
-/**
- * The Services page's payload: a start's two text boxes read as
- * variables, a bad line named rather than dropped, and the card's
- * summary from a view.
- */
-
 import { parseServiceStartPayload, summarizeServices } from './services';
 
 describe('parseServiceStartPayload', () => {

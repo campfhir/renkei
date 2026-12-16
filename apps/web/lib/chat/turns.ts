@@ -1,11 +1,10 @@
 /**
- * chat_turns: one row per Send, and the liveness of the work.
+ * invariant: `createTurn` relies on the partial unique index (one running turn
+ * per chat): the insert either succeeds or the database says another turn
+ * is running, and nothing in between can race.
  *
- * `createTurn` relies on the partial unique index (one running turn per
- * chat): the insert either succeeds or the database says another turn is
- * running, and nothing in between can race. `heartbeat` is what keeps a
- * turn alive for the janitor and what carries a cancel request across
- * replicas.
+ * why: the heartbeat is what keeps a turn alive for the janitor and what
+ * carries a cancel request across replicas.
  */
 
 import { getDataStore, type ChatTurnInsert, type ChatTurnRecord } from '@renkei/db';
@@ -23,10 +22,10 @@ import {
 } from './views';
 
 /**
- * The `tool_permission` document (migration 109): the ask, and once
- * answered, the answer alongside it. The runner writes the ask, the
- * decision route adds the answer, the runner reads it back and clears
- * the column. `decision` absent = still waiting.
+ * invariant: the `tool_permission` document (migration 109) holds the ask
+ * and, once answered, the answer alongside it. The runner writes the ask,
+ * the decision route adds the answer, the runner reads it back and clears
+ * the column. A null `decision` means still waiting.
  */
 export interface ToolPermissionRecord extends PendingToolPermission {
   decision: ToolPermissionDecision | null;
@@ -37,7 +36,6 @@ export function isToolPermissionDecision(value: unknown): value is ToolPermissio
   return typeof value === 'string' && TOOL_PERMISSION_DECISIONS.some((known) => known === value);
 }
 
-/** Whatever jsonb hands back, or null when it is not an ask at all. */
 export function parseToolPermission(raw: unknown): ToolPermissionRecord | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
   const record: Record<string, unknown> = { ...raw };
@@ -57,18 +55,15 @@ export function parseToolPermission(raw: unknown): ToolPermissionRecord | null {
 }
 
 /**
- * What a process resuming a turn cannot read back off the rows (migration
- * 129's `runner`): the roles of the session that sent it — the tool
- * surface's token carries them — whether it came from voice mode, the
- * person's browser zone, and the address they reached the app at.
+ * why: a process resuming a turn cannot read these back off the rows
+ * (migration 129's `runner`). The tool surface's token carries the roles of
+ * the session that sent the turn.
  */
 export interface TurnRunnerContext {
   roles: string[];
   voice: boolean;
   timeZone?: string | null;
-  /** Where the person reached the app when they sent it (lib/get-origin.ts), for links a tool hands back. */
   origin?: string | null;
-  /** The agent the person addressed the message to (agent-asks.ts), when they did. */
   addressedAgentId?: string | null;
 }
 
@@ -97,17 +92,21 @@ export interface TurnRow {
   outputTokens: number;
   cancelRequestedAt: Date | null;
   error: string | null;
-  /** What the runner was doing when it last heartbeat: 'model', 'tool:<name>', or null between rounds. */
+  /**
+   * invariant: what the runner was doing when it last heartbeat: 'model', 'tool:<name>', or null between rounds.
+   */
   stage: string | null;
-  /** When the current `stage` began — distinct from `updatedAt`, which refreshes every flush tick regardless. */
+  /**
+   * invariant: distinct from `updatedAt`, which refreshes every flush tick regardless.
+   */
   stageAt: Date | null;
-  /** The tool call the turn is parked behind, answered or not; null when none. */
+  /** invariant: the tool call the turn is parked behind, answered or not; null when none. */
   toolPermission: ToolPermissionRecord | null;
-  /** Set by a runner that shut down mid-turn; cleared by the resume that claims it. */
+  /** invariant: set by a runner that shut down mid-turn; cleared by the resume that claims it. */
   suspendedAt: Date | null;
-  /** How many times a resuming process has picked this turn back up. */
+
   resumeCount: number;
-  /** See TurnRunnerContext; null on a turn from before migration 129. */
+  /** invariant: null on a turn from before migration 129. */
   runner: TurnRunnerContext | null;
   startedAt: Date;
   updatedAt: Date;
@@ -206,14 +205,12 @@ export function isUniqueViolation(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === '23505';
 }
 
-/** What a new turn row carries, as the store takes it. */
 export function turnInsertOf(input: {
   chatId: string;
   llmModelId: string | null;
   thinkingBudget: number | null;
   kind?: TurnKind;
   runner?: TurnRunnerContext;
-  /** The client's id for the send that opens the turn (chat_turns.send_id). */
   sendId?: string | null;
 }): ChatTurnInsert {
   return {
@@ -231,7 +228,7 @@ export async function createTurn(input: {
   llmModelId: string | null;
   thinkingBudget: number | null;
   kind?: TurnKind;
-  /** Kept for a resume (turn-recovery.ts); a compaction turn has none. */
+  /** why: kept for a resume (turn-recovery.ts); a compaction turn has none. */
   runner?: TurnRunnerContext;
   sendId?: string | null;
 }): Promise<Result<string, 'ALREADY_RUNNING' | 'DB_ERROR'>> {
@@ -256,7 +253,6 @@ export async function createTurn(input: {
   }
 }
 
-/** A turn as the store returns it, read the way rowOf reads a raw row. */
 export function rowOfRecord(turn: ChatTurnRecord): TurnRow {
   return rowOf({
     id: turn.id,
@@ -295,13 +291,12 @@ export async function getActiveTurn(chatId: string): Promise<TurnRow | null> {
 }
 
 /**
- * Refreshes liveness; answers whether a cancel was requested meanwhile.
- *
- * `stage` names what the loop is doing right now (or null between rounds).
- * `updated_at` always advances — it is the flush-timer heartbeat the
- * janitor's staleness check reads. `stage_at` only advances when `stage`
+ * invariant: `updated_at` always advances: it is the flush-timer heartbeat the
+ * janitor's staleness check reads. `stage_at` advances only when `stage`
  * itself changes, so a turn stuck in one stage leaves behind how long it
  * has been stuck there, not just that the process was still alive.
+ *
+ * invariant: true means a cancel was requested meanwhile.
  */
 export async function heartbeatTurn(
   turnId: string,
@@ -311,7 +306,9 @@ export async function heartbeatTurn(
   return getDataStore().chatThreads.heartbeatTurn(turnId, iterations, clampStage(stage));
 }
 
-/** `chat_turns.stage` is varchar(64); a parallel tool group's joined names can exceed it. */
+/**
+ * vendor: `chat_turns.stage` is varchar(64); a parallel tool group's joined names can exceed it.
+ */
 export const STAGE_MAX_LENGTH = 64;
 
 export function clampStage(stage: string | null): string | null {
@@ -329,13 +326,13 @@ export async function finishTurn(
     outputTokens: number;
   }
 ): Promise<void> {
-  // A turn that ends mid-ask (a crash, a cancel) leaves no ask behind.
+  // invariant: a turn that ends mid-ask (a crash, a cancel) leaves no ask behind.
   await getDataStore().chatThreads.finishTurn(turnId, outcome);
 }
 
 /**
- * A runner leaving a turn it has not finished (shutdown): the row stays
- * `running`, with no stage and a mark that nobody is executing it, for
+ * invariant: a runner leaving a turn it has not finished (shutdown) leaves the
+ * row `running`, with no stage and a mark that nobody is executing it, for
  * `claimResumableTurns` to hand to another process at once.
  */
 export async function suspendTurn(turnId: string, iterations: number): Promise<void> {
@@ -343,15 +340,17 @@ export async function suspendTurn(turnId: string, iterations: number): Promise<v
 }
 
 /**
- * Turns that are running with nobody running them, claimed for this
- * process: suspended by a runner that shut down, or with a heartbeat
- * older than `staleSeconds` (the runner heartbeats every couple of
- * seconds, while it prepares and while it works, so that is a process
- * that died). On Postgres the claim is the UPDATE itself — row-locked,
- * skipping rows another replica's sweep holds — so two replicas never
- * resume one turn. Only `reply` turns: a compaction pass has no rows to
- * resume from and is the janitor's. A turn resumed `maxResumes` times
- * already is left for `interruptExhaustedTurns`.
+ * invariant: claims turns that are running with nobody running them:
+ * suspended by a runner that shut down, or with a heartbeat older than
+ * `staleSeconds`. The runner heartbeats every couple of seconds, while it
+ * prepares and while it works, so a stale one is a process that died.
+ *
+ * invariant: the claim is the UPDATE itself, row-locked and skipping rows
+ * another replica's sweep holds, so two replicas never resume one turn.
+ *
+ * why: only `reply` turns, because a compaction pass has no rows to resume
+ * from and is the janitor's. A turn resumed `maxResumes` times already is
+ * left for `interruptExhaustedTurns`.
  */
 export async function claimResumableTurns(options: {
   staleSeconds: number;
@@ -362,10 +361,10 @@ export async function claimResumableTurns(options: {
 }
 
 /**
- * The bound on resuming: a reply turn picked up `maxResumes` times that
- * is orphaned yet again is a process that dies on it, not a restart to
- * ride out. Ended as interrupted, with its streaming rows, the way the
- * janitor ends a turn nobody came back for. Returns the ids it ended.
+ * why: resuming is bounded because a reply turn picked up `maxResumes` times
+ * that is orphaned yet again is a process that dies on it, not a restart to
+ * ride out. It is ended as interrupted, with its streaming rows, the way
+ * the janitor ends a turn nobody came back for.
  */
 export async function interruptExhaustedTurns(options: {
   staleSeconds: number;
@@ -375,13 +374,17 @@ export async function interruptExhaustedTurns(options: {
   return getDataStore().chatThreads.interruptExhaustedTurns(options);
 }
 
-/** Marks the wish; the runner (any replica) honors it on its next heartbeat. */
+/**
+ * invariant: this only marks the wish; the runner (any replica) honors it on its next heartbeat.
+ */
 export async function requestTurnCancel(chatId: string, turnId: string): Promise<boolean> {
   if (!isUuid(chatId) || !isUuid(turnId)) return false;
   return getDataStore().chatThreads.requestTurnCancel(chatId, turnId);
 }
 
-/** The runner parks the turn behind this call; the row is what a reload or another replica reads. */
+/**
+ * why: the row is what a reload or another replica reads while the runner is parked behind the ask.
+ */
 export async function requestToolPermission(
   turnId: string,
   ask: PendingToolPermission
@@ -391,9 +394,9 @@ export async function requestToolPermission(
 }
 
 /**
- * The owner's answer, written into the pending ask — and only into THAT
- * ask: a decision for a call the turn is no longer waiting on (answered
- * already, or a stale page) updates nothing and says so.
+ * invariant: the answer goes only into the pending ask. A decision for a call
+ * the turn is no longer waiting on (answered already, or a stale page)
+ * updates nothing and returns false.
  */
 export async function decideToolPermission(
   chatId: string,
@@ -408,7 +411,6 @@ export async function decideToolPermission(
   });
 }
 
-/** What the row says about one ask right now — the runner's poll while it waits. */
 export async function readToolPermission(
   turnId: string,
   toolUseId: string
@@ -417,7 +419,6 @@ export async function readToolPermission(
   return record && record.toolUseId === toolUseId ? record : null;
 }
 
-/** The ask is over (answered, timed out, or the turn is ending): nothing pending. */
 export async function clearToolPermission(turnId: string): Promise<void> {
   await getDataStore().chatThreads.clearToolPermission(turnId);
 }

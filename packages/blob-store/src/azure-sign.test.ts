@@ -1,15 +1,8 @@
-/**
- * The signer's promise: the string-to-sign is assembled exactly as the
- * Shared Key rules say — standard headers in order, empty Content-Length
- * for a bodiless request, x-ms-* headers lowercased and sorted, the
- * resource prefixed with the account and query parameters appended — and
- * the signature is the HMAC of that string under the base64-decoded key.
- */
-
 import { createHmac } from 'node:crypto';
 import { authorizationHeader, sharedKeySignature, stringToSign } from './azure-sign';
 
-// Azurite's published development key — a public constant, not a secret.
+// security: Azurite's published development key, a public constant, not a
+// secret.
 const AZURITE_KEY =
   'Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==';
 
@@ -31,17 +24,17 @@ describe('stringToSign', () => {
     expect(value).toBe(
       [
         'PUT',
-        '', // Content-Encoding
-        '', // Content-Language
-        '5', // Content-Length
-        '', // Content-MD5
-        'text/plain', // Content-Type
-        '', // Date
-        '', // If-Modified-Since
-        '', // If-Match
-        '', // If-None-Match
-        '', // If-Unmodified-Since
-        '', // Range
+        '', // vendor: Content-Encoding
+        '', // vendor: Content-Language
+        '5', // vendor: Content-Length
+        '', // vendor: Content-MD5
+        'text/plain', // vendor: Content-Type
+        '', // vendor: Date
+        '', // vendor: If-Modified-Since
+        '', // vendor: If-Match
+        '', // vendor: If-None-Match
+        '', // vendor: If-Unmodified-Since
+        '', // vendor: Range
         'x-ms-blob-type:BlockBlob',
         'x-ms-date:Thu, 04 Sep 2026 10:00:00 GMT',
         'x-ms-version:2023-11-03',

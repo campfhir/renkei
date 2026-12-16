@@ -1,23 +1,15 @@
 /**
- * A code space's Services from the person's side, in a browser: the
- * card on the space page (none yet, how many images are allowed)
- * opening the space's Services page, which renders the allowed images
- * on the real server; one press through — a Postgres started from the
- * form with its container variables and an export, the request reaching
- * the worker, the service listed running with its address and the
- * variables it sets; its lines in the combined tail, a later line
- * arriving while Follow is on; the card reflecting it; the page at phone
- * width; and, stopped through the route the page calls, the empty states
- * drawn. The sandbox worker is the stub in sandbox-stub.mjs (no engine: a
- * start reads running at a made-up address at once), which seeds the same
- * allowed images migration 121 does. The space is the test's own
- * person's, connected to Bitbucket and made through the Code routes
- * (e2e/support/code-host.ts), so no two tests share a service.
+ * why: the rules are tested elsewhere. What the form opens with and sends,
+ * when Start can be pressed, a refusal keeping the form, what Stop asks,
+ * the variables a service sets, the tail's filter, Clear and pause, what it
+ * keeps and what it says when empty are
+ * app/(app)/code/_components/services-page.model.test.ts.
  *
- * Where its rules went: what the form opens with and sends, when Start can
- * be pressed, a refusal keeping the form, what Stop asks, the variables a
- * service sets, the tail's filter, Clear and pause, what it keeps and what
- * it says when empty — app/(app)/code/_components/services-page.model.test.ts.
+ * invariant: the sandbox worker is the stub in sandbox-stub.mjs (no engine:
+ * a start reads running at a made-up address at once), which seeds the
+ * allowed images itself. The space is the test's own person's, connected
+ * to Bitbucket and made through the Code routes
+ * (e2e/support/code-host.ts), so no two tests share a service.
  */
 
 import path from 'node:path';
@@ -48,7 +40,6 @@ async function stage(page: Page, testInfo: TestInfo): Promise<Ids> {
   return { spaceId, name, repo };
 }
 
-/** Nothing scrolls sideways — the document, and the frame's own scroll container inside it. */
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   const overflow = await page.evaluate(() => {
     const frame = document.querySelector('main .overflow-y-auto');
@@ -86,7 +77,6 @@ test.describe('Code space services', () => {
     const main = page.getByRole('main');
     const pagePath = `/code/${ids.spaceId}/services`;
 
-    // ── The space page's Repository tab: a card before the environment ──
     await page.goto(`/code/${ids.spaceId}?tab=repository`);
     await expect(page.getByRole('heading', { level: 1, name: ids.name })).toBeVisible({
       timeout: 30_000,
@@ -104,7 +94,6 @@ test.describe('Code space services', () => {
     await expectNoHorizontalOverflow(page);
     await shot('code-services-card.png');
 
-    // ── Into the page: nothing running, the allowed images listed ──
     await card.getByRole('link', { name: /Running services & logs/ }).click();
     await expect(page).toHaveURL(new RegExp(`${pagePath}$`));
     await expect(page.getByRole('heading', { level: 1, name: /^Services/ })).toBeVisible({
@@ -121,8 +110,6 @@ test.describe('Code space services', () => {
     await expectNoHorizontalOverflow(page);
     await shot('code-services-page-empty.png');
 
-    // ── Start a Postgres from the form: the container's variables and an
-    //    export as text; it lists running with its address and what it sets ──
     await running.getByRole('button', { name: 'Start a service' }).click();
     const form = running.getByRole('form', { name: 'Start a service' });
     await expect(form.getByLabel('Name', { exact: true })).toHaveValue('db');
@@ -148,8 +135,6 @@ test.describe('Code space services', () => {
     await expectNoHorizontalOverflow(page);
     await shot('code-services-running.png');
 
-    // ── The combined tail: the service's lines, named and stamped, and
-    //    while Follow is on a line written later arrives on its own ──
     const logsCard = main.getByRole('region', { name: 'Logs' });
     const tail = logsCard.getByLabel('Combined logs');
     await expect(logsCard.getByLabel('Follow')).toBeChecked();
@@ -158,13 +143,11 @@ test.describe('Code space services', () => {
     await expect(tail).toContainText('checkpoint 1', { timeout: 15_000 });
     await shot('code-services-logs.png');
 
-    // ── Back on the space page, the card reflects it ──
     await main.getByRole('link', { name: ids.name, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: ids.name })).toBeVisible();
     await expect(card.getByText('1 running')).toBeVisible();
     await expect(card.getByText(/^db · \d+ allowed images/)).toBeVisible();
 
-    // ── Phone width: the page again, the service still a card ──
     await page.setViewportSize(MOBILE_VIEWPORT);
     await page.goto(pagePath);
     await expect(page.getByRole('heading', { level: 1, name: /^Services/ })).toBeVisible();
@@ -172,7 +155,6 @@ test.describe('Code space services', () => {
     await expectNoHorizontalOverflow(page);
     await shot('code-services-mobile.png');
 
-    // ── Stopped through the route the page calls, the empty states are drawn ──
     const stopped = await page.request.delete(`/api/code/spaces/${ids.spaceId}/services/db`);
     expect(stopped.ok(), await stopped.text()).toBe(true);
     await page.reload();

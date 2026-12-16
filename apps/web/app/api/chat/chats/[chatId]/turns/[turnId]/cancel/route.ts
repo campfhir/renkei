@@ -1,7 +1,7 @@
 /**
- * Stop. Marks the turn (any replica's runner honors it on its next
- * heartbeat) and, when the turn runs here, aborts the in-flight request
- * at once. Owner only.
+ * why: the turn is marked because any replica's runner honors the mark on its
+ * next heartbeat. When the turn runs here, the in-flight request is aborted
+ * at once as well.
  */
 
 import type { NextRequest } from 'next/server';

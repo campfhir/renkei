@@ -1,9 +1,3 @@
-/**
- * The entra_ read tools: what the connection acts as, app registrations
- * and enterprise applications with their app roles and assignments, and
- * the people and groups a role can be handed to.
- */
-
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
@@ -75,7 +69,6 @@ function redirectLines(app: Record<string, unknown>): string[] {
   return lines;
 }
 
-/** The lines every application read shares. */
 export function describeApplication(app: Record<string, unknown>): string[] {
   const roles = appRolesOf(app);
   const identifierUris = strings(app.identifierUris);
@@ -97,7 +90,10 @@ export function describeApplication(app: Record<string, unknown>): string[] {
   ];
 }
 
-/** The delegated scopes the app exposes ("Expose an API"). */
+/**
+ * vendor: the delegated scopes an app exposes are what the portal calls
+ * "Expose an API".
+ */
 function exposedScopeLines(app: Record<string, unknown>): string[] {
   const scopes = recs(rec(app.api).oauth2PermissionScopes);
   if (scopes.length === 0) return ['Exposed API scopes: none.'];
@@ -111,7 +107,6 @@ function exposedScopeLines(app: Record<string, unknown>): string[] {
   ];
 }
 
-/** A count per resource of what the app requests; entra_list_api_permissions names them. */
 function requestedPermissionLines(app: Record<string, unknown>): string[] {
   const resources = recs(app.requiredResourceAccess);
   if (resources.length === 0) return ['API permissions requested: none.'];
@@ -495,6 +490,6 @@ export async function registerReadTools(
   );
 }
 
-// Referenced by the provisioning tools' selects; kept here so the read
+// why: referenced by the provisioning tools' selects; kept here so the read
 // shape and the write shape cannot drift apart.
 export { APPLICATION_SELECT, SERVICE_PRINCIPAL_SELECT, odataString };

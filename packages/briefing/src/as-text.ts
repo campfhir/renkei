@@ -1,8 +1,9 @@
 /**
- * A briefing as plain text, for a model to read: what a chat started from
- * Home is handed beside the person's first message, so "draft my reply to
- * her" has something to stand on. Section by section, in the order Home
- * draws them, empty sections left out.
+ * why: a chat started from Home is handed this beside the person's first
+ * message, so "draft my reply to her" has something to stand on.
+ *
+ * invariant: section by section, in the order Home draws them, empty sections
+ * left out.
  */
 
 import type { BriefingDocument, BriefingItem } from './document';

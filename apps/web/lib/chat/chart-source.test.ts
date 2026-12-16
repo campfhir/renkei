@@ -1,7 +1,3 @@
-/**
- * What a chart's source may say, and which files a chart reads.
- */
-
 import { fileKindOf, parseChartSource } from './chart-source';
 
 describe('a chart’s source', () => {

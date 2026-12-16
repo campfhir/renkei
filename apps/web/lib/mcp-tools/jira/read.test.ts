@@ -2,12 +2,13 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
-// `../common` reaches the Kysely client, which is ESM and cannot be required
-// here. Faking it also puts the request URL directly in reach, which is half of
-// what these tests are checking.
+// why: `../common` reaches the Kysely client, which is ESM and cannot be
+// required here. Faking it also puts the request URL directly in reach, which
+// is half of what these tests are checking.
 const jiraFetchMock = jest.fn();
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
+  // invariant: the caller's log attributes as the real helper shapes them
+  // (docs/logging.md).
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -39,7 +40,7 @@ type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
 
 const apiBaseUrl = 'https://api.atlassian.com/ex/jira/cloud-1';
 
-/** A stub JiraAuth reconstructing the full URL, so assertions can stay unchanged. */
+/** why: the stub reconstructs the full URL, so assertions can stay unchanged. */
 function stubAuth(): JiraAuth {
   return {
     kind: 'oauth',
@@ -47,7 +48,6 @@ function stubAuth(): JiraAuth {
   };
 }
 
-/** Collect the handlers `registerReadTools` registers, so they can be called directly. */
 async function registerTools(): Promise<Map<string, ToolHandler>> {
   const tools = new Map<string, ToolHandler>();
   const server = {
@@ -70,7 +70,6 @@ async function registerTools(): Promise<Map<string, ToolHandler>> {
 
 let requestedUrls: string[] = [];
 
-/** Answer every request with `payload`, recording the URL that was asked for. */
 function respondWith(payload: unknown): void {
   requestedUrls = [];
   requestBodies = [];
@@ -189,7 +188,7 @@ describe('jira_get_issue', () => {
 
     expect(requestedUrls[0]).toContain('fields=*all');
     expect(text).toContain('Decision of Change Request (customfield_12013): Approved');
-    // Empty, and the standard fields already have their own lines above.
+    // why: empty, and the standard fields already have their own lines above.
     expect(text).not.toContain('Backout Plan');
     expect(text).not.toMatch(/^summary \(/m);
   });
@@ -272,8 +271,8 @@ describe('jira_search_issues truncation', () => {
 
     const result = await tools.get('jira_search_issues')!({ jql: 'project = CAS' });
 
-    // The transcript this comes from: a capped list was read as "100+ tickets",
-    // with no way to find the actual number.
+    // why: in the transcript this comes from, a capped list was read as "100+
+    // tickets", with no way to find the actual number.
     expect(result.content[0].text).toContain('jira_count_issues');
   });
 
@@ -302,7 +301,8 @@ describe('jira_search_issues extra fields', () => {
     });
     const text = result.content[0].text ?? '';
 
-    // Before: `description: {"type":"doc","version":1,"content":[{"type":"paragraph"…`
+    // why: before, this read `description:
+    // {"type":"doc","version":1,"content":[{"type":"paragraph"…`
     expect(text).toContain('Migrate the billing schema.');
     expect(text).not.toContain('"type":"doc"');
     expect(text).not.toContain('"paragraph"');
@@ -311,7 +311,7 @@ describe('jira_search_issues extra fields', () => {
 
   it('keeps a long description whole rather than cutting it at 500 chars', async () => {
     const sentence = 'Every word of this description is a fact the reader needs. ';
-    const long = sentence.repeat(40); // ~2 400 chars of prose, well past the old cut
+    const long = sentence.repeat(40); // why: ~2 400 chars of prose, well past the old cut
     respondWith({
       issues: [
         {
@@ -369,16 +369,17 @@ describe('jira_search_issues extra fields', () => {
     });
     const text = result.content[0].text ?? '';
 
-    // Components (one line) ride the bullet; the description hangs beneath it.
+    // invariant: components (one line) ride the bullet; the description hangs
+    // beneath it.
     expect(text).toMatch(/• CAS-9: Nine .* — components: Patient Access, Willow \(Pharmacy\)\n/);
     expect(text).toContain('  description:\n    First paragraph.\n\n    Second paragraph.');
-    // The next issue still starts on its own bullet after the block.
+    // invariant: the next issue still starts on its own bullet after the block.
     expect(text.indexOf('• CAS-10')).toBeGreaterThan(text.indexOf('Second paragraph.'));
   });
 });
 
 describe('jira_list_sprints', () => {
-  /** Frozen so "how many days left" is a fact, not today's weather. */
+  /** why: frozen so "how many days left" is a fact, not today's weather. */
   const now = new Date('2026-08-21T00:00:00.000Z');
 
   beforeEach(() => {
@@ -409,8 +410,8 @@ describe('jira_list_sprints', () => {
   };
 
   it('carries the dates Jira sent, instead of promising a table it cannot fill', async () => {
-    // The transcript this comes from: "end date is not available from this
-    // call" — about a response that contained the end date.
+    // why: in the transcript this comes from, the answer was "end date is not
+    // available from this call", about a response that contained the end date.
     respondWith(board);
     const tools = await registerTools();
 
@@ -430,7 +431,8 @@ describe('jira_list_sprints', () => {
     const text = (await tools.get('jira_list_sprints')!({ boardId: '588' })).content[0].text ?? '';
 
     expect(text).toContain('2026-08-18 → 2026-09-01, 12d left');
-    // Fourteen closed sprints saying "ended 400d ago" is fourteen lines of noise.
+    // why: fourteen closed sprints saying "ended 400d ago" is fourteen lines of
+    // noise.
     expect(text).not.toContain('ago');
   });
 

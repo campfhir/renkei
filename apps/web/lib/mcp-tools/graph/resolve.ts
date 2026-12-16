@@ -1,21 +1,16 @@
 /**
- * Turning what a person actually has — a pasted link, a site and a path —
- * into the (driveId, itemId) pair every Graph drive call needs.
- *
- * This is the single biggest usability lever in the drive tool surface.
- * Without it, every tool takes two opaque ids that a model must carry across
- * several steps without transcribing them wrong, and the common real request
- * ("summarise this document" with a URL pasted in) cannot be served at all.
- *
- * So every document tool accepts the same union and resolves it here:
+ * why: without this, every drive tool takes two opaque ids that a model must
+ * carry across several steps without transcribing them wrong, and the common
+ * request ("summarise this document" with a URL pasted in) cannot be served
+ * at all. So every document tool accepts the same union:
  *
  *   itemUrl                    a pasted SharePoint/OneDrive link
  *   driveId + itemId           the ids, when a previous call returned them
  *   driveId + path             a path inside a known library
  *   site + library + path      the human way to name a document
  *
- * OneDrive resolves its own drive once and then uses the same /drives/{id}
- * surface as SharePoint, so both namespaces share one code path.
+ * why: OneDrive resolves its own drive once and then uses the same
+ * /drives/{id} surface as SharePoint, so both namespaces share one code path.
  */
 
 import type { AuthedFetch } from '@renkei/delegate-client';
@@ -26,9 +21,9 @@ export interface DriveItemRef {
   itemId: string;
   name: string;
   webUrl: string;
-  /** A folder (or a drive's root), not a file. */
+  /** invariant: true for a folder or a drive's root. */
   isFolder: boolean;
-  /** The folder holding it; empty for a drive's root. */
+  /** invariant: empty for a drive's root. */
   parentItemId: string;
 }
 
@@ -42,15 +37,15 @@ export interface ItemSelector {
 }
 
 /**
- * Graph's sharing-URL encoding: base64url of the URL, `u!`-prefixed. Lets a
- * pasted link be resolved without knowing which site or drive it belongs to.
+ * vendor: Graph's sharing-URL encoding is base64url of the URL with a `u!`
+ * prefix. It lets a pasted link be resolved without knowing which site or
+ * drive it belongs to.
  */
 export function encodeShareId(url: string): string {
   const base64 = Buffer.from(url, 'utf8').toString('base64');
   return `u!${base64.replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-')}`;
 }
 
-/** Escape a path for the `/root:/{path}:` addressing form. */
 function encodePath(path: string): string {
   return path
     .replace(/^\/+/, '')
@@ -70,16 +65,12 @@ function itemFrom(body: Record<string, unknown>, fallbackDriveId?: string): Driv
     itemId,
     name: str(body.name),
     webUrl: str(body.webUrl),
-    // Every file carries the `file` facet; a drive's root may lack `folder`.
+    // vendor: every file carries the `file` facet; a drive's root may lack `folder`.
     isFolder: body.file === undefined,
     parentItemId: str(parent.id),
   };
 }
 
-/**
- * A site URL or id → a site id. Accepts the full browser URL people paste,
- * because that is what they have.
- */
 export async function resolveSite(
   context: GraphCallContext,
   auth: AuthedFetch,
@@ -96,10 +87,12 @@ export async function resolveSite(
     } catch {
       return { ok: false, error: `Could not parse "${site}" as a site URL.` };
     }
-    // Graph addresses a site as {hostname}:{server-relative path}. Anything
-    // past the site root (a page, a library view) is not part of its address.
+    // vendor: Graph addresses a site as {hostname}:{server-relative path}.
+    // Anything past the site root (a page, a library view) is not part of its
+    // address.
     const segments = parsed.pathname.split('/').filter(Boolean);
-    const siteIndex = segments.indexOf('sites');
+    // vendor: a site made for a team lives under /teams/, not /sites/.
+    const siteIndex = segments.findIndex((segment) => segment === 'sites' || segment === 'teams');
     const sitePath =
       siteIndex === -1 ? '' : `/${segments.slice(siteIndex, siteIndex + 2).join('/')}`;
     path = sitePath ? `/sites/${parsed.hostname}:${sitePath}` : `/sites/${parsed.hostname}`;
@@ -114,7 +107,7 @@ export async function resolveSite(
   return { ok: true, siteId, name: str(result.body.displayName) };
 }
 
-/** A site's document library by name, or its default library when unnamed. */
+/** invariant: an unnamed library means the site's default library. */
 export async function resolveLibrary(
   context: GraphCallContext,
   auth: AuthedFetch,
@@ -153,7 +146,6 @@ export async function resolveLibrary(
   };
 }
 
-/** The caller's own OneDrive id, resolved once so both namespaces share a code path. */
 export async function resolveMyDriveId(
   context: GraphCallContext,
   auth: AuthedFetch
@@ -166,10 +158,8 @@ export async function resolveMyDriveId(
 }
 
 /**
- * Resolve any accepted selector to a concrete item.
- *
- * `defaultDriveId` lets the OneDrive namespace omit driveId everywhere: its
- * tools resolve /me/drive once and pass it in.
+ * why: `defaultDriveId` lets the OneDrive namespace omit driveId everywhere:
+ * its tools resolve /me/drive once and pass it in.
  */
 export async function resolveDriveItem(
   context: GraphCallContext,
@@ -187,8 +177,9 @@ export async function resolveDriveItem(
       `/shares/${shareId}/driveItem${select}`
     );
     if (!result.ok) {
-      // Resolving a link outside the caller's own drive needs Files.Read.All,
-      // and a bare 403 here reads as "broken tool" rather than "missing scope".
+      // vendor: resolving a link outside the caller's own drive needs
+      // Files.Read.All, and a bare 403 here reads as "broken tool" rather than
+      // "missing scope".
       return {
         ok: false,
         error: `${result.error} Resolving a pasted link needs the Files.Read.All scope.`,

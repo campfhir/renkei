@@ -1,41 +1,32 @@
 /**
- * How the one Microsoft grant is presented as several product cards.
+ * why: pure data in its own module, for the same reason microsoft-scopes.ts is.
+ * A client component imports it, and the web suite does not transform JSX, so
+ * anything worth asserting cannot live inside a component file.
  *
- * Pure data, in its own module for the same reason microsoft-scopes.ts is:
- * it is imported by a client component, and keeping it out of the .tsx makes
- * it testable — the web suite does not transform JSX, so anything worth
- * asserting cannot live inside a component file.
- *
- * This is a PARTITION of MICROSOFT_SCOPE_GROUPS, not a second taxonomy. The
- * catalog's groups already fall along product lines; this only says which
- * card each belongs on. That the partition is total is load-bearing and not
- * self-enforcing — a group assigned to no product renders on no card, so the
- * capability silently becomes ungrantable while remaining in the ceiling and
- * in the authorize URL. microsoft-products.test.ts pins it.
+ * invariant: this is a partition of MICROSOFT_SCOPE_GROUPS, not a second
+ * taxonomy. A group assigned to no product renders on no card, so the
+ * capability silently becomes ungrantable while remaining in the ceiling and in
+ * the authorize URL. Nothing enforces it but microsoft-products.test.ts.
  */
 
 import { MICROSOFT_SCOPE_GROUPS, MICROSOFT_SCOPE_OPTIONS } from '@/lib/microsoft-scopes';
 import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
 
 export interface MicrosoftProduct {
-  /** Keys the extras map and the React list. */
+  /** invariant: unique, since it keys the extras map and the React list. */
   id: string;
   /**
-   * The capability-registry key this product's tools are gated on. Outlook
-   * and the directory share 'microsoft' — the connector config and the
-   * registry treat mail and directory lookups as one connector.
+   * invariant: Outlook and the directory share 'microsoft': the connector
+   * config and the registry treat mail and directory lookups as one connector.
    */
   capabilityKey: string;
   /**
-   * The mark to show, which is NOT the capability key here: 'microsoft' as a
-   * key covers both Outlook and the directory, and those are different
-   * pictures. The company mark stands in for the directory because that is
-   * what a tenant-wide people lookup actually is.
+   * why: the mark is not the capability key. 'microsoft' as a key covers both
+   * Outlook and the directory, and those are different pictures.
    */
   logo: string;
   title: string;
   summary: string;
-  /** Scope groups shown on this card. */
   groupIds: string[];
 }
 
@@ -87,9 +78,9 @@ export const MICROSOFT_PRODUCTS: MicrosoftProduct[] = [
   {
     id: 'enterprise',
     capabilityKey: 'microsoft',
-    // Not 'microsoft': the card containing this panel already shows that
+    // why: not 'microsoft'. The card containing this panel already shows that
     // mark, and a panel wearing its parent's logo reads as a duplicate rather
-    // than a product. directory.svg is our own artwork — see its comment.
+    // than a product. directory.svg is our own artwork; see its comment.
     logo: 'directory',
     title: 'Enterprise directory',
     summary:

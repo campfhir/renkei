@@ -1,9 +1,3 @@
-/**
- * A reply's Copy: the prose alone by default; with tool calls, each call's
- * name, input and result between the prose, in order; with context, the
- * prompt first; never the thinking.
- */
-
 import {
   briefingCarried,
   contextCopyText,

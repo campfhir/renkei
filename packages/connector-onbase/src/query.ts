@@ -1,9 +1,7 @@
 /**
- * Builders for the document-query payload. OnBase has no free-text search:
- * a query names its scope (document type(s), a type group, or a saved
- * custom query) and optionally constrains keyword values and the document
- * date. These builders exist so the tool layer states intent and the
- * payload shape lives in one tested place.
+ * vendor: OnBase has no free-text search. A query names its scope (document
+ * types, a type group, or a saved custom query) and optionally constrains
+ * keyword values and the document date.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -30,8 +28,9 @@ export function buildQueryInformation(options: {
   displayColumns?: { keywordTypeId?: string; displayColumnType: DisplayColumnType }[];
 }): Result<OnBaseQueryInformation, QueryBuildError> {
   const targets = options.targets.filter((target) => target.ids.length > 0);
-  // The API refuses a query without a scope; failing here gives the caller
-  // a named error instead of a provider 400.
+  // vendor: the API refuses a query without a scope.
+  //
+  // why: failing here gives the caller a named error instead of a provider 400.
   if (targets.length === 0) return err('NO_QUERY_TARGET' as const);
 
   const query: OnBaseQueryInformation = {

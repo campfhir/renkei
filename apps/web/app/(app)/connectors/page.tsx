@@ -98,24 +98,16 @@ import {
   type ConnectorCard,
 } from './connectors-page.model';
 
-/** The label the catalog gives a capability key, for the remove links. */
 function catalogLabelOf(capabilityKey: string): string {
   return connectorEntryFor(capabilityKey)?.label ?? capabilityKey;
 }
 
 /**
- * The user's own connections: the connectors they added or connected, the
- * catalog of what else the org offers them, and the MCP endpoint URL to
- * paste into an LLM app.
- *
- * What is on the page is added ∪ connected (lib/connectors/user-catalog.ts),
- * so a connection made before the catalog existed keeps its card. What is
- * offered is what the org enabled, did not switch off, and — where an admin
- * scoped a connector to an audience — meant for this person. What exists in
- * the code but is not provisioned here is not this user's business.
- *
- * Which cards, in what order, which need setup, and what each hosts are
- * connectors-page.model.ts's; this reads the store and draws.
+ * invariant: what is on the page is added ∪ connected
+ * (lib/connectors/user-catalog.ts), so a connection made before the catalog
+ * existed keeps its card. What is offered is what the org enabled, did not
+ * switch off, and, where an admin scoped a connector to an audience, meant
+ * for this person.
  */
 export default async function ConnectorsPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
@@ -123,10 +115,11 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
     redirect(signInUrl(`/connectors`));
   }
 
-  // Fresh, because this page is where selections are saved from: a route
+  // why: fresh, because this page is where selections are saved from: a route
   // handler wrote the row, and this server component holds its own cache.
-  // Non-secret settings carry the org's scope ceiling, which the connect
-  // cards let the user narrow; their secrets are never read here.
+  //
+  // security: only non-secret settings are read here. They carry the org's
+  // scope ceiling, which the connect cards let the user narrow.
   const loaded = await wrapAsync(async () => {
     const audienceAllows = await resolveAudienceAllows(session.subject);
     const userCatalog = await resolveUserCatalog(session.subject, {
@@ -150,7 +143,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   const settingsOf = (connector: string) =>
     configs.find((c) => c.connector === connector)?.settings;
 
-  // File shares have no connector_configs row: an admin registers each
+  // why: file shares have no connector_configs row: an admin registers each
   // share's connection details, and this person connects it with their own
   // credentials right on the card. Every enabled share is offered.
   const fileshareRows = shown.has('fileshares')
@@ -174,9 +167,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
         }))
       : [];
 
-  // Mirth instances follow the same arrangement as file shares: an admin
-  // registers each server, and this person connects it with their own
-  // Mirth account right on the card. Every enabled instance is offered.
   const shownServers = (product: InstanceProduct) =>
     [...shown].some((key) => parseInstanceKey(key)?.product === product);
   const mirthRows = shownServers('mirth')
@@ -198,9 +188,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
         }))
       : [];
 
-  // ADManager Plus instances follow the same arrangement as Mirth: an
-  // admin registers each server, and this person connects it with their
-  // own authtoken right on the card. Every enabled instance is offered.
   const admanagerRows = shownServers('admanager')
     ? await listAdManagerInstancesWithConnection(session.subject)
     : null;
@@ -220,14 +207,14 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
         }))
       : [];
 
-  // Browser secrets live on the sandbox worker, never in this app's tables:
-  // the card exists only where the deployment runs the sandbox browser, and
-  // the listing is names, fields and hosts — no values.
+  // security: browser secrets live on the sandbox worker, never in this app's
+  // tables. The card exists only where the deployment runs the sandbox
+  // browser, and the listing is names, fields and hosts, no values.
   const browserSecrets = (await sandboxBrowserEnabled())
     ? await sbSecretsList({ subject: session.subject })
     : null;
 
-  // Filtered to catalog-known scopes: a ceiling saved before the granular
+  // why: filtered to catalog-known scopes: a ceiling saved before the granular
   // migration is all classic and degrades to the defaults until re-saved.
   const atlassianCeiling = usableAtlassianCeiling(storedScopes(settingsOf('atlassian')));
   const jsmCeiling = usableAtlassianJsmCeiling(storedScopes(settingsOf('atlassian-jsm')));
@@ -248,8 +235,8 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   const powerbiCeiling = ceilingFrom(settingsOf(POWERBI_CONNECTOR), DEFAULT_POWERBI_SCOPES);
   const zoomCeiling = ceilingFrom(settingsOf(ZOOM_CONNECTOR), DEFAULT_ZOOM_SCOPES);
   const githubCeiling = ceilingFrom(settingsOf(GITHUB_CONNECTOR), DEFAULT_GITHUB_SCOPES);
-  // One card per Salesforce connector (org) the admin switched on, each
-  // connected separately; plus any connection to an org since removed —
+  // invariant: one card per Salesforce connector (org) the admin switched on,
+  // each connected separately, plus any connection to an org since removed,
   // for the CRM and the admin connector alike, each on its own grants.
   const salesforceKinds = await Promise.all(
     [SALESFORCE_CRM_KIND, SALESFORCE_ADMIN_KIND].map(async (kind) => {
@@ -261,15 +248,12 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
       };
     })
   );
-  // The caller's own grants, one query, mapped by provider — connection
-  // state, and the scopes they previously authorized (seeding the picker on
-  // reconnect).
   const atlassianGrant = grants.get(ATLASSIAN);
   const jsmGrant = grants.get(ATLASSIAN_JSM);
   const confluenceGrant = grants.get(ATLASSIAN_CONFLUENCE);
   const bitbucketGrant = grants.get(ATLASSIAN_BITBUCKET);
   const jiraAdminGrant = grants.get(ATLASSIAN_ADMIN);
-  // The API token beside it: its display name is the email it belongs to.
+  // invariant: the API token's display name is the email it belongs to.
   const jiraAdminToken = grants.get(ATLASSIAN_ADMIN_TOKEN);
   const microsoftGrant = grants.get(MICROSOFT);
   const entraDeveloperGrant = grants.get(ENTRA_DEVELOPER);
@@ -288,9 +272,8 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
     jiraCeiling: atlassianCeiling,
   });
 
-  // Remote MCP servers: each one this person added (or signed in to) is a
-  // card of its own, under its own name. The server owns sign-in, so
-  // "connected" is simply whether this person holds a grant on it.
+  // why: the server owns sign-in, so "connected" is whether this person
+  // holds a grant on it.
   const shownMcpServers = catalog.mcpServers.filter((server) =>
     shown.has(mcpCapabilityKey(server.slug))
   );
@@ -310,7 +293,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   const mcpLabels = new Map(
     catalog.mcpServers.map((server) => [mcpCapabilityKey(server.slug), server.name])
   );
-  // A server's own entry (its product and name) is in the person's catalog.
+  // why: a server's own entry (its product and name) is in the person's catalog.
   const offeredLabels = new Map(
     catalog.available.map((entry) => [entry.capabilityKey, entry.label])
   );
@@ -322,10 +305,9 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
 
   const microsoftKeys = microsoftShownKeys(shown);
   /**
-   * Each card, tagged with whether it has something a person added but
-   * never finished connecting (connectors-page.model.ts). Those float to
-   * their own section above everything else: a card you already use is a
-   * reference, but a card you started and abandoned is the one thing on
+   * why: cards with something a person added but never finished connecting
+   * float to their own section above everything else. A card you already use
+   * is a reference, but one you started and abandoned is the one thing on
    * this page that is actually blocking you.
    */
   const cards = connectorCards({
@@ -510,7 +492,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
           </>
         );
       case 'entra-developer':
-        // Its own card, not a panel in the Microsoft 365 one: a second Entra
+        // why: its own card, not a panel in the Microsoft 365 one: a second Entra
         // app registration and a second consent (entra-developer-connector.tsx).
         return (
           <>
@@ -524,7 +506,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
           </>
         );
       case 'fabric':
-        // Its own card: a third Entra app registration whose token is for
+        // why: its own card: a third Entra app registration whose token is for
         // Fabric's API alone (fabric-connector.tsx).
         return (
           <>
@@ -538,7 +520,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
           </>
         );
       case 'powerbi':
-        // Its own card: a fourth Entra app registration whose token is for
+        // why: its own card: a fourth Entra app registration whose token is for
         // Power BI's API alone (powerbi-connector.tsx).
         return (
           <>
@@ -554,9 +536,11 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
       case 'zoom':
         return (
           <>
-            {/* Scope drift the Marketplace app hides: Zoom silently drops any
-                requested scope the app doesn't carry, and the only symptom is
-                tools quietly not registering. Surface the difference here. */}
+            {/*
+              vendor: Zoom silently drops any requested scope the Marketplace app
+              doesn't carry, and the only symptom is tools quietly not registering.
+              The difference is surfaced here.
+            */}
             <ZoomConnector
               connected={zoomGrant !== undefined}
               displayName={zoomGrant?.displayName ?? null}
@@ -606,26 +590,26 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
           </>
         );
       case 'browser-secrets':
-        // Not an "add and connect" surface: it never counts as needing setup.
+        // invariant: not an "add and connect" surface: it never counts as needing setup.
         return <SandboxSecrets secrets={browserSecrets?.ok ? browserSecrets.val : []} />;
     }
   }
 
   const { connections, developer } = splitDeveloperCards(cards);
   const { needsSetup, settled, settledHeading } = pageSections(connections);
-  // The CLI works in code spaces, which want Bitbucket or GitHub: until one
+  // why: the CLI works in code spaces, which want Bitbucket or GitHub: until one
   // is connected there is nothing for it to do, so it is not offered.
   const [cliBuilds, codeHost] = await Promise.all([
     availableCliDownloads(),
     hasCodeHost(session.subject).catch(() => false),
   ]);
-  // A link to a product whose servers are rows of their own lands on its first.
+  // why: a link to a product whose servers are rows of their own lands on its first.
   const firstSalesforce = new Map<string, string>();
   for (const card of cards) {
     if (card.kind === 'salesforce' && !firstSalesforce.has(card.kindKey))
       firstSalesforce.set(card.kindKey, card.key);
   }
-  // A link to a suite (`#connector-atlassian`) lands on its first row.
+  // why: a link to a suite (`#connector-atlassian`) lands on its first row.
   const firstOfSuite = new Map<string, string>();
   for (const card of cards) {
     const suite = card.kind === 'single' ? suiteOf(card.key) : null;
@@ -653,16 +637,15 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
       </div>
 
       {/*
-        Top to bottom, what a person came for: what they started and did not
-        finish, what they have, what else there is, and last what only
-        somebody wiring up another app needs (the endpoint, the
-        command-line tool, a browser's secrets).
+        why: top to bottom, what a person came for: what they started and did not
+        finish, what they have, what else there is, and last what only somebody
+        wiring up another app needs (the endpoint, the command-line tool, a
+        browser's secrets).
 
-        One list of rows, not columns of cards: a connected connector is a
+        why: one list of rows, not columns of cards. A connected connector is a
         line saying so, and its permissions and controls open under it when
-        asked for (connector-shell.tsx), so the page is scanned top to
-        bottom and nothing working has to be scrolled past. A connector
-        added but not connected is the one thing here actually blocking
+        asked for (connector-shell.tsx), so nothing working has to be scrolled
+        past. A connector added but not connected is the one thing here blocking
         someone, so it comes first, its row open.
       */}
       <div className="flex flex-col gap-6">

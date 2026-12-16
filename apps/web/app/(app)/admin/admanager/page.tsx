@@ -4,13 +4,13 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import InstanceList from './instance-list';
 
 /**
- * ADManager Plus instances — the registry. Each row is one ManageEngine
- * ADManager Plus server (per domain, per site, or a separate test
- * instance…): a name, an environment label and how to reach its REST
- * API. Who may use an instance is not decided here: everyone connects it
- * with their own ADManager Plus authtoken from the Connectors page, and
- * ADManager Plus's own token scope and the technician's delegated rights
- * judge each account.
+ * invariant: an instance is one ManageEngine ADManager Plus server (per
+ * domain, per site, or a separate test instance).
+ *
+ * why: who may use an instance is not decided here. Everyone connects it with
+ * their own ADManager Plus authtoken from the Connectors page, and ADManager
+ * Plus's own token scope and the technician's delegated rights judge each
+ * account.
  */
 export default async function AdminAdManagerPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {

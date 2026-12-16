@@ -1,16 +1,5 @@
 'use client';
 
-/**
- * Pick a prompt from the libraries this person can see — theirs, shared
- * with them, or published to the org — and drop its body into the
- * composer. In a code space's chat the code libraries are offered too.
- *
- * Built for long lists: results are grouped under their library, each
- * group folds after a few rows, a library filter narrows to one, and the
- * arrow keys walk the rows from the search box. What the list shows and
- * which row Enter takes is `prompt-picker.model.ts`.
- */
-
 import { useEffect, useReducer, useRef } from 'react';
 import Modal from '@/components/modal';
 import { getJson } from '@/lib/fetch-json';
@@ -41,11 +30,9 @@ export default function PromptPicker({
   onPick,
   onCompact,
 }: {
-  /** A code space's chat is offered the code libraries as well. */
   inCodeSpace?: boolean;
   onClose: () => void;
   onPick: (prompt: PickerPrompt) => void;
-  /** Runs a compaction pass instead of inserting text. */
   onCompact: () => void;
 }) {
   const [state, dispatch] = useReducer(pickerReducer, undefined, initialPicker);

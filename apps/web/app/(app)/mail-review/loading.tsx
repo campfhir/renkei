@@ -1,6 +1,5 @@
 import { PageSkeleton, Skeleton, SkeletonCards } from '@/components/skeleton';
 
-/** Mail classification: the category tabs, then the messages. */
 export default function MailReviewLoading() {
   return (
     <PageSkeleton label="Loading mail review…">

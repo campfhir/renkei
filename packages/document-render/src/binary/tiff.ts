@@ -1,12 +1,12 @@
 /**
- * TIFF, rewritten. A TIFF is a graph of offsets, which is exactly where
- * hostile files hide things, so this does not "clean" the input — it
- * reads the few tags that describe strips of pixels, checks every offset
- * and length against the file, and writes a new little-endian TIFF from
- * them alone. SubIFDs, EXIF/GPS directories, XMP, IPTC, ICC and
- * Photoshop blocks, tiles, JPEG-in-TIFF, BigTIFF and every tag not on the
- * list below are not carried over; trailing and unreferenced bytes
- * cannot survive because nothing is copied that was not named by a tag.
+ * security: a TIFF is a graph of offsets, which is where hostile files hide
+ * things, so the input is not cleaned. The few tags that describe strips of
+ * pixels are read, every offset and length is checked against the file, and
+ * a new little-endian TIFF is written from them alone. SubIFDs, EXIF/GPS
+ * directories, XMP, IPTC, ICC and Photoshop blocks, tiles, JPEG-in-TIFF,
+ * BigTIFF and every tag not in TAGS are not carried over. Trailing and
+ * unreferenced bytes cannot survive, because nothing is copied that a tag
+ * did not name.
  */
 
 import {
@@ -22,7 +22,7 @@ const SHORT = 3;
 const LONG = 4;
 const RATIONAL = 5;
 
-/** Bytes per element, and how wide the units are that a byte-swap reverses. */
+/** invariant: `size` is bytes per element; `unit` is how wide the units are that a byte-swap reverses. */
 const TYPE_SIZE: Record<number, { size: number; unit: number }> = {
   1: { size: 1, unit: 1 },
   3: { size: 2, unit: 2 },
@@ -42,32 +42,40 @@ interface TagRule {
   maxCount: number;
 }
 
-/** The only tags carried over, and the shapes each may take. */
+/**
+ * vendor: the TIFF tag numbers are 254 NewSubfileType, 255 SubfileType,
+ * 256 ImageWidth, 257 ImageLength, 258 BitsPerSample, 259 Compression,
+ * 262 PhotometricInterpretation, 266 FillOrder, 273 StripOffsets,
+ * 274 Orientation, 277 SamplesPerPixel, 278 RowsPerStrip,
+ * 279 StripByteCounts, 282 XResolution, 283 YResolution,
+ * 284 PlanarConfiguration, 296 ResolutionUnit, 317 Predictor, 320 ColorMap,
+ * 338 ExtraSamples, 339 SampleFormat.
+ */
 const TAGS: Record<number, TagRule> = {
-  254: { types: [LONG], maxCount: 1 }, // NewSubfileType
-  255: { types: [SHORT], maxCount: 1 }, // SubfileType
-  256: { types: [SHORT, LONG], maxCount: 1 }, // ImageWidth
-  257: { types: [SHORT, LONG], maxCount: 1 }, // ImageLength
-  258: { types: [SHORT], maxCount: 4 }, // BitsPerSample
-  259: { types: [SHORT], maxCount: 1 }, // Compression
-  262: { types: [SHORT], maxCount: 1 }, // PhotometricInterpretation
-  266: { types: [SHORT], maxCount: 1 }, // FillOrder
-  273: { types: [SHORT, LONG], maxCount: 65_536 }, // StripOffsets
-  274: { types: [SHORT], maxCount: 1 }, // Orientation
-  277: { types: [SHORT], maxCount: 1 }, // SamplesPerPixel
-  278: { types: [SHORT, LONG], maxCount: 1 }, // RowsPerStrip
-  279: { types: [SHORT, LONG], maxCount: 65_536 }, // StripByteCounts
-  282: { types: [RATIONAL], maxCount: 1 }, // XResolution
-  283: { types: [RATIONAL], maxCount: 1 }, // YResolution
-  284: { types: [SHORT], maxCount: 1 }, // PlanarConfiguration
-  296: { types: [SHORT], maxCount: 1 }, // ResolutionUnit
-  317: { types: [SHORT], maxCount: 1 }, // Predictor
-  320: { types: [SHORT], maxCount: 768 }, // ColorMap
-  338: { types: [SHORT], maxCount: 4 }, // ExtraSamples
-  339: { types: [SHORT], maxCount: 4 }, // SampleFormat
+  254: { types: [LONG], maxCount: 1 },
+  255: { types: [SHORT], maxCount: 1 },
+  256: { types: [SHORT, LONG], maxCount: 1 },
+  257: { types: [SHORT, LONG], maxCount: 1 },
+  258: { types: [SHORT], maxCount: 4 },
+  259: { types: [SHORT], maxCount: 1 },
+  262: { types: [SHORT], maxCount: 1 },
+  266: { types: [SHORT], maxCount: 1 },
+  273: { types: [SHORT, LONG], maxCount: 65_536 },
+  274: { types: [SHORT], maxCount: 1 },
+  277: { types: [SHORT], maxCount: 1 },
+  278: { types: [SHORT, LONG], maxCount: 1 },
+  279: { types: [SHORT, LONG], maxCount: 65_536 },
+  282: { types: [RATIONAL], maxCount: 1 },
+  283: { types: [RATIONAL], maxCount: 1 },
+  284: { types: [SHORT], maxCount: 1 },
+  296: { types: [SHORT], maxCount: 1 },
+  317: { types: [SHORT], maxCount: 1 },
+  320: { types: [SHORT], maxCount: 768 },
+  338: { types: [SHORT], maxCount: 4 },
+  339: { types: [SHORT], maxCount: 4 },
 };
 
-/** none, LZW, Deflate (both numberings), PackBits. */
+/** vendor: none, LZW, Deflate (both numberings), PackBits. */
 const COMPRESSIONS = new Set([1, 5, 8, 32946, 32773]);
 const MAX_PAGES = 16;
 const MAX_ENTRIES = 256;
@@ -76,7 +84,7 @@ interface Entry {
   tag: number;
   type: number;
   count: number;
-  /** Values as little-endian element bytes. */
+  /** invariant: values as little-endian element bytes. */
   value: Buffer;
 }
 
@@ -238,7 +246,7 @@ export function sanitizeTiff(input: Buffer): BinaryCheck {
   }
 }
 
-/** Little-endian TIFF built from the checked pages and nothing else. */
+/** security: built from the checked pages and nothing else. */
 function write(pages: Page[]): Buffer {
   const parts: Buffer[] = [];
   const header = Buffer.from([0x49, 0x49, 42, 0, 8, 0, 0, 0]);
@@ -254,12 +262,12 @@ function write(pages: Page[]): Buffer {
     const table = Buffer.alloc(tableSize);
     table.writeUInt16LE(tags.length, 0);
 
-    // Strip data sits after the out-of-line values; compute its position once the values are laid out.
+    // why: strip data sits after the out-of-line values, so its position is known only once the values are laid out.
     const stripBytes = page.strips.map((s) => align(s.length));
     const entryBuffers = new Map<number, { type: number; count: number; value: Buffer }>();
     for (const tag of tags) {
       const entry = page.entries.get(tag)!;
-      if (tag === 273 || tag === 279) continue; // rebuilt below
+      if (tag === 273 || tag === 279) continue; // why: rebuilt below
       entryBuffers.set(tag, { type: entry.type, count: entry.count, value: entry.value });
     }
     entryBuffers.set(279, {
@@ -273,7 +281,7 @@ function write(pages: Page[]): Buffer {
         })
       ),
     });
-    // Reserve 273's slot with a placeholder of the right size; fill once positions are known.
+    // why: 273's slot is reserved at the right size and filled once positions are known.
     entryBuffers.set(273, {
       type: LONG,
       count: page.strips.length,

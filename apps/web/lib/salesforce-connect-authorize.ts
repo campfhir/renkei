@@ -1,16 +1,8 @@
 /**
- * Start a connect to one Salesforce connector (one org) of either type —
- * CRM or admin (lib/salesforce-kinds.ts): "let Renkei work in this
- * Salesforce org as me."
- *
- * OAuth 2.0 Web Server flow with PKCE (S256) against that org's own My
- * Domain (lib/salesforce-app.ts), the shape the OnBase routes use for the
- * verifier: it rides the single-use state row with the connector's key,
- * and the shared callback presents it at that org's token endpoint. As with
- * GitHub, the person's narrowing of Renkei's capabilities is recorded on
- * the pending row (it becomes requested_scopes, which the tool gate narrows
- * by) but never travels to Salesforce, whose scope request is always the
- * fixed SALESFORCE_OAUTH_SCOPES.
+ * invariant: as with GitHub, the person's narrowing of Renkei's
+ * capabilities is recorded on the pending row (it becomes requested_scopes,
+ * which the tool gate narrows by) but never travels to Salesforce, whose
+ * scope request is always the fixed SALESFORCE_OAUTH_SCOPES.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -29,7 +21,7 @@ export async function authorizeSalesforce(
   { params }: { params: Promise<{ connector: string }> }
 ): Promise<NextResponse> {
   const { connector: connectorKey } = await params;
-  // The resulting grant is bound to whoever completes this flow.
+  // security: the resulting grant is bound to whoever completes this flow.
   const session = await getSessionFromRequest(request);
   if (!session) {
     return NextResponse.json(
@@ -50,7 +42,7 @@ export async function authorizeSalesforce(
     );
   }
 
-  // Narrowing only: a capability outside this connector's ceiling is
+  // security: narrowing only: a capability outside this connector's ceiling is
   // refused, not silently dropped.
   const ceiling = new Set(connector.ceiling);
   const requestedParam = new URL(request.url).searchParams.get('scopes');
@@ -93,6 +85,6 @@ export async function authorizeSalesforce(
   authUrl.searchParams.append('code_challenge', codeChallenge);
   authUrl.searchParams.append('code_challenge_method', 'S256');
 
-  // Bound to this browser: the callback requires the cookie this sets.
+  // security: bound to this browser: the callback requires the cookie this sets.
   return await redirectToConsent(authUrl, state);
 }

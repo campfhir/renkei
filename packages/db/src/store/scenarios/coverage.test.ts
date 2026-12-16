@@ -1,15 +1,8 @@
-/**
- * What holds without a database: every method of every repository has at
- * least one scenario, every scenario names a method that exists, and every
- * scenario runs in exactly one of the test files beside this one.
- */
-
 import { SCENARIOS } from '../domains/scenarios';
 import { createPostgresDataStore } from '../postgres';
 import type { DataStore } from '../types';
 import { domainOf, GROUPS } from './run';
 
-/** `domain.method` for every method of every repository the store has. */
 function storeMethods(store: DataStore): string[] {
   const methods: string[] = [];
   for (const [key, repository] of Object.entries(store)) {
@@ -22,7 +15,7 @@ function storeMethods(store: DataStore): string[] {
 }
 
 describe('scenario coverage', () => {
-  // Never called: only which methods each repository has is read.
+  // why: the handle is never called: only which methods each repository has is read.
   const methods = storeMethods(
     createPostgresDataStore(() => {
       throw new Error('the coverage test reads no rows');

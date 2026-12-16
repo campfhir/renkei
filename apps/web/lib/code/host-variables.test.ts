@@ -1,16 +1,15 @@
 /**
- * The Variables tab's reads and saves against a stand-in for each host:
- * a few lines of GitHub's and Bitbucket's variable endpoints kept in
- * memory, so a test says what the host ends up holding rather than which
- * calls were made. GitHub's stand-in opens each secret with the private
- * half of the key it gave out, as GitHub does: what it holds is what was
- * sealed.
+ * why: each host is a stand-in, a few lines of GitHub's and Bitbucket's
+ * variable endpoints kept in memory, so a test says what the host ends up
+ * holding rather than which calls were made. GitHub's stand-in opens each
+ * secret with the private half of the key it gave out, as GitHub does: what
+ * it holds is what was sealed.
  *
- * What earns a pin: a secret never comes back by value on either host; a
- * GitHub secret travels sealed (never as text) and replaces a plain
- * variable of the same name, and the other way round; a secret's value is
- * needed to make it one or to make it plain again; saving to an
- * environment the host lacks makes it; one refusal does not stop the rest.
+ * invariant: a secret never comes back by value on either host. A GitHub
+ * secret travels sealed (never as text) and replaces a plain variable of the
+ * same name, and the other way round. A secret's value is needed to make it
+ * one or to make it plain again. Saving to an environment the host lacks
+ * makes it. One refusal does not stop the rest.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -36,18 +35,16 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const empty = (status = 204) => new Response(null, { status });
 const missing = () => json({ message: 'Not Found' }, 404);
 
-// ——— GitHub, stood in for ———
-
 interface GithubSet {
   variables: Map<string, string>;
-  /** Secrets by name, opened: the value GitHub would hold. */
+  /** invariant: secrets by name, opened: the value GitHub would hold. */
   secrets: Map<string, string>;
 }
 
 function github(options: { refuse?: string } = {}) {
   const keys = nacl.box.keyPair();
   const sets = new Map<string, GithubSet>([['', { variables: new Map(), secrets: new Map() }]]);
-  /** Every body sent, as text: nothing in it may be a secret's value. */
+  /** security: every body sent, as text; nothing in it may be a secret's value. */
   const sent: string[] = [];
   const auth: GitHubAuth = {
     kind: 'oauth',
@@ -161,7 +158,8 @@ describe('GitHub Actions variables and secrets', () => {
       created: false,
       applied: { added: ['API_BASE_URL', 'DEPLOY_TOKEN'], changed: [], removed: [], errors: [] },
     });
-    // GitHub opened it with its own key: what was sealed is what was typed.
+    // why: the stand-in opened it with its own key, so what was sealed is
+    // what was typed.
     expect(host.repository.secrets.get('DEPLOY_TOKEN')).toBe('tok-s3cr3t');
     expect(host.repository.variables.get('API_BASE_URL')).toBe('https://api.example.test');
     expect(host.repository.variables.has('DEPLOY_TOKEN')).toBe(false);
@@ -262,8 +260,6 @@ describe('GitHub Actions variables and secrets', () => {
   });
 });
 
-// ——— Bitbucket, stood in for ———
-
 interface BitbucketVariable {
   uuid: string;
   key: string;
@@ -284,7 +280,7 @@ function bitbucket() {
     uuid: v.uuid,
     key: v.key,
     secured: v.secured,
-    // Bitbucket never sends a secured value back.
+    // vendor: Bitbucket never sends a secured value back.
     ...(v.secured ? {} : { value: v.value }),
   });
   const auth: BitbucketAuth = {
@@ -444,7 +440,7 @@ describe('Bitbucket Pipelines variables', () => {
       ['dev', 'Test', 1],
       ['live', 'Production', 0],
     ]);
-    // The repository's own set is untouched.
+
     expect(host.repository).toEqual([]);
   });
 });

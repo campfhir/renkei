@@ -7,7 +7,6 @@ export const runtime = 'nodejs';
 
 type Params = { params: Promise<{ jobId: string }> };
 
-/** DELETE: the person closes a finished job's line on the library page. */
 export async function DELETE(request: NextRequest, { params }: Params): Promise<Response> {
   const ready = await chatRequestContext(request);
   if (!ready.ok) return ready.response;

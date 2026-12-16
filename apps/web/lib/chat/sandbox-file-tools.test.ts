@@ -1,19 +1,10 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions -- a null db for fakes that never touch it */
-/**
- * The two doors between a chat's files and the sandbox: TO it, a file
- * found by id or by name (a tool's own file by the name it reported,
- * "last" for the newest one a tool made) and staged as the chat's;
- * FROM it, a staged file read back and handed over as an artifact under
- * its own name and type — or refused, with why, when it is missing,
- * empty or over what a chat keeps.
- */
 
 jest.mock('@renkei/sandbox-client', () => ({
   sbReadFile: jest.fn(),
   sbWriteFile: jest.fn(),
 }));
 jest.mock('@renkei/blob-store', () => ({ resolveTenantBlobStore: jest.fn() }));
-// The rows are faked; the read of their bytes is the real one, over the faked store.
 jest.mock('./attachments', () => ({
   ...jest.requireActual<typeof import('./attachments')>('./attachments'),
   listAttachments: jest.fn(),
@@ -21,7 +12,7 @@ jest.mock('./attachments', () => ({
 }));
 jest.mock('./attachment-tools', () => ({ findAttachment: jest.fn() }));
 jest.mock('./artifact-access', () => ({ fileCipherFor: jest.fn() }));
-// The org's attachment limit, set to 1 MiB so the test's oversize file stays small.
+// why: the org's attachment limit is 1 MiB here so the test's oversize file stays small.
 jest.mock('@renkei/settings', () => ({
   getOrgSettings: async () => ({ ok: true, val: { maxAttachmentBytes: 1_048_576 } }),
 }));
@@ -112,7 +103,6 @@ const documentsOf = (meta: Record<string, unknown>): Doc[] =>
 
 const tools = createLocalToolSet(sandboxFileTools());
 
-/** The fake store's stream writer: what was written is kept whole, as a store would hold it. */
 const written: { key: string; bytes: Buffer }[] = [];
 const putMock = jest.fn(async (key: string, body: AsyncIterable<Uint8Array>) => {
   const parts: Uint8Array[] = [];
@@ -120,7 +110,6 @@ const putMock = jest.fn(async (key: string, body: AsyncIterable<Uint8Array>) => 
   written.push({ key, bytes: Buffer.concat(parts) });
   return { ok: true, val: { sizeBytes: written[written.length - 1].bytes.byteLength } };
 });
-/** A file sealed in pieces, opened again under `cipher`. */
 async function reopen(
   cipher: { openStream: ContentCipher['openStream'] },
   sealed: Buffer
@@ -139,7 +128,6 @@ async function reopen(
 beforeEach(() => {
   jest.clearAllMocks();
   cipherMock.mockResolvedValue(testCipher);
-  // What the store holds is the file sealed under the chat's key.
   storeMock.mockResolvedValue({
     ok: true,
     val: {

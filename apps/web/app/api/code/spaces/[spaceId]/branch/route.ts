@@ -1,20 +1,15 @@
 /**
- * A person switching the space's shared checkout to a different
- * branch — from the space screen's Repository card, or from the
- * active chat's title bar (branch-switcher.tsx, both places). GET lists
- * the repository's branches for the picker, read with the signed-in
- * person's own host grant (hostAdapterFor); POST fetches the chosen
- * branch and checks the checkout out onto it, the same primitive
- * `code_git_pull`'s optional `branch` argument uses
- * (sbWorkspaceGitPull), which updates `sandbox_workspaces.branch` on
- * the worker's own.
+ * invariant: the branches are read with the signed-in person's own host
+ * grant (hostAdapterFor). The POST uses the same primitive as
+ * `code_git_pull`'s optional `branch` argument (sbWorkspaceGitPull), which
+ * updates `sandbox_workspaces.branch` on the worker's own.
  *
- * Two guards nothing else in the code pane enforces today, because
- * switching the checkout out from under it is riskier than a commit or
- * push: refuse while the space's active chat has a turn running (its
- * tool calls are operating on the checkout right now), and refuse on a
- * dirty working tree (git's own checkout would otherwise carry
- * uncommitted changes onto the new branch rather than failing loudly).
+ * why: switching the checkout out from under a chat is riskier than a commit
+ * or push, so this route has two guards nothing else in the code pane
+ * enforces. It refuses while the space's active chat has a turn running
+ * (its tool calls are operating on the checkout right now), and on a dirty
+ * working tree (git's own checkout would otherwise carry uncommitted
+ * changes onto the new branch rather than failing loudly).
  */
 
 import type { NextRequest } from 'next/server';
@@ -117,8 +112,8 @@ export async function POST(
     }
     return jsonError(failure.status, 'status', failure.message);
   }
-  // The changed files, not the status text: git's status always opens
-  // with a branch line, clean tree or not.
+  // vendor: git's status always opens with a branch line, clean tree or not,
+  // so the changed files are tested, not the status text.
   if (status.val.changes) {
     return jsonError(
       409,

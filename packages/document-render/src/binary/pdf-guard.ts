@@ -1,22 +1,22 @@
 /**
- * PDF, gated. A PDF cannot be cheaply rebuilt the way an image can, so
- * this refuses anything that can act: scripts, auto-run and
- * launch/submit/URI actions, embedded files, forms (AcroForm/XFA),
- * rich media, encryption, and the structures that could hide those from a
- * scan (object streams, hybrid xref streams) or exploit a decoder (JBIG2,
- * JPX). What is left is pages, text, fonts and DCT/Flate images.
+ * security: a PDF cannot be cheaply rebuilt the way an image can, so this
+ * refuses anything that can act: scripts, auto-run and launch/submit/URI
+ * actions, embedded files, forms (AcroForm/XFA), rich media, encryption,
+ * and the structures that could hide those from a scan (object streams,
+ * hybrid xref streams) or exploit a decoder (JBIG2, JPX). What is left is
+ * pages, text, fonts and DCT/Flate images.
  *
- * The scan reads the whole file as bytes, not as a parsed structure, so a
- * parser difference between this and a viewer cannot hide a name from it.
- * Names are matched after decoding #xx escapes (`/J#53` is `/JS`). The
- * price is that a name appearing by chance in compressed stream data
- * refuses the file — rare for the small files a model writes, and the
- * model is told which name to look for.
+ * security: the scan reads the whole file as bytes, not as a parsed
+ * structure, so a parser difference between this and a viewer cannot hide
+ * a name from it. Names are matched after decoding #xx escapes (`/J#53` is
+ * `/JS`). The price is that a name appearing by chance in compressed
+ * stream data refuses the file. That is rare for the small files a model
+ * writes, and the model is told which name to look for.
  */
 
 import { BINARY_MAX_BYTES, refuse, type BinaryCheck } from './types';
 
-/** Name → why it is refused. */
+/** invariant: the value is why the name is refused, as the refusal words it. */
 const FORBIDDEN_NAMES: Record<string, string> = {
   JS: 'scripts',
   JavaScript: 'scripts',
@@ -73,7 +73,7 @@ export function checkPdf(input: Buffer): BinaryCheck {
   }
 
   const found = new Set<string>();
-  // PDF name characters run to whitespace or a delimiter.
+  // vendor: PDF name characters run to whitespace or a delimiter.
   for (const match of text.matchAll(/\/([^\s()<>[\]{}/%]*)/g)) {
     const name = decodeName(match[1]!);
     if (Object.prototype.hasOwnProperty.call(FORBIDDEN_NAMES, name)) found.add(name);

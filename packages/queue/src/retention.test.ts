@@ -1,9 +1,3 @@
-/**
- * The queue retention sweep: finished rows past the window and dead letters
- * past theirs go, in batches, table by table; live rows and recent rows
- * stay; it says what it did.
- */
-
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { createSettledRetentionSweep } from './retention';
@@ -75,9 +69,7 @@ test('deletes settled rows past the window and leaves the rest', async () => {
     'pending',
     'processing',
   ]);
-  // Only the tables it was given.
   expect((await getDataStore().queues.find('events', id(6)))?.status).toBe('processed');
-  // Dead letters past 30 days go; a newer one and another table's stay.
   expect((await getDataStore().queues.listDeadLetters('agent_jobs', 10)).map((d) => d.id)).toEqual([
     id(8),
   ]);

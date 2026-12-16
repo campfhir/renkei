@@ -131,7 +131,8 @@ describe('parseOptimizationReply', () => {
       severity: 'high',
       step: 'Find the ticket',
     });
-    // Unknown area/severity degrade to the defaults rather than dropping the finding.
+    // invariant: an unknown area or severity degrades to the defaults rather
+    // than dropping the finding.
     expect(report!.findings[1]).toMatchObject({ area: 'accuracy', severity: 'medium', step: null });
     expect(report!.revisionBrief).toContain('search by summary text');
     expect(report!.expectedImpact).toEqual({

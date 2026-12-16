@@ -1,11 +1,13 @@
 /**
- * Reading a notebook's or a data pipeline's definition. Fabric serves a
- * definition as a long-running operation: it may answer at once, or hand
- * back an operation that finishes seconds or minutes later. The tool
- * starts a Fabric operation row (@renkei/connector-fabric), waits a short
- * while for it in place, and — if Fabric is still working — answers with
- * the operation's id, and a notification reaches the person when it is
- * ready (apps/worker's Fabric sweep). `fabric_get_operation` reads it later.
+ * vendor: Fabric serves a notebook's or a data pipeline's definition as a
+ * long-running operation: it may answer at once, or hand back an operation
+ * that finishes seconds or minutes later.
+ *
+ * why: so the tool starts a Fabric operation row (@renkei/connector-fabric)
+ * and waits a short while for it in place. If Fabric is still working it
+ * answers with the operation's id, a notification reaches the person when it
+ * is ready (apps/worker's Fabric sweep), and `fabric_get_operation` reads it
+ * later.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -27,12 +29,10 @@ import { errText, textResult } from './client';
 import { resolveItem, resolveWorkspace } from './resolve';
 import { workspaceField } from './reads';
 
-/** How long a tool call waits for Fabric before answering "still working". */
 const INLINE_WAIT_MS = 20_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Poll an operation in place until it ends or the wait runs out. */
 export async function waitInline(
   operation: FabricOperationRecord,
   access: FabricAccess,
@@ -47,7 +47,8 @@ export async function waitInline(
     const advanced = await advanceIfDue(current.id, access.fetcher, access.base, new Date());
     if (advanced?.operation) current = advanced.operation;
     else {
-      // Another poller holds it (the person's open page): read what it wrote.
+      // why: another poller holds it (the person's open page), so read what it
+      // wrote.
       const reread = await getDataStore().fabricOperations.find(current.subject, current.id);
       if (!reread) break;
       current = reread;
@@ -57,7 +58,6 @@ export async function waitInline(
   return current;
 }
 
-/** What the model reads for an operation, finished or not. */
 export function describeOperation(operation: FabricOperationRecord): string {
   const what = `the ${kindLabel(operation.kind)} "${operation.itemName}" in "${operation.workspaceName}"`;
   if (operation.status === 'running') {

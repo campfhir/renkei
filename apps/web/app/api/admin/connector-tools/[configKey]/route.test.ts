@@ -1,14 +1,8 @@
-/**
- * A registration's tools for its setup page, on a test database: what is
- * listed, that switching tools off stores exactly this registration's
- * names where the capability projection reads them, and what is refused.
- */
-
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
   secure: (value: unknown) => value,
 }));
-// Who has Zoom connected is not this test's subject: everyone does.
+// why: who has Zoom connected is not this test's subject, so everyone does.
 jest.mock('@/lib/mcp-tools/registry', () => ({
   ...jest.requireActual('@/lib/mcp-tools/registry'),
   provisionedConnectorsFor: () => ['zoom'],
@@ -105,7 +99,8 @@ describe('PUT /api/admin/connector-tools/<registration>', () => {
     const saved = await put('zoom', {
       disabledTools: ['zoom_list_meetings', 'powerbi_get_report'],
     });
-    // A name that is no tool of Zoom's switches nothing off from here.
+    // invariant: a name that is no tool of Zoom's switches nothing off from
+    // here.
     expect(await saved.json()).toEqual({ disabledTools: ['zoom_list_meetings'] });
     expect(await storedOff()).toEqual(['powerbi_get_app', 'zoom_list_meetings']);
     await put('zoom', { disabledTools: [] });

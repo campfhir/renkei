@@ -41,7 +41,7 @@ function boost(n: number, subject: string, period: string, tokens: string, expir
     expires_at: expires,
     granted_by: 'olive',
     note: n === 1 ? 'quarter close' : null,
-    // Two grants share an instant, so the id breaks the tie.
+    // why: two grants share an instant, so the id breaks the tie.
     created_at: at(1, n === 3 ? 2 : n),
   };
 }
@@ -55,7 +55,7 @@ const fixture = {
     call(5, 'ann', at(2), 999, 999, 1),
     call(6, 'bob', at(5), 7, 1, 2),
     call(7, 'cat', at(3), 500, 50, 1),
-    // Briefings are on the ledger and count against nobody.
+    // invariant: briefings are on the ledger and count against nobody.
     call(8, 'ann', at(6), 5000, 500, 1, 'briefing'),
     call(9, 'dan', at(6), 800, 80, 2, 'briefing'),
   ],

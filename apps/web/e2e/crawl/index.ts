@@ -1,4 +1,4 @@
-/** Every page the crawl visits, by area (one file per area, so areas move independently). */
+/** why: one file per area, so areas move independently. */
 
 import { adminPages } from './admin';
 import { agentsPages } from './agents';

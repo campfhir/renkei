@@ -1,13 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
 /**
- * Work type (issue type) lookup for Jira MCP.
- *
- * "Work type" is Jira's current name for what the REST API still calls
- * "issue type" (Task, Bug, Story, Epic, Subtask, and any JSM
- * request-backing types like Incident or [System] Service request). A JSM
- * service desk is a Jira project under the hood, so scoping this to a
- * service desk's project key returns exactly the work types its request
- * types resolve to — no separate JSM-side tool needed.
+ * vendor: "work type" is Jira's current name for what the REST API still calls
+ * "issue type" (Task, Bug, Story, Epic, Subtask, and any JSM request-backing
+ * types like Incident or [System] Service request). A JSM service desk is a
+ * Jira project under the hood, so scoping this to a service desk's project key
+ * returns exactly the work types its request types resolve to, and no separate
+ * JSM-side tool is needed.
  */
 
 import { z } from 'zod';
@@ -29,12 +27,14 @@ function hierarchyLabel(level: unknown): string {
   return `Level ${level}`;
 }
 
-/** A project as `/project/search` describes it, in the parts callers need. */
 export interface ResolvedProjectRecord {
   id: string;
   key: string;
   name: string;
-  /** `software`, `business`, or `service_desk` — a JSM desk is the last. */
+  /**
+   * invariant: `software`, `business`, or `service_desk`; a JSM desk is the
+   * last.
+   */
   projectTypeKey: string;
 }
 
@@ -42,16 +42,13 @@ export type ResolvedProject =
   { ok: true; project: ResolvedProjectRecord } | { ok: false; reason: string };
 
 /**
- * A project key or numeric id, resolved to the project record.
+ * vendor: via project search (2 granular scopes) rather than GET /project/{key}
+ * (11), a much bigger documented scope set than the read bundle needs elsewhere
+ * (see projectName() in watches.ts). A numeric id goes through the endpoint's
+ * own `id` filter, since `query` matches keys and names, not ids.
  *
- * Via project search (2 granular scopes) rather than GET /project/{key}
- * (11), which the watches.ts projectName() comment documents as the wrong
- * tool for this: a much bigger documented scope set than the read bundle
- * needs elsewhere. A numeric id goes through the endpoint's own `id`
- * filter, since `query` matches keys and names, not ids.
- *
- * Shared with jira_move_issues, which needs the same answer plus the
- * project type — that is why the type key rides along.
+ * why: shared with jira_move_issues, which needs the same answer plus the
+ * project type. That is why the type key rides along.
  */
 export async function resolveProject(auth: JiraAuth, keyOrId: string): Promise<ResolvedProject> {
   const wanted = keyOrId.trim();
@@ -91,8 +88,8 @@ export async function resolveProject(auth: JiraAuth, keyOrId: string): Promise<R
 }
 
 /**
- * projectId is the only thing GET /issuetype/project accepts — a numeric
- * Jira project ID, never a key.
+ * vendor: GET /issuetype/project accepts only projectId, a numeric Jira project
+ * ID, never a key.
  */
 async function resolveProjectId(
   auth: JiraAuth,
@@ -109,7 +106,6 @@ export async function registerWorkTypeTools(
   context: MCPToolContext,
   auth: JiraAuth
 ): Promise<void> {
-  // jira_list_work_types
   server.registerTool(
     'jira_list_work_types',
     {

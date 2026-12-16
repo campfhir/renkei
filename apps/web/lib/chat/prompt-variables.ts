@@ -1,7 +1,9 @@
 /**
- * Variables in a library prompt: `{{name}}` or `{{name:type}}` in the body,
- * and an optional trailing ```variables block (YAML) for what an inline
- * type cannot carry — required, options, min/max, help, a default.
+ * invariant: a variable is `{{name}}` or `{{name:type}}` in the body. An
+ * optional trailing ```variables block (YAML) carries what an inline type
+ * cannot: required, options, min/max, help, a default.
+ *
+ * example:
  *
  *     Review {{file}} for {{focus:choice}}. Notes: {{notes:longtext}}
  *
@@ -14,10 +16,8 @@
  *       default: security
  *     ```
  *
- * Pure: the editor previews it, the chat turn builds the form from it, and
- * the model test pins it. A prompt that does not parse still works — a
- * problem is reported, the variable falls back to a text field, and nothing
- * here throws.
+ * invariant: a prompt that does not parse still works. A problem is
+ * reported, the variable falls back to a text field, and nothing here throws.
  */
 
 import { parse } from 'yaml';
@@ -34,20 +34,19 @@ export const VARIABLES_FENCE = 'variables';
 export type PromptAnswer = string | string[];
 
 export interface PromptVariables {
-  /** The body without its variables block: what is sent, placeholders still in it. */
+  /** invariant: the body without its variables block, placeholders still in it. */
   template: string;
-  /** One field per distinct variable, in order of first appearance. */
+  /** invariant: one field per distinct variable, in order of first appearance. */
   fields: QuestionField[];
-  /** A variable's default, where its block gave one. */
+
   defaults: Record<string, PromptAnswer>;
-  /** What could not be read, in words for the author. The prompt still works. */
+  /** invariant: in words for the author. The prompt still works. */
   problems: string[];
 }
 
 const PLACEHOLDER = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?::\s*([A-Za-z]+)\s*)?\}\}/g;
 const BLOCK = new RegExp('(?:^|\\n)```' + VARIABLES_FENCE + '[ \\t]*\\n([\\s\\S]*?)\\n```[ \\t]*$');
 
-/** The words an author may type for a type, and the type each means. */
 const TYPE_ALIASES: Record<string, QuestionFieldType> = {
   text: 'text',
   string: 'text',
@@ -107,7 +106,6 @@ function readBlock(text: string, problems: string[]): Record<string, Record<stri
   return out;
 }
 
-/** Split a prompt body into its template and the form its variables make. */
 export function parsePromptVariables(body: string): PromptVariables {
   const problems: string[] = [];
   const trimmed = body.trimEnd();
@@ -196,15 +194,13 @@ export function parsePromptVariables(body: string): PromptVariables {
   return { template, fields, defaults, problems };
 }
 
-/** The prompt has at least one variable the person is to fill in. */
 export function hasPromptVariables(body: string): boolean {
   return parsePromptVariables(body).fields.length > 0;
 }
 
 /**
- * The template with each placeholder replaced by its answer: a list reads
- * "a, b", a missing or empty answer leaves nothing, and a placeholder with no
- * field (past the limit) stays as the author wrote it.
+ * invariant: a list reads "a, b", a missing or empty answer leaves nothing, and
+ * a placeholder with no field (past the limit) stays as the author wrote it.
  */
 export function fillPromptTemplate(
   template: string,

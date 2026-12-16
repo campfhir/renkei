@@ -1,10 +1,3 @@
-/**
- * The Add files dialog (add-files-modal.model.ts), as a person using it
- * would describe it. What the queue does with the batch is
- * components/uploads/upload-queue.model.test.ts; the browser spec
- * (code-uploads.spec.ts) sends one batch into the checkout for real.
- */
-
 import {
   addFilesReducer,
   addLabel,

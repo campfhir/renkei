@@ -1,16 +1,8 @@
 'use client';
 
 /**
- * The team: one card per bot, two across (one on a phone). A card reads
- * like a teammate — a face, a name, a status word, the bot's job (the
- * GENERATED description, the save-time summary that is the owner's
- * spot-check), what it watches in one quiet line — and has one button,
- * Message, which opens a chat with the bot. What else a person does to a
- * bot from here is behind the card's "more" menu: start a task now, edit,
- * turn on or off, delete.
- *
- * What a card says and offers, and what a press does, is
- * agents-list.model.ts; this makes the calls and draws.
+ * invariant: the bot's job on a card is the generated description, the
+ * save-time summary that is the owner's spot-check.
  */
 
 import React, { useCallback, useEffect, useReducer, useRef } from 'react';
@@ -56,21 +48,17 @@ import {
   type MenuEntry,
 } from './agents-list.model';
 
-/** A card in the "Shared with you" group: whose it is, and until when. */
 export interface SharedAgentCard {
   agent: StoredAgent;
   sharedBy: string;
-  /** It is the organization's own, open to the viewer, rather than a colleague's share. */
   organization?: boolean;
-  /** The viewer can ask it and no more (agents-list.model.ts). */
   askOnly: boolean;
   expiresAt: string | null;
 }
 
 /**
- * The dot beside the status word, in the colours the app's badges give the
- * same meanings: amber to look at, blue in hand, green good. Off is a
- * hollow ring: nothing is on.
+ * why: the colours the app's badges give the same meanings: amber to look at,
+ * blue in hand, green good. Off is a hollow ring: nothing is on.
  */
 const STATUS_DOT: Record<CardStatus, string> = {
   off: 'border border-gray-400 dark:border-gray-500',
@@ -86,7 +74,6 @@ const MENU_ICON: Record<MenuAction, string> = {
   delete: ICONS.trash,
 };
 
-/** The card's "more" button and the menu under it. */
 function CardMenu({
   agent,
   entries,
@@ -127,7 +114,8 @@ function CardMenu({
           className={`${menuClass()} absolute right-0 top-full z-20 mt-1 flex w-max flex-col p-1 text-sm`}
         >
           {entries.map((entry) =>
-            // Edit goes somewhere, so it is a link: it can be opened in a new tab.
+            // why: Edit goes somewhere, so it is a link and can be opened in a
+            // new tab.
             entry.action === 'edit' ? (
               <Link
                 key={entry.action}
@@ -160,7 +148,6 @@ function CardMenu({
   );
 }
 
-/** The bot's job: its generated summary, or where that stands. */
 function Job({ agent }: { agent: StoredAgent }) {
   if (agent.descriptionStatus === 'stale') {
     return (
@@ -187,19 +174,18 @@ export function AgentsList({
   live = {},
 }: {
   agents: StoredAgent[];
-  /** Someone else's bots this viewer holds access grants on. */
   shared?: SharedAgentCard[];
-  /** What each bot has live right now, by id; a bot not in it has nothing. */
+  /** invariant: by bot id; a bot not in it has nothing live. */
   live?: Record<string, CardLive>;
 }) {
   const { refresh, pending } = useRefresh();
   const [state, dispatch] = useReducer(reducer, undefined, init);
   const closeMenu = useCallback(() => dispatch({ type: 'menuClosed' }), []);
 
-  // Summaries are written after the save response; while any card is still
-  // waiting on one, refresh the server-rendered list a few times so the
-  // spinner resolves without a manual reload. Bounded — a generation that
-  // died mid-flight must not turn this page into a refresh loop.
+  // why: summaries are written after the save response. While any card is
+  // still waiting on one, refresh the server-rendered list a few times so the
+  // spinner resolves without a manual reload. Bounded: a generation that died
+  // mid-flight must not turn this page into a refresh loop.
   const staleRefreshes = useRef(0);
   const anyStale = agents.some((agent) => agent.descriptionStatus === 'stale');
   useEffect(() => {
@@ -215,11 +201,11 @@ export function AgentsList({
     dispatch({ type: 'startSent', agentId: agent.id });
     const answer = await invokeAgentRun(agent.id, confirm);
     dispatch({ type: 'startAnswered', agentId: agent.id, name: agent.name, answer });
-    // The new task shows in "Working now" and on the card's status.
+    // why: the new task shows in "Working now" and on the card's status.
     if (answer.kind === 'started') refresh();
   };
 
-  // The save replaces the whole bot, so the switch sends it back as it
+  // why: the save replaces the whole bot, so the switch sends it back as it
   // stands with only on/off changed.
   const toggle = async (agent: StoredAgent) => {
     dispatch({ type: 'toggleSent', agentId: agent.id });
@@ -371,7 +357,6 @@ export function AgentsList({
               Message
             </Link>
           ) : (
-            // Off: the button keeps its place, greyed, and says why.
             <span
               role="link"
               aria-disabled="true"

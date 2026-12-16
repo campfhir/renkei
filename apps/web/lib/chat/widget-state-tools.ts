@@ -1,38 +1,22 @@
 /**
- * chat_widget_list / chat_widget_resolve — the model's hands on a preview
- * card's state, for when the person settles a card some other way.
+ * why: a preview card (outlook_send_mail_preview, jira_create_issue_preview and
+ * the rest) could only be decided by its own buttons. A person who sent the
+ * draft from Outlook instead, or changed their mind without clicking Discard,
+ * was left with live buttons for something already over, and the model, asked
+ * to "mark that as sent", had only the feed's card_* tools, which know nothing
+ * of chat cards.
  *
- * A preview tool (outlook_send_mail_preview, jira_create_issue_preview and
- * the rest) ends in a card with its own Send/Create and Discard/Cancel
- * buttons, and until now only those buttons could decide it: the receipt
- * every card renders once decided (mcp-widgets/src/ui.ts's DoneState) was
- * written by the card itself (widget-tools.ts's `recordWidgetDecision`,
- * off `ui/report-decision`). A person who sent the draft from Outlook
- * instead, or simply changed their mind without clicking Discard, was left
- * with a card offering live buttons for something already over — and the
- * model, asked to "mark that as sent", had nothing to reach for but the
- * feed's card_* tools, which know nothing of chat cards.
+ * invariant: `chat_widget_resolve` writes the row the button would have
+ * (`chat_widget_decisions`, under the `state_key` views.ts's `widgetStateKeyOf`
+ * derives for the card), so the receipt shows on every device and the card's
+ * own confirm tool refuses to run afterwards (`confirmWidgetTool`'s
+ * already-decided guard): an email marked "sent manually" can no longer be sent
+ * a second time from the card. First decision wins, as between two devices: a
+ * card decided from its buttons in the meantime is reported, not overwritten.
  *
- * `chat_widget_resolve` writes the same row the button would have
- * (`chat_widget_decisions`, keyed by the same `state_key` views.ts's
- * `widgetStateKeyOf` derives for the card), so everything downstream is
- * unchanged: the card renders the receipt on every device (chat-view.ts
- * stamps `resolved`; the turn's `widget_decided` event flips the card
- * already open), and the card's own confirm tool refuses to run afterwards
- * (`confirmWidgetTool`'s already-decided guard) — marking an email "sent
- * manually" also means the card can no longer send it a second time.
- * First decision wins, the same as between two devices: a card the person
- * decided from its buttons in the meantime is reported, not overwritten.
- *
- * It records; it never acts. Nothing is sent, created or discarded on any
- * system by this tool, and the description says so — the model's word for
- * what happened outside Renkei is what the receipt shows.
- *
- * `chat_widget_list` is how the model finds the card the person means:
- * every decidable card in this chat, oldest first, with the id to address
- * it by (the `previewId` or `draftId` of its structuredContent — the part
- * of the state key that is the card's own) and whether it is still
- * awaiting a decision.
+ * invariant: it records; it never acts. Nothing is sent, created or discarded
+ * on any system by this tool, and the receipt shows the model's word for what
+ * happened outside Renkei.
  */
 
 import { listMessages, type StoredMessage } from './messages';
@@ -46,20 +30,19 @@ const MAX_DETAIL_CHARS = 300;
 export const WIDGET_LIST_TOOL = 'chat_widget_list';
 export const WIDGET_RESOLVE_TOOL = 'chat_widget_resolve';
 
-/** One decidable preview card in a chat, as the tools see it. */
 export interface WidgetCard {
-  /** What the model addresses the card by: its previewId or draftId. */
+  /**
+   * invariant: the previewId or draftId of its structuredContent, the part of
+   * the state key that is the card's own. The model addresses the card by it.
+   */
   id: string;
-  /** The card's persistence key (`chat_widget_decisions.state_key`). */
   stateKey: string;
-  /** The preview tool that produced it. */
   toolName: string;
   toolUseId: string;
-  /** What the card is about, off its structuredContent; the tool name when it says nothing. */
+  /** invariant: the tool name when its structuredContent says nothing. */
   title: string;
-  /** A second line where the payload has one (a subtitle, the recipients). */
   detail: string;
-  /** The receipt already recorded for it, if any. */
+  /** invariant: null while it awaits a decision. */
   resolved: WidgetDecisionState | null;
 }
 
@@ -72,11 +55,11 @@ function strings(value: unknown): string[] {
 }
 
 /**
- * Every decidable card among a chat's rows, oldest first: a `tool_result`
- * block bound to a widget (`uiResourceUri`) whose payload carries a
- * previewId or draftId — the same test chat-view.ts and widget-tools.ts
- * apply, through `widgetStateKeyOf`. A display-only card (a results list)
- * has no key and is not listed: there is nothing to decide on it.
+ * invariant: a decidable card is a `tool_result` block bound to a widget
+ * (`uiResourceUri`) whose payload carries a previewId or draftId, the same test
+ * chat-view.ts and widget-tools.ts apply through `widgetStateKeyOf`. A
+ * display-only card (a results list) has no key and is not listed: there is
+ * nothing to decide on it. Oldest first.
  */
 export function widgetCardsOf(
   messages: StoredMessage[],
@@ -122,7 +105,6 @@ export function widgetCardsOf(
   return cards;
 }
 
-/** The card the model named: by its own id, or by the whole state key. */
 export function findWidgetCard(cards: WidgetCard[], widget: string): WidgetCard | null {
   const wanted = widget.trim();
   if (!wanted) return null;
@@ -251,9 +233,9 @@ export function widgetStateTools(): LocalTool[] {
           state,
         });
         if (!recorded.ok) return errorResult('The card could not be marked.');
-        // First decision wins (recordWidgetDecision's ON CONFLICT DO NOTHING):
-        // a button click on another device that landed between the read
-        // above and this write is the receipt now, and the model should
+        // why: first decision wins (recordWidgetDecision's ON CONFLICT DO
+        // NOTHING). A button click on another device that landed between the
+        // read above and this write is the receipt now, and the model should
         // say so rather than report its own wording as what the card shows.
         const now = await getWidgetDecision(card.stateKey);
         if (!now) return errorResult('The card could not be marked.');

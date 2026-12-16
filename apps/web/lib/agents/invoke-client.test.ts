@@ -1,8 +1,7 @@
 /**
- * The one thing this module exists to get right: a 409 tagged
- * "already-in-progress" becomes a confirm step, never a plain error —
- * that's the whole difference between a modal asking "queue anyway?" and
- * a red error banner.
+ * invariant: a 409 tagged "already-in-progress" becomes a confirm step, never
+ * a plain error. That is the difference between a modal asking "queue
+ * anyway?" and a red error banner.
  */
 
 import { invokeAgentRun, rerunAgentRun } from './invoke-client';

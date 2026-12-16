@@ -7,7 +7,7 @@ import type {
   SandboxCrawlStore,
 } from './types';
 
-/** Kysely takes a JSON column as its serialized text. */
+/** vendor: Kysely takes a JSON column as its serialized text. */
 export function json(value: unknown): string {
   return JSON.stringify(value);
 }
@@ -68,7 +68,6 @@ export function crawlPageFromRow(
   };
 }
 
-/** The columns a revisit of a page replaces. */
 export function crawlPagePatch(page: SandboxCrawlPageRecord, at: Date) {
   return {
     status: page.status,

@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Teams, with no sandbox to test against. Mirrors
- * onedrive/onedrive.no-sandbox.test.ts — see that file, and webex/zoom's
- * equivalents, for the full reasoning: every tool must fail cleanly on a
- * denied credential, and the list here is the registered surface.
+ * why: Teams has no sandbox to test against, so every tool must fail
+ * cleanly on a denied credential, and the list here is the registered
+ * surface. onedrive/onedrive.no-sandbox.test.ts, and webex/zoom's
+ * equivalents, carry the full reasoning.
  */
 
 jest.mock('@renkei/db', () => ({
@@ -67,7 +67,7 @@ const TOOLS = [
   'teams_get_presence',
 ];
 
-/** Arguments that pass each tool's own validation, so the credential is what fails. */
+/** why: these arguments pass each tool's own validation, so the credential is what fails. */
 const ARGS: Record<string, Record<string, unknown>> = {
   teams_list_chat_messages: { chatId: 'chat-1' },
   teams_search_messages: { query: 'budget' },
@@ -102,9 +102,9 @@ describe('every Teams tool, against a denied credential', () => {
   });
 
   it('gates every write tool on a send scope, never the chat-read default', async () => {
-    // withScopeGate falls back to the `default:` branch for a name missing
-    // from the switch — a write that fell there would register for anyone
-    // who can merely read chats.
+    // security: withScopeGate falls back to the `default:` branch for a name
+    // missing from the switch. A write that fell there would register for
+    // anyone who can merely read chats.
     for (const tool of TOOLS.filter((name) => name.includes('_send_'))) {
       expect(teamsScopeFor(tool).every((scope) => /Send$/.test(scope))).toBe(true);
     }

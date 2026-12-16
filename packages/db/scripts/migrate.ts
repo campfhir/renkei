@@ -3,8 +3,8 @@ import { fileURLToPath } from 'url';
 import { runMigrations } from '../src/migrations/runner';
 import { ensureRuntimeRoles } from '../src/roles';
 
-// Resolve relative to this script, not the caller's cwd, so
-// `pnpm --filter @renkei/db migrate` works from anywhere in the workspace.
+// why: resolved relative to this script, not the caller's cwd, so `pnpm
+// --filter @renkei/db migrate` works from anywhere in the workspace.
 const migrationsDir = process.env.MIGRATIONS_DIR
   ? resolve(process.env.MIGRATIONS_DIR)
   : resolve(dirname(fileURLToPath(import.meta.url)), '../src/migrations');
@@ -16,7 +16,7 @@ async function main() {
       console.error('Migration failed:', migrated.err);
       process.exit(1);
     }
-    // After the schema is current, so every table the roles cover exists.
+    // why: after the schema is current, so every table the roles cover exists.
     // A no-op unless RENKEI_RUNTIME_DB_USER / RENKEI_SANDBOX_DB_USER is set.
     const roles = await ensureRuntimeRoles();
     if (!roles.ok) {

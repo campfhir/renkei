@@ -1,11 +1,9 @@
 'use client';
 
 /**
- * The checkout's size limit on a code space's page, and the way to ask
- * for more: a gigabyte figure and a reason go to an admin, who approves
- * or denies it from Admin → Settings. An approval raises this space's
- * limit only. While a request waits the form is replaced by its state —
- * one open ask per space. What it decides is size-request.model.ts.
+ * invariant: an admin approves or denies a request from Admin → Settings, and
+ * an approval raises this space's limit only. While a request waits the form is
+ * replaced by its state: one open ask per space.
  */
 
 import { useReducer } from 'react';

@@ -15,7 +15,6 @@ export function grantFromRow(row: Selectable<ResourceAccessGrants>): ResourceGra
   };
 }
 
-/** The table a resource of this kind lives in. */
 export function tableOfKind(
   kind: GrantResourceKind
 ): 'chats' | 'spaces' | 'artifacts' | 'prompt_libraries' {

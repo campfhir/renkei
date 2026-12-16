@@ -1,21 +1,11 @@
 /**
- * The run timeline both audiences read — a pure render of whatever the
- * runs-view projection handed the page. A run is one conversation, so the
- * timeline is its TURNS: what the agent said, which tools it called and
- * what came back, the batches of changes it staged (shown at the turn that
- * staged them, with who accepted them and how each action went), and how
- * it finished. A call is named by what it does, with the tool's own name
- * on hover, and its arguments are laid out for a person
- * (components/proposed-call.tsx), not printed as JSON; a call recorded cut
- * short keeps its text as recorded.
+ * invariant: a run is one conversation, so the timeline is its turns, with each
+ * staged batch shown at the turn that staged it. A call recorded cut short
+ * keeps its text as recorded.
  *
- * What it says (finish and batch wording, the times line, when a detail is
- * clamped) is run-timeline.model.ts, tested in node.
- *
- * REDACTION IS NOT DONE HERE: a turn without `detail` (or a batch without
- * its actions) renders as hidden, and this component has no way to
- * un-hide anything, which is the point of doing the split at the query
- * seam.
+ * security: redaction is not done here. A turn without `detail` (or a batch
+ * without its actions) renders as hidden, and this component has no way to
+ * un-hide anything, which is the point of doing the split at the query seam.
  */
 
 import { friendlyToolName } from '@/lib/tool-name';
@@ -50,16 +40,16 @@ function statusTone(status: string): string {
     case 'running':
     case 'executing':
       return badgeToneClass('blue');
-    // A graceful "nothing to do" — neutral on purpose: not the green of
+    // why: a graceful "nothing to do" is neutral on purpose: not the green of
     // work done, and emphatically not the red of a failure.
     case 'stopped':
       return badgeToneClass('amber');
-    // Parked on a human decision — amber says "your move", not "broken".
+    // why: parked on a human decision: amber says "your move", not "broken".
     case 'waiting':
     case 'proposed':
       return badgeToneClass('amber');
-    // Closed out while stuck (run-labels.ts statusTone): not a quiet cancel,
-    // not a failure of the agent's own making either.
+    // why: closed out while stuck (run-labels.ts statusTone): not a quiet
+    // cancel, not a failure of the agent's own making either.
     case 'halted':
       return badgeToneClass('orange');
     default:
@@ -76,10 +66,9 @@ export function StatusPill({ status, errorKind }: { status: string; errorKind?: 
 }
 
 /**
- * Detail strings can be huge and token-dense (saved JSON, id lists) — they
- * are informative, not the point of the page. Long values render clamped
- * behind a "Show all" toggle; `break-all` keeps unbroken tokens (ids,
- * base64) from stretching the page sideways. Pure CSS (`group-open`), so
+ * why: detail strings can be huge and token-dense (saved JSON, id lists); they
+ * are informative, not the point of the page. `break-all` keeps unbroken tokens
+ * (ids, base64) from stretching the page sideways. Pure CSS (`group-open`), so
  * this stays a server component.
  */
 function ClampedText({ label, text }: { label: string; text: string }) {
@@ -106,7 +95,6 @@ function ClampedText({ label, text }: { label: string; text: string }) {
   );
 }
 
-/** A call's arguments, laid out; as recorded when the record was cut short. */
 function CallArguments({ tool, argsPreview }: { tool: string; argsPreview: string }) {
   const call = callViewOf(tool, argsPreview);
   return call ? (
@@ -258,7 +246,7 @@ function TurnDetail({ turn, batches }: { turn: AttemptView; batches: ActionBatch
                     <span className="ml-1 text-gray-400">{call.durationMs}ms</span>
                   ) : null}
                 </p>
-                {/* What it staged is drawn as its batch, just below. */}
+                {/* why: what it staged is drawn as its batch, just below. */}
                 {typeof call.argsPreview === 'string' &&
                 call.argsPreview !== '{}' &&
                 tool !== 'stage_actions' ? (

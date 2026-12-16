@@ -1,70 +1,58 @@
 /**
- * The onbase_admin_* tools — a SEPARATE connector from the onbase_* tools
- * in index.ts, wrapping OnBase's *Administration* API (Foundation 26.1,
- * docs/onbase-administration-openapi-spec.json) rather than its Document
- * API: it configures OnBase — document types, keyword types, the keyword
- * types assigned to a document type, document/keyword type groups, file
- * types, and the change-control audit log — instead of filing documents
- * into it.
+ * invariant: a separate connector from the onbase_* tools in index.ts. It
+ * wraps OnBase's Administration API (Foundation 26.1,
+ * docs/onbase-administration-openapi-spec.json), which configures OnBase,
+ * rather than its Document API, which files documents into it. `onbase-admin`
+ * is its own Hyland OAuth client with its own `connector_configs` row and its
+ * own `provider_grants` rows (see onbase-auth.ts's ADMIN_SPEC and
+ * provider-grants' ONBASE_ADMIN), as connector-atlassian treats
+ * Jira/JSM/Confluence/Bitbucket as four connectors. A caller may have
+ * onbase_* without onbase_admin_*, or the reverse.
  *
- * `onbase-admin` is its own Hyland OAuth client with its own
- * `connector_configs` row and its own `provider_grants` rows (see
- * onbase-auth.ts's ADMIN_SPEC and provider-grants' ONBASE_ADMIN), mirroring
- * how connector-atlassian treats Jira/JSM/Confluence/Bitbucket as four
- * separate connectors rather than one. A caller may have onbase_* without
- * onbase_admin_*, or the reverse — they are connected, enabled and
- * capability-gated independently. Because of that independence, this file
- * is fully self-contained: it never assumes the onbase_* Document
- * connector is also available, so every name→id resolution below (document
- * types, keyword types, groups, file types, disk groups) goes through the
- * Administration API's OWN listing endpoints (`GET /api/{kind}`), not
- * index.ts's Document-API-backed resolveRef/loadCatalog.
+ * why: because of that independence this file never assumes the Document
+ * connector is available: every name→id resolution goes through the
+ * Administration API's own listing endpoints (`GET /api/{kind}`), not
+ * index.ts's Document-API-backed resolveRef/loadCatalog. It uses the same
+ * CatalogCache/resolveKeywordTypeRef machinery, as a second cache scoped to
+ * this connector's own listings.
  *
- * Two things carry over from the Document API tools, because the shape of
- * the problem is the same:
+ * vendor: `PUT /api/document-types/{id}/keyword-types` replaces every keyword
+ * assignment on the document type, and reports success either way.
+ * onbase_admin_assign_keyword_types therefore reads the current assignments,
+ * merges the caller's changes in by keyword type id, and writes the whole
+ * collection back: the same trap and fix as onbase_update_keywords in
+ * index.ts.
  *
- *   - Names resolve to ids INSIDE the tools, with the same
- *     CatalogCache/resolveKeywordTypeRef machinery index.ts uses — just a
- *     second cache, scoped to this connector's own `/api/*` listings.
- *   - `PUT /api/document-types/{id}/keyword-types` REPLACES every keyword
- *     assignment on the document type, and reports success either way.
- *     onbase_admin_assign_keyword_types therefore reads the current
- *     assignments, merges the caller's changes in by keyword type id, and
- *     writes the whole collection back — the same trap, the same fix, as
- *     onbase_update_keywords in index.ts.
- *
- * A create or rename invalidates this file's own cache for that catalog
+ * why: a create or rename invalidates this file's own cache for that catalog
  * kind, so a document type created this turn resolves by name on the very
  * next tool call instead of waiting out five minutes of staleness.
  *
- * Users and user groups are READ here — list them, look one up, see who
- * is in a group and which document types a group may see — because the
- * Administration API keys every access grant by user group id and nothing
- * else in the connector could answer "what is the id of the Clinical
- * Staff group?". The one WRITE on that side is the document type ↔ user
- * group grant (and its document type group twin): in OnBase a document
- * type nobody has been granted is invisible everywhere, OnBase
- * Configuration included, so a document type created here without a user
- * group is one nobody can find — the exact "it has an id but does not show
- * up" symptom. Creating users or user groups, changing memberships, and
- * editing privileges/configuration rights stay out: that is identity and
- * rights management, a different risk class from document configuration.
+ * why: users and user groups are read here because the Administration API
+ * keys every access grant by user group id and nothing else in the connector
+ * could answer "what is the id of the Clinical Staff group?".
  *
- * Deliberately not in this cut, matching the Document API tools' own
- * "nothing destructive, nothing security-adjacent in v1" scope: no deletes
- * anywhere (a document type or keyword type deleted on a model's say-so is
- * not a v1 capability); no password policies, EVM, Insight Discovery, key
- * providers, or security keywords (unrelated to "document types and
- * keywords", and each wants its own considered story); disk groups and file
- * types are read-only reference data here (an admin creates storage
- * infrastructure and viewer file types deliberately, not as a side effect
- * of filing documents); no PATCH update for document type groups or file
- * types (only document types and keyword types, the two things this cut is
- * actually for).
+ * vendor: a document type nobody has been granted is invisible everywhere,
+ * OnBase Configuration included. One created here without a user group is one
+ * nobody can find, the "it has an id but does not show up" symptom, which is
+ * why the document type ↔ user group grant (and its document type group twin)
+ * is the one write on that side.
  *
- * Unverified against a real Foundation server, per onbase-connector-design.md's
- * own caveat — this connector has no public sandbox equivalent to Atlassian
- * or Zoom's developer tenants, so first contact is first deployment.
+ * security: creating users or user groups, changing memberships, and editing
+ * privileges or configuration rights stay out. That is identity and rights
+ * management, a different risk class from document configuration.
+ *
+ * why: not in this cut, matching the Document API tools' "nothing
+ * destructive, nothing security-adjacent in v1" scope: no deletes anywhere;
+ * no password policies, EVM, Insight Discovery, key providers or security
+ * keywords (each wants its own considered story); disk groups and file types
+ * are read-only reference data (an admin creates storage infrastructure and
+ * viewer file types deliberately, not as a side effect of filing documents);
+ * no PATCH for document type groups or file types.
+ *
+ * todo: unverified against a real Foundation server, per
+ * docs/onbase-connector-design.md's own caveat. This connector has no public
+ * sandbox like Atlassian's or Zoom's developer tenants, so first contact is
+ * first deployment.
  */
 
 import { z } from 'zod';
@@ -110,21 +98,21 @@ function isAdminCatalogKind(kind: string): kind is AdminCatalogKind {
 }
 
 /**
- * Every paged listing takes `limit`, where 0 means "everything". A catalog
- * used for name resolution needs the whole vocabulary, not the server's
- * first page — the 101st document type must resolve too. Disk groups are
- * the one listing with no paging parameters.
+ * vendor: every paged listing takes `limit`, where 0 means "everything". Disk
+ * groups are the one listing with no paging parameters.
+ *
+ * why: a catalog used for name resolution needs the whole vocabulary, not the
+ * server's first page: the 101st document type must resolve too.
  */
 function listingQuery(kind: AdminCatalogKind): Record<string, string> | undefined {
   return kind === 'disk-groups' ? undefined : { limit: '0' };
 }
 
 /**
- * This connector's own vocabulary cache — a second instance from index.ts's,
- * because this connector's `auth` reaches a different host (the
- * Administration API) and may exist without the Document connector at all.
- * Five minutes of staleness on admin-curated configuration, same tradeoff
- * as index.ts.
+ * why: a second instance from index.ts's, because this connector's `auth`
+ * reaches a different host (the Administration API) and may exist without the
+ * Document connector at all. Five minutes of staleness on admin-curated
+ * configuration, the same tradeoff as index.ts.
  */
 const adminCatalogCache = new CatalogCache<NamedThing[]>();
 
@@ -147,7 +135,6 @@ async function loadAdminCatalog(
   return items;
 }
 
-/** Drop a cached page so the next resolveAdminRef re-fetches it after a write. */
 function invalidateAdminCatalog(context: MCPToolContext, kind: AdminCatalogKind): void {
   adminCatalogCache.invalidate(kind);
 }
@@ -166,7 +153,6 @@ async function resolveAdminRef(
   return resolved.val;
 }
 
-/** JSON Patch from a flat field-name → new-value object; every op is "replace". */
 function replacePatch(
   fields: Record<string, unknown>
 ): { op: 'replace'; path: string; value: unknown }[] {
@@ -178,17 +164,18 @@ function replacePatch(
 }
 
 /**
- * The Administration API hands every id back as a string, but DocumentType
- * declares documentTypeGroupId, defaultDiskGroupId and defaultFileFormatId
- * as numbers and the POST models take userGroupIds/userIds as integers.
- * Send what the schema declares; a non-numeric id (none are expected) is
+ * vendor: the Administration API hands every id back as a string, but
+ * DocumentType declares documentTypeGroupId, defaultDiskGroupId and
+ * defaultFileFormatId as numbers and the POST models take
+ * userGroupIds/userIds as integers.
+ *
+ * why: send what the schema declares. A non-numeric id (none are expected) is
  * passed through untouched rather than turned into NaN.
  */
 function numericId(id: string): number | string {
   return /^\d+$/.test(id) ? Number(id) : id;
 }
 
-/** Resolve user group names or ids to ids, refusing on the first unknown one. */
 async function resolveUserGroupIds(
   context: MCPToolContext,
   auth: OnBaseAuth,
@@ -203,7 +190,7 @@ async function resolveUserGroupIds(
   return ids;
 }
 
-/** id → display name for one catalog kind, for rendering assignment rows; empty when the listing fails. */
+/** invariant: empty when the listing fails. */
 async function adminNames(
   context: MCPToolContext,
   auth: OnBaseAuth,
@@ -218,19 +205,19 @@ function labelled(names: Map<string, string>, id: string, noun: string): string 
   return name ? `${name} (id ${id})` : `${noun} ${id}`;
 }
 
-/** The `items[]` of an assignment collection, or [] for anything else. */
 function assignmentItems(json: unknown): Record<string, unknown>[] {
   return isRecord(json) && Array.isArray(json.items) ? json.items.filter(isRecord) : [];
 }
 
 /**
- * Which id fields in Administration API records point at which catalog.
- * annotateIds walks a record and writes a `…Name` sibling next to each one
- * it knows, so a document type reads `documentTypeGroupId: 101` beside
- * `documentTypeGroupName: "Medical Records - Patient"` instead of sending
- * the reader off to look 101 up. The API hands ids back as numbers in some
- * records and strings in others; both are matched. "0" is this API's
- * "none" (an ungrouped keyword, no cache disk group) and is left alone.
+ * why: annotateIds writes a `…Name` sibling next to each id field listed
+ * here, so a document type reads `documentTypeGroupId: 101` beside
+ * `documentTypeGroupName: "Medical Records - Patient"` instead of sending the
+ * reader off to look 101 up.
+ *
+ * vendor: the API hands ids back as numbers in some records and strings in
+ * others; both are matched. "0" is this API's "none" (an ungrouped keyword,
+ * no cache disk group) and is left alone.
  */
 const ID_FIELDS: Record<string, { kind: AdminCatalogKind; noun: string }> = {
   documentTypeGroupId: { kind: 'document-type-groups', noun: 'document type group' },
@@ -246,7 +233,6 @@ const ID_FIELDS: Record<string, { kind: AdminCatalogKind; noun: string }> = {
   changeAuthor: { kind: 'users', noun: 'user' },
 };
 
-/** An id worth resolving: a non-empty string or number other than 0. */
 function idValue(value: unknown): string | null {
   const id =
     typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : '';
@@ -258,11 +244,11 @@ function nameKey(key: string): string {
 }
 
 /**
- * A copy of `value` with a `…Name` field beside every id field ID_FIELDS
- * knows, resolved through this connector's own catalogs. Each catalog is
- * loaded at most once per call, and only when some field references it,
- * so a record with no ids costs nothing extra. A dangling id (no such
- * item in the catalog) is said outright — that is the debugging case.
+ * invariant: each catalog is loaded at most once per call, and only when some
+ * field references it, so a record with no ids costs nothing extra.
+ *
+ * why: a dangling id (no such item in the catalog) is said outright: that is
+ * the debugging case.
  */
 async function annotateIds(
   context: MCPToolContext,
@@ -284,7 +270,8 @@ async function annotateIds(
   };
   collect(value);
 
-  // null = the listing failed; names for that kind are unavailable rather than absent.
+  // invariant: null means the listing failed; names for that kind are
+  // unavailable rather than absent.
   const tables = new Map<AdminCatalogKind, Map<string, string> | null>();
   await Promise.all(
     [...kinds].map(async (kind) => {
@@ -316,18 +303,18 @@ async function annotateIds(
   return rewrite(value);
 }
 
-/** Full user records by id, one GET each, five minutes of staleness. Only successes are cached. */
+/** invariant: one GET each, five minutes of staleness. Only successes are cached. */
 const userDetailCache = new CatalogCache<Record<string, unknown>>();
 
-/** How many users one answer will fetch individually before falling back to names alone. */
 const USER_DETAIL_LIMIT = 40;
 
 /**
- * Prose labels for user ids — "jdoe — Jane Doe <jdoe@example.org> (id 302)"
- * — degrading to the listing's user name, then to "user 302", as less is
- * known. The listing has only user names; real name and email need one
- * GET per user, so those are fetched in parallel for up to
- * USER_DETAIL_LIMIT distinct ids and skipped beyond that.
+ * example: "jdoe — Jane Doe <jdoe@example.org> (id 302)", degrading to the
+ * listing's user name, then to "user 302", as less is known.
+ *
+ * vendor: the listing has only user names; real name and email need one GET
+ * per user, so those are fetched in parallel for up to USER_DETAIL_LIMIT
+ * distinct ids and skipped beyond that.
  */
 async function userLabels(
   context: MCPToolContext,
@@ -368,11 +355,10 @@ async function userLabels(
 }
 
 /**
- * The warning every document type created without a user group carries.
- * OnBase shows a document type only to members of a user group it has been
- * granted to — in every client AND in OnBase Configuration — so an
- * ungranted document type exists (it has an id, it is in the audit log) but
- * nobody can see it, the caller's own account included.
+ * vendor: OnBase shows a document type only to members of a user group it has
+ * been granted to, in every client and in OnBase Configuration. An ungranted
+ * document type exists (it has an id, it is in the audit log) but nobody can
+ * see it, the caller's own account included.
  */
 const UNGRANTED_DOCUMENT_TYPE_NOTE =
   'No user group has been granted it yet, so it will not appear in OnBase Configuration or in ' +
@@ -405,13 +391,10 @@ export function registerOnbaseAdminTools(
   context: MCPToolContext,
   auth: OnBaseAuth
 ): void {
-  // The names the generated preview cards show in place of ids (../lookup.ts).
   registerOnbaseAdminPreviewLookups(context, {
     catalog: (kind) =>
       isAdminCatalogKind(kind) ? loadAdminCatalog(context, auth, kind) : Promise.resolve('unknown'),
   });
-
-  /* ------------------------------- Read ------------------------------- */
 
   server.registerTool(
     'onbase_admin_list_document_types',
@@ -762,8 +745,6 @@ export function registerOnbaseAdminTools(
     }
   );
 
-  /* ------------------------ Users and user groups ------------------------ */
-
   server.registerTool(
     'onbase_admin_list_user_groups',
     {
@@ -819,8 +800,8 @@ export function registerOnbaseAdminTools(
       }),
     },
     async (args: { nameContains?: string; includeServiceAccounts?: boolean }) => {
-      // Not the cached catalog: the listing's isServiceAccount flag matters
-      // here and NamedThing has no room for it.
+      // why: not the cached catalog: the listing's isServiceAccount flag
+      // matters here and NamedThing has no room for it.
       const result = await apiJson(
         auth,
         { method: 'GET', path: '/api/users', query: listingQuery('users') },
@@ -1087,8 +1068,6 @@ export function registerOnbaseAdminTools(
       return textResult(JSON.stringify(await annotateIds(context, auth, result.json), null, 2));
     }
   );
-
-  /* ------------------------------- Act -------------------------------- */
 
   server.registerTool(
     'onbase_admin_create_document_type',
@@ -1448,9 +1427,10 @@ export function registerOnbaseAdminTools(
           : {}),
         ...(args.nullAllowed !== undefined ? { nullAllowed: args.nullAllowed } : {}),
         ...(args.dateStored !== undefined ? { dateStored: args.dateStored } : {}),
-        // keywordTypeGroupId is circular at creation time (the group doesn't
-        // exist yet); '0' follows this API's own "0 = ungrouped/unset"
-        // convention elsewhere and is expected to be filled in by the server.
+        // why: keywordTypeGroupId is circular at creation time (the group
+        // doesn't exist yet); '0' follows this API's own "0 =
+        // ungrouped/unset" convention elsewhere and is expected to be filled
+        // in by the server.
         keywordTypes: members.map((m) => ({ ...m, keywordTypeGroupId: '0' })),
       };
       const created = await apiJson(
@@ -1761,8 +1741,8 @@ export function registerOnbaseAdminTools(
         {
           method: 'PUT',
           path: `/api/document-type-groups/${encodeURIComponent(documentTypeGroupId)}/user-groups`,
-          // This endpoint takes the collection object, not a bare array —
-          // unlike its document-type twin.
+          // vendor: this endpoint takes the collection object, not a bare
+          // array, unlike its document-type twin.
           body: { items: merged.ids.map((userGroupId) => ({ userGroupId, documentTypeGroupId })) },
         },
         'write the document type group grants'
@@ -1782,7 +1762,6 @@ export function registerOnbaseAdminTools(
   );
 }
 
-/** The user group ids currently granted a document type. */
 async function documentTypeUserGroups(
   auth: OnBaseAuth,
   documentTypeId: string
@@ -1798,7 +1777,6 @@ async function documentTypeUserGroups(
     .filter((id) => id !== '');
 }
 
-/** The user group ids currently granted a document type group. */
 async function documentTypeGroupUserGroups(
   auth: OnBaseAuth,
   documentTypeGroupId: string
@@ -1818,11 +1796,6 @@ async function documentTypeGroupUserGroups(
     .filter((id) => id !== '');
 }
 
-/**
- * Apply grant/revoke entries (user groups by name or id) to the current set
- * of granted user group ids — the merge half of read-merge-write, shared by
- * the document type and document type group grant tools.
- */
 async function mergeUserGroupGrants(
   context: MCPToolContext,
   auth: OnBaseAuth,
@@ -1849,7 +1822,6 @@ async function mergeUserGroupGrants(
   return { ids, added, removed };
 }
 
-/** Shared by onbase_admin_get_document_type_keywords's own rendering. */
 async function renderAssignments(
   context: MCPToolContext,
   auth: OnBaseAuth,

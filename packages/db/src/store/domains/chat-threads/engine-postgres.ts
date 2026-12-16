@@ -257,8 +257,8 @@ export function postgresChatTurnEngine(db: () => Kysely<DB>): ChatTurnEngineStor
         .execute();
     },
     async claimResumableTurns(options) {
-      // The claim is the UPDATE itself — row-locked, skipping rows another
-      // replica's sweep holds — so two replicas never resume one turn.
+      // why: the claim is the UPDATE itself, row-locked and skipping rows
+      // another replica's sweep holds, so two replicas never resume one turn.
       const result = await sql<{ id: string }>`
         UPDATE chat_turns t
            SET suspended_at = NULL,
@@ -384,9 +384,9 @@ export function postgresChatTurnEngine(db: () => Kysely<DB>): ChatTurnEngineStor
         })
         .returning(['id'])
         .executeTakeFirstOrThrow();
-      // Summary first, then the attribution: a crash between the two
-      // leaves the folded messages present AND summarized — sent again
-      // once, harmlessly — never dropped from the conversation.
+      // why: summary first, then the attribution. A crash between the two
+      // leaves the folded messages present and summarized, sent again once,
+      // harmlessly, never dropped from the conversation.
       if (summary.messageIds.length > 0) {
         await db()
           .updateTable('chat_messages')
@@ -446,7 +446,8 @@ export function postgresChatTurnEngine(db: () => Kysely<DB>): ChatTurnEngineStor
           provider: run.provider,
           model: run.model,
         })
-        // A tool_use id is unique per chat; a retry of the same call replaces its row.
+        // invariant: a tool_use id is unique per chat; a retry of the same call
+        // replaces its row.
         .onConflict((oc) =>
           oc.columns(['chat_id', 'tool_use_id']).doUpdateSet({
             turn_id: run.turnId,
@@ -568,7 +569,7 @@ export function postgresChatTurnEngine(db: () => Kysely<DB>): ChatTurnEngineStor
     async getSubagentRunByCall(chatId, toolUseId) {
       const row = await db()
         .selectFrom('chat_subagent_runs')
-        // The config's label as it reads today; the name columns are the
+        // why: the config's label as it reads today; the name columns are the
         // record, and stand alone once the config is gone.
         .leftJoin('llm_model_configs', 'llm_model_configs.id', 'chat_subagent_runs.llm_model_id')
         .selectAll('chat_subagent_runs')

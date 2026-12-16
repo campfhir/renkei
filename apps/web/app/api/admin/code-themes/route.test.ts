@@ -1,11 +1,3 @@
-/**
- * The organization's code themes route, on a test database: what an
- * organization has before anyone saved (no themes of its own, the app's
- * defaults), a save read back, a refused save leaving the setting as it
- * was, and what a person with no pick is then drawn in. The screen's
- * rules are components/code-themes-editor.model.test.ts.
- */
-
 jest.mock('@/lib/access', () => ({
   checkAccess: jest.fn(),
   ROLE_OPERATOR: 'renkei-operator',
@@ -37,7 +29,6 @@ const request = (method: string, body?: unknown) =>
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 
-/** An imported VS Code theme, as the screen sends one. */
 const paper = {
   id: 'paper',
   name: 'Paper',
@@ -77,14 +68,14 @@ describe('the organization’s code themes', () => {
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'settings.updated', targetLabel: 'code themes' })
     );
-    // Someone who picked nothing is now drawn in the organization's defaults.
+
     const org = await getOrgCodeThemes({ fresh: true });
     expect(resolveCodeTheme('light', DEFAULT_THEME_PREFS, org)).toEqual({
       ref: 'org:paper',
       theme: paper.theme,
     });
     expect(resolveCodeTheme('dark', DEFAULT_THEME_PREFS, org).ref).toBe('builtin:dracula');
-    // And the rule by extension draws those files in its theme for everyone.
+
     expect(
       pageCodeThemes(DEFAULT_THEME_PREFS, org).byExtension.map((entry) => entry.extension)
     ).toEqual(['ddl', 'sql']);
@@ -103,7 +94,7 @@ describe('the organization’s code themes', () => {
     );
     expect(notATheme.status).toBe(400);
     expect((await notATheme.json()).error).toMatch(/VS Code theme/);
-    // A predefined theme has to be one the app has, for that scheme.
+    // invariant: a predefined theme has to be one the app has, for that scheme.
     const unknown = await PUT(request('PUT', { themes: [], light: 'builtin:no-such-theme' }));
     expect(unknown.status).toBe(400);
     const wrongScheme = await PUT(request('PUT', { themes: [], light: 'builtin:dracula' }));

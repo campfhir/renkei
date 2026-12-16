@@ -1,7 +1,3 @@
-/**
- * Projects: the ones this person is on, and starting one.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';

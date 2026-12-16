@@ -1,17 +1,12 @@
 /**
- * The prompt library tools — the person's reusable prompts, kept from a
- * chat: list the libraries they can open and read a library's prompts,
- * make a library, save a prompt into one (a new one, or a change to one
- * that is there), and delete a prompt.
+ * security: access is the shared resolver's, asked behind each tool whatever id
+ * the model hands in. A library the person cannot open reads as "no such
+ * library", and one shared with them to view cannot be written to: the rules
+ * the library's own routes hold.
  *
- * Access is the shared resolver's, asked behind each tool whatever id the
- * model hands in (access.ts's resolveResourceAccess): a library the person
- * cannot open reads as "no such library", and one shared with them to
- * view cannot be written to — the rules the library's own routes hold
- * (app/api/chat/prompt-libraries/). Bodies are plaintext templates meant
- * for other people to read (prompts.ts). Everything but the listing acts,
- * so the chat asks first; deleting a library itself, which takes its
- * shares with it, stays on the library's page.
+ * invariant: bodies are plaintext templates meant for other people to read.
+ * Everything but the listing acts, so the chat asks first. Deleting a library
+ * itself, which takes its shares with it, stays on the library's page.
  */
 
 import { isUuid } from '@/lib/uuid';
@@ -42,7 +37,6 @@ const NO_SUCH_LIBRARY = `No such prompt library. Call ${LIST_PROMPT_LIBRARIES_TO
 
 const libraryPath = (libraryId: string) => `/chat/prompts/${libraryId}`;
 
-/** The library, if this person may open it; with `write`, only if they may change it. */
 async function openLibrary(context: LocalToolContext, libraryId: unknown, write: boolean) {
   if (typeof libraryId !== 'string' || !isUuid(libraryId)) {
     return { ok: false as const, result: errorResult(NO_SUCH_LIBRARY) };
@@ -147,7 +141,8 @@ async function savePrompt(input: Record<string, unknown>, context: LocalToolCont
       `No such prompt in ${library.name}. Call ${LIST_PROMPT_LIBRARIES_TOOL} with its libraryId for the prompt ids.`
     );
   }
-  // An update changes what is sent; a field sent empty is a mistake, not a clearing.
+  // why: an update changes what is sent; a field sent empty is a mistake, not a
+  // clearing.
   if (title === '' || body === '') {
     return errorResult("A prompt's title and body cannot be empty. Nothing was changed.");
   }
@@ -192,7 +187,10 @@ const LIBRARY_ID = {
   description: `The library's id, from ${LIST_PROMPT_LIBRARIES_TOOL}.`,
 };
 
-/** All found through find_tools: a chat about anything else carries none of their schemas. */
+/**
+ * why: all found through find_tools, so a chat about anything else carries none
+ * of their schemas.
+ */
 export function promptLibraryTools(): LocalTool[] {
   return [
     {

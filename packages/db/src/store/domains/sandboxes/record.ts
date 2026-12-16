@@ -14,7 +14,7 @@ const STATES: readonly SandboxState[] = [
   'deleted',
 ];
 
-/** A row as a record. The table's CHECK constraints admit exactly these kinds and states. */
+/** invariant: the table's CHECK constraints admit exactly these kinds and states. */
 export function sandboxRecordOf(row: Selectable<Sandboxes>): SandboxRecord {
   const kind = KINDS.find((known) => known === row.kind);
   const state = STATES.find((known) => known === row.state);

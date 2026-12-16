@@ -1,14 +1,10 @@
 /**
- * A chat written the way the app writes one — created, renamed and asked
- * a question through the chat's own routes, the reply streamed by the
- * stand-in model (e2e/llm-stub.mjs) and sealed under the chat's key by the
- * turn engine — opens in the browser through the delegate the
- * suite's server runs in-process: the person is really enrolled, their session
- * really delegated, and the page reads the question and the reply in the
- * clear.
+ * why: the chat is written the way the app writes one, through the chat's
+ * own routes, so the reply is really sealed under the chat's key by the turn
+ * engine and really opened through the in-process delegate.
  *
- * The model is staged through the admin roster's route, tagged and named
- * on the chat, and removed again afterwards: the roster is everybody's.
+ * why: the roster is everybody's, so the model is tagged, named on the chat
+ * and removed again afterwards.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -18,7 +14,7 @@ import { addStubModel, removeModel } from './support/stub-model';
 
 const QUESTION = 'What slipped out of the OPS sprint?';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 test('a sealed chat opens for its enrolled owner @smoke', async ({
@@ -41,8 +37,8 @@ test('a sealed chat opens for its enrolled owner @smoke', async ({
     });
     expect(asked.status(), await asked.text()).toBe(202);
 
-    // The visible copy: a built app can hold a second, hidden one of the
-    // thread's pieces from its streamed render.
+    // why: a built app can hold a second, hidden copy of the thread's pieces
+    // from its streamed render, so this takes the visible one.
     const shown = (text: string) => page.getByText(text).filter({ visible: true }).first();
     await expect(async () => {
       await page.goto(`/chat/${chatId}`);
@@ -50,7 +46,7 @@ test('a sealed chat opens for its enrolled owner @smoke', async ({
     }).toPass({ timeout: 30_000 });
     await expect(shown(QUESTION)).toBeVisible();
     await expect(page.getByText(title).filter({ visible: true }).first()).toBeVisible();
-    // Nothing for the KeyGuard to ask: the key is delegated for this session.
+
     await expect(page.getByTestId('chat-key-unavailable-notice')).toHaveCount(0);
   } finally {
     await removeModel(page.request, modelId);

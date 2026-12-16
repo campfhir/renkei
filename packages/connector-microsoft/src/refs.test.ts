@@ -1,9 +1,3 @@
-/**
- * The refId scheme's contract: the owner is the FIRST segment, lowercased,
- * and remains readable regardless of what follows — kind, opaque id, or a
- * chunk suffix appended after the id.
- */
-
 import { microsoftRefId, ownerOfMicrosoftRefId, objectIdOfMicrosoftRefId } from './refs';
 
 describe('microsoftRefId', () => {

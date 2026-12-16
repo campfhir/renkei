@@ -31,7 +31,7 @@ export function llmModelValues(input: LlmModelConfigInput) {
   };
 }
 
-/** A unique violation on the label constraint, as pg reports it. */
+/** vendor: a unique violation on the label constraint, as pg reports it. */
 export function isLabelConflict(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const code: unknown = Reflect.get(error, 'code');
@@ -44,7 +44,7 @@ export function isLabelConflict(error: unknown): boolean {
   );
 }
 
-/** `coalesce(settings->>'apiSurface', '') in ('images', 'flux')`, in JavaScript. */
+/** invariant: `coalesce(settings->>'apiSurface', '') in ('images', 'flux')`, in JavaScript. */
 export function isImageSurface(settings: unknown): boolean {
   if (typeof settings !== 'object' || settings === null || Array.isArray(settings)) return false;
   const surface: unknown = Reflect.get(settings, 'apiSurface');

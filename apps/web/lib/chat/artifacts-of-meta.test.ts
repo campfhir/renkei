@@ -1,7 +1,7 @@
 /**
- * A file a tool hands back through `_meta.renkeiDocuments` reaches the
- * store with the summary and keywords the model gave beside it, or with
- * none — never with a half-digest a missing summary would make.
+ * invariant: a file a tool hands back through `_meta.renkeiDocuments` reaches
+ * the store with the summary and keywords the model gave beside it, or with
+ * none; never with a half-digest a missing summary would make.
  */
 
 import { artifactsOfMeta } from './turn-runner';

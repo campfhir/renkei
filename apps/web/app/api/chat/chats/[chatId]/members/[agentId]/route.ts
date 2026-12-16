@@ -1,6 +1,8 @@
 /**
- * Take a bot out of a chat: the chat's owner, whoever's bot it is. What it
- * already answered stays in the thread; the chat just stops handing it work.
+ * security: the chat's owner takes a bot out, whoever's bot it is.
+ *
+ * invariant: what the bot already answered stays in the thread; the chat only
+ * stops handing it work.
  */
 
 import type { NextRequest } from 'next/server';

@@ -1,32 +1,19 @@
 /**
- * Enrollment, delegations, rotation and the shred
+ * why: the browser does the key work and this module records it
  * (docs/delegate-key-design.md, "Enrollment, migration, devices, loss").
  *
- * The browser does the key work and this module records it:
+ * invariant: enroll opens the delegation sealed to THIS instance, checks the
+ * wrappings are consistent with it, moves whatever the person held under a
+ * pre-enrollment key to the new ones, and writes the row and the delegations,
+ * in one transaction. Rotation moves every `user` wrapping and every `upriv1`
+ * value from the old user key to the new, under the old key's session
+ * delegation; the keypair and the automation key are unchanged, so shares and
+ * credentials need no work. A shred removes the person's row, and with it
+ * (cascade) every delegation, and every wrapping made for them.
  *
- *   enroll     — the person's first sign-in on a build with held keys. The
- *                browser generated their user key, keypair and automation
- *                key, wrapped the private and automation keys under the
- *                user key, and sealed the user key to every live instance.
- *                Here: open the delegation sealed to THIS instance, check
- *                the wrappings are consistent with it, move whatever the
- *                person held under a pre-enrollment key to the new ones,
- *                write the row and the delegations — in one transaction.
- *   delegate   — a later sign-in, or a re-seal after a delegate restart:
- *                store fresh session and automation delegations.
- *   rotate     — a new user key: the browser re-wrapped the private and
- *                automation keys under it and sealed it to the instances;
- *                here every `user` wrapping and every `upriv1` value moves
- *                from the old user key to the new, under the old key's
- *                session delegation. The keypair and the automation key
- *                are unchanged, so shares and credentials need no work.
- *   shred      — the person is gone: their row, and with it (cascade)
- *                every delegation, and every wrapping made for them.
- *
- * The transactions are the store's (userKeys.changeKeys): it locks the
- * person's row and what is sealed for them, this module decides and
- * re-seals in between, and the store writes the result in the same
- * transaction.
+ * invariant: the transactions are the store's (userKeys.changeKeys): it locks
+ * the person's row and what is sealed for them, this module decides and
+ * re-seals in between, and the store writes the result in the same transaction.
  */
 
 import {
@@ -63,48 +50,53 @@ import { verifySession } from './request-scope';
 import { PRIVATE_ENVELOPE_PREFIX } from './user-sealed';
 import { keyVault } from './vault';
 
-/** The most an automation delegation may run for (decision 4). */
 export const AUTOMATION_WINDOW_MAX_MS = 30 * 24 * 60 * 60_000;
 export const AUTOMATION_WINDOW_DEFAULT_MS = AUTOMATION_WINDOW_MAX_MS;
 
 export interface SealedDelegation {
   instanceId: string;
-  /** A sealed box to that instance's public key, holding the user key (session) or the automation key (automation). */
+  /**
+   * invariant: a sealed box to that instance's public key, holding the user key
+   * (session) or the automation key (automation).
+   */
   sealedKey: string;
 }
 
 export interface DelegationInput {
   subject: string;
-  /** The browser session the session delegations live and die with. */
+  /** invariant: the browser session the session delegations live and die with. */
   sessionId: string;
   session: SealedDelegation[];
   automation: SealedDelegation[];
-  /** When the automation delegations lapse; clamped to the maximum. */
+  /** invariant: clamped to the maximum. */
   automationUntil: Date | null;
   /**
-   * An empty `session` list is otherwise refused (a request that carries no
-   * delegation has nothing to store and would only drop this session's);
-   * set when dropping them is the point (sign-out, "forget this session").
+   * why: an empty `session` list is otherwise refused (a request that carries
+   * no delegation has nothing to store and would only drop this session's); set
+   * when dropping them is the point (sign-out, "forget this session").
    */
   revokeSession?: boolean;
 }
 
 export interface EnrollInput extends DelegationInput {
-  /** Raw X25519 public key, base64. */
+  /** invariant: raw X25519 public key, base64. */
   publicKey: string;
   wrappedPrivateKey: string;
   wrappedAutomationKey: string;
-  /** For a person on a passphrase-derived key from before: proves the old key. */
+  /** invariant: for a person on a passphrase-derived key from before: proves the old key. */
   passphrase?: string;
 }
 
 export type EnrollError =
   | 'NO_VAULT'
-  /** No session delegation for this instance, or it does not open to a 32-byte key. */
+  /** invariant: no session delegation for this instance, or it does not open to a 32-byte key. */
   | 'BAD_DELEGATION'
-  /** The wrapped private or automation key does not open under the user key, or the public key does not match. */
+  /**
+   * invariant: the wrapped private or automation key does not open under the
+   * user key, or the public key does not match.
+   */
   | 'KEY_MISMATCH'
-  /** The session named is not this person's live session. */
+  /** invariant: the session named is not this person's live session. */
   | 'SESSION_MISMATCH'
   | 'ALREADY_ENROLLED'
   | LegacyKekError
@@ -115,7 +107,10 @@ export type DelegateError =
   | 'NOT_ENROLLED'
   | 'BAD_DELEGATION'
   | 'SESSION_MISMATCH'
-  /** Replacing the automation delegations needs the person's own session blob in the same request. */
+  /**
+   * invariant: replacing the automation delegations needs the person's own
+   * session blob in the same request.
+   */
   | 'NEEDS_SESSION'
   | 'NO_USER_KEY';
 
@@ -123,10 +118,10 @@ export type RotateError =
   KeyError | 'BAD_DELEGATION' | 'KEY_MISMATCH' | 'SESSION_MISMATCH' | 'DECRYPTION_ERROR';
 
 /**
- * Which of the person's keys each table sealed for them goes under once
- * they hold their own (the tables and their columns are the store's:
- * UserKeySealedTable). A change of key walks them all; so does
- * enrollment's move off a pre-enrollment key.
+ * invariant: which of the person's keys each table sealed for them goes under
+ * once they hold their own (the tables and their columns are the store's:
+ * UserKeySealedTable). A change of key walks them all; so does enrollment's
+ * move off a pre-enrollment key.
  */
 const SCOPE_OF: Readonly<Record<UserKeySealedTable, 'automation' | 'session'>> = {
   provider_grants: 'automation',
@@ -136,7 +131,7 @@ const SCOPE_OF: Readonly<Record<UserKeySealedTable, 'automation' | 'session'>> =
   chat_user_memories: 'session',
 };
 
-/** The next envelope for a value, by scope: `uenc1:` under the automation key, `upriv1:` under the user key. */
+/** invariant: `uenc1:` under the automation key, `upriv1:` under the user key. */
 function resealed(
   plaintext: string,
   scope: 'automation' | 'session',
@@ -147,7 +142,10 @@ function resealed(
     : USER_ENVELOPE_PREFIX + encrypt(plaintext, keys.automationKey);
 }
 
-/** A value under the OLD key opened: the pre-enrollment `uenc1:` (one KEK for everything), or the held forms. */
+/**
+ * invariant: a value under the OLD key is the pre-enrollment `uenc1:` (one KEK
+ * for everything), or one of the held forms.
+ */
 function openUnderOld(
   stored: string,
   old: { userKey: Buffer; automationKey: Buffer } | { legacy: Buffer }
@@ -170,13 +168,13 @@ function openUnderOld(
 type SealedRewrite = Extract<UserKeyChangePlan<unknown>, { commit: true }>['rewrite'];
 
 /**
- * Everything sealed for the person, moved from `old` to `next`: computed
- * here, written by the store in the transaction that read (and locked)
- * it. A row that does not open under `old` aborts the whole change before
- * anything is written: a half-moved person is worse than one on the old
- * key. Wrappings: `user` ones move to the new user key; `automation` ones
- * (held rows only) to the new automation key — the same bytes when only
- * the user key rotated.
+ * invariant: computed here, written by the store in the transaction that read
+ * (and locked) it. `user` wrappings move to the new user key; `automation` ones
+ * (held rows only) to the new automation key, the same bytes when only the user
+ * key rotated.
+ *
+ * why: a row that does not open under `old` aborts the whole change before
+ * anything is written: a half-moved person is worse than one on the old key.
  */
 function planMove(
   sealed: UserKeySealedRows,
@@ -219,7 +217,6 @@ function planMove(
   return ok({ rewrite, grants: sealed.wrappings.length, values: rewrite.values.length });
 }
 
-/** The user key this instance's session delegation carries, checked against the wrappings. */
 function openOwnDelegation(
   session: SealedDelegation[],
   row: Pick<HeldRow, 'public_key' | 'wrapped_private_key' | 'wrapped_automation_key'>
@@ -246,13 +243,13 @@ function openOwnDelegation(
 }
 
 /**
- * The automation blob sealed to THIS instance must open to the person's
- * real automation key — the one their session ring (or their fresh
- * wrappings, at rotation) says it is — and to the verifier the row keeps
- * of it. Without that, a request that proves nothing could replace every
- * automation row with boxes of its own making and sideline the person's
- * agents until their next sign-in, or hand a key of the attacker's choosing
- * to a delegate instance.
+ * security: the automation blob sealed to THIS instance must open to the
+ * person's real automation key, the one their session ring (or their fresh
+ * wrappings, at rotation) says it is, and to the verifier the row keeps of it.
+ * Without that, a request that proves nothing could replace every automation
+ * row with boxes of its own making and sideline the person's agents until their
+ * next sign-in, or hand a key of the attacker's choosing to a delegate
+ * instance.
  */
 function checkOwnAutomation(
   automation: SealedDelegation[],
@@ -285,8 +282,8 @@ function clampAutomationUntil(until: Date | null): Date {
 }
 
 /**
- * The session the delegations are for must be THIS person's and live: a
- * session id that belongs to someone else, or to nobody, binds nothing.
+ * security: the session the delegations are for must be THIS person's and live:
+ * a session id that belongs to someone else, or to nobody, binds nothing.
  */
 async function boundSession(
   input: DelegationInput
@@ -296,10 +293,10 @@ async function boundSession(
 }
 
 /**
- * The delegations the browser sealed, as the store writes them: session
- * rows for this browser session (replacing its earlier ones), automation
- * rows replacing the person's earlier ones. Rows for an instance that is
- * not registered are dropped there — the browser sealed to a stale list.
+ * invariant: session rows replace this browser session's earlier ones;
+ * automation rows replace the person's earlier ones. Rows for an instance that
+ * is not registered are dropped by the store: the browser sealed to a stale
+ * list.
  */
 function delegationWrite(input: DelegationInput, expiresAt: Date): UserKeyDelegationWrite {
   return {
@@ -314,16 +311,15 @@ function delegationWrite(input: DelegationInput, expiresAt: Date): UserKeyDelega
 export interface EnrollmentView {
   version: number;
   enrolledAt: Date | null;
-  /** How many wrappings and values moved off a pre-enrollment key; zero for a first-time person. */
+  /** invariant: zero for a first-time person. */
   migrated: { grants: number; values: number };
 }
 
 type EnrollResult = Result<EnrollmentView, EnrollError>;
 
-/** First sign-in on a build with held keys; see the module comment. */
 export async function enroll(input: EnrollInput): Promise<EnrollResult> {
-  // Both read outside the store's transaction: the session row and an
-  // org setting, neither of which the transaction changes.
+  // why: both read outside the store's transaction: the session row and an org
+  // setting, neither of which the transaction changes.
   const session = await boundSession(input);
   const domain = await legacyKeyDomain();
   const refuse = (answer: EnrollResult): UserKeyChangePlan<EnrollResult> => ({
@@ -385,8 +381,9 @@ export async function enroll(input: EnrollInput): Promise<EnrollResult> {
           wrappedPrivateKey: input.wrappedPrivateKey,
           wrappedAutomationKey: input.wrappedAutomationKey,
           enrolledAt,
-          // For a held row the verifier is of the AUTOMATION key: what a later
-          // `delegate` checks an automation blob against (checkOwnAutomation).
+          // invariant: for a held row the verifier is of the AUTOMATION key:
+          // what a later `delegate` checks an automation blob against
+          // (checkOwnAutomation).
           verifier: kekVerifier(keys.val.automationKey),
           rotatedAt: existing ? enrolledAt : null,
         },
@@ -398,14 +395,15 @@ export async function enroll(input: EnrollInput): Promise<EnrollResult> {
 }
 
 /**
- * Fresh delegations from an enrolled person's browser. The session blob
- * sealed to this instance must open to the user key the wrappings are
- * under; the others are stored as sealed. Replacing the AUTOMATION rows
- * takes more than a session cookie: the same request must carry that valid
- * session blob, and the automation blob for this instance must open to the
- * automation key the ring says the person has (and the row's verifier of
- * it). An empty session list stores nothing and is refused unless the
- * caller says dropping this session's rows is the point.
+ * security: replacing the AUTOMATION rows takes more than a session cookie: the
+ * same request must carry a session blob, sealed to this instance, that opens
+ * to the user key the wrappings are under, and the automation blob for this
+ * instance must open to the automation key the ring says the person has (and
+ * the row's verifier of it).
+ *
+ * invariant: the other blobs are stored as sealed. An empty session list stores
+ * nothing and is refused unless the caller says dropping this session's rows is
+ * the point.
  */
 export async function storeDelegations(
   input: DelegationInput
@@ -442,7 +440,7 @@ export async function storeDelegations(
   return ok();
 }
 
-/** Revoke every automation delegation: the person's agents pause until their next sign-in. */
+/** invariant: the person's agents pause until their next sign-in. */
 export async function revokeAutomation(subject: string): Promise<number> {
   return getDataStore().userKeys.revokeAutomation(subject);
 }
@@ -455,10 +453,9 @@ export interface RotateInput extends DelegationInput {
 type RotateResult = Result<{ version: number; moved: number }, RotateError>;
 
 /**
- * A new user key, under the old one's session delegation: the browser
- * re-wrapped the private and automation keys under the new key and sealed
- * the new key to the instances. Everything under the old user key moves;
- * the automation key is unchanged, so what is under it stays.
+ * invariant: runs under the old user key's session delegation. Everything under
+ * the old user key moves; the automation key is unchanged, so what is under it
+ * stays.
  */
 export async function rotateUserKey(input: RotateInput): Promise<RotateResult> {
   const current = await getKeyRing(input.subject, 'session');
@@ -502,9 +499,9 @@ export async function rotateUserKey(input: RotateInput): Promise<RotateResult> {
           wrappedAutomationKey: input.wrappedAutomationKey,
           rotatedAt: new Date(),
         },
-        // Every other session's delegation carries the OLD key: gone, so those
-        // browsers re-seal (from their own copy of the key, which they must
-        // first replace through device approval or by typing the new key).
+        // why: every other session's delegation carries the OLD key: gone, so
+        // those browsers re-seal (from their own copy of the key, which they
+        // must first replace through device approval or by typing the new key).
         dropDelegations: true,
         delegations: delegationWrite(input, session.val.expiresAt),
       };
@@ -513,15 +510,18 @@ export async function rotateUserKey(input: RotateInput): Promise<RotateResult> {
 }
 
 /**
- * Remove a person's key row: every delegation cascades, and every wrapping
- * made for them — including boxes sealed to their public key — is deleted,
- * so nothing stored for them can be opened by anyone, Renkei included.
+ * security: every delegation cascades, and every wrapping made for them,
+ * including boxes sealed to their public key, is deleted, so nothing stored for
+ * them can be opened by anyone, Renkei included.
  */
 export async function shredUserKey(subject: string): Promise<boolean> {
   return getDataStore().userKeys.shred(subject);
 }
 
-/** How many people still carry a pre-enrollment row — the operator's signal for removing the master. */
+/**
+ * why: how many people still carry a pre-enrollment row is the operator's
+ * signal for removing the master.
+ */
 export async function enrollmentCensus(): Promise<{ held: number; managed: number; own: number }> {
   const rows = await getDataStore().userKeys.countByMode();
   const census = { held: 0, managed: 0, own: 0 };

@@ -1,17 +1,10 @@
 /**
- * A code space's chat sits beside the code pane (and the app menu), so at
- * desktop widths its column is far narrower than the window. Checks that the
- * chat keeps a minimum width there, that the composer's row — tools, model,
- * Auto switch, context ring, send — folds its tools into one menu and stays
- * inside the column, and that nothing scrolls sideways. A window width is a
- * resized Chromium viewport (see AGENTS.md's "UI changes").
+ * why: a code space's chat sits beside the code pane (and the app menu),
+ * so at desktop widths its column is far narrower than the window.
  *
- * The space and chat are the test's own person's (e2e/support/code-host.ts);
- * a speech provider is configured for the organization (its voice list
- * from the sandbox stub);
- * the chat's one reply comes from the stand-in model (e2e/llm-stub.mjs), put
- * on the roster with a context window, so the context ring has a measured
- * reply to show.
+ * why: the chat's one reply comes from the stand-in model
+ * (e2e/llm-stub.mjs), put on the roster with a context window, so the
+ * context ring has a measured reply to show.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -23,7 +16,7 @@ import { enableVoiceService } from './support/voice';
 import { askAndWait, connectBitbucket, prepareCodeHost, stageCodeSpace } from './support/code-host';
 import { reviewShot } from './support/screens';
 
-// The stand-in model is staged by an operator.
+// why: the stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const SCREENS = path.join(import.meta.dirname, '..', 'test-results', 'screens');
@@ -37,12 +30,12 @@ test.beforeEach(async ({ page, request, person: _person }, testInfo) => {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   await prepareCodeHost(request);
   await connectBitbucket(page);
-  // A speech provider configured for the org, as the old seed had it: the
-  // composer folds its tools into one menu only when there is voice to fold
-  // in. Organization-wide and left on, so it is written as every voice spec
+  // why: the composer folds its tools into one menu only when there is
+  // voice to fold in, so a speech provider is configured for the org.
+  // Organization-wide and left on, so it is written as every voice spec
   // writes it (e2e/support/voice.ts).
   await enableVoiceService(page.request);
-  // A model with a window and one measured reply, so the context ring shows.
+  // why: a model with a window and one measured reply, so the context ring shows.
   modelId = await addStubModel(page.request, tag, { contextWindow: 200_000 });
   const staged = await stageCodeSpace(page.request, {
     name: `Tools menu service (${tag})`,
@@ -73,8 +66,9 @@ for (const width of [1024, 1280, 1440, 1920]) {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 800 });
-    // The browser remembers where dropped files go: that control is in the
-    // row where the composer has room for it, and in the tools menu where not.
+    // why: the browser remembers where dropped files go. That control is in
+    // the row where the composer has room for it, and in the tools menu where
+    // not.
     await page.addInitScript(
       (key) => localStorage.setItem(key, 'message'),
       `renkei.artifact-drop.${spaceId}`
@@ -84,8 +78,8 @@ for (const width of [1024, 1280, 1440, 1920]) {
       page.getByRole('textbox', { name: 'Message' }).filter({ visible: true })
     ).toBeVisible();
     await expect(page.getByTestId('context-meter').filter({ visible: true })).toBeVisible();
-    // The server-rendered page assumes a split; the real layout lands once the
-    // client has measured the frame.
+    // why: the server-rendered page assumes a split; the real layout lands
+    // once the client has measured the frame.
     await page.waitForLoadState('networkidle');
 
     const measure = () =>
@@ -107,8 +101,8 @@ for (const width of [1024, 1280, 1440, 1920]) {
           sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
       });
-    // The pane settles a beat after load (it opens beside a chat with a
-    // checkout): measure until two readings agree.
+    // why: the pane settles a beat after load (it opens beside a chat with a
+    // checkout), so measure until two readings agree.
     let layout = await measure();
     await expect
       .poll(async () => {
@@ -117,22 +111,23 @@ for (const width of [1024, 1280, 1440, 1920]) {
         return layout.composerWidth === previous;
       })
       .toBe(true);
-    // The chat column is at least its minimum; nothing in the row pokes out of it.
+
     expect(layout.composerWidth).toBeGreaterThanOrEqual(400);
     for (const button of layout.buttons) {
       expect(button.right, button.label).toBeLessThanOrEqual(layout.composerRight);
     }
-    // Nor under its neighbour: the model picker gives way to Send, not the other way.
+    // invariant: the model picker gives way to Send, not the other way.
     layout.buttons.forEach((button, index) => {
       const next = layout.buttons[index + 1];
       if (next)
         expect(button.right, `${button.label} | ${next.label}`).toBeLessThanOrEqual(next.left);
     });
     expect(layout.sideways).toBeLessThanOrEqual(0);
-    // In a column this narrow the tools are the one folded menu, not three buttons.
+
     if (layout.composerWidth < 480) {
-      // The page reads the speech setup through its own cache: a page served
-      // just before the org's voice landed there shows it on the next load.
+      // why: the page reads the speech setup through its own cache. A page
+      // served just before the org's voice landed there shows it on the next
+      // load.
       await expect(async () => {
         if (!(await page.getByRole('button', { name: 'Files, prompts and voice' }).isVisible())) {
           await page.reload();
@@ -143,9 +138,10 @@ for (const width of [1024, 1280, 1440, 1920]) {
       }).toPass({ timeout: 90_000 });
       await expect(page.getByRole('button', { name: 'Insert a prompt' })).toBeHidden();
     }
-    // The Auto switch is its own chip where there is room, and in the model
-    // picker's settings where there is not. The switch for where uploads go
-    // is in a menu either way: the tools menu, or the paperclip's own.
+    // invariant: the Auto switch is its own chip where there is room, and in
+    // the model picker's settings where there is not. The switch for where
+    // uploads go is in a menu either way: the tools menu, or the paperclip's
+    // own.
     const folded = await page.getByRole('button', { name: 'Files, prompts and voice' }).isVisible();
     await page
       .getByRole('button', { name: folded ? 'Files, prompts and voice' : 'Attach a file' })

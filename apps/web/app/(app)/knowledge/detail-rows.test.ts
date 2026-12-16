@@ -1,7 +1,5 @@
 /**
- * The details panel.
- *
- * It replaced a JSON dump, so the tests are mostly about what must NOT appear:
+ * why: the panel replaced a JSON dump, so the tests are mostly about what must NOT appear:
  * no braces, no repeat of the title already on the card, no `[object Object]`.
  */
 
@@ -22,7 +20,7 @@ describe('detailRows', () => {
   });
 
   it('does not repeat what the card already shows', () => {
-    // The title sits at the top of the same card; printing it again was the
+    // why: the title sits at the top of the same card; printing it again was the
     // most visible thing wrong with the JSON dump.
     const rows = detailRows(
       hit({ title: 'OPS-1042: Nightly export review', kind: 'issue', project: 'OPS' })
@@ -87,10 +85,10 @@ describe('resolved connector metadata', () => {
     const labels = rows.map((row) => row.label);
     expect(labels).toEqual(expect.arrayContaining(['Ticket', 'Reporter', 'Request type']));
     expect(rows.find((row) => row.label === 'Reporter')?.value).toBe('Evan Jeing');
-    // The accountId is kept in the record for matching, but a person
+    // why: the accountId is kept in the record for matching, but a person
     // reading the card is not shown it under the name.
     expect(labels).not.toContain('Reporter id');
-    // The link is a link, not a row of raw href text.
+    // why: the link is a link, not a row of raw href text.
     expect(labels).not.toContain('Url');
   });
 
@@ -113,7 +111,6 @@ describe('resolved connector metadata', () => {
     expect(byLabel.get('From')).toBe('Evan Jeing <evan.jeing@nems.org>');
     expect(byLabel.get('To')).toBe('Scott Eremia-Roden <scott@nems.org>');
     expect(byLabel.get('Cc')).toBe('Help Desk <help@nems.org>');
-    // Address-only twins stay out of the reading view.
     expect(byLabel.has('From address')).toBe(false);
   });
 
@@ -135,7 +132,7 @@ describe('resolved connector metadata', () => {
     expect(byLabel.get('File')).toBe('Runbook.docx');
     expect(byLabel.get('Site')).toBe('Information Services / Documents');
     expect(byLabel.get('Last edited by')).toBe('Evan Jeing');
-    // Sync plumbing is not content.
+    // why: sync plumbing is not content.
     expect(byLabel.has('C tag')).toBe(false);
   });
 });

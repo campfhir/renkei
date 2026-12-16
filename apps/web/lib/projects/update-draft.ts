@@ -1,8 +1,7 @@
 /**
- * The words of a draft update: the organization's model is shown the
- * facts of the period (updates.ts) and writes the note. With no model
- * to ask, or one that does not answer, the draft is the facts set out
- * plainly: a person edits it either way before it is posted.
+ * why: with no model to ask, or one that does not answer, the draft is the
+ * facts of the period (updates.ts) set out plainly. A person edits it
+ * either way before it is posted.
  */
 
 import { resolveAgentLlm } from '@renkei/agent-llm';

@@ -1,10 +1,3 @@
-/**
- * `rewrap --aad` (audit R-04): rows sealed before the AAD release are
- * re-sealed as v3 envelopes bound to their purpose (and connector); a
- * second run is a no-op; targets without a purpose are untouched; and a
- * plain key rotation afterwards keeps the binding.
- */
-
 import { randomBytes, randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
@@ -66,7 +59,7 @@ describe('rewrap --aad', () => {
       refId: chunkRef,
       metadata: {},
       content: `renc1:${encrypt('chunk body', oldRing.val)}`,
-      // pgvector refuses a vector of no dimensions.
+      // vendor: pgvector refuses a vector of no dimensions.
       embedding: [1, 0, 0],
       keywords: null,
       search: { title: '', keywords: '', content: '', config: 'simple' },
@@ -111,7 +104,7 @@ describe('rewrap --aad', () => {
       ok: true,
       val: JSON.stringify({ s: 'gh' }),
     });
-    // Another connector's row, or any other purpose, cannot open it.
+    // security: another connector's row, or any other purpose, must not open it.
     expect(decrypt(github, ring.val, aadFor(AAD_PURPOSE.connectorConfig, 'jira')).ok).toBe(false);
     expect(decrypt(github, ring.val, aadFor(AAD_PURPOSE.llmModelKey)).ok).toBe(false);
 
@@ -125,7 +118,7 @@ describe('rewrap --aad', () => {
     const [chunk] = await getDataStore().knowledgeChunks.listByRefPrefix('test', chunkRef);
     expect(chunk?.content.startsWith('renc1:v3.')).toBe(true);
     expect(revealContent(chunk?.content ?? '', ring.val)).toBe('chunk body');
-    // The connector blob moved into a chunk is not revealed.
+    // security: a connector blob moved into a chunk must not be revealed.
     expect(revealContent(`renc1:${github}`, ring.val)).toBe(
       '[content unavailable: decryption failed]'
     );
@@ -154,7 +147,6 @@ describe('rewrap --aad', () => {
     expect(decrypt(github, rotated.val, aadFor(AAD_PURPOSE.connectorConfig, 'github')).ok).toBe(
       true
     );
-    // Rotating again finds the rows already current: bound rows are skipped, not rewritten.
     const again = await rewrapAll({
       token: rotated.val,
       content: rotated.val,

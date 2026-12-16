@@ -1,17 +1,13 @@
 /**
- * Resume a FAILED run where it stopped — the same run and conversation,
- * with a fresh budget and, when the caller adds one, a note on what to do
- * differently. The semantics live in resumeAgentRun
- * (@renkei/agents/runs); this route only checks who is asking and, like
- * the rerun route, asks before piling a resumed run on top of one already
- * in flight for the same agent.
+ * invariant: a resume is the same run and conversation, picked up where it
+ * failed, with a fresh budget and, when the caller adds one, a note on what
+ * to do differently. The semantics live in resumeAgentRun
+ * (@renkei/agents/runs).
  *
- * Owner or grantee, same as cancel and rerun: an unexpired access grant
- * exists for exactly this troubleshooting loop. The run keeps executing
- * on the OWNER's grants; resumed_by records who pressed the button.
- * Anyone else gets a 404, not a 403.
- *
- * Body: `{ guidance?: string, confirm?: boolean }`, both optional.
+ * security: owner or grantee, same as cancel and rerun: an unexpired access
+ * grant exists for this troubleshooting loop. The run keeps executing on the
+ * owner's grants; resumed_by records who pressed the button. Anyone else gets
+ * a 404, not a 403.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -59,8 +55,8 @@ export async function POST(
   });
   if (!run) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  // The rerun route's guard, for the same reason: an event agent already
-  // runs several at once by design; a scheduled/manual one is the case
+  // why: the rerun route's guard, for the same reason. An event agent already
+  // runs several at once by design; a scheduled or manual one is the case
   // where a second run in flight deserves a beat before proceeding.
   if (run.triggerKind !== 'event' && !confirmed) {
     const inProgress = await findInProgressRun(agentId);

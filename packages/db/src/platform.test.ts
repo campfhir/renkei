@@ -1,8 +1,3 @@
-/**
- * Boot brings the log tables current without queueing for their locks:
- * the DDL runs only when the catalogs say something is missing.
- */
-
 import { migrateLogTables, type LogTableMigrator } from './platform';
 
 function fakeAdapter(applied: boolean[]) {

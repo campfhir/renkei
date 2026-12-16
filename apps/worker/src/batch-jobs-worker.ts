@@ -1,11 +1,10 @@
 /**
- * The Renkei batch-jobs worker — consumes the `batch_job_messages` queue
- * (packages/db/src/migrations/077-*).
- *
- * Its own process, the embeddings-worker precedent: batch-job item work
+ * why: its own process, as the embeddings worker is. Batch-job item work
  * (OCR calls, and whatever future kinds add) is slow, external, per-item
- * network I/O, so it never sits in front of the interactive worker's
- * webhook replies. Scale this process horizontally at will — claims are
+ * network I/O, and must never sit in front of the interactive worker's
+ * webhook replies.
+ *
+ * invariant: this process can be scaled horizontally. Claims are
  * row-locked, and each batch's own source lane (`batch:{batchJobId}`)
  * keeps one huge batch from starving a smaller concurrent one without
  * serializing the huge batch's own items against each other.
@@ -22,8 +21,8 @@ import { createBatchScheduleSweep } from './batch-jobs/schedule-sweep';
 import './batch-jobs/register-kinds';
 import { logger, attachPersistentLogging } from './logger';
 
-// Same cadence as the agents worker's schedule sweep — a due batch job
-// fires within ~15s on average, cheap since the sweep is one indexed
+// why: the same cadence as the agents worker's schedule sweep. A due batch
+// job fires within ~15s on average, and the sweep is cheap: one indexed
 // select plus optimistic updates.
 const SCHEDULE_SWEEP_MS = 30_000;
 
@@ -47,8 +46,8 @@ async function main(): Promise<void> {
   await attachPersistentLogging();
   registerBatchJobHandlers();
 
-  // The schedule sweep runs on its own timer, independent of the queue
-  // consumption loop below — a quiet queue never delays a due schedule.
+  // why: on its own timer, apart from the queue consumption loop below, so
+  // a quiet queue never delays a due schedule.
   const stopSweep = schedulePeriodicSweep(
     logger,
     'batch job schedules',

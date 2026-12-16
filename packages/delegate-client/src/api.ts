@@ -1,13 +1,12 @@
 /**
- * The token side of the delegate, as a caller sees it: `delegateFetch`
- * looks like `fetch`, takes a grant reference instead of a token, and
- * answers the provider's own Response — status, headers and body as the
- * provider sent them. The Authorization header is attached by the
- * delegate; a caller that sets one has it dropped.
+ * security: a caller holds a grant reference, never a token. The
+ * Authorization header is attached by the delegate; a caller that sets one
+ * has it dropped. Every token consumer in the web app and the workers is a
+ * consumer of an `AuthedFetch` built here, so the word "accessToken" leaves
+ * those processes.
  *
- * Every token consumer in the web app and the workers becomes a consumer
- * of an `AuthedFetch` built here, and the word "accessToken" leaves those
- * processes.
+ * invariant: the answer is the provider's own Response: status, headers
+ * and body as the provider sent them.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -20,12 +19,10 @@ import {
 } from './transport';
 import { isRecord } from '@renkei/guards';
 
-/** Whose grant a request rides on. One of subject, accountId or pending is required. */
-
 /**
- * Strip trailing slashes by scanning from the end: the one-line regex
- * (`/\/+$/`) backtracks quadratically on a run of slashes that is not at
- * the very end, and this value comes from configuration.
+ * security: scanned from the end, because the one-line regex (`/\/+$/`)
+ * backtracks quadratically on a run of slashes that is not at the very
+ * end, and this value comes from configuration.
  */
 function stripTrailingSlashes(value: string): string {
   let end = value.length;
@@ -33,19 +30,16 @@ function stripTrailingSlashes(value: string): string {
   return value.slice(0, end);
 }
 
+/** invariant: one of subject, accountId or pending is required. */
 export interface GrantRef {
   provider: string;
-  /** The person, when the caller knows them by OIDC subject. */
   subject?: string;
-  /** The provider account, when the caller already resolved the row (webhooks, workers). */
   accountId?: string;
-  /** A just-exchanged token that is not a grant yet (the connect flow's identity calls). */
   pending?: string;
 }
 
 /**
- * `fetch` with the credential supplied by whoever built it, plus a stable
- * name for the grant behind it (`provider:account-or-subject`),
+ * why: `grantKey` is a stable name for the grant (`provider:account-or-subject`),
  * for the per-grant gates and caches that used to key on the token.
  */
 export interface AuthedFetch {
@@ -53,12 +47,10 @@ export interface AuthedFetch {
   readonly grantKey: string;
 }
 
-/** The stable name of a grant: what the fetch layers gate and cache by. */
 export function grantKeyOf(grant: GrantRef): string {
   return `${grant.provider}:${grant.accountId ?? grant.subject ?? grant.pending ?? ''}`;
 }
 
-/** An `AuthedFetch` from any fetch-shaped function and a grant name. */
 export function authedFetch(
   send: (url: string, init?: RequestInit) => Promise<Response>,
   grantKey: string
@@ -67,17 +59,16 @@ export function authedFetch(
 }
 
 export interface DelegateFetchOptions {
-  /** Follow redirects at the delegate (default) or hand the 3xx back untouched. */
+  /** invariant: `follow` (the default) follows redirects at the delegate; `manual` hands the 3xx back untouched. */
   redirect?: 'follow' | 'manual';
   timeoutMs?: number;
 }
 
-/** The delegate's own refusal, when it never reached the provider; null for a provider answer. */
+/** invariant: null for a provider answer. */
 export function delegateRefusal(response: Response): string | null {
   return response.headers.get('x-delegate-error');
 }
 
-/** A Response that reads as the delegate refusing, for the cases where there is nothing to send. */
 function refusal(type: string, status: number, message?: string): Response {
   return new Response(JSON.stringify({ error: { type, message } }), {
     status,
@@ -86,8 +77,8 @@ function refusal(type: string, status: number, message?: string): Response {
 }
 
 /**
- * What the delegate's exchange answers: the handle that stands for the
- * tokens, and the identity-bearing, non-secret parts of the answer.
+ * security: the handle stands for the tokens; the rest is the
+ * identity-bearing, non-secret part of the exchange's answer.
  */
 export interface ExchangeOutcome {
   handle: string;
@@ -96,17 +87,17 @@ export interface ExchangeOutcome {
   idToken: string | null;
   grantedScopes: string[] | null;
   hasRefreshToken: boolean;
-  /** Salesforce: the org's API host (`instance_url`); null elsewhere. */
+  /** vendor: Salesforce: the org's API host (`instance_url`); null elsewhere. */
   instanceUrl: string | null;
-  /** Salesforce: the identity URL naming the org and user (`id`); null elsewhere. */
+  /** vendor: Salesforce: the identity URL naming the org and user (`id`); null elsewhere. */
   identityUrl: string | null;
 }
 
-/** Where a workspace's git should go instead of the host, for one operation. */
+/** invariant: good for one git operation. */
 export interface GitProxy {
-  /** `<delegate>/git/<ticket>/<host>/` — git's `url.<base>.insteadOf` target. */
+  /** example: `<delegate>/git/<ticket>/<host>/`, git's `url.<base>.insteadOf` target. */
   base: string;
-  /** `https://<host>/` — what the remote URL starts with. */
+  /** example: `https://<host>/`, what the remote URL starts with. */
   insteadOf: string;
   expiresAt: string;
 }
@@ -123,7 +114,6 @@ export interface GrantDescription {
   subject: string | null;
 }
 
-/** What a remote MCP server's connect flow needs, from `mcp/prepare`. */
 export type McpPrepared =
   | { authMode: 'none'; open: boolean }
   | {
@@ -155,9 +145,9 @@ export type GrantOpError =
   | 'NOT_CONFIGURED'
   | 'EXCHANGE_FAILED'
   | 'NO_PENDING'
-  /** An organization's account, and no admin's key is held to open it with. */
+  /** invariant: an organization's account, and no admin's key is held to open it with. */
   | 'NEEDS_ADMIN'
-  /** The provider account is already connected as somebody else's, or as the organization's. */
+  /** invariant: the provider account is already connected as somebody else's, or as the organization's. */
   | 'ACCOUNT_TAKEN';
 
 const GRANT_OP_ERRORS: readonly GrantOpError[] = [
@@ -204,10 +194,9 @@ export class DelegateGrants {
   }
 
   /**
-   * One request to the provider on the grant. `init` is an ordinary
-   * RequestInit; its body may be a string, bytes, URLSearchParams or
-   * FormData (the multipart boundary is worked out here, the way fetch
-   * would), never a stream.
+   * invariant: `init` is an ordinary RequestInit; its body may be a string,
+   * bytes, URLSearchParams or FormData (the multipart boundary is worked
+   * out here, the way fetch would), never a stream.
    */
   async fetch(
     grant: GrantRef,
@@ -216,7 +205,7 @@ export class DelegateGrants {
     options: DelegateFetchOptions = {}
   ): Promise<Response> {
     if (!this.url || !this.apiKey) return refusal('DELEGATE_UNCONFIGURED', 503);
-    // Let the platform serialize the body (FormData boundaries, URLSearchParams
+    // why: let the platform serialize the body (FormData boundaries, URLSearchParams
     // encoding) by building the request it would have sent, then reading it.
     const staged = new Request(url, {
       method: init.method ?? 'GET',
@@ -228,7 +217,7 @@ export class DelegateGrants {
       if (name.toLowerCase() !== 'authorization') forward[name] = value;
     });
     const method = staged.method.toUpperCase();
-    // A caller's own `redirect: 'manual'` wins over the fetcher's default.
+    // invariant: a caller's own `redirect: 'manual'` wins over the fetcher's default.
     const redirect = init.redirect === 'manual' ? 'manual' : (options.redirect ?? 'follow');
     const body =
       method === 'GET' || method === 'HEAD' ? undefined : Buffer.from(await staged.arrayBuffer());
@@ -242,9 +231,9 @@ export class DelegateGrants {
       'x-delegate-redirect': redirect,
     };
     if (options.timeoutMs) headers['x-delegate-timeout-ms'] = String(options.timeoutMs);
-    // A read of the provider (GET, HEAD) is sent again, once, after a
-    // dropped connection to the delegate — the same stale-socket case
-    // transport.ts retries for its own reads; a write is sent once.
+    // why: a read of the provider (GET, HEAD) is sent again, once, after a
+    // dropped connection to the delegate: the same stale-socket case
+    // transport.ts retries for its own reads. A write is sent once.
     const retries = method === 'GET' || method === 'HEAD' ? 1 : 0;
     for (let attempt = 0; ; attempt += 1) {
       try {
@@ -252,7 +241,7 @@ export class DelegateGrants {
           method: 'POST',
           headers,
           body,
-          // The delegate hands a 3xx back when asked to (or when it points
+          // why: the delegate hands a 3xx back when asked to (or when it points
           // off the provider's hosts); a manual caller must see it as is, so
           // this hop to the delegate must not follow it either. Without this,
           // fetch follows Graph's /content 302 here and the caller gets the
@@ -274,7 +263,6 @@ export class DelegateGrants {
     }
   }
 
-  /** An `AuthedFetch` bound to one grant, for the clients that take a fetcher. */
   fetcher(grant: GrantRef, options: DelegateFetchOptions = {}): AuthedFetch {
     return authedFetch((url, init) => this.fetch(grant, url, init, options), grantKeyOf(grant));
   }
@@ -283,7 +271,6 @@ export class DelegateGrants {
     provider: string;
     form: Record<string, string>;
     directoryTenantId?: string;
-    /** Which of a provider's registered connectors the code is for (Salesforce: the org). */
     org?: string;
   }): Promise<Result<ExchangeOutcome, GrantOpError>> {
     const answer = await this.transport.call('oauth/exchange', { ...input });
@@ -311,7 +298,7 @@ export class DelegateGrants {
     displayName: string;
     clientId?: string;
     requestedScopes: string[];
-    /** For an opaque token: what the exchange answer said was granted (its `scope`, split). */
+    /** invariant: for an opaque token: what the exchange answer said was granted (its `scope`, split). */
     grantedScopes?: string[];
     metadata: Record<string, unknown>;
   }): Promise<Result<void, GrantOpError>> {
@@ -322,10 +309,10 @@ export class DelegateGrants {
   }
 
   /**
-   * Store a credential the person typed in — an Atlassian API token — as a
-   * grant, for a provider the delegate marks as taking one. The secret
-   * travels to the delegate once, here, and never comes back: the web app
-   * checks it by making a call through `fetcher` afterwards.
+   * security: for a credential the person typed in (an Atlassian API
+   * token). The secret travels to the delegate once, here, and never comes
+   * back: the web app checks it by making a call through `fetcher`
+   * afterwards.
    */
   async store(input: {
     provider: string;
@@ -360,10 +347,10 @@ export class DelegateGrants {
   }
 
   /**
-   * Seal the tokens behind `handle` as the ORGANIZATION's sign-in to a
-   * remote MCP server (`mcp:<id>`), where `commit` would seal them as one
-   * person's grant. The delegate seals them with the deployment key onto
-   * the server's row; from then on they are everybody's.
+   * security: seals the tokens behind `handle` as the ORGANIZATION's
+   * sign-in to a remote MCP server (`mcp:<id>`), where `commit` would seal
+   * them as one person's grant. The delegate seals them with the deployment
+   * key onto the server's row; from then on they are everybody's.
    */
   async mcpCommitOrg(input: {
     provider: string;
@@ -376,14 +363,14 @@ export class DelegateGrants {
   }
 
   /**
-   * Discovery and client registration for a remote MCP server, run by the
-   * delegate (the process that dials MCP servers and holds their client
-   * secrets). Answers what the authorize redirect needs; nothing secret.
+   * security: discovery and client registration run at the delegate, the
+   * process that dials MCP servers and holds their client secrets. The
+   * answer is what the authorize redirect needs; nothing secret.
    */
   async mcpPrepare(input: {
     serverId: string;
     redirectUri: string;
-    /** Discover again even when the row already has metadata. */
+    /** invariant: true discovers again even when the row already has metadata. */
     refresh?: boolean;
   }): Promise<Result<McpPrepared, McpPrepareFailure>> {
     const answer = await this.transport.call('mcp/prepare', { ...input });
@@ -418,7 +405,7 @@ export class DelegateGrants {
     });
   }
 
-  /** Revoke at the provider where one can (Zoom, OnBase), then delete our copy. */
+  /** vendor: only some providers can revoke (Zoom, OnBase); our copy is deleted either way. */
   async revoke(input: {
     provider: string;
     accountId: string;
@@ -437,18 +424,18 @@ export class DelegateGrants {
   }
 
   /**
-   * A ticket for git over HTTPS through the delegate: the sandbox worker's
-   * git is pointed at `base` in place of `insteadOf` for one clone, pull or
-   * push, and the delegate attaches the person's token on the way to the
-   * host. No token reaches the sandbox. `base` is built from
-   * DELEGATE_GIT_URL (the delegate's address as the sandbox worker reaches
-   * it), else DELEGATE_WORKER_URL.
+   * security: the sandbox worker's git is pointed at `base` in place of
+   * `insteadOf` for one clone, pull or push, and the delegate attaches the
+   * person's token on the way to the host. No token reaches the sandbox.
+   *
+   * invariant: `base` is built from DELEGATE_GIT_URL (the delegate's
+   * address as the sandbox worker reaches it), else DELEGATE_WORKER_URL.
    */
   async gitTicket(input: {
     provider: string;
     subject: string;
     write: boolean;
-    /** `owner/repo` the ticket may reach, and no other. */
+    /** security: `owner/repo` the ticket may reach, and no other. */
     repo: string;
   }): Promise<Result<GitProxy, GrantOpError>> {
     const answer = await this.transport.call('grant/git-ticket', { ...input });
@@ -473,18 +460,16 @@ export class DelegateGrants {
 
 let shared: DelegateGrants | null = null;
 
-/** The process-wide grant client, built once from the environment. */
 export function delegateGrants(): DelegateGrants {
   shared ??= DelegateGrants.fromEnv();
   return shared;
 }
 
-/** Tests: replace the process-wide grant client (null restores the env-built one). */
+/** invariant: for tests only; null restores the env-built client. */
 export function setDelegateGrants(client: DelegateGrants | null): void {
   shared = client;
 }
 
-/** The common case in one call: a fetcher for a person's grant on a provider. */
 export function grantFetch(grant: GrantRef, options?: DelegateFetchOptions): AuthedFetch {
   return delegateGrants().fetcher(grant, options);
 }

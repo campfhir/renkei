@@ -1,8 +1,3 @@
-/**
- * Reading a sheet of an Excel workbook as a table, against workbooks
- * written here with the same library.
- */
-
 import ExcelJS from 'exceljs';
 import { readWorkbook, sheetNames } from './workbook';
 

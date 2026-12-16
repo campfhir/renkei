@@ -1,19 +1,8 @@
 'use client';
 
 /**
- * A space's page: a header (back, the name and its rename, the "⋯"
- * menu, New chat) over a row of tabs, one short screen each
- * (space-page.model.ts says which a space has and what the address
- * calls them). Chats is what the page opens on: the chats inside the
- * space and, on a code space, the repository strip above them.
- * Repository (a code space on a git host) is the caller's `rail` —
- * pulls, commits, services, environment — and the README. Knowledge is
- * what every chat starts out knowing: instructions, files, memory.
- * Settings is what is set once: description, model, team, tool
- * permissions, delete. Every change goes through a route and refreshes
- * the server data. Every chat in a code space works in a worktree of
- * its own, so New chat there goes through the API and any number may be
- * open at once.
+ * why: every chat in a code space works in a worktree of its own, so New
+ * chat there goes through the API and any number may be open at once.
  */
 
 import { useCallback, useEffect, useId, useReducer, useRef, useState, type ReactNode } from 'react';
@@ -62,46 +51,35 @@ export default function SpaceView({
 }: {
   initial: SpaceViewData;
   /**
-   * A code space is a chat space with a repository on it: the same
-   * page, listed under Code, deleted through the code route (which takes
-   * the checkout and the environment with it), with the repository
-   * `strip` over its chats and the caller's `rail` of cards on its
-   * Repository tab.
+   * invariant: a code space is a chat space with a repository on it: the
+   * same page, deleted through the code route, which takes the checkout
+   * and the environment with it.
    */
   variant?: 'chat' | 'code';
   strip?: ReactNode;
   rail?: ReactNode;
-  /**
-   * What the instructions field starts as when the space has none —
-   * shown so it can be read and changed, kept the moment Save is pressed.
-   */
+  /** invariant: kept only once Save is pressed. */
   defaultInstructions?: string | null;
   /**
-   * A code space's README section (code/_components/readme-section.tsx),
-   * on the Repository tab in place of a typed description — the repository describes
-   * itself. An element, because the page streams it in behind a Suspense
+   * why: an element, because the page streams it in behind a Suspense
    * boundary: the text comes from the repository's git host.
    */
   readme?: ReactNode;
   /**
-   * Token spend: the space's total and each chat's own (input + output,
-   * `chat_turns` summed across every turn) — a code space's only, shown
-   * on the chats list.
+   * invariant: input plus output, `chat_turns` summed across every turn;
+   * a code space's only.
    */
   usage?: SpaceTokenUsage | null;
-  /**
-   * A code space's checkout can be downloaded as a zip (download-space.tsx):
-   * "Download offline copy" in the header's menu, named after the repository.
-   */
+
   download?: { repoFullName: string } | null;
   /**
-   * A local code space: its files are on the person's own machine, and
-   * its chats work there while the Renkei CLI is connected. The page shows
-   * nothing that asks a sandbox checkout or a git host (pull request
+   * invariant: a local code space's files are on the person's own machine,
+   * and its chats work there while the Renkei CLI is connected. The page
+   * shows nothing that asks a sandbox checkout or a git host (pull request
    * badges, issue cards).
    */
   local?: boolean;
-  /** A local code space's Files tab (code/_components/local-files.tsx). */
+
   files?: ReactNode;
 }) {
   const router = useRouter();
@@ -110,7 +88,7 @@ export default function SpaceView({
   const base = `/api/spaces/${space.id}`;
   const indexHref = variant === 'code' ? `/code` : `/spaces`;
 
-  // Which tab is in front is the address's to say (`?tab=`), so a link,
+  // why: the address says which tab is in front (`?tab=`), so a link,
   // Back and a refresh all land where the person was.
   const tabs = spaceTabs({ variant, local });
   const tab = tabFromParam(useSearchParams().get('tab'), tabs);
@@ -125,8 +103,7 @@ export default function SpaceView({
     settings: useCoachAnchor('space-settings-tab'),
   };
 
-  // What the page edits about the space itself: space-about.model.ts.
-  // Held here, above the tabs, so a draft survives a look at another one.
+  // why: held here, above the tabs, so a draft survives a look at another one.
   const [about, dispatchAbout] = useReducer(
     aboutReducer,
     { space, defaultInstructions },
@@ -142,8 +119,6 @@ export default function SpaceView({
   const [startingChat, setStartingChat] = useState(false);
   const [newChatError, setNewChatError] = useState<string | null>(null);
 
-  // A code space's New chat: another chat beside the others, with a
-  // worktree of its own on its first turn.
   const startNewChat = async () => {
     setStartingChat(true);
     setNewChatError(null);
@@ -166,8 +141,7 @@ export default function SpaceView({
     setRenamingHeader(true);
   };
 
-  // The header's rename: the one place the name is changed. It saves
-  // just the name, the moment Enter is pressed or the field is left.
+  // invariant: the header's rename is the one place the name is changed.
   const renameFromHeader = async () => {
     const next = name.trim();
     if (!next || next === about.saved.name) {
@@ -186,7 +160,6 @@ export default function SpaceView({
     router.refresh();
   };
 
-  // Each part has a Save of its own, on its own tab, sending that part alone.
   const save = async (part: AboutPart) => {
     if (!canSave(about, part)) return;
     dispatchAbout({ type: 'saveStarted' });
@@ -199,8 +172,6 @@ export default function SpaceView({
     router.refresh();
   };
 
-  // Refine: the dialog asks as soon as it opens; the roster loads the
-  // first time it does.
   const openRefine = async () => {
     dispatchAbout({ type: 'refineOpened' });
     if (about.refine.models) return;
@@ -291,9 +262,11 @@ export default function SpaceView({
               : `Shared by ${space.ownerName ?? 'its owner'} · you can ${canEdit ? 'edit' : 'view'}`}
           </p>
         </div>
-        {/* Tools, Download and Share behind one "⋯" (overflow-menu.tsx):
-            the header keeps the name and New chat; the popover and
-            dialogs open from the items and outlive the menu. */}
+        {/*
+         * why: Tools, Download and Share sit behind one "⋯" (overflow-menu.tsx)
+         * so the header keeps the name and New chat; the popover and dialogs
+         * open from the items and outlive the menu.
+         */}
         {canEdit ? (
           <span className="relative">
             <ToolsDialog
@@ -348,7 +321,7 @@ export default function SpaceView({
         ) : (
           <Link
             href={`/chat/new?space=${space.id}`}
-            // Opening it creates a chat in the space; only a click may do that.
+            // why: opening it creates a chat in the space; only a click may do that.
             prefetch={false}
             className={buttonClass()}
           >

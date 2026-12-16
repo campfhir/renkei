@@ -1,10 +1,8 @@
 'use client';
 
 /**
- * The OCR part of a file's details: the button that asks for a read of a
- * scan or image, and while a read is in flight, how far it has got and how
- * long the estimate says it has left. The estimate counts down between the
- * page's own refreshes, so the time moves every second.
+ * why: the estimate counts down between the page's own refreshes, so the
+ * time moves every second.
  */
 
 import { useEffect, useState } from 'react';
@@ -22,16 +20,15 @@ export default function OcrPanel({
   onStart,
 }: {
   item: LibraryItem;
-  /** Whether the organization writes summaries, which is what search reads. */
   digests: boolean;
   onStart: (item: LibraryItem) => Promise<void>;
 }) {
-  // The server's snapshot of the run, and when this copy of it was made.
-  // The page refreshes it every few seconds; the clock between is local.
+  // invariant: `item` is the server's snapshot of the run, and this is when
+  // this copy of it was made. The page refreshes it every few seconds; the
+  // clock between is local.
   const [mountedAt] = useState(() => Date.now());
   const [now, setNow] = useState(mountedAt);
   const [busy, setBusy] = useState(false);
-  // The text's link waits here until its file is in hand for the share sheet.
   const textHref = chatClient.attachmentTextUrl(item.id);
   const textName = textFilename(item.filename);
   const textReady = useDownloadReady(textHref, textName);

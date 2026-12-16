@@ -1,11 +1,8 @@
 'use client';
 
 /**
- * Space-template CRUD — the calendar-forms shape: a client-side list
- * plus one draft form serving both create and edit. Every tenant starts
- * with a few rows seeded by migration (114-code-space-templates); from
- * here they are ordinary rows like any other — rename, rewrite or delete.
- * When Save is allowed and what it sends are space-template-forms.model.ts.
+ * invariant: every tenant starts with a few rows seeded by migration; from
+ * here they are ordinary rows like any other, to rename, rewrite or delete.
  */
 
 import { useCallback, useEffect, useReducer } from 'react';

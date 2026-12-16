@@ -1,10 +1,3 @@
-/**
- * Notebook kernels against a real Python where this machine has one (the
- * host in kernel-host.ts, started through the same launch shell the
- * worker uses), and against a scripted host for what must not depend on
- * one: a host that never says it is ready, one that dies, the limits.
- */
-
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -27,9 +20,9 @@ let sessions: KernelSessions;
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'kernel-sessions-'));
   await mkdir(join(root, 'notebooks'), { recursive: true });
-  // The repository's own environment, so the test never builds one: a
-  // `.venv/bin/python` that is this machine's Python with no Jupyter on
-  // its path (the built-in engine, whatever is installed here).
+  // why: the repository's own environment, so the test never builds one. Its
+  // `.venv/bin/python` is this machine's Python with no Jupyter on its path,
+  // so the built-in engine runs whatever is installed here.
   await mkdir(join(root, '.venv', 'bin'), { recursive: true });
   await writeFile(join(root, '.venv', 'bin', 'python'), '#!/bin/sh\nexec python3 -I "$@"\n', {
     mode: 0o755,
@@ -41,8 +34,8 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-// Only the timers are faked, where a test fakes them: the child processes'
-// pipes and the clock this module reads stay real.
+// why: only the timers are faked, where a test fakes them. The child
+// processes' pipes and the clock this module reads stay real.
 const REAL_TICKS = [
   'Date',
   'hrtime',
@@ -151,7 +144,7 @@ withPython('a kernel on a real Python', () => {
 
   it('%pip runs pip on the kernel’s own Python, and a failed install is the cell’s error', async () => {
     const outcome = ran(await sessions.execute(input(), '%pip --version', 60_000));
-    // This machine's Python may have no pip (-I, a bare install): either
+    // why: this machine's Python may have no pip (-I, a bare install). Either
     // way pip was asked on this interpreter, not found on some PATH.
     const text = JSON.stringify(outcome.outputs);
     expect(text).toMatch(/pip \d|No module named pip/);
@@ -160,7 +153,7 @@ withPython('a kernel on a real Python', () => {
 
   it('an interrupt stops the running cell and leaves the kernel and its state', async () => {
     ran(await sessions.execute(input(), 'kept = 7', 30_000));
-    // The cell marks that it is running before it sleeps, so the interrupt
+    // why: the cell marks that it is running before it sleeps, so the interrupt
     // lands in the cell, not in the host while it is still reading it.
     const running = join(root, 'interrupt-running');
     const long = sessions.execute(
@@ -179,7 +172,7 @@ withPython('a kernel on a real Python', () => {
 
   it('a cell past its time limit is interrupted, not the kernel ended', async () => {
     ran(await sessions.execute(input(), 'kept = 9', 30_000));
-    // The time limit is this module's own timer, so it runs on the fake
+    // why: the time limit is this module's own timer, so it runs on the fake
     // clock, moved past the limit once the cell says it is running.
     jest.useFakeTimers({ doNotFake: [...REAL_TICKS] });
     const running = join(root, 'limit-running');
@@ -229,7 +222,7 @@ withPython('a kernel on a real Python', () => {
     const theirs = ran(await sessions.execute(input({ owner: OTHER }), 'mine', 30_000));
     expect(theirs.outputs).toMatchObject([{ ename: 'NameError' }]);
     expect(sessions.count()).toBe(3);
-    // Another caller's interrupt or close does not reach this one.
+
     expect(
       sessions.close({
         owner: { subject: 'code-space:p3' },
@@ -254,28 +247,27 @@ withPython('a kernel on a real Python', () => {
   });
 
   it('a run that starts a kernel says what became of the last one here', async () => {
-    // Never had one: nothing to say (a first run, or a kernel on another worker).
     const first = ran(await sessions.execute(input(), 'x = 1', 30_000));
     expect(first).toMatchObject({ started: true, previous: null });
     expect(first.workerUptimeMs).toBeGreaterThanOrEqual(0);
-    // Reaped unused.
+
     sessions.reapIdle(Date.now() + KERNEL_IDLE_MS + 1_000);
     expect(ran(await sessions.execute(input(), 'x = 1', 30_000))).toMatchObject({
       started: true,
       previous: 'idle',
     });
-    // A run in a live kernel has no previous to speak of.
+
     expect(ran(await sessions.execute(input(), 'x', 30_000))).toMatchObject({
       started: false,
       previous: null,
     });
-    // Died under a cell.
+
     await sessions.execute(input(), 'import os\nos._exit(3)', 30_000);
     expect(ran(await sessions.execute(input(), '1', 30_000))).toMatchObject({
       started: true,
       previous: 'ended',
     });
-    // Another notebook's history is its own.
+
     expect(
       ran(await sessions.execute(input({ path: 'notebooks/other.ipynb' }), '1', 30_000))
     ).toMatchObject({ started: true, previous: null });
@@ -290,7 +282,6 @@ withPython('a kernel on a real Python', () => {
 });
 
 describe('a scripted host', () => {
-  /** A host that speaks the protocol from a line of node. */
   const host = (script: string) => () =>
     spawn(process.execPath, ['-e', script], { stdio: ['pipe', 'pipe', 'pipe'], detached: true });
   const ECHO = `
@@ -333,7 +324,7 @@ describe('a scripted host', () => {
   });
 
   it('a host that never says it is ready is given up on', async () => {
-    // The start timeout is this module's own timer: on the fake clock.
+    // why: the start timeout is this module's own timer, so it runs on the fake clock.
     jest.useFakeTimers({ doNotFake: [...REAL_TICKS] });
     sessions = new KernelSessions({
       spawnKernel: host(`setInterval(() => {}, 1000)`),
@@ -350,8 +341,8 @@ describe('a scripted host', () => {
   });
 
   it('a cell that ignores its interrupt takes the kernel with it', async () => {
-    // The time limit and the grace after the interrupt are this module's own
-    // timers, so they run on the fake clock. The host prints a line that is
+    // why: the time limit and the grace after the interrupt are this module's
+    // own timers, so they run on the fake clock. The host prints a line that is
     // not the protocol once the cell has reached it, and the clock is moved
     // past both from there.
     jest.useFakeTimers({ doNotFake: [...REAL_TICKS] });
@@ -395,7 +386,7 @@ describe('a scripted host', () => {
       status: 429,
       type: 'kernel_limit',
     });
-    // Another checkout is not held back by this one.
+
     ran(await sessions.execute(input({ workspaceId: 'ws-2', path: 'n.ipynb' }), 'x', 5_000));
   });
 });

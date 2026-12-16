@@ -1,12 +1,7 @@
 /**
- * OCR on request for a library file: a scan or an image the chat upload
- * left as needs_ocr, or a file whose OCR failed. The owner asks for it from
- * the Artifacts page; the run goes in the background (Next's `after()`), the
- * text is sealed under the file's own key as it is for chat uploads, and
- * the digest is written from it, which is what search reads.
- *
- * Progress is the run's start (artifacts.ocr_started_at), and the estimate
- * is built from the timings of runs that finished (artifact-ocr-estimate.ts).
+ * invariant: progress is the run's start (artifacts.ocr_started_at), and the
+ * estimate is built from the timings of runs that finished
+ * (artifact-ocr-estimate.ts).
  */
 
 import { getDataStore } from '@renkei/db';
@@ -20,14 +15,16 @@ import { digestPendingArtifacts } from './artifact-digest';
 import { getAttachments, isOcrCandidate, ocrOne } from './attachments';
 import { estimateOcrRemaining, type OcrEstimate, type OcrSample } from './artifact-ocr-estimate';
 
-/** A run that has not finished in this long is treated as dead, and may be started again. */
+/**
+ * invariant: a run that has not finished in this long is treated as dead, and
+ * may be started again.
+ */
 export const OCR_STALE_MS = 15 * 60_000;
-/** The most recent finished runs the estimate reads. */
+
 const OCR_SAMPLE_LIMIT = 200;
 
 export type OcrRefusal = 'unsupported' | 'unconfigured' | 'running';
 
-/** Whether OCR can be asked for this file now, and if not, why not. */
 export function ocrRefusalFor(access: ArtifactAccess): OcrRefusal | null {
   const row = access.row;
   if (!isOcrCandidate(row.filename, row.contentType)) return 'unsupported';
@@ -35,8 +32,8 @@ export function ocrRefusalFor(access: ArtifactAccess): OcrRefusal | null {
 }
 
 /**
- * Marks the file as being read, if nothing else is reading it. The update
- * is conditional, so two requests at once start one run between them.
+ * invariant: the update is conditional, so two requests at once start one run
+ * between them.
  */
 export async function claimArtifactOcr(artifactId: string): Promise<OcrRefusal | null> {
   if (!(await resolveMistralOcrConfig()).ok) return 'unconfigured';
@@ -54,8 +51,8 @@ async function clearStart(artifactId: string): Promise<void> {
 }
 
 /**
- * Reads one file the viewer owns, then digests it. Runs after the response
- * that asked for it; nothing here reports back except the file's own state.
+ * invariant: runs after the response that asked for it; nothing here reports
+ * back except the file's own state.
  */
 export async function runArtifactOcr(artifactId: string, viewerSubject: string): Promise<void> {
   try {
@@ -101,7 +98,7 @@ export async function runArtifactOcr(artifactId: string, viewerSubject: string):
   }
 }
 
-/** The finished runs the estimate is built from, org-wide: timings and sizes, never text. */
+/** security: org-wide timings and sizes, never text. */
 export async function ocrSamples(): Promise<OcrSample[]> {
   return getDataStore().artifacts.ocrSamples(OCR_SAMPLE_LIMIT);
 }
@@ -109,12 +106,12 @@ export async function ocrSamples(): Promise<OcrSample[]> {
 export interface OcrRun {
   startedAt: string;
   elapsedMs: number;
-  /** A run past the stale window: shown as stalled, and it can be started again. */
+  /** invariant: a run past the stale window; it is shown as stalled and can be started again. */
   stalled: boolean;
   estimate: OcrEstimate;
 }
 
-/** What a library row says about its OCR run now, or null when none is in flight. */
+/** invariant: null when no run is in flight. */
 export function ocrRunFor(
   startedAt: Date | null,
   sizeBytes: number,

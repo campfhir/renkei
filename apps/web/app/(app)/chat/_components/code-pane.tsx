@@ -1,12 +1,10 @@
 'use client';
 
 /**
- * A tool call's input or result as a coloured pane. The input is JSON by
- * construction, and it is coloured as such even while it streams in; a
- * result is coloured only when it parses as JSON (most tools answer with
- * it) and left plain otherwise — see guessPaneLanguage. The tokens come
- * from components/code-tokens.tsx, so the pane is drawn in the same
- * theme as the chat's code blocks.
+ * why: a tool's input is JSON by construction, so it is coloured as such
+ * even while it streams in; a result is coloured only when it parses as
+ * JSON. The tokens come from components/code-tokens.tsx, so the pane is
+ * drawn in the same theme as the chat's code blocks.
  */
 
 import { useMemo } from 'react';
@@ -19,7 +17,7 @@ export default function CodePane({
   className = 'chat-pre',
 }: {
   text: string;
-  /** Known up front (a tool's JSON input), or guessed from the text when omitted. */
+  /** invariant: omitted, the language is guessed from the text. */
   language?: string;
   className?: string;
 }) {

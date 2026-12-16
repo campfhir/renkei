@@ -1,12 +1,12 @@
 /**
- * Worth-checking notes, as stored in agents.review_notes. Newer notes
- * carry a suggested fix beside the issue; older rows are bare strings —
- * both parse here so every reader shows whatever a row actually holds.
+ * invariant: as stored in agents.review_notes. Newer notes carry a suggested
+ * fix beside the issue and older rows are bare strings; both parse here so
+ * every reader shows whatever a row holds.
  */
 
 export interface ReviewNote {
   issue: string;
-  /** The checker's suggested correction, when it offered one. */
+
   fix?: string;
 }
 

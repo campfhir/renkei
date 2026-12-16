@@ -7,7 +7,7 @@ function recordOf(row: Selectable<SandboxArchives>): SandboxArchiveRecord {
     routeKey: row.route_key,
     sandboxId: row.sandbox_id,
     blobKey: row.blob_key,
-    // int8 arrives as a string.
+    // vendor: int8 arrives as a string.
     sizeBytes: Number(row.size_bytes),
     createdAt: row.created_at,
   };

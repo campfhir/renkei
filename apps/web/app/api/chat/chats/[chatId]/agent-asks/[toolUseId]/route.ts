@@ -1,7 +1,6 @@
 /**
- * What an agent the chat asked (chat_ask_agent, lib/chat/agent-asks.ts)
- * is doing, and its reply once it has one — by the call that asked it.
- * Anyone who may read the chat may read it: the reply is part of the chat.
+ * security: anyone who may read the chat may read this. The agent's reply is
+ * part of the chat.
  */
 
 import type { NextRequest } from 'next/server';

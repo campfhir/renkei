@@ -1,24 +1,18 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * `oauthJsmOpsAuth` in isolation — the base URL it builds, and the scope
- * gate it wraps every call in.
- *
- * ops.test.ts stubs this interface entirely, because it's testing the
- * TOOLS' rendering and wizard logic and has no reason to care how auth
- * works. This file is the other half: proving the concrete production
- * implementation actually does what JsmOpsAuth promises, so the split
- * between "the tools" and "how they authenticate" (ops-auth.ts) doesn't
- * quietly lose coverage of the second half.
+ * why: ops.test.ts stubs this interface entirely, because it tests the tools'
+ * rendering and wizard logic. This file proves the production implementation
+ * does what JsmOpsAuth promises, so the split between the tools and how they
+ * authenticate (ops-auth.ts) does not lose coverage of the second half.
  */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
   secure: (value: unknown) => value,
 }));
-// See ops.test.ts's identical comment: withPresentationHint isn't used here,
-// but importing ops-auth.ts pulls in jiraFetch from ../common, which
-// transitively imports @renkei/db → kysely (ESM, unparseable under this
-// suite's CJS runtime) for exports this file never touches.
+// why: importing ops-auth.ts pulls in jiraFetch from ../common, which
+// transitively imports @renkei/db → kysely (ESM, unparseable under this suite's
+// CJS runtime) for exports this file never touches.
 jest.mock('../common', () => ({
   jiraFetch: (...args: unknown[]) => mockJiraFetch(...args),
 }));
@@ -29,7 +23,7 @@ import { authedFetch } from '@renkei/delegate-client';
 import { oauthJsmOpsAuth, opsScopes } from './ops-auth';
 import type { MCPToolContext } from '../common';
 
-/** The grant's fetcher as the delegate would hand it out; never called here — jiraFetch is mocked. */
+/** invariant: never called here, jiraFetch is mocked. */
 const jiraAuth = authedFetch(async () => new Response('{}'), 'atlassian-jsm:acct-1');
 
 const context = (overrides: Partial<MCPToolContext> = {}): MCPToolContext =>
@@ -50,10 +44,10 @@ beforeEach(() => {
 
 describe('oauthJsmOpsAuth — availability', () => {
   it('refuses a call with no cloud id, without touching the network', async () => {
-    // A LOCAL precondition, not something Atlassian answered — it comes
-    // back as the same synthetic-Response shape as a missing scope (see
-    // ../auth-support.ts), so a handler needs only one failure path:
-    // `if (!response.ok) return errText(...)`, never a separate sync check.
+    // invariant: a local precondition, not something Atlassian answered, comes
+    // back in the same synthetic-Response shape as a missing scope (see
+    // ../auth-support.ts), so a handler needs only one failure path, `if
+    // (!response.ok) return errText(...)`, never a separate sync check.
     const auth = oauthJsmOpsAuth(context({ cloudId: undefined }));
 
     const response = await auth.fetch([], '/schedules');
@@ -86,11 +80,12 @@ describe('oauthJsmOpsAuth — availability', () => {
 
 describe('oauthJsmOpsAuth — base URL', () => {
   it('builds the OAuth GATEWAY path, never the bare Ops base', async () => {
-    // The one thing this whole abstraction exists to get right: a 3LO
-    // Bearer token only works through /ex/jira/{cloudId}/jsm/ops/... — the
-    // bare /jsm/ops/api/{cloudId}/... base 401s it with no hint the URL was
-    // the problem. Regressing this line is exactly the bug that shipped
-    // once already, just moved one layer down.
+    // vendor: a 3LO Bearer token only works through
+    // /ex/jira/{cloudId}/jsm/ops/... The bare /jsm/ops/api/{cloudId}/... base
+    // 401s it with no hint the URL was the problem.
+    //
+    // why: regressing this is the bug that shipped once already, moved one
+    // layer down.
     const auth = oauthJsmOpsAuth(context({ cloudId: 'cloud-42' }));
 
     await auth.fetch([], '/schedules?expand=rotation');
@@ -142,10 +137,10 @@ describe('oauthJsmOpsAuth — the call-time scope gate', () => {
   });
 
   it('allows everything when grantedScopes is undefined', async () => {
-    // A grant recorded before scopes were is what undefined means here — see
-    // withScopeGate in capability-gate.ts, which registers every tool for
-    // exactly this case. The call-time gate has to agree, or a tool that
-    // registered fine would still fail every call it makes.
+    // invariant: undefined means a grant recorded before scopes were.
+    // withScopeGate in capability-gate.ts registers every tool for exactly this
+    // case, and the call-time gate has to agree, or a tool that registered fine
+    // would still fail every call it makes.
     const auth = oauthJsmOpsAuth(context({ grantedScopes: undefined }));
 
     const response = await auth.fetch(
@@ -180,9 +175,11 @@ describe('opsScopes — the single source of truth index.ts and ops.ts share', (
   });
 
   it('routes maintenance tools to config, even though they are about alerts', () => {
-    // The spec puts /maintenances under ops-config. A substring match on
-    // "alert" would have sent jsm_ops_*_maintenance to the alert family, and
-    // every call would then fail a scope check it was never going to need.
+    // vendor: the spec puts /maintenances under ops-config.
+    //
+    // why: a substring match on "alert" would have sent jsm_ops_*_maintenance
+    // to the alert family, and every call would then fail a scope check it was
+    // never going to need.
     expect(opsScopes('jsm_ops_list_maintenances', true)).toEqual([
       'read:ops-config:jira-service-management',
     ]);
@@ -197,8 +194,9 @@ describe('opsScopes — the single source of truth index.ts and ops.ts share', (
   });
 
   it('gives delete_override the delete scope, not write', () => {
-    // The one tool that does not follow the readOnly → WRITE pattern: it
-    // deletes, so it needs the DELETE scope alongside READ, never WRITE.
+    // invariant: the one tool that does not follow the readOnly → WRITE
+    // pattern. It deletes, so it needs the DELETE scope alongside READ, never
+    // WRITE.
     expect(opsScopes('jsm_ops_delete_override', false)).toEqual([
       'read:ops-config:jira-service-management',
       'delete:ops-config:jira-service-management',

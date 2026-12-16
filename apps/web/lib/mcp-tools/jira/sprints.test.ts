@@ -4,7 +4,8 @@ import type { MCPToolContext } from '../common';
 
 const jiraFetchMock = jest.fn();
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
+  // invariant: the caller's log attributes as the real helper shapes them
+  // (docs/logging.md).
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -34,7 +35,7 @@ type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
 
 const apiBaseUrl = 'https://api.atlassian.com/ex/jira/cloud-1';
 
-/** A stub JiraAuth reconstructing the full URL, so assertions can stay unchanged. */
+/** why: the stub reconstructs the full URL, so assertions can stay unchanged. */
 function stubAuth(): JiraAuth {
   return {
     kind: 'oauth',
@@ -51,7 +52,7 @@ interface Call {
 let calls: Call[] = [];
 
 interface ServeOptions {
-  /** The agile issue payload, or null to make that endpoint fail. */
+  /** invariant: null makes that endpoint fail. */
   agileIssue?: Record<string, unknown> | null;
   boards?: { id: number; name: string }[];
 }
@@ -110,7 +111,7 @@ async function sprintTools(): Promise<Map<string, ToolHandler>> {
 
 const written = () => calls.filter((call) => call.method === 'POST' || call.method === 'PUT');
 
-// The field schema is cached per site for a day, so it outlives a test.
+// why: the field schema is cached per site for a day, so it outlives a test.
 beforeEach(() => {
   clearFieldSchemaCache();
 });
@@ -137,8 +138,8 @@ describe('jira_move_issue_to_sprint', () => {
 
     await move({ issueKey: 'CAS-23738', sprintId: '42' });
 
-    // The old implementation PUT `fields: { sprint: … }`, which is not a field
-    // id, so Jira refused it on every project.
+    // why: the old implementation PUT `fields: { sprint: … }`, which is not a
+    // field id, so Jira refused it on every project.
     expect(JSON.stringify(calls)).not.toContain('"fields"');
   });
 });
@@ -205,7 +206,7 @@ describe('jira_remove_issue_from_sprint', () => {
 
     expect(result.isError).toBeUndefined();
     expect(result.content[0].text).toContain('is not in a sprint');
-    // Nothing is attempted, so nothing can be rejected confusingly.
+    // why: nothing is attempted, so nothing can be rejected confusingly.
     expect(written()).toEqual([]);
   });
 
@@ -296,8 +297,8 @@ describe('jira_remove_issue_from_sprint', () => {
   });
 
   it('still attempts the move when membership cannot be determined', async () => {
-    // Neither source answered. Absence of evidence is not "no sprint", so the
-    // request goes ahead and Jira decides.
+    // why: neither source answered. Absence of evidence is not "no sprint", so
+    // the request goes ahead and Jira decides.
     serve({ agileIssue: null });
     jiraFetchMock.mockImplementation(async (url: string, request?: { method?: string }) => {
       calls.push({ url, method: request?.method ?? 'GET', body: null });

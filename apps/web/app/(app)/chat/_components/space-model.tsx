@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * The model a space's new chats start on, a card on its Settings tab: a
- * chat space and a code space alike, and no card at all while there
- * is nothing to pick. Saved as it is picked. What it decides
- * is space-model.model.ts; this loads the org's models, sends the pick
- * and draws.
- */
-
 import { useEffect, useId, useReducer } from 'react';
 import { sendJsonFull } from '@/lib/fetch-json';
 import { chatClient } from '@/lib/chat/client';

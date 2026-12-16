@@ -1,18 +1,16 @@
 /**
- * A table of data a person can sort, search and page through, with
- * nothing drawn (table.tsx draws it). Rows are arrays of cells in the
- * columns' order, as a query answers them.
+ * invariant: rows are arrays of cells in the columns' order, as a query answers
+ * them.
  */
 
 export type TableCell = string | number | boolean | null;
 
 export interface TableState {
-  /** The column sorted by, or null for the order the rows came in. */
+  /** invariant: null is the order the rows came in. */
   sortColumn: number | null;
   descending: boolean;
-  /** What the search box says. */
   query: string;
-  /** The page shown, from 0. */
+  /** invariant: counted from 0. */
   page: number;
 }
 
@@ -31,7 +29,8 @@ export const initialTable: TableState = {
 export function tableReducer(state: TableState, action: TableAction): TableState {
   switch (action.type) {
     case 'headerPressed':
-      // A first press sorts up, a second down, a third puts the rows back.
+      // invariant: a first press sorts up, a second down, a third puts the rows
+      // back.
       if (state.sortColumn !== action.column) {
         return { ...state, sortColumn: action.column, descending: false, page: 0 };
       }
@@ -44,7 +43,6 @@ export function tableReducer(state: TableState, action: TableAction): TableState
   }
 }
 
-/** A cell as text: an empty cell is nothing, a number has its thousands apart. */
 export function cellText(cell: TableCell): string {
   if (cell === null) return '';
   if (typeof cell === 'number') {
@@ -53,7 +51,10 @@ export function cellText(cell: TableCell): string {
   return String(cell);
 }
 
-/** Numbers before text, each in its own order; empty cells last whichever way the sort runs. */
+/**
+ * invariant: numbers before text, each in its own order; empty cells last
+ * whichever way the sort runs.
+ */
 function compareCells(a: TableCell, b: TableCell): number {
   if (typeof a === 'number' && typeof b === 'number') return a - b;
   if (typeof a === 'number') return -1;
@@ -61,7 +62,6 @@ function compareCells(a: TableCell, b: TableCell): number {
   return String(a).localeCompare(String(b), 'en-US', { numeric: true, sensitivity: 'base' });
 }
 
-/** The rows the search keeps, in the order the sort gives them. */
 export function visibleRows(
   rows: readonly (readonly TableCell[])[],
   state: TableState
@@ -73,7 +73,7 @@ export function visibleRows(
   const column = state.sortColumn;
   if (column === null) return kept;
   const direction = state.descending ? -1 : 1;
-  // Indexed, so rows that tie keep the order they came in.
+  // why: indexed, so rows that tie keep the order they came in.
   return kept
     .map((row, index) => ({ row, index }))
     .sort((a, b) => {
@@ -89,16 +89,14 @@ export function visibleRows(
 
 export interface TablePage {
   rows: (readonly TableCell[])[];
-  /** The page actually shown: the last one, when the state asks for one past it. */
+  /** invariant: the last one, when the state asks for one past it. */
   page: number;
   pages: number;
-  /** How many rows the search kept, of all of them. */
   matching: number;
-  /** "1–25 of 312". */
+  /** example: "1–25 of 312". */
   range: string;
 }
 
-/** One page of what the search and sort leave. */
 export function tablePage(
   rows: readonly (readonly TableCell[])[],
   state: TableState,
@@ -121,7 +119,6 @@ export function tablePage(
   };
 }
 
-/** Whether every filled cell of a column is a number, so it is set to the right. */
 export function isNumericColumn(rows: readonly (readonly TableCell[])[], column: number): boolean {
   let seen = false;
   for (const row of rows) {

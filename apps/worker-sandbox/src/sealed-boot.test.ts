@@ -15,7 +15,6 @@ function sandboxEnv(): Record<string, string | undefined> {
   };
 }
 
-/** An orchestrator that answers `sealed`, after `failures` refusals. */
 function orchestrator(sealed: string, failures = 0) {
   const asked: Array<{ url: string; headers: Headers }> = [];
   let left = failures;

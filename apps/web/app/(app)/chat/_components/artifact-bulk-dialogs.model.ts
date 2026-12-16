@@ -1,20 +1,12 @@
 /**
- * The library's dialogs for several files at once (artifact-bulk-dialogs.tsx):
- *
- *   - Add to a space: the space, how its chats use the files, and
- *     which of them it does not hold yet;
- *   - Delete: which files are the viewer's (removed for good) and which
- *     were shared with them (only leave their list), and who loses each
- *     owned one.
- *
- * Confirming sends one request for every file; the server takes it as a
- * job and works through the files after answering
+ * invariant: confirming sends one request for every file. The server takes
+ * it as a job and works through the files after answering
  * (lib/chat/artifact-bulk-job.ts), and the library page shows how far it
  * got and what failed. So the dialog only waits for the request to be
- * taken: it closes when it is, and says why when it is not. What the
- * dialogs decide — what the warning names, what the confirm button says
- * and sends, what a refusal leaves on screen — is here, and tested in
- * artifact-bulk-dialogs.model.test.ts.
+ * taken: it closes when it is, and says why when it is not.
+ *
+ * invariant: on delete, the viewer's own files are removed for good; files
+ * shared with them only leave their list.
  */
 
 import type { ArtifactImpact, LibraryItem } from '@/lib/chat/artifact-library';
@@ -22,8 +14,6 @@ import type { ArtifactImpact, LibraryItem } from '@/lib/chat/artifact-library';
 type Item = Pick<LibraryItem, 'id' | 'filename' | 'via' | 'spaces'>;
 
 const plural = (count: number) => (count === 1 ? 'file' : 'files');
-
-// ---- Add to a space ----------------------------------------------------
 
 export interface BulkAddState {
   spaceId: string;
@@ -36,10 +26,9 @@ export type BulkAddAction =
   | { type: 'spaceChosen'; spaceId: string }
   | { type: 'modeChosen'; mode: 'always' | 'on_demand' }
   | { type: 'sent' }
-  /** The server took the job (null), or refused it with why. */
+  /** invariant: a null error means the server took the job; otherwise it refused, with why. */
   | { type: 'answered'; error: string | null };
 
-/** The dialog starts on the first space, On demand. */
 export function initialBulkAdd(spaces: readonly { id: string }[]): BulkAddState {
   return {
     spaceId: spaces[0]?.id ?? '',
@@ -64,9 +53,9 @@ export function bulkAddReducer(state: BulkAddState, action: BulkAddAction): Bulk
 
 export interface BulkAddView<I> {
   target: { id: string; name: string } | null;
-  /** The files the space does not hold yet. */
+
   toAdd: I[];
-  /** "2 will be added." or "1 already in Billing; 2 will be added." */
+  /** example: "2 will be added." or "1 already in Billing; 2 will be added." */
   summary: string;
   label: string;
   disabled: boolean;
@@ -91,15 +80,13 @@ export function bulkAddView<I extends Item>(
   };
 }
 
-/** "Add 1 file to a space". */
+/** example: "Add 1 file to a space". */
 export function bulkAddTitle(count: number): string {
   return `Add ${count} ${plural(count)} to a space`;
 }
 
-// ---- Delete --------------------------------------------------------------
-
 export interface BulkDeleteState {
-  /** By file id, for the owned files; null until every one has answered. */
+  /** invariant: by file id, for the owned files; null until every one has answered. */
   impacts: Readonly<Record<string, ArtifactImpact>> | null;
   busy: boolean;
   error: string | null;
@@ -108,7 +95,7 @@ export interface BulkDeleteState {
 export type BulkDeleteAction =
   | { type: 'impactsLoaded'; impacts: Record<string, ArtifactImpact> }
   | { type: 'sent' }
-  /** The server took the job (null), or refused it with why. */
+  /** invariant: a null error means the server took the job; otherwise it refused, with why. */
   | { type: 'answered'; error: string | null };
 
 export const initialBulkDelete: BulkDeleteState = {
@@ -131,7 +118,6 @@ export function bulkDeleteReducer(
   }
 }
 
-/** The viewer's own files (deleted for good) and the ones shared with them (only leave the list). */
 export function splitByOwner<I extends Item>(items: readonly I[]): { owned: I[]; left: I[] } {
   return {
     owned: items.filter((item) => item.via === 'owner'),
@@ -139,7 +125,7 @@ export function splitByOwner<I extends Item>(items: readonly I[]): { owned: I[];
   };
 }
 
-/** The owned files someone else uses, each with who: "schema.md: Billing, Priya". */
+/** example: "schema.md: Billing, Priya", for an owned file someone else uses. */
 export function deleteWarnings(
   items: readonly Item[],
   impacts: BulkDeleteState['impacts']
@@ -155,7 +141,6 @@ export function deleteWarnings(
   });
 }
 
-/** What the dialog says will happen to each kind of file. */
 export function deleteSummary(items: readonly Item[]): string {
   const { owned, left } = splitByOwner(items);
   const parts: string[] = [];
@@ -173,9 +158,8 @@ export function deleteSummary(items: readonly Item[]): string {
 }
 
 export interface BulkDeleteView {
-  /** Still working out who uses the owned files. */
   loading: boolean;
-  /** The files Delete sends. */
+
   toRemove: string[];
   label: string;
   disabled: boolean;
@@ -192,7 +176,7 @@ export function bulkDeleteView(state: BulkDeleteState, items: readonly Item[]): 
   };
 }
 
-/** "Delete 2 files?". */
+/** example: "Delete 2 files?". */
 export function bulkDeleteTitle(count: number): string {
   return `Delete ${count} ${plural(count)}?`;
 }

@@ -10,19 +10,15 @@ import { readRegistration } from '@/lib/oauth-client-registration';
 import { recordAuditEvent } from '@/lib/audit-events';
 
 /**
- * Open by specification (RFC 7591) and each call writes a row, so the
- * throttle is what keeps it from being a client-row factory: a person sets
- * up one MCP client at a time, and a handful per ten minutes covers retries.
+ * security: open by specification (RFC 7591) and each call writes a row, so the
+ * throttle is what keeps it from being a client-row factory. A person sets up
+ * one MCP client at a time, and a handful per ten minutes covers retries.
  */
 const LIMITS = {
   perClient: { limit: 10, windowMs: 10 * 60_000 },
   global: { limit: 100, windowMs: 10 * 60_000 },
 };
 
-/**
- * Dynamic Client Registration endpoint (RFC 7591)
- * Clients register themselves for this deployment's MCP server.
- */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const verdict = checkInboundLimit('oauth/register', request, LIMITS);
   if (!verdict.allowed) {
@@ -45,7 +41,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // The body is judged before anything is read from the database: a
+  // why: the body is judged before anything is read from the database, so a
   // registration that would be refused costs no query.
   let body: unknown;
   try {
@@ -65,10 +61,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
   const { client_name, redirect_uris, response_types, grant_types } = registration;
 
-  // Echo back the method the client asked for when it is one we accept,
-  // rather than always answering client_secret_basic. Both are supported at
-  // the token endpoint, and telling a client to use something other than what
-  // it requested is a needless way to break the exchange.
+  // why: echo back the method the client asked for when it is one we accept,
+  // rather than always answering client_secret_basic. Both are supported at the
+  // token endpoint, and telling a client to use something other than what it
+  // requested is a needless way to break the exchange.
   const requestedAuthMethod = registration.token_endpoint_auth_method;
   const tokenEndpointAuthMethod = SUPPORTED_TOKEN_ENDPOINT_AUTH_METHODS.some(
     (method) => method === requestedAuthMethod
@@ -77,16 +73,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     : 'client_secret_basic';
 
   try {
-    // Verify tenant exists
-    // Generate client credentials
     const clientId = `client_${randomUUID()}`;
     const clientSecret = generateSecret(32);
 
-    // Store the client for this tenant
     await getDataStore().oauthConsents.registerClient({
       clientId,
-      // Only the digest is stored; the secret itself exists solely in the
-      // registration response below and in the client that receives it.
+      // security: only the digest is stored; the secret itself exists solely in
+      // the registration response below and in the client that receives it.
       clientSecretHash: hashToken(clientSecret),
       clientName: client_name ?? null,
       redirectUris: redirect_uris,
@@ -94,9 +87,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       grantTypes: grant_types,
     });
 
-    // Who registered is unknown by design (RFC 7591 is unauthenticated), so
-    // the trail records what: the Access page and the consent page both
-    // show a client's name, and this is where that name came from.
+    // why: who registered is unknown by design (RFC 7591 is unauthenticated),
+    // so the trail records what. The Access page and the consent page both show
+    // a client's name, and this is where that name came from.
     recordAuditEvent({
       actorSubject: null,
       action: 'oauth.client_registered',
@@ -105,7 +98,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       details: { clientId, clientName: client_name, redirectUris: redirect_uris },
     });
 
-    // Return registration response (RFC 7591 section 3.2)
     const response = {
       client_id: clientId,
       client_secret: clientSecret,

@@ -1,12 +1,10 @@
 /**
- * A message's follow-up flag as Graph takes it: the flag state, and for a
- * flagged message the dates Outlook's follow-up list sorts by and an
- * optional reminder. Shared by the single-message tool and the bulk job's
- * worker so the two cannot disagree about what a "flag" request means.
+ * why: shared by the single-message tool and the bulk job's worker, so the
+ * two cannot disagree about what a "flag" request means.
  *
- * Graph's rules, kept here: dates only go on a flagged message, a due date
- * needs a start date, and the start cannot be after the due date. A
- * reminder is not part of Graph's flag at all; Outlook keeps it in three
+ * vendor: Graph's rules are that dates only go on a flagged message, a due
+ * date needs a start date, and the start cannot be after the due date. A
+ * reminder is not part of Graph's flag at all. Outlook keeps it in three
  * named MAPI properties on the message (set, time, signal time).
  */
 
@@ -16,12 +14,12 @@ export type FlagStatus = 'flagged' | 'complete' | 'notFlagged';
 
 export interface FollowUpInput {
   status: string;
-  /** `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm[:ss]`, wall time in `timezone`. */
+  /** invariant: `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm[:ss]`, wall time in `timezone`. */
   startDate?: string;
   dueDate?: string;
-  /** IANA timezone the dates are in (default UTC). */
+  /** invariant: the IANA timezone the dates are in; unset means UTC. */
   timezone?: string;
-  /** ISO-8601 instant with an offset or "Z". */
+  /** invariant: an ISO-8601 instant with an offset or "Z". */
   reminderAt?: string;
 }
 
@@ -35,7 +33,7 @@ export interface FollowUpPatch {
 }
 
 const PSETID_COMMON = '{00062008-0000-0000-C000-000000000046}';
-/** PidLidReminderSet, PidLidReminderTime and PidLidReminderSignalTime. */
+/** vendor: MAPI's PidLidReminderSet, PidLidReminderTime and PidLidReminderSignalTime. */
 const REMINDER_SET = `Boolean ${PSETID_COMMON} Id 0x8503`;
 const REMINDER_TIME = `SystemTime ${PSETID_COMMON} Id 0x8502`;
 const REMINDER_SIGNAL_TIME = `SystemTime ${PSETID_COMMON} Id 0x8560`;
@@ -46,7 +44,7 @@ function isFlagStatus(value: string): value is FlagStatus {
   return value === 'flagged' || value === 'complete' || value === 'notFlagged';
 }
 
-/** A date or local date-time as Graph's `dateTime`, or null when it is neither. */
+/** invariant: null means the value is neither a date nor a local date-time. */
 function localDateTime(value: string): string | null {
   const match = LOCAL_TIME.exec(value.trim());
   if (!match) return null;
@@ -77,7 +75,7 @@ export function followUpPatch(
   const patch: FollowUpPatch = { flag: { flagStatus: 'flagged' } };
 
   if (startRaw || dueRaw) {
-    // Graph refuses a due date with no start; one date given stands for both.
+    // vendor: Graph refuses a due date with no start, so one date given stands for both.
     const start = localDateTime(startRaw || dueRaw);
     const due = localDateTime(dueRaw || startRaw);
     if (!start) return { ok: false, error: `startDate "${startRaw}" is not a date.` };
@@ -110,7 +108,7 @@ export function followUpPatch(
   return { ok: true, patch };
 }
 
-/** "flagged, due 2026-12-10" — a message's flag as a tool's answer shows it. */
+/** example: "flagged, due 2026-12-10" */
 export function describeFlag(flag: unknown): string {
   const record = asRecord(flag);
   const status = isString(record.flagStatus) ? record.flagStatus : '';

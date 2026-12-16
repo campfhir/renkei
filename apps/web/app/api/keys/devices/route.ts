@@ -1,22 +1,16 @@
 /**
- * Another device (docs/delegate-key-design.md, "Another device"): a
- * browser signed in as the person but without their user key asks for it.
- * It POSTs an ephemeral X25519 public key and gets a ten-character code —
- * the first fifty bits of the key's SHA-256, base32 — which that page
- * shows. An enrolled device of the same person lists the asks (GET: when,
- * from what browser; never the code), the person TYPES the code off the
- * asking screen, and on a match that device seals the user key to the
- * ask's public key (devices/[requestId]). The asking device polls the same
- * row for the sealed box. The server relays and never holds the key.
+ * security: both sides are the same signed-in subject, so a request is bound
+ * to the person by the session, and to the asking browser by its session id,
+ * so only that browser reads the answer. The typed code is what keeps a
+ * request the person did not make from being approved: an approver who cannot
+ * see the asking screen cannot type it, and a stolen session cookie cannot
+ * list it, because GET never answers the code. The server relays and never
+ * holds the key (docs/delegate-key-design.md, "Another device").
  *
- * Both sides are the same signed-in subject, so a request is bound to the
- * person by the session — and to the asking browser by its session id, so
- * only that browser reads the answer. The typed code is what keeps a
- * request the person did not make from being approved: an approver who
- * cannot see the asking screen cannot type it, and a stolen session cookie
- * cannot list it. Asks are rate-limited to three per person per ten
- * minutes, and an ask's row stays for those ten minutes once answered or
- * denied so the limit holds.
+ * invariant: the code is ten characters, the first fifty bits of the
+ * ephemeral X25519 public key's SHA-256 in base32. Asks are limited to three
+ * per person per ten minutes, and an ask's row stays for those ten minutes
+ * once answered or denied so the limit holds.
  */
 
 import type { NextRequest } from 'next/server';
@@ -27,7 +21,9 @@ import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-su
 import { pendingDevicesOf } from '@/lib/keys/status';
 
 const REQUEST_TTL_MS = 10 * 60_000;
-/** The most asks a person may make in one TTL window, answered or not. */
+/**
+ * invariant: counts every ask in one TTL window, answered or not.
+ */
 const MAX_ASKS_PER_WINDOW = 3;
 
 export async function GET(request: NextRequest): Promise<Response> {
@@ -47,8 +43,8 @@ export async function POST(request: NextRequest): Promise<Response> {
   const raw = Buffer.from(publicKey, 'base64');
   if (raw.byteLength !== 32)
     return jsonError(400, 'bad_request', 'A device public key is 32 bytes.');
-  // Rows older than the window have nothing left to say; the ones inside it
-  // are what the limit counts, whatever became of them.
+  // why: rows older than the window have nothing left to say; the ones inside
+  // it are what the limit counts, whatever became of them.
   const windowStart = new Date(Date.now() - REQUEST_TTL_MS);
   await store.purgeBefore(session.subject, windowStart);
   const recent = await store.countSince(session.subject, windowStart);

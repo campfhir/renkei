@@ -62,7 +62,7 @@ function watch(id: string, patch: Partial<BackgroundWatchView> = {}): Background
     pipelines: true,
     reviews: false,
     mergeWhenGreen: false,
-    // Six days and a bit from NOW.
+    // invariant: six days and a bit from NOW.
     expiresAt: '2026-12-08T20:00:00.000Z',
     ...patch,
   };
@@ -82,7 +82,6 @@ describe('the background activity indicator', () => {
     const state = run([loaded()]);
     expect(hasActivity(state)).toBe(false);
     expect(pillView(state, NOW)).toBeNull();
-    // Nothing to open, so a press opens nothing.
     expect(run([{ type: 'toggled' }], state).open).toBe(false);
   });
 
@@ -108,9 +107,7 @@ describe('the background activity indicator', () => {
     const state = run([loaded({ sleep: { deadlineAt: WAKES, reason: null } })]);
     expect(pillView(state, NOW)?.jump).toBe('none');
     expect(pillView(state, NOW, 'latest')?.jump).toBe('latest');
-    // The agent wrote while they were away: the press goes to that message.
     expect(pillView(state, NOW, 'message')?.jump).toBe('message');
-    // With nothing behind the chat there is no pill to carry it: the thread shows its own.
     expect(pillView(run([loaded()]), NOW, 'latest')).toBeNull();
   });
 
@@ -139,13 +136,11 @@ describe('the background activity indicator', () => {
     expect(agentTitle(agent('a', { taskNumber: null, title: 'Look into the logs' }))).toBe(
       'Look into the logs'
     );
-    // What it is doing first, in the words its card in the thread uses, then how far it is.
     expect(agentLine(agent('a'))).toBe('Reading a file · step 9 of 40');
     expect(agentLine(agent('a', { lastTool: 'code_run' }))).toBe(
       'Running a command · step 9 of 40'
     );
     expect(agentLine(agent('a', { steps: 0, lastTool: null }))).toBe('Starting · step 0 of 40');
-    // A tool with no words of its own is named.
     expect(agentLine(agent('a', { lastTool: 'jira_search' }))).toBe('Search · step 9 of 40');
   });
 
@@ -159,15 +154,12 @@ describe('the background activity indicator', () => {
     expect(agentLine(failed)).toBe('Failed: model unavailable');
     expect(agentLine({ ...failed, error: null })).toBe('Failed');
 
-    // Opened: it is listed, and no longer counted.
     const open = run([{ type: 'toggled' }], state);
     expect(panelAgents(open).map((a) => a.toolUseId)).toEqual(['a', 'f']);
     expect(unseenFailed(open)).toEqual([]);
     expect(pillView(open, NOW)?.failed).toBe(0);
-    // It stays listed through a refresh while the details are open…
     const refreshed = run([loaded({ agents: [agent('a'), failed] })], open);
     expect(panelAgents(refreshed).map((a) => a.toolUseId)).toEqual(['a', 'f']);
-    // …and is gone once they are shut.
     const shut = run([{ type: 'closed' }], refreshed);
     expect(panelAgents(shut).map((a) => a.toolUseId)).toEqual(['a']);
     expect(pillView(shut, NOW)).toMatchObject({ agents: 1, failed: 0 });
@@ -195,7 +187,6 @@ describe('the background activity indicator', () => {
     expect(stopping(pressed, 'a')).toBe(true);
     expect(stopping(pressed, 'b')).toBe(false);
     expect(canAct(pressed)).toBe(false);
-    // A second press while the first is out is ignored.
     expect(run([{ type: 'stopPressed', toolUseId: 'b' }], pressed)).toBe(pressed);
     const stopped = run([{ type: 'stopped', toolUseId: 'a' }], pressed);
     expect(panelAgents(stopped).map((a) => a.toolUseId)).toEqual(['b']);
@@ -228,7 +219,6 @@ describe('the background activity indicator', () => {
     expect(woken.sleep).toBeNull();
     expect(woken.open).toBe(false);
     expect(pillView(woken, NOW)).toBeNull();
-    // Not asleep: the press does nothing.
     const awake = run([loaded({ agents: [agent('a')] })]);
     expect(run([{ type: 'wakePressed' }], awake)).toBe(awake);
   });

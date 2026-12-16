@@ -1,13 +1,13 @@
 /**
- * Sending a browser to a remote MCP server's own sign-in: the delegate
- * discovers the server's authorization server and, where needed, registers
- * Renkei with it (`mcp/prepare`), and the person signs in THERE.
- * Authorization Code with PKCE (S256); the resource indicator (RFC 8707)
- * names the MCP server so the token is issued for it alone. The callback is
- * the shared `/api/oauth/callback`.
+ * why: the person signs in at the remote MCP server's own authorization server,
+ * which the delegate discovers and, where needed, registers Renkei with
+ * (`mcp/prepare`). The callback is the shared `/api/oauth/callback`.
  *
- * Two routes start here and differ only in whose the tokens become, which
- * `pendingProvider` records: a person's own grant
+ * security: Authorization Code with PKCE (S256). The resource indicator (RFC
+ * 8707) names the MCP server so the token is issued for it alone.
+ *
+ * invariant: two routes start here and differ only in whose the tokens become,
+ * which `pendingProvider` records: a person's own grant
  * (`/api/mcp-servers/<id>/authorize`, `mcp:<id>`), or the organization's
  * credential, signed in once by an admin for everybody
  * (`/api/admin/mcp-servers/<id>/authorize`, `mcp-org:<id>`).
@@ -73,7 +73,8 @@ export async function startMcpSignIn(
   }
   const { authorizationEndpoint, clientId, scope, resource } = prepared.val;
 
-  // PKCE (RFC 7636): the verifier survives the redirect on the state row.
+  // security: PKCE (RFC 7636). The verifier survives the redirect on the state
+  // row.
   const codeVerifier = randomBytes(32).toString('base64url');
   const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url');
   const state = randomUUID();
@@ -98,6 +99,7 @@ export async function startMcpSignIn(
   authUrl.searchParams.set('code_challenge_method', 'S256');
   authUrl.searchParams.set('resource', resource);
 
-  // Bound to this browser: the callback requires the cookie this sets.
+  // security: bound to this browser: the callback requires the cookie this
+  // sets.
   return await redirectToConsent(authUrl, state);
 }

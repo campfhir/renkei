@@ -19,10 +19,9 @@ import {
 const TEST_URL = '/api/admin/connectors/web-search/test';
 
 /**
- * "Test search" under the web-search form: one real search through the
- * saved deployment, its answer and sources drawn here — so an operator
- * sees whether the model searches and answers without opening a chat.
- * Its own form, so Enter in the query runs the search and never saves.
+ * why: one real search through the saved deployment, so an operator sees
+ * whether the model searches and answers without opening a chat. Its own
+ * form, so Enter in the query runs the search and never saves.
  */
 export function WebSearchTest({ configured }: { configured: boolean }) {
   const [state, dispatch] = useReducer(webSearchTestReducer, initialWebSearchTest);

@@ -1,8 +1,8 @@
 /**
- * When a run folds: estimateRunRequestTokens reads the run's own measured
- * usage the way chat's estimateRequestTokens reads a reply's, so the fold
- * fires on what the provider actually counted rather than a character
- * guess — and falls back to the guess where nothing measured applies.
+ * why: estimateRunRequestTokens reads the run's own measured usage the way
+ * chat's estimateRequestTokens reads a reply's, so the fold fires on what
+ * the provider actually counted rather than a character guess, and falls
+ * back to the guess where nothing measured applies.
  */
 
 import { estimateRunRequestTokens } from './engine';
@@ -43,7 +43,7 @@ describe('estimateRunRequestTokens', () => {
       turn(1, { modelCalls: [call(50_000)], results: [result(700)] }),
       turn(2, { modelCalls: [call(90_000)], results: [result(3_500)] }),
     ];
-    // 90 000 read + 100 written + 3 500 characters of result since.
+    // example: 90 000 read + 100 written + 3 500 characters of result since.
     expect(estimateRunRequestTokens(turns, 1)).toBe(90_100 + 1_000);
   });
 

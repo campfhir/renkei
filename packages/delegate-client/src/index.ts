@@ -1,11 +1,10 @@
 /**
- * The delegate client (docs/delegate-key-design.md): what the web app and
- * the workers call instead of @renkei/user-keys. Same verbs, same error
- * words, one difference — no key exists in the calling process. A
- * resource op answers the resource's data key, which is what the caller's
- * request is about to read anyway; a person-only value is opened and
- * sealed by the delegate itself; enrollment and delegations carry only
- * what the browser sealed.
+ * security: what the web app and the workers call instead of
+ * @renkei/user-keys (docs/delegate-key-design.md), so that no key exists
+ * in the calling process. A resource op answers the resource's data key,
+ * which is what the caller's request is about to read anyway; a
+ * person-only value is opened and sealed by the delegate itself;
+ * enrollment and delegations carry only what the browser sealed.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -54,11 +53,9 @@ export {
   type FetchLike,
 } from './transport';
 
-/** Every verdict a key op can come back with, the delegate's transport ones included. */
 export type KeyOpError =
   OpenKeyError | ShareKeyError | 'NO_USER_KEY' | DelegateTransportError | 'DELEGATE_ERROR';
 
-/** The enrollment, delegation and rotation verdicts. */
 export type KeysOpError =
   KeyError | EnrollError | DelegateError | RotateError | DelegateTransportError | 'DELEGATE_ERROR';
 
@@ -126,16 +123,14 @@ function refBody(ref: ResourceRef): Record<string, unknown> {
   return { kind: ref.kind, resourceId: ref.resourceId };
 }
 
-/** The live instances as signed by the deployment's delegate signing key. */
 export interface SignedInstanceList {
   instances: LiveInstance[];
-  /** Raw Ed25519 public key, base64; null when the delegate has none. */
+  /** invariant: raw Ed25519 public key, base64; null when the delegate has none. */
   signingKey: string | null;
-  /** Base64 signature over `instanceListMessage(instances)`; null when unsigned. */
+  /** invariant: base64 signature over `instanceListMessage(instances)`; null when unsigned. */
   signature: string | null;
 }
 
-/** A person's enrollment and delegations as the delegate reports them; dates parsed. */
 export interface KeyStatus extends Omit<DelegationStatus, 'enrolledAt' | 'automationUntil'> {
   enrolledAt: Date | null;
   automationUntil: Date | null;
@@ -159,7 +154,6 @@ function statusOf(json: Record<string, unknown>): KeyStatus {
   };
 }
 
-/** The delegation half of an enroll, delegate or rotate request, as the wire carries it. */
 function delegationBody(input: DelegationInput): Record<string, unknown> {
   return {
     subject: input.subject,
@@ -171,13 +165,13 @@ function delegationBody(input: DelegationInput): Record<string, unknown> {
   };
 }
 
-/** A read: safe to send again after a dropped connection (transport.ts). */
+/** invariant: only for a read, which is safe to send again after a dropped connection (transport.ts). */
 const READ = { retry: true } as const;
 
 export class DelegateClient {
   constructor(private readonly transport: DelegateTransport) {}
 
-  /** From DELEGATE_WORKER_URL / DELEGATE_WORKER_API_KEY; unconfigured still constructs, and every op says so. */
+  /** invariant: an unconfigured environment still constructs, and every op says so. */
   static fromEnv(fetchImpl?: FetchLike): DelegateClient {
     return new DelegateClient(new DelegateTransport(delegateConfigFromEnv(), fetchImpl));
   }
@@ -187,15 +181,15 @@ export class DelegateClient {
   }
 
   /**
-   * This client's ops bound to a browser session: the delegate checks the
-   * session is the subject's and live, and opens that session's delegation
-   * alone (docs/delegate-key-design.md, "Callers").
+   * security: the delegate checks the session is the subject's and live,
+   * and opens that session's delegation alone
+   * (docs/delegate-key-design.md, "Callers").
    */
   forSession(sessionId: string): DelegateClient {
     return new DelegateClient(this.transport.withBound({ sessionId }));
   }
 
-  /** The agents worker's ops bound to the run they serve: the delegate checks the run is the subject's. */
+  /** security: the delegate checks the run is the subject's. */
   forRun(runId: string): DelegateClient {
     return new DelegateClient(this.transport.withBound({ runId }));
   }
@@ -220,19 +214,18 @@ export class DelegateClient {
     return answer.ok ? ok(answer.val) : err(keysOpError(answer.err));
   }
 
-  // ── the person's keys ────────────────────────────────────────────────────
-
-  /** The live delegate instances: what a browser seals a person's key to. */
   async keyInstances(): Promise<Result<LiveInstance[], KeysOpError>> {
     const signed = await this.keyInstancesSigned();
     return signed.ok ? ok(signed.val.instances) : signed;
   }
 
   /**
-   * The live instances with the deployment's signature over them (and the
-   * signing key), for a browser deciding whether to seal to an instance it
-   * has not seen (docs/delegate-key-design.md, "Which delegate am I sealing
-   * to?"). Both null when the delegate has no signing key.
+   * security: the signature is for a browser deciding whether to seal to
+   * an instance it has not seen (docs/delegate-key-design.md, "Which
+   * delegate am I sealing to?").
+   *
+   * invariant: signature and signing key are both null when the delegate
+   * has no signing key.
    */
   async keyInstancesSigned(): Promise<Result<SignedInstanceList, KeysOpError>> {
     const answer = await this.keys('keys/instances', {}, READ);
@@ -252,7 +245,6 @@ export class DelegateClient {
     });
   }
 
-  /** A person's enrollment and what is delegated for them, as of this session when given. */
   async keyStatus(subject: string, sessionId?: string): Promise<Result<KeyStatus, KeysOpError>> {
     const answer = await this.keys('keys/status', { subject, sessionId }, READ);
     return answer.ok ? ok(statusOf(answer.val)) : answer;
@@ -325,12 +317,10 @@ export class DelegateClient {
     });
   }
 
-  // ── the organization's key ───────────────────────────────────────────────
-
   /**
-   * An admin's sign-in: wrap the organization's key for them, making it
-   * when they are the first. `waiting` when no admin who holds it is
-   * delegated right now; their next sign-in asks again.
+   * invariant: called at an admin's sign-in. The first admin makes the
+   * organization's key. `waiting` means no admin who holds it is delegated
+   * right now; their next sign-in asks again.
    */
   async joinOrganizationKey(subject: string): Promise<Result<JoinOutcome, KeysOpError>> {
     const answer = await this.keys('org-key/join', { subject });
@@ -339,13 +329,12 @@ export class DelegateClient {
     return outcome ? ok(outcome) : err('DELEGATE_ERROR' as const);
   }
 
-  /** A person who is not an admin holds no wrapping of the organization's key; true when one went. */
+  /** invariant: a person who is not an admin holds no wrapping of the organization's key; true when one went. */
   async leaveOrganizationKey(subject: string): Promise<Result<boolean, KeysOpError>> {
     const answer = await this.keys('org-key/leave', { subject });
     return answer.ok ? ok(answer.val.left === true) : answer;
   }
 
-  /** Which admins hold the organization's key, and through which of them it opens now. */
   async organizationKeyStatus(): Promise<Result<OrganizationKeyStatus, KeysOpError>> {
     const answer = await this.keys('org-key/status', {}, READ);
     if (!answer.ok) return answer;
@@ -358,9 +347,6 @@ export class DelegateClient {
     });
   }
 
-  // ── resource keys ────────────────────────────────────────────────────────
-
-  /** The resource's key, minted and wrapped for its owner if it has none yet. */
   ensureResourceKey(
     ref: ResourceRef,
     ownerSubject: string,
@@ -385,12 +371,11 @@ export class DelegateClient {
     });
   }
 
-  /** The resource's key as this person holds it. */
   openResourceKey(ref: ResourceRef, subject: string): Promise<Result<ResourceKey, KeyOpError>> {
     return this.key('resource-key/open', { ...refBody(ref), subject }, READ);
   }
 
-  /** Many at once (the sidebar's search): a resource missing from the map could not be opened. */
+  /** invariant: a resource missing from the map could not be opened. */
   async openResourceKeys(
     kind: ResourceKeyKind,
     entries: { resourceId: string; subject: string }[]
@@ -421,7 +406,7 @@ export class DelegateClient {
     return answer.ok ? ok(undefined) : err(keyOpError(answer.err));
   }
 
-  /** A chat's key under its space's: whoever opens the space opens the chat. */
+  /** security: a chat's key under its space's means whoever opens the space opens the chat. */
   async wrapResourceKeyUnder(
     ref: ResourceRef,
     bySubject: string,
@@ -436,7 +421,7 @@ export class DelegateClient {
     return answer.ok ? ok(undefined) : err(keyOpError(answer.err));
   }
 
-  /** Let the person's agents at the resource while they are away. */
+  /** security: lets the person's agents at the resource while they are away. */
   async grantAutomationAccess(
     ref: ResourceRef,
     subject: string
@@ -483,9 +468,7 @@ export class DelegateClient {
     return ok(holders);
   }
 
-  // ── person-only values ───────────────────────────────────────────────────
-
-  /** Envelopes under this person's key for the scope, one per value, in order. */
+  /** invariant: one envelope per value, in order. */
   async sealForSubject(
     subject: string,
     values: string[],
@@ -508,7 +491,7 @@ export class DelegateClient {
     return ok(out);
   }
 
-  /** The values opened, in order; null where one would not open. A key that is missing or not delegated fails the batch. */
+  /** invariant: in order; null where one would not open. A key that is missing or not delegated fails the batch. */
   async openForSubject(
     subject: string,
     stored: string[]
@@ -526,8 +509,6 @@ export class DelegateClient {
     return ok(out);
   }
 
-  // ── maintenance ──────────────────────────────────────────────────────────
-
   async pruneOrphanResourceKeys(): Promise<Result<number, KeyOpError>> {
     const answer = await this.transport.call('maintenance/prune-orphan-keys', {});
     if (!answer.ok) return err(keyOpError(answer.err));
@@ -537,13 +518,12 @@ export class DelegateClient {
 
 let shared: DelegateClient | null = null;
 
-/** The process-wide client, built once from the environment. */
 export function delegateClient(): DelegateClient {
   shared ??= DelegateClient.fromEnv();
   return shared;
 }
 
-/** Tests: replace the process-wide client (null restores the env-built one). */
+/** invariant: for tests only; null restores the env-built client. */
 export function setDelegateClient(client: DelegateClient | null): void {
   shared = client;
 }

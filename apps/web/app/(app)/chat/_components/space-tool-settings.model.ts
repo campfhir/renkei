@@ -1,14 +1,8 @@
 /**
- * A space's "Tool permissions", with no React: its own settings for its
- * chats (lib/chat/space-permissions.ts) — Allow (a tool that acts runs
- * without asking in the space's chats) and Ask (a tool waits for a yes
- * first; for a reading tool, the only way it ever asks). One row per
- * tool, with Reset; "Set a tool" picks a tool, Allow or Ask, Save. A tool
- * the organization locks cannot be allowed (it asks anyway). A chat in
- * the space can still block a tool or make it ask for itself, and the
- * person's own blocks still refuse it (lib/chat/tool-decision.ts).
- * Editors change it; anyone the space is shared with reads it.
- * space-tool-settings.tsx renders from this.
+ * invariant: for a reading tool, Ask in the space is the only way it ever
+ * asks. A tool the organization locks cannot be allowed (it asks anyway).
+ * A chat in the space can still block a tool or make it ask for itself,
+ * and the person's own blocks still refuse it (lib/chat/tool-decision.ts).
  */
 
 import type { ActToolGroup } from '@/lib/chat/permission-rules';
@@ -156,7 +150,6 @@ export interface SpaceToolRow {
   disabled: boolean;
 }
 
-/** One row per tool the space decides: what asks first, then what is allowed. */
 export function spaceToolRows(state: SpaceToolSettingsState): SpaceToolRow[] {
   const lists = state.lists;
   if (!lists) return [];
@@ -198,7 +191,6 @@ export function spaceToolRows(state: SpaceToolSettingsState): SpaceToolRow[] {
   ];
 }
 
-/** "Set a tool": the space's tools matching the search, by connector (at most 40). */
 export function spacePickerGroups(state: SpaceToolSettingsState): {
   key: string;
   label: string;
@@ -236,7 +228,6 @@ export function spacePickerGroups(state: SpaceToolSettingsState): {
   });
 }
 
-/** The choices for the tool picked: Allow (a tool that acts, not locked) and Ask. */
 export function spaceRuleOptions(
   state: SpaceToolSettingsState
 ): { rule: SpaceRule; label: string; chosen: boolean }[] {
@@ -253,7 +244,6 @@ export function spaceRuleOptions(
   ].map((option) => ({ ...option, chosen: state.picker.rule === option.rule }));
 }
 
-/** Save is on once a tool and a choice are picked, off while a change is on its way. */
 export function spaceSave(state: SpaceToolSettingsState): { disabled: boolean; label: string } {
   return {
     disabled: !state.picker.selected || !state.picker.rule || state.busy !== null,

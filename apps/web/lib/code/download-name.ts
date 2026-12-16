@@ -1,6 +1,6 @@
 /**
- * The name the browser saves a checkout download as: a file's own name;
- * a folder as `<folder>.zip`; the whole checkout as `<repo>.zip`.
+ * example: a file keeps its own name; a folder is `<folder>.zip`; the whole
+ * checkout is `<repo>.zip`.
  */
 export function downloadName(path: string, repoFullName: string, kind: 'file' | 'dir'): string {
   const last = (value: string) => value.slice(value.lastIndexOf('/') + 1);

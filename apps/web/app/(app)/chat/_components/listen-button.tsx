@@ -1,10 +1,7 @@
 'use client';
 
 /**
- * "Listen" beside "Copy" under a reply: reads that one reply aloud. While
- * it does, the button becomes "Pause" and a "Stop" appears to its right;
- * paused, it becomes "Resume" and Stop stays. Present only when the org
- * has a voice service; the thread owns the queue and says which reply is
+ * invariant: the thread owns the playback queue and says which reply is
  * playing and whether it is held.
  */
 
@@ -20,7 +17,6 @@ export default function ListenButton({
   onResume,
   onStop,
 }: {
-  /** This reply's playback: not playing, sounding, or held. */
   state: 'idle' | 'playing' | 'paused';
   onListen: () => void;
   onPause: () => void;

@@ -1,10 +1,6 @@
 /**
- * The Image generation section of Preferences (image-model-form.tsx),
- * with no network or React: the model picked against the one last saved,
- * whether Save is on, what Save sends, what a save leaves on screen, and
- * what the picker offers. "Organization default" is no preference (null):
- * the chat takes the org's first image model by name, which is how the
- * page lists them. Tested in image-model-form.model.test.ts.
+ * invariant: "Organization default" is no preference (null): the chat takes
+ * the org's first image model by name, which is how the page lists them.
  */
 
 export interface ImageModelOption {
@@ -18,12 +14,12 @@ export type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
 export interface ImageModelFormState {
   models: readonly ImageModelOption[];
   modelId: string | null;
-  /** What the server last stored, as the picker reads it. */
+
   saved: string | null;
   status: SaveStatus;
 }
 
-/** A saved id the org no longer offers reads as no preference, as the chat treats it. */
+/** invariant: a saved id the org no longer offers reads as no preference, as the chat treats it. */
 function known(models: readonly ImageModelOption[], id: string | null): string | null {
   return id && models.some((model) => model.id === id) ? id : null;
 }
@@ -37,10 +33,9 @@ export function initImageModelForm(input: {
 }
 
 export type ImageModelFormAction =
-  /** The picker's value: '' is the organization default. */
+  /** invariant: '' is the organization default. */
   | { type: 'picked'; value: string }
   | { type: 'saving' }
-  /** The server stored `modelId` (what Save sent). */
   | { type: 'saved'; modelId: string | null }
   | { type: 'save-failed' };
 
@@ -60,22 +55,18 @@ export function imageModelFormReducer(
   }
 }
 
-/** Save is on once the pick differs from what is stored, and not while a save is on its way. */
 export function canSave(state: ImageModelFormState): boolean {
   return state.status !== 'saving' && state.modelId !== state.saved;
 }
 
-/** What Save PATCHes to /api/preferences. */
 export function requestBody(state: ImageModelFormState): { image: { modelId: string | null } } {
   return { image: { modelId: state.modelId } };
 }
 
-/** The picker's value: '' for the organization default. */
 export function pickerValue(state: ImageModelFormState): string {
   return state.modelId ?? '';
 }
 
-/** The picker's options, the organization default first, naming the model it is. */
 export function pickerOptions(
   models: readonly ImageModelOption[]
 ): { value: string; label: string }[] {
@@ -86,7 +77,6 @@ export function pickerOptions(
   ];
 }
 
-/** The line under the picker. */
 export function pickerHint(models: readonly ImageModelOption[]): string {
   return models.length > 1
     ? 'Your chats use this model for every picture. If an administrator turns it off, they fall back to the organization default.'

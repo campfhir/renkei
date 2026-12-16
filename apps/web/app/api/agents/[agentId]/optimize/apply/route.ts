@@ -1,13 +1,9 @@
 /**
- * Turn a report's revision brief into a revision DRAFT.
- *
- * The optimizer never edits an agent. What it produced is prose; the
- * drafting pipeline (the same one the builder's "describe it" box uses)
- * turns prose into steps against the owner's tool catalog, validates them,
- * and the builder offers the result on open for the owner to look at
- * before saving. This route is the seam between the two: it creates the
- * draft row exactly as the builder would have, scoped to this agent, and
- * records on the pass that it was applied.
+ * why: the optimizer never edits an agent. What it produced is prose; the
+ * drafting pipeline (the one the builder's "describe it" box uses) turns
+ * prose into steps against the owner's tool catalog and validates them, and
+ * the builder offers the result on open for the owner to look at before
+ * saving.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -47,8 +43,8 @@ export async function POST(
   if (optimization.status !== 'succeeded' || !brief) {
     return NextResponse.json({ error: 'This report has no changes to draft.' }, { status: 409 });
   }
-  // Already turned into a draft: hand back the same one rather than start
-  // a second drafting job for the same brief.
+  // why: already turned into a draft. Hand back the same one rather than
+  // start a second drafting job for the same brief.
   if (optimization.result?.draftId) {
     return NextResponse.json({ draftId: optimization.result.draftId, status: 'exists' });
   }
@@ -64,13 +60,13 @@ export async function POST(
     agentId,
     request: {
       text,
-      // The SAVED definition: the optimizer analyzed the saved agent, so
+      // why: the saved definition. The optimizer analyzed the saved agent, so
       // its edits are against that, not against an unsaved builder session.
       current: { instructions: agent.instructions, tools: agent.tools },
       triggerVars: triggerVariableDescriptors(agent.triggers.map((trigger) => trigger.draft)).map(
         ({ name, description }) => ({ name, description })
       ),
-      // Triggers exist already; the draft never rewrites them.
+      // why: triggers exist already; the draft never rewrites them.
       suggestTriggers: false,
       guardrails: agent.guardrails,
     },

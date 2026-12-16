@@ -1,9 +1,8 @@
 /**
- * Putting one of the chat's stored files into the checkout: the one code
- * tool that moves a file the model never reads. A file too large to
- * hand to a tool as bytes (an archive, a data set, a disk image) still
- * belongs in a repository's working tree sometimes; this starts a
- * transfer (lib/transfers/transfers.ts), which the worker carries out in
+ * why: this is the one code tool that moves a file the model never reads. A
+ * file too large to hand to a tool as bytes (an archive, a data set, a disk
+ * image) still belongs in a repository's working tree sometimes; this starts
+ * a transfer (lib/transfers/transfers.ts), which the worker carries out in
  * the background a piece at a time, and answers at once.
  */
 
@@ -51,7 +50,8 @@ export function transferTools(binding: { ref: { id: string } }): LocalTool[] {
         if (!path.ok || !path.path) {
           return errorResult(path.ok ? 'Say where the file goes.' : path.message);
         }
-        // The chat's own file, or one its space holds; anything else is "not found".
+        // security: the chat's own file, or one its space holds; anything
+        // else is "not found".
         const row = await getAttachment(str(input.attachmentId));
         const held =
           row &&

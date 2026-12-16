@@ -1,13 +1,12 @@
 /**
- * Discarding every uncommitted change on a code space's checkout —
- * `git reset --hard HEAD` plus `git clean -fd` on the sandbox
- * (sbWorkspaceGitDiscard) — so a person blocked from switching branches
- * by a dirty working tree (branch/route.ts's own 409 'dirty') has a way
- * through besides opening a chat and asking the model to run git.
- * Irreversible: anything not committed is lost, the same warning the
- * space-delete confirmation already carries. Editors only, and — like
- * a branch switch — refused while the active chat is mid-turn, since its
- * tool calls are working on this exact checkout.
+ * why: a person blocked from switching branches by a dirty working tree
+ * (branch/route.ts's own 409 'dirty') needs a way through besides opening a
+ * chat and asking the model to run git. Like a branch switch, it is refused
+ * while the active chat is mid-turn, since its tool calls are working on
+ * this exact checkout.
+ *
+ * invariant: irreversible. Anything not committed is lost, the same warning
+ * the space-delete confirmation carries.
  */
 
 import type { NextRequest } from 'next/server';

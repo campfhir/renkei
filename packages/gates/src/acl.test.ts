@@ -1,7 +1,7 @@
 /**
- * The retrieval gate's contract: nothing is disclosed without an affirmative
- * verification, and every uncertain path — missing verifier, verifier error,
- * expired budget — is a denial. These tests are the gate's spec.
+ * security: nothing is disclosed without an affirmative verification, and
+ * every uncertain path (missing verifier, verifier error, expired budget) is
+ * a denial. These tests are the gate's spec.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -102,7 +102,7 @@ describe('verifyCandidates', () => {
     expect(Date.now() - started).toBeLessThan(3000);
     expect(outcome.allowed).toEqual([]);
     expect(outcome.elided).toBe(1);
-    // Withheld because nobody answered, not because the answer was no. Both
+    // why: withheld because nobody answered, not because the answer was no. Both
     // withhold; only one of them is the system working.
     expect(outcome.unverified).toBe(1);
   });
@@ -121,7 +121,7 @@ describe('verifyCandidates', () => {
   });
 
   it('treats a missing verifier as an answered denial, not a timeout', async () => {
-    // No verifier is a deployment bug and still denies — but it denies
+    // why: no verifier is a deployment bug and still denies, but it denies
     // instantly, so reporting it as "could not verify in time" would send
     // someone looking for a slow provider that does not exist.
     const outcome = await verifyCandidates(
@@ -158,7 +158,7 @@ describe('verifyCandidates', () => {
     );
 
     expect(outcome.allowed.map((c) => c.id)).toEqual(['atlassian-PROJ-1']);
-    // PROJ-2 was refused; only the WebEx ref went unanswered.
+    // invariant: PROJ-2 was refused; only the WebEx ref went unanswered.
     expect(outcome.elided).toBe(2);
     expect(outcome.unverified).toBe(1);
   });
@@ -224,8 +224,8 @@ describe('withheldNote', () => {
   });
 
   it('still reports the total when the timeout count is missing', () => {
-    // Arithmetic on a missing count used to yield NaN, which made every
-    // branch false and dropped the note entirely — withholding results while
+    // why: arithmetic on a missing count used to yield NaN, which made every
+    // branch false and dropped the note entirely: withholding results while
     // saying nothing at all, which is the one outcome that is never allowed.
     expect(withheldNote(3, Number.NaN)).toContain('withheld: you do not have access');
   });

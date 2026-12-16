@@ -1,9 +1,6 @@
 /**
- * What each registration's setup page knows about its scopes, by its
- * connector_configs key: the capability boxes its form ticks, the scopes
- * always asked, and where a connector's tools want headings of their own.
- * tool-setup-specs.test.ts runs every one against the real tools: each
- * tool's boxes cover what its registration gate checks.
+ * invariant: each tool's boxes cover what its registration gate checks.
+ * tool-setup-specs.test.ts runs every spec against the real tools.
  */
 
 import {

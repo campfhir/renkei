@@ -7,10 +7,9 @@ import InstanceConfigForm from './instance-config-form';
 import InstanceAudience from '../../connectors/[configKey]/instance-audience';
 
 /**
- * One Mirth instance's management page: connection details, nothing else.
- * There is deliberately no access management here — every person connects
- * the instance with their own Mirth account on the connectors page, and
- * the Mirth server decides what that account may do.
+ * why: no access management here on purpose. Every person connects the instance
+ * with their own Mirth account on the connectors page, and the Mirth server
+ * decides what that account may do.
  */
 export default async function AdminMirthInstancePage({
   params,

@@ -1,9 +1,7 @@
 /**
- * A git ticket reaches the repository it was issued for and no other:
- * the person's token is good for every repository they can see on the
- * host, and a workspace command holds the ticket for fifteen minutes.
- * Runs on a test database behind a real local HTTP server with a stub
- * dialer; nothing leaves the process.
+ * security: a git ticket must reach the repository it was issued for and no
+ * other. The person's token is good for every repository they can see on
+ * the host, and a workspace command holds the ticket for fifteen minutes.
  */
 
 import { createServer, type Server } from 'node:http';
@@ -21,7 +19,7 @@ describe('git tickets bound to a repository', () => {
     dialed.push(target.toString());
     return { status: 200, headers: {}, body: Readable.from(['ok']) };
   };
-  // Only `accessFor` is used by the ticket paths.
+  // why: only `accessFor` is used by the ticket paths.
   class StubGrants extends Grants {
     override async accessFor(): ReturnType<Grants['accessFor']> {
       return { ok: true, token: 'gho_secret' };

@@ -1,14 +1,11 @@
 /**
- * The salesforce_admin_ read tools: who the admin connection is and what it
- * may do in Setup, an object's schema as a builder needs it, one field's
- * whole definition and where it is used, an object's validation rules with
- * their formulas. Every one runs as the person, so Salesforce
+ * security: every one of these reads runs as the person, so Salesforce
  * decides what of the org's setup they can see.
  *
- * Reads come from the sObject describe, FieldDefinition, and the Tooling API
- * (`/tooling/query`: ValidationRule, CustomField and its `Metadata`, which
- * needs a one-row query, and MetadataComponentDependency for "where is this
- * used"), all at the pinned v68.0.
+ * vendor: reads come from the sObject describe, FieldDefinition, and the
+ * Tooling API (`/tooling/query`: ValidationRule, CustomField and its
+ * `Metadata`, which needs a one-row query, and MetadataComponentDependency
+ * for "where is this used"), all at the pinned v68.0.
  */
 
 import { z } from 'zod';
@@ -144,10 +141,10 @@ export function registerAdminReadTools(
       );
       if (!definition.ok) return errText(definition.error);
       const row = definition.records[0];
-      // A custom field's definition as Setup holds it, whoever can see the
-      // field: FieldDefinition and the describe answer by the person's own
+      // vendor: FieldDefinition and the describe answer by the person's own
       // field-level access, and a field deployed with no permission set
-      // given access is hidden from both.
+      // given access is hidden from both. So a custom field's definition is
+      // read as Setup holds it, whoever can see the field.
       const custom = /__c$/i.test(name)
         ? await readCustomField(context, access, describe.name, name)
         : null;
@@ -206,7 +203,7 @@ export function registerAdminReadTools(
       if (!rules.ok) return errText(rules.error);
       if (rules.records.length === 0)
         return textResult(`${describe.name} has no validation rules.`);
-      // The formula is in Metadata, which the Tooling API returns one rule at a time.
+      // vendor: the formula is in Metadata, which the Tooling API returns one rule at a time.
       const lines: string[] = [];
       for (const rule of rules.records) {
         const live = await readValidationRule(

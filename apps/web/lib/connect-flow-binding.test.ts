@@ -18,10 +18,7 @@ function callbackWith(cookies: Record<string, string>): NextRequest {
 
 describe('connect-flow browser binding', () => {
   it('sets an httpOnly, lax, path-wide cookie carrying the state', () => {
-    const response = bindConnectFlow(
-      NextResponse.redirect('https://idp.example/auth'),
-      STATE
-    );
+    const response = bindConnectFlow(NextResponse.redirect('https://idp.example/auth'), STATE);
     const cookie = response.cookies.get(connectStateCookieName());
     expect(cookie?.value).toBe(STATE);
     expect(cookie?.httpOnly).toBe(true);
@@ -47,7 +44,8 @@ describe('connect-flow browser binding', () => {
   it('clears the cookie on the response', () => {
     const response = clearConnectFlow(NextResponse.json({ ok: true }));
     const cookie = response.cookies.get(connectStateCookieName());
-    // NextResponse models deletion as the cookie set to empty with maxAge 0.
+    // vendor: NextResponse models deletion as the cookie set to empty with
+    // maxAge 0.
     expect(cookie?.value ?? '').toBe('');
     expect(cookie?.maxAge ?? 0).toBe(0);
   });

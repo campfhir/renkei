@@ -1,18 +1,17 @@
 /**
- * How every caller reaches the delegate (apps/worker-delegate): one POST
- * per op, the shared bearer key, a JSON body, and the delegate's error
- * envelope mapped to a typed verdict. The web app's Mirth, ADManager and
- * OnBase service clients have this same shape; the delegate's is kept as
- * a package because the workers call it too.
+ * why: the web app's Mirth, ADManager and OnBase service clients have this
+ * same shape; the delegate's is kept as a package because the workers call
+ * it too.
  *
- * Configuration: DELEGATE_WORKER_URL plus THIS process's own bearer key —
- * `DELEGATE_WORKER_API_KEY`, or the entry named by `DELEGATE_WORKER_CALLER`
- * in a shared `DELEGATE_WORKER_API_KEYS` map (`web=…,worker=…,agents=…`).
- * Each process presents a key of its own, and the delegate's allow-list
- * (apps/worker-delegate/src/callers.ts) decides what that key may do.
- * Absent means every op answers `DELEGATE_UNCONFIGURED`: with no delegate
- * there is no key, and nothing opens. The compose file's development
- * default key is refused outright under NODE_ENV=production.
+ * security: each process presents a bearer key of its own
+ * (`DELEGATE_WORKER_API_KEY`, or the entry named by `DELEGATE_WORKER_CALLER`
+ * in a shared `DELEGATE_WORKER_API_KEYS` map, `web=…,worker=…,agents=…`),
+ * and the delegate's allow-list (apps/worker-delegate/src/callers.ts)
+ * decides what that key may do. The compose file's development default key
+ * is refused outright under NODE_ENV=production.
+ *
+ * invariant: with no URL or key every op answers `DELEGATE_UNCONFIGURED`:
+ * with no delegate there is no key, and nothing opens.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -24,12 +23,11 @@ export interface DelegateConfig {
   apiKey: string;
 }
 
-/** The two verdicts that are about reaching the delegate rather than about the op. */
 export type DelegateTransportError = 'DELEGATE_UNCONFIGURED' | 'DELEGATE_UNREACHABLE';
 
 /**
- * An op's failure: the tag is the delegate's own error type, verbatim
- * (`KEY_LOCKED`, `NO_ACCESS`, …), or one of the transport verdicts; the
+ * invariant: the tag is the delegate's own error type, verbatim
+ * (`KEY_LOCKED`, `NO_ACCESS`, …), or one of the transport verdicts. The
  * HTTP status rides in `cause` for the callers that map statuses.
  */
 export type DelegateCallError = Err<string>;
@@ -37,21 +35,21 @@ export type DelegateCallError = Err<string>;
 const REQUEST_TIMEOUT_MS = 30_000;
 
 /**
- * Retrying a call the delegate never took. A keep-alive socket the
- * delegate closed as idle in the same instant this process reused it, or
- * a delegate restarting (a deploy, a crash and its restart), fails the
- * request at the connection — nothing reached a handler — and a page
- * made the error its own: every chat on it read as "the key service
- * could not be reached" for one dropped socket. Only a call the caller
- * marks safe to repeat (`retry`): a read, never a write, which may have
- * started before the connection dropped. The delays are short — a
- * fresh connection is all a stale socket needs — and never apply to a
- * timeout, whose request may be running.
+ * why: a keep-alive socket the delegate closed as idle in the same instant
+ * this process reused it, or a delegate restarting (a deploy, a crash and
+ * its restart), fails the request at the connection, before anything
+ * reached a handler. A page made the error its own: every chat on it read
+ * as "the key service could not be reached" for one dropped socket. The
+ * delays are short because a fresh connection is all a stale socket needs.
+ *
+ * invariant: only a call the caller marks safe to repeat (`retry`) is sent
+ * again: a read, never a write, which may have started before the
+ * connection dropped. Never after a timeout, whose request may be running.
  */
 const RETRY_DELAYS_MS = [250, 1_000];
 let retryDelay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Test hook: the wait between retries, without real time passing. */
+/** invariant: for tests only, so retries wait without real time passing; null restores the real wait. */
 export function setRetryDelayForTests(delay: ((ms: number) => Promise<void>) | null): void {
   retryDelay = delay ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
 }
@@ -66,9 +64,9 @@ const CONNECTION_FAILURE_CODES = new Set([
 ]);
 
 /**
- * A fetch that never reached the delegate's handler: refused, reset, or
- * the socket gone under it (undici's "other side closed"). Not a
- * timeout: that request may be running.
+ * invariant: true only for a fetch that never reached the delegate's
+ * handler: refused, reset, or the socket gone under it (undici's "other
+ * side closed"). Not a timeout: that request may be running.
  */
 export function isConnectionFailure(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
@@ -84,10 +82,9 @@ export function isConnectionFailure(error: unknown): boolean {
   );
 }
 
-/** The bearer key prefix the compose files ship for development (one per caller); worthless in production. */
+/** security: the bearer key prefix the compose files ship for development (one per caller); worthless in production. */
 export const DEVELOPMENT_DELEGATE_KEY = 'renkei-dev-delegate-key';
 
-/** This process's own key: `DELEGATE_WORKER_API_KEY`, else its named entry in `DELEGATE_WORKER_API_KEYS`. */
 export function delegateApiKeyFromEnv(env: NodeJS.ProcessEnv = process.env): string | null {
   const own = env.DELEGATE_WORKER_API_KEY?.trim();
   if (own) return own;
@@ -104,10 +101,11 @@ export function delegateApiKeyFromEnv(env: NodeJS.ProcessEnv = process.env): str
 }
 
 /**
- * Why this process must not run with its delegate key, or null when it may:
- * the development default under NODE_ENV=production is a key everyone has.
- * Called at boot by every process that holds a key, and again by
- * `delegateConfigFromEnv`, which throws rather than present it.
+ * security: the development default under NODE_ENV=production is a key
+ * everyone has. Called at boot by every process that holds a key, and
+ * again by `delegateConfigFromEnv`, which throws rather than present it.
+ *
+ * invariant: null means the process may run with its key.
  */
 export function developmentDelegateKeyRefusal(env: NodeJS.ProcessEnv = process.env): string | null {
   if (env.NODE_ENV !== 'production') return null;
@@ -120,21 +118,20 @@ export function developmentDelegateKeyRefusal(env: NodeJS.ProcessEnv = process.e
 
 let unconfiguredReported = false;
 
-/** Test-only: let the next unconfigured boot say so again. */
+/** invariant: for tests only; lets the next unconfigured boot say so again. */
 export function resetDelegateUnconfiguredReportForTests(): void {
   unconfiguredReported = false;
 }
 
 /**
- * Reads DELEGATE_WORKER_URL and this process's own delegate key. Every
- * process calls this once at boot (DelegateClient.fromEnv,
- * DelegateGrants.fromEnv), so this is also where a production process with
- * no delegate says so — once, at error level, instead of only as
- * `DELEGATE_UNCONFIGURED` on each op later: with no delegate no chat opens
+ * why: every process calls this once at boot (DelegateClient.fromEnv,
+ * DelegateGrants.fromEnv), so this is where a production process with no
+ * delegate says so, once, at error level, instead of only as
+ * `DELEGATE_UNCONFIGURED` on each op later. With no delegate no chat opens
  * and no connector acts, and the compose file that forgot the service
  * should be found at boot, not from the first person's failed request.
  * Development stays quiet, since a developer may well run the app without
- * one. The development default key is refused outright in production.
+ * one.
  */
 export function delegateConfigFromEnv(
   env: NodeJS.ProcessEnv = process.env,
@@ -167,7 +164,6 @@ export class DelegateTransport {
   constructor(
     private readonly config: DelegateConfig | null,
     private readonly fetchImpl: FetchLike = (input, init) => fetch(input, init),
-    /** Fields put on every body: the session or run the calls are bound to (`forSession`, `forRun`). */
     private readonly bound: Readonly<Record<string, unknown>> = {}
   ) {}
 
@@ -175,12 +171,11 @@ export class DelegateTransport {
     return this.config !== null;
   }
 
-  /** The same transport with more fields bound to every body. */
   withBound(fields: Record<string, unknown>): DelegateTransport {
     return new DelegateTransport(this.config, this.fetchImpl, { ...this.bound, ...fields });
   }
 
-  /** The body with the bound fields filled in wherever the op left them unset. */
+  /** invariant: a field the op set itself wins over a bound one. */
   private withBoundFields(body: Record<string, unknown>): Record<string, unknown> {
     const merged: Record<string, unknown> = { ...body };
     for (const [name, value] of Object.entries(this.bound)) {
@@ -190,8 +185,7 @@ export class DelegateTransport {
   }
 
   /**
-   * One op; the parsed JSON body on 2xx, the delegate's error tag
-   * otherwise. `retry` marks an op safe to send again after a dropped
+   * invariant: `retry` marks an op safe to send again after a dropped
    * connection (a read); a write is sent exactly once.
    */
   async call(

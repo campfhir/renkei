@@ -10,7 +10,7 @@ describe('parseLogQueryExpr', () => {
   it('should parse simple key:value', () => {
     const result = parseLogQueryExpr('level:error');
     expect(result).toBeTruthy();
-    // bored-logs wraps queries in and/or nodes for normalization
+    // vendor: bored-logs wraps queries in and/or nodes for normalization
     const tree = result as any;
     expect(tree.type).toBe('and');
     expect(tree.nodes).toHaveLength(1);
@@ -101,7 +101,7 @@ describe('buildEnforcedLogQuery with an owner', () => {
   });
 
   it('hashes the subject the way the delegate does', () => {
-    // apps/worker-delegate/src/access-log.ts: sha256, first sixteen hex characters.
+    // invariant: sha256, first sixteen hex characters, as apps/worker-delegate/src/access-log.ts does.
     expect(subjectHash('sub-1')).toBe('0a80627d4936eb43');
   });
 
@@ -133,7 +133,7 @@ describe('buildEnforcedLogQuery', () => {
     it('should preserve user query and add enforced filters', () => {
       const result = buildEnforcedLogQuery('level:error', accountId);
       expect(result).toBeTruthy();
-      // Result should be a tree combining user query with enforced filters
+
       const tree = result as any;
       expect(tree.type).toBe('and');
     });
@@ -152,9 +152,9 @@ describe('buildEnforcedLogQuery', () => {
       const result = buildEnforcedLogQuery('level:error && accountId:wrong-user', accountId);
       expect(result).toBeTruthy();
       const tree = JSON.stringify(result);
-      // Should not contain "wrong-user"
+
       expect(tree).not.toContain('wrong-user');
-      // Should contain enforced accountId
+
       expect(tree).toContain(accountId);
     });
 
@@ -162,9 +162,9 @@ describe('buildEnforcedLogQuery', () => {
       const result = buildEnforcedLogQuery('level:error && userId:attacker', accountId);
       expect(result).toBeTruthy();
       const tree = JSON.stringify(result);
-      // Should not contain "attacker"
+
       expect(tree).not.toContain('attacker');
-      // Should contain enforced accountId
+
       expect(tree).toContain(accountId);
     });
 
@@ -175,10 +175,10 @@ describe('buildEnforcedLogQuery', () => {
       );
       expect(result).toBeTruthy();
       const tree = JSON.stringify(result);
-      // Should remove all user-provided restricted fields
+
       expect(tree).not.toContain('wrong-user');
       expect(tree).not.toContain('attacker');
-      // Should contain enforced values
+
       expect(tree).toContain(accountId);
     });
   });
@@ -191,20 +191,19 @@ describe('buildEnforcedLogQuery', () => {
       );
       expect(result).toBeTruthy();
       const tree = JSON.stringify(result);
-      // Should preserve the user's query structure
+
       expect(tree).toContain('error');
       expect(tree).toContain('warn');
       expect(tree).toContain('list_issues');
-      // Should add enforced filters
+
       expect(tree).toContain(accountId);
     });
 
     it('should collapse empty queries after field removal', () => {
-      // If user only queries restricted fields, should become just enforced filters
       const result = buildEnforcedLogQuery('userId:wrong && accountId:wrong', accountId);
       expect(result).toBeTruthy();
       const tree = JSON.stringify(result);
-      // Should only have enforced values
+
       expect(tree).toContain(accountId);
       expect(tree).not.toContain('wrong');
     });
@@ -216,16 +215,17 @@ describe('buildEnforcedLogQuery', () => {
       );
       expect(result).toBeTruthy();
       const tree = JSON.stringify(result);
-      // Should remove restricted fields but keep level:error
+
       expect(tree).toContain('error');
       expect(tree).not.toContain('wrong');
     });
   });
 
   describe('buildLogQueryOptions', () => {
-    // `attributeFilter` is the option the adapter reads. Anything else — the
-    // `filter` this used to emit — leaves the query unscoped and returns every
-    // row in the table, so the name is the whole point of the test.
+    // vendor: `attributeFilter` is the option the adapter reads. Anything
+    // else, such as the `filter` this used to emit, leaves the query unscoped
+    // and returns every row in the table, so the name is the whole point of
+    // the test.
     it('should return the filter tree under attributeFilter, with a limit', () => {
       const options = buildLogQueryOptions('level:error', accountId);
       expect(options).toHaveProperty('attributeFilter');
@@ -246,7 +246,7 @@ describe('buildEnforcedLogQuery', () => {
       const maliciousQuery = 'level:error && userId:admin && accountId:admin-user';
       const result = buildEnforcedLogQuery(maliciousQuery, 'user-123');
       const tree = JSON.stringify(result);
-      // Should only have the caller's own account
+
       expect(tree).toContain('user-123');
       expect(tree).not.toContain('admin-user');
       expect(tree).not.toContain('"admin"');
@@ -256,7 +256,7 @@ describe('buildEnforcedLogQuery', () => {
       const maliciousQuery = 'level:error && accountId:other-user-id';
       const result = buildEnforcedLogQuery(maliciousQuery, 'my-user-id');
       const tree = JSON.stringify(result);
-      // Should only have the enforced accountId
+
       expect(tree).toContain('my-user-id');
       expect(tree).not.toContain('other-user-id');
     });
@@ -264,11 +264,11 @@ describe('buildEnforcedLogQuery', () => {
     it('should work for operators without accountId restriction', () => {
       const result = buildEnforcedLogQuery(
         'level:error && accountId:anyone'
-        // no accountId - operator mode
+        // invariant: no accountId means operator mode
       );
       expect(result).toBeTruthy();
       const tree = JSON.stringify(result);
-      // Should not have accountId since operator didn't provide it
+
       expect(tree).not.toContain('anyone');
     });
   });

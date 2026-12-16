@@ -1,6 +1,5 @@
 import { PageSkeleton, SkeletonCards } from '@/components/skeleton';
 
-/** The agents list. */
 export default function AgentsLoading() {
   return (
     <PageSkeleton label="Loading bots…" actions={2}>

@@ -1,5 +1,3 @@
-/** Preview cards for Zoom (meetings and docs) and Webex (notes). */
-
 import type { PreviewBuilder } from './card';
 import { named, ref, text, yes } from './card';
 import { parseZoomRecurrence } from '../zoom/recurrence';

@@ -1,25 +1,17 @@
 'use client';
 
 /**
- * The live, stateful part of the ADManager Plus card — where a person
- * connects each of the org's ADManager Plus servers (per domain, per
- * site…) with their OWN authtoken, the same gesture as the Mirth and
- * file-shares cards. The admin registers where a server lives; this list
- * is who you are on it. Connecting validates the authtoken against the
- * live server before anything is stored (a wrong or expired token fails
- * here, not later).
+ * invariant: the admin registers where a server lives; a person connects it
+ * with their own authtoken.
  *
- * The permission grid is the person's choice of what their LLM's tools
- * may do on that instance — named grants grouped by area (read accounts,
- * unlock, reset password, create/edit, modify groups), with presets for
- * the common shapes. A tick can hide access the person's authtoken
- * holds; it can never add any — ADManager Plus still judges every
- * request by the token's own scope and the technician's rights.
+ * security: connecting validates the authtoken against the live server before
+ * anything is stored, so a wrong or expired token fails here, not later. A
+ * tick in the permission grid can hide access the person's authtoken holds;
+ * it can never add any. ADManager Plus still judges every request by the
+ * token's own scope and the technician's rights.
  *
- * Split out of admanager-connector.tsx so that file's header/description
- * can be a server component; every row here manages its own live state,
- * so there's no static content left to hoist once you're past the
- * heading.
+ * why: split out of admanager-connector.tsx so that file's heading can be a
+ * server component; every row here manages its own live state.
  */
 
 import { useState } from 'react';
@@ -66,10 +58,6 @@ function sameSet(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id) => b.includes(id));
 }
 
-/**
- * The permission grid: one row per area, its verbs as checkboxes, and the
- * presets above it.
- */
 export function PermissionGrid({
   name,
   value,
@@ -145,7 +133,10 @@ export default function AdManagerList({
   anchored = true,
 }: {
   instances: ConnectableAdManagerInstanceView[];
-  /** Whether this list carries the tour's anchor: only the first of its kind on the page does. */
+  /**
+   * invariant: only the first list of its kind on the page carries the tour's
+   * anchor.
+   */
   anchored?: boolean;
 }) {
   const router = useRouter();
@@ -182,7 +173,8 @@ export default function AdManagerList({
     });
     setOpenId(null);
     setDraft(emptyDraft());
-    // The row's heading says Connected, and the page files it under that.
+    // why: the row's heading says Connected, and the page files it under
+    // that.
     router.refresh();
   };
 
@@ -192,7 +184,7 @@ export default function AdManagerList({
   ) => {
     if (!instance.connection) return;
     const previous = instance.connection;
-    // Controlled checkboxes must flip on click; an error rolls back.
+    // why: controlled checkboxes must flip on click; an error rolls back.
     patchInstance(instance.id, { ...previous, permissions });
     setError(null);
     const saveError = await sendJson(`/api/admanager/${instance.id}/connection`, 'POST', {

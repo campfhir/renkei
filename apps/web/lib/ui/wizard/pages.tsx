@@ -1,12 +1,8 @@
 /**
- * `/` and `/create-organization` — self-service onboarding.
- *
- * No session and no cookie on any page here, the same shape
- * `../onboarding/pages.tsx` uses for `/onboard/<token>`: there is nobody
- * signed in yet, so there is nothing a CSRF token would protect. The wizard
- * ends by hand-off to the console's own session machinery — see
- * `mintOperatorSession` in ../../gateway/admin-routes.ts — once a real login
- * has happened.
+ * security: no session and no cookie on any page here (`/` and
+ * `/create-organization`), the same shape `../onboarding/pages.tsx` uses for
+ * `/onboard/<token>`: there is nobody signed in yet, so there is nothing a
+ * CSRF token would protect.
  */
 
 import type { ReactNode } from 'react';
@@ -120,7 +116,6 @@ export interface ConfigureIdpView {
   orgName: string;
   domain: string;
   slug: string;
-  /** The single fixed redirect URI every signup registers with its IdP. */
   callbackUri: string;
   error: string | null;
   values: {

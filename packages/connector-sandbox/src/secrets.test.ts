@@ -1,11 +1,3 @@
-/**
- * The secrets module's own contract: a sealed secret opens only with its
- * passphrase (or the key derived from it) and refuses tampering; names,
- * fields, hosts and passphrases are validated the same way everywhere;
- * host scoping is exact-or-wildcard; and the scrub blanks every typed
- * value — including its URL-encoded form — from text bound for the model.
- */
-
 import {
   deriveSecretKey,
   generatePassphrase,

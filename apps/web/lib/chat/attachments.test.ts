@@ -72,7 +72,7 @@ describe('readAttachmentBytes', () => {
     key: Buffer.alloc(32, 9),
   });
   const file = { blobKey: 'chat/t/a1' };
-  /** What the store was last handed to write, read to its end as a store reads it. */
+
   let written: Buffer | null = null;
   const putObjectStream = jest.fn(
     async (_key: string, body: AsyncIterable<Uint8Array>, _contentType: string) => {
@@ -124,7 +124,7 @@ describe('readAttachmentBytes', () => {
     expect(putObjectStream).toHaveBeenCalledTimes(1);
     expect(putObjectStream.mock.calls[0][0]).toBe('chat/t/a1');
     expect(putObjectStream.mock.calls[0][2]).toBe('application/octet-stream');
-    // Sealed in pieces (renc3b), as every file written from here on is.
+    // why: sealed in pieces (renc3b), as every file written from here on is.
     expect(written !== null && isSealedFile(written)).toBe(true);
     holding(written);
     const reopened = await readAttachmentBytes(file, cipher);
@@ -188,14 +188,14 @@ describe('openAttachmentStream', () => {
   const key = { id: '00000000-0000-4000-8000-00000000c0de', key: Buffer.alloc(32, 3) };
   const cipher = resourceCipher(key);
   const other = resourceCipher({ id: '00000000-0000-4000-8000-00000000beef', key: key.key });
-  /** Small chunks, so a few kilobytes are many of them. */
+  /** why: small chunks, so a few kilobytes are many of them. */
   const CHUNK = 1_000;
   const content = randomBytes(7 * CHUNK + 123);
   const file = { blobKey: 'chat/t/big', sizeBytes: content.byteLength };
 
   let dir: string;
   let store: BlobStore;
-  /** Every range the store was asked for, as [offset, length]. */
+  /** invariant: as [offset, length]. */
   let asked: Array<[number, number]>;
 
   async function* cut(bytes: Uint8Array, size: number): AsyncGenerator<Uint8Array> {
@@ -206,7 +206,7 @@ describe('openAttachmentStream', () => {
     for await (const part of source) parts.push(part);
     return Buffer.concat(parts);
   }
-  /** Stores `bytes` under `blobKey` sealed in chunks, as an upload will. */
+
   async function storeSealed(blobKey: string, bytes: Uint8Array): Promise<Buffer> {
     const sealed = await collect(sealFileStream(cut(bytes, 777), key.id, key.key, CHUNK));
     await store.putObject(blobKey, sealed, 'application/octet-stream');
@@ -252,7 +252,7 @@ describe('openAttachmentStream', () => {
       if (!opened.ok) throw new Error(`expected ok: ${opened.err.type}`);
       expect(opened.val.length).toBe(end - start + 1);
       expect((await collect(opened.val.body)).equals(content.subarray(start, end + 1))).toBe(true);
-      // The header's worth from the front, then the chunks and no more.
+      // why: the header's worth from the front, then the chunks and no more.
       const fetched = asked[1][1];
       const chunks = Math.floor(end / CHUNK) - Math.floor(start / CHUNK) + 1;
       expect(asked).toHaveLength(2);

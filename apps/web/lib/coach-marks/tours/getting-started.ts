@@ -1,6 +1,5 @@
 import type { CoachMarkTour } from '../types';
 
-/** The first things a newcomer sees: the shell, where everything is, and the keyboard. */
 export const GETTING_STARTED_TOURS: CoachMarkTour[] = [
   {
     id: 'welcome',
@@ -62,7 +61,7 @@ export const GETTING_STARTED_TOURS: CoachMarkTour[] = [
       'Search, start a chat, or jump back to a recent chat without leaving the keyboard.',
     startPath: '/',
     autoStart: true,
-    // Follows the welcome tour: same page, next in registry order.
+    // invariant: follows the welcome tour: same page, next in registry order.
     requires: ['home-feed'],
     audience: 'everyone',
     steps: [

@@ -1,11 +1,10 @@
 /**
- * Halt stuck runs of an agent: the one named in the body
- * (`{ runId }`), or — with no body — every run of the agent that has been
- * queued or running for over two hours. See run-halt.ts for why
- * this exists beside cancel, and why only stuck runs qualify.
+ * invariant: with no body, this halts every run of the agent that has been
+ * queued or running for over two hours. run-halt.ts says why this exists
+ * beside cancel, and why only stuck runs qualify.
  *
- * Owner or grantee, like the cancel route: troubleshooting someone else's
- * stuck agent includes being able to clear it.
+ * security: owner or grantee, like the cancel route: troubleshooting someone
+ * else's stuck agent includes being able to clear it.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

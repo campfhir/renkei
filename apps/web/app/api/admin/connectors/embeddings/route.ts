@@ -1,8 +1,8 @@
 /**
- * Org-admin configuration of the embedding provider — models live outside
- * Renkei (Decision #8), and which endpoint, model, and key the org uses is
- * connector configuration in the database (Decision #19). GET reports
- * presence only; the API key never leaves the server.
+ * why: models live outside Renkei (Decision #8), and which endpoint, model and
+ * key the org uses is connector configuration in the database (Decision #19).
+ *
+ * security: GET reports presence only; the API key never leaves the server.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -21,7 +21,6 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { isRecord } from '@renkei/guards';
 
-/** The connector as a log line names it. */
 const CONNECTOR_LABEL = 'embeddings';
 
 const EMBEDDINGS_CONNECTOR = 'embeddings';
@@ -99,9 +98,9 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
   }
   const enabled = typeof body.enabled === 'boolean' ? body.enabled : true;
 
-  // Per-model retrieval calibration, stored beside the model it describes.
-  // Prefixes are kept verbatim (a trailing space is usually the point);
-  // the cutoff is a positive cosine distance or absent — blank clears it.
+  // invariant: prefixes are kept verbatim (a trailing space is usually the
+  // point). The cutoff is a positive cosine distance or absent; blank clears
+  // it.
   const queryPrefix = typeof body.queryPrefix === 'string' ? body.queryPrefix : '';
   const passagePrefix = typeof body.passagePrefix === 'string' ? body.passagePrefix : '';
   const rawMaxDistance = body.maxDistance;
@@ -131,9 +130,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
   }
 
-  // Secrets survive settings-only saves: setConnectorConfig replaces secrets
-  // wholesale, so a blank/omitted secret is merged with the stored one here.
-  // A key is required only when none is stored yet.
+  // why: setConnectorConfig replaces secrets wholesale, so a blank or omitted
+  // key is merged with the stored one here and a settings-only save keeps it.
   const existing = await getConnectorConfig(EMBEDDINGS_CONNECTOR, keyResult.val);
   const storedSecrets = existing.ok && existing.val ? existing.val.secrets : {};
   const mergedApiKey = typeof apiKey === 'string' && apiKey ? apiKey : storedSecrets.apiKey;
@@ -178,8 +176,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
       apiKeyReplaced: typeof apiKey === 'string' && apiKey.length > 0,
     },
   });
-  // The knowledge tools register org-wide on this config, so every caller's
-  // cached tool catalog may now be wrong — same as web-search/route.ts.
+  // why: the knowledge tools register org-wide on this config, so every
+  // caller's cached tool catalog may now be wrong.
   invalidateToolCatalogCache();
   return NextResponse.json({ connector: EMBEDDINGS_CONNECTOR, configured: true, enabled });
 }

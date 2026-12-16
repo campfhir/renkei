@@ -1,13 +1,9 @@
-/**
- * What the scope picker (scope-picker.tsx) offers: which capability boxes
- * show under which group headings, and the fine print under each. The
- * admin forms (choosing the org ceiling) and the connect cards (narrowing
- * within it) both draw through it. Pure; tested in scope-picker.model.test.ts.
- */
-
 import { optionWithin, type ScopeGroup, type ScopeOption } from '@/lib/scope-catalog';
 
-/** Who is reading: an operator setting the ceiling, or a person granting their own account. */
+/**
+ * invariant: 'admin' is an operator setting the org's ceiling; 'user' is a
+ * person granting their own account.
+ */
 export type ScopePickerAudience = 'admin' | 'user';
 
 export interface VisibleScopeGroup {
@@ -16,11 +12,10 @@ export interface VisibleScopeGroup {
 }
 
 /**
- * The groups to draw, in catalog order, each with the options inside
- * `available` (the ceiling). An option shows only when EVERY scope it needs
- * is inside it — a person never sees a capability the org withheld — and a
- * group with nothing left disappears with its options. Omitting `available`
- * offers the whole catalog.
+ * security: `available` is the ceiling. An option shows only when every
+ * scope it needs is inside it, so a person never sees a capability the org
+ * withheld; a group with nothing left disappears with its options. Omitting
+ * `available` offers the whole catalog.
  */
 export function visibleScopeGroups(
   groups: readonly ScopeGroup[],
@@ -35,9 +30,9 @@ export function visibleScopeGroups(
 }
 
 /**
- * The lines under a box's label. An operator sees the raw OAuth scopes,
- * because that is what the ceiling turns on; a person deciding about their
- * own account sees only the plain-language hint.
+ * why: an operator sees the raw OAuth scopes, because that is what the
+ * ceiling turns on. A person deciding about their own account sees only the
+ * plain-language hint.
  */
 export function optionFinePrint(
   option: ScopeOption,

@@ -1,8 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
-/**
- * Issue linking tools for Jira MCP.
- * Create and manage relationships between issues.
- */
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -20,7 +16,6 @@ export async function registerIssueLinkTools(
   context: MCPToolContext,
   auth: JiraAuth
 ): Promise<void> {
-  // jira_list_link_types
   server.registerTool(
     'jira_list_link_types',
     {
@@ -47,7 +42,7 @@ export async function registerIssueLinkTools(
 
         const lines = [
           `Found ${linkTypes.length} issue link types:`,
-          // The directional phrases are what disambiguate jira_create_issue_link —
+          // why: the directional phrases are what disambiguate jira_create_issue_link —
           // "A blocks B" vs "A is blocked by B" is this list's whole value.
           ...linkTypes.map(
             (lt: any) => `• ${lt.name} (${lt.id}): outward "${lt.outward}" / inward "${lt.inward}"`
@@ -66,7 +61,6 @@ export async function registerIssueLinkTools(
     }
   );
 
-  // jira_create_issue_link
   server.registerTool(
     'jira_create_issue_link',
     {
@@ -100,12 +94,15 @@ export async function registerIssueLinkTools(
           };
         }
 
-        // Resolve the type by name OR by either directional phrase — callers
-        // say "blocks" (a phrase) as often as "Blocks" (the name). Direction:
-        // Jira renders the OUTWARD issue as the subject of the outward phrase
-        // ("A blocks B" ⇒ A is outwardIssue), so from = outward. The previous
-        // mapping had it inverted and created every link backwards. Matching
-        // on the inward phrase ("is blocked by") flips the pair.
+        // why: the type resolves by name or by either directional phrase,
+        // since callers say "blocks" (a phrase) as often as "Blocks" (the
+        // name).
+        //
+        // vendor: Jira renders the outward issue as the subject of the
+        // outward phrase ("A blocks B" means A is outwardIssue), so from =
+        // outward. The previous mapping had it inverted and created every
+        // link backwards. Matching on the inward phrase ("is blocked by")
+        // flips the pair.
         const typesResponse = await auth.fetch(
           granularJiraScopes('jira_create_issue_link', false),
           '/rest/api/3/issueLinkType'
@@ -153,10 +150,11 @@ export async function registerIssueLinkTools(
           }
         );
 
-        // The API returns 201 Created with no body, so don't try to parse JSON
+        // vendor: the API returns 201 Created with no body, so there is no
+        // JSON to parse.
         if (!response.ok) return errText(await describeJiraAuthFailure(response));
 
-        // State the link the way Jira will render it, not the raw input —
+        // why: state the link the way Jira will render it, not the raw input —
         // the direction semantics are exactly what callers get wrong.
         const reading = invert ? match.inward : match.outward;
         const lines = [
@@ -175,7 +173,6 @@ export async function registerIssueLinkTools(
     }
   );
 
-  // jira_create_remote_link
   server.registerTool(
     'jira_create_remote_link',
     {
@@ -242,7 +239,7 @@ export async function registerIssueLinkTools(
         );
         if (!response.ok) return errText(await describeJiraAuthFailure(response));
 
-        // 201 = created, 200 = an existing link with this globalId was updated.
+        // vendor: 201 = created, 200 = an existing link with this globalId was updated.
         const verb = response.status === 200 ? 'Updated' : 'Added';
         return {
           content: [
@@ -263,7 +260,6 @@ export async function registerIssueLinkTools(
     }
   );
 
-  // jira_delete_issue_link
   server.registerTool(
     'jira_delete_issue_link',
     {

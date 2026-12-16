@@ -21,5 +21,5 @@ export function fileTransferFromRow(row: Selectable<FileTransfers>): FileTransfe
   };
 }
 
-/** The states a transfer does not leave. */
+/** invariant: a transfer does not leave these states. */
 export const FINISHED = ['done', 'failed', 'cancelled'];

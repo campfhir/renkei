@@ -14,7 +14,7 @@ export default function AccessCountBadge({ agentId }: { agentId: string }) {
         const data: { count?: number } = await response.json().catch(() => ({}));
         setCount(data.count ?? 0);
       } catch {
-        // silently fail if the endpoint doesn't exist
+        // why: fail silently if the endpoint doesn't exist.
       }
     };
     void fetchCount();

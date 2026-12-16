@@ -1,13 +1,10 @@
 /**
- * One directory of the space's repository, for the tree on its page — or,
- * under `/chats/[chatId]/`, of that chat's worktree:
- * entries with kind and size, directories first. From the checkout on
- * the sandbox once there is one (`source: 'checkout'` — what the chats
- * actually work in, uncommitted changes included); before that, from
- * the repository's git host on the space's branch (`source:
- * 'bitbucket'` or `'github'`), so the shape of the repository is there
- * to look at without cloning anything. Any member may look; the page
- * asks for each folder as it is opened.
+ * invariant: `source: 'checkout'` is the checkout on the sandbox, what the
+ * chats actually work in, uncommitted changes included. `'bitbucket'` or
+ * `'github'` is the repository's git host on the space's branch.
+ *
+ * why: the host is read until there is a checkout, so the shape of the
+ * repository is there to look at without cloning anything.
  */
 
 import type { NextRequest } from 'next/server';

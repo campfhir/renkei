@@ -1,9 +1,8 @@
 /**
- * The form-side shape of document-ocr-pipeline's optional behaviours, and
- * the conversions to and from what a batch or schedule stores. Pure and
- * import-safe from both a server page (unpacking a stored config for the
- * edit form) and the client forms (packing the request body), which is
- * why it lives here rather than beside the 'use client' field component.
+ * why: pure, so both a server page (unpacking a stored config for the edit
+ * form) and the client forms (packing the request body) can import it.
+ * That is why it lives here rather than beside the 'use client' field
+ * component.
  */
 
 import type { AfterProcessing } from './start-document-ocr-pipeline';
@@ -12,12 +11,13 @@ import { isRecord } from '@renkei/guards';
 export type AfterProcessingAction = 'keep' | 'move' | 'delete';
 
 /**
- * Flat on purpose: a form keeps the move target around while the radio
- * says "keep", so switching back and forth does not lose a picked folder.
+ * why: flat on purpose. A form keeps the move target around while the
+ * radio says "keep", so switching back and forth does not lose a picked
+ * folder.
  */
 export interface AfterProcessingValue {
   action: AfterProcessingAction;
-  /** The destination share for a move; '' means "the source share". */
+  /** invariant: '' means "the source share". */
   shareId: string;
   path: string;
 }
@@ -32,7 +32,7 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** Stored config → form value; anything unrecognised reads as keep. */
+/** invariant: anything unrecognised in a stored config reads as keep. */
 export function afterProcessingValueOf(config: Record<string, unknown>): AfterProcessingValue {
   const raw = isRecord(config.afterProcessing) ? config.afterProcessing : {};
   const action = str(raw.action);
@@ -42,12 +42,11 @@ export function afterProcessingValueOf(config: Record<string, unknown>): AfterPr
   return KEEP_AFTER_PROCESSING;
 }
 
-/** Stored config → "skip files already processed"; absent means on. */
+/** invariant: absent means on. */
 export function skipProcessedOf(config: Record<string, unknown>): boolean {
   return config.skipProcessed !== false;
 }
 
-/** Form value → the request body's `afterProcessing`. */
 export function afterProcessingPayload(
   value: AfterProcessingValue,
   sourceShareId: string

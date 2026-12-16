@@ -1,20 +1,19 @@
 /**
- * A change worth telling someone about: a pipeline's deploy step reported
- * how a deployment went, or a deployed application's health changed — it
- * said so in a check-in, or it went quiet (health.ts). Pure, so the web
- * app that takes the report or the check-in, the worker's sweep that
- * notices the silence, and the worker's handler that tells people and
- * wakes agents share one shape and one wording. Tested in changes.test.ts.
+ * why: pure, so the web app that takes the report or the check-in, the worker's
+ * sweep that notices the silence (health.ts), and the worker's handler that
+ * tells people and wakes agents share one shape and one wording.
  *
- * A change rides the events queue as `deployments/deployment.changed` or
- * `deployments/health.changed`. It names the space and the environment
- * and says what happened; it never carries a variable, a token or a body.
+ * invariant: a change rides the events queue as
+ * `deployments/deployment.changed` or `deployments/health.changed`.
+ *
+ * security: a change names the space and the environment and says what
+ * happened; it never carries a variable, a token or a body.
  */
 
 import { isRecord, isString } from '@renkei/guards';
 import { HEALTH_STATES, isTroubled, type HealthState } from './health';
 
-/** The events queue source, and the agent trigger catalog's. */
+/** invariant: the events queue source, and the agent trigger catalog's. */
 export const DEPLOYMENTS_SOURCE = 'deployments';
 export const DEPLOYMENT_CHANGED = 'deployment.changed';
 export const HEALTH_CHANGED = 'health.changed';
@@ -27,13 +26,13 @@ export interface DeploymentChange {
   spaceId: string;
   environment: string;
   status: DeploymentStatus;
-  /** The deployment's row, which one run keeps through its statuses. */
+  /** invariant: one run keeps it through its statuses. */
   deploymentId: string;
   commit: string;
   branch: string | null;
   runUrl: string | null;
   detail: string | null;
-  /** When it was reported (ISO). */
+  /** invariant: ISO. */
   at: string;
 }
 
@@ -42,14 +41,13 @@ export interface HealthChanged {
   spaceId: string;
   environment: string;
   state: HealthState;
-  /** The state before, as last announced; null for a first check-in. */
+  /** invariant: as last announced; null for a first check-in. */
   previous: string | null;
-  /** Check-ins missed in a row; 0 when it just checked in. */
+  /** invariant: 0 when it just checked in. */
   missed: number;
-  /** What the application last said of itself. */
   message: string | null;
   version: string | null;
-  /** When it was noticed (ISO). */
+  /** invariant: ISO. */
   at: string;
 }
 
@@ -61,7 +59,6 @@ export function changeType(change: DeploymentsChange): string {
 
 const text = (value: unknown): string | null => (isString(value) && value ? value : null);
 
-/** A change as it came off the queue; null when it is not one. */
 export function readChange(payload: unknown): DeploymentsChange | null {
   if (!isRecord(payload)) return null;
   const spaceId = text(payload.spaceId);
@@ -105,9 +102,9 @@ export function readChange(payload: unknown): DeploymentsChange | null {
 }
 
 /**
- * One name per change, the same however often it is delivered: a
- * deployment reaches each status once, and an environment enters a state
- * at one instant.
+ * invariant: one name per change, the same however often it is delivered: a
+ * deployment reaches each status once, and an environment enters a state at one
+ * instant.
  */
 export function changeId(change: DeploymentsChange): string {
   return change.kind === 'deployment'
@@ -115,7 +112,6 @@ export function changeId(change: DeploymentsChange): string {
     : `health:${change.spaceId}:${change.environment}:${change.state}:${change.at}`;
 }
 
-/** The settings a person has for these, in Preferences (`NotificationPrefs`). */
 export const CHANGE_SETTINGS = [
   'deploymentFailed',
   'deploymentSucceeded',
@@ -128,9 +124,8 @@ export const CHANGE_SETTINGS = [
 export type ChangeSetting = (typeof CHANGE_SETTINGS)[number];
 
 /**
- * Which setting decides whether a person hears of this change; null for
- * one nobody is told about (a deployment starting, an application's first
- * word, one saying it is about to stop).
+ * invariant: null for a change nobody is told about (a deployment starting, an
+ * application's first word, one saying it is about to stop).
  */
 export function changeSetting(change: DeploymentsChange): ChangeSetting | null {
   if (change.kind === 'deployment') {
@@ -154,12 +149,11 @@ export function changeSetting(change: DeploymentsChange): ChangeSetting | null {
   }
 }
 
-/** The notification row's kind: the setting, as rows spell kinds. */
+/** invariant: the notification row's kind is the setting, as rows spell kinds. */
 export function changeKind(setting: ChangeSetting): string {
   return setting.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 }
 
-/** The line a person reads first. */
 export function changeHeadline(change: DeploymentsChange, space: string): string {
   const where = `${change.environment} of “${space}”`;
   if (change.kind === 'deployment') {
@@ -188,7 +182,6 @@ export function changeHeadline(change: DeploymentsChange, space: string): string
   }
 }
 
-/** The line under it. */
 export function changeDetail(change: DeploymentsChange): string {
   if (change.kind === 'deployment') {
     const commit = `Commit ${change.commit.slice(0, 7)}${change.branch ? ` on ${change.branch}` : ''}.`;
@@ -206,15 +199,14 @@ export function changeDetail(change: DeploymentsChange): string {
   }
 }
 
-/** Where the change is looked at: the environment, on the space's page. */
 export function changePath(change: DeploymentsChange): string {
   return `/code/${change.spaceId}/environments?env=${encodeURIComponent(change.environment)}`;
 }
 
 /**
- * What an agent woken by the change is handed, as `trigger.*`. The keys
- * are the trigger catalog's (packages/agents), which a test there holds
- * to this list.
+ * invariant: the keys are the trigger catalog's (packages/agents), which a test
+ * there holds to this list. An agent woken by the change is handed them as
+ * `trigger.*`.
  */
 export function changeVariables(
   change: DeploymentsChange,

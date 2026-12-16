@@ -1,12 +1,10 @@
 /**
- * The rules of a chat's task list, pure: what a task's status may become,
- * what a dependency blocks, which subtasks a cancel takes with it, when a
- * suspended chat's wait fires, and how the list reads as Markdown. The
- * tools (tools.ts), the routes and the tasks dialog all decide through
- * these, so the model, the person and the page see one set of rules.
+ * why: the tools (tools.ts), the routes and the tasks dialog all decide
+ * through these rules, so the model, the person and the page see one set.
  *
- * Nothing here touches the store, the clock or the browser: times come in
- * as arguments, so it runs the same in the server and the dialog's bundle.
+ * invariant: nothing here touches the store, the clock or the browser. Times
+ * come in as arguments, so it runs the same in the server and the dialog's
+ * bundle.
  */
 
 export type TaskStatus =
@@ -14,7 +12,6 @@ export type TaskStatus =
 
 export type TaskCreator = 'assistant' | 'subagent' | 'person';
 
-/** A task as the page and the tools read it: opened, times as ISO strings. */
 export interface ChatTaskView {
   id: string;
   number: number;
@@ -35,13 +32,12 @@ export interface ChatTaskView {
 
 export type WaitEvent = 'completed' | 'failed' | 'cancelled';
 
-/** What a suspended chat is waiting on. */
 export interface TaskWaitView {
   taskIds: string[];
   events: WaitEvent[];
   mode: 'any' | 'all';
   deadlineAt: string | null;
-  /** What a sleep is waiting for, in the model's words; null when it gave none or it could not be opened. */
+  /** invariant: null when the model gave none or it could not be opened. */
   reason?: string | null;
 }
 
@@ -66,7 +62,7 @@ export function isTaskStatus(value: unknown): value is TaskStatus {
   return typeof value === 'string' && TASK_STATUSES.some((status) => status === value);
 }
 
-/** How a task shows: its status, or 'blocked' for an open task whose dependencies are not all completed. */
+/** invariant: 'blocked' is an open task whose dependencies are not all completed. */
 export type TaskDisplayState = TaskStatus | 'blocked';
 
 export const STATE_LABELS: Record<TaskDisplayState, string> = {
@@ -79,12 +75,12 @@ export const STATE_LABELS: Record<TaskDisplayState, string> = {
   cancelled: 'Cancelled',
 };
 
-/** `#3` — how a task is named to the model and the person. */
+/** example: `#3`, how a task is named to the model and the person. */
 export function taskRef(task: { number: number }): string {
   return `#${task.number}`;
 }
 
-/** The task a model or a person meant: its id, or its number as `3` or `#3`. */
+/** example: a task is meant by its id, or by its number as `3` or `#3`. */
 export function findTask(tasks: readonly ChatTaskView[], ref: unknown): ChatTaskView | null {
   if (typeof ref === 'number' && Number.isInteger(ref)) {
     return tasks.find((task) => task.number === ref) ?? null;
@@ -96,7 +92,7 @@ export function findTask(tasks: readonly ChatTaskView[], ref: unknown): ChatTask
   return tasks.find((task) => task.id === text) ?? null;
 }
 
-/** The dependencies of `task` that are not completed yet, in number order. */
+/** invariant: in number order. */
 export function blockersOf(task: ChatTaskView, tasks: readonly ChatTaskView[]): ChatTaskView[] {
   return tasks
     .filter((other) => task.dependsOn.includes(other.id) && other.status !== 'completed')
@@ -112,7 +108,7 @@ export function displayState(task: ChatTaskView, tasks: readonly ChatTaskView[])
   return task.status;
 }
 
-/** Every task beneath `id`, depth first in number order. */
+/** invariant: depth first, in number order. */
 export function descendantsOf(id: string, tasks: readonly ChatTaskView[]): ChatTaskView[] {
   const out: ChatTaskView[] = [];
   const walk = (parent: string) => {
@@ -127,7 +123,7 @@ export function descendantsOf(id: string, tasks: readonly ChatTaskView[]): ChatT
   return out;
 }
 
-/** The parent chain of `task`, nearest first. */
+/** invariant: nearest first. */
 export function ancestorsOf(task: ChatTaskView, tasks: readonly ChatTaskView[]): ChatTaskView[] {
   const out: ChatTaskView[] = [];
   const seen = new Set<string>();
@@ -145,11 +141,10 @@ export function ancestorsOf(task: ChatTaskView, tasks: readonly ChatTaskView[]):
 const refs = (tasks: readonly ChatTaskView[]) => tasks.map(taskRef).join(', ');
 
 /**
- * Whether `dependsOn` may be the dependencies of the task `selfId` (null
- * for one being made under `parentId`): every one a task of this chat,
- * none the task itself, its ancestor or its subtask (a parent finishes
- * after its subtasks, so either way round would never start), and no
- * cycle through other tasks' dependencies. A refusal says why, for the model.
+ * invariant: `selfId` is null for a task being made under `parentId`.
+ *
+ * why: a parent finishes after its subtasks, so a dependency on an ancestor
+ * or a subtask would never start, either way round.
  */
 export function dependencyRefusal(
   selfId: string | null,
@@ -178,7 +173,8 @@ export function dependencyRefusal(
       return `${taskRef(dep)} is a subtask of this task: subtasks belong inside it, not before it.`;
   }
   if (selfId) {
-    // A path from any dependency back to this task through dependencies is a cycle.
+    // why: a path from any dependency back to this task through dependencies
+    // is a cycle.
     const stack = [...dependsOn];
     const seen = new Set<string>();
     while (stack.length > 0) {
@@ -194,14 +190,10 @@ export function dependencyRefusal(
 }
 
 /**
- * A status change asked for: refused with the reason, or allowed with the
- * other tasks it takes along (a cancel takes the open subtasks with it).
- *
- *  - a finished task stays finished: make a new task to do it again;
- *  - a task starts (in_progress) only once every dependency is completed;
- *  - a task completes only once none of its subtasks is still open;
- *  - failing or cancelling is always allowed; a cancel cancels the open
- *    subtasks too.
+ * invariant: a finished task stays finished (make a new task to do it again).
+ * A task starts (in_progress) only once every dependency is completed, and
+ * completes only once none of its subtasks is still open. Failing or
+ * cancelling is always allowed; a cancel cancels the open subtasks too.
  */
 export function statusChange(
   task: ChatTaskView,
@@ -241,38 +233,31 @@ export function statusChange(
   return { ok: true, cascade: [] };
 }
 
-/** The tasks whose dependencies include `task` and that are still open — what finishing it may unblock. */
 export function dependentsOf(task: ChatTaskView, tasks: readonly ChatTaskView[]): ChatTaskView[] {
   return tasks
     .filter((other) => other.dependsOn.includes(task.id) && !isFinished(other.status))
     .sort((a, b) => a.number - b.number);
 }
 
-/** A sleep: a wait on the clock alone — no task named, only the time it ends. */
+/** invariant: a sleep is a wait on the clock alone: no task named, only the time it ends. */
 export function isSleep(wait: TaskWaitView): wait is TaskWaitView & { deadlineAt: string } {
   return wait.taskIds.length === 0 && wait.deadlineAt !== null;
 }
 
-/** The longest reason a sleep keeps: a clause, not a paragraph. */
+/** why: a clause, not a paragraph. */
 export const SLEEP_REASON_MAX = 120;
 
-/** What the woken turn is told when the person ended a sleep early. */
 export function sleepWokenNoteText(by: string): string {
   return `Sleep ended early: ${by} woke you. Carry on from here.`;
 }
 
 /**
- * Whether a suspended chat's wait fires now, and why:
- *
- *  - 'gone': none of the watched tasks exists any more;
- *  - 'any': some watched task finished with one of the wait's events;
- *  - 'all': every watched task is finished — or, failing fast, one
- *    finished with a failure or cancel the wait listens for;
- *  - 'timeout': the deadline passed first;
- *  - 'timer': a sleep — a wait that names no task, only a deadline — whose
- *    time has come. Nothing else wakes one.
- *
- * Null: keep waiting.
+ * invariant: what each answer means. 'gone': none of the watched tasks exists
+ * any more. 'any': some watched task finished with one of the wait's events.
+ * 'all': every watched task is finished or, failing fast, one finished with a
+ * failure or cancel the wait listens for. 'timeout': the deadline passed
+ * first. 'timer': a sleep, a wait that names no task, only a deadline, whose
+ * time has come; nothing else wakes one. Null: keep waiting.
  */
 export function waitFiring(
   wait: TaskWaitView,
@@ -309,7 +294,7 @@ function clipText(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
-/** One task on one line, for the tools' answers: `#3 [in progress 40%] Title — after #1, sub of #2`. */
+/** example: `#3 [in progress 40%] Title — after #1, sub of #2` */
 export function taskLine(task: ChatTaskView, tasks: readonly ChatTaskView[]): string {
   const state = displayState(task, tasks);
   const progress = task.progress !== null && !isFinished(task.status) ? ` ${task.progress}%` : '';
@@ -325,7 +310,6 @@ export function taskLine(task: ChatTaskView, tasks: readonly ChatTaskView[]): st
   }`;
 }
 
-/** The whole list for a tool's answer: a tree, subtasks indented under their parent. */
 export function taskTree(tasks: readonly ChatTaskView[]): string {
   if (tasks.length === 0) return 'No tasks yet.';
   const lines: string[] = [];
@@ -344,7 +328,6 @@ export function taskTree(tasks: readonly ChatTaskView[]): string {
   return lines.join('\n');
 }
 
-/** A task in full, for chat_task_get. */
 export function taskDetail(task: ChatTaskView, tasks: readonly ChatTaskView[]): string {
   const subtasks = tasks.filter((t) => t.parentId === task.id).sort((a, b) => a.number - b.number);
   const deps = tasks.filter((t) => task.dependsOn.includes(t.id));
@@ -364,7 +347,6 @@ export function taskDetail(task: ChatTaskView, tasks: readonly ChatTaskView[]): 
   ].join('\n');
 }
 
-/** What the woken turn is told: why it woke, and how each watched task stands. */
 export function wakeNoteText(
   firing: NonNullable<ReturnType<typeof waitFiring>>,
   tasks: readonly ChatTaskView[]
@@ -395,11 +377,6 @@ const CHECK: Record<TaskStatus, string> = {
   cancelled: '[ ]',
 };
 
-/**
- * The list as a Markdown checklist — what the person copies or downloads
- * from the tasks dialog: a heading, then the tree with each task's state,
- * progress, dependencies and (with `results`) what it came to.
- */
 export function tasksMarkdown(
   tasks: readonly ChatTaskView[],
   options: { title?: string | null; results?: boolean } = {}

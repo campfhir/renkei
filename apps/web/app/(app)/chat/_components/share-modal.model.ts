@@ -1,15 +1,6 @@
 /**
- * The sharing dialog (share-modal.tsx) for chats, spaces, prompt
- * libraries and artifacts: who has access as last loaded, the person
- * being added (found by name or email in the directory), the role and
- * the expiry, and what is in flight.
- *
- * The dialog makes the calls and dispatches what the person did and what
- * the server answered; what it decides from that — who is suggested,
- * which role a share carries, what Share sends, what a share or a
- * removal leaves on screen — is here, and tested in
- * share-modal.model.test.ts. The person search is shared with the
- * hand-over picker in artifact-dialogs.tsx.
+ * invariant: the person search is shared with the hand-over picker in
+ * artifact-dialogs.tsx.
  */
 
 import type { GrantRole, GrantView, ResourceKind } from '@/lib/chat/access';
@@ -20,12 +11,12 @@ export interface Person {
   displayName: string | null;
 }
 
-/** At most this many people are suggested at once. */
 export const SUGGESTIONS = 6;
 
 /**
- * The people a search suggests: an email or a name containing what was
- * typed, any case, less the ones excluded; nothing until something is typed.
+ * invariant: a suggestion's email or name contains what was typed, in any
+ * case, and is not one of the excluded; nothing is suggested until something
+ * is typed.
  */
 export function personSuggestions(
   people: readonly Person[],
@@ -44,17 +35,16 @@ export function personSuggestions(
     .slice(0, SUGGESTIONS);
 }
 
-/** How a person is named: their display name, else their email. */
 export const personName = (person: Person): string => person.displayName ?? person.email;
 
 export interface ShareState {
-  /** null until the first load answers. */
+  /** invariant: null until the first load answers. */
   grants: GrantView[] | null;
   people: Person[];
   query: string;
   chosen: Person | null;
   role: GrantRole;
-  /** As the datetime-local field holds it; empty for no expiry. */
+  /** invariant: as the datetime-local field holds it; empty for no expiry. */
   expiresAt: string;
   busy: boolean;
   error: string | null;
@@ -69,7 +59,6 @@ export type ShareAction =
   | { type: 'unchosen' }
   | { type: 'roleChanged'; role: GrantRole }
   | { type: 'expiryChanged'; expiresAt: string }
-  /** A share or a removal went out. */
   | { type: 'sent'; clearsError: boolean }
   | { type: 'shared' }
   | { type: 'revoked'; error: string | null }
@@ -107,7 +96,6 @@ export function shareReducer(state: ShareState, action: ShareAction): ShareState
     case 'sent':
       return { ...state, busy: true, error: action.clearsError ? null : state.error };
     case 'shared':
-      // Ready for the next person.
       return { ...state, busy: false, chosen: null, query: '', expiresAt: '' };
     case 'revoked':
       return { ...state, busy: false, error: action.error ?? state.error };
@@ -116,17 +104,16 @@ export function shareReducer(state: ShareState, action: ShareAction): ShareState
   }
 }
 
-/** Chats and artifacts are shared to read or use, never to edit: no role to choose. */
+/** invariant: chats and artifacts are shared to read or use, never to edit, so there is no role to choose. */
 export function hasRoles(kind: ResourceKind): boolean {
   return kind !== 'chat' && kind !== 'artifact';
 }
 
-/** Share is on once a person is chosen, while nothing is in flight. */
 export function canShare(state: ShareState): boolean {
   return state.chosen !== null && !state.busy;
 }
 
-/** What Share sends, or null with nobody chosen. The expiry is read in the viewer's own time zone. */
+/** invariant: null with nobody chosen. The expiry is read in the viewer's own time zone. */
 export function grantRequest(
   kind: ResourceKind,
   state: ShareState
@@ -139,17 +126,14 @@ export function grantRequest(
   };
 }
 
-/** What a share lets its person do, as the list says it. */
 export function grantAbility(kind: ResourceKind, grant: Pick<GrantView, 'role'>): string {
   return grant.role === 'editor' ? 'edit' : kind === 'artifact' ? 'use' : 'view';
 }
 
-/** Who a share is with, as the list names them. */
 export function granteeName(grant: GrantView): string {
   return grant.granteeName ?? grant.granteeEmail ?? grant.granteeSubject;
 }
 
-/** The line at the top of the dialog: what sharing this kind of thing means. */
 export function shareIntro(kind: ResourceKind): string {
   return kind === 'chat'
     ? 'People you share with can read this chat and watch it live. Only you can continue it.'

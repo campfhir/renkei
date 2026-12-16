@@ -1,10 +1,7 @@
 /**
- * `email_cleaner_scripts`, through the data store
- * (`getDataStore().emailSanitizer`) — tenant-editable sandboxed
- * cleaner functions. Content-free like classifier rules: a script is code the
- * admin wrote, never message content, so the admin route reads and writes
- * it directly. Execution lives in ../scripts/run.ts; this module only
- * stores the source and each script's health (`last_error`).
+ * security: `email_cleaner_scripts` is content-free like classifier rules. A
+ * script is code the admin wrote, never message content, so the admin route
+ * reads and writes it directly.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -19,15 +16,14 @@ export interface CleanerScript {
   script: string;
   enabled: boolean;
   /**
-   * The JavaScript the sandbox runs. Equals `script` when the admin wrote
-   * plain JS; differs when they wrote TypeScript and the types were
-   * stripped at save. Callers must run THIS, never `script`.
+   * invariant: the JavaScript the sandbox runs. Equals `script` when the admin
+   * wrote plain JS; differs when they wrote TypeScript and the types were
+   * stripped at save. Callers must run this, never `script`.
    */
   compiled: string;
   /**
-   * The content kinds this script is allowed to touch. Never empty — a
-   * script that runs on nothing is a disabled script, and the enabled flag
-   * already says that.
+   * invariant: never empty. A script that runs on nothing is a disabled script,
+   * and the enabled flag already says that.
    */
   appliesTo: CleanerScriptKind[];
   lastError: string | null;
@@ -40,12 +36,12 @@ function isKind(value: string): value is CleanerScriptKind {
 }
 
 /**
- * Kinds as stored, narrowed to the ones this build knows.
+ * why: a row written by a newer deploy can name a kind this one has never
+ * heard of. Dropping it here means an old worker does not run that script on
+ * that kind, rather than passing an unknown string into the stage.
  *
- * A row written by a newer deploy can name a kind this one has never heard
- * of; dropping it here means an old worker simply does not run that script
- * on that kind, rather than passing an unknown string into the stage. Falls
- * back to mail — the behaviour every row had before the column existed.
+ * invariant: falls back to mail, the behaviour every row had before the column
+ * existed.
  */
 function kindsOf(stored: readonly string[] | null): CleanerScriptKind[] {
   const known = (stored ?? []).filter(isKind);
@@ -63,8 +59,8 @@ export async function listCleanerScripts(): Promise<Result<CleanerScript[], 'DB_
       id: row.id,
       name: row.name,
       script: row.script,
-      // Null on every row written before TypeScript was supported — those
-      // are already JavaScript, so the source IS the runnable form.
+      // why: null on every row written before TypeScript was supported. Those are
+      // already JavaScript, so the source is the runnable form.
       compiled: row.compiled ?? row.script,
       enabled: row.enabled,
       appliesTo: kindsOf(row.appliesTo),
@@ -74,12 +70,10 @@ export async function listCleanerScripts(): Promise<Result<CleanerScript[], 'DB_
 }
 
 /**
- * Enabled scripts for one content kind, in creation order — the pipeline
- * runs them in sequence.
+ * invariant: in creation order, the order the pipeline runs them in.
  *
- * The kind argument defaults to mail so the original call site, and any
- * caller that predates invites reaching this stage, keeps its exact
- * behaviour.
+ * why: the kind defaults to mail so the original call site, and any caller
+ * that predates invites reaching this stage, keeps its exact behaviour.
  */
 export async function listActiveCleanerScripts(
   kind: CleanerScriptKind = 'msg'
@@ -93,10 +87,10 @@ export interface CleanerScriptInput {
   id?: string;
   name: string;
   script: string;
-  /** Type-stripped JavaScript. Omit when the source is already JavaScript. */
+  /** invariant: omitted when the source is already JavaScript. */
   compiled?: string | null;
   enabled: boolean;
-  /** Omitted means mail only — the conservative reading of an older client. */
+  /** invariant: omitted means mail only, the conservative reading of an older client. */
   appliesTo?: CleanerScriptKind[];
 }
 
@@ -114,8 +108,8 @@ export async function upsertCleanerScript(
   };
   const saved = await wrapAsync(async () => {
     const store = getDataStore();
-    // An edited script starts with a clean bill of health — its old error
-    // described code that no longer exists (updateScript clears it).
+    // why: an edited script starts with a clean bill of health, since its old
+    // error described code that no longer exists (updateScript clears it).
     if (input.id) await store.emailSanitizer.updateScript(stored);
     else await store.emailSanitizer.insertScript(stored);
   }, 'DB_ERROR' as const);
@@ -140,7 +134,7 @@ export async function deleteCleanerScript(id: string): Promise<Result<void, 'DB_
   return ok();
 }
 
-/** Best-effort health write; a failure here must never block mail flow. */
+/** invariant: best-effort; a failure here must never block mail flow. */
 export async function recordCleanerScriptError(id: string, error: string | null): Promise<void> {
   await wrapAsync(
     () => getDataStore().emailSanitizer.setScriptError(id, error),

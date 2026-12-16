@@ -1,26 +1,24 @@
 /**
- * A sub-agent for a code space: `code_delegate` hands one bounded task
- * to a fresh model loop with its own instructions and the same checkout
- * tools, and answers with that loop's final report. The orchestrating
- * chat stays in charge — it decides what to delegate, reads the report
- * and opens the pull request (a sub-agent cannot delegate further). A
- * sub-agent commits and pushes its own work as it goes: a run can last
- * hours, the checkout dies with the sandbox, and work that waited for
- * the orchestrator to push it was lost whenever a restart came first.
- * A sub-agent that changes things works in a git worktree of its own, on
+ * why: a sub-agent commits and pushes its own work as it goes. A run can last
+ * hours, the checkout dies with the sandbox, and work that waited for the
+ * orchestrator to push it was lost whenever a restart came first.
+ *
+ * why: a sub-agent that changes things works in a git worktree of its own, on
  * a branch started at the chat's branch's last commit (`SubagentCheckout`,
- * made by lib/code/tools.ts): several run at once without touching each
- * other's files or the chat's, and the orchestrator merges each branch
- * when its report is in. A read-only one reads the chat's own checkout.
- * With `task_id` the sub-agent works a task of the chat's list, and with
- * `background` the call answers at once (lib/chat/subagent-tasks.ts): the
- * orchestrator's own calls carry on, and once it suspends on
+ * made by lib/code/tools.ts), so several run at once without touching each
+ * other's files or the chat's. A read-only one reads the chat's own checkout.
+ *
+ * invariant: the orchestrating chat stays in charge. It decides what to
+ * delegate, reads the report, merges each branch and opens the pull request;
+ * a sub-agent cannot delegate further. With `background` the call answers at
+ * once (lib/chat/subagent-tasks.ts), and once the orchestrator suspends on
  * chat_task_wait the chat is idle, so the person can write while the
  * sub-agents work.
- * The loop itself, the model roster and the record kept of the
- * run are lib/chat/subagent.ts's, shared with the ordinary chat's
- * `chat_delegate` (lib/chat/chat-delegate.ts); what is this tool's own
- * is which tools the sub-agent gets and what it is told.
+ *
+ * invariant: the loop, the model roster and the record kept of the run are
+ * lib/chat/subagent.ts's, shared with `chat_delegate`
+ * (lib/chat/chat-delegate.ts). This tool's own part is which tools the
+ * sub-agent gets and what it is told.
  */
 
 import type { LlmToolDef } from '@renkei/agent-llm';
@@ -55,28 +53,28 @@ import type { ChatTaskView } from '@/lib/chat/tasks/graph';
 import { subagentTaskTools } from '@/lib/chat/tasks/tools';
 
 export { matchSubagentModel, subagentModelOf, type SubagentModelChoice } from '@/lib/chat/subagent';
-/** The delegating tool's own name — start-turn.ts gates auto mode's task_complete nudge on it. */
+/** why: start-turn.ts gates auto mode's task_complete nudge on this name. */
 export { CODE_DELEGATE_TOOL } from '@/lib/chat/subagent-tools';
 
 export const DELEGATE_DEFAULT_STEPS = 40;
 export const DELEGATE_MAX_STEPS = 200;
 export const DELEGATE_WALL_CLOCK_MS = 45 * 60_000;
 /**
- * The orchestrator's own patience for the whole `code_delegate` call — well
- * past the sub-agent's own wall clock so the turn's generic per-tool race
- * (`toolTimeoutMs`, a couple of minutes — right for an ordinary call) never
- * fires on one still legitimately working. A race that DID fire here would
- * not stop the sub-agent — it has no cancellation of its own — only tell
- * the orchestrator (wrongly) that it failed while it kept running, unseen,
- * to a real report the thread would show as permanently failed regardless.
+ * why: well past the sub-agent's own wall clock, so the turn's generic
+ * per-tool race (`toolTimeoutMs`, a couple of minutes) never fires on one
+ * still working. A race that fired here would not stop the sub-agent, which
+ * has no cancellation of its own. It would only tell the orchestrator,
+ * wrongly, that it failed while it kept running unseen, and the thread would
+ * show a real report as permanently failed.
  */
 export const DELEGATE_TOOL_TIMEOUT_MS = DELEGATE_WALL_CLOCK_MS + 15 * 60_000;
 
 /**
- * Auto mode's sub-agent (auto-mode.ts): the person has left the chat to
- * work a task through unattended, so one sub-agent may spend hours on a
- * stage of it. Four hours of wall clock, and enough model calls to use
- * them; the orchestrating turn's own wall clock (CODE_TURN_LIMITS, six
+ * why: in auto mode (auto-mode.ts) the person has left the chat to work a
+ * task through unattended, so one sub-agent may spend hours on a stage of it:
+ * four hours of wall clock, and enough model calls to use them.
+ *
+ * invariant: the orchestrating turn's own wall clock (CODE_TURN_LIMITS, six
  * hours) still bounds the whole task across its stages, and Stop ends a
  * sub-agent at any point.
  */
@@ -86,92 +84,89 @@ export const DELEGATE_AUTO_WALL_CLOCK_MS = 4 * 60 * 60_000;
 export const DELEGATE_AUTO_TOOL_TIMEOUT_MS = DELEGATE_AUTO_WALL_CLOCK_MS + 15 * 60_000;
 
 /**
- * Tools a sub-agent never gets: further delegation, and what outlives or
- * undoes its task. Committing and pushing are not here — see
+ * invariant: a sub-agent never gets further delegation, nor what outlives or
+ * undoes its task. Committing and pushing are not here: see
  * `subagentPushTool` for the one thing its push refuses.
  */
 export const WITHHELD_FROM_SUBAGENTS: ReadonlySet<string> = new Set([
   CODE_DELEGATE_TOOL,
   'code_clone',
-  // A service or a preview outlives the sub-agent's task; what runs beside
-  // the checkout is the orchestrator's call.
+  // why: a service or a preview outlives the sub-agent's task; what runs
+  // beside the checkout is the orchestrator's call.
   'code_service_start',
   'code_service_stop',
   'code_preview_start',
   'code_preview_stop',
-  // Changing the host's pipeline variables reaches past the checkout; the
-  // orchestrator makes that call with the person. A sub-agent may read them.
+  // why: changing the host's pipeline variables reaches past the checkout;
+  // the orchestrator makes that call with the person. A sub-agent may read
+  // them.
   'code_pipeline_set_variables',
-  // Watching a pull request wakes the orchestrator's chat, and merging one
-  // is the person's ask made to the orchestrator. A sub-agent may read one.
-  // The branch's saved pipeline and the organization's catalogue are shared
-  // with the person's builder page: the orchestrator writes them.
+  // why: watching a pull request wakes the orchestrator's chat, and merging
+  // one is the person's ask made to the orchestrator. A sub-agent may read
+  // one. The branch's saved pipeline and the organization's catalogue are
+  // shared with the person's builder page: the orchestrator writes them.
   'code_pipeline_propose',
   'code_pipeline_write',
   'code_ci_block_draft',
-  // Deleting a branch on the remote (and the chat's worktree with its own)
-  // is the orchestrator's last step, once everything is merged.
+  // why: deleting a branch on the remote (and the chat's worktree with its
+  // own) is the orchestrator's last step, once everything is merged.
   'code_git_cleanup_branch',
-  // The secrets card is put in front of the person: the orchestrator's.
+  // why: the secrets card is put in front of the person, so it is the
+  // orchestrator's.
   'code_pipeline_request_secrets',
   'code_pr_subscribe',
   'code_pr_unsubscribe',
   'code_pr_merge',
-  // Reading a Salesforce org is on the person's own connection and lands a
-  // whole tree of files: the orchestrator's call, made where the person sees it.
+  // why: reading a Salesforce org is on the person's own connection and lands
+  // a whole tree of files: the orchestrator's call, made where the person
+  // sees it.
   'code_salesforce_pull',
-  // Setting up the pipeline saves the space's environments and opens pull
-  // requests: the orchestrator's, like the pipeline's variables.
+  // why: setting up the pipeline saves the space's environments and opens
+  // pull requests: the orchestrator's, like the pipeline's variables.
   'code_salesforce_setup_pipeline',
-  // Throwing work away is too: a hard reset or a clean undoes what the
-  // orchestrator and the person may be counting on. The rest of git —
-  // fetch, branches, log, stash, rebase, merge, a sparse checkout — is a
-  // sub-agent's to use for its task, as a developer's would be.
+  // why: a hard reset or a clean undoes what the orchestrator and the person
+  // may be counting on. The rest of git (fetch, branches, log, stash, rebase,
+  // merge, a sparse checkout) is a sub-agent's to use for its task, as a
+  // developer's would be.
   'code_git_reset',
   'code_git_clean',
 ]);
 
 const SUB_AGENT_BRIEF = `You are a helper bot working in a repository's checkout on behalf of an orchestrating assistant, which gave you one task and will read your report. Use the code_* tools to do the task yourself: look before you change anything, make the change, run what proves it (the space's tests, lint or build) and read the output; git is yours too — fetch, branches, stash, rebase or merge when the task calls for it (a rebase or merge that stops on conflicts names the files: fix them and continue, or abort). Save your work as you go: the checkout lives on a sandbox that can restart mid-task, and whatever was never pushed is lost with it. So when you change files, commit each piece that stands (code_git_commit, with a message that says what changed and why) and push it straight away (code_git_push) — every few edits on a long task, work in progress included, and always before your report — on the branch the checkout is already on unless the task names another. Never replace a remote branch (no forced push); if a push is refused, say so in your report and carry on. Do not open pull requests, do not ask questions — decide, act, and report. Your final message is your report: what you did, which files you changed, what you ran and what it said, what you committed and whether it is pushed, and anything you could not do or are unsure of. Be concrete and brief.`;
 
-/** Told to a sub-agent that works in a worktree of its own. */
 function ownWorktreeNote(checkout: { branch: string; from: string }): string {
   return `You work in a git worktree of your own, on the branch ${checkout.branch}, started at the last commit of the orchestrator's branch ${checkout.from}. Nothing here is shared: no other helper bot's edits appear in it, yours appear nowhere else, and what the orchestrator had not committed is not in it. Stay on this branch — commit on it and push it; the orchestrator merges it into its own once it has your report, so anything you leave uncommitted is not part of your work. Name the branch in your report.`;
 }
 
-/** Told to a sub-agent that changes things in the chat's own checkout. */
 const SHARED_CHECKOUT_NOTE = `You work in the orchestrator's own checkout, and other helper bots may be working in it at the same time on other files: touch only what your task covers, commit only the paths you changed (code_git_commit with paths, never everything), do not switch branches, stash, rebase or merge unless the task says to, and if git reports that another process holds the lock or the push is behind the remote, try again at your next step (code_git_pull first for a push that is behind).`;
 
-/**
- * A sub-agent's own worktree of the repository, for the length of its
- * run: the checkout tools bound to it, the branch it is on, and how it is
- * put away.
- */
 export interface SubagentCheckout {
-  /** The space's code tools, bound to this worktree. */
   tools: LocalTool[];
-  /** The sub-agent's branch. */
+
   branch: string;
-  /** The chat's branch it started from. */
   from: string;
   /**
-   * The run is over: keep what was left uncommitted (as a commit on the
-   * branch), take the worktree away — the branch outlives it — and answer
-   * with what the orchestrator needs to know to bring the work in.
+   * invariant: what was left uncommitted is kept as a commit on the branch,
+   * and the branch outlives the worktree.
    */
   close(context: LocalToolContext): Promise<string>;
 }
 
-/** Make a sub-agent's worktree, or say why there is none (it then works in the chat's checkout). */
+/**
+ * invariant: when there is no worktree, the sub-agent works in the chat's
+ * checkout.
+ */
 export type OpenSubagentCheckout = (
   context: LocalToolContext,
   key: string
 ) => Promise<{ ok: true; checkout: SubagentCheckout } | { ok: false; reason: string }>;
 
 /**
- * The branch a sub-agent works on: the chat's branch with a suffix from
- * the delegation's own id, so the same delegation always names the same
- * branch and two never share one. Beside the chat's branch, never under
- * it — git cannot hold both `a` and `a/b`.
+ * invariant: the suffix comes from the delegation's own id, so the same
+ * delegation always names the same branch and two never share one.
+ *
+ * vendor: the branch sits beside the chat's branch, never under it, because
+ * git cannot hold both `a` and `a/b`.
  */
 export function subagentBranchName(from: string, key: string): string {
   const suffix = key
@@ -184,10 +179,9 @@ export function subagentBranchName(from: string, key: string): string {
 const PUSH_TOOL = 'code_git_push';
 
 /**
- * A sub-agent's push: the space's own, minus replacing a remote branch.
- * A forced push rewrites what the orchestrator and other chats may have
- * fetched, and nobody is asked before a sub-agent's call, so that one
- * stays with the orchestrator.
+ * why: a forced push rewrites what the orchestrator and other chats may have
+ * fetched, and nobody is asked before a sub-agent's call, so replacing a
+ * remote branch stays with the orchestrator.
  */
 export function subagentPushTool(push: LocalTool): LocalTool {
   return {
@@ -204,35 +198,25 @@ export function subagentPushTool(push: LocalTool): LocalTool {
   };
 }
 
-/** A tool result with one more line of text after it. */
 function withNote(result: McpToolResult, note: string): McpToolResult {
   return note ? { ...result, content: [...result.content, { type: 'text', text: note }] } : result;
 }
 
 export interface DelegateOptions {
   /**
-   * The models the orchestrator may pick from, named in the tool's
-   * description and matched against its `model` argument. Absent or
-   * empty, every sub-agent runs on the turn's own model and the argument
-   * is not offered.
+   * invariant: absent or empty, every sub-agent runs on the turn's own model
+   * and the `model` argument is not offered.
    */
   models?: SubagentModelChoice[];
-  /** How a chosen config becomes a provider — resolveAgentLlm, or a fake in tests. */
+
   resolve?: ResolveSubagentLlm;
-  /** The chat is in auto mode: a sub-agent gets the long limits above. */
+
   auto?: boolean;
-  /**
-   * How a sub-agent that changes things gets a worktree of its own
-   * (lib/code/tools.ts). Absent, every sub-agent works in the chat's checkout.
-   */
+  /** invariant: absent, every sub-agent works in the chat's checkout. */
   checkout?: OpenSubagentCheckout;
 }
 
-/**
- * The delegate tool over the given checkout tools. `tools` is the full
- * code_* set for the space; the sub-agent gets it minus what is withheld,
- * and only the read-only part when the task says so.
- */
+/** invariant: `tools` is the full code_* set for the space. */
 export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = {}): LocalTool {
   const forSubagent = (all: LocalTool[]) =>
     all
@@ -317,8 +301,8 @@ export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = 
 
   return {
     def,
-    // Several delegations in one reply are independent pieces of work, and
-    // each can take an hour: they run side by side, not in a queue.
+    // why: several delegations in one reply are independent pieces of work,
+    // and each can take an hour, so they run side by side, not in a queue.
     concurrent: true,
     timeoutMs: auto ? DELEGATE_AUTO_TOOL_TIMEOUT_MS : DELEGATE_TOOL_TIMEOUT_MS,
     async execute(input, context: LocalToolContext) {
@@ -345,10 +329,10 @@ export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = 
           'A background helper bot that changes things works in a worktree of its own, not in this checkout, which you go on using: drop inPlace, or drop background.'
         );
       }
-      // A sub-agent that changes things gets a worktree of its own; where
-      // one cannot be made (the chat is not on a branch, the worker's
-      // limit) it works in the chat's checkout, as one asked to does —
-      // but not in the background, where the chat goes on using it.
+      // why: where a worktree cannot be made (the chat is not on a branch,
+      // the worker's limit) the sub-agent works in the chat's checkout, as
+      // one asked to does. Not in the background, though, where the chat goes
+      // on using it.
       let checkout: SubagentCheckout | null = null;
       let unavailable = '';
       if (!readOnly && input.inPlace !== true && options.checkout) {
@@ -360,8 +344,7 @@ export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = 
           );
         } else unavailable = opened.reason;
       }
-      // The task this sub-agent works, when the call names one: it goes in
-      // progress now, and the report completes it.
+
       let linked: ChatTaskView | null = null;
       if (namesTask(input.task_id)) {
         const started = await startLinkedTask(context, input.task_id);
@@ -404,7 +387,8 @@ export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = 
               set.run(name, args, {
                 ...runContext,
                 toolUseId,
-                // A sub-agent's own tools record nothing further: one run, one record.
+                // invariant: a sub-agent's own tools record nothing further:
+                // one run, one record.
                 subagents: undefined,
                 taskActor: 'subagent',
               }),
@@ -420,7 +404,8 @@ export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = 
               )
             : result;
         }
-        // Whatever the run came to, the worktree is put away and the branch named.
+        // invariant: whatever the run came to, the worktree is put away and
+        // the branch named.
         const result = await run.catch(async (error: unknown) => {
           await worktree.close(context).catch(() => {});
           throw error;
@@ -433,8 +418,7 @@ export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = 
         await settleLinkedTask(context, linked.id, outcome);
         return outcome;
       }
-      // In the background: this call answers now, the orchestrator's own
-      // calls carry on, and the report lands on the task (subagent-tasks.ts).
+
       return startInBackground(context, linked, go);
     },
   };

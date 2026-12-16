@@ -1,22 +1,12 @@
 'use client';
 
 /**
- * The code pane: the repository's checkout beside the chat (a column
- * about 70% of the chat page's main column) or under its title bar as
- * the Code tab on a narrow one — the same pane in two layouts, its
- * state in use-code-pane.ts so it survives the move between them.
+ * why: the same pane in two layouts (beside the chat, or the Code tab on a
+ * narrow screen), its state in use-code-pane.ts so it survives the move between
+ * them.
  *
- * Beside the chat: a header with the file tree's toggle, the open files
- * as tabs, Save, Commit with the count of changed files, and a close;
- * a rail with the checkout's branch above the file tree — "New file" sits
- * inline with the tree's own heading rather than as a button of its own
- * — the editor; and a status line saying the one thing that matters —
- * saved to the checkout but not committed, or unsaved. As a tab: the
- * rail's content full width with Commit along the bottom, and a file
- * opened over it with Save above the keyboard. What the working tree has
- * changed is marks (M/A/D) in the tree itself, not a list of its own —
- * every read and write goes through the same routes the chat's tools'
- * work is seen through, so what is here is what the chat sees.
+ * invariant: every read and write goes through the same routes the chat's
+ * tools' work is seen through, so what is here is what the chat sees.
  */
 
 import { codeSpaceUrl } from '@/lib/code/urls';
@@ -86,41 +76,35 @@ export default function CodePane({
   onClose,
 }: {
   spaceId: string;
-  /** The chat whose worktree the pane shows and edits. */
+
   chatId: string;
   pane: CodePaneHandle;
-  /** Beside the chat, or the Code tab. */
+  /** invariant: 'split' is beside the chat, 'tab' is the Code tab. */
   layout: 'split' | 'tab';
-  /** A touch screen: the text area instead of Monaco, taller rows. */
   touch: boolean;
-  /** The person may save and commit (the chat's owner and an editor of the space). */
   canEdit: boolean;
-  /** Files the chat's tools wrote in this chat, for the commit dialog's tags. */
   chatPaths: ReadonlySet<string>;
   personName: string | null;
-  /** Bumped when a turn ends; the tree reads its open folders again. */
   refreshKey: number;
   /**
-   * The way back to the space, when the pane is the page's left edge
-   * (beside the chat): the arrow belongs at the far left of the page,
-   * not in the middle of it, so the chat's title bar hands it over.
+   * why: the way back to the space, when the pane is the page's left edge
+   * (beside the chat). The arrow belongs at the far left of the page, not in
+   * the middle of it, so the chat's title bar hands it over.
    */
   backHref?: string | null;
   /**
-   * A local code space's chat: the folder is on its owner's machine, read
-   * and written through its CLI — no uploads in flight here, no zip to
-   * download, and commit only when the folder is a git repository.
+   * invariant: no uploads in flight here, no zip to download, and commit only
+   * when the folder is a git repository.
    */
   local?: boolean;
-  /** What heads the rail, over the tree (a local chat's machine and its resume command). */
+  /** example: a local chat's machine and its resume command, over the tree. */
   railTop?: ReactNode;
   onNote: (note: ChatNote) => void;
   onAsk: ((text: string) => Promise<boolean>) | null;
-  /** Close the pane (beside the chat only). */
   onClose: () => void;
 }) {
   const base = codeSpaceUrl(spaceId, chatId, { local });
-  // Where a save goes, in the words the pane uses for it.
+
   const where = local ? 'your machine' : 'the checkout';
   const repoTreeRef = useRef<RepoTreeHandle>(null);
   const newFileAnchor = useCoachAnchor('code-tree-new-file');
@@ -136,16 +120,16 @@ export default function CodePane({
   const [tabsCrowded, setTabsCrowded] = useState(false);
   const [tabMenuOpen, setTabMenuOpen] = useState(false);
   const closeTabMenu = useCallback(() => {
-    // From the keyboard, the focus goes back to the button that opened it.
+    // why: from the keyboard, the focus goes back to the button that opened it.
     if (tabMenuRef.current?.contains(document.activeElement)) tabMenuButtonRef.current?.focus();
     setTabMenuOpen(false);
   }, []);
-  // The menu is drawn on the page body, not in the header, so it can lie over
-  // the editor or the app's sidebar, whichever has room to the viewport's edge.
+  // why: the menu is drawn on the page body, not in the header, so it can lie
+  // over the editor or the app's sidebar, whichever has room to the viewport's
+  // edge.
   useMenu(tabMenuOpen, tabMenuRef, closeTabMenu);
   const tabMenuBox = useFloating(tabMenuOpen, tabMenuButtonRef, tabMenuRef, { align: 'start' });
 
-  // Whether the open files' tabs still fit their row.
   useEffect(() => {
     const list = tabListRef.current;
     if (!list) return;
@@ -156,7 +140,7 @@ export default function CodePane({
     return () => observer.disconnect();
   }, [layout, pane.tabs, pane.dirtyPaths.length]);
 
-  // The active tab stays in view, however it was reached.
+  // invariant: the active tab stays in view, however it was reached.
   useEffect(() => {
     tabListRef.current
       ?.querySelector('[role="tab"][aria-selected="true"]')
@@ -184,17 +168,15 @@ export default function CodePane({
     setShowList(false);
   };
 
-  // The tree renamed or deleted a file that happened to be open: the tab
-  // it was in no longer points at anything real, so close it (and for a
-  // rename, open the file at its new path in its place) rather than
-  // leaving a stale tab showing text that no longer lives there.
+  // why: a tab left on a path the tree renamed or deleted would show text that
+  // no longer lives there.
   const renamedOpen = (from: string, to: string) => {
     for (const tab of pane.tabs) {
       if (tab === from) {
         pane.close(tab);
         pane.open(to);
       } else if (tab.startsWith(`${from}/`)) {
-        // A folder moved: every open file under it moved with it.
+        // why: a folder moved: every open file under it moved with it.
         pane.close(tab);
         pane.open(`${to}${tab.slice(from.length)}`);
       }
@@ -299,7 +281,7 @@ export default function CodePane({
   const rail = (
     <div className={layout === 'tab' ? 'px-2 py-3' : 'p-2'}>
       {railTop}
-      {/* A local folder's branch is in its heading, against its upstream. */}
+      {/* why: a local folder's branch is in its heading, against its upstream. */}
       {pane.branch && !local ? (
         <h3
           data-testid="pane-branch"
@@ -309,7 +291,7 @@ export default function CodePane({
           <span className="truncate font-mono normal-case tracking-normal">{pane.branch}</span>
         </h3>
       ) : null}
-      {/* Large files on their way into this checkout; nothing when there are none. */}
+
       {local ? null : (
         <div className="mb-2 empty:hidden">
           <TransfersPanel
@@ -556,8 +538,9 @@ export default function CodePane({
               ref={tabMenuButtonRef}
               type="button"
               onClick={() => (tabMenuOpen ? closeTabMenu() : setTabMenuOpen(true))}
-              // The menu's outside-press handler would close it on this press
-              // and the click would open it again; the click alone decides.
+              // why: the menu's outside-press handler would close it on this
+              // press and the click would open it again; the click alone
+              // decides.
               onMouseDown={(event) => event.nativeEvent.stopImmediatePropagation()}
               aria-haspopup="menu"
               aria-expanded={tabMenuOpen}
@@ -581,7 +564,7 @@ export default function CodePane({
                       maxHeight: tabMenuBox ? Math.min(tabMenuBox.maxHeight, 320) : 320,
                       visibility: tabMenuBox ? 'visible' : 'hidden',
                     }}
-                    // z-40: over the page, under the dialogs' z-50.
+                    // invariant: z-40: over the page, under the dialogs' z-50.
                     className={`${menuClass()} z-40 w-72 max-w-[90vw] overflow-y-auto p-1 text-sm`}
                   >
                     {pane.tabs.map((path) => (
@@ -720,7 +703,6 @@ function Dot() {
   return <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" title="Unsaved edits" />;
 }
 
-/** The status line's word on the file's language server: which, starting, ready, or why not. */
 function ServerWord({
   status,
   onRetry,
@@ -772,7 +754,7 @@ function ServerWord({
   }
 }
 
-/** The repository's host, for a file read before any chat has cloned. */
+/** invariant: for a file read before any chat has cloned. */
 function fileHostLabel(source: CodePaneFile['source']): string {
   return source === 'github' ? 'GitHub' : 'Bitbucket';
 }
@@ -798,7 +780,6 @@ function statusWord(
   return `Saved to ${saves.where} · not committed until you commit`;
 }
 
-/** The editor with the file's own messages around it: loading, errors, read-only reasons, the conflict banner. */
 function FileBody({
   file,
   place,
@@ -813,11 +794,10 @@ function FileBody({
   lsp,
 }: {
   file: CodePaneFile;
-  /** The place in this file last asked for (a file reference pressed in a reply). */
   place: CodePaneHandle['place'];
   touch: boolean;
   canEdit: boolean;
-  /** Where a notebook's cells are sent to run. */
+
   notebookKernelUrl: string;
   lsp: LanguageServersHandle;
   onChange: (text: string) => void;
@@ -905,7 +885,8 @@ function FileBody({
       ) : null}
       <div className="min-h-0 flex-1">
         {isNotebookPath(file.path) ? (
-          // A notebook is worked in as a notebook; its JSON is the Source view.
+          // why: a notebook is worked in as a notebook; its JSON is the Source
+          // view.
           <NotebookView
             key={file.path}
             file={file}
@@ -924,7 +905,6 @@ function FileBody({
   );
 }
 
-/** The checkout's text against the person's unsaved edits. */
 function CompareModal({ file, onClose }: { file: CodePaneFile; onClose: () => void }) {
   const theirs = file.conflict?.text ?? '';
   const diff = useMemo(
@@ -932,7 +912,7 @@ function CompareModal({ file, onClose }: { file: CodePaneFile; onClose: () => vo
     [file.path, theirs, file.text]
   );
   const extensions = useMemo(() => codeExtensions({ path: file.path }), [file.path]);
-  // Drawn side by side only when the two are too far apart to diff.
+  // why: drawn side by side only when the two are too far apart to diff.
   const left = useCodeTokens(diff === null ? theirs : '', file.language, extensions);
   const right = useCodeTokens(diff === null ? file.text : '', file.language, extensions);
   return (

@@ -1,13 +1,15 @@
 /**
- * A chat's title starts as its first message, trimmed to a sidebar line, so
- * it appears the instant the chat exists. The model then gives the chat one
- * better title beside the first reply (chat-title-tools.ts), and can rename it
- * later on the person's word.
+ * why: a chat's title starts as its first message, trimmed to a sidebar line,
+ * so it appears the instant the chat exists, before the model gives it a
+ * better one (chat-title-tools.ts).
  */
 
 export const TITLE_MAX_CHARS = 60;
 
-/** The tool the model renames a chat with (chat-title-tools.ts); named here so client code can label it. */
+/**
+ * why: named here so client code can label the tool the model renames a chat
+ * with (chat-title-tools.ts).
+ */
 export const CHAT_RENAME_TOOL = 'chat_rename';
 
 function firstLineOf(text: string): string | null {
@@ -30,11 +32,7 @@ export function deriveTitle(text: string): string {
   return collapsed ? fitTitle(collapsed) : 'New chat';
 }
 
-/**
- * A title the model or the person wrote on purpose: the first line, with
- * any quotes it was wrapped in taken off, cut to the sidebar's length. Null
- * when nothing is left to show.
- */
+/** invariant: null when nothing is left to show. */
 export function cleanTitle(text: string): string | null {
   const collapsed = firstLineOf(text)
     ?.replace(/^["'“‘]+|["'”’]+$/g, '')

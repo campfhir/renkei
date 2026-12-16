@@ -1,9 +1,3 @@
-/**
- * One bot of a space's team: DELETE takes it off, PATCH sets what it may
- * do in a code space beyond reading (`mayWrite`, `mayUseGit`). The owner
- * or an editor, whoever's bot it is.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { isUuid } from '@/lib/uuid';

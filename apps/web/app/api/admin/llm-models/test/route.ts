@@ -1,16 +1,13 @@
 /**
- * "Test connection" for the model draft — operator-only, and the reason a
- * save doesn't have to be someone's first proof that a configuration works.
+ * why: a save should not have to be someone's first proof that a
+ * configuration works. `available/route.ts` proves only that the key can list
+ * models, which a wrong Azure deployment name or an unreachable model still
+ * passes. This sends one real chat completion through the production adapters
+ * and would have caught it. Nothing is stored either way.
  *
- * One real chat completion through the production adapters, sent from the
- * unsaved draft (provider/model/baseUrl/apiKey), the same key-sourcing
- * rules as `available/route.ts`: a typed `apiKey` wins, else `modelConfigId`
- * lends an existing row's stored key without it ever reaching the browser.
- *
- * Deliberately distinct from `available/route.ts`: that route proves the
- * key can list models, which a wrong Azure deployment name or an
- * unreachable model still passes. This is the one that would have caught
- * it — nothing is stored here either way.
+ * invariant: the same key-sourcing rules as `available/route.ts`: a typed
+ * `apiKey` wins, else `modelConfigId` lends an existing row's stored key
+ * without it ever reaching the browser.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -23,7 +20,6 @@ import { checkServiceEndpoint } from '@/lib/service-endpoint';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
-/** The taxonomy, translated for the person watching the button spinner. */
 function messageFor(kind: TestConnectionError): { message: string; status: number } {
   switch (kind) {
     case 'auth':
@@ -80,8 +76,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   let apiKey = typeof payload.apiKey === 'string' && payload.apiKey ? payload.apiKey : null;
-  // A stored key is only ever sent to the address it was stored for: a
-  // base URL typed into the request cannot redirect it.
+  // security: a stored key is only ever sent to the address it was stored
+  // for: a base URL typed into the request cannot redirect it.
   let storedBaseUrl: string | null | undefined;
   if (!apiKey && typeof payload.modelConfigId === 'string' && payload.modelConfigId) {
     const row = await getDataStore().llmModels.get(payload.modelConfigId);
@@ -122,7 +118,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         const secrets: { apiKey?: unknown } = JSON.parse(secretsResult.val);
         if (typeof secrets.apiKey === 'string') apiKey = secrets.apiKey;
       } catch (error) {
-        // Malformed secrets fall through to the no-key answer below.
+        // why: malformed secrets fall through to the no-key answer below.
         logger.warn(
           '{actor} sent a test message through the LLM connection "{label}", but its stored secrets are malformed; the person was asked to type a key instead: {error}',
           {

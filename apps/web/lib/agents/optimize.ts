@@ -1,27 +1,13 @@
 /**
- * The optimizer: an agent's failures and token spend, read as evidence,
- * put to the org's model, returned as a report with a revision brief.
+ * security: the recent failed runs' last turns and failing tool calls are
+ * read under the owner's visibility (this runs as them) and clipped hard. It
+ * is the content the owner already sees on the run page.
  *
- * ## What it reads
- *
- *   - The definition itself, rendered the way "Copy as Markdown" renders
- *     it — the same text a person would paste to ask a colleague for help.
- *   - The run log (migration 083): every run's outcome, and for the failed
- *     ones what kind and how often.
- *   - The tool profile from the turn rows: how often each tool was called
- *     and how often it failed, and how many turns a run takes — the numbers
- *     that say where the calls and the spend actually go.
- *   - A few recent failed runs' last turns and failing tool calls, the
- *     content the owner already sees on the run page. Read under the
- *     OWNER's visibility (this runs as them), clipped hard.
- *
- * ## What it does not do
- *
- * It never edits the agent. The report carries a prose brief; turning it
- * into revised instructions is the drafting pipeline's job (apply route), and the builder
- * offers the result for the owner to look at before anything is saved.
- * The model is a reviewer here — the gates and the save validation stay
- * exactly where they are.
+ * invariant: it never edits the agent. The report carries a prose brief;
+ * turning it into revised instructions is the drafting pipeline's job (apply
+ * route), and the builder offers the result for the owner to look at before
+ * anything is saved. The model is a reviewer here: the gates and the save
+ * validation stay where they are.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -45,7 +31,7 @@ const MAX_OUTPUT_TOKENS = 4_096;
 const MAX_RETRIES = 1;
 const RETRY_BACKOFF_OFFSET_MS = 2_000;
 
-/** Budgets that keep the prompt a prompt and not a dump of run history. */
+/** why: budgets that keep the prompt a prompt and not a dump of run history. */
 const MAX_FAILURE_ROWS = 25;
 const MAX_SAMPLE_RUNS = 3;
 const MAX_SAMPLE_CALLS_PER_TURN = 3;
@@ -70,7 +56,7 @@ export interface ToolProfile {
   tool: string;
   calls: number;
   failedCalls: number;
-  /** Share of all the agent's tool calls in the window, 0–100. */
+  /** invariant: share of all the agent's tool calls in the window, 0 to 100. */
   callShare: number;
 }
 
@@ -80,9 +66,9 @@ export interface RunStats {
   failed: number;
   avgTokensPerRun: number;
   maxTokensPerRun: number;
-  /** Model turns per run, on average. */
+
   avgTurnsPerRun: number;
-  /** Tool calls per run, on average. */
+
   avgToolCallsPerRun: number;
 }
 
@@ -91,7 +77,6 @@ export interface FailedRunSample {
   at: string;
   errorKind: string | null;
   error: string | null;
-  /** The run's LAST few turns — where it went wrong. */
   turns: {
     turn: number;
     summary: string | null;
@@ -105,7 +90,6 @@ export interface OptimizationEvidence {
   failures: FailureEvidence[];
   tools: ToolProfile[];
   samples: FailedRunSample[];
-  /** The org's per-run limits, which the instructions must fit. */
   limits: { minutes: number; toolCalls: number };
 }
 
@@ -115,7 +99,6 @@ function clip(value: unknown, max: number): string | null {
   return trimmed.length > max ? `${trimmed.slice(0, max - 1)}…` : trimmed;
 }
 
-/** Everything the prompt will be built from: the `windowDays` before `now`. */
 export async function gatherOptimizationEvidence(
   ownerSubject: string,
   agent: StoredAgent,
@@ -179,7 +162,7 @@ export async function gatherOptimizationEvidence(
             (call): call is { tool?: unknown; isError?: unknown; resultPreview?: unknown } =>
               typeof call === 'object' && call !== null && !Array.isArray(call)
           );
-          // Failed calls first — they are the evidence.
+          // why: failed calls first, because they are the evidence.
           calls.sort(
             (left, right) => Number(right.isError === true) - Number(left.isError === true)
           );
@@ -215,7 +198,6 @@ export async function gatherOptimizationEvidence(
   };
 }
 
-/** The evidence as the prompt states it — one section per source. */
 export function renderEvidence(evidence: OptimizationEvidence): string {
   const lines: string[] = [];
   const { stats } = evidence;
@@ -317,15 +299,10 @@ export type OptimizeOutcome =
   | {
       report: OptimizationReport;
       usage: LlmUsage;
-      /** The model the pass ran on, for the token ledger. */
       model: LlmCallModel;
     }
   | { error: string; detail?: string };
 
-/**
- * The whole pass: evidence over the `windowDays` before `now` → prompt →
- * the org's model → a parsed report.
- */
 export async function optimizeAgent(
   ownerSubject: string,
   agent: StoredAgent,
@@ -338,7 +315,7 @@ export async function optimizeAgent(
   }
   const llm = llmResult.val;
 
-  // Resolved once: the retry callback below is synchronous.
+  // why: resolved once: the retry callback below is synchronous.
   const about = {
     component: 'agents/optimize',
     ...(await whichAgentOf({ agentId: agent.id, agentName: agent.name, ownerSubject })),

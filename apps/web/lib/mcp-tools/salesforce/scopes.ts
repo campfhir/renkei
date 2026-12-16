@@ -1,13 +1,13 @@
 /**
- * Which Renkei capability each salesforce_ tool stands on
- * (lib/salesforce-scopes.ts). Registration filters against the
- * connection's requested capabilities via withScopeGate — Salesforce's own
- * OAuth scope (`api`) cannot tell these apart, so this mapping is the
- * narrowing, and the person's Salesforce permissions decide every call.
+ * security: Salesforce's own OAuth scope (`api`) cannot tell these tools
+ * apart, so this mapping (lib/salesforce-scopes.ts), applied at
+ * registration via withScopeGate, is the narrowing, and the person's
+ * Salesforce permissions decide every call.
  */
 export function salesforceScopeFor(toolName: string): string[] {
   switch (toolName) {
-    // Which orgs exist and which the person connected: no capability needed.
+    // why: which orgs exist and which the person connected needs no
+    // capability.
     case 'salesforce_list_orgs':
       return [];
 
@@ -59,8 +59,8 @@ export function salesforceScopeFor(toolName: string): string[] {
       return ['sf-reports'];
 
     default:
-      // A new tool missing its mapping registers for nobody — the loud,
-      // fail-closed direction; the registration test names it.
+      // security: a new tool missing its mapping registers for nobody, the
+      // loud, fail-closed direction; the registration test names it.
       return ['__unmapped__'];
   }
 }

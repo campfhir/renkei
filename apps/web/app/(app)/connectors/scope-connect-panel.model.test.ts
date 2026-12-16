@@ -1,10 +1,3 @@
-/**
- * The Connect / Reconnect scope selection on a single-catalog OAuth card
- * (Zoom, GitHub, WebEx, the Atlassian products), as a person ticking boxes
- * sees it. Moved from e2e/connectors.spec.ts, which pressed a checkbox and
- * watched the Connect link's href change.
- */
-
 import type { ScopeOption } from '@/lib/scope-catalog';
 import { DEFAULT_ZOOM_SCOPES, ZOOM_SCOPE_OPTIONS } from '@/lib/zoom-scopes';
 import {
@@ -143,7 +136,6 @@ describe('the connect card scope selection', () => {
     expect(connectBlockedReason(none)).toBe(
       'Tick at least one thing Renkei may do before connecting.'
     );
-    // Ticking one back lets it go again.
     const one = scopeSelectionReducer(none, { type: 'toggled', optionId: 'schedule', on: true });
     expect(connectBlockedReason(one)).toBeNull();
   });

@@ -1,15 +1,13 @@
 /**
- * Power BI access for the powerbi_ tools, over the caller's own delegated
- * grant on the Power BI app registration — the FOURTH Entra app
- * (lib/powerbi-app.ts), on its own grant provider (POWERBI), so nothing
- * here reads the Microsoft 365, Entra Developer or Fabric grants.
+ * invariant: runs on the caller's own delegated grant on the Power BI app
+ * registration, the fourth Entra app (lib/powerbi-app.ts), on its own grant
+ * provider (POWERBI), so nothing here reads the Microsoft 365, Entra
+ * Developer or Fabric grants.
  *
- * The fabric/client.ts pattern: access is resolved fresh on every call,
- * never captured in a handler closure, and no token is read here — the
- * delegate holds the grant and hands back a fetch that authenticates,
- * refreshes and retries once on a 401. The Power BI calls themselves are
- * @renkei/connector-powerbi's; this module adds who is calling, logging,
- * and the shaping helpers.
+ * security: access is resolved fresh on every call, never captured in a
+ * handler closure, and no token is read here. The delegate holds the grant
+ * and hands back a fetch that authenticates, refreshes and retries once on a
+ * 401.
  */
 
 import { POWERBI } from '@renkei/provider-grants';
@@ -30,23 +28,20 @@ import { callerAttrs, type CallerContext } from '../common';
 const LABEL = 'Power BI';
 
 export interface PowerBiAccess {
-  /** Power BI calls as the person; the delegate supplies the credential. */
   fetcher: PowerBiFetch;
-  /** The API root (Power BI's own, or the browser suite's stand-in). */
   base: string;
-  /** The Microsoft account whose grant this rides on (its oid). */
+  /** invariant: the Microsoft account's oid. */
   accountId: string;
-  /** The person's user principal name, for "connected as". */
+
   upn: string;
 }
 
-/** What the request wrapper needs of its caller — an MCPToolContext satisfies it. */
 export interface PowerBiCallContext extends CallerContext {
   subject?: string;
   origin?: string;
 }
 
-/** The caller's Power BI grant as a fetcher; a string is why there is none. */
+/** invariant: a string result is why there is no grant. */
 export async function resolvePowerBiAccess(
   context: PowerBiCallContext
 ): Promise<PowerBiAccess | string> {
@@ -70,7 +65,6 @@ export async function resolvePowerBiAccess(
   };
 }
 
-/** A log line for a call Power BI (or Renkei) refused; the tool reports it to the person. */
 export async function logRefusal(
   context: PowerBiCallContext,
   what: string,
@@ -86,7 +80,6 @@ export async function logRefusal(
   });
 }
 
-/** One Power BI call that answers JSON, logged when it is refused. */
 export async function powerbiCall(
   context: PowerBiCallContext,
   access: PowerBiAccess,
@@ -97,7 +90,6 @@ export async function powerbiCall(
   return answer;
 }
 
-/** Every record of a listing, logged when it is refused. */
 export async function powerbiListing(
   context: PowerBiCallContext,
   access: PowerBiAccess,
@@ -107,8 +99,6 @@ export async function powerbiListing(
   if (!listed.ok) await logRefusal(context, `listing of ${path}`, listed);
   return listed;
 }
-
-// ——— shaping ———
 
 export function textResult(text: string) {
   return { content: [{ type: 'text' as const, text }] };

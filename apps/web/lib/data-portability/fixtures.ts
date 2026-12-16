@@ -1,5 +1,3 @@
-/** One person's data, small but with every kind of part, for the data-portability tests. */
-
 import type { ExportData } from './types';
 
 export function sample(): ExportData {

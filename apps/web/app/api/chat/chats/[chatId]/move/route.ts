@@ -1,12 +1,9 @@
 /**
- * Move a chat into a space, or back out (`spaceId: null`). Owner
- * only; the target space must be one the owner can open; not while a
- * reply is in progress, since the running turn already built its context.
- * Never into or out of a code space: its chats belong to its checkout,
- * and which of them may continue is the space's own affair
- * (lib/code/active-chat.ts) — the menu offers no move for them either.
- * Nor a temporary chat into any space: a space would give it the
- * space's memory (lib/chat/temporary.ts).
+ * invariant: not while a reply is in progress, since the running turn already
+ * built its context. Never into or out of a code space: its chats belong to
+ * its checkout, and which of them may continue is the space's own affair;
+ * the menu offers no move for them either. Nor a temporary chat into any
+ * space: a space would give it the space's memory (lib/chat/temporary.ts).
  */
 
 import type { NextRequest } from 'next/server';

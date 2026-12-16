@@ -1,5 +1,3 @@
-/** Take a boost back before its period ends. */
-
 import { NextRequest, NextResponse } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';

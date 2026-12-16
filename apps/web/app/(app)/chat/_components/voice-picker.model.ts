@@ -1,15 +1,3 @@
-/**
- * The voice settings' two searchable pickers (voice-picker.tsx) and the
- * rules of choosing in them, shared by the composer's speaker menu
- * (voice-menu.tsx) and the Preferences page (preferences/voice-form.tsx),
- * with no DOM or React: the combobox's open/search/active row, what a
- * search leaves in each group, the voice list's rows (the org default
- * first, then the chosen language's voices), what the closed picker
- * shows, and what choosing a language or a voice does to the other.
- * The grouping and matching themselves are lib/voice/catalog.ts's.
- * Tested in voice-picker.model.test.ts.
- */
-
 import type { VoicePrefs } from '@renkei/user-prefs/prefs';
 import type { VoiceInfo } from '@renkei/voice';
 import { groupVoices, voiceMatches, voiceSpeaks } from '@/lib/voice/catalog';
@@ -20,27 +8,20 @@ export interface Group<T> {
   items: T[];
 }
 
-/* --------------------------------------------------------------------- */
-/* The combobox                                                          */
-
 export interface ComboboxState {
   open: boolean;
   query: string;
-  /** The highlighted row, by its place among the rows shown. */
+  /** invariant: an index among the rows shown. */
   active: number;
 }
 
 export const initialCombobox: ComboboxState = { open: false, query: '', active: 0 };
 
 export type ComboboxAction =
-  /** Opened: the search is empty and the current choice is the active row. */
   | { type: 'open'; selectedIndex: number }
-  /** Closed: by Escape, a choice, a press outside, or the button again. */
   | { type: 'close' }
   | { type: 'search'; query: string }
-  /** An arrow key, over the `count` rows shown: wraps at either end. */
   | { type: 'move'; by: 1 | -1; count: number }
-  /** The pointer is over row `index`. */
   | { type: 'hover'; index: number };
 
 export function comboboxReducer(state: ComboboxState, action: ComboboxAction): ComboboxState {
@@ -59,7 +40,6 @@ export function comboboxReducer(state: ComboboxState, action: ComboboxAction): C
   }
 }
 
-/** The groups a search leaves, each with only its matching items; empty groups go. */
 export function shownGroups<T>(
   groups: Group<T>[],
   matches: (item: T, query: string) => boolean,
@@ -70,12 +50,11 @@ export function shownGroups<T>(
     .filter((group) => group.items.length > 0);
 }
 
-/** Every item shown, in order: what the arrows walk and Enter picks from. */
 export function flatItems<T>(groups: Group<T>[]): T[] {
   return groups.flatMap((group) => group.items);
 }
 
-/** Where the current choice sits in the unfiltered list; -1 when it is not there. */
+/** invariant: an index in the unfiltered list; -1 when the choice is not there. */
 export function selectedIndex<T>(
   groups: Group<T>[],
   keyOf: (item: T) => string,
@@ -84,10 +63,6 @@ export function selectedIndex<T>(
   return flatItems(groups).findIndex((item) => keyOf(item) === selectedKey);
 }
 
-/* --------------------------------------------------------------------- */
-/* The voice list                                                        */
-
-/** A row of the voice list: a voice, or the org's default in its place. */
 export type VoiceRow =
   { kind: 'default'; voice: VoiceInfo | null } | { kind: 'voice'; voice: VoiceInfo };
 
@@ -97,11 +72,6 @@ export function rowKey(row: VoiceRow): string {
   return row.kind === 'default' ? DEFAULT_KEY : row.voice.id;
 }
 
-/**
- * The voice list: the organization's default first (the voice it stands
- * for, when the vendor offers it), then every voice under its language
- * and region, the chosen language's first.
- */
 export function voiceRowGroups(
   voices: VoiceInfo[],
   locale: string,
@@ -122,27 +92,35 @@ export function voiceRowGroups(
   ];
 }
 
-/** A search finds the default row only by the voice it stands for; an empty one shows it. */
+/**
+ * invariant: a search finds the default row only by the voice it stands for;
+ * an empty search shows it.
+ */
 export function voiceRowMatches(row: VoiceRow, query: string): boolean {
   return row.kind === 'default'
     ? !query.trim() || (row.voice !== null && voiceMatches(row.voice, query))
     : voiceMatches(row.voice, query);
 }
 
-/** What the closed voice picker shows. */
 export type VoiceDisplay =
   | {
       kind: 'default';
-      /** "Default · Ava" or "Default (en-US-AvaNeural)" when the vendor does not list it. */
+      /**
+       * example: "Default · Ava", or "Default (en-US-AvaNeural)" when the
+       * vendor does not list it.
+       */
       text: string;
-      /** The chosen voice is no longer offered: it is named, and the default plays meanwhile. */
+      /**
+       * invariant: the id of a chosen voice that is no longer offered. It is
+       * named, and the default plays meanwhile.
+       */
       missing: string | null;
     }
   | {
       kind: 'voice';
       name: string;
       gender: string | null;
-      /** The voice's own language, shown when it is not the chosen one. */
+      /** invariant: null when it is the chosen language. */
       locale: string | null;
     };
 
@@ -169,20 +147,15 @@ export function voiceDisplay(input: {
   };
 }
 
-/* --------------------------------------------------------------------- */
-/* Choosing                                                              */
-
 export interface VoiceDefaults {
   voice: string;
   locale: string;
 }
 
-/** The language in effect: the person's own, else the org's. */
 export function effectiveLocale(prefs: VoicePrefs, defaults: VoiceDefaults): string {
   return prefs.locale ?? defaults.locale;
 }
 
-/** Every language on offer: the voices', the org's default and the person's own. */
 export function localesOnOffer(
   voices: VoiceInfo[] | null,
   prefs: VoicePrefs,
@@ -195,9 +168,9 @@ export function localesOnOffer(
 }
 
 /**
- * Choosing a language. The org's default is stored as "none of my own".
- * A voice that cannot speak the new language is dropped with it; a
- * multilingual one stays.
+ * invariant: the org's default is stored as null, "none of my own". A voice
+ * that cannot speak the new language is dropped with it; a multilingual one
+ * stays.
  */
 export function chooseLocale(
   prefs: VoicePrefs,
@@ -216,8 +189,10 @@ export function chooseLocale(
 }
 
 /**
- * Choosing a voice (null: the org's default). A voice of another language
- * brings its language along, since that is what it will be speaking.
+ * why: a voice of another language brings its language along, since that is
+ * what it will be speaking.
+ *
+ * invariant: a null voice is the org's default.
  */
 export function chooseVoice(
   prefs: VoicePrefs,
@@ -234,13 +209,11 @@ export function chooseVoice(
   };
 }
 
-/** The voices the vendor answered with, or none and why. */
 export interface VoiceCatalog {
   voices: VoiceInfo[] | null;
   error: string | null;
 }
 
-/** What `voiceClient.status()` answered, as the pickers use it. */
 export function catalogFrom(result: {
   data: { voices: VoiceInfo[]; voicesError?: string | null } | null;
   error: string | null;

@@ -1,8 +1,8 @@
 /**
- * The stored row → typed config step. A half-filled form must read as "not
- * configured" rather than as a config that fails on first use, and the
- * normalisers must accept what admins actually paste (a region in caps, an
- * endpoint with a trailing slash, a locale with an underscore).
+ * why: a half-filled form must read as "not configured" rather than as a
+ * config that fails on first use, and the normalisers must accept what
+ * admins actually paste (a region in caps, an endpoint with a trailing
+ * slash, a locale with an underscore).
  */
 
 import {

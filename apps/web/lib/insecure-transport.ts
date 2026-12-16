@@ -1,23 +1,18 @@
 /**
- * The one rule for an admin switching transport security OFF on a
- * connector instance — Mirth, ADManager Plus and OnBase all let an operator
- * save `tlsVerify: false` (accept any certificate) or `allowInsecureHttp:
- * true` (bearer tokens and passwords in plaintext) for a lab server:
+ * security: Mirth, ADManager Plus and OnBase all let an operator save
+ * `tlsVerify: false` (accept any certificate) or `allowInsecureHttp: true`
+ * (bearer tokens and passwords in plaintext) for a lab server. A
+ * production instance never gets either. Otherwise every target host must
+ * resolve to private addresses only (RFC 1918, loopback, link-local,
+ * CGNAT, IPv6 ULA: the egress guard's own notion of "not public", reused
+ * rather than re-listed), because plaintext or an unverified certificate
+ * to a host on the public internet can be intercepted, whatever the label
+ * says. A name that does not resolve, or resolves to any public address,
+ * is refused.
  *
- *  - a PRODUCTION instance never gets either: https with a verified
- *    certificate, or the save is refused;
- *  - otherwise the target host must resolve to a private network only
- *    (RFC 1918, loopback, link-local, CGNAT, IPv6 ULA — the egress guard's
- *    own notion of "not public", reused rather than re-listed): plaintext
- *    or an unverified certificate to a host on the public internet is an
- *    interception waiting to happen, whatever the label says. A name that
- *    does not resolve, or resolves to any public address, is refused;
- *  - every save that keeps an insecure mode on is an audit event
- *    (`<connector>.insecure_transport_enabled`), so the trail shows who
- *    accepted it and for which host.
- *
- * The admin pages show a persistent banner while either mode is on
- * (insecure-transport-modes.ts, the browser-safe half, feeds that).
+ * invariant: every save that keeps an insecure mode on is an audit event
+ * (`<connector>.insecure_transport_enabled`), so the trail shows who
+ * accepted it and for which host.
  */
 
 import { lookup } from 'node:dns/promises';
@@ -34,9 +29,8 @@ import { INSECURE_MODE_LABELS, type InsecureTransportMode } from './insecure-tra
 
 export interface InsecureTransportCheck {
   modes: InsecureTransportMode[];
-  /** True refuses every insecure mode outright. */
+  /** invariant: true refuses every insecure mode outright. */
   production: boolean;
-  /** The URLs the instance will be dialled at; every host must be private. */
   urls: string[];
 }
 
@@ -53,11 +47,6 @@ function hostOf(raw: string): string | null {
   }
 }
 
-/**
- * The verdict on saving an instance with the given insecure modes. `ok`
- * with no modes is trivially allowed; otherwise production refuses, and
- * each host is resolved and every answer must be a private address.
- */
 export async function checkInsecureTransport(
   input: InsecureTransportCheck,
   resolve: AddressLookup = defaultLookup

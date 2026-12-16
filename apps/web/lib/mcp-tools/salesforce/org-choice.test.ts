@@ -1,10 +1,3 @@
-/**
- * Which org a salesforce_ call acts in: the one asked for when the person
- * is connected to it; with none asked, the only connection, or the one
- * production connection — never a guess between sandboxes — and a tool the
- * chosen connection's own capabilities do not cover is refused.
- */
-
 import { EMPTY_POLICY, type SalesforceOrg } from '@renkei/connector-salesforce';
 import type { SalesforceConnection } from '@/lib/salesforce-grants';
 import { chooseConnection } from './org-choice';
@@ -54,7 +47,7 @@ describe('chooseConnection', () => {
       ok: false,
       error: expect.stringContaining('no Salesforce org "staging"'),
     });
-    // A switched-off connector is not an org a call can act in.
+    // invariant: a switched-off connector is not an org a call can act in.
     expect(
       chooseConnection(orgs, [connection('old', ['sf-records-read'])], 'old', [])
     ).toMatchObject({ ok: false });
@@ -68,7 +61,7 @@ describe('chooseConnection', () => {
     expect(
       chooseConnection(orgs, [connection('prod', []), connection('uat', [])], undefined, [])
     ).toMatchObject({ ok: true, org: { key: 'prod' } });
-    // Two sandboxes and no production: say which.
+
     expect(
       chooseConnection(orgs, [connection('uat', []), connection('dev', [])], undefined, [])
     ).toMatchObject({
@@ -120,7 +113,7 @@ describe('chooseConnection', () => {
     });
     expect(choose('uat', 'salesforce_query')).toMatchObject({ ok: true });
     expect(choose('prod', 'salesforce_get_record')).toMatchObject({ ok: true });
-    // A card drawn before its preview was switched off confirms nothing.
+    // why: a card drawn before its preview was switched off confirms nothing.
     expect(choose('prod', 'salesforce_delete_records_confirm')).toMatchObject({ ok: false });
     expect(choose('uat', 'salesforce_delete_records_confirm')).toMatchObject({ ok: true });
   });

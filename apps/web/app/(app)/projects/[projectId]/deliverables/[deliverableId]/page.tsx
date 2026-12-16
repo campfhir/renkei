@@ -7,9 +7,8 @@ import DeliverableScreen from '../../../_components/deliverable-screen';
 import { findDeliverable } from '../../../_components/project-screen.model';
 
 /**
- * One deliverable of a project: what done looks like, whose it is, and
- * its sign-off. Not found for someone who is not on the project, and
- * for a deliverable the plan does not have.
+ * invariant: not found for someone who is not on the project, and for a
+ * deliverable the plan does not have.
  */
 export default async function DeliverablePage({
   params,

@@ -1,11 +1,3 @@
-/**
- * The report step for a pipeline written by hand, on a database of the
- * test's own: taking it records how the host's tokens name the space's
- * repository — which is how a report then finds the space — and answers
- * the YAML to copy; when that name cannot be learned, or Renkei does not
- * know its own address, nothing is recorded and no step is handed out.
- */
-
 jest.mock('@/lib/code/bitbucket-browse', () => ({
   ...jest.requireActual('@/lib/code/bitbucket-browse'),
   bitbucketAuthOf: jest.fn(() => ({ kind: 'oauth' })),
@@ -58,10 +50,10 @@ describe('on GitHub', () => {
     expect(outcome.step.environment).toBe('dev');
     expect(outcome.step.snippet).toContain('environment: dev');
     expect(outcome.step.snippet).toContain('id-token: write');
-    // It reports to this Renkei, by its address without the trailing slash.
+
     expect(outcome.step.snippet).toContain("'https://renkei.example/api/deployments/report'");
     expect(outcome.step.where).toContain('the workflow that deploys dev');
-    // GitHub's name is in the space already: the host is not asked.
+    // why: GitHub's name is in the space already, so the host is not asked.
     expect(bbJson).not.toHaveBeenCalled();
   });
 
@@ -102,7 +94,7 @@ describe('on Bitbucket', () => {
       error:
         'Bitbucket did not say how its tokens name this repository: Connect Bitbucket first.; the report step was not prepared.',
     });
-    // An answer with no UUID in it is the same.
+
     bbJson.mockResolvedValue({ ok: true, body: {} });
     expect(await reportStep(caller, 'bitbucket', repo, 'dev')).toMatchObject({
       ok: false,

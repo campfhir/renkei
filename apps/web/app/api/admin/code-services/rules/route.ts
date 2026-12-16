@@ -1,9 +1,9 @@
 /**
- * The organization's service image allow-list (code_service_image_rules):
- * operator-only, read and written through the sandbox worker, which
- * seals a registry credential under its own key. Off when the deployment
- * does not offer services — the page says so rather than showing an
- * empty list.
+ * security: read and written through the sandbox worker, which seals a
+ * registry credential under its own key.
+ *
+ * why: off when the deployment does not offer services, so the page says so
+ * rather than showing an empty list.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

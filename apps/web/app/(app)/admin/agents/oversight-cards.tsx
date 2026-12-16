@@ -1,15 +1,13 @@
 'use client';
 
 /**
- * The oversight list as cards, one PERIOD at a time: a single toggle
- * (today, yesterday, this week … all-time) drives the org card and every
- * agent card together. Cards rather than a table because the numbers
- * per agent — runs, failures, tokens in with their cached part, tokens
- * out — read as a small block, which stacks on a phone where a nine-
- * column table only scrolls. A sort control ranks the cards, largest
- * first, so with hundreds of agents the expensive ones are at the top.
- * Client component purely for the toggle and the sort — the data all
- * arrives from the server page, pre-bucketed.
+ * why: cards rather than a table because the numbers per agent (runs,
+ * failures, tokens in with their cached part, tokens out) read as a small
+ * block, which stacks on a phone where a nine-column table only scrolls. The
+ * sort ranks the cards largest first, so with hundreds of agents the
+ * expensive ones are at the top. A client component purely for the period
+ * toggle and the sort: the data all arrives from the server page,
+ * pre-bucketed.
  */
 
 import { useState } from 'react';
@@ -56,7 +54,7 @@ export default function OversightCards({
   tokensByAgent: Record<string, TokenUsage>;
   totals: RunBuckets;
   failureTotals: RunBuckets;
-  /** The org's tokens, every purpose — chat and optimizer spend too. */
+  /** invariant: every purpose, chat and optimizer spend too. */
   tokenTotals: TokenUsage;
   tokensByModel: ModelTokenUsage[];
   dailyCap: number | null;

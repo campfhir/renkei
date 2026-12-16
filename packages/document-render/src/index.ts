@@ -1,10 +1,7 @@
 /**
- * Text the model wrote → the binary document the person asked for. The
- * model never produces bytes: it writes Markdown (for a Word document, a
- * PDF or a slide deck) or tabular text (for a workbook), and a library
- * here produces a valid file deterministically. What comes back is the
- * bytes plus any note the model should pass on — a PDF whose text the
- * standard fonts cannot draw, say.
+ * why: the model never produces bytes. It writes Markdown (for a Word
+ * document, a PDF or a slide deck) or tabular text (for a workbook), and a
+ * library here produces a valid file deterministically.
  */
 
 import { renderDocx } from './docx';
@@ -31,7 +28,6 @@ export function isRenderedExtension(extension: string): extension is RenderedExt
   return Object.prototype.hasOwnProperty.call(RENDERED_MEDIA_TYPES, extension);
 }
 
-/** Every extension text can become here: kept as written, or rendered. */
 export const WRITABLE_EXTENSIONS: readonly string[] = [
   ...Object.keys(MEDIA_TYPE_BY_EXTENSION),
   ...Object.keys(RENDERED_MEDIA_TYPES),
@@ -40,7 +36,6 @@ export const WRITABLE_EXTENSIONS: readonly string[] = [
 export interface Rendered {
   bytes: Buffer;
   mediaType: string;
-  /** Something the model should tell the person, or act on; empty when nothing. */
   notes: string[];
 }
 

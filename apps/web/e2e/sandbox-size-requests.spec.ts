@@ -1,30 +1,17 @@
 /**
- * The code-workspace checkout size limit in a browser: a member of a code
- * space opens "Ask for more space", sends a size and a reason, and the
- * space page draws the waiting request — the one press that goes end to
- * end (dialog → POST …/size-request → the page refreshed). The admin's
- * Settings page then lists it, and both pages hold their layout at a
- * phone's width. The sandbox worker is the stub in sandbox-stub.mjs, so the
- * space's checkout is "ready" without any network.
- *
- * Where the rest went: the dialog's rules (closed until asked, twice the
- * limit to start, Send off without a reason, what it sends, the lines for a
- * waiting, approved or denied request) are size-request.model.test.ts; the
- * admin row's (what Approve and Deny send, the recently-decided lines) are
- * admin/settings/size-requests.model.test.ts; the server's — a duplicate
- * refused with 409, at or under the limit and over 64 GB refused, an
- * approval raising that space only, a denial's note, a request decided
- * twice — are route tests beside api/code/spaces/[spaceId]/size-request
- * and api/admin/sandbox-size-requests/[id]; the org limit's GB field and its
+ * why: one press goes end to end here (dialog, POST …/size-request, the
+ * page refreshed). The dialog's rules are size-request.model.test.ts; the
+ * admin row's are admin/settings/size-requests.model.test.ts; the server's
+ * refusals, approval and denial are route tests beside
+ * api/code/spaces/[spaceId]/size-request and
+ * api/admin/sandbox-size-requests/[id]; the org limit's GB field and its
  * clamp are settings-form.model.test.ts and api/admin/org-settings.
  *
- * The space is the test's own person's (an operator, who also sees the
- * admin list): connected to Bitbucket and made through the Code routes
- * (e2e/support/code-host.ts), its checkout cloned by a first chat turn. The
- * org limit is put back to its default, written the same by everyone, and
- * the request is denied through the admin route afterwards. Mobile is a
- * resized viewport. Screenshots, in a review run (`E2E_SCREENS`), land under
- * test-results/screens/<project>/size-requests-*.png.
+ * why: the sandbox worker is the stub in sandbox-stub.mjs, so the space's
+ * checkout is "ready" without any network.
+ *
+ * invariant: the org limit is put back to its default, written the same by
+ * everyone, and the request is denied through the admin route afterwards.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -76,7 +63,8 @@ async function checkoutLimit(
   tag: string,
   llmModelId: string
 ): Promise<void> {
-  // The dev server compiles each route on its first hit, which outlasts the default 5s.
+  // why: the dev server compiles each route on its first hit, which outlasts
+  // the default 5s.
   const expect = baseExpect.configure({ timeout: 30_000 });
   const spaceName = `Monorepo (${tag})`;
   const { spaceId } = await stageCodeSpace(page.request, {
@@ -87,26 +75,24 @@ async function checkoutLimit(
     clone: true,
     llmModelId,
   });
-  // The default org limit, written the same by everyone.
+  // why: the org limit is shared: everyone writes it the same, the default.
   const reset = await page.request.put(`/api/admin/org-settings`, {
     data: { sandboxWorkspaceMaxBytes: 8 * GB },
   });
   expect(reset.ok()).toBe(true);
   const spaceUrl = `/code/${spaceId}`;
   const settingsUrl = `/admin/settings/sandbox`;
-  // Scoped to the main region: across a navigation the dev server can leave
-  // the outgoing page's span in the DOM for a beat, and strict mode would
-  // count two.
+  // why: scoped to the main region, since across a navigation the dev server
+  // can leave the outgoing page's span in the DOM for a beat, and strict mode
+  // would count two.
   const main = page.getByRole('main');
   const limitText = main.getByTestId('size-limit');
 
-  // ── The space page: 8 GB, with the way to ask for more ──
   await page.goto(spaceUrl);
   await expect(limitText).toHaveCount(1);
   await expect(limitText).toHaveText('Checkout limit 8 GB.');
   await shot(page, testInfo, '01-space-default');
 
-  // ── The one press end to end: ask, send, the page draws the waiting request ──
   await page.getByRole('button', { name: 'Ask for more space' }).click();
   const dialog = page.getByRole('dialog', { name: 'Ask for more space' });
   await expect(dialog).toBeVisible();
@@ -120,7 +106,6 @@ async function checkoutLimit(
   );
   await shot(page, testInfo, '04-request-pending');
 
-  // ── The admin's list on Settings shows it (the organization's list: scoped to this space) ──
   await page.goto(settingsUrl);
   const row = main.getByTestId('size-request-row').filter({ hasText: spaceName });
   await expect(row).toHaveCount(1);
@@ -129,7 +114,6 @@ async function checkoutLimit(
   await shot(page, testInfo, '05-admin-pending');
 
   try {
-    // ── Phone width: both pages hold their layout ──
     await page.setViewportSize(MOBILE_VIEWPORT);
     await expect(row).toBeVisible();
     await expectNoHorizontalOverflow(page);
@@ -140,7 +124,8 @@ async function checkoutLimit(
     await expectNoHorizontalOverflow(page);
     await shot(page, testInfo, '09-space-mobile');
   } finally {
-    // Off the organization's list for everyone else.
+    // why: the list is the organization's: the request goes off it for
+    // everyone else.
     const listed = await page.request.get('/api/admin/sandbox-size-requests');
     const body: { requests: { id: string; spaceId: string; status: string }[] } =
       await listed.json();

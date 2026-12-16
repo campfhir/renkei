@@ -1,20 +1,21 @@
 /**
- * The usage ledgers, aggregated: tokens by surface and model (chat_turns,
+ * invariant: every read covers a window of whole calendar days in the viewer's
+ * zone, org-wide when `owner` is null, or narrowed to one person's own chats,
+ * agents and calls. The ledgers are tokens by surface and model (chat_turns,
  * llm_calls, image_usage, document_usage), runs (agent_run_log), tool calls
- * (tool_calls) and voice (voice_usage), over a window of whole calendar
- * days in the viewer's zone. Org-wide when `owner` is null, or narrowed to
- * one person's own chats, agents and calls.
+ * (tool_calls) and voice (voice_usage).
  *
- * What the store answers is sums and counts; labels, ranks and scores are
- * the caller's (apps/web/lib/usage).
+ * What the store answers is sums and counts; labels, ranks and scores are the
+ * caller's (apps/web/lib/usage).
  */
 
 /**
- * A window of whole calendar days in the viewer's zone: `days` of them, the
- * last one `endOffsetDays` before today (`{ days: 1, endOffsetDays: 1 }` is
- * yesterday), today being the date `now` falls on there. A window that runs
- * up to today has an open end, so a row written a second after `now` still
- * counts.
+ * invariant: `days` whole calendar days in the viewer's zone, the last one
+ * `endOffsetDays` before today, today being the date `now` falls on there. A
+ * window that runs up to today has an open end, so a row written a second after
+ * `now` still counts.
+ *
+ * example: `{ days: 1, endOffsetDays: 1 }` is yesterday.
  */
 export interface UsageSpan {
   days: number;
@@ -23,13 +24,16 @@ export interface UsageSpan {
 
 export interface UsageWindow {
   span: UsageSpan;
-  /** An IANA zone name the caller validated. */
+  /** invariant: an IANA zone name the caller validated. */
   timeZone: string;
-  /** The moment the window is read at: the caller's clock, not the database's. */
+  /** invariant: the caller's clock, not the database's. */
   now: Date;
 }
 
-/** Bucket keys in the viewer's zone: YYYY-MM-DD, or YYYY-MM-DDTHH for an hourly series. */
+/**
+ * invariant: bucket keys are in the viewer's zone: YYYY-MM-DD, or YYYY-MM-DDTHH
+ * for an hourly series.
+ */
 export type UsageGranularity = 'day' | 'hour';
 
 export interface SurfaceTokens {
@@ -51,9 +55,9 @@ export interface OrgActivityTotals {
   failures: number;
   toolCalls: number;
   toolErrors: number;
-  /** Distinct subjects with a model call in the window; 0 when scoped to one person. */
+  /** invariant: distinct subjects with a model call in the window; 0 when scoped to one person. */
   activeUsers: number;
-  /** Everyone with an identity row; 0 when scoped. */
+  /** invariant: everyone with an identity row; 0 when scoped. */
   totalUsers: number;
 }
 
@@ -79,7 +83,6 @@ export interface OrgDay {
   toolErrors: number;
 }
 
-/** One person's spend: their own chats' tokens, and their agents'. */
 export interface SubjectSpend {
   subject: string;
   chatTokens: number;
@@ -95,7 +98,6 @@ export interface TopAgentRow {
   runs: number;
 }
 
-/** An agent's succeeded runs in the window, with what they spent and did. */
 export interface SucceededAgentRuns {
   agentId: string;
   name: string;
@@ -153,7 +155,6 @@ export interface NewDocumentUsage {
   outputTokens: number;
 }
 
-/** One picture an image model drew (image_usage), as the caller bounded it. */
 export interface NewImageUsage {
   subject: string;
   surface: string;
@@ -166,7 +167,6 @@ export interface NewImageUsage {
   outputTokens: number;
 }
 
-/** One call to the speech service (voice_usage), as the caller bounded it. */
 export interface NewVoiceUsage {
   subject: string;
   kind: string;
@@ -177,12 +177,11 @@ export interface NewVoiceUsage {
   locale: string | null;
 }
 
-/** One row of the token ledger (llm_calls), as a caller records it. */
 export interface NewLlmCallUsage {
   subject: string;
   agentId: string | null;
   runId: string | null;
-  /** A uuid, or null (the ledger's step column is typed uuid). */
+  /** invariant: a uuid, or null (the ledger's step column is typed uuid). */
   stepId: string | null;
   purpose: string;
   inputTokens: number;
@@ -206,19 +205,21 @@ export interface UtilizationTotals {
   toolErrors: number;
 }
 
-/** One source of a bot's tasks over a window (usage.botAskers). */
 export interface BotAskerRow {
-  /** The person who asked; null when a bot or nobody did. */
+  /** invariant: null when a bot or nobody asked. */
   askedBySubject: string | null;
-  /** The bot that handed the tasks on; null when a person or nobody did. */
+  /** invariant: null when a person or nobody asked. */
   askedByAgentId: string | null;
-  /** What started the tasks nobody asked for (`event`, `schedule`, `api`, …); null otherwise. */
+  /**
+   * invariant: what started the tasks nobody asked for (`event`, `schedule`,
+   * `api`, …); null otherwise.
+   */
   triggerKind: string | null;
   tasks: number;
   failures: number;
   inputTokens: number;
   outputTokens: number;
-  /** When the newest of them started (ISO). */
+  /** invariant: when the newest of them started (ISO). */
   lastAt: string;
 }
 
@@ -258,81 +259,83 @@ export interface FailureSignature {
 }
 
 export interface UsageStore {
-  /** Tokens by surface: a space-less chat, a chat space, a code space, agents, images, documents. */
+  /**
+   * invariant: the surfaces are a space-less chat, a chat space, a code space,
+   * agents, images and documents.
+   */
   surfaceTokens(window: UsageWindow, owner: string | null): Promise<OrgTokenTotals>;
   activityTotals(window: UsageWindow, owner: string | null): Promise<OrgActivityTotals>;
-  /** One entry per bucket with any activity, ascending by key. */
+  /** invariant: one entry per bucket with any activity, ascending by key. */
   dailySeries(
     window: UsageWindow,
     owner: string | null,
     granularity: UsageGranularity
   ): Promise<OrgDay[]>;
-  /** Everyone who spent anything in the window, by subject. */
+  /** invariant: everyone who spent anything in the window, ordered by subject. */
   spendBySubject(window: UsageWindow): Promise<SubjectSpend[]>;
-  /** Agents by token spend, largest first (ties by agent id), with their run counts. */
+  /** invariant: largest token spend first (ties by agent id). */
   topAgentsByTokens(
     window: UsageWindow,
     owner: string | null,
     limit: number
   ): Promise<TopAgentRow[]>;
-  /** Agents with at least `minSucceededRuns` succeeded runs, by agent id. */
+  /** invariant: ordered by agent id. */
   succeededAgentRuns(
     window: UsageWindow,
     owner: string | null,
     minSucceededRuns: number
   ): Promise<SucceededAgentRuns[]>;
-  /** Tools by call count, most first (ties by tool, then connector). */
+  /** invariant: most calls first (ties by tool, then connector). */
   topTools(window: UsageWindow, owner: string | null, limit: number): Promise<OrgToolRow[]>;
-  /** Models by tokens, largest first (ties by provider, then model; nulls last). */
+  /** invariant: most tokens first (ties by provider, then model; nulls last). */
   tokensByModel(window: UsageWindow, owner: string | null, limit: number): Promise<ModelTokenRow[]>;
-  /** Voice use by kind, by kind. */
+  /** invariant: ordered by kind. */
   voiceByKind(window: UsageWindow, owner: string | null): Promise<VoiceKindTotals[]>;
-  /** Voice use by subject and kind, by subject then kind. */
+  /** invariant: ordered by subject, then kind. */
   voiceBySubject(window: UsageWindow): Promise<Required<VoiceKindTotals>[]>;
   imageTotals(window: UsageWindow, owner: string | null): Promise<ImageTotals>;
-  /** Image use by subject, by subject. */
+  /** invariant: ordered by subject. */
   imageBySubject(window: UsageWindow): Promise<(ImageTotals & { subject: string })[]>;
-  /** Document work by kind, by kind. */
+  /** invariant: ordered by kind. */
   documentByKind(window: UsageWindow, owner: string | null): Promise<DocumentKindTotals[]>;
   recordDocument(usage: NewDocumentUsage): Promise<void>;
-  /** One picture drawn, now. */
+
   recordImage(usage: NewImageUsage): Promise<void>;
-  /** One speech-service call, now. */
+
   recordVoice(usage: NewVoiceUsage): Promise<void>;
-  /** Add one row to the token ledger (llm_calls), dated now. */
+
   recordLlmCall(call: NewLlmCallUsage): Promise<void>;
-  /** One bot's totals across the three ledgers, whoever it worked for. */
+  /** invariant: totals span the three ledgers, whoever the bot worked for. */
   botTotals(agentId: string, window: UsageWindow): Promise<UtilizationTotals>;
-  /** One bot's series, ascending by bucket key. */
+  /** invariant: ascending by bucket key. */
   botSeries(
     agentId: string,
     window: UsageWindow,
     granularity: UsageGranularity
   ): Promise<UtilizationDay[]>;
-  /** The tools one bot called, most calls first (ties by tool, then connector). */
+  /** invariant: most calls first (ties by tool, then connector). */
   botTopTools(agentId: string, window: UsageWindow, limit: number): Promise<OrgToolRow[]>;
-  /** The models one bot called, largest first (ties by provider, then model; nulls last). */
+  /** invariant: most tokens first (ties by provider, then model; nulls last). */
   botTokensByModel(agentId: string, window: UsageWindow, limit: number): Promise<ModelTokenRow[]>;
   /**
-   * Who gave one bot its tasks in the window: a row per person who asked,
-   * per bot that handed it one, and per kind of start nobody asked for
-   * (a watch, the clock, another system). Most tasks first; ties by
-   * person, then bot, then kind (nulls last).
+   * invariant: a row per person who asked, per bot that handed it a task, and
+   * per kind of start nobody asked for (a watch, the clock, another system).
+   * Most tasks first; ties by person, then bot, then kind (nulls last).
    */
   botAskers(agentId: string, window: UsageWindow): Promise<BotAskerRow[]>;
-  /** One person's totals across the three ledgers. */
+  /** invariant: totals span the three ledgers. */
   personTotals(subject: string, window: UsageWindow): Promise<UtilizationTotals>;
-  /** One person's series, ascending by bucket key. */
+  /** invariant: ascending by bucket key. */
   personSeries(
     subject: string,
     window: UsageWindow,
     granularity: UsageGranularity
   ): Promise<UtilizationDay[]>;
-  /** Every agent the person owns, by name (ties by id), with its share of the window. */
+  /** invariant: every agent the person owns, by name (ties by id). */
   personAgents(subject: string, window: UsageWindow): Promise<AgentUtilizationRow[]>;
   /**
-   * The person's recurring failures on enabled agents, most frequent first,
-   * then most recent (further ties by agent, step, kind and outcome).
+   * invariant: only enabled agents. Most frequent first, then most recent
+   * (further ties by agent, step, kind and outcome).
    */
   failureSignatures(
     subject: string,

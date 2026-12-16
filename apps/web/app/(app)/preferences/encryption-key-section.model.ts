@@ -1,27 +1,13 @@
-/**
- * The Encryption key section's state (encryption-key-section.tsx): the
- * key status as last read, whether this device holds the key, the armed
- * "Replace my key", the new key shown once, the codes typed for asking
- * devices, and the line each choice leaves.
- *
- * The component runs the WebCrypto and IndexedDB flows
- * (lib/keys/browser/flows.ts) and dispatches what each answered;
- * everything decided from that — what is enabled, what a refusal says,
- * what a choice leaves on screen, what code an approval sends — is here,
- * and tested in encryption-key-section.model.test.ts.
- */
-
 import type { KeyStatusView } from '@/lib/keys/shared';
 import type { FlowFailure } from '@/lib/keys/browser/flows';
 
 export interface KeySectionState {
   status: KeyStatusView;
-  /** null until this device's store has been read: "Checking…". */
+  /** invariant: null until this device's store has been read: "Checking…". */
   deviceHasKey: boolean | null;
   busy: boolean;
   notice: string | null;
   failure: string | null;
-  /** A new key from a rotation, shown until the person confirms it written down. */
   revealed: string | null;
   confirmRotate: boolean;
   typedCodes: Record<string, string>;
@@ -43,11 +29,10 @@ export function initKeySection(initial: KeyStatusView): KeySectionState {
 export type FlowAnswer = { ok: true } | { ok: false; failure: FlowFailure };
 
 export type KeySectionAction =
-  /** GET /api/keys (null when it failed: the last status stays) and this device's store, read again. */
+  /** invariant: `status` is null when GET /api/keys failed, and the last status stays. */
   | { type: 'refreshed'; status: KeyStatusView | null; deviceHasKey: boolean }
-  /** A choice that needs the key, on a device without it: nothing is sent. */
+  /** invariant: nothing is sent. */
   | { type: 'no-key'; need: 'extend' | 'share' }
-  /** A change went out: the window, a pause, a rotation or a decision. */
   | { type: 'sent' }
   | { type: 'window-answered'; answer: FlowAnswer; days: number; now: number }
   | { type: 'pause-answered'; answer: FlowAnswer }
@@ -64,13 +49,14 @@ export type KeySectionAction =
 
 const DAY_MS = 24 * 60 * 60_000;
 
-/** A moment as the section writes it; empty for none. */
 export function whenText(iso: string | null): string {
   if (!iso) return '';
   return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-/** What a refused re-seal or rotation says: an unconfirmed key service is the dialog's to confirm. */
+/**
+ * why: an unconfirmed key service is the dialog's to confirm, so the words send the person there.
+ */
 export function sealFailureText(failure: FlowFailure): string {
   return failure.code === 'untrusted_instances'
     ? 'This browser has not confirmed the key service yet; reload the page and confirm its fingerprint in the dialog first.'
@@ -151,24 +137,21 @@ export function keySectionReducer(
   }
 }
 
-/** The agents may run unattended: a live instance holds the automation delegation, until a time. */
 export function automationOn(status: KeyStatusView): boolean {
   return status.automationInstances.length > 0 && status.automationUntil !== null;
 }
 
-/** The line under "Your agents". */
 export function automationText(status: KeyStatusView): string {
   return automationOn(status)
     ? `Your bots can run until ${whenText(status.automationUntil)}. Signing in extends this.`
     : 'Your bots are paused until your next sign-in.';
 }
 
-/** The window can change unless something is in flight or this device is known not to hold the key. */
 export function canChangeWindow(state: KeySectionState): boolean {
   return !state.busy && state.deviceHasKey !== false;
 }
 
-/** A rotation needs the key on this device, known to be there. */
+/** invariant: a rotation needs the key on this device, known to be there. */
 export function canRotate(state: KeySectionState): boolean {
   return !state.busy && state.deviceHasKey === true;
 }

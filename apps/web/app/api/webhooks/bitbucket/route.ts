@@ -1,31 +1,23 @@
 /**
- * Bitbucket webhook receipt — same shape as
- * webhooks/github/route.ts and webhooks/zoom/route.ts
- * (RENKEI.md Decision #17): verify, enqueue the raw delivery,
- * acknowledge. Matching and acting happens in the worker
- * (apps/worker/src/handlers/pr-pipeline-events.ts).
+ * invariant: this route only verifies, enqueues the raw delivery and
+ * acknowledges (RENKEI.md Decision #17). Matching and acting happen in the
+ * worker (apps/worker/src/handlers/pr-pipeline-events.ts).
  *
- * Bitbucket has no app-level webhook the way a GitHub App does. The
- * webhooks taken here are workspaces', each registered from the Targets
- * page as that workspace's Bitbucket service account
- * (lib/ci/workspace-webhook.ts): one covers every repository in its
- * workspace and is created with a secret of that account's own, so
- * Bitbucket signs each delivery (`X-Hub-Signature`) and an unsigned one
- * is refused (lib/bitbucket-webhook.ts). The delivery names its
- * workspace; that name only picks which secret the signature is checked
- * against, and nothing else in the body is believed before it verifies.
- * A workspace whose webhook was registered when the connector held the
- * one secret for all is still checked against that one.
+ * vendor: Bitbucket has no app-level webhook the way a GitHub App does. The
+ * webhooks taken here are workspaces', each registered from the Targets page as
+ * that workspace's Bitbucket service account (lib/ci/workspace-webhook.ts). One
+ * covers every repository in its workspace and is created with a secret of that
+ * account's own, so Bitbucket signs each delivery (`X-Hub-Signature`).
  *
- * Acted on: a build status appearing or changing on a commit
- * (repo:commit_status_created, repo:commit_status_updated), a review on
- * a pull request (pullrequest:approved,
- * pullrequest:changes_request_created), a comment on one, and its being
- * merged or declined. The webhook also sends the rest of a pull
- * request's life (opened, pushes, a review taken back); those are
- * queued too, and the worker records each as skipped, so Events shows
- * everything Bitbucket sent. An event the webhook never asked for is
- * acknowledged and dropped.
+ * security: an unsigned delivery is refused (lib/bitbucket-webhook.ts). The
+ * delivery names its workspace; that name only picks which secret the signature
+ * is checked against, and nothing else in the body is believed before it
+ * verifies.
+ *
+ * why: the webhook also sends the rest of a pull request's life (opened,
+ * pushes, a review taken back). Those are queued too and the worker records
+ * each as skipped, so Events shows everything Bitbucket sent. An event the
+ * webhook never asked for is acknowledged and dropped.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -52,14 +44,13 @@ import {
 } from '@/lib/webhook-intake';
 import { isRecord } from '@renkei/guards';
 
-/** The event keys queued for the worker: every one the webhook asks for. */
 const QUEUED_EVENT_KEYS = new Set<string>(BITBUCKET_WEBHOOK_EVENTS);
 
 const eventsQueue = webhookEventsQueue();
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  // Throttle, then the signature's shape, then a bounded body — all before
-  // any config or database read (lib/webhook-intake.ts).
+  // invariant: throttle, then the signature's shape, then a bounded body, all
+  // before any config or database read (lib/webhook-intake.ts).
   const verdict = checkWebhookLimit('bitbucket', request);
   if (!verdict.allowed) return tooManyRequests(verdict);
   const signature = request.headers.get(BITBUCKET_SIGNATURE_HEADER);
@@ -105,7 +96,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
     return NextResponse.json({ error: 'Service accounts unavailable' }, { status: 500 });
   }
-  // The workspace's own secret; the connector's for one registered before each had its own.
+  // why: the connector's secret is for a workspace whose webhook was registered
+  // before each had its own.
   const webhookSecret = (own?.ok && own.value) || config?.secrets.webhookSecret;
   if (!config || !config.enabled || typeof webhookSecret !== 'string' || !webhookSecret) {
     logger.warn(

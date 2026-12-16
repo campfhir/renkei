@@ -1,21 +1,17 @@
 /**
- * A code space's Bitbucket Pipelines, for its Pipelines page, the
- * summary card on the space page and the chat's pipeline-variable tools
- * (pipeline-tools.ts): whether Pipelines is switched on for
- * the repository, whether a `bitbucket-pipelines.yml` sits on the
- * space's branch, the recent runs (and starting one), and the
- * variables the runs get — the repository's own, and each deployment
- * environment's. Read and written with the signed-in person's own grant.
- *
- * A chat may write the YAML (a file in the repository, committed like any
- * other) and read and set the plain variables around it, so a drafted
- * pipeline arrives with the variables it needs (pipeline-tools.ts). It
- * never sees or sets a secured one: a pipeline variable is also where a
+ * security: a chat may write the YAML (a file in the repository, committed
+ * like any other) and read and set the plain variables around it, so a
+ * drafted pipeline arrives with the variables it needs (pipeline-tools.ts).
+ * It never sees or sets a secured one: a pipeline variable is also where a
  * deploy key or a registry token lives, and a value the model can set is a
  * value in a transcript. Secured values, and the switch, are a person's
- * gesture, made on the page. Bitbucket keeps a secured variable's value
- * to itself — its API never returns one — and this module returns exactly
- * what Bitbucket does, nothing kept.
+ * gesture, made on the page.
+ *
+ * vendor: Bitbucket keeps a secured variable's value to itself; its API never
+ * returns one.
+ *
+ * invariant: this module returns exactly what Bitbucket does, nothing kept,
+ * and reads and writes with the signed-in person's own grant.
  */
 
 import type { BitbucketAuth } from '@/lib/mcp-tools/bitbucket/bitbucket-auth';
@@ -29,33 +25,36 @@ import {
   values,
 } from '@/lib/mcp-tools/bitbucket/client';
 
-/** The Bitbucket scopes each half of the page stands on (docs/bitbucket-cloud-rest-api-open-api-spec.json). */
+/**
+ * vendor: the Bitbucket scopes each half of the page stands on
+ * (docs/bitbucket-cloud-rest-api-open-api-spec.json).
+ */
 export const PIPELINES_CONFIG_SCOPE = 'repository:admin';
 export const PIPELINES_VARIABLE_SCOPE = 'pipeline:variable';
 export const PIPELINES_READ_SCOPE = 'pipeline';
 /**
- * Starting a run: Bitbucket asks only `pipeline`, but the connector's
- * "Run & stop pipelines" checkbox is `pipeline:write` (see
- * mcp-tools/bitbucket/scopes.ts), and a grant narrowed to reading stays
+ * vendor: to start a run Bitbucket asks only `pipeline`.
+ *
+ * why: the connector's "Run & stop pipelines" checkbox is `pipeline:write`
+ * (see mcp-tools/bitbucket/scopes.ts), and a grant narrowed to reading stays
  * read-only here as it does for the chat tool.
  */
 export const PIPELINES_RUN_SCOPE = 'pipeline:write';
 
 export const PIPELINES_CONFIG_FILE = 'bitbucket-pipelines.yml';
-/** Committing the file: what a code space's pushes already stand on. */
+/** why: committing the file stands on what a code space's pushes already stand on. */
 export const PIPELINES_FILE_SCOPE = 'repository:write';
 
-/** How many runs the page lists; the card shows the newest of them. */
 export const RUNS_ON_PAGE = 20;
 
-/** Bitbucket's own rule for a variable name; the same shape as a shell's. */
+/** vendor: Bitbucket's own rule for a variable name; the same shape as a shell's. */
 const VARIABLE_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 const VARIABLE_VALUE_MAX_CHARS = 32_000;
 
 export interface PipelineVariable {
   uuid: string;
   key: string;
-  /** Null for a secured variable: Bitbucket never sends one back. */
+  /** vendor: null for a secured variable: Bitbucket never sends one back. */
   value: string | null;
   secured: boolean;
 }
@@ -63,36 +62,39 @@ export interface PipelineVariable {
 export interface DeploymentEnvironment {
   uuid: string;
   name: string;
-  /** Test, Staging or Production — Bitbucket's own categories. */
+  /** vendor: Test, Staging or Production, Bitbucket's own categories. */
   type: string;
   variables: PipelineVariable[];
-  /** Why the variables could not be read, when they could not. */
   error: string | null;
 }
 
-/** One pipeline run, as the page lists it. */
 export interface PipelineRun {
   uuid: string;
   buildNumber: number;
-  /** Bitbucket's result or stage name: SUCCESSFUL, FAILED, IN_PROGRESS, STOPPED, PENDING… */
+  /**
+   * vendor: Bitbucket's result or stage name: SUCCESSFUL, FAILED,
+   * IN_PROGRESS, STOPPED, PENDING…
+   */
   state: string;
-  /** The branch or tag it ran on, else the commit's short hash. */
+  /** invariant: the branch or tag it ran on, else the commit's short hash. */
   ref: string;
-  /** Who started it; empty for a scheduled or push-triggered run without a person. */
+  /** invariant: empty for a scheduled or push-triggered run without a person. */
   startedBy: string;
   createdOn: string;
   durationSeconds: number | null;
-  /** The run on bitbucket.org. */
   url: string;
 }
 
 export interface PipelineSetup {
-  /** Null when the switch could not be read (the grant lacks repository:admin, or Bitbucket refused). */
+  /**
+   * invariant: null when the switch could not be read (the grant lacks
+   * repository:admin, or Bitbucket refused).
+   */
   enabled: boolean | null;
   enabledError: string | null;
-  /** Whether the YAML is on the space's branch; unknown when the branch could not be read. */
+  /** invariant: unknown when the branch could not be read. */
   configFile: 'present' | 'absent' | 'unknown';
-  /** Newest first. */
+  /** invariant: newest first. */
   runs: PipelineRun[];
   runsError: string | null;
   variables: PipelineVariable[];
@@ -101,12 +103,14 @@ export interface PipelineSetup {
   environmentsError: string | null;
 }
 
-/** What the space page's card shows: the setup at a glance, and the last run. */
 export interface PipelineSummary {
   enabled: boolean | null;
   enabledError: string | null;
   configFile: PipelineSetup['configFile'];
-  /** The repository's variables plus every environment's; null when they could not be read. */
+  /**
+   * invariant: the repository's variables plus every environment's; null when
+   * they could not be read.
+   */
   variableCount: number | null;
   environmentCount: number;
   lastRun: PipelineRun | null;
@@ -117,7 +121,7 @@ export interface VariableInput {
   key: string;
   value: string;
   secured: boolean;
-  /** Set for a deployment environment's variable; absent for the repository's. */
+  /** invariant: set for a deployment environment's variable; absent for the repository's. */
   environmentUuid?: string;
 }
 
@@ -127,13 +131,12 @@ export function repoBase(fullName: string): string | null {
   return `/repositories/${encodeURIComponent(workspace)}/${encodeURIComponent(slug)}`;
 }
 
-/** A uuid path segment the way Bitbucket wants it: in braces, then encoded. */
+/** vendor: Bitbucket wants a uuid path segment in braces, then encoded. */
 function uuidSegment(raw: string): string {
   const uuid = /^\{.*\}$/.test(raw) ? raw : `{${raw}}`;
   return encodeURIComponent(uuid);
 }
 
-/** Where a variable lives: the repository's set, or one environment's. */
 export function variablesPath(base: string, environmentUuid: string | undefined): string {
   return environmentUuid
     ? `${base}/deployments_config/environments/${uuidSegment(environmentUuid)}/variables`
@@ -148,7 +151,6 @@ function variableOf(raw: Record<string, unknown>): PipelineVariable | null {
   return { uuid, key, secured, value: secured ? null : str(raw.value) };
 }
 
-/** Every page of a variables listing — a repository's or an environment's. */
 export async function listVariables(
   auth: BitbucketAuth,
   path: string
@@ -169,7 +171,6 @@ export async function listVariables(
   return { ok: true, variables };
 }
 
-/** The switch: whether Bitbucket runs pipelines for this repository at all. */
 async function readEnabled(
   auth: BitbucketAuth,
   base: string
@@ -179,7 +180,7 @@ async function readEnabled(
   return { enabled: config.body.enabled === true, error: null };
 }
 
-/** Whether the YAML is on the branch — the repository's main branch when the space names none. */
+/** invariant: the repository's main branch when the space names none. */
 async function readConfigFile(
   auth: BitbucketAuth,
   base: string,
@@ -201,19 +202,16 @@ async function readConfigFile(
   return /\b404\b/.test(file.error) ? 'absent' : 'unknown';
 }
 
-/** A run's state: its result when finished, else the stage it is in. */
 function runState(raw: Record<string, unknown>): string {
   const state = rec(raw.state);
   return str(rec(state.result).name) || str(rec(state.stage).name) || str(state.name);
 }
 
-/** The newest runs — what the page lists, and the card's last run. */
 async function listRuns(
   auth: BitbucketAuth,
   fullName: string,
   base: string,
   max: number,
-  /** Only this branch's runs, when given. */
   onBranch?: string
 ): Promise<{ ok: true; runs: PipelineRun[] } | { ok: false; error: string }> {
   const filter = onBranch ? `&target.branch=${encodeURIComponent(onBranch)}` : '';
@@ -231,7 +229,7 @@ async function listRuns(
   return { ok: true, runs };
 }
 
-/** One run as Bitbucket sends it, listed or just started; null without an id. */
+/** invariant: null without an id. */
 function runOf(fullName: string, raw: Record<string, unknown>): PipelineRun | null {
   const uuid = str(raw.uuid);
   const buildNumber = typeof raw.build_number === 'number' ? raw.build_number : null;
@@ -250,7 +248,6 @@ function runOf(fullName: string, raw: Record<string, unknown>): PipelineRun | nu
   };
 }
 
-/** The deployment environments, each with its variables. */
 export async function readEnvironments(
   auth: BitbucketAuth,
   base: string
@@ -278,9 +275,9 @@ export async function readEnvironments(
 }
 
 /**
- * The whole setup, in one read. The switch is read only when asked:
- * its endpoint stands on repository:admin, and a connection narrowed
- * away from that is told so in the page's words rather than Bitbucket's.
+ * why: the switch is read only when asked: its endpoint stands on
+ * repository:admin, and a connection narrowed away from that is told so in
+ * the page's words rather than Bitbucket's.
  */
 export async function readPipelineSetup(
   auth: BitbucketAuth,
@@ -289,7 +286,6 @@ export async function readPipelineSetup(
   options: {
     readSwitch: boolean;
     runs?: number;
-    /** List only this branch's runs (a branch's page), not the repository's newest. */
     runsBranch?: string;
   }
 ): Promise<{ ok: true; setup: PipelineSetup } | { ok: false; error: string }> {
@@ -319,10 +315,12 @@ export async function readPipelineSetup(
 }
 
 export interface RunInput {
-  /** The branch or tag to run on. */
   ref: string;
   refType: 'branch' | 'tag';
-  /** A custom pipeline's name (under `custom:` in the YAML); empty runs the ref's default. */
+  /**
+   * invariant: a custom pipeline's name (under `custom:` in the YAML); empty
+   * runs the ref's default.
+   */
   pattern: string;
 }
 
@@ -343,7 +341,6 @@ export function validateRunInput(
   return { ok: true, input: { ref, refType, pattern } };
 }
 
-/** Start a run on a branch or tag — the ref's default pipeline, or a named custom one. */
 export async function triggerPipeline(
   auth: BitbucketAuth,
   fullName: string,
@@ -366,7 +363,7 @@ export async function triggerPipeline(
   return run ? { ok: true, run } : { ok: false, error: 'Bitbucket did not send the run back.' };
 }
 
-/** The card's view of a setup: counts and the last run, no names or values. */
+/** invariant: the card's view carries counts and the last run, no names or values. */
 export function summarize(setup: PipelineSetup): PipelineSummary {
   const environmentVariables = setup.environments.reduce(
     (count, environment) => count + environment.variables.length,
@@ -398,7 +395,6 @@ export async function setPipelinesEnabled(
   return { ok: true, enabled: result.body.enabled === true };
 }
 
-/** What a variable's key and value must look like; the message is for the page. */
 export function validateVariableInput(
   input: unknown
 ): { ok: true; input: VariableInput } | { ok: false; message: string } {
@@ -441,7 +437,8 @@ export async function createPipelineVariable(
     {
       method: 'POST',
       json: { key: input.key, value: input.value, secured: input.secured },
-      // A variable's value, perhaps a secret's: never in a log line.
+      // security: a variable's value, perhaps a secret's, never goes in a log
+      // line.
       withholdBody: true,
     }
   );
@@ -453,10 +450,11 @@ export async function createPipelineVariable(
 }
 
 /**
- * Replace one variable's key, value and secured flag. A secured
- * variable's value cannot be read, so the page sends a new one or none:
- * an empty value on a secured variable keeps what Bitbucket has, by
- * sending only the key and flag.
+ * vendor: a secured variable's value cannot be read, so the page sends a new
+ * one or none.
+ *
+ * invariant: an empty value on a secured variable keeps what Bitbucket has,
+ * by sending only the key and flag.
  */
 export async function updatePipelineVariable(
   auth: BitbucketAuth,
@@ -507,9 +505,6 @@ export async function deletePipelineVariable(
   return { ok: false, error: await describeBitbucketFailure(response) };
 }
 
-// ——— The pipeline file itself: read, and committed from the page ———
-
-/** The branch to work on: the space's, else the repository's main branch. */
 async function branchOf(
   auth: BitbucketAuth,
   base: string,
@@ -524,7 +519,6 @@ async function branchOf(
     : { ok: false, error: 'The repository has no branch yet; push something first.' };
 }
 
-/** The file's text on the branch, or null when there is none. */
 export async function readPipelineConfigFile(
   auth: BitbucketAuth,
   fullName: string,
@@ -545,9 +539,9 @@ export async function readPipelineConfigFile(
 }
 
 /**
- * Commit the file to the branch — create or overwrite — the way the
- * chat's bitbucket_commit_file does: the src endpoint takes a form with
- * the file keyed by path, the message and the branch beside it.
+ * vendor: the src endpoint takes a form with the file keyed by path, the
+ * message and the branch beside it, as the chat's bitbucket_commit_file sends
+ * it. The commit creates or overwrites the file.
  */
 export async function commitPipelineConfigFile(
   auth: BitbucketAuth,
@@ -577,9 +571,6 @@ export async function commitPipelineConfigFile(
   };
 }
 
-// ——— A set of variables written as a difference ———
-
-/** One variable to write: its name, value and whether it is secured. */
 export interface VariableEntry {
   key: string;
   value: string;
@@ -590,15 +581,15 @@ export interface VariablesApplied {
   added: string[];
   changed: string[];
   removed: string[];
-  /** What Bitbucket refused, per key. */
   errors: string[];
 }
 
 /**
- * Make one set match the entries: create what is new, replace what changed
- * (a secured variable with an empty value is kept as it is; a new secured
- * one needs a value), delete what is gone. Each change is its own call,
- * so a refusal is reported by key and the rest still applies.
+ * invariant: a secured variable with an empty value is kept as it is; a new
+ * secured one needs a value.
+ *
+ * why: each change is its own call, so a refusal is reported by key and the
+ * rest still applies.
  */
 export async function applyVariableText(
   auth: BitbucketAuth,
@@ -606,7 +597,10 @@ export async function applyVariableText(
   environmentUuid: string | undefined,
   current: readonly PipelineVariable[],
   entries: readonly VariableEntry[],
-  /** The page's Save takes out what its text no longer names; a chat's write only adds and changes. */
+  /**
+   * invariant: the page's Save takes out what its text no longer names; a
+   * chat's write only adds and changes.
+   */
   options: { prune: boolean } = { prune: true }
 ): Promise<VariablesApplied> {
   const applied: VariablesApplied = { added: [], changed: [], removed: [], errors: [] };

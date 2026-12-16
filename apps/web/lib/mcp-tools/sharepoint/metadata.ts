@@ -1,18 +1,16 @@
 /**
- * SharePoint column metadata — what people mean by "tags" on a document.
+ * vendor: SharePoint has no generic tag API. What people mean by "tags" on a
+ * document is the set of COLUMNS its library defines: managed metadata,
+ * choice fields, person fields, plain text.
  *
- * There is no generic tag API. A document's metadata is the set of COLUMNS
- * its library defines: managed metadata, choice fields, person fields, plain
- * text. Two facts make listing columns a real tool rather than a convenience:
+ * vendor: internal names are not display names. A column shown as "Document
+ * Status" may be `Document_x0020_Status` or `DocStatus`, and writing to the
+ * wrong one fails or silently does nothing. Not everything is writable
+ * either: read-only and computed columns exist, and managed-metadata columns
+ * want a term object rather than a string.
  *
- *   - Internal names are not display names. A column shown as "Document
- *     Status" may be `Document_x0020_Status` or `DocStatus`, and writing to
- *     the wrong one fails or silently does nothing.
- *   - Not everything is writable. Read-only and computed columns exist, and
- *     managed-metadata columns want a term object rather than a string.
- *
- * So `sharepoint_list_columns` is not optional: without it, updating metadata
- * is guesswork.
+ * why: so `sharepoint_list_columns` is not optional. Without it, updating
+ * metadata is guesswork.
  */
 
 import { z } from 'zod';
@@ -43,7 +41,6 @@ const selectorFields = {
   library: z.string().describe('Library name.').optional(),
 };
 
-/** Name the column's type from whichever type facet it carries. */
 function columnType(column: Record<string, unknown>): string {
   for (const kind of [
     'text',

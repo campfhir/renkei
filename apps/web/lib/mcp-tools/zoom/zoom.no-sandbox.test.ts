@@ -1,20 +1,17 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Zoom, with no sandbox to test against. Mirrors webex/webex.no-sandbox.test.ts
- * — see that file for the full reasoning on why this exists and what it can
- * and cannot prove without a real credential.
+ * why: Zoom has no sandbox to test against. Mirrors
+ * webex/webex.no-sandbox.test.ts; see that file for what this can and cannot
+ * prove without a real credential.
  *
- * Two tools — zoom_get_transcript and zoom_get_meeting_summary — bypass the
- * injected ZoomAuth entirely (see index.ts's header and zoom-auth.ts's for
- * why: ZoomClient has no injectable transport). Under deniedZoomAuth() they
- * still fail cleanly, but via resolveZoomAccess's OWN "not connected"
- * message rather than deniedZoomAuth's — a real, already-existing failure
- * mode, not a gap this suite papers over. @renkei/db is mocked to make that
- * failure deterministic rather than an accidental real connection attempt.
+ * why: zoom_get_transcript and zoom_get_meeting_summary bypass the injected
+ * ZoomAuth (see index.ts's header and zoom-auth.ts's). Under deniedZoomAuth()
+ * they still fail cleanly, but via resolveZoomAccess's OWN "not connected"
+ * message, a real failure mode. @renkei/db is mocked to make that failure
+ * deterministic, not an accidental real connection attempt.
  */
 
 jest.mock('@renkei/db', () => ({
-  // Every data-store method rejects, as an unreachable database does.
   getDataStore: () =>
     new Proxy(
       {},
@@ -60,7 +57,6 @@ async function tools(): Promise<Map<string, Handler>> {
 
 const textOf = (result: { content: { text: string }[] }): string => result.content[0]?.text ?? '';
 
-/** One plausible call per tool — enough to reach auth, never a live API. */
 const CALLS: { tool: string; args: Record<string, unknown> }[] = [
   { tool: 'zoom_list_meetings', args: {} },
   { tool: 'zoom_get_meeting', args: { meetingId: '123' } },
@@ -68,9 +64,9 @@ const CALLS: { tool: string; args: Record<string, unknown> }[] = [
     tool: 'zoom_create_meeting',
     args: { topic: 'Standup', startTime: '2026-08-20T15:00:00Z', durationMinutes: 15 },
   },
-  // The preview makes no Zoom call at all (the card's confirm does), so a
-  // denied credential cannot make it fail — empty args exercise its
-  // validation path instead.
+  // why: the preview makes no Zoom call at all (the card's confirm does), so a
+  // denied credential cannot make it fail. Empty args exercise its validation
+  // path instead.
   { tool: 'zoom_create_meeting_preview', args: {} },
   {
     tool: 'zoom_create_meeting_confirm',

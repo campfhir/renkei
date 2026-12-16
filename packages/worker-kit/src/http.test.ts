@@ -1,10 +1,6 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The generic HTTP seam every egress worker's server.ts builds on:
- * bearer auth (constant-time, fails closed on no keys), a size-capped
- * body read, and the health/auth/method/op/body dispatch chain
- * `createJsonRpcServer` wraps around a connector's own `handlers` map.
- * The per-connector error vocabulary (WorkerErrorType/statusForError)
+ * why: the per-connector error vocabulary (WorkerErrorType/statusForError)
  * is exercised in each worker's own server.test.ts, not here.
  */
 
@@ -32,8 +28,6 @@ describe('str', () => {
   });
 });
 
-/** A minimal stand-in for IncomingMessage — just enough for authorized()
- *  (headers) and readBody() (the data/end/error event contract). */
 function fakeRequest(headers: Record<string, string> = {}): EventEmitter & {
   headers: Record<string, string>;
 } {

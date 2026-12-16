@@ -1,13 +1,3 @@
-/**
- * The Outlook background opt-in (GET/PUT /api/microsoft/indexing), on a
- * test database: what outlook-indexing.spec.ts read back through the route
- * with two polls before — Mail on and off is what the grant then says, a
- * `calendar` or `tasks` flag is dropped (nothing in Outlook is indexed or
- * watched any more), and the save wakes the same bootstrap a fresh
- * connect runs. The section's own rules are
- * outlook-indexing-prefs.model.test.ts.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@renkei/queue', () => {
   const enqueue = jest.fn();
@@ -35,7 +25,6 @@ beforeEach(() => {
   mockEnqueue.mockResolvedValue({ ok: true, val: undefined });
 });
 
-/** A Microsoft connect's write, as the callback stores it. */
 async function connect(metadata: Record<string, unknown> = {}): Promise<void> {
   await getDataStore().providerGrants.upsertSealed('microsoft', {
     accountId: ACCOUNT,

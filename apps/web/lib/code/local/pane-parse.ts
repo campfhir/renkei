@@ -1,11 +1,12 @@
 /**
- * What a local code space's machine answers the code pane's tools
- * (`fs_tree`, `fs_create`, `fs_move`, `fs_delete`, `git_state`,
- * `git_diff`, `git_commit`, `git_push`; apps/cli/internal/tools/pagegit.go),
- * parsed into the shapes a repository's code pane routes answer, so the
- * same pane (code-pane.tsx, use-code-pane.ts, repo-tree.tsx) reads both.
- * Plain functions with no server import: the routes (pane.ts) and their
- * tests read them.
+ * why: the machine's answers to the code pane's tools (`fs_tree`,
+ * `fs_create`, `fs_move`, `fs_delete`, `git_state`, `git_diff`, `git_commit`,
+ * `git_push`; apps/cli/internal/tools/pagegit.go) are parsed into the shapes
+ * a repository's code pane routes answer, so the same pane (code-pane.tsx,
+ * use-code-pane.ts, repo-tree.tsx) reads both.
+ *
+ * invariant: plain functions with no server import; the routes (pane.ts) and
+ * their tests read them.
  */
 
 import { asRecord, isRecord, isString } from '@renkei/guards';
@@ -25,7 +26,7 @@ export interface ChangedFile {
   status: 'modified' | 'untracked' | 'deleted';
 }
 
-/** Where the folder's repository stands; `repo` false is a folder with no git. */
+/** invariant: `repo` false is a folder with no git. */
 export interface GitState {
   repo: boolean;
   branch: string;
@@ -75,7 +76,10 @@ function text(value: unknown): string {
   return isString(value) ? value : '';
 }
 
-/** A path as the machine names one: from the space folder, and never out of it. */
+/**
+ * security: a path as the machine names one is relative to the space folder,
+ * and never out of it.
+ */
 function folderPath(value: unknown): string | null {
   if (!isString(value) || value === '' || value.startsWith('/') || value.includes('\0'))
     return null;
@@ -86,7 +90,7 @@ function kindOf(value: unknown): TreeEntry['kind'] {
   return value === 'file' || value === 'dir' || value === 'link' ? value : 'other';
 }
 
-/** One folder's entries, each inside the folder asked for; others are left out. */
+/** security: entries outside the folder asked for are left out. */
 export function parseTree(answer: string, folder: string): TreeEntry[] | null {
   const body = json(answer);
   if (!body || !Array.isArray(body.entries)) return null;
@@ -129,9 +133,8 @@ function parseFiles(value: unknown): ChangedFile[] {
 }
 
 /**
- * A remote as it may be shown: a URL's password or token
- * (`https://ada:ghp_…@github.com/…`) is the machine's alone, and the
- * user before it goes with it.
+ * security: a URL's password or token (`https://ada:ghp_…@github.com/…`) is
+ * the machine's alone and is never shown; the user before it goes with it.
  */
 export function withoutSecret(remote: string): string {
   return remote.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^@/]*:[^@/]*@/i, '$1');
@@ -202,9 +205,9 @@ export function parseDeleted(answer: string): { path: string } | null {
 }
 
 /**
- * A refused pane call, in the CLI's words: something already there, nothing
- * there, a file changed since it was read — or a CLI too old to know the
- * tool at all, which says so in plain text.
+ * vendor: the refusal is in the CLI's words: something already there, nothing
+ * there, a file changed since it was read. A CLI too old to know the tool at
+ * all says so in plain text.
  */
 export function parsePaneRefusal(answer: string): FilesRefusal {
   const body = json(answer);

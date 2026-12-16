@@ -19,7 +19,6 @@ import {
 const run = (actions: BlockEditorAction[], start = initialEditor(null)): BlockEditorState =>
   actions.reduce(blockEditorReducer, start);
 
-/** A person filling in a systemd deploy block from scratch. */
 const filledIn: BlockEditorAction[] = [
   { type: 'field', field: 'key', value: 'deploy-systemd' },
   { type: 'field', field: 'name', value: 'Deploy with systemd' },

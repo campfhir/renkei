@@ -27,7 +27,6 @@ import {
   type VsCodeTheme,
 } from './code-themes';
 
-/** A VS Code theme file, as an editor writes one. */
 const DUSK_FILE = {
   name: 'Dusk',
   type: 'dark',

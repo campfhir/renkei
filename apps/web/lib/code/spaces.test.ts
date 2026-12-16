@@ -1,10 +1,3 @@
-/**
- * One space, one checkout: starting a clone drops every other clone the
- * worker holds for the space — so clones left behind cannot add up to
- * the worker's limit — and joins a clone of the same repository and branch
- * that another request has just started, rather than making a second.
- */
-
 jest.mock('@renkei/sandbox-client', () => ({
   sandboxWorkspacesEnabled: jest.fn(async () => true),
   sbWorkspaceList: jest.fn(),
@@ -88,7 +81,8 @@ describe('startSpaceClone', () => {
         workspace('ws-1', 'failed'),
         workspace('ws-orphan-a', 'ready'),
         workspace('ws-orphan-b', 'failed'),
-        // A worktree goes with its clone on the worker; it is not a clone to drop here.
+        // why: a worktree goes with its clone on the worker; it is not a
+        // clone to drop here.
         workspace('wt-1', 'ready', { parentId: 'ws-1' }),
       ],
     });

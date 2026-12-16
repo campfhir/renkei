@@ -1,8 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
-/**
- * User and group management tools for Jira MCP.
- * Search users, manage groups, and resolve user information.
- */
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -20,7 +16,6 @@ export async function registerUserTools(
   context: MCPToolContext,
   auth: JiraAuth
 ): Promise<void> {
-  // jira_list_users
   server.registerTool(
     'jira_list_users',
     {
@@ -42,8 +37,8 @@ export async function registerUserTools(
         const { query, maxResults = 10 } = args;
         const limit = Math.min(maxResults as number, 50);
 
-        // /users/search is get-ALL-users and silently ignores `query` — it
-        // returned page 1 of the directory for every search, which looked
+        // vendor: /users/search is get-ALL-users and silently ignores `query`.
+        // It returned page 1 of the directory for every search, which looked
         // plausible and was always wrong. Filtering lives on /user/search.
         const path = query
           ? `/rest/api/3/user/search?maxResults=${limit}&query=${encodeURIComponent(query as string)}`
@@ -85,7 +80,6 @@ export async function registerUserTools(
     }
   );
 
-  // jira_get_user
   server.registerTool(
     'jira_get_user',
     {
@@ -151,7 +145,6 @@ export async function registerUserTools(
     }
   );
 
-  // jira_list_groups
   server.registerTool(
     'jira_list_groups',
     {
@@ -184,7 +177,7 @@ export async function registerUserTools(
 
         const lines = [
           `Found ${groups.length} groups:`,
-          // The groupId the picker returns: Jira's newer group APIs take it
+          // vendor: Jira's newer group APIs take the groupId the picker returns
           // instead of the name, and a name is not unique across directories.
           ...groups.map((g: any) => `• ${g.name}${g.groupId ? ` — groupId: ${g.groupId}` : ''}`),
         ];
@@ -214,7 +207,6 @@ export async function registerUserTools(
     }
   );
 
-  // jira_list_group_members
   server.registerTool(
     'jira_list_group_members',
     {
@@ -281,7 +273,6 @@ export async function registerUserTools(
     }
   );
 
-  // jira_get_user_groups
   server.registerTool(
     'jira_get_user_groups',
     {
@@ -315,8 +306,8 @@ export async function registerUserTools(
         if (!response.ok) return errText(await describeJiraAuthFailure(response));
 
         const data = (await response.json()) as any;
-        // /user/groups returns a plain ARRAY — `.values` on an array is the
-        // built-in iterator method, not data, so the old read crashed .map.
+        // vendor: /user/groups returns a plain ARRAY. `.values` on an array is
+        // the built-in iterator method, not data, so the old read crashed .map.
         const groups = Array.isArray(data) ? data : Array.isArray(data?.values) ? data.values : [];
 
         const lines = [

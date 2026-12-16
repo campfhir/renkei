@@ -1,18 +1,16 @@
 /**
- * The sandbox orchestrator: which scope has a sandbox, where it is in its
- * life, and when it goes (docs/sandbox-orchestrator-design.md).
+ * invariant: a sandbox's life (docs/sandbox-orchestrator-design.md). It
+ * is made the first time a call is made for its scope (`ensure`),
+ * suspended when nothing has called it for a while, resumed on the next
+ * call, and evicted once it has been idle for a day (`sweep`). Where
+ * archives are kept, an eviction frees the machine, never the work: what
+ * the sandbox holds is archived to the blob store, the machine is only
+ * removed once the archive is written, and the next call for the scope
+ * makes a new machine and unpacks the archive there before anyone is
+ * served. The provider (provider.ts) does the making, the `sandboxes`
+ * table is the record, and this is the only thing that decides.
  *
- * A sandbox is made the first time a call is made for its scope
- * (`ensure`), suspended when nothing has called it for a while, resumed
- * on the next call, and evicted once it has been idle for a day
- * (`sweep`): what it holds is archived to the blob store, compressed,
- * its machine is removed, and the next call for the scope makes a new
- * machine and unpacks the archive there before anyone is served. So an
- * eviction frees the machine, never the work — and a sandbox is only
- * removed once its archive is written. The provider (provider.ts) does the making; the `sandboxes`
- * table is the record; this is the only thing that decides.
- *
- * Several orchestrators may run at once, and one may die half way
+ * why: several orchestrators may run at once, and one may die half way
  * through anything. So:
  *
  *  - every change of state is a compare-and-set on the row
@@ -25,9 +23,9 @@
  *  - a machine the provider has whose row is gone is removed by the
  *    sweep, found by the id it is labelled with.
  *
- * A row is trusted for a short while (`verifyAfterMs`); past that, or
- * when a caller says its last call did not connect, the provider is
- * asked before the row is believed — which is how a sandbox the platform
+ * why: a row is trusted for a short while (`verifyAfterMs`). Past that,
+ * or when a caller says its last call did not connect, the provider is
+ * asked before the row is believed, which is how a sandbox the platform
  * suspended or removed by itself is noticed.
  */
 
@@ -60,59 +58,40 @@ export interface OrchestratorLogger {
 export interface OrchestratorOptions {
   provider: SandboxProvider;
   store: () => SandboxStore;
-  /** The deployment's sandbox key; each sandbox's own is derived from it (keys.ts). */
+  /** security: the deployment's sandbox key; each sandbox's own is derived from it (keys.ts). */
   masterKey: string;
   /**
-   * What every sandbox's worker needs besides what the orchestrator sets
-   * itself — its secrets. Never put in a sandbox's environment: a worker
-   * asks for it at boot and is answered it sealed under its own key
-   * (`sealedEnvironment`).
+   * security: the worker's secrets. Never put in a sandbox's environment:
+   * a worker asks for them at boot and is answered them sealed under its
+   * own key (`sealedEnvironment`).
    */
   env: Record<string, string>;
-  /**
-   * Where a sandbox reaches this orchestrator: for its sealed
-   * environment, and for the data store calls it makes instead of
-   * holding a database connection. Told to each sandbox as it is made.
-   */
   callbackUrl?: string | null;
   logger: OrchestratorLogger;
-  /**
-   * Where an evicted sandbox's contents are kept, and brought back from.
-   * Without it an eviction removes the sandbox and what it held.
-   */
+  /** invariant: without it an eviction removes the sandbox and what it held. */
   archives?: ArchiveOptions;
-  /** How long after a failed eviction the same sandbox is tried again. */
   evictRetryMs?: number;
   /**
-   * The release this orchestrator is (its commit). Written on each
-   * sandbox it makes; where archives are kept, a sandbox another release
-   * made is evicted once it is idle instead of being suspended, so the
-   * scope's next call gets one made from this release, with this
+   * invariant: the release this orchestrator is (its commit), written on
+   * each sandbox it makes. Where archives are kept, a sandbox another
+   * release made is evicted once it is idle instead of being suspended, so
+   * the scope's next call gets one made from this release, with this
    * release's environment. Absent, sandboxes are told apart by nothing
    * and none is evicted for its release.
    */
   build?: string | null;
-  /** Suspend a sandbox nothing has called for this long. */
   idleSuspendMs?: number;
-  /** Evict a sandbox nothing has called for this long. */
   idleDeleteMs?: number;
-  /** How long a sandbox gets to answer after it is made or resumed. */
   readyTimeoutMs?: number;
-  /** A transition older than this is taken for abandoned. */
   staleTransitionMs?: number;
-  /** How long a `running` row is believed without asking the provider. */
   verifyAfterMs?: number;
-  /** How long a `deleted` row is kept. */
   keepDeletedMs?: number;
-  /** How many sandboxes one sweep handles per rule. */
+  /** invariant: per rule of the sweep, not per sweep. */
   sweepBatch?: number;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   newId?: () => string;
-  /**
-   * Whether the worker at `address` answers, and what it says it can do:
-   * the `/health` body, or null while it does not answer.
-   */
+  /** invariant: null while the worker does not answer. */
   probe?: (address: string, headers: Record<string, string>) => Promise<unknown | null>;
 }
 
@@ -124,20 +103,19 @@ const DEFAULT_VERIFY_AFTER_MS = 30_000;
 const DEFAULT_KEEP_DELETED_MS = 7 * 24 * 60 * 60_000;
 const DEFAULT_SWEEP_BATCH = 100;
 const DEFAULT_EVICT_RETRY_MS = 15 * 60_000;
-/** How often a long transfer says it is still at it, so nobody takes it for abandoned. */
+/** why: a long transfer says this often that it is still at it, so nobody takes it for abandoned. */
 const KEEP_ALIVE_MS = 60_000;
-/** How many people one sandbox may serve: a shared space's members, with room. */
+/** why: the people one sandbox may serve are a shared space's members; this leaves room. */
 const MAX_SUBJECTS = 500;
 const POLL_MS = 500;
 const PROBE_TIMEOUT_MS = 2_000;
 const COMPONENT = 'sandbox-orchestrator';
 
 export type OrchestratorErrorType =
-  /** The key does not name a scope. */
+  /** invariant: the key does not name a scope. */
   | 'bad_request'
-  /** The sandbox is being made or resumed and did not answer in time; try again. */
+  /** invariant: the sandbox is being made or resumed and did not answer in time; try again. */
   | 'starting'
-  /** The provider refused or failed. */
   | 'provider';
 
 export class OrchestratorError extends Error {
@@ -150,15 +128,14 @@ export class OrchestratorError extends Error {
   }
 }
 
-/** Where a scope's sandbox answers, and the key it takes. */
 export interface SandboxEndpoint {
   sandboxId: string;
   url: string;
   key: string;
   /**
-   * What a call to the sandbox carries to be let in: the key as the
-   * bearer and in `x-sandbox-key`; where the provider puts an ingress of
-   * its own in front (Entra, on Azure), that ingress's token is the
+   * invariant: what a call to the sandbox carries to be let in, the key as
+   * the bearer and in `x-sandbox-key`. Where the provider puts an ingress
+   * of its own in front (Entra, on Azure), that ingress's token is the
    * `authorization` instead and the key rides `x-sandbox-key` alone.
    */
   headers: Record<string, string>;
@@ -166,17 +143,13 @@ export interface SandboxEndpoint {
 
 export interface SweepReport {
   suspended: number;
-  /** Sandboxes evicted: their machines removed (after an archive, where archives are kept). */
   removed: number;
-  /** How many of those were evicted for being another release's, not for a day's idleness. */
+  /** invariant: how many of `removed` were another release's, not a day idle. */
   outdated: number;
-  /** How many of those evictions wrote an archive first. */
+  /** invariant: how many of `removed` wrote an archive first. */
   archived: number;
-  /** Archives nobody came back for, dropped. */
   archivesExpired: number;
-  /** Abandoned transitions put right. */
   recovered: number;
-  /** Machines with no row, removed. */
   orphans: number;
   purged: number;
   failures: number;
@@ -233,7 +206,7 @@ export class Orchestrator {
   private readonly archiveRetentionMs: () => Promise<number | null>;
   private readonly evictRetryMs: number;
   private readonly build: string | null;
-  /** One `ensure` at a time per scope in this process; the row settles it between processes. */
+  /** invariant: one `ensure` at a time per scope in this process; the row settles it between processes. */
   private readonly inflight = new Map<string, Promise<SandboxEndpoint>>();
   private lastHealth: unknown | null = null;
 
@@ -258,15 +231,14 @@ export class Orchestrator {
     const retention = options.archives?.retentionMs ?? DEFAULT_ARCHIVE_RETENTION_MS;
     this.archiveRetentionMs =
       typeof retention === 'number' ? () => Promise.resolve(retention) : retention;
-    // Never longer than the time between the two idle rules: a sandbox
-    // suspended for being idle must be due the moment its day is up.
+    // invariant: never longer than the time between the two idle rules. A
+    // sandbox suspended for being idle must be due the moment its day is up.
     this.evictRetryMs = Math.min(
       options.evictRetryMs ?? DEFAULT_EVICT_RETRY_MS,
       Math.max(0, this.idleDeleteMs - this.idleSuspendMs)
     );
   }
 
-  /** What the last sandbox to come up said on `/health`: its capabilities, for the callers' feature checks. */
   health(): unknown | null {
     return this.lastHealth;
   }
@@ -285,7 +257,6 @@ export class Orchestrator {
     };
   }
 
-  /** What the provider wants on a call to a sandbox, besides the sandbox's key. */
   private async providerHeaders(): Promise<Record<string, string>> {
     try {
       return (await this.provider.callerHeaders?.()) ?? {};
@@ -311,7 +282,6 @@ export class Orchestrator {
     };
   }
 
-  /** The endpoint of a row that says it is running; null when it has no address. */
   async endpointFor(row: SandboxRecord): Promise<SandboxEndpoint | null> {
     return row.state === 'running' && row.address ? this.endpointOf(row, row.address) : null;
   }
@@ -320,17 +290,16 @@ export class Orchestrator {
     return {
       sandboxId: row.id,
       kind: row.kind,
-      // No secret but the sandbox's own key, and nothing of the database:
-      // the rest is asked for, sealed, once the worker is up.
+      // security: no secret but the sandbox's own key, and nothing of the
+      // database. The rest is asked for, sealed, once the worker is up.
       env: sandboxWorkerEnv(this.options.masterKey, row.id, this.options.callbackUrl),
       idleSuspendSeconds: Math.round(this.idleSuspendMs / 1000),
     };
   }
 
   /**
-   * The sandbox that is calling, when `presentedKey` is its own: the
-   * sandbox must exist and not be deleted, and the key must be the one
-   * derived for that id. Null otherwise — an id alone opens nothing.
+   * security: the sandbox must exist and not be deleted, and the key must
+   * be the one derived for that id. An id alone opens nothing.
    */
   async authenticate(sandboxId: string, presentedKey: string): Promise<SandboxRecord | null> {
     const expected = Buffer.from(sandboxApiKey(this.options.masterKey, sandboxId));
@@ -341,8 +310,8 @@ export class Orchestrator {
   }
 
   /**
-   * What a sandbox's worker is started with, sealed under that sandbox's
-   * own key and bound to its id: only it can open the answer.
+   * security: sealed under that sandbox's own key and bound to its id, so
+   * only it can open the answer.
    */
   sealedEnvironment(sandboxId: string): string {
     return sealSandboxEnv(
@@ -353,10 +322,8 @@ export class Orchestrator {
   }
 
   /**
-   * The scope's sandbox, running: made if it has none, resumed if it is
-   * suspended, waited for if another call is already bringing it up.
-   * `verify` asks the provider even where the row was checked lately —
-   * for a caller whose last call did not connect.
+   * invariant: `verify` asks the provider even where the row was checked
+   * lately, for a caller whose last call did not connect.
    */
   async ensure(
     routeKey: string,
@@ -376,14 +343,14 @@ export class Orchestrator {
       this.inflight.set(routeKey, running);
     }
     const endpoint = await running;
-    // Whom the call is for: the caller (the web app, which has already
-    // checked that person may work in this scope) names them, and from
+    // security: the caller (the web app, which has already checked that
+    // person may work in this scope) names whom the call is for, and from
     // here on the sandbox's own data store calls may be for them.
     if (options.subject) await this.serve(endpoint.sandboxId, routeKey, options.subject);
     return endpoint;
   }
 
-  /** Subjects already recorded for a sandbox, so a busy scope is not written to on every call. */
+  /** why: remembers the subjects already recorded for a sandbox, so a busy scope is not written to on every call. */
   private readonly served = new Map<string, Set<string>>();
 
   private async serve(sandboxId: string, routeKey: string, subject: string): Promise<void> {
@@ -399,7 +366,7 @@ export class Orchestrator {
     if (!known) {
       known = new Set();
       this.served.set(sandboxId, known);
-      // Bounded: the oldest sandbox's memory goes first, and is read again if needed.
+      // why: bounded. The oldest sandbox's memory goes first, and is read again if needed.
       if (this.served.size > 5_000) {
         const oldest = this.served.keys().next().value;
         if (oldest !== undefined) this.served.delete(oldest);
@@ -409,9 +376,9 @@ export class Orchestrator {
   }
 
   /**
-   * Whom a sandbox may make data store calls for: the subjects it has
-   * been asked to serve. A person's own sandbox serves that person, and
-   * a code space's serves the space's checkout, from the start.
+   * security: a sandbox may make data store calls only for the subjects
+   * it has been asked to serve. A person's own sandbox serves that person,
+   * and a code space's serves the space's checkout, from the start.
    */
   static servedBy(row: SandboxRecord): string[] {
     const own = row.kind === 'user' || row.routeKey.startsWith('code-space:') ? [row.routeKey] : [];
@@ -433,7 +400,7 @@ export class Orchestrator {
           build: this.build,
           at: this.at(),
         });
-        // Null: another call claimed it first; read theirs.
+        // invariant: null means another call claimed it first; read theirs.
         if (claimed) return this.provision(claimed);
         continue;
       }
@@ -442,7 +409,7 @@ export class Orchestrator {
         if (mustVerify || stale || !row.address) {
           const settled = await this.verifyRunning(row);
           if (!settled) {
-            // The row has moved (suspended, deleted): look again, without asking twice.
+            // why: the row has moved (suspended, deleted), so look again, without asking twice.
             mustVerify = false;
             if (this.now() > deadline) throw this.notReady(row);
             continue;
@@ -463,7 +430,7 @@ export class Orchestrator {
         if (mine) return this.resume(row);
         continue;
       }
-      // Someone is making, resuming, suspending or removing it. An
+      // why: someone is making, resuming, suspending or removing it. An
       // abandoned transition is the sweep's to put right; here it is
       // put right at once rather than waited out.
       if (this.now() - row.stateChangedAt.getTime() > this.staleTransitionMs) {
@@ -483,9 +450,8 @@ export class Orchestrator {
   }
 
   /**
-   * A `running` row, checked against the provider: its address when the
-   * provider agrees, null when the row was moved to what the provider
-   * says instead (suspended by the platform, gone) or is between states.
+   * invariant: null means the row was moved to what the provider says
+   * instead (suspended by the platform, gone) or is between states.
    */
   private async verifyRunning(row: SandboxRecord): Promise<string | null> {
     const store = this.store();
@@ -513,7 +479,7 @@ export class Orchestrator {
       return null;
     }
     if (seen.state === 'suspended') {
-      // The platform's own idle rule got there first.
+      // why: the platform's own idle rule got there first.
       await store.transition({
         id: row.id,
         from: ['running'],
@@ -528,7 +494,7 @@ export class Orchestrator {
       return null;
     }
     if (seen.address !== row.address) {
-      // A restarted container may come back at another address.
+      // vendor: a restarted container may come back at another address.
       await store.transition({
         id: row.id,
         from: ['running'],
@@ -542,7 +508,6 @@ export class Orchestrator {
     return seen.address;
   }
 
-  /** Poll the provider, then the worker itself, until the sandbox answers. */
   private async waitReady(providerId: string): Promise<string> {
     const deadline = this.now() + this.readyTimeoutMs;
     for (;;) {
@@ -576,7 +541,7 @@ export class Orchestrator {
     let providerId: string | null = null;
     try {
       ({ providerId } = await this.provider.create(this.specOf(row)));
-      // Recorded before it answers, so an orchestrator that dies here leaves a row that names the machine.
+      // why: recorded before it answers, so an orchestrator that dies here leaves a row that names the machine.
       await store.transition({
         id: row.id,
         from: ['provisioning'],
@@ -585,7 +550,7 @@ export class Orchestrator {
         providerId,
       });
       const address = await this.waitReady(providerId);
-      // What the scope's last sandbox held, before anyone is served.
+      // invariant: what the scope's last sandbox held is brought back before anyone is served.
       await this.restore(row, address);
       const mine = await store.transition({
         id: row.id,
@@ -636,8 +601,8 @@ export class Orchestrator {
       this.logger.info('sandbox for {scope} resumed', this.attrs(row));
       return this.endpointOf(row, address);
     } catch (error) {
-      // Gone at the provider: the next call makes a new one. Otherwise it
-      // is still suspended there, and the next call tries again.
+      // why: gone at the provider, the next call makes a new one. Otherwise
+      // it is still suspended there, and the next call tries again.
       const seen = providerId
         ? await this.provider.inspect(providerId).catch(() => undefined)
         : null;
@@ -662,9 +627,9 @@ export class Orchestrator {
   }
 
   /**
-   * Put an abandoned transition right from what the provider says: a
-   * sandbox that was being suspended or resumed is whatever it now is;
-   * one that was being made or removed is removed.
+   * invariant: an abandoned transition is put right from what the
+   * provider says. A sandbox that was being suspended or resumed is
+   * whatever it now is; one that was being made or removed is removed.
    */
   private async recover(row: SandboxRecord): Promise<void> {
     const store = this.store();
@@ -683,7 +648,7 @@ export class Orchestrator {
         return;
       }
       if (seen && seen.state !== 'failed') {
-        // Suspended, or still on its way there: a call that wants it resumes it.
+        // why: suspended, or still on its way there. A call that wants it resumes it.
         await store.transition({ id: row.id, from, to: 'suspended', at: this.at(), address: null });
         return;
       }
@@ -699,23 +664,22 @@ export class Orchestrator {
     });
   }
 
-  /** The machine labelled with a sandbox's id, for a row that never recorded one. */
+  /** why: for a row that never recorded its machine, which is found by the id it is labelled with. */
   private async findMachine(sandboxId: string): Promise<string | null> {
     const machines = await this.provider.list();
     return machines.find((machine) => machine.sandboxId === sandboxId)?.providerId ?? null;
   }
 
   /**
-   * Open a port of the scope's sandbox to the named people's own
-   * browsers, each signing in as themselves; null where the provider has
-   * no such door (the worker's own preview proxy is used instead).
+   * invariant: null where the provider has no such door (the worker's own
+   * preview proxy is used instead).
    */
   async expose(routeKey: string, port: number, emails: string[]): Promise<{ url: string } | null> {
     if (!this.provider.exposePort) return null;
     if (!Number.isInteger(port) || port < 1024 || port > 65_535 || port === SANDBOX_WORKER_PORT) {
       throw new OrchestratorError('bad_request', 'not a port a preview can be served on');
     }
-    // An empty list would mean everyone in the directory.
+    // security: an empty list would mean everyone in the directory.
     if (emails.length === 0 || emails.some((email) => !/^[^\s@]+@[^\s@]+$/.test(email))) {
       throw new OrchestratorError('bad_request', 'name the people the port is opened to');
     }
@@ -729,7 +693,7 @@ export class Orchestrator {
     }
   }
 
-  /** Close a port opened with `expose`; false where there was nothing to close. */
+  /** invariant: false where there was nothing to close. */
   async unexpose(routeKey: string, port: number): Promise<boolean> {
     const row = await this.store().live(routeKey);
     if (!this.provider.unexposePort || !row?.providerId) return false;
@@ -741,20 +705,20 @@ export class Orchestrator {
     return true;
   }
 
-  /** Remove a scope's sandbox now, whatever it is doing; false when it has none. */
+  /** invariant: removes it whatever it is doing; false when the scope has none. */
   async remove(routeKey: string, reason: string | null = null): Promise<boolean> {
     const row = await this.store().live(routeKey);
     const removed = row ? await this.destroy(row, [row.state], reason) : false;
-    // Removed on request means its work too: nothing is left to bring back.
+    // invariant: removed on request means its work too. Nothing is left to bring back.
     const archive = this.archives ? await this.archives.store().remove(routeKey) : null;
     if (archive && this.archives) await this.archives.blobs.delete(archive.blobKey);
     return removed || archive !== null;
   }
 
   /**
-   * While `work` runs, keep saying the sandbox is still in `state`: a
-   * transfer can outlast the time after which a transition is taken for
-   * abandoned, and another orchestrator must not step in half way.
+   * why: a transfer can outlast the time after which a transition is
+   * taken for abandoned, and another orchestrator must not step in half
+   * way. So while `work` runs, the row keeps saying it is still in `state`.
    */
   private async keepingAlive<T>(
     row: SandboxRecord,
@@ -774,7 +738,7 @@ export class Orchestrator {
     }
   }
 
-  /** Unpack the scope's archive, if it has one, into its new sandbox. Throws when it cannot. */
+  /** invariant: throws when the archive cannot be unpacked. */
   private async restore(row: SandboxRecord, address: string): Promise<void> {
     const archives = this.archives;
     if (!archives) return;
@@ -782,7 +746,7 @@ export class Orchestrator {
     if (!archive) return;
     const body = await archives.blobs.get(archive.blobKey);
     if (!body) {
-      // The record outlived its object (the store's own retention, an
+      // why: the record outlived its object (the store's own retention, an
       // operator). Nothing can be brought back; the scope starts empty.
       await archives.store().remove(row.routeKey);
       this.logger.warn(
@@ -805,10 +769,9 @@ export class Orchestrator {
   }
 
   /**
-   * Evict an idle sandbox: archive what it holds, then remove its
-   * machine. The machine is only removed once the archive is written and
-   * recorded; if anything fails before that the sandbox is put back,
-   * suspended, to be tried again later. True when this call evicted it.
+   * invariant: where archives are kept, the machine is only removed once
+   * the archive is written and recorded. If anything fails before that the
+   * sandbox is put back, suspended, to be tried again later.
    */
   private async evict(row: SandboxRecord): Promise<'evicted' | 'archived' | 'skipped'> {
     const archives = this.archives;
@@ -827,7 +790,7 @@ export class Orchestrator {
     try {
       const seen = providerId ? await this.provider.inspect(providerId) : null;
       if (!providerId || !seen || seen.state === 'failed') {
-        // Nothing left to archive: the machine went by itself.
+        // why: nothing left to archive. The machine went by itself.
         if (providerId && seen) await this.provider.destroy(providerId);
         await store.transition({
           id: row.id,
@@ -839,7 +802,7 @@ export class Orchestrator {
         });
         return 'evicted';
       }
-      // Only a running sandbox can hand over what it holds.
+      // invariant: only a running sandbox can hand over what it holds.
       if (seen.state !== 'running') await this.provider.resume(providerId);
       const address = await this.waitReady(providerId);
       const blobKey = archiveBlobKey(row.routeKey, row.id);
@@ -864,7 +827,7 @@ export class Orchestrator {
         sizeBytes,
       });
     } catch (error) {
-      // Back as it was, suspended; the sweep comes back to it later.
+      // why: back as it was, suspended; the sweep comes back to it later.
       if (providerId) await this.provider.suspend(providerId).catch(() => undefined);
       await store.transition({
         id: row.id,
@@ -876,8 +839,8 @@ export class Orchestrator {
       });
       throw error;
     }
-    // Archived and recorded: now the machine may go. If another
-    // orchestrator took the row for abandoned meanwhile, it stays.
+    // invariant: archived and recorded, so now the machine may go. If
+    // another orchestrator took the row for abandoned meanwhile, it stays.
     const going = await store.transition({
       id: row.id,
       from: ['archiving'],
@@ -905,7 +868,7 @@ export class Orchestrator {
     const mine = await store.transition({ id: row.id, from, to: 'deleting', at: this.at() });
     if (!mine) return false;
     const providerId = row.providerId ?? (await this.findMachine(row.id));
-    // A failure here leaves the row `deleting`; the sweep finishes it.
+    // invariant: a failure here leaves the row `deleting`; the sweep finishes it.
     if (providerId) await this.provider.destroy(providerId);
     await store.transition({
       id: row.id,
@@ -919,8 +882,8 @@ export class Orchestrator {
   }
 
   /**
-   * One pass of the idle rules and the housekeeping. Safe to run from
-   * several orchestrators at once, and to run again after any failure.
+   * invariant: safe to run from several orchestrators at once, and to run
+   * again after any failure.
    */
   async sweep(): Promise<SweepReport> {
     const store = this.store();
@@ -952,7 +915,6 @@ export class Orchestrator {
       }
     };
 
-    // Transitions nobody finished.
     const abandoned = await store.list({
       states: TRANSITIONAL,
       stateChangedBefore: new Date(now - this.staleTransitionMs),
@@ -965,9 +927,8 @@ export class Orchestrator {
       });
     }
 
-    // Idle for a day: evicted, whether it was running or suspended —
-    // archived first where archives are kept. One that failed is left a
-    // while before it is tried again (its state last changed when it failed).
+    // why: one whose eviction failed is left a while before it is tried
+    // again; its state last changed when it failed.
     const expired = await store.list({
       states: ['running', 'suspended'],
       lastActiveBefore: new Date(now - this.idleDeleteMs),
@@ -989,13 +950,12 @@ export class Orchestrator {
 
     const idleCut = new Date(now - this.idleSuspendMs);
 
-    // Made by another release, and idle: evicted rather than suspended. A
-    // sandbox keeps the image and the environment it was made with through
-    // every suspend and resume, so this is the only way it takes up an
-    // upgrade's. Only where archives are kept — without them an eviction
-    // would cost the scope its work on every upgrade — and only once it
-    // has gone as long without a call as would have had it suspended, so
-    // nothing in flight is cut off.
+    // why: a sandbox keeps the image and the environment it was made with
+    // through every suspend and resume, so evicting one another release
+    // made is the only way it takes up an upgrade's. Only where archives
+    // are kept, since without them an eviction would cost the scope its
+    // work on every upgrade, and only once it has gone as long without a
+    // call as would have had it suspended, so nothing in flight is cut off.
     if (this.build && this.archives) {
       const outdated = await store.list({
         states: ['running', 'suspended'],
@@ -1006,7 +966,7 @@ export class Orchestrator {
       });
       for (const row of outdated) {
         await guard(row, 'evicted', async () => {
-          // A call may have landed since the list: it keeps running.
+          // why: a call may have landed since the list. It keeps running.
           const fresh = await store.get(row.id);
           if (!fresh || fresh.lastActiveAt.getTime() >= idleCut.getTime()) return;
           const outcome = await this.evict(row);
@@ -1022,7 +982,6 @@ export class Orchestrator {
       }
     }
 
-    // Idle for a while: suspended.
     const idle = await store.list({
       states: ['running'],
       lastActiveBefore: idleCut,
@@ -1034,12 +993,11 @@ export class Orchestrator {
       });
     }
 
-    // Machines whose row is gone.
     try {
       const graceCut = now - this.staleTransitionMs;
       for (const machine of await this.provider.list()) {
         if (!machine.sandboxId) continue;
-        // Just made: its row may not have its name yet.
+        // why: just made, its row may not have its name yet.
         if (machine.createdAt && machine.createdAt.getTime() > graceCut) continue;
         const row = await store.get(machine.sandboxId);
         if (row && row.state !== 'deleted') continue;
@@ -1060,7 +1018,6 @@ export class Orchestrator {
       );
     }
 
-    // Archives nobody came back for.
     if (this.archives) {
       const archives = this.archives;
       try {
@@ -1096,7 +1053,7 @@ export class Orchestrator {
       at: this.at(),
     });
     if (!mine) return false;
-    // A call may have landed between the list and the claim: it keeps running.
+    // why: a call may have landed between the list and the claim. It keeps running.
     const fresh = await store.get(row.id);
     if (!row.providerId || !fresh || fresh.lastActiveAt.getTime() >= idleCut.getTime()) {
       await store.transition({ id: row.id, from: ['suspending'], to: 'running', at: this.at() });

@@ -65,7 +65,7 @@ describe('accepting a CLI sign-in', () => {
     );
     expect(state.phase).toBe('accepted');
     expect(state.code).toBe('ABCDE-FGH23');
-    // Read again later, the code is not there to be shown twice.
+    // why: read again later, the code is not there to be shown twice.
     expect(signInReducer(state, acceptedAlready).code).toBeNull();
   });
 

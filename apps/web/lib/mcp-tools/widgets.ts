@@ -1,20 +1,19 @@
 /**
- * MCP Apps wiring: the ui:// widget resources and the _meta conventions that
- * bind tools to them (SEP-1865, extension revision 2026-01-26).
+ * vendor: MCP Apps (SEP-1865, extension revision 2026-01-26). A preview tool
+ * declares `_meta.ui.resourceUri` pointing at one of the templates below; a
+ * host that supports MCP Apps fetches the template, renders it in a sandboxed
+ * iframe, and delivers the tool's result to it. The card then calls the
+ * matching *_confirm tool through the host.
  *
- * A preview tool declares `_meta.ui.resourceUri` pointing at one of the
- * templates below; a host that supports MCP Apps fetches the template,
- * renders it in a sandboxed iframe, and delivers the tool's result to it.
- * The card then calls the matching *_confirm tool through the host — those
- * are declared app-only (`_meta.ui.visibility: ['app']`) so the model never
- * sees them, with a description guard as belt-and-braces for hosts that
- * predate the visibility field.
+ * security: the confirm tools are declared app-only (`_meta.ui.visibility:
+ * ['app']`) so the model never sees them, with a description guard as
+ * belt-and-braces for hosts that predate the visibility field.
  *
- * Resources register on the RAW server in the MCP route, not through
- * registerRenkeiTools: the gate proxies only intercept registerTool, and the
- * tool catalog's collecting server implements nothing else — routing
- * resources through registration would crash enumeration for no gain, since
- * a template with no tool bound to it is inert.
+ * why: resources register on the RAW server in the MCP route, not through
+ * registerRenkeiTools. The gate proxies only intercept registerTool, and the
+ * tool catalog's collecting server implements nothing else, so routing
+ * resources through registration would crash enumeration for no gain: a
+ * template with no tool bound to it is inert.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -38,8 +37,8 @@ import {
   SECRETS_REQUEST_HASH,
 } from '@/lib/mcp-widgets/generated/secrets-request';
 
-// The content hash in each URI is the cache-buster: hosts cache templates by
-// URI, and a stale template silently misrenders a newer data contract (a
+// why: the content hash in each URI is the cache-buster. Hosts cache templates
+// by URI, and a stale template silently misrenders a newer data contract (a
 // grouped payload on a flat-rows template drew "No results." over 100 real
 // rows). A changed bundle is a changed URI, so a host can never pair an old
 // template with new data.
@@ -55,38 +54,30 @@ export const SECRETS_REQUEST_URI = `ui://widget/secrets-request.${SECRETS_REQUES
 const WIDGET_MIME = 'text/html;profile=mcp-app';
 
 /**
- * A fresh id for one preview card.
- *
- * The card remembers, in localStorage, that it was confirmed or cancelled,
+ * why: the card remembers, in localStorage, that it was confirmed or cancelled,
  * so re-rendering an old message does not offer live buttons for something
  * already decided. That receipt used to be keyed by the confirm tool plus a
- * slice of its arguments — which meant a SECOND preview of the same kind
- * recalled the FIRST one's receipt and rendered as already-cancelled, with
- * no fields and no way to submit. Cancelling a draft issue and asking for
- * another made the tool unusable until localStorage was cleared.
+ * slice of its arguments, so a SECOND preview of the same kind recalled the
+ * FIRST one's receipt and rendered as already-cancelled, with no fields and no
+ * way to submit. Cancelling a draft issue and asking for another made the tool
+ * unusable until localStorage was cleared.
  *
- * Keying on a value minted per preview call fixes it: stable for one card
- * across re-renders, never shared with the next one.
+ * invariant: the id is minted per preview call: stable for one card across
+ * re-renders, never shared with the next one.
  */
 export function newPreviewId(): string {
   return randomUUID();
 }
 
 /**
- * `_meta` for a preview tool: binds its result to a widget template. Spread
- * into registerTool config as `_meta: previewToolMeta(EMAIL_COMPOSE_URI)`.
+ * invariant: `kind` says what the card IS, for a host deciding how to treat it:
+ * `'approval'` (a confirm/cancel decision awaiting the user) or `'display'`
+ * (read-only, nothing to confirm). A results-list card is the one template used
+ * both ways: a search or list preview is display; a card built around a
+ * confirmTool is an approval whichever template renders it.
  *
- * `kind` says what the card IS, for a host deciding how to treat it —
- * `'approval'` (the default: a confirm/cancel decision awaiting the user)
- * or `'display'` (read-only, nothing to confirm — pass `'display'`
- * explicitly, e.g. `previewToolMeta(RESULTS_LIST_URI, 'display')`). A
- * results-list card is the one template used both ways depending on the
- * tool: a search/list preview is display; a card built around a
- * confirmTool is an approval regardless of which template renders it.
- * Defaulting to 'approval' rather than requiring every call site to state
- * it keeps the overwhelming-majority case (every write preview) silent,
- * while the minority (read-only lists) opts in explicitly at its own
- * call site instead of relying on a shared default to get it right.
+ * why: 'approval' is the default so the great majority (every write preview)
+ * says nothing, while the read-only lists opt in at their own call site.
  */
 export function previewToolMeta(
   resourceUri: string,
@@ -95,15 +86,12 @@ export function previewToolMeta(
   return { ui: { resourceUri, kind } };
 }
 
-/**
- * `_meta` for a confirm tool: invocable by the widget, hidden from the model.
- */
 export const APP_ONLY_META: Record<string, unknown> = { ui: { visibility: ['app'] } };
 
 /**
- * The description guard for confirm tools, for hosts that ignore
- * `visibility`. Same job as Asana's "DEPRECATED; DO NOT USE" convention,
- * phrased as what the tool actually is.
+ * security: the description guard is for hosts that ignore `visibility`. Same
+ * job as Asana's "DEPRECATED; DO NOT USE" convention, phrased as what the tool
+ * actually is.
  */
 export function confirmGuard(previewTool: string): string {
   return (
@@ -117,7 +105,7 @@ const TEMPLATES: Array<{
   uri: string;
   description: string;
   html: string;
-  /** Extra CSP resource origins (images); default is none — fully inline. */
+  /** invariant: the default is none: fully inline. */
   resourceDomains?: string[];
 }> = [
   {
@@ -159,10 +147,11 @@ const TEMPLATES: Array<{
     uri: RESULTS_LIST_URI,
     description: 'Read-only results card: issues, requests, or comment threads with links.',
     html: RESULTS_LIST_HTML,
-    // Assignee/reporter avatars. Atlassian serves them from the site domain,
-    // its avatar service, or Gravatar; the card renders initials first and
-    // layers the image on top, so a host this list misses degrades to
-    // initials rather than a broken image.
+    // vendor: Atlassian serves assignee and reporter avatars from the site
+    // domain, its avatar service, or Gravatar.
+    //
+    // why: the card renders initials first and layers the image on top, so a
+    // host this list misses degrades to initials, not a broken image.
     resourceDomains: [
       'https://*.atlassian.net',
       'https://*.prod.public.atl-paas.net',
@@ -191,11 +180,11 @@ const TEMPLATES: Array<{
 ];
 
 /**
- * A template's HTML by its `ui://` URI — what `registerWidgetResources`
- * would answer a `resources/read` for the same URI, served directly for
- * Renkei's own chat host instead of round-tripping the MCP endpoint.
- * Every template is static per build (the hash in the URI is the content
- * itself), so there is nothing tenant- or caller-specific to gate here;
+ * why: served directly for Renkei's own chat host instead of round-tripping the
+ * MCP endpoint.
+ *
+ * security: every template is static per build (the hash in the URI is the
+ * content itself), so there is nothing tenant- or caller-specific to gate here;
  * the route this backs still requires a signed-in session for the tenant.
  */
 export function widgetHtmlForUri(uri: string): string | null {
@@ -212,11 +201,10 @@ export function registerWidgetResources(server: McpServer): void {
         mimeType: WIDGET_MIME,
         _meta: {
           ui: {
-            // The cards are fully self-contained — no external fetches, and
+            // security: the cards are self-contained: no external fetches, and
             // no external assets beyond what a template names explicitly
-            // (today: avatar images on the results card). Declaring the
-            // empty lists gets the host's strictest CSP rather than its
-            // defaults.
+            // (today: avatar images on the results card). Declaring the empty
+            // lists gets the host's strictest CSP, not its defaults.
             csp: { connectDomains: [], resourceDomains: template.resourceDomains ?? [] },
             prefersBorder: true,
           },

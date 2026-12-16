@@ -24,12 +24,6 @@ import DefaultToolsForm from '../default-tools-form';
 import HighRiskForm from '../high-risk-form';
 import { chatToolOptions } from '../tool-options';
 
-/**
- * Preferences › Code spaces: the model and tools a code chat starts with,
- * what it does about the pull requests it opens, what Auto mode still asks
- * about, and, under Appearance, the themes code is
- * drawn in.
- */
 export default async function CodePreferencesPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/preferences/code`));
@@ -53,7 +47,7 @@ export default async function CodePreferencesPage(): Promise<React.ReactNode> {
     getOrgSettings(),
     getCodeModelPrefs(session.subject, { fresh: true }),
     getChatModelPrefs(session.subject, { fresh: true }),
-    // The organization's default first; empty when it has no chat model.
+    // invariant: the organization's default first; empty when it has no chat model.
     listChatModels().catch(() => []),
     getThemePrefs(session.subject, { fresh: true }),
     getOrgCodeThemes({ fresh: true }),

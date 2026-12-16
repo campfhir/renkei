@@ -1,15 +1,7 @@
 /**
- * One interface over a code space's repository host — GitHub or
- * Bitbucket — so a route or component asks for branches, pull requests,
- * commits or pipeline runs once and gets the same shape back regardless
- * of which host the space points at. `hostAdapterFor` picks the
- * implementation (repo-host-github.ts / repo-host-bitbucket.ts) by
- * `spaces.repo_provider`; everything above this file is
- * provider-blind.
- *
- * Every method follows the "hide if no token or API failure" shape the
- * rest of the Code pages already use (see lib/code/github-browse.ts):
- * `{ok: true, ...}` or `{ok: false, error}`, never a thrown exception.
+ * invariant: every method answers `{ok: true, ...}` or `{ok: false, error}`
+ * and never throws, the "hide if no token or API failure" shape the rest of
+ * the Code pages use (lib/code/github-browse.ts).
  */
 
 import { GITHUB, ATLASSIAN_BITBUCKET } from '@renkei/provider-grants';
@@ -42,7 +34,7 @@ export interface HostPullRequest {
 
 export interface HostPullRequestDetail extends HostPullRequest {
   description: string;
-  /** The combined CI/checks state for the head commit, when the host reports one. */
+  /** invariant: for the head commit; null when the host reports none. */
   checksState: string | null;
 }
 
@@ -59,7 +51,7 @@ export type HostPipelineState = 'success' | 'failure' | 'running' | 'pending' | 
 export interface HostPipelineRun {
   id: string;
   state: HostPipelineState;
-  /** The branch (or ref) it ran on. */
+
   ref: string;
   url: string;
   startedAt: string;
@@ -94,15 +86,15 @@ export interface RepoHostAdapter {
 }
 
 /**
- * The adapter for one space's host, given the caller's own identity.
- * `provider` is `spaces.repo_provider`, which the space-creation
- * route (api/tenant/[tenantId]/code/spaces/route.ts) writes as the
- * provider-grants constant itself — GITHUB ('github') or
- * ATLASSIAN_BITBUCKET ('atlassian-bitbucket'), never the bare word
- * 'bitbucket'. Matching against a literal 'bitbucket' here made every
- * real Bitbucket project's Pulls/Commits card read "host not
- * supported": PipelinesSummary/pipelines-access.ts already checked
- * ATLASSIAN_BITBUCKET directly and worked, which is what hid this.
+ * invariant: `provider` is `spaces.repo_provider`, which the space-creation
+ * route (app/api/code/spaces/route.ts) writes as the provider-grants constant
+ * itself: GITHUB ('github') or ATLASSIAN_BITBUCKET ('atlassian-bitbucket'),
+ * never the bare word 'bitbucket'.
+ *
+ * why: matching against a literal 'bitbucket' here made every real Bitbucket
+ * project's Pulls/Commits card read "host not supported".
+ * PipelinesSummary/pipelines-access.ts already checked ATLASSIAN_BITBUCKET
+ * directly and worked, which is what hid this.
  */
 export function hostAdapterFor(provider: string, context: RepoHostContext): RepoHostAdapter | null {
   if (provider === GITHUB) return githubHostAdapter(context);

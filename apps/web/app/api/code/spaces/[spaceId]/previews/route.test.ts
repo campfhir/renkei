@@ -1,12 +1,3 @@
-/**
- * The previews routes with the sandbox worker answered by a double: a
- * start asks the worker for the chat's worktree with the address the
- * preview will be served at (a share token minted here when asked for),
- * answers that address back and records the act; a list carries the
- * addresses for each; one preview's logs and stop go by name; and the
- * same handlers serve the chat-scoped paths.
- */
-
 jest.mock('@/lib/code/route-access', () => ({ codeSpaceContext: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@/lib/get-origin', () => ({

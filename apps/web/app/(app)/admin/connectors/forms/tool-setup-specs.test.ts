@@ -1,7 +1,7 @@
 /**
- * Every registration's setup spec against the real tools: a tool that is
- * on is never asked for less than its registration gate checks, so a
- * ceiling built from the tools ticked always registers them.
+ * invariant: a tool that is on is never asked for less than its registration
+ * gate checks, so a ceiling built from the tools ticked always registers
+ * them.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -60,7 +60,7 @@ it('lists a registration of several products by product, and one product by its 
   const powerbi = setupTools(await listedFor('powerbi'), TOOL_SETUP_SPECS.powerbi);
   expect(powerbi.find((tool) => tool.name === 'powerbi_list_apps')).toMatchObject({
     group: 'Apps',
-    // Apps reads reports and dashboards too, as the person's own box does.
+    // why: Apps reads reports and dashboards too, as the person's own box does.
     scopes: expect.arrayContaining(['App.Read.All', 'Report.Read.All', 'Dashboard.Read.All']),
   });
 });

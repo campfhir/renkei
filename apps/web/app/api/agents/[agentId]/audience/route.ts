@@ -1,8 +1,7 @@
 /**
- * Who one of the organization's bots is open to: the people named and the
- * groups named (lib/agents/organization-bots.ts). An admin reads and
- * writes it; for anybody else, and for a person's own bot, which is
- * shared person by person instead (../access), there is nothing here.
+ * security: an admin reads and writes who one of the organization's bots is
+ * open to. For anybody else, and for a person's own bot, which is shared
+ * person by person instead (../access), there is nothing here.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

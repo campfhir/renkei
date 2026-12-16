@@ -1,7 +1,5 @@
 /**
- * Splitting a chunk into headings and prose.
- *
- * Half these tests are about restraint. The knowledge store holds mail,
+ * why: half these tests are about restraint. The knowledge store holds mail,
  * transcripts and extracted documents alongside the markdown a connector
  * writes, and a renderer that guesses at intent would eat an author's
  * asterisks and reflow their line breaks. Exactly one construct is
@@ -21,7 +19,7 @@ describe('parseBlocks', () => {
   });
 
   it('keeps a run of lines together so line breaks survive', () => {
-    // A field list and a transcript both depend on this.
+    // why: a field list and a transcript both depend on this.
     const blocks = parseBlocks('## Fields\n\nKey: SUP-1\nStatus: Open\nLabels: a, b');
     expect(blocks[1]?.text).toBe('Key: SUP-1\nStatus: Open\nLabels: a, b');
   });
@@ -32,7 +30,7 @@ describe('parseBlocks', () => {
   });
 
   it('does not treat a hash without a space as a heading', () => {
-    // "#4821" is a ticket reference, "#general" a channel.
+    // why: "#4821" is a ticket reference, "#general" a channel.
     const text = 'Ref #4821 raised in #general';
     expect(parseBlocks(text)).toEqual([{ kind: 'text', level: 0, text }]);
   });
@@ -58,7 +56,7 @@ describe('withoutEchoedTitle', () => {
   const blocks = (text: string) => parseBlocks(text);
 
   it('drops a leading heading that restates the card title', () => {
-    // The duplication that made these cards useless: the card already says
+    // why: the duplication that made these cards useless: the card already says
     // "SUP-4821: Login fails after SSO migration".
     const result = withoutEchoedTitle(
       blocks('# Login fails after SSO migration\n\n## Description\n\nDetail.'),
@@ -73,7 +71,7 @@ describe('withoutEchoedTitle', () => {
   });
 
   it('keeps a later heading even when it matches the title', () => {
-    // Only the first block is an echo; a match further down is real content.
+    // why: only the first block is an echo; a match further down is real content.
     const result = withoutEchoedTitle(
       blocks('## Description\n\nDetail.\n\n# Login fails'),
       'SUP-4821: Login fails'
@@ -89,7 +87,7 @@ describe('withoutEchoedTitle', () => {
 
 describe('withoutEchoedTitle — content indexed before structured documents', () => {
   it('drops a bare first line that repeats the title', () => {
-    // Every Jira issue indexed by the old builder opens with a copy of its
+    // why: every Jira issue indexed by the old builder opens with a copy of its
     // own title, and those chunks stay in the index until re-read.
     const result = withoutEchoedTitle(
       parseBlocks('OPS-1042: Nightly export review\n\nStatus: Resolved'),

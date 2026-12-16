@@ -1,9 +1,3 @@
-/**
- * The on-disk store for unlocked secret keys: sealed per owner and secret
- * under a key derived from the deployment's; a wrong key, a past window
- * or a removed file read as locked; and no store without a key.
- */
-
 import { mkdtemp, readFile, readdir, rm, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -37,11 +31,13 @@ describe('createSecretKeyStore', () => {
     const bytes = await readFile(join(root, 'secret-keys', file!), 'utf8');
     expect(bytes.startsWith('skey1.')).toBe(true);
     expect(bytes).not.toContain(KEY.toString('base64'));
-    // Bob's derived key does not open Alice's file — and the failed open drops it.
+
     expect(await store.load(BOB, 's1', 5_000)).toBeNull();
     expect(await readdir(join(root, 'secret-keys'))).toEqual([]);
     expect(
-      secretKeySealingKey(ROOT_KEY, 'renkei', ALICE, 's1').equals(secretKeySealingKey(ROOT_KEY, 'renkei', ALICE, 's2'))
+      secretKeySealingKey(ROOT_KEY, 'renkei', ALICE, 's1').equals(
+        secretKeySealingKey(ROOT_KEY, 'renkei', ALICE, 's2')
+      )
     ).toBe(false);
   });
 

@@ -1,10 +1,9 @@
 /**
- * Refine or draft a library prompt (lib/chat/refine-prompt.ts): editors
- * only, like saving a prompt. The body carries the title and draft as they
- * stand in the editor — saved or not — what the editor wants changed (or,
- * with no draft, what the prompt is for), and the model to ask (one from
- * the chat roster; the org's default when absent). Answers a proposal and
- * saves nothing: the editor puts it in the field and Save keeps it.
+ * invariant: the title and draft are as they stand in the editor, saved or
+ * not. With no draft, the request says what the prompt is for. The model is
+ * one from the chat roster, the org's default when absent. The answer is a
+ * proposal and nothing is saved: the editor puts it in the field and Save
+ * keeps it (lib/chat/refine-prompt.ts).
  */
 
 import type { NextRequest } from 'next/server';

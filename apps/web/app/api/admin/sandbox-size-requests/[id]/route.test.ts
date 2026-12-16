@@ -1,12 +1,3 @@
-/**
- * An admin deciding a request for a larger checkout
- * (POST /api/admin/sandbox-size-requests/:id), on a test database: an
- * approval raises that space's limit only (to what the admin approved),
- * a denial keeps the limit and carries the note, and a request already
- * decided is refused. These were sandbox-size-requests.spec.ts's approve
- * and deny steps; the row's own rules are size-requests.model.test.ts.
- */
-
 jest.mock('@/lib/access', () => ({ checkAccess: jest.fn(), ROLE_OPERATOR: 'renkei-operator' }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 

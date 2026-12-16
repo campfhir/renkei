@@ -1,21 +1,21 @@
 /**
- * Where an issue can be opened — both places, when there are two.
- *
- * A Jira Service Management ticket lives at two URLs that are not
+ * vendor: a Jira Service Management ticket lives at two URLs that are not
  * interchangeable: `/browse/ENG-789`, which agents can open and customers
- * cannot, and the customer portal request, which is what a reporter is
- * meant to be sent. Replies used to offer only the browse link, so anything
- * passed on to a requester was a link they had no licence to open.
+ * cannot, and the customer portal request, which is what a reporter is meant
+ * to be sent.
  *
- * Which one applies is a property of the PROJECT, not the issue, so it is
- * looked up once per project and cached: project types effectively never
+ * why: replies used to offer only the browse link, so anything passed on to a
+ * requester was a link they had no licence to open.
+ *
+ * why: which one applies is a property of the project, not the issue, so it
+ * is looked up once per project and cached. Project types effectively never
  * change, and decorating a link must not cost a request per reply.
  *
- * A failed lookup yields the browse link alone. Guessing the other way
- * would hand out a portal URL that 404s for every ordinary Jira project.
+ * invariant: a failed lookup yields the browse link alone. Guessing the other
+ * way would hand out a portal URL that 404s for every ordinary Jira project.
  *
- * (Named issue-urls, not issue-links: `issue-links.ts` is the tools for
- * linking issues TO EACH OTHER, which is a different thing entirely.)
+ * why: named issue-urls, not issue-links, because `issue-links.ts` is the
+ * tools for linking issues to each other.
  */
 
 import { granularJiraScopes, type JiraAuth } from './jira-auth';
@@ -30,15 +30,15 @@ interface CacheEntry {
 const CACHE_TTL_MS = 60 * 60_000;
 const cache = new Map<string, CacheEntry>();
 
-/** `ENG-789` → `ENG`. Jira guarantees the key is the project prefix. */
+/** vendor: Jira guarantees the key is the project prefix, so `ENG-789` gives `ENG`. */
 export function projectKeyOf(issueKey: string): string {
   const dash = issueKey.lastIndexOf('-');
   return dash > 0 ? issueKey.slice(0, dash) : issueKey;
 }
 
 /**
- * Does this project serve a customer portal? Never throws — decorating a
- * link is not worth failing a write that already succeeded.
+ * invariant: never throws. Decorating a link is not worth failing a write
+ * that already succeeded.
  */
 export async function isServiceDeskProject(
   siteUrl: string,
@@ -61,7 +61,7 @@ export async function isServiceDeskProject(
       if (isRecord(body) && body.projectTypeKey === 'service_desk') serviceDesk = true;
     }
   } catch {
-    // Leave it false: browse-only is always a valid answer.
+    // why: leave it false: browse-only is always a valid answer.
   }
 
   cache.set(key, { serviceDesk, expiresAt: now + CACHE_TTL_MS });
@@ -74,10 +74,10 @@ export interface IssueLinkTarget {
 }
 
 /**
- * The links for an issue, agent view first.
+ * invariant: agent view first.
  *
- * Both are returned for a service-desk ticket because both audiences are
- * real: whoever is working it needs the Jira view, and whoever reported it
+ * why: both are returned for a service-desk ticket because both audiences are
+ * real. Whoever is working it needs the Jira view, and whoever reported it
  * can only use the portal.
  */
 export async function issueLinkTargets(
@@ -92,7 +92,6 @@ export async function issueLinkTargets(
   return links;
 }
 
-/** The same links as the markdown suffix replies already use. */
 export async function issueLinksMarkdown(
   siteUrl: string,
   auth: JiraAuth,
@@ -102,7 +101,7 @@ export async function issueLinksMarkdown(
   return links.map((link) => `[${link.label}](${link.url})`).join(' · ');
 }
 
-/** Test seam. */
+/** why: a test seam. */
 export function clearProjectTypeCache(): void {
   cache.clear();
 }

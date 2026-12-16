@@ -1,11 +1,10 @@
 /**
- * The app menu column: the version stays pinned to its foot and only the
- * chat list scrolls. The menu's sections above it do not move with the list.
+ * invariant: in the app menu column the version stays pinned to its foot
+ * and only the chat list scrolls. The menu's sections above it do not move
+ * with the list.
  *
- * The chats are the person's own, each asked one question through the
- * chat routes (the sidebar lists only chats with a message in them),
- * answered by the stand-in model: enough of them in the first test that
- * the list overflows and the scroll itself is exercised.
+ * why: each chat is asked one question through the chat routes, because the
+ * sidebar lists only chats with a message in them.
  */
 
 import path from 'node:path';
@@ -16,7 +15,7 @@ import { addStubModel, removeModel } from './support/stub-model';
 import { createChat, send } from './support/chat';
 import { reviewShot } from './support/screens';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function chatsTitled(
@@ -40,7 +39,7 @@ test('app menu: version is pinned to the foot and the chat list scrolls on its o
   const modelId = await addStubModel(page.request, tag);
   try {
     await chatsTitled(page.request, modelId, `Scroll e2e ${tag}`, 14);
-    // A standard desktop window. Below this height the menu sections and the
+    // why: a standard desktop window. Below this height the menu sections and the
     // list's minimum no longer fit, and the column scrolls as a fallback.
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/agents`);
@@ -51,7 +50,6 @@ test('app menu: version is pinned to the foot and the chat list scrolls on its o
     await expect(chats).toBeVisible();
     await expect(version).toBeVisible();
 
-    // The chat list is its own scroll box; the column above it is not.
     await expect(chats).toHaveCSS('overflow-y', 'auto');
     await expect
       .poll(() => chats.evaluate((el) => el.scrollHeight > el.clientHeight + 1))
@@ -60,11 +58,10 @@ test('app menu: version is pinned to the foot and the chat list scrolls on its o
     const footerBox = await version.boundingBox();
     const columnBox = await column.boundingBox();
     if (!footerBox || !columnBox) throw new Error('The menu column is not on screen.');
-    // Pinned: the version sits at the foot of the column, inside its padding.
+
     expect(footerBox.y + footerBox.height).toBeGreaterThan(columnBox.y + columnBox.height - 40);
     expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(columnBox.y + columnBox.height + 1);
 
-    // The menu's own sections never scroll with the chat list.
     const workspace = column.getByRole('link', { name: 'Home', exact: true });
     const workspaceBefore = await workspace.boundingBox();
 
@@ -112,7 +109,6 @@ test('app menu: three chats show at a desktop height without scrolling the list'
     const rows = chats.getByRole('link', { name: new RegExp(`^${prefix} \\d`) });
     await expect(rows).toHaveCount(5);
 
-    // Each row whose top and bottom both sit inside the list's visible box.
     const visible = await rows.evaluateAll(
       (links, list) => {
         if (!list) return 0;
@@ -140,10 +136,9 @@ test('app menu: the column never scrolls, only the chat list does, on desktop an
   const prefix = `Menu scroll e2e ${tag}`;
   const modelId = await addStubModel(page.request, tag);
   try {
-    // More chats than the menu holds, so the list has to scroll.
+    // why: more chats than the menu holds, so the list has to scroll.
     await chatsTitled(page.request, modelId, prefix, 14);
 
-    // The phone drawer, a laptop, and a desktop: the menu never scrolls at any of them.
     for (const size of [
       { width: 390, height: 844 },
       { width: 1366, height: 768 },
@@ -174,7 +169,7 @@ test('app menu: the column never scrolls, only the chat list does, on desktop an
         listScrolls: true,
         footerInside: true,
       });
-      // The list always has room for four chats at once.
+      // invariant: the list always has room for four chats at once.
       const fourShown = await chats.evaluate((list) => {
         const box = list.getBoundingClientRect();
         return [...list.querySelectorAll('a')].filter((link) => {
@@ -199,7 +194,7 @@ test('app menu: day headings stick to the top of the history, and the filter sta
   const prefix = `Sticky heading e2e ${tag}`;
   const modelId = await addStubModel(page.request, tag);
   try {
-    // Enough chats to scroll. A chat's day is its last message's, which
+    // why: enough chats to scroll. A chat's day is its last message's, which
     // the server stamps now; the browser's clock is moved a month on, so
     // the list (which groups by the browser's day, chat-nav.tsx) files
     // them under its oldest heading.
@@ -212,7 +207,7 @@ test('app menu: day headings stick to the top of the history, and the filter sta
     const list = column.getByRole('navigation', { name: 'Chats' });
     await expect(list.getByRole('link', { name: `${prefix} 1`, exact: true })).toBeAttached();
     const filter = column.getByRole('button', { name: 'Filter chats' });
-    // Scrolled to the bottom, the oldest day's heading holds the top of the list.
+
     await list.evaluate((element) => {
       element.scrollTop = element.scrollHeight;
     });
@@ -225,7 +220,7 @@ test('app menu: day headings stick to the top of the history, and the filter sta
       )
       .toBeLessThanOrEqual(listTop + 2);
 
-    // The filter sits on the top heading's row, above the list, so it is still
+    // why: the filter sits on the top heading's row, above the list, so it is still
     // there at the bottom: level with the list's top edge.
     await expect(filter).toBeInViewport();
     const control = await filter.boundingBox();

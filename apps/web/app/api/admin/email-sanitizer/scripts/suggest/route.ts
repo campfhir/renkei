@@ -1,9 +1,9 @@
 /**
- * Org-model script drafting. Synchronous — the operator is watching. The
- * drafted script arrives pre-flown (compiled and executed against the
- * sample in the production sandbox) but NOT saved: it lands in the editor
- * for review, and only an explicit save through POST /scripts (with its
- * validation and audit event) makes it real.
+ * why: synchronous, because the operator is watching.
+ *
+ * invariant: the drafted script arrives compiled and executed against the
+ * sample in the production sandbox, but not saved. Only an explicit save
+ * through POST /scripts, with its validation and audit event, makes it real.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

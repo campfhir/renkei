@@ -1,11 +1,3 @@
-/**
- * The single-runner election. What must hold: an acquired lock runs the
- * sweep and always releases (even when the sweep throws), a held lock
- * skips the sweep entirely, and a lock that cannot be taken at all skips
- * the pass rather than failing it. Runs on a Postgres database of the
- * test's own, with the store's advisory lock.
- */
-
 import { registerDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { withSweepLock } from './sweep-lock';
@@ -32,7 +24,7 @@ it('releases even when the sweep throws, and passes the throw on', async () => {
   await expect(locked()).rejects.toThrow('provider exploded');
   await locked();
 
-  expect(sweep).toHaveBeenCalledTimes(2); // the second pass got the lock back
+  expect(sweep).toHaveBeenCalledTimes(2); // why: the second pass got the lock back
 });
 
 it('skips the sweep entirely while another runner holds the lock', async () => {
@@ -46,7 +38,7 @@ it('skips the sweep entirely while another runner holds the lock', async () => {
   await outer();
 
   expect(inner).not.toHaveBeenCalled();
-  expect(other).toHaveBeenCalledTimes(1); // a different sweep is its own lock
+  expect(other).toHaveBeenCalledTimes(1); // why: a different sweep is its own lock
 });
 
 it('skips when the lock cannot be taken at all', async () => {

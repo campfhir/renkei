@@ -9,7 +9,7 @@ import {
 } from './describe';
 import { findRelationshipPaths } from './relationships';
 
-/** A custom object of the shape a built-out org has — nothing here is any real org's. */
+/** invariant: nothing here is any real org's. */
 const siteVisit: DescribeSObject = {
   name: 'Site_Visit__c',
   label: 'Site Visit',
@@ -73,9 +73,10 @@ const siteVisit: DescribeSObject = {
       nillable: true,
       custom: true,
       picklistValues: [
-        // Valid for controller index 1 (Completed): bit 1 of the first byte → 0x40 → "QA==".
+        // example: valid for controller index 1 (Completed): bit 1 of the first
+        // byte → 0x40 → "QA==".
         { value: 'Met goals', label: 'Met goals', active: true, validFor: 'QA==' },
-        // Valid for index 0 (Scheduled): 0x80 → "gA==".
+        // example: valid for index 0 (Scheduled): 0x80 → "gA==".
         { value: 'Awaiting', label: 'Awaiting', active: true, validFor: 'gA==' },
       ],
     },

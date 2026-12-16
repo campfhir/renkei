@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Pull requests — the reason most people connect Bitbucket at all. Reads,
- * the full act lifecycle (create, update, approve, request changes, merge,
- * decline), comments and tasks, plus preview cards for the two acts worth
- * a human's click before they happen: creating a PR and merging one.
+ * why: preview cards for the two acts worth a human's click before they
+ * happen: creating a PR and merging one.
  *
- * PR bodies and comments are plain markdown on this API — no conversion.
+ * vendor: PR bodies and comments are plain markdown on this API, so nothing
+ * is converted.
  */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -55,7 +54,6 @@ function prLine(pr: Record<string, unknown>): string {
   );
 }
 
-/** The create/update wire body from the shared tool arguments. */
 function prBody(args: Record<string, any>): Record<string, unknown> {
   return {
     title: str(args.title),
@@ -70,8 +68,9 @@ function prBody(args: Record<string, any>): Record<string, unknown> {
     ...(Array.isArray(args.reviewers) && args.reviewers.length > 0
       ? {
           reviewers: args.reviewers.map((reviewer: unknown) => ({
-            // Reviewers are named by uuid (from bitbucket_list_default_reviewers
-            // or workspace member listings); braces tolerated either way.
+            // vendor: reviewers are named by uuid (from
+            // bitbucket_list_default_reviewers or workspace member listings);
+            // braces tolerated either way.
             uuid: /^\{.*\}$/.test(String(reviewer)) ? String(reviewer) : `{${String(reviewer)}}`,
           })),
         }
@@ -303,8 +302,6 @@ export async function registerPullRequestTools(
     }
   );
 
-  // ——— Create (with preview) ————————————————————————————————————————
-
   const createHandler = async (args: Record<string, any>) => {
     const workspace = str(args.workspace);
     const repoSlug = str(args.repoSlug);
@@ -368,7 +365,8 @@ export async function registerPullRequestTools(
       if (!workspace || !repoSlug || !str(args.title) || !str(args.sourceBranch)) {
         return errText('workspace, repoSlug, title, and sourceBranch are required');
       }
-      // Best-effort: name the real destination like the created PR would.
+      // why: best-effort, to name the real destination as the created PR
+      // would.
       let destination = str(args.destinationBranch);
       if (!destination) {
         const repo = await bbJson(
@@ -452,8 +450,8 @@ export async function registerPullRequestTools(
       const workspace = str(args.workspace);
       const repoSlug = str(args.repoSlug);
       const id = Number(args.id);
-      // Bitbucket's PUT requires title even for partial edits, so read the
-      // current PR first and merge.
+      // vendor: Bitbucket's PUT requires title even for partial edits, so
+      // read the current PR first and merge.
       const base = `${repoPath(workspace, repoSlug)}/pullrequests/${id}`;
       const current = await bbJson(auth, bitbucketScopeFor('bitbucket_get_pull_request'), base);
       if (!current.ok) return errText(current.error);
@@ -568,8 +566,6 @@ export async function registerPullRequestTools(
     }
   );
 
-  // ——— Merge (with preview) ————————————————————————————————————————
-
   const mergeSchema = z.object({
     workspace: workspaceArg,
     repoSlug: repoArg,
@@ -650,9 +646,9 @@ export async function registerPullRequestTools(
       const workspace = str(args.workspace);
       const repoSlug = str(args.repoSlug);
       const id = Number(args.id);
-      // Show what is actually about to merge — title, branches, approvals —
-      // so the card is a decision, not a guess. A failed read still previews
-      // with what was passed.
+      // why: show what is actually about to merge (title, branches,
+      // approvals), so the card is a decision, not a guess. A failed read
+      // still previews with what was passed.
       let subtitle = `${workspace}/${repoSlug}`;
       const fields: { label: string; value: string }[] = [];
       const prResult = await bbJson(

@@ -1,19 +1,16 @@
 /**
- * A code space's previews as the web app sees them: a server a chat
- * (or a person, from the space's routes) started in a checkout, which
- * the sandbox worker keeps running on ports from its pool and this app
- * serves to a browser — `/api/code/spaces/[spaceId]/previews/[name]/app/…`
- * for the first port and `…/previews/[name]/ports/[port]/…` for any named
- * one, for a signed-in member; `/api/code/preview/[token]/…` for anyone
- * holding the share link a public preview's port was started with. All
- * relay the request to the worker's proxy (previewRelay) and the answer
- * back as it streams.
+ * invariant: a signed-in member is served at
+ * `/api/code/spaces/[spaceId]/previews/[name]/app/…` for the first port and
+ * `…/previews/[name]/ports/[port]/…` for any named one; anyone holding the
+ * share link a public preview's port was started with, at
+ * `/api/code/preview/[token]/…`. All relay the request to the worker's proxy
+ * (previewRelay) and the answer back as it streams.
  *
- * Share tokens are minted HERE, one per port, not on the worker, because
- * the addresses go into the start request (the process is told where
- * each port is served, RENKEI_PREVIEW_URL and RENKEI_PREVIEW_URL_<NAME>):
- * 32 random bytes each, the whole secret of a link, revoked by stopping
- * the preview and gone when it expires.
+ * security: share tokens are minted here, one per port, not on the worker,
+ * because the addresses go into the start request (the process is told where
+ * each port is served, RENKEI_PREVIEW_URL and RENKEI_PREVIEW_URL_<NAME>): 32
+ * random bytes each, the whole secret of a link, revoked by stopping the
+ * preview and gone when it expires.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -50,15 +47,17 @@ export interface PreviewsView {
 export interface PreviewStartInput {
   name: string;
   command: string;
-  /** The port names, first one primary; `['app']` when none were given. */
+  /** invariant: the first one is primary; `['app']` when none were given. */
   ports: string[];
   public: boolean;
-  /** Serve the app under its address's path, which it is told as its base path. */
+  /**
+   * invariant: the app is served under its address's path, which it is told as
+   * its base path.
+   */
   basePath: boolean;
   waitMs?: number;
 }
 
-/** A start from a page or a tool: a name, a command, the ports by name, public or not. */
 export function parsePreviewStartPayload(body: unknown): PreviewStartInput | { error: string } {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     return { error: 'Malformed payload' };
@@ -98,31 +97,29 @@ export function mintPreviewToken(): string {
 export interface PreviewPortAddress {
   name: string;
   /**
-   * The address to open for this port: a signed-in member's — or, for a
-   * port that keeps its base path, the one address the app is served
-   * under (the share link when it has one).
+   * invariant: a signed-in member's address; or, for a port that keeps its base
+   * path, the one address the app is served under (the share link when it has
+   * one).
    */
   url: string;
-  /** The share link, when the port has a token. */
+  /** invariant: null when the port has no token. */
   publicUrl: string | null;
   token: string | null;
 }
 
 export interface PreviewAddresses {
-  /** The first port's member address. */
+  /** invariant: the first port's member address. */
   url: string;
-  /** The first port's share link, when public. */
+  /** invariant: the first port's share link; null when not public. */
   publicUrl: string | null;
   ports: PreviewPortAddress[];
 }
 
 /**
- * The addresses a preview's ports are served at: each port's member
- * address (the first port's is the `app/` one), and its share link when
- * it has a token. Tokens come in with the ports — minted here before a
- * start, or as the worker holds them for a listing. An app has one base
- * path, so a port that keeps it (`basePath`) has one address that works:
- * the one its server was told, which is the share link when it has one.
+ * invariant: tokens come in with the ports: minted here before a start, or as
+ * the worker holds them for a listing. An app has one base path, so a port that
+ * keeps it (`basePath`) has one address that works: the one its server was
+ * told, which is the share link when it has one.
  */
 export function previewAddresses(
   origin: string,
@@ -136,7 +133,7 @@ export function previewAddresses(
       basePath?: string | boolean | null;
     }>;
   },
-  /** The organization's preview host (preview-host.ts); '' serves previews on the app's origin. */
+  /** invariant: '' serves previews on the app's origin. */
   previewHost = ''
 ): PreviewAddresses {
   const base = previewHost ? previewHostBase(previewHost) : origin.replace(/\/$/, '');
@@ -164,7 +161,7 @@ export function previewAddresses(
   return { url: ports[0]?.url ?? '', publicUrl: ports[0]?.publicUrl ?? null, ports };
 }
 
-/** The ports a start sends the worker: each name with where it is served (the public address when it has a token). */
+/** invariant: a port with a token is served at its public address. */
 export function previewPortRequests(addresses: PreviewAddresses): PreviewPortRequest[] {
   return addresses.ports.map((port) => ({
     name: port.name,
@@ -173,7 +170,6 @@ export function previewPortRequests(addresses: PreviewAddresses): PreviewPortReq
   }));
 }
 
-/** A preview as a listing answers it: each port with the member address and share link this app serves it at. */
 export type ListedPreview = Omit<WirePreview, 'ports'> & {
   url: string;
   publicUrl: string | null;
@@ -181,18 +177,18 @@ export type ListedPreview = Omit<WirePreview, 'ports'> & {
 };
 
 /**
- * Where a member's click on a preview goes when sandboxes are
- * orchestrated: this app's own `open` route (previews/[name]/open), which
- * knows who is signed in and sends the browser on — straight to the
- * sandbox's port where the platform can let that person in as themselves,
- * else to the relay below as always. The link carries no identity: the
- * route reads it from the session.
+ * why: when sandboxes are orchestrated, a member's click goes to this app's own
+ * `open` route (previews/[name]/open), which knows who is signed in and sends
+ * the browser on: straight to the sandbox's port where the platform can let
+ * that person in as themselves, else to the relay below as always.
+ *
+ * security: the link carries no identity: the route reads it from the session.
  */
 export function previewOpenPath(input: {
   spaceId: string;
   chatId?: string | null;
   name: string;
-  /** A named port; absent means the first. */
+  /** invariant: absent means the first port. */
   port?: string | null;
 }): string {
   const chat = input.chatId ? `/chats/${input.chatId}` : '';
@@ -201,9 +197,8 @@ export function previewOpenPath(input: {
 }
 
 /**
- * The port of a listed preview a click means: the one named, else the
- * first — with the path the relay serves it at. Null when the preview
- * has no such port.
+ * invariant: the port named, else the first. Null when the preview has no such
+ * port.
  */
 export function previewPortToOpen(
   preview: WirePreview,
@@ -229,8 +224,8 @@ export function withAddresses(
   scope: { spaceId: string; chatId: string | null },
   previewHost = '',
   /**
-   * Send a member's click through the `open` route (orchestrated
-   * sandboxes, previews served on this app's own origin).
+   * invariant: set for orchestrated sandboxes with previews served on this
+   * app's own origin: a member's click then goes through the `open` route.
    */
   throughOpen = false
 ): ListedPreview {
@@ -245,7 +240,8 @@ export function withAddresses(
   );
   const base = origin.replace(/\/$/, '');
   const memberUrl = (index: number): string | undefined =>
-    // A port that keeps its base path is served at one address, through the relay.
+    // why: a port that keeps its base path is served at one address, through
+    // the relay.
     throughOpen && !previewHost && !preview.ports[index]?.basePath
       ? `${base}${previewOpenPath({
           ...scope,
@@ -265,13 +261,16 @@ export function withAddresses(
   };
 }
 
-/** Statuses that must carry no body, which the Response constructor refuses to pair with one. */
+/**
+ * vendor: statuses that must carry no body, which the Response constructor
+ * refuses to pair with one.
+ */
 const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
 
 /**
- * The web app's own cookies. A preview runs a repository's or a model's
- * code, so it is neither sent these nor allowed to set them: the session,
- * the sign-in and connect-flow state, and the preview host's own session
+ * security: a preview runs a repository's or a model's code, so it is neither
+ * sent the web app's own cookies nor allowed to set them: the session, the
+ * sign-in and connect-flow state, and the preview host's own session
  * (preview-host.ts).
  */
 function isAppCookie(name: string): boolean {
@@ -283,7 +282,6 @@ function isAppCookie(name: string): boolean {
   );
 }
 
-/** A `cookie` header without the app's own cookies; empty when nothing is left. */
 function withoutAppCookies(cookieHeader: string): string {
   const names = cookieHeader
     .split(';')
@@ -293,29 +291,29 @@ function withoutAppCookies(cookieHeader: string): string {
 }
 
 /**
- * One browser request relayed to a preview's port through the worker and
- * the answer streamed back. The web app's own session cookie never goes
- * along (the preview runs the space's own code), hop-by-hop headers
- * stop here, the worker is asked for identity encoding so what it relays
- * is what the browser gets, and a redirect to a path on the server is
- * rewritten under the port's prefix so it lands back inside it. `path`
- * is what followed the prefix; the query string rides as it came.
+ * security: the web app's own session cookie never goes along (the preview runs
+ * the space's own code).
+ *
+ * invariant: hop-by-hop headers stop here, the worker is asked for identity
+ * encoding so what it relays is what the browser gets, and a redirect to a path
+ * on the server is rewritten under the port's prefix so it lands back inside
+ * it. `path` is what followed the prefix; the query string rides as it came.
  */
 export async function previewRelay(
   request: NextRequest,
   ref: { subject: string; name: string; port?: string | null } | { token: string },
   options: { prefix: string; path: string[] | undefined }
 ): Promise<Response> {
-  // The path the browser asked for, segment by segment: each one encoded,
-  // none of them a dot segment, so the relayed path can only descend from
-  // the preview's own prefix on the worker — never climb to another verb.
+  // security: each segment of the path the browser asked for is encoded, and
+  // none is a dot segment, so the relayed path can only descend from the
+  // preview's own prefix on the worker, never climb to another verb.
   const segments = options.path ?? [];
   if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
     return Response.json({ error: 'Not a preview path.', code: 'not-found' }, { status: 404 });
   }
-  // The address as the browser had it, its last slash included: a preview
-  // that keeps its base path tells `/docs` from `/docs/`, and its own root
-  // with a slash from without one.
+  // why: the address as the browser had it, its last slash included: a preview
+  // that keeps its base path tells `/docs` from `/docs/`, and its own root with
+  // a slash from without one.
   const slashed = request.nextUrl.pathname.endsWith('/');
   const rest =
     segments.map(encodeURIComponent).join('/') +
@@ -354,8 +352,8 @@ export async function previewRelay(
 
   const method = request.method.toUpperCase();
   const hasBody = method !== 'GET' && method !== 'HEAD';
-  // `duplex` is what a streamed request body needs from Node's fetch; the
-  // DOM's RequestInit type does not know it yet.
+  // vendor: `duplex` is what a streamed request body needs from Node's fetch;
+  // the DOM's RequestInit type does not know it yet.
   const init: RequestInit & { duplex?: 'half' } = {
     method,
     headers,
@@ -368,10 +366,10 @@ export async function previewRelay(
   }
   let upstream: Response;
   try {
-    // A reverse proxy is the feature: the host is the deployment's own
-    // sandbox worker (SANDBOX_WORKER_URL, never the request's), the prefix
-    // names the preview, and only the path and query below it are the
-    // browser's — encoded, no dot segments — which is what a proxy relays.
+    // security: a reverse proxy is the feature: the host is the deployment's
+    // own sandbox worker (SANDBOX_WORKER_URL, never the request's), the
+    // prefix names the preview, and only the path and query below it are the
+    // browser's (encoded, no dot segments), which is what a proxy relays.
     // codeql[js/request-forgery]
     upstream = await fetch(target.url, init);
   } catch (error) {
@@ -390,7 +388,8 @@ export async function previewRelay(
   const responseHeaders = new Headers();
   for (const [name, value] of Object.entries(outgoing)) {
     if (name === 'content-length' || name === 'content-encoding') continue;
-    // Cookies are set one header each, below, and never the app's own.
+    // security: cookies are set one header each, below, and never the app's
+    // own.
     if (name === 'set-cookie') continue;
     responseHeaders.set(name, Array.isArray(value) ? value.join(', ') : value);
   }

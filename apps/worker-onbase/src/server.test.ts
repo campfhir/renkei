@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The OnBase worker exercised end-to-end over real sockets, against fake
- * in-process IdP and OnBase API servers — no containers, no network. What
- * these tests pin down is the seam's contract: auth fails closed, hosts
- * come from configuration and never from the caller, upstream statuses
- * reach the web side intact (401 drives its refresh), and invalid_grant is
- * only ever an explicit IdP verdict.
+ * why: real sockets against fake in-process IdP and OnBase API servers, so
+ * no containers and no network.
+ *
+ * invariant: the seam's contract. Auth fails closed, hosts come from
+ * configuration and never from the caller, upstream statuses reach the web
+ * side intact (401 drives its refresh), and invalid_grant is only ever an
+ * explicit IdP verdict.
  */
 
 import { createServer, type Server } from 'node:http';
@@ -16,14 +17,13 @@ import type { OnBaseTenantConfig } from './config';
 
 const API_KEY = 'test-worker-key';
 /**
- * Which connectors the one organization has configured. The Administration
- * connector is a separately connected Hyland OAuth client, and a deployment
- * that set up the Document API alone is the common real-world case — so a
- * test may turn either off and the resolver answers as the store would.
+ * why: the Administration connector is a separately connected Hyland OAuth
+ * client, and a deployment that set up the Document API alone is the
+ * common real-world case. So a test may turn either off and the resolver
+ * answers as the store would.
  */
 let documentConfigured = true;
 let adminConfigured = true;
-/** Has the Document connector configured, but never connected onbase-admin. */
 
 function listen(server: Server): Promise<string> {
   return new Promise((resolve) => {
@@ -38,7 +38,6 @@ function close(server: Server): Promise<void> {
   return new Promise((resolve) => server.close(() => resolve()));
 }
 
-/** What the fake IdP saw last, for assertions on the wire format. */
 let lastTokenForm: URLSearchParams | null = null;
 let idpTokenMode: 'ok' | 'invalid_grant' | 'server_error' = 'ok';
 
@@ -103,8 +102,8 @@ function fakeOnBase(): Server {
   return createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://onbase.internal');
     const authenticated = request.headers.authorization === 'Bearer good-token';
-    // What the worker sent us, so a test can assert the session was reused
-    // rather than a second one created (and a second license taken).
+    // why: recorded so a test can assert the session was reused rather than a
+    // second one created (and a second license taken).
     cookiesSeen.push(request.headers.cookie ?? null);
     if (url.pathname === '/onbase/core/session/disconnect') {
       response.writeHead(request.headers.cookie ? 200 : 400);
@@ -147,16 +146,19 @@ function fakeOnBase(): Server {
       });
       return;
     }
-    if (url.pathname === '/onbase/administration/api/document-types/901' && request.method === 'PATCH') {
+    if (
+      url.pathname === '/onbase/administration/api/document-types/901' &&
+      request.method === 'PATCH'
+    ) {
       lastContentType = request.headers['content-type'] ?? null;
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(JSON.stringify({ id: '901' }));
       return;
     }
     if (url.pathname === '/onbase/administration/api/document-types' && request.method === 'GET') {
-      // Unauthenticated on purpose, mirroring /onbase/core/document-types
-      // below: a 401 here is test-connection's healthy answer for the
-      // onbase-admin connector, and proves it probed THIS path (under
+      // why: unauthenticated on purpose, mirroring /onbase/core/document-types
+      // below. A 401 here is test-connection's healthy answer for the
+      // onbase-admin connector, and proves it probed this path (under
       // /api), not the Document API's /document-types.
       response.writeHead(401, { 'content-type': 'application/json' });
       response.end(JSON.stringify({}));
@@ -250,14 +252,14 @@ describe('worker-onbase server', () => {
     const health = await fetch(`${workerUrl}/health`);
     expect(health.status).toBe(200);
 
-    const denied = await post('discover', { }, null);
+    const denied = await post('discover', {}, null);
     expect(denied.status).toBe(401);
-    const wrongKey = await post('discover', { }, 'not-the-key');
+    const wrongKey = await post('discover', {}, 'not-the-key');
     expect(wrongKey.status).toBe(401);
   });
 
   it('discovers the tenant IdP endpoints from stored config', async () => {
-    const response = await post('discover', { });
+    const response = await post('discover', {});
     expect(response.status).toBe(200);
     const endpoints = (await response.json()) as Record<string, string>;
     expect(endpoints.authorizationEndpoint).toBe(`${idpUrl}/identity/connect/authorize`);
@@ -266,7 +268,7 @@ describe('worker-onbase server', () => {
 
   it('refuses discovery while the connector is unconfigured', async () => {
     documentConfigured = false;
-    const response = await post('discover', { });
+    const response = await post('discover', {});
     expect(response.status).toBe(503);
     const body = (await response.json()) as { error: { type: string } };
     expect(body.error.type).toBe('not_configured');
@@ -380,35 +382,29 @@ describe('worker-onbase server', () => {
   });
 
   it('puts upload bytes through to the staging slot', async () => {
-    const response = await fetch(
-      `${workerUrl}/v1/put-bytes?uploadId=u-9&filePart=1`,
-      {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${API_KEY}`,
-          'x-onbase-token': 'good-token',
-          'content-type': 'application/octet-stream',
-        },
-        body: new Uint8Array([1, 2, 3]),
-      }
-    );
+    const response = await fetch(`${workerUrl}/v1/put-bytes?uploadId=u-9&filePart=1`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${API_KEY}`,
+        'x-onbase-token': 'good-token',
+        'content-type': 'application/octet-stream',
+      },
+      body: new Uint8Array([1, 2, 3]),
+    });
     expect(response.status).toBe(200);
     expect(((await response.json()) as { status: number }).status).toBe(204);
   });
 
   it('rejects an oversized upload part with too_large', async () => {
-    const response = await fetch(
-      `${workerUrl}/v1/put-bytes?uploadId=u-9&filePart=1`,
-      {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${API_KEY}`,
-          'x-onbase-token': 'good-token',
-          'content-type': 'application/octet-stream',
-        },
-        body: new Uint8Array(65),
-      }
-    );
+    const response = await fetch(`${workerUrl}/v1/put-bytes?uploadId=u-9&filePart=1`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${API_KEY}`,
+        'x-onbase-token': 'good-token',
+        'content-type': 'application/octet-stream',
+      },
+      body: new Uint8Array(65),
+    });
     expect(response.status).toBe(413);
   });
 
@@ -443,9 +439,9 @@ describe('worker-onbase server', () => {
   });
 
   it('reuses the OnBase session cookie instead of taking a licence per call', async () => {
-    // An access token alone creates nothing; the FIRST authenticated request
-    // builds a session and consumes a licence. Sending its cookie back is the
-    // whole reason a ten-document sweep costs one licence and not ten.
+    // vendor: an access token alone creates nothing; the first authenticated
+    // request builds a session and consumes a licence. Sending its cookie back
+    // is the whole reason a ten-document sweep costs one licence and not ten.
     cookiesSeen.length = 0;
     const call = () =>
       post('api', {
@@ -477,7 +473,7 @@ describe('worker-onbase server', () => {
       path: '/document-types',
     });
 
-    // b must open its own session — reusing a's would act in OnBase as a.
+    // security: b must open its own session; reusing a's would act in OnBase as a.
     expect(cookiesSeen[1]).toBeNull();
   });
 
@@ -495,7 +491,7 @@ describe('worker-onbase server', () => {
     });
     expect(await first.json()).toEqual({ disconnected: true });
 
-    // Nothing left to disconnect: the API is not called just to be told to
+    // why: nothing left to disconnect. The API is not called just to be told to
     // close a session it would have had to open first.
     const second = await post('disconnect', {
       subject: 'subject-d',
@@ -519,7 +515,6 @@ describe('worker-onbase server', () => {
   });
 
   it('sends no OnBase session cookie for onbase-admin, even for a subject with a live Document session', async () => {
-    // Prime a Document API session for this subject first.
     await post('api', {
       subject: 'subject-admin',
       accessToken: 'good-token',
@@ -576,7 +571,7 @@ describe('worker-onbase server', () => {
     });
     expect(response.status).toBe(200);
     const result = (await response.json()) as { api: { ok: boolean; status?: number } };
-    // 401 on /api/document-types (not the Document API's /document-types,
+    // why: a 401 on /api/document-types (not the Document API's /document-types,
     // which would 401 too but is the wrong host path entirely) proves the
     // onbase-admin probe used the Administration API's own vocabulary path.
     expect(result.api).toEqual({ ok: true, status: 401 });

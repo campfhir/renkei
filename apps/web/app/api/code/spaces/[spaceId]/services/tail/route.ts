@@ -1,9 +1,7 @@
 /**
- * Every service's recent log lines in one time-ordered stream, for the
- * Services page's combined tail (any member). `?since=` is the `at` of
- * the last entry the page already shows, so a page that follows asks
- * only for what came after; `?lines=` how many each container is asked
- * for. The worker stamps and merges; nothing here reads a container.
+ * invariant: `?since=` is the `at` of the last entry the page already shows,
+ * so a page that follows asks only for what came after. The worker stamps and
+ * merges; nothing here reads a container.
  */
 
 import type { NextRequest } from 'next/server';

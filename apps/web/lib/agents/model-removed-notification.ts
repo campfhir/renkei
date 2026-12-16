@@ -1,14 +1,10 @@
 /**
- * The "your model changed" note — written when an administrator removes a
- * model from the organization while it was a person's preferred chat model
- * or code space model, or their spaces, chats or agents were set to it. Each person it touched is told what was removed and what theirs run
- * on now: the replacement the administrator picked, or the organization's
- * default when none was.
+ * why: goes in the app (and by push, where a device is subscribed) to
+ * everyone the removal touched, and no preference turns it off: it reports a
+ * change someone else made to what they chose.
  *
- * In the app (and by push, where a device is subscribed) for everyone it
- * touched: it reports a change someone else made to what they chose, so
- * no preference turns it off. A note that cannot be written never fails
- * the removal it describes.
+ * invariant: a note that cannot be written never fails the removal it
+ * describes.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -20,27 +16,24 @@ import { whoIs } from '@/lib/log-actor';
 
 export const MODEL_REMOVED_KIND = 'model_removed';
 
-/** What of one person's a removed model was set on. */
 export interface ModelRemovedUse extends LlmModelUse {
-  /** It was their preferred chat model. */
   preference: boolean;
-  /** It was their preferred code space model. */
+
   codePreference: boolean;
 }
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
-/** "a", "a and b", "a, b and c". */
+/** example: "a", "a and b", "a, b and c". */
 function listOf(parts: string[]): string {
   return parts.length <= 1
     ? parts.join('')
     : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
-/** What one person reads: what went, what took its place, and for what of theirs. */
 export function modelRemovedHeadline(input: {
   label: string;
-  /** The model picked to take its place; null for the organization's default. */
+  /** invariant: null stands for the organization's default. */
   replacementLabel: string | null;
   preference: boolean;
   codePreference: boolean;
@@ -61,11 +54,6 @@ export function modelRemovedHeadline(input: {
   return `An administrator removed the model "${input.label}". ${now} replaced it for ${listOf(touched)}.`;
 }
 
-/**
- * Everyone a model's removal touches, by subject: the owners of spaces,
- * chats and agents set to it, and the people who prefer it for new chats
- * or for their code spaces.
- */
 export function modelRemovedUses(
   uses: readonly LlmModelUse[],
   preferring: readonly string[],
@@ -94,7 +82,6 @@ export function modelRemovedUses(
   );
 }
 
-/** Tell each of `people` their model changed; resolves once the notes are written. */
 export async function notifyModelRemoved(input: {
   actorSubject: string;
   label: string;

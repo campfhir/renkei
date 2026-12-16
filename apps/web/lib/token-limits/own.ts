@@ -1,7 +1,6 @@
 /**
- * One person's own standing against the token limits, as the limits card
- * on My usage shows it: plain numbers and ISO instants, so it crosses to
- * the client as it is.
+ * invariant: plain numbers and ISO instants, so it crosses to the client as
+ * it is.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -16,7 +15,7 @@ import { limitReachedNote } from './format';
 
 export interface OwnPeriodLimit {
   used: number;
-  /** The organization's limit; null when it sets none for this period. */
+  /** invariant: null when the organization sets none for this period. */
   limit: number | null;
   boost: number;
   resetsAt: string;
@@ -30,23 +29,24 @@ export interface OwnModelLimit {
 }
 
 export interface OwnTokenLimits {
-  /** No limit applies to this person. */
   exempt: boolean;
-  /** The IANA zone the resets are told in. */
+  /** invariant: an IANA zone. */
   timeZone: string;
   week: OwnPeriodLimit;
   month: OwnPeriodLimit;
-  /** The models the organization limits by themselves, by label. */
+  /** invariant: by label. */
   models: OwnModelLimit[];
-  /** A limit on everything is reached: no new chat turn or agent run starts. */
+  /**
+   * invariant: a limit on everything is reached: no new chat turn or agent
+   * run starts.
+   */
   stopped: boolean;
 }
 
 /**
- * For each of `modelIds`, why `subject` cannot start a turn on it now, for
- * the model picker; a model they can use has no entry. Empty when the
- * organization limits nothing, the person is exempt, or the limits could
- * not be read (the picker then offers everything, and the turn's own check
+ * invariant: a model the person can use has no entry. Empty when the
+ * organization limits nothing, the person is exempt, or the limits could not
+ * be read (the picker then offers everything, and the turn's own check
  * decides).
  */
 export async function modelLimitNotes(
@@ -75,7 +75,7 @@ export async function modelLimitNotes(
   return notes;
 }
 
-/** Null when it could not be read; the card is then left out. */
+/** invariant: null when it could not be read; the card is then left out. */
 export async function readOwnTokenLimits(subject: string): Promise<OwnTokenLimits | null> {
   const status = await getTokenLimitStatus(subject);
   if (!status.ok) return null;
@@ -104,7 +104,8 @@ export async function readOwnTokenLimits(subject: string): Promise<OwnTokenLimit
       resetsAt: month.resetsAt.toISOString(),
     },
     models: models
-      // A limit left behind by a deleted model limits nothing anyone can pick.
+      // why: a limit left behind by a deleted model limits nothing anyone can
+      // pick.
       .filter((model) => labels.has(model.llmModelId))
       .map((model) => ({
         id: model.llmModelId,
@@ -117,7 +118,6 @@ export async function readOwnTokenLimits(subject: string): Promise<OwnTokenLimit
   };
 }
 
-/** Whether there is anything for the card to say. */
 export function hasTokenLimits(limits: OwnTokenLimits | null): limits is OwnTokenLimits {
   if (!limits) return false;
   return (

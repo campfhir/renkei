@@ -1,8 +1,7 @@
 /**
- * A commit made from a local chat's code pane: on its owner's machine,
- * with their own git, as their git config says who they are
- * (lib/code/local/pane.ts). `{ message, paths?, newBranch? }` as a
- * repository's `…/commit` takes it, and the same answer: `{ branch, sha, subject }`.
+ * invariant: the commit is made on the chat owner's machine, with their own
+ * git, as their git config says who they are. The body and the answer are
+ * those of a repository's `…/commit`.
  */
 
 import type { NextRequest } from 'next/server';

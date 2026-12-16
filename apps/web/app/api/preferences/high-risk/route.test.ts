@@ -1,9 +1,3 @@
-/**
- * A person's high-risk lists (GET/PUT /api/preferences/high-risk), on a
- * test database: one kind replaced whole, the other left alone, what is
- * not a list refused.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 
 import { randomUUID } from 'node:crypto';

@@ -1,23 +1,21 @@
 /**
- * The chrome every Renkei page shares.
+ * why: server-rendered React with `renderToStaticMarkup` and no client
+ * bundle: nothing is hydrated and nothing is fetched. A page rendered during
+ * a failed sign-in should not itself depend on anything, which was true of
+ * the string templates this replaces and stays true here.
  *
- * Server-rendered React: JSX for composition and escaping by default,
- * `renderToStaticMarkup` for output, and **no client bundle** — nothing is
- * hydrated and nothing is fetched. A page rendered during a failed sign-in
- * should not itself depend on anything, which was true of the string templates
- * this replaces and stays true here.
+ * security: escaping by default is the reason this is worth a dependency over
+ * more template strings. These pages render an OAuth client's own
+ * `client_name`, a tenant's display name, a user's Atlassian display name,
+ * and audit rows: text somebody else chose, some of it text an anonymous
+ * registrant chose. With JSX, interpolating it safely is what happens when
+ * you do nothing special; with template strings it is what happens when you
+ * remember.
  *
- * Escaping by default is the reason this is worth a dependency rather than more
- * template strings. These pages render an OAuth client's own `client_name`, a
- * tenant's display name, a user's Atlassian display name, and audit rows — all
- * of it text somebody else chose, some of it text an anonymous registrant chose.
- * With JSX, interpolating it safely is what happens when you do nothing special;
- * with template strings it is what happens when you remember.
- *
- * Styles are one inline `<style>` block with a small class vocabulary rather
- * than style objects on every element. A stylesheet file would be an asset to
- * serve and a request to make, and the console has enough tables that repeating
- * their styling inline stopped being readable.
+ * why: styles are one inline `<style>` block with a small class vocabulary. A
+ * stylesheet file would be an asset to serve and a request to make, and the
+ * console has enough tables that repeating their styling inline on every
+ * element stopped being readable.
  */
 
 import type { ReactNode } from 'react';
@@ -91,9 +89,9 @@ const STYLES = `
 export interface PageProps {
   title: string;
   heading: string;
-  /** One line under the heading: who you are, which site, which tenant. */
+  /** example: who you are, which site, which tenant. */
   subheading?: string;
-  /** `problem` recolours the heading rule. Used by the error pages. */
+  /** invariant: `problem` recolours the heading rule. */
   tone?: 'normal' | 'problem';
   width?: string;
   nav?: ReactNode;
@@ -108,8 +106,8 @@ export function Page(props: PageProps): ReactNode {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
-        {/* Nothing here should ever be indexed: every page is either a sign-in
-            or somebody's own account and audit data. */}
+        {/* security: nothing here should ever be indexed: every page is
+            either a sign-in or somebody's own account and audit data. */}
         <meta name="robots" content="noindex" />
         <title>{title}</title>
         <style dangerouslySetInnerHTML={{ __html: STYLES }} />
@@ -144,11 +142,10 @@ export function Section({ title, children }: { title: string; children: ReactNod
 }
 
 /**
- * The hidden field every state-changing form carries.
- *
- * A component rather than a snippet each page writes, because a form that
- * forgets it is refused at the route — which is the correct outcome and a
- * confusing way to find out. One import makes it hard to leave out.
+ * why: a component, not a snippet each page writes, because a form that
+ * forgets the hidden field is refused at the route, which is the correct
+ * outcome and a confusing way to find out. One import makes it hard to leave
+ * out.
  */
 export function Csrf({ token }: { token: string }): ReactNode {
   return <input type="hidden" name="csrf" value={token} />;

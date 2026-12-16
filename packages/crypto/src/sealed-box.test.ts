@@ -1,9 +1,3 @@
-/**
- * Sealed boxes, and the browser half speaking the same wire: what node
- * seals the browser code (over node's own WebCrypto) opens, and the other
- * way round, for the secretbox, the wrapped-key form and the sealed box.
- */
-
 import { randomBytes } from 'node:crypto';
 import {
   generateX25519KeyPair,
@@ -34,7 +28,7 @@ describe('sealed boxes (node)', () => {
     const secret = randomBytes(32);
     const sealed = sealToPublicKey(alice.publicKey, secret);
     expect(isSealedBox(sealed)).toBe(true);
-    expect(sealToPublicKey(alice.publicKey, secret)).not.toBe(sealed); // fresh ephemeral each time
+    expect(sealToPublicKey(alice.publicKey, secret)).not.toBe(sealed); // why: a fresh ephemeral key each time.
     const opened = openSealedBox(alice, sealed);
     expect(opened.ok && opened.val.equals(secret)).toBe(true);
     expect(openSealedBox(mallory, sealed).ok).toBe(false);
@@ -57,7 +51,7 @@ describe('sealed boxes (node)', () => {
     const otherSecret = x25519KeyPairFromSecret('another secret', 'delegate-instance');
     expect(otherInfo.publicKey.equals(a.publicKey)).toBe(false);
     expect(otherSecret.publicKey.equals(a.publicKey)).toBe(false);
-    // What is sealed to the derived public key opens with the derived pair.
+
     const plaintext = randomBytes(32);
     const opened = openSealedBox(again, sealToPublicKey(a.publicKey, plaintext));
     expect(opened.ok && opened.val.equals(plaintext)).toBe(true);
@@ -105,7 +99,7 @@ describe('the browser half speaks the node wire', () => {
     expect(openedByPage && Buffer.from(openedByPage).equals(userKey)).toBe(true);
     const other = await browser.generateKeyPair();
     expect(await browser.openSealedBox(other, sealedByNode)).toBeNull();
-    // Node's view of the browser keypair agrees on the public half.
+
     expect(
       x25519PublicKeyOf(Buffer.from(device.privateKey)).equals(Buffer.from(device.publicKey))
     ).toBe(true);
@@ -119,7 +113,7 @@ describe('the browser half speaks the node wire', () => {
       expect(back && Buffer.from(back).equals(raw)).toBe(true);
     }
     expect(base64ToBytes('not base64!')).toBeNull();
-    // Padding and whitespace are tolerated wherever a copy-paste puts them.
+    // why: a copy-paste adds padding and whitespace.
     const padded = Buffer.from('ab');
     expect(Buffer.from(base64ToBytes('YWI=\n')!).equals(padded)).toBe(true);
     expect(Buffer.from(base64ToBytes(' YW I= = ')!).equals(padded)).toBe(true);
@@ -152,7 +146,7 @@ describe('the written-down key', () => {
       const code = deviceCodeOf(key);
       expect(code).toMatch(/^[A-Z2-7]{5}-[A-Z2-7]{5}$/);
       expect(await browserDeviceCodeOf(key)).toBe(code);
-      // Every bit of the key weighs on the code, not only its first bytes.
+      // why: every bit of the key weighs on the code, not only its first bytes.
       const flipped = Uint8Array.from(key);
       flipped[31] ^= 1;
       expect(deviceCodeOf(flipped)).not.toBe(code);

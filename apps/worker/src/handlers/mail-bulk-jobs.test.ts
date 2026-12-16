@@ -1,9 +1,9 @@
 /**
- * The mail bulk job handler's contract: one search expands a filter
- * selection; per-action batches execute with progress written back to the
- * row; archive marks before it moves and never moves a mark-failure; a
- * redelivered 'running' job is finalized, never re-executed; and the
- * handler never throws once the job is marked running.
+ * invariant: one search expands a filter selection; per-action batches
+ * execute with progress written back to the row; archive marks before it
+ * moves and never moves a mark-failure; a redelivered 'running' job is
+ * finalized, never re-executed; and the handler never throws once the job
+ * is marked running.
  */
 
 jest.mock('@renkei/connector-microsoft', () => ({
@@ -12,7 +12,7 @@ jest.mock('@renkei/connector-microsoft', () => ({
   graphRequest: jest.fn(),
   buildMailQueryPath: jest.requireActual('@renkei/connector-microsoft/src/mail-filter')
     .buildMailQueryPath,
-  // Real, not stubbed: these decide WHICH messages a job acts on, so a
+  // why: real, not stubbed: these decide WHICH messages a job acts on, so a
   // fake here would test nothing that matters.
   clientSideSelect: jest.requireActual('@renkei/connector-microsoft/src/mail-filter')
     .clientSideSelect,
@@ -34,7 +34,7 @@ import { createMailBulkJobHandler, MAX_JOB_MESSAGES } from './mail-bulk-jobs';
 import type { ClaimedEvent } from '../queue';
 import { authedFetch } from '@renkei/delegate-client';
 
-/** A grant fetcher stand-in: the code under test only passes it through. */
+/** why: a grant fetcher stand-in; the code under test only passes it through. */
 const auth = authedFetch(async () => new Response(), 'microsoft:tenant-1:acct-1');
 
 const { graphBatch: graphBatchMock, graphRequest: graphRequestMock } = jest.requireMock<{
@@ -47,10 +47,8 @@ const { resolveMicrosoftAccess: resolveAccessMock } = jest.requireMock<{
 
 const JOB_ID = '00000000-0000-4000-8000-000000000001';
 
-/** The test's database, which the handler reads and writes the job row through. */
 const db = useTestDataStore();
 
-/** Seed the one job the event points at. */
 async function seedJob(row: Record<string, unknown>): Promise<void> {
   await db.seed({
     mail_bulk_jobs: [
@@ -176,8 +174,8 @@ describe('createMailBulkJobHandler', () => {
   });
 
   it('expands a to filter client-side, and asks Graph for the field to match on', async () => {
-    // The stakes here are higher than in a search. If the expansion ignores
-    // a filter the job still runs — over the wrong messages — and then
+    // why: the stakes here are higher than in a search. If the expansion
+    // ignores a filter the job still runs, over the wrong messages, and then
     // deletes or moves them. So this asserts the SELECTED ids, not just
     // that a call went out.
     await seedJob(
@@ -204,7 +202,7 @@ describe('createMailBulkJobHandler', () => {
     await createMailBulkJobHandler()(claimedEvent());
 
     const [, path] = graphRequestMock.mock.calls[0];
-    // Selected, never filtered: a toRecipients clause is not something
+    // vendor: selected, never filtered: a toRecipients clause is not something
     // Exchange accepts.
     expect(path).toContain('toRecipients');
     expect(decodeURIComponent(path)).not.toContain('toRecipients/any');

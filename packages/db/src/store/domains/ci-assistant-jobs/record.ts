@@ -19,7 +19,7 @@ export function jobFromRow(row: Selectable<CiAssistantJobs>): CiAssistantJobReco
   };
 }
 
-/** The columns an outcome writes, `result` as the JSON value itself. */
+/** invariant: `result` goes as the JSON value itself. */
 export function outcomeColumns(outcome: CiAssistantJobOutcome, at: Date) {
   return outcome.status === 'succeeded'
     ? { status: 'succeeded', result: outcome.result, error: null, finished_at: at, updated_at: at }

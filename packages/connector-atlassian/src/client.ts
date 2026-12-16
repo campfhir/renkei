@@ -1,20 +1,18 @@
 /**
- * The minimal Atlassian HTTP surface shared by the worker's poller and the
- * web app's ACL verifiers.
+ * why: it lives in a package rather than under `apps/web/lib/mcp-tools/`
+ * because the worker cannot import from the Next app, and both halves (the
+ * worker's poller and the web app's ACL verifiers) need the same gateway
+ * shape. Deliberately NOT a full client: the rich Jira and Confluence tool
+ * surfaces stay where they are; this is only what polling and access
+ * verification need.
  *
- * It lives in a package rather than under `apps/web/lib/mcp-tools/` because
- * the worker cannot import from the Next app, and both halves need the same
- * gateway shape. Deliberately NOT a full client — the rich Jira and
- * Confluence tool surfaces stay where they are; this is only what polling
- * and access verification need.
+ * vendor: both products sit behind the same gateway host, differing only
+ * in the product segment: `api.atlassian.com/ex/{jira,confluence}/{cloudId}`.
  *
- * Both products sit behind the same gateway host, differing only in the
- * product segment: `api.atlassian.com/ex/{jira,confluence}/{cloudId}`.
- *
- * Every call rides the caller's `AuthedFetch`: the delegate worker holds
- * the grant's token, attaches the Authorization header, refreshes and
- * retries a 401. Nothing here sees a token, and anything set in
- * Authorization is dropped by the delegate.
+ * security: every call rides the caller's `AuthedFetch`: the delegate
+ * worker holds the grant's token, attaches the Authorization header,
+ * refreshes and retries a 401. Nothing here sees a token, and anything set
+ * in Authorization is dropped by the delegate.
  */
 
 import type { AuthedFetch } from '@renkei/delegate-client';
@@ -22,33 +20,32 @@ import { LaneLimiter, type RequestLane } from '@renkei/rate-limit';
 import { isRecord } from '@renkei/guards';
 
 /**
- * Atlassian's API gateway, under which every cloud product and the
- * accessible-resources list sit. `ATLASSIAN_API_BASE_URL` points it at a
- * stand-in (the browser suite's sandbox stub, e2e/server-env.ts) so a test
- * server never reaches Atlassian; unset, as in production, it is the
- * gateway itself. Read once here: every request to the gateway is built
- * from this or ATLASSIAN_GATEWAY.
+ * why: `ATLASSIAN_API_BASE_URL` points the gateway at a stand-in (the
+ * browser suite's sandbox stub, e2e/server-env.ts) so a test server never
+ * reaches Atlassian; unset, as in production, it is the gateway itself.
+ *
+ * invariant: read once here. Every request to the gateway is built from
+ * this or ATLASSIAN_GATEWAY.
  */
 export const ATLASSIAN_API_BASE_URL =
   process.env.ATLASSIAN_API_BASE_URL?.replace(/\/+$/, '') || 'https://api.atlassian.com';
 
-/** The products' segment of the gateway: `{ATLASSIAN_GATEWAY}/{jira,confluence}/{cloudId}`. */
+/** example: `{ATLASSIAN_GATEWAY}/{jira,confluence}/{cloudId}` */
 export const ATLASSIAN_GATEWAY = `${ATLASSIAN_API_BASE_URL}/ex`;
 /**
- * Bounds every call out to the gateway — see the identical comment in
- * connector-webex's client.ts. This client backs the worker's content-watch
- * sweep (Atlassian has no push mechanism for an OAuth app, so it is the only
- * thing keeping watches fresh).
+ * why: bounds every call out to the gateway (see the comment on the same
+ * constant in connector-webex's client.ts). This client backs the worker's
+ * content-watch sweep, and Atlassian has no push mechanism for an OAuth
+ * app, so the sweep is the only thing keeping watches fresh.
  */
 const REQUEST_TIMEOUT_MS = 15_000;
 
 /**
- * Process-scoped, split by lane — see `LaneLimiter` in @renkei/rate-limit.
- *
- * Background absorbs webhook floods and sweeps; interactive keeps a reserve
- * for work a person is waiting on, so a burst of ingestion cannot push a
- * live ACL check past the retrieval gate's budget and turn allowed results
- * into withheld ones.
+ * why: process-scoped and split by lane (`LaneLimiter` in
+ * @renkei/rate-limit). Background absorbs webhook floods and sweeps;
+ * interactive keeps a reserve for work a person is waiting on, so a burst
+ * of ingestion cannot push a live ACL check past the retrieval gate's
+ * budget and turn allowed results into withheld ones.
  */
 const limiter = new LaneLimiter({
   interactive: { capacity: 20, refillPerSecond: 10 },
@@ -60,21 +57,20 @@ export type AtlassianProduct = 'jira' | 'confluence';
 export interface AtlassianCall {
   product: AtlassianProduct;
   cloudId: string;
-  /** The grant's fetcher; the delegate behind it supplies the credential. */
   auth: AuthedFetch;
-  /** Path after the product/cloudId segment, e.g. '/rest/api/3/search/jql'. */
+  /** example: '/rest/api/3/search/jql', the path after the product/cloudId segment. */
   path: string;
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   json?: unknown;
-  /** Defaults to 'background'; verifiers and MCP tools pass 'interactive'. */
+  /** invariant: defaults to 'background'. */
   lane?: RequestLane;
 }
 
 /**
- * Success carries the parsed body; failure carries the HTTP status as well
- * as a reason, because callers must distinguish "the user cannot see this"
- * (403/404 — a legitimate verifier answer) from "the call broke" (0/5xx —
- * worth retrying). Collapsing both into one error string is how a transient
+ * why: failure carries the HTTP status as well as a reason, because
+ * callers must distinguish "the user cannot see this" (403/404, a
+ * legitimate verifier answer) from "the call broke" (0/5xx, worth
+ * retrying). Collapsing both into one error string is how a transient
  * outage silently becomes a permission denial.
  */
 export type AtlassianResponse =
@@ -125,13 +121,12 @@ export async function atlassianFetch(call: AtlassianCall): Promise<AtlassianResp
   }
   return {
     ok: true,
-    // A top-level array (some v1 endpoints) is wrapped so the body is always
-    // a record — callers reach for a named field either way.
+    // vendor: some v1 endpoints answer a top-level array. It is wrapped so the
+    // body is always a record: callers reach for a named field either way.
     body: Array.isArray(parsed) ? { value: parsed } : rec(parsed),
   };
 }
 
-/** Array-typed field of a response body, filtered to objects. */
 export function listOf(body: Record<string, unknown>, key: string): Record<string, unknown>[] {
   const entries = body[key];
   return Array.isArray(entries)

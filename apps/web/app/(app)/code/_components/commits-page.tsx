@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * A code space's recent commit history on its own branch, read with
- * the signed-in person's own grant on whichever host the repository is
- * on (repo-host.ts) — a scrollable list, "Load more" widening the page
- * rather than a true cursor (the adapter has no next-page token today;
- * raising `max` is the simple version of "keep going"; commits-page.model.ts).
- * Its summary card on the space page is commits-summary.tsx.
+ * why: "Load more" widens the page rather than following a true cursor. The
+ * adapter has no next-page token today; raising `max` is the simple version of
+ * "keep going" (commits-page.model.ts).
+ *
+ * invariant: read with the signed-in person's own grant on whichever host the
+ * repository is on (repo-host.ts).
  */
 
 import { useCallback, useEffect, useReducer } from 'react';

@@ -7,59 +7,45 @@ import type {
 } from '@campfhir/bored-logs';
 import type { E2ERegistrationStore } from '@campfhir/bored-logs/server';
 
-/** encrypt/decrypt for secure()-stored attributes; both or neither, as the adapter wants them. */
+/** invariant: both or neither, as the adapter wants them. */
 export interface LogCipher {
   encrypt: EncryptFn;
   decrypt: DecryptFn;
 }
 
 /**
- * The activity log. The rows (`logs`, `log_attr`, …) are written
- * by the logging adapter (@campfhir/bored-logs), never by the app; this is
- * exactly what the activity page and the log search route read back —
- * and what the retention sweep purges.
+ * invariant: the rows (`logs`, `log_attr`, …) are written by the logging
+ * adapter (@campfhir/bored-logs), never by the app.
  */
 export interface ActivityLogStore {
   /**
-   * The adapter's `query()` over the log tables: the time window (start
-   * inclusive, end exclusive; the adapter's defaults are the last 24 hours
-   * and now), the levels, `message`, and the `attributeFilter` tree, sorted
-   * by timestamp, `limit` capped at 1000. With a cipher, secure() values
-   * come back decrypted. Rejects with the adapter's message when it refuses
-   * the query (an unknown level).
+   * invariant: the window's start is inclusive and its end exclusive, and
+   * `limit` is capped at 1000. Ties on the timestamp come back in no defined
+   * order, so a caller (and a scenario) that needs one keeps timestamps
+   * distinct.
    *
-   * Ties on the timestamp come back in no defined order, so a caller (and
-   * a scenario) that needs one keeps timestamps distinct.
+   * vendor: the adapter defaults the window to the last 24 hours and now, and
+   * rejects with its own message a query it refuses (an unknown level).
    */
   search(options: LogQueryOptions, cipher?: LogCipher): Promise<LogRow[]>;
-  /** Display names of the grants with these provider account ids (for the User column). */
   grantNamesByAccountIds(
     accountIds: string[]
   ): Promise<{ providerAccountId: string; displayName: string }[]>;
   /**
-   * A logging adapter that writes records into the log tables — what the
-   * log-shipping ingest route hands its sink. Records below `level`
-   * (default 'info') are dropped; with a cipher, secure() values are stored
-   * encrypted. Postgres is bored-logs' own PostgresAdapter (batched; call
-   * `flush` to write now, `close` to stop its timers). Memory writes each
-   * record as it arrives and agrees with the adapter on null, string,
-   * number, boolean, Date and JSON attributes and the shipper's
-   * application/version; it does not truncate long keys or move oversized
-   * values to the blob table.
+   * invariant: records below `level` (default 'info') are dropped; with a
+   * cipher, secure() values are stored encrypted.
+   *
+   * vendor: bored-logs' own PostgresAdapter batches its writes; `flush` writes
+   * now, `close` stops its timers.
    */
   writer(options?: { level?: string; cipher?: LogCipher }): LogAdapter;
-  /**
-   * Where log shippers' E2E registrations live: bored-logs'
-   * PsqlE2ERegistrationStore (log_e2e_clients).
-   */
   shippingRegistrations(): E2ERegistrationStore;
   /**
-   * Retention: delete up to `limit` log records logged at or before
-   * `until`, with their attributes and blobs, in one atomic step; returns
-   * how many records went. Which records a partial batch takes is
-   * Postgres's choice (no ORDER BY, so the purge stays an index walk);
-   * memory takes the lowest log ids. Callers loop until a batch comes back
-   * short.
+   * invariant: records logged at or before `until` go with their attributes and
+   * blobs, in one atomic step. Callers loop until a batch comes back short.
+   *
+   * why: no ORDER BY, so the purge stays an index walk; which records a partial
+   * batch takes is Postgres's choice.
    */
   purgeBefore(until: Date, limit: number): Promise<number>;
 }

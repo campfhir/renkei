@@ -8,12 +8,9 @@ import { ConnectScopePanel, ReconnectScopePanel } from './scope-connect-panel';
 import { POWERBI_SCOPE_GROUPS, POWERBI_SCOPE_OPTIONS } from '@/lib/powerbi-scopes';
 
 /**
- * The user's grant on the Power BI app registration — a FOURTH Entra app,
- * connected on its own: Entra mints a token for one API, and a Power BI
- * token carries Power BI's scopes only. The Fabric card's shape: connection
- * state server-rendered, connect link with scope narrowing, confirm-gated
- * disconnect. It has no page of its own; its tools are used from a chat or
- * by an agent.
+ * vendor: Entra mints a token for one API, and a Power BI token carries
+ * Power BI's scopes only, so this is a fourth Entra app, connected on its
+ * own.
  */
 export default function PowerBiConnector({
   connected,
@@ -23,9 +20,7 @@ export default function PowerBiConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** The org's allowed scopes — the most a user can grant. */
   ceiling: string[];
-  /** Scopes on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
 }) {
   const authorizePath = `/api/powerbi/authorize`;

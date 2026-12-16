@@ -10,10 +10,10 @@ import { statusLabel, statusNote } from '@/lib/agents/run-labels';
 import { taskName } from '@/lib/bots/task-words';
 import LocalTime from '@/components/local-time';
 
-/** The status tabs the pages offer; 'queued' stays reachable via All. */
+/** why: 'queued' has no tab; it stays reachable via All. */
 const STATUS_TABS = ['succeeded', 'failed', 'stopped', 'waiting', 'running', 'canceled'] as const;
 
-/** Admin view: any agent's run statuses — content stays behind the detail rule. */
+/** security: any agent's run statuses only; content stays behind the detail rule. */
 export default async function AdminAgentRunsPage({
   params,
   searchParams,

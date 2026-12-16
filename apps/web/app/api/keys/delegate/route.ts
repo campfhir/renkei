@@ -1,12 +1,11 @@
 /**
- * Fresh delegations from an enrolled browser: on sign-in, after a delegate
- * restart, or to renew the automation window. The body carries sealed
- * boxes only; the delegate checks the one sealed to itself opens to the
- * key the person's wrappings are under, and lets the automation rows be
- * replaced only alongside that proof — a session cookie on its own cannot
- * sideline or redirect a person's agents. An empty session list is a
- * refusal unless `revokeSession` says dropping this session's rows is the
- * point.
+ * security: the body carries sealed boxes only. The delegate checks that the
+ * one sealed to itself opens to the key the person's wrappings are under, and
+ * lets the automation rows be replaced only alongside that proof: a session
+ * cookie on its own cannot sideline or redirect a person's agents.
+ *
+ * invariant: an empty session list is a refusal unless `revokeSession` says
+ * dropping this session's rows is the point.
  */
 
 import type { NextRequest } from 'next/server';

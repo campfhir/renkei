@@ -1,7 +1,6 @@
 /**
- * Type predicates for the email-sanitizer route handlers — the repo bans
- * type assertions (`assertionStyle: 'never'`), so validating a request
- * body's string fields against the pipeline's literal unions goes through
+ * why: the repo bans type assertions (`assertionStyle: 'never'`), so a request
+ * body's string fields are checked against the pipeline's literal unions with
  * narrowing guards instead of casts.
  */
 

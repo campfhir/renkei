@@ -1,32 +1,19 @@
 /**
- * The filetransfers/move handler: a stored file on its way into a code
- * workspace's checkout, onto a network share, into a OneDrive or
- * SharePoint folder, or into a copy of itself that someone else owns, in
- * the background
- * (docs/streaming-uploads-design.md, "Transfers"). The queue message is a
- * bare { transferId } pointer; the file_transfers row says what is moving
- * and where to.
+ * why: one delivery moves a slice, pieces of the file until it is whole or
+ * the slice's time is up, well inside the queue's lease, and then queues
+ * the next. Nothing is held: a file of any size moves in the memory of one
+ * piece's chunks (docs/streaming-uploads-design.md, "Transfers").
  *
- * One delivery moves a SLICE: pieces of the file, opened from the store a
- * range at a time and passed on to the destination at their offset, until
- * the file is whole or the slice's time is up — well inside the queue's
- * lease — and then the handler queues the next slice. Nothing is held: a
- * file of any size moves in the memory of one piece's chunks.
+ * invariant: the destination's own count of what has arrived is the truth.
+ * A piece that starts elsewhere comes back with where to carry on, so a
+ * slice that died, a redelivery and a resume after a pause all pick up
+ * where the bytes really are. The row's offset is only what the person is
+ * shown.
  *
- * The destination's own count of what has arrived is the truth
- * (worker-sandbox's upload-part, the shares worker's write-part, both a
- * partial file beside the target; for a drive, Graph's upload session,
- * whose address is kept on the row sealed under the file's own key; for
- * a copy, the parts its upload has recorded): a piece that starts
- * elsewhere comes
- * back with where to carry on, so a slice that died, a redelivery and a
- * resume after a pause all pick up where the bytes really are. The row's
- * offset is only what the person is shown.
- *
- * A transfer the person paused or cancelled stops at the next piece
- * (`progress` says so); a cancel queues one more message, and that
- * delivery removes the partial file. A key that will not open because their sign-in
- * lapsed pauses it with the reason; resuming is theirs.
+ * invariant: a transfer the person paused or cancelled stops at the next
+ * piece; a cancel queues one more message, and that delivery removes the
+ * partial file. A key that will not open because their sign-in lapsed
+ * pauses it with the reason; resuming is theirs.
  */
 
 import { getDataStore, type ArtifactRecord, type FileTransferRecord } from '@renkei/db';
@@ -73,61 +60,59 @@ import { whoIs } from '../log-actor';
 
 const COMPONENT = 'filetransfers/move';
 
-/** One piece handed to a checkout or a share: read, opened and sent as a stream. */
 export const TRANSFER_PIECE_BYTES = 32 * 1_048_576;
-/** A drive's piece is the size Graph takes in one request, and is held in memory once. */
+/** vendor: a drive's piece is the size Graph takes in one request, and is held in memory once. */
 async function pieceBytesFor(destination: TransferDestination): Promise<number> {
   if (destination.kind === 'drive') return UPLOAD_SESSION_PIECE_BYTES;
   if (destination.kind !== 'copy') return TRANSFER_PIECE_BYTES;
-  // A copy is written in the parts its upload was planned in.
+  // invariant: a copy is written in the parts its upload was planned in.
   const upload = await getDataStore().uploads.get(destination.uploadId);
   return upload?.partBytes ?? TRANSFER_PIECE_BYTES;
 }
-/** How long one delivery works before it queues the next: well inside the queue's lease. */
+/** why: one delivery stops well inside the queue's lease. */
 export const TRANSFER_SLICE_MS = 4 * 60_000;
-/** Deliveries a slice that keeps failing gets before the transfer pauses (the queue's own limit). */
+/** invariant: the queue's own delivery limit; a slice still failing on this attempt pauses the transfer. */
 const LAST_ATTEMPT = 5;
 
-/** Where a transfer goes: a code space's checkout, a folder's file on a share, or a drive folder. */
 export type TransferDestination =
   | {
       kind: 'workspace';
       spaceId: string;
       workspaceId: string;
       path: string;
-      /** The chat to tell when it ends, if a chat asked for it. */
+      /** invariant: null unless a chat asked for the transfer; that chat is told when it ends. */
       chatId: string | null;
     }
   | { kind: 'fileshare'; shareId: string; path: string; chatId: string | null }
   | {
       kind: 'drive';
-      /** The Microsoft account whose grant writes it. */
       accountId: string;
       driveId: string;
       parentItemId: string;
-      /** What Graph does when the folder already has the name: rename, replace or fail. */
+      /** vendor: what Graph does when the folder already has the name: rename, replace or fail. */
       ifNameTaken: string;
-      /** The file's name, which is all a drive folder shows of where it is. */
+      /** invariant: the file's name, which is all a drive folder shows of where it is. */
       path: string;
       chatId: string | null;
-      /** The project whose file this is, on its way to the project's SharePoint folder. */
+      /** invariant: set for a project's file on its way to the project's SharePoint folder. */
       projectId: string | null;
     }
   | {
-      /** A copy of the file under a key of the copier's own: an upload in the store (@renkei/uploads). */
+      /** invariant: a copy is sealed under a key of the copier's own, as an upload in the store (@renkei/uploads). */
       kind: 'copy';
       uploadId: string;
-      /** The file it is a copy of, for its summary and search terms. */
+      /** why: the copy takes its summary and search terms from this file. */
       sourceId: string;
-      /** The copy's name. */
+
       path: string;
       chatId: string | null;
     };
 
 /**
- * What a destination must find again at its next piece, in another
- * process: a drive's upload session. The handler keeps it on the row,
- * sealed under the file's key.
+ * why: a drive's upload session must be found again at the next piece, in
+ * another process, so the handler keeps it on the row.
+ *
+ * security: it is sealed under the file's key.
  */
 export interface Kept {
   value: string | null;
@@ -177,7 +162,7 @@ const NOUN = {
   copy: 'file store',
 } as const;
 
-/** The place in a sentence: "the workspace at data/scan.tiff", "the share at /in/scan.tiff". */
+/** example: "the workspace at data/scan.tiff", "the share at /in/scan.tiff". */
 function placeOf(destination: TransferDestination): string {
   if (destination.kind === 'drive') return `the drive folder as ${destination.path}`;
   if (destination.kind === 'copy') return `your artifacts as ${destination.path}`;
@@ -189,18 +174,18 @@ export type OpenedKey = { ok: true; key: Buffer } | { ok: false; lapsed: boolean
 export type PieceAnswer =
   | {
       ok: true;
-      /** `item` is the file as a drive holds it, with the last piece in. */
+      /** invariant: `item` is the file as a drive holds it, with the last piece in. */
       val: WireUploadPart & { item?: Record<string, unknown> };
     }
   | { ok: false; status: number; message: string };
 
-/** What the handler reaches outside itself for; tests pass their own. */
+/** why: what the handler reaches outside itself for, so tests can pass their own. */
 export interface FileTransferDeps {
   blobStore(): Promise<BlobStore | null>;
   openKey(artifact: ArtifactRecord, subject: string): Promise<OpenedKey>;
-  /** The key a copy is sealed under: the new artifact's own, opened as its owner. */
+  /** invariant: the key a copy is sealed under is the new artifact's own, opened as its owner. */
   openCopyKey(artifactId: string, ownerSubject: string): Promise<OpenedKey>;
-  /** `subject` is whose transfer it is: a share is written with their own credential. */
+  /** security: `subject` is whose transfer it is: a share is written with their own credential. */
   sendPiece(
     destination: TransferDestination,
     subject: string,
@@ -209,7 +194,7 @@ export interface FileTransferDeps {
     body: ReadableStream<Uint8Array>,
     kept: Kept
   ): Promise<PieceAnswer>;
-  /** Drops what the destination holds of a file that will not be finished. */
+
   discard(destination: TransferDestination, subject: string, kept: Kept): Promise<void>;
   enqueueNext(transferId: string): Promise<boolean>;
   note(chatId: string, text: string): Promise<void>;
@@ -217,9 +202,9 @@ export interface FileTransferDeps {
 }
 
 /**
- * The key the file's chunks open under, as the person who started the
- * transfer and then as the owner of what holds the key — the order the
- * web app reads in (apps/web/lib/chat/chat-keys.ts).
+ * invariant: tried as the person who started the transfer and then as the
+ * owner of what holds the key, the order the web app reads in
+ * (apps/web/lib/chat/chat-keys.ts).
  */
 async function openKey(artifact: ArtifactRecord, subject: string): Promise<OpenedKey> {
   const store = getDataStore();
@@ -244,7 +229,6 @@ async function openKey(artifact: ArtifactRecord, subject: string): Promise<Opene
   return { ok: false, lapsed };
 }
 
-/** A share's refusal as a status and words: the worker's own status, or 502 when it was not reached. */
 function shareFailure(error: FileshareClientError): { status: number; message: string } {
   if (error.kind === 'unconfigured') {
     return { status: 503, message: 'File shares are not configured on this deployment.' };
@@ -267,10 +251,9 @@ const moved = (offset: number): PieceAnswer => ({
 });
 
 /**
- * One piece into a drive folder through Graph's upload session. The
- * session is opened at the file's start and its address kept; a piece
- * for a session that is not there (never opened, or forgotten by Graph
- * after days idle) starts the file again.
+ * vendor: Graph forgets an upload session after days idle. A piece for a
+ * session that is not there (never opened, or forgotten) starts the file
+ * again.
  */
 async function sendDrivePiece(
   destination: Extract<TransferDestination, { kind: 'drive' }>,
@@ -295,7 +278,7 @@ async function sendDrivePiece(
     } catch (error) {
       await body.cancel();
       const message = error instanceof Error ? error.message : String(error);
-      // Disconnected is theirs to mend; anything else may pass.
+      // why: disconnected is theirs to mend; anything else may pass.
       return message.startsWith('no microsoft grant')
         ? { ok: false, status: 403, message: 'Microsoft is no longer connected. Connect it again.' }
         : { ok: false, status: 502, message };
@@ -320,7 +303,7 @@ async function sendDrivePiece(
     await kept.keep(uploadUrl);
   }
   const piece = await collected(chunksOf(body));
-  // fetch sends a view on a plain ArrayBuffer.
+  // vendor: fetch sends a view on a plain ArrayBuffer.
   const bytes = new Uint8Array(piece.byteLength);
   bytes.set(piece);
   const sent = await graphSendSessionPiece(uploadUrl, { offset, total, bytes });
@@ -336,17 +319,15 @@ async function sendDrivePiece(
       await kept.keep(null);
       return moved(0);
     default:
-      // 507 is the drive's own "no room".
+      // vendor: 507 is the drive's own "no room".
       return { ok: false, status: sent.status === 507 ? 413 : sent.status, message: sent.message };
   }
 }
 
 /**
- * One part of a copy: the file's plain bytes sealed under the copy's own
- * key into a block of its blob, as an upload's part is
- * (`storeUploadPart`). The parts the upload has recorded say where the
- * copy is; with the last one in, the blocks become the blob and the copy
- * becomes the copier's artifact.
+ * invariant: the parts the upload has recorded say where the copy is. With
+ * the last one in, the blocks become the blob and the copy becomes the
+ * copier's artifact.
  */
 async function sendCopyPiece(
   deps: FileTransferDeps,
@@ -412,7 +393,6 @@ async function sendCopyPiece(
     await body.cancel();
   }
 
-  // Every part is in: the blob, the row, and the upload closed.
   const committed = await commitUploadBlocks(store, upload);
   if (!committed.ok) return { ok: false, status: 502, message: committed.detail };
   if (!(await data.artifacts.get(upload.artifactId))) {
@@ -428,12 +408,12 @@ async function sendCopyPiece(
       filename: upload.filename,
       contentType: upload.contentType,
       sizeBytes: upload.sizeBytes,
-      // A file this large is stored without its text, as an upload of it is.
+      // why: a file this large is stored without its text, as an upload of it is.
       extractedText: null,
       extractStatus: 'too_large',
       digestStatus: 'none',
     });
-    // The same bytes are about the same things: the summary comes across.
+    // why: the same bytes are about the same things, so the summary comes across.
     const source = await data.artifacts.get(destination.sourceId);
     if (source && source.digestStatus === 'done' && source.summary !== null) {
       await data.artifacts.copyDigest({
@@ -465,7 +445,7 @@ const defaults: FileTransferDeps = {
   },
   async sendPiece(destination, subject, offset, total, body, kept) {
     if (destination.kind === 'drive') return sendDrivePiece(destination, offset, total, body, kept);
-    // A copy's pieces are the handler's own (sendCopyPiece): they need its store and keys.
+    // why: a copy's pieces are the handler's own (sendCopyPiece): they need its store and keys.
     if (destination.kind === 'copy') {
       await body.cancel();
       return { ok: false, status: 500, message: 'A copy is not sent through here.' };
@@ -486,7 +466,7 @@ const defaults: FileTransferDeps = {
   },
   async discard(destination, subject, kept) {
     if (destination.kind === 'copy') {
-      // The web app gave the upload up when the person cancelled; a block
+      // why: the web app gave the upload up when the person cancelled; a block
       // a piece wrote after that goes here.
       const [upload, store] = await Promise.all([
         getDataStore().uploads.get(destination.uploadId),
@@ -517,18 +497,18 @@ const defaults: FileTransferDeps = {
   now: () => Date.now(),
 };
 
-/** Queues a transfer's next slice (the web app's start and resume use the same message). */
+/** invariant: the web app's start and resume use the same message. */
 export function enqueueFileTransfer(transferId: string) {
   return webhookEventsQueue().producer.enqueue({
     source: 'filetransfers',
     type: 'move',
     payload: { transferId },
-    // A transfer's slices never overlap, whoever queued them.
+    // invariant: a transfer's slices never overlap, whoever queued them.
     orderingKey: `filetransfer:${transferId}`,
   });
 }
 
-/** A web stream read a chunk at a time; a reader that stops early lets go of it. */
+/** invariant: a reader that stops early lets go of the stream. */
 async function* chunksOf(stream: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
   const reader = stream.getReader();
   try {
@@ -548,7 +528,7 @@ async function collected(source: AsyncIterable<Uint8Array>): Promise<Buffer> {
   return Buffer.concat(parts);
 }
 
-/** `length` bytes of `source` after its first `skip`; a source that ends sooner throws. */
+/** invariant: a source that ends before `length` bytes throws. */
 async function* trimmed(
   source: AsyncIterable<Uint8Array>,
   skip: number,
@@ -589,10 +569,8 @@ function streamOf(source: AsyncIterable<Uint8Array>): ReadableStream<Uint8Array>
 async function* nothing(): AsyncGenerator<Uint8Array> {}
 
 /**
- * What the transfer's destination asked to have kept, opened with the
- * file's key, and the way to keep something new: on the row's
- * destination as `session`, sealed so that only who can open the file
- * can use it.
+ * security: what is kept goes on the row's destination as `session`,
+ * sealed with the file's key so that only who can open the file can use it.
  */
 function keptWith(transfer: FileTransferRecord, key: Buffer): Kept {
   const aad = `filetransfer:${transfer.id}`;
@@ -612,7 +590,7 @@ function keptWith(transfer: FileTransferRecord, key: Buffer): Kept {
   return kept;
 }
 
-/** The same for a transfer whose slice is not being worked: null when the file's key will not open. */
+/** invariant: for a transfer whose slice is not being worked; null when the file's key will not open. */
 async function keptFor(transfer: FileTransferRecord, deps: FileTransferDeps): Promise<Kept | null> {
   if (!isString(transfer.destination.session)) return null;
   const artifact = await getDataStore().artifacts.get(transfer.artifactId);
@@ -621,7 +599,7 @@ async function keptFor(transfer: FileTransferRecord, deps: FileTransferDeps): Pr
   return opened.ok ? keptWith(transfer, opened.key) : null;
 }
 
-/** A slice's fault that the next delivery may not meet: the queue brings it again. */
+/** why: a fault the next delivery may not meet, so the queue brings the slice again. */
 class Transient extends Error {}
 
 export function createFileTransferHandler(overrides: Partial<FileTransferDeps> = {}): EventHandler {
@@ -632,9 +610,9 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
     const transferId = isString(payload.transferId) ? payload.transferId : '';
     const transfers = getDataStore().fileTransfers;
     const transfer = transferId ? await transfers.get(transferId) : null;
-    // A cancelled one is told here once more, after any slice that was
-    // in hand (a transfer's messages never overlap): what the destination
-    // holds of it goes.
+    // why: a cancelled one is told here once more, after any slice that was
+    // in hand (a transfer's messages never overlap), so that what the
+    // destination holds of it goes.
     if (transfer?.status === 'cancelled') {
       const left = destinationOf(transfer);
       if (left) {
@@ -649,14 +627,14 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
       }
       return;
     }
-    // Paused or ended since this was queued: nothing to move.
+    // why: paused or ended since this was queued, so there is nothing to move.
     if (!transfer || (transfer.status !== 'queued' && transfer.status !== 'running')) {
       return 'skipped';
     }
     const actor = await whoIs(transfer.ownerSubject);
     const about = { component: COMPONENT, ...actor, transferId, file: transfer.filename };
 
-    /** Ends it for good, with why in words for the person. */
+    /** invariant: `reason` is in words for the person. */
     const fail = async (reason: string, detail: string): Promise<void> => {
       await transfers.transition(transferId, ['queued', 'running'], 'failed', reason);
       logger.warn(
@@ -704,7 +682,7 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
       await fail('File storage is not configured.', 'no blob store');
       return;
     }
-    /** A project's file is in its SharePoint folder: the project is told, and its own copy goes. */
+    /** why: once a project's file is in its SharePoint folder, the project is told and its own copy goes. */
     const arrived = async (
       of: FileTransferRecord,
       projectId: string,
@@ -740,7 +718,7 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
       }
       header = parseSealedFileHeader(await collected(chunksOf(front.val.body)));
       if (!header) {
-        // Sealed in one pass, before files were sealed in chunks: always a small file.
+        // why: no header means sealed in one pass, before files were sealed in chunks: always a small file.
         await fail(
           'It is stored in an older form; add it to the space from the chat instead.',
           'not sealed in chunks'
@@ -775,7 +753,7 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
             )
           );
         } else {
-          // An empty file: one piece with nothing in it puts it in place.
+          // why: an empty file is put in place by one piece with nothing in it.
           body = streamOf(nothing());
         }
         const sent =
@@ -801,7 +779,7 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
           await fail(sent.message, `the destination refused it (${sent.status})`);
           return;
         }
-        // Where the destination says the file is, whether or not this piece was the one it wanted.
+        // invariant: where the destination says the file is, whether or not this piece was the one it wanted.
         offset = sent.val.offset;
         if (sent.val.done) {
           await transfers.progress(transferId, total);
@@ -819,7 +797,7 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
           }
           return;
         }
-        // Paused or cancelled meanwhile: stop here; the destination keeps what arrived.
+        // why: paused or cancelled meanwhile, so stop here; the destination keeps what arrived.
         if (!(await transfers.progress(transferId, offset))) return;
         if (deps.now() >= deadline) break;
       }

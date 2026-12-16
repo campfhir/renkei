@@ -1,20 +1,12 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * Recurring events across the calendar tools: the list and the get name
- * the series an occurrence belongs to, and outlook_update_event changes
- * one occurrence alone, or the whole series when the repeat itself
- * changes — sending the PATCH to the series master, whichever id the
- * model held.
- */
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
-// The delegate, standing in: `describe` answers the one grant these suites
-// need, and the fetcher it hands out sends through global fetch (the Graph
-// stub each test installs) — with no Authorization of its own, since the
-// real delegate attaches that on its side of the wire.
+// why: the stand-in fetcher sends through global fetch (the Graph stub each
+// test installs) with no Authorization of its own; the real delegate attaches
+// that on its side of the wire.
 jest.mock('@renkei/delegate-client', () => {
   const actual =
     jest.requireActual<typeof import('@renkei/delegate-client')>('@renkei/delegate-client');
@@ -150,7 +142,8 @@ beforeEach(() => {
   }) as unknown as typeof fetch;
 });
 
-// Graph's rate limiter paces this file's calls on a fake clock (see settle).
+// why: Graph's rate limiter paces this file's calls on a fake clock (see
+// settle).
 beforeAll(() => {
   jest.useFakeTimers();
 });

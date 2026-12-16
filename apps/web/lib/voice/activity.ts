@@ -1,22 +1,19 @@
 /**
- * What the assistant is doing, said out loud. A voice conversation has no
- * transcript to glance at while a reply is being worked out, and a long
- * tool call or a long think is dead air — the person cannot tell a slow
- * answer from a dropped one. So each tool call is announced as it starts,
- * in words a person uses ("Searching Jira issues"), and a long quiet gets
- * a "still working on it" now and then.
+ * why: a voice conversation has no transcript to glance at while a reply is
+ * being worked out, and a long tool call or a long think is dead air: the
+ * person cannot tell a slow answer from a dropped one. So each tool call is
+ * announced as it starts, in words a person uses ("Searching Jira issues"), and
+ * a long quiet gets a "still working on it" now and then.
  *
- * Pure: a tool name in, a sentence out. The code tools carry their own
- * running sentence (lib/code/tool-labels.ts); connector tools are
- * `<connector>_<verb>_<noun>`, and the verb is turned into what it is
- * doing ("search" → "Searching"), with the connector named so "Searching
- * issues" and "Searching messages" are not the same sentence.
+ * invariant: pure, a tool name in and a sentence out. The code tools carry
+ * their own running sentence (lib/code/tool-labels.ts). Connector tools are
+ * `<connector>_<verb>_<noun>`; the connector is named so "Searching issues" and
+ * "Searching messages" are not the same sentence.
  */
 
 import { friendlyToolName } from '@renkei/agents';
 import { codeToolLabel } from '@/lib/code/tool-labels';
 
-/** How each connector prefix is said. */
 const CONNECTORS: Record<string, string> = {
   jira: 'Jira',
   jsm: 'Jira Service Management',
@@ -36,7 +33,6 @@ const CONNECTORS: Record<string, string> = {
   lucid: 'Lucid',
 };
 
-/** Verbs the tools use, as what is happening right now. */
 const DOING: Record<string, string> = {
   list: 'Listing',
   get: 'Fetching',
@@ -86,7 +82,10 @@ const DOING: Record<string, string> = {
   pull: 'Pulling',
 };
 
-/** Tools said as what they mean rather than parsed: the chat's own, and the code tools. */
+/**
+ * why: these are said as what they mean rather than parsed from the name: the
+ * chat's own tools, and the code tools.
+ */
 const OWN: Record<string, string> = {
   code_grep: 'Searching the code',
   code_find: 'Finding files',
@@ -115,7 +114,7 @@ const OWN: Record<string, string> = {
   code_salesforce_setup_pipeline: 'Setting up Salesforce deployment',
   code_delegate: 'Handing a task to a helper bot',
   chat_delegate: 'Handing a task to a helper bot',
-  // A bot's work is said as tasks, never by the tools' own "run".
+  // invariant: a bot's work is said as tasks, never by the tools' own "run".
   chat_ask_agent: 'Asking a bot',
   chat_add_bot: 'Adding a bot to the chat',
   chat_list_bots: 'Looking up your bots',
@@ -154,10 +153,11 @@ const OWN: Record<string, string> = {
 };
 
 /**
- * "Searching Jira issues", "Cloning the repository", "Reading the
- * transcript": the sentence for a tool that has just been called.
- * Unknown shapes fall back to "Calling <friendly name>", which is at
- * least true.
+ * example: "Searching Jira issues", "Cloning the repository", "Reading the
+ * transcript".
+ *
+ * why: unknown shapes fall back to "Calling <friendly name>", which is at least
+ * true.
  */
 export function spokenActivity(name: string): string {
   const own = OWN[name];
@@ -165,7 +165,8 @@ export function spokenActivity(name: string): string {
   const code = codeToolLabel(name);
   if (code?.pending) return code.pending;
   const parts = name.split('_');
-  // Jira Service Management's operations tools carry a second prefix.
+  // invariant: Jira Service Management's operations tools carry a second
+  // prefix.
   if (parts[0] === 'jsm' && parts[1] === 'ops') parts.splice(0, 2, 'jsm_ops');
   const [prefix, verb, ...rest] = parts;
   const connector = prefix ? (CONNECTORS[prefix] ?? undefined) : undefined;
@@ -186,10 +187,11 @@ export function spokenActivity(name: string): string {
 }
 
 /**
- * The tool as a permission ask names it — "create Jira issue", "open
- * pull request", "save a memory" — what the assistant wants to do, in
- * the infinitive, with the connector named so "create issue" and
- * "create page" are not the same thing.
+ * example: "create Jira issue", "open pull request", "save a memory": what the
+ * assistant wants to do, in the infinitive.
+ *
+ * why: the connector is named so "create issue" and "create page" are not the
+ * same thing.
  */
 export function spokenAsk(name: string): string {
   const own = OWN[name];

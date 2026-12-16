@@ -1,11 +1,10 @@
 /**
- * The VAPID pair and a subscription round-trip through the data store (a
- * test database of this file's own: the VAPID row is a deployment-wide
- * singleton, so a shared database may hold one this run's key cannot open),
- * plus a real `web-push`-signed POST against a throwaway local HTTPS server
- * standing in for a push service. Mocking `web-push` would only restate
- * what it does; this actually proves a send carries valid VAPID auth and
- * Web Push encryption headers to whatever endpoint a subscription names.
+ * why: a test database of this file's own, because the VAPID row is a
+ * deployment-wide singleton and a shared database may hold one this run's key
+ * cannot open. The push goes to a throwaway local HTTPS server rather than a
+ * mocked `web-push`: a mock would only restate what it does, while this proves
+ * a send carries valid VAPID auth and Web Push encryption headers to whatever
+ * endpoint a subscription names.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -38,9 +37,9 @@ describe('@renkei/notifications (store round-trips and a live push)', () => {
     expect(first.publicKey).toEqual(expect.any(String));
     expect(first.privateKey).toEqual(expect.any(String));
 
-    // A fresh process (no in-memory cache) reading the same row must land
-    // on the identical pair, not mint a second one that no subscription was
-    // ever created against.
+    // invariant: a fresh process (no in-memory cache) reading the same row must
+    // land on the identical pair, not mint a second one that no subscription
+    // was ever created against.
     invalidateVapidKeyCache();
     const second = await getVapidKeys(encryptionKey);
     expect(second).toEqual(first);
@@ -56,7 +55,7 @@ describe('@renkei/notifications (store round-trips and a live push)', () => {
     const listed = await listSubscriptions(SUBJECT);
     expect(listed).toEqual([subscription]);
 
-    // Idempotent re-subscribe: same (subject, endpoint) upserts, not inserts.
+    // invariant: the same (subject, endpoint) upserts, not inserts.
     await saveSubscription(SUBJECT, {
       ...subscription,
       keys: { p256dh: 'p256dh-value', auth: 'rotated-auth' },
@@ -72,16 +71,15 @@ describe('@renkei/notifications (store round-trips and a live push)', () => {
   it('sends a properly signed, encrypted push to the subscription endpoint', async () => {
     const vapidKeys = await getVapidKeys(encryptionKey);
 
-    // A real subscription's p256dh/auth come from the browser's own ECDH
-    // key pair; web-push needs SOMETHING valid there to encrypt against, so
-    // this uses its own key generator rather than inventing bytes by hand.
+    // why: a real subscription's p256dh/auth come from the browser's own ECDH
+    // key pair. web-push needs something valid there to encrypt against, so
+    // this uses its own key generator rather than bytes invented by hand.
     const webpush = (await import('web-push')).default;
     const deviceKeys = webpush.generateVAPIDKeys();
 
-    // web-push always speaks HTTPS (it hardcodes node:https), so the stand-in
-    // push service needs a real, if self-signed, certificate — a plain HTTP
-    // server here would just fail the TLS handshake before a request ever
-    // lands.
+    // vendor: web-push always speaks HTTPS (it hardcodes node:https), so the
+    // stand-in push service needs a real, if self-signed, certificate. A plain
+    // HTTP server would fail the TLS handshake before a request lands.
     const certDir = mkdtempSync(path.join(tmpdir(), 'renkei-push-test-'));
     const keyPath = path.join(certDir, 'key.pem');
     const certPath = path.join(certDir, 'cert.pem');
@@ -99,7 +97,7 @@ describe('@renkei/notifications (store round-trips and a live push)', () => {
       '1',
       '-subj',
       '/CN=127.0.0.1',
-      // Modern TLS verifies against the SAN, not the CN — Node's own
+      // vendor: modern TLS verifies against the SAN, not the CN. Node's own
       // hostname check would reject a cert carrying only the latter.
       '-addext',
       'subjectAltName=IP:127.0.0.1',
@@ -127,17 +125,17 @@ describe('@renkei/notifications (store round-trips and a live push)', () => {
     const address = server.address();
     if (address === null || typeof address === 'string') throw new Error('no server address');
     const endpoint = `https://127.0.0.1:${address.port}/push-endpoint`;
-    // Trusts only the cert this test just minted — real callers never pass
-    // an agent at all, which leaves web-push validating against the real
-    // system CA store, same as any other HTTPS client.
+    // why: trusts only the cert this test just minted. Real callers never pass
+    // an agent, which leaves web-push validating against the system CA store,
+    // like any other HTTPS client.
     const agent = new Agent({ ca: cert });
 
     try {
       await saveSubscription(SUBJECT, {
         endpoint,
-        // Web Push subscription keys are P-256 points / secrets, base64url —
-        // reusing a VAPID key pair's public key gives a real point on the
-        // right curve without a separate ECDH keygen dependency.
+        // why: Web Push subscription keys are P-256 points and secrets,
+        // base64url. Reusing a VAPID key pair's public key gives a real point
+        // on the right curve without a separate ECDH keygen dependency.
         keys: { p256dh: vapidKeys.publicKey, auth: deviceKeys.publicKey.slice(0, 22) },
       });
 
@@ -157,8 +155,9 @@ describe('@renkei/notifications (store round-trips and a live push)', () => {
       const headers = received!.headers;
       expect(String(headers.authorization)).toMatch(/^vapid /);
       expect(headers['content-encoding']).toBe('aes128gcm');
-      // The plaintext payload is never sent as-is — the ciphertext carries
-      // its own 16-byte auth tag and header overhead on top of the JSON.
+      // vendor: the plaintext payload is never sent as it is. The ciphertext
+      // carries its own 16-byte auth tag and header overhead on top of the
+      // JSON.
       expect(received!.bodyLength).toBeGreaterThan(0);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));

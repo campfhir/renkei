@@ -1,27 +1,17 @@
 /**
- * The platform tools: what a chat can do in Renkei itself, for the person
- * in it — beside the connectors, which act in the organization's systems.
- * Every chat has them (chat-local-tools.ts), whatever its toolset: they
- * run in-process, as the person the turn runs as, on that person's own
- * things.
+ * invariant: every chat has the platform tools, whatever its toolset. They run
+ * in-process, as the person the turn runs as, on that person's own things.
  *
- * Two tiers, the way connector tools have (tool-surface.ts):
+ * why: two tiers, the way connector tools have. The small ones a person asks
+ * for in passing (a link, their own usage, their preferences, their Home
+ * briefing) are offered on every turn. The rest are `deferred` behind
+ * find_tools, so a chat about anything else does not carry their schemas on
+ * every request.
  *
- * - **Offered on every turn**: a link to anywhere in the app
- *   (navigation.ts), the person's own usage (usage.ts), reading and
- *   changing their preferences (preferences.ts), and their Home briefing
- *   (briefing.ts). Small, and the ones a person asks for in passing.
- * - **Behind find_tools** (`deferred`): the organization's usage, for
- *   operators; listing the person's spaces and making a chat space or
- *   a code space (spaces.ts); and
- *   the prompt libraries (prompt-libraries.ts). Their schemas reach the
- *   model only once it searches for them, so a chat about anything else
- *   does not carry them on every request.
- *
- * A tool that could only fail is not built: organization usage without
- * the operator role, a code space without code workspaces and a git
- * host connection that can clone, push and open pull requests, the
- * briefing outside a regular chat or for someone who has none.
+ * invariant: a tool that could only fail is not built: organization usage
+ * without the operator role, a code space without code workspaces and a git
+ * host connection that can clone, push and open pull requests, the briefing
+ * outside a regular chat or for someone who has none.
  */
 
 import { sandboxWorkspacesEnabled } from '@renkei/sandbox-client';
@@ -39,16 +29,16 @@ import { myUsageTool, orgUsageTool } from './usage';
 
 export { PLATFORM_CONNECTOR, PLATFORM_LABEL } from './shared';
 
-/** What decides which platform tools a turn has; read once per turn. */
+/** invariant: read once per turn. */
 export interface PlatformToolOptions {
   operator: boolean;
-  /** The git hosts this person can make a code space on; empty withholds the tool. */
+  /** invariant: empty withholds the tool. */
   codeHosts: readonly CodeHost[];
-  /** A regular chat of someone who has a Home briefing. */
+  /** invariant: true only for a regular chat of someone who has a Home briefing. */
   briefing: boolean;
 }
 
-/** The tools for these options — pure, for the turn and for the catalog of names alike. */
+/** invariant: pure, so the turn and the catalog of names can both call it. */
 export function platformToolsFor(options: PlatformToolOptions): LocalTool[] {
   return [
     ...navigationTools(),
@@ -64,8 +54,8 @@ export function platformToolsFor(options: PlatformToolOptions): LocalTool[] {
 }
 
 /**
- * The git hosts this person can make a code space on right now. A read
- * that fails withholds the tool for the turn rather than failing the turn.
+ * why: a read that fails withholds the tool for the turn rather than failing
+ * the turn.
  */
 export async function codeHostsFor(subject: string): Promise<CodeHost[]> {
   try {
@@ -78,9 +68,11 @@ export async function codeHostsFor(subject: string): Promise<CodeHost[]> {
 }
 
 /**
- * Whether this turn may read the person's briefing: a regular chat (no
- * space, not temporary) of someone whose briefing is on. A read that
- * fails withholds the tool for the turn rather than failing the turn.
+ * invariant: a regular chat (no space, not temporary) of someone whose briefing
+ * is on.
+ *
+ * why: a read that fails withholds the tool for the turn rather than failing
+ * the turn.
  */
 export async function briefingFor(
   context: Pick<LocalToolContext, 'subject' | 'spaceId' | 'temporary'>

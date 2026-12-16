@@ -1,5 +1,3 @@
-/** A screen as it is: its tabs, each with its fields in order. Read only. */
-
 import {
   jiraAdminGet,
   records,
@@ -17,7 +15,6 @@ export interface ScreenTabFields {
   fields: { id: string; name: string }[];
 }
 
-/** A screen's tabs, each with its fields in order — or Jira's reason it would not say. */
 export async function readScreenTabs(
   scope: LogScope,
   access: JiraAdminAccess,

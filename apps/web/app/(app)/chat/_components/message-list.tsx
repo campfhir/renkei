@@ -1,31 +1,16 @@
 'use client';
 
 /**
- * The messages, rendered as a person expects to read them: a prompt, then
- * the reply. A reply is read across every assistant row of its turn as
- * one sequence of blocks; text is Markdown, and every run of thinking and
- * tool calls between texts folds into ONE collapsed "worked" span, so a
- * reply that called ten tools reads as a line, not a wall. Inside the
- * span the steps are listed in order, each tool call folded again with
- * its result under it. The tool_results rows the runner stores are not
- * shown on their own; each result is looked up by id and shown under the
- * call that made it. A cursor marks the streaming end.
+ * why: every run of thinking and tool calls between texts folds into one
+ * collapsed span, so a reply that called ten tools reads as a line, not a
+ * wall. A milestone (lib/code/milestones.ts) is lifted out of the run as a
+ * card of its own, so the calls a person is waiting for never hide under "12
+ * tool calls".
  *
- * Two kinds of call are NOT folded away. A milestone — a commit, a push,
- * anything said to the repository's git host (lib/code/milestones.ts) — is lifted out of
- * the run as a card of its own, in order, with the tool's own first line
- * and link, so the calls a person is waiting for never hide under "12
- * tool calls"; a commit's card opens its diff in the Changes panel. And
- * auto mode's `task_complete` reads as the task's end. Auto mode's nudge
- * rows (kind 'nudge', the runner telling the model to carry on) show as
- * a small note between replies, never as the person's bubble.
- *
- * What all of that says and decides — turns, call states, fold lines,
- * the cards' words, Copy's choices, the permission card's buttons, when
- * the reader is at the bottom — is message-list.model.ts's, tested in
- * message-list.model.test.ts. This file renders it and keeps the
- * scroller (stick-to-bottom while pinned, through a ResizeObserver), the
- * clipboard and the timers.
+ * invariant: the tool_results rows the runner stores are not shown on their
+ * own; each result is shown under the call that made it. Auto mode's nudge
+ * rows (kind 'nudge') show as a small note between replies, never as the
+ * person's bubble.
  */
 
 import AgentAskCard from './agent-ask-card';
@@ -117,12 +102,12 @@ import WidgetCard from './widget-card';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { buttonClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
 
-/** A call's line as the model words it: a sentence, or a verb and the tool's name. */
 function CallLineText({ line, name }: { line: CallLine; name: string }) {
   if (line.kind === 'sentence') return <span className="font-medium">{line.text}</span>;
   return (
     <>
-      {/* The trailing space is not drawn in a flex row; it keeps the line's text reading as words. */}
+      {/* why: the trailing space is not drawn in a flex row; it keeps the
+          line's text reading as words. */}
       {line.verb ? <span className="shrink-0">{line.verb}</span> : null}
       <span
         className={`min-w-0 truncate font-medium ${line.code ? 'font-mono text-[0.75rem]' : ''}`}
@@ -143,35 +128,28 @@ function callLine(name: string, state: MilestoneState, input: unknown): ReactNod
   return <CallLineText line={callLineOf(name, state, input)} name={name} />;
 }
 
-/**
- * The ask a running turn is parked behind, and what this reader may do
- * about it: the owner answers; anyone else watches.
- */
+/** invariant: the owner answers the ask; anyone else watches. */
 export interface PermissionPrompt {
   pending: PendingToolPermission;
   canDecide: boolean;
   onDecide: (toolUseId: string, decision: ToolPermissionDecision) => Promise<string | null>;
 }
 
-/** What the owner may do to a prompt of theirs while nothing is running. */
 export interface PromptActions {
   onResend: (message: ChatMessageView) => void;
   onEdit: (message: ChatMessageView) => void;
 }
 
-/** What a code space's chat can do from a milestone card. */
 export interface CodeActions {
-  /** Open the Changes panel on this commit's diff; absent where there is none (a local chat). */
+  /** invariant: absent where there is no Changes panel to open (a local chat). */
   onShowCommit?: ((sha: string) => void) | null;
-  /** Open a file in the code pane — the Open link on a tool result's diff. Absent when the pane is not there. */
+  /** invariant: absent when the code pane is not there. */
   onOpenFile?: ((path: string) => void) | null;
 }
 
-/** Reading a reply aloud, when the org has a voice service. */
 export interface ReplySpeech {
-  /** The turn whose reply is playing right now, if any. */
   playingKey: string | null;
-  /** That playback is held, to be resumed. */
+
   paused: boolean;
   onListen: (key: string, markdown: string) => void;
   onPause: () => void;
@@ -179,7 +157,6 @@ export interface ReplySpeech {
   onStop: () => void;
 }
 
-/** How far under the thread's top edge a new message's first line is put when jumped to. */
 const JUMP_MARGIN_PX = 12;
 
 export default function MessageList({
@@ -212,33 +189,32 @@ export default function MessageList({
   empty: ReactNode;
   promptActions: PromptActions | null;
   speech?: ReplySpeech | null;
-  /** The tool call the running turn is waiting on, shown inline in that reply. */
+
   permission?: PermissionPrompt | null;
-  /** In a code space's chat: what a milestone card can open. */
+  /** invariant: non-null exactly in a code space's chat. */
   code?: CodeActions | null;
-  /** Sub-agents' live state by delegating call, from the stream (stream-events.ts). */
+  /** invariant: keyed by the delegating call (stream-events.ts). */
   subagents?: Record<string, SubagentProgress>;
-  /** Open a sub-agent's run — progress, report, transcript — by its delegating call. */
+
   onShowSubagent?: ((toolUseId: string) => void) | null;
-  /** "Reply to …" on an agent's card: address the composer to it; null when the person cannot send. */
+  /** invariant: null when the person cannot send. */
   onReplyToAgent?: ((agent: AskableAgent) => void) | null;
-  /** A card's decision or failure landed (widget-card.tsx, mockup-card.tsx): the note and the turn. */
+
   onWidgetDecision?: ((outcome: WidgetModelContextOutcome) => void) | null;
-  /** Send a form's answers as the person's next message (chat_ask_form); null when they cannot send. */
+  /** invariant: null when the person cannot send. */
   onAnswerForm?: ((text: string) => Promise<boolean>) | null;
-  /** A mockup or chart offered a follow-up question: it goes to the message box, unsent. */
+  /** invariant: the question goes to the message box, unsent. */
   onAskFromMockup?: ((question: string) => void) | null;
-  /** The chat's files tools produced; an image call finds its picture among them. */
+
   artifacts?: AttachmentView[];
   /**
-   * Something floats over the foot of the thread (the background
-   * indicator, background-activity.tsx): the thread ends with room for
-   * it, so the last lines scroll clear, and "Jump to latest" is that
-   * thing's to show — it sits where this one would.
+   * why: something floats over the foot of the thread
+   * (background-activity.tsx), so the thread ends with room for it and the
+   * last lines scroll clear. "Jump to latest" is then that thing's to show:
+   * it sits where this one would.
    */
   overlay?: {
     onOffer: (offer: JumpOffer) => void;
-    /** Given the way to the latest message, for the overlay's own press. */
     jump: RefObject<(() => void) | null>;
   } | null;
 }) {
@@ -246,8 +222,8 @@ export default function MessageList({
   const [pinned, setPinned] = useState(true);
   const overlaid = overlay != null;
 
-  // How many passages the agent had written when the reader left the
-  // bottom: one written since is a new message, and the way back goes to
+  // invariant: how many passages the agent had written when the reader left
+  // the bottom. One written since is a new message, and the way back goes to
   // its top (message-list.model.ts).
   const [leftAt, setLeftAt] = useState<number | null>(null);
   const written = useMemo(() => replyTextCount(messages), [messages]);
@@ -258,8 +234,8 @@ export default function MessageList({
     const element = scroller.current;
     const passage = anchor === null ? null : element?.querySelectorAll('[data-reply-text]')[anchor];
     if (element && passage) {
-      // Its first line under the top edge. It has been shown now: what is
-      // left to offer, if the reader is still short of the end, is the end.
+      // why: the new message has been shown now. What is left to offer, if
+      // the reader is still short of the end, is the end.
       const top = passage.getBoundingClientRect().top - element.getBoundingClientRect().top;
       element.scrollTop += top - JUMP_MARGIN_PX;
       setLeftAt(written);
@@ -282,20 +258,19 @@ export default function MessageList({
     };
   }, [jump, jumpToLatest]);
 
-  // Follow the stream while the reader is at the bottom; stop following
-  // the moment they scroll up, and offer a way back.
   useEffect(() => {
     const element = scroller.current;
     if (!element || !pinned) return;
     element.scrollTop = element.scrollHeight;
-    // `overlaid`: the room left for the overlay is more to be at the bottom of.
+    // why: `overlaid` is here because the room left for the overlay is more
+    // to be at the bottom of.
   }, [messages, compaction, permission, pinned, overlaid]);
 
-  // The box itself shrinks when a phone's keyboard opens (chat-frame.tsx),
-  // and what is in it grows with no new message (a preview card sizing
-  // itself to its content, an image loading): a reader at the bottom stays
-  // at the bottom as it happens, rather than the next message jumping the
-  // thread under them — and under a press on a card.
+  // why: the box itself shrinks when a phone's keyboard opens
+  // (chat-frame.tsx), and what is in it grows with no new message (a preview
+  // card sizing itself to its content, an image loading). A reader at the
+  // bottom stays at the bottom as it happens, rather than the next message
+  // jumping the thread under them, and under a press on a card.
   useEffect(() => {
     const element = scroller.current;
     if (!element || !pinned || typeof ResizeObserver === 'undefined') return;
@@ -308,8 +283,7 @@ export default function MessageList({
   }, [pinned]);
 
   const results = useMemo(() => resultsById(messages), [messages]);
-  // Which tool_results row answered each call: the file a call kept carries
-  // that row's id, which is how its picture is found again (image-artifact.ts).
+
   const resultRows = useMemo(() => resultRowsById(messages), [messages]);
 
   const turns = useMemo(() => groupTurns(messages), [messages]);
@@ -332,8 +306,9 @@ export default function MessageList({
         {turns.map((group, groupIndex) => (
           <div key={group.key} className="flex flex-col gap-5">
             {group.prompts
-              // A form's answers went to the model as a message; the form's card, collapsed,
-              // is where the person sees them, not a bubble of their own.
+              // why: a form's answers went to the model as a message. The
+              // form's card, collapsed, is where the person sees them, not a
+              // bubble of their own.
               .filter((message) => !isAskFormAnswers(messageText(message)))
               .map((message) => (
                 <UserMessage key={message.id} message={message} actions={promptActions} />
@@ -386,11 +361,8 @@ export default function MessageList({
 export type { ToolResult, Segment, WorkStep };
 
 /**
- * One inline card for whatever compaction is doing right now — a
- * dedicated compaction turn (/compact, or asked for in chat) or the
- * chat_compact tool running inside an ordinary reply. Left in place after
- * it finishes (status 'done'/'failed') as a small record, rather than
- * disappearing the moment the turn ends.
+ * why: left in place after it finishes (status 'done'/'failed') as a small
+ * record, rather than disappearing the moment the turn ends.
  */
 function CompactionCard({ progress }: { progress: CompactionProgress }) {
   const { status } = progress;
@@ -423,9 +395,9 @@ function CompactionCard({ progress }: { progress: CompactionProgress }) {
 }
 
 /**
- * Over a message sent from Home: its briefing went to the assistant with
- * it. The person did not type that and it is not shown as their words, so
- * it is said, the way a tool call is, and opens to what was sent.
+ * why: a message sent from Home took its briefing to the assistant with it.
+ * The person did not type that and it is not shown as their words, so it is
+ * said, the way a tool call is, and opens to what was sent.
  */
 function BriefingCarried({ briefing }: { briefing: { written: string | null; text: string } }) {
   return (
@@ -458,7 +430,7 @@ function UserMessage({
   message: ChatMessageView;
   actions: PromptActions | null;
 }) {
-  // The attachment excerpts ride inside the prompt for the model; the
+  // why: the attachment excerpts ride inside the prompt for the model; the
   // person sees the chips instead.
   const text = promptText(message);
   const briefing = briefingCarried(message);
@@ -476,8 +448,8 @@ function UserMessage({
         ) : null}
       </div>
       {actions ? (
-        // Shown on hover where there is a pointer to hover with; always on
-        // a touch screen, where there is not.
+        // why: shown on hover where there is a pointer to hover with; always
+        // on a touch screen, where there is not.
         <div className="mt-1 flex gap-1 text-xs text-gray-500 transition-opacity lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
           <button
             type="button"
@@ -502,11 +474,9 @@ function UserMessage({
 }
 
 /**
- * The reply's Copy: the prose alone, which is what most people copy a
- * reply for. A chevron beside it offers the fuller copies
- * (message-list.model.ts's `replyCopies`) one click further, so they
- * never get in the way of the plain copy. The clipboard and the timer
- * that takes "Copied" away are here; the state is the model's.
+ * why: the prose alone is what most people copy a reply for. The fuller
+ * copies sit one click further, behind a chevron, so they never get in the
+ * way of the plain copy.
  */
 function CopyButton({ text, more }: { text: string; more: CopyChoice[] }) {
   const [state, dispatch] = useReducer(copyReducer, initialCopyState);
@@ -552,8 +522,8 @@ function CopyButton({ text, more }: { text: string; more: CopyChoice[] }) {
             <Icon path={ICONS.chevron} className="h-3.5 w-3.5 rotate-90" />
           </button>
           {state.menuOpen ? (
-            // Opens upward: the row sits at the foot of a reply, often the
-            // last thing above the composer.
+            // why: opens upward, because the row sits at the foot of a reply,
+            // often the last thing above the composer.
             <div
               role="menu"
               className={`${menuClass()} absolute bottom-full left-0 z-40 mb-1 w-56 p-1 text-sm text-gray-700 dark:text-gray-300`}
@@ -603,7 +573,7 @@ function Reply({
 }: {
   chatId: string;
   messages: ChatMessageView[];
-  /** The turn's prompt rows, for Copy with context. */
+
   prompts: ChatMessageView[];
   results: Map<string, ToolResult>;
   pendingToolCalls: string[];
@@ -618,18 +588,19 @@ function Reply({
   onWidgetDecision: ((outcome: WidgetModelContextOutcome) => void) | null;
   onAnswerForm: ((text: string) => Promise<boolean>) | null;
   onAskFromMockup: ((question: string) => void) | null;
-  /** What came after this reply's forms in the thread. */
+
   formLater: AskFormLater;
   artifacts: AttachmentView[];
   resultRows: Map<string, string>;
 }) {
-  // Milestone cards are a code space's: `code` is there exactly then.
+  // invariant: milestone cards are a code space's, and `code` is there
+  // exactly then.
   const codeSpace = code !== null;
   const segments = useMemo(
     () => segment(messages, results, { codeSpace }),
     [messages, results, codeSpace]
   );
-  // The call the ask is about, for the card to show its input.
+
   const askedCall = useMemo(
     () => (permission ? findAskedCall(messages, permission.pending.toolUseId) : null),
     [messages, permission]
@@ -638,8 +609,8 @@ function Reply({
     () => replyCopies(segments, prompts),
     [segments, prompts]
   );
-  // The calls of the latest tool-calling row still open: in flight while
-  // the turn runs, whatever a snapshot did to `pendingToolCalls`.
+  // why: the calls of the latest tool-calling row still open are in flight
+  // while the turn runs, whatever a snapshot did to `pendingToolCalls`.
   const inFlight = useMemo(() => openCallsOfLatestRow(messages, results), [messages, results]);
   const inline = useMemo(
     () => inlineArtifacts(messages, segments, artifacts, resultRows),
@@ -716,7 +687,6 @@ function Reply({
             );
           }
           case 'image': {
-            // Same states as a sub-agent's card: asked, running, done, failed.
             const step = part.step;
             return (
               <ImageCard
@@ -754,9 +724,9 @@ function Reply({
               />
             );
           case 'widget': {
-            // segment() only ever routes a call here once its result has
-            // arrived with a uiResourceUri — never pending, so there is
-            // always a resourceUri to hand the card.
+            // invariant: segment() only ever routes a call here once its
+            // result has arrived with a uiResourceUri, never pending, so
+            // there is always a resourceUri to hand the card.
             const result = part.step.result;
             const resourceUri = result?.uiResourceUri;
             return result && resourceUri ? (
@@ -799,8 +769,8 @@ function Reply({
         </p>
       ) : null}
       {showsReplyActions(copyText, streaming) ? (
-        // Shown on hover where there is a pointer to hover with; always on
-        // a touch screen, where there is not.
+        // why: shown on hover where there is a pointer to hover with; always
+        // on a touch screen, where there is not.
         <div
           className={`mt-1 flex gap-1 text-xs text-gray-500 transition-opacity lg:group-focus-within:opacity-100 lg:group-hover:opacity-100 ${
             speech?.playingKey === speechKey ? '' : 'lg:opacity-0'
@@ -823,11 +793,10 @@ function Reply({
 }
 
 /**
- * One collapsed line for a run of thinking and tool calls. Shut by
- * default — the reply is what the person came for — but while the run is
- * still live the line itself says what is happening right now. A thinking
- * block with no text (a provider that signals thinking but returns none of
- * it, or one that has only just started) has nothing to unfold, so a run
+ * why: shut by default, since the reply is what the person came for.
+ *
+ * vendor: a provider may signal thinking but return none of its text. Such a
+ * block, or one that has only just started, has nothing to unfold, so a run
  * made of nothing else is a plain line rather than an empty fold.
  */
 function WorkFold({
@@ -840,15 +809,18 @@ function WorkFold({
   onOpenFile = null,
 }: {
   steps: WorkStep[];
-  /** What picks this run's thinking word: the reply and the run's place in it. */
+  /** invariant: the reply and the run's place in it. */
   seed: string;
-  /** The model calls behind these steps, summed (segment.ts); 0 when unknown. */
+  /**
+   * invariant: the model calls behind these steps, summed (segment.ts); 0
+   * when unknown.
+   */
   modelMs?: number;
   pendingToolCalls: string[];
   live: boolean;
-  /** The tool_use id the turn is waiting on permission for, if any. */
+
   waitingOn: string | null;
-  /** Open a changed file in the code pane, from a result's diff. */
+
   onOpenFile?: ((path: string) => void) | null;
 }) {
   const context = { waitingOn, pendingToolCalls, live };
@@ -906,11 +878,6 @@ function WorkFold({
   );
 }
 
-/**
- * The steps of a run in order — thinking as prose, each tool call folded
- * with its result (a diff rendered as one) — as the work fold lists
- * them, and as a sub-agent's transcript lists its own (subagent-modal.tsx).
- */
 export function StepList({
   steps,
   live = false,
@@ -922,7 +889,7 @@ export function StepList({
   live?: boolean;
   isPending?: (step: Extract<WorkStep, { kind: 'call' }>) => boolean;
   isWaiting?: (step: Extract<WorkStep, { kind: 'call' }>) => boolean;
-  /** Open a changed file in the code pane, from a result's diff. */
+
   onOpenFile?: ((path: string) => void) | null;
 }) {
   const shown = steps;
@@ -950,8 +917,8 @@ export function StepList({
             const pending = isPending(step);
             const waiting = isWaiting(step);
             const args = callInputText(step.block);
-            // A code tool that changed a file carries the file's diff,
-            // fenced; it is shown as a diff, and its counts on the line.
+            // invariant: a code tool that changed a file carries the file's
+            // diff, fenced.
             const split =
               step.result && !step.result.isError && step.block.name.startsWith('code_')
                 ? splitDiffResult(step.result.content)
@@ -1027,18 +994,15 @@ export function StepList({
 }
 
 /**
- * A qualifier on a card's folded line (a model, a branch): it shrinks to
+ * why: a qualifier on a card's folded line (a model, a branch) shrinks to
  * nothing before the sentence beside it loses a letter.
  */
 const GIVES_WAY = 'min-w-0 shrink-[99] truncate';
 
 /**
- * A sub-agent's card: the task it was given, how far it is while it
- * works (from the stream: model calls, tool calls, what it last reached
- * for), and its report once it is back — the one thing the chat's own
- * context ever holds of it. The transcript behind the report opens from
- * here (subagent-modal.tsx); it is kept, not thrown away, but never
- * fed back to the model.
+ * invariant: the report is the one thing the chat's own context ever holds of
+ * a sub-agent. The transcript behind it (subagent-modal.tsx) is kept, not
+ * thrown away, but never fed back to the model.
  */
 function SubagentCard({
   step,
@@ -1049,11 +1013,9 @@ function SubagentCard({
   step: Extract<WorkStep, { kind: 'call' }>;
   state: MilestoneState;
   progress: SubagentProgress | null;
-  /** Open the run's transcript; absent where the thread cannot show one. */
+  /** invariant: null where the thread cannot show a transcript. */
   onShow: ((toolUseId: string) => void) | null;
 }) {
-  // How long it has been (or was) at work: ticks while it runs, and keeps
-  // its total once it ends.
   const elapsedMs = useElapsedMs(
     progress?.startedAt ?? null,
     progress?.finishedAt ?? null,
@@ -1069,9 +1031,9 @@ function SubagentCard({
           path={ICONS.subagent}
           className={`h-3.5 w-3.5 shrink-0 ${state === 'failed' ? 'text-red-500' : 'text-indigo-500 dark:text-indigo-400'}`}
         />
-        {/* In a narrow thread (a phone, or beside the code pane) the line
-            gives way instead of widening the thread: the model's name and
-            "read-only" first, the sentence last. */}
+        {/* why: in a narrow thread (a phone, or beside the code pane) the
+            line gives way instead of widening the thread: the model's name
+            and "read-only" first, the sentence last. */}
         <span className="min-w-0 truncate" title={step.block.name}>
           {sentence}
         </span>
@@ -1139,16 +1101,9 @@ function SubagentCard({
 }
 
 /**
- * Auto mode's word to carry on, between two replies: the runner wrote it
- * in the person's place, so it reads as a note in the margin, not as a
- * message of theirs.
- */
-/**
- * What the person did to the checkout from the code pane — a save, a
- * commit, a push — read back from the note row's text (lib/code/notes.ts)
- * and shown as a small line, never as the person's bubble. A commit's
- * line opens the Changes panel on that commit; a saved file opens in
- * the pane.
+ * why: what the person did to the checkout from the code pane (a save, a
+ * commit, a push) is read back from the note row's text (lib/code/notes.ts)
+ * and shown as a small line, never as the person's bubble.
  */
 function PersonNote({
   text,
@@ -1213,10 +1168,8 @@ function PersonNote({
 }
 
 /**
- * A note the app woke the chat with — a task wait finishing, a sleep
- * ending, a pull request's update. Its text is the model's to read (each
- * task's result is in it); the thread shows why the chat woke, and folds
- * the rest under that line.
+ * why: the note's text is the model's to read (each task's result is in it).
+ * The thread shows why the chat woke, and folds the rest under that line.
  */
 function WakeNote({ text }: { text: string }) {
   const { headline, detail } = wakeNoteView(text);
@@ -1267,15 +1220,6 @@ const MILESTONE_TONES: Record<MilestoneCardView['tone'], string> = {
   done: 'text-blue-600 dark:text-blue-400',
 };
 
-/**
- * A milestone, lifted out of the fold: a commit, a push, a pull request
- * opened or merged, a pipeline or workflow started — or any other word to the git host,
- * more quietly. The sentence is the card's own (lib/code/milestones.ts),
- * the headline is the tool's first line, the link the tool's own; the
- * input and the full result fold under it. A commit's card opens its
- * diff in the Changes panel; auto mode's task_complete reads as the end
- * of the task, with the model's summary as its headline.
- */
 function MilestoneCard({
   step,
   state,
@@ -1357,7 +1301,6 @@ function MilestoneCard({
   );
 }
 
-/** The menu items' glyphs (message-list.model.ts's PermissionGlyph). */
 const GLYPHS: Record<PermissionGlyph, string> = {
   check: ICONS.check,
   'double-check': ICONS.doubleCheck,
@@ -1366,14 +1309,12 @@ const GLYPHS: Record<PermissionGlyph, string> = {
 };
 
 /**
- * The ask, inline where the reply stopped: what the assistant wants to
- * call, with what, and two split buttons — Allow once ▾ (in this chat,
- * always) and Deny ▾ (block in this chat, block always). The lasting
- * answers are kept where they can be taken back: the chat's own list, or
- * the person's under Preferences. A tool the organization locks can only
- * be allowed once. A viewer of a shared chat sees the ask but not the
- * buttons: only the owner can let the chat act. The rules are
- * message-list.model.ts's (permissionCardReducer, permissionButtons).
+ * security: a viewer of a shared chat sees the ask but not the buttons: only
+ * the owner can let the chat act. A tool the organization locks can only be
+ * allowed once.
+ *
+ * why: the lasting answers are kept where they can be taken back: the chat's
+ * own list, or the person's under Preferences.
  */
 function PermissionCard({
   prompt,
@@ -1392,10 +1333,10 @@ function PermissionCard({
     dispatch({ type: 'decide', decision });
     const failure = await prompt.onDecide(prompt.pending.toolUseId, decision);
     if (failure) dispatch({ type: 'refused', error: failure });
-    // On success the stream's tool_permission_decided event takes the
-    // card away; nothing to reset here.
+    // why: on success the stream's tool_permission_decided event takes the
+    // card away, so there is nothing to reset here.
   };
-  // An open menu shuts on Escape or a press anywhere outside the buttons.
+
   const closeMenu = useCallback(() => dispatch({ type: 'close-menu' }), []);
   useMenu(state.menu !== null, groupRef, closeMenu);
   const cardAnchor = useCoachAnchor('chat-permission-card');
@@ -1549,12 +1490,10 @@ function Cursor() {
   return <span className="chat-cursor" aria-hidden="true" />;
 }
 
-/** The text of one message: its text blocks, joined. */
 function messageText(message: ChatMessageView): string {
   return message.blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
 }
 
-/** The texts of the person's prompts in a turn, or null when there is no such turn. */
 function promptTexts(turn: { prompts: ChatMessageView[] } | undefined): string[] | null {
   return turn ? turn.prompts.map(messageText) : null;
 }

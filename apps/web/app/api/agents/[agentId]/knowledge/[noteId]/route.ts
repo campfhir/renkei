@@ -1,10 +1,10 @@
 /**
- * One agent knowledge note: replace (PUT) or delete — the owner or a
- * grantee through an unexpired access grant (access-grants.ts), and the
- * note must actually be THIS agent's (the agentId stamp is part of the
- * lookup, so one agent's panel can never touch another's notes). Notes are
- * filed under the OWNER's email prefix whoever edits: the owner's runs are
- * what read them.
+ * security: the owner or a grantee through an unexpired access grant
+ * (access-grants.ts). The note must be this agent's: the agentId stamp is
+ * part of the lookup, so one agent's panel can never touch another's notes.
+ *
+ * invariant: notes are filed under the owner's email prefix whoever edits,
+ * because the owner's runs are what read them.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

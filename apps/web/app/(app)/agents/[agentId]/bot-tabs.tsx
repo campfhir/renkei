@@ -1,15 +1,8 @@
 'use client';
 
 /**
- * A bot page's tabs and what is under them: the row of tabs, then the tab
- * in front. The page (page.tsx) draws every tab's content on the server
- * and hands them in; this only decides
- * which one is in front, the way the space page does
- * (chat/_components/space-view.tsx): the address says which (`?tab=`),
- * so a link, Back and a refresh all land where the person was, and the
- * arrow keys walk the row. On a narrow screen the tabs that do not fit go
- * under More (components/tab-overflow.tsx). Which tabs there are and
- * where a key goes is bot-page.model.ts.
+ * why: the address says which tab is in front (`?tab=`), so a link, Back
+ * and a refresh all land where the person was.
  */
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
@@ -34,17 +27,12 @@ const TAB_ON = 'border-blue-600 text-blue-700 dark:text-blue-400';
 const TAB_OFF =
   'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100';
 
-export default function BotTabs({
-  panels,
-}: {
-  /** Each tab's content. */
-  panels: Record<BotTab, ReactNode>;
-}) {
+export default function BotTabs({ panels }: { panels: Record<BotTab, ReactNode> }) {
   const tabs = TABS;
   const tab = tabFromParam(useSearchParams().get('tab'), tabs);
   const tabsId = useId();
   const { row, ruler, shown, more } = useTabOverflow(TAB_IDS, tab);
-  // A tab opened from the keyboard or from More takes the focus once it is drawn
+  // why: a tab opened from the keyboard or from More takes the focus once it is drawn
   // (it may have been under More until then).
   const focusOpened = useRef(false);
   useEffect(() => {
@@ -59,7 +47,7 @@ export default function BotTabs({
     const { pathname, search } = window.location;
     window.history.pushState(null, '', `${pathname}${tabQuery(next, search)}`);
   };
-  // A link to a place on a tab (`#improve`) says no tab: bring its tab to
+  // why: a link to a place on a tab (`#improve`) says no tab: bring its tab to
   // the front, then the place into view once it is drawn.
   useEffect(() => {
     const { pathname, search, hash } = window.location;
@@ -70,12 +58,11 @@ export default function BotTabs({
   useEffect(() => {
     if (tabForHash(window.location.hash, botTabs()) === tab) scrollToHash();
   }, [tab]);
-  // The tour's steps on a bot's history and on sharing point at their tabs.
   const tabAnchors: Partial<Record<BotTab, ReturnType<typeof useCoachAnchor>>> = {
     tasks: useCoachAnchor('agent-runs-card'),
     team: useCoachAnchor('agent-share'),
   };
-  // On a phone those tabs may be under More: the tour points at More then.
+  // why: on a phone a tab the tour points at may be under More: the tour points at More then.
   const moreAnchor = more.map((id) => tabAnchors[id]).find(Boolean);
 
   return (

@@ -1,10 +1,3 @@
-/**
- * The web-search form's "Test search" panel (web-search-test.model.ts), as
- * an operator checking the connector would describe it. The browser spec
- * (web-search-test.spec.ts) keeps that the panel reaches the route and
- * draws its answer on the real server.
- */
-
 import {
   answerSummary,
   answerWarnings,

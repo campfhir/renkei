@@ -1,22 +1,17 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The onbase_admin_* tools against a scripted Administration API. This
- * connector is fully self-contained — a separate Hyland OAuth client from
- * the onbase_* Document connector (see admin-tools.ts's header) — so every
- * request, including name→id resolution, rides the SAME `auth.api`, never
- * a second auth object. What these pin down:
+ * invariant: this connector is a separate Hyland OAuth client from the
+ * onbase_* Document connector (see admin-tools.ts's header), so every
+ * request, name→id resolution included, rides the same `auth.api`, never a
+ * second auth object.
  *
- *   - names resolve to ids INSIDE the tools, against the Administration
- *     API's OWN /api/{kind} listings;
- *   - onbase_admin_assign_keyword_types READ-MERGE-WRITEs: the PUT replaces
- *     every assignment, so untouched assignments must survive, changed ones
- *     must update, and `remove: true` must drop exactly the named one;
- *   - a missing onbase-admin configuration surfaces as a plain refusal
- *     (from the worker's `not_configured` on every call), not a crash;
- *   - user groups resolve by name wherever a grant is keyed by their id,
- *     a document type created without one is answered with the warning
- *     that nobody can see it, and the document type ↔ user group grant
- *     tools READ-MERGE-WRITE like the keyword assignment one does.
+ * vendor: the keyword assignment PUT replaces every assignment, so the tool
+ * must read, merge and write: untouched assignments survive, changed ones
+ * update, and `remove: true` drops exactly the named one. The document type ↔
+ * user group grant tools do the same.
+ *
+ * invariant: a missing onbase-admin configuration (the worker's
+ * `not_configured` on every call) surfaces as a plain refusal, not a crash.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -92,7 +87,6 @@ interface Scripted {
   auth: OnBaseAuth;
 }
 
-/** An OnBaseAuth whose api() plays scripted routes (falling back to the catalog fixtures above) and records requests. */
 function scriptedAuth(
   routes: (request: OnBaseApiRequest) => { status: number; body: unknown } | undefined
 ): Scripted {
@@ -116,7 +110,6 @@ function scriptedAuth(
   };
 }
 
-/** As if onbase-admin were never configured: every call, catalog reads included, refuses. */
 function deniedAdminAuth(): OnBaseAuth {
   const refusal = 'The OnBase Administration API is not configured for this organization.';
   return {
@@ -155,16 +148,16 @@ describe('onbase_admin_create_document_type', () => {
 
     expect(result.isError).toBeUndefined();
     expect(result.content[0].text).toContain('id 901');
-    // No user group → nobody can see it; the answer must say so and point
-    // at the grant tool rather than reporting a clean success.
+    // why: no user group means nobody can see it; the answer must say so and
+    // point at the grant tool rather than reporting a clean success.
     expect(result.content[0].text).toContain('No user group has been granted it');
     expect(result.content[0].text).toContain('onbase_admin_assign_document_type_user_groups');
 
     const created = scripted.requests.find(
       (r) => r.method === 'POST' && r.path === '/api/document-types'
     );
-    // The spec types these ids as numbers even though every listing hands
-    // them back as strings.
+    // vendor: the spec types these ids as numbers even though every listing
+    // hands them back as strings.
     expect(created?.body).toMatchObject({
       name: 'Employee Profile',
       documentTypeGroupId: 50,
@@ -323,13 +316,11 @@ describe('onbase_admin_assign_keyword_types', () => {
     const result = await tools(scripted.auth).get('onbase_admin_assign_keyword_types')!({
       documentType: 'Invoices',
       assignments: [
-        // Change an existing assignment's default value; required/sequence
-        // untouched fields must survive from the current collection.
         { keywordType: 'Vendor', defaultKeywordValue: 'Beta Corp' },
-        // Add a new assignment.
+
         { keywordType: 'Invoice Amount', required: true, sequenceNum: 2 },
-        // Remove one that isn't named by id/name anywhere in KEYWORD_TYPES
-        // fixture — use id 999 directly (an id always resolves).
+        // why: 999 is not in the KEYWORD_TYPES fixture by id or name; an id
+        // always resolves.
         { keywordType: '999', remove: true },
       ],
     });
@@ -345,7 +336,7 @@ describe('onbase_admin_assign_keyword_types', () => {
     expect(vendor).toMatchObject({
       keywordTypeId: '101',
       documentTypeId: '7',
-      // Untouched field from the GET must survive the merge.
+      // invariant: an untouched field from the GET must survive the merge.
       required: true,
       defaultKeywordValue: 'Beta Corp',
     });
@@ -384,7 +375,8 @@ describe('user and user group lookup', () => {
       includeServiceAccounts: true,
     });
     expect(everyone.content[0].text).toContain('svc-renkei — id 303 [service account]');
-    // Listings ask for everything (limit 0), not the server's first page.
+    // invariant: listings ask for everything (limit 0), not the server's
+    // first page.
     const listed = scripted.requests.find((r) => r.method === 'GET' && r.path === '/api/users');
     expect(listed?.query).toEqual({ limit: '0' });
   });
@@ -562,7 +554,7 @@ describe('onbase_admin_assign_document_type_user_groups', () => {
     expect(result.content[0].text).toContain('MANAGER (id 1)');
     expect(result.content[0].text).toContain('Clinical Staff (id 201)');
     expect(writtenQuery).toEqual({ documentTypeId: '7' });
-    // MANAGER (unnamed) survives; Finance is gone; Clinical Staff is new.
+
     expect(written).toEqual([
       { userGroupId: '1', documentTypeId: '7' },
       { userGroupId: '201', documentTypeId: '7' },
@@ -629,7 +621,7 @@ describe('ids are resolved to names in every record', () => {
     expect(shown.nested[0]).toEqual({
       keywordTypeId: '101',
       keywordTypeName: 'Vendor',
-      // 0 is "ungrouped", not a reference: no name key at all.
+      // vendor: 0 is "ungrouped", not a reference: no name key at all.
       keywordTypeGroupId: '0',
     });
     expect(shown.nested[1]).toEqual({
@@ -654,7 +646,7 @@ describe('ids are resolved to names in every record', () => {
       name: 'PDF Document',
       displayType: 'Pdf',
     });
-    // Resolving '80' (an id) may need the file-types listing (unless an
+    // why: resolving '80' (an id) may need the file-types listing (unless an
     // earlier test left it cached); no other catalog was fetched.
     const listings = scripted.requests.filter((r) => r.method === 'GET' && !r.path.includes('/80'));
     expect(listings.map((r) => r.path).filter((path) => path !== '/api/file-types')).toEqual([]);

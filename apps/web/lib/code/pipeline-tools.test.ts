@@ -1,12 +1,3 @@
-/**
- * The code_pipeline_* tools against a scripted host: a read answers the
- * repository's and each environment's variables with secured ones by name
- * and their values omitted; a write sends only what the plan allows —
- * plain names added or changed, nothing pruned, a secured variable and a
- * secret-looking name left alone — on both hosts, with the person's own
- * grant, and the audit log records keys and never a value.
- */
-
 jest.mock('./access', () => ({
   ...jest.requireActual('./access'),
   grantScopes: jest.fn(),
@@ -44,7 +35,6 @@ interface Call {
   json?: unknown;
 }
 
-/** A scripted host: answers by method and path, and records every call it gets. */
 function host(answers: Record<string, unknown>) {
   const calls: Call[] = [];
   const fetch = jest.fn(

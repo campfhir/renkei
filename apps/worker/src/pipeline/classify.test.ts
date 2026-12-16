@@ -1,7 +1,6 @@
 /**
- * The classifier's contract: issue-shaped messages become an executable
- * jira_create_issue suggestion; everything else becomes nothing. The output's
- * args must be executable verbatim — that is the pipeline's promise.
+ * invariant: the output's args must be executable verbatim; that is the
+ * pipeline's promise.
  */
 
 import { classifyMessage } from './classify';

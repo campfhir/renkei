@@ -1,13 +1,3 @@
-/**
- * What a question card's "Send the answers" reaches, on a test database:
- * the answers stored as sent (a skipped question absent, "Something else"
- * kept with what was written), the run woken; a form the answers do not
- * satisfy is a 422 whose issues the card marks under each control; a lost
- * wake is a 502 with a warning the card shows (the answer is saved); a
- * second answer is a 409. (agent-instructions.spec.ts used to check the
- * stored answers through a browser.)
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@renkei/queue', () => ({ agentJobsQueue: jest.fn() }));
 
@@ -29,7 +19,6 @@ const AGENT = id(1);
 const RUN = id(11);
 const CARD = id(22);
 
-/** The batch the agent asked through ask_person, as the engine records it on the card. */
 const asked = askedQuestionsOf({
   intro: 'ATLAS Lab Harvest went live on Azure; two things need a home.',
   questions: [

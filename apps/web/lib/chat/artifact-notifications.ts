@@ -1,10 +1,7 @@
 /**
- * The notices an artifact's owner and the people around it get: a share
- * ("X shared a file with you"), a copy ("X made a copy of your file"),
- * a hand-over ("X handed a file over to you"). In-app row plus push,
- * gated by the person's chat-shared preference — the same door as a
- * shared chat, since it is the same kind of news — and fire-and-forget,
- * the way share-notification.ts does it.
+ * why: gated by the person's chat-shared preference, the same door as a shared
+ * chat, since it is the same kind of news; and fire-and-forget, the way
+ * share-notification.ts does it.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -42,7 +39,7 @@ export function notifyArtifactEvent(input: {
   filename: string;
 }): void {
   if (input.recipientSubject === input.actorSubject) return;
-  // The person who acted as {actor}, the one being told as {recipient}.
+  // invariant: {actor} is the person who acted, {recipient} the one being told.
   const about = async () => {
     const recipient = await whoIs(input.recipientSubject);
     return {

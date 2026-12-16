@@ -1,25 +1,22 @@
 /**
- * Keeping the organization's key with the admins, and only with them.
+ * security: the organization's key stays with the admins, and only with
+ * them. It seals what an admin sets up for everybody: a service account's
+ * sign-in, and what a bot the organization owns writes. A person who was
+ * an admin and is not any more stops being a way to open the key the next
+ * time they sign in.
  *
- * The key seals what an admin sets up for everybody: a service account's
- * sign-in, and what a bot the organization owns writes. The delegate
- * wraps it once for each admin and opens it through whichever admin's
- * key it holds at the moment (@renkei/user-keys, organization-key.ts).
- * It does not know who an admin is; this module tells it, at the one
- * moment the app is sure — a sign-in, when the session carries the
- * person's roles and their key has just been delegated:
+ * why: the delegate wraps the key once for each admin and opens it through
+ * whichever admin's key it holds at the moment (@renkei/user-keys,
+ * organization-key.ts), but does not know who an admin is. This module
+ * tells it at the one moment the app is sure: a sign-in, when the session
+ * carries the person's roles and their key has just been delegated. The
+ * first admin makes the key; a later one is given it through an admin who
+ * already holds it. If no such admin has been in the app within their
+ * background window, the newcomer waits and their next sign-in asks again.
  *
- *   - an admin joins: the first one makes the key, a later one is given
- *     it through an admin who already holds it, nobody having to do
- *     anything. If no such admin has been in the app within their
- *     background window, the newcomer waits and their next sign-in asks
- *     again;
- *   - anyone else leaves: a person who was an admin and is not any more
- *     stops being a way to open the key the next time they sign in.
- *
- * A sign-in never fails over this. The key service not answering leaves
- * things as they were, with a line in the log, and the next sign-in does
- * it again.
+ * invariant: a sign-in never fails over this. The key service not
+ * answering leaves things as they were, with a line in the log, and the
+ * next sign-in does it again.
  */
 
 import { delegateClient, type DelegateClient } from '@renkei/delegate-client';
@@ -29,7 +26,6 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import type { Session } from '@/lib/session';
 
-/** What the sign-in did about the organization's key, for the route's tests and the log. */
 export type OrganizationKeySync = 'created' | 'held' | 'joined' | 'waiting' | 'left' | 'none';
 
 type KeyClient = Pick<DelegateClient, 'joinOrganizationKey' | 'leaveOrganizationKey'>;

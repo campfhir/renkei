@@ -1,10 +1,8 @@
 /**
- * A chat's tasks through the data store (chatTasks, migration 171): the
- * sealed columns opened and sealed under the chat's key, and each change
- * decided by graph.ts before it is written. Every caller — the model's
- * tools, a sub-agent's, the tasks dialog's routes — changes tasks
- * through here, and each change that finishes a task asks wake.ts whether
- * the chat's wait now fires.
+ * invariant: every caller (the model's tools, a sub-agent's, the tasks
+ * dialog's routes) changes tasks through here. Each change is decided by
+ * graph.ts before it is written, and each change that finishes a task asks
+ * wake.ts whether the chat's wait now fires.
  */
 
 import { getDataStore, type ChatTaskPatch, type ChatTaskRecord } from '@renkei/db';
@@ -22,7 +20,7 @@ import {
 
 export const TASK_TITLE_MAX_CHARS = 200;
 export const TASK_TEXT_MAX_CHARS = 20_000;
-/** A chat's list is a plan, not a database: past this many, make fewer, bigger tasks. */
+/** why: a chat's list is a plan, not a database. Past this many, make fewer, bigger tasks. */
 export const TASKS_PER_CHAT_MAX = 200;
 
 function opened(stored: string | null, cipher: ContentCipher): string | null {
@@ -73,7 +71,6 @@ function cleanText(value: unknown, max: number): string | null {
   return text ? text.slice(0, max) : null;
 }
 
-/** The ids of the tasks these refs name, or the first ref that names none. */
 function resolveRefs(
   tasks: readonly ChatTaskView[],
   refs: unknown
@@ -92,11 +89,11 @@ function resolveRefs(
 export interface NewTaskInput {
   title: unknown;
   detail?: unknown;
-  /** The parent's id or number, for a subtask. */
+  /** invariant: the parent's id or number, for a subtask. */
   parent?: unknown;
-  /** Ids or numbers of the tasks that must complete first. */
+  /** invariant: ids or numbers of the tasks that must complete first. */
   dependsOn?: unknown;
-  /** Start it at once (in_progress) rather than leaving it to do. */
+
   start?: boolean;
   createdBy: TaskCreator;
 }
@@ -161,23 +158,16 @@ export async function createTask(
 
 export interface TaskChange {
   status?: TaskStatus;
-  /** 0–100; null clears it. */
+  /** invariant: 0 to 100; null clears it. */
   progress?: number | null;
   progressNote?: unknown;
   title?: unknown;
   detail?: unknown;
-  /** Replaces the dependencies: ids or numbers. */
+  /** invariant: replaces the dependencies; ids or numbers. */
   dependsOn?: unknown;
   result?: unknown;
 }
 
-/**
- * Change one task: its status by graph.ts's rules (a cancel takes its
- * open subtasks with it; starting stamps when, finishing stamps when and
- * sets progress to 100 on a completion), its progress, wording or
- * dependencies. `finished` lists every task this change finished, for
- * wake.ts.
- */
 export async function changeTask(
   chatId: string,
   cipher: ContentCipher,
@@ -269,7 +259,6 @@ export async function changeTask(
   };
 }
 
-/** Delete a task with its subtree; the tasks deleted, or why not. */
 export async function deleteTask(
   chatId: string,
   cipher: ContentCipher,

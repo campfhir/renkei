@@ -1,13 +1,3 @@
-/**
- * Operator sign-out-everywhere: operator-only, never on oneself, and it
- * removes the person's sessions AND both MCP token tables — and then, with
- * a client connected the way a real one connects (authorize, consent,
- * code for tokens), the browser cookie, the bearer token and the refresh
- * token really stop opening anything. access-revoke-sessions.spec.ts
- * checked that last part through two browsers before; it keeps the
- * button, its outcome line and the real consent-page code flow.
- */
-
 jest.mock('@/lib/access', () => ({ checkAccess: jest.fn(), ROLE_OPERATOR: 'renkei-operator' }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
@@ -40,7 +30,6 @@ const db = useTestDataStore();
 const sid = (n: number) => `00000000-0000-4000-8000-00000000050${n}`;
 const rid = (n: number) => `00000000-0000-4000-8000-00000000060${n}`;
 
-/** Two of everything for the target, one of everything for someone else. */
 async function seeded(): Promise<void> {
   await db.seed({
     sessions: [
@@ -72,7 +61,6 @@ function request(subject = TARGET) {
   };
 }
 
-/** Whose seeded sessions and tokens are still there, read through the store. */
 async function subjects() {
   const store = getDataStore();
   const sessions = await Promise.all(
@@ -83,7 +71,7 @@ async function subjects() {
       async (hash) => (await store.oauthTokens.findAccessToken(hash, 'jira'))?.subject
     )
   );
-  // A refresh token presented by another client is refused without being
+  // why: a refresh token presented by another client is refused without being
   // touched, and one that is gone is not found: that tells which are left.
   const refreshTokens = await Promise.all(
     [
@@ -179,7 +167,6 @@ describe('after sign out everywhere, nothing the person held opens anything', ()
     });
   }
 
-  /** The target signs in and connects an MCP client: consent, then a code for tokens. */
   async function connectClient(): Promise<{ accessToken: string; refreshToken: string }> {
     const store = getDataStore();
     await store.sessions.create({

@@ -1,6 +1,5 @@
 /**
- * One milestone: its name, its date, done or open again, and removing
- * it with its deliverables (whoever changes the plan).
+ * invariant: removing a milestone removes its deliverables.
  */
 
 import type { NextRequest } from 'next/server';

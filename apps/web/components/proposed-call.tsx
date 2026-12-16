@@ -1,16 +1,11 @@
 /**
- * One call a bot wants to make, or made, with its arguments laid out for
- * a person: an email as To, Cc, subject and body; a Jira issue as its
- * project, summary, description and fields; anything else as a list of
- * `label: value` rows. Which layout a tool gets is cards.model.ts
- * (proposedCallView). Drawn on an approval card under "Needs you", on the
- * card a bot's ask puts in a chat, and in a task's steps.
+ * invariant: which layout a tool gets is cards.model.ts's
+ * (proposedCallView).
  */
 
 import React from 'react';
 import type { FieldRow, ProposedCallView } from '@/app/(app)/cards.model';
 
-/** `label: value` rows — mirrors an MCP preview card's own field list. */
 function FieldRows({ rows }: { rows: FieldRow[] }): React.ReactNode {
   if (rows.length === 0) return null;
   return (
@@ -25,7 +20,6 @@ function FieldRows({ rows }: { rows: FieldRow[] }): React.ReactNode {
   );
 }
 
-/** One action's arguments, drawn for its tool family. */
 export default function ProposedCall({ call }: { call: ProposedCallView }): React.ReactNode {
   if (call.kind === 'issue') {
     return (

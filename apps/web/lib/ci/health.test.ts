@@ -1,11 +1,3 @@
-/**
- * Health check-ins on the server, on a database of the test's own: a token
- * is issued and kept only as its hash, a check-in made with it is recorded
- * for its environment, and a token that was replaced or taken away is a
- * stranger.
- * The interface and how lateness is read are health-rules.test.ts.
- */
-
 import { createHash } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
@@ -24,7 +16,7 @@ const NOW = new Date('2026-11-24T10:00:00Z');
 
 const db = useTestDataStore();
 
-// A space's check-ins belong to its row, which the database requires.
+// why: a space's check-ins belong to its row, which the database requires.
 beforeEach(() =>
   db.seed({
     spaces: [{ id: SPACE, owner_subject: 'auth0|ada', name: 'Billing', kind: 'code' }],

@@ -1,19 +1,10 @@
-/**
- * What voice looks like for this person: whether the org has it, the org's
- * defaults, their own preferences, and the vendor's voice catalog (cached
- * an hour per org — see lib/voice/config.ts). The picker calls this when
- * it opens; the chat page learns availability server-side instead.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { getVoicePrefs } from '@renkei/user-prefs';
 import { getSessionFromRequest } from '@/lib/session';
 import { listVoicesCached, resolveVoiceProvider } from '@/lib/voice/config';
 
-export async function GET(
-  request: NextRequest
-): Promise<NextResponse> {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 

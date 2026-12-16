@@ -1,15 +1,9 @@
 'use client';
 
 /**
- * The transfers list: the person's stored files on their way somewhere
- * in the background, with how far each has got and pause, resume and
- * cancel. The Artifacts page shows all of them, handed over by the
- * server; a code space's pane shows its own (`source`), read when the
- * pane opens and again each time a turn ends (`refreshKey`), since a
- * chat's tool may have started one. What it shows and what a press does
- * is transfers-panel.model.ts; this holds the reducer, asks the server
- * again while anything is moving, and draws. It draws nothing when the
- * person has no transfer to show.
+ * why: a code space's pane reads its own list (`source`) when it opens
+ * and again each time a turn ends (`refreshKey`), since a chat's tool
+ * may have started a transfer.
  */
 
 import { useEffect, useReducer, useState } from 'react';
@@ -28,7 +22,6 @@ import {
   statusBadge,
 } from './transfers-panel.model';
 
-/** How often the list is read again while something is moving. */
 const POLL_MS = 3_000;
 
 const NONE: TransferView[] = [];
@@ -39,13 +32,12 @@ export default function TransfersPanel({
   source = '/api/transfers',
   refreshKey,
 }: {
-  /** The list as the server made the page with it; none where the panel reads its own. */
+  /** invariant: none where the panel reads its own. */
   transfers?: TransferView[];
-  /** The server's clock when the page was made: what "the last day" is counted from at first. */
   now?: number;
-  /** Where the list is read from. */
+
   source?: string;
-  /** Given, the list is read when the panel mounts and whenever this changes. */
+  /** invariant: given, the list is read when the panel mounts and whenever this changes. */
   refreshKey?: number;
 }) {
   const [state, dispatch] = useReducer(reducer, transfers, init);

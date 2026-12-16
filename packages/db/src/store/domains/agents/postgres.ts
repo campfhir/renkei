@@ -15,7 +15,6 @@ import type { AgentAdminRecord, AgentStore, AgentTriggerRecord } from './types';
 
 const active = sql<Date>`NOW()`;
 
-/** A list of names as it is stored and read back: unique, in order. */
 const sorted = (values: readonly string[]): string[] => [...new Set(values)].sort();
 
 export function postgresAgents(db: () => Kysely<DB>): AgentStore {
@@ -491,8 +490,9 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
         .limit(maxEntries + 1)
         .execute();
       let summary = rows.find((row) => row.kind === 'summary') ?? null;
-      // The summary sorts by its last-compaction time and may fall outside
-      // the newest-N window once entries pile up — fetch it explicitly then.
+      // why: the summary sorts by its last-compaction time and may fall
+      // outside the newest-N window once entries pile up, so it is fetched
+      // explicitly then.
       if (summary === null) {
         summary =
           (await db()
@@ -547,7 +547,8 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
           content: summary.content,
         })
         .onConflict((oc) =>
-          // The partial unique index (agent_id WHERE kind='summary').
+          // invariant: names the partial unique index (agent_id WHERE
+          // kind='summary').
           oc
             .column('agent_id')
             .where('kind', '=', 'summary')
@@ -650,8 +651,8 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
         .where('t.enabled', '=', true)
         .where('a.enabled', '=', true)
         .where(sql<string>`t.config->>'callerAgentId'`, '=', callerAgentId)
-        // Chaining is within one owner: the source's owner never consented
-        // to anyone else receiving its run output.
+        // security: chaining is within one owner: the source's owner never
+        // consented to anyone else receiving its run output.
         .where(
           sql<boolean>`exists (select 1 from agents c where c.id::text = ${callerAgentId} and c.owner_subject = a.owner_subject)`
         )

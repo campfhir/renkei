@@ -1,9 +1,8 @@
 /**
- * One file share's edit page (share-config-form.model.ts), as an operator
- * would describe it. These were file-shares.spec.ts's "key on file" and
- * "back to trust-on-first-use" steps (and the reason it waited for the
- * network to settle: a second load putting the stored value back over an
- * edit); what PATCH stores is app/api/admin/file-shares/[shareId]/route.test.ts.
+ * why: these were file-shares.spec.ts's "key on file" and "back to
+ * trust-on-first-use" steps, and the reason it waited for the network to
+ * settle: a second load putting the stored value back over an edit. What PATCH
+ * stores is app/api/admin/file-shares/[shareId]/route.test.ts.
  */
 
 import {

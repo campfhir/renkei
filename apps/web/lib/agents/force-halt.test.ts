@@ -1,11 +1,11 @@
 /**
- * What must hold: a run that already finished refuses; the status flip is a
- * one-way claim guarded the same way requestRunCancellation's is (a race in
- * the gap between the read and the write is "already-final", not a crash);
- * and a successful halt also clears the run's agent_jobs row AND closes out
- * its in-progress attempt row (marked canceled, not deleted — see
- * force-halt.ts for why), so nothing can reclaim or resume it afterward and
- * the timeline does not show a "Running" attempt under a Canceled run.
+ * invariant: a run that already finished refuses. The status flip is a
+ * one-way claim guarded the way requestRunCancellation's is: a race in the
+ * gap between the read and the write is "already-final", not a crash. A
+ * successful halt also clears the run's agent_jobs row and closes out its
+ * in-progress attempt row (marked canceled, not deleted; force-halt.ts says
+ * why), so nothing can reclaim or resume it afterward and the timeline does
+ * not show a "Running" attempt under a Canceled run.
  */
 
 jest.mock('@renkei/agents/runs', () => ({

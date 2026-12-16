@@ -1,7 +1,7 @@
 /**
- * Operator revoke of a connector grant also ends the grant owner's MCP
- * bearer credentials: an access or refresh token issued to them would
- * otherwise keep naming them as the caller until it expired.
+ * why: an operator's revoke of a connector grant must also end the grant
+ * owner's MCP bearer credentials: an access or refresh token issued to them
+ * would otherwise keep naming them as the caller until it expired.
  */
 
 jest.mock('@/lib/access', () => ({ checkAccess: jest.fn(), ROLE_OPERATOR: 'renkei-operator' }));
@@ -25,7 +25,6 @@ const EXPIRES = new Date('2030-01-01T00:00:00.000Z');
 
 const db = useTestDataStore();
 
-/** One microsoft grant (owner `subject`), plus tokens for its owner and for someone else. */
 async function seeded(subject: string | null): Promise<void> {
   await db.seed({
     provider_grants: [
@@ -68,7 +67,6 @@ function revoke(provider = 'microsoft') {
   );
 }
 
-/** What of the seeded grant and tokens is still there, read through the store. */
 async function left() {
   const store = getDataStore();
   const grant = await store.providerGrants.find('microsoft', 'acct-1');
@@ -77,8 +75,9 @@ async function left() {
       async (hash) => (await store.oauthTokens.findAccessToken(hash, 'jira'))?.subject
     )
   );
-  // A refresh token presented by another client is refused without being
-  // touched, and one that is gone is not found: that tells whether it is left.
+  // why: a refresh token presented by another client is refused without being
+  // touched, and one that is gone is not found: that tells whether it is
+  // left.
   const { outcome } = await store.oauthTokens.rotateRefreshToken({
     presentedHash: 'r1',
     clientId: 'not-c',

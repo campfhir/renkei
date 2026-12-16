@@ -1,19 +1,3 @@
-/**
- * How a chat thread's messages read, with no React and no DOM: which rows
- * make one turn, what each tool call's line and card say and in which
- * state, what a run of work folds into, what a sub-agent's or a
- * milestone's card shows, what Copy offers, what the permission card's
- * buttons say while an answer is on its way, and when the reader counts
- * as "at the bottom". message-list.tsx renders from these and keeps the
- * scroller, the clipboard and the timers. Tested in
- * message-list.model.test.ts.
- *
- * What a reply is cut into (text, folds, cards) is segment()'s
- * (lib/chat/segment.ts); what Copy puts on the clipboard is
- * lib/chat/copy-text.ts's. This module decides what the screen makes of
- * those.
- */
-
 import { friendlyToolName } from '@/lib/tool-name';
 import type { CompactionProgress, SubagentProgress } from '@/lib/chat/stream-events';
 import type { Segment, ToolResult, WorkStep } from '@/lib/chat/segment';
@@ -43,15 +27,12 @@ import { CHAT_DELEGATE_TOOL, CODE_ASK_BOT_TOOL, isSubagentTool } from '@/lib/cha
 export type Call = Extract<WorkStep, { kind: 'call' }>;
 export type ToolUseBlock = Extract<ChatBlock, { type: 'tool_use' }>;
 
-// ── The thread ──────────────────────────────────────────────────────────
-
 export interface TurnGroup {
   key: string;
   prompts: ChatMessageView[];
   replies: ChatMessageView[];
 }
 
-/** Consecutive rows of one turn, prompts apart from the reply's rows. */
 export function groupTurns(messages: ChatMessageView[]): TurnGroup[] {
   const groups: TurnGroup[] = [];
   for (const message of messages) {
@@ -67,7 +48,6 @@ export function groupTurns(messages: ChatMessageView[]): TurnGroup[] {
   return groups;
 }
 
-/** Every tool result in the thread, by the call it answers. */
 export function resultsById(messages: ChatMessageView[]): Map<string, ToolResult> {
   const map = new Map<string, ToolResult>();
   for (const message of messages) {
@@ -79,8 +59,8 @@ export function resultsById(messages: ChatMessageView[]): Map<string, ToolResult
 }
 
 /**
- * Which tool_results row answered each call: the file a call kept carries
- * that row's id, which is how its picture is found again (image-artifact.ts).
+ * why: the file a call kept carries its tool_results row's id, which is how
+ * its picture is found again (lib/chat/image-artifact.ts).
  */
 export function resultRowsById(messages: ChatMessageView[]): Map<string, string> {
   const map = new Map<string, string>();
@@ -92,13 +72,8 @@ export function resultRowsById(messages: ChatMessageView[]): Map<string, string>
   return map;
 }
 
-/** How close to the foot, in pixels, still counts as reading the latest. */
 export const PIN_SLACK_PX = 48;
 
-/**
- * Whether the reader is at the bottom of the thread — and so whether the
- * thread keeps following the stream for them, or offers "Jump to latest".
- */
 export function isAtBottom(box: {
   scrollHeight: number;
   scrollTop: number;
@@ -108,10 +83,9 @@ export function isAtBottom(box: {
 }
 
 /**
- * How many passages the agent has written in the thread: its own words,
- * never a tool call, a thought or a note. One per block of prose, which is
- * how the thread draws them (lib/chat/segment.ts) — so the nth passage
- * here is the nth one on screen.
+ * invariant: counts the agent's own words, never a tool call, a thought or a
+ * note. One per block of prose, which is how the thread draws them
+ * (lib/chat/segment.ts), so the nth passage here is the nth one on screen.
  */
 export function replyTextCount(messages: ChatMessageView[]): number {
   let count = 0;
@@ -125,36 +99,41 @@ export function replyTextCount(messages: ChatMessageView[]): number {
 }
 
 /**
- * What the way back offers a reader: nothing while they are at the bottom;
- * the latest message once they have scrolled up; and, when the agent has
- * written since they left, that new message — its top, so they read it
- * from the start rather than land on its end.
+ * invariant: 'none' while the reader is at the bottom; 'latest' once they
+ * have scrolled up; 'message' when the agent has written since they left.
+ *
+ * why: 'message' goes to the new message's top, so they read it from the
+ * start rather than land on its end.
  */
 export type JumpOffer = 'none' | 'latest' | 'message';
 
-/** `leftAt`: how many passages the agent had written when the reader left the bottom; null while they are there. */
+/**
+ * invariant: `leftAt` is how many passages the agent had written when the
+ * reader left the bottom; null while they are there.
+ */
 export function jumpOffer(messages: ChatMessageView[], leftAt: number | null): JumpOffer {
   if (leftAt === null) return 'none';
   return replyTextCount(messages) > leftAt ? 'message' : 'latest';
 }
 
-/** Which passage a press on "new message" goes to, counting from 0: the first one written since the reader left. */
+/**
+ * invariant: counts from 0. It is the first passage written since the reader
+ * left.
+ */
 export function jumpAnchor(messages: ChatMessageView[], leftAt: number | null): number | null {
   return jumpOffer(messages, leftAt) === 'message' ? leftAt : null;
 }
 
-/** What the press is called, for a screen reader and the button's words. */
 export function jumpLabel(offer: JumpOffer): string {
   return offer === 'message' ? 'Jump to the new message' : 'Jump to latest';
 }
 
-/** The line under the thread when a turn ended badly, if it says why. */
 export function turnErrorLine(turn: TurnView | null): string | null {
   if (!turn || turn.status === 'running' || turn.status === 'completed') return null;
   return turn.error || null;
 }
 
-/** What a compaction card says, and how far along its bar is (null: no count to show). */
+/** invariant: a null `percent` means there is no count to show. */
 export function compactionView(progress: CompactionProgress): {
   label: string;
   percent: number | null;
@@ -174,17 +153,15 @@ export function compactionView(progress: CompactionProgress): {
   return { label, percent };
 }
 
-// ── A reply ─────────────────────────────────────────────────────────────
-
 /**
- * The calls of the latest tool-calling row that have not been answered.
- * While the turn runs these are still in flight, whatever the stream
- * said: a snapshot (a reconnect, a phone coming back to the tab) clears
- * `pendingToolCalls`, and only the LAST segment counts as the tail — so
- * an earlier sub-agent card, still working beside a later one, would
- * otherwise read "failed". Calls of an earlier row always have their
- * results by the time the model went on, so only the latest row can hold
- * any that are open.
+ * why: while the turn runs these are still in flight, whatever the stream
+ * said. A snapshot (a reconnect, a phone coming back to the tab) clears
+ * `pendingToolCalls`, and only the last segment counts as the tail, so an
+ * earlier sub-agent card, still working beside a later one, would otherwise
+ * read "failed".
+ *
+ * invariant: calls of an earlier row always have their results by the time
+ * the model went on, so only the latest row can hold any that are open.
  */
 export function openCallsOfLatestRow(
   messages: ChatMessageView[],
@@ -200,7 +177,6 @@ export function openCallsOfLatestRow(
   return open;
 }
 
-/** The call a permission ask is about, for the card to show its input. */
 export function askedCall(messages: ChatMessageView[], toolUseId: string): ToolUseBlock | null {
   for (const message of messages) {
     for (const block of message.blocks) {
@@ -210,20 +186,20 @@ export function askedCall(messages: ChatMessageView[], toolUseId: string): ToolU
   return null;
 }
 
-/** What decides a call's state while a reply is on screen. */
 export interface CallContext {
-  /** The tool_use id the turn is parked behind, waiting for permission. */
+  /**
+   * invariant: the tool_use id the turn is parked behind, waiting for
+   * permission.
+   */
   waitingOn: string | null;
-  /** Calls the stream says are running right now. */
+
   pendingToolCalls: readonly string[];
-  /** The step is at the live end of a streaming reply. */
   live: boolean;
 }
 
 /**
- * A call's state as a step inside a work fold: waiting on the person,
- * running, failed, or done. A call with no result that is neither waiting
- * nor running reads as done ("Called X"): in a fold, the run went on.
+ * why: a call with no result that is neither waiting nor running reads as
+ * done ("Called X"): in a fold, the run went on.
  */
 export function foldCallState(step: Call, context: CallContext): MilestoneState {
   if (step.result) return step.result.isError ? 'failed' : 'done';
@@ -233,10 +209,10 @@ export function foldCallState(step: Call, context: CallContext): MilestoneState 
 }
 
 /**
- * A card's state (a sub-agent, a milestone, an image): the same as a
- * fold's, except that a call still open in the latest row of a streaming
- * reply is running, and one left with no result at all failed — a card
- * stands for the call alone, and nothing came back.
+ * why: unlike a fold's step, a call left with no result at all failed: a card
+ * (a sub-agent, a milestone, an image) stands for the call alone, and nothing
+ * came back. One still open in the latest row of a streaming reply is
+ * running.
  */
 export function cardState(
   step: Call,
@@ -249,27 +225,28 @@ export function cardState(
   return state === 'done' && !step.result ? 'failed' : state;
 }
 
-/** The tool's name as shown: the code tools' own, else the generic one. */
 export function toolLabel(name: string): string {
   return codeToolLabel(name)?.label ?? friendlyToolName(name, null);
 }
 
 /**
- * One tool call's line: the tool's name — "Failed: X" when it failed,
- * "Waiting for permission to call X" while it is asked about — or, for a
- * step that reads as a sentence (the clone), that sentence. Where the call's input says what it is about,
- * the line says so: a tool that acts on something leads with it ("Read
- * lib/config.ts", `code`: a path or a command, set in monospace), any
- * other carries it after its name (`subject`: "Search issues ·
- * project = OPS").
+ * invariant: `code` marks a label that is a path or a command, set in
+ * monospace. `subject` is what the call is about, carried after the tool's
+ * name.
+ *
+ * example: "Read lib/config.ts" (a verb and a code label); "Search issues ·
+ * project = OPS" (a label and a subject).
  */
 export type CallLine =
   | { kind: 'sentence'; text: string }
   | { kind: 'verb'; verb: string; label: string; subject?: string; code?: boolean };
 
-/** The longest subject a line carries; the whole input is a fold away. */
+/**
+ * why: the whole input is a fold away, so the line carries no more than this
+ * many characters of it.
+ */
 const SUBJECT_MAX = 80;
-/** The inputs that say what a call is about, most telling first. */
+/** invariant: most telling first. */
 const SUBJECT_KEYS = [
   'path',
   'command',
@@ -298,9 +275,8 @@ function oneLine(value: unknown): string | null {
 }
 
 /**
- * What a call is about, from its input: the file, the command, the
- * search, the thing named — one short line, or null when the input does
- * not say (or has not arrived yet, while the call is still streaming).
+ * invariant: null when the input does not say, or has not arrived yet while
+ * the call is still streaming.
  */
 export function callSubject(name: string, input: unknown): string | null {
   if (typeof input !== 'object' || input === null) return null;
@@ -337,13 +313,12 @@ export function callLine(name: string, state: MilestoneState, input?: unknown): 
       : { kind: 'sentence', text: `${verb} ${own.act.object}` };
   }
   const verb =
-    // A tool's name says what is happening ("Send email", "Create
-    // request"): under way or done, the line is the name and no more.
+    // why: a tool's name says what is happening ("Send email", "Create
+    // request"), so under way or done the line is the name and no more.
     state === 'failed' ? 'Failed: ' : state === 'waiting' ? 'Waiting for permission to call ' : '';
   return { kind: 'verb', verb, label: toolLabel(name), ...(subject ? { subject } : {}) };
 }
 
-/** The icon a tool call gets: a name in message-list.tsx's icon set. */
 export type ToolIcon =
   | 'package'
   | 'check'
@@ -381,11 +356,10 @@ const GIT_ICONS = {
 } as const;
 
 /**
- * A tool call's icon, by name: memory tools get the bookmark, recalling
- * another chat gets the history glyph, everything else the plain wrench —
- * so the two verbs a person actually cares about (something was
- * remembered, an old chat was reached into) stand out from the general
- * run of tool calls at a glance.
+ * why: memory tools and recalling another chat get glyphs of their own, so
+ * the two verbs a person actually cares about (something was remembered, an
+ * old chat was reached into) stand out from the general run of tool calls at
+ * a glance.
  */
 export function toolIconFor(name: string): ToolIcon {
   if (name === 'chat_compact') return 'package';
@@ -403,15 +377,15 @@ export function toolIconFor(name: string): ToolIcon {
   return 'tool';
 }
 
-/** A call's input as the fold shows it: the streaming JSON as it came, else the input pretty-printed. */
 export function callInputText(block: ToolUseBlock): string {
   return block.partialJson ?? JSON.stringify(block.input, null, 2);
 }
 
 /**
- * What the thinking line may say. One is picked per run and kept for it
- * (`thinkingWord`), so a long think reads as one thing and the next as
- * another. Each ends in the dots the line already draws.
+ * why: one is picked per run and kept for it (`thinkingWord`), so a long
+ * think reads as one thing and the next as another.
+ *
+ * invariant: none carries dots of its own; the line already draws them.
  */
 export const THINKING_WORDS = [
   'Thinking',
@@ -425,9 +399,8 @@ export const THINKING_WORDS = [
 ] as const;
 
 /**
- * The word for one run of thinking, chosen by its seed (the reply and the
- * run's place in it): the same run always reads the same, across renders
- * and reloads, and no seed reads "Thinking".
+ * invariant: the seed is the reply and the run's place in it, so the same run
+ * always reads the same, across renders and reloads.
  */
 export function thinkingWord(seed: string): string {
   let hash = 0;
@@ -435,7 +408,6 @@ export function thinkingWord(seed: string): string {
   return THINKING_WORDS[hash % THINKING_WORDS.length] ?? THINKING_WORDS[0];
 }
 
-/** What a work fold's line says. */
 export type FoldLabel =
   | { kind: 'waiting'; name: string; line: CallLine }
   | { kind: 'pending'; name: string; line: CallLine }
@@ -443,23 +415,23 @@ export type FoldLabel =
   | { kind: 'summary'; text: string };
 
 export interface WorkFoldView {
-  /** The steps listed inside: thinking with no text has nothing to show. */
+  /** invariant: leaves out thinking with no text, which has nothing to show. */
   shown: WorkStep[];
   callCount: number;
-  /** The most recently resolved call failed — the fold reads as an error. */
+  /** invariant: the most recently resolved call failed. */
   failed: boolean;
   icon: 'brain' | 'tool';
   label: FoldLabel;
-  /** There is something to unfold; otherwise the fold is a plain line. */
+  /**
+   * invariant: false when there is nothing to unfold; the fold is then a
+   * plain line.
+   */
   foldable: boolean;
 }
 
 /**
- * One collapsed line for a run of thinking and tool calls. While the run
- * is live the line says what is happening right now; once it is over,
- * what the run was ("Thought · 3 tool calls · 2s model, 1s tools"). Only
- * the most recently resolved call decides the error styling — an early
- * failure a later call superseded doesn't paint the whole group red.
+ * why: only the most recently resolved call decides the error styling, so an
+ * early failure a later call superseded does not paint the whole group red.
  */
 export function workFoldView(
   steps: WorkStep[],
@@ -493,9 +465,9 @@ export function workFoldView(
     const parts: string[] = [];
     if (thought) parts.push('Thought');
     if (calls.length > 0) parts.push(`${calls.length} tool call${calls.length === 1 ? '' : 's'}`);
-    // Where the time went, when the rows kept it: the model's own calls
-    // apart from the tools they waited on, so a slow reply can be read as
-    // "thinking" or "a slow tool" from the line itself.
+    // why: the model's own calls are timed apart from the tools they waited
+    // on, so a slow reply can be read as "thinking" or "a slow tool" from the
+    // line itself.
     const toolMs = calls.reduce((sum, step) => sum + (step.result?.durationMs ?? 0), 0);
     const timing: string[] = [];
     if (context.modelMs > 0) timing.push(`${formatDurationMs(context.modelMs)} thinking`);
@@ -513,15 +485,15 @@ export function workFoldView(
   };
 }
 
-/** What a wake note ends on for the model; the person has no use for it. */
+/** why: a wake note ends on this for the model; the person has no use for it. */
 const CARRY_ON = /\s*Carry on from here[^\n]*$/;
 
 /**
- * A note row the app wrote to wake the chat (a task wait finishing, a
- * sleep ending, a pull request's update): its text is written for the
- * model, with every task's result or a review's words in it. The thread
- * shows its first line; the rest folds under it. Null `detail`: the note
- * is that one line.
+ * why: a note the app wrote to wake the chat (a task wait finishing, a sleep
+ * ending, a pull request's update) is written for the model, with every
+ * task's result or a review's words in it.
+ *
+ * invariant: a null `detail` means the note is that one line.
  */
 export function wakeNoteView(text: string): { headline: string; detail: string | null } {
   const lines = text.replace(CARRY_ON, '').trim().split('\n');
@@ -530,7 +502,6 @@ export function wakeNoteView(text: string): { headline: string; detail: string |
   return { headline, detail: detail || null };
 }
 
-/** How a reply's last row ended, when that is worth a line. */
 export function replyEndNote(
   last: ChatMessageView
 ): { tone: 'error' | 'quiet'; text: string } | null {
@@ -541,8 +512,7 @@ export function replyEndNote(
 }
 
 /**
- * The files this reply's tool calls kept, shown under the reply with
- * their Download: each hangs off the tool_results row that carried it. A
+ * invariant: a file belongs to the reply whose tool_results row carried it. A
  * picture already drawn in its image call's own card is not drawn twice.
  */
 export function inlineArtifacts(
@@ -569,18 +539,16 @@ export function inlineArtifacts(
   return produced.filter((artifact) => !drawn.has(artifact.id));
 }
 
-// ── Copy ────────────────────────────────────────────────────────────────
-
 export interface CopyChoice {
   label: string;
   text: string;
 }
 
 /**
- * A reply's Copy: the prose alone, which is what most people copy a reply
- * for, and behind the chevron the fuller copies (lib/chat/copy-text.ts) —
- * with each call between the prose only when there were calls, with the
- * prompt only when there is a prompt to copy with it.
+ * why: the prose alone is what most people copy a reply for. The fuller
+ * copies (lib/chat/copy-text.ts) sit behind the chevron, each offered only
+ * when it differs: with calls only when there were calls, with the prompt
+ * only when there is one.
  */
 export function replyCopies(
   segments: Segment[],
@@ -599,20 +567,14 @@ export function replyCopies(
   return { text: replyCopyText(segments), more };
 }
 
-/**
- * The reply's row of actions (Copy, Listen): shown once the reply has
- * prose to copy and has finished streaming.
- */
 export function showsReplyActions(copyText: string, streaming: boolean): boolean {
   return copyText !== '' && !streaming;
 }
 
-/** The chevron's menu: the plain copy again first, then the fuller ones. */
 export function copyMenu(text: string, more: CopyChoice[]): CopyChoice[] {
   return more.length > 0 ? [{ label: 'Copy text only', text }, ...more] : [];
 }
 
-/** The Copy button's own state: the brief "Copied", and whether its menu is open. */
 export interface CopyState {
   copied: boolean;
   menuOpen: boolean;
@@ -621,11 +583,8 @@ export interface CopyState {
 export type CopyAction =
   | { type: 'toggle-menu' }
   | { type: 'close-menu' }
-  /** A menu item was picked: the menu shuts while its copy is made. */
   | { type: 'picked' }
-  /** The clipboard took the text. */
   | { type: 'copied' }
-  /** The "Copied" confirmation has been up long enough. */
   | { type: 'copied-expired' };
 
 export const COPIED_MS = 1500;
@@ -646,9 +605,6 @@ export function copyReducer(state: CopyState, action: CopyAction): CopyState {
   }
 }
 
-// ── Speech ──────────────────────────────────────────────────────────────
-
-/** The Listen button's state for one reply, given what is playing. */
 export function listenState(
   playingKey: string | null,
   paused: boolean,
@@ -658,9 +614,6 @@ export function listenState(
   return paused ? 'paused' : 'playing';
 }
 
-// ── Cards ───────────────────────────────────────────────────────────────
-
-/** The first line of a text that says something. */
 function firstLine(text: string): string {
   return text.split('\n').find((line) => line.trim()) ?? '';
 }
@@ -668,49 +621,55 @@ function firstLine(text: string): string {
 export interface SubagentCardView {
   task: string;
   instructions: string;
-  /** An ordinary chat's sub-agent only ever reads; a code space's says so per task. */
+  /**
+   * invariant: an ordinary chat's sub-agent only ever reads; a code space's
+   * says so per task.
+   */
   readOnly: boolean;
-  /** The model the orchestrator picked, when it picked one. */
+  /** invariant: empty when the orchestrator picked none. */
   model: string;
   sentence: string;
   running: boolean;
-  /** The progress the stream gives while it works. */
+  /** invariant: only while it works. */
   live: SubagentProgress | null;
-  /** The folded line after the sentence: progress, the report's first line, or the task's. */
+  /** invariant: progress, the report's first line, or the task's. */
   inline: string;
-  /** The task of the chat's list it was handed, as "#3"; null when it was handed none. */
+  /**
+   * invariant: the task of the chat's list it was handed, as "#3"; null when
+   * it was handed none.
+   */
   taskRef: string | null;
-  /** "2 of 8 model calls · 1 tool call", while it works. */
+  /** example: "2 of 8 model calls · 1 tool call", while it works. */
   liveCounts: string | null;
-  /** What it last reached for, while it works. */
+  /** invariant: only while it works. */
   lastTool: string | null;
   transcriptLabel: string;
 }
 
 /**
- * What someone on this tool is doing right now, for a sub-agent's line:
- * the tool's own words where it has them ("Reading a file", "Pushing to
- * the remote"), else its name.
+ * example: "Reading a file", "Pushing to the remote". A tool with no words of
+ * its own reads as its name.
  */
 export function toolDoing(name: string): string {
   const own = codeToolLabel(name);
   if (own?.doing) return own.doing;
   if (own?.act) return `${own.act.doing} ${own.act.object}`;
-  // A step with words of its own (a push, a pull request) says them; any other is named.
+  // invariant: a step with words of its own (a push, a pull request) says
+  // them; any other is named.
   const sentence = milestoneSentence(name, 'pending');
   return sentence.startsWith('Calling ') ? toolLabel(name) : sentence;
 }
 
 /**
- * What a bot asked in a code space said: its call's answer without the
- * line of counts the run puts first (lib/chat/subagent.ts).
+ * why: the run puts a line of counts before a bot's answer
+ * (lib/chat/subagent.ts); what the bot said is the answer without it.
  */
 export function botReply(content: string): string {
   const at = content.indexOf('\nReport:\n');
   return at < 0 ? content : content.slice(at + '\nReport:\n'.length);
 }
 
-/** The task a delegation names, as the list numbers it: 3 and "#3" read "#3"; an id reads as nothing. */
+/** example: 3 and "#3" read "#3"; an id reads as null. */
 function taskRefOf(value: unknown): string | null {
   if (typeof value === 'number' && Number.isInteger(value) && value > 0) return `#${value}`;
   if (typeof value === 'string' && /^#?\d+$/.test(value.trim()))
@@ -719,9 +678,8 @@ function taskRefOf(value: unknown): string | null {
 }
 
 /**
- * A sub-agent's card: the task it was given, how far it is while it
- * works, and its report once it is back. `elapsed` is how long it has been
- * (or was) at work, already formatted, or null when unknown.
+ * invariant: `elapsed` is how long it has been (or was) at work, already
+ * formatted; null when unknown.
  */
 export function subagentCardView(
   step: Call,
@@ -740,8 +698,8 @@ export function subagentCardView(
     task_id?: unknown;
     name?: unknown;
   } = input;
-  // One of the person's bots, asked in a code space (lib/code/bot-ask.ts):
-  // the card reads under its name, not as a helper bot.
+  // why: one of the person's bots, asked in a code space
+  // (lib/code/bot-ask.ts), reads under its name, not as a helper bot.
   const bot =
     step.block.name === CODE_ASK_BOT_TOOL && typeof record.name === 'string'
       ? record.name.trim().slice(0, 80)
@@ -750,15 +708,17 @@ export function subagentCardView(
   const instructions = typeof record.instructions === 'string' ? record.instructions.trim() : '';
   const readOnly = record.readOnly === true || step.block.name === CHAT_DELEGATE_TOOL;
   const model = typeof record.model === 'string' ? record.model.trim() : '';
-  // A bot's card leads with what the bot said, not with the run's counts.
+  // why: a bot's card leads with what the bot said, not with the run's
+  // counts.
   const reportLine = step.result
     ? firstLine(bot ? botReply(step.result.content) : step.result.content)
     : '';
   const running = state === 'pending' || state === 'waiting';
   const background = record.background === true;
   const taskRef = taskRefOf(record.task_id);
-  // A background sub-agent's call answers as it starts (chat-delegate.ts):
-  // the card knows how it is doing only from the stream, while there is one.
+  // why: a background sub-agent's call answers as it starts
+  // (lib/chat/chat-delegate.ts), so the card knows how it is doing only from
+  // the stream, while there is one.
   const backgroundSentence =
     progress?.status === 'running'
       ? 'Helper bot working in the background'
@@ -784,7 +744,8 @@ export function subagentCardView(
           ? bot
             ? `${bot} could not finish`
             : 'The helper bot failed'
-          : // Its report completes its task in the chat's task list, not this card.
+          : // why: its report completes its task in the chat's task list, not
+            // this card.
             background
             ? backgroundSentence
             : bot
@@ -792,9 +753,7 @@ export function subagentCardView(
               : 'Helper bot reported';
   const live = progress && progress.status === 'running' ? progress : null;
   const plural = (n: number) => (n === 1 ? '' : 's');
-  // Folded, the line says what matters now: what it is doing and how far
-  // it is while it works; its report once back; before that, what it was
-  // asked. A background one names its task, where its report will land.
+  // why: a background sub-agent names its task, where its report will land.
   const onTask = taskRef ? `on task ${taskRef}` : null;
   const inline = live
     ? [
@@ -832,24 +791,21 @@ export function subagentCardView(
 
 export interface MilestoneCardView {
   sentence: string;
-  /** The tool's first line, a commit's sha and subject, or the task's summary. */
   headline: string | null;
   commit: { sha: string; branch: string; subject: string } | null;
-  /** A failed call's first line. */
+  /** invariant: null when the call did not fail. */
   failLine: string | null;
-  /** The folded line after the sentence: the failure, else the headline. */
+  /** invariant: the failure, else the headline. */
   inline: string | null;
   tone: 'failed' | 'busy' | 'needs-input' | 'complete' | 'done';
   link: MilestoneLink | null;
-  /** View diff, when the chat can open a commit. */
+
   canShowCommit: boolean;
 }
 
 /**
- * A milestone, lifted out of the fold: a commit, a push, a pull request,
- * or auto mode's task_complete, which reads as the end of the task with
- * the model's summary as its headline. Its actions (the host's link, a
- * commit's View diff) show only once it is done.
+ * invariant: a milestone's actions (the host's link, a commit's View diff)
+ * show only once it is done.
  */
 export function milestoneCardView(
   step: Call,
@@ -901,21 +857,15 @@ export function milestoneCardView(
   };
 }
 
-// ── The permission card ─────────────────────────────────────────────────
-
 /**
- * The ask, inline where the reply stopped, as two split buttons. "Allow
- * once" is the plain yes; its arrow opens "Allow in this chat" (stop
- * asking about this tool here) and "Always allow" (stop asking anywhere).
- * "Deny" hands the model a refusal; its arrow opens "Block in this chat"
- * and "Block always", which also keep the tool from being offered again.
- * A tool the organization locks as high risk can only be allowed once,
- * so its allow arrow is gone and the card says why.
- *
- * One menu open at a time; choosing from it, or pressing a main button,
- * closes it. While an answer is on its way every button is off and the
- * one pressed says so; a refused answer puts the buttons back and says
+ * invariant: one menu open at a time; choosing from it, or pressing a main
+ * button, closes it. While an answer is on its way every button is off and
+ * the one pressed says so; a refused answer puts the buttons back and says
  * why. On success the stream takes the card away.
+ *
+ * security: a tool the organization locks as high risk can only be allowed
+ * once, so its allow arrow is gone and the card says why. "Block in this
+ * chat" and "Block always" also keep the tool from being offered again.
  */
 export type PermissionSide = 'allow' | 'deny';
 
@@ -943,7 +893,8 @@ export function permissionCardReducer(
 ): PermissionCardState {
   switch (action.type) {
     case 'decide':
-      // One answer at a time: a second press while one is in flight is nothing.
+      // invariant: one answer at a time. A second press while one is in
+      // flight is nothing.
       return state.busy ? state : { busy: action.decision, error: null, menu: null };
     case 'refused':
       return { busy: null, error: action.error, menu: null };
@@ -964,7 +915,6 @@ const DECISION_LABELS: Record<ToolPermissionDecision, [idle: string, busy: strin
   'deny-always': ['Block always', 'Blocking…'],
 };
 
-/** What each lasting answer does, for its menu line. */
 export const DECISION_HINTS: Partial<Record<ToolPermissionDecision, string>> = {
   chat: 'Only here',
   always: 'Every chat · change in Preferences',
@@ -973,9 +923,8 @@ export const DECISION_HINTS: Partial<Record<ToolPermissionDecision, string>> = {
 };
 
 /**
- * Each lasting answer's glyph: one tick here, two ticks everywhere; a
- * do-not-enter sign here, and the solid raised hand — the loudest of the
- * four — for blocking everywhere.
+ * why: one tick here, two ticks everywhere; a do-not-enter sign here, and the
+ * solid raised hand, the loudest of the four, for blocking everywhere.
  */
 export type PermissionGlyph = 'check' | 'double-check' | 'hand' | 'ban';
 
@@ -996,13 +945,12 @@ export interface PermissionChoice {
 export interface PermissionSplitButton {
   side: PermissionSide;
   main: { decision: ToolPermissionDecision; label: string };
-  /** What the arrow opens; empty when there is no arrow. */
+  /** invariant: empty when there is no arrow. */
   more: PermissionChoice[];
   menuOpen: boolean;
   disabled: boolean;
 }
 
-/** The two split buttons, each with what its main button and its menu say right now. */
 export function permissionButtons(
   state: PermissionCardState,
   locked = false
@@ -1016,8 +964,8 @@ export function permissionButtons(
     glyph: DECISION_GLYPHS[decision] ?? 'check',
   });
   const disabled = state.busy !== null;
-  // The lasting answers live in the menus; while one is on its way the
-  // main button says so, since the menu that held it has closed.
+  // why: the lasting answers live in the menus, and the menu that held one
+  // has closed while it is on its way, so the main button says so.
   const mainLabel = (main: ToolPermissionDecision, side: ToolPermissionDecision[]) => {
     const pressed = side.find((decision) => decision === state.busy);
     return pressed ? DECISION_LABELS[pressed][1] : label(main);
@@ -1042,7 +990,6 @@ export function permissionButtons(
   ];
 }
 
-/** The card's words: the owner is asked; anyone else is told who decides. */
 export function permissionCardText(
   name: string,
   canDecide: boolean,

@@ -10,7 +10,7 @@ describe('TitleList', () => {
   });
 
   it('counts the ones it did not keep', () => {
-    // The count must stay truthful once the kept list is full — otherwise a
+    // why: the count must stay truthful once the kept list is full. Otherwise a
     // sweep of forty documents reads as a sweep of five.
     const list = new TitleList();
     for (let index = 0; index < MAX_LOGGED_TITLES + 3; index += 1) list.add(`doc-${index}`);
@@ -25,8 +25,8 @@ describe('TitleList', () => {
     list.add(null);
     list.add(undefined);
     expect(list.titles()).toEqual([]);
-    // Never an empty string: an empty attribute would render as a gap in the
-    // sentence, and a missing one would leave a literal {documents} behind.
+    // why: never an empty string. An empty attribute would render as a gap in
+    // the sentence, and a missing one would leave a literal {documents} behind.
     expect(list.summary()).toBe('no titles recorded');
   });
 
@@ -45,7 +45,7 @@ describe('TitleList', () => {
   });
 
   it('summarises a pre-bounded list against a larger total', () => {
-    // The sweep only has the kept titles and the total count, never the
+    // why: the sweep only has the kept titles and the total count, never the
     // collector itself.
     expect(summariseTitles(['a', 'b'], 7)).toBe('a, b and 5 more');
     expect(summariseTitles(['a', 'b'], 2)).toBe('a, b');

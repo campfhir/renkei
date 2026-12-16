@@ -8,21 +8,15 @@ import { Spinner, SkeletonCards } from '@/components/skeleton';
 import { buttonClass } from '@renkei/ui';
 
 /**
- * "Needs you" at the top of Notifications: the cards waiting on the
- * person's decision, with the "Show archived"/"Hide archived" toggle, the
- * pager beneath them, and the region both of them control.
+ * why: "Show archived" brings in a tenant's whole history and a page turn
+ * moves the window through it, so both can take a moment. A plain `<Link>`
+ * gave no sign that a click had registered: the old cards sat unchanged until
+ * the new page arrived all at once. One shared transition shows the wait: a
+ * spinner on whichever control was pressed, and a skeleton standing in for
+ * the feed.
  *
- * Either one can widen or shift the query behind the feed — archived
- * brings in a tenant's whole history, a page turn moves the window through
- * it — so both can take a moment. A plain `<Link>` gave no sign that a
- * click had registered: the old cards sat there, unchanged, until the new
- * page arrived all at once. Driving every navigation here through one
- * shared transition instead surfaces that wait — a spinner on whichever
- * control was pressed, and a skeleton standing in for the feed — instead
- * of a page that looks like it ignored the click.
- *
- * Every href stays real (plain left-click intercepted, everything else —
- * a modifier click, a middle click, "copy link" — left to the browser).
+ * invariant: every href stays real. Only a plain left-click is intercepted; a
+ * modifier click, a middle click and "copy link" are left to the browser.
  */
 export default function ActionableFeed({
   showArchived,
@@ -31,9 +25,8 @@ export default function ActionableFeed({
   children,
 }: {
   showArchived: boolean;
-  /** 1-based — the page this render's `children` came from. */
+  /** invariant: 1-based. */
   page: number;
-  /** Whether the query found a page past this one. */
   hasMore: boolean;
   children: React.ReactNode;
 }): React.ReactNode {

@@ -91,7 +91,7 @@ export const codeMachineScenarios: Scenario<DataStore>[] = [
       return {
         rest,
         again,
-        // Handed out before and never answered: handed out again.
+        // why: handed out before and never answered, so handed out again.
         claimed: ids(await store.codeMachines.claimCalls(MACHINE.ann, at(22))),
         oldStream: await store.codeMachines.touch(MACHINE.ann, STREAM.ann, at(23)),
       };
@@ -116,7 +116,7 @@ export const codeMachineScenarios: Scenario<DataStore>[] = [
       await store.codeMachines.disconnect(MACHINE.ann, STREAM.bob, at(30));
       const kept = await store.codeMachines.get(MACHINE.ann);
       await store.codeMachines.disconnect(MACHINE.ann, STREAM.ann, at(31));
-      // Again, later: it stays gone as it went.
+      // why: again, later: it stays gone as it went.
       await store.codeMachines.disconnect(MACHINE.ann, STREAM.ann, at(32));
       return {
         kept,

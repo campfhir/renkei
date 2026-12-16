@@ -1,6 +1,5 @@
 /**
- * The drive refId scheme: round-tripping, chunk-suffix tolerance, and the
- * malformed cases that must parse to null so the gate denies them.
+ * security: a malformed refId must parse to null so the gate denies it.
  */
 
 import {
@@ -20,9 +19,9 @@ describe('sharepointRefId', () => {
   });
 
   it('carries no owner segment — ownership is not the ACL for shared documents', () => {
-    // The contrast with microsoftRefId is the whole point of this scheme: a
-    // document indexed by one user is readable by others, so encoding the
-    // indexer would answer the wrong question.
+    // why: unlike microsoftRefId, the indexer is not in the ref. A document
+    // indexed by one user is readable by others, so encoding the indexer would
+    // answer the wrong question.
     expect(sharepointRefId('drive-1', 'item-1')).toBe('drive-1/item-1');
   });
 

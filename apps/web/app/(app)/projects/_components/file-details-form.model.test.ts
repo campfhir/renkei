@@ -31,7 +31,7 @@ describe('saying what a project’s file is about', () => {
 
   it('sends nothing until something has changed', () => {
     expect(detailsCall('p1', FILE, initDetails(FILE))).toBeNull();
-    // Spacing alone is not a change.
+    // invariant: spacing alone is not a change.
     const spaced = typed({ type: 'typed', field: 'tags', value: ' portal ,brief ' });
     expect(hasChanged(FILE, spaced)).toBe(false);
   });

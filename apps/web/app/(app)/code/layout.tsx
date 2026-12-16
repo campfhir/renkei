@@ -5,10 +5,11 @@ import { signInUrl } from '@/lib/sign-in-url';
 import ChatFrame from '../chat/_components/chat-frame';
 
 /**
- * The Code pages' frame — the chat pages' own (a code space is a chat
- * space with a repository on it, and its chats are ordinary chat
- * pages). Signed-out visitors go to sign-in from here; every page under
- * it still checks the session for itself.
+ * why: a code space is a chat space with a repository on it, and its chats
+ * are ordinary chat pages, so the frame is the chat pages' own.
+ *
+ * security: signed-out visitors go to sign-in from here; every page under it
+ * still checks the session for itself.
  */
 export default async function CodeLayout({ children }: { children: ReactNode }) {
   const session = await getSessionFromCookies();

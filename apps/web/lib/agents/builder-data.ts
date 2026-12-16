@@ -1,12 +1,10 @@
 /**
- * The server-side fetches both builder pages (new and edit) share: the
- * caller's tool projection (the SAME list the MCP route serves — no new
- * endpoint, the usage-page pattern), their other agents for chained
- * triggers, and the org's enabled model roster for the per-agent override.
+ * invariant: the caller's tool projection is the same list the MCP route serves
+ * (no new endpoint, the usage-page pattern).
  *
- * The model roster and the holiday calendars belong to other areas (chat
- * models, schedule calendars) and are read through their own loaders;
- * without a database those read as empty rather than failing the page.
+ * why: the model roster and the holiday calendars belong to other areas (chat
+ * models, schedule calendars) and are read through their own loaders; without a
+ * database those read as empty rather than failing the page.
  */
 
 import type { BlackoutEntry } from '@renkei/agents';
@@ -26,25 +24,21 @@ export interface BuilderData {
   otherAgents: { id: string; name: string }[];
   models: { id: string; label: string; isDefault: boolean }[];
   /**
-   * The org's hard limits on every run — shown beside the instructions so
-   * an author writes for the budget the agent will actually have.
+   * why: the org's hard limits on every run are shown beside the instructions
+   * so an author writes for the budget the agent will actually have.
    */
   runLimits: { minutes: number; toolCalls: number };
-  /** The org's policy on when a person must accept staged actions anyway. */
   actApprovalPolicy: 'externally_triggered' | 'all' | 'off';
-  /** The organization's locked high-risk tools: they always wait, whatever the agent is allowed. */
-  lockedTools: string[];
   /**
-   * The servers and orgs the owner is connected to, by connector: the
-   * agent can be kept to some of a connector's (connected-instances.ts).
-   * With them, the organization's accounts open to the owner for a
-   * product they have not connected themselves.
+   * invariant: the organization's locked high-risk tools always wait, whatever
+   * the agent is allowed.
    */
+  lockedTools: string[];
   instances: Record<string, ConnectedInstance[]>;
   /**
-   * The org's holiday calendars, DATES INCLUDED: the schedule editor's
-   * live next-run preview computes client-side with the same function the
-   * server uses, so it needs the real blackout dates, not just names.
+   * why: dates included. The schedule editor's live next-run preview computes
+   * client-side with the same function the server uses, so it needs the real
+   * blackout dates, not just names.
    */
   calendars: { id: string; name: string; dates: BlackoutEntry[] }[];
 }
@@ -58,7 +52,8 @@ export async function loadBuilderData(
     connectedInstances(subject),
     accountChoicesFor(subject),
     listAgents(subject),
-    // An agent runs on a chat model; an image generation model cannot answer.
+    // why: an agent runs on a chat model; an image generation model cannot
+    // answer.
     listChatModels().catch(async (error: unknown) => {
       logger.error(
         '{actor} opened the agent builder, but the chat models could not be listed; the model picker is empty: {error}',
@@ -90,7 +85,8 @@ export async function loadBuilderData(
     otherAgents: agents
       .filter((agent) => agent.id !== excludeAgentId)
       .map((agent) => ({ id: agent.id, name: agent.name })),
-    // The picker lists models by label (the chat roster puts the default first).
+    // why: the picker lists models by label, while the chat roster puts the
+    // default first.
     models: [...modelRows]
       .sort((left, right) => left.label.localeCompare(right.label))
       .map((model) => ({ id: model.id, label: model.label, isDefault: model.isDefault })),

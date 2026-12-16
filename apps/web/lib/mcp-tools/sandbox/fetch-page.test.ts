@@ -1,12 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * sandbox_fetch_page against a scripted worker client: the URL goes to
- * the worker under the caller's target, the staged bytes are read back
- * and deleted whatever happens, HTML comes back as page text with its
- * title and links, plain text as itself, a worker refusal (a blocked
- * address, say) as a clean error, and a caller with no identity is
- * refused before any call.
- */
 
 jest.mock('@/lib/sandbox/service-client', () => ({
   sandboxConfig: jest.fn(() => ({ url: 'http://sandbox.internal:8092', key: 'k' })),

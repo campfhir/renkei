@@ -1,12 +1,11 @@
 /**
- * PNG, rebuilt. The input is parsed chunk by chunk with every CRC checked;
- * only the chunks that describe pixels survive (IHDR, PLTE, tRNS, the
- * colour-space hints, IDAT, IEND). Text, EXIF, ICC profiles, APNG frames,
- * private chunks and anything after IEND are dropped, so nothing smuggled
- * beside the pixels reaches the person. The pixel stream is inflated
- * (bounded — a decompression bomb is refused), checked against the size
- * the header promises, its filter bytes verified, and re-deflated by our
- * own zlib, so the compressed stream in the output is one we made.
+ * security: nothing smuggled beside the pixels may reach the person. Only
+ * the chunks that describe pixels survive (IHDR, PLTE, tRNS, the
+ * colour-space hints, IDAT, IEND); text, EXIF, ICC profiles, APNG frames,
+ * private chunks and anything after IEND are dropped. The pixel stream is
+ * inflated under a bound (a decompression bomb is refused), checked against
+ * the size the header promises, and re-deflated by our own zlib, so the
+ * compressed stream in the output is one we made.
  */
 
 import { deflateSync, inflateSync } from 'node:zlib';
@@ -21,7 +20,7 @@ import {
 
 export const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-/** Ancillary chunks that only describe how to read the pixels. */
+/** security: only ancillary chunks that describe how to read the pixels. */
 const KEPT_ANCILLARY = new Set(['tRNS', 'gAMA', 'cHRM', 'sRGB', 'sBIT', 'bKGD', 'pHYs']);
 
 const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
@@ -70,7 +69,7 @@ const ADAM7 = [
   { x: 0, y: 1, dx: 1, dy: 2 },
 ];
 
-/** Groups of identical scanlines in stream order: [rows, bytes per row incl. filter byte]. */
+/** invariant: each group is [rows, bytes per row including the filter byte], in stream order. */
 function scanlineGroups(
   width: number,
   height: number,
@@ -203,7 +202,7 @@ export function sanitizePng(input: Buffer): BinaryCheck {
   }
 
   const out = [SIGNATURE, chunk('IHDR', ihdr)];
-  // Keep the original order, except that PLTE must precede tRNS/bKGD, which it already does in valid files.
+  // vendor: PLTE must precede tRNS and bKGD, which the original order already gives in a valid file.
   for (const { type, data } of kept) out.push(chunk(type, data));
   out.push(chunk('IDAT', deflateSync(raw, { level: 6 })), chunk('IEND', Buffer.alloc(0)));
 

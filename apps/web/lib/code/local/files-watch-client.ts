@@ -1,8 +1,7 @@
 /**
- * The space page's one subscription to its files watch
- * (`…/files/watch`, files-watch.ts), shared by whatever on the page
- * listens — the strip and the Files tab — so the page holds one stream,
- * not one per part. Opened with the first listener, closed with the last.
+ * why: one subscription to the files watch (`…/files/watch`, files-watch.ts)
+ * is shared by whatever on the page listens, the strip and the Files tab, so
+ * the page holds one stream, not one per part.
  */
 
 import { isRecord, isString, recordOrNull } from '@renkei/guards';
@@ -13,13 +12,13 @@ type Listener = (event: FilesWatchEvent) => void;
 interface Subscription {
   source: EventSource;
   listeners: Set<Listener>;
-  /** The machine as last heard; undefined before the first word. */
+  /** invariant: undefined before the first word; null once heard that there is no machine. */
   last: WatchedMachine | null | undefined;
 }
 
 const open = new Map<string, Subscription>();
 
-/** The machine a `machine` event names; null for none, or anything else. */
+/** invariant: null for no machine, or for anything not shaped as one. */
 export function watchedMachineOf(data: unknown): WatchedMachine | null {
   const machine = isRecord(data) ? recordOrNull(data.machine) : null;
   if (!machine || !isString(machine.label) || !isString(machine.root)) return null;
@@ -53,7 +52,6 @@ export function subscribeFilesWatch(spaceId: string, listener: Listener): () => 
     entry = created;
     open.set(spaceId, entry);
   } else if (entry.last !== undefined) {
-    // A listener that joins late hears the machine as it stands.
     listener({ type: 'machine', machine: entry.last });
   }
   entry.listeners.add(listener);

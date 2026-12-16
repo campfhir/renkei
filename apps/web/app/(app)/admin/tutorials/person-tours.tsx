@@ -1,12 +1,9 @@
 'use client';
 
 /**
- * The Tours cell of the report's By person table: a chip per tour the
- * person has seen, coloured by how their latest pass ended. With sixty
- * tours in the registry a diligent person's row would run to three lines
- * of chips, so the cell shows the first few and a "+n" that opens the
- * whole list as a table — one row per tour, with the step reached and
- * the counters the chip's hover text used to carry.
+ * why: with sixty tours in the registry a diligent person's row would run
+ * to three lines of chips, so the cell shows the first few and a "+n" that
+ * opens the whole list as a table.
  */
 
 import { useState } from 'react';
@@ -28,7 +25,6 @@ export interface PersonTourRow {
   lastViewedAt: string;
 }
 
-/** How many chips sit in the row before the rest fold behind "+n". */
 export const CHIPS_SHOWN = 4;
 
 const BADGE: Record<CoachMarkStateLabel, string> = {
@@ -74,7 +70,7 @@ export default function PersonTours({ name, tours }: { name: string; tours: Pers
       {open && (
         <Modal title={`${name} · ${tours.length} tours`} size="wide" onClose={() => setOpen(false)}>
           <div className="max-h-[70vh] overflow-auto" data-testid="person-tours-dialog">
-            {/* A phone gets one card per tour; eight columns do not fit a narrow modal. */}
+            {/* why: a phone gets one card per tour; eight columns do not fit a narrow modal. */}
             <ul className="divide-y divide-gray-100 sm:hidden dark:divide-gray-900">
               {tours.map((row) => (
                 <li key={row.id} data-testid="person-tour" className="py-2">

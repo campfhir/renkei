@@ -16,7 +16,7 @@ const aliased = (alias: string, name: string) => ({
 });
 const literal = (value: string) => ({ Literal: { Value: value } });
 
-/** "Region is North, South", as Power BI stores a basic filter. */
+/** example: "Region is North, South", as Power BI stores a basic filter. */
 const regionFilter = {
   name: 'Filter1',
   expression: column('Sales', 'Region'),
@@ -225,7 +225,7 @@ describe('a legacy report (Report/Layout)', () => {
             }),
             filters: '[]',
           },
-          // A group of visuals has no visual of its own.
+          // vendor: a group of visuals has no visual of its own.
           { config: JSON.stringify({ name: 'group', singleVisualGroup: {} }), filters: '[]' },
         ],
       },
@@ -249,7 +249,7 @@ describe('a legacy report (Report/Layout)', () => {
       ['Detail', true],
     ]);
     const [overview] = report.pages;
-    // Declared on the page with nothing selected: it shows all.
+    // invariant: declared on the page with nothing selected, it shows all.
     expect(overview.filters).toEqual([
       { field: 'Date[Year]', kind: 'Categorical', condition: null, hidden: true, locked: false },
     ]);

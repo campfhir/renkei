@@ -12,32 +12,21 @@ import ActionableCards, { type ActionableItemRow } from '../cards';
 import ActionableFeed from '../actionable-feed';
 
 /**
- * What needs you, and what your agents have been doing.
- *
- * "Needs you" leads: the cards waiting on the person's decision (an
- * agent's go-ahead, a question, a suggested action), each with what it
- * would do and the buttons that decide it. `?archived=1` widens it to the
- * full history, archived cards included; `?page=` pages through it,
- * CARDS_PAGE_SIZE at a time. With nothing waiting it is one quiet line
- * with the way to that history. Under it, what happened.
- *
- * A server component reading the database directly, and `<AutoRefresh/>`
- * rather than a second poller — the same reasoning the card feed uses: the
- * page stays a plain query, with no duplicate of it hiding in an API route
- * and no loading flash on refresh. The corner toasts are the live surface;
- * this is the one you come to on purpose. The rows render through a client
- * component (notifications-list) because the feed is interactive now —
- * selection, swipe-to-delete, per-card menus.
+ * why: a server component reading the store, with `<AutoRefresh/>` rather
+ * than a second poller: the page stays a plain query, with no duplicate of
+ * it in an API route and no loading flash on refresh. The corner toasts
+ * are the live surface; this is the one a person comes to on purpose.
  */
 
 const PAGE_SIZE = 100;
 
-/** How many cards a page of "Needs you" shows: a full history can run
- * into the hundreds, and rendering all of it (evidence blocks, action
- * buttons and all) on every toggle was most of what made it slow. */
+/**
+ * why: a full history can run into the hundreds, and rendering all of it
+ * (evidence blocks, action buttons and all) on every toggle was most of
+ * what made it slow.
+ */
 const CARDS_PAGE_SIZE = 10;
 
-/** A stored card as the card component reads it. */
 function toCardRow(item: ActionableItemRecord): ActionableItemRow {
   return {
     id: item.id,
@@ -68,7 +57,7 @@ export default async function NotificationsPage({
   const showArchived = asked.archived === '1';
   const requestedPage = Number.parseInt(asked.page ?? '1', 10);
   const cardsPage = Number.isFinite(requestedPage) && requestedPage > 1 ? requestedPage : 1;
-  // One extra row, never rendered, just to answer "is there another page?".
+  // why: one extra row, never rendered, answers "is there another page?".
   const cardsRead = await wrapAsync(
     () =>
       getDataStore().actionableItems.listVisible(session.subject, {
@@ -81,17 +70,17 @@ export default async function NotificationsPage({
   const fetchedCards: ActionableItemRow[] = cardsRead.ok ? cardsRead.val.map(toCardRow) : [];
   const moreCards = fetchedCards.length > CARDS_PAGE_SIZE;
   const items = moreCards ? fetchedCards.slice(0, CARDS_PAGE_SIZE) : fetchedCards;
-  // Nothing waiting and nothing asked for: no heading, no empty words, one link to the history.
+
   const nothingWaiting = cardsRead.ok && items.length === 0 && !showArchived && cardsPage === 1;
 
-  // One extra row, never rendered, just to answer "is there more?" without
-  // a second count query — PAGE_SIZE + 1 rows back means yes. Own rows
-  // only, and structurally so: no parameter here can name another subject.
+  // why: one extra row, never rendered, answers "is there more?" without a
+  // second count query.
   //
-  // A person can have more unread notifications than fit in PAGE_SIZE — the
-  // ones past it never render, so they can never be clicked read one at a
-  // time. "Mark all as read" has to reach every one of them, which means
-  // knowing the true total, not just what's on the page.
+  // security: own rows only, and structurally so: no parameter here can name
+  // another subject.
+  //
+  // why: the true unread total is read too. Unread rows past PAGE_SIZE never
+  // render, and "Mark all as read" has to reach every one of them.
   const store = getDataStore().notifications;
   const read = await wrapAsync(
     () =>

@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * Sharing on a bot's Team tab, its owner's only: who the bot is
- * shared with and what each of them can do, with the dialog that shares
- * it with one more person or changes how it is shared with one who has
- * it. What the tab does is sharing.model.ts; this makes the calls and
- * draws it.
- */
-
 import { useEffect, useId, useReducer } from 'react';
 import { LoadingRegion, SkeletonList } from '@/components/skeleton';
 import LocalTime from '@/components/local-time';
@@ -38,7 +30,6 @@ import {
   type SharingAction,
 } from './sharing.model';
 
-/** One question with a handful of answers, each with a line saying what it means. */
 function Choices<T extends string>({
   legend,
   choices,
@@ -195,7 +186,6 @@ function ShareDialog({
   );
 }
 
-/** One person the bot is shared with: who, what they can do, until when, and the two presses. */
 function ShareRow({
   share,
   busy,

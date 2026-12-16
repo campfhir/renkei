@@ -1,20 +1,19 @@
 /**
- * What one person's connectors page shows, and what it may offer.
+ * invariant: three sets, kept apart because they answer different questions.
  *
- * Three sets, kept apart because they answer different questions:
+ * `available` is what this person MAY add: org-enabled, not switched off, and
+ * (audience rules) meant for them. The catalog they search.
  *
- *   available  what this person MAY add — org-enabled, not switched off,
- *              and (audience rules) meant for them. The catalog they search.
- *   connected  what they HAVE linked — a grant, or a share connection.
- *   shown      what the page renders: added ∪ connected. A connector
- *              somebody linked before the catalog existed, or linked without
- *              ever pressing "add", keeps its card; nobody loses a working
- *              connection to a layout preference.
+ * `connected` is what they HAVE linked: a grant, or a share connection.
  *
- * None of this touches tool registration. Whether a tool registers is
+ * `shown` is what the page renders: added ∪ connected. A connector somebody
+ * linked before the catalog existed, or linked without ever pressing "add",
+ * keeps its card. Nobody loses a working connection to a layout preference.
+ *
+ * security: none of this touches tool registration. Whether a tool registers is
  * provisioning plus org policy (the capability projection), and a page
- * preference must never be able to widen or narrow that — "added" is where
- * a card sits, not what a model may call.
+ * preference must never be able to widen or narrow that. "Added" is where a
+ * card sits, not what a model may call.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -47,7 +46,6 @@ import {
   type ConnectorEntry,
 } from '@/lib/connector-catalog';
 
-/** One person's grant on a provider, as the cards need it. */
 export interface GrantSummary {
   provider: string;
   displayName: string | null;
@@ -57,27 +55,26 @@ export interface GrantSummary {
 }
 
 export interface UserCatalog {
-  /** Entries this person may add (already-added ones included). */
+  /** invariant: already-added entries included. */
   available: ConnectorEntry[];
-  /** Capability keys with a card on the page. */
+  /** invariant: capability keys. */
   shown: Set<string>;
-  /** Capability keys this person has linked. */
+  /** invariant: capability keys. */
   connected: Set<string>;
-  /** Capability keys this person chose to add, as stored. */
+  /** invariant: as stored. */
   added: string[];
-  /** This person's grants by provider, for the cards' connection state. */
+  /** invariant: by provider. */
   grants: Map<string, GrantSummary>;
-  /** The remote MCP servers among `available`, for their cards. */
+  /** invariant: only the remote MCP servers among `available`. */
   mcpServers: McpServer[];
 }
 
 /**
- * The org-side filter, pure so it can be tested: which user-connectable
- * entries the org has provisioned and not switched off.
+ * why: the org-side filter is pure so it can be tested.
  *
- * `enabledConfigKeys` are connector_configs rows with enabled = true;
- * file shares and Mirth instances have no such row and count as
- * provisioned when any share (instance) exists. `audienceAllows` is the audience gate's answer per capability key
+ * invariant: `enabledConfigKeys` are connector_configs rows with enabled =
+ * true. File shares have no such row and count as provisioned when any share
+ * exists. `audienceAllows` is the audience gate's answer per capability key
  * (always true until audience rules exist for the connector).
  */
 export function availableEntries(input: {
@@ -92,18 +89,16 @@ export function availableEntries(input: {
     if (disabled.has(entry.capabilityKey)) return false;
     if (!allows(entry.capabilityKey)) return false;
     if (entry.capabilityKey === 'fileshares') return input.anyShares;
-    // A Mirth or ADManager Plus server is a connector of its own (instanceEntries).
+    // invariant: a Mirth or ADManager Plus server is a connector of its own
+    // (instanceEntries).
     if (INSTANCE_PRODUCTS.some((product) => product === entry.capabilityKey)) return false;
     return input.enabledConfigKeys.has(entry.configKey);
   });
 }
 
-/** The most of an admin's context a catalog row shows: its first line, clipped. */
 /**
- * One entry for each server of a product whose servers are connectors of
- * their own: the product's entry under the server's key and name. A server
- * is offered unless its product or the server itself is switched off or
- * outside the person's audience.
+ * invariant: a server is offered unless its product or the server itself is
+ * switched off or outside the person's audience.
  */
 export function instanceEntries(input: {
   product: InstanceProduct;
@@ -140,16 +135,16 @@ function summaryOf(server: Pick<McpServer, 'context' | 'url'>): string {
 }
 
 /**
- * The remote MCP servers this person may add, each as a catalog entry of
- * its own under the name its admin gave it — "Keeper Docs", not "MCP".
- * MCP is how the server is reached; what a person looks for is the server.
+ * why: each remote MCP server is a catalog entry of its own under the name its
+ * admin gave it, "Keeper Docs", not "MCP". MCP is how the server is reached;
+ * what a person looks for is the server.
  *
- * Offered: every server the org enabled, did not switch off under its
- * capability key (`mcp-<slug>`), and meant for this person, that somebody
- * could actually use — one on the organization's credential is held back
- * until that credential is stored, since adding it would add nothing. A
- * person searching finds a server by its name, by what its admin wrote
- * about it, and by its host.
+ * invariant: offered is every server the org enabled, did not switch off under
+ * its capability key (`mcp-<slug>`), and meant for this person, that somebody
+ * could actually use. One on the organization's credential is held back until
+ * that credential is stored, since adding it would add nothing. A person
+ * searching finds a server by its name, by what its admin wrote about it, and
+ * by its host.
  */
 export function mcpServerEntries(input: {
   servers: readonly McpServer[];
@@ -177,11 +172,10 @@ export function mcpServerEntries(input: {
     }));
 }
 
-/** Which capability keys a set of grant providers (and share / Mirth / ADManager Plus connections) means are connected. */
 export function connectedKeys(
   grantProviders: ReadonlySet<string>,
   anyShareConnected: boolean,
-  /** The keys of the Mirth and ADManager Plus servers the person connected. */
+  /** invariant: instance keys, as instanceKey builds them. */
   connectedInstances: readonly string[] = []
 ): Set<string> {
   const keys = new Set<string>();
@@ -196,10 +190,10 @@ export function connectedKeys(
 }
 
 /**
- * The cards to render: what was added, plus what is connected — but never a
- * connector the org no longer offers this person. A restricted or switched
- * off connector's grant stays (the tools are already unregistered by the
- * projection); its card simply is not on the page until the rule changes.
+ * invariant: what was added, plus what is connected, but never a connector the
+ * org no longer offers this person. A restricted or switched off connector's
+ * grant stays (the tools are already unregistered by the projection). Its card
+ * is not on the page until the rule changes.
  */
 export function shownKeys(
   added: readonly string[],
@@ -214,7 +208,6 @@ export function shownKeys(
   return shown;
 }
 
-/** Every grant this person holds in the tenant, one read. */
 export async function grantsFor(subject: string): Promise<Map<string, GrantSummary>> {
   const rows = await getDataStore().providerGrants.listForSubject(subject);
   const grants = new Map<string, GrantSummary>();
@@ -233,9 +226,12 @@ export async function grantsFor(subject: string): Promise<Map<string, GrantSumma
 export async function resolveUserCatalog(
   subject: string,
   options: {
-    /** The audience gate's verdict per capability key; absent means everyone. */
+    /** invariant: absent means everyone. */
     audienceAllows?: (capabilityKey: string) => boolean;
-    /** Read the person's selections fresh — pass from any surface they can save from. */
+    /**
+     * invariant: reads the person's selections fresh. Pass it from any surface
+     * they can save from.
+     */
     fresh?: boolean;
   } = {}
 ): Promise<UserCatalog> {
@@ -261,7 +257,6 @@ export async function resolveUserCatalog(
     connectedServerIds(subject),
   ]);
 
-  // Salesforce and its admin connector, org by org, with this person's connections.
   const salesforce = await Promise.all(
     ([SALESFORCE_CRM_KIND, SALESFORCE_ADMIN_KIND] as const).map(async (kind, index) => {
       const orgs = await listSalesforceConnectors(kind);
@@ -276,7 +271,8 @@ export async function resolveUserCatalog(
   const mirthRows = mirthInstances.ok ? mirthInstances.val : [];
   const admanagerRows = admanagerInstances.ok ? admanagerInstances.val : [];
   const disabledConnectors = settings.ok ? settings.val.disabledConnectors : [];
-  // An unreadable server list offers none: the page has nothing to draw for one.
+  // why: an unreadable server list offers none, since the page has nothing to
+  // draw for one.
   const mcpEntries = mcpServerEntries({
     servers: servers.ok ? servers.val : [],
     disabledConnectors,
@@ -289,12 +285,13 @@ export async function resolveUserCatalog(
   const builtIn = availableEntries({
     enabledConfigKeys: new Set(configs.map((row) => row.connector)),
     anyShares: shareRows.length > 0,
-    // Unreadable settings read as nothing disabled: the projection, which
+    // why: unreadable settings read as nothing disabled. The projection, which
     // gates the tools, makes its own read and fails its own way.
     disabledConnectors,
     audienceAllows: options.audienceAllows,
   });
-  // A Salesforce org as the catalog names a server: its connector key is its id.
+  // invariant: a Salesforce org's connector key is its id, as the catalog names
+  // a server.
   const orgsOf = (kind: (typeof salesforce)[number]) =>
     kind.orgs
       .filter((org) => org.enabled)
@@ -330,7 +327,8 @@ export async function resolveUserCatalog(
         .map((row) => instanceKey('admanager', row.instance.id)),
       ...salesforce.flatMap((kind) =>
         kind.connections.flatMap((connection) =>
-          // A connection to an org since removed has no connector to be connected to.
+          // why: a connection to an org since removed has no connector to be
+          // connected to.
           connection.connector ? [instanceKey(kind.product, connection.connector)] : []
         )
       ),
@@ -342,7 +340,8 @@ export async function resolveUserCatalog(
     salesforce: instances.salesforce.map((org) => org.id),
     'salesforce-admin': instances['salesforce-admin'].map((org) => org.id),
   });
-  // A server that signs each person in is connected once they hold its grant.
+  // invariant: a server that signs each person in is connected once they hold
+  // its grant.
   const signedIn = new Set(mcpConnected.ok ? mcpConnected.val : []);
   for (const server of mcpServers) {
     if (server.authMode === 'oauth' && signedIn.has(server.id)) {

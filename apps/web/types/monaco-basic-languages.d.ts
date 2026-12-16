@@ -1,8 +1,10 @@
 /**
- * Monaco ships its language definitions as plain ESM without
- * declarations; the code pane reuses the configuration of two of them
- * under ids of its own (lib/monaco/setup.ts), so here is their shape. The paths are the
- * exports-map form monaco-editor 0.56 introduced (`languages/definitions`).
+ * vendor: Monaco ships its language definitions as plain ESM without
+ * declarations. The paths are the exports-map form monaco-editor 0.56
+ * introduced (`languages/definitions`).
+ *
+ * why: the code pane reuses the configuration of two of them under ids of its
+ * own (lib/monaco/setup.ts), so it needs their shape.
  */
 
 declare module 'monaco-editor/languages/definitions/typescript/typescript.js' {

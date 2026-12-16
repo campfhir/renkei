@@ -1,43 +1,31 @@
 /**
- * A bespoke preview card for every act tool.
+ * security: chat does not offer the plain act tools (lib/chat/tool-surface.ts).
+ * An act reaches a person's systems only after they press a card's button, so a
+ * model that is told "send it" cannot send it past the card by calling the
+ * plain tool instead of its `*_preview`. That only works if every act tool has
+ * a preview.
  *
- * Chat does not offer the plain act tools (tool-surface.ts): an act reaches
- * a person's systems only after they press a card's button, so a model that
- * is told "send it" cannot send it past the card by calling the plain tool
- * instead of its `*_preview`. That only works if EVERY act tool has a
- * preview. Some are written by hand next to their tools (Outlook mail, Jira
- * issues, Webex, Zoom meetings, the pull-request merge and open, directory
- * writes); every other act has a builder in `previews/` that draws it the
- * way the thing looks — a comment, a status moving, a worklog, an issue
- * link, an access change, a page, a file operation, a commit — on the
- * act-preview card (mcp-widgets/src/act-card.ts). There is no fallback that
- * prints the arguments: a tool without a builder gets no preview, and a
- * test fails until it has one.
+ * invariant: an act's preview is hand-written next to its tool, or drawn by a
+ * builder in `previews/` on the act-preview card (mcp-widgets/src/act-card.ts).
+ * There is no fallback that prints the arguments: a tool without a builder gets
+ * no preview, and a test fails until it has one.
  *
- * ## What it registers
+ * invariant: for an eligible act tool `x` that has a builder, `flush` registers
+ * `x_preview` and `x_confirm`. `x_preview` has the same input schema as `x` and
+ * writes nothing; it is marked `renkei/preview-of: x` so the agent builder can
+ * leave it out: an agent has no card to press, and keeps `x`. `x_confirm` is
+ * app-only (widgets.ts's APP_ONLY_META), registered for the widget token alone
+ * (capability-gate.ts's `withAppOnlyGate`), and runs `x`'s own handler, so a
+ * card does exactly what the tool would have done. `x` itself stays registered
+ * for agent runs, which have the act-approval batch in front of their acts, and
+ * for external MCP clients.
  *
- * For an eligible act tool `x` that has a builder, once every module has
- * registered (`flush`):
- *
- *  - `x_preview` — same input schema as `x`, writes nothing; it answers with
- *    the builder's card, whose confirm button calls `x_confirm`. Marked
- *    `renkei/preview-of: x` so the agent builder can leave it out: an agent
- *    has no card to press, and keeps `x`.
- *  - `x_confirm` — app-only (widgets.ts's APP_ONLY_META), registered for the
- *    widget token alone (capability-gate.ts's `withAppOnlyGate`), running
- *    `x`'s own handler, so the confirm path IS the direct path. A card
- *    therefore does exactly what the tool would have done.
- *
- * `x` itself stays registered. Agent runs (which have the act-approval
- * batch in front of their acts) and external MCP clients call it as ever;
- * it is chat that does not offer it.
- *
- * The twins are registered on the server this wraps, bypassing the gates
- * layered outside it. That is deliberate and safe: `x` reached this proxy
+ * security: the twins are registered on the server this wraps, bypassing the
+ * gates layered outside it. That is deliberate and safe: `x` reached this proxy
  * only because those gates admitted it, and the twins carry the same kind
  * (act), connector and scopes, so the decision they would make is the one
- * already made. A route-level allow-list or app-only gate sits outside this
- * and still applies to the twins.
+ * already made. A route-level allow-list or app-only gate sits outside this and
+ * still applies to the twins.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -59,43 +47,41 @@ import { isRecord } from '@renkei/guards';
 
 type RegisterToolArgs = Parameters<McpServer['registerTool']>;
 
-/** `_meta` key on a generated preview naming the direct tool it stands in for. */
 export const PREVIEW_OF_META_KEY = 'renkei/preview-of';
 
 /**
- * Connectors whose acts stay platform-internal — the person's own scratch
+ * why: these connectors' acts stay platform-internal: the person's own scratch
  * space, feed cards, knowledge notes, agents, memory and logs. Nothing here
- * reaches another system or another person, and a chat already asks before
- * any of them acts, so a card in front of every sandbox command would only
- * make the sandbox unusable. Everything else — every external system — gets
- * a preview.
+ * reaches another system or another person, and a chat already asks before any
+ * of them acts, so a card in front of every sandbox command would only make the
+ * sandbox unusable. Every external system gets a preview.
  */
 export const PREVIEW_EXEMPT_CONNECTORS: readonly string[] = [
   'agents',
   'batch-jobs',
   'cards',
-  // Its acts write space templates in Renkei; none changes Jira.
+  // why: its acts write space templates in Renkei; none changes Jira.
   'jira-admin',
   'knowledge',
   'logs',
-  // A project is Renkei's own; who may change what on it is its roles' to say.
+  // why: a project is Renkei's own; who may change what on it is its roles' to say.
   'projects',
   'sandbox',
   'user-memory',
-  // Read-only.
+  // why: read-only.
   'deployments',
 ];
 
-/** Single tools that only write to Renkei: a suggestion on the feed, never to the provider. */
+/** why: these tools only write to Renkei: a suggestion on the feed, never to the provider. */
 export const PREVIEW_EXEMPT_TOOLS: readonly string[] = [
   'webex_capture_message',
-  // Stages a file in the person's own scratch space; Salesforce is only read.
+  // why: stages a file in the person's own scratch space; Salesforce is only read.
   'salesforce_download_file',
 ];
 
 /**
- * Direct tools whose hand-written preview is not named `<tool>_preview`:
- * the Outlook reply family previews as `outlook_reply_preview`, not
+ * why: these hand-written previews are not named `<tool>_preview`: the Outlook
+ * reply family previews as `outlook_reply_preview`, not
  * `outlook_reply_message_preview`.
  */
 const PREVIEW_TWIN_OVERRIDES: Readonly<Record<string, string>> = {
@@ -104,13 +90,13 @@ const PREVIEW_TWIN_OVERRIDES: Readonly<Record<string, string>> = {
   outlook_forward_message: 'outlook_forward_preview',
 };
 
-/** `*_request_*_upload` hands back a URL and changes nothing until bytes follow. */
+/** why: `*_request_*_upload` hands back a URL and changes nothing until bytes follow. */
 const UPLOAD_PLUMBING = /_request_\w*upload$/;
 const TWIN_SUFFIX = /_(preview|confirm)$/;
 
 /**
- * The preview that stands in for a direct tool, among the tools `names`
- * registers — hand-written or generated — or null when it has none.
+ * invariant: the preview may be hand-written or generated; null when the tool
+ * has none among `names`.
  */
 export function previewTwinOf(tool: string, names: ReadonlySet<string>): string | null {
   const override = PREVIEW_TWIN_OVERRIDES[tool];
@@ -119,7 +105,6 @@ export function previewTwinOf(tool: string, names: ReadonlySet<string>): string 
   return names.has(twin) ? twin : null;
 }
 
-/** Whether an act tool is one a card should stand in front of. */
 export function needsPreview(name: string, config: RegisterToolArgs[1]): boolean {
   if (config.annotations?.readOnlyHint === true) return false;
   if (isAppOnlyTool(config)) return false;
@@ -129,11 +114,6 @@ export function needsPreview(name: string, config: RegisterToolArgs[1]): boolean
   return connector === null || !PREVIEW_EXEMPT_CONNECTORS.includes(connector);
 }
 
-/**
- * The card a builder draws for these arguments, ready to hand to the card
- * bundle. The builder's `confirmWith` (for a tool with its own "preview,
- * then confirm" step) is folded into the arguments the confirm button sends.
- */
 export function buildPreviewCard(
   builder: PreviewBuilder,
   name: string,
@@ -150,7 +130,7 @@ export function buildPreviewCard(
   };
 }
 
-/** "Outlook · Act — Send an email" → "Send an email". */
+/** example: "Outlook · Act — Send an email" → "Send an email". */
 function whatOf(name: string, title: unknown): string {
   const text = typeof title === 'string' ? title : '';
   const tail = text.split(' — ').slice(1).join(' — ');
@@ -159,15 +139,13 @@ function whatOf(name: string, title: unknown): string {
 
 export interface ActPreviewServer {
   server: McpServer;
-  /** Register the generated twins; call once, after every module has registered. */
+  /** invariant: call once, after every module has registered. */
   flush(): void;
 }
 
 /**
- * Wrap a server so each act tool registered through it is remembered, and
- * `flush()` then registers the preview/confirm pair for the ones that have
- * no preview of their own. Registration order does not matter: the
- * decision waits until every name is known.
+ * why: registration order does not matter: the decision on a preview/confirm
+ * pair waits for `flush()`, when every name is known.
  */
 export function withActPreviews(target: McpServer, context?: MCPToolContext): ActPreviewServer {
   const registered = new Set<string>();
@@ -195,8 +173,8 @@ export function withActPreviews(target: McpServer, context?: MCPToolContext): Ac
     for (const { name, config, handler } of candidates) {
       if (previewTwinOf(name, registered) !== null) continue;
       const builder = PREVIEW_BUILDERS[name];
-      // No card, no preview: the tool stays plain until one is written (the
-      // catalog test says which), rather than getting a card that prints
+      // why: no card, no preview. The tool stays plain until one is written
+      // (the catalog test says which), rather than getting a card that prints
       // its arguments.
       if (builder === undefined) continue;
       const previewName = `${name}_preview`;
@@ -207,9 +185,9 @@ export function withActPreviews(target: McpServer, context?: MCPToolContext): Ac
       const hasInput = config.inputSchema !== undefined;
       const what = whatOf(name, config.title);
 
-      // The SDK types a tool callback as a union over "has an input schema or
-      // not", so a callback built here cannot be inferred across it; both
-      // return the content-result member of that union. Same idiom as
+      // vendor: the SDK types a tool callback as a union over "has an input
+      // schema or not", so a callback built here cannot be inferred across it;
+      // both return the content-result member of that union. Same idiom as
       // withKindStamp.
       const preview = async (...handlerArgs: unknown[]) => {
         const args = hasInput && isRecord(handlerArgs[0]) ? handlerArgs[0] : {};

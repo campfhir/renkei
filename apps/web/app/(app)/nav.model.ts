@@ -1,19 +1,14 @@
 /**
- * The app menu's places, with no React: which rows the column shows, which
- * one a path is on, and what sits behind the avatar instead. nav.tsx draws
- * from this, twice (the column and the drawer), and the top bar's search
- * finds its pages here. Tested in nav.model.test.ts.
- *
- * The column is the handful of places a person works, in one list with no
- * headings: Home, New chat, Agents, Library, Projects, Spaces and Code. What a person
- * sets up or looks back on is behind the avatar. Knowledge, Artifacts and
- * Files are one place, the Library, and each keeps its own address under
- * it (components/library-tabs.tsx moves between them).
+ * invariant: the column is the handful of places a person works, in one list
+ * with no headings. What a person sets up or looks back on is behind the
+ * avatar. Knowledge, Artifacts and Files are one place, the Library, and each
+ * keeps its own address under it (components/library-tabs.tsx moves between
+ * them).
  */
 
 import type { CoachAnchor } from '@/lib/coach-marks/anchors';
 
-/** The glyph a place is drawn with, by its name in components/icons.tsx. */
+/** invariant: a glyph's name in components/icons.tsx. */
 export type NavIcon =
   | 'plus'
   | 'home'
@@ -43,34 +38,29 @@ export interface NavPlace {
   href: string;
   label: string;
   icon: NavIcon;
-  /** Only the exact path counts: Home, whose prefix is every page. */
+  /** why: only the exact path counts for Home, whose prefix is every page. */
   exact?: boolean;
-  /** Opening it makes something (a chat), so only a press may: never fetched ahead. */
+  /**
+   * invariant: opening it makes something (a chat), so only a press may. Never
+   * fetched ahead.
+   */
   creates?: boolean;
-  /** Paths under `href` that belong to another place, not this one. */
   except?: readonly string[];
-  /** Paths elsewhere that are this place too: the Library's three pages. */
   also?: readonly string[];
-  /** A count at the row's right edge. */
   badge?: { count: number; label: string };
-  /** The coach-mark anchor a tour may spotlight this row by. */
   coach?: CoachAnchor;
 }
 
-/** What the menu needs to know about the person looking at it. */
 export interface NavFacts {
   isOperator: boolean;
-  /** Whether the organization has the tours switched on. */
   toursEnabled: boolean;
-  /** The person has Bitbucket or GitHub connected (lib/code/access.ts `hasCodeHost`). */
   hasCodeHost: boolean;
 }
 
 /**
- * Starting a chat: a row of the column, and a page the search finds. It is
- * the column's one way into chat, in place of a row that opened the most
- * recent one: the person's chats are listed right under the rows, and a
- * chat they are in is lit there, so this row is never the page they are on.
+ * why: the column's one way into chat, in place of a row that opened the most
+ * recent one. The person's chats are listed right under the rows, and a chat
+ * they are in is lit there, so this row is never the page they are on.
  */
 export const NEW_CHAT: NavPlace = {
   href: '/chat/new',
@@ -80,7 +70,7 @@ export const NEW_CHAT: NavPlace = {
   creates: true,
 };
 
-/** The Library's three pages, in the order its tabs show them. */
+/** invariant: in the order the Library's tabs show them. */
 export const LIBRARY_PAGES: readonly NavPlace[] = [
   { href: '/knowledge', label: 'Knowledge', icon: 'book' },
   { href: '/chat/artifacts', label: 'Artifacts', icon: 'layers' },
@@ -91,7 +81,6 @@ function isAt(path: string, root: string): boolean {
   return path === root || path.startsWith(`${root}/`);
 }
 
-/** Whether a path is on this place: its own page, anything under it, or a page it also holds. */
 export function isHere(place: NavPlace, pathname: string): boolean {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (place.exact) return path === place.href;
@@ -99,14 +88,14 @@ export function isHere(place: NavPlace, pathname: string): boolean {
   return [place.href, ...(place.also ?? [])].some((root) => isAt(path, root));
 }
 
-/** What a badge shows for a count: the number, or "99+" past two digits. */
+/** example: 7 gives "7"; past two digits, "99+". */
 export function countText(count: number): string {
   return count > 99 ? '99+' : String(count);
 }
 
 /**
- * The column's rows, top to bottom. Code is there only for someone with a
- * code host connected: without one there is no repository to work in.
+ * why: Code is there only for someone with a code host connected. Without one
+ * there is no repository to work in.
  */
 export function columnPlaces(facts: Pick<NavFacts, 'hasCodeHost'>): NavPlace[] {
   const places: NavPlace[] = [
@@ -121,17 +110,16 @@ export function columnPlaces(facts: Pick<NavFacts, 'hasCodeHost'>): NavPlace[] {
     },
     { href: '/projects', label: 'Projects', icon: 'flag' },
     { href: '/spaces', label: 'Spaces', icon: 'planet' },
-    // Code spaces: a repository to work in. A row of its own because the
-    // people who use it use it all day.
+    // why: a row of its own because the people who use Code use it all day.
     ...(facts.hasCodeHost ? [{ href: '/code', label: 'Code', icon: 'code' } as const] : []),
   ];
   return places;
 }
 
 /**
- * The account menu behind the avatar, in groups a rule separates: what the
- * person sets up, what the assistant keeps for them, their own records,
- * the organization's doors for an operator, and About.
+ * invariant: groups a rule separates: what the person sets up, what the
+ * assistant keeps for them, their own records, the organization's doors for an
+ * operator, and About.
  */
 export function accountPlaces(facts: NavFacts): NavPlace[][] {
   const groups: NavPlace[][] = [
@@ -139,7 +127,6 @@ export function accountPlaces(facts: NavFacts): NavPlace[][] {
       { href: '/notifications', label: 'Notifications', icon: 'bell' },
       { href: '/preferences', label: 'Preferences', icon: 'sliders' },
       { href: '/connectors', label: 'Connectors', icon: 'plug' },
-      // The tours: replay one, or turn off the ones that start unasked.
       ...(facts.toursEnabled
         ? [
             {
@@ -158,8 +145,8 @@ export function accountPlaces(facts: NavFacts): NavPlace[][] {
     [
       { href: '/batch-jobs', label: 'Batch jobs', icon: 'layers' },
       { href: '/utilization', label: 'My usage', icon: 'chart' },
-      // Mail review is deliberately unlinked: mail is no longer indexed, so
-      // there is nothing to correct. The route still answers pending its
+      // why: Mail review is deliberately unlinked. Mail is no longer indexed,
+      // so there is nothing to correct. The route still answers pending its
       // removal; nothing should lead a person there.
       { href: '/logs', label: 'Activity', icon: 'activity' },
     ],
@@ -171,11 +158,7 @@ export function accountPlaces(facts: NavFacts): NavPlace[][] {
   return groups;
 }
 
-/**
- * Every place the top bar's search finds by name: the column,
- * the Library's three pages under the names people know them by, and the
- * account menu. Each address once, the column's wording first.
- */
+/** invariant: each address once, the column's wording first. */
 export function searchPlaces(facts: NavFacts): NavPlace[] {
   const all = [...columnPlaces(facts), ...LIBRARY_PAGES, ...accountPlaces(facts).flat()];
   const seen = new Set<string>();

@@ -1,9 +1,8 @@
 'use client';
 
 /**
- * The small pieces every artifacts surface shares: the type badge that
- * stands in for a per-format icon (the icon set has none for PDF, PPTX
- * or code), the Always / On demand switch, sizes and statuses as words.
+ * why: the type badge stands in for a per-format icon, because the icon
+ * set has none for PDF, PPTX or code.
  */
 
 import { isPicture } from './artifact-ocr-panel.model';
@@ -91,7 +90,7 @@ export function statusLabel(status: string): string | null {
   }
 }
 
-/** The status a file shows: a picture with no text is ready to read, not waiting. */
+/** invariant: a picture with no text is ready to read, not waiting. */
 export function statusFor(extractStatus: string, contentType: string): string | null {
   if (extractStatus === 'needs_ocr' && isPicture(contentType)) return null;
   return statusLabel(extractStatus);
@@ -99,7 +98,6 @@ export function statusFor(extractStatus: string, contentType: string): string | 
 
 export type Mode = 'always' | 'on_demand';
 
-/** Always / On demand, as the segmented switch the code pane uses for Chat / Code. */
 export function ModeToggle({
   value,
   onChange,

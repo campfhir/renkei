@@ -1,10 +1,8 @@
 /**
- * The browser's half of enrollment, done in node for tests and seeding:
- * generate a person's user key, keypair and automation key, wrap the two
- * under the user key, seal the user key (session) and the automation key
- * (automation) to each live delegate instance, and hand the delegate the
- * result exactly as the page would. Also the vault a test registers so
- * the package has an instance to open delegations for.
+ * why: the browser's half of enrollment, done in node for tests and
+ * seeding, so the delegate is handed the result exactly as the page would
+ * hand it. A test also registers a vault here so the package has an
+ * instance to open delegations for.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -24,7 +22,6 @@ export interface TestInstance {
   vault: KeyVault;
 }
 
-/** A delegate instance row plus the vault for it, registered as the process's. */
 export async function registerTestInstance(): Promise<TestInstance> {
   const id = randomUUID();
   const pair = generateX25519KeyPair();
@@ -34,7 +31,6 @@ export async function registerTestInstance(): Promise<TestInstance> {
   return { id, pair, vault };
 }
 
-/** What the browser keeps: the user key and, for completeness, the other two. */
 export interface BrowserKeys {
   userKey: Buffer;
   automationKey: Buffer;
@@ -53,7 +49,6 @@ export interface SealTargets {
   instances: { id: string; publicKey: Buffer }[];
 }
 
-/** The delegations a browser seals for a sign-in. */
 export function sealDelegations(
   keys: BrowserKeys,
   targets: SealTargets
@@ -72,12 +67,12 @@ export function sealDelegations(
 
 export interface EnrollTestInput {
   subject: string;
-  /** A sessions row is created when none is given. */
+  /** invariant: a sessions row is created when none is given. */
   sessionId?: string;
   instances: { id: string; publicKey: Buffer }[];
   passphrase?: string;
   automationUntil?: Date | null;
-  /** Leave the automation delegation out (a person who revoked it). */
+  /** example: left out for a person who revoked the automation delegation. */
   withoutAutomation?: boolean;
 }
 
@@ -95,7 +90,6 @@ export async function ensureSession(subject: string, wanted?: string): Promise<s
   return sessionId;
 }
 
-/** Enroll a person the way their browser would, returning what the browser keeps. */
 export async function enrollTestPerson(
   input: EnrollTestInput
 ): Promise<{ keys: BrowserKeys; sessionId: string }> {
@@ -118,7 +112,6 @@ export async function enrollTestPerson(
   return { keys, sessionId };
 }
 
-/** A later sign-in: fresh delegations for a new browser session. */
 export async function delegateTestSession(input: {
   subject: string;
   keys: BrowserKeys;

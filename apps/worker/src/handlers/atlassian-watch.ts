@@ -1,23 +1,22 @@
 /**
- * Polling sync for a watched Jira project or Confluence space.
+ * vendor: polling rather than webhooks is a forced choice. Atlassian gives a
+ * plain OAuth app no way to register a Confluence webhook at all (it is a
+ * Connect-app module, with no REST route and no scope), and Jira's dynamic
+ * webhooks cap at five per user with a restrictive JQL filter and a 30-day
+ * expiry.
  *
- * Polling rather than webhooks is a forced choice, not a preference:
- * Atlassian gives a plain OAuth app no way to register a Confluence webhook
- * at all (it is a Connect-app module, with no REST route and no scope), and
- * Jira's dynamic webhooks cap at five per user with a restrictive JQL
- * filter and a 30-day expiry. One polling path for both products beats a
- * split design where only half the content is fresh.
+ * why: one polling path for both products beats a split design where only
+ * half the content is fresh.
  *
- * Shaped after runSubscriptionSync (microsoft-sync.ts): an idempotent core
- * taking the watch row, callable from the sweep or any future producer,
- * deliberately NOT an EventHandler.
+ * why: shaped after runSubscriptionSync (microsoft-sync.ts): an idempotent
+ * core taking the watch row, callable from the sweep or any future producer,
+ * deliberately not an EventHandler.
  *
- * Error posture, also copied from there:
- * - provider/DB failures throw (the caller retries),
- * - a single item failing to ingest is logged and skipped, because a throw
- *   would redo a whole round for one bad page,
- * - the cursor is written LAST, so a crash mid-round replays into
- *   idempotent upserts rather than skipping past unprocessed items.
+ * invariant: provider and database failures throw (the caller retries). A
+ * single item failing to ingest is logged and skipped, because a throw would
+ * redo a whole round for one bad page. The cursor is written last, so a
+ * crash mid-round replays into idempotent upserts rather than skipping past
+ * unprocessed items.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -30,17 +29,17 @@ import { confluenceDocument } from './confluence-document';
 import type { AtlassianAccess } from './atlassian-access';
 
 /**
- * Overlap applied to the high-water mark on every round.
+ * vendor: Jira's search index is explicitly eventually consistent. Its own
+ * docs warn that a just-written issue may not appear yet.
  *
- * Jira's search index is explicitly eventually consistent — its own docs
- * warn that a just-written issue may not appear yet — so a watermark set to
- * "the newest thing I saw" silently drops anything committed during the
- * round. Re-reading a couple of minutes of already-seen items is free
- * (ingestion upserts), missing one is not.
+ * why: a watermark set to "the newest thing I saw" would silently drop
+ * anything committed during the round, so every round overlaps the
+ * high-water mark. Re-reading a couple of minutes of already-seen items is
+ * free (ingestion upserts), missing one is not.
  */
 const OVERLAP_MS = 2 * 60 * 1000;
 
-/** Pages per round, so one enormous backlog can't monopolize the sweep. */
+/** why: a cap on pages per round, so one enormous backlog can't monopolize the sweep. */
 const MAX_PAGES = 10;
 
 export interface WatchRow {
@@ -49,25 +48,22 @@ export interface WatchRow {
   account_id: string;
   scope_type: string;
   scope_key: string;
-  /** Human label for logs and the connectors page; no provider call needed. */
   scope_label: string | null;
   cursor: string | null;
 }
 
 export interface WatchSyncResult {
-  /** Items ingested this round — the running count the connectors page shows. */
   items: number;
   /**
-   * What was ingested, by name — an issue key and summary, or a page title.
-   * Bounded; see log-titles.ts for why a log line must not grow with the
+   * invariant: an issue key and summary, or a page title. Bounded; log-titles.ts says why a log line must not grow with the
    * space it is indexing.
    */
   titles: string[];
-  /** The new high-water mark, or null when nothing moved. */
+  /** invariant: null when nothing moved. */
   cursor: string | null;
 }
 
-/** An ISO instant `OVERLAP_MS` before the stored cursor, or null for a first run. */
+/** invariant: null means a first run. */
 function windowStart(cursor: string | null): string | null {
   if (!cursor) return null;
   const parsed = new Date(cursor);
@@ -75,7 +71,7 @@ function windowStart(cursor: string | null): string | null {
   return new Date(parsed.getTime() - OVERLAP_MS).toISOString();
 }
 
-/** Jira wants `yyyy/MM/dd HH:mm` in JQL, not ISO-8601. */
+/** vendor: Jira wants `yyyy/MM/dd HH:mm` in JQL, not ISO-8601. */
 function jqlTimestamp(iso: string): string {
   const date = new Date(iso);
   const pad = (value: number) => String(value).padStart(2, '0');
@@ -88,8 +84,8 @@ function jqlTimestamp(iso: string): string {
 async function syncJira(access: AtlassianAccess, row: WatchRow): Promise<WatchSyncResult> {
   const since = windowStart(row.cursor);
   const clauses = [`project = "${row.scope_key.replace(/"/g, '')}"`];
-  // receivedDateTime-style ordering rule: the $orderby field must lead the
-  // filter or Exchange-like engines refuse it. Jira is laxer, but leading
+  // why: the receivedDateTime-style ordering rule: the $orderby field must lead
+  // the filter or Exchange-like engines refuse it. Jira is laxer, but leading
   // with `updated` also lets it use the index it actually has.
   if (since) clauses.unshift(`updated >= "${jqlTimestamp(since)}"`);
   const jql = `${clauses.join(' AND ')} ORDER BY updated ASC`;
@@ -108,22 +104,22 @@ async function syncJira(access: AtlassianAccess, row: WatchRow): Promise<WatchSy
       method: 'POST',
       json: {
         jql,
-        // `*navigable` rather than a fixed list: reporter, assignee, labels
-        // and priority are predictable, but "Request participants" is a
-        // custom field whose id differs per site, and so is most of what a
-        // team actually fills in. Comments are named explicitly because they
-        // are not navigable.
-        // `comment` and `timetracking` are named explicitly because neither
-        // is navigable — asking for `*navigable` alone silently returns no
-        // logged time, which is how "45m logged" went missing from an issue
-        // that plainly had it.
+        // vendor: `*navigable` rather than a fixed list. Reporter, assignee, labels
+        // and priority are predictable, but "Request participants" is a custom
+        // field whose id differs per site, and so is most of what a team actually
+        // fills in.
+        //
+        // vendor: `comment` and `timetracking` are named explicitly because neither
+        // is navigable. Asking for `*navigable` alone silently returns no logged
+        // time, which is how "45m logged" went missing from an issue that plainly
+        // had it.
         fields: ['*navigable', 'comment', 'timetracking'],
-        // A COMMA-DELIMITED STRING, not an array. This endpoint is the
-        // exception and the API spec says so outright: "unlike the majority
-        // of instances where `expand` is specified, `expand` is defined as a
-        // comma-delimited string of values." Sent as an array it does not
-        // expand, so the response carries no `names` map and every custom
-        // field falls back to its raw id.
+        // vendor: a comma-delimited string, not an array. This endpoint is the
+        // exception and the API spec says so outright: "unlike the majority of
+        // instances where `expand` is specified, `expand` is defined as a
+        // comma-delimited string of values." Sent as an array it does not expand,
+        // so the response carries no `names` map and every custom field falls back
+        // to its raw id.
         expand: 'names',
         maxResults: 100,
         ...(nextPageToken ? { nextPageToken } : {}),
@@ -136,14 +132,14 @@ async function syncJira(access: AtlassianAccess, row: WatchRow): Promise<WatchSy
     }
 
     const issues = listOf(response.body, 'issues');
-    // Jira returns one names map for the whole page, not per issue.
+    // vendor: Jira returns one names map for the whole page, not per issue.
     const names = rec(response.body.names);
     for (const issue of issues) {
       const key = str(issue.key);
       const updated = str(rec(issue.fields).updated);
       if (!key) continue;
-      // Cached per project + issue type inside the connector, so a page of
-      // 100 issues costs one lookup per combination rather than 100.
+      // why: cached per project + issue type inside the connector, so a page of 100
+      // issues costs one lookup per combination rather than 100.
       const screen = await fieldScreenFor({
         cloudId: access.cloudId,
         auth: access.auth,
@@ -163,7 +159,7 @@ async function syncJira(access: AtlassianAccess, row: WatchRow): Promise<WatchSy
           metadata: jiraMetadata(key, issue, row.scope_key, row.scope_label, access.siteUrl),
           sourceAt: updated || null,
         },
-        // Successive versions of one issue stay serial; issues parallelize.
+        // invariant: successive versions of one issue stay serial; issues parallelize.
         `jira/${key}`
       );
       indexed.add(`${key}: ${str(rec(issue.fields).summary)}`.trim());
@@ -183,9 +179,9 @@ async function syncConfluence(access: AtlassianAccess, row: WatchRow): Promise<W
   let items = 0;
   const indexed = new TitleList();
   let newest = row.cursor;
-  // Confluence v2 has no delta endpoint; newest-modified-first plus a
-  // watermark is the closest equivalent, so we walk until we reach content
-  // older than the cursor and stop.
+  // vendor: Confluence v2 has no delta endpoint. Newest-modified-first plus a
+  // watermark is the closest equivalent, so the walk stops at content older
+  // than the cursor.
   let path: string | null =
     `/wiki/api/v2/pages?space-id=${encodeURIComponent(row.scope_key)}` +
     `&sort=-modified-date&body-format=atlas_doc_format&limit=50`;
@@ -210,7 +206,7 @@ async function syncConfluence(access: AtlassianAccess, row: WatchRow): Promise<W
       const id = str(entry.id) || String(rec(entry).id ?? '');
       const modified = str(rec(entry.version).createdAt);
       if (!id) continue;
-      // Sorted newest-first, so the first item older than the watermark
+      // invariant: sorted newest-first, so the first item older than the watermark
       // means every remaining item is too.
       if (since && modified && modified < since) {
         reachedWatermark = true;
@@ -254,15 +250,8 @@ async function syncConfluence(access: AtlassianAccess, row: WatchRow): Promise<W
 }
 
 /**
- * One idempotent polling round for a watch. Records progress and the new
- * cursor; returns what it did so the sweep can log it.
- */
-/**
- * What a Jira issue IS, in the words a person uses — plus the ids those
- * words came from.
- *
- * A knowledge result that says only "349536260" or an accountId cannot be
- * read, cited, or opened. So every resolved field ships next to its raw
+ * why: a knowledge result that says only "349536260" or an accountId cannot
+ * be read, cited, or opened. So every resolved field ships next to its raw
  * value: the name for reading, the id for matching, and a url for going to
  * the actual thing.
  */
@@ -300,9 +289,8 @@ function jiraMetadata(
     reporterEmail: reporter.email || undefined,
     assignee: assignee.name || assignee.email || undefined,
     assigneeId: assignee.id || undefined,
-    // JSM request type, when the issue is a service-desk request. The field
-    // id varies by site, so read the rendered name Jira returns rather than
-    // guessing a customfield number.
+    // vendor: the JSM request type field id varies by site, so this reads the
+    // rendered name Jira returns rather than guessing a customfield number.
     requestType:
       str(rec(rec(fields.requestType).requestType).name) ||
       str(rec(fields.requestType).name) ||
@@ -311,7 +299,6 @@ function jiraMetadata(
   };
 }
 
-/** The same idea for a Confluence page: name it, attribute it, link it. */
 function confluenceMetadata(
   id: string,
   title: string,
@@ -335,8 +322,8 @@ function confluenceMetadata(
     author: authorName || undefined,
     authorId: authorId || undefined,
     version: typeof version.number === 'number' ? version.number : undefined,
-    // Confluence hands back a site-relative link; absolutize it so the row
-    // is clickable without the reader knowing which site it came from.
+    // vendor: Confluence hands back a site-relative link. It is made absolute so
+    // the row is clickable without the reader knowing which site it came from.
     url: webui && base ? `${base}/wiki${webui}` : base ? `${base}/wiki/spaces` : undefined,
   };
 }
@@ -347,7 +334,7 @@ export async function runWatchSync(
 ): Promise<WatchSyncResult> {
   const embedder = await resolveEmbeddingProvider();
   if (!embedder) {
-    // No embedding provider means the knowledge layer is off for this org.
+    // why: no embedding provider means the knowledge layer is off for this org.
     // Nothing to do, and not an error worth retrying.
     return { items: 0, titles: [], cursor: row.cursor };
   }
@@ -355,9 +342,9 @@ export async function runWatchSync(
   const result =
     row.provider === 'jira' ? await syncJira(access, row) : await syncConfluence(access, row);
 
-  // Cursor and counters written LAST and together: a crash before this
-  // point replays the round into idempotent upserts, which is the safe
-  // direction. Advancing the cursor first would skip unprocessed items.
+  // invariant: cursor and counters are written last and together. A crash
+  // before this point replays the round into idempotent upserts, which is the
+  // safe direction. Advancing the cursor first would skip unprocessed items.
   await getDataStore().contentWatches.recordRound(row.id, {
     cursor: result.cursor,
     items: result.items,

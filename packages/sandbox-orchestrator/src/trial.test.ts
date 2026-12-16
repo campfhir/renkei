@@ -6,16 +6,16 @@ const MASTER = 'master-key';
 const CALLBACK = 'https://renkei.example.org/';
 const SECRETS = { SANDBOX_ENV_SECRETS_KEY: 'sealing-key' };
 
-/** A clock that moves only when the test sandbox's loop sleeps. */
+/** invariant: the clock moves only when the test sandbox's loop sleeps. */
 function clock() {
   let t = 1_000_000;
   return { now: () => t, sleep: async (ms: number) => void (t += ms) };
 }
 
 /**
- * The worker inside the fake sandbox, as the real one boots: it asks for
- * its environment with the key and id it was created with, opens it, and
- * only then answers /health. `answer` is what /health says once booted.
+ * invariant: the fake worker boots as the real one does. It asks for its
+ * environment with the key and id it was created with, opens it, and only
+ * then answers /health. `answer` is what /health says once booted.
  */
 function worker(
   provider: FakeSandboxProvider,
@@ -72,9 +72,8 @@ describe('Test connection’s test sandbox', () => {
     expect(result.detail).toContain('https://renkei.example.org');
     expect(provider.calls).toEqual(['create:trial-1', 'destroy:m1']);
     expect(provider.machines.size).toBe(0);
-    // What it was handed opened for it alone, and was the setup's secrets.
     expect(opened).toEqual([SECRETS]);
-    // Once the test is over its key opens nothing.
+    // security: once the test is over its key opens nothing.
     expect(trials.authenticate('trial-1', 'anything')).toBeNull();
   });
 

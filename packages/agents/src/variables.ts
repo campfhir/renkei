@@ -1,24 +1,16 @@
 /**
- * The named values a run starts from.
- *
- * Two provenances:
- *   - builtins: `user.name`, `user.email`, `today` — resolved at run time
- *     from the identity spine and the clock, listed under "Facts" in the
- *     run's opening message;
- *   - trigger inputs: `trigger.<key>` — what the attached triggers provide
- *     (an email trigger provides subject/body/from; an API trigger
- *     provides whatever inputs its author named), listed fenced as
- *     untrusted under "What triggered this run".
- *
- * The builder lists both beside the instructions so an author knows what
- * the agent will be handed, and the drafting prompt names them so the
- * instructions it writes refer to them.
+ * invariant: a run's named values have two provenances. Builtins (`user.name`,
+ * `user.email`, `today`) are resolved at run time from the identity spine and
+ * the clock, and listed under "Facts" in the run's opening message. Trigger
+ * inputs (`trigger.<key>`) are what the attached triggers provide (an email
+ * trigger provides subject/body/from; an API trigger whatever inputs its author
+ * named), and are listed fenced as untrusted under "What triggered this run".
  */
 
 export interface VariableDescriptor {
-  /** The value's name, e.g. 'user.email' or 'trigger.subject'. */
+  /** example: 'user.email' or 'trigger.subject'. */
   name: string;
-  /** Human label, e.g. "Your email". */
+  /** example: "Your email". */
   label: string;
   description: string;
   source: 'builtin' | 'trigger';
@@ -46,9 +38,9 @@ export const BUILTIN_VARIABLES: VariableDescriptor[] = [
 ];
 
 /**
- * The vars whose values came from OUTSIDE the author's hand — the trigger's
- * payload (a mail, a message, an API caller's state). Only these carry a
- * stranger's words into the prompt as they were written.
+ * security: the vars whose values came from outside the author's hand: the
+ * trigger's payload (a mail, a message, an API caller's state). Only these
+ * carry a stranger's words into the prompt as they were written.
  */
 export function isUntrustedVariable(name: string): boolean {
   return name.startsWith('trigger.');

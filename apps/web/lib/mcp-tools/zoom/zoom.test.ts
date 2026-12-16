@@ -1,29 +1,24 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Zoom tools' own rendering and wizard logic, against a stub `ZoomAuth` —
- * uninterested in how auth works, which is zoom-auth.test.ts's job. Mirrors
- * webex/webex.test.ts.
- *
- * zoom_get_transcript and zoom_get_meeting_summary are the documented
- * exception (see index.ts's header): they never touch the stub auth at all,
- * so this file mocks resolveZoomAccess and ZoomClient directly for those two.
+ * why: zoom_get_transcript and zoom_get_meeting_summary are the exception (see
+ * index.ts's header): they never touch the stub auth, so this file mocks
+ * resolveZoomAccess and ZoomClient directly for those two.
  */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
   secure: (value: unknown) => value,
 }));
-// Replaced wholesale, not via requireActual: the real zoom-auth.ts imports
-// @renkei/db for OTHER exports this file never touches, and @renkei/db
-// imports kysely, which is ESM-only and untransformed here. Only
-// resolveZoomAccess is needed — the ZoomClient-exception-path tools call it
-// directly (see index.ts); every other tool uses the stubAuth() below and
-// never touches this module at all.
+// why: replaced wholesale, not via requireActual. The real zoom-auth.ts imports
+// @renkei/db for OTHER exports this file never touches, and @renkei/db imports
+// kysely, which is ESM-only and untransformed here. Only resolveZoomAccess is
+// needed: the ZoomClient-based tools call it directly (see index.ts); every
+// other tool uses the stubAuth() below.
 jest.mock('./zoom-auth', () => {
   const { authedFetch } =
     jest.requireActual<typeof import('@renkei/delegate-client')>('@renkei/delegate-client');
   return {
-    // The grant's fetcher rides global fetch here, so a test that stubs
+    // why: the grant's fetcher rides global fetch here, so a test that stubs
     // fetch sees the request as the delegate would forward it.
     resolveZoomAccess: jest.fn(async () => ({
       auth: authedFetch((url, init) => fetch(url, init), 'zoom:acct-1'),
@@ -520,7 +515,7 @@ describe('zoom_get_transcript — the ZoomClient exception path', () => {
 
 describe('zoom_get_meeting_summary — the ZoomClient exception path', () => {
   it('resolves a numeric id to a UUID before asking for the summary', async () => {
-    mockCall.mockResolvedValue(jsonResponse({ uuid: 'resolved-uuid' })); // unused by this tool
+    mockCall.mockResolvedValue(jsonResponse({ uuid: 'resolved-uuid' })); // why: unused by this tool.
     mockGetMeetingSummary.mockResolvedValue({
       ok: true,
       val: { summary_title: 'Standup', summary_overview: 'Discussed the sprint.' },
@@ -556,7 +551,7 @@ describe('zoom_bulk_get_notes', () => {
     expect(text).toContain('3 note(s)');
     for (const id of ['n-1', 'n-2', 'n-3']) {
       expect(text).toContain(`Notes for ${id}`);
-      // Labelled with zoom_get_note's exact parameter name, so a follow-up
+      // why: labelled with zoom_get_note's exact parameter name, so a follow-up
       // single-note call is a copy, not a guess.
       expect(text).toContain(`noteId: ${id}`);
       expect(text).toContain(`manual ${id}`);

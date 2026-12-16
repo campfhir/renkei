@@ -1,9 +1,9 @@
 import { redirect } from 'next/navigation';
 
 /**
- * A space's page under Deployments (and its Pipeline and Runs &
- * variables tabs) moved to the code space's Environments page. Old
- * links land there.
+ * why: a space's page under Deployments (and its Pipeline and Runs &
+ * variables tabs) moved to the code space's Environments page. Old links
+ * land there.
  */
 export default async function MovedToEnvironments({
   params,

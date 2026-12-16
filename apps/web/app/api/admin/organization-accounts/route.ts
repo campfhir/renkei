@@ -1,7 +1,6 @@
 /**
- * The organization's connector accounts, for the admin page: the list,
- * and adding one. An account is added signed out; its service account is
- * signed in from the page afterwards (`[accountId]/authorize`).
+ * invariant: an account is added signed out; its service account is signed in
+ * from the page afterwards (`[accountId]/authorize`).
  */
 
 import { NextRequest, NextResponse } from 'next/server';

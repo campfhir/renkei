@@ -1,9 +1,3 @@
-/**
- * How a notebook file is read for the code pane: which cells it shows,
- * what each output is drawn as, and what a file that is not a notebook
- * says.
- */
-
 import {
   cellSource,
   clearNotebookOutputs,

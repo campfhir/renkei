@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * The line under a file a reply produced — its kind, its name, its size,
- * and the Download that saves it — the same under a document's first page
- * as under a generated picture, so every file in a thread is saved the
- * same way, from right beneath it.
- */
-
 import DownloadLink from '@/components/download-link';
 import { Icon, ICONS } from '@/components/icons';
 import { sizeOf } from './file-caption.model';
@@ -22,7 +15,7 @@ export default function FileCaption({
   filename: string;
   sizeBytes: number;
   icon: string;
-  /** 'div' inside a figure that already has its caption (a figure takes only one). */
+  /** vendor: a figure takes only one figcaption, so inside one that already has its caption this is 'div'. */
   as?: 'figcaption' | 'div';
 }) {
   return (

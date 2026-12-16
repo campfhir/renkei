@@ -1,32 +1,30 @@
 /**
- * Where a small floating box — a per-row menu, the composer's path
- * completions — goes relative to what opened it, without leaving the
- * viewport: below the anchor when there is room, above it when there is
- * not, and pulled back inside the viewport's edges either way. A pure
- * function over rectangles so the choice is testable without a DOM; the
- * hook beside it measures and re-measures as the page scrolls or resizes.
+ * why: a pure function over rectangles so the choice is testable without a DOM.
  *
- * "The viewport" is the part of the page the person can see — the visual
- * viewport. iOS Safari keeps the window's height when the on-screen
- * keyboard opens and lets the keys cover the bottom of the page, so a box
- * placed against `window.innerHeight` can land under the keyboard.
+ * vendor: iOS Safari keeps the window's height when the on-screen keyboard
+ * opens and lets the keys cover the bottom of the page, so a box placed against
+ * `window.innerHeight` can land under the keyboard. "The viewport" here is the
+ * visual viewport, the part of the page the person can see.
  */
 
 import { useLayoutEffect, useState, type RefObject } from 'react';
 
 export interface FloatingBox {
-  /** Viewport coordinates, for `position: fixed`. */
+  /** invariant: viewport coordinates, for `position: fixed`. */
   top: number;
   left: number;
-  /** Which side of the anchor the box ended up on. */
+
   placement: 'below' | 'above';
-  /** The room on that side: a taller box is cut to it and scrolls. */
+  /** invariant: the room on that side: a taller box is cut to it and scrolls. */
   maxHeight: number;
 }
 
-/** The visible area, in the same coordinates as `getBoundingClientRect`. */
+/** invariant: in the same coordinates as `getBoundingClientRect`. */
 export interface VisibleArea {
-  /** Where it starts (iOS scrolls the visible area within the page for a keyboard). */
+  /**
+   * vendor: iOS scrolls the visible area within the page for a keyboard, which
+   * moves where it starts.
+   */
   top?: number;
   left?: number;
   width: number;
@@ -34,13 +32,13 @@ export interface VisibleArea {
 }
 
 export interface FloatingOptions {
-  /** Which edge of the box lines up with the anchor's: its left or its right. */
+  /** invariant: which edge of the box lines up with the anchor's: its left or its right. */
   align: 'start' | 'end';
-  /** Space between the anchor and the box. */
+
   gap?: number;
-  /** Space kept from the viewport's edges. */
+  /** invariant: space kept from the viewport's edges. */
   margin?: number;
-  /** Below when it fits (a menu), or above when it fits (a composer's completions). */
+  /** invariant: below when it fits (a menu), or above when it fits (a composer's completions). */
   prefer?: 'below' | 'above';
 }
 
@@ -63,7 +61,6 @@ export function placeFloating(
   let placement: 'below' | 'above';
   if (prefer === 'below') placement = fitsBelow || !fitsAbove ? 'below' : 'above';
   else placement = fitsAbove || !fitsBelow ? 'above' : 'below';
-  // Neither side fits whole: take the roomier one.
   if (!fitsBelow && !fitsAbove) placement = roomBelow >= roomAbove ? 'below' : 'above';
   const top =
     placement === 'below'
@@ -83,11 +80,8 @@ export function placeFloating(
 }
 
 /**
- * The box's fixed position while it is open: measured once it has
- * rendered (so its own size is known), again whenever anything scrolls
- * or the window resizes. Null before the first measure — a caller
- * renders the box invisibly (`visibility: hidden`) until then so there
- * is no flash at the wrong place.
+ * invariant: null before the first measure. A caller renders the box invisibly
+ * (`visibility: hidden`) until then so there is no flash at the wrong place.
  */
 export function useFloating(
   open: boolean,
@@ -126,10 +120,11 @@ export function useFloating(
     measure();
     const visual = window.visualViewport;
     window.addEventListener('resize', measure);
-    // The keyboard opening or closing, and iOS scrolling the visible area.
+    // vendor: these fire when the keyboard opens or closes, and when iOS
+    // scrolls the visible area.
     visual?.addEventListener('resize', measure);
     visual?.addEventListener('scroll', measure);
-    // Capture: a scroll anywhere up the tree moves the anchor.
+    // why: capture, because a scroll anywhere up the tree moves the anchor.
     document.addEventListener('scroll', measure, true);
     const observer =
       typeof ResizeObserver === 'undefined' || !boxRef.current ? null : new ResizeObserver(measure);

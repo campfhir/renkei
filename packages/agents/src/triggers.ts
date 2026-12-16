@@ -1,12 +1,9 @@
 /**
- * Trigger drafts: what the builder edits and the CRUD routes persist onto
- * `agent_triggers` rows.
- *
- * The draft is the user's intent; the row adds server-derived fields the
- * draft must never carry — an API trigger's `keyHash` is minted server-side
- * and shown once, `event_source`/`event_type` are denormalized from the
- * catalog id, and `next_run_at` is computed from the recurrence. Routes map
- * draft → row; nothing here touches the database.
+ * invariant: the draft is the user's intent; the `agent_triggers` row adds
+ * server-derived fields the draft must never carry. An API trigger's `keyHash`
+ * is minted server-side and shown once, `event_source`/`event_type` are
+ * denormalized from the catalog id, and `next_run_at` is computed from the
+ * recurrence. Routes map draft to row; nothing here touches the database.
  */
 
 import {
@@ -27,7 +24,7 @@ import { VARIABLE_NAME_PATTERN } from './definition';
 import type { VariableDescriptor } from './variables';
 
 export interface ApiTriggerInput {
-  /** Becomes the `trigger.<name>` variable steps can reference. */
+  /** invariant: becomes the `trigger.<name>` variable steps can reference. */
   name: string;
   label: string;
 }
@@ -35,13 +32,12 @@ export interface ApiTriggerInput {
 export type TriggerDraft =
   | {
       kind: 'event';
-      /** TRIGGER_EVENT_CATALOG id, e.g. 'microsoft/mail.received'. */
+      /** example: a TRIGGER_EVENT_CATALOG id, 'microsoft/mail.received'. */
       eventId: string;
       /**
-       * Deterministic narrowing, keyed by the event's filter field ids. The
-       * shape is open because the fields are catalog data, not a type — see
-       * `trigger-filters.ts` for the rules and `trigger-catalog.ts` for what
-       * each event offers.
+       * why: keyed by the event's filter field ids. The shape is open because
+       * the fields are catalog data, not a type: `trigger-filters.ts` has the
+       * rules and `trigger-catalog.ts` what each event offers.
        */
       match?: TriggerMatch;
     }
@@ -50,7 +46,6 @@ export type TriggerDraft =
   | { kind: 'api'; inputs: ApiTriggerInput[] };
 
 export interface TriggerIssue {
-  /** Index into the drafts array the issue belongs to. */
   index: number;
   message: string;
 }
@@ -58,9 +53,8 @@ export interface TriggerIssue {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * The event vocabulary, quoted for error messages. Derived from the catalog
- * rather than written out, so adding an event cannot leave the guidance
- * naming a stale set.
+ * why: derived from the catalog rather than written out, so adding an event
+ * cannot leave the error messages naming a stale set.
  */
 const TRIGGER_EVENT_IDS = TRIGGER_EVENT_CATALOG.map((event) => `"${event.id}"`).join(', ');
 
@@ -71,8 +65,9 @@ function validateOne(draft: TriggerDraft, index: number): TriggerIssue[] {
       if (!triggerEventById(draft.eventId)) {
         issues.push({ index, message: `Choose an event from the list: ${TRIGGER_EVENT_IDS}.` });
       }
-      // Field-level filter rules are catalog data, so the messages come from
-      // there rather than from a check per field kept in step with it here.
+      // why: field-level filter rules are catalog data, so the messages come
+      // from there rather than from a check per field kept in step with it
+      // here.
       for (const message of validateMatchForEvent(draft.eventId, draft.match)) {
         issues.push({ index, message });
       }
@@ -172,13 +167,12 @@ function isApiTriggerInput(value: unknown): value is ApiTriggerInput {
 }
 
 /**
- * Why `value` is not a TriggerDraft, naming the offending key and what it
- * accepts, or null when it is one. `isTriggerDraft` is the boolean face of
- * this, so the guard and its reason are one decision.
+ * invariant: `isTriggerDraft` is the boolean face of this, so the guard and its
+ * reason are one decision.
  *
- * This is the payload boundary, and the message is all a caller writing a
- * draft by hand gets: `validateOne`'s per-field messages only run on drafts
- * that already have the right SHAPE, so a schedule with a bad `every` never
+ * why: this is the payload boundary, and the message is all a caller writing a
+ * draft by hand gets. `validateOne`'s per-field messages only run on drafts
+ * that already have the right shape, so a schedule with a bad `every` never
  * reaches them. Hence the accepted values inline.
  */
 export function triggerDraftIssue(value: unknown): string | null {
@@ -199,17 +193,17 @@ export function triggerDraftIssue(value: unknown): string | null {
       if (typeof draft.eventId !== 'string') {
         return `"eventId" must be a catalog event id, one of ${TRIGGER_EVENT_IDS} (got ${shownValue(draft.eventId)})`;
       }
-      // `match` is checked structurally here, not field by field: this runs
-      // on a wire payload, and letting an arbitrary object through as a
-      // filter is how junk reaches the fan-out's hot path. validateOne
+      // security: `match` is checked structurally here, not field by field.
+      // This runs on a wire payload, and letting an arbitrary object through as
+      // a filter is how junk reaches the fan-out's hot path. validateOne
       // carries the field-level messages.
       if (draft.match !== undefined && !isTriggerMatch(draft.match)) {
         return '"match" must map the event\'s filter field ids to a string or a list of strings';
       }
       return null;
     case 'schedule': {
-      // Shape only (payload boundary); validateOne carries the rest —
-      // rule count, timezone recognition, start date, blackouts.
+      // why: shape only, this being the payload boundary. validateOne carries
+      // the rest: rule count, timezone recognition, start date, blackouts.
       if (!Array.isArray(draft.recurrences)) {
         return `"recurrences" must be a list of rules (got ${shownValue(draft.recurrences)})`;
       }
@@ -234,7 +228,7 @@ export function triggerDraftIssue(value: unknown): string | null {
       return at === -1 ? null : `input ${at + 1} needs a string "name" and a string "label"`;
     }
     default:
-      return `"kind" must be "event", "schedule", "bot" or "api" (got ${shownValue(draft.kind)})`;
+      return `"kind" must be "event", "schedule", "agent" or "api" (got ${shownValue(draft.kind)})`;
   }
 }
 
@@ -247,11 +241,8 @@ export function validateTriggerDrafts(drafts: TriggerDraft[]): TriggerIssue[] {
 }
 
 /**
- * The full `trigger.*` variable descriptors the attached triggers provide —
- * catalog `provides` for events, author-named inputs for API triggers, the
- * parent run's summary for agent triggers, and fire time for schedules.
- * Descriptions ride along so consumers (the drafting prompt, autocomplete)
- * can explain what each variable IS, not just that it exists.
+ * why: descriptions ride along so consumers (the drafting prompt, autocomplete)
+ * can explain what each variable is, not just that it exists.
  */
 export function triggerVariableDescriptors(drafts: TriggerDraft[]): VariableDescriptor[] {
   const byName = new Map<string, VariableDescriptor>();
@@ -300,7 +291,9 @@ export function triggerVariableDescriptors(drafts: TriggerDraft[]): VariableDesc
   return [...byName.values()];
 }
 
-/** Just the names — kept in terms of the descriptors so the two can't drift. */
+/**
+ * why: kept in terms of the descriptors so the two cannot drift.
+ */
 export function triggerVariableNames(drafts: TriggerDraft[]): string[] {
   return triggerVariableDescriptors(drafts).map((descriptor) => descriptor.name);
 }

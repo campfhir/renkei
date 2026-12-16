@@ -1,9 +1,7 @@
 /**
- * A space's own model (space-model.tsx): the model new chats in the
- * space start on, for a chat space and a code space alike. "No
- * model of its own" (null) leaves each new chat to its owner's preferred
- * model, else the organization's default. A pick is saved as it is made;
- * a refused save puts the picker back and says why.
+ * invariant: "no model of its own" (null) leaves each new chat to its
+ * owner's preferred model, else the organization's default. A pick is saved
+ * as it is made; a refused save puts the picker back and says why.
  */
 
 export interface SpaceModelOption {
@@ -13,11 +11,11 @@ export interface SpaceModelOption {
 }
 
 export interface SpaceModelState {
-  /** The org's chat models; null until they load. */
+  /** invariant: null until the org's chat models load. */
   models: readonly SpaceModelOption[] | null;
-  /** What the picker shows: the pick on its way, else what is stored. */
+  /** invariant: what the picker shows, which is the pick on its way, else what is stored. */
   modelId: string | null;
-  /** What the server last stored. */
+
   saved: string | null;
   saving: boolean;
   error: string | null;
@@ -35,7 +33,7 @@ export function initSpaceModel(space: { llmModelId: string | null }): SpaceModel
 
 export type SpaceModelAction =
   | { type: 'modelsLoaded'; models: readonly SpaceModelOption[] }
-  /** The picker's value: '' is no model of its own. */
+  /** invariant: '' is no model of its own. */
   | { type: 'picked'; value: string }
   | { type: 'saved' }
   | { type: 'saveFailed'; error: string | null | undefined };
@@ -61,12 +59,11 @@ export function spaceModelReducer(
   }
 }
 
-/** The section shows once the models are known and there is one to pick. */
 export function showsPicker(state: SpaceModelState): boolean {
   return (state.models?.length ?? 0) > 0;
 }
 
-/** The picker's value: '' for no model of its own, or for one no longer on offer. */
+/** invariant: '' for no model of its own, or for one no longer on offer. */
 export function pickerValue(state: SpaceModelState): string {
   const id = state.modelId;
   return id && (state.models ?? []).some((model) => model.id === id) ? id : '';
@@ -84,7 +81,6 @@ export function pickerOptions(state: SpaceModelState): { value: string; label: s
   ];
 }
 
-/** What a pick PATCHes to the space. */
 export function requestBody(value: string): { llmModelId: string | null } {
   return { llmModelId: value || null };
 }

@@ -1,9 +1,7 @@
 /**
- * The pure half of saving an SVG the model wrote (svg-image.ts): which
- * blocks are SVG at all (and so get Save as PNG / SVG under them), the
- * size the image is drawn at, the PNG's pixels and the file's name.
- * Parsing the markup (a truncated SVG refused) and drawing the PNG are
- * the browser's, and stay in e2e/svg-save.spec.ts.
+ * why: only the pure half of svg-image.ts is tested here. Parsing the markup
+ * (a truncated SVG refused) and drawing the PNG are the browser's, and stay
+ * in e2e/svg-save.spec.ts.
  */
 
 import { drawnSize, fileStem, looksLikeSvg, pngPixels } from './svg-image';

@@ -1,10 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions -- a null db and loosely typed store errors for fakes that never touch them */
-/**
- * Which earlier picture a follow-up builds on: "last" is the newest one a
- * tool drew, a name finds that file (exactly, then in part, newest first),
- * only PNG and JPEG count, and a name that is not there is answered with the
- * names that are so the model can try again.
- */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import { fileCipherFor } from './artifact-access';
@@ -12,7 +6,8 @@ import { listAttachments, type AttachmentRow } from './attachments';
 import { resourceCipher, type ContentCipher } from './content-crypto';
 import { loadSourceImage, pickSourceImage, type ImageFile } from './image-source';
 
-// The rows are faked; the read of their bytes is the real one, over a faked store.
+// why: the rows are faked; the read of their bytes is the real one, over a
+// faked store.
 jest.mock('./attachments', () => ({
   ...jest.requireActual<typeof import('./attachments')>('./attachments'),
   listAttachments: jest.fn(),
@@ -36,7 +31,7 @@ const file = (filename: string, origin = 'model', contentType = 'image/png'): Im
   origin,
 });
 
-// Oldest first, as listAttachments returns them.
+// invariant: oldest first, as listAttachments returns them.
 const chat = [
   file('upload.jpg', 'upload', 'image/jpeg'),
   file('notes.csv', 'model', 'text/csv'),
@@ -45,7 +40,6 @@ const chat = [
   file('photo.png', 'upload'),
 ];
 
-/** The fake store's stream writer: what was written is kept whole, as a store would hold it. */
 const written: { key: string; bytes: Buffer }[] = [];
 const putObject = jest.fn(async (key: string, body: AsyncIterable<Uint8Array>) => {
   const parts: Uint8Array[] = [];
@@ -53,7 +47,7 @@ const putObject = jest.fn(async (key: string, body: AsyncIterable<Uint8Array>) =
   written.push({ key, bytes: Buffer.concat(parts) });
   return { ok: true, val: { sizeBytes: written[written.length - 1].bytes.byteLength } };
 });
-/** A file sealed in pieces, opened again under `cipher`. */
+
 async function reopen(
   cipher: { openStream: ContentCipher['openStream'] },
   sealed: Buffer
@@ -128,7 +122,7 @@ describe('pickSourceImage', () => {
     const many = Array.from({ length: 15 }, (_, i) => file(`img${i}.png`));
     const picked = pickSourceImage(many, 'zzz');
     expect(!picked.ok && picked.reason.match(/img\d+\.png/g)).toHaveLength(10);
-    // The newest ten, not the oldest.
+    // invariant: the names listed are the newest ten, not the oldest.
     expect(!picked.ok && picked.reason).toContain('img14.png');
     expect(!picked.ok && picked.reason).not.toContain('img4.png');
   });
@@ -138,7 +132,7 @@ describe('loadSourceImage', () => {
   const PNG = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAQMAAABIeJ9nAAAAA1BMVEX/AAAZ4gk3AAAADElEQVQI12NgYGAAAAAEAAEnNCcKAAAAAElFTkSuQmCC',
     'base64'
-  ); // a real 2x2 PNG
+  ); // invariant: a real 2x2 PNG
   const SCOPE = { db: null as never, subject: 'u', chatId: 'c', cipher: chatCipher };
   const row = (over: Partial<AttachmentRow>): AttachmentRow => ({
     id: 'a1',
@@ -179,7 +173,6 @@ describe('loadSourceImage', () => {
 
   it('reads the picture back from this chat’s store, opened under the chat’s key and rebuilt from its pixels', async () => {
     listAttachmentsMock.mockResolvedValue([row({})]);
-    // An upload with something riding behind the pixels, sealed as the store holds it.
     const sealed = chatCipher.sealBytes(
       Buffer.concat([PNG, Buffer.from('<script>alert(1)</script>')])
     );

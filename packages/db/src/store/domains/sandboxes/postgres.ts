@@ -24,7 +24,7 @@ export function postgresSandboxes(db: () => Kysely<DB>): SandboxStore {
           subjects: [],
           build: input.build ?? null,
         })
-        // The partial unique index: one sandbox that is not deleted per scope.
+        // invariant: the partial unique index allows one sandbox that is not deleted per scope.
         .onConflict((conflict) =>
           conflict.column('route_key').where('state', '<>', 'deleted').doNothing()
         )
@@ -74,7 +74,7 @@ export function postgresSandboxes(db: () => Kysely<DB>): SandboxStore {
         .execute();
     },
     async allowSubject(id, subject, limit) {
-      // One statement: appended only when absent and there is room, so two
+      // why: one statement, appended only when absent and there is room, so two
       // orchestrators adding at once cannot list a subject twice.
       await db()
         .updateTable('sandboxes')

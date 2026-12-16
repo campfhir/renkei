@@ -1,13 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any */
-/**
- * The service verbs over the wire against a scripted engine: closed when
- * not enabled, an image outside the organization's rules refused before
- * anything is pulled, an allowed one pulled with its registry's
- * credential and started as a plain container on the services network,
- * its address announced to the space's commands (and winning over the
- * `.env`), a container that dies at once reported with its last lines,
- * a stop that removes it, and a rule's secret sealed and never echoed.
- */
 
 jest.mock('./service-store', () => {
   const rows = new Map<string, any>();
@@ -118,7 +109,6 @@ const TARGET = { subject: 'code-space:p1' };
 const NETWORK = 'renkei-sandbox-services';
 const STORAGE_KEY = 'tenant-1/hash/ws-1';
 
-/** A scripted engine: what was asked of it, and what it answers. */
 function scriptedEngine() {
   const calls: Array<{ op: string; args: unknown[] }> = [];
   const containers = new Map<
@@ -198,7 +188,8 @@ function scriptedEngine() {
           `2026-09-23T10:00:0${base + 2}.500000000Z ${name} ready`,
           `2026-09-23T10:00:0${base + 4}.000000000Z ERROR: ${name} lost a connection`,
         ];
-        // The engine's since is seconds.nanos; compared against each stamp's own seconds.
+        // vendor: the engine's since is seconds.nanos; compared against each
+        // stamp's own seconds.
         const sinceSeconds = options.since ? Number(options.since) : null;
         return stamped
           .filter(
@@ -305,7 +296,7 @@ beforeAll(async () => {
     workspaces: true,
     orgFeatures: async () => ALL_ORG_FEATURES,
   });
-  // The engine is there; this organization has not turned services on.
+
   orgOffServer = createSandboxServer({
     apiKeys: [API_KEY],
     browser: null,
@@ -450,7 +441,7 @@ describe('start', () => {
     expect(spec.name).toMatch(/^renkei-svc-/);
     expect(spec.labels['renkei.sandbox.service']).toBe('1');
     expect(spec.labels['renkei.sandbox.name']).toBe('db');
-    // The subject is labelled by its hash, never in the clear.
+    // security: the subject is labelled by its hash, never in the clear.
     expect(spec.labels['renkei.sandbox.subject']).not.toContain('code-space');
   });
 
@@ -478,7 +469,7 @@ describe('start', () => {
     });
     expect(status).toBe(201);
     expect(JSON.stringify(json)).not.toContain('s3cret');
-    // The namespace rule won the match; the registry rule lent its credential.
+
     expect(engine.calls[0]!.args).toEqual([
       'myorg.azurecr.io/platform/api',
       '1.2',
@@ -520,7 +511,7 @@ describe('start', () => {
     const listed = await post(enabledBase, 'services/list', TARGET);
     expect(listed.json.services).toHaveLength(1);
     expect(listed.json.services[0]).toMatchObject({ name: 'db', status: 'failed' });
-    // And the name is free again.
+
     engine.dieOnStart = false;
     const retry = await post(enabledBase, 'services/start', {
       ...TARGET,
@@ -597,7 +588,7 @@ describe('a running service and the space’s commands', () => {
     );
     expect(logs.json).toMatchObject({ count: 3, lastAt: '2026-09-23T10:00:04.000000000Z' });
     expect(engine.calls.at(-1)).toEqual({ op: 'logs', args: ['c1', 50, { timestamps: true }] });
-    // Only the error, and only what came after a stamp from the last answer.
+
     const errors = await post(enabledBase, 'services/logs', {
       ...TARGET,
       name: 'db',
@@ -615,10 +606,9 @@ describe('a running service and the space’s commands', () => {
       args: ['c1', 200, { timestamps: true, since: '1790157602.500000001' }],
     });
     expect(after.json.logs).toBe('2026-09-23T10:00:04.000000000Z ERROR: db lost a connection');
-    // A duration is read back from now; a bad since or match is refused.
-    // The server floors now to whole seconds, so bracket it by the whole
-    // seconds either side of the request: a bound read after the request
-    // alone fails whenever the clock crosses a second in between.
+    // why: the server floors now to whole seconds, so bracket it by the whole
+    // seconds either side of the request: a bound read after the request alone
+    // fails whenever the clock crosses a second in between.
     const secondBefore = Math.floor(Date.now() / 1000);
     await post(enabledBase, 'services/logs', { ...TARGET, name: 'db', since: '5m' });
     const secondAfter = Math.floor(Date.now() / 1000);
@@ -675,7 +665,7 @@ describe('tail', () => {
     ]);
     expect(all.json.truncated).toBe(false);
     expect(all.json.unreadable).toEqual([]);
-    // Following: the engine is asked for lines after the last stamp, one nanosecond on.
+
     const since = all.json.entries.at(-1).at;
     await post(enabledBase, 'services/tail', { ...TARGET, since });
     const asked = engine.calls.filter((call) => call.op === 'logs').slice(-2);

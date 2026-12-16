@@ -1,7 +1,6 @@
 /**
- * Space templates against a real database (skipped without DATABASE_URL):
- * a name is taken once per site, ignoring case, and saving over it takes
- * an explicit overwrite; a name on another site is a different template.
+ * why: only the database can show that a name is taken once per site,
+ * ignoring case. Skipped without DATABASE_URL.
  */
 
 import { closeDataStore } from '@renkei/db';
@@ -49,7 +48,7 @@ maybe('jira_admin_space_templates', () => {
       ...overrides,
     });
 
-  /** Delete what this suite saves (and what an earlier run left), the way an operator would. */
+  /** why: an earlier run may have left rows, so this also removes those, the way an operator would. */
   const removeDanas = async () => {
     for (const template of await listSpaceTemplates()) {
       if (template.createdBy === 'dana@example.com') await deleteSpaceTemplate(template.id);
@@ -95,7 +94,7 @@ maybe('jira_admin_space_templates', () => {
     const elsewhere = await save({ cloudId: 'cloud-2', siteUrl: 'https://other.atlassian.net' });
     if (!elsewhere.ok) throw new Error(elsewhere.reason);
     expect((await findSpaceTemplate('cloud-1', 'Ops standard'))?.cloudId).toBe('cloud-1');
-    // Asked for from a third site: the name still resolves, so the caller
+    // why: asked for from a third site, the name still resolves, so the caller
     // can say "saved from another site" rather than "no such template".
     expect((await findSpaceTemplate('cloud-3', 'Ops standard'))?.cloudId).toMatch(/^cloud-[12]$/);
     expect((await listSpaceTemplates()).length).toBe(2);

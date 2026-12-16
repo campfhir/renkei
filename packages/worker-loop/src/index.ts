@@ -1,28 +1,22 @@
 /**
- * @renkei/worker-loop — the queue-consumption machinery every worker
- * process runs, promoted from apps/worker/src/loop.ts when a third
- * consumer (apps/worker-agents) arrived.
- *
- * The loop is deliberately serial: one claimed message, fully handled,
+ * why: the loop is serial on purpose: one claimed message, fully handled,
  * then the next. Isolation between message classes comes from separate
  * queues and processes, and concurrency from running more loop instances
- * (row-locked claims and ordering keys make that safe) — never from
+ * (row-locked claims and ordering keys make that safe), never from
  * in-process fan-out.
  *
- * The logger is injected: each worker app has its own bored-logs instance
- * stamped with its own package identity, and this package must not choose
- * one for them. `LoopLogger` is the structural slice of that logger the
- * loop actually uses.
+ * why: the logger is injected because each worker app has its own
+ * bored-logs instance stamped with its own package identity, and this
+ * package must not choose one for them.
  */
 
-/** The structural slice of a bored-logs logger the loop needs. */
 export interface LoopLogger {
   debug(message: string, attrs?: Record<string, unknown>): void;
   warn(message: string, attrs?: Record<string, unknown>): void;
   error(message: string, attrs?: Record<string, unknown>): void;
 }
 
-/** The claimed-message slice the loop reads (matches @renkei/queue rows). */
+/** invariant: these fields match @renkei/queue's rows. */
 export interface LoopMessage {
   id: string;
   source: string;
@@ -33,21 +27,20 @@ export interface LoopMessage {
 export type LoopDisposition = { status: 'retry'; delaySeconds: number } | { status: 'dead' };
 
 /**
- * A handler's resolution. Returning nothing means the work was done;
- * 'skipped' means the handler decided there was nothing to do (no grant, a
- * stale notification, a feature switched off) — still an ack, recorded so
- * the admin's event monitor can tell the two apart.
+ * invariant: nothing returned means the work was done; 'skipped' means the
+ * handler decided there was nothing to do (no grant, a stale notification,
+ * a feature switched off). Both are acks, recorded apart so the admin's
+ * event monitor can tell the two.
  */
 export type HandlerResolution = void | 'skipped';
 
 /**
- * Thrown by a handler that is stopping on purpose partway through a
- * message — the process is shutting down and the work reached a
- * checkpoint it can be resumed from. The loop then hands the message
- * back to the queue untouched (`release`: pending again, no attempt
- * spent) instead of failing it, so the next consumer — this process
- * after its restart, or a replica — picks it up at once rather than
- * after a retry backoff or, worse, a lease expiry.
+ * why: a handler stopping on purpose partway through a message (the
+ * process is shutting down and the work reached a checkpoint it can be
+ * resumed from) throws this so the loop hands the message back untouched
+ * (`release`: pending again, no attempt spent) instead of failing it. The
+ * next consumer then picks it up at once rather than after a retry backoff
+ * or, worse, a lease expiry.
  */
 export class MessageReleased extends Error {
   constructor(reason = 'the consumer is stopping') {
@@ -56,11 +49,12 @@ export class MessageReleased extends Error {
   }
 }
 
-/** Poll cadence: quick when draining a backlog, relaxed when idle. The idle
- * delay bounds per-hop latency for push-driven work — an event crosses up to
- * three queue hops (intake → domain lane → agent job), so 1s keeps the
+/**
+ * why: the idle delay bounds per-hop latency for push-driven work: an event crosses up to
+ * three queue hops (intake, domain lane, agent job), so 1s keeps the
  * webhook-to-agent-run feel well under the ~30s target while costing only a
- * few indexed single-row claim queries per second across all consumers. */
+ * few indexed single-row claim queries per second across all consumers.
+ */
 const BUSY_DELAY_MS = 100;
 const IDLE_DELAY_MS = 1_000;
 const CLAIM_TIMEOUT_MS = 5 * 60_000;
@@ -71,45 +65,50 @@ export interface EventLoopDeps<M extends LoopMessage> {
   complete: (message: M, outcome?: 'processed' | 'skipped') => Promise<void>;
   fail: (message: M, error: string) => Promise<LoopDisposition>;
   /**
-   * Hands a message back untouched when its handler threw MessageReleased.
-   * Omitted, a released message is failed like any other error — a
-   * queue without the operation still makes progress, just more slowly.
+   * invariant: called when a handler threw MessageReleased. Omitted, a
+   * released message is failed like any other error: a queue without the
+   * operation still makes progress, just more slowly.
    */
   release?: (message: M) => Promise<void>;
   /**
-   * Renews the lease on the message being handled; false when it is
-   * already lost. Called every `extendEveryMs` while a handler runs, so a
-   * handler that is slow but alive keeps its claim instead of having
-   * another consumer reclaim the message and run it a second time beside
-   * it. Omitted (or without `extendEveryMs`), the lease is never renewed.
+   * invariant: false means the lease is already lost. Omitted (or without
+   * `extendEveryMs`), the lease is never renewed.
+   *
+   * why: called every `extendEveryMs` while a handler runs, so a handler
+   * that is slow but alive keeps its claim instead of having another
+   * consumer reclaim the message and run it a second time beside it.
    */
   extend?: (message: M) => Promise<boolean>;
-  /** How often to renew; well inside the queue's lease. */
+  /** invariant: well inside the queue's lease. */
   extendEveryMs?: number;
   /**
-   * Stop renewing, and stop waiting, once a handler has held one message
-   * this long. A handler that hangs then loses its lease like a dead
-   * consumer's would, so the message is reclaimed (and, once its attempts
-   * are spent, dead-lettered) rather than held — and its ordering key
-   * with it — for as long as the process lives; and the loop goes on to
-   * claim the next message instead of sitting behind the hung one for as
-   * long as the process lives. Should the handler settle after all, its
-   * outcome is still put to the queue, which applies it only while this
-   * delivery holds the lease. Default: no cap.
+   * why: the loop stops renewing, and stops waiting, once a handler has
+   * held one message this long. A handler that hangs then loses its lease
+   * like a dead consumer's would, so the message is reclaimed (and, once
+   * its attempts are spent, dead-lettered) rather than held, and its
+   * ordering key with it, for as long as the process lives. The loop goes
+   * on to claim the next message instead of sitting behind the hung one.
+   *
+   * invariant: should the handler settle after all, its outcome is still
+   * put to the queue, which applies it only while this delivery holds the
+   * lease. Default: no cap.
    */
   maxHoldMs?: number;
   /**
-   * Stop waiting on a claim that has not answered in this long — a query
-   * on a connection the network dropped without a word hangs for good —
-   * and claim again, on a fresh connection. A message the late claim then
-   * yields is handed back untouched (`release`). Default: five minutes;
-   * 0 waits for ever.
+   * why: a query on a connection the network dropped without a word hangs
+   * for good. Past this the loop stops waiting on the claim and claims
+   * again, on a fresh connection.
+   *
+   * invariant: a message the late claim then yields is handed back
+   * untouched (`release`). Default: five minutes; 0 waits for ever.
    */
   claimTimeoutMs?: number;
   /**
-   * How often a running loop says, at debug, that it is alive and what it
-   * has done since it last said so — the line that tells a consumer that
-   * is idle from one that is stuck. Default: five minutes; 0 says nothing.
+   * why: the debug line, saying the loop is alive and what it has done
+   * since it last said so, tells a consumer that is idle from one that is
+   * stuck.
+   *
+   * invariant: default five minutes; 0 says nothing.
    */
   heartbeatMs?: number;
   handlerFor: (
@@ -119,20 +118,20 @@ export interface EventLoopDeps<M extends LoopMessage> {
   busyDelayMs?: number;
   idleDelayMs?: number;
   sleep?: (ms: number) => Promise<void>;
-  /** Log component tag — distinguishes the processes' lines. */
+  /** why: distinguishes the processes' log lines. */
   label?: string;
 }
 
 export interface EventLoop {
-  /** One claim-and-handle pass; true when a message was claimed. */
+  /** invariant: true when a message was claimed. */
   processOne(): Promise<boolean>;
-  /** Poll until stop(); resolves once the current message has wound down. */
+  /** invariant: resolves once the current message has wound down. */
   run(): Promise<void>;
   stop(): void;
   /**
-   * True once stop() was called: what a long handler polls at its own
-   * checkpoints to decide to throw MessageReleased rather than carry on
-   * into work the process will not live to finish.
+   * why: what a long handler polls at its own checkpoints to decide to
+   * throw MessageReleased rather than carry on into work the process will
+   * not live to finish.
    */
   readonly stopping: boolean;
 }
@@ -141,15 +140,15 @@ function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** How a wait ended: the work settled (well or badly), or the deadline came first. */
 type Waited<T> =
   { done: true; ok: true; value: T } | { done: true; ok: false; error: unknown } | { done: false };
 
 /**
- * `work` as it settles, or `{ done: false }` once `ms` has passed without
- * it — the work itself is left running. No deadline when `ms` is unset or
- * 0. The result never rejects: a rejection comes back as `ok: false`, so
- * a caller that gives up on the work is not left holding an unhandled
+ * invariant: past the deadline the work itself is left running. No
+ * deadline when `ms` is unset or 0.
+ *
+ * why: the result never rejects (a rejection comes back as `ok: false`),
+ * so a caller that gives up on the work is not left holding an unhandled
  * rejection, and one that waits rethrows it.
  */
 async function awaitOrAbandon<T>(work: Promise<T>, ms: number | undefined): Promise<Waited<T>> {
@@ -179,7 +178,6 @@ export function createEventLoop<M extends LoopMessage>(deps: EventLoopDeps<M>): 
   const logger = deps.logger;
   let running = true;
 
-  /** Renew `event`'s lease on a timer until the returned stop is called. */
   function keepLease(event: M): () => void {
     const { extend, extendEveryMs } = deps;
     if (!extend || !extendEveryMs || extendEveryMs <= 0) return () => {};
@@ -203,7 +201,7 @@ export function createEventLoop<M extends LoopMessage>(deps: EventLoopDeps<M>): 
           );
         })
         .catch((error: unknown) => {
-          // A database blip: the next tick tries again, well inside the lease.
+          // why: a database blip; the next tick tries again, well inside the lease.
           logger.warn(
             'the lease on event {eventId} was not renewed this tick; the next tick tries again: {error}',
             {
@@ -217,7 +215,7 @@ export function createEventLoop<M extends LoopMessage>(deps: EventLoopDeps<M>): 
           renewing = false;
         });
     }, extendEveryMs);
-    // Never the reason a stopping process stays up.
+    // why: never the reason a stopping process stays up.
     timer.unref?.();
     function stop(): void {
       stopped = true;
@@ -236,17 +234,12 @@ export function createEventLoop<M extends LoopMessage>(deps: EventLoopDeps<M>): 
     };
   }
 
-  /** Ack a handled message. */
   async function settle(event: M, resolution: HandlerResolution): Promise<'processed' | 'skipped'> {
     const outcome = resolution === 'skipped' ? 'skipped' : 'processed';
     await deps.complete(event, outcome);
     return outcome;
   }
 
-  /**
-   * Nack a message whose handler threw: hand it back if the handler was
-   * stopping on purpose, else fail it per policy. Returns what was done.
-   */
   async function settleError(
     event: M,
     error: unknown
@@ -259,10 +252,10 @@ export function createEventLoop<M extends LoopMessage>(deps: EventLoopDeps<M>): 
   }
 
   /**
-   * A handler the loop stopped waiting for, settled when it does finish:
-   * its outcome goes to the queue as it would have, and the queue applies
-   * it only while this delivery still holds the lease (a reclaimed message
-   * is the next consumer's). What matters is that it is heard, not lost.
+   * why: a handler the loop stopped waiting for must still be heard, not
+   * lost. Its outcome goes to the queue as it would have, and the queue
+   * applies it only while this delivery still holds the lease (a reclaimed
+   * message is the next consumer's).
    */
   function settleLate(event: M, work: Promise<HandlerResolution>): void {
     work
@@ -298,11 +291,11 @@ export function createEventLoop<M extends LoopMessage>(deps: EventLoopDeps<M>): 
   }
 
   /**
-   * The claim, abandoned when the queue does not answer in
-   * `claimTimeoutMs`. Nothing is lost that way: a message the late claim
-   * yields is handed back, and a claim that never answers was never going
-   * to — but a loop that waited on it would never claim again, while the
-   * sweeps beside it ran on, and nothing in the log would say so.
+   * why: a claim that never answers was never going to, but a loop that
+   * waited on it would never claim again, while the sweeps beside it ran
+   * on, and nothing in the log would say so. Abandoning it after
+   * `claimTimeoutMs` loses nothing: a message the late claim yields is
+   * handed back.
    */
   async function claim(): Promise<M | null> {
     const pending = deps.claim();
@@ -340,9 +333,8 @@ export function createEventLoop<M extends LoopMessage>(deps: EventLoopDeps<M>): 
     const event = await claim();
     if (!event) return false;
 
-    // Claiming was previously silent on success — the only way to tell a
-    // message was ever picked up was the absence of a failure log, which
-    // looks identical to "never claimed at all". This line disambiguates.
+    // why: claiming used to be silent on success, so a message that was
+    // picked up looked the same in the log as one never claimed at all.
     logger.debug(
       'claimed event {eventId} ({source}/{type}) on attempt {attempts}',
       eventFields(event)
@@ -361,15 +353,12 @@ export function createEventLoop<M extends LoopMessage>(deps: EventLoopDeps<M>): 
       return true;
     }
 
-    // Renewed only while the handler runs: settling is the end of the hold.
+    // why: renewed only while the handler runs: settling is the end of the hold.
     const stopRenewing = keepLease(event);
     const work = handler(event);
     const result = await awaitOrAbandon(work, deps.maxHoldMs);
     stopRenewing();
     if (!result.done) {
-      // Held past the cap: the lease is left to lapse so the queue can
-      // reclaim the message, and this loop goes on to the next one rather
-      // than sitting behind a handler that may never return.
       logger.error(
         'event {eventId} ({source}/{type}) was held past {maxHoldMs}ms; the loop stops waiting for it and renewing its lease, so the queue can reclaim it',
         { ...eventFields(event), maxHoldMs: deps.maxHoldMs }
@@ -413,8 +402,6 @@ export function createEventLoop<M extends LoopMessage>(deps: EventLoopDeps<M>): 
   }
 
   async function run(): Promise<void> {
-    // The heartbeat's tallies: claims made and messages handled since the
-    // last line, and when a message was last handled at all.
     let claims = 0;
     let handled = 0;
     let lastHandledAt: number | null = null;
@@ -424,8 +411,8 @@ export function createEventLoop<M extends LoopMessage>(deps: EventLoopDeps<M>): 
       try {
         hadWork = await processOne();
       } catch (error) {
-        // A claim/complete failure here is a database problem, not an event
-        // problem; back off and let the loop retry.
+        // why: a claim/complete failure here is a database problem, not an
+        // event problem; back off and let the loop retry.
         logger.error(
           'the loop itself threw outside any handler; it sleeps a beat and goes on claiming: {error}',
           {
@@ -471,9 +458,11 @@ export function createEventLoop<M extends LoopMessage>(deps: EventLoopDeps<M>): 
 }
 
 /**
- * A wake a consumer can wait on instead of its idle poll: the memory data
- * store's queue notify (@renkei/db's QueueSignal), for a consumer that
- * shares a process with its producers. `version` moves on every wake.
+ * why: a wake a consumer can wait on instead of its idle poll, for a
+ * consumer that shares a process with its producers: the data store's
+ * queue notify (@renkei/db's QueueSignal).
+ *
+ * invariant: `version` moves on every wake.
  */
 export interface LoopWake {
   readonly version: number;
@@ -481,11 +470,11 @@ export interface LoopWake {
 }
 
 /**
- * The `claim` and `sleep` of a loop that wakes on `wake`: an idle sleep
- * returns as soon as something was enqueued since the claim that found
- * nothing (the version read just before it), and otherwise lasts as long
- * as it would have — so a message whose retry delay runs out is still
- * picked up by the poll. The short sleep between busy claims stays a timer.
+ * invariant: an idle sleep returns as soon as something was enqueued since
+ * the claim that found nothing (the version read just before it), and
+ * otherwise lasts as long as it would have, so a message whose retry delay
+ * runs out is still picked up by the poll. The short sleep between busy
+ * claims stays a timer.
  */
 export function wakeOnSignal<M>(
   wake: LoopWake,
@@ -503,18 +492,14 @@ export function wakeOnSignal<M>(
 }
 
 /**
- * A periodic sweep, on its own independent timer — never `await`ed by the
- * event-processing loop.
+ * why: sweeps used to run inline at the front of the poll loop, and a
+ * sweep that got stuck wedged event processing right along with it. Each
+ * now runs on its own timer, never awaited by the event loop, so the worst
+ * a wedged sweep can do is wedge itself.
  *
- * Sweeps used to run inline at the front of the poll loop; a sweep that
- * got stuck wedged event processing right along with it. Running each on
- * its own timer removes that coupling: the worst a wedged sweep can do
- * now is wedge itself.
- *
- * Self-throttling by construction — `tick` only schedules its own next run
- * after the current one settles, so a slow sweep skips a beat rather than
- * piling up concurrent runs of itself. A sweep failure is logged here and
- * never propagates.
+ * invariant: `tick` schedules its own next run only after the current one
+ * settles, so a slow sweep skips a beat rather than piling up concurrent
+ * runs of itself. A sweep failure is logged here and never propagates.
  */
 export function schedulePeriodicSweep(
   logger: LoopLogger,
@@ -544,10 +529,10 @@ export function schedulePeriodicSweep(
     if (!stopped) timer = setTimeout(tick, intervalMs);
   }
 
-  // The organization's log level (admin → Settings → Data & logs) must be
+  // invariant: the organization's log level (admin → Settings → Data & logs) must be
   // debug for the two lines above to actually show; it defaults to info.
   logger.debug(`${label} sweep scheduled every ${intervalMs}ms`, { component });
-  void tick(); // first pass at boot, concurrent with event processing starting up
+  void tick(); // why: first pass at boot, concurrent with event processing starting up
   return () => {
     stopped = true;
     if (timer) clearTimeout(timer);

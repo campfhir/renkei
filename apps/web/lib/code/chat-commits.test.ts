@@ -88,7 +88,7 @@ describe('commitsInTranscript', () => {
         't2'
       ),
     ];
-    // Out of order on purpose: the transcript is sorted by seq first.
+    // why: out of order on purpose: the transcript is sorted by seq first.
     expect(commitsInTranscript([...messages].reverse())).toEqual([
       expect.objectContaining({
         sha: 'aaaaaaa',
@@ -210,7 +210,8 @@ describe('latestPrInTranscript', () => {
         {
           type: 'tool_result',
           toolUseId: 'pr2',
-          content: 'Merged pull request #7.\n\n[Open in Bitbucket](https://bitbucket.org/acme/billing-service/pull-requests/7)',
+          content:
+            'Merged pull request #7.\n\n[Open in Bitbucket](https://bitbucket.org/acme/billing-service/pull-requests/7)',
         },
       ]),
     ];

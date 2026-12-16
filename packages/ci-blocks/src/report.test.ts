@@ -66,7 +66,6 @@ const file = (host: 'bitbucket' | 'github') => {
   return parse(rendered.value);
 };
 
-/** Runs a report command with a curl that writes down what it was asked, and answers it. */
 function sent(command: string, env: Record<string, string>): string[] {
   const dir = mkdtempSync(path.join(tmpdir(), 'renkei-report-'));
   const log = path.join(dir, 'calls');
@@ -91,7 +90,7 @@ describe('every deploy reports to Renkei', () => {
     expect(step.script[0]).toContain('"status\\":\\"started');
     expect(step.script[1]).toBe('./deploy.sh');
     expect(step['after-script'][0]).toContain('BITBUCKET_EXIT_CODE');
-    // The build before it, and pull requests, report nothing.
+
     expect(steps[0].step.oidc).toBeUndefined();
     expect(
       file('bitbucket').pipelines['pull-requests']['**'][0].step['after-script']
@@ -167,7 +166,7 @@ describe('every deploy reports to Renkei', () => {
 
   it('never fails the deploy when Renkei cannot be reached, or curl is missing', () => {
     const command = reportCommand('bitbucket', to, 'dev', null, 'started', '');
-    // No curl on the PATH at all.
+    // why: a PATH of /nonexistent leaves no curl at all.
     expect(() =>
       execFileSync('/bin/sh', ['-c', `${command}\necho still-deploying`], {
         env: { PATH: '/nonexistent' },

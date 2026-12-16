@@ -1,10 +1,6 @@
 /**
- * The Microsoft Fabric registration's save route, on a test database:
- * what the admin form's Save stores (the directory, the ceiling as sent,
- * on), that GET reports a stored secret as present and never its value,
- * and the fields it refuses without — kept here rather than in
- * fabric.spec.ts, which only stages the registration through this route;
- * the form's rules are
+ * why: kept here rather than in fabric.spec.ts, which only stages the
+ * registration through this route. The form's rules are
  * app/(app)/admin/connectors/forms/app-registration-form.model.test.ts.
  */
 

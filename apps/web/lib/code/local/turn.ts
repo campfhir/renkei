@@ -1,12 +1,8 @@
 /**
- * What a chat turn inside a local code space gets: the code_* tools
- * bound to the person's connected machine (tools.ts), and what the system
- * prompt says about it. The counterpart of `codeSpaceContext`
- * (lib/code/turn.ts), with nothing to clone or wait for: the machine is
- * connected when the turn starts, or the turn has no code tools and says
- * so.
+ * invariant: nothing to clone or wait for: the machine is connected when the
+ * turn starts, or the turn has no code tools and says so.
  *
- * The machine is the chatting person's own. A space shared with
+ * security: the machine is the chatting person's own. A space shared with
  * someone else gives them its chats to read; a turn of theirs works on a
  * machine of theirs, connected by their CLI, never on the owner's.
  */
@@ -20,16 +16,15 @@ const NOT_CONNECTED =
   'No code_* tool can run in this turn: no machine is connected to this space. Do not call ' +
   'another; tell the person to start the Renkei CLI in the space’s folder, and the next message tries again.';
 
-/** Every code_* call refused, for a turn that started with no machine connected. */
 export function machineToolsRefusal(): Pick<ReadonlyMap<string, string>, 'has' | 'get'> {
   const isCodeTool = (name: string) => name.startsWith('code_');
   return { has: isCodeTool, get: (name) => (isCodeTool(name) ? NOT_CONNECTED : undefined) };
 }
 
 /**
- * Whether a turn may start in a chat of this space: any space but a
- * local code space, and a local one only while the person's own
- * machine is connected (start-turn.ts refuses it otherwise).
+ * invariant: any space but a local code space may start a turn; a local one
+ * only while the person's own machine is connected (start-turn.ts refuses it
+ * otherwise).
  */
 export async function localMachineReady(spaceId: string, subject: string): Promise<boolean> {
   const space = await getSpaceRow(spaceId);

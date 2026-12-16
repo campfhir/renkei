@@ -1,27 +1,18 @@
 /**
- * The code_* tools of a local code space: the file and command tools a
- * code space has (lib/code/tools.ts), under the same names and taking
- * the same input, run on the person's own machine instead of a checkout
- * on the sandbox worker.
+ * why: the same names and inputs as a code space's tools (lib/code/tools.ts) on
+ * purpose: the thread labels them, the permission lists and auto mode's
+ * high-risk list name them, and the model has one way of working in a code
+ * space wherever its files are. The git family (`GIT_ON_MACHINE`) is taken from
+ * the tools as lib/code/tools.ts defines them, so the two cannot drift.
  *
- * The same names on purpose: the thread labels them, the permission
- * lists and auto mode's high-risk list name them, and the model has one
- * way of working in a code space wherever its files are. What differs
- * is where a call goes — `callMachine` (machine.ts) hands it to the
- * Renkei CLI, which runs it in the folder it was started in and answers
- * with the text the model reads. The CLI keeps a path inside that folder
- * as best it can; a command is the person's own shell and goes where it
- * is told, which is why auto mode asks before the ones on the high-risk
- * list.
+ * security: the CLI keeps a path inside the folder it was started in as best it
+ * can. A command is the person's own shell and goes where it is told, which is
+ * why auto mode asks before the ones on the high-risk list.
  *
- * The git family is a code space's too (`GIT_ON_MACHINE`): the same
- * names and inputs, taken from the tools as lib/code/tools.ts defines
- * them, so the two cannot drift. There the worker runs git with a
- * credential handed over for the one call; here the CLI runs the
- * person's own git, with their own remotes and logins, and a folder that
- * is no repository answers so. What is left out is what only a sandbox
- * has: the clone, worktrees and their branch clean-up, sparse checkouts,
- * previews, services, the space's environment, sub-agents.
+ * invariant: the CLI runs the person's own git, with their own remotes and
+ * logins. Left out is what only a sandbox has: the clone, worktrees and their
+ * branch clean-up, sparse checkouts, previews, services, the space's
+ * environment, sub-agents.
  */
 
 import type { CodeMachineRecord } from '@renkei/db';
@@ -40,21 +31,21 @@ import { errorResult, type LocalTool } from '@/lib/chat/local-tools';
 import { codeTools } from '@/lib/code/tools';
 import { callMachine } from './machine';
 
-/** How long a file call waits on the machine: inside a local tool's own two minutes. */
+/** invariant: inside a local tool's own two minutes. */
 const FILE_WAIT_MS = 100_000;
 const RUN_DEFAULT_SECONDS = 120;
-/** What a command's wait adds to its own limit: the trip there and back. */
+/** why: the trip there and back, on top of the command's own limit. */
 const RUN_GRACE_MS = 30_000;
-/** The runner's budget for code_run: past the longest wait `callMachine` is given. */
+/** invariant: past the longest wait `callMachine` is given. */
 export const MACHINE_RUN_TOOL_TIMEOUT_MS = EXEC_MAX_TIMEOUT_MS + 2 * RUN_GRACE_MS;
 
 const path = (description: string) => ({ type: 'string', maxLength: 1024, description });
 
 interface MachineToolSpec {
   def: LlmToolDef;
-  /** Changes nothing on the machine. */
+  /** invariant: the tool changes nothing on the machine. */
   reads?: true;
-  /** The runner's budget for the call, when it is more than a local tool's two minutes. */
+  /** invariant: set when the runner's budget is more than a local tool's two minutes. */
   timeoutMs?: number;
 }
 
@@ -236,7 +227,6 @@ const SPECS: MachineToolSpec[] = [
   },
 ];
 
-/** The git tools a machine runs with the person's own git. */
 const GIT_ON_MACHINE: readonly string[] = [
   'code_git_status',
   'code_git_log',
@@ -253,10 +243,8 @@ const GIT_ON_MACHINE: readonly string[] = [
 ];
 
 /**
- * Those tools as a code space defines them — name, input, whether they
- * only read, how long they may take — without what runs them there. The
- * binding names no checkout: nothing of it is used until a tool is called,
- * and none of these is.
+ * why: the binding names no checkout: nothing of it is used until a tool is
+ * called, and none of these is.
  */
 function gitSpecs(): MachineToolSpec[] {
   const defined = new Map(
@@ -287,15 +275,13 @@ function machineSpecs(): MachineToolSpec[] {
   return (specs ??= [...SPECS, ...gitSpecs()]);
 }
 
-/** The names a local code space's turn may call on the machine. */
 export function machineToolNames(): string[] {
   return machineSpecs().map((spec) => spec.def.name);
 }
 
 /**
- * How long the turn waits on the machine for this call: inside the
- * runner's own budget for the tool, so the machine is told to give a call
- * up before the runner walks away from it.
+ * invariant: inside the runner's own budget for the tool, so the machine is
+ * told to give a call up before the runner walks away from it.
  */
 export function machineWaitMs(
   tool: string,
@@ -311,7 +297,6 @@ export function machineWaitMs(
   return seconds * 1000 + RUN_GRACE_MS;
 }
 
-/** The code_* tools bound to one connected machine. */
 export function machineTools(machine: CodeMachineRecord): LocalTool[] {
   return machineSpecs().map(({ def, reads, timeoutMs }) => {
     const budgetMs = def.name === 'code_run' ? MACHINE_RUN_TOOL_TIMEOUT_MS : timeoutMs;

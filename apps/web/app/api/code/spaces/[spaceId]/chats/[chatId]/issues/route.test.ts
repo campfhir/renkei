@@ -1,12 +1,3 @@
-/**
- * Issue cards for a chat (GET /api/code/spaces/:id/chats/:chatId/issues),
- * on a test database: what issue-cards.spec.ts used to read off the real
- * route through a page — a space whose branch names no issue and a chat
- * with no pull request yet answer nothing to look up, with no error, so
- * the cards stay hidden (issue-cards.model.ts). A chat the person cannot
- * reach is not found.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 
 import { NextRequest } from 'next/server';

@@ -1,9 +1,3 @@
-/**
- * A reply, read across its rows: prose, and the work between the prose —
- * folded into the cards the thread shows. Pure; the icons and the cards
- * themselves live in message-list.tsx.
- */
-
 import type { ChatBlock, ChatMessageView } from './views';
 import { milestoneKindOf } from '@/lib/code/milestones';
 import { TASK_COMPLETE_TOOL } from './auto-mode';
@@ -20,53 +14,44 @@ export type Segment =
   | { kind: 'text'; text: string }
   | { kind: 'note'; text: string }
   /**
-   * `modelMs`: the model calls behind these steps, summed from the timing
-   * of each assistant row that put a step here (once per row, on its
-   * first step); 0 when no row carried timing.
+   * invariant: `modelMs` is the model calls behind these steps, summed from
+   * the timing of each assistant row that put a step here (once per row, on
+   * its first step); 0 when no row carried timing.
    */
   | { kind: 'work'; steps: WorkStep[]; modelMs: number }
-  /** In a code space's chat: a commit, a push, a pull request opened or merged — a card of its own, never folded. */
+  /** invariant: only in a code space's chat: a commit, a push, a pull request opened or merged. Never folded. */
   | { kind: 'milestone'; step: Extract<WorkStep, { kind: 'call' }> }
-  /** A sub-agent at work, or its report: a card with its progress and a way into its transcript. */
   | { kind: 'subagent'; step: Extract<WorkStep, { kind: 'call' }> }
   /**
-   * A task handed to one of the person's agents (chat_ask_agent,
-   * agent-asks.ts): a card of its own from the moment the call starts —
-   * the agent's progress, and its reply once it answers.
+   * invariant: a chat_ask_agent call (agent-asks.ts) has its card from the
+   * moment the call starts.
    */
   | { kind: 'agent'; step: Extract<WorkStep, { kind: 'call' }> }
   /**
-   * A call whose result is bound to an MCP Apps widget (its tool_result's
-   * `uiResourceUri` — turn-runner.ts stamps it on from the tool's
-   * `_meta.ui.resourceUri`): rendered as the card, never folded. Known
-   * only once the result arrives — a call still pending sits in `work`
+   * invariant: a call whose tool_result carries `uiResourceUri`
+   * (turn-runner.ts stamps it on from the tool's `_meta.ui.resourceUri`).
+   * Known only once the result arrives: a call still pending sits in `work`
    * like any other, and takes this card's place the moment it resolves.
    */
   | { kind: 'widget'; step: Extract<WorkStep, { kind: 'call' }> }
   /**
-   * A mockup the model showed (chat_show_mockup): drawn inline as a card
-   * the person can open full screen, never folded. Only a call that
-   * succeeded and whose input still parses gets one — a call still
-   * pending, or one the tool refused, sits in `work` like any other.
+   * invariant: only a chat_show_mockup call that succeeded and whose input
+   * still parses gets one; a call still pending, or one the tool refused,
+   * sits in `work` like any other.
    */
   | { kind: 'mockup'; step: Extract<WorkStep, { kind: 'call' }>; request: MockupRequest }
   /**
-   * A form the model asked (chat_ask_form): the questions drawn inline for
-   * the person to answer, never folded. Whether it has been answered is the
-   * thread's to say (the answers are the next turn's prompt, not in this
-   * reply's rows). Only a call that succeeded and whose input still parses
-   * gets one.
+   * invariant: only a chat_ask_form call that succeeded and whose input
+   * still parses gets one. Whether it has been answered is the thread's to
+   * say: the answers are the next turn's prompt, not in this reply's rows.
    */
   | { kind: 'form'; step: Extract<WorkStep, { kind: 'call' }>; request: AskFormRequest }
   /**
-   * A picture the model had drawn (chat_generate_image): shown inline, never
-   * folded, from the moment the call starts — an outline of its shape while
-   * it is drawn, the image itself when done, the reason when it failed.
+   * invariant: a chat_generate_image call has its card from the moment the
+   * call starts, while it is drawn and when it failed too.
    */
   | { kind: 'image'; step: Extract<WorkStep, { kind: 'call' }> }
-  /** Auto mode's runner-written "carry on", between two of the model's replies. */
   | { kind: 'nudge'; text: string }
-  /** What the person did to the checkout from the code pane (lib/code/notes.ts). */
   | { kind: 'person'; text: string };
 
 export type WorkStep =
@@ -76,11 +61,10 @@ export type WorkStep =
 
 export interface SegmentOptions {
   /**
-   * The chat belongs to a code space: the calls a person waits on
-   * there — a commit, a push, a pull request — are lifted out of the
-   * fold as milestone cards (lib/code/milestones.ts). In any other chat
-   * a word to Bitbucket or GitHub is a tool call like any other, and
-   * folds with the rest.
+   * why: in a code space the calls a person waits on (a commit, a push, a
+   * pull request) are lifted out of the fold as milestone cards
+   * (lib/code/milestones.ts). In any other chat a word to Bitbucket or
+   * GitHub is a tool call like any other, and folds with the rest.
    */
   codeSpace?: boolean;
 }
@@ -92,8 +76,8 @@ export function segment(
 ): Segment[] {
   const milestones = options.codeSpace === true;
   const out: Segment[] = [];
-  // Each assistant row's model call is counted once, on the fold its
-  // first step lands in — a row that also wrote prose before its next
+  // invariant: each assistant row's model call is counted once, on the fold
+  // its first step lands in. A row that also wrote prose before its next
   // step still made one call.
   let countedRow: string | null = null;
   const work = (message: ChatMessageView): Extract<Segment, { kind: 'work' }> => {
@@ -107,7 +91,7 @@ export function segment(
     }
     return fold;
   };
-  // A milestone or sub-agent card is never folded, so two of them for one
+  // why: a milestone or sub-agent card is never folded, so two of them for one
   // call — a stale, still-empty block beside the one the stream later
   // finished parsing, both carrying the same tool_use id — would stand out
   // as an actual duplicate on screen, not a buried repeat. The call's id is
@@ -123,7 +107,7 @@ export function segment(
   >();
   for (const message of messages) {
     if (message.role !== 'assistant') {
-      // A 'decision' row — what the person did on a preview card — is the
+      // why: a 'decision' row (what the person did on a preview card) is the
       // model's cue, not the thread's: the card's own receipt shows it, and
       // a line repeating the receipt (link and all) under the card was only
       // noise. 'prompt' rows are the person's bubble, drawn elsewhere.

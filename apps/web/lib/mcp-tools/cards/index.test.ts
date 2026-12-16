@@ -1,9 +1,10 @@
 /**
- * The card tools' contract: MCP cards are info-kind and owner-scoped;
- * update/dismiss/archive guard entirely in the one write (zero rows =
- * refusal, whatever the reason); provenance is stamped from the context.
- * Run against a database of the test's own, so the guards are the store's
- * own.
+ * invariant: MCP cards are info-kind and owner-scoped; update/dismiss/archive
+ * guard entirely in the one write (zero rows = refusal, whatever the reason);
+ * provenance is stamped from the context.
+ *
+ * why: run against a database of the test's own, so the guards are the
+ * store's own.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -121,7 +122,7 @@ test('card_create stamps owner, kind info, and bot provenance', async () => {
     suggestedAction: null,
     evidence: {},
   });
-  // Owned: nobody else sees it.
+
   expect(await db.store.actionableItems.findVisible('auth0|bob', id)).toBeNull();
 });
 
@@ -168,7 +169,6 @@ test('card_dismiss records the decision and archives in one stroke', async () =>
   expect(dismissed?.decidedAt).not.toBeNull();
   expect(dismissed?.archivedAt).not.toBeNull();
 
-  // Already decided: a second dismissal is refused.
   expect((await handle(handlers, 'card_dismiss')({ cardId: card(1) })).isError).toBe(true);
 });
 
@@ -214,8 +214,8 @@ describe('card_list tells an approval apart from a note', () => {
   });
 
   it('names the run an approval is holding up, and how to answer it', async () => {
-    // Without this a caller reads a paused agent as a note to acknowledge —
-    // or leaves it sitting, which comes to the same thing.
+    // why: without this a caller reads a paused agent as a note to
+    // acknowledge, or leaves it sitting, which comes to the same thing.
     await seed([approval]);
     const text = (await handle(registerAll({}), 'card_list')({})).content[0]?.text ?? '';
 
@@ -239,7 +239,7 @@ describe('card_list tells an approval apart from a note', () => {
       (await handle(registerAll({}), 'card_list')({ includeArchived: true })).content[0]?.text ??
       '';
 
-    // The run context still helps ("which run was that?"); the pointer
+    // why: the run context still helps ("which run was that?"); the pointer
     // would only invite a second decision on a card that has one.
     expect(text).toContain(`Paused run ${RUN}`);
     expect(text).not.toContain('decide it with agent_approval_decide');

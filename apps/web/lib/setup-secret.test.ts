@@ -1,9 +1,3 @@
-/**
- * The setup secret's contract: it comes from the environment and nowhere
- * else, a short or absent variable is no secret at all, and the comparison
- * is exact.
- */
-
 import { setupSecretProblem, verifySetupSecret, SETUP_SECRET_MIN_CHARS } from './setup-secret';
 
 const SECRET = 'correct-horse-battery-staple';
@@ -15,7 +9,9 @@ describe('setupSecretProblem', () => {
   });
 
   it('refuses a short value as a secret', () => {
-    expect(setupSecretProblem({ SETUP_SECRET: 'a'.repeat(SETUP_SECRET_MIN_CHARS - 1) })).toBe('short');
+    expect(setupSecretProblem({ SETUP_SECRET: 'a'.repeat(SETUP_SECRET_MIN_CHARS - 1) })).toBe(
+      'short'
+    );
     expect(setupSecretProblem({ SETUP_SECRET: 'a'.repeat(SETUP_SECRET_MIN_CHARS) })).toBeNull();
   });
 });

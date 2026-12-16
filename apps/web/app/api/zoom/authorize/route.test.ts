@@ -1,12 +1,3 @@
-/**
- * GET /api/zoom/authorize — where the Zoom card's Connect link goes. The
- * person may narrow the org's ceiling, never widen it; the narrowed
- * selection plus the scope that identifies them is what Zoom is asked for
- * and what the pending row records for the callback. On a test database.
- * (The card's link itself is scope-connect-panel.model.test.ts's; the
- * browser walk through the fake consent is e2e/connectors.spec.ts's.)
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/get-origin', () => ({ getOrigin: jest.fn() }));
 jest.mock('@/lib/zoom-app', () => ({ ZOOM_CONNECTOR: 'zoom', getZoomApp: jest.fn() }));
@@ -33,7 +24,6 @@ const authorize = (scopes?: string) =>
     )
   );
 
-/** The pending row the callback will look up, by the state Zoom is sent. */
 async function pendingFor(location: string) {
   const state = new URL(location).searchParams.get('state');
   expect(state).toBeTruthy();
@@ -91,12 +81,12 @@ describe('GET /api/zoom/authorize', () => {
       provider: 'zoom',
       scopes: 'meeting:read:meeting user:read:user',
     });
-    // Bound to this browser: the callback requires the cookie.
+    // security: bound to this browser: the callback requires the cookie.
     const state = consent.searchParams.get('state') ?? '';
     expect(response.headers.get('set-cookie')).toContain(`${connectStateCookieName()}=${state}`);
   });
 
-  // Every authorize route reads an empty selection as "no selection" and
+  // why: every authorize route reads an empty selection as "no selection" and
   // falls back to the ceiling; pinned here as it stands.
   it('an empty selection asks for the whole ceiling', async () => {
     const location = (await authorize('')).headers.get('location') ?? '';

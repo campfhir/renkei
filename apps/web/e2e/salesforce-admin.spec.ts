@@ -31,7 +31,6 @@ async function storedOrgs(page: Page): Promise<StoredOrg[]> {
   return body.connectors;
 }
 
-/** This spec's orgs go, through the route's own DELETE. */
 async function removeOwnOrgs(page: Page): Promise<void> {
   for (const org of await storedOrgs(page)) {
     if (org.myDomain === `https://${PRODUCTION}` || org.myDomain === `https://${UAT}`) {
@@ -59,7 +58,6 @@ test('salesforce admin: per-org connectors and connect', async ({
 }, testInfo) => {
   test.setTimeout(300_000);
 
-  // --- The operator adds a sandbox to build in, and production left read only. ---
   await page.route(`**${CONFIG}`, (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({
@@ -88,7 +86,6 @@ test('salesforce admin: per-org connectors and connect', async ({
     timeout: 30_000,
   });
 
-  // Production, read only, through the same route.
   const added = await page.request.put(CONFIG, {
     data: {
       name: 'Production',
@@ -104,10 +101,9 @@ test('salesforce admin: per-org connectors and connect', async ({
   await expect(form.getByRole('heading', { name: 'Salesforce Admin · Production' })).toBeVisible();
   await shot(page, testInfo, 'salesforce-admin-01-registered');
 
-  // --- The person's cards: one per org, and the sandbox's connect link. ---
   await addConnectors(page.request, ['salesforce-admin:production', 'salesforce-admin:uat']);
   const cards = page.locator('[data-coach="card-salesforce-admin"]').filter({ visible: true });
-  // The connectors page reads the config through a 60-second cache
+  // why: the connectors page reads the config through a 60-second cache
   // (@renkei/connector-config) that a save in another module instance does
   // not clear: a run soon after the last one may first see its leftovers.
   await expect(async () => {
@@ -119,7 +115,6 @@ test('salesforce admin: per-org connectors and connect', async ({
   const connectLink = uat.getByRole('link', { name: 'Connect Salesforce Admin · UAT' });
   await expect(connectLink).toHaveAttribute('href', /^\/api\/salesforce-admin\/uat\/authorize/);
 
-  // --- Connected to the sandbox, through its link. ---
   await connectLink.click();
   await page.waitForURL(/\/connectors(\?|$)/, { timeout: 30_000 });
   const production = cards.filter({
@@ -134,7 +129,6 @@ test('salesforce admin: per-org connectors and connect', async ({
     await page.emulateMedia({ colorScheme: 'light' });
   }
 
-  // Mobile: a resized Chromium viewport.
   await page.setViewportSize(MOBILE_VIEWPORT);
   await expect(uat.getByRole('heading', { name: /Salesforce Admin · UAT/ })).toBeVisible();
   const overflow = await page.evaluate(

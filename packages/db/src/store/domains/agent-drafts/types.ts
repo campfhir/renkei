@@ -1,6 +1,5 @@
 import type { Json } from '../../../db.types';
 
-/** One background draft of an agent from prose, as stored. */
 export interface AgentDraftRecord {
   id: string;
   agentId: string | null;
@@ -18,37 +17,30 @@ export interface AgentDraftRecord {
 
 export type DraftOutcome =
   | { status: 'succeeded'; result: Json }
-  /** Error text and detail as given; the caller bounds their length. */
+  /** invariant: the error text and detail are stored as given; the caller bounds their length. */
   | { status: 'failed'; error: string; detail: string | null };
 
 export interface AgentDraftStore {
-  /** Queue a draft (for an agent of the owner's, or for a new one); returns its id. */
+  /** invariant: a null `agentId` is a draft for a new agent. */
   create(input: { ownerSubject: string; agentId: string | null; request: Json }): Promise<string>;
-  /** One of the owner's drafts, or null. */
   find(ownerSubject: string, draftId: string): Promise<AgentDraftRecord | null>;
   /**
-   * The owner's newest succeeded, not yet consumed draft for the agent
-   * (null: for a new agent), ties by id.
+   * invariant: only succeeded drafts not yet consumed; the newest, ties by id.
+   * A null `agentId` reads a new agent's.
    */
   latestReady(ownerSubject: string, agentId: string | null): Promise<AgentDraftRecord | null>;
-  /** Mark one of the owner's drafts as loaded into the builder. */
   consume(ownerSubject: string, draftId: string): Promise<void>;
-  /** Move a queued draft to running, counting the attempt; false when it was not queued. */
+  /**
+   * invariant: only a queued draft is claimed, and the attempt is counted;
+   * false when it was not queued.
+   */
   claim(draftId: string): Promise<boolean>;
-  /** Record a draft's outcome, finished now. */
   finish(draftId: string, outcome: DraftOutcome): Promise<void>;
-  /** Remove a draft (one whose job could not be queued). */
+  /** why: for a draft whose job could not be queued. */
   delete(draftId: string): Promise<void>;
-  /** Who a draft belongs to, whoever asks; null when it is gone. */
+  /** invariant: not scoped to an owner: it answers whoever asks. Null when the draft is gone. */
   ownerOf(draftId: string): Promise<{ ownerSubject: string; agentId: string | null } | null>;
-  /**
-   * Fail every `running` draft last updated before `updatedBefore` with
-   * `error`, finished now; returns how many.
-   */
   failStuck(updatedBefore: Date, error: string): Promise<number>;
-  /**
-   * Retention: delete up to `limit` drafts created before `before`, oldest
-   * first (ties by id), whatever their status; returns how many went.
-   */
+  /** invariant: oldest first (ties by id), whatever their status. */
   pruneBefore(before: Date, limit: number): Promise<number>;
 }

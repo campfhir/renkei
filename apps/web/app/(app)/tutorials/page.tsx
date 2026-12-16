@@ -11,12 +11,8 @@ import { listCoachMarkProgress } from '@/lib/coach-marks/store';
 import TutorialsList from './tutorials-list';
 
 /**
- * The Tutorials page, behind the avatar: every tour this person may take,
- * where each stands, and the way back into any of them — the "redo the
- * tutorial" door — plus the switch that stops tours starting unasked.
- *
- * Rows and the preference are read fresh here: this is the page they are
- * changed from, and a minute-old cache would show a tour as unfinished
+ * why: rows and the preference are read fresh here. This is the page they
+ * are changed from, and a minute-old cache would show a tour as unfinished
  * the moment after it was finished.
  */
 export default async function TutorialsPage(): Promise<React.ReactNode> {
@@ -29,7 +25,7 @@ export default async function TutorialsPage(): Promise<React.ReactNode> {
     listCoachMarkProgress(session.subject),
     getOrgSettings(),
   ]);
-  // The org's switch is off: say so, and offer nothing — a Start button
+  // why: with the org's switch off nothing is offered. A Start button
   // that did nothing would be worse than no button.
   if (orgSettings.ok && !orgSettings.val.coachMarksEnabled) {
     return (
@@ -46,7 +42,7 @@ export default async function TutorialsPage(): Promise<React.ReactNode> {
     );
   }
 
-  // Functions do not cross to the client; the list gets the data of each tour.
+  // vendor: functions do not cross to a client component, so the list gets the data of each tour.
   const tours = toursFor(COACH_MARK_TOURS, isOperator).map((tour) => ({
     id: tour.id,
     area: tour.area,

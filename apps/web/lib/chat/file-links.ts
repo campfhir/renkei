@@ -1,29 +1,27 @@
 /**
- * A reply's reference to a file in the checkout, as the model is told to
- * write one in a code space (CODE_BRIEF, request-builder.ts): a Markdown
- * link whose target is the repository-relative path and, where a place in
- * the file matters, a position after `#` — `src/app.ts#L42`,
- * `src/app.ts#L42C7`, `src/app.ts#L42-L58`. The chat draws such a link as
- * a press that opens the file there in the code pane (markdown.tsx).
+ * example: `src/app.ts#L42`, `src/app.ts#L42C7`, `src/app.ts#L42-L58`. A file
+ * link is a Markdown link whose target is the repository-relative path and,
+ * where a place in the file matters, a position after `#`, as the model is told
+ * to write one in a code space (CODE_BRIEF, request-builder.ts).
  *
- * Only a relative path is one: anything with a scheme, a host, a leading
- * slash, a query or a `..` segment is an ordinary link or nothing, so a
+ * security: only a relative path is one. Anything with a scheme, a host, a
+ * leading slash, a query or a `..` segment is an ordinary link or nothing, so a
  * reply cannot name a file outside the checkout this way.
  */
 
 export interface FileLink {
-  /** Repository-relative, forward slashes, no leading `./`. */
+  /** invariant: repository-relative, forward slashes, no leading `./`. */
   path: string;
-  /** 1-based; null when the link names the file alone. */
+  /** invariant: 1-based; null when the link names the file alone. */
   line: number | null;
-  /** 1-based; null when the link names a whole line. */
+  /** invariant: 1-based; null when the link names a whole line. */
   column: number | null;
-  /** The last line of a range, when the link gives one past `line`. */
+  /** invariant: the last line of a range, when the link gives one past `line`. */
   endLine: number | null;
 }
 
 const POSITION = /^L(\d+)(?:C(\d+))?(?:-L?(\d+)(?:C\d+)?)?$/;
-/** `path:12` and `path:12:5`, the way an editor or a compiler prints a place. */
+/** example: `path:12` and `path:12:5`, the way an editor or a compiler prints a place. */
 const COLON_SUFFIX = /^(.*?):(\d+)(?::(\d+))?$/;
 const SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d)/i;
 
@@ -41,7 +39,6 @@ function decoded(text: string): string | null {
   }
 }
 
-/** The file a link's target names, or null when the target is not a checkout file. */
 export function parseFileLink(href: string | undefined | null): FileLink | null {
   if (!href) return null;
   const raw = href.trim();
@@ -58,7 +55,7 @@ export function parseFileLink(href: string | undefined | null): FileLink | null 
   let endLine: number | null = null;
   if (fragment) {
     const match = POSITION.exec(fragment);
-    // A fragment that is not a position is a page anchor: not a file link.
+    // why: a fragment that is not a position is a page anchor, not a file link.
     if (!match) return null;
     line = positive(match[1]);
     column = positive(match[2]);
@@ -82,7 +79,7 @@ export function parseFileLink(href: string | undefined | null): FileLink | null 
   return { path, line, column, endLine: endLine !== null && endLine > line ? endLine : null };
 }
 
-/** How a link reads when shown as text: `src/app.ts:42:7`. */
+/** example: `src/app.ts:42:7`. */
 export function fileLinkLabel(link: FileLink): string {
   if (link.line === null) return link.path;
   if (link.endLine !== null) return `${link.path}:${link.line}-${link.endLine}`;
@@ -91,7 +88,7 @@ export function fileLinkLabel(link: FileLink): string {
     : `${link.path}:${link.line}:${link.column}`;
 }
 
-/** Where a 1-based line and column sit in `text`, as an offset a text area selects from. */
+/** invariant: `line` and `column` are 1-based. The offset is one a text area selects from. */
 export function offsetOfPlace(text: string, line: number, column: number): number {
   let start = 0;
   for (let current = 1; current < line; current++) {

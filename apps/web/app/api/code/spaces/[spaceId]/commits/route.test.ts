@@ -1,12 +1,3 @@
-/**
- * A code space's commits (GET /api/code/spaces/:id/commits), on a
- * test database with the code host's adapter stood in: the space's own
- * branch, how far the Commits page's "Load more" may ask (`max`, from 30,
- * at most 100), whether there is more, the card's one newest commit, and
- * a host that cannot be read answered as a 502 with its own reason
- * (commits-page.model.ts shows it).
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/code/repo-host', () => ({ hostAdapterFor: jest.fn() }));
 

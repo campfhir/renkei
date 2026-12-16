@@ -1,9 +1,3 @@
-/**
- * One of a project's files: say what it is about (`PATCH { title,
- * description, tags }`, for a file in SharePoint) or take it off the
- * project. Everyone but a stakeholder.
- */
-
 import type { NextRequest } from 'next/server';
 import { readJsonBody } from '@/lib/chat/route-support';
 import { editFileDetails, removeFile } from '@/lib/projects/acting';

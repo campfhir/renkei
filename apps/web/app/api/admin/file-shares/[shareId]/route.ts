@@ -1,7 +1,7 @@
 /**
- * One share's config — operator-only, connection details only. Credentials
- * are each person's own, stored via the connectors page, and never pass
- * through the admin surface.
+ * security: this route holds connection details only. Credentials are each
+ * person's own, stored via the connectors page, and never pass through the
+ * admin surface.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -73,7 +73,8 @@ export async function PATCH(
     action: 'fileshare.updated',
     targetKind: 'fileshare',
     targetLabel: parsed.input.name,
-    // The pinned host key is part of what an admin can change, so the trail says what it became.
+    // why: the pinned host key is part of what an admin can change, so the
+    // trail says what it became.
     details: { hostKeyFingerprint: parsed.input.hostKeyFingerprint },
   });
   return NextResponse.json({ ok: true });
@@ -87,7 +88,8 @@ export async function DELETE(
   const session = await checkAccess([ROLE_OPERATOR]);
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  // Read the name before the row goes, so the audit line names the thing.
+  // why: read the name before the row goes, so the audit line names the
+  // thing.
   const share = await getShare(shareId);
   const name = share.ok && share.val ? share.val.summary.name : shareId;
 

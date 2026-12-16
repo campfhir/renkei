@@ -1,16 +1,14 @@
 /**
- * SOQL safety. Every tool that composes a query from arguments builds it
- * here — string literals escaped, identifiers checked — and the one tool
- * that takes the model's own SOQL (`salesforce_query`) is checked far enough
- * to refuse anything but a single SELECT and to bound it with a LIMIT.
+ * invariant: every tool that composes a query from arguments builds it
+ * here, and the one tool that takes the model's own SOQL
+ * (`salesforce_query`) runs only a single SELECT bounded by a LIMIT.
  *
- * The REST query resource only runs SELECTs, so this is not what stops a
- * write; it is what keeps an argument from changing the shape of a query a
- * tool meant to run (a name containing `' OR Name != '`), and what keeps an
+ * security: the REST query resource only runs SELECTs, so this is not what
+ * stops a write. It keeps an argument from changing the shape of a query a
+ * tool meant to run (a name containing `' OR Name != '`), and keeps an
  * unbounded query from spending the org's API budget.
  */
 
-/** A SOQL string literal: quoted, with `\`, `'`, `"` and control characters escaped. */
 export function soqlString(value: string): string {
   const escaped = value.replace(/[\\'"\n\r\t\f\b]/g, (ch) => {
     switch (ch) {
@@ -32,12 +30,11 @@ export function soqlString(value: string): string {
 }
 
 /**
- * A LIKE pattern for "contains": the literal escaped as above, and LIKE's own
- * wildcards (`%`, `_`) escaped too so a name with an underscore matches
- * itself rather than any character.
+ * why: LIKE's own wildcards (`%`, `_`) are escaped too, so a name with an
+ * underscore matches itself rather than any character.
  */
 export function soqlContains(value: string): string {
-  // Escape the literal first, then the wildcards — the other order would
+  // why: the literal is escaped first, then the wildcards. The other order would
   // have the literal escaping double the wildcards' backslashes.
   const inner = soqlString(value)
     .slice(1, -1)
@@ -45,24 +42,23 @@ export function soqlContains(value: string): string {
   return `'%${inner}%'`;
 }
 
-/** An object or field API name, or a dotted relationship path (`Account.Owner.Name`). */
+/** example: an API name, or a dotted relationship path (`Account.Owner.Name`). */
 export function isSoqlIdentifier(value: string): boolean {
   return /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*){0,5}$/.test(value);
 }
 
 export interface CheckedQuery {
   query: string;
-  /** True when this function appended the LIMIT. */
+  /** invariant: true when `checkSelectQuery` appended the LIMIT. */
   limited: boolean;
 }
 
 /**
- * A model-written query, accepted when it is one SELECT; a top-level LIMIT
- * is appended when there is none. Top level means outside parentheses and
- * string literals, so a LIMIT inside a subquery or a quoted 'LIMIT' does not
- * count.
+ * invariant: for `checkSelectQuery`, top level means outside parentheses
+ * and string literals, so a LIMIT inside a subquery or a quoted 'LIMIT'
+ * does not count.
  */
-/** Trailing semicolons and whitespace off — a loop, not /;+\s*$/, which backtracks on long runs. */
+/** why: a loop, not /;+\s*$/, which backtracks on long runs. */
 function withoutTrailingSemicolons(query: string): string {
   let end = query.length;
   while (end > 0 && (query.charAt(end - 1) === ';' || /\s/.test(query.charAt(end - 1)))) end -= 1;
@@ -88,10 +84,7 @@ export function checkSelectQuery(
   return { ok: true, value: { query: `${query} LIMIT ${defaultLimit}`, limited: true } };
 }
 
-/**
- * The query with every string literal and parenthesized span replaced by
- * spaces, or null when either does not close.
- */
+/** invariant: null when a string literal or a parenthesis does not close. */
 function topLevelText(query: string): string | null {
   let depth = 0;
   let inString = false;

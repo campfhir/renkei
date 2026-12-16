@@ -1,22 +1,21 @@
 /**
- * The chart vocabulary behind `sandbox_render_chart` and `chat_write_chart`:
- * what a render request may say, bounded, and refused the same way on both
- * sides of the wire. A chart is Mermaid text the model wrote — a flowchart,
- * a bar or line chart, a Gantt plan, a pie, a sequence diagram — rendered
- * by the sandbox worker's own headless Chromium (apps/worker-sandbox/src/
- * charts.ts) into an SVG, a PNG or a PDF. The model writes text and gets
- * back a file, the platform's rule everywhere: never bytes as arguments.
+ * why: `sandbox_render_chart` and `chat_write_chart` share this vocabulary
+ * so a render request is bounded and refused the same way on both sides of
+ * the wire.
  *
- * Pure, like the rest of this package: no I/O, no Mermaid, no browser —
- * just the request shape, its limits, and the media types.
+ * invariant: a chart is Mermaid text the model wrote, rendered by the
+ * sandbox worker's own headless Chromium (apps/worker-sandbox/src/charts.ts)
+ * into an SVG, a PNG or a PDF. The model writes text and gets back a file,
+ * the platform's rule everywhere: never bytes as arguments.
+ *
+ * invariant: pure. No I/O, no Mermaid, no browser.
  */
 
 import { isRecord } from '@renkei/guards';
 
-/** Longer than any diagram worth drawing in one go; a novel of Mermaid is a mistake. */
+/** why: longer than any diagram worth drawing in one go; a novel of Mermaid is a mistake. */
 export const CHART_SOURCE_MAX_CHARS = 50_000;
 
-/** What a chart can be rendered to, and the media type each answers with. */
 export const CHART_MEDIA_TYPES = {
   png: 'image/png',
   svg: 'image/svg+xml',
@@ -29,46 +28,45 @@ export const CHART_FORMATS: readonly ChartFormat[] = ['png', 'svg', 'pdf'];
 
 export const CHART_DEFAULT_FORMAT: ChartFormat = 'png';
 
-/** Mermaid's built-in themes. The source may still set its own with `%%{init: …}%%` or frontmatter. */
+/** vendor: Mermaid's built-in themes. The source may still set its own with `%%{init: …}%%` or frontmatter. */
 export const CHART_THEMES = ['default', 'neutral', 'dark', 'forest', 'base'] as const;
 
 export type ChartTheme = (typeof CHART_THEMES)[number];
 
 export const CHART_DEFAULT_THEME: ChartTheme = 'default';
 
-/** Device pixels per CSS pixel for a PNG: 1 is screen size, 2 is crisp on a retina display or a slide. */
+/** invariant: device pixels per CSS pixel for a PNG. 1 is screen size, 2 is crisp on a retina display or a slide. */
 export const CHART_SCALE_MIN = 1;
 export const CHART_SCALE_MAX = 4;
 export const CHART_DEFAULT_SCALE = 2;
 
-/** Space around the diagram in every rendered file, in CSS pixels. */
+/** invariant: CSS pixels of space around the diagram in every rendered file. */
 export const CHART_PADDING_PX = 16;
 
-/** No single side of a rendered chart is wider or taller than this, in CSS pixels. */
+/** invariant: CSS pixels; no side of a rendered chart is wider or taller than this. */
 export const CHART_MAX_DIMENSION_PX = 8_000;
 
-/** A render past this is abandoned — the browser is a shared resource. */
+/** why: a render past this is abandoned, because the browser is a shared resource. */
 export const CHART_RENDER_TIMEOUT_MS = 30_000;
 
-/** Renders in flight at once on one worker; the rest queue. */
+/** invariant: renders in flight at once on one worker; the rest queue. */
 export const CHART_MAX_CONCURRENT = 2;
 
-/** A renderer with nothing to do for this long lets its browser exit. */
+/** invariant: a renderer with nothing to do for this long lets its browser exit. */
 export const CHART_IDLE_MS = 5 * 60_000;
 
-/** A page background: transparent, or a CSS hex color. Named colors are deliberately not accepted — a hex is unambiguous. */
+/** why: named colors are not accepted for a page background, because a hex is unambiguous. */
 const BACKGROUND_PATTERN = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 export const CHART_DEFAULT_BACKGROUND = '#ffffff';
 
 export interface ChartRequest {
-  /** The Mermaid diagram text, as written. */
   source: string;
   format: ChartFormat;
   theme: ChartTheme;
-  /** `transparent` (PNG and SVG only; a PDF page is always painted) or a `#rrggbb` color. */
+  /** invariant: `transparent` (PNG and SVG only; a PDF page is always painted) or a hex color. */
   background: string;
-  /** PNG only: device pixels per CSS pixel. */
+  /** invariant: PNG only, device pixels per CSS pixel. */
   scale: number;
 }
 
@@ -82,12 +80,6 @@ export function isChartTheme(value: unknown): value is ChartTheme {
   return typeof value === 'string' && CHART_THEMES.some((theme) => theme === value);
 }
 
-/**
- * The request as the wire (or a tool's arguments) carries it, checked and
- * defaulted: the source bounded, the format and theme one of the known
- * words, the background transparent or a hex color, the scale an integer
- * within range. Anything else is refused with what was wrong.
- */
 export function parseChartRequest(
   value: unknown
 ): { ok: true; request: ChartRequest } | ChartRequestRefusal {
@@ -136,7 +128,7 @@ export function parseChartRequest(
       return refuse('background must be "transparent" or a hex color such as #ffffff.');
     }
   }
-  // A PDF page has no alpha channel worth the name; paint it.
+  // vendor: a PDF page has no alpha channel worth the name, so it is painted.
   if (format === 'pdf' && background === 'transparent') background = CHART_DEFAULT_BACKGROUND;
 
   let scale = CHART_DEFAULT_SCALE;
@@ -155,17 +147,15 @@ export function parseChartRequest(
   return { ok: true, request: { source, format, theme, background, scale } };
 }
 
-/** The media type a rendered chart is served and staged as. */
 export function chartMediaType(format: ChartFormat): string {
   return CHART_MEDIA_TYPES[format];
 }
 
 /**
- * The filename a rendered chart is kept under: the caller's name with the
- * format's extension, added when missing and corrected when it names
- * another format (a `.png` asked for as a PDF is `.pdf`); a default when
- * no name was given. The name is a display label only — the worker
- * validates it again before storing anything under it.
+ * example: a `.png` name asked for as a PDF becomes `.pdf`.
+ *
+ * security: the name is a display label only. The worker validates it
+ * again before storing anything under it.
  */
 export function chartFilename(raw: unknown, format: ChartFormat): string {
   const name = (typeof raw === 'string' ? raw : '').trim();
@@ -173,10 +163,7 @@ export function chartFilename(raw: unknown, format: ChartFormat): string {
   return `${stem || 'chart'}.${format}`;
 }
 
-/**
- * What the model may say a chart is, in one line — the same list the
- * tool descriptions carry, kept here so both tools say it alike.
- */
+/** why: kept here so both tools' descriptions name the same chart kinds. */
 export const CHART_KINDS_HINT =
   'flowchart (boxes and arrows), xychart-beta (bar and line charts), pie, gantt, ' +
   'sequenceDiagram, classDiagram, stateDiagram-v2, erDiagram, mindmap, timeline, ' +

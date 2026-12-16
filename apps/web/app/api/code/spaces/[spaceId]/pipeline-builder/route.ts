@@ -1,10 +1,5 @@
 /**
- * A branch's pipeline builder (`?branch=`, a branch assigned to one of
- * the space's environments): GET answers everything the page shows
- * (lib/ci/pipeline-builder.ts — the blocks, the targets, what the host
- * says, and the pipeline saved for the branch or one suggested from its
- * files), read with the person's own grant on the host; PUT saves the
- * pipeline as it stands (editors), without writing anything to the
+ * invariant: PUT saves the pipeline as it stands and writes nothing to the
  * repository.
  */
 

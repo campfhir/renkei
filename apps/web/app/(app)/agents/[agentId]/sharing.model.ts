@@ -1,39 +1,21 @@
 /**
- * Who a bot is shared with: the owner's Shared with tab and the dialog it
- * opens to share the bot with one more person, or to change how it is
- * shared with one who has it.
+ * invariant: a share is one person and two answers. What they can do: "ask"
+ * (message the bot and bring it into their chats, without seeing its
+ * instructions, what it knows or its owner's tasks) or "manage" (see and
+ * change everything, as the owner does). For a person who can ask, what
+ * happens when they ask for something that changes data: "deny" (the bot only
+ * looks things up for them), "ask" (the change waits for the owner) or
+ * "allow" (the bot's own permissions apply, as if the owner had asked).
+ * Either way the bot does the work as its owner, on the owner's accounts.
  *
- * A share is one person and two answers:
- * - What they can do. "Ask it": message the bot and bring it into their
- *   chats, without seeing its instructions, what it knows or its owner's
- *   tasks. "Manage it": see and change everything, as the owner does.
- * - For a person who can ask: what happens when they ask for something
- *   that changes data. "Don't allow" (the bot only looks things up for
- *   them), "Ask me first" (the change waits for the owner) or "Allow"
- *   (the bot's own permissions apply, as if the owner had asked). Either
- *   way the bot does the work as its owner, on the owner's accounts.
- *
- * The rules:
- * - A new share starts as the careful one: can ask, ask me first, no end
- *   date.
- * - The picker offers the people the bot is not shared with yet; a person
- *   who has it is changed from their own row, where the person is fixed.
- * - Share is off until a person is chosen, and while a request is out.
- * - Changing a share keeps its end date unless another is chosen. A
- *   lapsed share has none to keep: changing it shares the bot again.
- * - A person who can manage carries no rule about changes; the request
- *   sends the careful one, so making them an asker later starts there.
- * - A refused save keeps the dialog as it was and says why; a refused
- *   removal keeps the row.
- * - Lapsed shares stay listed, under the live ones, until removed.
- *
- * Pure: the component makes the calls, and passes the time in.
+ * why: a person who can manage carries no rule about changes. The request
+ * sends the careful one, so making them an asker later starts there. A lapsed
+ * share has no end date to keep: changing it shares the bot again.
  */
 
 export type ShareAccess = 'ask' | 'manage';
 export type ShareChanges = 'deny' | 'ask' | 'allow';
 
-/** One row of the list, as the server gives it (lib/agents/access-grants.ts). */
 export interface Share {
   id: string;
   granteeSubject: string;
@@ -45,14 +27,11 @@ export interface Share {
   expired: boolean;
 }
 
-/** A person of the organization the bot could be shared with. */
 export interface Person {
   subject: string;
   email: string;
   displayName: string | null;
 }
-
-/* ───────────────────────── The words ───────────────────────── */
 
 export const ACCESS_CHOICES: { value: ShareAccess; label: string; detail: string }[] = [
   {
@@ -86,11 +65,10 @@ export const CHANGES_CHOICES: { value: ShareChanges; label: string; detail: stri
   },
 ];
 
-/** Under the choices: whose hands the work is in, whoever asked. */
 export const WORKS_AS_YOU =
   'This bot does the work as you, on your accounts, not as the person who asked.';
 
-/** How long a share lasts; 'keep' is only offered when changing one that has an end date. */
+/** invariant: 'keep' is only offered when changing a share that has an end date. */
 export type Expiry = 'keep' | 'none' | '1' | '7' | '30';
 
 const EXPIRY_LABEL: Record<Exclude<Expiry, 'keep'>, string> = {
@@ -100,13 +78,12 @@ const EXPIRY_LABEL: Record<Exclude<Expiry, 'keep'>, string> = {
   '30': '30 days',
 };
 
-/** A person as a line: their name, with the address that tells two of a name apart. */
+/** why: the address tells two people of one name apart. */
 export function personLabel(person: { name: string | null; email: string | null }): string {
   if (person.name && person.email) return `${person.name} (${person.email})`;
   return person.name ?? person.email ?? 'Someone';
 }
 
-/** What a share lets its person do, in a line for the list. */
 export function shareLine(share: Pick<Share, 'access' | 'changes'>): string {
   if (share.access === 'manage') return 'Can manage it';
   switch (share.changes) {
@@ -119,10 +96,8 @@ export function shareLine(share: Pick<Share, 'access' | 'changes'>): string {
   }
 }
 
-/* ───────────────────────── State ───────────────────────── */
-
 export interface DialogState {
-  /** The share being changed; null when sharing with someone new. */
+  /** invariant: null when sharing with someone new. */
   editing: Share | null;
   person: string;
   access: ShareAccess;
@@ -133,15 +108,14 @@ export interface DialogState {
 }
 
 export interface SharingState {
-  /** Null until the list has been read. */
+  /** invariant: null until the list has been read. */
   shares: Share[] | null;
   people: Person[];
-  /** Why the list could not be read. */
+
   loadError: string | null;
   dialog: DialogState | null;
-  /** The share whose removal is out. */
   removing: string | null;
-  /** Why a removal was refused. */
+
   error: string | null;
 }
 
@@ -235,15 +209,11 @@ export function reducer(state: SharingState, action: SharingAction): SharingStat
   }
 }
 
-/* ───────────────────────── What the screen derives ───────────────────────── */
-
-/** The people the picker offers: everyone the bot is not shared with yet. */
 export function pickablePeople(state: SharingState): Person[] {
   const has = new Set((state.shares ?? []).map((row) => row.granteeSubject));
   return state.people.filter((person) => !has.has(person.subject));
 }
 
-/** The list, live shares first and lapsed ones under them, each in the order given. */
 export function listedShares(state: SharingState): { live: Share[]; lapsed: Share[] } {
   const shares = state.shares ?? [];
   return {
@@ -252,7 +222,6 @@ export function listedShares(state: SharingState): { live: Share[]; lapsed: Shar
   };
 }
 
-/** The end dates the dialog offers. */
 export function expiryChoices(dialog: DialogState): { value: Expiry; label: string }[] {
   const fresh = (['none', '1', '7', '30'] as const).map((value) => ({
     value,
@@ -263,7 +232,6 @@ export function expiryChoices(dialog: DialogState): { value: Expiry; label: stri
     : fresh;
 }
 
-/** Whether the rule about changes is asked: only of a person who can ask. */
 export function asksAboutChanges(dialog: DialogState): boolean {
   return dialog.access === 'ask';
 }
@@ -272,7 +240,6 @@ export function canSave(dialog: DialogState): boolean {
   return dialog.person !== '' && !dialog.saving;
 }
 
-/** The dialog's own words: sharing with someone new, or changing a share. */
 export function dialogWords(dialog: DialogState): { title: string; save: string } {
   return dialog.editing
     ? { title: 'Change how it is shared', save: dialog.saving ? 'Saving…' : 'Save' }
@@ -286,7 +253,7 @@ export interface ShareRequest {
   expiresAt: string | null;
 }
 
-/** What Share or Save sends; `now` is the time of the press, in milliseconds. */
+/** invariant: `now` is the time of the press, in milliseconds. */
 export function requestOf(dialog: DialogState, now: number): ShareRequest {
   const days = Number(dialog.expiry);
   return {

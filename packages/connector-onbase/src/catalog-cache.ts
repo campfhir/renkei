@@ -1,10 +1,11 @@
 /**
- * A small TTL cache for per-tenant OnBase vocabulary (keyword types,
- * document types). Name→id resolution needs the whole catalog, and
- * refetching it on every tool call would double the latency of every
- * search; five minutes of staleness on admin-curated vocabulary is a fine
- * trade. Only successes are cached — an error remembered as a catalog
- * would not heal on its own.
+ * why: name-to-id resolution needs the whole catalog (keyword types, document
+ * types), and refetching it on every tool call would double the latency of
+ * every search. Five minutes of staleness on admin-curated vocabulary is a fine
+ * trade.
+ *
+ * invariant: only successes are cached. An error remembered as a catalog would
+ * not heal on its own.
  */
 
 export const CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;

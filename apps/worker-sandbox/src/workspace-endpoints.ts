@@ -1,14 +1,9 @@
 /**
- * The HTTP verbs for code workspaces and their environment secrets —
- * dispatched from server.ts under `/v1/workspaces/*` and `/v1/env/*`,
- * the same bearer-keyed, (tenantId, subject)-scoped JSON POST shape as
- * every other sandbox operation.
+ * security: three rules every workspace verb keeps.
  *
- * Three rules every workspace verb keeps:
- *
- *  - The row first. A workspace is looked up by id UNDER the caller's
- *    (tenantId, subject) before anything touches disk; a workspace that
- *    is not theirs does not exist. Use extends its lifetime.
+ *  - The row first. A workspace is looked up by id under the caller's
+ *    subject before anything touches disk; a workspace that is not
+ *    theirs does not exist.
  *  - Text out is scrubbed. The caller's environment secrets are opened
  *    once per request and every string in the answer — output, file
  *    text, grep lines, git's own messages — goes through `scrubEnv`, so
@@ -17,9 +12,9 @@
  *    Authorization header in its body, hands it to that one child
  *    process's environment, and keeps nothing.
  *
- * The clone runs in the background: the verb answers with the row in
- * `cloning` and the caller polls `list`/`get`, because a real repository
- * takes longer than any one tool call should wait.
+ * why: the clone runs in the background, the verb answering with the row
+ * in `cloning` for the caller to poll, because a real repository takes
+ * longer than any one tool call should wait.
  */
 
 import { createReadStream } from 'node:fs';
@@ -124,23 +119,22 @@ import { logErrorResponse } from './request-log';
 import { isRecord } from '@renkei/guards';
 
 export interface WorkspaceHandlerDeps {
-  /** Whether this worker can run commands for a caller at all (features.ts); off answers every verb 503. */
+  /** invariant: off answers every verb 503. */
   capable: boolean;
-  /** Whether the organization has code workspaces on (its settings), asked per request. */
   enabledFor: () => Promise<boolean>;
   /**
-   * The variables the caller's running services add to a command
-   * (services.ts): SERVICE_<NAME>_HOST and friends, and each service's
-   * exports. Set on top of the caller's own `.env`, so a service started
-   * to be what the tests talk to is what they talk to. Absent when
-   * services are off.
+   * why: the variables of the caller's running services (services.ts) are
+   * set on top of the caller's own `.env`, so a service started to be
+   * what the tests talk to is what they talk to.
+   *
+   * invariant: absent when services are off.
    */
   serviceEnv?: (target: store.WorkspaceTarget) => Promise<Record<string, string>>;
-  /** The language server sessions; the handlers make their own when not given (tests share one). */
+  /** why: optional so that tests can share one; the handlers make their own when not given. */
   lsp?: LspSessions;
-  /** The notebook kernels behind `kernel/*`; made here when not given (tests script one). */
+  /** why: optional so that tests can script one; made here when not given. */
   kernels?: KernelSessions;
-  /** The previews (previews.ts): a checkout that goes takes its previews with it. */
+  /** invariant: a checkout that goes takes its previews (previews.ts) with it. */
   previews?: PreviewManager;
 }
 
@@ -149,10 +143,10 @@ const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 type Body = Record<string, unknown>;
 
-/** How often a running cell's answer is kept alive, well inside any client's patience. */
+/** why: well inside any client's patience for a running cell's answer. */
 const KERNEL_KEEPALIVE_MS = 15_000;
 
-/** Every string in a JSON value passed through `scrub`: a cell's outputs, whatever their shape. */
+/** why: a cell's outputs can have any shape, so every string in the JSON value is scrubbed. */
 export function scrubDeep(value: unknown, scrub: (text: string) => string): unknown {
   if (typeof value === 'string') return scrub(value);
   if (Array.isArray(value)) return value.map((entry) => scrubDeep(entry, scrub));
@@ -195,7 +189,7 @@ export function workspaceWire(summary: SandboxWorkspaceSummary) {
     createdAt: summary.createdAt.toISOString(),
     lastUsedAt: summary.lastUsedAt.toISOString(),
     expiresAt: summary.expiresAt.toISOString(),
-    // Which worker answered: beside the same field on a later answer, a
+    // why: which worker answered. Beside the same field on a later answer, a
     // person can see whether one worker cloned and another lost it.
     worker: workerInstance(),
   };
@@ -217,21 +211,16 @@ function targetOf(body: Body): store.WorkspaceTarget | null {
   return { subject };
 }
 
-/** A commit named by its hash or a prefix of it — never a ref, which could name anything. */
+/** security: a hash or a prefix of one, never a ref, which could name anything. */
 const COMMIT_SHA = /^[0-9a-f]{4,40}$/i;
 
-/** Git's answer for the model: both streams, bounded, scrubbed by the caller. */
+/** security: not scrubbed here. The caller scrubs it before it goes to the model. */
 function gitText(result: RunResult): string {
   const text = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join('\n');
   return clipOutput(text, GIT_OUTPUT_MAX_CHARS).text;
 }
 
 export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
-  /**
-   * The two-part gate every workspace verb passes (features.ts): this
-   * worker can run commands at all, and the organization has workspaces
-   * on. Answers the 503 itself and says which half failed.
-   */
   async function enabled(response: ServerResponse): Promise<boolean> {
     if (!deps.capable) {
       sendError(
@@ -257,13 +246,12 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
   const lsp = deps.lsp ?? new LspSessions();
   const kernels = deps.kernels ?? new KernelSessions();
 
-  /** The checkout size limit for this caller: the org's, or their approved larger one. */
   async function limitFor(workspace: store.WorkspaceTarget): Promise<number> {
     const limit = await getWorkspaceLimitBytes(workspace.subject);
     return limit.ok ? limit.val : WORKSPACE_DEFAULT_MAX_BYTES;
   }
 
-  /** The caller's workspace, ready to work in, or the refusal already sent. */
+  /** invariant: undefined means the refusal has already been sent. */
   async function loadReady(
     target: store.WorkspaceTarget,
     body: Body,
@@ -294,15 +282,17 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
       return null;
     }
     if (!(await checkoutExists(workspace.storageKey))) {
-      // A ready row whose bytes are gone. Nothing here can bring it back —
-      // the clone URL and the credential were the clone request's — so the
-      // row says so, once, and the chat or the space page clones again.
-      // Left as ready, every verb would answer a bare `spawn setpriv
-      // ENOENT`. WHY it is gone is the useful part: a worker with no
-      // directory for this caller at all never held the checkout (it was
-      // started without the workspaces volume, or it is a second instance
-      // behind the same address), while a caller directory that is there
-      // minus this checkout means the checkout alone was removed.
+      // why: a ready row whose bytes are gone. Nothing here can bring it
+      // back (the clone URL and the credential were the clone request's),
+      // so the row says so, once, and the chat or the space page clones
+      // again. Left as ready, every verb would answer a bare `spawn setpriv
+      // ENOENT`.
+      //
+      // why: the answer says why it is gone. A worker with no directory for
+      // this caller at all never held the checkout (it was started without
+      // the workspaces volume, or it is a second instance behind the same
+      // address). A caller directory that is there minus this checkout
+      // means the checkout alone was removed.
       const callerOnDisk = await callerDirExists(workspace.storageKey);
       const where = `worker ${workerInstance()}, up ${workerUptime()}`;
       const why = callerOnDisk
@@ -365,8 +355,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     return head.exitCode === 0 ? head.stdout.trim() : workspace.branch;
   }
 
-  // ─── Lifecycle ────────────────────────────────────────────────────────
-
   async function clone(
     target: store.WorkspaceTarget,
     body: Body,
@@ -392,8 +380,9 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
       typeof body.depth === 'number' && Number.isFinite(body.depth)
         ? Math.max(0, Math.floor(body.depth))
         : CLONE_DEFAULT_DEPTH;
-    // A sparse clone keeps only the named directories in the working tree —
-    // a monorepo's one app — and every worktree made of it inherits that.
+    // invariant: a sparse clone keeps only the named directories in the
+    // working tree (a monorepo's one app), and every worktree made of it
+    // inherits that.
     let sparsePaths: string[] = [];
     if (body.sparsePaths !== undefined) {
       const sparse = validateSparsePaths(body.sparsePaths);
@@ -419,9 +408,9 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
       storageKey,
     });
 
-    // The clone outlives this request. Whatever happens, the row ends up
-    // ready or failed — a crash mid-clone leaves `cloning`, which the
-    // sweep retires once the row's lifetime lapses.
+    // invariant: the clone outlives this request, and whatever happens the
+    // row ends up ready or failed. A crash mid-clone leaves `cloning`, which
+    // the sweep retires once the row's lifetime lapses.
     void (async () => {
       const who = await actorAttrs(target.subject);
       const outcome = await cloneRepository({
@@ -445,9 +434,9 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
         return;
       }
       const sizeBytes = await measureWorkspace(workspaceDir(storageKey));
-      // Measured and then checked once more: a checkout that is not there
-      // straight after its own clone means this worker's disk is not
-      // keeping files, and the row should say that rather than `ready`.
+      // why: a checkout that is not there straight after its own clone means
+      // this worker's disk is not keeping files, and the row should say that
+      // rather than `ready`.
       if (!(await checkoutExists(storageKey))) {
         const error = `The checkout vanished right after cloning on worker ${workerInstance()} (up ${workerUptime()}): this worker’s workspaces disk is not keeping files.`;
         logger.error(
@@ -489,13 +478,13 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
   }
 
   /**
-   * A worktree of a ready base clone, for one chat: a row of its own the
-   * verbs address by id like any checkout, on a new branch, ready when this
-   * answers — adding a worktree is a local git operation, not a clone.
-   * The same chat asking again gets the worktree it has, when the caller
-   * names one (`branch`) already present. `startLocal` starts the new
-   * branch at a local branch's last commit rather than the remote's: a
-   * sub-agent's worktree, off the chat's own branch.
+   * why: the row is ready when this answers, because adding a worktree is
+   * a local git operation, not a clone.
+   *
+   * invariant: a chat asking again with a `branch` already present gets
+   * the worktree it has. `startLocal` starts the new branch at a local
+   * branch's last commit rather than the remote's: a sub-agent's worktree,
+   * off the chat's own branch.
    */
   async function worktree(
     target: store.WorkspaceTarget,
@@ -510,7 +499,7 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
       return sendError(response, 404, 'not_found', 'No such base checkout to make a worktree of.');
     }
     if (base.status === 'ready' && !(await checkoutExists(base.storageKey))) {
-      // A ready row whose bytes are gone, as in loadReady: the row says so
+      // why: a ready row whose bytes are gone, as in loadReady. The row says so
       // from now on, so whoever reads it next clones the repository again
       // rather than asking for a worktree of nothing, over and over.
       logger.warn(
@@ -627,7 +616,7 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
       const base = await store.getWorkspace(target, deleted.parentId);
       await removeWorktree(base?.storageKey ?? null, deleted.storageKey, identityFor(target));
     } else {
-      // A base clone takes its worktrees with it: they cannot work without it.
+      // why: a base clone takes its worktrees with it, because they cannot work without it.
       for (const child of await store.listWorktrees(target, deleted.id)) {
         await deps.previews?.stopForWorkspace(child.id);
         kernels.closeWorkspace(child.id);
@@ -639,18 +628,16 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     sendJson(response, 200, { deleted: true, id: deleted.id, repoFullName: deleted.repoFullName });
   }
 
-  // ─── Files ────────────────────────────────────────────────────────────
-
   /**
-   * The listed directory's own immediate entries .gitignore excludes —
-   * shown dimmed by the tree, never hidden outright (a node_modules/
-   * nobody wants browsed into is still there to see, the way an IDE's
-   * own explorer greys it rather than pretending it doesn't exist).
-   * `--ignored=matching` reports an ignored directory as itself, one
-   * line, rather than descending into it — exactly the shallow, one-
-   * level answer a directory listing needs. A quiet best-effort: a repo
-   * with no `git` on this box, or any other git failure, just answers
-   * no ignored paths rather than failing the listing over it.
+   * why: the tree shows ignored entries dimmed, never hidden: a
+   * node_modules/ nobody wants browsed into is still there to see, as an
+   * IDE's explorer greys it. Best effort: no `git` on this box, or any
+   * other git failure, answers no ignored paths rather than failing the
+   * listing.
+   *
+   * vendor: `--ignored=matching` reports an ignored directory as itself,
+   * one line, rather than descending into it, which is the one-level
+   * answer a directory listing needs.
    */
   async function ignoredPaths(
     workspace: store.StoredWorkspace,
@@ -668,7 +655,7 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     const paths = new Set<string>();
     if (result.exitCode !== 0) return paths;
     for (const line of result.stdout.split('\n')) {
-      // A directory line carries a trailing slash ("ignored-dir/") that a
+      // vendor: a directory line carries a trailing slash ("ignored-dir/") that a
       // listing's own bare entry path never has.
       if (line.startsWith('!! ')) paths.add(line.slice(3).replace(/\/$/, ''));
     }
@@ -799,12 +786,13 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
   }
 
   /**
-   * `download`: a file of the checkout as its bytes, or a folder (the
-   * root included) as a zip — an offline copy, ignored files and all,
-   * `.git` left out (spawnArchive). The bytes go as they are: unlike
-   * `read`, nothing here is scrubbed, so a file a command wrote a
-   * secret's value into leaves as written. The zip streams as it is
-   * made; a folder with nothing in it is a 404, a zip that fails before
+   * security: the bytes go as they are. Unlike `read`, nothing here is
+   * scrubbed, so a file a command wrote a secret's value into leaves as
+   * written.
+   *
+   * invariant: a folder (the root included) goes as a zip, ignored files
+   * and all, `.git` left out (spawnArchive). The zip streams as it is
+   * made: a folder with nothing in it is a 404, a zip that fails before
    * its first byte an error, and one that fails mid-way a cut stream.
    * `x-sandbox-kind` says which of the two the caller got.
    */
@@ -941,7 +929,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     });
   }
 
-  /** An empty directory created in the checkout — the trailing-`/` convention. */
   async function mkdirFile(
     workspace: store.StoredWorkspace,
     env: OpenedEnv,
@@ -1031,7 +1018,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     });
   }
 
-  /** A file or folder removed from the checkout — recursive for a folder. */
   async function removeFile(
     workspace: store.StoredWorkspace,
     env: OpenedEnv,
@@ -1057,7 +1043,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     sendJson(response, 200, { path: path.path, deleted: true });
   }
 
-  /** A file or folder renamed or moved within the checkout. */
   async function moveFile(
     workspace: store.StoredWorkspace,
     env: OpenedEnv,
@@ -1104,8 +1089,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     sendJson(response, 200, { from: from.path, to: to.path });
   }
 
-  // ─── Commands ─────────────────────────────────────────────────────────
-
   async function exec(
     workspace: store.StoredWorkspace,
     env: OpenedEnv,
@@ -1123,15 +1106,15 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
       );
     }
     const timeoutMs = execTimeoutMs(body.timeoutMs);
-    // The running services' addresses and exports, over the `.env`. Not
-    // secrets — the address is the point — so they are not scrubbed.
+    // why: the running services' addresses and exports are not secrets (the
+    // address is the point), so they are not scrubbed.
     const serviceEnv = deps.serviceEnv ? await deps.serviceEnv(workspace) : {};
-    // The previews that are up, likewise: PREVIEW_<NAME>_PORT and _URL, so
-    // a command can curl the server a chat started.
+    // why: likewise the previews that are up (PREVIEW_<NAME>_PORT and _URL),
+    // so a command can curl the server a chat started.
     const previewEnv = deps.previews?.environmentFor(workspace) ?? {};
-    // A caller that goes away before the answer — the chat turn behind
-    // the call was stopped — takes the command with it: its process tree
-    // is killed rather than left to run to its timeout unseen.
+    // why: a caller that goes away before the answer (the chat turn behind
+    // the call was stopped) takes the command with it. Its process tree is
+    // killed rather than left to run to its timeout unseen.
     const gone = new AbortController();
     response.on('close', () => {
       if (!response.writableFinished) gone.abort();
@@ -1159,8 +1142,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
       unreadableEnv: env.unreadable,
     });
   }
-
-  // ─── Git ──────────────────────────────────────────────────────────────
 
   async function gitStatus(
     workspace: store.StoredWorkspace,
@@ -1194,8 +1175,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
       ]);
       parts.log = scrubEnv(gitText(log), env);
     }
-    // A rebase or merge left half-done, and the files still in conflict:
-    // the first thing a reader of the status needs to know.
     const operation = await operationState(input);
     parts.inProgress = operation.inProgress;
     parts.conflicts = operation.conflicts.map((path) => scrubEnv(path, env));
@@ -1204,13 +1183,12 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
   }
 
   /**
-   * The working tree against HEAD as one unified diff — tracked changes
-   * from git itself, untracked files each diffed against nothing so a
-   * new file shows as all additions — with per-file added/deleted line
-   * counts. `context` is the lines around each hunk (a page can ask for
-   * more than the model would); `paths` narrows it to some files. The
-   * text is bounded; when cut, `truncated` says so and the counts still
-   * cover everything. `statOnly` skips the text and answers the counts.
+   * invariant: untracked files are each diffed against nothing, so a new
+   * file shows as all additions. The text is bounded; when cut,
+   * `truncated` says so and the counts still cover everything.
+   *
+   * why: `context` is a parameter because a page can ask for more lines
+   * around each hunk than the model would.
    */
   async function gitDiff(
     workspace: store.StoredWorkspace,
@@ -1238,11 +1216,11 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
       ? null
       : await runGit(input, ['diff', `-U${context}`, 'HEAD', '--', ...scope]);
     const numstat = await runGit(input, ['diff', '--numstat', 'HEAD', '--', ...scope]);
-    // numstat alone can't tell a deletion from an ordinary edit — both are
-    // just "some lines changed" to it. name-status's one-letter code per
-    // path (M/A/D, or R for a detected rename — rare without `diff.renames`
-    // configured, and folded into 'modified' below like any other line
-    // this parse doesn't specially handle) is what actually says which.
+    // vendor: numstat alone cannot tell a deletion from an ordinary edit;
+    // both are "some lines changed" to it. name-status's one-letter code
+    // per path (M/A/D) says which. R, a detected rename, is rare without
+    // `diff.renames` configured and is folded into 'modified' below, like
+    // any other line this parse does not specially handle.
     const nameStatus = await runGit(input, ['diff', '--name-status', 'HEAD', '--', ...scope]);
     const untrackedList = await runGit(input, [
       'ls-files',
@@ -1309,13 +1287,13 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
   }
 
   /**
-   * One commit as the checkout has it: its header (sha, subject, author,
-   * date, parents), its diff against its first parent with per-file
-   * counts, and where it stands — `pushed` when any remote branch holds
-   * it, `inHead` when the current branch's history does. `commit` is a
-   * sha or its prefix, never a ref: the page asks by the hash a commit
-   * tool answered with, and a name could be made to mean anything.
-   * `statOnly` skips the text, for a list that wants counts and state.
+   * security: `commit` is a sha or its prefix, never a ref. The page asks
+   * by the hash a commit tool answered with, and a name could be made to
+   * mean anything.
+   *
+   * invariant: the diff is against the commit's first parent. `pushed`
+   * means any remote branch holds it, `inHead` that the current branch's
+   * history does.
    */
   async function gitShow(
     workspace: store.StoredWorkspace,
@@ -1479,9 +1457,10 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
       remoteBranch = ref.ref;
     }
     const input = runInputFor(workspace, env, 5 * 60_000, { gitProxy });
-    // After a rebase the remote branch has to be replaced; `--force-with-lease`
-    // does that only while the remote is still where this checkout last saw
-    // it, so nobody else's pushes are overwritten. A plain `--force` never.
+    // why: after a rebase the remote branch has to be replaced.
+    // `--force-with-lease` does that only while the remote is still where
+    // this checkout last saw it, so nobody else's pushes are overwritten. A
+    // plain `--force` never.
     const forceWithLease = body.forceWithLease === true;
     const pushed = await runGit(input, [
       'push',
@@ -1545,10 +1524,11 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
   }
 
   /**
-   * Every uncommitted change on the checkout discarded: `git reset --hard
-   * HEAD` for tracked files, then `git clean -fd` for untracked ones —
-   * the two together match everything `git status --porcelain` would
-   * call dirty. Irreversible; the caller (the branch-switch route, or a
+   * vendor: `git reset --hard HEAD` for tracked files and `git clean -fd`
+   * for untracked ones together match everything `git status --porcelain`
+   * would call dirty.
+   *
+   * invariant: irreversible. The caller (the branch-switch route, or a
    * person's own "discard changes" action) is expected to have confirmed.
    */
   async function gitDiscard(
@@ -1569,8 +1549,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     await store.touchWorkspace(workspace.id, { branch, sizeBytes });
     sendJson(response, 200, { branch });
   }
-
-  // ─── Environment secrets ──────────────────────────────────────────────
 
   async function handleEnv(op: string, body: Body, response: ServerResponse): Promise<void> {
     const target = targetOf(body);
@@ -1621,9 +1599,10 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
         return sendJson(response, 200, { deleted: true, name: deleted.name });
       }
       case 'replace': {
-        // The whole set at once — a pasted .env file: every name in it is
-        // set, every name not in it is removed, nothing stored unless all
-        // of it is acceptable. An empty map clears the caller's variables.
+        // invariant: the whole set at once, as a pasted .env file. Every name
+        // in it is set, every name not in it is removed, and nothing is
+        // stored unless all of it is acceptable. An empty map clears the
+        // caller's variables.
         if (!isRecord(body.values)) {
           return sendError(response, 400, 'bad_request', 'values must be an object.');
         }
@@ -1660,8 +1639,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
         return sendError(response, 404, 'unknown_operation');
     }
   }
-
-  // ─── Dispatch ─────────────────────────────────────────────────────────
 
   type WorkspaceVerb = (
     workspace: store.StoredWorkspace,
@@ -1700,11 +1677,13 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
   };
 
   /**
-   * `/v1/workspaces/upload` — the one workspace verb whose body IS the
-   * file: a person adding a file to the checkout from the space page
-   * (an image, a fixture, a document) rather than the model writing
-   * text. Metadata rides the query string, as the staged-file write does.
-   * The bytes land as they are, uncommitted, owned by the space's uid.
+   * why: the one workspace verb whose body is the file, because it is a
+   * person adding a file from the space page (an image, a fixture, a
+   * document) rather than the model writing text. So metadata rides the
+   * query string, as the staged-file write does.
+   *
+   * invariant: the bytes land as they are, uncommitted, owned by the
+   * space's uid.
    */
   async function handleUpload(url: URL, bytes: Buffer, response: ServerResponse): Promise<void> {
     const subject = url.searchParams.get('subject') ?? '';
@@ -1756,13 +1735,14 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
   }
 
   /**
-   * `/v1/workspaces/upload-part` — one piece of a file of any size, its
-   * body written at `offset` of the upload's partial file as it arrives
-   * (never held whole). `total` is the file's size: the piece that
-   * brings the partial to it moves the file into the checkout. A piece
-   * that does not start where the partial ends is answered 409 with
-   * where that is, so a caller that lost its place carries on from the
-   * truth. The file is bounded by the workspace's size limit only.
+   * invariant: a piece is written at `offset` of the upload's partial file
+   * as it arrives, never held whole. `total` is the file's size: the piece
+   * that brings the partial to it moves the file into the checkout. The
+   * file is bounded by the workspace's size limit only.
+   *
+   * why: a piece that does not start where the partial ends is answered
+   * 409 with where that is, so a caller that lost its place carries on
+   * from the truth.
    */
   async function handleUploadPart(
     request: AsyncIterable<Uint8Array>,
@@ -1852,7 +1832,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     }
   }
 
-  /** `upload-status`: how much of an upload to `path` has arrived, so a caller knows where to carry on. */
   async function uploadStatus(
     workspace: store.StoredWorkspace,
     _env: OpenedEnv,
@@ -1873,7 +1852,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     });
   }
 
-  /** `upload-cancel`: drops what has arrived of an upload to `path`. */
   async function uploadCancel(
     workspace: store.StoredWorkspace,
     _env: OpenedEnv,
@@ -1893,15 +1871,9 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     sendJson(response, 200, { ok: true });
   }
 
-  // ─── Language servers ──────────────────────────────────────────────────
-
   /**
-   * `lsp/languages`: which servers this worker can start. `lsp/open`:
-   * a server for the caller's ready checkout, its capabilities in the
-   * answer. `lsp/send`: one message from the editor to it. `lsp/events`:
-   * the server's messages to the editor, as a text/event-stream held
-   * open. `lsp/close`: the end. A session is the caller's own: another
-   * caller's id is no session at all.
+   * security: a session is the caller's own. Another caller's id is no
+   * session at all.
    */
   async function handleLsp(
     op: string,
@@ -1954,24 +1926,24 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
         if (!lsp.rootUriOf(session, target)) {
           return sendError(response, 404, 'not_found', 'No such language server session.');
         }
-        // Headers before the first message: attaching delivers the
-        // backlog at once, and a write ahead of writeHead would send
-        // the headers without the content type.
+        // why: headers before the first message. Attaching delivers the
+        // backlog at once, and a write ahead of writeHead would send the
+        // headers without the content type.
         response.writeHead(200, {
           'content-type': 'text/event-stream',
           'cache-control': 'no-cache, no-transform',
           connection: 'keep-alive',
         });
         response.write(': open\n\n');
-        // What a server says reaches the editor scrubbed of the caller's
-        // environment values, the rule every other text out keeps —
-        // opened once per stream, applied to every message.
+        // security: what a server says reaches the editor scrubbed of the
+        // caller's environment values, the rule every other text out keeps.
+        // Opened once per stream, applied to every message.
         const env = envSecretsEnabled() ? await openCallerEnv(target) : EMPTY_ENV;
         const subscribed = lsp.subscribe(
           session,
           target,
           (text) => {
-            // One message per event; a message never contains a bare
+            // invariant: one message per event; a message never contains a bare
             // newline once serialised, so one data line carries it whole.
             response.write(`data: ${text}\n\n`);
           },
@@ -1997,15 +1969,13 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     }
   }
 
-  // ─── Notebook kernels ──────────────────────────────────────────────────
-
   /**
-   * `kernel/execute`: one cell's code run in the notebook's kernel (the
-   * notebook named by `path`), which is started when there is none —
-   * `started` says so. `kernel/status`: whether it has one. `kernel/
-   * interrupt`: stop the running cell, keep the kernel. `kernel/close`:
-   * end it. A kernel gets the caller's variables like a command does,
-   * and what a cell printed goes back scrubbed of their values.
+   * security: a kernel gets the caller's variables like a command does,
+   * so what a cell printed goes back scrubbed of their values.
+   *
+   * invariant: `kernel/execute` starts the notebook's kernel (the notebook
+   * named by `path`) when there is none, and `started` says so.
+   * `kernel/interrupt` stops the running cell and keeps the kernel.
    */
   async function handleKernel(
     op: string,
@@ -2048,14 +2018,14 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
         const env = envSecretsEnabled() ? await openCallerEnv(target) : EMPTY_ENV;
         const serviceEnv = deps.serviceEnv ? await deps.serviceEnv(workspace) : {};
         const previewEnv = deps.previews?.environmentFor(workspace) ?? {};
-        // A cell may run for minutes, and a caller's HTTP client gives up on
-        // a response that has not begun (Node's fetch after five). So the
-        // answer begins now and is kept alive with a space every few
-        // seconds — whitespace before a JSON value is still that value —
-        // and what would have been an error status rides in the body.
+        // why: a cell may run for minutes, and a caller's HTTP client gives
+        // up on a response that has not begun (Node's fetch after five). So
+        // the answer begins now and is kept alive with a space every few
+        // seconds (whitespace before a JSON value is still that value), and
+        // what would have been an error status rides in the body.
         response.writeHead(200, { 'content-type': 'application/json' });
         const alive = setInterval(() => response.write(' '), KERNEL_KEEPALIVE_MS);
-        // A caller that went away is not written to; the cell runs on, as it would.
+        // why: a caller that went away is not written to; the cell runs on, as it would.
         response.on('close', () => clearInterval(alive));
         const finish = (value: unknown): void => {
           clearInterval(alive);
@@ -2076,8 +2046,8 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
             timeoutMs
           );
         } catch (error) {
-          // What went wrong is for the log, not for the caller: an exception's
-          // text can name paths and internals of this worker.
+          // security: what went wrong is for the log, not for the caller. An
+          // exception's text can name paths and internals of this worker.
           logger.error(
             'the kernel of the notebook {path} of {actor} threw while running a cell; the caller was told only that it failed: {error}',
             {
@@ -2158,11 +2128,11 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
   }
 
   /**
-   * Expired checkouts lose their bytes, then their row; one failure never
-   * stops the batch. Only a checkout on THIS instance's disk is this
-   * instance's to remove: with several instances sweeping the shared
-   * rows, one on another's disk is left for that instance, until the
-   * grace after which no instance has it and the row alone goes.
+   * invariant: an expired checkout loses its bytes, then its row, and one
+   * failure never stops the batch. Only a checkout on this instance's disk
+   * is this instance's to remove: with several instances sweeping the
+   * shared rows, one on another's disk is left for that instance, until
+   * the grace after which no instance has it and the row alone goes.
    */
   async function sweep(limit: number): Promise<void> {
     if (!deps.capable) return;
@@ -2203,7 +2173,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     }
   }
 
-  /** The caller's environment secrets opened for one request — what previews start with and scrub by. */
   const openEnv = (target: store.WorkspaceTarget): Promise<OpenedEnv> =>
     envSecretsEnabled() ? openCallerEnv(target) : Promise.resolve(EMPTY_ENV);
 
@@ -2220,5 +2189,5 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
   };
 }
 
-/** Exposed for tests: the contained-path check the file verbs rely on. */
+/** why: exported for tests. */
 export { containedPath };

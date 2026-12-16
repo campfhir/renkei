@@ -1,8 +1,3 @@
-/**
- * One upload in parts: GET says which parts are in (what an uploader
- * resuming after a break asks first), DELETE gives the upload up.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { chatRequestContext } from '@/lib/chat/route-support';

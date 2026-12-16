@@ -1,15 +1,8 @@
 'use client';
 
 /**
- * Improve: the optimizer's report for this agent, and the button that
- * asks for a new one.
- *
- * The pass is a job — start it, poll the latest, show what came back. A
- * report's findings are grouped by what they cost the owner (accuracy,
- * reliability, tokens) and each one says what to change. "Draft these
- * fixes" hands the report's brief to the drafting pipeline; this panel
- * then watches THAT job too, and once the draft is ready offers it to be
- * read and used (revised-instructions.tsx). It is never applied on its own.
+ * invariant: a draft of the fixes is never applied on its own. Once it is
+ * ready it is offered to be read and used (revised-instructions.tsx).
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -101,16 +94,16 @@ export default function ImprovePanel({
     if (result.data) setOptimization(result.data.optimization);
   }, [agentId]);
 
-  // Watch a running pass. The job outlives this page, so a missed poll is
-  // cosmetic — the next open shows the latest report either way.
+  // why: the job outlives this page, so a missed poll is cosmetic: the next
+  // open shows the latest report either way.
   useEffect(() => {
     if (!inFlight) return;
     const timer = setInterval(() => void refresh(), POLL_MS);
     return () => clearInterval(timer);
   }, [inFlight, refresh]);
 
-  // Watch a drafting job started from this report, so the panel can say
-  // "ready" rather than sending the owner to look.
+  // why: a drafting job started from this report is watched too, so the panel
+  // can say "ready" rather than sending the owner to look.
   useEffect(() => {
     if (!draftId) return;
     let cancelled = false;
@@ -128,7 +121,7 @@ export default function ImprovePanel({
       ) {
         setDraftState(status);
       } else if (result.data && !result.data.draft) {
-        // Pruned, or already used and gone. Nothing to watch.
+        // why: pruned, or already used and gone. Nothing to watch.
         setDraftState(null);
       }
     };

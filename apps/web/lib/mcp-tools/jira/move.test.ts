@@ -1,14 +1,9 @@
-/**
- * jira_move_issues: the preflight (required fields, work type, request
- * type follows work type), the bulk-move submission and its polling, the
- * re-keying read-back, and the service-desk follow-up edit.
- */
-
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
+  // invariant: the caller's log attributes as the real helper shapes them
+  // (docs/logging.md).
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -57,7 +52,6 @@ interface Call {
   body: Record<string, unknown> | null;
 }
 
-/** A Jira 400 as jiraFetch raises it. */
 class FakeJiraApiError extends Error {
   constructor(
     message: string,
@@ -77,9 +71,9 @@ function strings(value: unknown): string[] {
 }
 
 /**
- * A server double carrying only registerTool, the one method the register
- * function calls. Object.create(null) is typed `any`, which is what lets a
- * partial stand in for the whole class without a type assertion.
+ * why: Object.create(null) is typed `any`, which lets a double carrying only
+ * registerTool, the one method the register function calls, stand in for the
+ * whole class without a type assertion.
  */
 function fakeServer(registered: Map<string, ToolHandler>): McpServer {
   return Object.assign(Object.create(null), {
@@ -124,8 +118,6 @@ async function tools(options = { pollBudgetMs: 10_000 }): Promise<Map<string, To
   });
   return registered;
 }
-
-// ——— A site ————————————————————————————————————————————————————————————
 
 const FIELD_SCHEMA = [
   { id: 'summary', name: 'Summary', custom: false, schema: { type: 'string' }, clauseNames: [] },
@@ -214,11 +206,14 @@ function issue(
   };
 }
 
-/** Per-project create screens; `required` and presence are what the preflight reads. */
+/**
+ * invariant: per-project create screens; `required` and presence are what the
+ * preflight reads.
+ */
 let createMeta: Record<string, unknown[]> = {};
-/** What the queue reports once polled. */
+
 let taskProgress: unknown[] = [];
-/** The keys issues have after the move, by id. */
+/** invariant: by issue id, the key each issue has after the move. */
 let movedKeys: Record<string, string> = {};
 let sourceIssues: ReturnType<typeof issue>[] = [];
 
@@ -250,7 +245,8 @@ function serve(): void {
       return { fields: createMeta[`${projectId}/${typeId?.split('?')[0]}`] ?? [] };
     }
     if (path.startsWith('/rest/api/3/issue/createmeta?')) {
-      // buildFieldUpdates' allowed-value enrichment for supplied option fields.
+      // why: buildFieldUpdates asks for the allowed values of supplied option
+      // fields.
       return {
         projects: [
           {
@@ -277,7 +273,6 @@ function serve(): void {
       const wanted = strings(body?.issueIdsOrKeys);
       const fields = strings(body?.fields);
       if (fields[0] === 'summary') {
-        // The post-move read-back, by id.
         return {
           issues: wanted
             .filter((id) => movedKeys[id])
@@ -334,7 +329,6 @@ function movePayload(): Record<string, unknown> {
   return call?.body ?? {};
 }
 
-/** The submitted targetToSourcesMapping, keyed as Jira reads it. */
 function mappings(): Record<string, Record<string, unknown>> {
   const raw = movePayload().targetToSourcesMapping;
   const out: Record<string, Record<string, unknown>> = {};
@@ -403,9 +397,9 @@ describe('jira_move_issues — a plain project move', () => {
         },
       },
     });
-    // Polled until the queue said COMPLETE — two reads for two answers.
+    // why: polled until the queue said COMPLETE: two reads for two answers.
     expect(calls.filter((call) => call.path === '/rest/api/3/bulk/queue/777')).toHaveLength(2);
-    // Nothing to write after a move into a plain project.
+    // why: nothing to write after a move into a plain project.
     expect(puts()).toHaveLength(0);
     expect(result._meta).toEqual({
       'renkei/act': {
@@ -477,7 +471,7 @@ describe('jira_move_issues — a plain project move', () => {
     expect(mapping?.targetMandatoryFields).toEqual([
       { fields: { customfield_10020: { retain: false, type: 'raw', value: ['902'] } } },
     ]);
-    // And the same value set on the moved issue, in the edit API's own shape.
+
     expect(puts()).toEqual([
       {
         method: 'PUT',
@@ -508,7 +502,7 @@ describe('jira_move_issues — a plain project move', () => {
     expect(text(result)).toContain(
       '• Not on the Task create screen in OPS — Jira may clear these on move: Legacy Ref (ENG-1).'
     );
-    // SLA fields are derived, never "lost".
+    // invariant: SLA fields are derived, never "lost".
     expect(text(result)).not.toContain('Time to resolution');
   });
 
@@ -628,7 +622,7 @@ describe('jira_move_issues — into a service desk', () => {
         body: { fields: { customfield_10010: '25' } },
       },
     ]);
-    // Both links, since the destination is a service desk.
+    // why: both links, since the destination is a service desk.
     expect(text(result)).toContain('[Customer portal](');
   });
 

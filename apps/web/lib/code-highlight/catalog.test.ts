@@ -3,9 +3,9 @@ import { DEFAULT_CODE_THEME, splitCodeThemeRef } from '@renkei/user-prefs/prefs'
 import { BUILTIN_CODE_THEMES, builtinCodeTheme, isBuiltinCodeTheme } from './catalog';
 
 /**
- * The highlighter's own list of themes, read from its package as text:
- * the module is ESM, loaded in the browser, and this suite only needs
- * each theme's id and whether it is light or dark.
+ * why: the highlighter's own list of themes is read from its package as text:
+ * the module is ESM, loaded in the browser, and this suite only needs each
+ * theme's id and whether it is light or dark.
  */
 function shippedThemes(): { id: string; scheme: string }[] {
   const source = readFileSync(require.resolve('shiki/dist/themes.mjs'), 'utf8');

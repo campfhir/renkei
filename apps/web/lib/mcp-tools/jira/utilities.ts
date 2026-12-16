@@ -1,8 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/**
- * Utility tools for Jira MCP.
- * Miscellaneous helpful operations.
- */
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -21,7 +17,6 @@ export async function registerUtilityTools(
   server: McpServer,
   context: MCPToolContext
 ): Promise<void> {
-  // analyze_transcript
   server.registerTool(
     'analyze_transcript',
     {
@@ -112,7 +107,6 @@ export async function registerUtilityTools(
     }
   );
 
-  // jira_connect
   server.registerTool(
     'jira_connect',
     {
@@ -128,9 +122,9 @@ export async function registerUtilityTools(
         tool: 'jira_connect',
       });
       try {
-        // The caller's own grant only. A tenant-wide query here reported
-        // "already connected as <someone else>" — one user's connection state
-        // disclosed to another, and a dead end for the asker.
+        // security: the caller's own grant only. A tenant-wide query here
+        // reported "already connected as <someone else>": one user's connection
+        // state disclosed to another, and a dead end for the asker.
         const existingGrant = await getDataStore().providerGrants.find(
           'atlassian',
           context.accountId
@@ -153,8 +147,8 @@ export async function registerUtilityTools(
           };
         }
 
-        // Send the user through this server's authorize route, which requires
-        // a signed-in session and mints real CSRF state. A hand-built
+        // security: the user goes through this server's authorize route, which
+        // requires a signed-in session and mints real CSRF state. A hand-built
         // auth.atlassian.com URL cannot work here: its state would never match
         // a pending_oidc_signin row, so the callback would reject it.
         const authUrl = `${context.origin ?? ''}/api/mcp/authorize`;

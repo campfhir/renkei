@@ -1,21 +1,19 @@
 /**
- * The same high-use screens, captured the same way, for a before/after
- * comparison of a look that changed — a dev aid, not part of the suite or
- * CI (`playwright.config.ts` ignores it unless `E2E_AB` is set). Run it on
- * the commit before a change and on the one after:
+ * why: a dev aid for a before/after comparison of a look that changed, not part
+ * of the suite or CI (`playwright.config.ts` ignores it unless `E2E_AB` is
+ * set). Run it on the commit before a change and on the one after.
+ *
+ * example:
  *
  *   E2E_AB=before npx playwright test ab-screens.spec.ts --project=desktop-light
  *   E2E_AB=after  npx playwright test ab-screens.spec.ts --project=desktop-light
  *
  * Each run writes test-results/ab/<label>/<width>-<theme>/<screen>.png: a
- * desktop and a phone width, each light and dark. What the screens show is staged the same on every run — fixed
- * names, the stand-in model's fixed reply — so the two sets differ only
- * where the look did.
+ * desktop and a phone width, each light and dark.
  *
- * The screens: a chat with the menu beside it, the Artifacts and Memory
- * pages, the agents list, a new agent's setup, an existing agent and its
- * editor, the Code index, a code space and a code chat, Home, Connectors,
- * Preferences and the chat spaces.
+ * invariant: what the screens show is staged the same on every run (fixed
+ * names, the stand-in model's fixed reply), so the two sets differ only where
+ * the look did.
  */
 
 import path from 'node:path';
@@ -26,7 +24,7 @@ import { createChat, send } from './support/chat';
 import { setUpCode, stageCodeSpace } from './support/code-host';
 import { settled } from './support/settle';
 
-// Adding a model to the roster, and connecting a code host for the org, are an operator's.
+// why: adding a model to the roster, and connecting a code host for the org, are an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const WIDTHS = [
@@ -36,26 +34,26 @@ const WIDTHS = [
 
 const LABEL = process.env.E2E_AB || 'after';
 const OUT = path.join(import.meta.dirname, '..', 'test-results', 'ab', LABEL);
-/** The first hit on a route compiles it (`next dev` builds lazily). */
+/** vendor: the first hit on a route compiles it (`next dev` builds lazily). */
 const COLD = { timeout: 60_000 };
 
 interface Screen {
   name: string;
   path: string;
-  /** What says the screen has drawn. */
+
   ready: (page: Page) => ReturnType<Page['getByRole']>;
 }
 
 /**
- * The page as it will stay: a screen that sends the person on (Home to
- * their landing page) navigates under the first look, so that look is
- * taken again once the navigation has landed.
+ * why: a screen that sends the person on (Home to their landing page) navigates
+ * under the first look, so that look is taken again once the navigation has
+ * landed.
  */
 async function drawn(page: Page): Promise<void> {
   for (let attempt = 0; ; attempt += 1) {
     try {
       await page.waitForLoadState('load');
-      // The dev server's own badge is not the app's.
+      // why: the dev server's own badge is not the app's.
       await page.addStyleTag({ content: 'nextjs-portal{display:none!important}' });
       await settled(page);
       return;
@@ -73,12 +71,11 @@ async function capture(page: Page, screens: Screen[]): Promise<void> {
       for (const screen of screens) {
         await page.goto(screen.path);
         await expect(screen.ready(page).first()).toBeVisible(COLD);
-        // The dev server's own badge is not the app's.
         await drawn(page);
         await page.screenshot({
           path: path.join(OUT, `${width.name}-${theme}`, `${screen.name}.png`),
           fullPage: true,
-          // A clock time on the page differs between two runs and is not the look.
+          // why: a clock time on the page differs between two runs and is not the look.
           mask: [page.getByText(/expires .*\d{1,2}:\d{2}/)],
           maskColor: '#9ca3af',
         });
@@ -89,7 +86,7 @@ async function capture(page: Page, screens: Screen[]): Promise<void> {
 
 test('the high-use screens, light and dark', async ({ page, person: _person, request }) => {
   test.setTimeout(600_000);
-  // --- Staged the same on every run. ---
+
   const modelId = await setUpCode(page, request, 'ab');
   const chatId = await createChat(page.request, { llmModelId: modelId, title: 'Quarterly review' });
   await send(page.request, chatId, 'Summarize the quarterly review for me.', modelId);

@@ -1,17 +1,16 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * jira_create_remote_link: the Links-panel web link. What must hold: the
- * documented remotelink body shape (object.url/title, globalId at the top
- * level), the created/updated distinction Jira signals by status code, and
- * the absolute-URL guard — Jira's own rejection for a bare "docs/spec" is
- * an opaque 400.
+ * vendor: the documented remotelink body has object.url/title with globalId
+ * at the top level, and Jira signals created versus updated by status code.
+ *
+ * why: the absolute-URL guard exists because Jira's own rejection for a bare
+ * "docs/spec" is an opaque 400.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',

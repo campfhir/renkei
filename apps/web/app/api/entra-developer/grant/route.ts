@@ -1,9 +1,10 @@
 /**
- * Disconnect the caller's own Entra Developer grant. Subject-scoped: the
- * session decides whose grant dies, never a parameter. Nothing else to
- * clean up — this connector indexes nothing and holds no Graph
- * subscriptions — so, unlike the Microsoft 365 disconnect, the grant row
- * is the whole story. The Microsoft 365 grant is not touched.
+ * security: subject-scoped: the session decides whose grant dies, never a
+ * parameter.
+ *
+ * why: this connector indexes nothing and holds no Graph subscriptions, so,
+ * unlike the Microsoft 365 disconnect, the grant row is all there is to clean
+ * up. The Microsoft 365 grant is not touched.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

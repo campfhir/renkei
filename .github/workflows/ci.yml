@@ -353,6 +353,9 @@ jobs:
       - name: Test group tests
         run: node --test scripts/test-groups.test.mjs
 
+      - name: Comment tag rule tests
+        run: node --test scripts/eslint-rules/comment-tags.test.mjs
+
       - name: Changelog check
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}

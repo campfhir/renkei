@@ -1,13 +1,8 @@
 'use client';
 
 /**
- * Refine (or Draft), a dialog over a library's prompt editor: the text on
- * the left, the model's rewrite on the right with the questions it would ask
- * listed under it, and a prompt at the bottom whose own button sits inside
- * the field, so it is never taken for Accept, which closes the footer with
- * Cancel. With no text it is Draft: the left is empty and the prompt at the
- * bottom says what to write. The rules are prompt-editor.model.ts's; the call
- * is the page's (library-view.tsx).
+ * why: the prompt's own button sits inside its field, so it is never taken
+ * for Accept, which closes the footer with Cancel.
  */
 
 import type { Dispatch } from 'react';

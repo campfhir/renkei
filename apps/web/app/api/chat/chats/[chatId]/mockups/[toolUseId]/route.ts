@@ -1,15 +1,16 @@
 /**
- * One mockup of this chat, as the HTML document the thread's iframe loads,
- * by the chat_show_mockup call that made it (lib/chat/mockup-tools.ts).
- * The source is read back from the call's own stored input — nothing is
- * kept beside it — and built the way the tool proved it would build.
- * Anyone who may read the chat may read it.
+ * invariant: the source is read back from the chat_show_mockup call's own
+ * stored input (lib/chat/mockup-tools.ts). Nothing is kept beside it, and it
+ * is built the way the tool proved it would build.
  *
- * The response is code the model wrote, so it goes out locked down
+ * security: the response is code the model wrote, so it goes out locked down
  * (`MOCKUP_CSP`: no network, no remote images, sandboxed even when this URL
- * is opened on its own) and the thread frames it with `sandbox="allow-scripts"`
- * and nothing more. Failures are answered as a small page in the frame's
- * own place, not JSON, because the frame is what shows them.
+ * is opened on its own) and the thread frames it with
+ * `sandbox="allow-scripts"` and nothing more. Anyone who may read the chat
+ * may read it.
+ *
+ * why: failures are answered as a small page in the frame's own place, not
+ * JSON, because the frame is what shows them.
  */
 
 import type { NextRequest } from 'next/server';
@@ -57,7 +58,7 @@ export async function GET(
   const call = blocks.find((block) => block.type === 'tool_use' && block.id === toolUseId);
   if (!call || call.type !== 'tool_use') return problem(404, 'No such mockup.');
 
-  // What the call draws: its own input (a mockup, a chart the model gave
+  // invariant: a call draws its own input (a mockup, a chart the model gave
   // the rows of) or, for a tool that fetched the rows itself, its result.
   const result = blocks.find(
     (block) => block.type === 'tool_result' && block.toolUseId === toolUseId
@@ -67,13 +68,13 @@ export async function GET(
   const parsed = mockupOfStep(call.name, call.input, held);
   if (!parsed) return problem(404, 'That call is not a mockup.');
   if (!parsed.ok) return problem(422, parsed.message);
-  // The frame says which theme its page is in; only a mockup that
-  // follows the theme takes it up (lib/mockups/request.ts).
+  // invariant: only a mockup that follows the theme takes it up
+  // (lib/mockups/request.ts).
   const theme = request.nextUrl.searchParams.get('theme') === 'dark' ? 'dark' : 'light';
   const built = await buildMockupDocument(parsed.request, theme);
   if (!built.ok) return problem(422, built.message);
-  // A call's input and result never change once stored, so a fetched
-  // document is good for a while; the window only bounds how long a
-  // rebuilt runtime (a deploy) takes to reach a frame already fetched.
+  // why: a call's input and result never change once stored, so a fetched
+  // document is good for a while; the window only bounds how long a rebuilt
+  // runtime (a deploy) takes to reach a frame already fetched.
   return page(200, built.html, { 'cache-control': 'private, max-age=300' });
 }

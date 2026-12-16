@@ -17,7 +17,7 @@ describe('a project’s file on its way to SharePoint', () => {
     expect(moveOf(transfer('queued'))).toEqual({ state: 'moving', reason: null, percent: 0 });
     expect(moveOf(transfer('running', 81))).toEqual({ state: 'moving', reason: null, percent: 40 });
     expect(moveLabel(moveOf(transfer('running', 81)))).toBe('Moving to SharePoint · 40%');
-    // An empty file has no part to be through.
+    // why: an empty file has no part to be through.
     expect(moveOf({ ...transfer('running'), sizeBytes: 0 }).percent).toBe(0);
   });
 
@@ -36,7 +36,7 @@ describe('a project’s file on its way to SharePoint', () => {
       'Not moved: The drive has no room for it.'
     );
     expect(moveLabel(moveOf(transfer('cancelled')))).toBe('Not moved: The move was cancelled.');
-    // Copied, yet still on the project as a library file: the copy was not whole.
+    // why: copied, yet still on the project as a library file: the copy was not whole.
     expect(moveOf(transfer('done', 200))).toEqual({
       state: 'failed',
       reason: 'SharePoint did not keep the whole file.',
@@ -53,7 +53,7 @@ describe('a project’s file on its way to SharePoint', () => {
       moveOf(transfer('failed')),
     ];
     expect(states.map(startsAgain)).toEqual([true, false, false, true]);
-    // A paused one is picked up too, by being resumed; a file in SharePoint has no move.
+    // why: a paused one is picked up too, by being resumed; a file in SharePoint has no move.
     expect(toStart([...states, null])).toBe(3);
     expect(toStart([moveOf(transfer('running')), null])).toBe(0);
   });

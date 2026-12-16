@@ -5,13 +5,8 @@ import { unavailableMarker } from '@/lib/chat/content-crypto';
 import { unavailableReasonOf } from '@/lib/chat/chat-keys';
 
 /**
- * What this agent currently remembers: the rolling summary (compaction's
- * output) and the raw entry rows, newest first. Rendered on the bot page's
- * "What it knows" tab under the heading "What it remembers" — the page
- * owns the heading, this component owns only the content.
- *
- * Ownership is the PAGE's concern: the overview page only renders for the
- * owner (getAgent is subject-scoped), so this component just reads.
+ * why: the page owns the heading ("What it remembers"), so this component
+ * draws only the content.
  */
 const MAX_SHOWN_ENTRIES = 30;
 
@@ -20,9 +15,9 @@ export default async function MemoryPanel({
 }: {
   agentId: string;
 }): Promise<React.ReactNode> {
-  // Sealed under the owner's automation key; opened through the delegate
-  // (readAgentMemory). A key that is not available renders the chat's
-  // locked-row marker rather than envelopes.
+  // security: sealed under the owner's automation key; opened through the
+  // delegate (readAgentMemory). A key that is not available renders the
+  // chat's locked-row marker rather than envelopes.
   const memory = await readAgentMemoryView(agentId, MAX_SHOWN_ENTRIES);
   if (memory.unavailable) {
     return (

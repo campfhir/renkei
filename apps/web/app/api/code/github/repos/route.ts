@@ -1,8 +1,6 @@
 /**
- * The GitHub repositories the signed-in person may put in a code space
- * (GET, for the new-space form's browser), and creating a brand-new
- * empty one (POST, for its "Create new repository" tab). Reads/writes
- * GitHub with their own grant; bounded, GET read-only.
+ * invariant: GitHub is read and written with the signed-in person's own
+ * grant. The GET is bounded and read-only.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

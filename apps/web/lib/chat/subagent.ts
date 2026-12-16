@@ -1,28 +1,16 @@
 /**
- * A sub-agent: a fresh model loop given one bounded task by the chat
- * that is talking with the person, which works until done and answers
- * with a report. What the two delegating tools share lives here — the
- * loop itself, the roster the orchestrator may pick a model from, and
- * the report — while each tool decides what the sub-agent may call:
- * `code_delegate` (lib/code/delegate.ts) the checkout's tools, minus
+ * why: the point of delegating is what stays out of the chat. The sub-agent's
+ * reads, searches and runs are its own conversation, never the
+ * orchestrator's, so the chat's context holds the report and not the hundred
+ * results behind it.
+ *
+ * invariant: each delegating tool decides what the sub-agent may call.
+ * `code_delegate` (lib/code/delegate.ts) gives the checkout's tools, minus
  * pushing and delegating; `chat_delegate` (chat-delegate.ts) the chat's
  * reading tools, and nothing that changes or sends anything.
  *
- * The point of delegating is what stays OUT of the chat: the sub-agent's
- * reads, searches and runs are its own conversation, never the
- * orchestrator's, so the chat's context holds the report and not the
- * hundred results behind it. That conversation is not thrown away,
- * though: when the turn hands the tool a recorder
- * (LocalToolContext.subagents, subagent-runs.ts) the run is kept — task,
- * progress after every model call, and the whole transcript at the end —
- * keyed to the delegating call, for the thread's card and the transcript
- * a person can open. Progress reaches the page live through the same
- * recorder; the report comes back as the tool result.
- *
- * A sub-agent runs on the model the orchestrator picks for the task from
- * the org's roster (`model` — a cheaper, faster one for a search, the
- * strongest for a hard piece), or on the turn's own model when it names
- * none; either way its calls are counted against the turn's usage,
+ * invariant: on the model the orchestrator picked from the org's roster or on
+ * the turn's own, a sub-agent's calls are counted against the turn's usage,
  * stamped in the ledger with the model that actually answered.
  */
 
@@ -46,17 +34,17 @@ import { errorResult, textResult, type LocalToolContext } from './local-tools';
 import { friendlyLlmError, textOfResult } from './turn-runner';
 
 const RESULT_MAX_CHARS = 30_000;
-/** Time left on the wall clock at which the next step is the wrap-up. */
+/** invariant: time left on the wall clock at which the next step is the wrap-up. */
 const WRAP_UP_HEADROOM_MS = 60_000;
 const REPORT_MAX_CHARS = 20_000;
 export const SUBAGENT_TASK_MAX_CHARS = 20_000;
 export const SUBAGENT_INSTRUCTIONS_MAX_CHARS = 20_000;
 
 /**
- * Error kinds worth a retry within one step: transport and provider hiccups
- * that the next attempt often clears on its own. `auth` and `invalid_request`
- * describe the request or credentials, not the moment, so retrying changes
- * nothing; `aborted` is the caller's own decision, never a fault to retry.
+ * why: only transport and provider hiccups, which the next attempt often
+ * clears on its own. `auth` and `invalid_request` describe the request or
+ * credentials, not the moment, so retrying changes nothing; `aborted` is the
+ * caller's own decision, never a fault to retry.
  */
 const RETRYABLE_LLM_ERRORS = new Set<LlmErrorKind>([
   'network',
@@ -66,13 +54,16 @@ const RETRYABLE_LLM_ERRORS = new Set<LlmErrorKind>([
   'provider_error',
 ]);
 const MODEL_CALL_MAX_ATTEMPTS = 5;
-/** Backoff doubles from here; a provider saying "slow down" needs longer than a dropped connection. */
+/**
+ * why: backoff doubles from here; a provider saying "slow down" needs longer
+ * than a dropped connection.
+ */
 const MODEL_CALL_RETRY_DELAY_MS = 2_000;
 const MODEL_CALL_BUSY_RETRY_DELAY_MS = 5_000;
 const MODEL_CALL_RETRY_DELAY_CAP_MS = 30_000;
 const ERROR_DETAIL_MAX_CHARS = 300;
 
-/** The wait before retry number `attempt` (1-based): exponential, capped, with a little jitter. */
+/** invariant: `attempt` is 1-based. */
 export function retryDelayMs(kind: LlmErrorKind, attempt: number): number {
   const base =
     kind === 'rate_limit' || kind === 'overloaded'
@@ -82,7 +73,6 @@ export function retryDelayMs(kind: LlmErrorKind, attempt: number): number {
   return Math.round(delay * (0.9 + Math.random() * 0.2));
 }
 
-/** Waits `ms`, or less when the run is stopped meanwhile. */
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     if (signal.aborted) return resolve();
@@ -100,11 +90,6 @@ export function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/**
- * One of the org's enabled models (llm_model_configs), as offered to the
- * orchestrator for a sub-agent: what `listChatModels` (lib/chat/models.ts)
- * lists for the composer's own picker, minus what only the composer needs.
- */
 export interface SubagentModelChoice {
   id: string;
   label: string;
@@ -117,20 +102,13 @@ export type ResolveSubagentLlm = (
   modelConfigId: string
 ) => Promise<Result<ResolvedLlm, ResolveLlmError>>;
 
-/** The org's model config, resolved with its key — the default `ResolveSubagentLlm`. */
 export const resolveSubagentLlm: ResolveSubagentLlm = (modelConfigId) =>
   resolveAgentLlm(modelConfigId);
 
-/** The ledger's view of the model a sub-agent ran on. */
 export function subagentModelOf(llm: ResolvedLlm): LlmCallModel {
   return { provider: llm.providerName, model: llm.model, llmModelId: llm.modelConfigId };
 }
 
-/**
- * The choice the orchestrator named, by config id, label or provider
- * model name (label and name case-insensitively); null when nothing
- * offered matches.
- */
 export function matchSubagentModel(
   models: SubagentModelChoice[],
   wanted: string
@@ -146,7 +124,6 @@ export function matchSubagentModel(
   );
 }
 
-/** How the roster reads in the tool's description: one line per model, the default flagged. */
 export function describeModels(models: SubagentModelChoice[]): string {
   return models
     .map(
@@ -156,7 +133,6 @@ export function describeModels(models: SubagentModelChoice[]): string {
     .join('; ');
 }
 
-/** The sentence a delegating tool's description ends with when there is a roster to pick from. */
 export function modelChoiceDescription(models: SubagentModelChoice[]): string {
   return models.length > 0
     ? ' A helper bot need not run on the model answering this chat: pick one per task with ' +
@@ -166,7 +142,6 @@ export function modelChoiceDescription(models: SubagentModelChoice[]): string {
     : '';
 }
 
-/** The `model` argument, offered only when there is a roster. */
 export function modelArgumentSchema(models: SubagentModelChoice[]): Record<string, unknown> {
   return models.length > 0
     ? {
@@ -196,10 +171,9 @@ function friendlyResolveError(kind: ResolveLlmError): string {
 }
 
 /**
- * The model for this task: the one named, resolved with its own key and
- * settings, or the turn's own. A name that matches nothing offered is
- * refused with the roster rather than quietly run on the default — the
- * orchestrator chose for a reason and should know.
+ * why: a name that matches nothing offered is refused with the roster rather
+ * than quietly run on the default. The orchestrator chose for a reason and
+ * should know.
  */
 export async function pickSubagentLlm(
   context: LocalToolContext,
@@ -225,9 +199,9 @@ export async function pickSubagentLlm(
     };
   }
   if (choice.id === turnLlm.modelConfigId) return { ok: true, llm: turnLlm };
-  // The turn's own model was checked against the person's token limits when
-  // the turn started; a different model picked here has its own limit, and
-  // is held to it before any of its tokens are spent.
+  // why: the turn's own model was checked against the person's token limits
+  // when the turn started; a different model picked here has its own limit,
+  // and is held to it before any of its tokens are spent.
   const block = context.subject ? await checkTokenLimit(context.subject, choice.id) : null;
   if (block) {
     return {
@@ -239,7 +213,7 @@ export async function pickSubagentLlm(
     };
   }
   const resolved = await resolve(choice.id);
-  // resolveAgentLlm falls back to the org default when the row no longer
+  // why: resolveAgentLlm falls back to the org default when the row no longer
   // resolves; that is not what was asked for, so say so.
   if (!resolved.ok || resolved.val.modelConfigId !== choice.id) {
     return {
@@ -254,15 +228,13 @@ export async function pickSubagentLlm(
   return { ok: true, llm: resolved.val };
 }
 
-/** What a sub-agent may call, and how: the delegating tool decides. */
 export interface SubagentTools {
-  /** The schemas offered on the next model call — may grow as the run discovers tools. */
+  /** invariant: read before each model call; the list may grow as the run discovers tools. */
   defs(): LlmToolDef[];
   run(name: string, input: unknown, toolUseId: string): Promise<McpToolResult>;
 }
 
 export interface SubagentRun {
-  /** The model the sub-agent runs on, already picked. */
   llm: ResolvedLlm;
   system: string;
   task: string;
@@ -271,27 +243,21 @@ export interface SubagentRun {
   maxSteps: number;
   wallClockMs: number;
   tools: SubagentTools;
-  /** The task of the chat's list this run works, when the call named one. */
+
   taskId?: string | null;
-  /** The call answers at once and the run works on behind the chat. */
   background?: boolean;
-  /** The delegating call's context: the recorder, the usage sink, the call's id. */
+
   context: LocalToolContext;
 }
 
-/**
- * The loop: model call, its tool calls, again, until the model stops
- * calling tools, runs out of steps or time, or fails. The report — or
- * the failure — is the tool result the orchestrator reads.
- */
 export async function runSubagent(run: SubagentRun): Promise<McpToolResult> {
   const controller = new AbortController();
-  // Stop on this one sub-agent (subagent-stops.ts) reaches it here.
   const unwatch =
     run.context.chatId && run.context.toolUseId
       ? watchSubagentStop(run.context.chatId, run.context.toolUseId, controller)
       : () => {};
-  // What the loop set going and its end must stop, however it ends.
+  // invariant: what the loop set going is stopped at its end, however it
+  // ends.
   const cleanup: (() => void)[] = [unwatch];
   try {
     return await subagentLoop(run, controller, cleanup);
@@ -301,9 +267,8 @@ export async function runSubagent(run: SubagentRun): Promise<McpToolResult> {
 }
 
 /**
- * How often a working sub-agent touches its run row. A run of a process
- * that died stops being touched, which is how the sweep on the others
- * tells it from one still at work (subagent-recovery.ts).
+ * why: a run of a process that died stops being touched, which is how the
+ * sweep on the others tells it from one still at work (subagent-recovery.ts).
  */
 export const SUBAGENT_HEARTBEAT_MS = 20_000;
 
@@ -314,23 +279,22 @@ async function subagentLoop(
 ): Promise<McpToolResult> {
   const { llm, tools, context } = run;
   const model = subagentModelOf(llm);
-  // The transcript kept for a person carries how long each model call
-  // took beside the message it produced (subagent-runs.ts reads it
-  // back); the provider adapters pick role and content off a message
-  // and never see the extra field.
+  // why: the transcript kept for a person carries how long each model call
+  // took beside the message it produced (subagent-runs.ts reads it back). The
+  // provider adapters pick role and content off a message and never see the
+  // extra field.
   const messages: (LlmMessage & { durationMs?: number })[] = [
     { role: 'user', content: [{ type: 'text', text: run.task }] },
   ];
   const deadline = Date.now() + run.wallClockMs;
-  // The turn's Stop (or the process's shutdown) ends the sub-agent too:
-  // its model call in flight is aborted here, and its tools see the same
+  // why: the turn's Stop (or the process's shutdown) ends the sub-agent too.
+  // Its model call in flight is aborted here, and its tools see the same
   // signal through the context they run with.
   if (context.signal?.aborted) controller.abort();
   else context.signal?.addEventListener('abort', () => controller.abort(), { once: true });
   const calls: string[] = [];
   let lastText = '';
-  // The run's record, when the turn keeps one: started now, told
-  // after every model call, closed with the transcript at the end.
+
   const recorder = context.subagents ?? null;
   const runId =
     recorder && context.toolUseId
@@ -345,9 +309,9 @@ async function subagentLoop(
           background: run.background === true,
         })
       : null;
-  // The row's heartbeat: the counts as they stand, no tokens added. A
-  // model call or a command can take minutes; the row must not look
-  // abandoned meanwhile.
+  // why: a model call or a command can take minutes; the row must not look
+  // abandoned meanwhile. The heartbeat writes the counts as they stand, no
+  // tokens added.
   let stepsDone = 0;
   let closed = false;
   if (recorder && runId) {
@@ -385,8 +349,8 @@ async function subagentLoop(
     return status === 'completed' ? textResult(outcome) : errorResult(outcome);
   };
 
-  // The last step is the report: no tools are offered, so the model can
-  // only answer — told so on the step before, as the results come back.
+  // why: the last step is the report. No tools are offered, so the model can
+  // only answer; it is told so on the step before, as the results come back.
   let wrapUp = false;
   const callModel = () => {
     const defs = wrapUp ? [] : tools.defs();
@@ -407,8 +371,8 @@ async function subagentLoop(
   };
 
   for (let step = 1; step <= run.maxSteps; step += 1) {
-    // Asked to stop from outside — the person's Stop on this run, or its
-    // turn ending under it — the row says so before the signal may.
+    // why: asked to stop from outside (the person's Stop on this run, or its
+    // turn ending under it), the row says so before the signal may.
     const asked = recorder && runId ? ((await recorder.stopped?.(runId)) ?? null) : null;
     if (asked !== null) controller.abort();
     if (controller.signal.aborted) {
@@ -420,12 +384,11 @@ async function subagentLoop(
       const text = report('stopped: out of time', lastText, calls, step - 1);
       return close('completed', text, 'out of time', step - 1);
     }
-    // A step's own model call gets a few attempts before the whole run
-    // gives up on it: nothing here has shown the person anything yet
-    // (onEvent above is a no-op — a sub-agent's deltas never reach the
-    // thread), so retrying from scratch is exactly as safe as trying
-    // once. Only a kind that describes the moment, not the request or
-    // the credentials, is worth another attempt.
+    // why: nothing here has shown the person anything yet (onEvent above is a
+    // no-op; a sub-agent's deltas never reach the thread), so retrying a
+    // step's model call from scratch is exactly as safe as trying once. Only
+    // a kind that describes the moment, not the request or the credentials,
+    // is worth another attempt.
     const callStartedAt = Date.now();
     let result = await callModel();
     let attempts = 1;
@@ -443,7 +406,8 @@ async function subagentLoop(
       if (controller.signal.aborted) break;
       result = await callModel();
     }
-    // Retries included: what the orchestrator waited for this step.
+    // invariant: retries included; this is what the orchestrator waited for
+    // this step.
     const callMs = Date.now() - callStartedAt;
     if (!result.ok && controller.signal.aborted) {
       const asked = recorder && runId ? ((await recorder.stopped?.(runId)) ?? null) : null;
@@ -493,9 +457,9 @@ async function subagentLoop(
     const results: LlmContentBlock[] = [];
     for (const use of uses) {
       const toolStartedAt = Date.now();
-      // A tool that throws is that call's failure, not the run's: the
-      // model reads the error and carries on, and the run still closes
-      // with its transcript rather than being left marked running.
+      // why: a tool that throws is that call's failure, not the run's. The
+      // model reads the error and carries on, and the run still closes with
+      // its transcript rather than being left marked running.
       const outcome = await tools
         .run(use.name, use.input, use.id)
         .catch((error: unknown): McpToolResult =>
@@ -552,7 +516,6 @@ function report(outcome: string, text: string, calls: string[], steps: number): 
   );
 }
 
-/** `maxSteps` as asked, within the tool's bounds, or the default. */
 export function stepsOf(input: unknown, fallback: number, max: number): number {
   return typeof input === 'number' && Number.isFinite(input)
     ? Math.min(max, Math.max(1, Math.floor(input)))

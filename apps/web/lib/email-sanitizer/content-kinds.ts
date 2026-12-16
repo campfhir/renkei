@@ -1,11 +1,9 @@
 /**
- * The content kinds a cleaner script may be pointed at, and how to read one
- * off an untrusted request body.
+ * why: parsing lives here rather than in the route because two routes need it
+ * (save and dry-run).
  *
- * Parsing lives here rather than in the route because two routes need it
- * (save and dry-run) and because the failure mode matters: an unrecognised
- * kind must never widen a script's reach. Anything unparseable falls back
- * to mail, which is where every script started.
+ * invariant: an unrecognised kind must never widen a script's reach. Anything
+ * unparseable falls back to mail, which is where every script started.
  */
 
 import type { CleanerScriptKind } from '@renkei/email-sanitizer';
@@ -20,11 +18,9 @@ export function isContentKind(value: unknown): value is CleanerScriptKind {
 }
 
 /**
- * The kinds a payload asked for, or mail alone.
- *
- * Empty and malformed both mean mail: a script that runs on nothing is a
- * disabled script, and the enabled flag already expresses that more
- * legibly than an empty array would.
+ * why: empty and malformed both mean mail. A script that runs on nothing is a
+ * disabled script, and the enabled flag already says that more legibly than an
+ * empty array would.
  */
 export function parseContentKinds(value: unknown): CleanerScriptKind[] {
   if (!Array.isArray(value)) return ['msg'];

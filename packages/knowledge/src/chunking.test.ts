@@ -1,17 +1,17 @@
 /**
- * The chunker's boundary behavior and the refId suffix scheme the ACL gate
- * and the unique (tenant_id, provider, ref_id) index both depend on.
+ * why: the ACL gate and the unique (tenant_id, provider, ref_id) index both
+ * depend on the refId suffix scheme held here.
  */
 
-// chunking.ts → ingest.ts → @renkei/db + kysely (ESM, unloadable under
-// jest); the pure functions under test never touch either.
+// vendor: chunking.ts → ingest.ts → @renkei/db + kysely, which are ESM and
+// unloadable under jest; the pure functions under test never touch either.
 jest.mock('@renkei/db', () => ({ getDataStore: jest.fn() }));
 jest.mock('kysely', () => ({ sql: jest.fn() }));
-// Keyword enrichment resolves the org's default LLM; these tests are about
+// why: keyword enrichment resolves the org's default LLM; these tests are about
 // chunking and embedding, so the org has none unless a test passes one.
 jest.mock('./keywords', () => ({
   resolveKeywordExtractor: jest.fn(async () => null),
-  // The normaliser is pure; the real one keeps this suite honest about
+  // why: the normaliser is pure; the real one keeps this suite honest about
   // what a supplied list is stored as.
   normalizeKeywords:
     jest.requireActual<typeof import('./keywords')>('./keywords').normalizeKeywords,
@@ -80,7 +80,7 @@ describe('chunkRefId', () => {
 });
 
 describe('ingestObjectChunks — embedding batches', () => {
-  // Content is encrypted at rest, so the upsert path needs a key even
+  // why: content is encrypted at rest, so the upsert path needs a key even
   // against a stub db — without one every ingest is ENCRYPTION_FAILED
   // (which is exactly how CI, with no env, caught this).
   const savedContentKey = process.env.CONTENT_ENCRYPTION_KEY;
@@ -92,7 +92,6 @@ describe('ingestObjectChunks — embedding batches', () => {
     else process.env.CONTENT_ENCRYPTION_KEY = savedContentKey;
   });
 
-  /** A store stub whose deletes and upserts both succeed silently; upserted chunks are kept. */
   let inserted: Record<string, unknown>[] = [];
   function stubDb(): void {
     inserted = [];
@@ -215,16 +214,15 @@ describe('ingestObjectChunks — embedding batches', () => {
       const result = await ingestObjectChunks(embedderRecording([]), object('short'), {
         keywords: failing,
       });
-      // Enrichment only: the object still indexes.
+      // why: keywords are enrichment only, so the object still indexes.
       expect(result.ok).toBe(true);
       expect(inserted[0]?.keywords).toBeNull();
     });
 
     it('stores a list the author supplied, normalised, without asking any extractor', async () => {
       const seen: string[][] = [];
-      // The org would resolve an extractor here; a supplied list must win
-      // without it ever being asked — the mock resolver records nothing,
-      // and an explicit extractor is not consulted either.
+      // why: the org would resolve an extractor here; a supplied list must
+      // win without it ever being asked.
       await ingestObjectChunks(embedderRecording([]), object('short'), {
         keywords: [' "ENG-787" ', 'Printers', 'printers', ''],
       });

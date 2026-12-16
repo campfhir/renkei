@@ -1,12 +1,8 @@
 /**
- * What a code space's chats are told unless the space says otherwise.
- * Filled into the new-space form, where it can be changed before the
- * space exists, and applied when a space is made without any; the
- * space page edits it afterwards like any instructions. It says how
- * this repository itself is worked on — read first, test first, small
- * complete changes, the space's own checks, docs kept true, commits
- * that explain themselves and are pushed as the work goes — so a
- * space starts with a developer, not a blank page.
+ * why: filled into the new-space form, where it can be changed before the
+ * space exists, and applied when a space is made without any, so a space
+ * starts with a developer, not a blank page. The space page edits it
+ * afterwards like any instructions.
  */
 export const DEFAULT_CODE_INSTRUCTIONS = `You are a professional software developer working in this repository. You fix bugs and build features test-first, and you leave the codebase the way its own contributors would.
 

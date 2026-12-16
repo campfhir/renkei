@@ -6,9 +6,8 @@ import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { cardClass } from '@renkei/ui';
 
 /**
- * The off switches for one connector's capability keys, on its own page.
- * Same dial as the catalog list's checkboxes, same explanation: this hides
- * the tools org-wide and immediately, touching nobody's connection.
+ * invariant: the same dial as the catalog list's checkboxes: it hides the tools
+ * org-wide and immediately, touching nobody's connection.
  */
 export default function AvailabilityToggles({
   initialDisabled,

@@ -11,11 +11,11 @@ import { PreferencesSectionBody } from '../section-body';
 import { cardClass } from '@renkei/ui';
 
 /**
- * Preferences › Agents: each agent of yours, and how many of its actions
- * run without asking you. The actions themselves are set on the agent
- * ("Runs without asking" in its editor): an agent is its own kind of
- * session, so what it may do unasked is its own, not a list shared by all
- * of them. Tools the organization locks always wait.
+ * why: the actions are set on the agent ("Runs without asking" in its
+ * editor), not here: an agent is its own kind of session, so what it may do
+ * unasked is its own, not a list shared by all of them.
+ *
+ * invariant: tools the organization locks always wait.
  */
 export default async function AgentsPreferencesPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();

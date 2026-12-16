@@ -1,7 +1,9 @@
 /**
- * Automation rules as they are: summaries and one rule in full, read on the
- * person's Atlassian API token (lib/mcp-tools/jira-admin/automation-client.ts),
- * since Jira's Automation API refuses every OAuth app. Renkei only reads them.
+ * vendor: Jira's Automation API refuses every OAuth app, so rules are read
+ * on the person's Atlassian API token
+ * (lib/mcp-tools/jira-admin/automation-client.ts).
+ *
+ * invariant: Renkei only reads automation rules.
  */
 
 import {
@@ -26,7 +28,6 @@ export function isRuleState(value: unknown): value is RuleState {
   return STATES.some((state) => state === value);
 }
 
-/** The trigger's type and the number of steps, from a rule's JSON, in words. */
 export function summarizeRule(rule: Record<string, unknown>): string[] {
   const trigger = rec(rule.trigger);
   const components = records(rule.components);
@@ -57,8 +58,6 @@ function strings(value: unknown): string[] {
     : [];
 }
 
-// ---- the rules as they are ---------------------------------------------------
-
 export interface RuleSummary {
   uuid: string;
   name: string;
@@ -66,7 +65,7 @@ export interface RuleSummary {
   description: string;
   labels: string[];
   ruleScopeARIs: string[];
-  /** Project ids the scope ARIs name; empty for a site-wide rule. */
+  /** invariant: empty for a site-wide rule. */
   projectIds: string[];
   updated: number | null;
   authorAccountId: string;
@@ -90,7 +89,7 @@ function summaryOf(record: Record<string, unknown>): RuleSummary {
 const PAGE = 50;
 const MAX_PAGES = 10;
 
-/** The cursor the deprecated `links.next` carries, as query parameters. */
+/** vendor: the cursor comes in the deprecated `links.next`, as query parameters. */
 function nextCursor(body: Record<string, unknown>): string {
   const next = str(rec(body.links).next);
   if (!next) return '';
@@ -102,9 +101,8 @@ function nextCursor(body: Record<string, unknown>): string {
 }
 
 /**
- * Rule summaries, filtered when asked (the search needs at least one of
- * trigger, state, scope or limit), page after page up to a cap —
- * `truncated` when there were more.
+ * vendor: the summary search needs at least one of trigger, state, scope
+ * or limit.
  */
 export async function readRuleSummaries(
   scope: LogScope,
@@ -132,12 +130,11 @@ export async function readRuleSummaries(
 
 export interface RuleRead {
   summary: RuleSummary;
-  /** The rule as the API gives it — the definition an update sends back. */
+  /** invariant: the rule as the API gives it, the definition an update sends back. */
   rule: Record<string, unknown>;
   connections: Record<string, unknown>[];
 }
 
-/** One rule in full, or null when it is gone. */
 export async function readRule(
   scope: LogScope,
   access: JiraAdminAccess,

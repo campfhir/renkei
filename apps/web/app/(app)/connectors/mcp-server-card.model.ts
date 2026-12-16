@@ -1,16 +1,10 @@
 /**
- * One remote MCP server's card on the Connectors page (mcp-server-card.tsx):
- * its badges, which buttons it offers, and what each answer from the
- * server's routes leaves on it. A server is a connector of its own, under
- * the name and picture its admin gave it; the card is on the page because
- * the person added it.
+ * invariant: a server that signs people in (`oauth`) offers Connect until
+ * the person has connected. One on the organization's credential (`org`)
+ * and an open one (`none`) are usable the moment they are added.
  *
- * A server that signs people in (`oauth`) offers Connect until the person
- * has connected. One on the organization's credential (`org`) and an open
- * one (`none`) are usable the moment they are added, and since they have
- * no connect step to list their tools after, the card asks for them the
- * first time it is seen (`listsOnFirstSight`). The component makes the
- * calls (GET and POST …/tools, DELETE …/grant) and dispatches the answers.
+ * why: those two have no connect step to list their tools after, so the
+ * card asks for them the first time it is seen (`listsOnFirstSight`).
  */
 
 export interface McpServerView {
@@ -20,7 +14,7 @@ export interface McpServerView {
   host: string;
   transport: 'streamable_http' | 'sse';
   authMode: 'oauth' | 'org' | 'none';
-  /** Where its picture may be, in the order to try (lib/mcp-servers/parse.ts). */
+  /** invariant: in the order to try (lib/mcp-servers/parse.ts). */
   iconSources: string[];
   context: string;
   connected: boolean;
@@ -35,11 +29,9 @@ export interface ToolView {
 
 export interface McpServerCardState {
   server: McpServerView;
-  /** The person's tools on the server; null until asked for. */
+  /** invariant: null until asked for. */
   tools: ToolView[] | null;
-  /** The tool list is unfolded. */
   open: boolean;
-  /** A refresh or a disconnect is in flight. */
   busy: boolean;
   error: string | null;
 }
@@ -78,8 +70,7 @@ export function reducer(
         ...state,
         busy: false,
         tools: action.tools,
-        // The server answered with this person's tools: whatever it signs
-        // people in with, they are connected now.
+        // why: the server answered with this person's tools, so one that signs people in is connected now.
         server: {
           ...state.server,
           toolCount: action.tools.length,
@@ -102,30 +93,26 @@ export function reducer(
   }
 }
 
-/** Unfolding the list for the first time asks the server's route for it. */
 export function loadsOnToggle(state: McpServerCardState): boolean {
   return !state.open && state.tools === null;
 }
 
-/** A server with no sign-in of the person's own and nothing listed yet is asked for its tools when the card first shows. */
 export function listsOnFirstSight(server: McpServerView): boolean {
   return server.authMode !== 'oauth' && server.toolCount === 0;
 }
 
-/** The person can use the server: it asks nothing of them, or they have connected. */
 export function usable(server: McpServerView): boolean {
   return server.authMode !== 'oauth' || server.connected;
 }
 
-/** The transport badge. */
 export function transportLabel(server: McpServerView): string {
   return server.transport === 'sse' ? 'SSE' : 'Streamable HTTP';
 }
 
 /**
- * The green badge: "open" for a server without sign-in, "organization
- * account" for one everybody reaches on the organization's credential,
- * "connected" once the person signed in, else none.
+ * example: "open" for a server without sign-in, "organization account" for
+ * one everybody reaches on the organization's credential, "connected" once
+ * the person signed in, else none.
  */
 export function statusBadge(
   server: McpServerView
@@ -135,7 +122,6 @@ export function statusBadge(
   return server.authMode === 'org' ? 'organization account' : 'connected';
 }
 
-/** The buttons the card offers: Connect, or the tools, a refresh and (when signed in) Disconnect. */
 export function cardButtons(
   state: McpServerCardState
 ):
@@ -151,7 +137,6 @@ export function cardButtons(
   };
 }
 
-/** What the unfolded list shows: loading, the empty line, or each tool as the model will see it. */
 export function toolList(state: McpServerCardState):
   | { kind: 'loading' }
   | { kind: 'empty' }

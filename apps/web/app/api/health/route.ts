@@ -3,12 +3,10 @@ import { logger } from '@/lib/logger';
 import { getMigrationStatus, MIGRATION_COMMAND } from '@renkei/db';
 
 /**
- * Liveness, and whether the schema matches this build.
- *
- * Answers 503 while migrations are pending. The app runs in that state — it
- * boots and serves what it can — but it is not correctly deployed, and a
+ * why: answers 503 while migrations are pending. The app runs in that state,
+ * booting and serving what it can, but it is not correctly deployed, and a
  * deployment gate or container healthcheck is the right place to notice. It
- * previously answered ok unconditionally, so a build shipped ahead of its schema
+ * answered ok unconditionally before, so a build shipped ahead of its schema
  * looked healthy right up until an MCP client failed to register.
  */
 let lastLoggedError: string | null = null;
@@ -21,8 +19,8 @@ export async function GET(): Promise<NextResponse> {
   const status = await getMigrationStatus();
 
   if (status.error) {
-    // The probe arrives every ~30 seconds: log a failure when it first
-    // appears or changes, not on every probe.
+    // why: the probe arrives every ~30 seconds, so a failure is logged when
+    // it first appears or changes, not on every probe.
     if (status.error !== lastLoggedError) {
       lastLoggedError = status.error;
       logger.error(

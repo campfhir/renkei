@@ -1,16 +1,9 @@
 /**
- * A GitHub code space's Actions — the switch, the workflow files, the
- * recent runs, the repository's variables and each deployment
- * environment's (with secret names, never values) — read and written with
- * the signed-in person's own GitHub grant: the counterpart of
- * pipelines/route.ts for Bitbucket. GET reads it all for the project's
- * Actions page, or with `?view=summary` just what the space page's card
- * shows: counts and the last run, no variable names or values (any
- * member). PUT flips the switch (editors). Replacing a variable set from
- * its text is variables/route.ts; committing a workflow file is
- * workflow-file/route.ts.
+ * security: GitHub is read and written with the signed-in person's own
+ * grant. Secrets are answered by name, never by value, and `?view=summary`
+ * (any member) carries no variable names or values.
  *
- * What the connection lacks is said in the Connectors page's own words,
+ * why: what the connection lacks is said in the Connectors page's own words,
  * before GitHub is asked.
  */
 
@@ -59,9 +52,10 @@ export async function GET(
     );
     return jsonError(502, 'host', read.error);
   }
-  // The runs are what every member can read; when GitHub cannot list them
-  // (no grant of the person's own, say) the reason is the answer, as it was
-  // before this route read more, so the card and the page say it as an alert.
+  // why: the runs are what every member can read. When GitHub cannot list
+  // them (no grant of the person's own, say) the reason is the answer, as it
+  // was before this route read more, so the card and the page say it as an
+  // alert.
   if (read.setup.runsError) {
     logger.warn(
       '{actor} opened the Actions runs of the space "{space}" ({repository}), but GitHub did not list them; the page showed the error: {error}',

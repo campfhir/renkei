@@ -1,29 +1,19 @@
 /**
- * chat_recall_chats — the model's way to reach chats beyond this one:
- * search their titles and content for a query, or list the most recent
- * ones, then read one back in full by id. Which chats those are is the
- * turn's own affair, never the model's:
+ * security: the space comes from the tool's context
+ * (LocalToolContext.spaceId), not from an input, so the model has no way to
+ * name another space. A chat id from outside the space, or outside the
+ * person's own chats when there is no space, reads as "no such chat", the
+ * same word as for an id that does not exist. A space's isolation from the
+ * rest of a person's history holds for recall as it does for memory.
  *
- * - Outside a space, the person's *other* chats — everything they own
- *   but this conversation.
- * - In a space, the space's other chats — every member's, the way the
- *   space's page lists them (a member may read any chat in a space
- *   they belong to, access.ts) — and nothing outside it: not the person's
- *   own chats elsewhere, not another space's. In a code space that is
- *   how the active chat reaches what its history chats found and decided
- *   (lib/code/active-chat.ts).
+ * invariant: in a space the tool reaches every member's chats there (a
+ * member may read any chat in a space they belong to, access.ts) and
+ * nothing outside it; outside a space, only the person's own other chats.
  *
- * The space comes from the tool's context (LocalToolContext.spaceId),
- * not from an input, so the model has no way to name another space; a
- * chat id from outside the space — or outside the person's own chats,
- * outside one — reads as "no such chat", the same word as for an id that
- * does not exist. So a space's isolation from the rest of a person's
- * history holds for recall exactly as it does for memory.
- *
- * Titles are plaintext and free to scan; message content is sealed, so a
- * content search decrypts a bounded, most-recently-active slice of the
- * reachable chats rather than the whole history — the same small-catalog
- * tradeoff find_tools makes for tool discovery.
+ * why: titles are plaintext and free to scan, but message content is
+ * sealed, so a content search decrypts a bounded, most recently active
+ * slice of the reachable chats, not the whole history. The same
+ * small-catalog tradeoff find_tools makes for tool discovery.
  */
 
 import { getChatForOwner, getChatRow, listOwnedChats, listSpaceChats, type ChatRow } from './store';
@@ -33,11 +23,9 @@ import { errorResult, textResult, type LocalTool, type LocalToolContext } from '
 
 const LIST_LIMIT_DEFAULT = 8;
 const LIST_LIMIT_MAX = 20;
-/** How many of the person's other chats a content search will decrypt and scan. */
 const SCAN_LIMIT = 25;
 const SNIPPET_CHARS = 160;
 const TITLE_MATCH_WEIGHT = 3;
-/** Cap on what reading one chat in full returns. */
 const READ_MAX_CHARS = 6_000;
 
 function titleOf(chat: ChatRow): string {
@@ -53,8 +41,8 @@ function scoreOf(haystack: string, terms: string[]): number {
 }
 
 async function transcriptOf(chat: ChatRow, maxChars: number): Promise<string> {
-  // The person's own chat, or a fellow member's in the space: opened as
-  // its owner either way (chat-keys.ts), the way a space read is.
+  // why: a fellow member's chat in the space is opened as its owner
+  // (chat-keys.ts), the way a space read is.
   const rows = await listMessages(chat.id, await cipherAsOwner('chat', chat));
   const lines: string[] = [];
   let spent = 0;
@@ -86,31 +74,22 @@ function dateOf(chat: ChatRow): string {
   return (chat.lastMessageAt ?? chat.updatedAt).toISOString().slice(0, 10);
 }
 
-/** "other chats" / "other chats in this space", for the tool's answers. */
 function scopeWord(context: LocalToolContext): string {
   return context.spaceId ? 'other chats in this space' : 'other chats';
 }
 
-/**
- * The chats the tool may see, most recently active first: the space's
- * (every member's, started ones only — an empty chat has nothing to
- * recall) or the person's own, this conversation left out either way.
- */
+/** why: in a space only started chats count; an empty chat has nothing to recall. */
 async function listOthers(context: LocalToolContext): Promise<ChatRow[]> {
   if (context.spaceId) {
     const inSpace = await listSpaceChats([context.spaceId], null);
     return inSpace.filter((chat) => chat.id !== context.chatId && chat.lastMessageAt !== null);
   }
-  // A temporary chat is nobody's memory (temporary.ts).
+  // why: a temporary chat is nobody's memory (temporary.ts).
   const owned = await listOwnedChats(context.subject);
   return owned.filter((chat) => chat.id !== context.chatId && !chat.temporary);
 }
 
-/**
- * One chat by id, within the tool's scope — the space's or the
- * person's own — or null. The scope is checked here, behind the tool,
- * whatever id the model hands in.
- */
+/** security: the scope is checked here, behind the tool, whatever id the model hands in. */
 async function readable(context: LocalToolContext, chatId: string): Promise<ChatRow | null> {
   if (context.spaceId) {
     const chat = await getChatRow(chatId);

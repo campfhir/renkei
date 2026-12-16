@@ -1,8 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions -- a bot with only the fields the tool reads */
-/**
- * A bot asked in a code space: what it may call there, what it is told,
- * who may be asked, and that its report is the call's answer.
- */
 
 jest.mock('@/lib/agents/access-grants', () => ({ resolveAgentUse: jest.fn() }));
 jest.mock('@/lib/chat/agent-asks', () => ({
@@ -117,7 +113,7 @@ const bot = (patch: Record<string, unknown> = {}) => ({
   grant: null,
 });
 
-/** The space's team: the bot's grants, or nobody. */
+/** invariant: null grants is a space whose team has nobody. */
 function team(grants: { mayWrite: boolean; mayUseGit: boolean } | null) {
   registerDataStore(
     fakeDataStore({
@@ -222,7 +218,7 @@ describe('code_ask_bot', () => {
     expect(result.isError).toBeFalsy();
     expect(JSON.stringify(result.content)).toContain('Renamed x.');
     expect(called).toEqual(['code_read_file', 'code_write_file']);
-    // Asked here, it is in the chat from now on.
+    // why: asked here, it is in the chat from now on.
     expect(addChatMember).toHaveBeenCalledWith('ann', expect.objectContaining({ id: 'c' }), BOT);
   });
 

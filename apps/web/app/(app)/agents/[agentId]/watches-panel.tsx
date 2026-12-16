@@ -1,20 +1,8 @@
 'use client';
 
 /**
- * A bot's Watches tab: a card for each place a watch can come from, and
- * the card opened as a dialog to say what to watch there and how to
- * narrow it.
- *
- * A card shows the connector and whether the bot is watching it; pressing
- * it opens the dialog. In the dialog a connector lists the things that can
- * be watched, each with a switch and, once on, its criteria; the clock
- * lists its schedules; another bot lists the bots it follows; another
- * system lists the ways in it has. Save in the dialog sends the bot with
- * its watches replaced (PUT /api/agents/{id}); nothing is saved before.
- *
- * This file makes the call and draws. Which cards there are, what a
- * switch does, when Save can be pressed, the request and what a refused
- * save leaves on screen are watches.model.ts.
+ * invariant: nothing is saved before Save in the dialog, which sends the bot
+ * with its watches replaced (PUT /api/agents/{id}).
  */
 
 import { useEffect, useReducer } from 'react';
@@ -56,7 +44,6 @@ import {
   type WatchesAction,
 } from './watches.model';
 
-/** The zone a new schedule starts in: the browser's own. */
 function browserTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -65,7 +52,6 @@ function browserTimeZone(): string {
   }
 }
 
-/** The keys a save made, out of its answer. */
 function keysOf(answer: unknown): MintedKey[] {
   if (!isRecord(answer) || !Array.isArray(answer.apiKeys)) return [];
   return answer.apiKeys.flatMap((entry) =>
@@ -75,7 +61,6 @@ function keysOf(answer: unknown): MintedKey[] {
   );
 }
 
-/** The mark on a card: the connector's own, or one of ours for the three that have none. */
 function CardMark({ card }: { card: WatchCard }) {
   if (card.connector) {
     return <ConnectorIcon capabilityKey={card.connector} label={card.title} size={28} />;
@@ -103,9 +88,7 @@ export default function WatchesPanel({
   canEdit,
 }: {
   agent: StoredAgent;
-  /** The owner's other bots. */
   others: OtherBot[];
-  /** The connectors the owner can use now. */
   connectors: string[];
   catalog: WatchCatalogEntry[];
   calendars: CalendarOption[];
@@ -114,7 +97,8 @@ export default function WatchesPanel({
 }): React.ReactNode {
   const [state, dispatch] = useReducer(reducer, agent.triggers, init);
   const { refresh, pending } = useRefresh();
-  // The page reads the bot again after a save: its watches come back with their ids.
+  // why: the page reads the bot again after a save, and its watches come back
+  // with their ids.
   useEffect(() => {
     dispatch({ type: 'reloaded', triggers: agent.triggers });
   }, [agent.triggers]);
@@ -456,7 +440,6 @@ export default function WatchesPanel({
   );
 }
 
-/** One schedule, followed bot or way in: what it is, its switch, and taking it off. */
 function WatchHead({
   watch,
   others,
@@ -498,7 +481,6 @@ function WatchHead({
   );
 }
 
-/** The pieces of information another system sends, by name. */
 function SentInputs({
   inputs,
   onChange,

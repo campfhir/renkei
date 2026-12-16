@@ -1,15 +1,8 @@
 'use client';
 
 /**
- * "Permissions", inside the chat's Tools dialog: every decision that
- * applies to tools in this chat — allowed or blocked here, always allowed
- * or always blocked — one row per tool with its tag and a Reset. Each tag
- * explains itself in a tip floating beside it (hover, or press to pin).
- * "Set a tool" opens a small dialog of its own: search, pick a tool,
- * this chat or every chat, Save — the tool joins the list. That is how a
- * tool that only reads gets blocked: it never asks, so no card offers it.
- * Loaded each time the dialog opens. The rules are
- * chat-tool-answers.model.ts's.
+ * why: "Set a tool" is how a tool that only reads gets blocked: it never
+ * asks, so no card offers it.
  */
 
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
@@ -55,10 +48,8 @@ function tagClass(row: ChatToolAnswerRow): string {
 const smallButton = `${buttonClass('secondary', 'sm')} inline-flex shrink-0 items-center gap-1`;
 
 /**
- * A tip floating beside its anchor, drawn at <body> so the list's own
- * scrolling box cannot clip it and it covers rows rather than pushing
- * them: below the anchor, right edges aligned, or above it when there is
- * no room below. Follows the anchor while anything scrolls.
+ * why: drawn at <body> so the list's own scrolling box cannot clip it and
+ * it covers rows rather than pushing them.
  */
 function FloatingTip({
   anchor,
@@ -109,7 +100,7 @@ function FloatingTip({
 
 export default function ChatToolAnswers({ chatId }: { chatId: string }) {
   const [state, dispatch] = useReducer(chatToolAnswersReducer, initialChatToolAnswersState);
-  // Hovering or focusing a tag shows its tip; pressing pins it (the model's `explaining`).
+
   const [hovered, setHovered] = useState<string | null>(null);
   const tagRefs = useRef(new Map<string, HTMLButtonElement>());
   const sectionRef = useRef<HTMLElement>(null);
@@ -126,7 +117,6 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
     };
   }, [chatId]);
 
-  // A pinned tip lets go on Escape or a press anywhere else.
   const pinned = state.explaining;
   useEffect(() => {
     if (!pinned) return;
@@ -258,7 +248,7 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
                         Reset
                       </button>
                     ) : (
-                      // The space's and the organization's are changed where they live.
+                      // why: the space's and the organization's are changed where they live.
                       <span className="w-[4.25rem] shrink-0 text-center text-[11px] text-gray-400">
                         {row.by === 'locked' ? 'Org' : 'Space'}
                       </span>

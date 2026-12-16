@@ -1,11 +1,8 @@
 /**
- * A commit made by a person from the code pane: whatever is in the
- * working tree — theirs and the chat's — or only the listed paths,
- * recorded on the checkout's branch or on a new one first, authored as
- * them, exactly as the chat's `code_git_commit` tool does it. Nothing
- * leaves the sandbox: a push is its own route. Editors only; refused in
- * org read-only mode. The pane writes the transcript's note afterwards
- * (`…/chat/chats/[chatId]/notes`).
+ * why: the commit is made exactly as the chat's `code_git_commit` tool makes
+ * it, authored as the person, and nothing leaves the sandbox: a push is its
+ * own route. The pane, not this route, writes the transcript's note
+ * afterwards (`…/chat/chats/[chatId]/notes`).
  */
 
 import type { NextRequest } from 'next/server';

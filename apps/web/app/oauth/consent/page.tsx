@@ -8,17 +8,15 @@ import { describeRedirectTarget } from '@/lib/oauth-redirect-uri';
 import { buttonClass } from '@renkei/ui';
 
 /**
- * The consent page of the MCP OAuth flow: the one screen between a
- * signed-in person and a client acting as them. The authorize endpoint
- * (api/mcp/oauth/authorize) sends the browser here with the id
- * of the request it recorded against this session; the page names the
- * client, says where its code would go and as whom it would act, and the
- * two buttons POST the answer straight back to that endpoint, which checks
- * the same session is answering. No client-side code: a plain form, so the
- * page works the same with scripts off and has nothing to hydrate.
+ * security: this is the one screen between a signed-in person and a client
+ * acting as them. The two buttons POST the answer straight back to the
+ * authorize endpoint (api/mcp/oauth/authorize), which checks the same session
+ * is answering.
  *
- * Routed outside the app shell on purpose: the person reaches this page
- * from a client, not from the app's navigation.
+ * why: no client-side code, a plain form, so the page works the same with
+ * scripts off and has nothing to hydrate. Routed outside the app shell on
+ * purpose: the person reaches this page from a client, not from the app's
+ * navigation.
  */
 
 export const metadata: Metadata = { title: 'Authorize application' };

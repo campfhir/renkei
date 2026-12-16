@@ -1,13 +1,7 @@
 /**
- * The organization's code themes (@renkei/user-prefs' code-themes.ts): the
- * VS Code themes an administrator imported, which theme (one of those, or
- * a predefined one) is the default on a light page and on a dark one, and
- * the rules by file extension. Read and replaced whole; the
- * editor is components/code-themes-editor.tsx on Settings › General.
- *
- * A save is checked before anything is written (`checkOrgCodeThemes`):
- * anything that is not a whole, well-formed setting is refused and the
- * setting stays as it was.
+ * invariant: read and replaced whole. A save is checked before anything is
+ * written (`checkOrgCodeThemes`): anything that is not a whole, well-formed
+ * setting is refused and the setting stays as it was.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

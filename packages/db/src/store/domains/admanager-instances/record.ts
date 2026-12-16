@@ -48,7 +48,10 @@ export function instanceValues(instance: AdManagerInstanceInput) {
   };
 }
 
-/** `(settings - ownedKeys) || values`, as Postgres computes it for a stored object. */
+/**
+ * invariant: the same answer as `(settings - ownedKeys) || values`, as Postgres
+ * computes it for a stored object.
+ */
 export function mergedSettings(
   stored: unknown,
   settings: AdManagerInstanceInput['settings']

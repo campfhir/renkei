@@ -1,11 +1,10 @@
 /**
- * What moves a sandbox's archive: out of the sandbox and into the blob
- * store when it is evicted, and back the other way when the scope gets a
- * new one (orchestrator.ts; the packing is the sandbox worker's own,
- * apps/worker-sandbox/src/archive.ts — a Zstandard-compressed tar).
- *
- * The orchestrator only relays the stream: it is never held whole, here
- * or in the store, and never unpacked outside a sandbox.
+ * invariant: an archive moves out of the sandbox and into the blob store
+ * when the sandbox is evicted, and back when the scope gets a new one
+ * (orchestrator.ts). The orchestrator only relays the stream: it is never
+ * held whole, here or in the store, and never unpacked outside a sandbox.
+ * The packing, a Zstandard-compressed tar, is the sandbox worker's own
+ * (apps/worker-sandbox/src/archive.ts).
  */
 
 import { createHash } from 'node:crypto';
@@ -13,26 +12,24 @@ import type { SandboxArchiveStore } from '@renkei/db';
 
 export const ARCHIVE_CONTENT_TYPE = 'application/zstd';
 
-/** Where archives are kept: the blob store, or a stand-in. Each throws with why on failure. */
+/** invariant: each method throws with why on failure. */
 export interface ArchiveBlobs {
   put(key: string, body: AsyncIterable<Uint8Array>): Promise<{ sizeBytes: number }>;
-  /** The object's bytes; null when there is none under the key. */
+  /** invariant: null when there is no object under the key. */
   get(key: string): Promise<ReadableStream<Uint8Array> | null>;
-  /** Already gone is fine. */
+  /** invariant: already gone is fine. */
   delete(key: string): Promise<void>;
 }
 
-/** Where a running sandbox's worker is, and the headers that let a call in. */
 export interface ArchiveSandbox {
   url: string;
   headers: Record<string, string>;
 }
 
-/** A running sandbox's worker, to pull an archive from or push one into. */
 export interface ArchiveTransfer {
-  /** What the sandbox holds, as a stream; throws when the sandbox refuses. */
+  /** invariant: throws when the sandbox refuses. */
   download(sandbox: ArchiveSandbox): Promise<AsyncIterable<Uint8Array>>;
-  /** Unpack an archive into the sandbox; resolves once it has. */
+  /** invariant: resolves once the archive is unpacked in the sandbox. */
   upload(sandbox: ArchiveSandbox, body: ReadableStream<Uint8Array>): Promise<void>;
 }
 
@@ -41,10 +38,10 @@ export interface ArchiveOptions {
   blobs: ArchiveBlobs;
   transfer?: ArchiveTransfer;
   /**
-   * Drop an archive nobody has come back for after this long: a fixed
-   * time, or one asked for on every sweep (the organization's setting).
-   * A null answer — the setting could not be read — drops nothing this
-   * sweep.
+   * invariant: an archive nobody has come back for after this long is
+   * dropped. A function is asked on every sweep (the organization's
+   * setting); a null answer means the setting could not be read, and drops
+   * nothing this sweep.
    */
   retentionMs?: number | (() => Promise<number | null>);
 }
@@ -52,9 +49,8 @@ export interface ArchiveOptions {
 export const DEFAULT_ARCHIVE_RETENTION_MS = 90 * 24 * 60 * 60_000;
 
 /**
- * The object an archive of `sandboxId` is kept under. Built from a hash
- * and an id, never from the scope's own text (a subject is whatever the
- * identity provider says it is).
+ * security: built from a hash and an id, never from the scope's own text.
+ * A subject is whatever the identity provider says it is.
  */
 export function archiveBlobKey(routeKey: string, sandboxId: string): string {
   const scope = createHash('sha256').update(routeKey).digest('hex');
@@ -66,10 +62,9 @@ async function refusal(response: Response): Promise<string> {
   return `HTTP ${response.status}${text ? `: ${text.slice(0, 500)}` : ''}`;
 }
 
-/** How long a whole archive may take to move; a sandbox's disk is tens of gigabytes at most. */
+/** why: the time a whole archive may take to move; a sandbox's disk is tens of gigabytes at most. */
 const TRANSFER_TIMEOUT_MS = 60 * 60_000;
 
-/** The transfer over the sandbox worker's own HTTP surface. */
 export const httpArchiveTransfer: ArchiveTransfer = {
   async download(sandbox) {
     const response = await fetch(`${sandbox.url}/v1/archive`, {
@@ -87,7 +82,7 @@ export const httpArchiveTransfer: ArchiveTransfer = {
       method: 'POST',
       headers: { ...sandbox.headers, 'content-type': ARCHIVE_CONTENT_TYPE },
       body,
-      // A streamed request body: sent as it is read, never buffered.
+      // vendor: a streamed request body, sent as it is read and never buffered.
       duplex: 'half',
       signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS),
     });

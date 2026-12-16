@@ -1,15 +1,12 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Mirth, with no live store behind the tools. Mirrors
- * fileshares.no-sandbox.test.ts: every registered tool, driven for real
- * through registerMirthTools, turns a denied auth into a clean errText()
- * rather than crashing — the guarantee that matters when the registry
- * mounts these tools for a caller whose access evaporated between
- * registration and call.
+ * why: mirrors fileshares.no-sandbox.test.ts. Every registered tool must
+ * turn a denied auth into a clean errText() rather than crash, which
+ * matters when the registry mounts these tools for a caller whose access
+ * evaporated between registration and call.
  */
 
 jest.mock('@renkei/db', () => ({
-  // Every data-store method rejects, as an unreachable database does.
   getDataStore: () =>
     new Proxy(
       {},
@@ -109,8 +106,6 @@ const ARGS: Record<string, Record<string, unknown>> = {
   mirth_remove_messages_confirm: { instanceId: INSTANCE, channelId: 'c1', all: true },
 };
 
-// The generated half: every table operation, and both halves of a
-// destructive pair, with arguments that satisfy its schema.
 for (const operation of MIRTH_OPERATIONS) {
   const args = sampleArgsFor(operation);
   if (operation.kind === 'destructive') {

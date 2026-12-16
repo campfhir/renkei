@@ -1,32 +1,31 @@
 /**
- * resolve_date — a chat's escape hatch from doing date arithmetic itself.
+ * why: a relative date a person types ("3 days ago", "since last Friday",
+ * "9am tomorrow") needs a calendar shift, a wall-clock set, and a DST-aware
+ * zone conversion to become an actual instant, and a model that works this
+ * out in its head is confidently wrong often enough that agent steps get a
+ * dedicated primitive for exactly this problem: the date chip
+ * (`{t:"date",...}`) and the step-runtime's own free `resolve_time` tool
+ * (packages/agents/src/run-prompts.ts), both resolved through the same
+ * deterministic `resolveTime` (resolve-time.ts). An ordinary chat is
+ * neither running inside a step nor authoring one when someone just asks
+ * "what happened since Monday". It had nothing to reach for, so it either
+ * asked a connector tool to filter on a date the model computed itself, or
+ * didn't bother and got the window wrong.
  *
- * A relative date a person types — "3 days ago", "since last Friday",
- * "9am tomorrow" — needs a calendar shift, a wall-clock set, and a
- * DST-aware zone conversion to become an actual instant, and a model that
- * works this out in its head is confidently wrong often enough that agent
- * steps get a dedicated primitive for exactly this problem: the DATE CHIP
- * (`{t:"date",...}`, packages/agents/src/steps.ts) and the step-runtime's
- * own free `resolve_time` tool (packages/agents/src/step-prompts.ts) — both
- * resolved through the same deterministic `resolveTime` (resolve-time.ts).
- * An ordinary chat is neither running inside a step nor authoring one when
- * someone just asks "what happened since Monday" — it had nothing to reach
- * for, so it either asked a connector tool to filter on a date the model
- * computed itself, or didn't bother and got the window wrong.
+ * invariant: ungated and always registered (see registry.ts, the way whoami
+ * and check_file_upload are) and listed in CHAT_ALWAYS_TOOLS, so every chat
+ * is offered it whatever toolset it runs with.
  *
- * This is the same arithmetic, reachable from anywhere: ungated and always
- * registered (see registry.ts — the way whoami and check_file_upload are)
- * and listed in CHAT_ALWAYS_TOOLS so every chat is offered it whatever
- * toolset it runs with. Deliberately a DIFFERENT tool name from the
- * step-runtime's `resolve_time`: that name is reserved for the in-process,
- * budget-free call the engine special-cases in every step attempt (engine.ts)
- * — a step whose own "tool" happened to collide with it would offer the
- * model two same-named tool defs in one call.
+ * why: deliberately a different tool name from the step-runtime's
+ * `resolve_time`. That name is reserved for the in-process, budget-free
+ * call the engine special-cases (apps/worker-agents/src/engine.ts); a tool
+ * of a step's own that collided with it would offer the model two
+ * same-named tool defs in one call.
  *
- * The reply also hands back the exact date-CHIP object a caller authoring
- * an agent (agent_create, agent_update, agent_patch_steps) can paste
- * straight into a step's instruction, a branch/loop condition, retry
- * guidance or an ending's message — so asking what a relative date resolves
+ * why: the reply also hands back the exact date-chip object a caller
+ * authoring an agent (agent_create, agent_update, agent_patch_steps) can
+ * paste straight into a step's instruction, a branch/loop condition, retry
+ * guidance or an ending's message, so asking what a relative date resolves
  * to right now and asking what to write into the step are the same call.
  */
 
@@ -35,12 +34,12 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { isTimeUnit, resolveTime, type TimeUnit } from '@renkei/agents';
 import type { MCPToolContext } from './common';
 
-/** Mirrors TIME_UNITS (packages/agents/src/resolve-time.ts) as a zod enum —
- *  that constant is a plain readonly array, not the tuple shape z.enum needs. */
+/**
+ * why: mirrors TIME_UNITS (packages/agents/src/resolve-time.ts), because
+ * that constant is a plain readonly array, not the tuple shape z.enum needs.
+ */
 const TIME_UNIT_VALUES = ['minute', 'hour', 'day', 'week', 'month', 'year'] as const;
 
-/** Minute and hour shifts snap to the hour; larger units to their own — the
- *  same rule render.ts's snapUnit applies to a date chip's own boundary. */
 function snapUnit(unit: TimeUnit): 'hour' | 'day' | 'week' | 'month' {
   switch (unit) {
     case 'minute':
@@ -151,8 +150,8 @@ export function registerResolveDateTool(server: McpServer, _context: MCPToolCont
         return { content: [{ type: 'text' as const, text: resolved.error }], isError: true };
       }
 
-      // The chip an agent-authoring caller can paste verbatim — the same
-      // fields this call itself took, minus the ones a chip has no use for.
+      // why: an agent-authoring caller pastes the chip verbatim, so it holds
+      // the fields this call itself took, minus the ones a chip has no use for.
       const chip = {
         t: 'date',
         amount: amount ?? 0,

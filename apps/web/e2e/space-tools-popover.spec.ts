@@ -1,20 +1,11 @@
 /**
- * The Tools dialog in an open space chat, on the real server: a brand-new
- * chat in a space (tool_config NULL) shows the SPACE's toolset checked,
- * because the chat page hands the dialog the space's toolset.
- *
- * The rules are tools-dialog.model.test.ts's: the chat ?? space ??
- * personal ?? built-in chain the server follows (tool-config.ts's
- * effectiveToolConfig), locked connectors, what a toggle pins and what
- * Save as my default sends, the search and its "No connector matches",
- * the explanation, and what the footer offers. What stays here is what
- * only a browser shows: the page wires the space's toolset into the
- * dialog (one open of it), the footer stays in the viewport while the
- * list scrolls in its own box, Done closes it, and it fits a phone.
- *
- * The person is the test's own; their personal default and the space
- * are set through the routes the Tools dialog and the new-space form
- * call (PUT /api/chat/tools, POST /api/spaces).
+ * why: a brand-new chat in a space (tool_config NULL) shows the space's
+ * toolset checked only because the chat page hands the dialog that toolset.
+ * That wiring, the footer staying in the viewport and the fit on a phone
+ * are what only a browser shows. The rules are
+ * tools-dialog.model.test.ts's: the chat ?? space ?? personal ?? built-in
+ * chain the server follows (tool-config.ts's effectiveToolConfig), locked
+ * connectors, what a toggle pins and what Save as my default sends.
  */
 
 import path from 'node:path';
@@ -28,7 +19,7 @@ test('a new chat in a space starts from the space’s toolset, not the person’
   page,
   person: _person,
 }, testInfo) => {
-  // A personal default (batch jobs only) unlike both the space's toolset
+  // why: a personal default (batch jobs only) unlike both the space's toolset
   // (logs only) and the core set, so a chat showing the wrong tier is
   // unambiguous. Both stay in the picker; the built-ins do not.
   const personal = await page.request.put('/api/chat/tools', {
@@ -41,7 +32,6 @@ test('a new chat in a space starts from the space’s toolset, not the person’
   expect(created.status(), await created.text()).toBe(201);
   const { spaceId } = await created.json();
 
-  // "+ New" inside the space: the real creation path (chat/new/page.tsx).
   await page.goto(`/chat/new?space=${spaceId}`);
   await page.waitForURL(/\/chat\/[0-9a-f-]{36}$/);
 
@@ -51,7 +41,8 @@ test('a new chat in a space starts from the space’s toolset, not the person’
   const dialog = page.getByRole('dialog', { name: 'Tools' });
   await expect(page.getByRole('checkbox', { name: /Renkei logs/ })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: /Renkei batch jobs/ })).not.toBeChecked();
-  // The built-ins are on in every chat, so the picker does not list them.
+  // invariant: the built-ins are on in every chat, so the picker does not
+  // list them.
   for (const builtIn of [
     /Renkei projects/,
     /Renkei bots/,
@@ -67,8 +58,6 @@ test('a new chat in a space starts from the space’s toolset, not the person’
     fullPage: false,
   });
 
-  // The actions stay in a footer under the list, which scrolls in a box
-  // of its own when the catalog outgrows the screen.
   const footer = dialog.getByTestId('tools-dialog-footer');
   await expect(footer.getByRole('button', { name: 'Save as my default' })).toBeInViewport();
   await expect(footer.getByRole('button', { name: 'Done' })).toBeInViewport();
@@ -76,8 +65,6 @@ test('a new chat in a space starts from the space’s toolset, not the person’
   await footer.getByRole('button', { name: 'Done' }).click();
   await expect(dialog).toHaveCount(0);
 
-  // Phone width (a resized viewport — AGENTS.md's note): the dialog still
-  // renders, its footer on screen.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Tools', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: /Renkei logs/ })).toBeChecked();

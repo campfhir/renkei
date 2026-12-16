@@ -99,7 +99,6 @@ describe('the organization limits', () => {
     expect(draftPolicy(state)).toBeNull();
     expect(canSave(state)).toBe(false);
     expect(saveRequest(state)).toBeNull();
-    // Something is still unsaved: the page says so.
     expect(isDirty(state)).toBe(true);
   });
 

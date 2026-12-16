@@ -1,9 +1,7 @@
 /**
- * Jira wiki markup → Markdown.
- *
- * The load-bearing case is `#`. In wiki it starts an ordered list item; in
+ * why: the load-bearing case is `#`. In wiki it starts an ordered list item; in
  * Markdown it is a heading. Passed through untranslated, a real change
- * ticket's four-step backout plan became four headings — and once demoted to
+ * ticket's four-step backout plan became four headings, and once demoted to
  * nest under their section, four headings of the wrong depth with no order.
  */
 
@@ -33,14 +31,14 @@ describe('wikiToMarkdown', () => {
   });
 
   it('leaves a leading hash inside a code block alone', () => {
-    // A shell comment is not a list item.
+    // why: a shell comment is not a list item.
     const out = wikiToMarkdown('{code}\n# install first\nnpm i\n{code}');
     expect(out).toContain('# install first');
     expect(out).not.toContain('1. install first');
   });
 
   it('does not touch emphasis', () => {
-    // `*Security Review:*` is bold in wiki and italic in Markdown — wrong but
+    // why: `*Security Review:*` is bold in wiki and italic in Markdown, wrong but
     // harmless. Guessing at it risks mangling ordinary prose.
     expect(wikiToMarkdown('*Security Review:*')).toBe('*Security Review:*');
     expect(wikiToMarkdown('_Trigger:_ container fails')).toBe('_Trigger:_ container fails');

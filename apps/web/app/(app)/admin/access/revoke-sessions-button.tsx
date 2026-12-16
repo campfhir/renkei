@@ -6,10 +6,8 @@ import { reportFetchFailure } from '@/lib/fetch-json';
 import { buttonClass } from '@renkei/ui';
 
 /**
- * The administrator's non-destructive containment on the Access page: end
- * every browser session and MCP client token a person holds, now. Nothing
- * of theirs is removed — they sign in again — so one confirmation is
- * enough, unlike the key shred beside it.
+ * why: nothing of theirs is removed, they only sign in again, so one
+ * confirmation is enough, unlike the key shred beside it.
  */
 export default function RevokeSessionsButton({
   subject,

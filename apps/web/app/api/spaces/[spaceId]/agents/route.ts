@@ -1,9 +1,3 @@
-/**
- * A chat space's team (lib/chat/agent-asks.ts): the agents its chats
- * offer first. Any member reads it; an editor or the owner adds an agent
- * they may ask themselves — their own, or one shared with them.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { isUuid } from '@/lib/uuid';

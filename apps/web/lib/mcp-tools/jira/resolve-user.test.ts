@@ -1,7 +1,7 @@
 /**
- * The hazard being tested is a SILENT one: Jira accepts an accountId that
- * is really an email, writes nothing, and reports success. So these assert
- * on what reaches the payload, not on whether a call returned ok.
+ * vendor: Jira accepts an accountId that is really an email, writes nothing,
+ * and reports success. So these assert on what reaches the payload, not on
+ * whether a call returned ok.
  */
 
 import { createUserResolver, looksLikeAccountId, resolveUserId } from './resolve-user';
@@ -66,9 +66,9 @@ describe('resolveUserId', () => {
   });
 
   it('still resolves when the site hides email addresses', async () => {
-    // Restricted profile visibility omits emailAddress entirely. Treating
-    // "no exact match" as failure would break resolution for exactly the
-    // orgs most careful about privacy.
+    // vendor: restricted profile visibility omits emailAddress entirely.
+    // Treating "no exact match" as failure would break resolution for exactly
+    // the orgs most careful about privacy.
     serve([{ accountId: AMANDA.accountId, displayName: 'Amanda Wong' }]);
     const result = await resolveUserId(auth, 'Amanda.Wong@nems.org');
     expect(result).toEqual({ ok: true, id: AMANDA.accountId });

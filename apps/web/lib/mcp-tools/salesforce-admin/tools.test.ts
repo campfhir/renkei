@@ -1,9 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The salesforce_admin_ read tools against a fake org: which tools a
- * connection's capabilities register (none without any), and what each
- * read says of fields, layouts, permission sets, picklists and reports.
- */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
@@ -106,23 +101,20 @@ let layoutMetadata: Record<string, unknown>;
 let fieldMetadata: Record<string, Record<string, unknown>>;
 let objectRows: Record<string, unknown>[];
 let assigned: string[];
-/** The field access the set or profile being changed holds now. */
+
 let fieldAccessRows: Record<string, unknown>[];
-/** Whether a profile sees the layout. */
 let layoutUsed: boolean;
-/** Whether the set being changed may open the Sales app. */
+
 let opensApp: boolean;
-/** The system permissions the set or profile being changed has on. */
+
 let systemOn: string[];
-/** The permission set groups the set being changed belongs to. */
+
 let inGroups: string[];
-/** Whether the name resolves to a permission set group's own row. */
 let isGroup: boolean;
-/** How many field and object grants the org says the set has. */
+
 let grantRows: { fields: number; objects: number };
-/** The tabs it shows now. */
+
 let tabRows: Record<string, unknown>[];
-/** Fields the org gained after the describe was first read. */
 let deployedSince: Record<string, unknown>[];
 
 const ENTITY = '01I000000000001AAA';
@@ -195,7 +187,6 @@ function answer(status: number, body: unknown): Response {
   });
 }
 
-/** The body of the request being answered (the last one recorded). */
 const lastBody = () => {
   const body = requests.at(-1)?.body;
   return typeof body === 'string' ? body : '';
@@ -431,7 +422,7 @@ function fakeOrg(method: string, path: string, query: string): Response {
           },
           {
             label: 'Visit Notes',
-            // A joined table's columns go by its object, not the join path.
+            // vendor: a joined table's columns go by its object, not the join path.
             columns: {
               'Visit_Note__c.Body__c': { label: 'Body', dataType: 'textarea' },
             },
@@ -473,8 +464,8 @@ function fakeOrg(method: string, path: string, query: string): Response {
     return answer(200, { totalSize: rows.length, done: true, records: rows });
   }
   if (method === 'GET' && path === `${V}/query` && /FROM FieldDefinition/.test(q)) {
-    // Every field, including one the person's field-level access hides from the describe.
-    // A query for one field answers with that field, or nothing.
+    // vendor: FieldDefinition answers every field, including one the
+    // person's field-level access hides from the describe.
     const one = /AND QualifiedApiName = '([^']+)'/.exec(q)?.[1];
     const records = ['Id', 'Name', 'Stage__c', 'Visit_Date__c', 'Hidden_Score__c']
       .filter((n) => !one || n === one)
@@ -524,7 +515,7 @@ function fakeOrg(method: string, path: string, query: string): Response {
     });
   }
   if (method === 'GET' && path === `${V}/tooling/query` && /FROM CustomField/.test(q)) {
-    // SOQL compares names without regard to case; no name asked for is every field.
+    // vendor: SOQL compares names without regard to case.
     const asked = /DeveloperName = '([^']+)'/.exec(q)?.[1];
     const rows = Object.entries(fieldMetadata)
       .filter(([name]) => !asked || name.toLowerCase() === `${asked}__c`.toLowerCase())
@@ -541,7 +532,6 @@ function fakeOrg(method: string, path: string, query: string): Response {
     path === `${V}/query` &&
     /COUNT\(Id\) n FROM (FieldPermissions|ObjectPermissions)/.test(q)
   ) {
-    // The org's own count of what the set grants.
     const fields = /FROM FieldPermissions/.test(q);
     return answer(200, {
       totalSize: 1,
@@ -614,7 +604,7 @@ function fakeOrg(method: string, path: string, query: string): Response {
     path === `${V}/query` &&
     /FROM PermissionSet WHERE IsOwnedByProfile = true/.test(q)
   ) {
-    // A profile's own permission set, which its access hangs from.
+    // vendor: a profile's access hangs from its own permission set.
     const known = /Profile\.Name = 'Standard User'/.test(q);
     return answer(200, {
       totalSize: known ? 1 : 0,
@@ -643,7 +633,6 @@ function fakeOrg(method: string, path: string, query: string): Response {
     path === `${V}/query` &&
     /FROM PermissionSetGroupComponent WHERE PermissionSetGroupId/.test(q)
   ) {
-    // The sets a group is made of.
     return answer(200, {
       totalSize: 2,
       done: true,
@@ -702,7 +691,7 @@ function fakeOrg(method: string, path: string, query: string): Response {
     return answer(200, { totalSize: people.length, done: true, records: people });
   }
   if (method === 'GET' && path === `${V}/query` && /FROM PermissionSet WHERE Label/.test(q)) {
-    // A new set's name: nothing takes it.
+    // why: a new set's name, which nothing takes.
     return answer(200, { totalSize: 0, done: true, records: [] });
   }
   if (
@@ -722,7 +711,7 @@ function fakeOrg(method: string, path: string, query: string): Response {
           Name: 'Program_Staff',
           Label: 'Program Staff',
           ...(isGroup ? { Type: 'Group', PermissionSetGroupId: '0PG000000000001AAA' } : {}),
-          // The system permissions it has on, for a query that asks for them.
+
           ...Object.fromEntries(systemOn.map((field) => [field, true])),
         },
       ],
@@ -744,7 +733,8 @@ function fakeOrg(method: string, path: string, query: string): Response {
   if (method === 'GET' && path === `${V}/metadata/deployRequest/${DEPLOY}`) {
     return answer(200, { id: DEPLOY, deployResult: { id: DEPLOY, ...checkOnlyAnswer } });
   }
-  // readMetadata, through the delegate's SOAP envelope (here, straight to the org).
+  // why: readMetadata goes through the delegate's SOAP envelope; here it
+  // is answered as the org would.
   if (method === 'POST' && path === '/services/Soap/m/68.0') {
     const known = /<fullNames>Site_Visits<\/fullNames>/.test(lastBody());
     const record = /<type>Report<\/type><fullNames>Program_Reports\/Pipeline<\/fullNames>/.test(
@@ -763,7 +753,8 @@ function fakeOrg(method: string, path: string, query: string): Response {
       { status: 200, headers: { 'content-type': 'text/xml' } }
     );
   }
-  // A name that names no report type: Salesforce answers 400, not 404.
+  // vendor: for a name that names no report type Salesforce answers 400,
+  // not 404.
   if (method === 'GET' && path.startsWith(`${V}/analytics/reportTypes/`)) {
     const type = decodeURIComponent(path.slice(`${V}/analytics/reportTypes/`.length));
     return answer(400, [
@@ -958,7 +949,7 @@ describe('salesforce_admin_list_permission_sets, for profiles', () => {
     expect(text(result)).toContain('• Site_Visit__c: read, edit');
     expect(text(result)).toContain('• Site_Visit__c.Stage__c: read and edit');
     expect(text(result)).toContain('• Grace Hopper (grace@acme.org)');
-    // Its access is read from the profile's own permission set.
+
     expect(
       requests.some((r) => decodeURIComponent(r.query).includes(`ParentId = '${PROFILE_SET}'`))
     ).toBe(true);
@@ -993,7 +984,8 @@ describe('a permission set in a permission set group', () => {
 
 describe('a permission set group, named where a permission set is asked for', () => {
   beforeEach(() => {
-    // The group's own row: what it grants in total, which Salesforce derives.
+    // vendor: a group's own row holds what it grants in total, which
+    // Salesforce derives.
     isGroup = true;
   });
 
@@ -1023,7 +1015,7 @@ describe('salesforce_admin_list_permission_set_groups', () => {
     expect(result.isError).toBeUndefined();
     const lines = text(result).split('\n');
     expect(lines[0]).toBe('Permission set group PACE Staff (PACE_Staff)');
-    // The org's own set first, the licence's apart.
+
     expect(lines.indexOf('• Visit Objects (Visit_Objects)')).toBeLessThan(
       lines.indexOf('• Action Plans (ActionPlans)')
     );

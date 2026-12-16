@@ -3,7 +3,10 @@ import type { DB } from '../../../db.types';
 import { REBUILD_RESET, contentWatchFromRow, contentWatchSyncStateFromRow } from './record';
 import type { ContentSourceDue, ContentWatchStore } from './types';
 
-/** Every row on the source the watch `id` is on: a source's state is written to them all. */
+/**
+ * invariant: a source's state is written to every row on the source, not only
+ * to the watch `id`.
+ */
 const onSourceOf = (id: string) =>
   sql<boolean>`(provider, scope_type, scope_key) = (SELECT provider, scope_type, scope_key FROM content_watches WHERE id = ${id})`;
 
@@ -93,7 +96,8 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
           scope_type: scopeType,
           scope_key: scopeKey,
           scope_label: scopeLabel,
-          // The source's state, as its other rows have it.
+          // invariant: a new row takes the source's state as its other rows
+          // have it.
           ...(sibling ?? {}),
         })
         .execute();
@@ -112,9 +116,9 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
       return Number(result.numUpdatedRows ?? 0);
     },
     async remove(subject, { provider, scopeType, scopeKey }) {
-      // The scope's rows are locked first, so of two people removing at
-      // once the second waits and counts after the first has gone: they
-      // cannot both be told somebody else is left.
+      // why: the scope's rows are locked first, so of two people removing at
+      // once the second waits and counts after the first has gone: they cannot
+      // both be told somebody else is left.
       return db()
         .transaction()
         .execute(async (trx) => {
@@ -156,8 +160,8 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
       return rows.map(contentWatchFromRow);
     },
     async objectCounts(provider, metadataKey) {
-      // GROUP BY the output ALIAS, never a repeat of the expression: each
-      // `${metadataKey}` becomes its own bound parameter, so Postgres sees
+      // vendor: GROUP BY the output alias, never a repeat of the expression:
+      // each `${metadataKey}` becomes its own bound parameter, so Postgres sees
       // `->> $2` against `->> $3`, calls them different expressions, and
       // rejects the query. Naming it once removes the possibility.
       const indexed = await db()
@@ -210,7 +214,8 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
           total_items: sql<number>`total_items + ${round.items}`,
           sync_status: round.syncStatus,
           last_error: null,
-          // The row that read is a working reader again; the others keep theirs.
+          // invariant: only the row that read is a working reader again; the
+          // others keep theirs.
           reader_failed_at: sql<Date | null>`CASE WHEN id = ${id} THEN NULL ELSE reader_failed_at END`,
           updated_at: sql<Date>`NOW()`,
         })
@@ -225,7 +230,7 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
         .execute();
     },
     async listDue(dueBefore, limit) {
-      // A source's last read is on each of its rows; the newest stands for
+      // why: a source's last read is on each of its rows; the newest stands for
       // it, so a row added since does not make the source look unread.
       const synced = sql<Date | null>`max(last_synced_at)`;
       const sources = await db()
@@ -234,7 +239,7 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
         .groupBy(['provider', 'scope_type', 'scope_key'])
         .having(sql<boolean>`bool_or(enabled)`)
         .having(sql<boolean>`${synced} IS NULL OR ${synced} < ${dueBefore}`)
-        // Never-synced sources (NULL) come first: one just added should
+        // why: never-synced sources (NULL) come first: one just added should
         // start indexing without waiting out a full interval.
         .orderBy(sql`synced ASC NULLS FIRST`)
         .orderBy('provider')

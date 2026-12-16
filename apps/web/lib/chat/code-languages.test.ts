@@ -57,7 +57,8 @@ describe('languageLabel', () => {
     expect(languageLabel('postgres')).toBe('PostgreSQL');
     expect(languageLabel('tsx')).toBe('TSX');
     expect(languageLabel('env')).toBe('.env');
-    // An alias with no name of its own reads as its grammar.
+    // why: `cfg` is an alias with no name of its own, so it reads as its
+    // grammar.
     expect(languageLabel('cfg')).toBe('Config');
     expect(languageLabel('ndjson')).toBe('JSON Lines');
   });

@@ -1,10 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any */
-/**
- * The script verb over the wire: closed when not enabled, the body
- * checked before the runner is asked, a refusal mapped to its status,
- * and a run's outcome answered in the wire shape. The runner is scripted;
- * the HTTP seam is the subject.
- */
 
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -47,15 +41,14 @@ beforeAll(async () => {
     scriptsNetworkIsolation: 'netns',
     orgFeatures: async () => ALL_ORG_FEATURES,
   });
-  // The interpreter is there; this organization has not turned scripts on.
+
   disabledServer = createSandboxServer({
     apiKeys: [API_KEY],
     scripts: runner,
     scriptsNetworkIsolation: 'netns',
     orgFeatures: async () => ({ ...ALL_ORG_FEATURES, scripts: false }),
   });
-  // No network isolation here, and this organization has not accepted
-  // runs on the container's network.
+
   unavailableServer = createSandboxServer({
     apiKeys: [API_KEY],
     scripts: runner,
@@ -101,7 +94,7 @@ describe('/v1/scripts/run', () => {
     expect(health.capabilities.scripts).toBe('network_only');
     const served = (await (await fetch(`${enabledBase}/health`)).json()) as Health;
     expect(served.capabilities.scripts).toBe('isolated');
-    // The organization's switch is not the worker's to report.
+    // why: the organization's switch is not the worker's to report.
     const off = (await (await fetch(`${disabledBase}/health`)).json()) as Health;
     expect(off.capabilities.scripts).toBe('isolated');
   });

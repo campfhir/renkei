@@ -1,15 +1,13 @@
 /**
- * The Microsoft Graph delegated scopes Renkei's Entra Developer connector
- * uses — rendered as grouped checkboxes via ScopePicker, the
- * microsoft-scopes.ts shape. Pure data, importable from client components;
- * the server config reader re-exports the default.
+ * why: these are directory-wide permissions (an application registration is a
+ * tenant object, not something a person owns), and the write ones need an Entra
+ * admin's consent on the app registration. That is why they live on a second
+ * app registration and grant rather than on the everyday Microsoft 365 one:
+ * nobody should have to consent to Application.ReadWrite.All to read their own
+ * mail.
  *
- * These are DIRECTORY-WIDE permissions (an application registration is a
- * tenant object, not something a person owns), and the write ones need an
- * Entra admin's consent on the app registration. That is exactly why they
- * live on a second app registration and grant rather than on the everyday
- * Microsoft 365 one: nobody should have to consent to
- * Application.ReadWrite.All to read their own mail.
+ * invariant: pure data, importable from client components; the server config
+ * reader re-exports the default.
  */
 
 import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
@@ -99,10 +97,9 @@ export const ENTRA_DEVELOPER_SCOPE_OPTIONS: ScopeOption[] = [
 ];
 
 /**
- * Always requested, never a choice — structural, not capabilities: the
- * same set the Microsoft 365 connector needs and for the same reasons
- * (identity claims for the callback, offline_access for a refresh token,
- * User.Read for the /me fallback).
+ * why: always requested, never a choice: identity claims for the callback,
+ * offline_access for a refresh token, User.Read for the /me fallback. The same
+ * set the Microsoft 365 connector needs, for the same reasons.
  */
 export const ENTRA_DEVELOPER_REQUIRED_SCOPES = [
   'openid',

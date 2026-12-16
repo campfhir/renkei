@@ -1,12 +1,10 @@
 /**
- * Drafting a CI building block from a description, on the organization's
- * default model — the Building blocks editor's "Draft the block". The
- * draft only fills the form: a person reviews every field and saves it,
- * and only a definition that reads whole can be published.
+ * invariant: the draft only fills the form. A person reviews every field and
+ * saves it, and only a definition that reads whole can be published.
  *
- * The reply is checked with the same reader the editor and publish use
- * (@renkei/ci-blocks); one with problems goes back to the model with
- * them, once, because "unusable, try again" teaches it nothing.
+ * why: the reply is checked with the same reader the editor and publish use
+ * (@renkei/ci-blocks). One with problems goes back to the model with them,
+ * once, because "unusable, try again" teaches it nothing.
  */
 
 import { resolveAgentLlm, type LlmErrorKind, type LlmMessage } from '@renkei/agent-llm';
@@ -61,7 +59,7 @@ function systemPrompt(existing: string[]): string {
   ].join('\n');
 }
 
-/** The JSON object in a reply (a model may wrap it in a fence or a sentence). */
+/** vendor: a model may wrap the JSON object in a fence or a sentence. */
 function jsonIn(raw: string): unknown {
   const start = raw.indexOf('{');
   const end = raw.lastIndexOf('}');

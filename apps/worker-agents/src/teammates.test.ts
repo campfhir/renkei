@@ -1,8 +1,3 @@
-/**
- * Bots working together (teammates.ts): who a run may
- * hand part of its task to, and what a hand-off leaves behind.
- */
-
 import { randomUUID } from 'node:crypto';
 import type { DataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
@@ -55,7 +50,6 @@ describe('a bot’s teammates', () => {
     return id;
   }
 
-  /** A run of `agentId`, started the way the app starts one. */
   async function runOf(
     agentId: string,
     kind: 'chat' | 'manual' | 'schedule',
@@ -83,14 +77,12 @@ describe('a bot’s teammates', () => {
     };
   }
 
-  /** The task a hand-off started, as the engine would pick it up. */
   async function handedRun(runId: string): Promise<TeamRun> {
     const run = await store.agentRuns.findForExecution(runId);
     if (!run) throw new Error('no such run');
     return run;
   }
 
-  /** `from` hands `to` a task outside a chat; the task it started. */
   async function handOver(from: TeamRun, own: string[], to: string): Promise<TeamRun> {
     const outcome = await handToTeammate({
       producer,
@@ -106,7 +98,6 @@ describe('a bot’s teammates', () => {
     return handedRun(outcome.runId);
   }
 
-  /** Ada asks `agentId` in a chat that holds `members`. */
   async function askedInChat(agentId: string, members: string[]) {
     const chatId = await store.chats.create({
       ownerSubject: ADA,
@@ -225,7 +216,7 @@ describe('a bot’s teammates', () => {
       const graces = await bot(GRACE, 'Graces bot');
       const triage = await bot(ADA, 'Triage');
       const handed = await handOver(await runOf(triage, 'manual', ADA), [desk], desk);
-      // The bot that handed the task over is already in the chain; her other one is not.
+      // invariant: the bot that handed the task over is already in the chain; her other one is not.
       expect(await names(handed, [scheduler, graces, triage])).toEqual(['Scheduler', 'Triage']);
     });
   });
@@ -252,7 +243,7 @@ describe('a bot’s teammates', () => {
     const [handoff] = await store.chatAgents.listHandoffs(run.id);
     expect(handoff).toMatchObject({ chatId, agentId: scheduler, askedBy: ADA });
 
-    // The same call again (a replayed turn) hands nothing over twice.
+    // invariant: the same call again (a replayed turn) hands nothing over twice.
     await handToTeammate({
       producer,
       run,
@@ -283,7 +274,7 @@ describe('a bot’s teammates', () => {
     });
     if (!('runId' in outcome)) throw new Error(outcome.text);
     const [handoff] = await store.chatAgents.listHandoffs(run.id);
-    // Kept beside the chat under its own kind of call: nobody is told when it answers.
+    // invariant: kept beside the chat under its own kind of call; nobody is told when it answers.
     expect(handoff.runId).toBe(outcome.runId);
     expect(handoff.toolUseId).toBe(`${HANDBACK_CALL}use-1`);
     const theirs = await store.agentRuns.findForExecution(outcome.runId);

@@ -1,12 +1,8 @@
 'use server';
 
 /**
- * Organization Usage's report — the operator's tenant-wide counterpart to
- * "My usage", and, with a subject, the same report for one person along
- * with who that person is (the old People page, folded in here). Gated on
- * ROLE_OPERATOR on every call, the same way every other admin action in
- * this app is: a page-level check is not enough on its own, because a
- * server action is reachable on its own.
+ * security: every call checks ROLE_OPERATOR itself. A page-level check is
+ * not enough on its own, because a server action is reachable on its own.
  */
 
 import { getSessionFromCookies } from '@/lib/session';
@@ -64,46 +60,45 @@ import {
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
-/** How many people the leaderboard names before the selected person's own rank. */
 const TOP_USERS = 5;
 
 export interface OrgUsageReport {
   periodKey: string;
   days: number;
-  /** The IANA zone every day in the report is bucketed in. */
+  /** invariant: an IANA zone; every day in the report is bucketed in it. */
   timeZone: string;
-  /** The person every figure below is scoped to, or null for the whole org. */
+  /** invariant: null is the whole org. */
   subject: string | null;
-  /** Who that person is — null org-wide, or when nothing at all is known about the subject. */
+  /** invariant: null org-wide, or when nothing at all is known about the subject. */
   person: PersonProfile | null;
-  /** Everyone who has signed in, for the picker. */
+  /** invariant: only people who have signed in. */
   people: PersonOption[];
   tokens: OrgTokenTotals;
   activity: OrgActivityTotals;
   series: OrgBucket[];
-  /** One square per day (or hour) of the window, for the activity calendar. */
+
   cells: ActivityCell[];
   byModel: ModelTokenRow[];
   topUsers: RankedUserRow[];
-  /** The selected person's own row and rank, when they spent anything in the window. */
+  /** invariant: null when they spent nothing in the window. */
   selectedUser: RankedUserRow | null;
   includeAgentsInTopUsers: boolean;
   topAgents: TopAgentRow[];
   efficientAgents: EfficientAgentRow[];
   topTools: OrgToolRow[];
-  /** Voice over the window, scoped like the tokens. */
+
   voice: VoiceTotals;
-  /** Who is read to the most (text to speech, by the character), and the selected person's rank. */
+  /** invariant: text to speech, ranked by the character. */
   topListeners: RankedVoiceUserRow[];
   selectedListener: RankedVoiceUserRow | null;
-  /** Who talks to the chat the most (speech to text, by the second), and the selected person's rank. */
+  /** invariant: speech to text, ranked by the second. */
   topSpeakers: RankedVoiceUserRow[];
   selectedSpeaker: RankedVoiceUserRow | null;
-  /** Images over the window, scoped like the tokens. */
+
   image: ImageTotals;
-  /** Summaries and picture descriptions the model wrote, and the OCR reads over the window, scoped like the tokens. */
+
   document: DocumentTotals;
-  /** Who has the most images drawn (by the bytes kept), and the selected person's rank. */
+  /** invariant: ranked by the bytes kept. */
   topImageUsers: RankedImageUserRow[];
   selectedImageUser: RankedImageUserRow | null;
   error?: string;
@@ -173,8 +168,8 @@ export async function getOrgUsageReport(
     return { ...empty, error: 'Operator access required', forbidden: true };
   }
 
-  // One moment for the whole report: the windows the store reads and the
-  // buckets drawn from them agree on what today is.
+  // why: one moment for the whole report, so the windows the store reads and
+  // the buckets drawn from them agree on what today is.
   const now = new Date();
   const window = { span: period, timeZone, now };
   try {
@@ -198,8 +193,8 @@ export async function getOrgUsageReport(
       getSurfaceTokenTotals(window, subject),
       getOrgActivityTotals(window, subject),
       getOrgDailySeries(window, subject, seriesGranularity(period.days)),
-      // Every spender, ranked: the top few are shown, and the selected
-      // person's own rank is read off the same list.
+      // why: every spender is ranked, not only the top few shown, because the
+      // selected person's own rank is read off the same list.
       getTopUsers(window, includeAgentsInTopUsers),
       getTopAgentsByTokens(window, subject),
       getMostEfficientAgents(window, 10, 3, subject),

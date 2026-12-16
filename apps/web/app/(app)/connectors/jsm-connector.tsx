@@ -8,12 +8,10 @@ import { ConnectScopePanel, ReconnectScopePanel } from './scope-connect-panel';
 import { ATLASSIAN_JSM_SCOPE_GROUPS, ATLASSIAN_JSM_SCOPE_OPTIONS } from '@/lib/atlassian-scopes';
 
 /**
- * The user's grant on the second Atlassian app ("Renkei JSM": Service
- * Management + Operations scopes on their own grant — the split exists
- * because Atlassian's all-of scope enforcement times its consent-URL length
- * cliff makes the combined scope union unfittable on one app). Same shape as
- * the WebEx card: connection state server-rendered, connect link with scope
- * narrowing, confirm-gated disconnect.
+ * vendor: a second Atlassian app ("Renkei JSM": Service Management and
+ * Operations scopes on their own grant) because Atlassian's all-of scope
+ * enforcement times its consent-URL length cliff makes the combined scope
+ * union unfittable on one app.
  */
 export default function JsmConnector({
   connected,
@@ -23,9 +21,7 @@ export default function JsmConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** The org's allowed scopes — the most a user can grant. */
   ceiling: string[];
-  /** Scopes on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
 }) {
   const authorizePath = `/api/atlassian-jsm/authorize`;

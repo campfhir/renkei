@@ -1,52 +1,41 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * JSM Operations rotation ids, against a REAL Atlassian sandbox.
- *
- * This is the regression test for a specific reported failure, not a
- * general Ops smoke test. `jsm_ops_list_schedules` printed every rotation's
- * name, type, length and participants — and never its id — while
- * `jsm_ops_update_rotation` requires a rotationId and its own schema says to
- * get one from `jsm_ops_list_schedules`. The documented handoff could not be
- * walked. The only move available was to pass the rotation's NAME as the
- * id, which Atlassian answered with `No schedule rotation exists with id
- * [Business%20Hours]` — a 404 that reads like the caller's mistake, not the
+ * why: the regression test for one reported failure, not a general Ops smoke
+ * test. `jsm_ops_list_schedules` printed every rotation's name, type, length
+ * and participants and never its id, while `jsm_ops_update_rotation` requires a
+ * rotationId and its own schema says to get one from `jsm_ops_list_schedules`.
+ * Passing the rotation's name as the id got `No schedule rotation exists with
+ * id [Business%20Hours]`, a 404 that reads like the caller's mistake, not the
  * tool's.
  *
- * ops.test.ts already covers this with a stubbed auth and proves the
- * rendering is correct. This file proves something a stub cannot: that the
- * REAL Ops API returns `rotation.id` in the shape the fix expects, and that
- * the id it hands back is actually accepted downstream — by
- * `jsm_ops_update_rotation` AND `jsm_ops_create_override`, the two tools
- * whose schemas point back at this one.
+ * why: ops.test.ts covers the rendering with a stubbed auth. This file proves
+ * what a stub cannot: that the real Ops API returns `rotation.id` in the shape
+ * the fix expects, and that `jsm_ops_update_rotation` and
+ * `jsm_ops_create_override` accept the id it hands back.
  *
- * The only thing this file does differently from production is which
- * `JsmOpsAuth` it hands `registerJsmOpsTools` — `patJsmOpsAuth` here, where
- * index.ts injects `oauthJsmOpsAuth`. ops.ts itself is untouched: no mock of
- * `../common`, no swapped fetch, no URL rewriting. That is the point of
- * ops-auth.ts existing — a bug in argument handling or response shaping
- * fails here exactly as it would in production, because the code running
- * IS production's code.
+ * invariant: the only difference from production is the `JsmOpsAuth` handed to
+ * `registerJsmOpsTools`: `patJsmOpsAuth` here, `oauthJsmOpsAuth` in index.ts.
+ * No mock of `../common`, no swapped fetch, no URL rewriting, so a bug in
+ * argument handling or response shaping fails here as it would in production.
  *
- * Needs TEST_JIRA_USER_NAME, TEST_JIRA_API_TOKEN and
- * TEST_JIRA_SANDBOX_API_BASE_URL in .env.development; run with
- * `pnpm test:integration`. Skips itself, rather than failing, when those are
- * absent — `pnpm test` never depends on this file.
+ * invariant: needs TEST_JIRA_USER_NAME, TEST_JIRA_API_TOKEN and
+ * TEST_JIRA_SANDBOX_API_BASE_URL in .env.development; run with `pnpm
+ * test:integration`. Skips itself, rather than failing, when those are absent,
+ * so `pnpm test` never depends on this file.
  *
- * The suite creates one disposable schedule (with a rotation, so there is a
- * real rotationId to chase through the fix) and deletes it in afterAll.
- * Nothing here reads or writes anyone's actual on-call configuration —
- * JSM Operations is not part of Atlassian's site-copy, so the sandbox
- * carries no Ops data of its own to disturb even by accident.
+ * invariant: the suite creates one disposable schedule (with a rotation, so
+ * there is a real rotationId) and deletes it in afterAll. Nothing here reads or
+ * writes anyone's actual on-call configuration.
+ *
+ * vendor: JSM Operations is not part of Atlassian's site-copy, so the sandbox
+ * carries no Ops data of its own to disturb.
  */
 
-// ops.ts imports withPresentationHint from ../common, which transitively
-// imports @renkei/db for OTHER exports this file never touches — and
-// @renkei/db imports kysely, which ships ESM-only and jest's CJS runtime
-// cannot parse. This is the same guard sharepoint.test.ts uses: a stub
-// narrow enough to let the real module graph finish loading, not a mock of
-// any behavior this suite cares about (unlike the old version of this file,
-// which mocked ../common itself to swap the auth transport — that need is
-// gone now that auth is injected; see ops-auth.ts).
+// why: ops.ts imports withPresentationHint from ../common, which transitively
+// imports @renkei/db for other exports this file never touches, and @renkei/db
+// imports kysely, which ships ESM-only and jest's CJS runtime cannot parse. The
+// stub is narrow enough to let the real module graph finish loading, the same
+// guard sharepoint.test.ts uses, and mocks no behavior this suite cares about.
 jest.mock('kysely', () => ({ sql: () => ({}) }));
 
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -84,10 +73,10 @@ async function toolsOf(context: MCPToolContext, auth: JsmOpsAuth): Promise<Map<s
 const textOf = (result: { content: { text: string }[] }): string => result.content[0]?.text ?? '';
 
 /**
- * Fixture setup/teardown, through the SAME `auth.fetch` the tools under test
- * use — no separate base URL or auth header to keep in sync with
- * patJsmOpsAuth's. There is no registered tool for creating a schedule, so
- * this goes around ops.ts, not around the auth.
+ * why: fixtures go through the same `auth.fetch` the tools under test use, so
+ * there is no separate base URL or auth header to keep in sync with
+ * patJsmOpsAuth's. There is no registered tool for creating a schedule, so this
+ * goes around ops.ts, not around the auth.
  */
 async function createFixtureSchedule(
   auth: JsmOpsAuth,
@@ -142,7 +131,7 @@ async function fetchRotation(
   return response.json() as Promise<{ name: string }>;
 }
 
-// Named so a skip shows WHY in test output, not just that it happened.
+// why: named so a skip shows why in test output, not just that it happened.
 const SUITE_NAME = creds
   ? 'JSM Ops rotation ids (sandbox integration)'
   : 'JSM Ops rotation ids (sandbox integration) — SKIPPED: set TEST_JIRA_USER_NAME, ' +
@@ -157,8 +146,8 @@ describeOrSkip(SUITE_NAME, () => {
   let tools: Map<string, Handler>;
 
   beforeAll(async () => {
-    // Guarded by describeOrSkip above; asserting narrows the type for
-    // everything below rather than repeating `creds!` at every call site.
+    // why: describeOrSkip above already guards this. Asserting narrows the type
+    // for everything below, so call sites need no `creds!`.
     if (!creds) throw new Error('unreachable — suite should have skipped');
     const testCreds: SandboxCredentials = creds;
     const cloudId = await resolveCloudId(testCreds);
@@ -169,8 +158,9 @@ describeOrSkip(SUITE_NAME, () => {
     scheduleId = fixture.scheduleId;
     rotationId = fixture.rotationId;
 
-    // tenantId/accountId are log context only — auth carries everything
-    // HTTP-related, so this context never needs an accessToken or cloudId.
+    // invariant: tenantId/accountId are log context only. auth carries
+    // everything HTTP-related, so this context never needs an accessToken or
+    // cloudId.
     const context = {
       accountId: 'integration-test',
       siteUrl: '',
@@ -195,8 +185,8 @@ describeOrSkip(SUITE_NAME, () => {
     });
 
     it('does not require guessing the id from the name', async () => {
-      // The exact failure mode reported: the id has to be IN the output,
-      // addressable by something other than reading it back off a name.
+      // why: the reported failure. The id has to be in the output, addressable
+      // by something other than reading it back off a name.
       const text = textOf(await tools.get('jsm_ops_list_schedules')!({}));
       const rotationLine = text
         .split('\n')
@@ -209,9 +199,9 @@ describeOrSkip(SUITE_NAME, () => {
 
   describe('jsm_ops_update_rotation — the tool this id feeds', () => {
     it('accepts the id list_schedules returned, where a name 404s', async () => {
-      // Reproduces the bug's exact dead end, from the other side: this same
-      // call with the rotation's NAME in place of rotationId is what
-      // produced "No schedule rotation exists with id [Business%20Hours]".
+      // why: the bug's dead end from the other side. This same call with the
+      // rotation's name in place of rotationId is what produced "No schedule
+      // rotation exists with id [Business%20Hours]".
       const result = await tools.get('jsm_ops_update_rotation')!({ scheduleId, rotationId });
 
       expect(result.isError).not.toBe(true);
@@ -253,8 +243,8 @@ describeOrSkip(SUITE_NAME, () => {
     let alias: string | null = null;
 
     afterEach(async () => {
-      // Best-effort: an override left behind here dies with the fixture
-      // schedule in the suite's own afterAll regardless.
+      // why: best-effort. An override left behind here dies with the fixture
+      // schedule in the suite's own afterAll.
       if (alias) {
         await tools.get('jsm_ops_delete_override')!({ scheduleId, alias, confirm: true });
         alias = null;

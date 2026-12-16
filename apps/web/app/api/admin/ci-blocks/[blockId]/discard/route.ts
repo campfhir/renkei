@@ -1,8 +1,5 @@
 /**
- * Drop a CI building block's draft, back to its latest published version —
- * operators only.
- *
- *   POST → { ok: true }; 409 when there is no draft
+ * example: POST → { ok: true }; 409 when there is no draft
  */
 
 import { NextRequest, NextResponse } from 'next/server';

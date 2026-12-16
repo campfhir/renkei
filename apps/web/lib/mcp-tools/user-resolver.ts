@@ -1,15 +1,12 @@
 /**
- * Resolves email addresses to Atlassian account IDs.
+ * why: several Jira and JSM endpoints accept only an `accountId`, never an
+ * email address. Asking a tool caller to supply one is hostile: they are
+ * talking about a colleague, and they know the email.
  *
- * Several Jira and JSM endpoints accept only an `accountId`, never an email
- * address. Asking a tool caller to supply one is hostile — they are talking
- * about a colleague, and they know the email. This resolves an email to an
- * account ID on their behalf and caches the answer.
- *
- * A note on naming: an *account ID* identifies a person
- * (`5b10a2844c20165700ede21g`); a *cloud ID* identifies a Jira site and is what
- * appears in `https://api.atlassian.com/ex/jira/{cloudId}`. They are unrelated,
- * and this module deals only in account IDs.
+ * invariant: an account ID identifies a person (`5b10a2844c20165700ede21g`);
+ * a cloud ID identifies a Jira site and is what appears in
+ * `https://api.atlassian.com/ex/jira/{cloudId}`. They are unrelated, and
+ * this module deals only in account IDs.
  */
 
 import type { AuthedFetch } from '@renkei/delegate-client';
@@ -28,13 +25,13 @@ interface CacheEntry {
   expiresAt: number;
 }
 
-const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const CACHE_TTL_MS = 60 * 60 * 1000;
 
 /**
- * Keyed by the grant (the Jira site it reaches) and the lowercased email
- * rather than by email alone: the same person can hold different account
- * IDs on different sites, and a global email key would serve one site's
- * account ID to another.
+ * invariant: keyed by the grant (the Jira site it reaches) and the
+ * lowercased email rather than by email alone. The same person can hold
+ * different account IDs on different sites, and a global email key would
+ * serve one site's account ID to another.
  */
 const accountIdCache = new Map<string, CacheEntry>();
 
@@ -46,22 +43,16 @@ export function looksLikeEmail(input: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input);
 }
 
-/** Clear resolved account IDs. Exposed for tests and manual invalidation. */
 export function clearUserCache(): void {
   accountIdCache.clear();
 }
 
 interface ResolverContext extends CallerContext {
   apiBaseUrl: string;
-  /** The caller's Jira grant as a fetcher; null when Jira is not connected. */
+  /** invariant: null when Jira is not connected. */
   jiraAuth: AuthedFetch | null;
 }
 
-/**
- * Raw name/email search. Unlike `resolveAccountId`, this accepts a partial name
- * and returns every match rather than assuming the first result is the right
- * person.
- */
 export async function searchUsers(
   context: ResolverContext,
   query: string,
@@ -90,10 +81,10 @@ export async function searchUsers(
 }
 
 /**
- * Resolve an email address to an account ID. Input that is not an email is
- * returned unchanged, so callers can accept either form in one parameter.
+ * invariant: input that is not an email is returned unchanged, so callers
+ * can accept either form in one parameter.
  *
- * Throws when an email matches no user, or matches more than one: silently
+ * why: throws when an email matches no user, or more than one. Silently
  * taking the first hit would attribute a comment, an approval, or a service
  * desk removal to the wrong person.
  */
@@ -114,14 +105,14 @@ export async function resolveAccountId(
 
   const results = await searchUsers(context, emailOrAccountId);
 
-  // Jira's user search is a substring match over several fields, so an email
-  // can return near-misses. Keep only exact address matches.
+  // vendor: Jira's user search is a substring match over several fields, so
+  // an email can return near-misses.
   const exact = results.filter(
     (u) => u.emailAddress?.toLowerCase() === emailOrAccountId.toLowerCase() && u.accountId
   );
 
   if (exact.length === 0) {
-    // A user with a hidden email address cannot be matched this way, which is
+    // vendor: A user with a hidden email address cannot be matched this way, which is
     // worth saying plainly rather than reporting "no such user".
     throw new Error(
       `No Jira user found with email ${emailOrAccountId}. ` +

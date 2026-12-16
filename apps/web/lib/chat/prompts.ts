@@ -1,7 +1,6 @@
 /**
- * Prompt libraries and their prompts. Bodies are plaintext templates
- * meant for other people to read (migration 093); access is the shared
- * resolver's (owner / editor / viewer).
+ * invariant: bodies are plaintext templates meant for other people to read;
+ * access is the shared resolver's (owner / editor / viewer).
  */
 
 import {
@@ -19,7 +18,7 @@ export const PROMPT_BODY_MAX_CHARS = 20_000;
 
 export type { PromptLibraryScope };
 
-/** A request's `scope` field: 'any' or 'code', undefined when absent, null when it is something else. */
+/** invariant: undefined when the field is absent, null when it is neither 'any' nor 'code'. */
 export function parseLibraryScope(value: unknown): PromptLibraryScope | undefined | null {
   if (value === undefined) return undefined;
   return value === 'any' || value === 'code' ? value : null;
@@ -33,7 +32,6 @@ export async function getLibrary(libraryId: string): Promise<LibraryRow | null> 
   return getDataStore().promptLibraries.get(libraryId);
 }
 
-/** Every library this person can open: theirs, and the ones shared with them. */
 export async function listAccessibleLibraries(
   subject: string
 ): Promise<{ library: LibraryRow; role: 'owner' | 'editor' | 'viewer' }[]> {
@@ -114,9 +112,8 @@ export async function deletePrompt(libraryId: string, promptId: string): Promise
 }
 
 /**
- * The composer's picker: every prompt in every library this person can
- * open and the chat can use. A code space's chat is offered every
- * library; any other chat is not offered the code-scoped ones.
+ * invariant: a code space's chat is offered every library; any other chat is
+ * not offered the code-scoped ones.
  */
 export async function listPickerPrompts(
   subject: string,
@@ -147,5 +144,4 @@ export async function listPickerPrompts(
   }));
 }
 
-/** Convenience for the sidebar-free pages: space ids the person may open. */
 export { listAccessibleSpaceIds };

@@ -16,18 +16,16 @@ import PausedOwners from './paused-owners';
 import { listPausedOwners } from '@/lib/agents/paused-owners';
 
 /**
- * Agent oversight: every agent in the org, owner-attributed, with run,
- * failure and token tallies. Agents are not confidential (their run
- * CONTENT mostly is — see the run pages); an operator can see what exists
- * and turn a misbehaving one off or back on, never edit it.
+ * security: agents are not confidential (their run CONTENT mostly is; see the
+ * run pages). An operator can see what exists and turn a misbehaving one off
+ * or back on, never edit it.
  *
- * Run and failure tallies come from the durable run log (migration 083),
+ * why: run and failure tallies come from the durable run log (migration 083),
  * which survives the run-retention prune, so year and all-time are real.
  * Token tallies come from the token ledger (085), per agent and per model
- * (098, cache breakdown 097) — so the agent that costs the most is a sort
- * away, not a click into each one. This page fetches every bucket; the
- * client cards show one period at a time behind a toggle that drives the
- * org card and every agent card together.
+ * (098, cache breakdown 097), so the agent that costs the most is a sort
+ * away, not a click into each one. This page fetches every bucket; the client
+ * cards show one period at a time.
  */
 
 export default async function AdminAgentsPage(): Promise<React.ReactNode> {
@@ -38,16 +36,14 @@ export default async function AdminAgentsPage(): Promise<React.ReactNode> {
   const agents = await listAgentsForAdmin();
   const settingsResult = await getOrgSettings();
 
-  // Run and failure buckets over the durable run log (migration 083), cut
-  // on the UTC calendar at this request — the numbers exist to be read
-  // against the per-day cap.
+  // why: cut on the UTC calendar at this request, because the numbers exist
+  // to be read against the per-day cap.
   const now = new Date();
   const [tallies, tokenTotals, tokensByAgent, tokensByModel, pausedOwners] = await Promise.all([
     getRunTallies(now),
     getTenantTokenUsage(now),
     getTokenUsageByAgent(now),
     getTokenUsageByModel(null, now),
-    // Whose agents cannot run right now, and why (lib/agents/paused-owners.ts).
     listPausedOwners(),
   ]);
   const totals = tallies.totals.runs;

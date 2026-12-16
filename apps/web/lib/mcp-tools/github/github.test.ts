@@ -1,18 +1,10 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The github_ tools against a stubbed GitHubAuth — the same seam the
- * Bitbucket suite uses. What earns a pin here: the scope gate
- * registering exactly the families the connection carries, the
- * installation-resolution `owner` indirection, the Git Data API sequence
- * `github_commit_files` builds, and the preview tools never performing
- * the act they preview.
- */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
   secure: (value: unknown) => value,
 }));
-// pullrequests.ts imports helpers from ../common, which transitively pulls
+// why: pullrequests.ts imports helpers from ../common, which transitively pulls
 // in @renkei/db (ESM-only kysely) for exports this suite never touches.
 jest.mock('../common', () => ({
   withPresentationHint: (text: string) => text,
@@ -35,7 +27,7 @@ interface Route {
   method?: string;
   status?: number;
   body?: unknown;
-  /** Raw text response (diffs, file reads, logs). */
+
   text?: string;
 }
 
@@ -57,7 +49,7 @@ const stubAuth: GitHubAuth = {
       (candidate) => path.includes(candidate.match) && (candidate.method ?? method) === method
     );
     if (!route) return new Response(JSON.stringify({}), { status: 404 });
-    // 204/205/304 forbid a body at all, even an empty string.
+    // vendor: 204/205/304 forbid a body at all, even an empty string.
     if (route.status === 204) return new Response(null, { status: 204 });
     if (route.text !== undefined) return new Response(route.text, { status: route.status ?? 200 });
     return new Response(JSON.stringify(route.body ?? {}), { status: route.status ?? 200 });
@@ -116,8 +108,8 @@ describe('scope-gated registration', () => {
 
 describe('repositories', () => {
   it('resolves owner to the covering installation before listing', async () => {
-    // Unshifted: the generic '/user/installations' route from beforeEach
-    // is also a substring of this URL, and the stub matches in order.
+    // why: unshifted because the generic '/user/installations' route from
+    // beforeEach is also a substring of this URL, and the stub matches in order.
     routes.unshift({
       match: '/user/installations/42/repositories',
       body: { repositories: [{ full_name: 'acme/api', name: 'api', default_branch: 'main' }] },

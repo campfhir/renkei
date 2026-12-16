@@ -1,13 +1,3 @@
-/**
- * The sandbox setup routes (GET/PUT /api/admin/sandboxes and
- * …/test-connection), on a test database: what the Sandboxes page's
- * Save stores and seals, what it refuses, that no secret's value is ever
- * answered back, and that a test hands the orchestrator the setup about
- * to be saved (sandboxes-form.model.test.ts holds the form's own rules;
- * @renkei/sandbox-client's orchestrator-config.test.ts what a valid setup
- * is).
- */
-
 jest.mock('@/lib/access', () => ({ checkAccess: jest.fn(), ROLE_OPERATOR: 'renkei-operator' }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@renkei/sandbox-client', () => ({
@@ -59,7 +49,6 @@ const request = (method: string, body?: unknown, path = '') =>
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 
-/** The row as stored, secrets opened — what the orchestrator reads. */
 async function storedRow() {
   const key = loadKeyring('TOKEN_ENCRYPTION_KEY');
   if (!key.ok) throw new Error('no key');
@@ -123,7 +112,6 @@ describe('PUT /api/admin/sandboxes', () => {
       settings: { provider: 'azure', azure: { sandboxGroup: 'renkei-sandbox-group' } },
     });
 
-    // What the orchestrator reads back.
     expect(await storedRow()).toMatchObject({
       enabled: true,
       settings: { provider: 'azure', envNames: ['DELEGATE_WORKER_API_KEY'] },
@@ -132,7 +120,7 @@ describe('PUT /api/admin/sandboxes', () => {
         'env.DELEGATE_WORKER_API_KEY': 'delegate-s3cret-value',
       },
     });
-    // And GET, afterwards, says no more than the save did.
+
     const read = await (await GET(request('GET'))).text();
     expect(read).not.toContain('client-s3cret');
     expect(read).not.toContain('delegate-s3cret-value');
@@ -229,7 +217,7 @@ describe('Test connection: /api/admin/sandboxes/test-connection', () => {
         'env.DELEGATE_WORKER_API_KEY': 'delegate-s3cret-value',
       },
     });
-    // The stored setup is as it was.
+
     expect((await storedRow())?.settings).toMatchObject({ azure: { region: 'eastus2' } });
   });
 

@@ -17,15 +17,13 @@ import { reportFetchFailure } from '@/lib/fetch-json';
 import { clientLogger } from '@/lib/client-logger';
 import { buttonClass } from '@renkei/ui';
 
-/* ----------------------------------------------------------------------- */
-
 /**
- * OnBase Administration — a SEPARATE connector from OnBase above: a
- * different Hyland OAuth client (the Administration API, not the Document
- * Management API), its own `connector_configs` row, its own grants. A
- * near-duplicate of OnBaseForm rather than a shared component, mirroring
- * how AtlassianConfluenceForm/AtlassianBitbucketForm are their own
- * components alongside AtlassianForm/AtlassianJsmForm.
+ * why: a separate connector from OnBase: a different Hyland OAuth client (the
+ * Administration API, not the Document Management API), its own
+ * `connector_configs` row, its own grants. A near-duplicate of OnBaseForm
+ * rather than a shared component, as AtlassianConfluenceForm and
+ * AtlassianBitbucketForm are their own components beside AtlassianForm and
+ * AtlassianJsmForm.
  */
 export function OnBaseAdminForm({ origin }: { origin: string | null }) {
   const url = `/api/admin/connectors/onbase-admin`;
@@ -67,7 +65,8 @@ export function OnBaseAdminForm({ origin }: { origin: string | null }) {
       idpScopeName: idpScopeName.trim(),
       allowInsecureHttp,
       production,
-      // Blank means keep the stored secret — omit it from the payload.
+      // invariant: blank keeps the stored secret: the server leaves it alone when the
+      // field is omitted.
       ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
       enabled,
     });
@@ -81,8 +80,8 @@ export function OnBaseAdminForm({ origin }: { origin: string | null }) {
     reload();
   }
 
-  // Tests the form's CURRENT values (saved or not), through the OnBase
-  // worker — the web app itself never dials the customer's servers.
+  // invariant: tests the form's current values, saved or not, and through the
+  // OnBase worker: the web app itself never dials the customer's servers.
   async function testConnection() {
     setTesting(true);
     setTestResult(null);

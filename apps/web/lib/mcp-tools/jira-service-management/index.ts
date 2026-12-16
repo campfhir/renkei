@@ -1,9 +1,3 @@
-/**
- * Jira Service Management (JSM) MCP tools
- *
- * Tools for managing customer requests, service desks, and support operations.
- */
-
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 import { registerJsmTools } from './jsm';
@@ -20,9 +14,9 @@ export async function registerJiraServiceManagementTools(
   context: MCPToolContext
 ): Promise<void> {
   const scopes = context.grantedScopes;
-  // Production's one and only auth for each family: the caller's real OAuth
-  // grant. Anything else (a personal token against a sandbox) is injected by
-  // whoever calls these register functions directly — see
+  // invariant: production's one and only auth for each family is the caller's
+  // real OAuth grant. Anything else (a personal token against a sandbox) is
+  // injected by whoever calls these register functions directly, see
   // jsm.integration.test.ts and ops.integration.test.ts.
   const auth = oauthJsmAuth(context);
   const opsAuth = oauthJsmOpsAuth(context);

@@ -1,7 +1,7 @@
 /**
- * Confluence images: a file name resolves against the page's attachments,
- * a URL is shown as it is, and reading turns attachments back into the
- * names, so a page read and written back keeps its pictures.
+ * invariant: a file name resolves against the page's attachments, a URL is
+ * shown as it is, and reading turns attachments back into the names, so a
+ * page read and written back keeps its pictures.
  */
 
 import {

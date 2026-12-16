@@ -1,11 +1,6 @@
 'use client';
 
-/**
- * A bot's round badge, the same wherever the bot appears: the photo its
- * owner chose (components/photos.tsx), or its letters on its own colour
- * (lib/bots/bot-face.ts). Decoration beside the bot's name, so it is
- * hidden from a screen reader.
- */
+/** why: decoration beside the bot's name, so it is hidden from a screen reader. */
 
 import React, { useState } from 'react';
 import { botFace } from '@/lib/bots/bot-face';
@@ -39,7 +34,8 @@ export default function BotFace({
 }): React.ReactNode {
   const face = botFace(id, name);
   const photo = usePhoto('agent', id);
-  // A photo that does not load leaves the letters, which are under it anyway.
+  // why: a photo that does not load leaves the letters, which are under it
+  // anyway.
   const [failed, setFailed] = useState<string | null>(null);
   return (
     <span
@@ -49,7 +45,7 @@ export default function BotFace({
     >
       {face.letters}
       {photo && failed !== photo ? (
-        // Plain <img>: a small picture served by the app's own route.
+        // why: plain <img>: a small picture served by the app's own route.
         <img
           src={photo}
           alt=""

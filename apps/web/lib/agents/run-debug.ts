@@ -1,11 +1,10 @@
 /**
- * A run rendered as paste-ready markdown — what the "Copy for debugging"
- * button on the run pages puts on the clipboard, written for handing to
- * Claude Code or another dev tool with zero cleanup.
+ * why: the "Copy for debugging" text is written for handing to Claude Code or
+ * another dev tool with zero cleanup.
  *
- * Works from the same RunDetail projection the page renders, so the
- * audience's redaction carries over untouched: a turn the projection
- * withheld content for is copied as hidden, not resurrected here.
+ * security: it works from the same RunDetail projection the page renders, so
+ * the audience's redaction carries over: a turn the projection withheld
+ * content for is copied as hidden, not resurrected here.
  */
 
 import { TOOL_RESULT_CHARS } from '@renkei/agents/run-prompts';
@@ -18,14 +17,13 @@ function str(value: unknown): string {
 }
 
 /**
- * Values printed once and elided everywhere after.
+ * why: the trigger's input is listed in full under "Trigger input" and then
+ * again inside the run's opening message. Each long value is printed where it
+ * first appears, and later occurrences become a pointer back to it.
  *
- * The trigger's input is listed in full under "Trigger input", and then
- * AGAIN inside the run's opening message. Each long value is therefore
- * printed where it first appears and later occurrences become a pointer
- * back to it. Exact-substring replacement, no prompt parsing: a value
- * short enough to read inline is left alone, and a value the projection
- * clipped differently from the prompt simply does not match and stays.
+ * invariant: exact-substring replacement, no prompt parsing. A value short
+ * enough to read inline is left alone, and a value the projection clipped
+ * differently from the prompt does not match and stays.
  */
 const ELIDE_MIN_CHARS = 300;
 
@@ -38,11 +36,10 @@ class SeenValues {
     this.entries.push({ value, note });
   }
 
-  /** The text with every seen value replaced; whether anything was. */
   elide(text: string): { text: string; elided: boolean } {
     let out = text;
     let elided = false;
-    // Longest first, so a value that contains another is replaced whole.
+    // why: longest first, so a value that contains another is replaced whole.
     for (const entry of [...this.entries].sort((a, b) => b.value.length - a.value.length)) {
       if (!out.includes(entry.value)) continue;
       out = out
@@ -55,13 +52,10 @@ class SeenValues {
 }
 
 /**
- * What the trigger handed the run.
- *
- * First section after the header on purpose: when an agent misbehaves, the
- * answer is very often that it was given something other than what the
- * author pictured — a space NAME where a step wanted a room id, an empty
- * subject, a body that arrived truncated. Reading the turns without this is
- * reading half the problem.
+ * why: first section after the header on purpose. When an agent misbehaves,
+ * the answer is very often that it was given something other than what the
+ * author pictured: a space name where a step wanted a room id, an empty
+ * subject, a body that arrived truncated.
  */
 function initialStateLines(run: RunDetail, seen: SeenValues): string[] {
   if (run.initialStateRedacted) {
@@ -75,15 +69,14 @@ function initialStateLines(run: RunDetail, seen: SeenValues): string[] {
   for (const [key, value] of entries) {
     const rendered = typeof value === 'string' ? value : JSON.stringify(value);
     seen.add(String(rendered ?? ''), `trigger.${key}`);
-    // Multi-line values (an email body) are indented so the markdown stays
-    // one list rather than collapsing into the surrounding prose.
+    // why: multi-line values (an email body) are indented so the markdown
+    // stays one list rather than collapsing into the surrounding prose.
     lines.push(`- ${key}: ${String(rendered ?? '').replace(/\n/g, '\n    ')}`);
   }
   lines.push('');
   return lines;
 }
 
-/** Every tool call in order — the "what did it touch" half of the paste. */
 function activityLines(run: RunDetail): string[] {
   const activity = runActivity(run);
   const lines = ['## What it did', '', activityHeadline(activity), ''];
@@ -105,7 +98,6 @@ function activityLines(run: RunDetail): string[] {
   return lines;
 }
 
-/** What the run executed — its instructions and tools as snapshotted. */
 function definitionLines(run: RunDetail): string[] {
   if (!run.definition) return [];
   return [
@@ -120,7 +112,6 @@ function definitionLines(run: RunDetail): string[] {
   ];
 }
 
-/** The batches this run staged, with each action's outcome. */
 function batchLines(run: RunDetail): string[] {
   if (run.batches.length === 0) return [];
   const lines = ['## Staged actions', ''];
@@ -203,8 +194,9 @@ function turnLines(attempt: AttemptView, seen: SeenValues): string[] {
     lines.push(`- Tool call: ${tool}${flags ? ` (${flags})` : ''}`);
     if (str(entry.argsPreview)) lines.push(`  args: ${str(entry.argsPreview)}`);
     if (str(entry.resultPreview)) {
-      // The stored preview is a 2 000-char display clip; the model read the
-      // result whole up to TOOL_RESULT_CHARS. Say which where the preview ends.
+      // why: the stored preview is a 2 000-char display clip, while the model
+      // read the result whole up to TOOL_RESULT_CHARS. The line says which
+      // where the preview ends.
       const preview = str(entry.resultPreview);
       const total = typeof entry.resultChars === 'number' ? entry.resultChars : null;
       const shown =

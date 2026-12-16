@@ -1,20 +1,19 @@
 /**
- * The names behind the ids a Mirth act's preview card carries (see
- * ../lookup.ts): the instance, channels, connectors, alerts, code templates,
- * users, resources and database tasks. Everything comes from the same
- * short-lived directory (resolve.ts) the tools resolve names with — one
- * cached listing per kind — so a card costs at most a listing per kind it
- * shows. Only reads; a failure leaves the name out and the card says "the
+ * why: every name comes from the same short-lived directory (resolve.ts) the
+ * tools resolve names with, one cached listing per kind, so a card costs at
+ * most a listing per kind it shows.
+ *
+ * invariant: only reads. A failure leaves the name out and the card says "the
  * channel" rather than an id.
  *
- * An argument is an id or a name (every reference accepts either), so each
- * answer is keyed by the value as given.
+ * invariant: an argument is an id or a name (every reference accepts either),
+ * so each answer is keyed by the value as given.
  *
- * A document an act sends is named by its staged file's id (staged-xml.ts).
- * The card does not draw it — a channel's XML is not something a person
- * reads on a card — so it gets the file's name ('xml file'), its length
- * ('xml length'), what the document calls itself ('xml name') and the link
- * that opens it ('xml link').
+ * why: a document an act sends is named by its staged file's id
+ * (staged-xml.ts), and the card does not draw it, since a channel's XML is
+ * not something a person reads on a card. So the card gets the file's name
+ * ('xml file'), its length ('xml length'), what the document calls itself
+ * ('xml name') and the link that opens it ('xml link').
  */
 
 import type { ConnectedInstance } from '@renkei/connector-mirth';
@@ -25,7 +24,6 @@ import { PREVIEW_BUILDERS } from '../previews';
 import { REF_ARGS, resolveInstanceRef, type Directory, type RefKind } from './resolve';
 import { isXmlArg, type XmlFiles } from './staged-xml';
 
-/** What a card is told about the staged documents a call names. */
 export async function stagedDocumentNames(args: Args, xmlFiles: XmlFiles): Promise<Names> {
   const out: Record<string, string> = {};
   for (const [arg, value] of Object.entries(args)) {
@@ -35,7 +33,6 @@ export async function stagedDocumentNames(args: Args, xmlFiles: XmlFiles): Promi
     if (!read?.ok) continue;
     out[nameKey('xml file', fileId)] = read.filename;
     out[nameKey('xml length', fileId)] = String(read.xml.length);
-    // What the document calls itself (a channel's, an alert's <name>), for the card's title.
     const name = /<name>([^<]+)<\/name>/.exec(read.xml)?.[1]?.trim();
     if (name) out[nameKey('xml name', fileId)] = name;
     const link = xmlFiles.link(fileId);
@@ -72,7 +69,7 @@ export function registerMirthPreviewLookups(
       if (hit) out[nameKey(kind, ref)] = hit.name;
     };
 
-    // The channel first: its id scopes the connector names.
+    // why: the channel first: its id scopes the connector names.
     const channelRef = text(args.channelId);
     let channelId: string | undefined;
     if (channelRef) {
@@ -102,7 +99,8 @@ export function registerMirthPreviewLookups(
     return out;
   };
 
-  // The builders' own tool names: every Mirth act that has a generated card.
+  // invariant: the builders' own tool names are every Mirth act that has a
+  // generated card.
   const tools = Object.keys(PREVIEW_BUILDERS).filter((name) => name.startsWith('mirth_'));
   registerPreviewLookups(context, Object.fromEntries(tools.map((tool) => [tool, lookup])));
 }

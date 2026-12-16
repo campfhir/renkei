@@ -1,8 +1,3 @@
-/**
- * What a chart works out before anything is drawn: the numbers on its
- * axis, how they are written, and where its marks sit.
- */
-
 import {
   MARK_GAP,
   MAX_BAR,
@@ -90,14 +85,13 @@ describe('bars', () => {
 
   it('stand side by side in their category, growing from zero', () => {
     const marks = barMarks(SALES, NONE, ticks, size);
-    // Five bars: South has no value in Q2.
+    // why: five bars, because South has no value in Q2.
     expect(marks).toHaveLength(5);
     const [north, south] = marks;
     expect(north).toMatchObject({ series: 0, category: 0, value: 10, width: MAX_BAR });
-    // A third of the way up a 100px plot, measured from the top.
+    // why: a third of the way up a 100px plot, measured from the top.
     expect(north.y).toBeCloseTo(66.67, 1);
     expect(north.y + north.height).toBeCloseTo(100, 5);
-    // The surface shows between the two.
     expect(south.x - (north.x + north.width)).toBeCloseTo(MARK_GAP, 5);
   });
 
@@ -117,9 +111,8 @@ describe('bars', () => {
     const q1 = marks.filter((mark) => mark.category === 0);
     expect(q1.map((mark) => mark.end)).toEqual([false, true]);
     const [lower, upper] = q1;
-    // The upper segment ends a gap above the lower one.
     expect(lower.y - (upper.y + upper.height)).toBeCloseTo(MARK_GAP, 5);
-    // And the stack reaches its total: 15 of 45 is a third of the plot.
+    // why: the stack reaches its total: 15 of 45 is a third of the plot.
     expect(upper.y).toBeCloseTo(100 - 100 / 3, 1);
   });
 
@@ -202,13 +195,13 @@ describe('a donut', () => {
       ['Store', 0.25],
       ['Phone', 0.25],
     ]);
-    // The first starts just right of the top of the outer circle.
+    // why: the first starts just right of the top of the outer circle.
     expect(arcs[0].path).toMatch(/^M1\.2 -100 A100 100 0 0 1 /);
   });
 
   it('leaves the surface showing between neighbours', () => {
     const [web, store] = donutArcs(parts, 100, 60);
-    // Web ends short of the bottom; Store starts past it.
+    // why: web ends short of the bottom; Store starts past it.
     const endOfWeb = /A100 100 0 0 1 (-?[\d.]+) (-?[\d.]+)/.exec(web.path);
     const startOfStore = /^M(-?[\d.]+) (-?[\d.]+)/.exec(store.path);
     expect(Number(endOfWeb?.[1])).toBeGreaterThan(0);

@@ -5,12 +5,12 @@ import type { Result } from '@campfhir/safe-functions/types';
 import type { DB } from './db.types';
 
 /**
- * Connection state anchored on globalThis, not the module cache. Next
+ * why: connection state is anchored on globalThis, not the module cache. Next
  * bundles instrumentation.ts, the server routes, and the proxy as separate
  * compilation graphs; each evaluates this module separately, so plain
  * module-level state would mean one pool per graph. Functionally that mostly
- * works, but it is the same split-singleton surprise that left the log
- * table with only instrumentation's lines — one process, one pool.
+ * works, but it is the same split-singleton surprise that left the log table
+ * with only instrumentation's lines. One process, one pool.
  */
 interface DbState {
   db: Kysely<DB> | null;
@@ -24,7 +24,7 @@ const state: DbState = (globalForDb.__renkeiDbState ??= { db: null, pool: null }
 function initDatabase(): Result<Pool, 'DB_INIT_ERROR'> {
   if (state.pool) return ok(state.pool);
 
-  // Deliberately raw process.env, not a package-level config module: this
+  // why: deliberately raw process.env, not a package-level config module: this
   // package is shared by web, worker and the migrate CLI, and DATABASE_URL is
   // the only setting it needs. Each app validates its own fuller config.
   const connectionString = process.env.DATABASE_URL;
@@ -35,21 +35,23 @@ function initDatabase(): Result<Pool, 'DB_INIT_ERROR'> {
   try {
     state.pool = new Pool({
       connectionString,
-      // TCP keepalive, so a connection the network dropped without a word
-      // (a NAT or firewall idle timeout, a host that vanished) is found
-      // dead by the kernel in minutes and the query on it fails, instead
-      // of waiting for an answer that will never come — which, on a
-      // worker's claim loop, is a consumer that never claims again.
+      // why: TCP keepalive, so a connection the network dropped without a word
+      // (a NAT or firewall idle timeout, a host that vanished) is found dead by
+      // the kernel in minutes and the query on it fails, instead of waiting for
+      // an answer that will never come. On a worker's claim loop that wait is a
+      // consumer that never claims again.
       keepAlive: true,
       keepAliveInitialDelayMillis: 30_000,
     });
-    // An IDLE connection dying (Postgres restart, network drop, server-side
-    // reap) emits the pool's 'error' event. Without a listener Node treats
-    // it as an unhandled 'error' and KILLS THE PROCESS — dumping the raw pg
-    // client — so a routine database restart became a worker crash-loop.
+    // vendor: an IDLE connection dying (Postgres restart, network drop,
+    // server-side reap) emits the pool's 'error' event. Without a listener Node
+    // treats it as an unhandled 'error' and KILLS THE PROCESS, dumping the raw
+    // pg client, so a routine database restart became a worker crash-loop.
     // Handled, pg-pool simply discards the dead client and the next query
-    // checks out a fresh connection. console.error, not a logger: this
-    // package sits below every app's logging stack.
+    // checks out a fresh connection.
+    //
+    // why: console.error, not a logger: this package sits below every app's
+    // logging stack.
     state.pool.on('error', (error) => {
       console.error(
         `[db] idle connection error (recovering): ${
@@ -87,9 +89,9 @@ export function getDatabase(): Result<Kysely<DB>, 'DB_INIT_ERROR'> {
 
 export async function closeDatabase(): Promise<void> {
   if (state.db) {
-    // Kysely's destroy ends the pool it wraps — the same pool state.pool
-    // holds — and pg-pool throws on a second end() rather than ignoring it.
-    // So a built db means destroy alone closes everything.
+    // vendor: Kysely's destroy ends the pool it wraps, the same pool state.pool
+    // holds, and pg-pool throws on a second end() rather than ignoring it. So a
+    // built db means destroy alone closes everything.
     await state.db.destroy();
     state.db = null;
     state.pool = null;

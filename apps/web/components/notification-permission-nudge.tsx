@@ -8,37 +8,35 @@ import { clientLogger } from '@/lib/client-logger';
 import { buttonClass, iconButtonClass } from '@renkei/ui';
 
 /**
- * A card in the same corner pile as the arrival toasts, nudging someone to
- * finish turning on browser notifications — not a floating box of its own.
- * Rendered from `NotificationCorner` alongside `ToastStack`, `flex-col-
- * reverse`d so it sits UNDER whatever arrival toasts are showing, closest to
+ * why: the opt-in (kept in this browser's localStorage, see
+ * desktop-notifications-storage.ts) and `Notification.permission` (the
+ * browser's own, per-origin answer) can drift apart after the checkbox in
+ * Preferences last brought them in sync. When that happens the switch in
+ * Preferences still reads on, but nothing will ever fire. This is the nudge
+ * to notice and fix it from wherever that becomes relevant, not only on the
+ * Preferences page.
+ *
+ * why: it sits under the arrival toasts in `NotificationCorner`, closest to
  * the screen edge: a standing action item, not something competing with the
  * more urgent, more recent things in the pile.
  *
- * The opt-in (kept in this browser's localStorage, see
- * desktop-notifications-storage.ts) and `Notification.permission` (the
- * browser's own, per-origin answer) can drift apart after the checkbox in
- * Preferences last brought them in sync: permission can be reset to "ask"
- * or revoked to "denied" from the browser's own site settings at any time,
- * independent of anything Renkei does. When that happens the switch in
- * Preferences still reads on, but nothing will ever fire — this is the
- * nudge to notice and fix it from wherever that becomes relevant, not only
- * on the Preferences page.
+ * vendor: permission can be reset to "ask" or revoked to "denied" from the
+ * browser's own site settings at any time. `requestPermission()` only
+ * honours a user gesture, so the one thing this can do unprompted is offer
+ * the button; it can never raise the browser's own prompt on mount.
  *
- * `requestPermission()` only honours a user gesture, so the one thing this
- * can do unprompted is offer the button; it can never raise the browser's
- * own prompt on mount. Granting permission is still only half of it —
- * `enable()` also has to subscribe this device and tell the server, or
- * the switch would read "fixed" while nothing can actually reach it.
+ * invariant: granting permission is only half of it. `enable()` also has to
+ * subscribe this device and tell the server, or the switch would read
+ * "fixed" while nothing can reach it.
  */
 function dismissKey(): string {
   return `renkei:notification-nudge-dismissed`;
 }
 
 export default function NotificationPermissionNudge() {
-  // Server-rendered first, where `Notification` does not exist — null until
-  // the effect below reads the real answer, same reasoning as the switch
-  // in preferences-form.tsx.
+  // why: server-rendered first, where `Notification` does not exist. Null
+  // until the effect below reads the real answer, same reasoning as the
+  // switch in preferences-form.tsx.
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported' | null>(null);
   const [enabled, setEnabled] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -53,8 +51,8 @@ export default function NotificationPermissionNudge() {
     try {
       setDismissed(window.localStorage.getItem(dismissKey()) === '1');
     } catch {
-      // No storage, no memory of a prior dismissal — it shows again, which
-      // is the safe direction to fail in.
+      // why: no storage, no memory of a prior dismissal. It shows again,
+      // which is the safe direction to fail in.
     }
   }, []);
 
@@ -63,7 +61,7 @@ export default function NotificationPermissionNudge() {
     try {
       window.localStorage.setItem(dismissKey(), '1');
     } catch {
-      // Nothing to persist; it will just show again on the next page.
+      // why: nothing to persist; it will just show again on the next page.
     }
   }
 
@@ -79,8 +77,8 @@ export default function NotificationPermissionNudge() {
     }
     setPermission(current);
     if (current !== 'granted') return;
-    // Permission alone isn't the finish line — a subscription is what lets
-    // the server actually reach this device (see push-subscription.ts).
+    // why: permission alone is not the finish line. A subscription is what
+    // lets the server reach this device (see push-subscription.ts).
     if (await ensurePushSubscription()) dismiss();
   }
 

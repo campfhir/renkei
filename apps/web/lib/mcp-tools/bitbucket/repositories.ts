@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Workspaces, projects, repositories, refs, commits, source and code
- * search — plus the two repository writes (branches and file commits).
- * Endpoint shapes: docs/bitbucket-cloud-rest-api-open-api-spec.json.
+ * vendor: endpoint shapes are in
+ * docs/bitbucket-cloud-rest-api-open-api-spec.json.
  */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -26,7 +25,6 @@ import {
 import { bitbucketScopeFor } from './scopes';
 import { listUserWorkspaces } from './workspaces';
 
-/** {workspace}/{repo_slug} path segment, both halves encoded. */
 function repoPath(workspace: string, repoSlug: string): string {
   return `/repositories/${encodeURIComponent(workspace)}/${encodeURIComponent(repoSlug)}`;
 }
@@ -46,11 +44,13 @@ function repoLine(repo: Record<string, unknown>): string {
 }
 
 /**
- * Code search doesn't paginate like everything else here: the response
- * carries {size, page, pagelen}, never a `next` link (verified against
- * docs/bitbucket-cloud-rest-api-open-api-spec.json — search_result_page has
- * no `next` field), so the generic moreLine() above always saw an absent
- * `next` and stayed silent even with hundreds of matches left unseen.
+ * vendor: code search doesn't paginate like everything else here. The
+ * response carries {size, page, pagelen}, never a `next` link (verified
+ * against docs/bitbucket-cloud-rest-api-open-api-spec.json:
+ * search_result_page has no `next` field).
+ *
+ * why: the generic moreLine() always saw an absent `next` and stayed silent
+ * even with hundreds of matches left unseen.
  */
 function searchMoreLine(body: Record<string, unknown>, hint: string): string {
   const size = Number(body.size);
@@ -340,8 +340,8 @@ export async function registerRepositoryTools(
         '',
         str(commit.message).trim(),
       ];
-      // The diffstat is additive context; its failure costs the stats, not
-      // the commit.
+      // why: the diffstat is additive context; its failure costs the stats,
+      // not the commit.
       if (statResult.ok) {
         const stats = values(statResult.body).map((entry) => {
           const file = str(rec(entry.new).path) || str(rec(entry.old).path);
@@ -599,8 +599,6 @@ export async function registerRepositoryTools(
     }
   );
 
-  // ——— Writes ————————————————————————————————————————————————————————
-
   server.registerTool(
     'bitbucket_create_branch',
     {
@@ -691,8 +689,8 @@ export async function registerRepositoryTools(
       const workspace = str(args.workspace);
       const repoSlug = str(args.repoSlug);
       const path = str(args.path).replace(/^\/+/, '');
-      // The src endpoint takes a form post: file fields keyed by path,
-      // message and branch alongside. Undocumented-but-real detail: the
+      // vendor: the src endpoint takes a form post: file fields keyed by
+      // path, message and branch alongside. Undocumented but real: the
       // response is 201 with no body.
       const form = new URLSearchParams();
       form.set(path, str(args.content));
@@ -763,9 +761,10 @@ export async function registerRepositoryTools(
       if (files.length === 0 && deletions.length === 0) {
         return errText('Nothing to commit — pass files to write and/or delete.');
       }
-      // Same form-encoded /src endpoint as bitbucket_commit_file, one POST
-      // carrying every change: file fields keyed by path, `files` repeated
-      // once per deletion (Bitbucket's documented multi-file batching).
+      // vendor: the same form-encoded /src endpoint as bitbucket_commit_file,
+      // one POST carrying every change: file fields keyed by path, `files`
+      // repeated once per deletion (Bitbucket's documented multi-file
+      // batching).
       const form = new URLSearchParams();
       for (const file of files) form.set(file.path, file.content);
       for (const path of deletions) form.append('files', path);
@@ -797,7 +796,7 @@ export async function registerRepositoryTools(
   );
 }
 
-/** search result lines carry {segments: [{text}]}; join defensively. */
+/** vendor: search result lines carry {segments: [{text}]}. */
 function segmentsText(line: Record<string, unknown>): string {
   return Array.isArray(line.segments)
     ? line.segments.map((segment) => str(rec(segment).text)).join('')

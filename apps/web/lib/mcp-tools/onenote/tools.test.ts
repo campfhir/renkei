@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The OneNote tool surface, against a stubbed Graph. Same harness as
- * sharepoint/tools.test.ts: the delegate client is mocked so the grant's
- * fetcher sends through global fetch, which each test answers.
+ * why: the delegate client is mocked so the grant's fetcher sends through
+ * global fetch, which each test answers (the harness of
+ * sharepoint/tools.test.ts).
  */
 
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
@@ -49,7 +49,6 @@ interface Route {
   match: string;
   method?: string;
   body?: unknown;
-  /** A raw (non-JSON) answer, for page content. */
   text?: string;
   status?: number;
 }
@@ -85,7 +84,7 @@ beforeEach(() => {
         headers: { 'Content-Type': 'text/html' },
       });
     }
-    // A 204 may not carry a body at all, not even an empty string.
+    // vendor: a 204 may not carry a body at all, not even an empty string.
     return new Response(route.body === undefined ? null : JSON.stringify(route.body), {
       status: route.status ?? 200,
       headers: { 'Content-Type': 'application/json' },

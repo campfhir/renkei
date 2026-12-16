@@ -1,9 +1,3 @@
-/**
- * renkei_my_briefing (briefing.ts), on a test database: whose briefing a
- * chat reads, what it is told in each state, and which chats have the
- * tool at all.
- */
-
 const SEAL = 'uenc1:test:';
 jest.mock('@renkei/delegate-client', () => ({
   delegateClient: () => ({
@@ -32,7 +26,7 @@ function contextFor(overrides: Partial<LocalToolContext> = {}): LocalToolContext
     subject: ME,
     roles: [ROLE_USER],
     chatId: '00000000-0000-4000-8000-000000000001',
-    // The tool neither seals nor opens chat content.
+    // why: the tool neither seals nor opens chat content.
     cipher: resourceCipher({
       id: '00000000-0000-4000-8000-00000000c1fe',
       key: Buffer.alloc(32, 7),

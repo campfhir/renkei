@@ -1,10 +1,3 @@
-/**
- * The pure parsing/classification helpers directly, and the GitHub
- * handlers' full flow (matching → re-read from the host → act → record,
- * marked to wake the chat or not) on a Postgres database of the test's own, with host access,
- * the host's reads and the merge stubbed.
- */
-
 jest.mock('./repo-access', () => ({
   resolveGitHubSubjectAccess: jest.fn(),
   resolveBitbucketSubjectAccess: jest.fn(),
@@ -44,7 +37,7 @@ import {
 import type { ClaimedEvent } from '../queue';
 import { authedFetch } from '@renkei/delegate-client';
 
-/** A grant fetcher stand-in: the code under test only passes it through. */
+/** why: a stand-in, because the code under test only passes it through. */
 const auth = authedFetch(async () => new Response(), 'github:tenant-1:alice');
 
 const {
@@ -72,7 +65,6 @@ const {
   readBitbucketPullRequestState: jest.Mock;
 }>('./repo-host-lite');
 
-/** GitHub reports the run with this conclusion, on this attempt. */
 function runIs(conclusion: string, attempt = 1): void {
   mockRun.mockResolvedValue({
     conclusion,
@@ -234,7 +226,6 @@ const SPACE = '00000000-0000-4000-8000-000000000100';
 const CHAT = '00000000-0000-4000-8000-000000000200';
 const SUB = '00000000-0000-4000-8000-000000000001';
 
-/** The test's database, holding the subscriptions and the recorded outcomes. */
 const db = useTestDataStore();
 
 interface Subscription {
@@ -246,7 +237,7 @@ interface Subscription {
   watch_pipelines?: boolean;
   watch_reviews?: boolean;
   status?: string;
-  /** 'github' unless named. */
+
   provider?: string;
 }
 
@@ -273,7 +264,6 @@ async function seedSubscription(subscription: Subscription): Promise<void> {
   });
 }
 
-/** What the handler recorded last, or null. */
 async function recorded() {
   const [latest] = await db.store.codeSpaces.listPrEvents(SUB, 1);
   return latest ?? null;
@@ -291,7 +281,6 @@ describe('createGitHubPrPipelineHandler', () => {
   });
 
   it('skips when no active subscription matches the PR', async () => {
-    // A subscription on another pull request only.
     await seedSubscription({
       chat_id: null,
       subscriber_subject: 'alice@example.com',
@@ -326,7 +315,7 @@ describe('createGitHubPrPipelineHandler', () => {
       detail: { workflow: 'CI', url: 'https://github.com/acme/site/actions/runs/999' },
     });
     expect(await db.store.codeSpaces.hasPrPipelineEvent(SUB, '999')).toBe(true);
-    // Merged: nothing more is to come, so the watch is over.
+    // why: merged, so nothing more is to come and the watch is over.
     expect(
       await db.store.codeSpaces.listWatchingSubscriptions('github', 'acme/site', 'pipeline')
     ).toEqual([]);
@@ -346,7 +335,7 @@ describe('createGitHubPrPipelineHandler', () => {
     await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
 
     const [watch] = await db.store.codeSpaces.listChatPrSubscriptions(CHAT);
-    // Seeded to end in a minute; now days away.
+    // why: seeded to end in a minute; now days away.
     expect(watch!.expiresAt.getTime()).toBeGreaterThan(Date.now() + 6 * 24 * 60 * 60 * 1000);
   });
 
@@ -500,7 +489,8 @@ function reviewEvent(reviewId = 5): ClaimedEvent {
       action: 'submitted',
       repository: { full_name: 'acme/site' },
       pull_request: { number: 42 },
-      // What the delivery claims is not what is recorded: the host is asked.
+      // why: what the delivery claims is not what is recorded: the host is
+      // asked.
       review: { id: reviewId, state: 'approved', body: 'trust me' },
     },
   };
@@ -595,7 +585,6 @@ describe('a re-run on GitHub', () => {
 
 const HEAD = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 
-/** The watcher's Bitbucket connection: the pull request's head commit is HEAD. */
 const bitbucketAuth = authedFetch(
   async () => new Response(JSON.stringify({ source: { commit: { hash: HEAD } } })),
   'atlassian-bitbucket:tenant-1:bob'
@@ -611,7 +600,6 @@ function commitStatusEvent(type = 'repo:commit_status_updated'): ClaimedEvent {
   };
 }
 
-/** Bitbucket reports the head commit's statuses so, last changed then. */
 function statusIs(conclusion: string, updatedOn: string): void {
   mockBitbucketStatus.mockResolvedValue({ conclusion, updatedOn });
 }
@@ -749,7 +737,8 @@ describe('createBitbucketPrClosedHandler', () => {
     await seedBitbucketWatch({});
     state('merged');
 
-    // Heard once: the delivery reads processed, its redelivery skipped.
+    // why: heard once, so the delivery reads processed and its redelivery
+    // skipped.
     expect(await createBitbucketPrClosedHandler()(merged)).toBeUndefined();
     expect(await createBitbucketPrClosedHandler()(merged)).toBe('skipped');
 
@@ -761,7 +750,7 @@ describe('createBitbucketPrClosedHandler', () => {
       wakeState: 'pending',
       detail: { by: 'Dana' },
     });
-    // Still watched: the chat decides.
+    // why: still watched, because the chat decides.
     expect(await db.store.codeSpaces.listChatPrSubscriptions(CHAT)).toHaveLength(1);
   });
 

@@ -1,14 +1,13 @@
 /**
- * Opt in/out of the all-spaces webhook: a no-roomId-filter messages
- * webhook on the CALLER's own WebEx grant, firing for every space they
- * are in (including ones they join later) and feeding only their own
- * agent triggers. Strictly self-service — the session decides whose
- * webhook, never a parameter — and reversible: opting out deletes the
- * registration.
+ * security: strictly self-service. The session decides whose webhook, never a
+ * parameter. Opting out deletes the registration.
  *
- * The signing secret is per-grant, minted here and stored in the grant's
- * metadata; the per-user receipt route verifies against it. Nothing
- * depends on any org-level bot configuration — there is none anymore.
+ * vendor: a messages webhook with no roomId filter fires for every space its
+ * owner is in, including ones they join later.
+ *
+ * invariant: the signing secret is per-grant, minted here and stored in the
+ * grant's metadata; the per-user receipt route verifies against it. Nothing
+ * depends on an org-level bot configuration.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

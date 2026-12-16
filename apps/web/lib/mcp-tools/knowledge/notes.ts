@@ -1,24 +1,20 @@
 /**
- * Authored knowledge notes — the write surface of the knowledge connector.
+ * security: every tool derives the ref from the caller's recorded email
+ * plus a noteId; there is no provider or ref argument. So pipeline-ingested
+ * knowledge (jira, confluence, microsoft, webex, zoom) is unreachable, and
+ * so is any other author's note. Nothing here checks "may I touch this
+ * row": the row that could be touched is always the caller's own. The note
+ * verifier admits exactly the ref-prefix owner, so a note never travels
+ * further than the person who wrote it (or whose agent wrote it; agents act
+ * as their owner).
  *
- * Users and agents persist their own knowledge here (`provider: 'note'`,
- * @renkei/knowledge note.ts). Two properties do all the security work:
+ * why: writes embed synchronously (resolveEmbeddingProvider + ingest). The
+ * caller, often an agent mid-run, needs to know the note is searchable now,
+ * and needs the error if it is not. The embedding queue exists for
+ * webhook-volume ingest; a note is one small object.
  *
- *  - OWNERSHIP BY CONSTRUCTION: every tool derives the ref from the
- *    CALLER's recorded email plus a noteId — there is no provider or ref
- *    argument — so pipeline-ingested knowledge (jira, confluence,
- *    microsoft, webex, zoom) is unreachable, and so is any other author's
- *    note. Nothing here checks "may I touch this row"; the row that could
- *    be touched is always the caller's own.
- *  - AUTHOR-ONLY READ: the note verifier admits exactly the ref-prefix
- *    owner, so a note never travels further than the person who wrote it
- *    (or whose agent wrote it — agents act as their owner).
- *
- * Writes embed SYNCHRONOUSLY (resolveEmbeddingProvider + ingest): the
- * caller — often an agent mid-run — needs to know the note is searchable
- * now, and needs the error if it is not. The embedding queue exists for
- * webhook-volume ingest; a note is one small object. Registration stays
- * I/O-free (registry contract): all work happens inside handlers.
+ * invariant: registration does no I/O (the registry's contract); all work
+ * happens inside handlers.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -39,7 +35,7 @@ import {
 import { keywordsFieldSchema, type MCPToolContext, callerFields } from '../common';
 import { logger } from '@/lib/logger';
 
-/** Generous for notes, far below anything that would strain the embedder. */
+/** why: generous for notes, far below anything that would strain the embedder. */
 const MAX_NOTE_CHARS = 50_000;
 const MAX_TITLE_CHARS = 200;
 
@@ -55,14 +51,13 @@ const NO_EMAIL =
   'Renkei has no email on record for your identity, so your notes cannot be ' +
   'addressed. Sign in to Renkei again to refresh it.';
 
-/** `owner/noteId` and `owner/noteId#0002` → `noteId`. */
+/** example: `owner/noteId` and `owner/noteId#0002` both give `noteId`. */
 function noteIdOfRefId(refId: string, ownerEmail: string): string {
   const bare = refId.slice(ownerEmail.length + 1);
   const hash = bare.indexOf('#');
   return hash > 0 ? bare.slice(0, hash) : bare;
 }
 
-/** One stored chunk of the note, enough to prove existence and read metadata. */
 async function findNoteChunk(
   refId: string
 ): Promise<{ metadata: unknown; keywords: unknown } | null | 'DB_ERROR'> {
@@ -85,12 +80,11 @@ async function findNoteChunk(
   }
 }
 
-/** The caller's keyword list as strings; validation of shape is zod's, this only narrows. */
+/** why: the shape is validated by zod; this only narrows the type. */
 function keywordList(value: readonly unknown[]): string[] {
   return value.filter((entry): entry is string => typeof entry === 'string');
 }
 
-/** A note's stored keywords, from the chunk row findNoteChunk returned. */
 function storedKeywords(chunk: { keywords?: unknown }): string[] | null {
   return Array.isArray(chunk.keywords)
     ? chunk.keywords.filter((entry): entry is string => typeof entry === 'string')
@@ -106,8 +100,8 @@ export function registerKnowledgeNoteTools(server: McpServer, context: MCPToolCo
         'Persist a note into your own knowledge. Notes are private to you: only you (and ' +
         'bots running on your behalf) can find them via search_knowledge, under the ' +
         '`notes` source. Returns the noteId for later updates.',
-      // Writes to Renkei's own index, never to a provider — but it is a
-      // write, so readOnlyHint is false: org read-only mode disables it.
+      // why: this writes to Renkei's own index, never to a provider, but it is a
+      // write, so readOnlyHint is false and org read-only mode disables it.
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         title: z.string().min(1).max(MAX_TITLE_CHARS).describe('Short human title for the note'),
@@ -125,7 +119,7 @@ export function registerKnowledgeNoteTools(server: McpServer, context: MCPToolCo
       const title = typeof args.title === 'string' ? args.title.trim() : '';
       const content = typeof args.content === 'string' ? args.content : '';
       if (!title || !content) return errText('Both title and content are required.');
-      // An MCP caller is a model: its own keywords or none, never a second
+      // why: an MCP caller is a model: its own keywords or none, never a second
       // model call. Omitted stores none, which a reindex may fill later.
       const keywords = Array.isArray(args.keywords) ? keywordList(args.keywords) : null;
 
@@ -144,18 +138,17 @@ export function registerKnowledgeNoteTools(server: McpServer, context: MCPToolCo
           metadata: {
             kind: 'note',
             title,
-            // PROVENANCE ONLY. This deliberately does NOT set `scope`, which
-            // is what makes a note part of an agent's injected knowledge
-            // (see AGENT_NOTE_SCOPE). It used to, by sharing one field for
-            // both meanings — so a step whose tool was this one silently and
-            // permanently grew its own agent's prompt, which nobody chose.
-            // Agent knowledge is written on purpose, through the knowledge
-            // panel or agent_knowledge_write.
+            // invariant: provenance only. This must not set `scope`, which is what
+            // makes a note part of an agent's injected knowledge (see
+            // AGENT_NOTE_SCOPE). It used to, by sharing one field for both meanings, so
+            // a step whose tool was this one silently and permanently grew its own
+            // agent's prompt, which nobody chose. Agent knowledge is written on
+            // purpose, through the knowledge panel or agent_knowledge_write.
             authoredBy: context.agent ? 'agent' : 'user',
             ...(context.agent ? { agentId: context.agent.agentId } : {}),
           },
-          // A note's own date is its last edit — that is what recency browse
-          // and date filters should sort it by.
+          // why: a note's own date is its last edit, which is what recency browse and
+          // date filters should sort it by.
           sourceAt: new Date().toISOString(),
         },
         { ...NOTE_CHUNKING, keywords }
@@ -220,11 +213,11 @@ export function registerKnowledgeNoteTools(server: McpServer, context: MCPToolCo
           : {};
 
       if (content === undefined) {
-        // Title and/or keywords only: rewrite in place across the note's
-        // chunks. Re-chunking from stored chunks would be lossy (overlap
-        // regions), and the embedding keys off content, which is unchanged.
-        // The lexical entry is rebuilt from the row's own decrypted text so
-        // the new title/keywords rank in keyword search immediately.
+        // why: a title or keywords change rewrites in place across the note's
+        // chunks. Re-chunking from stored chunks would be lossy (overlap regions),
+        // and the embedding keys off content, which is unchanged. The lexical
+        // entry is rebuilt from the row's own decrypted text so the new title and
+        // keywords rank in keyword search immediately.
         const keyResult = contentEncryptionKey();
         if (!keyResult.ok) return errText('The knowledge store could not be written.');
         const chunksStore = getDataStore().knowledgeChunks;
@@ -250,8 +243,8 @@ export function registerKnowledgeNoteTools(server: McpServer, context: MCPToolCo
       if (!embedder) {
         return errText('The knowledge layer is not configured for this organization.');
       }
-      // chunk/chunkCount are re-derived by the ingest; carry everything else
-      // (authoredBy/agentId — creation provenance survives edits).
+      // why: chunk and chunkCount are re-derived by the ingest. Everything else
+      // is carried, so creation provenance (authoredBy, agentId) survives edits.
       const { chunk: _chunk, chunkCount: _chunkCount, ...carriedMeta } = existingMeta;
       const ingested = await ingestObjectChunks(
         embedder,
@@ -266,7 +259,7 @@ export function registerKnowledgeNoteTools(server: McpServer, context: MCPToolCo
           },
           sourceAt: new Date().toISOString(),
         },
-        // The caller's keywords, else the stored ones — never the org's model.
+        // why: the caller's keywords, else the stored ones, never the org's model.
         { ...NOTE_CHUNKING, keywords: keywords ?? storedKeywords(existing) }
       );
       if (!ingested.ok) {
@@ -331,7 +324,7 @@ export function registerKnowledgeNoteTools(server: McpServer, context: MCPToolCo
         prefix
       );
 
-      // Collapse chunk suffixes to one row per note, first chunk wins.
+      // why: a note is stored as several chunk rows; the first chunk stands for it.
       const seen = new Map<string, { title: string; authoredBy: string; sourceAt: string }>();
       for (const row of rows) {
         const noteId = noteIdOfRefId(row.refId, userEmail.toLowerCase());

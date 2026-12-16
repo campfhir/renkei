@@ -1,11 +1,8 @@
 'use client';
 
 /**
- * Define a recurring document-ocr-pipeline batch — the schedule twin of
- * new-batch-job-form.tsx: same source/grouping fields, plus the SAME
- * ScheduleEditor the agent builder uses for its own schedule triggers
- * (packages/agents' ScheduleConfig, computed next_run_at server-side on
- * save via /api/batch-job-schedules).
+ * invariant: next_run_at is computed server-side on save
+ * (/api/batch-job-schedules), not in this form.
  */
 
 import { useState } from 'react';

@@ -1,19 +1,21 @@
 /**
- * Text → a workbook, with exceljs. The model can hand over the data three
- * ways, told apart by looking, never by a flag it might get wrong:
+ * why: the three ways the model can hand over the data are told apart by
+ * looking, never by a flag it might get wrong.
  *
+ * example:
  * - JSON: `{"sheets":[{"name":"Q3","rows":[["Name","Total"],["Ada",12]]}]}`,
  *   or a bare array of rows, or an array of objects (keys become the
  *   header). This is the form for more than one sheet.
  * - Markdown: every table becomes a sheet, named by the heading before it.
  * - CSV: anything else, one sheet, RFC 4180 quoting honored.
  *
- * Cells that read as numbers, booleans or ISO dates are typed as such so
- * Excel can sum and sort them; a cell that starts with `=` is a formula
- * (`=SUM(B2:B9)`, `=B2*C2`, `='Q3 Sales'!B4`), written without a cached
- * result and recalculated when the workbook is opened. A leading `'` keeps
- * an `=` as text, as in Excel. The first row is bold and frozen, and
- * columns are sized to their content.
+ * why: cells that read as numbers, booleans or ISO dates are typed as such
+ * so Excel can sum and sort them.
+ *
+ * invariant: a cell that starts with `=` is a formula (`=SUM(B2:B9)`,
+ * `=B2*C2`, `='Q3 Sales'!B4`), written without a cached result and
+ * recalculated when the workbook is opened. A leading `'` keeps an `=` as
+ * text, as in Excel.
  */
 
 import ExcelJS from 'exceljs';
@@ -21,7 +23,7 @@ import { parseMarkdown, plainText, type Block, type Inline } from './markdown-bl
 import { isRecord } from '@renkei/guards';
 
 export interface Formula {
-  /** The formula without its leading `=`, as Excel stores it. */
+  /** invariant: without its leading `=`, as Excel stores it. */
   formula: string;
 }
 
@@ -37,8 +39,8 @@ export interface Sheet {
 }
 
 /**
- * What a model needs to know to write formulas, for the description of
- * every tool that renders a workbook from its text.
+ * why: every tool that renders a workbook from its text puts this in its
+ * description, as what a model needs to know to write formulas.
  */
 export const XLSX_FORMULA_GUIDE =
   'A workbook cell that starts with = is a live Excel formula, recalculated when the file is ' +
@@ -51,7 +53,7 @@ export const XLSX_FORMULA_GUIDE =
 const SHEET_NAME_MAX = 31;
 const MAX_COLUMN_WIDTH = 60;
 
-/** Excel's rules for a sheet name: 31 chars, none of []:*?/\, unique. */
+/** vendor: Excel's rules for a sheet name are 31 chars, none of []:*?/\, unique. */
 export function sheetName(raw: string, taken: Set<string>): string {
   let base =
     raw
@@ -76,16 +78,17 @@ const ISO_DATE =
   /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 
 /**
- * Formulas that reach outside the workbook — DDE (`=cmd|' /C calc'!A0`),
- * links to other workbooks (`[Book.xlsx]Sheet!A1`), web calls and macro
- * functions — stay text: the content may be transcribed from a source the
- * model does not vouch for, and a cell that runs something on open is the
- * classic way that goes wrong. Only what is outside string literals counts.
+ * security: formulas that reach outside the workbook stay text: DDE
+ * (`=cmd|' /C calc'!A0`), links to other workbooks (`[Book.xlsx]Sheet!A1`),
+ * web calls and macro functions. The content may be transcribed from a
+ * source the model does not vouch for, and a cell that runs something on
+ * open is the classic way that goes wrong. Only what is outside string
+ * literals counts.
  */
 const UNSAFE_FUNCTION =
   /\b(?:WEBSERVICE|FILTERXML|IMPORTDATA|IMPORTXML|IMPORTHTML|IMPORTRANGE|IMPORTFEED|CALL|REGISTER(?:\.ID)?|EXEC|RTD|DDE)\s*\(/i;
 
-/** The formula a cell's text spells, without its `=`; null when it is text. */
+/** invariant: the formula comes back without its `=`; null means the cell is text. */
 export function formulaOf(text: string): string | null {
   if (!text.startsWith('=') || text.startsWith('==')) return null;
   const formula = text.slice(1).trim();
@@ -95,7 +98,6 @@ export function formulaOf(text: string): string | null {
   return formula;
 }
 
-/** A text cell as the value Excel should hold. */
 export function typedCell(text: string): Cell {
   const trimmed = text.trim();
   if (trimmed === '') return null;
@@ -115,12 +117,13 @@ export function typedCell(text: string): Cell {
 }
 
 /**
- * RFC 4180 CSV → rows of text; a bare tab-separated file is taken as such.
+ * invariant: the input is RFC 4180 CSV; a bare tab-separated file is taken
+ * as such.
  *
- * A blank line INSIDE the data is kept as an empty row: a spacer between
- * sections, or a row a formula or a template refers to by number, and
- * dropping it would move every row below it up by one. Blank lines at the
- * start and end are stray (a trailing newline, a pasted-in gap) and go.
+ * why: a blank line INSIDE the data is kept as an empty row. It is a spacer
+ * between sections, or a row a formula or a template refers to by number,
+ * and dropping it would move every row below it up by one. Blank lines at
+ * the start and end are stray (a trailing newline, a pasted-in gap) and go.
  */
 export function parseCsv(text: string): string[][] {
   const source = text.replace(/\r\n?/g, '\n');
@@ -201,7 +204,7 @@ function rowsOfJson(value: unknown): Cell[][] | null {
   return null;
 }
 
-/** The sheets a JSON body describes, or null when it is not that shape. */
+/** invariant: null when the text is not JSON that describes sheets. */
 export function sheetsOfJson(text: string): Sheet[] | null {
   let parsed: unknown;
   try {
@@ -232,8 +235,8 @@ export function sheetsOfJson(text: string): Sheet[] | null {
 }
 
 /**
- * A table cell's value. A formula is read from the cell as written, since
- * Markdown would take the `*` of `=B2*C2*D2` for emphasis.
+ * why: a formula is read from the cell as written, since Markdown would
+ * take the `*` of `=B2*C2*D2` for emphasis.
  */
 function markdownCell(cell: Inline[], raw: string | undefined): Cell {
   const written = raw?.replace(/\\\|/g, '|').trim();
@@ -241,7 +244,7 @@ function markdownCell(cell: Inline[], raw: string | undefined): Cell {
   return typedCell(plainText(cell));
 }
 
-/** One sheet per Markdown table, named by the heading before it; null without tables. */
+/** invariant: one sheet per Markdown table, named by the heading before it; null without tables. */
 export function sheetsOfMarkdown(text: string): Sheet[] | null {
   if (!/^\s*\|.*\|\s*$/m.test(text)) return null;
   const blocks = parseMarkdown(text);
@@ -272,7 +275,6 @@ export function sheetsOfCsv(text: string, name: string): Sheet[] {
   return [{ name: sheetName(name, new Set()), rows }];
 }
 
-/** Whatever the text is — JSON sheets, Markdown tables, or CSV — as sheets. */
 export function sheetsOf(text: string, defaultName: string): Sheet[] {
   return sheetsOfJson(text) ?? sheetsOfMarkdown(text) ?? sheetsOfCsv(text, defaultName);
 }
@@ -281,7 +283,7 @@ export async function renderXlsx(sheets: Sheet[]): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Renkei';
   workbook.created = new Date();
-  // Formulas are written without results; have the reader compute them.
+  // why: formulas are written without results, so the reader is told to compute them.
   workbook.calcProperties.fullCalcOnLoad = true;
   for (const sheet of sheets.length > 0 ? sheets : [{ name: 'Sheet1', rows: [] }]) {
     const worksheet = workbook.addWorksheet(sheet.name);

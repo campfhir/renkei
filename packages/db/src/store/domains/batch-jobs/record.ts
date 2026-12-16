@@ -2,7 +2,7 @@ import type { Selectable } from 'kysely';
 import type { BatchJobItems, BatchJobs } from '../../../db.types';
 import type { BatchJobItemRecord, BatchJobRecord, NewBatchJob, NewBatchJobItem } from './types';
 
-/** The statuses a batch never leaves once it reaches them. */
+/** invariant: a batch never leaves these statuses once it reaches one. */
 export const TERMINAL_STATUSES = ['succeeded', 'partial', 'failed', 'canceled'];
 
 export const BATCH_COLUMNS = [

@@ -1,9 +1,7 @@
 /**
- * `sources` maps caller-facing names onto provider+kind filters that are
- * ANDed together in SQL. The trap this guards: some sources pin a
- * `metadata.kind` and others don't, so naively unioning kinds would AND a
- * kind filter against providers whose chunks carry no kind at all and
- * silently return nothing for them.
+ * why: some sources pin a `metadata.kind` and others do not, so naively
+ * unioning kinds would AND a kind filter against providers whose chunks
+ * carry no kind at all and silently return nothing for them.
  */
 
 jest.mock('@renkei/connector-atlassian', () => ({
@@ -18,7 +16,6 @@ jest.mock('@renkei/provider-grants', () => ({
   ATLASSIAN_CONFLUENCE: 'atlassian-confluence',
   MICROSOFT: 'microsoft',
 }));
-// No reachable database: every data-store method rejects.
 jest.mock('@renkei/db', () => ({
   getDataStore: () =>
     new Proxy(
@@ -75,12 +72,11 @@ describe('sourceFiltersFor', () => {
   });
 
   it('maps a product name onto the stored provider, not the product name', () => {
-    // The column says 'microsoft'; nobody calling this tool would guess that.
     expect(sourceFiltersFor(['sharepoint'])).toEqual([{ provider: 'sharepoint' }]);
   });
 
   it('offers no mail or calendar source — neither is indexed', () => {
-    // Personal content: it never reaches the index, so a name for it would
+    // why: personal content never reaches the index, so a name for it would
     // only ever filter to nothing. Unknown here, same as any other typo.
     expect(sourceFiltersFor(['outlook_mail', 'outlook_calendar'])).toEqual([]);
     expect(KNOWLEDGE_SOURCE_NAMES).not.toContain('outlook_mail');
@@ -88,10 +84,9 @@ describe('sourceFiltersFor', () => {
   });
 
   it('keeps a kinded source kinded when paired with an unkinded one', () => {
-    // The bug this replaced: to keep Zoom (which pins no kind), the kind
-    // filter was dropped wholesale, so a kinded selection also returned
-    // every other kind its provider stored. Each source now carries its own
-    // kind and the pairs are OR-ed.
+    // why: the bug this replaced: to keep Zoom (which pins no kind), the kind
+    // filter was dropped wholesale, so a kinded selection also returned every
+    // other kind its provider stored.
     expect(sourceFiltersFor(['sharepoint', 'zoom'])).toEqual([
       { provider: 'sharepoint' },
       { provider: 'zoom' },

@@ -1,9 +1,3 @@
-/**
- * Opening a preview: who is asking comes from the session, never from the
- * request; a person the sandbox's platform can let in by name is sent
- * straight to the sandbox, and everyone else to the relay.
- */
-
 jest.mock('@/lib/code/route-access', () => ({ codeSpaceContext: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@renkei/sandbox-client', () => ({
@@ -72,7 +66,7 @@ describe('GET …/previews/[name]/open', () => {
   it('lets the signed-in person in at the sandbox’s port by the email their session holds, and sends them there', async () => {
     signedIn('ada@contoso.com');
     sandbox.exposeSandboxPort.mockResolvedValue({ ok: true, url: 'https://az-1-10000.example' });
-    // Whatever the request claims about who it is for is not read.
+    // security: whatever the request claims about who it is for is not read.
     const response = await open('?email=mallory@evil.example&port=app');
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe('https://az-1-10000.example/');

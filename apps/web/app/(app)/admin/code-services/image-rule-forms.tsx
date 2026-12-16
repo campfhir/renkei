@@ -1,11 +1,9 @@
 'use client';
 
 /**
- * Image-rule CRUD — the space-template-forms shape: a client-side list
- * plus one draft form serving both create and edit. A rule's registry
- * credential is write-only: the list shows the username it carries, the
- * draft takes a new pair or clears the one there, and the secret is
- * never read back.
+ * security: a rule's registry credential is write-only. The list shows the
+ * username it carries, the draft takes a new pair or clears the one there, and
+ * the secret is never read back.
  */
 
 import { useCallback, useEffect, useReducer } from 'react';

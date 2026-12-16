@@ -1,14 +1,13 @@
 /**
- * The read-aloud path in WebKit — the engine an iPhone runs, where the
- * composer was seen bobbing while a reply played. Chromium's fake
- * microphone cannot be fed a file here, so this is the part that needs no
- * microphone: press Listen, and prove the composer holds still while the
- * bars move. Same staging and the same measurement as voice.spec.ts
- * (e2e/support/voice.ts).
+ * why: WebKit is the engine an iPhone runs, where the composer was seen
+ * bobbing while a reply played. Chromium's fake microphone cannot be fed a
+ * file here, so this is the part that needs no microphone: press Listen,
+ * and prove the composer holds still while the bars move. Same staging and
+ * the same measurement as voice.spec.ts (e2e/support/voice.ts).
  *
- * It needs WebKit, which the browser suite's spaces do not install: it
- * runs only where `PLAYWRIGHT_WEBKIT=1` says WebKit is there, and is
- * skipped otherwise.
+ * invariant: it needs WebKit, which the browser suite's spaces do not
+ * install: it runs only where `PLAYWRIGHT_WEBKIT=1` says WebKit is there,
+ * and is skipped otherwise.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -22,7 +21,7 @@ import {
   type VoiceChat,
 } from './support/voice';
 
-// The suite config's launch options name a Chromium binary; WebKit takes none.
+// why: the suite config's launch options name a Chromium binary; WebKit takes none.
 test.use({
   roles: ['renkei-user', 'renkei-operator'],
   browserName: 'webkit',

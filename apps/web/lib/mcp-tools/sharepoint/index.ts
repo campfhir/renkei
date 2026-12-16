@@ -1,16 +1,13 @@
 /**
- * The SharePoint MCP namespace.
+ * why: a separate capability connector from Outlook even though both ride the
+ * one Microsoft grant: an org-admin disabling SharePoint must not take mail
+ * down with it, and "this user has SharePoint" is a different fact from "this
+ * user has mail".
  *
- * A separate capability connector from Outlook even though both ride the one
- * Microsoft grant: an org-admin disabling SharePoint must not take mail down
- * with it, and "this user has SharePoint" is a different fact from "this user
- * has mail".
- *
- * How each call authenticates is an injected `GraphAuth` (see
- * graph/graph-auth.ts) — production always passes `oauthGraphAuth`; the
- * "no-sandbox" test suites pass `deniedGraphAuth` instead, since Graph is
- * delegated-OAuth-only with no personal-token equivalent to test against for
- * real yet.
+ * vendor: Graph is delegated-OAuth-only, with no personal-token equivalent to
+ * test against for real yet. So how each call authenticates is an injected
+ * `GraphAuth` (see graph/graph-auth.ts): production always passes
+ * `oauthGraphAuth`, the "no-sandbox" test suites `deniedGraphAuth`.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -46,14 +43,14 @@ export async function registerSharePointTools(
   registerListTools(server, context, auth);
   registerListSchemaTools(server, context, auth);
   registerSiteUserTools(server, context, auth);
-  // Watching a library indexes it into the Library: never through the
+  // security: watching a library indexes it into the Library: never through the
   // organization's account (docs/organization-accounts.md).
   if (!context.sharepointOrganizationAccountId) registerWatchTools(server, context, auth);
   registerDocumentTools(server, context, auth, {
     prefix: 'sharepoint',
     title: 'SharePoint',
-    // SharePoint has no default drive: guessing one would act on the wrong
-    // library silently, so a site (or an explicit driveId) is required.
+    // vendor: SharePoint has no default drive: guessing one would act on the
+    // wrong library silently, so a site (or an explicit driveId) is required.
     usesMyDrive: false,
     slotKind: 'sharepoint-document',
   });

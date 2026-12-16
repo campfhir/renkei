@@ -1,11 +1,3 @@
-/**
- * The coach-mark store over the data store, on a database of the test's
- * own: a report goes through the reducer and lands, a straggler older than
- * the row changes nothing, a stored status the app does not know reads as
- * 'viewed', and the operator report groups rows by person with names from
- * the identity spine.
- */
-
 import { registerDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { listCoachMarkProgress, listCoachMarkReport, recordCoachMarkEvent } from './store';

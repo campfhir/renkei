@@ -3,7 +3,6 @@ import type { MCPToolContext } from '../common';
 
 const jiraFetchMock = jest.fn();
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -37,7 +36,6 @@ import {
 import { adfToMarkdown } from './adf';
 import type { JiraAuth } from './jira-auth';
 
-/** A stub JiraAuth routing every call to jiraFetchMock with just the relative path. */
 const auth: JiraAuth = {
   kind: 'oauth',
   fetch: (_requiredScopes, path, init) => jiraFetchMock(path, init),
@@ -66,7 +64,6 @@ const SCHEMA: JiraField[] = [
   field({ id: 'timetracking', name: 'Time tracking', type: 'timetracking' }),
 ];
 
-/** Serve `payload` as the field endpoint, recording how often it is called. */
 function serveSchema(payload: unknown): void {
   jiraFetchMock.mockReset();
   jiraFetchMock.mockImplementation(async () => ({
@@ -134,7 +131,7 @@ describe('lookupField', () => {
     ];
     const found = lookupField(withDuplicate, 'story points');
 
-    // The exact name still wins over the partial.
+    // invariant: the exact name still wins over the partial.
     expect(found.ok && found.field.id).toBe('customfield_10016');
 
     const vague = lookupField(withDuplicate, 'points');
@@ -157,7 +154,6 @@ describe('coerceFieldValue', () => {
     return found.field;
   };
 
-  /** Coerce, asserting success, for the cases that are only about the shape. */
   const shaped = (name: string, value: unknown): unknown => {
     const result = coerceFieldValue(of(name), value);
     if (!result.ok) throw new Error(result.message);
@@ -208,7 +204,7 @@ describe('coerceFieldValue', () => {
   });
 
   it('refuses an unresolved email rather than sending one Jira ignores', () => {
-    // Coercion is the last line of defence, not the resolver: by this point
+    // why: coercion is the last line of defence, not the resolver: by this point
     // buildFieldUpdates has already looked the person up. An email still
     // here means resolution failed, and passing it through would produce
     // { accountId: 'dana@x.test' } — which Jira accepts, discards, and
@@ -457,7 +453,7 @@ describe('buildFieldUpdates', () => {
 
     const updates = await buildFieldUpdates(context, auth, { 'Brand New Field': 'x' });
 
-    // Once for the initial load, once because the name was unknown.
+    // why: once for the initial load, once because the name was unknown.
     expect(jiraFetchMock).toHaveBeenCalledTimes(2);
     expect(updates.problems).toHaveLength(1);
     jest.restoreAllMocks();
@@ -487,7 +483,6 @@ describe('buildFieldUpdates option enrichment', () => {
     },
   ];
 
-  /** Route the mock by endpoint, so one test can serve schema + meta + JSM. */
   function serveByUrl(routes: Record<string, unknown>): void {
     jiraFetchMock.mockReset();
     jiraFetchMock.mockImplementation(async (url: unknown) => ({
@@ -614,20 +609,18 @@ describe('buildFieldUpdates option enrichment', () => {
     const createmetaCall = jiraFetchMock.mock.calls.find((call) =>
       String(call[0]).includes('createmeta')
     );
-    // The name must not be sent as an issueTypeIds filter — that silently
+    // why: the name must not be sent as an issueTypeIds filter — that silently
     // matched nothing, which is the bug this test pins down.
     expect(String(createmetaCall?.[0])).not.toContain('issueTypeIds');
   });
 });
 
 /**
- * Components are a closed set, and used not to be treated as one.
- *
- * The chain that made this invisible: `isOptionBearing` excluded
- * array/component, so createmeta was never fetched, so `allowedValues` was
- * empty, so a name went to Jira unchecked, so Jira answered 400, so the
- * write fallback dropped the field and created the issue without it. Every
- * assertion here pins one link of that chain.
+ * why: components are a closed set, and used not to be treated as one.
+ * `isOptionBearing` excluded array/component, so createmeta was never
+ * fetched, so `allowedValues` was empty, so a name went to Jira unchecked, so
+ * Jira answered 400, so the write fallback dropped the field and created the
+ * issue without it. Every assertion here pins one link of that chain.
  */
 describe('components resolve against the project, not hope', () => {
   const RAW_WITH_COMPONENTS = [
@@ -678,7 +671,7 @@ describe('components resolve against the project, not hope', () => {
       { projectKey: 'ENG', issueType: 'Task' }
     );
 
-    // Without components in isOptionBearing this call never happened, and
+    // why: without components in isOptionBearing this call never happened, and
     // everything downstream followed from its absence.
     expect(jiraFetchMock.mock.calls.some((call) => String(call[0]).includes('createmeta'))).toBe(
       true
@@ -734,7 +727,7 @@ describe('components resolve against the project, not hope', () => {
       { projectKey: 'ENG', issueType: 'Task' }
     );
 
-    // Refused rather than sent — and the refusal answers "then what?",
+    // why: refused rather than sent — and the refusal answers "then what?",
     // which is the difference between a model retrying correctly and a
     // person discovering the gap a week later.
     expect(updates.fields).toEqual({});
@@ -761,7 +754,7 @@ describe('components resolve against the project, not hope', () => {
   });
 
   it('still passes a name through when the project list is unknown', async () => {
-    // Enrichment failing must not become a refusal: Jira is still a
+    // why: enrichment failing must not become a refusal: Jira is still a
     // perfectly good validator, and refusing here would break writes that
     // work today on a site whose createmeta this cannot read.
     serveByUrl({
@@ -801,7 +794,7 @@ describe('components resolve against the project, not hope', () => {
 });
 
 describe('rich text fields', () => {
-  // What Jira reports for a multi-line text custom field: type "string", and a
+  // vendor: what Jira reports for a multi-line text custom field: type "string", and a
   // write API that then refuses a string.
   const backoutPlan = field({
     id: 'customfield_10085',
@@ -840,7 +833,7 @@ describe('rich text fields', () => {
   });
 
   it('rebuilds a bare ADF fragment into a whole document', () => {
-    // A node copied out of another issue's field, which is how this arose.
+    // why: a node copied out of another issue's field, which is how this arose.
     const fragment = { type: 'paragraph', content: [{ type: 'text', text: 'Copied text' }] };
     const result = coerceFieldValue(backoutPlan, fragment);
 
@@ -849,7 +842,7 @@ describe('rich text fields', () => {
   });
 
   it('never produces [object Object]', () => {
-    // The reported bug: an object reached String(), the field was written with
+    // why: the reported bug: an object reached String(), the field was written with
     // the literal text "[object Object]", and Jira refused it.
     for (const value of [
       { type: 'paragraph', content: [{ type: 'text', text: 'x' }] },
@@ -885,7 +878,6 @@ describe('user fields resolve people to accountIds', () => {
     emailAddress: 'Amanda.Wong@nems.org',
   };
 
-  /** Jira's own /field shape — what loadFieldSchema parses. */
   const RAW_USER_FIELDS = [
     {
       id: 'customfield_12017',
@@ -903,7 +895,6 @@ describe('user fields resolve people to accountIds', () => {
     },
   ];
 
-  /** Field schema for /field, `users` for every user search. */
   function serveSchemaThenUsers(users: unknown): void {
     jiraFetchMock.mockReset();
     jiraFetchMock.mockImplementation(async (path: string) => ({
@@ -918,7 +909,7 @@ describe('user fields resolve people to accountIds', () => {
   });
 
   it('turns an email in a user field into an accountId', async () => {
-    // The reported bug: this refused the value and told the caller to go
+    // why: the reported bug: this refused the value and told the caller to go
     // and run jira_search_users, leaving an "unwritten field" note on an
     // issue that could have been written correctly.
     serveSchemaThenUsers([AMANDA]);
@@ -939,7 +930,7 @@ describe('user fields resolve people to accountIds', () => {
   });
 
   it('never writes an email as though it were an accountId', async () => {
-    // Jira accepts { accountId: 'someone@example.com' }, writes nothing and
+    // vendor: Jira accepts { accountId: 'someone@example.com' }, writes nothing and
     // reports success — so an unresolvable name must fail loudly here
     // rather than produce a payload that looks fine.
     serveSchemaThenUsers([]);

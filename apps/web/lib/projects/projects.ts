@@ -1,10 +1,3 @@
-/**
- * Projects on the server: who may open one and as what, the project as
- * the screens show it, and starting one. Reads and writes go through the
- * data store; what a role may do is roles.ts's, and what is read off a
- * plan is plan.ts's.
- */
-
 import { isUpdateStatus, updatesFor } from './updates';
 import { isRequestStatus, requestsFor, type ProjectFileView } from './asking';
 import {
@@ -32,7 +25,6 @@ export interface ProjectAccess {
   role: ProjectRole;
 }
 
-/** The project and this person's role on it; null when there is none or they are not on it. */
 export async function projectAccess(
   subject: string,
   projectId: string
@@ -47,7 +39,7 @@ export async function projectAccess(
   return { project, role: member.role };
 }
 
-/** The projects this person is on, as the screens show them, most recently changed first. */
+/** invariant: most recently changed first. */
 export async function loadProjects(subject: string): Promise<ProjectView[]> {
   return viewsOf(subject, await getDataStore().projects.listForMember(subject));
 }
@@ -65,10 +57,11 @@ const folderView = (folder: ProjectFolder | undefined): FolderView | null =>
 const iso = (instant: Date | null): string | null => (instant ? instant.toISOString() : null);
 
 /**
- * These projects as `subject` sees them; one they are not on is left
- * out. What is sealed (the charter, notes, what done looks like) is
- * opened with `cipher` and left out without one: a list of projects
- * shows none of it.
+ * invariant: a project `subject` is not on is left out.
+ *
+ * security: what is sealed (the charter, notes, what done looks like) is
+ * opened with `cipher` and left out without one: a list of projects shows
+ * none of it.
  */
 async function viewsOf(
   subject: string,
@@ -84,7 +77,7 @@ async function viewsOf(
     store.projects.listDeliverables(ids),
     cipher ? store.projects.listCharters(ids) : [],
   ]);
-  // Requests, files and tickets show on a project's own page, not in a list of projects.
+  // why: requests, files and tickets show on a project's own page, not in a list of projects.
   const [requests, fileRows, updates, tickets, folders, documents] = cipher
     ? await Promise.all([
         Promise.all(ids.map((id) => store.projects.listRequests(id))).then((lists) => lists.flat()),
@@ -101,7 +94,6 @@ async function viewsOf(
       : []
     ).map((artifact) => [artifact.id, artifact])
   );
-  // The transfers carrying library files to a project's SharePoint folder.
   const carried = new Map<string, FileTransferRecord>();
   const carrying = await Promise.all(
     fileRows.flatMap((file) =>
@@ -261,7 +253,7 @@ async function viewsOf(
                       keptIn: 'renkei',
                       href: `/api/chat/attachments/${artifact.id}`,
                       move: folder ? moveOf(carried.get(file.moveTransferId ?? '') ?? null) : null,
-                      // A library file's own digest says what it is about.
+                      // why: a library file's own digest says what it is about.
                       title: null,
                       description: artifact.summary,
                       tags: artifact.keywords,
@@ -295,7 +287,6 @@ async function viewsOf(
   });
 }
 
-/** One project as this person sees it; null when there is none or they are not on it. */
 export async function loadProject(subject: string, projectId: string): Promise<ProjectView | null> {
   if (!isUuid(projectId)) return null;
   const project = await getDataStore().projects.get(projectId);
@@ -306,10 +297,10 @@ export async function loadProject(subject: string, projectId: string): Promise<P
 }
 
 /**
- * Start a project: whoever starts it is its project manager, the people
- * named join in their roles, and the first plan goes in with it. People
- * the organization does not know are refused by name, so nobody is on a
- * project who cannot sign in to see it.
+ * invariant: whoever starts a project is its project manager.
+ *
+ * why: people the organization does not know are refused, so nobody is on
+ * a project who cannot sign in to see it.
  */
 export async function startProject(
   subject: string,
@@ -343,11 +334,7 @@ export async function startProject(
   return { ok: true, projectId };
 }
 
-/**
- * Why a deliverable cannot be this person's, or null when it can (or
- * when it is to be nobody's): work goes to someone on the project, and
- * not to a stakeholder.
- */
+/** invariant: null also when the deliverable is to be nobody's. */
 export async function ownerRefusal(
   projectId: string,
   ownerSubject: string | null

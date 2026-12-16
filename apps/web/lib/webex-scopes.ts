@@ -1,7 +1,7 @@
 /**
- * The WebEx user-integration scopes Renkei's tools actually use — rendered as
- * grouped checkboxes via ScopePicker. Pure data, importable from client
- * components; the server config reader re-exports the default.
+ * why: pure data, importable from client components, because ScopePicker
+ * renders it as grouped checkboxes; the server config reader re-exports
+ * the default.
  */
 
 import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
@@ -89,10 +89,11 @@ export const WEBEX_USER_SCOPE_OPTIONS: ScopeOption[] = [
 ];
 
 /**
- * Always requested, never a choice — structural, not capabilities:
- * spark:people_read is how the callback identifies WHO granted (/people/me
- * answers 403 without it, killing every connect), and spark:kms is required
- * to decrypt message content, without which every read scope is decorative.
+ * vendor: always requested, never a choice, because they are structural
+ * and not capabilities. spark:people_read is how the callback identifies
+ * WHO granted (/people/me answers 403 without it, killing every connect),
+ * and spark:kms is required to decrypt message content, without which
+ * every read scope is decorative.
  */
 export const WEBEX_REQUIRED_SCOPES = ['spark:people_read', 'spark:kms'];
 

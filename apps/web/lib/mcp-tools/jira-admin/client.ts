@@ -1,16 +1,16 @@
 /**
- * Jira administration REST client, over the caller's own delegated grant on
- * the fifth Atlassian app ("Renkei Jira Admin", classic scopes — see
- * lib/atlassian-scopes.ts for why it is its own app).
+ * why: Confluence's pattern (../confluence/client.ts), not Jira's: every
+ * tool call resolves its access fresh from the grant, so a disconnect or a
+ * lapsed grant surfaces as a plain sentence, and the admin grant never rides
+ * the Jira app's context fields. The grant is the caller's own on the fifth
+ * Atlassian app ("Renkei Jira Admin", classic scopes; lib/atlassian-scopes.ts
+ * says why it is its own app).
  *
- * Confluence's pattern (../confluence/client.ts), not Jira's: every tool
- * call resolves its access fresh from the grant, so a disconnect or a
- * lapsed grant surfaces as a plain sentence — and the admin grant never
- * rides the Jira app's context fields. The token itself lives in the
- * delegate worker (docs/delegate-key-design.md): the `auth` fetcher here
- * attaches it, refreshes it when due and retries a 401.
+ * security: the token itself lives in the delegate worker
+ * (docs/delegate-key-design.md). The `auth` fetcher here attaches it,
+ * refreshes it when due and retries a 401.
  *
- * Everything lives on the Jira platform gateway,
+ * vendor: everything lives on the Jira platform gateway,
  * api.atlassian.com/ex/jira/{cloudId}: configuration under /rest/api/3, the
  * Plans API under /rest/api/3/plans, and (a later stage) the Forms API under
  * /forms.
@@ -30,45 +30,40 @@ import { grantRefusalText } from '@/lib/grant-refusals';
 import { REQUEST_TIMEOUT_MS, isTimeoutError, timeoutSignal } from '../fetch-guard';
 
 /**
- * The Jira platform gateway, less the cloud id. A deployment may point it
- * elsewhere (JIRA_ADMIN_API_BASE_URL) — the browser suite runs the app
- * against a stand-in for the endpoints the admin reads call,
- * the way BITBUCKET_API_BASE_URL serves the Code pages. Unset, it is the
- * gateway's own Jira segment, which ATLASSIAN_API_BASE_URL may move too.
- * The delegate only forwards to Atlassian's own hosts, so a stand-in needs
- * a delegate that allows it too.
+ * why: a deployment may point the gateway elsewhere
+ * (JIRA_ADMIN_API_BASE_URL): the browser suite runs the app against a
+ * stand-in for the endpoints the admin reads call, the way
+ * BITBUCKET_API_BASE_URL serves the Code pages. Unset, it is the gateway's
+ * own Jira segment, which ATLASSIAN_API_BASE_URL may move too.
+ *
+ * invariant: this is the gateway less the cloud id. The delegate only
+ * forwards to Atlassian's own hosts, so a stand-in needs a delegate that
+ * allows it too.
  */
 export const JIRA_ADMIN_API_BASE =
   process.env.JIRA_ADMIN_API_BASE_URL?.replace(/\/+$/, '') || `${ATLASSIAN_GATEWAY}/jira`;
 
 export interface JiraAdminAccess {
   cloudId: string;
-  /** The site's browser URL (https://x.atlassian.net), for links; may be empty. */
+  /** invariant: the browser URL (https://x.atlassian.net); may be empty. */
   siteUrl: string;
   accountId: string;
-  /** The fetcher every call goes out through — the delegate's, for the caller's grant. */
+
   auth: AuthedFetch;
-  /**
-   * Which connection the fetcher is, for a refusal's wording — "Jira
-   * Administration" unless set.
-   */
+  /** invariant: "Jira Administration" unless set. */
   label?: string;
-  /**
-   * Where the calls go, in place of the Jira gateway for this site — the
-   * Automation API (automation-client.ts), whose base is its own.
-   */
+  /** invariant: in place of the Jira gateway for this site. */
   baseUrl?: string;
   /**
-   * The credential is the person's own Atlassian API token, not an app's
-   * grant: a 401 means the token, not a scope.
+   * invariant: the credential is the person's own Atlassian API token, not an
+   * app's grant: a 401 means the token, not a scope.
    */
   apiToken?: boolean;
 }
 
 /**
- * The caller's Jira Admin grant as a fetcher, plus its site. Takes only who
- * is asking, so the apply route — a browser session, not an MCP call —
- * resolves the same grant the same way.
+ * why: takes only who is asking, so the apply route, a browser session and
+ * not an MCP call, resolves the same grant the same way.
  */
 export async function resolveJiraAdminAccess(
   context: Pick<MCPToolContext, 'subject' | 'origin'>
@@ -103,8 +98,8 @@ export async function resolveJiraAdminAccess(
 }
 
 /**
- * Jira's own reason, when its error body carries one — "The custom field
- * was not found." says more than any status code. At most two, so a
+ * why: Jira's own reason, when its error body carries one, says more than
+ * any status code ("The custom field was not found."). At most two, so a
  * validation wall stays readable.
  */
 function jiraReasons(body: unknown): string[] {
@@ -115,7 +110,7 @@ function jiraReasons(body: unknown): string[] {
   const fieldErrors = Object.values(rec(record.errors)).filter(
     (m): m is string => typeof m === 'string' && m.length > 0
   );
-  // The servicedeskapi says it in the singular.
+  // vendor: the servicedeskapi says it in the singular.
   const single =
     typeof record.errorMessage === 'string' && record.errorMessage ? [record.errorMessage] : [];
   return [...messages, ...fieldErrors, ...single].slice(0, 2);
@@ -151,7 +146,7 @@ function describeStatus(
   return `Jira answered ${status}.${why}`;
 }
 
-/** Cap a logged body: enough to diagnose, bounded against megabyte payloads. */
+/** why: enough to diagnose, bounded against megabyte payloads. */
 function truncateForLog(text: string): string {
   return text.length > 1300 ? `${text.slice(0, 1300)}… (${text.length} chars total)` : text;
 }
@@ -160,15 +155,14 @@ type JiraAdminLogScope = CallerContext;
 
 export type JiraAdminResult =
   | { ok: true; body: unknown }
-  /** `status` is Jira's answer when there was one; absent when Jira was unreachable. */
+  /** invariant: `status` is Jira's answer when there was one; absent when Jira was unreachable. */
   | { ok: false; error: string; status?: number };
 
-/** Headers a call adds — the servicedeskapi's experimental opt-in, say. */
+/** example: the servicedeskapi's experimental opt-in header. */
 export interface JiraAdminRequestOptions {
   headers?: Record<string, string>;
 }
 
-/** GET a path under the site's Jira gateway; any JSON shape comes back as `unknown`. */
 export async function jiraAdminGet(
   scope: JiraAdminLogScope,
   access: JiraAdminAccess,
@@ -179,9 +173,8 @@ export async function jiraAdminGet(
 }
 
 /**
- * Every record of a startAt-paged listing, page after page until Jira says
- * the last one came back — `truncated` when there were more than `maxPages`
- * pages, so a caller can say "and more" rather than pretend it saw all.
+ * invariant: `truncated` means there were more than `maxPages` pages, so a
+ * caller can say "and more" rather than pretend it saw all.
  */
 export async function jiraAdminPages(
   scope: JiraAdminLogScope,
@@ -213,9 +206,8 @@ export async function jiraAdminPages(
 const PAGE_SIZE = 100;
 
 /**
- * POST or PUT a JSON body — or DELETE, with none. Nothing here writes to
- * Jira: it carries the reads Jira only answers to POST, such as the bulk
- * workflow scheme read.
+ * invariant: nothing here writes to Jira. This carries the reads Jira only
+ * answers to POST, such as the bulk workflow scheme read.
  */
 export async function jiraAdminSend(
   scope: JiraAdminLogScope,
@@ -239,7 +231,7 @@ async function jiraAdminRequest(
   const label = access.label ?? 'Jira Administration';
   let response: Response;
   try {
-    // No Authorization here: the fetcher's owner (the delegate) attaches it.
+    // security: no Authorization here: the fetcher's owner (the delegate) attaches it.
     response = await access.auth(
       `${access.baseUrl ?? `${JIRA_ADMIN_API_BASE}/${access.cloudId}`}${pathAndQuery}`,
       {
@@ -271,7 +263,7 @@ async function jiraAdminRequest(
       : 'Could not reach api.atlassian.com';
     return {
       ok: false,
-      // A write that timed out may still have landed; say so rather than
+      // why: a write that timed out may still have landed; say so rather than
       // implying nothing happened.
       error:
         method === 'GET' || !timedOut
@@ -281,8 +273,8 @@ async function jiraAdminRequest(
   }
   const refusal = delegateRefusal(response);
   if (refusal) {
-    // The delegate's own refusal never reached Jira — the resolver's words,
-    // not a Jira status.
+    // why: the delegate's own refusal never reached Jira, so the caller hears
+    // the resolver's words, not a Jira status.
     logger.warn(
       "the delegate refused {caller}'s Jira Administration call ({refusal}) before it reached Atlassian; {method} {path} was not made",
       {
@@ -300,7 +292,7 @@ async function jiraAdminRequest(
   try {
     parsed = text ? JSON.parse(text) : null;
   } catch {
-    // Not JSON — the status decides what the caller hears.
+    // why: not JSON; the status decides what the caller hears.
   }
   if (!response.ok) {
     logger.warn("the Jira Administration API answered {status} to {caller}'s {method} {path}", {
@@ -338,7 +330,7 @@ export function rec(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
 
-/** The records in an array — a bare array body, or a paged body's `values`. */
+/** vendor: a bare array body, or a paged body's `values`. */
 export function records(value: unknown): Record<string, unknown>[] {
   const list = Array.isArray(value) ? value : rec(value).values;
   return Array.isArray(list)

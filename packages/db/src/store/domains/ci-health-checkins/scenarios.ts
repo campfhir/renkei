@@ -56,7 +56,7 @@ export const ciHealthScenarios: Scenario<DataStore>[] = [
     fixture,
     run: async (store) => [
       await store.ciHealth.announce(SPACE.annCode, 'production', 'healthy', 'late'),
-      // A second caller that also read "healthy" does not move it again.
+      // why: a second caller that also read "healthy" must not move it again.
       await store.ciHealth.announce(SPACE.annCode, 'production', 'healthy', 'late'),
       await store.ciHealth.announce(SPACE.annCode, 'dev', null, 'starting'),
       await store.ciHealth.announce(SPACE.annCode, 'dev', null, 'healthy'),
@@ -104,7 +104,7 @@ export const ciHealthScenarios: Scenario<DataStore>[] = [
       return [
         await store.ciHealth.listForSpace(SPACE.annChat),
         await store.ciHealth.listForSpace(SPACE.annCode),
-        // The token it replaced no longer checks in.
+        // invariant: the token it replaced no longer checks in.
         await store.ciHealth.checkIn('a'.repeat(64), checkin),
       ];
     },

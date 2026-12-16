@@ -1,10 +1,3 @@
-/**
- * Exponential backoff retry for transient failures.
- *
- * Retries on network errors and specific HTTP statuses (429, 503, 504).
- * Gives up on auth errors (401) and client errors (4xx except 429).
- */
-
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 
@@ -24,18 +17,21 @@ const DEFAULT_BACKOFF_FACTOR = 2;
 export class RetryExhaustedError extends Error {
   constructor(
     readonly lastError: unknown,
-    readonly attempts: number,
+    readonly attempts: number
   ) {
     super(
       lastError instanceof Error
         ? `Retry exhausted after ${attempts} attempts: ${lastError.message}`
-        : `Retry exhausted after ${attempts} attempts`,
+        : `Retry exhausted after ${attempts} attempts`
     );
     this.name = 'RetryExhaustedError';
   }
 }
 
-export async function withRetry<T>(fn: () => Promise<T>, options: RetryOptions = {}): Promise<Result<T, 'RETRY_ERROR'>> {
+export async function withRetry<T>(
+  fn: () => Promise<T>,
+  options: RetryOptions = {}
+): Promise<Result<T, 'RETRY_ERROR'>> {
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
   const initialDelayMs = options.initialDelayMs ?? DEFAULT_INITIAL_DELAY_MS;
   const maxDelayMs = options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
@@ -71,7 +67,6 @@ export async function withRetry<T>(fn: () => Promise<T>, options: RetryOptions =
 }
 
 function defaultIsRetryable(error: unknown): boolean {
-  // Network errors
   if (error instanceof TypeError) {
     const message = error.message.toLowerCase();
     if (
@@ -85,7 +80,6 @@ function defaultIsRetryable(error: unknown): boolean {
     }
   }
 
-  // HTTP status codes that are transient
   if (error instanceof HttpRetryableError) {
     return true;
   }
@@ -96,7 +90,7 @@ function defaultIsRetryable(error: unknown): boolean {
 export class HttpRetryableError extends Error {
   constructor(
     readonly status: number,
-    message: string,
+    message: string
   ) {
     super(message);
     this.name = 'HttpRetryableError';

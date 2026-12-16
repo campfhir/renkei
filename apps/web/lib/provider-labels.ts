@@ -1,10 +1,10 @@
 /**
- * `provider_grants.provider` keys → the names people know them by.
+ * invariant: keyed by `provider_grants.provider` (grantProvider), not by the
+ * connector catalog's config or capability keys. Pure data, client-safe.
  *
- * The connector catalog maps UI entries to config/capability keys; this is
- * the third identifier (grantProvider) rendered for humans. 'microsoft' is
- * one grant that powers Outlook, SharePoint, OneDrive, Teams and OneNote, so its label says
- * the platform rather than picking one product. Pure data, client-safe.
+ * why: 'microsoft' is one grant that powers Outlook, SharePoint, OneDrive,
+ * Teams and OneNote, so its label says the platform rather than picking
+ * one product.
  */
 
 export const GRANT_PROVIDER_LABELS: Record<string, string> = {

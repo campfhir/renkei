@@ -1,8 +1,6 @@
 /**
- * Pixels and animated GIFs: a PNG decodes to the same pixels however it is
- * stored (palette, interlaced, our own RGBA), resizing averages, and a GIF
- * written from frames decodes — with an independent LZW decoder written
- * here — back to those frames, looping, with the delay asked for.
+ * why: the GIF reader and its LZW decoder are written here, independent of
+ * the encoder, so a mistake in the encoder is not mirrored by its test.
  */
 
 import { encodeGif, GIF_MAX_FRAMES } from './gif';
@@ -21,7 +19,6 @@ function decoded(bytes: Buffer): RgbaImage {
   return result.image;
 }
 
-/** A small GIF reader: the screen, the loop extension, and each frame's delay and RGB pixels. */
 function readGif(bytes: Buffer) {
   expect(bytes.toString('latin1', 0, 6)).toBe('GIF89a');
   const width = bytes.readUInt16LE(6);
@@ -64,11 +61,11 @@ function readGif(bytes: Buffer) {
     const w = bytes.readUInt16LE(pos + 4);
     const h = bytes.readUInt16LE(pos + 6);
     expect([w, h]).toEqual([width, height]);
-    expect(bytes[pos + 8]! & 0x80).toBe(0); // the global palette, no local one
+    expect(bytes[pos + 8]! & 0x80).toBe(0); // vendor: bit 7 of the descriptor's flags is a local palette
     pos += 9;
     const minCodeSize = bytes[pos++]!;
     const data = subBlocks();
-    // LZW decode.
+
     const clear = 1 << minCodeSize;
     const end = clear + 1;
     let codeSize = minCodeSize + 1;
@@ -115,7 +112,7 @@ describe('decodePng', () => {
     const interlaced = decoded(pngInterlaced);
     expect([plain.width, plain.height]).toEqual([24, 16]);
     expect(Array.from(interlaced.data)).toEqual(Array.from(plain.data));
-    // A red → blue gradient, top to bottom, fully opaque.
+    // invariant: the fixture is a red → blue gradient, top to bottom, fully opaque.
     expect(Array.from(plain.data.subarray(0, 4))).toEqual([255, 0, 0, 255]);
     expect(Array.from(plain.data.subarray(15 * 24 * 4, 15 * 24 * 4 + 4))).toEqual([0, 0, 255, 255]);
   });
@@ -156,17 +153,17 @@ describe('resizing', () => {
 
 describe('coverRgba', () => {
   it('trims a picture of another shape to the middle instead of stretching it', () => {
-    // 3 wide, 1 tall: red | green | blue. A 1x1 cover keeps the green middle.
+    // example: 3 wide, 1 tall: red | green | blue. A 1x1 cover keeps the green middle.
     const image: RgbaImage = {
       width: 3,
       height: 1,
       data: Uint8Array.from([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255]),
     };
     expect(Array.from(coverRgba(image, 1, 1).data)).toEqual([0, 255, 0, 255]);
-    // 1 wide, 3 tall, covered to 2x2: the middle row, repeated.
+    // example: 1 wide, 3 tall, covered to 2x2: the middle row, repeated.
     const tall: RgbaImage = { ...image, width: 1, height: 3 };
     expect(Array.from(coverRgba(tall, 2, 2).data.subarray(0, 4))).toEqual([0, 255, 0, 255]);
-    // Same shape: a plain resize.
+
     expect(coverRgba(solid(1024, 576, [5, 5, 5, 255]), 512, 288).width).toBe(512);
   });
 });
@@ -187,7 +184,7 @@ describe('encodeGif', () => {
   });
 
   it('keeps a real picture close, through code-size growth and table resets', () => {
-    // A noisy gradient: enough distinct runs to fill the 4096-entry table more than once.
+    // why: a noisy gradient has enough distinct runs to fill the 4096-entry table more than once.
     const width = 256;
     const height = 128;
     const data = new Uint8Array(width * height * 4);
@@ -203,7 +200,7 @@ describe('encodeGif', () => {
       for (let c = 0; c < 3; c++)
         error += Math.abs(gif.frames[1]!.rgb[i * 3 + c]! - data[i * 4 + c]!);
     }
-    // 256 colours for ~32k random ones: close on average, not exact.
+    // why: 256 colours for ~32k random ones are close on average, not exact.
     expect(error / (width * height * 3)).toBeLessThan(24);
   });
 

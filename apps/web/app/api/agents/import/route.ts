@@ -1,16 +1,13 @@
 /**
- * Import an agent from an exported markdown document.
+ * security: the document's `json renkei-agent` block (see
+ * lib/agents/export-markdown.ts) goes through the same parse, validate and
+ * save path the builder and agent_create use, so an import can never smuggle
+ * anything a hand-built save could not. A stale-format export comes back as a
+ * current-format agent because the normalizer stamps every save.
  *
- * The document's `json renkei-agent` block carries the exact definition
- * (see lib/agents/export-markdown.ts); this route extracts it and runs the
- * SAME parse → validate → save path the builder and agent_create use — so
- * an import can never smuggle anything a hand-built save could not, and a
- * stale-format export comes back as a current-format agent because the
- * normalizer stamps every save.
- *
- * Always created DISABLED and under a name made unique when the exported
- * one is taken (names are tenant-unique): imports are review-first, same
- * as agent_create.
+ * invariant: always created disabled, and under a name made unique when the
+ * exported one is taken (names are tenant-unique). Imports are review-first,
+ * same as agent_create.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -23,7 +20,6 @@ import { agentNamesLike } from '@/lib/agents/store';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
-/** The exported name, or the first "(imported)"-suffixed variant free. */
 async function availableName(wanted: string): Promise<string> {
   const base = wanted.trim().slice(0, 180) || 'Imported bot';
   const taken = new Set(await agentNamesLike(base));
@@ -57,8 +53,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     name,
     steps: definition.steps,
     triggers: Array.isArray(definition.triggers) ? definition.triggers : [],
-    // Review-first, like agent_create: the builder is the consent surface
-    // for arming an agent.
+    // why: review-first, like agent_create: the builder is the consent
+    // surface for arming an agent.
     enabled: false,
     llmModelId: null,
     guardrails: typeof definition.guardrails === 'string' ? definition.guardrails : null,

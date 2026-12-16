@@ -1,23 +1,15 @@
-/**
- * The Targets page (targets-page.tsx): the service accounts and their
- * forms — one for each Bitbucket workspace, one for GitHub — each target with the runners that fit it, the runners in no
- * target, the target form — its problems as the person types, what Save
- * sends — and "make a target from these labels". Tested in
- * targets-page.model.test.ts.
- *
- * The clock is passed in (`now`) wherever a time is told relative to it.
- */
+/** invariant: the clock is passed in (`now`) wherever a time is told relative to it. */
 
 import { splitLabels, targetFromRunner, targetProblems, type Runner } from '@renkei/ci-blocks';
 
 export type HostKey = 'bitbucket' | 'github';
 
 /**
- * How a Bitbucket account signs in: an OAuth consumer of its own (by
- * client credentials), a workspace access token, or a bot account's API
- * token. `connector` — the Bitbucket connector's consumer — is only what
- * an account saved before each had to bring its own may still say; the
- * form does not offer it.
+ * invariant: `oauth` is an OAuth consumer of the account's own (by client
+ * credentials), `bearer` a workspace access token, `basic` a bot account's API
+ * token. `connector`, the Bitbucket connector's consumer, is only what an
+ * account saved before each had to bring its own may still say; the form does
+ * not offer it.
  */
 export type BitbucketAuth = 'connector' | 'oauth' | 'bearer' | 'basic';
 export const BITBUCKET_AUTH_CHOICES: { value: BitbucketAuth; label: string }[] = [
@@ -31,10 +23,9 @@ export function bitbucketAuthOf(value: string): BitbucketAuth {
 }
 export const HOST_NAMES: Record<HostKey, string> = { bitbucket: 'Bitbucket', github: 'GitHub' };
 
-/** What GET /api/admin/ci-targets answers. */
 export interface TargetsPageData {
   accounts: {
-    /** One for each workspace. */
+    /** invariant: one for each workspace. */
     bitbucket: {
       workspace: string;
       auth: BitbucketAuth;
@@ -44,7 +35,6 @@ export interface TargetsPageData {
     }[];
     github: { org: string; appId: string; hasKey: boolean } | null;
   };
-  /** What each Bitbucket workspace's account could read. */
   workspaces: {
     workspace: string;
     readAt: string | null;
@@ -69,24 +59,24 @@ export interface TargetsPageData {
 
 export interface AccountForm {
   host: HostKey;
-  /** Bitbucket: the workspace; GitHub: the organization. */
+  /** invariant: Bitbucket: the workspace; GitHub: the organization. */
   account: string;
   auth: BitbucketAuth;
   email: string;
-  /** Bitbucket: an OAuth consumer's key, for `oauth`. */
+  /** invariant: Bitbucket: an OAuth consumer's key, for `oauth`. */
   clientId: string;
   appId: string;
-  /** The token, consumer secret or private key; blank keeps the stored one. */
+  /** invariant: blank keeps the stored one. */
   secret: string;
-  /** Whether a secret is stored already, for the way the account signs in now (`storedAuth`). */
+  /** invariant: for the way the account signs in now (`storedAuth`). */
   hasSecret: boolean;
   storedAuth: BitbucketAuth | null;
-  /** The account is saved already: a Bitbucket one keeps its workspace. */
+  /** invariant: an existing Bitbucket account keeps its workspace. */
   existing: boolean;
 }
 
 export interface TargetForm {
-  /** Null for a new target. */
+  /** invariant: null for a new target. */
   id: string | null;
   name: string;
   description: string;
@@ -101,7 +91,6 @@ export interface TargetsPageState {
   busy: Busy | null;
   error: string | null;
   notice: string | null;
-  /** What the server said stops a save. */
   problems: string[];
   account: AccountForm | null;
   target: TargetForm | null;
@@ -111,7 +100,7 @@ export type TargetsPageAction =
   | { type: 'sent'; busy: Busy }
   | { type: 'loaded'; data: TargetsPageData; notice?: string }
   | { type: 'failed'; error: string; problems?: string[] }
-  /** `workspace` names the Bitbucket account to change; without it, a new one. */
+  /** invariant: `workspace` names the Bitbucket account to change; without it, a new one. */
   | { type: 'openAccount'; host: HostKey; workspace?: string }
   | {
       type: 'accountField';
@@ -148,7 +137,7 @@ export function targetsPageReducer(
         ...state,
         data: action.data,
         busy: null,
-        // A save closes its form; a plain load leaves an open one alone.
+        // why: a save closes its form; a plain load leaves an open one alone.
         account: action.notice ? null : state.account,
         target: action.notice ? null : state.target,
         notice: action.notice ?? null,
@@ -163,7 +152,8 @@ export function targetsPageReducer(
           ? {
               host: 'bitbucket',
               account: stored?.workspace ?? '',
-              // An account that signed in with the connector's consumer is given its own.
+              // why: an account that signed in with the connector's consumer is
+              // given its own.
               auth: stored && stored.auth !== 'connector' ? stored.auth : 'oauth',
               email: stored?.email ?? '',
               clientId: stored?.auth === 'oauth' ? stored.clientId : '',
@@ -244,9 +234,7 @@ export function targetsPageReducer(
   }
 }
 
-// ——— what the page derives ———
-
-/** "4 minutes ago", from the clock the component passes. */
+/** example: "4 minutes ago". */
 export function ago(iso: string, now: number): string {
   const seconds = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
   if (seconds < 45) return 'just now';
@@ -257,22 +245,19 @@ export function ago(iso: string, now: number): string {
 }
 
 export interface AccountCard {
-  /** Which card this is: `github`, `bitbucket:<workspace>`, or `bitbucket:new`. */
+  /** invariant: `github`, `bitbucket:<workspace>`, or `bitbucket:new`. */
   key: string;
   host: HostKey;
-  /** The Bitbucket workspace the card is for; null for GitHub and for one not saved yet. */
+  /** invariant: null for GitHub and for a workspace not saved yet. */
   workspace: string | null;
   title: string;
   state: 'connected' | 'failing' | 'none';
-  /** How the account signs in. */
   how: string;
-  /** What was read, and when; or what went wrong. */
   status: string;
 }
 
 export const NEW_WORKSPACE = 'bitbucket:new';
 
-/** The card an open form belongs under. */
 export function formCard(form: AccountForm | null): string | null {
   if (!form) return null;
   if (form.host === 'github') return 'github';
@@ -280,9 +265,8 @@ export function formCard(form: AccountForm | null): string | null {
 }
 
 /**
- * A card for each Bitbucket workspace, then GitHub's. With no workspace
- * yet, or while a new one is being typed, an empty Bitbucket card holds
- * the form.
+ * invariant: with no workspace yet, or while a new one is being typed, an empty
+ * Bitbucket card holds the form.
  */
 export function accountCards(
   data: TargetsPageData,
@@ -346,12 +330,10 @@ export function accountCards(
   ];
 }
 
-/** Whether "Add a workspace" is offered: there is one already, and no new one is being typed. */
 export function canAddWorkspace(data: TargetsPageData, form: AccountForm | null): boolean {
   return data.accounts.bitbucket.length > 0 && formCard(form) !== NEW_WORKSPACE;
 }
 
-/** What forgetting a card's account asks, and where it is sent. */
 export function accountRemoval(card: AccountCard): { url: string; confirm: string; done: string } {
   return card.workspace
     ? {
@@ -366,13 +348,11 @@ export function accountRemoval(card: AccountCard): { url: string; confirm: strin
       };
 }
 
-/** Whether the form must be given a secret: none is stored for the way it signs in now. */
 export function needsSecret(form: AccountForm): boolean {
   const stored = form.hasSecret && (form.host === 'github' || form.storedAuth === form.auth);
   return !stored;
 }
 
-/** What stops the account form from saving. */
 export function accountProblems(form: AccountForm): string[] {
   const problems: string[] = [];
   if (!form.account.trim()) {
@@ -421,7 +401,6 @@ export function accountRequest(form: AccountForm): { url: string; body: Record<s
       };
 }
 
-/** What stops the target form from saving, as typed. */
 export function targetFormProblems(form: TargetForm): string[] {
   return targetProblems({
     name: form.name.trim(),
@@ -445,7 +424,6 @@ export function targetRequest(form: TargetForm): {
   };
 }
 
-/** The labels any runner of a host carries, for the form's suggestions. */
 export function knownLabels(data: TargetsPageData | null, host: HostKey): string[] {
   const all = [...(data?.loose ?? []), ...(data?.targets.flatMap((t) => t.runners[host]) ?? [])]
     .filter((runner) => runner.host === host)

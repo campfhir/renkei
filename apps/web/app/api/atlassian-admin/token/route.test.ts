@@ -1,10 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The Atlassian API token route: the secret goes to the delegate once and
- * is checked only through it; a token Atlassian refuses is dropped again;
- * a 403 keeps it with a note; it is tied to the Jira Administration
- * grant's site; and removing it is the delegate's delete.
- */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
@@ -30,7 +24,6 @@ const grants = {
   delete: jest.fn(),
 };
 
-/** A stored token grant, as the delegate would have written it. */
 function tokenGrant(subject: string, accountId: string) {
   return {
     provider: 'atlassian-admin-token',

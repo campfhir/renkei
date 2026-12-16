@@ -1,22 +1,21 @@
-/** One file's answer in a bulk job: `error` null when the act went through. */
+/** invariant: `error` is null when the act went through. */
 export interface ArtifactBulkResult {
   id: string;
-  /** What the file was called when it was acted on, or null when it was not found. */
+  /** invariant: what the file was called when it was acted on; null when it was not found. */
   filename: string | null;
   error: string | null;
 }
 
-/** A bulk act over library files, as the job and the library read it. JSON columns parsed. */
 export interface ArtifactBulkJobRecord {
   id: string;
   subject: string;
-  /** 'delete' | 'ocr' | 'attach'. */
+  /** invariant: 'delete' | 'ocr' | 'attach'. */
   action: string;
   spaceId: string | null;
   mode: string | null;
   artifactIds: string[];
   results: ArtifactBulkResult[];
-  /** 'queued' | 'running' | 'done' | 'partial' | 'failed'. */
+  /** invariant: 'queued' | 'running' | 'done' | 'partial' | 'failed'. */
   status: string;
   lastError: string | null;
   createdAt: Date;
@@ -35,44 +34,51 @@ export interface NewArtifactBulkJob {
 }
 
 /**
- * Bulk acts over library files (`artifact_bulk_jobs`, migration 178): the
- * row is the queue, run by apps/web/lib/chat/artifact-bulk-job.ts in the
- * web process that took the request, and by the sweep on every web process
- * when that process went away. Ids are uuids; a malformed one is refused
- * (22P02), as Postgres does, so callers check first.
+ * invariant: the row (`artifact_bulk_jobs`, migration 178) is the queue. It is
+ * run by apps/web/lib/chat/artifact-bulk-job.ts in the web process that took
+ * the request, and by the sweep on every web process when that process went
+ * away.
+ *
+ * vendor: ids are uuids, and Postgres refuses a malformed one (22P02), so
+ * callers check first.
  */
 export interface ArtifactBulkJobStore {
-  /** A new job, `queued`, nothing answered yet. */
+  /** invariant: a new job is `queued`, with nothing answered yet. */
   create(job: NewArtifactBulkJob): Promise<ArtifactBulkJobRecord>;
-  /** One job by id, whoever asked for it (the job's own read), or null. */
+  /** invariant: not scoped to who asked for it; this is the job's own read. */
   get(id: string): Promise<ArtifactBulkJobRecord | null>;
-  /** The person's jobs not yet dismissed, newest first (ties by id, descending), at most `limit`. */
+  /**
+   * invariant: only jobs not yet dismissed, newest first (ties by id,
+   * descending), at most `limit`.
+   */
   listShown(subject: string, limit: number): Promise<ArtifactBulkJobRecord[]>;
-  /** A queued job starts: `running`, touched now. False when it was not queued (another took it). */
+  /** invariant: only a queued job starts. False when it was not queued (another took it). */
   startQueued(id: string): Promise<boolean>;
   /**
-   * Take over a `running` job untouched for longer than `staleMs` (its process went away): touched
-   * now, so of two sweeps exactly one wins. False otherwise.
+   * invariant: takes over a `running` job untouched for longer than `staleMs`
+   * (its process went away) by touching it now, so of two sweeps exactly one
+   * wins. False otherwise.
    */
   reclaimStale(id: string, staleMs: number): Promise<boolean>;
   /**
-   * The answers so far, which is also the job's heartbeat: written, and touched now, only while it
-   * is `running`. False otherwise.
+   * invariant: this write is also the job's heartbeat. It is written, and the
+   * job touched now, only while it is `running`. False otherwise.
    */
   recordResults(id: string, results: readonly ArtifactBulkResult[]): Promise<boolean>;
   /**
-   * The job ends in `status`, finished now, `lastError` written when given; `dismiss` also dismisses
-   * it now. Only a queued or running job; false otherwise.
+   * invariant: only a queued or running job ends; false otherwise. `lastError`
+   * is written when given, and `dismiss` also dismisses it now.
    */
   finish(
     id: string,
     outcome: { status: string; lastError?: string; dismiss: boolean }
   ): Promise<boolean>;
-  /** The person closes a finished job of theirs: dismissed now. False when it is not theirs, not
-   *  finished, or already dismissed. */
+  /** invariant: false when the job is not theirs, not finished, or already dismissed. */
   dismiss(id: string, subject: string): Promise<boolean>;
-  /** What the sweep should look at: queued, or running untouched for longer than `staleMs`; least
-   *  recently touched first (ties by id), at most `limit`. */
+  /**
+   * invariant: queued, or running untouched for longer than `staleMs`; least
+   * recently touched first (ties by id), at most `limit`.
+   */
   listRunnable(
     staleMs: number,
     limit: number

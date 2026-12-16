@@ -1,17 +1,16 @@
 /**
- * Designating a document library for indexing.
+ * security: the safety sentence in these descriptions is not boilerplate
+ * for SharePoint the way it nearly is for Jira. Indexing runs under the
+ * watching user's access, so a watch can never index what its owner could
+ * not read. But a library is SHARED, so what the owner can read is not what
+ * every reader may read. Disclosure is decided per reader at search time by
+ * the live ACL gate, never by this row. Both halves matter and both are
+ * said.
  *
- * The safety sentence in these descriptions is not boilerplate for
- * SharePoint the way it nearly is for Jira. Indexing runs under the watching
- * user's access, so a watch can never index what its owner could not read —
- * but a library is SHARED, so what the owner can read is not what every
- * reader may read. Disclosure is decided per reader at search time by the
- * live ACL gate, never by this row. Both halves matter and both are said.
- *
- * The library is resolved to a real driveId before the watch is stored, the
- * same discipline confluence/watches.ts applies to spaces: an unresolvable
- * scope would otherwise become a watch that fails silently in the background
- * forever.
+ * why: the library is resolved to a real driveId before the watch is
+ * stored, the same discipline confluence/watches.ts applies to spaces. An
+ * unresolvable scope would otherwise become a watch that fails silently in
+ * the background forever.
  */
 
 import { z } from 'zod';

@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The two request-detail readers that were narrowing their own payload
- * away: a form description that dropped the field types and the values
- * they accept, and an approvals list that dropped who is being waited on
- * and when it was decided. Both were answering with less than they held.
+ * why: both readers were answering with less than they held. The form
+ * description dropped the field types and the values they accept; the approvals
+ * list dropped who is being waited on and when it was decided.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -11,7 +10,6 @@ jest.mock('@/lib/logger', () => ({
   secure: (value: unknown) => value,
 }));
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -44,7 +42,7 @@ type Handler = (args: Record<string, unknown>) => Promise<{
 }>;
 
 let body: unknown = {};
-/** Path-keyed answers, consulted before the one-size `body` above. */
+/** invariant: consulted before the one-size `body` above. */
 let routes: { match: string; body: unknown }[] = [];
 let paths: string[] = [];
 
@@ -75,8 +73,8 @@ async function toolsOf(): Promise<Map<string, Handler>> {
 
 describe('jsm_get_request_type_fields', () => {
   it('accepts the request type by name and reads the form by its id', async () => {
-    // A name in the path answers "Failed to convert 'requestTypeId'" — so
-    // the name is resolved against the desk's request types first.
+    // vendor: a name in the path answers "Failed to convert 'requestTypeId'",
+    // so the name is resolved against the desk's request types first.
     routes = [
       {
         match: '/servicedesk/ENG/requesttype?',
@@ -106,9 +104,9 @@ describe('jsm_get_request_type_fields', () => {
   });
 
   it('carries the type and the values a field accepts', async () => {
-    // Both arrive in this very response. Without them the caller has the
-    // field id and no idea what to put in it, and jsm_create_request
-    // answers a wrong guess with a 400 that names nothing.
+    // why: both arrive in this very response. Without them the caller has the
+    // field id and no idea what to put in it, and jsm_create_request answers a
+    // wrong guess with a 400 that names nothing.
     body = {
       requestTypeFields: [
         { fieldId: 'summary', name: 'Summary', required: true, jiraSchema: { type: 'string' } },
@@ -178,14 +176,14 @@ describe('jsm_list_request_approvals', () => {
       (await tools.get('jsm_list_request_approvals')!({ issueKey: 'CAS-1' })).content[0]?.text ??
       '';
 
-    // "Manager approval [pending]" does not say whose desk it is on.
+    // why: "Manager approval [pending]" does not say whose desk it is on.
     expect(text).toContain('• Manager approval [approved]');
     expect(text).toContain('decided 2026-08-20T10:00:00Z');
     expect(text).toContain('approvers: Amanda Wong (approved), Dana Lin (pending)');
   });
 
   it('reads the decision off finalDecision, not a key JSM does not send', async () => {
-    // `status` was rendering "[undefined]" on every row.
+    // why: `status` was rendering "[undefined]" on every row.
     body = {
       values: [
         { id: '2', name: 'Security review', createdDate: { iso8601: '2026-08-19T09:00:00Z' } },

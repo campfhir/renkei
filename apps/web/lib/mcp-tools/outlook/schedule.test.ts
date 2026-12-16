@@ -1,20 +1,18 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Scheduled send for Outlook.
- *
- * Graph can hold a message until a time (PidTagDeferredSendTime, an extended
- * property on the message), so `sendAt` rides on outlook_send_mail and on the
- * send-draft confirm and on the direct reply, reply-all and forward tools.
+ * vendor: Graph can hold a message until a time (PidTagDeferredSendTime, an
+ * extended property on the message), so `sendAt` rides on outlook_send_mail,
+ * on the send-draft confirm and on the direct reply, reply-all and forward
+ * tools.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
-// The delegate, standing in: `describe` answers the one grant these suites
-// need, and the fetcher it hands out sends through global fetch (the Graph
-// stub each test installs) — with no Authorization of its own, since the
-// real delegate attaches that on its side of the wire.
+// why: the stand-in fetcher sends through global fetch (the Graph stub each
+// test installs) with no Authorization of its own; the real delegate attaches
+// that on its side of the wire.
 jest.mock('@renkei/delegate-client', () => {
   const actual =
     jest.requireActual<typeof import('@renkei/delegate-client')>('@renkei/delegate-client');
@@ -101,7 +99,8 @@ beforeEach(() => {
   }) as unknown as typeof fetch;
 });
 
-// Graph's rate limiter paces this file's calls on a fake clock (see settle).
+// why: Graph's rate limiter paces this file's calls on a fake clock (see
+// settle).
 beforeAll(() => {
   jest.useFakeTimers();
 });

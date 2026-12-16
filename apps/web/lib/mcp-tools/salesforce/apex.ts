@@ -1,18 +1,12 @@
 /**
- * salesforce_list_apex: which Apex classes and triggers the org has, by
- * name, a page at a time, without their source.
- *
- * salesforce_read_apex: an Apex class's or trigger's source, a window of
- * numbered lines at a time, or the lines that mention something.
- *
- * Through salesforce_query a class body comes back as one JSON string,
+ * why: through salesforce_query a class body comes back as one JSON string,
  * and a tool result is cut from the front, so the middle and end of a
- * large class could not be read at all (packages/connector-salesforce/src/apex.ts).
- * Here every answer says which lines it holds out of how many and where the
- * next window starts, and `find` names line numbers to jump to.
+ * large class could not be read at all
+ * (packages/connector-salesforce/src/apex.ts). Here every answer says which
+ * lines it holds out of how many and where the next window starts.
  *
- * It runs as the person: Salesforce shows Apex source to users with
- * View Setup or Author Apex, and keeps managed-package source hidden.
+ * vendor: it runs as the person. Salesforce shows Apex source to users
+ * with View Setup or Author Apex, and keeps managed-package source hidden.
  */
 
 import { z } from 'zod';
@@ -40,7 +34,7 @@ import { sfQueryPolicy } from './policy';
 
 type Found = { kind: ApexKind; record: Record<string, unknown> };
 
-/** The class or trigger called `name` — the org's own when a package has one too. */
+/** invariant: the org's own class or trigger wins when a package has one of the same name. */
 async function findApex(
   context: MCPToolContext,
   access: SalesforceAccess,
@@ -88,7 +82,6 @@ function headerOf(found: Found, totalLines: number): string {
   );
 }
 
-/** One listed class or trigger, on one line. */
 function listLine(kind: ApexKind, record: Record<string, unknown>): string {
   const ns = str(record.NamespacePrefix);
   const events = kind === 'trigger' ? triggerEvents(record) : [];
@@ -313,7 +306,7 @@ export function registerApexReadTools(
               'longer than one answer holds: only its start is shown, so this window is not the source exactly.',
           ]
         : [];
-      // Plain source goes in a fence, so nothing around it reads as code.
+      // why: plain source goes in a fence, so nothing around it reads as code.
       const source = lineNumbers ? window.text : `\`\`\`apex\n${window.text}\n\`\`\``;
       return textResult(
         [

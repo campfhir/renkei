@@ -1,17 +1,9 @@
 /**
- * Copies of a code space to keep, in a browser: the space page's
- * Download button (beside Share) opens its dialog, and the zip link saves
- * a real download named for the repository; a tree row's "⋯" menu in the
- * chat offers a folder as a zip; a space not cloned yet says there is
- * nothing to copy. Real routes and the real (stubbed) sandbox worker. The
- * space is the test's own person's, made through the Code routes after
- * connecting Bitbucket (e2e/support/code-host.ts), its first chat's turn
- * cloning it.
- *
- * What is in a download — the whole checkout with node_modules, a folder
- * as a zip of only that folder, a file as its own bytes, each named for
- * the browser, a chat's worktree rather than the base clone — is
- * app/api/code/spaces/[spaceId]/archive/route.test.ts's.
+ * why: what is in a download (the whole checkout with node_modules, a
+ * folder as a zip of only that folder, a file as its own bytes, each named
+ * for the browser, a chat's worktree rather than the base clone) is
+ * app/api/code/spaces/[spaceId]/archive/route.test.ts's. This file shows
+ * only that the browser gets a real download.
  */
 
 import path from 'node:path';
@@ -22,7 +14,7 @@ import { removeModel } from './support/stub-model';
 import { setUpCode, stageCodeSpace } from './support/code-host';
 import { reviewShot } from './support/screens';
 
-// The stand-in model is staged by an operator.
+// why: the stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
@@ -60,7 +52,6 @@ test('a space downloads as a zip, and the tree offers a folder as one', async ({
   const main = page.getByRole('main');
 
   try {
-    // ── The whole checkout, from the space page ──
     await page.goto(`/code/${spaceId}`);
     await expect(page.getByRole('heading', { level: 1, name: spaceName })).toBeVisible({
       timeout: 30_000,
@@ -70,7 +61,7 @@ test('a space downloads as a zip, and the tree offers a folder as one', async ({
     const dialog = page.getByRole('dialog', { name: 'Download an offline copy' });
     await expect(dialog.getByText(/node_modules/)).toBeVisible();
     const link = dialog.getByRole('link', { name: 'Download zip' });
-    // The dialog looks at the checkout first (one request; dev-mode's
+    // why: the dialog looks at the checkout first (one request; dev-mode's
     // on-demand compile can be slow on a first hit).
     await expect(link).toBeVisible({ timeout: 30_000 });
     await expect(dialog).toContainText('billing-service.zip');
@@ -82,7 +73,6 @@ test('a space downloads as a zip, and the tree offers a folder as one', async ({
     expect(await whole.failure()).toBeNull();
     await dialog.getByRole('button', { name: 'Done' }).click();
 
-    // ── A folder, from the tree's row menu in the chat ──
     await page.goto(`/chat/${chatIds[0]}`);
     const tree = main.getByRole('tree', { name: 'Files' });
     await expect(tree.getByText('package.json')).toBeVisible({ timeout: 30_000 });
@@ -91,7 +81,6 @@ test('a space downloads as a zip, and the tree offers a folder as one', async ({
     await expect(srcMenu.getByRole('menuitem', { name: 'Download as zip' })).toBeVisible();
     await shot(page, testInfo, 'code-tree-download-menu.png');
 
-    // ── Nothing cloned, nothing to copy: a fresh space says so ──
     const { spaceId: bare } = await stageCodeSpace(page.request, {
       name: `Bare space (${tag})`,
       repository: 'acme/billing-service',

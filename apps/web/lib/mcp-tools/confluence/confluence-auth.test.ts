@@ -1,14 +1,14 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * `oauthConfluenceAuth` in isolation.
- *
- * Narrow, like graph-auth.test.ts — see confluence-auth.ts's header for
+ * why: narrow, like graph-auth.test.ts; see confluence-auth.ts's header for
  * why resolve() is the whole interface. The grant is described by the
- * delegate and fetched through it (docs/delegate-key-design.md): what to
+ * delegate and fetched through it (docs/delegate-key-design.md), so what to
  * pin is that resolve() hands back the delegate's fetcher for the caller's
  * own Confluence grant, and that every way it can come up empty is a
- * sentence, never a throw. There is no denied/no-sandbox tier here (unlike
- * WebEx/Zoom/Graph): Confluence has a real sandbox, exercised end to end in
+ * sentence, never a throw.
+ *
+ * why: there is no denied/no-sandbox tier here (unlike WebEx/Zoom/Graph).
+ * Confluence has a real sandbox, exercised end to end in
  * confluence.integration.test.ts instead.
  */
 
@@ -64,7 +64,8 @@ describe('oauthConfluenceAuth', () => {
     expect(typeof access === 'string' ? '' : access.auth.grantKey).toBe(
       'atlassian-confluence:subject-1'
     );
-    // The Confluence app's grant, by the caller's subject — never Jira's.
+    // invariant: the Confluence app's grant, by the caller's subject, never
+    // Jira's.
     expect(describeMock).toHaveBeenCalledWith({
       provider: 'atlassian-confluence',
       subject: 'subject-1',

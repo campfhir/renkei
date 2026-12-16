@@ -1,45 +1,32 @@
 /**
- * Placeholder shapes for content that has not arrived yet.
+ * why: a skeleton stands in for a known shape (a table, a list of cards, a
+ * heading) while the real thing streams in. The eye reads the layout before the
+ * data, so the page never seems to jump when the content lands. A spinner marks
+ * an action in flight where there is no shape to promise (a button that was
+ * just pressed, a search running).
  *
- * Two families, for two different waits:
+ * invariant: every shape here is a Server Component-safe plain element (no
+ * hooks), so a `loading.tsx` stays a static, prefetchable fallback. Motion is
+ * paused under `prefers-reduced-motion` via Tailwind's `motion-reduce:`
+ * variant.
  *
- *   - A **skeleton** stands in for a known shape — a table, a list of
- *     cards, a heading — while the real thing streams in. It is what every
- *     `loading.tsx` renders, and what a panel that fetches on mount shows
- *     in place of its list. The eye reads the layout before the data, so
- *     the page never seems to jump when the content lands.
- *   - A **spinner** marks an action in flight where there is no shape to
- *     promise — a button that was just pressed, a search running. Small,
- *     inline, next to the words that say what is happening.
- *
- * Every shape here is a Server Component-safe plain element (no hooks), so
- * a `loading.tsx` stays a static, prefetchable fallback. Motion is paused
- * under `prefers-reduced-motion` via Tailwind's `motion-reduce:` variant.
- *
- * Accessibility: a skeleton is decorative. Wrap a whole loading region in
- * `<LoadingRegion>` once — it carries the one `role="status"` announcement
- * ("Loading…") a screen reader wants, and hides the grey boxes inside it,
- * which would otherwise be an unreadable pile of empty elements.
+ * invariant: a skeleton is decorative. A whole loading region is wrapped in
+ * `<LoadingRegion>` once: it carries the one `role="status"` announcement a
+ * screen reader wants, and hides the grey boxes inside it, which would
+ * otherwise be an unreadable pile of empty elements.
  */
 
 import type { ReactNode } from 'react';
 
-/** The grey a placeholder is drawn in, light and dark. */
 const BONE = 'animate-pulse motion-reduce:animate-none rounded bg-gray-200 dark:bg-gray-800';
 
-/**
- * One grey block. Size and shape come from `className` (`h-4 w-32`,
- * `h-10 w-10 rounded-full`) so a skeleton reads like the markup it stands
- * in for; the default is a text-line's height and full width.
- */
 export function Skeleton({ className = 'h-4 w-full' }: { className?: string }): ReactNode {
   return <div aria-hidden="true" className={`${BONE} ${className}`} />;
 }
 
 /**
- * A paragraph: `lines` grey lines, the last one shorter, the way real
- * text ends mid-line. Widths cycle so two paragraphs side by side do not
- * look stamped from the same die.
+ * why: the last line is shorter, the way real text ends mid-line. Widths cycle
+ * so two paragraphs side by side do not look stamped from the same die.
  */
 export function SkeletonText({
   lines = 3,
@@ -62,10 +49,8 @@ export function SkeletonText({
 }
 
 /**
- * The title row every page opens with: an `h1`-sized bar, an optional
- * subtitle line under it, and — when the real page puts buttons on the
- * right — a button-sized block or two opposite. Matches the pages' own
- * `mb-6 flex items-start justify-between` header so the swap is invisible.
+ * invariant: matches the pages' own `mb-6 flex items-start justify-between`
+ * header, so the swap is invisible.
  */
 export function SkeletonHeading({
   subtitle = true,
@@ -73,11 +58,10 @@ export function SkeletonHeading({
   back = false,
   className = 'mb-6',
 }: {
-  /** A one-line description under the title, as most pages carry. */
   subtitle?: boolean;
-  /** How many button-shaped blocks sit at the right edge. */
+
   actions?: number;
-  /** A chevron-sized square before the title (pages using BackLink). */
+
   back?: boolean;
   className?: string;
 }): ReactNode {
@@ -102,9 +86,9 @@ export function SkeletonHeading({
 }
 
 /**
- * A table: a header row of column labels, then `rows` body rows separated
- * by the same hairline the real tables use. Column widths are staggered so
- * it reads as data and not as a grid of equal blocks.
+ * why: column widths are staggered so it reads as data and not as a grid of
+ * equal blocks. The rows are separated by the same hairline the real tables
+ * use.
  */
 export function SkeletonTable({
   rows = 6,
@@ -141,11 +125,6 @@ export function SkeletonTable({
   );
 }
 
-/**
- * The card most list pages are built from: `rounded-lg border … p-4`,
- * with a title line, a line or two of description, and a short row of
- * chips at the bottom — the agents list, the connectors, the batch jobs.
- */
 export function SkeletonCard({
   lines = 2,
   chips = 2,
@@ -176,7 +155,6 @@ export function SkeletonCard({
   );
 }
 
-/** A stack of cards, the way a list page shows them. */
 export function SkeletonCards({
   count = 3,
   lines,
@@ -198,9 +176,8 @@ export function SkeletonCards({
 }
 
 /**
- * A short list of people or notes — the "who has access" panels and the
- * knowledge notes: a line of text per row, no card around it, so it sits
- * inside whatever box the real list will.
+ * why: no card around the rows, so the list sits inside whatever box the real
+ * one will.
  */
 export function SkeletonList({
   rows = 3,
@@ -222,13 +199,6 @@ export function SkeletonList({
   );
 }
 
-/**
- * A list of rows — a run, a batch job, a schedule, a notification: a
- * status pill, a line of text, and a time at the right edge. By default
- * each row is its own `rounded-md border … p-3` card, as the runs and
- * batch lists draw them; `divided` puts them in one bordered box with
- * hairlines between, as the admin lists and the chat indexes do.
- */
 export function SkeletonRows({
   count = 5,
   divided = false,
@@ -237,7 +207,7 @@ export function SkeletonRows({
 }: {
   count?: number;
   divided?: boolean;
-  /** A pill-shaped block before the text (a status, an icon slot). */
+
   pill?: boolean;
   className?: string;
 }): ReactNode {
@@ -268,7 +238,6 @@ export function SkeletonRows({
   );
 }
 
-/** A row of filter pills — the status tabs above the runs and batch lists. */
 export function SkeletonPills({
   count = 4,
   className = 'mb-4',
@@ -285,11 +254,6 @@ export function SkeletonPills({
   );
 }
 
-/**
- * The wide client viewers — Tools, My usage, Organization usage: the
- * header with its link, the period pills, four stat tiles, a chart card,
- * and a table below it.
- */
 export function ViewerSkeleton({ label = 'Loading…' }: { label?: string }): ReactNode {
   return (
     <LoadingRegion label={label} wide className="flex flex-col gap-5">
@@ -324,10 +288,6 @@ export function ViewerSkeleton({ label = 'Loading…' }: { label?: string }): Re
   );
 }
 
-/**
- * A row of stat tiles — the small label over the big figure — as the
- * usage pages and the person page open with.
- */
 export function SkeletonStats({
   count = 4,
   className = '',
@@ -353,7 +313,7 @@ export function SkeletonStats({
   );
 }
 
-// Spelled out for the same reason as SPINNER_SIZES below.
+// why: spelled out for the same reason as SPINNER_SIZES below.
 const STAT_COLUMNS: Record<number, string> = {
   1: 'sm:grid-cols-1',
   2: 'sm:grid-cols-2',
@@ -363,11 +323,6 @@ const STAT_COLUMNS: Record<number, string> = {
   6: 'sm:grid-cols-3 lg:grid-cols-6',
 };
 
-/**
- * A form: `fields` label-and-input pairs and a button at the foot, for
- * the settings and connector pages that load their current values before
- * they can show anything.
- */
 export function SkeletonForm({
   fields = 4,
   className = '',
@@ -389,12 +344,8 @@ export function SkeletonForm({
 }
 
 /**
- * The one announcement a loading area makes. Screen readers hear
- * "Loading…" (or `label`) once; the grey shapes inside are hidden from
- * them. `aria-busy` tells assistive tech the region is about to change.
- *
- * Renders a `div` by default; pass `as="section"` or similar when the
- * skeleton stands in for a landmark.
+ * invariant: the one announcement a loading area makes. Screen readers hear
+ * `label` once; the grey shapes inside are hidden from them.
  */
 export function LoadingRegion({
   label = 'Loading…',
@@ -404,7 +355,7 @@ export function LoadingRegion({
 }: {
   label?: string;
   className?: string;
-  /** Asks the layout for the wide column (`data-wide-page`), as the viewers do. */
+
   wide?: boolean;
   children: ReactNode;
 }): ReactNode {
@@ -423,10 +374,8 @@ export function LoadingRegion({
 }
 
 /**
- * A whole page in the shared reading column, for a `loading.tsx`: the
- * `mx-auto max-w-3xl` block every page centres itself in, the title row,
- * and whatever body shape the page has. `width` follows the page's own
- * max-width class so the column does not jump when the content lands.
+ * invariant: `width` follows the page's own max-width class, so the column does
+ * not jump when the content lands.
  */
 export function PageSkeleton({
   label = 'Loading…',
@@ -460,13 +409,11 @@ const PAGE_WIDTHS = {
 } as const;
 
 /**
- * The inline spinner for an action in flight — the ring the agents list
- * already drew for "Writing a summary…", now in one place. Sits beside a
- * word ("Saving…", "Searching…") rather than replacing it: a ring alone
- * says something is happening but never what.
+ * why: sits beside a word ("Saving…", "Searching…") rather than replacing it: a
+ * ring alone says something is happening but never what.
  *
- * `size` is the Tailwind height/width step: 3.5 (14px, inline with small
- * text) by default, 4 or 5 for a standalone indicator.
+ * invariant: `size` is the Tailwind height/width step: 3.5 (14px, inline with
+ * small text) by default, 4 or 5 for a standalone indicator.
  */
 export function Spinner({
   className = '',
@@ -475,7 +422,7 @@ export function Spinner({
 }: {
   className?: string;
   size?: 3 | 3.5 | 4 | 5 | 6 | 8;
-  /** Announced to screen readers; omit when the surrounding text already says it. */
+  /** invariant: announced to screen readers; omit when the surrounding text already says it. */
   label?: string;
 }): ReactNode {
   const dimension = SPINNER_SIZES[size] ?? SPINNER_SIZES[3.5];
@@ -489,7 +436,7 @@ export function Spinner({
   );
 }
 
-// Tailwind only emits classes it can see spelled out, so the sizes are a
+// vendor: Tailwind only emits classes it can see spelled out, so the sizes are a
 // table rather than a template string.
 const SPINNER_SIZES = {
   3: 'h-3 w-3',
@@ -500,11 +447,6 @@ const SPINNER_SIZES = {
   8: 'h-8 w-8',
 } as const;
 
-/**
- * A spinner with its words, centred in whatever box it is given: the
- * placeholder for a panel that is fetching and has no shape worth
- * sketching (a picker's options, a popover's list).
- */
 export function LoadingLine({
   label = 'Loading…',
   className = '',

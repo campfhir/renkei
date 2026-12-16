@@ -1,28 +1,19 @@
 /**
- * A Graph upload session worked a piece at a time, by a caller that may
- * stop between pieces and come back in another process (the transfer
- * worker, apps/worker/src/handlers/file-transfers.ts). upload-session.ts
- * sends a whole buffer in one go; this is the same session for a file
- * that is never held whole:
+ * why: upload-session.ts sends a whole buffer in one go. This is the same
+ * session for a file that is never held whole, worked a piece at a time by
+ * a caller that may stop between pieces and come back in another process
+ * (the transfer worker, apps/worker/src/handlers/file-transfers.ts).
  *
- *   graphOpenUploadSession    createUploadSession → the session's uploadUrl
- *   graphSendSessionPiece     one Content-Range PUT; the session's own
- *                             count of what it holds is the answer
- *   graphSessionOffset        where the session expects the next byte
- *   graphCancelUploadSession  DELETE, so Graph holds no dangling session
+ * security: the uploadUrl is pre-authorized (upload-session.ts's header).
+ * Whoever holds it can write the file, so a caller that keeps it between
+ * pieces keeps it sealed. Pieces go to it with plain `fetch` and no
+ * Authorization header.
  *
- * The uploadUrl is PRE-AUTHORIZED (upload-session.ts's header): whoever
- * holds it can write the file, so a caller that keeps it between pieces
- * keeps it sealed. Pieces go to it with plain `fetch` and no
- * Authorization header. Every piece but the last is a multiple of
- * 320 KiB (UPLOAD_SESSION_PIECE_BYTES is one); Graph takes at most 60 MiB
- * in one PUT.
- *
- * Graph is the truth of how far the file has got: a piece that starts
- * anywhere else is answered 416, and `moved` then says where the session
- * really is. A session Graph no longer knows (expired after days idle,
- * or cancelled) answers 404: `gone`, and the file starts again in a new
- * one.
+ * vendor: every piece but the last must be a multiple of 320 KiB, and
+ * Graph takes at most 60 MiB in one PUT. Graph is the truth of how far the
+ * file has got: a piece that starts anywhere else is answered 416. A
+ * session Graph no longer knows (expired after days idle, or cancelled)
+ * answers 404, and the file starts again in a new one.
  */
 
 import { ok } from '@campfhir/safe-functions/helpers';
@@ -32,25 +23,22 @@ import { isRecord, isString } from '@renkei/guards';
 import { graphRequest, type GraphRequestOptions } from './client';
 import { graphErrorDetail } from './fetch';
 
-/** 96 × 320 KiB (30 MiB): a piece Graph takes in one PUT, held in memory once. */
+/** why: 96 × 320 KiB (30 MiB) is a piece Graph takes in one PUT, held in memory once. */
 export const UPLOAD_SESSION_PIECE_BYTES = 96 * 320 * 1024;
 
-/** A 30 MiB piece on a slow uplink. */
+/** why: sized for a 30 MiB piece on a slow uplink. */
 const PIECE_TIMEOUT_MS = 5 * 60_000;
 const ASK_TIMEOUT_MS = 30_000;
 
 export type SessionPieceAnswer =
-  /** Written; the session now holds `offset` bytes. */
+  /** invariant: written; the session now holds `offset` bytes. */
   | { kind: 'taken'; offset: number }
-  /** That was the last piece: the file is in the drive as `item`. */
   | { kind: 'done'; item: Record<string, unknown> }
-  /** Not written: the session holds `offset` bytes, so the next piece starts there. */
+  /** invariant: not written; the session holds `offset` bytes, so the next piece starts there. */
   | { kind: 'moved'; offset: number }
-  /** Graph no longer knows the session. */
   | { kind: 'gone' }
   | { kind: 'failed'; status: number; message: string };
 
-/** Opens a session and answers its uploadUrl. */
 export async function graphOpenUploadSession(
   auth: AuthedFetch,
   createSessionPath: string,
@@ -73,7 +61,7 @@ export async function graphOpenUploadSession(
   return ok(uploadUrl);
 }
 
-/** The first byte the session has not got, from a body's nextExpectedRanges (["26-"], ["26-99"]). */
+/** example: nextExpectedRanges of ["26-"] or ["26-99"] gives 26, the first byte the session has not got. */
 function nextExpected(body: unknown): number | null {
   const ranges = isRecord(body) ? body.nextExpectedRanges : null;
   const first: unknown = Array.isArray(ranges) ? ranges[0] : null;
@@ -82,7 +70,6 @@ function nextExpected(body: unknown): number | null {
   return Number.isSafeInteger(start) && start >= 0 ? start : null;
 }
 
-/** Where the session expects the next byte; `gone` when Graph no longer knows it. */
 export async function graphSessionOffset(
   uploadUrl: string
 ): Promise<
@@ -104,7 +91,6 @@ export async function graphSessionOffset(
     : { kind: 'at', offset };
 }
 
-/** Sends the bytes that start at `offset` of a file `total` long. */
 export async function graphSendSessionPiece(
   uploadUrl: string,
   piece: { offset: number; total: number; bytes: Uint8Array<ArrayBuffer> }
@@ -122,12 +108,13 @@ export async function graphSendSessionPiece(
       signal: AbortSignal.timeout(PIECE_TIMEOUT_MS),
     });
   } catch (error) {
-    // The session is left open: the piece may be sent again.
+    // why: the session is left open, so the piece may be sent again.
     return { kind: 'failed', status: 502, message: `upload session unreachable: ${words(error)}` };
   }
   if (response.status === 404) return { kind: 'gone' };
   if (response.status === 416) {
-    // Graph has these bytes already, or wants earlier ones: ask where it is.
+    // vendor: a 416 means Graph has these bytes already, or wants earlier
+    // ones. The session is asked where it is.
     const asked = await graphSessionOffset(uploadUrl);
     if (asked.kind === 'at') return { kind: 'moved', offset: asked.offset };
     if (asked.kind === 'gone') return asked;
@@ -142,12 +129,11 @@ export async function graphSendSessionPiece(
     };
   }
   const body: unknown = await response.json().catch(() => null);
-  // 200/201 carry the created item; 202 says what the session still wants.
+  // vendor: 200/201 carry the created item; 202 says what the session still wants.
   if (response.status !== 202) return { kind: 'done', item: isRecord(body) ? body : {} };
   return { kind: 'taken', offset: nextExpected(body) ?? end };
 }
 
-/** Best-effort: Graph drops the session and what it held. */
 export async function graphCancelUploadSession(uploadUrl: string): Promise<void> {
   await fetch(uploadUrl, { method: 'DELETE', signal: AbortSignal.timeout(ASK_TIMEOUT_MS) }).catch(
     () => undefined

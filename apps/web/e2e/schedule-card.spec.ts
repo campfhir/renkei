@@ -1,11 +1,9 @@
 /**
- * Scheduling on the email send card, end to end: a time the model picked
- * reaches the picker, and Schedule hands the confirm tool its `sendAt`; and
- * the card fits a phone. The rules in between (when Send reads Schedule,
- * what is refused before any call, what a reply overrides) are
+ * why: the rules in between (when Send reads Schedule, what is refused
+ * before any call, what a reply overrides) are
  * lib/mcp-widgets/src/email-compose.model.test.ts's.
  *
- * Same harness as email-card-discard.spec.ts: the real built bundle and
+ * why: same harness as email-card-discard.spec.ts: the real built bundle and
  * decision routes, a chat on the stand-in model, the vendor tool's answer
  * and the card's `tools/call` reply handed over at the browser edge.
  */
@@ -20,7 +18,6 @@ const EMAIL_COMPOSE_URI = widgetUri('email-compose.ts', 'email-compose');
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-/** A moment as the viewer's local day and clock time, as the two Send later inputs hold them. */
 function localParts(ms: number): { day: string; clock: string } {
   const iso = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString();
   return { day: iso.slice(0, 10), clock: iso.slice(11, 16) };
@@ -68,11 +65,11 @@ async function openChat(page: Page, testInfo: TestInfo, card: ToolCard): Promise
   return modelId;
 }
 
-/** Stand in for Graph: every card tool call succeeds. Returns what the card called. */
 async function mockCardTools(page: Page): Promise<CardCall[]> {
   const calls: CardCall[] = [];
-  // On the whole context, not the page: a card's frame can run in its own process,
-  // and a page-level route then misses its request (the real route answers 403).
+  // vendor: a card's frame can run in its own process, and a page-level route
+  // then misses its request (the real route answers 403). So the route is on
+  // the whole context.
   await page.context().route('**/chat/chats/*/widget/tool-call', async (route) => {
     calls.push(route.request().postDataJSON());
     await route.fulfill({ json: { result: { content: [{ type: 'text', text: 'Done.' }] } } });
@@ -87,7 +84,6 @@ test('a time the model picked is pre-filled into Send later, and Schedule sends 
   test.setTimeout(150_000);
   let modelId: string | null = null;
   try {
-    // The preview tool's sendAt, a whole minute ahead, as the card receives it.
     const at = new Date(Math.ceil((Date.now() + 26 * 3_600_000) / 60_000) * 60_000);
     const card = emailCard('AAMkAD-suggested');
     card.structuredContent = { ...card.structuredContent, sendAt: at.toISOString() };
@@ -95,14 +91,13 @@ test('a time the model picked is pre-filled into Send later, and Schedule sends 
     const calls = await mockCardTools(page);
     const frame = page.frameLocator('iframe[title="Preview card"]').first();
 
-    // The picker shows the moment in the viewer's own clock, and the button says Schedule.
     const day = frame.locator('input[type="date"]');
     const clock = frame.locator('input[type="time"]');
     const parts = localParts(at.getTime());
     await expect(day).toHaveValue(parts.day);
     await expect(clock).toHaveValue(parts.clock);
     await expect(frame.getByRole('button', { name: 'Schedule' })).toBeVisible();
-    // Under 16px, iOS Safari zooms the page in when a field is focused.
+    // vendor: under 16px, iOS Safari zooms the page in when a field is focused.
     for (const input of [day, clock]) {
       expect(await input.evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px');
     }

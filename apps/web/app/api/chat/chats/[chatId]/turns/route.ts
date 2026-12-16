@@ -1,11 +1,12 @@
 /**
- * Send. Creates the turn and answers 202 with the ids the page streams
- * from; the model work runs after the response (start-turn.ts).
- * `briefing: true` (Home's chat box) sends the person's briefing with the
- * message, for the model to read (lib/briefing/read.ts). `sendId` is the
- * client's id for the message, the same on every retry of it: a send
- * whose id already opened a turn is answered 202 with that turn, and
- * nothing is posted twice.
+ * why: the model work runs after the response (start-turn.ts), so the answer
+ * is a 202 with the ids the page streams from.
+ *
+ * invariant: `sendId` is the client's id for the message, the same on every
+ * retry of it. A send whose id already opened a turn is answered 202 with
+ * that turn, and nothing is posted twice. `briefing: true` (Home's chat box)
+ * sends the person's briefing with the message, for the model to read
+ * (lib/briefing/read.ts).
  */
 
 import type { NextRequest } from 'next/server';
@@ -28,7 +29,8 @@ export async function POST(
   if (!ready.ok) return ready.response;
   const { session } = ready.context;
   const body = await readJsonBody(request);
-  // Where the person reached the app, for links a tool hands back (platform-tools/).
+  // why: a link a tool hands back (platform-tools/) must lead to where the
+  // person reached the app.
   const origin = await getOrigin(request);
 
   const text = typeof body.text === 'string' ? body.text : '';
@@ -45,7 +47,6 @@ export async function POST(
   const llmModelId =
     typeof body.llmModelId === 'string' && isUuid(body.llmModelId) ? body.llmModelId : null;
 
-  // Sent from Home: the briefing the person was looking at goes with it.
   const extraBlocks = body.briefing === true ? await briefingPromptBlocks(session.subject) : [];
 
   const started = await startChatTurn({
@@ -59,8 +60,9 @@ export async function POST(
     timeZone: timeZoneOf(body.timeZone),
     origin: origin.ok ? origin.val : null,
     sendId: sendIdOf(body.sendId),
-    // Addressed to an agent (the composer's @-mention): start-turn checks
-    // the person may ask it before anything is allowed unasked.
+    // security: for a message addressed to an agent (the composer's
+    // @-mention), start-turn checks the person may ask it before anything is
+    // allowed unasked.
     addressedAgentId:
       typeof body.agentId === 'string' && isUuid(body.agentId) ? body.agentId : null,
   });

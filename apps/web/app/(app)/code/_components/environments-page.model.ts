@@ -1,15 +1,6 @@
 /**
- * A code space's Environments page (environments-page.tsx): the
- * space's environments — production and whatever else it names — the
- * branches of the repository assigned to each, and, for the environment
- * and branch picked, that branch's pipeline, runs and variables (each its
- * own component). Here: what is picked, the forms that add and rename an
- * environment, what each change sends, the questions asked before one
- * that takes something away, and how a deployment reads.
- *
- * The rules of the list are lib/ci/environment-rules.ts, shared with the
- * route that saves it. Tested in environments-page.model.test.ts. The
- * clock is passed in.
+ * invariant: the rules of the list are lib/ci/environment-rules.ts, shared with
+ * the route that saves it.
  */
 
 import type { HealthView } from '@/lib/ci/health-rules';
@@ -50,11 +41,11 @@ export interface EnvironmentView {
   branches: BranchView[];
   latest: DeploymentView | null;
   running: DeploymentView | null;
-  /** Its health check-ins, when a token was issued for it. */
+  /** invariant: set only when a token was issued for it. */
   health?: HealthView | null;
 }
 
-/** What GET and PUT /api/code/spaces/[id]/environments answer. */
+/** invariant: what GET and PUT /api/code/spaces/[id]/environments answer. */
 export interface EnvironmentsData {
   host: 'bitbucket' | 'github';
   space: { name: string; repo: string };
@@ -82,13 +73,10 @@ export interface PageState {
   data: EnvironmentsData | null;
   loadError: string | null;
   busy: boolean;
-  /** The change the route refused, and each rule it broke. */
   error: string | null;
   problems: string[];
   selection: Selection;
-  /** The open form: a new environment's name, or the picked one's new name. */
   form: { kind: 'add' | 'rename'; name: string } | null;
-  /** The branch picked in "Assign a branch". */
   picked: string;
 }
 
@@ -104,7 +92,6 @@ export type PageAction =
   | { type: 'assignPicked'; branch: string }
   | { type: 'sent' }
   | { type: 'failed'; error: string; problems?: string[] }
-  /** A change was saved; `select` is what to show after it. */
   | { type: 'saved'; data: EnvironmentsData; select?: Partial<Selection> };
 
 export function readTab(value: string | null | undefined): Tab {
@@ -177,9 +164,6 @@ export function pageReducer(state: PageState, action: PageAction): PageState {
   }
 }
 
-// ——— what is picked ———
-
-/** The environment shown: the one picked, else the production one. */
 export function currentEnvironment(state: PageState): EnvironmentView | null {
   const list = state.data?.environments ?? [];
   const picked = state.selection.environment;
@@ -191,7 +175,6 @@ export function currentEnvironment(state: PageState): EnvironmentView | null {
   );
 }
 
-/** The branch shown: the one picked when the environment has it, else its first. */
 export function currentBranch(state: PageState): BranchView | null {
   const environment = currentEnvironment(state);
   if (!environment) return null;
@@ -202,7 +185,7 @@ export function currentBranch(state: PageState): BranchView | null {
   );
 }
 
-/** The page's address for what is picked, so a reload or a shared link lands on it. */
+/** why: the page's address says what is picked, so a reload or a shared link lands on it. */
 export function selectionQuery(state: PageState): string {
   const environment = currentEnvironment(state);
   const branch = currentBranch(state);
@@ -228,7 +211,7 @@ export interface EnvironmentTab {
   name: string;
   production: boolean;
   current: boolean;
-  /** "main", "2 branches", "No branch yet". */
+  /** example: "main", "2 branches", "No branch yet". */
   detail: string;
   tone: Tone;
 }
@@ -249,14 +232,11 @@ export function environmentTabs(state: PageState): EnvironmentTab[] {
   }));
 }
 
-// ——— the environment's branches ———
-
 export interface BranchRow {
   name: string;
   current: boolean;
-  /** The pull request that carries a pipeline built here, when there is one. */
   pullRequestUrl: string | null;
-  /** Set when the host no longer lists the branch. */
+  /** invariant: set when the host no longer lists the branch. */
   gone: string | null;
 }
 
@@ -283,16 +263,15 @@ function listOf(state: PageState): SpaceEnvironment[] {
   }));
 }
 
-/** The builder's own branches are not ones to deploy from. */
+/** why: the builder's own branches are not ones to deploy from. */
 const isBuilderBranch = (branch: string) => /^renkei\//.test(branch);
 
 export interface AssignChoice {
   branch: string;
-  /** "develop", or "develop — now on dev" when another environment has it. */
+  /** example: "develop", or "develop — now on dev" when another environment has it. */
   label: string;
 }
 
-/** The remote's branches this environment does not have, each saying where it is now. */
 export function assignChoices(state: PageState): AssignChoice[] {
   const environment = currentEnvironment(state);
   if (!environment || !state.data?.remoteBranches) return [];
@@ -306,7 +285,7 @@ export function assignChoices(state: PageState): AssignChoice[] {
     });
 }
 
-/** The words on the assign button: production's one branch is replaced, not added to. */
+/** why: production's one branch is replaced, not added to. */
 export function assignLabel(state: PageState): string {
   const environment = currentEnvironment(state);
   return environment?.production && environment.branches.length > 0
@@ -314,10 +293,7 @@ export function assignLabel(state: PageState): string {
     : 'Assign the branch';
 }
 
-/**
- * What assigning the branch takes away, asked first: production's branch
- * replaced, or a branch moved off another environment. Null when it only adds.
- */
+/** invariant: null when assigning only adds. */
 export function assignQuestion(state: PageState, branch: string): string | null {
   const environment = currentEnvironment(state);
   if (!environment) return null;
@@ -355,9 +331,7 @@ export function unassignRequest(state: PageState, branch: string): SaveRequest |
   return { environments: withoutBranch(listOf(state), environment.name, branch) };
 }
 
-// ——— adding, renaming and removing an environment ———
-
-/** Why the form's name cannot be used; null when it can (or nothing is typed yet). */
+/** invariant: null when the name can be used, or nothing is typed yet. */
 export function formProblem(state: PageState): string | null {
   const form = state.form;
   if (!form || !form.name.trim()) return null;
@@ -371,7 +345,6 @@ export function canSubmitForm(state: PageState): boolean {
   );
 }
 
-/** What the form sends, and the environment to show after it. */
 export function formRequest(state: PageState): (SaveRequest & { select: string }) | null {
   const form = state.form;
   if (!form || !canSubmitForm(state)) return null;
@@ -384,7 +357,7 @@ export function formRequest(state: PageState): (SaveRequest & { select: string }
   return { environments: renamed(listOf(state), environment.name, name), select: name };
 }
 
-/** The production environment stays; any other can go. */
+/** invariant: the production environment stays; any other can go. */
 export function canRemove(state: PageState): boolean {
   const environment = currentEnvironment(state);
   return Boolean(state.data?.canEdit && environment && !environment.production);
@@ -404,13 +377,11 @@ export function removeRequest(state: PageState): SaveRequest | null {
   return { environments: withoutEnvironment(listOf(state), environment.name) };
 }
 
-// ——— what its pipelines last reported ———
-
 export function shortSha(sha: string): string {
   return sha.slice(0, 7);
 }
 
-/** “2h ago”, “6d ago”, from the clock the component passes. */
+/** example: “2h ago”, “6d ago”. */
 export function ago(iso: string, now: number): string {
   const seconds = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
   if (seconds < 60) return 'just now';
@@ -423,7 +394,7 @@ export function ago(iso: string, now: number): string {
   return `${Math.round(days / 7)}w ago`;
 }
 
-/** The host's run as people say it: “Pipelines #412”, “Actions run 2231”. */
+/** example: “Pipelines #412”, “Actions run 2231”, the host's run as people say it. */
 export function runLabel(runId: string): string {
   const [host, run = ''] = runId.split(':');
   if (!run || run.startsWith('at-'))
@@ -441,9 +412,8 @@ const STATE: Record<Tone, string> = {
 export interface DeploymentCard {
   state: string;
   tone: Tone;
-  /** "8e41c2a · 2h ago · from develop", or what to do when nothing has deployed. */
+  /** example: "8e41c2a · 2h ago · from develop", or what to do when nothing has deployed. */
   line: string;
-  /** A failed deploy's reason, and what still runs. */
   note: string | null;
   runUrl: string | null;
 }
@@ -486,7 +456,7 @@ export interface HistoryRow {
   by: string;
 }
 
-/** The picked environment's deployments, newest first. */
+/** invariant: newest first. */
 export function historyRows(state: PageState): HistoryRow[] {
   const environment = currentEnvironment(state);
   if (!environment) return [];

@@ -1,10 +1,3 @@
-/**
- * @renkei/email-sanitizer — deterministic classify → route →
- * clean/extract/exclude pipeline for email, ahead of embedding. See
- * `pipeline.ts` for the pure orchestration and `service.ts` for the
- * DB-backed entry point connectors call.
- */
-
 export type {
   EmailCategory,
   RawEmail,

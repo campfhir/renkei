@@ -1,11 +1,3 @@
-/**
- * The preview helpers: what a name and a list of port names may be, the
- * system's port pool and its override, what the process is told for each
- * port, what the neighbours are told, and the header shaping both proxy
- * hops rely on — the session cookie never crossing into the space's
- * server, hop-by-hop headers never crossing at all, and a server's own
- * redirect landing back inside the preview.
- */
 import {
   DEFAULT_PREVIEW_PORT_RANGE,
   PREVIEW_START_WAIT_DEFAULT_MS,
@@ -133,12 +125,11 @@ describe('what the process is told', () => {
   });
 
   it('a server is asked from its root, or for the whole path when it keeps its base path', () => {
-    // From its root: what followed the prefix, and `/` when nothing did.
     expect(previewUpstreamPath(null, '/setup', '?x=1')).toBe('/setup?x=1');
     expect(previewUpstreamPath(null, '/docs/')).toBe('/docs/');
     expect(previewUpstreamPath(null, '/')).toBe('/');
     expect(previewUpstreamPath(null, null)).toBe('/');
-    // Under its base path: the address as the browser had it, last slash and all.
+
     expect(previewUpstreamPath('/t/tok', '/setup', '?x=1')).toBe('/t/tok/setup?x=1');
     expect(previewUpstreamPath('/t/tok', '/docs/')).toBe('/t/tok/docs/');
     expect(previewUpstreamPath('/t/tok', '/')).toBe('/t/tok/');
@@ -228,8 +219,8 @@ describe('proxy headers', () => {
     expect(proxyResponseHeaders({ location: '//evil.example/x' }, '/p/')).toEqual({
       location: '//evil.example/x',
     });
-    // A preview that keeps its base path wrote the path in itself; the
-    // worker's word for that stops here.
+    // why: a preview that keeps its base path wrote the path in itself; the
+    // worker's header saying so stops here.
     expect(
       proxyResponseHeaders({ location: '/t/tok/login', [PREVIEW_BASE_PATH_HEADER]: '1' }, '/t/tok/')
     ).toEqual({ location: '/t/tok/login' });

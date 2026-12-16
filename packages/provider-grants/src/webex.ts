@@ -1,10 +1,8 @@
 /**
- * The WebEx user-integration implementation of ProviderAdapter.
- *
- * Distinct from the WebEx *bot* connector: the bot is one org credential that
- * watches spaces it is invited to, while this grant is a user's own OAuth
- * authorization ("Renkei acts as me"), able to read whatever rooms that user
- * is in. Same split as Atlassian — org app registration in connector config,
+ * why: distinct from the WebEx bot connector. The bot is one org credential
+ * that watches spaces it is invited to; this grant is a user's own OAuth
+ * authorization ("Renkei acts as me"), able to read whatever rooms that user is
+ * in. The same split as Atlassian: org app registration in connector config,
  * per-user grant rows here.
  */
 
@@ -49,8 +47,9 @@ export class WebexUserAdapter implements ProviderAdapter {
     }
 
     if (!response.ok) {
-      // WebEx answers 400 with invalid_grant when the refresh token itself is
-      // dead — the only signal on which the lifecycle may delete the grant.
+      // vendor: WebEx answers 400 with invalid_grant when the refresh token
+      // itself is dead, the only signal on which the lifecycle may delete the
+      // grant.
       const body = await response.text().catch(() => '');
       if (response.status === 400 && body.includes('invalid_grant')) {
         return err('GRANT_REVOKED' as const);
@@ -73,8 +72,8 @@ export class WebexUserAdapter implements ProviderAdapter {
     const expiresIn = typeof record.expires_in === 'number' ? record.expires_in : 3600;
     return ok({
       accessToken,
-      // WebEx keeps the refresh token stable across refreshes (its lifetime
-      // resets on use); a rotated one would arrive here and be stored.
+      // vendor: WebEx keeps the refresh token stable across refreshes (its
+      // lifetime resets on use). A rotated one would arrive here and be stored.
       refreshToken:
         typeof record.refresh_token === 'string' && record.refresh_token
           ? record.refresh_token
@@ -91,7 +90,7 @@ function webexDetail(body: string): string {
       return oauthErrorSuffix({ ...parsed });
     }
   } catch {
-    // Not JSON: no detail worth carrying.
+    // why: not JSON, so there is no detail worth carrying.
   }
   return '';
 }

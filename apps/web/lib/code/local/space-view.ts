@@ -1,8 +1,7 @@
 /**
- * A local code space's page: what a chat space's page shows
- * (lib/chat/space-view.ts) and its chats' token spend. Everything comes
- * from the database — there is no checkout, environment or README to ask
- * a worker or a git host for (compare lib/code/space-view.ts).
+ * invariant: everything comes from the database. There is no checkout,
+ * environment or README to ask a worker or a git host for (compare
+ * lib/code/space-view.ts).
  */
 
 import type { SpaceAccess } from '@/lib/chat/access';
@@ -15,7 +14,7 @@ export interface LocalCodeSpaceCore {
   usage: CodeSpaceUsage;
 }
 
-/** Null when the space is not a local code space, or the viewer cannot open it. */
+/** invariant: null when the space is not a local code space, or the viewer cannot open it. */
 export async function loadLocalCodeSpaceCore(
   viewerSubject: string,
   spaceId: string,

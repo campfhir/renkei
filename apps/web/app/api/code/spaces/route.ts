@@ -1,8 +1,3 @@
-/**
- * Code spaces: the ones this person can open, and creation
- * (lib/code/create-space.ts): a chat space with a repository on it.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';

@@ -1,40 +1,32 @@
 /**
- * Graph JSON $batch execution for bulk mailbox actions — shared by the web
- * MCP tools (bulk reads) and the worker's mail bulk jobs (writes). Runs many
- * single-message operations as $batch calls instead of one HTTP round trip
- * per message.
+ * why: chunks run one after another on purpose. Firing all chunks at once
+ * is how a 200-message action turns into 200 simultaneous mailbox
+ * operations and earns a 429 for the whole run.
  *
- * Chunked at BATCH_CHUNK_SIZE (Graph's hard per-batch limit) and run
- * SEQUENTIALLY on purpose: firing all chunks at once is how a 200-message
- * action turns into 200 simultaneous mailbox operations and earns a 429 for
- * the whole run. Sub-requests that come back throttled (429/503) are retried
- * a few rounds, honoring Retry-After when Graph sends one.
- *
- * A chunk that fails at the transport/auth level (network error, a grant
- * the delegate refused) fails every item in that chunk with the same error; a chunk that succeeds
- * still reports each item's own status, since Graph settles sub-requests
- * independently.
+ * invariant: a chunk that fails at the transport or auth level (a network
+ * error, a grant the delegate refused) fails every item in it with the
+ * same error. A chunk that succeeds still reports each item's own status,
+ * since Graph settles sub-requests independently.
  */
 
 import type { AuthedFetch } from '@renkei/delegate-client';
 import type { RequestLane } from '@renkei/rate-limit';
 import { graphRequest } from './client';
 
-/** Graph's JSON $batch endpoint accepts at most this many sub-requests per call. */
+/** vendor: Graph's JSON $batch endpoint accepts at most this many sub-requests per call. */
 export const BATCH_CHUNK_SIZE = 20;
 
-/** How many times a 429'd sub-request is re-sent before its failure is reported. */
 export const BATCH_RETRY_ROUNDS = 3;
-/** Fallback pause when Graph 429s a sub-request without a Retry-After header. */
+
 export const BATCH_DEFAULT_RETRY_MS = 5_000;
-/** Ceiling on any single honored Retry-After, so one hostile value can't hang a run. */
+/** security: caps any single Retry-After, so one hostile value can't hang a run. */
 export const BATCH_MAX_RETRY_MS = 30_000;
 
 export interface BatchRequestItem {
-  /** Caller-chosen correlation id — echoed back on the matching result, so a message id doubles as one. */
+  /** invariant: chosen by the caller and echoed back on the matching result, so a message id doubles as one. */
   id: string;
   method: 'GET' | 'PATCH' | 'POST' | 'DELETE';
-  /** Relative to the Graph API root (e.g. "/me/messages/{id}"). */
+  /** invariant: relative to the Graph API root, e.g. "/me/messages/{id}". */
   url: string;
   body?: unknown;
 }
@@ -47,20 +39,20 @@ export interface BatchResultItem {
 }
 
 export interface GraphBatchOptions {
-  /** Rate-limit lane; the web tools pass 'interactive', the worker 'background'. */
   lane?: RequestLane;
   /**
-   * Chain each chunk's sub-requests with `dependsOn` so Graph runs them one
-   * at a time. Graph otherwise fans a batch out four-wide against the
-   * mailbox — the whole of Exchange's per-mailbox concurrency — so a bulk
-   * job's every chunk shut out the chats and agents sharing that mailbox
-   * (503 CommandConcurrencyLimitReached) for as long as it ran. Chained, a
-   * batch holds one slot. Defaults to true on the background lane, where a
-   * job has all night, and false on the interactive lane, where a person is
-   * waiting on the answer.
+   * vendor: Graph fans a batch out four-wide against the mailbox, the whole
+   * of Exchange's per-mailbox concurrency. Sub-requests chained with
+   * `dependsOn` run one at a time, and the batch holds one slot.
+   *
+   * why: unchained, a bulk job's every chunk shut out the chats and agents
+   * sharing that mailbox (503 CommandConcurrencyLimitReached) for as long
+   * as it ran. Unset means true on the background lane, where a job has all
+   * night, and false on the interactive lane, where a person is waiting on
+   * the answer.
    */
   sequential?: boolean;
-  /** Called after each settled chunk — the worker's incremental-progress hook. */
+
   onChunk?: (results: readonly BatchResultItem[]) => void | Promise<void>;
 }
 
@@ -82,18 +74,16 @@ function describeBatchItemError(status: number, body: unknown): string {
   return message || `Graph API answered ${status}`;
 }
 
-/** Sub-request methods a whole-batch retry cannot double-apply. */
 const IDEMPOTENT_METHODS = new Set(['GET', 'PATCH', 'DELETE']);
 
 interface ChunkOutcome {
   results: BatchResultItem[];
   retryable: BatchRequestItem[];
-  /** Whether any retryable item was throttled (as opposed to skipped behind a failed dependency). */
+  /** invariant: false when the retryable items were only skipped behind a failed dependency. */
   throttled: boolean;
   retryAfterMs: number;
 }
 
-/** Send one chunk (≤20) and map Graph's per-sub-request outcomes back onto the inputs. */
 async function runBatchChunk(
   auth: AuthedFetch,
   chunk: readonly BatchRequestItem[],
@@ -103,9 +93,9 @@ async function runBatchChunk(
   const result = await graphRequest(auth, '/$batch', {
     method: 'POST',
     lane,
-    // The $batch POST itself is safe to re-send after a throttle only when
-    // none of its sub-requests could have taken effect twice — a /move
-    // answers with NEW ids, so a repeated move double-acts on the mailbox.
+    // why: the $batch POST is safe to re-send after a throttle only when
+    // none of its sub-requests could take effect twice. A /move answers
+    // with new ids, so a repeated move double-acts on the mailbox.
     retry: chunk.every((item) => IDEMPOTENT_METHODS.has(item.method)),
     body: JSON.stringify({
       requests: chunk.map((item, index) => ({
@@ -140,8 +130,8 @@ async function runBatchChunk(
     const entry = rec(responses.find((response) => str(rec(response).id) === item.id));
     const status = typeof entry.status === 'number' ? entry.status : 0;
     if (status === 429 || status === 503) {
-      // Throttled, not refused: worth another round rather than reporting a
-      // failure the caller would only re-attempt by hand anyway.
+      // why: throttled, not refused. Another round beats reporting a
+      // failure the caller would only re-attempt by hand.
       retryable.push(item);
       throttled = true;
       const retryAfter = Number(str(rec(entry.headers)['Retry-After']));
@@ -151,9 +141,10 @@ async function runBatchChunk(
       continue;
     }
     if (status === 424 && sequential) {
-      // Failed Dependency: Graph skipped this one because the sub-request
-      // it was chained behind failed. Nothing is wrong with THIS item, so
-      // it goes into the next round (re-chained behind survivors only).
+      // vendor: Failed Dependency means Graph skipped this one because
+      // the sub-request it was chained behind failed. Nothing is wrong
+      // with this item, so it goes into the next round, re-chained behind
+      // survivors only.
       retryable.push(item);
       continue;
     }
@@ -190,8 +181,8 @@ export async function graphBatch(
       pending = outcome.retryable;
       if (pending.length === 0) break;
       if (round === BATCH_RETRY_ROUNDS) {
-        // Out of rounds — report the still-unsettled items as failures
-        // rather than silently dropping them from the summary.
+        // why: out of rounds. The still-unsettled items are reported as
+        // failures, not silently dropped from the summary.
         settled.push(
           ...pending.map((item) => ({
             id: item.id,
@@ -204,7 +195,7 @@ export async function graphBatch(
         );
         break;
       }
-      // A throttle asks for a pause; a skipped dependency does not.
+      // why: a throttle asks for a pause; a skipped dependency does not.
       if (outcome.throttled) await sleep(outcome.retryAfterMs || BATCH_DEFAULT_RETRY_MS);
     }
     results.push(...settled);
@@ -214,7 +205,7 @@ export async function graphBatch(
   return { results };
 }
 
-/** `current` categories with `add` merged in and `remove` taken out, order preserved. */
+/** invariant: the order of `current` is preserved. */
 export function withCategoryChanges(
   current: readonly string[],
   add: readonly string[],
@@ -228,7 +219,7 @@ export function withCategoryChanges(
   return result;
 }
 
-/** A one-line-per-failure summary for a bulk action's results — capped so 200 failures don't flood the reply. */
+/** why: the failure lines are capped so 200 failures don't flood the reply. */
 export function summarizeBatch(results: readonly BatchResultItem[], verb: string): string {
   const succeeded = results.filter((result) => result.ok);
   const failed = results.filter((result) => !result.ok);

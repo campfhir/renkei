@@ -1,27 +1,24 @@
 /**
- * The Ask tab of a project: a question for the project's assistant, and
- * the conversations already had with it. A question is asked as a quick
- * one (nothing is kept: only the asker reads it, and it is cleared
- * after a day) or in a conversation that is kept, which the asker and
- * the project manager can read.
+ * invariant: a quick question is not kept: only the asker reads it, and it is
+ * cleared after a day. A conversation is kept, and the asker and the project
+ * manager can read it.
  */
 
 export interface AskChat {
   id: string;
   title: string | null;
   ownerSubject: string;
-  /** A quick question: the asker's alone, cleared after a day. */
+  /** invariant: true for a quick question. */
   temporary: boolean;
   updatedAt: string;
 }
 
 export interface AskState {
   question: string;
-  /** Ask without keeping it. */
   quick: boolean;
   sending: boolean;
   error: string | null;
-  /** The conversations the person may read, newest first; null until loaded. */
+  /** invariant: newest first; null until loaded. */
   chats: AskChat[] | null;
 }
 
@@ -49,7 +46,7 @@ export function askReducer(state: AskState, action: AskAction): AskState {
     case 'sent':
       return { ...state, sending: true, error: null };
     case 'failed':
-      // What was typed stays, to send again.
+      // why: what was typed stays, to send again.
       return { ...state, sending: false, error: action.error };
     case 'loaded':
       return { ...state, chats: action.chats };
@@ -59,7 +56,6 @@ export function askReducer(state: AskState, action: AskAction): AskState {
 export const canAsk = (state: AskState): boolean =>
   !state.sending && state.question.trim().length > 0;
 
-/** What starting the chat sends, and the question that follows as its first message. */
 export function askCalls(
   state: AskState,
   projectId: string
@@ -71,7 +67,6 @@ export function askCalls(
   };
 }
 
-/** What the person is told about the way they are asking. */
 export const keptLine = (state: AskState, isManager: boolean): string =>
   state.quick
     ? 'Not kept: only you see this, and it is cleared after a day.'
@@ -79,7 +74,6 @@ export const keptLine = (state: AskState, isManager: boolean): string =>
       ? 'Kept under your conversations here.'
       : 'Kept: you and the project manager can read it later.';
 
-/** The person's own conversations, then (for the project manager) what others asked. */
 export function askLists(state: AskState, me: string): { mine: AskChat[]; theirs: AskChat[] } {
   const chats = state.chats ?? [];
   return {

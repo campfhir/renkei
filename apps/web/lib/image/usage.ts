@@ -1,11 +1,12 @@
 /**
- * Writing the image ledger (migration 132): one row per picture an image
- * generation model drew, after the provider has answered and the file
- * has been validated and kept, attributed to the person who asked.
- * Best-effort, like `recordVoiceUsage`: a ledger row that could not be
+ * invariant: one row per picture an image generation model drew, written after
+ * the provider has answered and the file has been validated and kept,
+ * attributed to the person who asked.
+ *
+ * why: best-effort, like `recordVoiceUsage`. A ledger row that could not be
  * written is logged and the picture still reaches the person.
  *
- * Content-free by construction — the prompt and the picture never come
+ * security: content-free by construction. The prompt and the picture never come
  * near this file; only how much.
  */
 
@@ -13,17 +14,17 @@ import { getDataStore } from '@renkei/db';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 
-/** What a tool reports about one picture; the person and org are added by the turn. */
+/** invariant: the person and org are added by the turn. */
 export interface ImageUsageReport {
-  /** The wire dialect the model speaks: 'images' or 'flux'. */
+  /** invariant: 'images' or 'flux'. */
   surface: string;
   provider: string;
   model: string;
-  /** The file as kept, after validation. */
+  /** invariant: the file as kept, after validation. */
   imageBytes: number;
   width?: number | null;
   height?: number | null;
-  /** Tokens the provider billed, when it said. */
+  /** invariant: absent when the provider did not say. */
   inputTokens?: number;
   outputTokens?: number;
 }

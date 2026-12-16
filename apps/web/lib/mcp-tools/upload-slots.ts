@@ -1,19 +1,17 @@
 /**
- * Upload slots — the out-of-band byte path that replaced every
- * contentBase64 tool parameter.
+ * why: upload slots replaced every contentBase64 tool parameter. An MCP
+ * tool argument is text the calling model must generate: megabytes of
+ * base64 is hundreds of thousands of output tokens, which reads as the tool
+ * "hanging" while the request never reaches the server at all. A
+ * *_request_*_upload tool mints a slot and the bytes are POSTed to
+ * /api/upload/{slotId} out of band.
  *
- * An MCP tool argument is text the CALLING MODEL must generate: megabytes
- * of base64 is hundreds of thousands of output tokens, which reads as the
- * tool "hanging" while the request never reaches the server at all. So a
- * *_request_*_upload tool mints a slot here and hands back a short-lived
- * endpoint; the actual bytes are POSTed to /api/upload/{slotId} with the
- * opaque bearer in the Authorization header (curl from a shell, or the
- * route's built-in browser page, where the token rides the URL FRAGMENT so
- * it never appears in server logs).
+ * security: the slot id in the URL is non-secret; only the sha256 of the
+ * bearer is stored. The bearer rides the Authorization header, or on the
+ * route's browser page the URL fragment, so it never appears in server logs.
  *
- * The slot id in the URL is non-secret; only the sha256 of the bearer is
- * stored. The POST's conditional claim makes each slot single-use, except
- * that a drive's refusal for now gives it back until it expires.
+ * invariant: the POST's conditional claim makes each slot single-use,
+ * except that a drive's refusal for now gives it back until it expires.
  */
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -28,7 +26,7 @@ import { readableByteSize } from '@/lib/byte-size';
 import { slotLimit, slotStreams } from '@/lib/uploads/slot-plan';
 
 export const UPLOAD_SLOT_TTL_MS = 15 * 60_000;
-export const DEFAULT_UPLOAD_MAX_BYTES = 20_971_520; // 20MB
+export const DEFAULT_UPLOAD_MAX_BYTES = 20_971_520; // invariant: bytes, 20MB
 
 export type UploadSlotKind =
   | 'jira-attachment'
@@ -42,20 +40,19 @@ export type UploadSlotKind =
   | 'webex-attachment';
 
 /**
- * The kinds whose executor tells a refusal for now from one for good
- * (upload-executors.ts): their slot is given back on the first, so the
- * same endpoint takes the file again until it expires.
+ * invariant: true for the kinds whose executor tells a refusal for now from
+ * one for good (upload-executors.ts). Their slot is given back on the
+ * first, so the same endpoint takes the file again until it expires.
  */
 export function retriesRefusals(kind: UploadSlotKind): boolean {
   return kind === 'sharepoint-document' || kind === 'onedrive-document';
 }
 
 /**
- * A slot's destination with the organization account the upload was asked
- * through, and who the work was for, when it was: the file arrives after
- * the tool answered, so the executor sends it on the same account, and
- * only if that account still may (upload-executors.ts). Unchanged when the
- * caller's own connection was used.
+ * why: the file arrives after the tool answered, so the destination carries
+ * the organization account the upload was asked through and who the work
+ * was for. The executor sends it on the same account, and only if that
+ * account still may (upload-executors.ts).
  */
 export function throughAccount(
   destination: Record<string, unknown>,
@@ -73,7 +70,7 @@ export function hashUploadToken(token: string): string {
 export interface CreatedUploadSlot {
   ok: true;
   uploadId: string;
-  /** The full instruction text a tool returns to the model. */
+
   instructions: string;
 }
 
@@ -94,7 +91,7 @@ export async function createUploadSlot(
   const uploadId = randomUUID();
   const token = randomBytes(32).toString('base64url');
   const direct = file.maxBytes ?? context.maxAttachmentBytes ?? DEFAULT_UPLOAD_MAX_BYTES;
-  // A destination that takes a file in pieces may be sent the
+  // why: A destination that takes a file in pieces may be sent the
   // organization's largest upload (lib/uploads/slot-plan.ts).
   const settings = slotStreams(kind) ? await getOrgSettings() : null;
   const maxBytes = slotLimit(kind, {
@@ -155,7 +152,6 @@ export interface ClaimedUploadSlot {
   max_bytes: number;
 }
 
-/** A claimed slot as the executors take it. */
 export function claimedUploadSlotOf(record: UploadSlotRecord): ClaimedUploadSlot {
   return {
     id: record.id,
@@ -170,17 +166,13 @@ export function claimedUploadSlotOf(record: UploadSlotRecord): ClaimedUploadSlot
 }
 
 /**
- * Claim a pending slot by OWNERSHIP rather than by its bearer token — the
- * authorization sandbox_send_to_upload uses. Every other claim (the public
- * /api/upload/[slotId] POST) authenticates the out-of-band bytes with the
- * slot's token, because that request carries no Renkei session. This tool
- * call already runs inside one (the same authenticated MCP context that
- * could have minted the slot in the first place), so ownership —
- * (tenantId, subject) matching the slot's own — is an equally valid proof:
- * the uploadId alone is deliberately non-secret (see check_file_upload) and
- * must never be treated as a credential on its own, which is why this
- * claim ALSO requires the caller's own subject to match, exactly like
- * check_file_upload's status lookup.
+ * security: claims by ownership rather than by the bearer token, for
+ * sandbox_send_to_upload. The public /api/upload/[slotId] POST carries no
+ * Renkei session, so it authenticates with the slot's token. This tool call
+ * already runs inside the authenticated MCP context that could have minted
+ * the slot, so the caller's subject matching the slot's is an equally valid
+ * proof. The uploadId alone is deliberately non-secret (see
+ * check_file_upload) and must never be treated as a credential on its own.
  */
 export async function claimPendingUploadSlotByOwner(
   context: MCPToolContext,
@@ -198,9 +190,8 @@ export async function claimPendingUploadSlotByOwner(
 }
 
 /**
- * check_file_upload — the one cross-connector status tool for slots. Read
- * only and scoped by tenant AND subject: a foreign upload id is
- * indistinguishable from a nonexistent one.
+ * security: check_file_upload is read only and scoped by subject: a foreign
+ * upload id is indistinguishable from a nonexistent one.
  */
 export function registerUploadStatusTool(server: McpServer, context: MCPToolContext): void {
   server.registerTool(
@@ -231,7 +222,6 @@ export function registerUploadStatusTool(server: McpServer, context: MCPToolCont
         };
       }
       const found = await getDataStore().uploadSlots.get(uploadId);
-      // Scoped by subject: a foreign upload id reads as no upload at all.
       const slot = found && found.subject === context.subject ? found : null;
       if (!slot) {
         return { content: [{ type: 'text' as const, text: 'No such upload.' }], isError: true };

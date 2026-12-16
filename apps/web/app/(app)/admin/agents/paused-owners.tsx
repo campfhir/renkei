@@ -3,10 +3,8 @@ import Link from 'next/link';
 import { agoText, stateText, type PausedOwner } from '@/lib/agents/paused-owners';
 
 /**
- * Agent oversight's "Paused people": everyone with an enabled agent whose
- * agents cannot run unattended right now, and why — so an operator learns
- * in a minute what used to show only as weeks of parked runs. Rules and
- * order in lib/agents/paused-owners.ts.
+ * why: so an operator learns in a minute what used to show only as weeks of
+ * parked runs. Rules and order are in lib/agents/paused-owners.ts.
  */
 export default function PausedOwners({
   owners,

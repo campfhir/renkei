@@ -1,16 +1,7 @@
 /**
- * A space's page, one tab at a time, on the real server — what only a
- * browser shows: the page opens on its chats, a pressed tab is named in
- * the address and shows its own screen, Back returns to the tab before,
- * a link that names a tab opens on it, the arrow keys move between tabs
- * and the focus follows, the description saved on Settings is still
- * there after a reload, and at phone width the tabs and each screen fit
- * without spilling sideways. Each tab is photographed, in the light and
- * the dark project, for looking over in a review run (`E2E_SCREENS`).
- *
- * Which tabs a space has, what the address says and where a key goes
+ * why: which tabs a space has, what the address says and where a key goes
  * are space-page.model.test.ts's; what each Save sends is
- * space-about.model.test.ts's. The space is the person's own.
+ * space-about.model.test.ts's. This spec drives only what a browser shows.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -22,7 +13,6 @@ import { reviewShot } from './support/screens';
 
 const PHONE = { width: 390, height: 844 };
 
-/** Nothing on the page is wider than the window. */
 async function fitsSideways(page: Page): Promise<void> {
   const spill = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -58,7 +48,6 @@ test('a space’s tabs: the address follows, Back returns, Settings saves', asyn
   const main = page.getByRole('main');
   const tab = (name: string) => main.getByRole('tab', { name });
 
-  // It opens on its chats; what the other tabs hold is not on the page.
   await page.goto(home);
   await hydrated(page);
   await expect(tab('Chats')).toHaveAttribute('aria-selected', 'true');
@@ -66,7 +55,6 @@ test('a space’s tabs: the address follows, Back returns, Settings saves', asyn
   await expect(main.getByRole('heading', { name: 'Memory' })).toHaveCount(0);
   await shot(page, testInfo, 'space-chats-tab.png');
 
-  // Knowledge: instructions, files, memory; the address names the tab.
   await tab('Knowledge').click();
   await expect(page).toHaveURL(/\?tab=knowledge$/);
   await expect(tab('Knowledge')).toHaveAttribute('aria-selected', 'true');
@@ -75,13 +63,11 @@ test('a space’s tabs: the address follows, Back returns, Settings saves', asyn
   await expect(main.getByRole('heading', { name: 'Chats in this space' })).toHaveCount(0);
   await shot(page, testInfo, 'space-knowledge-tab.png');
 
-  // The arrow keys move along the tabs, and the focus goes with them.
   await page.keyboard.press('ArrowRight');
   await expect(page).toHaveURL(/\?tab=settings$/);
   await expect(tab('Settings')).toBeFocused();
   await expect(main.getByRole('heading', { name: 'Danger zone' })).toBeVisible();
 
-  // The description has a Save of its own, and it is kept.
   const [saved] = await Promise.all([
     page.waitForResponse(
       (response) =>
@@ -100,19 +86,16 @@ test('a space’s tabs: the address follows, Back returns, Settings saves', asyn
   await expect(main.getByRole('button', { name: 'Add a bot' })).toBeVisible();
   await shot(page, testInfo, 'space-settings-tab.png');
 
-  // Back goes to the tab before; Chats is the address with no tab in it.
   await hydrated(page);
   await tab('Chats').click();
   await expect(page).toHaveURL(new RegExp(`${home}$`));
   await page.goBack();
   await expect(tab('Settings')).toHaveAttribute('aria-selected', 'true');
 
-  // A tab the space does not have opens on its chats.
   await page.goto(`${home}?tab=repository`);
   await expect(tab('Chats')).toHaveAttribute('aria-selected', 'true');
   await expect(tab('Repository')).toHaveCount(0);
 
-  // Phone width: the tabs and each screen fit.
   await page.setViewportSize(PHONE);
   await hydrated(page);
   for (const name of ['Chats', 'Knowledge', 'Settings']) {

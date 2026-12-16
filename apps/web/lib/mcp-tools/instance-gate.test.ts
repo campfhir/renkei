@@ -1,7 +1,7 @@
 /**
- * A Mirth or ADManager Plus server is a connector of its own: the tools
- * are one set that names the server per call, and whether a call may reach
- * that server is decided here, by the server, on every call.
+ * invariant: a Mirth or ADManager Plus server is a connector of its own: the
+ * tools are one set that names the server per call, and whether a call may
+ * reach that server is decided here, by the server, on every call.
  */
 import { createProjection, OPEN_ORG_POLICY } from '@renkei/capability-registry';
 import { onAllowedInstances, NO_SUCH_INSTANCE, type MirthAuth } from './mirth/mirth-auth';

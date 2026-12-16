@@ -1,12 +1,3 @@
-/**
- * The organization settings route (GET/PUT /api/admin/org-settings), on
- * a test database: what the Settings page's one Save stores, what it
- * refuses with a 400, and what it clamps — the server answers the
- * organization-name, PHI covered-model, sandbox settings, approval-policy
- * and checkout-limit specs checked through a browser before
- * (settings-form.model.test.ts holds the form's own rules).
- */
-
 jest.mock('@/lib/access', () => ({ checkAccess: jest.fn(), ROLE_OPERATOR: 'renkei-operator' }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@/lib/mcp-tools/tool-catalog', () => ({ invalidateToolCatalogCache: jest.fn() }));

@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * A chart request (chart-spec.ts) drawn whole: a card with its title, the
- * chart, a switch to the same data as a table, and where the data came
- * from. A press on a mark picks it: the value is said in words under the
- * chart, with a button that offers the chat a question about it (ask.ts).
- */
-
 import { useState } from 'react';
 import { askChat, canAskChat } from './ask';
 import { Button } from './button';
@@ -27,14 +20,11 @@ import { DataTable } from './table';
 
 export interface ChartViewProps {
   spec: ChartSpec;
-  /**
-   * Hears the question a picked value offers. Left out, the question goes
-   * to the chat the view is shown in, when there is one.
-   */
+  /** invariant: left out, the question goes to the chat the view is shown in, when there is one. */
   onAsk?: (question: string) => void;
   /**
-   * Without the card and the title: for a place that already frames and
-   * names the view, as a chat's own card does.
+   * why: for a place that already frames and names the view, as a chat's own
+   * card does.
    */
   frameless?: boolean;
   className?: string;
@@ -42,10 +32,9 @@ export interface ChartViewProps {
 
 type Showing = 'chart' | 'table';
 
-/** What was picked, as the view names it. */
 function pickedValue(spec: ChartSpec, pick: ChartPick) {
   const data = chartDataOf(spec);
-  // A line picks a whole category: its first series speaks for it.
+  // why: a line picks a whole category, so its first series speaks for it.
   const series = data.series[pick.series ?? 0];
   return {
     category: data.categories[pick.category] ?? '',
@@ -179,8 +168,7 @@ export function ChartView({ spec, onAsk, frameless = false, className }: ChartVi
     </>
   );
 
-  // Where the place it is shown already frames and names it, only what is
-  // left: the subtitle and the switch on one row, then the view.
+  // why: the place it is shown already frames and names it.
   if (frameless) {
     return (
       <div className={className}>

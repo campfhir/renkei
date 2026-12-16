@@ -1,22 +1,18 @@
 /**
- * Free/consumer webmail domains that cannot self-service register an
- * organization: registration keys a tenant to a domain nobody but its owner
- * can receive mail at, and a gmail.com/outlook.com/etc. address proves
- * nothing about which company (if any) its holder belongs to — anyone could
- * claim the "acme" tenant by signing up as a private individual. Letting
- * these domains through `home-realm/create` would let a stranger stand up a
- * tenant that isn't tied to any real organization at all.
+ * security: registration keys a tenant to a domain nobody but its owner can
+ * receive mail at, and a gmail.com or outlook.com address proves nothing about
+ * which company (if any) its holder belongs to: anyone could claim the "acme"
+ * tenant by signing up as a private individual. Letting these domains through
+ * `home-realm/create` would let a stranger stand up a tenant that is not tied
+ * to any real organization.
  *
- * Not a disposable/throwaway-email blocklist — that is a different, much
- * longer list. This is deliberately the short list of mainstream personal
- * webmail providers the product description calls out (Gmail, Yahoo,
- * Outlook.com, ...).
+ * why: not a disposable-email blocklist, which is a different, much longer
+ * list. This is deliberately the short list of mainstream personal webmail
+ * providers (Gmail, Yahoo, Outlook.com, ...).
  */
 const FREE_EMAIL_DOMAINS = new Set([
-  // Google
   'gmail.com',
   'googlemail.com',
-  // Yahoo
   'yahoo.com',
   'yahoo.co.uk',
   'yahoo.ca',
@@ -26,7 +22,7 @@ const FREE_EMAIL_DOMAINS = new Set([
   'yahoo.de',
   'ymail.com',
   'rocketmail.com',
-  // Microsoft consumer webmail — distinct from a company's Microsoft 365
+  // vendor: Microsoft consumer webmail, distinct from a company's Microsoft 365
   // domain, which is always the company's own custom domain, never these.
   'outlook.com',
   'outlook.co.uk',
@@ -37,11 +33,11 @@ const FREE_EMAIL_DOMAINS = new Set([
   'live.com',
   'live.co.uk',
   'msn.com',
-  // Apple
+
   'icloud.com',
   'me.com',
   'mac.com',
-  // Other mainstream consumer providers
+
   'aol.com',
   'protonmail.com',
   'proton.me',
@@ -66,7 +62,7 @@ const FREE_EMAIL_DOMAINS = new Set([
   'inbox.com',
 ]);
 
-/** Case-insensitive: `domain` is expected pre-trimmed, as callers already do. */
+/** invariant: `domain` arrives trimmed, as callers already do. */
 export function isFreeEmailDomain(domain: string): boolean {
   return FREE_EMAIL_DOMAINS.has(domain.toLowerCase());
 }

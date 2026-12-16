@@ -1,18 +1,12 @@
 /**
- * Token and tool usage rendered as plain text for the agents-over-MCP
- * tools — the same cards the agent page's usage panel shows (overall, by
- * model, by step, tools by connector) and the same per-run figure the
- * run pages could show, written for a model to read rather than a
- * browser to lay out.
+ * invariant: one figure format throughout: "12,400 in (3,100 cached) · 900
+ * out · 200 cache writes". Cached prompt tokens are a portion of the input
+ * (see TokenStat), so the parenthesis says how much of the input was the
+ * cheap kind; cache writes are listed only when there were any.
  *
- * One figure format throughout: "12,400 in (3,100 cached) · 900 out ·
- * 200 cache writes". Cached prompt tokens are a PORTION of the input
- * (see TokenStat), so the parenthesis says how much of the input was
- * the cheap kind; cache writes are listed only when there were any.
- *
- * Pure: every function here takes rows the ledger queries in
- * `agent-usage.ts` already returned, so the wording is unit-tested away
- * from the database.
+ * invariant: pure. Every function here takes rows the ledger queries in
+ * `agent-usage.ts` already returned, so the wording is unit-tested away from
+ * the database.
  */
 
 import { modelLabel } from './model-label';
@@ -36,7 +30,7 @@ interface Figure {
   cacheWrite: number;
 }
 
-/** "12,400 in (3,100 cached) · 900 out · 200 cache writes" */
+/** example: "12,400 in (3,100 cached) · 900 out · 200 cache writes" */
 export function tokenFigure(figure: Figure): string {
   const cached = figure.cacheRead > 0 ? ` (${number(figure.cacheRead)} cached)` : '';
   const writes = figure.cacheWrite > 0 ? ` · ${number(figure.cacheWrite)} cache writes` : '';
@@ -65,7 +59,7 @@ function callCount(calls: number): string {
   return `${number(calls)} model ${calls === 1 ? 'call' : 'calls'}`;
 }
 
-/** The per-model lines for one period, largest first, models with nothing spent left out. */
+/** invariant: largest first, models with nothing spent left out. */
 function modelLines(rows: readonly ModelTokenUsage[], bucket: UsagePeriod): string[] {
   return rows
     .map((row) => ({ row, figure: bucketFigure(row, bucket) }))
@@ -77,7 +71,7 @@ function modelLines(rows: readonly ModelTokenUsage[], bucket: UsagePeriod): stri
     );
 }
 
-/** Tool calls grouped by connector, busiest connector first — the panel's "Tools used" card. */
+/** invariant: busiest connector first. */
 function toolLines(rows: readonly AgentToolUsageRow[]): string[] {
   const groups = new Map<string | null, AgentToolUsageRow[]>();
   for (const row of rows) {
@@ -114,10 +108,8 @@ export interface AgentUsageText {
 }
 
 /**
- * One agent's usage, the way its page's usage panel shows it: the token
- * totals for every period at once (the page's period pills, without a
- * round trip per period), then the chosen period's split by model, and
- * the tool calls over the trailing window.
+ * why: the token totals for every period come at once, so the page's period
+ * pills need no round trip per period.
  */
 export function renderAgentUsageText(input: AgentUsageText): string {
   const label = periodLabel(input.period).toLowerCase();
@@ -151,16 +143,12 @@ export function renderAgentUsageText(input: AgentUsageText): string {
 export interface AgentUsageLine {
   agentId: string;
   name: string;
-  /** Who shared it, for an agent that is not the caller's own. */
+  /** invariant: set only for an agent that is not the caller's own. */
   sharedBy?: string;
   tokens: TokenUsage;
 }
 
-/**
- * Every agent the caller can reach, one line each for the chosen period,
- * largest spend first — the oversight page's per-card numbers, and the
- * usage page's "by agent" section, as a list.
- */
+/** invariant: largest spend first. */
 export function renderAgentsUsageText(
   period: UsagePeriod,
   agents: readonly AgentUsageLine[]
@@ -189,15 +177,14 @@ export function renderAgentsUsageText(
   return lines.join('\n');
 }
 
-/** "tokens: 12,400 in (3,100 cached) · 900 out · 3 model calls" — one run's line in a listing. */
+/** example: "tokens: 12,400 in (3,100 cached) · 900 out · 3 model calls" */
 export function runTokenLine(totals: RunTokenTotals): string {
   return `tokens: ${tokenFigure(totals)} · ${callCount(totals.calls)}`;
 }
 
 /**
- * The "## Token usage" section under a run's debug markdown: the run's
- * total, then by model. Empty when the ledger has nothing for the run —
- * a queued run, or one pruned past the org's usage retention.
+ * invariant: empty when the ledger has nothing for the run: a queued run, or
+ * one pruned past the org's usage retention.
  */
 export function renderRunUsageMarkdown(rows: readonly RunModelTokenUsage[]): string {
   const lines = ['## Token usage', ''];

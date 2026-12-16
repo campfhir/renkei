@@ -1,13 +1,6 @@
 /**
- * The high-risk lists, in a browser: a tool the organization locks shows
- * switched on and unchangeable on a person's Code spaces list, a switch
- * the person flips is saved by Save and read back after a reload, and the
- * operators' card on Settings sends the whole locked list.
- *
- * The lists' rules (defaults per kind, a locked tool held on through
- * "all", Save on only when something changed, the departures Save sends)
- * are preferences/high-risk-form.model.test.ts's; the routes' are
- * app/api/preferences/high-risk/route.test.ts's and
+ * why: the lists' rules are preferences/high-risk-form.model.test.ts's; the
+ * routes' are app/api/preferences/high-risk/route.test.ts's and
  * app/api/admin/high-risk-tools/route.test.ts's; what the lists do to an
  * agent batch or an Auto-mode turn is the engine's and the runner's tests.
  */
@@ -15,12 +8,13 @@
 import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures';
 
-// Pinning the organization's locked list is an operator's.
+// why: pinning the organization's locked list is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 /**
- * The organization's locked list is shared by every test on the server,
- * so every spec writes it the same: one code tool no other spec calls.
+ * invariant: the organization's locked list is shared by every test on the
+ * server, so every spec writes it the same: one code tool no other spec
+ * calls.
  */
 const LOCKED = ['code_git_reset'];
 
@@ -43,7 +37,7 @@ test('Code spaces: a locked tool stays on, and a tool I mark is saved and read b
   await expect(reset).toBeChecked();
   await expect(reset).toBeDisabled();
   const push = card.getByRole('checkbox', { name: /\(code_git_push\) — high risk/ });
-  // The checkout's own work runs unasked by default.
+  // invariant: the checkout's own work runs unasked by default.
   await expect(push).not.toBeChecked();
 
   await push.check();
@@ -76,8 +70,8 @@ test('Settings: the locked list shows what is locked, and Save sends the whole l
   await expect(reset).toBeChecked();
   await expect(reset).toBeEnabled();
 
-  // Answered at the edge: the list is everyone's, and other tests read it
-  // while this one runs, so the press is checked without changing it.
+  // why: answered at the edge. The list is everyone's, and other tests read
+  // it while this one runs, so the press is checked without changing it.
   await page.route('**/api/admin/high-risk-tools', async (route) => {
     const body: { tools: string[] } = route.request().postDataJSON();
     await route.fulfill({ json: { tools: body.tools } });

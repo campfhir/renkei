@@ -1,28 +1,23 @@
 /**
- * A sub-agent for an ordinary chat: `chat_delegate` hands one bounded
- * piece of work — reading several tickets, searching across systems,
- * comparing documents, gathering what a summary needs — to a fresh model
- * loop over the chat's READING tools, and answers with its report. The
- * chat that is talking with the person stays a conversation: its own
- * context holds the report, not the dozen results behind it, and its own
- * calls stay few and quick — which is what a voice conversation needs
- * most, where every call the main model makes is silence on the line.
+ * why: `chat_delegate` hands one bounded piece of work to a fresh model
+ * loop over the chat's READING tools, so the chat that is talking with
+ * the person stays a conversation. Its own context holds the report, not
+ * the dozen results behind it, and its own calls stay few and quick. A
+ * voice conversation needs that most: there every call the main model
+ * makes is silence on the line.
  *
- * A sub-agent here can only look. Every tool it gets is one the turn
- * would run without asking (tool-surface.ts's read-only names, the
+ * security: a sub-agent here can only look. Every tool it gets is one the
+ * turn would run without asking (tool-surface.ts's read-only names, the
  * chat's own read-only tools), so nothing a sub-agent does is something
  * the person would have been asked about: creating, changing and sending
- * stay with the chat, where the permission card is. That is also why
- * the delegation itself is read-only and never asks — unlike
- * `code_delegate`, whose sub-agent edits and commits.
+ * stay with the chat, where the permission card is. That is also why the
+ * delegation itself is read-only and never asks, unlike `code_delegate`,
+ * whose sub-agent edits and commits.
  *
- * Connectors beyond the core set are reached the way the chat reaches
- * them: the sub-agent gets its own find_tools over the discoverable
- * reads, and a discovery is callable from its next model call
- * (turn-runner.ts's `discoveredToolsOfMeta`, read here the same way).
- *
- * The loop, the model roster and the record kept of the run are
- * lib/chat/subagent.ts's, shared with `code_delegate`.
+ * invariant: connectors beyond the core set are reached the way the chat
+ * reaches them. The sub-agent gets its own find_tools over the
+ * discoverable reads, and a discovery is callable from its next model
+ * call (turn-runner.ts's `discoveredToolsOfMeta`, read here the same way).
  */
 
 import type { LlmToolDef } from '@renkei/agent-llm';
@@ -66,45 +61,38 @@ export { CHAT_DELEGATE_TOOL } from './subagent-tools';
 export const CHAT_DELEGATE_DEFAULT_STEPS = 15;
 export const CHAT_DELEGATE_MAX_STEPS = 40;
 /**
- * Well inside an ordinary turn's own ten minutes (turn-runner.ts's
+ * why: well inside an ordinary turn's own ten minutes (turn-runner.ts's
  * DEFAULT_TURN_LIMITS): a research errand, not a working session.
  */
 export const CHAT_DELEGATE_WALL_CLOCK_MS = 6 * 60_000;
-/** Past the sub-agent's wall clock, so the turn's per-tool race never fires on one still working. */
+/** why: past the sub-agent's wall clock, so the turn's per-tool race never fires on one still working. */
 export const CHAT_DELEGATE_TOOL_TIMEOUT_MS = CHAT_DELEGATE_WALL_CLOCK_MS + 60_000;
-/** What one of the sub-agent's connector calls may take. */
+
 const MCP_CALL_TIMEOUT_MS = 120_000;
 
 const PREVIEW_SUFFIX = '_preview';
 
 const SUB_AGENT_BRIEF = `You are a helper bot working on behalf of an assistant that is talking with a person in their organization's workspace. The assistant gave you one task and will read your report; the person never sees this conversation. Use the tools to do the task yourself — search, read, compare, count — and answer from what comes back rather than from memory. Every tool here only reads: you cannot create, change or send anything, or ask anyone, so do not try; note what would need doing and leave it to the assistant. Do not ask questions — decide, act, and report. Your final message is your report: what you found, with the identifiers, names, dates and figures the assistant will need to answer (issue keys, page titles, who said what, links the tools gave), what you looked at, and anything you could not find or are unsure of. Be concrete and brief.`;
 
-/** What a sub-agent working one of the chat's tasks is told about it (tasks/tools.ts). */
 const DISCOVERY_NOTE = `More of the organization's connectors are available than the tools listed: call ${FIND_TOOLS_NAME} with a few words for what you need, or a connector name, and matching tools become callable at once.`;
 
-/** What the turn resolved for the chat, as far as a reading sub-agent needs it. */
 export interface ChatDelegateSurface {
-  /** Offered up front on the turn. */
   tools: LlmToolDef[];
-  /** Behind find_tools on the turn. */
   discoverable: DiscoverableTool[];
-  /** The names, among both, that only read. */
   readOnlyTools: ReadonlySet<string>;
   mcp: McpClient | null;
 }
 
 export interface ChatDelegateOptions {
-  /** The chat's connector tools for this turn (tool-surface.ts). */
   surface: ChatDelegateSurface;
-  /** The chat's own local tools for this turn; only the read-only ones are passed on. */
+  /** invariant: only the read-only ones are passed on. */
   localTools: LocalTool[];
-  /** The models the orchestrator may pick from — see code_delegate. */
+
   models?: SubagentModelChoice[];
-  /** How a chosen config becomes a provider — resolveAgentLlm, or a fake in tests. */
+  /** why: resolveAgentLlm when left out; a fake in tests. */
   resolve?: ResolveSubagentLlm;
 }
 
-/** A connector tool a sub-agent may have: one that only reads, and is not a preview card. */
 function readsOnly(name: string, surface: ChatDelegateSurface): boolean {
   return surface.readOnlyTools.has(name) && !name.endsWith(PREVIEW_SUFFIX);
 }
@@ -118,9 +106,8 @@ function argsOf(input: unknown): Record<string, unknown> {
 }
 
 /**
- * The delegate tool over the turn's reading tools, or null when there is
- * nothing a sub-agent could read with — a chat with no connectors and
- * no files has no errand to hand off.
+ * why: null when there is nothing a sub-agent could read with. A chat
+ * with no connectors and no files has no errand to hand off.
  */
 export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null {
   const { surface } = options;
@@ -129,12 +116,12 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
   const local = options.localTools.filter(
     (tool) =>
       tool.readOnly === true &&
-      // What the chat itself reaches only through find_tools is not an errand's.
+      // why: what the chat itself reaches only through find_tools is not an errand's.
       tool.deferred !== true &&
       tool.def.name !== CHAT_DELEGATE_TOOL &&
-      // A sub-agent has no thread to draw the card in; its mockup or chart would be seen by no one.
+      // why: a sub-agent has no thread to draw the card in; its mockup or chart would be seen by no one.
       !drawsMockup(tool.def.name) &&
-      // Nor a form: its answers go to the person's thread, which a sub-agent is not in.
+      // why: nor a form: its answers go to the person's thread, which a sub-agent is not in.
       tool.def.name !== ASK_FORM_TOOL
   );
   const discovery = surface.mcp ? findToolsTool(discoverable) : null;
@@ -196,7 +183,7 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
 
   return {
     def,
-    // Everything it can reach only reads, so the delegation asks no one
+    // why: everything it can reach only reads, so the delegation asks no one
     // and may run beside the turn's other reads.
     readOnly: true,
     timeoutMs: CHAT_DELEGATE_TOOL_TIMEOUT_MS,
@@ -212,8 +199,8 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
       );
       if (!picked.ok) return picked.error;
       const instructions = str(input.instructions).trim();
-      // The task this sub-agent works, when the call names one: it must be
-      // open and free to start, and it goes in progress now.
+      // invariant: a task the call names must be open and free to start,
+      // and it goes in progress now.
       let linked: ChatTaskView | null = null;
       if (namesTask(input.task_id)) {
         const started = await startLinkedTask(context, input.task_id);
@@ -227,8 +214,6 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
         );
       const taskTools = linked ? subagentTaskTools() : [];
       const set = createLocalToolSet([...local, ...taskTools, ...(discovery ? [discovery] : [])]);
-      // The connector tools callable right now: what was offered up front,
-      // plus what find_tools surfaces as the run goes.
       const connector = new Map(eager.map((tool) => [tool.name, tool]));
       const run = async (
         name: string,
@@ -239,11 +224,11 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
           const outcome = await set.run(name, args, {
             ...context,
             toolUseId,
-            // A sub-agent's own tools record nothing further: one run, one record.
+            // why: a sub-agent's own tools record nothing further: one run, one record.
             subagents: undefined,
             taskActor: 'subagent',
           });
-          // Only reads were searchable, so anything found is a read.
+          // security: only reads were searchable, so anything found is a read.
           for (const found of discoveredToolsOfMeta(outcome.meta)) connector.set(found.name, found);
           return outcome;
         }

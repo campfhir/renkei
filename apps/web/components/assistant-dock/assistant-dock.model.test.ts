@@ -25,7 +25,6 @@ const run = (actions: DockAction[], from: DockState = initialDock) =>
 const measured = run([{ type: 'viewport', size: desktop }]);
 const opened = run([{ type: 'open' }], measured);
 
-/** The CTA's centre, where a person presses it. */
 const centre = (state: DockState) => {
   const point = ctaPoint(state)!;
   return { x: point.x + CTA_SIZE / 2, y: point.y + CTA_SIZE / 2 };
@@ -73,14 +72,14 @@ describe('the CTA', () => {
       measured
     );
     expect(isDragging(dragging)).toBe(true);
-    // Grabbed by its centre, so its centre is under the pointer.
+    // why: grabbed by its centre, so its centre is under the pointer.
     expect(ctaPoint(dragging)).toEqual({ x: 300 - CTA_SIZE / 2, y: 200 - CTA_SIZE / 2 });
     const offscreen = run([{ type: 'move', pointer: { x: -500, y: 5000 } }], dragging);
     expect(ctaPoint(offscreen)).toEqual({ x: 0, y: desktop.height - CTA_SIZE });
 
     const dropped = run([{ type: 'release', pointer: { x: 300, y: 200 } }], dragging);
     expect(dropped.anchor).toBe('top-left');
-    expect(dropped.open).toBe(false); // a drag is not a click
+    expect(dropped.open).toBe(false); // why: a drag is not a click
     expect(ctaPoint(dropped)).toEqual({ x: EDGE, y: EDGE });
     expect(
       run(
@@ -135,7 +134,7 @@ describe('the window', () => {
     expect(placement.alignLeft).toBe(true);
     expect(placement.rect.left).toBe(EDGE);
     expect(placement.rect.top).toBe(EDGE + CTA_SIZE + GAP);
-    // A tall window kept from a big screen is cut to what is under the CTA.
+
     const tall = run([{ type: 'restored', size: { width: 500, height: 2000 } }], top);
     const fitted = windowPlacement(tall)!.rect;
     expect(fitted.top + fitted.height).toBe(desktop.height - EDGE);
@@ -156,7 +155,7 @@ describe('the window', () => {
     expect(placement.below).toBe(true);
     expect(placement.rect.left).toBe(cta.x);
     expect(placement.rect.top).toBe(cta.y + CTA_SIZE + GAP);
-    // Still open once it lands.
+
     expect(run([{ type: 'release', pointer: { x: 400, y: 150 } }], dragged).open).toBe(true);
   });
 
@@ -170,7 +169,6 @@ describe('the window', () => {
   });
 
   it('shrinks above an on-screen keyboard, and takes its size back when the keyboard goes', () => {
-    // The visible part of a phone with the keyboard up.
     const keyboard = { width: phone.width, height: 400 };
     const typing = run(
       [
@@ -208,7 +206,7 @@ describe('resizing', () => {
       ],
       opened
     );
-    // The window waits; the outline shows the new size, its CTA side fixed.
+
     expect(windowPlacement(resizing)!.rect).toEqual(before);
     expect(resizeOutline(resizing)).toEqual({
       left: before.left - 80,

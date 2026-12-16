@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * The Code list's search box — a small client island over a
- * server-rendered page. It writes the text into the URL (?q=), debounced,
- * which also sends the list back to its first page; the filtering is
- * code-index.model.ts's, on the server.
- */
-
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { codeIndexHref } from './code-index.model';
@@ -17,8 +10,8 @@ export default function CodeSearch({ initialQ }: { initialQ: string }) {
   const [value, setValue] = useState(initialQ);
 
   useEffect(() => {
-    // Only a change from what the URL already says writes it: on mount (and
-    // on strict mode's second mount) the box and the URL agree, and a
+    // why: only a change from what the URL already says writes it. On mount
+    // (and on strict mode's second mount) the box and the URL agree, and a
     // replace then would undo a page turned in the meantime.
     const q = value.trim();
     if (q === initialQ) return;

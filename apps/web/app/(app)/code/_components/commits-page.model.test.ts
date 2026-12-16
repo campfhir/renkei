@@ -1,9 +1,3 @@
-/**
- * The Commits page's behaviour (commits-page.model.ts). The browser spec
- * (space-pulls-commits.spec.ts) keeps one Load more pressed through to
- * the route and drawn; how far it asks and when the button goes is here.
- */
-
 import type { HostCommit } from '@/lib/code/repo-host';
 import {
   commitsReducer,

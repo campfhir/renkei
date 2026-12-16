@@ -1,11 +1,7 @@
 /**
- * A chat staged the way the composer makes one: POST /api/chat/chats,
- * PATCH for its title, and each prompt sent through …/turns — the reply
- * written by the app's own turn engine against the stand-in model
- * (scripted or not, e2e/support/stub-model.ts). `send` waits for the turn
- * to settle by reading the chat back as the page does (GET
- * /api/chat/chats/:id), so the next prompt is never refused as "a reply
- * is already in progress".
+ * why: `send` waits for the turn to settle by reading the chat back as the
+ * page does (GET /api/chat/chats/:id), so the next prompt is never refused
+ * as "a reply is already in progress".
  */
 
 import { expect, type APIRequestContext } from '@playwright/test';
@@ -15,11 +11,11 @@ export interface ChatOptions {
   title?: string;
   spaceId?: string;
   thinkingEnabled?: boolean;
-  /** The connectors the chat's Tools popover turns on (`{ connectors: ['jira'] }`). */
+
   toolConfig?: { connectors: string[] };
 }
 
-/** What GET /api/chat/chats/:id answers, as far as the specs read it. */
+/** invariant: only the part of GET /api/chat/chats/:id's answer the specs read. */
 export interface ChatReadBack {
   chat: {
     id: string;
@@ -72,7 +68,6 @@ export async function readChat(request: APIRequestContext, chatId: string): Prom
   return response.json();
 }
 
-/** Start a turn and leave it running; answers its id. */
 export async function startTurn(
   request: APIRequestContext,
   chatId: string,
@@ -88,12 +83,14 @@ export async function startTurn(
 }
 
 export interface SettleOptions {
-  /** Answer each permission ask the turn parks on with "Allow once", as the card's button does. */
+  /**
+   * invariant: each permission ask the turn parks on is answered "Allow
+   * once", as the card's button does.
+   */
   allow?: boolean;
   timeout?: number;
 }
 
-/** Wait until the chat has no turn running. */
 export async function settled(
   request: APIRequestContext,
   chatId: string,
@@ -117,12 +114,11 @@ export async function settled(
     if (Date.now() > deadline) {
       throw new Error(`The chat's turn never settled: ${JSON.stringify(view.chat.activeTurn)}`);
     }
-    // The server answers in a few milliseconds: ask again soon.
+    // why: the server answers in a few milliseconds, so ask again soon.
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
 
-/** Send a prompt and wait for its reply to be written. */
 export async function send(
   request: APIRequestContext,
   chatId: string,

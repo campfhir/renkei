@@ -125,9 +125,8 @@ export default function SandboxesForm({ initial }: { initial: SandboxesView | nu
     dispatch({ type: 'checkStarted', job: result.data.job });
   }
 
-  // While a test runs on the orchestrator, read it every few seconds: its
-  // steps, and its answer when it ends. Nothing holds a request open, so a
-  // locked phone or a proxy's timeout loses nothing — this page, opened
+  // why: the test is read every few seconds and nothing holds a request open,
+  // so a locked phone or a proxy's timeout loses nothing. This page, opened
   // again, reads the same test.
   const running = testRunning(state);
   useEffect(() => {

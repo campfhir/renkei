@@ -1,9 +1,3 @@
-/**
- * The person's transfers: stored files on their way somewhere in the
- * background, the newest first (lib/transfers/transfers.ts).
- * `?spaceId=` keeps those into one code space's checkout.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { chatRequestContext } from '@/lib/chat/route-support';

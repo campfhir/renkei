@@ -4,9 +4,9 @@ import type { DataStore } from '../../types';
 const id = (n: number) => `00000000-0000-4000-8000-d${String(n).padStart(11, '0')}`;
 const DAY_MS = 86_400_000;
 /**
- * The moment every read here is made at: a Wednesday in the middle of May,
- * so this week, month, quarter and year each start on a different day.
- * Rows sit whole days (and a millisecond more) before it.
+ * why: every read here is made at a Wednesday in the middle of May, so this
+ * week, month, quarter and year each start on a different day. Rows sit whole
+ * days (and a millisecond more) before it.
  */
 const NOW = new Date('2026-05-20T15:30:00.000Z');
 const daysAgo = (days: number, ms = 0) => new Date(NOW.getTime() - days * DAY_MS - ms);
@@ -83,7 +83,8 @@ const tools = {
     tool(27, 1, 'calendar_list', 90, 2, 'denied'),
     tool(28, 1, 'old_tool', 10, 60),
     tool(29, 3, 'jira_search', 1, 0),
-    // The 30-day window's first instant is in it; a millisecond before is not.
+    // invariant: the 30-day window's first instant is in it; a millisecond
+    // before is not.
     tool(30, 1, 'edge_tool', 5, 30),
     { ...tool(31, 1, 'edge_tool', 5, 30), started_at: daysAgo(30, 1), ended_at: daysAgo(30, 1) },
   ],
@@ -105,9 +106,9 @@ function log(n: number, agent: number, daysBack: number, status: string) {
   };
 }
 
-/** A millisecond either side of where each UTC calendar bucket starts, at NOW. */
+/** why: a millisecond either side of where each UTC calendar bucket starts, at NOW. */
 const calendarEdges = [
-  '2025-12-31T23:59:59.999Z', // last year: all time only
+  '2025-12-31T23:59:59.999Z', // invariant: last year: all time only
   '2026-01-01T00:00:00.000Z', // the year's first instant
   '2026-03-31T23:59:59.999Z', // the year, last quarter
   '2026-04-01T00:00:00.000Z', // the quarter's first instant
@@ -122,10 +123,7 @@ const calendarEdges = [
   '2026-05-20T16:30:00.000Z', // today, an hour after NOW
 ].map((at) => new Date(at));
 
-/**
- * One row at each calendar edge, the k-th spending 2^k input tokens, so a
- * bucket's sum names the rows in it.
- */
+/** why: the k-th row spends 2^k input tokens, so a bucket's sum names the rows in it. */
 const edgeLedger = {
   agents,
   llm_calls: calendarEdges.map((at, k) => ({
@@ -135,14 +133,14 @@ const edgeLedger = {
 };
 
 /**
- * A millisecond either side of local midnight in New York (UTC-4 in May)
- * and Kolkata (UTC+5:30), on the two days a two-day trend covers; the
- * k-th row spends 2^k input tokens.
+ * why: a millisecond either side of local midnight in New York (UTC-4 in May)
+ * and Kolkata (UTC+5:30), on the two days a two-day trend covers; the k-th row
+ * spends 2^k input tokens.
  */
 const zoneEdges = {
   agents,
   llm_calls: [
-    '2026-05-18T18:29:59.999Z', // Kolkata 18 May 23:59; New York 18 May
+    '2026-05-18T18:29:59.999Z', // invariant: Kolkata 18 May 23:59; New York 18 May
     '2026-05-18T18:30:00.000Z', // Kolkata 19 May 00:00; New York 18 May
     '2026-05-19T03:59:59.999Z', // New York 18 May 23:59; Kolkata 19 May
     '2026-05-19T04:00:00.000Z', // New York 19 May 00:00; Kolkata 19 May

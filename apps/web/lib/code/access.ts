@@ -1,31 +1,27 @@
 /**
- * Whether this person may make a code space on a given git host: a
- * connection of their own that carries what the feature runs on. A code
- * space is cloned with their grant (`repository`), pushed with it
- * (`repository:write`) and opens its pull requests with it
- * (`pullrequest:write`); a connection missing any of these makes a
- * space that stalls at the first step needing it. So the Code page
- * says what to connect before it offers "New code space", the
- * new-space page sends the person back until then, and the create
- * route refuses.
+ * why: a code space is cloned with the person's grant (`repository`), pushed
+ * with it (`repository:write`) and opens its pull requests with it
+ * (`pullrequest:write`); a connection missing any of these makes a space that
+ * stalls at the first step needing it. So the Code page says what to connect
+ * before it offers "New code space", the new-space page sends the person back
+ * until then, and the create route refuses.
  *
- * The scopes a connection carries are read with the tool registry's own
- * rule (mcp-tools/narrowed-scopes.ts), not a copy of it: both
- * Bitbucket's OAuth consumer and Renkei's GitHub App fix their real
- * permissions on the app/consumer registration rather than on the
- * authorize call, so requested ∩ granted when granted is recognized,
- * requested alone otherwise — and "otherwise" includes a granted list in
+ * vendor: both Bitbucket's OAuth consumer and Renkei's GitHub App fix their
+ * real permissions on the app/consumer registration rather than on the
+ * authorize call, and Bitbucket has been observed reporting granted scopes in
  * a vocabulary that shares no string with the classic names stored in
- * requested_scopes (observed for Bitbucket: `read:repository:bitbucket-legacy`,
- * …). A plain intersection against that list is empty, which once told a
- * fully connected person that their connection carried none of the three
- * checkboxes they had just approved.
+ * requested_scopes (`read:repository:bitbucket-legacy`, …).
  *
- * Both hosts happen to use the SAME three capability ids
- * (`repository`, `repository:write`, `pullrequest:write` — see
- * github-scopes.ts's header), which is what lets this module stay one
- * set of pure functions parametrized by provider rather than a second
- * copy of them.
+ * why: so the scopes a connection carries are read with the tool registry's
+ * own rule (mcp-tools/narrowed-scopes.ts), not a copy of it: requested ∩
+ * granted when granted is recognized, requested alone otherwise. A plain
+ * intersection against that list is empty, which once told a fully connected
+ * person that their connection carried none of the three checkboxes they had
+ * just approved.
+ *
+ * invariant: both hosts use the same three capability ids (see
+ * github-scopes.ts's header), which is what lets this module stay one set of
+ * pure functions parametrized by provider rather than a second copy of them.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -35,7 +31,7 @@ import { GITHUB_SCOPE_OPTIONS } from '@/lib/github-scopes';
 import type { ScopeOption } from '@/lib/scope-catalog';
 import { narrowedScopes } from '@/lib/mcp-tools/narrowed-scopes';
 
-/** What a code space's clone, push and pull request stand on, in that order. */
+/** invariant: in the order a code space stands on them: clone, push, pull request. */
 export const CODE_SPACE_SCOPES: readonly string[] = [
   'repository',
   'repository:write',
@@ -43,16 +39,12 @@ export const CODE_SPACE_SCOPES: readonly string[] = [
 ];
 
 export interface CodeSpaceAccess {
-  /** The person has connected this provider at all. */
   connected: boolean;
-  /** Of CODE_SPACE_SCOPES, what the connection does not carry. */
+  /** invariant: of CODE_SPACE_SCOPES, what the connection does not carry. */
   missingScopes: string[];
-  /**
-   * The Connectors page's checkbox labels that would supply the missing
-   * scopes — what to tell the person to enable, in the page's own words.
-   */
+  /** invariant: the Connectors page's checkbox labels that would supply the missing scopes. */
   missingOptions: string[];
-  /** Connected, with nothing missing. */
+  /** invariant: connected, with nothing missing. */
   ok: boolean;
 }
 
@@ -61,19 +53,17 @@ interface GrantScopes {
   granted_scopes: string[] | null;
 }
 
-/** The connector's display name and scope catalog, by provider. */
 function catalogFor(provider: string): { label: string; options: ScopeOption[] } {
   return provider === GITHUB
     ? { label: 'GitHub', options: GITHUB_SCOPE_OPTIONS }
     : { label: 'Bitbucket', options: ATLASSIAN_BITBUCKET_SCOPE_OPTIONS };
 }
 
-/** The scopes a grant row carries, by the registry's rule. */
 export function grantScopesOf(row: GrantScopes): string[] {
   return narrowedScopes(row.requested_scopes, row.granted_scopes);
 }
 
-/** The catalog labels of the checkboxes that carry these scopes, in catalog order, once each. */
+/** invariant: in catalog order, once each. */
 export function scopeOptionLabels(
   scopes: readonly string[],
   provider: string = ATLASSIAN_BITBUCKET
@@ -84,7 +74,6 @@ export function scopeOptionLabels(
     .map((option) => option.label);
 }
 
-/** The access a grant row (or none) gives — pure, for the page and the route alike. */
 export function codeSpaceAccessOf(
   row: GrantScopes | undefined,
   provider: string = ATLASSIAN_BITBUCKET
@@ -108,10 +97,7 @@ export function codeSpaceAccessOf(
 }
 
 /**
- * The scopes one person's connection to a host carries, by the same rule
- * — or null when they have not connected it. For a page that stands on
- * scopes beyond CODE_SPACE_SCOPES (a space's Pipelines setup) and
- * wants to say, in the Connectors page's words, what is missing.
+ * invariant: null when the person has not connected the host.
  */
 export async function grantScopes(
   subject: string,
@@ -121,7 +107,6 @@ export async function grantScopes(
   return row ? grantScopesOf(row) : null;
 }
 
-/** The scope columns of the person's connection to one host, or undefined without one. */
 async function grantScopeRow(subject: string, provider: string): Promise<GrantScopes | undefined> {
   const row = await getDataStore().codeSpaces.providerGrantScopes(subject, provider);
   return row
@@ -136,7 +121,6 @@ export async function codeSpaceAccess(
   return codeSpaceAccessOf(await grantScopeRow(subject, provider), provider);
 }
 
-/** Access on every git host a code space can use, keyed by provider — for the Code page. */
 export async function codeSpaceProviderAccess(
   subject: string
 ): Promise<Record<string, CodeSpaceAccess>> {
@@ -148,10 +132,10 @@ export async function codeSpaceProviderAccess(
 }
 
 /**
- * Whether the person has a code host connected at all — Bitbucket or
- * GitHub, whatever its scopes. What deployments stand on: their
- * notifications, their settings and the tools that read them are only for
- * someone who has one.
+ * invariant: any code host counts, Bitbucket or GitHub, whatever its scopes.
+ *
+ * why: deployments stand on this: their notifications, their settings and the
+ * tools that read them are only for someone who has one.
  */
 export async function hasCodeHost(subject: string): Promise<boolean> {
   const [bitbucket, github] = await Promise.all([
@@ -161,10 +145,6 @@ export async function hasCodeHost(subject: string): Promise<boolean> {
   return bitbucket !== undefined || github !== undefined;
 }
 
-/**
- * One sentence saying what to do, for the page and the route's refusal:
- * connect the host, or reconnect it with the missing checkboxes on.
- */
 export function codeSpaceAccessMessage(
   access: CodeSpaceAccess,
   provider: string = ATLASSIAN_BITBUCKET
@@ -183,10 +163,12 @@ function joinNames(names: string[]): string {
   return `${quoted.slice(0, -1).join(', ')} and ${quoted[quoted.length - 1]}`;
 }
 
-/** The host a project's pipeline routes and tools are for: Bitbucket's Pipelines, or GitHub's Actions. */
 export type PipelinesHost = typeof ATLASSIAN_BITBUCKET | typeof GITHUB;
 
-/** What the connection lacks for a scope, said as the Connectors page says it; null when it carries it. */
+/**
+ * invariant: null when the connection carries the scope; else what it lacks,
+ * said as the Connectors page says it.
+ */
 export function missingScope(
   scopes: string[] | null,
   scope: string,

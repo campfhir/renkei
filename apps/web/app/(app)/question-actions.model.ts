@@ -1,15 +1,3 @@
-/**
- * A question card's answering state (question-actions.tsx): what the
- * person has answered, what each field is marked with, and what the send
- * left on screen.
- *
- * The component posts the answers and dispatches what came back; what the
- * card decides — what a choice or "Something else" does to an answer, when
- * the local check stops a send, what a 422, a 502 or a refusal leaves on
- * screen, how the questions are numbered and labelled — is here, and tested
- * in question-actions.model.test.ts.
- */
-
 import { isRecord } from '@renkei/guards';
 import {
   checkQuestionAnswers,
@@ -21,15 +9,14 @@ import {
 
 export interface QuestionState {
   answers: Record<string, QuestionAnswerValue>;
-  /** Field name → the message under its control. */
+  /** invariant: field name → the message under its control. */
   fieldErrors: Record<string, string>;
   busy: boolean;
-  /** Saved, but the run is slow to wake (a 502 with a warning). */
+  /** invariant: set when the answer is saved but the run is slow to wake (a 502 with a warning). */
   notice: string | null;
   error: string | null;
 }
 
-/** What the server's answer to a send means for the card. */
 export type SendOutcome =
   | { kind: 'answered' }
   | { kind: 'saved-late'; warning: string }
@@ -37,7 +24,6 @@ export type SendOutcome =
 
 export type QuestionAction =
   | { type: 'answered'; name: string; value: QuestionAnswerValue }
-  /** The local check (the server's own function) found problems; nothing was sent. */
   | { type: 'checkFailed'; fieldErrors: Record<string, string> }
   | { type: 'sent' }
   | { type: 'outcome'; outcome: SendOutcome }
@@ -54,7 +40,6 @@ export const initialQuestion: QuestionState = {
 export function questionReducer(state: QuestionState, action: QuestionAction): QuestionState {
   switch (action.type) {
     case 'answered': {
-      // Changing an answer clears the mark on that field, and only that one.
       const { [action.name]: _cleared, ...rest } = state.fieldErrors;
       return {
         ...state,
@@ -73,7 +58,7 @@ export function questionReducer(state: QuestionState, action: QuestionAction): Q
         return {
           ...state,
           error: outcome.error,
-          // The server is the one whose answer counts: mark whatever it named.
+          // why: the server is the one whose answer counts, so whatever it named is marked.
           fieldErrors:
             Object.keys(outcome.fieldErrors).length > 0 ? outcome.fieldErrors : state.fieldErrors,
         };
@@ -85,10 +70,6 @@ export function questionReducer(state: QuestionState, action: QuestionAction): Q
   }
 }
 
-/**
- * The marks the local check puts on the form before anything is sent, or
- * null when it passes (a card with no fields always passes).
- */
 export function checkBeforeSend(
   fields: QuestionField[],
   answers: Record<string, QuestionAnswerValue>
@@ -99,7 +80,6 @@ export function checkBeforeSend(
   return Object.fromEntries(checked.issues.map((issue) => [issue.name, issue.message]));
 }
 
-/** What the send's answer means: answered, saved but slow to resume, or refused. */
 export function sendOutcomeOf(status: number, body: unknown): SendOutcome {
   const record = isRecord(body) ? body : {};
   if (status === 502 && typeof record.warning === 'string') {
@@ -121,7 +101,6 @@ export function sendOutcomeOf(status: number, body: unknown): SendOutcome {
   };
 }
 
-/** "Leave any question blank to skip it." — for a batch where nothing is required. */
 export function showsSkipHint(fields: QuestionField[]): boolean {
   return fields.length > 1 && fields.every((field) => !field.required);
 }
@@ -130,12 +109,11 @@ export function sendLabel(fields: QuestionField[]): string {
   return fields.length > 0 ? 'Send the answers' : 'Send';
 }
 
-/** A batch question (q1, q2, …) reads as a numbered question: "1.". */
+/** example: a batch question `q1` is numbered "1"; any other name gives null. */
 export function questionNumber(name: string): string | null {
   return /^q(\d+)$/.exec(name)?.[1] ?? null;
 }
 
-/** A choice field's options as the card draws them: which are checked. */
 export function isPicked(
   field: QuestionField,
   value: QuestionAnswerValue | undefined,
@@ -144,7 +122,6 @@ export function isPicked(
   return field.type === 'multi' ? Array.isArray(value) && value.includes(option) : value === option;
 }
 
-/** A click on an option: a radio replaces the answer, a checkbox adds or removes it. */
 export function pickedOption(
   field: QuestionField,
   value: QuestionAnswerValue | undefined,
@@ -155,10 +132,6 @@ export function pickedOption(
   return picks.includes(option) ? picks.filter((pick) => pick !== option) : [...picks, option];
 }
 
-/**
- * The "Something else" choice as it stands: whether it is picked (which
- * opens its box) and what is written in that box.
- */
 export function otherChoiceOf(
   field: QuestionField,
   value: QuestionAnswerValue | undefined
@@ -179,9 +152,10 @@ export function otherChoiceOf(
 }
 
 /**
- * The answer after the person picks, unpicks or types in "Something else":
- * stored as "Something else: what they wrote", so it still travels as the
- * one string (or one pick) the field binds. `next` null takes it off.
+ * why: stored as "Something else: what they wrote", so it still travels as
+ * the one string (or one pick) the field binds.
+ *
+ * invariant: `next` null takes the answer off.
  */
 export function withOtherAnswer(
   field: QuestionField,
@@ -196,7 +170,6 @@ export function withOtherAnswer(
   return next === null ? rest : [...rest, otherAnswer(other, next)];
 }
 
-/** A press on the "Something else" control: a checkbox toggles it, a radio picks it. */
 export function toggledOther(
   field: QuestionField,
   value: QuestionAnswerValue | undefined

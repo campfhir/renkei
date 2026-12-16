@@ -1,14 +1,13 @@
 /**
- * The shared connect callback's browser binding (lib/connect-flow-binding.ts).
- *
- * Before it, the callback looked the pending row up by state alone, so a
- * callback URL captured from the attacker's own flow and loaded in a
- * victim's browser completed in the victim's browser and planted the
- * attacker's provider grant on whichever subject the row named. These cases
- * pin the two refusals that close it — no/wrong binding cookie, and a
- * session that is not the subject who started the flow — and that each one
+ * security: before the browser binding (lib/connect-flow-binding.ts), the
+ * callback looked the pending row up by state alone, so a callback URL captured
+ * from the attacker's own flow and loaded in a victim's browser completed there
+ * and planted the attacker's provider grant on whichever subject the row named.
+ * These cases pin the two refusals that close it (no or wrong binding cookie,
+ * and a session that is not the subject who started the flow) and that each one
  * consumes the state so the URL cannot be retried from another browser.
- * Nothing here reaches a provider: every case stops before dispatch.
+ *
+ * invariant: nothing here reaches a provider; every case stops before dispatch.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -33,10 +32,6 @@ const SUBJECT = 'alice@example.com';
 
 const db = useTestDataStore();
 
-/**
- * The test's data store holding the pending row (if any), recording each
- * single-use delete of a state — what the refusals touch.
- */
 async function stubStore(pending: PendingSigninInput | undefined) {
   const deleted: string[] = [];
   const store = db.store;

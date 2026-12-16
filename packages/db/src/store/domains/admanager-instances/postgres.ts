@@ -131,8 +131,8 @@ export function postgresAdmanagerInstances(db: () => Kysely<DB>): AdManagerInsta
         .set({
           ...instanceValues(instance),
           updated_at: new Date().toISOString(),
-          // jsonb - text[] drops the keys this form owns, then || lays the
-          // new values over what remains.
+          // vendor: Postgres's `jsonb - text[]` drops the keys this form owns,
+          // then `||` lays the new values over what remains.
           settings: sql`(settings - ARRAY[${sql.join(
             instance.settings.ownedKeys.map((key) => sql.lit(key))
           )}]::text[]) || ${JSON.stringify(instance.settings.values)}::jsonb`,

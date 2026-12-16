@@ -12,7 +12,6 @@ import { buttonClass } from '@renkei/ui';
 
 const STATUS_TABS = ['running', 'succeeded', 'partial', 'failed'] as const;
 
-/** Your batch jobs — a per-user list, the runs-page precedent. */
 export default async function BatchJobsPage({
   searchParams,
 }: {
@@ -58,8 +57,8 @@ export default async function BatchJobsPage({
       <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
         {[
           { label: 'All', value: undefined },
-          // Shorter than the full "Partially succeeded" pill label — a tab
-          // is a chip, not a sentence.
+          // why: shorter than the full "Partially succeeded" pill label, because a
+          // tab is a chip, not a sentence.
           ...STATUS_TABS.map((value) => ({
             label: value === 'partial' ? 'Partial' : batchStatusLabel(value),
             value,

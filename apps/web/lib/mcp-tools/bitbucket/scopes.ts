@@ -1,15 +1,14 @@
 /**
- * Which Bitbucket scope(s) each tool stands on — mirrors confluenceScopeFor
- * in ../confluence/scopes.ts. Registration filters against the connection's
- * requested ∩ granted set via withScopeGate, and BitbucketAuth.fetch
- * enforces the same list at call time.
+ * invariant: registration filters against the connection's requested ∩
+ * granted set via withScopeGate, and BitbucketAuth.fetch enforces the same
+ * list at call time.
  *
- * Two places are deliberately STRICTER than what api.bitbucket.org itself
- * would accept, because our scope checkboxes read as read/write splits:
- * posting a PR comment or task needs only `pullrequest` at Bitbucket, and
- * triggering a pipeline only `pipeline` — but a grant a user narrowed to
- * "read pull requests" or "read pipelines" must stay read-only here, so
- * those act tools stand on the :write scope of their family.
+ * security: two places are deliberately STRICTER than what api.bitbucket.org
+ * itself would accept, because our scope checkboxes read as read/write
+ * splits. Posting a PR comment or task needs only `pullrequest` at Bitbucket,
+ * and triggering a pipeline only `pipeline`, but a grant a user narrowed to
+ * "read pull requests" or "read pipelines" must stay read-only here, so those
+ * act tools stand on the :write scope of their family.
  */
 export function bitbucketScopeFor(toolName: string): string[] {
   switch (toolName) {
@@ -20,7 +19,7 @@ export function bitbucketScopeFor(toolName: string): string[] {
     case 'bitbucket_get_project':
       return ['project'];
 
-    // The permission LISTING is here too — a read, but of ACCESS
+    // why: the permission LISTING is here too. It is a read, but of ACCESS
     // configuration, and its endpoint demands the admin scope anyway.
     case 'bitbucket_create_project':
     case 'bitbucket_update_project':
@@ -60,9 +59,9 @@ export function bitbucketScopeFor(toolName: string): string[] {
     case 'bitbucket_list_default_reviewers':
       return ['pullrequest'];
 
-    // The last three (comment, resolve, task) are looser at Bitbucket
-    // (`pullrequest` suffices there); ours stand on :write so a read-only
-    // PR grant stays read-only (see header).
+    // security: the last three (comment, resolve, task) are looser at
+    // Bitbucket (`pullrequest` suffices there); ours stand on :write so a
+    // read-only PR grant stays read-only (see header).
     case 'bitbucket_create_pull_request':
     case 'bitbucket_create_pull_request_preview':
     case 'bitbucket_create_pull_request_confirm':
@@ -83,8 +82,8 @@ export function bitbucketScopeFor(toolName: string): string[] {
     case 'bitbucket_get_pipeline_step_log':
       return ['pipeline'];
 
-    // Trigger needs only `pipeline` at Bitbucket; ours stands on :write
-    // (see header). Re-run is a trigger. Stop genuinely requires it.
+    // security: trigger needs only `pipeline` at Bitbucket; ours stands on
+    // :write (see header). Re-run is a trigger. Stop genuinely requires it.
     case 'bitbucket_trigger_pipeline':
     case 'bitbucket_trigger_pipeline_preview':
     case 'bitbucket_trigger_pipeline_confirm':
@@ -93,8 +92,8 @@ export function bitbucketScopeFor(toolName: string): string[] {
       return ['pipeline:write'];
 
     default:
-      // A new tool missing its mapping registers for nobody — the loud,
-      // fail-closed direction; the registration test names it.
+      // security: a new tool missing its mapping registers for nobody, the
+      // loud, fail-closed direction; the registration test names it.
       return ['__unmapped__'];
   }
 }

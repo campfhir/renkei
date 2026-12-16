@@ -1,27 +1,10 @@
 'use client';
 
 /**
- * A branch's runs on Bitbucket Pipelines: the "Runs" tab of a branch on a
- * code space's Environments page (environments-page.tsx picks the
- * environment and the branch). The branch's recent runs, and the setup —
- * whether Bitbucket runs pipelines for the repository at all, and whether
- * a `bitbucket-pipelines.yml` is on the branch, with an editor that
- * writes one and commits it, or edits the one there (the branch's
- * Pipeline tab builds one from blocks). Read on open and after every
- * change, with the person's own Bitbucket grant. Its GitHub counterpart,
- * drawn from the same parts (pipeline-parts.tsx), is actions-page.tsx.
- *
- * The variables the runs get, and the secured ones, are the Variables
- * tab's (variables-editor.tsx), not this one's.
- *
- * A run can be started from here too, on the scope the chat's trigger
- * tool stands on. A chat can also write the YAML (a file, committed like
- * any other) and stop a run, but it cannot flip the switch.
- *
- * The layout is one column of cards on a phone (where the runs are
- * cards too, not a table) and two on a wide screen, runs beside setup.
- * What the page decides — the requests, when they can be sent, the words
- * after each change — is pipelines-page.model.ts.
+ * invariant: read on open and after every change, with the person's own
+ * Bitbucket grant. A run is started on the scope the chat's trigger tool stands
+ * on. A chat can also write the YAML and stop a run, but it cannot flip the
+ * switch.
  */
 
 import { useCallback, useEffect, useReducer, type Dispatch } from 'react';
@@ -58,7 +41,6 @@ export default function PipelinesPage({
 }: {
   spaceId: string;
   repoFullName: string;
-  /** The branch whose runs and pipeline file these are. */
   branch: string;
   canEdit: boolean;
 }) {
@@ -78,7 +60,10 @@ export default function PipelinesPage({
     void reload();
   }, [reload]);
 
-  /** Send a change; on success read the setup again before saying it is done. */
+  /**
+   * invariant: on success the setup is read again before the change is said to
+   * be done.
+   */
   const act = async (
     what: 'flip' | 'run' | 'file',
     work: () => Promise<{ error: string | null }>,
@@ -101,7 +86,6 @@ export default function PipelinesPage({
       () => ({ type: 'flipped' })
     );
 
-  /** Open the file editor: the file as it is on the branch, or an empty one to write. */
   const openFile = async () => {
     dispatch({ type: 'fileOpening' });
     const file = await getJson<{ ref: string; text: string | null }>(
@@ -390,17 +374,13 @@ function RunsCard({
 }: {
   runs: PipelineRun[];
   error: string | null;
-  /** An editor, with Pipelines not known to be off. */
   canRun: boolean;
-  /** Start run can be pressed. */
   canStart: boolean;
   busy: boolean;
   draft: RunDraft | null;
   dispatch: Dispatch<PipelinesAction>;
-  /** What the form starts with: the space's branch. */
   defaultRef: string;
   onStart: () => Promise<void>;
-  /** The run just started from here, if any. */
   started: PipelineRun | null;
 }) {
   return (
@@ -504,7 +484,10 @@ function RunsCard({
         <p className="mt-2 text-sm text-gray-500">No runs yet.</p>
       ) : (
         <>
-          {/* A phone gets one card per run instead of a table too wide to read. */}
+          {/*
+           * why: a phone gets one card per run instead of a table too wide to
+           * read.
+           */}
           <ul className="mt-2 divide-y divide-gray-200 sm:hidden dark:divide-gray-800">
             {runs.map((run) => (
               <li key={run.uuid} className="space-y-1 py-2 text-sm">

@@ -1,16 +1,13 @@
 /**
- * What a person gets from connecting a product, in one sentence, as the
- * Connectors page offers it ("Connect what you use").
+ * why: the catalog's `summary` is written for an admin deciding whether to
+ * switch a connector on: what it covers, and how it is wired. These sentences
+ * are for the person about to press Connect, who wants to know what it will do
+ * for them. A connector for admins or developers says so first, so nobody else
+ * stops to wonder whether they need it.
  *
- * The catalog's `summary` is written for an admin deciding whether to
- * switch a connector on: what it covers, and how it is wired. This is for
- * the person about to press Connect, who wants to know what it will do
- * for them. A connector for admins or developers says so first, so nobody
- * else stops to wonder whether they need it.
- *
- * Keyed by capability key. A server or an org of a product (`mirth:east`,
- * `salesforce:prod`) reads as its product; a remote MCP server has no
- * sentence here, and the page shows what its admin wrote about it.
+ * invariant: keyed by capability key. A server or an org of a product
+ * (`mirth:east`, `salesforce:prod`) reads as its product. A remote MCP server
+ * has no sentence here, and the page shows what its admin wrote about it.
  */
 
 import type { ConnectorEntry } from './connector-catalog';
@@ -48,16 +45,12 @@ export const CONNECTOR_BENEFITS: Readonly<Record<string, string>> = {
     'Unlock an account, reset a password or change group membership, with your own technician sign-in.',
 };
 
-/** The product a capability key belongs to: the part before a server's or an org's own key. */
+/** example: `mirth:east` belongs to `mirth`. */
 function productOf(capabilityKey: string): string {
   const colon = capabilityKey.indexOf(':');
   return colon > 0 ? capabilityKey.slice(0, colon) : capabilityKey;
 }
 
-/**
- * The sentence for an entry: its own, its product's, or, for a connector
- * nobody wrote one for (a remote MCP server), the catalog's summary.
- */
 export function benefitOf(entry: Pick<ConnectorEntry, 'capabilityKey' | 'summary'>): string {
   return (
     CONNECTOR_BENEFITS[entry.capabilityKey] ??

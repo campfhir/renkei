@@ -1,27 +1,8 @@
 /**
- * Chat compaction's UI, against the real turn engine: every reply and
- * every summary comes from the stand-in model (e2e/support/stub-model.ts),
- * scripted where a test needs a tool call or a slow answer.
- *
- * Four things get exercised:
- *  - the chat_compact tool call renders with the package icon;
- *  - a compaction pass already running when the page opens (its summary
- *    call held by the stub) shows the live progress card, then settles
- *    without a reload;
- *  - /compact starts a REAL compaction turn through the actual route and
- *    SSE stream, settling to "nothing to fold" on a chat too small to need
- *    one;
- *  - while a reply runs, typing swaps Stop for the queue button (on a
- *    desktop and at a phone's width), and a compaction pass picked from
- *    the prompt picker queues, survives a reload, and drains on its own
- *    once the model is free.
- *
- * The queue's rules are model tests now: Stop vs Queue and what is in the
- * box (composer.model.test.ts, "the send slot"), one item inline and more
- * as a summary whose list closes itself (composer.model.test.ts, "the
- * queue row"), each item's label, removing one, Clear all, draining oldest
- * first and only once the model is free, "/compact" as a command
- * (chat-thread.model.test.ts).
+ * why: every reply and every summary comes from the stand-in model
+ * (e2e/support/stub-model.ts), so the real turn engine runs. The queue's rules
+ * are model tests: composer.model.test.ts ("the send slot", "the queue row")
+ * and chat-thread.model.test.ts.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -39,10 +20,13 @@ import {
 import { createChat, readChat, send, settled, startTurn } from './support/chat';
 import { reviewShot } from './support/screens';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-/** components/icons.tsx's `package` entry — asserted literally, not imported. */
+/**
+ * invariant: components/icons.tsx's `package` entry, asserted literally and not
+ * imported.
+ */
 const PACKAGE_ICON_D = 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5L12 12l8-4.5M12 12v9M8 5.25l8 4.5';
 const NOTHING = 'Nothing to compact — the conversation is already tight.';
 
@@ -64,9 +48,8 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
 }
 
 /**
- * Enough history that a pass has something to fold (compaction.ts keeps 20,
- * folds at least 6). `summary` scripts the one-shot call that folds the
- * first message: the pass's summary.
+ * why: enough history that a pass has something to fold (compaction.ts keeps
+ * 20, folds at least 6).
  */
 async function longHistory(
   request: APIRequestContext,
@@ -76,15 +59,16 @@ async function longHistory(
 ) {
   for (let index = 1; index <= 13; index += 1) {
     const text = `Earlier question ${index}.`;
-    // The summary's script rides the second prompt: the first is titled by
-    // a one-shot call of its own, which the script's one-shot step would
-    // answer (and hold) too.
+    // why: the summary's script rides the second prompt. The first is titled by
+    // a one-shot call of its own, which the script's one-shot step would answer
+    // (and hold) too.
     await send(request, chatId, index === 2 && summary ? scripted(text, [summary]) : text, modelId);
   }
 }
 
 test.describe('chat compaction', () => {
-  // A long history is a dozen real turns, and the last test waits out a slow reply.
+  // why: a long history is a dozen real turns, and the last test waits out a
+  // slow reply.
   test.slow();
   test('a chat_compact tool call renders with the package icon', async ({
     page,
@@ -97,7 +81,7 @@ test.describe('chat compaction', () => {
     try {
       const chatId = await createChat(page.request, { llmModelId: modelId, title });
       await longHistory(page.request, chatId, modelId);
-      // Compacting acts on the chat, so the turn asks first: allowed once.
+      // why: compacting acts on the chat, so the turn asks first.
       const steps = [
         toolStep('chat_compact', {}, "I'll compact the earlier part of this conversation."),
         { text: 'Done — the earlier back-and-forth is now a summary.' },
@@ -111,7 +95,7 @@ test.describe('chat compaction', () => {
       await work.locator('> summary').click();
       const call = work.locator('details.chat-fold', { hasText: 'Compact' });
       await expect(call).toBeVisible();
-      // Done, the step is named by its tool and no more.
+
       await expect(call.locator('> summary')).toContainText('Compact');
       await expect(call.locator('> summary svg path').first()).toHaveAttribute('d', PACKAGE_ICON_D);
       await call.locator('> summary').click();
@@ -133,14 +117,15 @@ test.describe('chat compaction', () => {
     const modelId = await addStubModel(page.request, tag);
     try {
       const chatId = await createChat(page.request, { llmModelId: modelId, title });
-      // The pass's summary is held until the running card has been seen.
+      // why: the pass's summary is held until the running card has been seen.
       await longHistory(page.request, chatId, modelId, {
         oneShot: true,
         until: tag,
         delayMs: 30_000,
         text: 'A summary of the start.',
       });
-      // The pass starts before the page is open: it reaches the browser on load.
+      // why: the pass starts before the page is open, so it reaches the browser
+      // on load.
       const started = await page.request.post(`/api/chat/chats/${chatId}/compact`);
       expect(started.status(), await started.text()).toBe(202);
 
@@ -148,7 +133,7 @@ test.describe('chat compaction', () => {
       await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
       await expect(page.getByText(/Compacting the conversation…/)).toBeVisible({ timeout: 15_000 });
       await shot(page, testInfo, 'chat-compaction-running');
-      // The summary lands; the card settles without a page reload.
+
       await releaseStub(page.request, tag);
       await expect(page.getByText(/Compacted \d+ earlier messages? into a summary\./)).toBeVisible({
         timeout: 20_000,
@@ -164,13 +149,13 @@ test.describe('chat compaction', () => {
     const modelId = await addStubModel(page.request, tag);
     try {
       const chatId = await createChat(page.request, { llmModelId: modelId, title });
-      // Well under what a pass folds: compactChat returns before reaching the model.
+      // why: well under what a pass folds, so compactChat returns before
+      // reaching the model.
       await send(page.request, chatId, 'Just saying hello.', modelId);
 
       await page.goto(`/chat/${chatId}`);
       await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 
-      // The literal slash command.
       const box = page.getByRole('textbox', { name: 'Message' });
       const passes: number[] = [];
       page.on('response', (response) => {
@@ -200,8 +185,9 @@ test.describe('chat compaction', () => {
     const modelId = await addStubModel(page.request, tag);
     try {
       const chatId = await createChat(page.request, { llmModelId: modelId, title });
-      // A reply in flight from the first paint: the model holds it until
-      // the queue has been looked at (released below), or 45s at most.
+      // why: the reply must be in flight from the first paint, so the model
+      // holds it until the queue has been looked at (released below), or 45s at
+      // most.
       await startTurn(
         page.request,
         chatId,
@@ -216,11 +202,9 @@ test.describe('chat compaction', () => {
       await shot(page, testInfo, 'chat-queue-empty-shows-stop');
 
       const box = page.getByRole('textbox', { name: 'Message' });
-      // Typing takes Stop out of the send slot for the blue queue button:
-      // the one place a thumb goes to send must never stop the reply
-      // instead. Stop moves one place to the left, and is the slot again
-      // once the box is empty. (Typed again until it takes: text filled
-      // before the page hydrates is lost.)
+      // why: the one place a thumb goes to send must never stop the reply
+      // instead, so typing takes Stop out of the send slot. Typed again until
+      // it takes, because text filled before the page hydrates is lost.
       const queueButton = page.getByRole('button', { name: 'Queue this message' });
       await expect(async () => {
         await box.fill('');
@@ -235,9 +219,7 @@ test.describe('chat compaction', () => {
       await expect(queueButton).toHaveClass(/bg-blue-600/);
       await shot(page, testInfo, 'chat-queue-draft-swaps-stop');
 
-      // Phone width — where the mis-tap actually happened: the blue button
-      // is still the rightmost, Stop to its left, and the composer row
-      // still fits without a sideways scroll.
+      // why: phone width is where the mis-tap actually happened.
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(queueButton).toBeVisible();
       await expect(stop).toBeVisible();
@@ -250,9 +232,6 @@ test.describe('chat compaction', () => {
       await shot(page, testInfo, 'chat-queue-draft-swaps-stop-mobile');
       await page.setViewportSize({ width: 1440, height: 900 });
 
-      // Emptied, the slot is Stop again. A compaction pass picked from the
-      // prompt picker (opened by "/" in the empty box) queues behind the
-      // reply and shows inline.
       await box.fill('');
       await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
       await box.press('/');
@@ -261,8 +240,7 @@ test.describe('chat compaction', () => {
         page.getByText('Compact this conversation').filter({ visible: true })
       ).toBeVisible();
 
-      // The queue is durable: the server holds it (the chat reads it back),
-      // and a reload — which used to drop it — still shows what is waiting.
+      // why: a reload used to drop the queue. The server holds it now.
       await expect
         .poll(async () => (await readChat(page.request, chatId)).chat.queue.map((q) => q.kind))
         .toEqual(['compact']);
@@ -275,8 +253,6 @@ test.describe('chat compaction', () => {
         page.getByText('queued', { exact: true }).filter({ visible: true })
       ).toBeVisible();
 
-      // The model finishes its reply — nobody clicks anything, the queued
-      // compaction pass sends itself the moment the model is free.
       await releaseStub(page.request, tag);
       await expect(page.getByText('Finally done.')).toBeVisible({ timeout: 60_000 });
       await expect(page.getByText(/queued/)).toBeHidden({ timeout: 10_000 });

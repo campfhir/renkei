@@ -1,10 +1,3 @@
-/**
- * The digest the model hands back, made storable: a summary is required
- * and bounded, keywords are distinct and bounded, and junk in either is
- * dropped rather than failing the whole answer. The prompt names the
- * file and marks a text it had to cut.
- */
-
 import {
   DIGEST_INPUT_CHARS,
   KEYWORDS_MAX,

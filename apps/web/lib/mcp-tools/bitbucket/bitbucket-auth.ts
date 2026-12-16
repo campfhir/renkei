@@ -1,14 +1,12 @@
 /**
- * How the bitbucket_ tools reach Bitbucket Cloud — injected, not resolved
- * inline. The full JsmAuth shape: fetch(requiredScopes, path, init) wraps
- * the call-time scope check around the real call, and the same mapping
- * (./scopes.ts) gates registration via withScopeGate — one mapping, two
- * enforcement points that cannot drift apart.
+ * invariant: one mapping (./scopes.ts), two enforcement points that cannot
+ * drift apart. fetch(requiredScopes, path, init) checks the scopes at call
+ * time, and withScopeGate gates registration.
  *
- * Unlike JSM's jiraFetch, the Response here is the provider's real answer,
- * ok or not: a non-2xx status can be Bitbucket's own (rendered by
- * describeBitbucketFailure) or this module's local denial (authFailure) —
- * both carry a {message} body, so one render path serves both.
+ * invariant: unlike JSM's jiraFetch, the Response here is the provider's real
+ * answer, ok or not. A non-2xx status can be Bitbucket's own (rendered by
+ * describeBitbucketFailure) or this module's local denial (authFailure). Both
+ * carry a {message} body, so one render path serves both.
  */
 
 import { authFailure } from '../auth-support';
@@ -16,7 +14,7 @@ import { resolveBitbucketAccess, bitbucketRequest } from './client';
 import type { MCPToolContext } from '../common';
 
 export interface BitbucketAuth {
-  /** For log/error context — which mechanism actually made the call. */
+  /** why: for log and error context, which mechanism made the call. */
   readonly kind: 'oauth' | 'pat';
   fetch(
     requiredScopes: readonly string[],
@@ -26,13 +24,13 @@ export interface BitbucketAuth {
       json?: unknown;
       form?: URLSearchParams;
       accept?: string;
-      /** The body carries a variable's value: a failure is logged without it. */
+      /** security: the body carries a variable's value, so a failure is logged without it. */
       withholdBody?: boolean;
     }
   ): Promise<Response>;
 }
 
-/** Production's only implementation: the caller's own Bitbucket grant. */
+/** invariant: production's only implementation. */
 export function oauthBitbucketAuth(context: MCPToolContext): BitbucketAuth {
   const granted = context.bitbucketScopes === undefined ? null : new Set(context.bitbucketScopes);
   return {

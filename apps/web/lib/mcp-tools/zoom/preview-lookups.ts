@@ -1,8 +1,7 @@
 /**
- * The names behind the ids a Zoom act's preview card carries (see
- * ../lookup.ts): a meeting's topic, the date of one occurrence of it, a
- * doc's title. Each lookup is one read and only reads; a failure just leaves
- * the name out, and the card then says "a Zoom meeting" rather than an id.
+ * invariant: each lookup is one read and only reads. A failure just leaves the
+ * name out, and the card then says "a Zoom meeting", not an id (see
+ * ../lookup.ts).
  */
 
 import { encodeZoomMeetingId } from '@renkei/connector-zoom';

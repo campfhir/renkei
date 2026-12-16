@@ -1,16 +1,7 @@
 /**
- * Health check-ins, end to end in a browser: an environment shows nothing
- * about health until someone sets it up; a token is issued for it, shown
- * once, and saved straight to the host as the environment's secret; the
- * application (here, plain requests with that token, as its own code would
- * send) says it is starting, then healthy, and the environment says so; a
- * check-in that is overdue shows as potentially failing, and three missed
- * in a row as failed; a token Renkei did not issue is refused; and taking
- * the token away stops the check-ins and the health showing.
- *
- * Where the rules went: the interface and how lateness is read —
- * lib/ci/health-rules.test.ts; tokens and what a check-in records —
- * lib/ci/health.test.ts and the two routes' tests; the words on the page —
+ * why: the rules are elsewhere. The interface and how lateness is read:
+ * lib/ci/health-rules.test.ts. Tokens and what a check-in records:
+ * lib/ci/health.test.ts and the two routes' tests. The words on the page:
  * health-checkins.model.test.ts.
  */
 
@@ -46,7 +37,7 @@ test('health check-ins: a token for the environment, the application says how it
   request,
   person: _person,
 }, testInfo) => {
-  // A dev server compiles each route the first time it is asked for one.
+  // why: a dev server compiles each route the first time it is asked for one.
   test.setTimeout(180_000);
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   await prepareCodeHost(request);
@@ -62,13 +53,12 @@ test('health check-ins: a token for the environment, the application says how it
   const main = page.getByRole('main');
   const production = main.getByRole('region', { name: 'production', exact: true });
   const health = production.getByTestId('health-checkins');
-  // Nothing about health until it is set up: only the way to.
+
   await expect(health.getByRole('button', { name: 'Set up health check-ins' })).toBeVisible({
     timeout: 30_000,
   });
   await expect(health).not.toContainText('Healthy');
 
-  // A token for the environment, shown once.
   await health.getByRole('button', { name: 'Set up health check-ins' }).click();
   const issued = health.getByRole('region', { name: 'The health token for production' });
   const token = (await issued.getByLabel('The token').innerText()).trim();
@@ -76,7 +66,6 @@ test('health check-ins: a token for the environment, the application says how it
   await expect(health).toContainText('Waiting for the first check-in');
   await expect(issued.getByLabel('A check-in, as a command')).toContainText('/api/health/check-in');
 
-  // Saved for the pipeline, straight to the host: the address plain, the token a secret.
   const saved = page.waitForRequest(
     (r) => r.url().endsWith(`/api/code/spaces/${spaceId}/variables`) && r.method() === 'PUT'
   );
@@ -92,12 +81,10 @@ test('health check-ins: a token for the environment, the application says how it
   );
   await shot(page, testInfo, 'health-01-token');
 
-  // Once the person has it, it is not on the page any more.
   await issued.getByRole('button', { name: 'I have it' }).click();
   await expect(issued).toHaveCount(0);
   expect(await page.content()).not.toContain(token);
 
-  // The application checks in, as its own code would: starting, then healthy.
   const checkIn = (body: unknown, bearer = token) =>
     request.post('/api/health/check-in', {
       headers: { Authorization: `Bearer ${bearer}` },
@@ -122,7 +109,8 @@ test('health check-ins: a token for the environment, the application says how it
   await expect(health).toContainText('1.4.2');
   await shot(page, testInfo, 'health-02-healthy');
 
-  // One that left eight minutes ago, due every five: overdue, so potentially failing.
+  // why: sent eight minutes ago and due every five is one missed, so
+  // potentially failing.
   expect(
     (await checkIn({ status: 'healthy', sentAt: ago(8), nextCheckInSeconds: 300 })).status()
   ).toBe(200);
@@ -130,7 +118,7 @@ test('health check-ins: a token for the environment, the application says how it
   await expect(health).toContainText('Potentially failing', { timeout: 30_000 });
   await expect(health).toContainText('1 check-in missed');
   await shot(page, testInfo, 'health-03-late');
-  // Twenty minutes ago: three missed in a row, so failed.
+  // why: twenty minutes ago is three missed in a row, so failed.
   expect(
     (await checkIn({ status: 'healthy', sentAt: ago(20), nextCheckInSeconds: 300 })).status()
   ).toBe(200);
@@ -139,13 +127,11 @@ test('health check-ins: a token for the environment, the application says how it
   await expect(health).toContainText('3 check-ins missed in a row');
   await shot(page, testInfo, 'health-04-failed');
 
-  // A token Renkei did not issue says nothing, and a status that is not one is refused.
   expect((await checkIn({ status: 'healthy' }, 'rkh_not-a-token-renkei-issued')).status()).toBe(
     401
   );
   expect((await checkIn({ status: 'fine' })).status()).toBe(400);
 
-  // Taking the token away stops the check-ins and the health showing.
   page.once('dialog', (dialog) => void dialog.accept());
   await health.getByRole('button', { name: 'Stop taking check-ins' }).click();
   await expect(health.getByRole('button', { name: 'Set up health check-ins' })).toBeVisible();

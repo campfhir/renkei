@@ -1,18 +1,22 @@
 /**
- * An import upload as text files: a zip (ChatGPT's, Claude's, a Takeout,
- * Renkei's own) unpacked to the members the parsers read — JSON, Markdown
- * and text, nothing under `__MACOSX/` — or a single file or pasted text as
- * it is. Unpacking counts bytes as they inflate and stops past a ceiling,
- * so a small zip that unpacks to gigabytes is refused instead of filling
- * memory; the ceiling is far above any real assistant export's text.
+ * invariant: a zip (ChatGPT's, Claude's, a Takeout, Renkei's own) is unpacked
+ * to the members the parsers read: JSON, Markdown and text, nothing under
+ * `__MACOSX/`. A single file or pasted text is taken as it is.
+ *
+ * security: unpacking counts bytes as they inflate and stops past a ceiling, so
+ * a small zip that unpacks to gigabytes is refused instead of filling memory.
+ * The ceiling is far above any real assistant export's text.
  */
 
 import JSZip from 'jszip';
 import type { ImportFile } from './types';
 
-/** The most the import route reads from a request (the proxy's own cap is 110MB). */
+/**
+ * invariant: the most the import route reads from a request (the proxy's own
+ * cap is 110MB).
+ */
 export const IMPORT_MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
-/** The most text a zip may unpack to, across the members read. */
+/** invariant: the most text a zip may unpack to, across the members read. */
 export const IMPORT_MAX_UNPACKED_BYTES = 400 * 1024 * 1024;
 
 const READABLE = /\.(json|md|markdown|txt)$/i;
@@ -30,7 +34,7 @@ function isZip(bytes: Uint8Array): boolean {
   );
 }
 
-/** One member's text, or null once the shared budget runs out. */
+/** invariant: null once the shared budget runs out. */
 function readBounded(file: JSZip.JSZipObject, budget: { left: number }): Promise<string | null> {
   return new Promise((resolve, reject) => {
     const decoder = new TextDecoder();

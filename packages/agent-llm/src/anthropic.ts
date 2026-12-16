@@ -1,13 +1,13 @@
 /**
- * The Anthropic Messages API adapter — plain fetch, structurally a sibling
- * of OpenAiCompatibleEmbeddings (no SDK: the repo holds provider HTTP at
- * arm's length so a dependency's agenda never becomes the platform's).
+ * why: plain fetch and no SDK, structurally a sibling of
+ * OpenAiCompatibleEmbeddings. The repo holds provider HTTP at arm's length so a
+ * dependency's agenda never becomes the platform's.
  *
- * The contract's blocks are already Anthropic-shaped, so translation here
- * is a rename pass (toolUseId → tool_use_id), not a restructuring. The
- * streaming path parses the Messages API's own SSE event vocabulary
- * (message_start, content_block_start/delta/stop, message_delta,
- * message_stop, ping, error) into the contract's events one-to-one.
+ * invariant: the contract's blocks are already Anthropic-shaped, so translation
+ * here is a rename pass (toolUseId → tool_use_id), not a restructuring. The
+ * streaming path parses the Messages API's own SSE events (message_start,
+ * content_block_start/delta/stop, message_delta, message_stop, ping, error)
+ * into the contract's events one-to-one.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -35,28 +35,35 @@ import type {
 const DEFAULT_BASE_URL = 'https://api.anthropic.com';
 const ANTHROPIC_VERSION = '2023-06-01';
 const REQUEST_TIMEOUT_MS = 120_000;
-/** A streamed answer can legitimately run for minutes; the idle guard is
- *  what catches a stall, not this. */
+/**
+ * why: a streamed answer can legitimately run for minutes; the idle guard is
+ * what catches a stall, not this.
+ */
 const STREAM_TIMEOUT_MS = 300_000;
 const STREAM_IDLE_MS = 90_000;
-/** Anthropic's floor for budget_tokens, and the headroom max_tokens must
- *  keep above it so the answer itself has room. */
+/**
+ * vendor: Anthropic's floor for budget_tokens.
+ *
+ * invariant: also the headroom max_tokens must keep above the budget so the
+ * answer itself has room.
+ */
 const MIN_THINKING_BUDGET = 1_024;
 
 export interface AnthropicConfig {
   apiKey: string;
   model: string;
   baseUrl?: string | null;
-  /** Azure surfaces version routes with ?api-version=; null = omit. */
+  /** vendor: Azure surfaces version routes with ?api-version=. Null means omit it. */
   apiVersion?: string | null;
   /**
-   * `output_config.effort` (low/medium/high/xhigh/max) on the adaptive
-   * generations, where it is the only dial on how much the model thinks
-   * and how many tool rounds it takes — a budget is rejected there, and
-   * omitting `thinking` no longer turns thinking off on Opus 5 / Sonnet 5
-   * / Fable. Passed through verbatim like the OpenAI dialects' effort; null
-   * = the provider's default (high). Not sent on the budget generation,
-   * where Sonnet 4.5 / Haiku 4.5 reject it.
+   * vendor: `output_config.effort` (low/medium/high/xhigh/max) is, on the
+   * adaptive generations, the only dial on how much the model thinks and how
+   * many tool rounds it takes. A budget is rejected there, and omitting
+   * `thinking` no longer turns thinking off on Opus 5 / Sonnet 5 / Fable. It is
+   * not sent on the budget generation, where Sonnet 4.5 / Haiku 4.5 reject it.
+   *
+   * invariant: passed through verbatim like the OpenAI dialects' effort; null
+   * is the provider's default (high).
    */
   reasoningEffort?: string | null;
 }
@@ -65,10 +72,10 @@ function toWire(block: LlmContentBlock): Record<string, unknown> | null {
   switch (block.type) {
     case 'text':
       return { type: 'text', text: block.text };
-    // A thinking block goes back exactly as it came, signature included —
-    // the API verifies it. One without a signature (a stream cut before
-    // signature_delta, a reasoning summary from another provider) would be
-    // rejected outright, so it is dropped here rather than failing the
+    // vendor: a thinking block goes back exactly as it came, signature
+    // included, because the API verifies it. One without a signature (a stream
+    // cut before signature_delta, a reasoning summary from another provider)
+    // would be rejected outright, so it is dropped here rather than failing the
     // whole request.
     case 'thinking':
       return block.signature
@@ -82,18 +89,18 @@ function toWire(block: LlmContentBlock): Record<string, unknown> | null {
       return {
         type: 'tool_result',
         tool_use_id: block.toolUseId,
-        // A result that surfaces deferred tools is `tool_reference` blocks
-        // alone, which the API expands into the tools' schemas in place; it
-        // refuses them beside text ("Tool definitions ... cannot be mixed
+        // vendor: a result that surfaces deferred tools is `tool_reference`
+        // blocks alone, which the API expands into the tools' schemas in place;
+        // it refuses them beside text ("Tool definitions ... cannot be mixed
         // with other content").
         content: block.toolReferences?.length
           ? block.toolReferences.map((name) => ({ type: 'tool_reference', tool_name: name }))
           : block.content,
         ...(block.isError ? { is_error: true } : {}),
       };
-    // The platform page-renders documents (image + text layer per page), so
-    // the model reasons over layout, tables and figures — the whole reason
-    // these exist instead of base64-in-text.
+    // why: the platform page-renders documents (image + text layer per page) so
+    // the model reasons over layout, tables and figures. That is the whole
+    // reason these exist instead of base64-in-text.
     case 'document':
       return {
         type: 'document',
@@ -136,7 +143,7 @@ function fromWire(value: unknown): LlmContentBlock | null {
   if (block.type === 'redacted_thinking' && typeof block.data === 'string') {
     return { type: 'redacted_thinking', data: block.data };
   }
-  // Other block types the engine has no use for: dropped, not fatal.
+  // why: other block types the engine has no use for are dropped, not fatal.
   return null;
 }
 
@@ -148,30 +155,32 @@ function toolChoiceOf(request: LlmRequest): Record<string, unknown> | undefined 
 }
 
 /**
- * What the Messages API accepts changed across model generations, and a
- * request shaped for the wrong one is a 400 with no partial answer:
+ * vendor: what the Messages API accepts changed across model generations, and a
+ * request shaped for the wrong one is a 400 with no partial answer.
  *
- *  - Up to Sonnet 4.5 / Haiku 4.5 (`budget`): thinking is
- *    `{type: 'enabled', budget_tokens}`, and sampling knobs are allowed.
- *  - Opus 4.6 / Sonnet 4.6 (`adaptive`): `{type: 'adaptive'}` — the model
- *    decides how much to think; a budget is deprecated. Sampling knobs are
- *    still allowed, and the thinking text comes back summarized.
- *  - Opus 4.7 and later — Opus 5, Sonnet 5, the Fable/Mythos line
- *    (`adaptive`, `display` required, no sampling): budget_tokens and
- *    temperature are REJECTED, and the thinking text is omitted (empty
- *    blocks) unless `display: 'summarized'` asks for it.
+ * Up to Sonnet 4.5 / Haiku 4.5 (`budget`): thinking is `{type: 'enabled',
+ * budget_tokens}`, and sampling knobs are allowed.
  *
- * The generation is read from the model id; a vendor prefix or a date
- * suffix around it (`anthropic.claude-sonnet-5`,
- * `claude-sonnet-4-20250514`, `claude-opus-4-5@20251101`) is tolerated.
- * An id that names no known family (a custom gateway deployment name)
- * gets the oldest shape, which is what every id got before this existed.
+ * Opus 4.6 / Sonnet 4.6 (`adaptive`): `{type: 'adaptive'}`, where the model
+ * decides how much to think and a budget is deprecated. Sampling knobs are
+ * still allowed, and the thinking text comes back summarized.
+ *
+ * Opus 4.7 and later, Opus 5, Sonnet 5 and the Fable/Mythos line (`adaptive`,
+ * `display` required, no sampling): budget_tokens and temperature are rejected,
+ * and the thinking text is omitted (empty blocks) unless `display:
+ * 'summarized'` asks for it.
+ *
+ * invariant: the generation is read from the model id; a vendor prefix or a
+ * date suffix around it (`anthropic.claude-sonnet-5`,
+ * `claude-sonnet-4-20250514`, `claude-opus-4-5@20251101`) is tolerated. An id
+ * that names no known family (a custom gateway deployment name) gets the oldest
+ * shape, which is what every id got before this existed.
  */
 export interface AnthropicGeneration {
   thinking: 'budget' | 'adaptive';
-  /** `thinking.display` exists and defaults to omitting the text. */
+  /** invariant: true where `thinking.display` exists and defaults to omitting the text. */
   thinkingDisplay: boolean;
-  /** temperature / top_p / top_k are accepted. */
+  /** invariant: true where temperature / top_p / top_k are accepted. */
   sampling: boolean;
 }
 
@@ -182,7 +191,7 @@ const LEGACY_GENERATION: AnthropicGeneration = {
 };
 
 export function anthropicGeneration(model: string): AnthropicGeneration {
-  // The minor is a single digit so a date suffix (`-4-20250514`) is not
+  // why: the minor is a single digit so a date suffix (`-4-20250514`) is not
   // mistaken for one.
   const match = /claude-(opus|sonnet|haiku|fable|mythos)-(\d+)(?:-(\d)(?!\d))?/i.exec(model);
   if (!match) return LEGACY_GENERATION;
@@ -202,10 +211,11 @@ export function anthropicGeneration(model: string): AnthropicGeneration {
 }
 
 /**
- * Whether a model id names a model that takes `defer_loading` tools and
- * `tool_reference` results (the tool search feature): the Fable and Mythos
- * lines, Opus and Sonnet 4.5 and later, Haiku 4.5 and later. Opus 4.1 and
- * earlier, and ids that name no known family, do not — a custom gateway
+ * vendor: `defer_loading` tools and `tool_reference` results (the tool search
+ * feature) are taken by the Fable and Mythos lines, Opus and Sonnet 4.5 and
+ * later, and Haiku 4.5 and later, not by Opus 4.1 and earlier.
+ *
+ * invariant: an id that names no known family answers false; a custom gateway
  * deployment name has to be switched on explicitly (settings.toolSearch).
  */
 export function anthropicSupportsToolSearch(model: string): boolean {
@@ -219,9 +229,8 @@ export function anthropicSupportsToolSearch(model: string): boolean {
 }
 
 /**
- * Whether this model's chats declare discoverable tools up front, deferred.
- * `settings.toolSearch` says it outright ('on' / 'off') — a Foundry
- * deployment can carry any name, so the model id proves nothing there.
+ * invariant: `settings.toolSearch` says it outright ('on' / 'off'), because a
+ * Foundry deployment can carry any name and the model id proves nothing there.
  * Left unset, it follows the model id, and only for Anthropic's own API and
  * Azure: another gateway in front of Claude may not pass `defer_loading`
  * through, and keeps today's behaviour until an admin turns it on.
@@ -244,14 +253,13 @@ export function deferToolsOf(row: {
 }
 
 /**
- * The thinking parameter, or nothing when the request cannot carry one:
- * thinking only allows an `auto` tool_choice, so a forced tool call (the
- * engine's finish_step) thinks in the open, as before. On the budget
- * generation the API also requires budget_tokens ≥ 1024 and < max_tokens,
- * so a max_tokens too small to hold both the thinking and an answer goes
- * without. On the adaptive generations the budget is not sent at all;
- * where the API would otherwise omit the text, `display: 'summarized'`
- * asks for the summary the chat shows.
+ * vendor: thinking only allows an `auto` tool_choice, so a forced tool call
+ * (the engine's finish_step) carries no thinking parameter and thinks in the
+ * open, as before. On the budget generation the API also requires budget_tokens
+ * ≥ 1024 and < max_tokens, so a max_tokens too small to hold both the thinking
+ * and an answer goes without. On the adaptive generations the budget is not
+ * sent at all; where the API would otherwise omit the text, `display:
+ * 'summarized'` asks for the summary the chat shows.
  */
 function thinkingOf(
   request: LlmRequest,
@@ -286,10 +294,12 @@ function usageOf(value: unknown): Partial<LlmUsage> {
     typeof usage.cache_creation_input_tokens === 'number'
       ? usage.cache_creation_input_tokens
       : undefined;
-  // Anthropic's input_tokens is the UNCACHED remainder only; the contract's
-  // inputTokens is every prompt token the model read (what the OpenAI
-  // dialect already reports), so the cached portions are folded back in
-  // here, at the one place both complete() and stream() parse usage.
+  // vendor: Anthropic's input_tokens is the uncached remainder only.
+  //
+  // invariant: the contract's inputTokens is every prompt token the model read
+  // (what the OpenAI dialect already reports), so the cached portions are
+  // folded back in here, at the one place both complete() and stream() parse
+  // usage.
   if (typeof usage.input_tokens === 'number') {
     out.inputTokens = usage.input_tokens + (cacheRead ?? 0) + (cacheWrite ?? 0);
   }
@@ -299,16 +309,17 @@ function usageOf(value: unknown): Partial<LlmUsage> {
   return out;
 }
 
-/** Block types Anthropic accepts a cache_control marker on. */
+/** vendor: the block types Anthropic accepts a cache_control marker on. */
 const CACHEABLE_WIRE_TYPES = new Set(['text', 'tool_use', 'tool_result', 'document', 'image']);
 
 /**
- * The moving breakpoint: a marker on the last cacheable block of the last
- * message. The system/tools markers are the guaranteed read point every
- * call in a run or chat shares; this one makes an agentic loop cache
- * incrementally — each turn reads the previous turn's whole prefix and
- * writes only its own delta. Thinking blocks cannot carry a marker, so the
- * nearest cacheable block before them takes it.
+ * why: the system/tools markers are the guaranteed read point every call in a
+ * run or chat shares. This moving one, on the last cacheable block of the last
+ * message, makes an agentic loop cache incrementally: each turn reads the
+ * previous turn's whole prefix and writes only its own delta.
+ *
+ * vendor: thinking blocks cannot carry a marker, so the nearest cacheable block
+ * before them takes it.
  */
 function markLastBlock(messages: Record<string, unknown>[]): void {
   const last = messages[messages.length - 1];
@@ -330,25 +341,25 @@ function stopReasonOf(value: unknown): LlmResponse['stopReason'] {
 }
 
 function errorKindOf(status: number, body = ''): LlmErrorKind {
-  // The BODY outranks the status for credentials, because a gateway in front
-  // of the model (Azure, a proxy, a load balancer) answers a bad upstream
-  // credential with 503 rather than 401 — and 503 otherwise means "retry
-  // me", which a wrong API key never outgrows. Misread once, that costs a
-  // run per triggering event, blamed on the owner's step instead of the
-  // org's model settings.
+  // vendor: a gateway in front of the model (Azure, a proxy, a load balancer)
+  // answers a bad upstream credential with 503 rather than 401.
+  //
+  // why: so the body outranks the status for credentials. 503 otherwise means
+  // "retry me", which a wrong API key never outgrows. Misread once, that costs
+  // a run per triggering event, blamed on the owner's step instead of the org's
+  // model settings.
   if (looksLikeCredentialFailure(body)) return 'auth';
   if (status === 401 || status === 403) return 'auth';
   if (status === 429) return 'rate_limit';
   if (looksLikeContextOverflow(body)) return 'context_length';
   if (status === 400 || status === 413 || status === 422) return 'invalid_request';
-  // 529 is Anthropic's own overload code; 502/503/504 are what a gateway
-  // between us and it returns. All are worth retrying — the OpenAI adapter
-  // has always treated 503 this way.
+  // vendor: 529 is Anthropic's own overload code; 502/503/504 are what a
+  // gateway between us and it returns. All are worth retrying, and the OpenAI
+  // adapter has always treated 503 this way.
   if (status === 529 || status === 502 || status === 503 || status === 504) return 'overloaded';
   return 'provider_error';
 }
 
-/** A mid-stream `error` event's type → the taxonomy. */
 function streamErrorKindOf(type: unknown, message: string): LlmErrorKind {
   if (looksLikeCredentialFailure(message)) return 'auth';
   if (looksLikeContextOverflow(message)) return 'context_length';
@@ -371,7 +382,7 @@ export class AnthropicProvider implements LlmProvider {
   constructor(private readonly config: AnthropicConfig) {}
 
   private endpoint(): { baseUrl: string; url: string } {
-    // Tolerate a pasted FULL endpoint: the adapter appends /v1/messages
+    // why: tolerates a pasted full endpoint. The adapter appends /v1/messages
     // itself, so a base URL already ending in it would double the path.
     const baseUrl = (this.config.baseUrl || DEFAULT_BASE_URL)
       .replace(/\/+$/, '')
@@ -383,11 +394,11 @@ export class AnthropicProvider implements LlmProvider {
   }
 
   private headers(baseUrl: string): Record<string, string> {
-    // Azure AI Foundry's gateway validates whichever credential headers it
-    // sees, and a pile of them makes it fail ("credential validation
-    // failed") even when one is right — so Azure hosts get EXACTLY the
-    // headers Foundry's own sample curl sends: Bearer alone. Anthropic
-    // direct keeps its own x-api-key alone; other gateways get both.
+    // vendor: Azure AI Foundry's gateway validates whichever credential headers
+    // it sees, and a pile of them makes it fail ("credential validation
+    // failed") even when one is right. So Azure hosts get exactly the headers
+    // Foundry's own sample curl sends: Bearer alone. Anthropic direct keeps its
+    // own x-api-key alone; other gateways get both.
     const authHeaders: Record<string, string> = isAzureHost(baseUrl)
       ? { authorization: `Bearer ${this.config.apiKey}` }
       : this.config.baseUrl
@@ -406,9 +417,9 @@ export class AnthropicProvider implements LlmProvider {
   private body(request: LlmRequest, stream: boolean): Record<string, unknown> {
     const generation = anthropicGeneration(this.config.model);
     const thinking = thinkingOf(request, generation);
-    // The API refuses a request whose tools are ALL deferred, and a deferred
-    // tool cannot carry a cache marker — so the marker goes on the last tool
-    // that is shown up front, and a request with none shows its tools.
+    // vendor: the API refuses a request whose tools are all deferred, and a
+    // deferred tool cannot carry a cache marker. So the marker goes on the last
+    // tool that is shown up front, and a request with none shows its tools.
     const anyShown = request.tools.some((tool) => !tool.deferred);
     const deferred = (tool: LlmRequest['tools'][number]) => anyShown && tool.deferred === true;
     let lastShown = -1;
@@ -420,9 +431,9 @@ export class AnthropicProvider implements LlmProvider {
       description: tool.description,
       input_schema: tool.inputSchema,
       ...(deferred(tool) ? { defer_loading: true } : {}),
-      // A breakpoint on the last shown tool: everything up to and including
-      // it (tools, then system below) is the stable prefix every call of a
-      // run or a chat re-sends. The moving one is on the last message.
+      // why: a breakpoint on the last shown tool. Everything up to and
+      // including it (tools, then system below) is the stable prefix every call
+      // of a run or a chat re-sends. The moving one is on the last message.
       ...(request.promptCache && index === lastShown
         ? { cache_control: { type: 'ephemeral' } }
         : {}),
@@ -438,9 +449,9 @@ export class AnthropicProvider implements LlmProvider {
     return {
       model: this.config.model,
       max_tokens: request.maxTokens,
-      // Extended thinking only runs at temperature 1, and the newest
-      // generation rejects the knob outright, so it is dropped rather
-      // than the request rejected.
+      // vendor: extended thinking only runs at temperature 1, and the newest
+      // generation rejects the knob outright, so it is dropped rather than the
+      // request rejected.
       ...(request.temperature !== undefined && !thinking && generation.sampling
         ? { temperature: request.temperature }
         : {}),
@@ -449,7 +460,7 @@ export class AnthropicProvider implements LlmProvider {
         ? { output_config: { effort: this.config.reasoningEffort } }
         : {}),
       ...(stream ? { stream: true } : {}),
-      // With caching on, the system prompt is its own breakpoint too, so a
+      // why: with caching on, the system prompt is its own breakpoint too, so a
       // request with no tools still caches its prefix.
       system: request.promptCache
         ? [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }]
@@ -486,10 +497,8 @@ export class AnthropicProvider implements LlmProvider {
       const text = await response.text().catch(() => '');
       return err(errorKindOf(response.status, text), {
         message: `Anthropic ${response.status}: ${text.slice(0, 500)}`,
-        // The full request — URL (query params included), headers, and
-        // body — alongside a redacted summary of the body; see
-        // WireRequestCause's doc for why the credential in `headers`
-        // is the one part a caller must mask before logging this.
+        // security: the credential in `headers` is the one part a caller must
+        // mask before logging this (WireRequestCause's doc says why).
         cause: { summary: summarizeWireRequest(url, body), url, headers, request: body },
       });
     }
@@ -575,8 +584,8 @@ export class AnthropicProvider implements LlmProvider {
           case 'content_block_start': {
             const block = fromWire(frame.content_block);
             if (block) {
-              // tool_use input arrives as JSON deltas; the start frame's
-              // `{}` is a placeholder the accumulator overwrites.
+              // vendor: tool_use input arrives as JSON deltas; the start
+              // frame's `{}` is a placeholder the accumulator overwrites.
               emit({
                 type: 'block_start',
                 index,
@@ -628,7 +637,7 @@ export class AnthropicProvider implements LlmProvider {
             });
           }
           default:
-            // ping, and anything newer than this adapter.
+            // why: ping, and anything newer than this adapter, is ignored.
             break;
         }
         if (ended) break;

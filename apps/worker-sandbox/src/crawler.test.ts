@@ -6,11 +6,10 @@ import { memoryCrawlStore } from './test-support/memory-crawl-store';
 const ORIGIN = 'https://hl7.example';
 const ME = { subject: 'person-1' };
 
-/** A site: each URL's title, links, and (optionally) where it redirects or whether it fails. */
 interface FakeSite {
   [url: string]: {
     links?: string[];
-    /** Links the page only shows once it has been scrolled to its end. */
+
     moreOnScroll?: string[];
     redirect?: string;
     fail?: boolean;
@@ -39,7 +38,6 @@ function fakeBrowser(site: FakeSite) {
       async call<T>(source: string): Promise<T> {
         const entry = site[current] ?? {};
         if (source.includes('harvestLinksInPage')) {
-          // Scrolled through: what the page shows only on the way down.
           scrolls += 1;
           // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
           return [...(entry.links ?? []), ...(entry.moreOnScroll ?? [])] as T;
@@ -52,10 +50,10 @@ function fakeBrowser(site: FakeSite) {
           tables: entry.table
             ? [{ headers: ['Field', 'Length'], rows: entry.table.map((r) => r) }]
             : [],
-          // A virtual list: at the end of a scroll, the early rows are gone.
+          // why: a virtual list: at the end of a scroll, the early rows are gone.
           links: scrolls > 0 ? (entry.moreOnScroll ?? []) : (entry.links ?? []),
         };
-        // The extract is the page's; the generic is the caller's to trust.
+        // why: the extract is the page's; the generic is the caller's to trust.
         // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
         return extract as T;
       },
@@ -128,9 +126,9 @@ describe('Crawler', () => {
       ['AIG.1', '4'],
       ['AIG.14', '200'],
     ]);
-    // Saved under its name, pointing at this crawl.
+
     expect((await store.recipe(ME, 'hl7 segments'))?.lastCrawlId).toBe(started.id);
-    // Another person sees none of it.
+
     expect(await store.get({ subject: 'someone-else' }, started.id)).toBeNull();
   });
 
@@ -140,9 +138,9 @@ describe('Crawler', () => {
         links: [
           `${ORIGIN}/Segments/AIG#top`,
           `${ORIGIN}/Segments/AIL`,
-          `${ORIGIN}/Segments/AIG`, // a duplicate once the fragment is gone
-          `${ORIGIN}/Fields/AIG.1`, // outside the pattern
-          'https://tracker.example/Segments/AIG?leak=secret', // off the origin
+          `${ORIGIN}/Segments/AIG`, // why: a duplicate once the fragment is gone
+          `${ORIGIN}/Fields/AIG.1`, // why: outside the pattern
+          'https://tracker.example/Segments/AIG?leak=secret', // why: off the origin
         ],
       },
       [`${ORIGIN}/Segments/AIG`]: { links: [`${ORIGIN}/Segments/PID`] },
@@ -155,7 +153,7 @@ describe('Crawler', () => {
       recipeName: null,
     });
     await crawler.idle();
-    // Depth 1: the list page's links, not the links on those pages.
+    // why: depth 1: the list page's links, not the links on those pages.
     expect(browser.loaded).toEqual([
       `${ORIGIN}/Segments`,
       `${ORIGIN}/Segments/AIG`,
@@ -179,7 +177,7 @@ describe('Crawler', () => {
       recipeName: null,
     });
     await crawler.idle();
-    // UB2 only showed after the scroll; ACC (depth 1) is not scrolled or followed.
+    // why: UB2 only showed after the scroll; ACC (depth 1) is not scrolled or followed.
     expect(browser.loaded).toEqual([
       `${ORIGIN}/Segments`,
       `${ORIGIN}/Segments/ACC`,
@@ -205,7 +203,7 @@ describe('Crawler', () => {
     const crawl = await store.get(ME, started.id);
     expect(crawl?.status).toBe('completed');
     expect([crawl?.pagesDone, crawl?.pagesFailed]).toEqual([1, 3]);
-    // The guard refused /c before any load.
+
     expect(browser.loaded).not.toContain(`${ORIGIN}/c`);
     const pages = await store.pages(ME, started.id, { offset: 0, limit: 10, withContent: true });
     expect(pages.map((page) => [page.status, page.error?.slice(0, 20) ?? null])).toEqual([
@@ -241,7 +239,7 @@ describe('Crawler', () => {
     crawl = await store.get(ME, started.id);
     expect(crawl?.status).toBe('completed');
     expect(crawl?.pagesDone).toBe(5);
-    // Nothing read twice.
+
     expect(browser.loaded).toEqual(Object.keys(site));
     await expect(crawler.resume(ME, started.id)).rejects.toThrow('no pages left');
   });
@@ -250,7 +248,7 @@ describe('Crawler', () => {
     const site: FakeSite = { [`${ORIGIN}/x/1`]: {}, [`${ORIGIN}/x/2`]: {} };
     const { store } = crawlerFor(site);
     let stopNow: (() => Promise<unknown>) | null = null;
-    // Stop as soon as the first page is in.
+
     const slow = new Crawler({
       store,
       openContext: fakeBrowser(site).openContext,

@@ -1,31 +1,31 @@
 /**
- * Agents in chat, server side: a chat hands one of the person's agents a
- * task, the way the person would message a colleague who knows the area,
- * and reads back what it answered.
+ * security: a task from a chat becomes an ordinary agent run (trigger kind
+ * 'chat'): the agent works with its own tools, guardrails and approvals, on
+ * its owner's accounts, exactly as it would from Run now. A chat gives it no
+ * tool it does not already have. Who may ask an agent is who may press its
+ * Run now: its owner, or someone it is shared with. A run a grantee starts
+ * reads as external to the act-approval policy, so the owner still accepts
+ * what it does.
  *
- * - The task becomes an ordinary agent run (trigger kind 'chat'): the
- *   agent works with its own tools, guardrails and approvals, on its
- *   owner's accounts, exactly as it would from Run now — a chat gives it
- *   no tool it does not already have. The run's opening tells it the
- *   task came from a person in a chat and that its finish_run `result`
- *   is its reply (CHAT_STARTED_TEXT in @renkei/agents/run-prompts).
- * - Who may ask an agent is who may press its Run now: its owner, or
- *   someone it is shared with. A run a grantee starts reads as external
- *   to the act-approval policy, so the owner still accepts what it does.
- * - The ask is kept beside the chat (chat_agent_asks), tied to the
- *   `chat_ask_agent` call that made it: the thread draws the agent's
- *   reply under that call, the chat's next turns read it
- *   (agentAsksBrief), and the run's end notifies whoever asked
- *   (worker-agents' chat-ask-notification.ts).
- * - A chat space names a team (space_agents): its chats offer
- *   those agents first. Anyone may still ask any agent they could run.
- * - A chat has members (chat_members): the bots added to it. Asking a bot
- *   puts it in the chat; the chat's model hands work to members freely
- *   and must ask the person before bringing in anyone else
- *   (agent-ask-tool.ts). A bot at work may hand part of its task to
- *   another member (worker-agents' hand-off tool); that is kept as an ask
- *   of its own, tied to the run that handed it on, and read back under
- *   it (readAsk's `handoffs`).
+ * invariant: the run's opening tells the agent the task came from a person
+ * in a chat and that its finish_run `result` is its reply (CHAT_STARTED_TEXT
+ * in @renkei/agents/run-prompts).
+ *
+ * invariant: the ask is kept beside the chat (chat_agent_asks), tied to the
+ * `chat_ask_agent` call that made it: the thread draws the agent's reply
+ * under that call, the chat's next turns read it (agentAsksBrief), and the
+ * run's end notifies whoever asked (worker-agents' chat-ask-notification.ts).
+ *
+ * invariant: a chat space names a team (space_agents), and its chats offer
+ * those agents first. Anyone may still ask any agent they could run.
+ *
+ * invariant: a chat has members (chat_members): the bots added to it. Asking
+ * a bot puts it in the chat; the chat's model hands work to members freely
+ * and must ask the person before bringing in anyone else
+ * (agent-ask-tool.ts). A bot at work may hand part of its task to another
+ * member (worker-agents' hand-off tool); that is kept as an ask of its own,
+ * tied to the run that handed it on, and read back under it (readAsk's
+ * `handoffs`).
  */
 
 import { getDataStore, type ChatAgentAskRecord, type SpaceAgentGrants } from '@renkei/db';
@@ -53,17 +53,13 @@ import {
   type SpaceTeamMember,
 } from './agent-ask-view';
 
-/** How much of a task the agent is handed; the rest is the chat's to summarize. */
+/** why: what goes past this is the chat's to summarize. */
 export const ASK_TASK_MAX_CHARS = 8_000;
-/** How much of what the agent said before in this chat rides along with a new ask. */
+
 const EARLIER_MAX_CHARS = 6_000;
-/** How many earlier exchanges with the same agent a new ask carries. */
+
 const EARLIER_ASKS = 3;
 
-/**
- * The agents this person may ask from a chat: those already in `chatId`
- * first, then `spaceId`'s team, then the rest.
- */
 export async function listAskableAgents(
   subject: string,
   spaceId: string | null,
@@ -99,7 +95,7 @@ export async function listAskableAgents(
         inChat: inChat.has(listing.agent.id),
       })),
   ];
-  // The team in the order it was put together; orderAskable keeps it.
+  // why: the team goes in the order it was put together; orderAskable keeps it.
   askable.sort((a, b) => (teamOrder.get(a.id) ?? 0) - (teamOrder.get(b.id) ?? 0));
   return orderAskable(askable);
 }
@@ -107,11 +103,7 @@ export async function listAskableAgents(
 export type AskAgentOutcome =
   { ok: true; runId: string; agentName: string } | { ok: false; message: string };
 
-/**
- * Hand an agent a task from a chat: start its run and keep the ask.
- * `message` is what the model (or the person) wrote for the agent; the
- * refusal messages are written for the chat's model to relay.
- */
+/** invariant: the refusal messages are written for the chat's model to relay. */
 export async function askAgent(input: {
   subject: string;
   chat: { id: string; title: string | null };
@@ -215,20 +207,19 @@ export async function askAgent(input: {
   return { ok: true, runId: result.val.runId, agentName: agent.name };
 }
 
-/** The call id the worker keeps a hand-off under when its answer goes back to the bot (worker-agents teammates.ts). */
+/** invariant: the call id the worker keeps a hand-off under when its answer goes back to the bot (worker-agents teammates.ts). */
 const HANDBACK_CALL = 'handback:';
 
 /**
- * One ask, read: the run's state and, once it has one, the agent's reply,
- * with what it handed on to other bots in the chat (one level: a
- * hand-off's own hand-offs show on its own card's run, not here).
+ * invariant: hand-offs are read one level deep: a hand-off's own hand-offs
+ * show on its own card's run, not here.
  */
 export async function readAsk(
   ask: ChatAgentAskRecord,
-  /** Who is looking: a waiting task names its owner to them, and only who may open the task gets its page. */
+  /** security: a waiting task names its owner to the viewer, and only who may open the task gets its page. */
   viewer: string,
   withHandoffs = true,
-  /** For a hand-off: the bot that handed the task over. */
+  /** invariant: for a hand-off, the bot that handed the task over; null otherwise. */
   handedBy: string | null = null
 ): Promise<AgentAskView | null> {
   const store = getDataStore();
@@ -240,8 +231,7 @@ export async function readAsk(
   const owner = viewerIsOwner ? null : await getIdentityDisplay(found.ownerSubject);
   const ownerName = owner?.displayName ?? owner?.email ?? null;
   const read = askPhaseOf(run.status, run.errorKind, found.name, viewerIsOwner ? 'you' : ownerName);
-  // Parked on a person: what it asks goes on the card in the thread, with
-  // its buttons when the decision is the viewer's.
+
   const pending =
     read.phase === 'waiting' && run.errorKind !== 'needs-sign-in'
       ? await readPendingAsk(ask.runId, viewer, {
@@ -249,11 +239,11 @@ export async function readAsk(
           name: ownerName ?? `${found.name}’s owner`,
         })
       : null;
-  // The task's page is the owner's view of it: theirs, and a manager's.
+  // security: the task's page is the owner's view of it: theirs, and a manager's.
   const mayOpen =
     viewerIsOwner || (await store.agents.findActiveGrant(ask.agentId, viewer))?.access === 'manage';
   const phase = read.phase;
-  // A hand-off whose answer went back to the bot that asked (the worker
+  // invariant: a hand-off whose answer went back to the bot that asked (the worker
   // keeps it under a `handback:` call) says who it answered.
   const status =
     handedBy && phase === 'replied' && ask.toolUseId.startsWith(HANDBACK_CALL)
@@ -283,7 +273,6 @@ export async function readAsk(
   };
 }
 
-/** The ask a call in this chat's thread made, read; null when there is none. */
 export async function readAskByCall(
   chatId: string,
   toolUseId: string,
@@ -293,7 +282,6 @@ export async function readAskByCall(
   return ask ? readAsk(ask, viewer) : null;
 }
 
-/** What `agentId` was asked and answered earlier in this chat, oldest first, for a new ask. */
 async function earlierExchanges(
   chatId: string,
   agentId: string,
@@ -322,20 +310,19 @@ async function earlierExchanges(
   return text.length > EARLIER_MAX_CHARS ? `…${text.slice(-EARLIER_MAX_CHARS)}` : text;
 }
 
-/** How many of a chat's asks the system prompt reports on. */
 const BRIEF_ASKS = 6;
-/** How much of one reply the system prompt carries. */
+
 const BRIEF_REPLY_CHARS = 4_000;
-/** How many askable agents the system prompt lists. */
+
 const BRIEF_AGENTS = 15;
 
 /**
- * The system prompt's section on agents (request-builder.ts): whom the
- * chat may ask, and what the agents it already asked said — so "now
- * draft the email from that" works the turn after an agent answered.
- * Null when the person has no agent to ask and the chat asked none.
- * `addressedAgentId` is the agent the message was addressed to, when the
- * person may ask it — null otherwise, so nothing is allowed unasked.
+ * why: the brief carries what the agents the chat already asked said, so
+ * "now draft the email from that" works the turn after an agent answered.
+ *
+ * invariant: null when the person has no agent to ask and the chat asked
+ * none. The `addressedAgentId` that comes back is null unless the person may
+ * ask that agent, so nothing is allowed unasked.
  */
 export async function agentAsksBrief(input: {
   subject: string;
@@ -347,7 +334,7 @@ export async function agentAsksBrief(input: {
     listAskableAgents(input.subject, input.spaceId, input.chatId),
     getDataStore().chatAgents.listAsks(input.chatId),
   ]);
-  // A bot's hand-off to a teammate is reported under the bot that made it.
+  // why: a bot's hand-off to a teammate is reported under the bot that made it.
   const views = (
     await Promise.all(
       asks
@@ -415,7 +402,7 @@ export async function agentAsksBrief(input: {
   return { brief: sections.join('\n\n'), addressedAgentId: addressed?.id ?? null };
 }
 
-/** The bots in a chat, in the order they joined, as `subject` sees them. */
+/** invariant: in the order they joined. */
 export async function listChatMembers(subject: string, chatId: string): Promise<ChatMember[]> {
   const store = getDataStore();
   const members: ChatMember[] = [];
@@ -441,7 +428,6 @@ export async function listChatMembers(subject: string, chatId: string): Promise<
   return members;
 }
 
-/** Whether `agentId` is one of the bots in `chatId`. */
 export async function isChatMember(chatId: string, agentId: string): Promise<boolean> {
   return (await getDataStore().chatAgents.listMembers(chatId)).some(
     (member) => member.agentId === agentId
@@ -451,7 +437,6 @@ export async function isChatMember(chatId: string, agentId: string): Promise<boo
 export type MemberChange =
   { ok: true; agentName: string } | { ok: false; status: 404 | 409; message: string };
 
-/** Add a bot the person may ask to a chat. */
 export async function addChatMember(
   subject: string,
   chat: { id: string; title: string | null },
@@ -477,7 +462,7 @@ export async function addChatMember(
   return { ok: true, agentName: access.agent.name };
 }
 
-/** Take a bot out of a chat. What it already answered there stays in the thread. */
+/** invariant: what the bot already answered in the chat stays in the thread. */
 export async function removeChatMember(
   subject: string,
   chat: { id: string; title: string | null },
@@ -497,7 +482,7 @@ export async function removeChatMember(
   return { ok: true, agentName: typeof names.agent === 'string' ? names.agent : 'The bot' };
 }
 
-/** A space's team, in the order it was put together, as `subject` sees it. */
+/** invariant: in the order the team was put together. */
 export async function listSpaceTeam(subject: string, spaceId: string): Promise<SpaceTeamMember[]> {
   const store = getDataStore();
   const members = await store.chatAgents.listSpaceAgents(spaceId);
@@ -527,7 +512,6 @@ export async function listSpaceTeam(subject: string, spaceId: string): Promise<S
 
 export type TeamChange = { ok: true } | { ok: false; status: 404 | 409; message: string };
 
-/** Put an agent the person may ask on the space's team. */
 export async function addToSpaceTeam(
   subject: string,
   spaceId: string,
@@ -552,10 +536,7 @@ export async function addToSpaceTeam(
   return { ok: true };
 }
 
-/**
- * Set what a bot on a code space's team may do there beyond reading
- * (any editor may, whoever's bot it is: the grant is the space's).
- */
+/** invariant: any editor may set this, whoever's bot it is: the grant is the space's. */
 export async function setSpaceTeamGrants(
   subject: string,
   spaceId: string,
@@ -579,7 +560,7 @@ export async function setSpaceTeamGrants(
   return { ok: true };
 }
 
-/** Take an agent off the space's team (any editor may, whoever's agent it is). */
+/** invariant: any editor may take an agent off, whoever's agent it is. */
 export async function removeFromSpaceTeam(
   subject: string,
   spaceId: string,

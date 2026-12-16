@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions -- a null db for fakes that never touch it */
-/**
- * artifact_search ranks windows of a file's text by the query's terms:
- * a window holding more distinct terms wins, the exact phrase adds, and
- * overlapping windows collapse to the better one. The tool itself opens
- * the files through the store, mocked here, and reports where each
- * passage sits so a read can carry on from it.
- */
 
 jest.mock('./attachments', () => ({
   listAttachments: jest.fn(),
@@ -14,7 +7,7 @@ jest.mock('./attachments', () => ({
   findChatAttachment: jest.fn(),
 }));
 jest.mock('./artifact-access', () => ({ resolveArtifactAccess: jest.fn() }));
-// The library calls below still take a database handle; the mocks never touch it.
+
 jest.mock('./artifact-library', () => ({
   artifactImpact: jest.fn(),
   attachToSpace: jest.fn(),
@@ -103,7 +96,8 @@ describe('scoreText', () => {
     const text = `${filler}rounding happens at the boundary, half to even, never in storage.${filler}${filler}money columns are numeric.${filler}`;
     const hits = scoreText(text, termsOf('rounding money numeric'), 'rounding money numeric');
     expect(hits.length).toBeGreaterThanOrEqual(2);
-    // The first passage mentions rounding only; the later one money and numeric.
+    // why: the first passage mentions rounding only; the later one money and
+    // numeric.
     expect(hits[0].offset).toBeGreaterThan(hits[1].offset);
     expect(hits[0].score).toBeGreaterThan(hits[1].score);
     for (const [i, hit] of hits.entries()) {

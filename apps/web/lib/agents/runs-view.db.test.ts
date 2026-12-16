@@ -1,11 +1,13 @@
 /**
- * Attempt detail on the run page, against a real database and the
- * in-process delegate (skipped without DATABASE_URL): a finished attempt
- * stored the engine's way — structure in the clear, the content half one
- * `uenc1:` envelope under the owner's automation key — reads back whole
- * for the owner; a run whose owner's key is not available renders the
- * chat's locked-row marker in place of the summary and nothing of the
- * content; a row without an envelope passes through as it is.
+ * invariant: a finished attempt is stored the engine's way, structure in the
+ * clear and the content half one `uenc1:` envelope under the owner's
+ * automation key. It reads back whole for the owner; a run whose owner's key
+ * is not available renders the chat's locked-row marker in place of the
+ * summary and nothing of the content; a row without an envelope passes
+ * through as it is.
+ *
+ * why: runs against a real database and the in-process delegate, so it is
+ * skipped without DATABASE_URL.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -44,10 +46,6 @@ maybe('run detail with sealed attempt content', () => {
 
   const agentsCreated: { ownerSubject: string; agentId: string }[] = [];
 
-  /**
-   * A run the engine finished: the agent saved, the run queued, started,
-   * one turn opened and written with `storedDetail`, then the run settled.
-   */
   async function seedRun(
     ownerSubject: string,
     status: string,
@@ -116,7 +114,7 @@ maybe('run detail with sealed attempt content', () => {
   });
 
   afterAll(async () => {
-    // Deleting an agent takes its runs, steps and batches with it.
+    // why: deleting an agent takes its runs, steps and batches with it.
     for (const { ownerSubject, agentId } of agentsCreated) {
       await getDataStore().agents.delete(ownerSubject, agentId);
     }
@@ -139,7 +137,7 @@ maybe('run detail with sealed attempt content', () => {
   it('shows an admin nothing of a working run, and the staged batches only on a failed one', async () => {
     const working = await seedRun(stranger, 'succeeded', detail);
     const failed = await seedRun(stranger, 'failed', detail);
-    // Each run staged one auto-accepted batch, which then ran to completion.
+
     for (const { runId, agentId } of [working, failed]) {
       const batchId = randomUUID();
       const runs = getDataStore().agentRuns;
@@ -172,7 +170,8 @@ maybe('run detail with sealed attempt content', () => {
 
   it("renders the locked-row marker, and no content, when the owner's key is not available", async () => {
     const { clear } = splitDetailForSealing(detail);
-    // A stranger who never enrolled: the delegate has no key to open with.
+    // why: a stranger who never enrolled, so the delegate has no key to open
+    // with.
     const { agentId, runId } = await seedRun(stranger, 'failed', {
       ...clear,
       sealed: 'uenc1:not-openable',

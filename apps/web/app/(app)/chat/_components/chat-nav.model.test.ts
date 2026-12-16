@@ -15,7 +15,7 @@ import {
   type ChatListState,
 } from './chat-nav.model';
 
-// Local noon, so the day headings do not depend on the box's time zone.
+// why: local noon, so the day headings do not depend on the box's time zone.
 const NOW = new Date(2026, 10, 1, 12, 0, 0);
 const daysAgo = (days: number) => new Date(2026, 10, 1 - days, 10, 0, 0).toISOString();
 

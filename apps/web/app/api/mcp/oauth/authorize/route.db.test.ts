@@ -1,13 +1,6 @@
 /**
- * The authorization endpoint's consent step against a real database
- * (skipped without DATABASE_URL): a request without S256 PKCE is turned
- * away on the client's own redirect URI; a valid one from a signed-in
- * browser lands on the consent page instead of minting a code; only the
- * session that was shown the page may answer, only from this origin, and
- * only once; Deny sends `access_denied`; Allow mints a code the token
- * endpoint exchanges for exactly the verifier the challenge committed to,
- * and for nothing else. The client, sessions and person are this run's
- * own; nothing org-wide is cleared.
+ * invariant: skipped without DATABASE_URL. The client, sessions and person are
+ * this run's own; nothing org-wide is cleared.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -80,7 +73,6 @@ maybe('the consent step of the authorization endpoint', () => {
     return POST(request);
   }
 
-  /** The consent request id the GET redirect carries. */
   function requestIdOf(response: Response): string {
     const location = response.headers.get('location');
     expect(location).toBeTruthy();
@@ -133,7 +125,8 @@ maybe('the consent step of the authorization endpoint', () => {
   });
 
   afterAll(async () => {
-    // Signing both people out ends their sessions and the tokens minted here.
+    // why: signing both people out ends their sessions and the tokens minted
+    // here.
     for (const person of [subject, someoneElse]) await getDataStore().sessions.revokeAll(person);
     await closeDataStore();
   });
@@ -156,7 +149,7 @@ maybe('the consent step of the authorization endpoint', () => {
       expect(location.searchParams.get('error')).toBe('invalid_request');
       expect(location.searchParams.get('state')).toBe('xyz');
       expect(location.searchParams.get('code')).toBeNull();
-      // No consent request was recorded to answer later.
+
       expect(location.searchParams.get('request')).toBeNull();
     }
   });
@@ -187,7 +180,7 @@ maybe('the consent step of the authorization endpoint', () => {
       codeChallengeMethod: 'S256',
       clientName: 'Test MCP client',
     });
-    // The redirect goes to the consent page, carrying no code.
+
     const location = new URL(response.headers.get('location')!);
     expect(location.searchParams.get('code')).toBeNull();
   });
@@ -199,14 +192,15 @@ maybe('the consent step of the authorization endpoint', () => {
     expect(crossSite.status).toBe(403);
     const noOrigin = await answer(requestId, 'allow', { origin: null });
     expect(noOrigin.status).toBe(403);
-    // Refused before the database: the request is still pending for its own session.
+    // invariant: refused before the database, so the request is still pending
+    // for its own session.
     expect(await getDataStore().oauthConsents.getRequest(requestId)).not.toBeNull();
 
     const otherSession = await answer(requestId, 'allow', { session: otherSessionId });
     expect(otherSession.status).toBe(403);
-    // Another session's answer is refused AND spends the row: the request
-    // was shown to one browser, and whatever happens to it next, no code
-    // comes out of it. A replay by the right session finds nothing.
+    // security: another session's answer is refused and spends the row. The
+    // request was shown to one browser, and whatever happens to it next, no
+    // code comes out of it. A replay by the right session finds nothing.
     const replay = await answer(requestId, 'allow');
     expect(replay.status).toBe(400);
     expect(await getDataStore().oauthConsents.getRequest(requestId)).toBeNull();
@@ -252,7 +246,6 @@ maybe('the consent step of the authorization endpoint', () => {
     expect(tokens.access_token).toBeTruthy();
     expect(tokens.refresh_token).toBeTruthy();
 
-    // One-time use: the same code again is gone.
     const reused = await exchange(code!, verifier);
     expect(reused.status).toBe(400);
   });

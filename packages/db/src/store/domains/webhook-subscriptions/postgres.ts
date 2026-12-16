@@ -1,6 +1,10 @@
 import { sql, type Kysely } from 'kysely';
 import type { DB } from '../../../db.types';
-import type { WebhookSubscriptionProviderPatch, WebhookSubscriptionStore, WebhookSubscriptionSyncRecord } from './types';
+import type {
+  WebhookSubscriptionProviderPatch,
+  WebhookSubscriptionStore,
+  WebhookSubscriptionSyncRecord,
+} from './types';
 
 export const SYNC_COLUMNS = [
   'id',
@@ -41,7 +45,7 @@ export function syncStateFromRow(row: {
   };
 }
 
-/** The columns a provider patch sets; absent fields stay. */
+/** invariant: absent fields stay. */
 export function providerPatchValues(patch: WebhookSubscriptionProviderPatch): {
   subscription_id?: string | null;
   expires_at?: Date | null;

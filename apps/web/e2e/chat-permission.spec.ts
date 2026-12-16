@@ -1,23 +1,13 @@
 /**
- * A chat parked behind a tool call, on the real server: the thread draws
- * the ask inline, Always allow (behind the Allow button's arrow) lets the
- * runner carry on, and Preferences › Tool permissions then shows the tool
- * allowed and saves a change; Block in this chat (behind Deny's arrow)
- * sends its answer and leaves the person's own lists alone. The
- * notification the ask raised opens the chat in the same tab.
+ * why: the turn really runs. The scripted stand-in model
+ * (e2e/support/stub-model.ts) calls chat_memory_remember, one of the chat's own
+ * tools that acts, so the runner parks on it.
  *
- * The turn really runs: the scripted stand-in model (e2e/support/stub-model.ts)
- * calls chat_memory_remember — one of the chat's own tools that acts, so the
- * runner parks on it — and, once allowed, answers.
- *
- * The card's rules (its words for the owner and for anyone else, what it
- * will send, the buttons off and "Allowing…" while an answer is on its
- * way, a refusal shown) and the fold's "Waiting for permission" line are
- * message-list.model.test.ts's; the Preferences form's (a fold's "1
- * allowed, 1 blocked", "all", Save on only when something changed) are
- * preferences/tool-permissions-form.model.test.ts's; the route's (Always
- * allow stored, the ask's notification read, a second answer a 409, owner
- * only, Save replacing both lists) are
+ * why: the rules are not here. The card's and the fold's "Waiting for
+ * permission" line are message-list.model.test.ts's; the Preferences form's are
+ * preferences/tool-permissions-form.model.test.ts's; the route's (Always allow
+ * stored, the ask's notification read, a second answer a 409, owner only, Save
+ * replacing both lists) are
  * app/api/chat/chats/[chatId]/turns/[turnId]/permission/route.test.ts's.
  */
 
@@ -31,7 +21,7 @@ import { createChat, readChat, startTurn } from './support/chat';
 import { openToolPermissions } from './support/tools-dialog';
 import { reviewShot } from './support/screens';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const PROMPT = 'Remember that OPS-41 carries over to the next sprint with the same owner.';
@@ -46,7 +36,6 @@ interface Parked {
   modelId: string;
 }
 
-/** A chat whose running turn is parked behind chat_memory_remember. */
 async function parkedChat(request: APIRequestContext, testInfo: TestInfo): Promise<Parked> {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const title = `File the slipped issues ${tag}`;
@@ -125,21 +114,17 @@ test('a parked turn shows the ask inline, and Always allow lands on the Preferen
     await page.goto(`/chat/${parked.chatId}`);
     await expect(page.getByRole('heading', { level: 1, name: parked.title })).toBeVisible();
 
-    // The card, drawn where the reply stopped; Stop is still there.
     const card = page.getByRole('group', { name: 'Permission needed' });
     await expect(card.getByText('Allow this?')).toBeVisible();
     await expect(page.getByRole('button', { name: /stop/i })).toBeVisible();
     await shot(page, testInfo, 'chat-permission-ask.png');
 
-    // Always allow, from the Allow button's arrow: the answer reaches the
-    // turn, the runner carries on, the card goes.
     await card.getByRole('button', { name: 'More ways to allow' }).click();
     await shot(page, testInfo, 'chat-permission-allow-menu.png');
     await card.getByRole('menuitem', { name: /^Always allow/ }).click();
     await expect(page.getByText('Noted for next time.')).toBeVisible({ timeout: 15_000 });
     await expect(card).toBeHidden();
 
-    // Preferences › Tool permissions shows the decision in the chat's own fold.
     await page.goto(`/preferences/permissions`);
     const section = page.getByRole('region', { name: 'What a chat may do' });
     await expect(section).toBeVisible();
@@ -150,7 +135,6 @@ test('a parked turn shows the ask inline, and Always allow lands on the Preferen
     await section.scrollIntoViewIfNeeded();
     await shot(page, testInfo, 'preferences-tool-permissions.png');
 
-    // One Save end to end: block a tool, and the stored lists say so.
     await own.getByRole('radio', { name: 'chat_memory_forget) — Block', exact: false }).check();
     await section.getByRole('button', { name: 'Save' }).click();
     await expect(section.getByText('Saved.')).toBeVisible();
@@ -158,7 +142,6 @@ test('a parked turn shows the ask inline, and Always allow lands on the Preferen
       .poll(() => toolPermissions(page.request))
       .toEqual({ alwaysAllow: [TOOL], alwaysDeny: ['chat_memory_forget'] });
 
-    // The system-notification click preference sits with the other switches.
     await page.goto(`/preferences/notifications`);
     await expect(
       page.getByRole('checkbox', { name: /Open the notification.s own application/ })
@@ -172,7 +155,7 @@ test('Block in this chat refuses the call and keeps it out of the chat, until Re
   page,
   person: _person,
 }, testInfo) => {
-  // Two turns, a dialog and a reset: longer than one ask.
+  // why: two turns, a dialog and a reset take longer than one ask.
   test.setTimeout(120_000);
   const parked = await parkedChat(page.request, testInfo);
   try {
@@ -190,10 +173,8 @@ test('Block in this chat refuses the call and keeps it out of the chat, until Re
     expect((await answered).postDataJSON()).toMatchObject({ decision: 'deny-chat' });
     await expect(card).toBeHidden({ timeout: 15_000 });
 
-    // Kept on this chat alone: the person's own lists are untouched.
     expect(await toolPermissions(page.request)).toEqual({ alwaysAllow: [], alwaysDeny: [] });
 
-    // Taken back from the chat's Tools dialog: Reset sends "ask" for the tool.
     await openToolPermissions(page, () =>
       page.getByRole('button', { name: 'Tools', exact: true }).click()
     );
@@ -208,7 +189,6 @@ test('Block in this chat refuses the call and keeps it out of the chat, until Re
     await expect(decided.getByRole('button', { name: 'Blocked here' })).toBeHidden();
     await page.keyboard.press('Escape');
 
-    // The next call to the tool in this chat asks again.
     await expect
       .poll(
         async () => (await readChat(page.request, parked.chatId)).chat.activeTurn?.status ?? null,
@@ -258,7 +238,6 @@ test('a reading tool, which never asks, can be blocked from the chat’s Tools d
     const permissions = page.getByRole('region', { name: 'Permissions' });
     await expect(permissions).toContainText('Anything not listed asks first.');
 
-    // Its own small dialog: search, pick one, what it may do, Save.
     await permissions.getByRole('button', { name: 'Set a tool' }).click();
     const blockDialog = page.getByRole('dialog', { name: 'Set a tool' });
     await blockDialog.getByLabel('Search tools').fill('chat_memory_list');
@@ -266,7 +245,7 @@ test('a reading tool, which never asks, can be blocked from the chat’s Tools d
     await expect(
       blockDialog.getByRole('option', { name: /\(chat_memory_list\)$/ })
     ).toHaveAttribute('aria-selected', 'true');
-    // A reading tool: this chat can make it ask, or block it.
+    // why: a reading tool, so this chat can make it ask, or block it.
     await blockDialog.getByText('Block', { exact: true }).click();
     const blocked = page.waitForRequest(
       (request) => request.method() === 'PUT' && request.url().endsWith('/tool-answers')
@@ -279,7 +258,6 @@ test('a reading tool, which never asks, can be blocked from the chat’s Tools d
     });
     await expect(blockDialog).toBeHidden();
 
-    // Listed now; pressing its tag floats what it means beside it.
     const tagButton = permissions.getByRole('button', { name: 'Blocked here' });
     await expect(tagButton).toBeVisible();
     await tagButton.click();
@@ -305,7 +283,6 @@ test('the permission notification opens the chat in the same tab', async ({
     await expect(link.first()).not.toHaveAttribute('target', '_blank');
     await shot(page, testInfo, 'notifications-chat-permission.png');
 
-    // A press on the row itself: the chat opens, and the row is read.
     await hydrated(page);
     await link.first().click();
     await expect(page).toHaveURL(new RegExp(`/chat/${parked.chatId}$`));
@@ -313,8 +290,8 @@ test('the permission notification opens the chat in the same tab', async ({
       .poll(async () => (await permissionNotification(page.request, parked.chatId))?.readAt ?? null)
       .not.toBeNull();
 
-    // The banner's click path: the open route marks the row read and lands
-    // in the chat (an in-app link, whatever the source-app preference says).
+    // why: the open route gives an in-app link, whatever the source-app
+    // preference says.
     const notification = await permissionNotification(page.request, parked.chatId);
     expect(notification).not.toBeNull();
     const opened = await page.request.get(`/api/notifications/${notification?.id}/open`, {

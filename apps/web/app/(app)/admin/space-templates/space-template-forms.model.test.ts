@@ -1,11 +1,3 @@
-/**
- * The space-template catalog's admin form
- * (space-template-forms.model.ts), as an operator using it would
- * describe it. space-templates.spec.ts keeps the catalog rendering,
- * one template created for real, and it showing in the new-space
- * picker.
- */
-
 import {
   canSave,
   initialTemplates,

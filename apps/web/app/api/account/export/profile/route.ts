@@ -1,9 +1,4 @@
-/**
- * The portable profile (profile-markdown.ts): what your assistant knows
- * about you, the spaces you own and what you have recently asked about,
- * as one Markdown file to give ChatGPT, Claude, Gemini or any other
- * assistant. The signed-in person's own, only.
- */
+/** security: the profile is the signed-in person's own, only. */
 
 import type { NextRequest } from 'next/server';
 import { chatRequestContext } from '@/lib/chat/route-support';
@@ -21,7 +16,6 @@ export async function GET(request: NextRequest): Promise<Response> {
   const { session } = ready.context;
   const data = await collectExportData(session.subject, new Date());
   const text = renderProfileMarkdown(data);
-  // A fetch ahead of a tap is audited as prepared, not exported (see ../route.ts).
   recordAuditEvent({
     actorSubject: session.subject,
     action: isDownloadPrefetch(request) ? 'user.data_export_prepared' : 'user.data_exported',
@@ -39,7 +33,7 @@ export async function GET(request: NextRequest): Promise<Response> {
   });
 }
 
-/** The tap that took a profile fetched ahead of it (lib/download-prefetch.ts): the audit event, nothing else. */
+/** why: the tap that took a profile fetched ahead of it (lib/download-prefetch.ts) records the audit event, nothing else. */
 export async function POST(request: NextRequest): Promise<Response> {
   const ready = await chatRequestContext(request);
   if (!ready.ok) return ready.response;

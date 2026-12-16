@@ -1,13 +1,9 @@
 'use client';
 
 /**
- * A sub-agent's run, opened from its card in the thread: the task it was
- * given and the instructions it worked under, how far it got, its report,
- * and its whole transcript — every model reply and every tool call with
- * its result, listed the way the thread lists the chat's own work. This
- * is the conversation the chat never carried (lib/chat/subagent-runs.ts):
- * kept for a person to read, never fed back to a model. While the run
- * is still going the page asks again every few seconds.
+ * invariant: the transcript is the conversation the chat never carried
+ * (lib/chat/subagent-runs.ts): kept for a person to read, never fed back
+ * to a model.
  */
 
 import { useEffect, useMemo, useReducer, useRef } from 'react';
@@ -36,11 +32,10 @@ const POLL_MS = 3_000;
 interface TranscriptTurn {
   text: string;
   steps: WorkStep[];
-  /** How long this model call took, when the run kept it. */
+  /** invariant: null when the run did not keep how long the call took. */
   durationMs: number | null;
 }
 
-/** The transcript as the thread renders work: per model reply, its prose and its steps. */
 function turnsOf(transcript: SubagentRunView['transcript']): TranscriptTurn[] {
   const results = new Map<string, Extract<ChatBlock, { type: 'tool_result' }>>();
   for (const message of transcript) {
@@ -86,13 +81,12 @@ export default function SubagentModal({
   chatId: string;
   toolUseId: string;
   /**
-   * The delegating call has no result yet and its turn is still going: a
-   * call that acts runs after the ones before it, so its run row does not
-   * exist until its turn comes. No record then means "not started", not
-   * "not recorded".
+   * why: a call that acts runs after the ones before it, so its run row
+   * does not exist until its turn comes. No record then means "not
+   * started", not "not recorded".
    */
   notStarted?: boolean;
-  /** The chat's owner may stop a sub-agent that is still working; a viewer only reads. */
+  /** invariant: the chat's owner may stop a sub-agent that is still working; a viewer only reads. */
   isOwner?: boolean;
   onClose: () => void;
 }) {
@@ -101,7 +95,6 @@ export default function SubagentModal({
   const notStartedRef = useRef(notStarted);
   notStartedRef.current = notStarted;
   const asking = keepsAsking(state);
-  // Which read this is: the first, then one more each time a poll comes due.
   const [tick, nextTick] = useReducer((count: number) => count + 1, 0);
 
   useEffect(() => {
@@ -126,7 +119,7 @@ export default function SubagentModal({
     if (!asking) return;
     const timer = setTimeout(nextTick, POLL_MS);
     return () => clearTimeout(timer);
-    // Re-armed by each read it starts, for as long as there is something to follow.
+    // why: re-armed by each read it starts, for as long as there is something to follow.
   }, [asking, tick]);
 
   const stop = async () => {
@@ -141,7 +134,7 @@ export default function SubagentModal({
   };
 
   const turns = useMemo(() => (run ? turnsOf(run.transcript) : []), [run]);
-  // Counted from the run's own start to its finish, or to now while it works.
+
   const elapsedMs = useElapsedMs(
     run ? Date.parse(run.startedAt) : null,
     run?.finishedAt ? Date.parse(run.finishedAt) : null,

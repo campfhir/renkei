@@ -1,14 +1,3 @@
-/**
- * The Artifacts page (artifacts-index.model.ts), as a person using the
- * library would describe it. artifacts.spec.ts walked these by pressing:
- * the filters, the details panel and what it says about who may do
- * what, a keyword as a search, select mode and its toolbar, the pager,
- * the empty states. What the server answers for a filter, a search, a
- * page or a link to one file is lib/chat/artifact-library-query.test.ts.
- * The spec keeps the page on the real server, the list scrolling in its
- * own box, the phone layout, and one real upload end to end.
- */
-
 import type { BulkJobView } from '@/lib/chat/artifact-bulk-job';
 import type { LibraryItem } from '@/lib/chat/artifact-library';
 import type { LibraryQuery } from '@/lib/chat/artifact-library-params';
@@ -339,7 +328,6 @@ describe('select mode', () => {
       { type: 'selectModeToggled' },
       { type: 'pagePickToggled', items: [a, b] },
     ]);
-    // The next page: d is ticked there too.
     const secondPage = run(
       [
         { type: 'pageArrived', items: [c, d] },
@@ -350,11 +338,9 @@ describe('select mode', () => {
     expect(ids(secondPage)).toEqual(['a', 'b', 'd']);
     expect(pickedItems(secondPage, [c, d])).toEqual([a, b, d]);
     expect(toolbar(secondPage, [c, d]).label).toBe('3 selected · 1 on this page');
-    // The box speaks for this page only: it ticks c, and leaves a and b ticked.
     expect(pageCheck(secondPage, [c, d]).indeterminate).toBe(true);
     const whole = run([{ type: 'pagePickToggled', items: [c, d] }], secondPage);
     expect(ids(whole)).toEqual(['a', 'b', 'c', 'd']);
-    // Unticking this page leaves the first page's ticks alone.
     expect(ids(run([{ type: 'pagePickToggled', items: [c, d] }], whole))).toEqual(['a', 'b']);
   });
 
@@ -368,9 +354,7 @@ describe('select mode', () => {
   it('a ticked file is acted on as the page shows it now', () => {
     const ticked = run([{ type: 'selectModeToggled' }, { type: 'pickToggled', item: b }]);
     const reading = { ...b, ocr: running };
-    // Read on this page: the toolbar sees the read in flight at once.
     expect(toolbar(ticked, [reading]).ocrTargets).toEqual([]);
-    // And it is remembered that way once the page turns.
     const later = run([{ type: 'pageArrived', items: [reading] }], ticked);
     expect(pickedItems(later, [])).toEqual([reading]);
   });
@@ -508,7 +492,6 @@ describe('reading the page again', () => {
     expect(keepsReading(summarizing, true, seen)).toBe(true);
     expect(keepsReading(summarizing, false, seen)).toBe(false);
     expect(keepsReading([file('scan', { digestStatus: 'done' })], true, seen)).toBe(false);
-    // A summary pending for a file never read here does not keep the page reading.
     expect(keepsReading([file('other', { digestStatus: 'pending' })], true, seen)).toBe(false);
   });
 

@@ -90,8 +90,8 @@ export function postgresChatTasks(db: () => Kysely<DB>): ChatTaskStore {
       return db()
         .transaction()
         .execute(async (trx) => {
-          // Two tasks made at once in one chat (a model's parallel calls)
-          // take numbers one after the other: the chat row is the lock.
+          // why: two tasks made at once in one chat (a model's parallel calls)
+          // take numbers one after the other; the chat row is the lock.
           await trx
             .selectFrom('chats')
             .select('id')
@@ -147,8 +147,8 @@ export function postgresChatTasks(db: () => Kysely<DB>): ChatTaskStore {
       return db()
         .transaction()
         .execute(async (trx) => {
-          // The subtree, so the ids stripped from `depends_on` include the
-          // subtasks the cascade takes.
+          // why: the whole subtree, so the ids stripped from `depends_on`
+          // include the subtasks the cascade takes.
           const doomed = await sql<{ id: string }>`
             WITH RECURSIVE tree AS (
               SELECT id FROM chat_tasks WHERE chat_id = ${chatId} AND id IN (${sql.join(ids)})

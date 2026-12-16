@@ -1,9 +1,9 @@
 /**
- * Artifacts — the files people upload and their chats produce — and the
- * spaces that hold them (artifact_references), as the chat and the
- * library read them (migrations 163, 164, 167). The extracted text comes
- * back only through `getText`, sealed as stored; who may see a row is
- * apps/web/lib/chat/artifact-access.ts's decision.
+ * invariant: an artifact's extracted text comes back only through `getText`,
+ * sealed as stored.
+ *
+ * security: who may see a row is apps/web/lib/chat/artifact-access.ts's
+ * decision, not made here.
  */
 
 export interface ArtifactRecord {
@@ -30,7 +30,6 @@ export interface ArtifactRecord {
   updatedAt: Date;
 }
 
-/** An artifact as one space holds it. */
 export interface SpaceArtifactRecord extends ArtifactRecord {
   referenceId: string;
   mode: string;
@@ -39,25 +38,23 @@ export interface SpaceArtifactRecord extends ArtifactRecord {
 
 export type LibraryShowFilter = 'all' | 'uploaded' | 'generated' | 'shared';
 
-/**
- * Which rows of a person's library a page shows: theirs and the ones
- * shared with them (`sharedIds`), narrowed by kind, space and words.
- */
 export interface LibraryFilter {
   viewerSubject: string;
   sharedIds: string[];
   show: LibraryShowFilter;
   spaceId: string | null;
   /**
-   * The search as typed, matched against the digest with Postgres's
-   * websearch_to_tsquery('english'); empty when `terms` is empty.
+   * vendor: the search as typed, matched against the digest with Postgres's
+   * websearch_to_tsquery('english').
+   *
+   * invariant: empty when `terms` is empty.
    */
   query: string;
-  /** The words of the search, each required in the filename (case-insensitive substring). */
+  /** invariant: each word is required in the filename (case-insensitive substring). */
   terms: string[];
 }
 
-/** A new artifact row; what is left out takes the column default. */
+/** invariant: what is left out takes the column default. */
 export interface NewArtifactRecord {
   id: string;
   ownerSubject: string;
@@ -70,20 +67,20 @@ export interface NewArtifactRecord {
   filename: string;
   contentType: string;
   sizeBytes: number;
-  /** Sealed as the caller sealed it. */
+  /** invariant: sealed as the caller sealed it. */
   extractedText: string | null;
   extractStatus: string;
   digestStatus: string;
 }
 
 /**
- * Fields a write may change on one artifact; absent ones stay. Every
- * write stamps updated_at, with `updatedAt` when given, else now.
+ * invariant: absent fields stay. Every write stamps updated_at, with
+ * `updatedAt` when given, else now.
  */
 export interface ArtifactPatch {
   keyKind?: string;
   keyRef?: string | null;
-  /** Sealed as the caller sealed it. */
+  /** invariant: sealed as the caller sealed it. */
   extractedText?: string | null;
   extractStatus?: string;
   digestStatus?: string;
@@ -94,12 +91,10 @@ export interface ArtifactPatch {
   updatedAt?: Date;
 }
 
-/** An artifact with its sealed text, as a prompt inlines it. */
 export interface ArtifactWithTextRecord extends ArtifactRecord {
   extractedText: string | null;
 }
 
-/** Which of a person's files in one chat a call is about. */
 export interface ArtifactChatSelection {
   ownerSubject: string;
   chatId: string;
@@ -108,13 +103,13 @@ export interface ArtifactChatSelection {
 
 export interface ArtifactStore {
   get(artifactId: string): Promise<ArtifactRecord | null>;
-  /** These artifacts (unknown ids left out), oldest first (ties by id). */
+  /** invariant: unknown ids are left out; oldest first (ties by id). */
   getMany(artifactIds: string[]): Promise<ArtifactRecord[]>;
-  /** The files of one chat, oldest first (ties by id); `origin` narrows to uploads or model files. */
+  /** invariant: oldest first (ties by id). */
   listByChat(chatId: string, options?: { origin?: string }): Promise<ArtifactRecord[]>;
   /**
-   * One of the owner's files in a chat, by id or else by filename (the
-   * newest of that name, ties by id), or null.
+   * invariant: found by id, or else by filename: the newest of that name (ties
+   * by id). Null when there is none.
    */
   findInChat(input: {
     chatId: string;
@@ -122,98 +117,93 @@ export interface ArtifactStore {
     id: string | null;
     filename: string | null;
   }): Promise<ArtifactRecord | null>;
-  /** The sealed extracted text, or null when there is none (or no such artifact). */
+  /** invariant: sealed as stored; null when there is no text, or no such artifact. */
   getText(artifactId: string): Promise<string | null>;
-  /** The length of each one's extracted text (0 without), by id ascending. */
+  /** invariant: 0 for one without extracted text; by id ascending. */
   textLengths(artifactIds: string[]): Promise<{ id: string; chars: number }[]>;
   /**
-   * The text length of each artifact the space holds in `always` mode,
-   * `exceptId` left out, by artifact id.
+   * invariant: only artifacts the space holds in `always` mode, `exceptId`
+   * left out, by artifact id.
    */
   alwaysTextLengths(
     spaceId: string,
     exceptId: string | null
   ): Promise<{ id: string; chars: number }[]>;
-  /** The artifacts one space holds, in the order they were attached (ties by reference id). */
+  /** invariant: in the order they were attached (ties by reference id). */
   listForSpace(spaceId: string): Promise<SpaceArtifactRecord[]>;
   getForSpace(spaceId: string, artifactId: string): Promise<SpaceArtifactRecord | null>;
-  /** The spaces holding one artifact, in the order it was attached (ties by reference id). */
+  /** invariant: in the order it was attached (ties by reference id). */
   listReferences(
     artifactId: string
   ): Promise<{ referenceId: string; spaceId: string; mode: string; addedBy: string }[]>;
-  /** How many spaces hold each of these, for the ones held anywhere, by artifact id. */
+  /** invariant: only the ones held anywhere get an entry, by artifact id. */
   referenceCounts(artifactIds: string[]): Promise<{ artifactId: string; count: number }[]>;
-  /**
-   * Every space holding each of these artifacts, with the space's
-   * name and kind, in the order attached (ties by reference id).
-   */
+  /** invariant: in the order attached (ties by reference id). */
   spacesUsing(
     artifactIds: string[]
   ): Promise<{ artifactId: string; mode: string; spaceId: string; name: string; kind: string }[]>;
-  /** A person's own files, newest first (ties by id). */
+  /** invariant: newest first (ties by id). */
   listOwned(ownerSubject: string): Promise<ArtifactRecord[]>;
-  /** Timings of the latest finished OCR runs org-wide (newest finish first, ties by id). */
+  /** invariant: the latest finished OCR runs org-wide, newest finish first (ties by id). */
   ocrSamples(limit: number): Promise<{ sizeBytes: number; millis: number }[]>;
-  /** How many rows the filter admits. */
+
   libraryCount(filter: LibraryFilter): Promise<number>;
-  /**
-   * One page of the rows the filter admits: the viewer's own first, then
-   * shared; each newest first, ties by id.
-   */
+  /** invariant: the viewer's own first, then shared; each newest first, ties by id. */
   libraryRows(
     filter: LibraryFilter,
     page: { limit: number; offset: number }
   ): Promise<ArtifactRecord[]>;
   /**
-   * How many admitted rows sort before `focusId` — owned rows newer than
-   * it when it is owned; every owned row and newer shared ones when it is
-   * shared — or null when the filter does not admit it.
+   * invariant: counts the admitted rows that sort before `focusId`: owned rows
+   * newer than it when it is owned; every owned row and newer shared ones when
+   * it is shared. Null when the filter does not admit it.
    */
   libraryPosition(filter: LibraryFilter, focusId: string): Promise<number | null>;
-  /** How many files a person owns and how many bytes they hold. */
+
   ownedTotals(ownerSubject: string): Promise<{ count: number; bytes: number }>;
-  /** How many of these ids are artifacts that exist. */
+
   countExisting(artifactIds: string[]): Promise<number>;
 
-  /** The rows of the selection, oldest first (ties by id), that still need OCR (`needs_ocr`). */
+  /** invariant: only rows that still need OCR (`needs_ocr`), oldest first (ties by id). */
   listNeedingOcr(selection: ArtifactChatSelection): Promise<ArtifactRecord[]>;
   /**
-   * The rows of the selection not yet sent with a message, with their
-   * sealed text, oldest first (ties by id).
+   * invariant: only rows not yet sent with a message, with their sealed text,
+   * oldest first (ties by id).
    */
   listUnsent(selection: ArtifactChatSelection): Promise<ArtifactWithTextRecord[]>;
 
-  /** Inserts one row and returns it as stored. Rejects on a duplicate id (23505). */
+  /** vendor: a duplicate id rejects with 23505. */
   create(input: NewArtifactRecord): Promise<ArtifactRecord>;
-  /** Changes one row; false when there is no such row. */
+  /** invariant: false when there is no such row. */
   update(artifactId: string, patch: ArtifactPatch): Promise<boolean>;
-  /** The owner renames their own row; false when it is not theirs or not there. */
+  /** invariant: only the owner renames; false when it is not theirs or not there. */
   rename(input: { artifactId: string; ownerSubject: string; filename: string }): Promise<boolean>;
-  /** Deletes the row (its references cascade); false when there was none. */
+  /** invariant: its references cascade; false when there was none. */
   delete(artifactId: string): Promise<boolean>;
   /**
-   * Hands the row to `newOwnerSubject`: the owner changes, the new owner's
-   * own share goes (owners need none), and every other share is re-owned
-   * by them. One transaction.
+   * invariant: one transaction. The owner changes, the new owner's own share
+   * goes (owners need none), and every other share is re-owned by them.
    */
   transferOwnership(artifactId: string, newOwnerSubject: string): Promise<void>;
   /**
-   * Gives `targetId` the content of `sourceId` — bytes' key, name, type,
-   * size, sealed text, extract and digest status — clears its digest
-   * (summary, keywords, search terms), and deletes the source row. One
-   * transaction; false (nothing changed) when either row is missing.
+   * invariant: one transaction. The target takes the source's content (bytes'
+   * key, name, type, size, sealed text, extract and digest status), its own
+   * digest (summary, keywords, search terms) is cleared, and the source row is
+   * deleted. False, with nothing changed, when either row is missing.
    */
   adoptContent(targetId: string, sourceId: string): Promise<boolean>;
   /**
-   * Stores a digest — summary, keywords and the search terms the library
-   * matches (keywords weighted over the summary) — as `done`; null marks
-   * the digest `failed`.
+   * invariant: a digest is stored as `done`; null marks it `failed`. The
+   * search terms the library matches weight keywords over the summary.
    */
   storeDigest(
     artifactId: string,
     digest: { summary: string; keywords: string[] } | null
   ): Promise<void>;
-  /** Gives `targetId` the digest `summary`/`keywords` and the search terms `sourceId` has, as `done`. */
+  /**
+   * invariant: the target takes the given summary and keywords and the
+   * source's search terms, as `done`.
+   */
   copyDigest(input: {
     targetId: string;
     sourceId: string;
@@ -221,19 +211,19 @@ export interface ArtifactStore {
     keywords: string[];
   }): Promise<void>;
   /**
-   * Claims one row for a digest: `pending` becomes `running`, and so does a
-   * `running` last updated before `staleBefore`. False when not claimed.
+   * invariant: `pending` becomes `running`, and so does a `running` last
+   * updated before `staleBefore`. False when not claimed.
    */
   claimDigest(artifactId: string, staleBefore: Date): Promise<boolean>;
   /**
-   * Marks an OCR run started at `now`, unless one started at or after
-   * `staleBefore` is still in flight. False when not claimed.
+   * invariant: not claimed while a run started at or after `staleBefore` is
+   * still in flight. False when not claimed.
    */
   claimOcr(artifactId: string, now: Date, staleBefore: Date): Promise<boolean>;
 
   /**
-   * Attaches an artifact to a space, or — already attached — sets the
-   * mode, keeping the row. Returns the reference's id.
+   * invariant: for an artifact already attached, only the mode is set and the
+   * row kept. Returns the reference's id.
    */
   addReference(input: {
     artifactId: string;
@@ -241,23 +231,22 @@ export interface ArtifactStore {
     mode: string;
     addedBy: string;
   }): Promise<string>;
-  /** False when the space does not hold the artifact. */
+  /** invariant: false when the space does not hold the artifact. */
   setReferenceMode(input: { artifactId: string; spaceId: string; mode: string }): Promise<boolean>;
-  /** Detaches; false when the space did not hold it. */
+  /** invariant: false when the space did not hold it. */
   removeReference(input: { artifactId: string; spaceId: string }): Promise<boolean>;
-  /** The stored objects of every attachment in these chats, by id; an empty list reads none. */
+  /** invariant: by id; an empty list reads none. */
   listBlobsInChats(chatIds: readonly string[]): Promise<ArtifactBlobRecord[]>;
   /**
-   * The artifacts in these chats that must outlive them, by id: a space
-   * holds one, a person is shared it, or someone other than the chat's
-   * owner owns it. An empty list reads none.
+   * invariant: an artifact must outlive its chat when a space holds it, a
+   * person is shared it, or someone other than the chat's owner owns it. By
+   * id; an empty list reads none.
    */
   listKeptInChats(chatIds: readonly string[]): Promise<ArtifactKeptRecord[]>;
-  /** Clears `chat_id` on these rows, leaving everything else; returns how many. */
+  /** invariant: clears `chat_id` only, leaving everything else; returns how many. */
   detachFromChats(artifactIds: readonly string[]): Promise<number>;
 }
 
-/** An artifact a chat's delete must not take with it. */
 export interface ArtifactKeptRecord {
   id: string;
   chatId: string;
@@ -265,7 +254,6 @@ export interface ArtifactKeptRecord {
   keyKind: string;
 }
 
-/** Where one chat attachment's bytes live. */
 export interface ArtifactBlobRecord {
   id: string;
   chatId: string | null;

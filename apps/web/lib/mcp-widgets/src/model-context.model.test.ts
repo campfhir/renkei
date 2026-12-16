@@ -1,7 +1,3 @@
-/**
- * What a decided card tells the model (model-context.model.ts).
- */
-
 import { ANSWER_MAX_CHARS, answerText, modelContextBlocks } from './model-context.model';
 
 const SENTENCE =

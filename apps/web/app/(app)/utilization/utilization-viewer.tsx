@@ -1,14 +1,10 @@
 'use client';
 
 /**
- * My usage: how much I am using, whether it is working, and what it costs.
- *
- * Three questions, in that order. The headline tiles answer the first at a
- * glance; the chart shows the shape over time for whichever series is
- * chosen (tokens, runs, tool calls — one chart, one toggle, so they share
- * an axis of time rather than each getting a strip of its own); the
- * attention list and the per-agent table answer the second and third,
- * each row linking to the agent's own page where the optimizer lives.
+ * why: the page answers three questions in this order: how much I am
+ * using, whether it is working, and what it costs. Tokens, runs and tool
+ * calls are one chart with one toggle, so they share an axis of time
+ * rather than each getting a strip of its own.
  */
 
 import { useState, useTransition } from 'react';
@@ -54,7 +50,6 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-/** The "By agent" table's rows — shared between the on and off groups. */
 function AgentTable({ agents }: { agents: AgentUtilizationRow[] }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800">

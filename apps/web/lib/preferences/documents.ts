@@ -1,17 +1,16 @@
 /**
- * One person's preference documents, read and changed in one place: the
- * Preferences route (app/api/preferences/route.ts) and the chat's own
- * preference tools (lib/chat/platform-tools/preferences.ts) both go through
- * here, so a change the model makes on the person's word passes the same
- * checks as one made on the Preferences page.
+ * why: the Preferences route (app/api/preferences/route.ts) and the chat's
+ * own preference tools (lib/chat/platform-tools/preferences.ts) both go
+ * through here, so a change the model makes on the person's word passes
+ * the same checks as one made on the Preferences page.
  *
- * `notifications`, `theme`, `voice`, `image`, `chatModel`, `codeModel`,
- * `coachMarks`, `chatArchive`, `codeWatch` and `briefing` are independent
- * documents. A patch changes some fields of any —
- * `{ theme: { mode: 'dark' } }` changes the mode and nothing else — merged
- * into what is stored in one atomic write per document. Every patch is read
- * and checked before anything is written, so a refused field leaves every
- * document as it was.
+ * invariant: `notifications`, `theme`, `voice`, `image`, `chatModel`,
+ * `codeModel`, `coachMarks`, `chatArchive`, `codeWatch` and `briefing` are
+ * independent documents. A patch changes some fields of any, merged into
+ * what is stored in one atomic write per document:
+ * `{ theme: { mode: 'dark' } }` changes the mode and nothing else. Every
+ * patch is read and checked before anything is written, so a refused field
+ * leaves every document as it was.
  */
 
 import { wrapAsync } from '@campfhir/safe-functions/helpers';
@@ -96,12 +95,10 @@ export type AllPreferences = Awaited<ReturnType<typeof readAllPreferences>>;
 
 type Written = { ok: true } | { ok: false; err: { type: string; message?: string } };
 
-/** A document's patch, read and checked, with the write that applies it. */
 type Prepared =
   | { ok: true; patch: object; write: (subject: string) => Promise<Written> }
   | { ok: false; error: string };
 
-/** One document a patch may name: its patch reader and its writer, joined. */
 function document<T>(
   parse: (raw: unknown) => PrefsPatch<T>,
   write: (subject: string, patch: Partial<T>) => Promise<Written>
@@ -126,20 +123,16 @@ const DOCUMENTS: Record<string, (raw: unknown) => Prepared> = {
   briefing: document(parseBriefingPatch, patchBriefingPrefs),
 };
 
-/** The documents a patch may name, in the order they are listed everywhere. */
+/** invariant: in the order they are listed everywhere. */
 export const PREFERENCE_DOCUMENTS: readonly string[] = Object.keys(DOCUMENTS);
 
 export type PatchPreferencesOutcome =
   | { ok: true; changed: string[]; preferences: AllPreferences }
-  /** The patch was refused before anything was written. */
+  /** invariant: the patch was refused before anything was written. */
   | { ok: false; kind: 'invalid'; error: string }
-  /** A document's write failed; earlier documents of the same patch were written. */
+  /** invariant: a document's write failed; earlier documents of the same patch were written. */
   | { ok: false; kind: 'failed'; document: string; cause: string };
 
-/**
- * Change some fields of one or more documents. Answers with the documents
- * that were written and all of them as now stored.
- */
 export async function patchPreferences(
   subject: string,
   body: unknown
@@ -160,7 +153,7 @@ export async function patchPreferences(
     patches.push({ name, patch: prepared.patch, write: prepared.write });
   }
 
-  // A window longer than the organization keeps chats is a choice the
+  // why: a window longer than the organization keeps chats is a choice the
   // person can see is wrong: refused, not quietly saved as something else.
   const archive = patches.find((entry) => entry.name === 'chatArchive')?.patch;
   const days: unknown = archive ? Reflect.get(archive, 'afterDays') : null;
@@ -193,10 +186,10 @@ export async function patchPreferences(
 }
 
 /**
- * A person's briefing times, days, zone or on/off changed: their next one
- * is due by the new answer from now, not by the old one the sweep last
- * worked out. Best effort: the preference is saved either way, and the
- * sweep works the time out afresh after the next briefing.
+ * why: when a person's briefing times, days, zone or on/off change, their
+ * next one is due by the new answer from now, not by the old one the sweep
+ * last worked out. Best effort: the preference is saved either way, and
+ * the sweep works the time out afresh after the next briefing.
  */
 async function rescheduleBriefing(subject: string, prefs: BriefingPrefs): Promise<void> {
   const org = await getOrgSettings();

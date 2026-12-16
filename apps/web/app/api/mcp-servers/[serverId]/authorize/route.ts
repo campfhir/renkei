@@ -1,12 +1,10 @@
 /**
- * Start the connect flow for one remote MCP server: "let Renkei use this
- * server as me." The server owns authorization, so the person signs in AT
- * the server (lib/mcp-servers/sign-in.ts), and the tokens become their own
- * grant.
+ * why: the server owns authorization, so the person signs in at the server
+ * (lib/mcp-servers/sign-in.ts) and the tokens become their own grant.
  *
- * Only a server that signs each person in has this step. An open server,
- * and one on the organization's credential, are used as they are once the
- * person has added them.
+ * invariant: only a server that signs each person in has this step. An open
+ * server, and one on the organization's credential, are used as they are once
+ * the person has added them.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

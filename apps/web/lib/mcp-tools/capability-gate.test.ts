@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Regression tests for the capability gate — and for READ_ONLY, which
- * .env.example documented for a long time while nothing enforced it. Under
- * org read-only policy, mutating tools must not be registered at all: they
- * never appear in tools/list.
+ * why: .env.example documented READ_ONLY for a long time while nothing
+ * enforced it.
+ *
+ * invariant: under org read-only policy, mutating tools must not be
+ * registered at all; they never appear in tools/list.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -47,8 +48,9 @@ function registerSampleTools(server: McpServer): void {
 
 describe('withCapabilityGate', () => {
   it('registers none of a restricted connector for a caller outside its audience', () => {
-    // The assertion that separates a real restriction from a hidden card:
-    // outside the audience, the connector's tools never reach tools/list.
+    // why: this is the assertion that separates a real restriction from a
+    // hidden card: outside the audience, the connector's tools never reach
+    // tools/list.
     const outside = fakeServer();
     registerSampleTools(
       withCapabilityGate(
@@ -200,13 +202,13 @@ describe('withToolAllowList', () => {
 });
 
 /**
- * The confirm half of a preview pair is a card button, not a tool for a
- * model or an MCP client: it must register for the chat's widget-confirm
- * token and for nothing else — an external client's token, an agent run's,
- * a chat turn's. The visibility used to be metadata only (Renkei's own
- * chat filtered on it; the gateway never looked), so a client holding an
- * OAuth token could call `entra_assign_app_role_confirm` directly and skip
- * the card.
+ * security: the confirm half of a preview pair is a card button, not a tool
+ * for a model or an MCP client. It must register for the chat's
+ * widget-confirm token and for nothing else: not an external client's token,
+ * an agent run's, or a chat turn's. The visibility used to be metadata only
+ * (Renkei's own chat filtered on it; the gateway never looked), so a client
+ * holding an OAuth token could call `entra_assign_app_role_confirm` directly
+ * and skip the card.
  */
 describe('app-only tools at the gateway', () => {
   type Handler = () => Promise<{ content: { type: string; text?: string }[]; isError?: boolean }>;
@@ -257,8 +259,9 @@ describe('app-only tools at the gateway', () => {
   });
 
   it('an external client never lists a confirm tool, and cannot call it even if one registers', async () => {
-    // Registration: the confirm half is dropped for a 'jira' (OAuth-client)
-    // or 'agent' token alike — anything that is not the widget class.
+    // invariant: at registration, the confirm half is dropped for a 'jira'
+    // (OAuth-client) or 'agent' token alike, anything that is not the widget
+    // class.
     const listing = recordingServer();
     registerEntraPair(withAppOnlyGate(listing.server, false));
     expect([...listing.handlers.keys()]).toEqual([
@@ -266,8 +269,9 @@ describe('app-only tools at the gateway', () => {
       'entra_get_application',
     ]);
 
-    // Call time: a confirm tool that slipped past registration (a module
-    // registering on the raw server, say) answers a refusal, never runs.
+    // security: at call time, a confirm tool that slipped past registration
+    // (a module registering on the raw server, say) answers a refusal, never
+    // runs.
     const calling = recordingServer();
     registerEntraPair(withAppOnlyCallGuard(calling.server, false));
     const confirm = calling.handlers.get('entra_assign_app_role_confirm');
@@ -275,16 +279,16 @@ describe('app-only tools at the gateway', () => {
     const result = await confirm!();
     expect(result.isError).toBe(true);
     expect(result.content[0]?.text).toBe(APP_ONLY_REFUSAL);
-    // The guard touches nothing else.
+
     expect(
       (await calling.handlers.get('entra_assign_app_role_preview')!()).isError
     ).toBeUndefined();
   });
 
   it('the widget-confirm token lists and calls exactly its one tool', async () => {
-    // confirmWidgetTool mints application 'widget' allow-listed to the one
-    // confirm tool; the gates compose so that token sees that tool and
-    // nothing beside it.
+    // invariant: confirmWidgetTool mints application 'widget' allow-listed to
+    // the one confirm tool; the gates compose so that token sees that tool
+    // and nothing beside it.
     const { server, handlers } = recordingServer();
     registerEntraPair(
       withAppOnlyGate(
@@ -302,8 +306,9 @@ describe('app-only tools at the gateway', () => {
   });
 
   it('a bot run token allow-listed to a confirm tool still gets nothing', () => {
-    // A step cannot name a confirm tool past validation, but the gateway
-    // does not rely on that: the allow-list says yes, the class says no.
+    // security: a step cannot name a confirm tool past validation, but the
+    // gateway does not rely on that: the allow-list says yes, the class says
+    // no.
     const { server, handlers } = recordingServer();
     registerEntraPair(
       withAppOnlyGate(withToolAllowList(server, new Set(['entra_assign_app_role_confirm'])), false)

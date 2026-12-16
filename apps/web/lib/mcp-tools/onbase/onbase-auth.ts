@@ -1,34 +1,25 @@
 /**
- * How onbase_* and onbase_admin_* tools reach the customer's two Hyland
- * connectors — injected, not resolved inline, following the ZoomAuth/
- * GraphAuth shape with two departures worth stating:
+ * why: there is no requiredScopes parameter. Each Hyland IdP client exposes
+ * one opaque API scope, so per-tool scope gating would always pass or
+ * always fail; a grant row existing is the whole gate.
  *
- *   - There is no requiredScopes parameter. Each Hyland IdP client exposes
- *     one opaque API scope, so per-tool scope gating would always pass or
- *     always fail — the availability probe (a grant row exists) is the
- *     whole gate.
- *   - No HTTP leaves this process for OnBase itself. Every request rides
- *     the delegate to the OnBase worker (the API server usually lives on a
- *     private network), so `api` wraps the worker's `api` op and `content`
- *     wraps its byte op.
+ * invariant: no HTTP leaves this process for OnBase itself. Every request
+ * rides the delegate to the OnBase worker, because the API server usually
+ * lives on a private network.
  *
- * `onbase` (Document Management API) and `onbase-admin` (Administration
- * API) are separate Hyland OAuth clients with separate grants — mirroring
- * Jira/JSM/Confluence/Bitbucket as four separate Atlassian connectors
- * (connector-atlassian) rather than one. The logic below is identical
- * between them, so `connectorAuth()` builds it once per spec instead of
- * twice; only the grant provider (which is also the worker's `connector`
- * field) and the refusal prose differ.
+ * why: `onbase` (Document Management API) and `onbase-admin`
+ * (Administration API) are separate Hyland OAuth clients with separate
+ * grants, as Jira, JSM, Confluence and Bitbucket are four Atlassian
+ * connectors. The logic is the same for both, so `connectorAuth()` builds
+ * it once per spec; only the grant provider and the refusal prose differ.
  *
- * Tokens never reach this process (docs/delegate-key-design.md): a call
- * names the person by OIDC subject, and the delegate opens their grant,
- * refreshes it when due, retries once on a 401 (Hyland's session
- * lifecycle is undocumented, so a 401 is read as "token expired however
- * that happened"), and forwards the request to the worker with the token
- * attached. What the tools see of a dead grant is the delegate's verdict,
- * phrased here in the same words the resolvers used to say.
+ * security: tokens never reach this process (docs/delegate-key-design.md).
+ * A call names the person by OIDC subject, and the delegate opens their
+ * grant, refreshes it when due and attaches the token.
+ *
+ * vendor: Hyland's session lifecycle is undocumented, so the delegate reads
+ * a 401 as "token expired however that happened" and retries once.
  */
-
 import { ONBASE, ONBASE_ADMIN } from '@renkei/provider-grants';
 import {
   obApi,
@@ -50,27 +41,20 @@ export interface OnBaseApiRequest {
 }
 
 export interface OnBaseAuth {
-  /** For log/error context — which mechanism actually made the call. */
   readonly kind: 'oauth' | 'denied';
-  /**
-   * One API request via the worker, against this auth's own connector. A
-   * string result is the user-visible refusal (the fileshare-auth idiom);
-   * otherwise the envelope carries the upstream status and raw body text.
-   */
+  /** invariant: a string result is the user-visible refusal. */
   api(request: OnBaseApiRequest): Promise<WireApiResponse | string>;
-  /** Rendition bytes via the worker, within the org's transfer cap. */
+  /** invariant: the bytes stay within the org's transfer cap. */
   content(path: string, accept?: string): Promise<WireContentResponse | string>;
 }
 
-/** What distinguishes the two connectors; everything else below is shared. */
 interface OnBaseConnectorSpec {
-  /** provider_grants.provider AND the worker's `connector` field — same string. */
+  /** invariant: both provider_grants.provider and the worker's `connector` field. */
   connector: string;
-  /** For refusal prose: "OnBase" or "OnBase Administration". */
+  /** example: "OnBase" or "OnBase Administration", for refusal prose. */
   label: string;
 }
 
-/** The tags the delegate answers about the grant itself, not about the OnBase call. */
 const GRANT_VERDICTS: readonly string[] = [
   'NO_GRANT',
   'GRANT_UNREADABLE',
@@ -79,15 +63,10 @@ const GRANT_VERDICTS: readonly string[] = [
   'NOT_CONFIGURED',
 ];
 
-/** Whether a client failure is the delegate refusing the grant rather than OnBase answering. */
 export function isOnBaseGrantRefusal(error: OnBaseClientError): boolean {
   return error.kind === 'op' && GRANT_VERDICTS.includes(error.type);
 }
 
-/**
- * A client failure as the sentence the tools show: the delegate's grant
- * verdicts in the resolvers' old words, anything else as the worker said it.
- */
 export function onbaseFailureText(error: OnBaseClientError, label: string): string {
   if (isOnBaseGrantRefusal(error) && error.kind === 'op') {
     return grantRefusalText(error.type, label);
@@ -129,9 +108,8 @@ function makeOauthAuth(spec: OnBaseConnectorSpec) {
 }
 
 /**
- * The other implementation, for when no OnBase instance exists to run the
- * oauth one against for real. See webex-auth.ts's `deniedWebexAuth` for the
- * full reasoning — identical here.
+ * why: for when no OnBase instance exists to run the oauth one against for
+ * real. The full reasoning is at `deniedWebexAuth` in webex-auth.ts.
  */
 function makeDeniedAuth(spec: OnBaseConnectorSpec) {
   return function deniedAuth(): OnBaseAuth {
@@ -146,16 +124,12 @@ function makeDeniedAuth(spec: OnBaseConnectorSpec) {
   };
 }
 
-/* ---------------------------- Document API ---------------------------- */
-
 export const ONBASE_LABEL = 'OnBase';
 
 const DOCUMENT_SPEC: OnBaseConnectorSpec = { connector: ONBASE, label: ONBASE_LABEL };
 
 export const oauthOnbaseAuth = makeOauthAuth(DOCUMENT_SPEC);
 export const deniedOnbaseAuth = makeDeniedAuth(DOCUMENT_SPEC);
-
-/* -------------------------- Administration API -------------------------- */
 
 const ADMIN_SPEC: OnBaseConnectorSpec = { connector: ONBASE_ADMIN, label: 'OnBase Administration' };
 

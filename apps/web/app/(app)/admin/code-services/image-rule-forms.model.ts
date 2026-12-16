@@ -1,12 +1,3 @@
-/**
- * The service image allow-list (image-rule-forms.tsx), with no network or
- * React: the rules as last loaded, the one draft (new rule or edit), what
- * a rule's shape reads as, when Save can be pressed (a credential is a
- * username AND a secret, or neither), what Save sends and where, how the
- * credential a rule carries is kept, replaced or removed, and what each
- * answer leaves on screen. Tested in image-rule-forms.model.test.ts.
- */
-
 export interface RuleRow {
   id: string;
   pattern: string;
@@ -15,13 +6,16 @@ export interface RuleRow {
 }
 
 export interface RuleDraft {
-  /** null for a new rule. */
+  /** invariant: null for a new rule. */
   id: string | null;
   pattern: string;
   note: string;
   registryUsername: string;
   registrySecret: string;
-  /** Editing a rule that carries a credential: keep it unless a new pair or a clear says otherwise. */
+  /**
+   * invariant: when editing a rule that carries a credential, it is kept unless
+   * a new pair or a clear says otherwise.
+   */
   hasCredential: boolean;
   clearCredential: boolean;
 }
@@ -64,14 +58,12 @@ export type ImageRulesAction =
   | { type: 'clear-credential' }
   | { type: 'keep-credential' }
   | { type: 'cancel' }
-  /** A save, delete or restore went out. */
   | { type: 'sent' }
   | { type: 'saved'; dropped: string | null }
   | { type: 'removed'; ruleId: string }
   | { type: 'restored'; added: number }
   | { type: 'failed'; error: string };
 
-/** The draft an existing rule opens as: its pattern and note, no credential typed. */
 export function draftOf(rule: RuleRow): RuleDraft {
   return {
     id: rule.id,
@@ -106,7 +98,8 @@ export function imageRulesReducer(
         draft: {
           ...state.draft,
           ...action.patch,
-          // Typing a new pair is replacing the credential, not removing it.
+          // why: typing a new pair is replacing the credential, not removing
+          // it.
           ...(typesCredential ? { clearCredential: false } : {}),
         },
       };
@@ -129,7 +122,6 @@ export function imageRulesReducer(
           : null,
       };
     case 'removed':
-      // Deleting the rule being edited closes its form.
       return {
         ...state,
         busy: false,
@@ -145,34 +137,30 @@ export function imageRulesReducer(
             : `Put ${action.added} default ${action.added === 1 ? 'image' : 'images'} back.`,
       };
     case 'failed':
-      // The draft stays as typed, with the reason beside it.
       return { ...state, busy: false, error: action.error };
   }
 }
 
-/** What a rule's shape says at a glance. */
 export function shapeOf(pattern: string): string {
   if (pattern.endsWith('/*')) return 'namespace';
   return pattern.includes('/') ? 'repository' : 'whole registry';
 }
 
-/** Save needs a rule, and a credential is both halves or neither. */
+/** invariant: a credential is both halves, a username and a secret, or neither. */
 export function canSave(state: ImageRulesState): boolean {
   const { draft } = state;
   if (!draft || state.busy || !draft.pattern.trim()) return false;
   return Boolean(draft.registryUsername.trim()) === Boolean(draft.registrySecret);
 }
 
-/** What the credential note under the draft says. */
 export function credentialNote(draft: RuleDraft): 'carries' | 'removing' | null {
   if (draft.clearCredential) return 'removing';
   return draft.hasCredential ? 'carries' : null;
 }
 
 /**
- * What Save sends, and where: a new rule is a POST to the list, an edit a
- * PUT to the rule. A credential goes only as a typed pair; with none typed
- * the stored one is kept unless removing it was chosen.
+ * invariant: a credential goes only as a typed pair; with none typed the stored
+ * one is kept unless removing it was chosen.
  */
 export function saveRequest(draft: RuleDraft): {
   url: string;

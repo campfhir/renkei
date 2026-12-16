@@ -1,10 +1,9 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Usage tracking.
- *
- * The properties worth pinning are all about NOT interfering: the wrapper
- * must not change what a tool returns, must not swallow a throw, must not
- * fail a call when the database is down, and must never record an argument.
+ * why: the properties worth pinning are all about not interfering. The
+ * wrapper must not change what a tool returns, must not swallow a throw,
+ * must not fail a call when the database is down, and must never record an
+ * argument.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -24,7 +23,7 @@ jest.mock('@renkei/db', () => ({
         inserted.push(row);
       },
     },
-    // Identity lookup explodes on every call — see the logging test below.
+    // why: identity lookup explodes on every call, for the logging test below.
     identities: {
       get: async () => {
         throw new Error('identities unavailable');
@@ -38,7 +37,7 @@ import { withUsageTracking } from './usage-tracking';
 
 type Handler = (args: Record<string, unknown>) => Promise<unknown>;
 
-/** The loose shape the tests drive, since the SDK's own overloads are a union. */
+/** why: a loose shape, since the SDK's own overloads are a union. */
 type LooseServer = { registerTool: (name: string, config: unknown, handler?: Handler) => void };
 
 function harness(agentId?: string) {
@@ -56,7 +55,7 @@ function harness(agentId?: string) {
   return { server, registered };
 }
 
-/** Let the un-awaited insert settle before asserting on it. */
+/** why: the insert is not awaited, so it must settle before a test asserts on it. */
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 beforeEach(() => {
@@ -98,8 +97,8 @@ describe('withUsageTracking', () => {
   });
 
   it('never records arguments or results', async () => {
-    // The whole privacy line: identity and outcome are attributed, content is
-    // not recorded at all. A JQL string is content.
+    // security: the whole privacy line. Identity and outcome are attributed,
+    // content is not recorded at all. A JQL string is content.
     const { server, registered } = harness();
     server.registerTool('jira_search_issues', {}, async () => ({
       content: [{ type: 'text', text: 'SECRET RESULT' }],
@@ -115,7 +114,7 @@ describe('withUsageTracking', () => {
   });
 
   it('reads failure from isError rather than assuming a throw', async () => {
-    // MCP handlers signal failure by returning isError, so a status derived
+    // vendor: MCP handlers signal failure by returning isError, so a status derived
     // only from throws would report every failed call as a success.
     const { server, registered } = harness();
     server.registerTool('outlook_send_mail', {}, async () => ({
@@ -130,9 +129,9 @@ describe('withUsageTracking', () => {
   });
 
   it('keeps a brief error summary on failures, and never on successes', async () => {
-    // The caller-facing troubleshooting line: a failure carries the message
-    // errText built (collapsed to one line), a success carries NOTHING —
-    // successful results are content and stay unrecorded.
+    // security: a failure carries the message errText built (collapsed to
+    // one line) for troubleshooting. A success carries nothing: successful
+    // results are content and stay unrecorded.
     const { server, registered } = harness();
     server.registerTool('sharepoint_read_document', {}, async () => ({
       content: [{ type: 'text', text: 'Could not download\n  "plan.docx".' }],
@@ -172,11 +171,10 @@ describe('withUsageTracking', () => {
     await expect(registered.get('zoom_get_transcript')!({})).rejects.toThrow('boom');
     await flush();
 
-    // A failure that took ten seconds is the interesting kind.
     expect(inserted[0]).toMatchObject({
       status: 'error',
       tool: 'zoom_get_transcript',
-      // The thrown message is the only trace a crash leaves; without it the
+      // why: the thrown message is the only trace a crash leaves; without it the
       // row says "failed" and nothing else.
       errorSummary: 'boom',
     });
@@ -191,7 +189,7 @@ describe('withUsageTracking', () => {
   });
 
   it('still runs the tool when the database is unavailable', async () => {
-    // Telemetry going down must not take tool calls with it.
+    // invariant: telemetry going down must not take tool calls with it.
     dbAvailable = false;
     const { server, registered } = harness();
     server.registerTool('jira_get_issue', {}, async () => ({ content: [] }));
@@ -203,8 +201,8 @@ describe('withUsageTracking', () => {
 
   it('passes a registration with no handler straight through', () => {
     const { server, registered } = harness();
-    // Registration shapes vary and the wrapper must not assume every one
-    // carries a callable — it forwards untouched rather than wrapping
+    // why: registration shapes vary and the wrapper must not assume every
+    // one carries a callable. It forwards untouched rather than wrapping
     // undefined in a timer that would throw on first call.
     expect(() => server.registerTool('weird_tool', {})).not.toThrow();
     expect(registered.get('weird_tool')).toBeUndefined();
@@ -213,9 +211,9 @@ describe('withUsageTracking', () => {
 
 describe('tool-call logging never affects the tool call', () => {
   it('runs the tool and returns its result even when identity lookup explodes', async () => {
-    // This file's @renkei/db mock fails every identity lookup, so the
-    // logging path throws on every call — which is exactly the point: a log
-    // line must never be able to take a working tool down with it.
+    // why: this file's @renkei/db mock fails every identity lookup, so the
+    // logging path throws on every call. A log line must never be able to
+    // take a working tool down with it.
     const { server, registered } = harness();
     server.registerTool('jira_get_issue', { title: 'Jira · Read — Get issue' }, async () => ({
       content: [{ type: 'text', text: 'PROJ-1' }],

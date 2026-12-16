@@ -1,29 +1,21 @@
 /**
- * The file-share admin registry in a browser, with the SFTP host-key pin
- * (docs/fileshares-connector-design.md, "Host keys"): from the empty
- * state, an SFTP share with a pasted fingerprint is created through the
- * form — the one press through to the real create route — and its page
- * reads the key on file back, at desktop and phone width. No fileshare
- * worker runs here, so the live handshake itself is the integration
- * suite's (packages/connector-fileshares sftp.integration.test.ts).
+ * why: no fileshare worker runs here, so the live SFTP handshake and its
+ * host-key pin (docs/fileshares-connector-design.md, "Host keys") are the
+ * integration suite's (packages/connector-fileshares sftp.integration.test.ts).
  *
- * Where its rules went: the fingerprint field for SFTP only, the live
- * verdict on a pasted fingerprint and root path, the protocol switch and
- * what Create or Save sends are
- * app/(app)/admin/file-shares/share-config-fields.model.test.ts; the
- * host-key status (on file, or first use after clearing it) and a late
- * load not clobbering an edit are
- * app/(app)/admin/file-shares/[shareId]/share-config-form.model.test.ts;
- * that a fingerprint is stored normalized, cleared back to
- * trust-on-first-use, and a malformed one refused is
- * app/api/admin/file-shares/[shareId]/route.test.ts.
+ * why: the rules are elsewhere. The fingerprint field for SFTP only, the live
+ * verdict on a pasted fingerprint and root path, the protocol switch and what
+ * Create or Save sends:
+ * app/(app)/admin/file-shares/share-config-fields.model.test.ts. The host-key
+ * status and a late load not clobbering an edit:
+ * app/(app)/admin/file-shares/[shareId]/share-config-form.model.test.ts. That a
+ * fingerprint is stored normalized, cleared back to trust-on-first-use, and a
+ * malformed one refused: app/api/admin/file-shares/[shareId]/route.test.ts.
  *
- * File shares are organization-wide and every project shares the server:
- * the share's name carries the test's own tag, and the share is deleted
+ * invariant: file shares are organization-wide and every project shares the
+ * server. The share's name carries the test's own tag, and the share is deleted
  * through its DELETE route afterwards. The empty state is the list route
  * answered empty at the browser edge, since the real list is everybody's.
- *
- * Pinned Chromium; "mobile" is a resized viewport.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -34,7 +26,7 @@ import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
-/** A well-formed SHA256 host-key fingerprint, as `ssh-keygen -lf` prints one. */
+/** vendor: the SHA256 form `ssh-keygen -lf` prints a host-key fingerprint in. */
 const FINGERPRINT = 'SHA256:zgO0mL4RkHlb6yVSZS1Bz0Ys7gs0Ia0ZLyTRpFH9bXw';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -68,7 +60,7 @@ test('admin: an SFTP share created with its host key pinned shows the key on fil
     await page.getByLabel('Name').fill(name);
     await page.getByLabel('Host', { exact: true }).fill('files.corp.example');
     await page.getByLabel('Root path').fill('/srv/reports');
-    // Pasted bare, as some tools print it; stored normalized.
+    // why: pasted bare, as some tools print it, to see it pinned normalized.
     await page
       .getByLabel('Host key fingerprint (SHA256)')
       .fill(`${FINGERPRINT.slice('SHA256:'.length)}=`);
@@ -79,7 +71,6 @@ test('admin: an SFTP share created with its host key pinned shows the key on fil
     const row = page.getByRole('listitem').filter({ hasText: name });
     await expect(row).toBeVisible();
 
-    // The share's page reads the key on file back.
     await row.getByRole('link', { name: 'Manage' }).click();
     await expect(page.getByRole('heading', { name })).toBeVisible();
     const status = page.getByTestId('host-key-status');
@@ -88,13 +79,11 @@ test('admin: an SFTP share created with its host key pinned shows the key on fil
     await expect(page.getByLabel('Host key fingerprint (SHA256)')).toHaveValue(FINGERPRINT);
     await shot(page, testInfo, 'file-shares-02-key-on-file');
 
-    // Phone width: the field and the status still fit.
     await page.setViewportSize(MOBILE_VIEWPORT);
     await expect(status).toBeVisible();
     await expect(page.getByLabel('Host key fingerprint (SHA256)')).toBeVisible();
     await shot(page, testInfo, 'file-shares-03-mobile');
   } finally {
-    // Whatever this test created goes again, found by its own name.
     const listed: { shares: { id: string; name: string }[] } = await (
       await page.request.get('/api/admin/file-shares')
     ).json();

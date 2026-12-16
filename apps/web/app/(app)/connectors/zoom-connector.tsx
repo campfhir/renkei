@@ -8,12 +8,10 @@ import { ConnectScopePanel, ReconnectScopePanel } from './scope-connect-panel';
 import { ZOOM_SCOPE_GROUPS, ZOOM_SCOPE_OPTIONS } from '@/lib/zoom-scopes';
 
 /**
- * The user's own Zoom grant: "Renkei acts on my Zoom." Connection state
- * arrives server-rendered from the page (the grant row either exists or
- * not); this component carries the connect link — the narrowed selection
- * rides the authorize request (granular apps mint exactly it) and is
- * additionally enforced by Renkei at tool registration — and the
- * disconnect confirmation.
+ * vendor: the narrowed selection rides the authorize request, and granular
+ * apps mint exactly it.
+ *
+ * security: Renkei enforces the selection again at tool registration.
  */
 export default function ZoomConnector({
   connected,
@@ -23,9 +21,7 @@ export default function ZoomConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** The org's allowed scopes — the most a user can grant. */
   ceiling: string[];
-  /** Scopes on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
 }) {
   const authorizePath = `/api/zoom/authorize`;

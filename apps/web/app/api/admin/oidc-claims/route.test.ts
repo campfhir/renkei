@@ -1,10 +1,3 @@
-/**
- * The sign-in claim mappings, on a test database with no identity
- * provider set up: GET says nothing is configured (the state the audience
- * control reads as "no groups claim"), and a groups claim cannot be saved
- * until sign-in is. These were connector-audience-hint.spec.ts's requests.
- */
-
 jest.mock('@/lib/access', () => ({
   checkAccess: jest.fn(),
   ROLE_OPERATOR: 'renkei-operator',

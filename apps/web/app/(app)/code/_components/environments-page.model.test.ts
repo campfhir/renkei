@@ -280,7 +280,7 @@ describe('adding, renaming and removing', () => {
       production: true,
       branches: ['main'],
     });
-    // Its own name in another case is not "taken".
+    // why: its own name in another case is not "taken".
     expect(formProblem(pageReducer(state, { type: 'formChanged', name: 'Production' }))).toBeNull();
   });
 

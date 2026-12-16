@@ -1,20 +1,20 @@
 /**
- * Pure helpers for remote MCP servers: names, URL policy, the shape of the
- * MCP authorization discovery documents, and how a server's tools become the
- * tools Renkei registers. No I/O, so the web app, the delegate and tests all
- * import it freely.
+ * invariant: no I/O in this file, so the web app, the delegate and tests
+ * all import it freely.
  */
 
 import { isRecord } from '@renkei/guards';
 
-/** The `provider_grants.provider` a server's per-person tokens are stored under. */
+/**
+ * invariant: a server's per-person tokens are stored under the
+ * `provider_grants.provider` that starts with this.
+ */
 export const MCP_PROVIDER_PREFIX = 'mcp:';
 
 export function mcpProvider(serverId: string): string {
   return `${MCP_PROVIDER_PREFIX}${serverId}`;
 }
 
-/** The server id inside a grant provider, or null when it is not an MCP one. */
 export function serverIdOfProvider(provider: string): string | null {
   if (!provider.startsWith(MCP_PROVIDER_PREFIX)) return null;
   const id = provider.slice(MCP_PROVIDER_PREFIX.length);
@@ -22,10 +22,11 @@ export function serverIdOfProvider(provider: string): string | null {
 }
 
 /**
- * What an admin's sign-in FOR THE ORGANIZATION is recorded under while the
- * browser is away at the server (`pending_oidc_signin.provider`). It is not
- * a grant provider: the code is exchanged as `mcp:<id>`, and the tokens are
- * sealed on the server's row, not as anyone's grant.
+ * invariant: what an admin's sign-in for the organization is recorded
+ * under while the browser is away at the server
+ * (`pending_oidc_signin.provider`). It is not a grant provider: the code is
+ * exchanged as `mcp:<id>`, and the tokens are sealed on the server's row,
+ * not as anyone's grant.
  */
 export const MCP_ORG_PENDING_PREFIX = 'mcp-org:';
 
@@ -33,14 +34,12 @@ export function mcpOrgPending(serverId: string): string {
   return `${MCP_ORG_PENDING_PREFIX}${serverId}`;
 }
 
-/** The server id inside a pending organization sign-in, or null when it is not one. */
 export function serverIdOfOrgPending(provider: string): string | null {
   if (!provider.startsWith(MCP_ORG_PENDING_PREFIX)) return null;
   const id = provider.slice(MCP_ORG_PENDING_PREFIX.length);
   return /^[0-9a-f-]{36}$/i.test(id) ? id : null;
 }
 
-/** The capability key an MCP server's tools are gated on. */
 export function mcpCapabilityKey(slug: string): string {
   return `mcp-${slug}`;
 }
@@ -51,17 +50,17 @@ export function slugOfCapabilityKey(key: string): string | null {
 
 export type McpTransport = 'streamable_http' | 'sse';
 /**
- * Who a server's credential belongs to: `oauth`, each person signs in at
- * the server and it knows them; `org`, one credential the organization
- * holds, the same for everybody; `none`, an open server.
+ * invariant: who a server's credential belongs to. `oauth`: each person
+ * signs in at the server and it knows them. `org`: one credential the
+ * organization holds, the same for everybody. `none`: an open server.
  */
 export type McpAuthMode = 'oauth' | 'org' | 'none';
 /**
- * What the organization's credential is: a `bearer` token, an API key sent
- * in a header the admin names (`header`), tokens from an OAuth sign-in an
- * admin completed for everybody (`oauth`), or tokens the server's
- * authorization server gives Renkei itself for its client ID and secret,
- * with nobody signing in (`client`, the client-credentials grant).
+ * invariant: what the organization's credential is. `bearer`: a token.
+ * `header`: an API key sent in a header the admin names. `oauth`: tokens
+ * from a sign-in an admin completed for everybody. `client`: tokens the
+ * server's authorization server gives Renkei itself for its client ID and
+ * secret, with nobody signing in (the client-credentials grant).
  */
 export type McpOrgAuthKind = 'bearer' | 'header' | 'oauth' | 'client';
 
@@ -77,9 +76,9 @@ export const MCP_ORG_AUTH_KINDS: readonly McpOrgAuthKind[] = [
 export const MAX_SLUG_LENGTH = 32;
 
 /**
- * Trim underscores from both ends by scanning, not by regex: a pattern like
- * `/_+$/` backtracks quadratically on a long run of underscores in the
- * middle of a name, and the name is typed by a person.
+ * why: scans instead of a regex. A pattern like `/_+$/` backtracks
+ * quadratically on a long run of underscores in the middle of a name, and
+ * the name is typed by a person.
  */
 function trimUnderscores(value: string): string {
   let start = 0;
@@ -89,7 +88,7 @@ function trimUnderscores(value: string): string {
   return value.slice(start, end);
 }
 
-/** A tool-name-safe slug from a display name: lowercase letters, digits, underscore. */
+/** invariant: a slug is lowercase letters, digits and underscore, so it is safe in a tool name. */
 export function slugify(name: string): string {
   const joined = name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
   return trimUnderscores(trimUnderscores(joined).slice(0, MAX_SLUG_LENGTH));
@@ -102,14 +101,14 @@ export function isValidSlug(slug: string): boolean {
 const TOOL_NAME_LIMIT = 64;
 const SEPARATOR = '__';
 
-/** `<slug>__<tool>`, squeezed into the 64 characters model providers allow. */
+/** vendor: model providers allow a tool name 64 characters. */
 export function namespacedToolName(slug: string, toolName: string): string {
   const safe = toolName.replace(/[^a-zA-Z0-9_-]/g, '_');
   const room = TOOL_NAME_LIMIT - slug.length - SEPARATOR.length;
   return `${slug}${SEPARATOR}${safe.slice(0, Math.max(room, 1))}`;
 }
 
-/** Splits a registered name back into its slug and the (sanitised) tool part. */
+/** invariant: the tool part is the sanitised name, not the server's own. */
 export function splitNamespacedToolName(name: string): { slug: string; tool: string } | null {
   const at = name.indexOf(SEPARATOR);
   if (at <= 0 || at + SEPARATOR.length >= name.length) return null;
@@ -123,9 +122,9 @@ function isLoopback(host: string): boolean {
 export type UrlCheck = { ok: true; url: string } | { ok: false; reason: string };
 
 /**
- * The endpoint an admin typed, normalised. https only, except a loopback
- * address (a server run beside Renkei in development). No embedded
- * credentials: a secret in a URL ends up in logs and in every tool list.
+ * security: https only, except a loopback address (a server run beside
+ * Renkei in development). No embedded credentials: a secret in a URL ends
+ * up in logs and in every tool list.
  */
 export function checkServerUrl(input: string): UrlCheck {
   let parsed: URL;
@@ -147,12 +146,10 @@ export function checkServerUrl(input: string): UrlCheck {
   return { ok: true, url: parsed.toString() };
 }
 
-// ── the organization's credential ──────────────────────────────────────────
-
 /**
- * Headers an API key may not travel in: the ones that say where a request
- * goes or how it is framed, and `cookie`. `authorization` is allowed: some
- * servers want a key there under a scheme of their own.
+ * security: an API key may not travel in a header that says where a
+ * request goes or how it is framed, nor in `cookie`. `authorization` is
+ * allowed: some servers want a key there under a scheme of their own.
  */
 const UNUSABLE_KEY_HEADERS = new Set([
   'host',
@@ -170,7 +167,6 @@ const UNUSABLE_KEY_HEADERS = new Set([
   'mcp-protocol-version',
 ]);
 
-/** A header name an API key can be sent in: an HTTP token, not one the request needs itself. */
 export function isUsableKeyHeader(name: string): boolean {
   return (
     /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,128}$/.test(name) &&
@@ -179,16 +175,15 @@ export function isUsableKeyHeader(name: string): boolean {
   );
 }
 
-/** A token or key as it can go into a header: one line of visible ASCII. */
+/** why: a token or key goes into a header, so it must be one line of visible ASCII. */
 export function isUsableSecret(value: string): boolean {
   return /^[\x21-\x7e][\x20-\x7e]{0,4095}$/.test(value);
 }
 
-/** The tokens of an organization's OAuth sign-in, as they are sealed on the server's row. */
 export interface McpOrgTokens {
   accessToken: string;
   refreshToken: string;
-  /** Milliseconds since the epoch. */
+  /** invariant: milliseconds since the epoch. */
   expiresAt: number;
 }
 
@@ -200,7 +195,6 @@ export function serializeOrgTokens(tokens: McpOrgTokens): string {
   });
 }
 
-/** The opened credential of an `oauth` organization sign-in; null when it is not one. */
 export function parseOrgTokens(opened: string): McpOrgTokens | null {
   let value: unknown;
   try {
@@ -216,26 +210,23 @@ export function parseOrgTokens(opened: string): McpOrgTokens | null {
   };
 }
 
-/** What readiness is read from: how a server is reached, and what is in place for it. */
 export interface McpReadiness {
   authMode: McpAuthMode;
   orgAuthKind: McpOrgAuthKind | null;
-  /** A token or key typed in, or the tokens of a sign-in. */
   hasOrgCredential: boolean;
   clientId: string | null;
   hasClientSecret: boolean;
-  /** The authorization server's endpoints, once a check found them. */
+  /** invariant: the authorization server's endpoints, once a check found them. */
   oauth: unknown;
 }
 
 /**
- * Whether anybody can use the server as it is set up: an open one always,
- * one on the organization's credential once that credential is in place.
- * For a token, a key or an admin's sign-in that means it is stored. For
- * client credentials nothing is stored ahead of time (the token is asked
- * for when first needed), so it means the client ID, its secret and the
- * token endpoint a check found are all there. A server each person signs
- * in to is ready for whoever has signed in.
+ * invariant: an open server is always ready. One on the organization's
+ * credential is ready once that is in place: for a token, a key or an
+ * admin's sign-in, it is stored. For client credentials nothing is stored
+ * ahead of time (the token is asked for when first needed), so the client
+ * ID, its secret and the token endpoint a check found must all be there. A
+ * server each person signs in to is ready for whoever has signed in.
  */
 export function readyWithoutSignIn(server: McpReadiness): boolean {
   if (server.authMode === 'none') return true;
@@ -247,11 +238,11 @@ export function readyWithoutSignIn(server: McpReadiness): boolean {
 }
 
 /**
- * Whether a person has taken a server up, so its tools are theirs to use:
- * signed in, where the server signs each person in; added it to their
- * connectors, where it needs no sign-in of theirs and is ready as set up.
- * `connected` holds the ids of the servers the person holds a grant on,
- * `added` the capability keys they added.
+ * invariant: a person has taken a server up when they signed in, where the
+ * server signs each person in, or added it to their connectors, where it
+ * needs no sign-in of theirs and is ready as set up. `connected` holds the
+ * ids of the servers the person holds a grant on, `added` the capability
+ * keys they added.
  */
 export function takenUp(
   server: McpReadiness & { id: string; slug: string },
@@ -262,9 +253,7 @@ export function takenUp(
   return readyWithoutSignIn(server) && added.has(mcpCapabilityKey(server.slug));
 }
 
-// ── a server's picture ─────────────────────────────────────────────────────
-
-/** The most an uploaded picture may weigh. An icon is drawn at 16 to 24 pixels. */
+/** why: an icon is drawn at 16 to 24 pixels. */
 export const MAX_ICON_BYTES = 256 * 1024;
 
 export const ICON_TYPES = [
@@ -291,9 +280,11 @@ function ascii(bytes: Uint8Array, from: number, length: number): string {
 }
 
 /**
- * Whether a text opens as an SVG: an optional byte order mark, then any
- * declaration, comments and doctype, then the root element. Read one piece
- * at a time from the front, so no input makes it look twice at a character.
+ * invariant: an SVG opens with an optional byte order mark, then any
+ * declaration, comments and doctype, then the root element.
+ *
+ * why: read one piece at a time from the front, so no input makes it look
+ * twice at a character.
  */
 function startsWithSvgRoot(text: string): boolean {
   let rest = text.startsWith('\xef\xbb\xbf') ? text.slice(3) : text;
@@ -312,9 +303,8 @@ function startsWithSvgRoot(text: string): boolean {
 }
 
 /**
- * What an uploaded picture is, by its own bytes: the name and the type a
- * browser sent with it are whatever the person's machine guessed. Null for
- * anything that is not one of the pictures an icon may be.
+ * security: decided by the picture's own bytes. The name and the type a
+ * browser sent with it are whatever the person's machine guessed.
  */
 export function iconTypeOf(bytes: Uint8Array): McpIconType | null {
   if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
@@ -330,9 +320,10 @@ export function iconTypeOf(bytes: Uint8Array): McpIconType | null {
 export type IconUrlCheck = { ok: true; url: string | null } | { ok: false; reason: string };
 
 /**
- * The address of a picture kept somewhere else, normalised; empty is "none".
- * https only: the page that shows it is https, and a browser will not load
- * a plain http picture into it.
+ * invariant: empty is "none".
+ *
+ * vendor: https only. The page that shows the picture is https, and a
+ * browser will not load a plain http picture into it.
  */
 export function checkIconUrl(input: string): IconUrlCheck {
   const text = input.trim();
@@ -355,24 +346,25 @@ export function checkIconUrl(input: string): IconUrlCheck {
 }
 
 /**
- * Where the app serves a server's picture, by the server's slug, so
- * anything that knows only the capability key (`mcp-<slug>`) can draw it.
- * The plain path is the reference picture where there is one (the uploaded
- * one otherwise); `uploaded` asks for the uploaded one alone, for when the
- * reference did not load.
+ * why: served by the server's slug, so anything that knows only the
+ * capability key (`mcp-<slug>`) can draw it.
+ *
+ * invariant: the plain path is the reference picture where there is one,
+ * the uploaded one otherwise. `uploaded` asks for the uploaded one alone,
+ * for when the reference did not load.
  */
 export function mcpIconPath(slug: string, which: 'preferred' | 'uploaded' = 'preferred'): string {
   const path = `/api/mcp-servers/icon/${encodeURIComponent(slug)}`;
   return which === 'uploaded' ? `${path}?uploaded=1` : path;
 }
 
-/** The pictures to try for a capability key, in order; empty when it is not an MCP server's. */
+/** invariant: in the order to try them. */
 export function mcpIconSources(capabilityKey: string): string[] {
   const slug = slugOfCapabilityKey(capabilityKey);
   return slug ? [mcpIconPath(slug), mcpIconPath(slug, 'uploaded')] : [];
 }
 
-/** Whether a URL belongs to the same origin as the server — where its token may go. */
+/** security: the server's own origin is where its token may go. */
 export function sameOrigin(a: string, b: string): boolean {
   try {
     return new URL(a).origin === new URL(b).origin;
@@ -381,13 +373,13 @@ export function sameOrigin(a: string, b: string): boolean {
   }
 }
 
-// ── authorization discovery (RFC 9728 / RFC 8414 / RFC 7591) ───────────────
+// vendor: authorization discovery follows RFC 9728, RFC 8414 and RFC 7591.
 
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
 
-/** The `resource_metadata` URL a 401's WWW-Authenticate header points at. */
+/** vendor: a 401's WWW-Authenticate header points at the `resource_metadata` URL. */
 export function resourceMetadataFromChallenge(header: string | null): string | null {
   if (!header) return null;
   const match =
@@ -395,7 +387,7 @@ export function resourceMetadataFromChallenge(header: string | null): string | n
   return match ? match[1] : null;
 }
 
-/** Where protected-resource metadata lives when the server did not say (RFC 9728 §3). */
+/** vendor: where protected-resource metadata lives when the server did not say (RFC 9728 §3). */
 export function protectedResourceMetadataUrls(serverUrl: string): string[] {
   const url = new URL(serverUrl);
   const path = url.pathname.replace(/\/+$/, '');
@@ -405,7 +397,7 @@ export function protectedResourceMetadataUrls(serverUrl: string): string[] {
   return urls;
 }
 
-/** Authorization-server metadata locations, in the order the MCP spec tries them. */
+/** vendor: in the order the MCP spec tries them. */
 export function authServerMetadataUrls(issuer: string): string[] {
   const url = new URL(issuer);
   const path = url.pathname.replace(/\/+$/, '');
@@ -426,7 +418,6 @@ export function authorizationServersOf(metadata: unknown): string[] {
   return isRecord(metadata) ? strings(metadata.authorization_servers) : [];
 }
 
-/** What discovery learned about a server's authorization server. */
 export interface McpOAuthMetadata {
   issuer: string;
   authorizationEndpoint: string;
@@ -434,7 +425,7 @@ export interface McpOAuthMetadata {
   registrationEndpoint: string | null;
   revocationEndpoint: string | null;
   scopesSupported: string[];
-  /** `client_secret_basic` or `client_secret_post` etc.; drives how the delegate authenticates. */
+  /** invariant: `client_secret_basic`, `client_secret_post` and so on. */
   tokenAuthMethods: string[];
   pkceMethods: string[];
 }
@@ -462,7 +453,6 @@ export function parseAuthServerMetadata(
   };
 }
 
-/** Parses the stored `mcp_servers.oauth` column; null when it is not metadata. */
 export function readStoredOAuth(value: unknown): McpOAuthMetadata | null {
   if (!isRecord(value)) return null;
   return parseAuthServerMetadata(
@@ -480,35 +470,30 @@ export function readStoredOAuth(value: unknown): McpOAuthMetadata | null {
   );
 }
 
-/** How the delegate should authenticate to the token endpoint. */
 export function tokenClientAuth(methods: string[], hasSecret: boolean): 'none' | 'basic' | 'body' {
   if (!hasSecret) return 'none';
   if (methods.length === 0 || methods.includes('client_secret_basic')) return 'basic';
   return 'body';
 }
 
-/** The scope string to request: the admin's, else what the server advertises. */
 export function scopeToRequest(configured: string | null, metadata: McpOAuthMetadata): string {
   if (configured && configured.trim()) return configured.trim();
   return metadata.scopesSupported.join(' ');
 }
 
-// ── tools ──────────────────────────────────────────────────────────────────
-
-/** A tool as a server listed it, trimmed to what registration needs. */
 export interface McpListedTool {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
-  /** True only for an explicit `readOnlyHint: true`; anything else is an act. */
+  /** security: true only for an explicit `readOnlyHint: true`; anything else is an act. */
   readOnly: boolean;
 }
 
 /**
- * A remote server writes its own tool descriptions, and a description goes
- * into every model's context that can see the tool: bounded, so a hostile or
- * careless server cannot spend the window or bury an instruction in a wall
- * of text.
+ * security: a remote server writes its own tool descriptions, and a
+ * description goes into every model's context that can see the tool. The
+ * bound keeps a hostile or careless server from spending the window or
+ * burying an instruction in a wall of text.
  */
 export const MAX_TOOL_DESCRIPTION_CHARS = 2_000;
 
@@ -533,8 +518,8 @@ export function parseListedTool(value: unknown): McpListedTool | null {
 }
 
 /**
- * A tool as it was cached: the already-trimmed `McpListedTool` shape, which
- * is NOT the wire shape `parseListedTool` reads (there `readOnly` is
+ * invariant: a cached tool has the already-trimmed `McpListedTool` shape,
+ * which is not the wire shape `parseListedTool` reads (there `readOnly` is
  * `annotations.readOnlyHint`). Only an explicit `true` stays a read.
  */
 export function parseStoredTool(value: unknown): McpListedTool | null {
@@ -552,5 +537,5 @@ export function parseStoredTools(value: unknown): McpListedTool[] {
   return value.map(parseStoredTool).filter((t): t is McpListedTool => t !== null);
 }
 
-/** Cached tool lists older than this are refreshed in the background. */
+/** invariant: cached tool lists older than this are refreshed in the background. */
 export const TOOL_LIST_TTL_MS = 15 * 60_000;

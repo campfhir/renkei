@@ -1,28 +1,9 @@
 'use client';
 
 /**
- * A code space's chat gets three actions in its title bar, beside
- * Tools — their own buttons on a wide screen, items of the overflow menu
- * on a narrow one: **Environment** — the space's variables, to look
- * at, replace by pasting a `.env`, or prune, without leaving the chat;
- * and, in the overflow menu, **Pipelines** (**Actions** on GitHub)
- * (chat-thread.tsx) — the space's Environments page, in a new tab,
- * where a person sees, by branch, the workflow a chat drafted and the
- * variables it set;
- * **Add files**, which puts files a person picks or drops into the
- * checkout, untracked, for the chat's tools to read, use and commit —
- * or among the space's artifacts instead (add-files-modal.tsx);
- * and **Changes** — everything this chat did to the repository. Its
- * button carries the checkout's uncommitted +added −deleted and the
- * count of commits the chat made; the panel shows the uncommitted diff
- * first and then, newest first, each commit the chat made
- * (lib/code/chat-commits.ts reads them off the transcript), with where
- * it stands now — pushed, or only here; on the current branch or not —
- * and its diff a click away (`…/diff?commit=`). Diffs open side by side
- * on a wide screen and stacked on a narrow one, with the lines of
- * context to taste, and a button asks the chat to commit, push and open
- * a pull request. The counts refresh when a turn ends, since that is
- * when the checkout changes.
+ * why: the counts refresh when a turn ends, since that is when the checkout
+ * changes. The commits are the chat's own, read off its transcript
+ * (lib/code/chat-commits.ts).
  */
 
 import { codeSpaceUrl } from '@/lib/code/urls';
@@ -74,7 +55,6 @@ interface DiffPayload {
   available: boolean;
 }
 
-/** One commit as `…/diff?commit=` answers it: the diff plus where the commit stands now. */
 interface CommitPayload extends DiffPayload {
   commit: {
     sha: string;
@@ -102,30 +82,29 @@ export const PULL_REQUEST_ASK =
 
 const inputClass = fieldClass('sm');
 
-/** What the title bar renders for a code chat, wherever it puts the buttons. */
 export interface CodeChatToolsHandle {
-  /** The checkout's uncommitted totals, when a checkout is there. */
+  /** invariant: null when no checkout is there. */
   stat: { added: number; deleted: number; files: number } | null;
-  /** The commits this chat has made, oldest first, off its transcript. */
+  /** invariant: oldest first. */
   commits: ChatCommit[];
-  /** The branch the checkout is on, as of the last look at it; null before the first. */
+  /** invariant: as of the last look at the checkout; null before the first. */
   branch: string | null;
-  /** The space's previews that are up — "Open preview" items for the menu (code-chat-previews.model.ts). */
+
   previews: PreviewMenuItem[];
   openEnvironment: () => void;
   openFiles: () => void;
-  /** Open the panel — on one commit's diff when a hash is given. */
+
   openChanges: (commitSha?: string) => void;
-  /** The dialogs — rendered once by the caller, outside any menu that closes. */
+  /** why: rendered once by the caller, outside any menu that closes. */
   modals: ReactNode;
 }
 
 /**
- * The state and dialogs behind a code chat's title-bar actions. The bar
- * decides where the triggers go (its own buttons on a wide screen, an
- * overflow menu on a narrow one); the dialogs live here, outside either,
- * so a menu closing never takes an open dialog with it. With no space
- * the hook is inert.
+ * why: the bar decides where the triggers go (its own buttons on a wide screen,
+ * an overflow menu on a narrow one). The dialogs live here, outside either, so
+ * a menu closing never takes an open dialog with it.
+ *
+ * invariant: with no space the hook is inert.
  */
 export function useCodeChatTools({
   spaceId,
@@ -138,29 +117,24 @@ export function useCodeChatTools({
   onCheckoutChanged,
 }: {
   spaceId: string | null;
-  /** The chat whose worktree the tools show. */
+
   chatId: string;
-  /** For the Add files dialog's words and the upload indicator's. */
+
   spaceName?: string | null;
-  /**
-   * A file landed in the checkout from outside a turn (Add files): the
-   * tree and the pane's marks are read again.
-   */
+  /** invariant: called when a file landed in the checkout from outside a turn (Add files). */
   onCheckoutChanged?: () => void;
-  /** The person may change the environment and ask the chat to act. */
   canEdit: boolean;
-  /** A turn is in flight: the counts refresh when it ends. */
+
   running: boolean;
-  /** The thread as it stands, for the commits the chat has made. */
+
   messages: ChatMessageView[];
-  /** Sends a message to the chat as the person — the pull request ask. */
   onAsk: ((text: string) => Promise<boolean>) | null;
 }): CodeChatToolsHandle {
   const base = codeSpaceUrl(spaceId ?? '', chatId);
-  // The environment belongs to the space, not to a chat's worktree.
+  // why: the environment belongs to the space, not to a chat's worktree.
   const envBase = codeSpaceUrl(spaceId ?? '');
   const [stat, setStat] = useState<{ added: number; deleted: number; files: number } | null>(null);
-  // Closed, or open — on the working tree, or on one commit's diff.
+  // invariant: `commit` null is the working tree.
   const [changes, setChanges] = useState<{ open: boolean; commit: string | null }>({
     open: false,
     commit: null,
@@ -197,8 +171,8 @@ export function useCodeChatTools({
     );
   }, [base, spaceId]);
 
-  // The previews, read when the counts are: a turn that ends may have
-  // started or stopped one.
+  // why: read when the counts are: a turn that ends may have started or stopped
+  // a preview.
   const refreshPreviews = useCallback(async () => {
     if (!spaceId) {
       dispatchPreviews({ type: 'cleared' });
@@ -257,7 +231,7 @@ export function useCodeChatTools({
     </>
   ) : null;
 
-  // Stable, so a milestone card's handler (message-list.tsx) is too.
+  // why: stable, so a milestone card's handler (message-list.tsx) is too.
   const openChanges = useCallback(
     (commitSha?: string) => setChanges({ open: true, commit: commitSha ?? null }),
     []
@@ -275,7 +249,6 @@ export function useCodeChatTools({
   };
 }
 
-/** The Changes button's badge: uncommitted counts, and how many commits the chat made. */
 export function ChangesBadge({ tools }: { tools: CodeChatToolsHandle }) {
   const uncommitted = tools.stat && tools.stat.files > 0;
   if (!uncommitted && tools.commits.length === 0) return null;
@@ -299,7 +272,6 @@ export function ChangesBadge({ tools }: { tools: CodeChatToolsHandle }) {
 
 const toolButtonClass = `${buttonClass('secondary', 'sm')} flex items-center gap-1.5`;
 
-/** The three buttons as the wide title bar shows them. */
 export function CodeChatButtons({
   tools,
   canEdit,
@@ -353,12 +325,6 @@ function totalsOf(files: DiffFileStat[]): { added: number; deleted: number } {
   );
 }
 
-/**
- * Everything the chat did to the repository: the working tree's
- * uncommitted changes, then the commits the chat made, newest first,
- * each with where it stands and its diff on demand. Opened on one
- * commit, that commit's fold starts open and the list scrolls to it.
- */
 function ChangesModal({
   base,
   commits,
@@ -368,7 +334,7 @@ function ChangesModal({
 }: {
   base: string;
   commits: ChatCommit[];
-  /** A commit's hash to open on, or null for the working tree. */
+  /** invariant: null for the working tree. */
   initialCommit: string | null;
   onClose: () => void;
   onAsk: (() => Promise<void>) | null;
@@ -396,7 +362,6 @@ function ChangesModal({
     };
   }, [base, context]);
 
-  // Opened on a commit: bring it into view once the list is there.
   useEffect(() => {
     focus.current?.scrollIntoView({ block: 'start' });
   }, []);
@@ -533,13 +498,6 @@ function ChangesModal({
   );
 }
 
-/**
- * One commit the chat made: its hash, subject and branch off the
- * transcript, then — asked of the worker — where it stands now (pushed
- * to origin by anyone, or only in this checkout; on the current branch's
- * history, or not, after a switch or a re-clone) and, opened, its diff
- * with the lines of context the panel is set to.
- */
 function CommitRow({
   base,
   commit,
@@ -555,9 +513,9 @@ function CommitRow({
 }) {
   const [state, setState] = useState<CommitPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // The row's state (counts, pushed, on the branch) is one cheap call on
-  // mount; the diff text is fetched only while the row is open, at the
-  // context in force.
+  // why: the row's state (counts, pushed, on the branch) is one cheap call on
+  // mount; the diff text is fetched only while the row is open, at the context
+  // in force.
   useEffect(() => {
     let cancelled = false;
     void getJson<CommitPayload>(

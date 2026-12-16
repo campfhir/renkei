@@ -1,11 +1,10 @@
 /**
- * Drive polling. Almost every case here is a way drive delta differs from
- * mail delta — the differences are silent when got wrong: deletions that
- * never delete, libraries that re-embed themselves every fifteen minutes,
- * a cursor that restarts an enumeration instead of resuming it.
+ * why: almost every case here is a way drive delta differs from mail delta.
+ * The differences are silent when got wrong: deletions that never delete,
+ * libraries that re-embed themselves every fifteen minutes, a cursor that
+ * restarts an enumeration instead of resuming it.
  */
 
-// The data store is a Postgres database of the test's own, registered per test below.
 jest.mock('@renkei/knowledge', () => ({ readObjectMetadataBatch: jest.fn() }));
 jest.mock('../enqueue', () => ({ enqueueKnowledgeEvent: jest.fn() }));
 jest.mock('@renkei/connector-microsoft', () => ({
@@ -20,15 +19,13 @@ import { runDriveWatchSync, type DriveWatchRow } from './sharepoint-watch';
 import type { MicrosoftAccess } from './microsoft-access';
 import { authedFetch } from '@renkei/delegate-client';
 
-/** A grant fetcher stand-in: the code under test only passes it through. */
+/** why: a stand-in, because the code under test only passes it through. */
 const auth = authedFetch(async () => new Response(), 'microsoft:tenant-1:acct-1');
 
 const WATCH = '00000000-0000-4000-8000-000000000001';
 
-/** The test's database, which the round writes its cursor and counters back to. */
 const db = useTestDataStore();
 
-/** The watch row's poller state after the round. */
 async function written(id: string) {
   return db.store.contentWatches.getSyncState(id);
 }
@@ -120,10 +117,10 @@ describe('runDriveWatchSync', () => {
       accountId: 'acct-1',
       cTag: 'ctag-1',
     });
-    // Identifiers only: a payload carrying file content would be TOASTed and
-    // kept in the dead-letter table forever.
+    // why: identifiers only. A payload carrying file content would be TOASTed
+    // and kept in the dead-letter table forever.
     expect(JSON.stringify(payload)).not.toContain('bytes');
-    // Per drive, so the reconcile can rely on lane FIFO.
+    // why: per drive, so the reconcile can rely on lane FIFO.
     expect(orderingKey).toBe('sharepoint/drive-1');
   });
 
@@ -140,8 +137,8 @@ describe('runDriveWatchSync', () => {
   });
 
   it('skips a document whose cTag is unchanged', async () => {
-    // The single biggest cost saver: without it every resync re-downloads and
-    // re-embeds a whole library.
+    // why: the single biggest cost saver. Without it every resync re-downloads
+    // and re-embeds a whole library.
     mockReadMetadata.mockResolvedValue({
       ok: true,
       val: new Map([['drive-1/item-1', { cTag: 'ctag-1' }]]),
@@ -217,8 +214,8 @@ describe('runDriveWatchSync', () => {
   });
 
   it('drops the cursor on a 410 rather than treating it as an error', async () => {
-    // An expired delta token is an instruction to re-enumerate, and the cTag
-    // skip makes that cost enumeration only.
+    // vendor: an expired delta token is an instruction to re-enumerate, and
+    // the cTag skip makes that cost enumeration only.
     mockRunDeltaRound.mockResolvedValue({
       ok: false,
       err: { type: 'GRAPH_API_ERROR', cause: 410, message: 'resyncRequired' },
@@ -247,10 +244,10 @@ describe('runDriveWatchSync', () => {
     const reconcile = eventsOfType('reconcile.drive');
     expect(reconcile).toHaveLength(1);
     expect(reconcile[0]![1]).toMatchObject({ provider: 'sharepoint', driveId: 'drive-1' });
-    // Same ordering key as the ingests, so lane FIFO puts it last.
+    // why: same ordering key as the ingests, so lane FIFO puts it last.
     expect(reconcile[0]![2]).toBe('sharepoint/drive-1');
-    // And it carries the SAME epoch the ingests were stamped with, or it
-    // would delete everything the round just wrote.
+    // invariant: it carries the same epoch the ingests were stamped with, or
+    // it would delete everything the round just wrote.
     const ingestEpoch = eventsOfType('ingest.document')[0]![2].syncEpoch;
     expect(reconcile[0]![2].syncEpoch).toBe(ingestEpoch);
   });
@@ -276,8 +273,8 @@ describe('runDriveWatchSync', () => {
 
     await runDriveWatchSync(access(), row());
 
-    // A crash before this point replays into idempotent enqueues; advancing
-    // the cursor first would skip unprocessed items permanently.
+    // why: a crash before this point replays into idempotent enqueues;
+    // advancing the cursor first would skip unprocessed items permanently.
     expect(await written(WATCH)).toMatchObject({
       cursor: 'https://graph/delta?token=next',
       lastRunItems: 1,

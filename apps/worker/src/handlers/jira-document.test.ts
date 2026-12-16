@@ -1,10 +1,8 @@
 /**
- * Flattening a Jira issue.
- *
- * The regression that matters most is the first one: descriptions arrive as
- * ADF node trees, and a string coercion over an object silently yields
- * nothing. That is how every indexed issue came to contain its own title
- * twice and no content at all.
+ * why: the regression that matters most is the first one: descriptions
+ * arrive as ADF node trees, and a string coercion over an object silently
+ * yields nothing. That is how every indexed issue came to contain its own
+ * title twice and no content at all.
  */
 
 import { jiraDocument } from './jira-document';
@@ -52,8 +50,8 @@ describe('jiraDocument', () => {
   });
 
   it('uses Jira’s own display names for custom fields', () => {
-    // The reason `expand: names` is requested: this id differs per site, so
-    // no hardcoded list could find request participants.
+    // why: the reason `expand: names` is requested: this id differs per site,
+    // so no hardcoded list could find request participants.
     const document = jiraDocument(
       issue({
         summary: 'S',
@@ -88,7 +86,7 @@ describe('jiraDocument', () => {
   });
 
   it('gives a rich-text field its own heading instead of one long line', () => {
-    // A `Label: value` line cannot hold prose without destroying both the
+    // why: a `Label: value` line cannot hold prose without destroying both the
     // value and the list around it.
     const document = jiraDocument(
       issue({
@@ -145,13 +143,13 @@ describe('jiraDocument', () => {
     const document = jiraDocument(issue({ summary: 'Just a title' }));
     expect(document).not.toContain('## Description');
     expect(document).not.toContain('## Comments');
-    // Key alone is still worth a Fields section.
+    // why: key alone is still worth a Fields section.
     expect(document).toContain('Key: SUP-4821');
   });
 
   it('is stable across syncs for the same issue', () => {
-    // A reordered document is a needless re-embed, and object key order is
-    // not a promise.
+    // why: a reordered document is a needless re-embed, and object key order
+    // is not a promise.
     const fields = { summary: 'S', status: { name: 'Open' }, labels: ['b', 'a'] };
     expect(jiraDocument(issue(fields))).toBe(jiraDocument(issue({ ...fields })));
   });
@@ -194,16 +192,16 @@ describe('an author’s own headings', () => {
       issue({ summary: 'S', description: doc(heading(1, 'Overview'), heading(2, 'Impact')) })
     );
     expect(document).toContain('## Description');
-    // Level 1 and 2 in the source land at 3 and 4 — under their section, and
-    // still distinguishable from each other.
+    // invariant: level 1 and 2 in the source land at 3 and 4: under their
+    // section, and still distinguishable from each other.
     expect(document).toContain('### Overview');
     expect(document).toContain('#### Impact');
     expect(document).not.toMatch(/^# Overview$/m);
   });
 
   it('stops a comment heading impersonating a document section', () => {
-    // The dangerous one: "## Fields" in a comment would otherwise read as the
-    // issue's real field list.
+    // why: the dangerous one: "## Fields" in a comment would otherwise read as
+    // the issue's real field list.
     const document = jiraDocument(
       issue({
         summary: 'S',
@@ -221,7 +219,7 @@ describe('an author’s own headings', () => {
         },
       })
     );
-    // Exactly one line is the real Fields section.
+
     expect(document.split('\n').filter((line) => line === '## Fields')).toHaveLength(1);
     expect(document).toContain('##### Fields');
   });
@@ -246,7 +244,7 @@ describe('an author’s own headings', () => {
 
 describe('shapes a real instance actually returns', () => {
   it('takes a description that arrives as a plain string', () => {
-    // v3 returns ADF; v2 — and some Cloud responses — return a string.
+    // vendor: v3 returns ADF; v2, and some Cloud responses, return a string.
     // Running the ADF converter over a string yields nothing, which is the
     // same silent drop that hid descriptions before, by a different route.
     const document = jiraDocument(issue({ summary: 'S', description: 'Review' }));
@@ -273,7 +271,7 @@ describe('shapes a real instance actually returns', () => {
   });
 
   it('drops machine plumbing that wears a perfectly good field name', () => {
-    // All three came off one real issue, under ordinary display names.
+    // why: all three came off one real issue, under ordinary display names.
     const document = jiraDocument(
       issue({
         summary: 'S',
@@ -323,8 +321,9 @@ describe('shapes a real instance actually returns', () => {
 
 describe('wiki markup and mentions', () => {
   it('keeps a numbered plan numbered instead of turning it into headings', () => {
-    // `#` starts an ordered item in wiki markup and a heading in markdown.
-    // Untranslated, a real backout plan became four headings with no order.
+    // vendor: `#` starts an ordered item in wiki markup and a heading in
+    // markdown. Untranslated, a real backout plan became four headings with no
+    // order.
     const document = jiraDocument(
       issue({ summary: 'S', customfield_1: '# Redeploy the image\n# Restart the service' }),
       { customfield_1: 'Backout Plan' }
@@ -337,13 +336,14 @@ describe('wiki markup and mentions', () => {
     const document = jiraDocument(
       issue({ summary: 'S', description: 'h3. Change reason\n\nPrepare the server.' })
     );
-    // Demoted to sit under `## Description`.
+    // why: demoted to sit under `## Description`.
     expect(document).toContain('##### Change reason');
   });
 
   it('resolves a mention to the person’s name using the issue’s own data', () => {
-    // `[~accountid:…]` embeds an opaque id where a name belongs: unsearchable
-    // and pure token cost. The same person appears elsewhere in the payload.
+    // why: `[~accountid:…]` embeds an opaque id where a name belongs:
+    // unsearchable and pure token cost. The same person appears elsewhere in
+    // the payload.
     const document = jiraDocument(
       issue({
         summary: 'S',
@@ -385,8 +385,8 @@ describe('wiki markup and mentions', () => {
 
 describe('field labels', () => {
   it('drops a value that only restates its own label', () => {
-    // SLA fields render as their own name; the useful part is a cycle object
-    // this does not read, so the line carries nothing.
+    // vendor: SLA fields render as their own name; the useful part is a cycle
+    // object this does not read, so the line carries nothing.
     const document = jiraDocument(
       issue({ summary: 'S', customfield_1: { name: 'Issue Resolution' } }),
       { customfield_1: 'Issue Resolution' }
@@ -407,8 +407,8 @@ describe('fields that belong on the issue', () => {
   const screen = new Set(['customfield_10029']);
 
   it('drops a custom field the project no longer shows', () => {
-    // A reconfigured project leaves values behind on fields that are off the
-    // screen. Indexing them puts words in the issue's mouth — an issue whose
+    // why: a reconfigured project leaves values behind on fields that are off
+    // the screen. Indexing them puts words in the issue's mouth: an issue whose
     // form has no "Type of Engagement" was being indexed as having one.
     const document = jiraDocument(
       issue({ summary: 'S', customfield_10744: { value: 'Broadcast/Notification' } }),
@@ -428,9 +428,9 @@ describe('fields that belong on the issue', () => {
   });
 
   it('never filters system fields against the edit screen', () => {
-    // Edit metadata describes what can be EDITED, so it has no status,
-    // resolution or dates. Filtering system fields against it would delete
-    // the spine of the document.
+    // why: edit metadata describes what can be EDITED, so it has no status,
+    // resolution or dates. Filtering system fields against it would delete the
+    // spine of the document.
     const document = jiraDocument(
       issue({
         summary: 'S',
@@ -449,7 +449,7 @@ describe('fields that belong on the issue', () => {
   });
 
   it('keeps everything when no screen is known', () => {
-    // A failed metadata call must not silently shrink the document.
+    // invariant: a failed metadata call must not silently shrink the document.
     const document = jiraDocument(
       issue({ summary: 'S', customfield_10744: { value: 'Broadcast' } }),
       { customfield_10744: 'Type of Engagement' }
@@ -458,8 +458,8 @@ describe('fields that belong on the issue', () => {
   });
 
   it('indexes logged time in the form a person reads', () => {
-    // The seconds counters are skipped as noise; this is the half that means
-    // something, and it was being dropped with them.
+    // why: the seconds counters are skipped as noise; this is the half that
+    // means something, and it was being dropped with them.
     const document = jiraDocument(
       issue({
         summary: 'S',

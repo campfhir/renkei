@@ -1,6 +1,5 @@
 /**
- * The same route as the space's own (`/archive`), reached through a
- * chat: the chat's worktree is the checkout it works in, rather than the
- * space's base clone. The handler reads `chatId` from the path.
+ * why: the handler reads `chatId` from the path and works in the chat's worktree
+ * rather than the space's base clone.
  */
 export { GET } from '../../../archive/route';

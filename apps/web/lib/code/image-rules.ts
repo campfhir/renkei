@@ -1,11 +1,12 @@
 /**
- * The organization's service image allow-list, as the admin console
- * reads and writes it: every call goes to the sandbox worker
- * (`services/rules/*`), which owns the rows and seals a registry
- * credential under its own key — so a secret an operator types passes
- * through this app once, on the way in, and is never read back here.
- * The pattern is normalized by the worker (`normalizeImageRule`); this
- * module only checks the payload's shape and bounds before handing it on.
+ * security: every call goes to the sandbox worker (`services/rules/*`), which
+ * owns the rows and seals a registry credential under its own key. A secret
+ * an operator types passes through this app once, on the way in, and is never
+ * read back here.
+ *
+ * invariant: the pattern is normalized by the worker (`normalizeImageRule`);
+ * this module only checks the payload's shape and bounds before handing it
+ * on.
  */
 
 import {

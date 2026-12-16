@@ -1,9 +1,7 @@
 /**
- * The Code page's space list in a browser: a README-derived description
- * appearing on the next visit for a space made without one, search
- * narrowing the list, and paging through more than one page. The rules
- * (what matches, how pages clamp) are code-index.model.test.ts's; the
- * summary's are lib/code/readme-summary.test.ts's.
+ * why: the rules (what matches, how pages clamp) are
+ * code-index.model.test.ts's; the summary's are
+ * lib/code/readme-summary.test.ts's.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -39,7 +37,8 @@ test('the Code page searches, pages, and describes spaces from their README', as
   }
   const main = page.getByRole('main');
 
-  // First visit starts the fill after the response; the next shows it.
+  // why: the first visit starts the fill after the response, so only the next
+  // shows it.
   await page.goto('/code');
   await expect(main.getByRole('searchbox', { name: 'Search code spaces' })).toBeVisible();
   await expect
@@ -50,7 +49,6 @@ test('the Code page searches, pages, and describes spaces from their README', as
     .toBeGreaterThan(0);
   await reviewShot(page, { path: `${SHOTS}/1-list.png`, caret: 'initial' });
 
-  // Paging: ten a page, five rows showing, the rest scrolling inside the frame.
   const frame = main.getByRole('group', { name: 'Code spaces', exact: true });
   const rows = frame.locator('tbody tr:not([aria-hidden])');
   await expect(rows).toHaveCount(10);
@@ -68,7 +66,8 @@ test('the Code page searches, pages, and describes spaces from their README', as
   await expect(rows.last()).toBeInViewport();
   await body.evaluate((element) => element.scrollTo(0, 0));
   await reviewShot(page, { path: `${SHOTS}/1b-pager.png`, caret: 'initial' });
-  // Chrome sends a press by what it last drew; wait until the link hears the pointer.
+  // vendor: Chrome sends a press by what it last drew, so wait until the link
+  // hears the pointer.
   const next = frame.getByRole('link', { name: 'Next →' });
   await settled(page);
   await pointerReaches(page, next);
@@ -80,21 +79,18 @@ test('the Code page searches, pages, and describes spaces from their README', as
 
   const fullHeight = (await frame.boundingBox())!.height;
 
-  // Search by the hand-typed description: in the URL, back on page one.
   const search = main.getByRole('searchbox', { name: 'Search code spaces' });
   await search.fill('invoicing');
   await expect(page).toHaveURL(/\/code\?q=invoicing$/);
   await expect(rows).toHaveCount(1);
   await expect(rows.getByText(names[0]!)).toBeVisible();
-  // Fixed height: one result fills the same frame five did.
+
   expect((await frame.boundingBox())!.height).toBeCloseTo(fullHeight, 0);
   await reviewShot(page, { path: `${SHOTS}/3-search.png`, caret: 'initial' });
 
-  // Nothing matching says so.
   await search.fill('zzzz-nothing');
   await expect(frame.getByText('No spaces match your search.')).toBeVisible();
 
-  // Phone width: cards, not a table, the pager still at the bottom.
   await search.fill('');
   await expect(rows).toHaveCount(10);
   await page.setViewportSize({ width: 390, height: 1400 });
@@ -109,8 +105,6 @@ test('the Code page searches, pages, and describes spaces from their README', as
     true
   );
 
-  // Shared: another person sees it under "Shared with me", with its
-  // owner's name, and nothing of their own under "Mine".
   const viewer = await createPerson(request, { displayName: 'Shared Viewer' });
   const granted = await page.request.post(`/api/spaces/${firstId}/grants`, {
     data: { granteeSubject: viewer.subject, role: 'viewer' },
@@ -127,15 +121,15 @@ test('the Code page searches, pages, and describes spaces from their README', as
     const sharedRows = sharedFrame.locator('tbody tr:not([aria-hidden])');
     await expect(sharedRows).toHaveCount(1);
     await expect(sharedRows.getByText(names[0]!)).toBeVisible();
-    // The owner's own name, not a stand-in.
+    // why: the owner's own name, not a stand-in.
     await expect(sharedRows.locator('td').nth(2)).not.toHaveText(/^(Someone|)$/);
     await expect(sharedFrame.getByRole('columnheader', { name: 'Owner' })).toBeVisible();
     const ownFrame = viewerPage
       .getByRole('main')
       .getByRole('group', { name: 'Code spaces', exact: true });
     await expect(ownFrame.getByText('You have no code spaces yet.')).toBeVisible();
-    // The pager sits under the table's last slot, not over its padding, even
-    // with the frame running past the bottom of a short window.
+    // why: a short window, so the frame runs past its bottom. The pager must
+    // still sit under the table's last slot, not over its padding.
     await viewerPage.setViewportSize({ width: 1280, height: 560 });
     const tableBox = (await sharedFrame.locator('table').boundingBox())!;
     const pagerBox = (await sharedFrame

@@ -15,14 +15,14 @@ describe('checkJql', () => {
   });
 
   it('catches the query from the bot logs', () => {
-    // The real failure: 'Expecting ")" but got "ORDER". (line 1, character 67)'
+    // why: the query of the real failure: 'Expecting ")" but got "ORDER". (line
+    // 1, character 67)'
     const jql =
       'project = SUP AND (status = "Waiting for support" OR status = Open ORDER BY created DESC';
     const problem = checkJql(jql);
     expect(problem).not.toBeNull();
     expect(problem?.message).toContain('ORDER BY');
-    // The suggestion closes the group BEFORE the sort, which is where it
-    // has to go for the query to parse.
+    // why: the group has to close before the sort for the query to parse.
     expect(problem?.suggestion).toBe(
       'project = SUP AND (status = "Waiting for support" OR status = Open) ORDER BY created DESC'
     );
@@ -43,8 +43,8 @@ describe('checkJql', () => {
   it('reports a stray closing paren', () => {
     const problem = checkJql('project = ENG) AND status = Open');
     expect(problem?.message).toContain('never opened');
-    // No suggestion: where the "(" belonged is genuinely unknowable, and
-    // guessing would change what the query asks.
+    // why: where the "(" belonged cannot be known, and guessing would change
+    // what the query asks.
     expect(problem?.suggestion).toBeUndefined();
   });
 
@@ -58,7 +58,7 @@ describe('checkJql', () => {
   });
 
   it('does not mistake parens inside quotes for structure', () => {
-    // The check must not become an obstacle to valid queries.
+    // invariant: the check must not become an obstacle to valid queries.
     expect(checkJql('summary ~ "((((" AND project = ENG')).toBeNull();
     expect(checkJql("comment ~ 'see (ticket) below' ORDER BY created")).toBeNull();
   });

@@ -1,7 +1,6 @@
 /**
- * The text a file holds, as a download: the OCR read of a scan or a PDF, or
- * the text the file already had. The same people can have it as can have the
- * file itself, and it is opened under the same access (artifact-access.ts).
+ * security: the same people can have the text as can have the file itself,
+ * and it is opened under the same access (artifact-access.ts).
  */
 
 import type { NextRequest } from 'next/server';

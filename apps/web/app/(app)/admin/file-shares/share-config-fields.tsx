@@ -1,14 +1,14 @@
 'use client';
 
 /**
- * The share config form fields, shared by the create form (list page) and
- * the edit form (detail page) so the two can never drift. Pure controlled
- * fields over a ShareDraft — connection details only: no credential ever
- * appears on the admin surface, because every person connects a share with
- * their own account from the connectors page.
+ * why: shared by the create form (list page) and the edit form (detail page) so
+ * the two can never drift. The root path preview translates pasted Windows and
+ * UNC spellings with the same functions the server validates with, so the
+ * preview is honest.
  *
- * The root path input translates pasted Windows/UNC spellings live via
- * the same functions the server validates with, so the preview is honest.
+ * security: connection details only. No credential ever appears on the admin
+ * surface, because every person connects a share with their own account from
+ * the connectors page.
  */
 
 import {
@@ -28,7 +28,7 @@ export default function ShareConfigFields({
   onChange,
 }: {
   draft: ShareDraft;
-  /** A change to the draft; the model's editDraft applies it. */
+
   onChange: (patch: Partial<ShareDraft>) => void;
 }) {
   const set = onChange;

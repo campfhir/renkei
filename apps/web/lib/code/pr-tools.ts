@@ -1,25 +1,15 @@
 /**
- * The code_pr_* tools: how a chat in a code space watches a pull
- * request and acts on what happens to it. A person tells the chat what to
- * do ("merge it when it passes, fix it when it fails"); the chat
- * subscribes with that instruction (code_pr_subscribe) and ends its
- * turn; when a pipeline finishes or a review is submitted, the chat is
- * woken with the outcome and the instruction (pr-wakes.ts), and acts —
- * reading the pull request (code_pr_status), pushing a fix with the
- * code_git_* tools, or merging (code_pr_merge).
+ * security: the subscription is the chatting person's own (one per person and
+ * pull request; subscribing from another chat moves it there), and every read
+ * and the merge go through their own grant on the space's host. The instruction
+ * is sealed under the chat's key, like the chat's own messages. A merge is
+ * never on the model's word alone: code_pr_merge refuses unless the host
+ * reports the pull request open, clean, not blocked by a review and green on
+ * its head commit (pr-merge-gate.ts), and mergeWhenGreen has the worker merge
+ * on a pipeline it re-read as green, with no turn at all.
  *
- * The subscription is the chatting person's own (one per person and pull
- * request; subscribing from another chat moves it there), and every read
- * and the merge go through their own grant on the space's host. The
- * instruction is sealed under the chat's key, like the chat's own
- * messages. A merge is never on the model's word alone: code_pr_merge
- * refuses unless the host reports the pull request open, clean, not
- * blocked by a review and green on its head commit (pr-merge-gate.ts),
- * and mergeWhenGreen has the worker merge on a pipeline it re-read as
- * green, with no turn at all.
- *
- * A watch does not last for ever: it ends a week after the last thing
- * arrived (PR_WATCH_WINDOW_MS; pr-expiry.ts ends it), and a watch of
+ * invariant: a watch does not last for ever: it ends a week after the last
+ * thing arrived (PR_WATCH_WINDOW_MS; pr-expiry.ts ends it), and a watch of
  * pipelines alone is refused where there is no pipeline to hear from.
  */
 
@@ -44,10 +34,9 @@ import { hasPipelineConfig, readPrSnapshot } from './pr-snapshot';
 import { mergeRefusal, pipelineVerdict, type PrSnapshot } from './pr-merge-gate';
 
 export interface PrToolDeps {
-  /** ATLASSIAN_BITBUCKET or GITHUB — the project's host. */
+  /** invariant: ATLASSIAN_BITBUCKET or GITHUB. */
   repoProvider: string;
   repoFullName: string;
-  /** The deployment's origin, for the host's app reader. */
   origin: string;
 }
 
@@ -59,7 +48,7 @@ export const PR_TOOL_NAMES = {
 } as const;
 
 const INSTRUCTION_MAX = 2_000;
-/** The most recent arrivals code_pr_status lists. */
+
 const EVENTS_SHOWN = 8;
 
 const numberProperty = {
@@ -81,7 +70,7 @@ async function actorOf(context: LocalToolContext) {
   return context.actor ?? (await whoIs(context.subject));
 }
 
-/** What a person reads about one arrival (pr-wake-note.ts says the same to a woken chat). */
+/** invariant: pr-wake-note.ts says the same to a woken chat. */
 export function eventLine(event: PrEventRecord): string {
   const when = event.observedAt.toISOString();
   const detail = event.detail;
@@ -153,7 +142,6 @@ export function renderStatus(
   return lines.join('\n');
 }
 
-/** Where updates come from on each host — what the person may have to set up once. */
 function deliveryNote(provider: string): string {
   return provider === ATLASSIAN_BITBUCKET
     ? ' Updates arrive only if the repository’s Bitbucket workspace has Renkei’s webhook, which an administrator registers once under Code spaces → Targets; if nothing ever arrives, that is the first thing to check.'
@@ -233,9 +221,7 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
             `Pull request #${number} is ${read.pr.state}; there is nothing more to watch.`
           );
         }
-        // Nothing would ever arrive: no check on the head commit and no
-        // pipeline file on it. Only when the host says so — a read that
-        // failed is not "none".
+        // why: only when the host says so: a read that failed is not "none".
         if (
           !watch.reviews &&
           read.pr.checks.length === 0 &&
@@ -370,7 +356,6 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
           row ? { ...row, instruction, elsewhere } : null,
           events
         );
-        // Merged or closed: nothing more is to come, so the watch is over.
         if (row && !elsewhere && read.pr.state !== 'open') {
           await getDataStore().codeSpaces.endPrSubscription(row.id, 'resolved');
           return textResult(

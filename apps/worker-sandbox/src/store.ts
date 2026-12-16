@@ -1,18 +1,14 @@
 /**
- * Sandbox file metadata, through the data store (`sandboxFiles`). Bytes
- * never pass through here — see server.ts for the disk side — this is
- * purely the `sandbox_files` row:
- * insert on stage, list/get/delete by (subject, scope), and the sweep's
- * expiry walk. Every function takes tenantId + subject explicitly and
- * filters on both, the same no-cross-caller-reads discipline upload_slots
- * and the fileshare store already keep.
+ * invariant: bytes never pass through here (server.ts has the disk side).
+ * Every function takes tenantId + subject explicitly and filters on both, the
+ * same no-cross-caller-reads discipline upload_slots and the fileshare store
+ * already keep.
  *
- * A staged file may additionally carry a `batchId` (packages/db/src/migrations/075-*):
- * still scoped by (tenantId, subject) for every read, but quota is checked
- * against a SEPARATE pool keyed by (tenantId, batchId) when one is given —
- * `totalStagedBytesForBatch`/`countFilesForBatch` — so a document-ocr-pipeline
- * batch staging thousands of pages is never measured against, or crowds out,
- * the same person's ordinary interactive scratch space.
+ * why: a staged file that carries a `batchId` is still scoped by (tenantId,
+ * subject) for every read, but its quota is checked against a separate pool
+ * keyed by (tenantId, batchId), so a document-ocr-pipeline batch staging
+ * thousands of pages is never measured against, or crowds out, the same
+ * person's ordinary interactive scratch space.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -22,10 +18,10 @@ import type { SandboxFileSummary } from '@renkei/connector-sandbox';
 export interface SandboxTarget {
   subject: string;
   /**
-   * The scratch space within the subject's (migration 169): `chat:<id>`,
-   * `space:<id>`, or '' / absent for the person's own. A file is listed,
-   * read and deleted only from the scope it was staged in (or, for a
-   * batch's file, by its batch).
+   * invariant: the scratch space within the subject's: `chat:<id>`,
+   * `space:<id>`, or '' / absent for the person's own. A file is listed, read
+   * and deleted only from the scope it was staged in (or, for a batch's file,
+   * by its batch).
    */
   scope?: string;
 }
@@ -94,7 +90,6 @@ export async function listFiles(
   );
 }
 
-/** Current total staged bytes for a caller — the quota check reads this before staging a new file. */
 export async function totalStagedBytes(target: SandboxTarget): Promise<number> {
   return getDataStore().sandboxFiles.totalBytesForSubject(target.subject);
 }
@@ -104,8 +99,7 @@ export async function countFiles(target: SandboxTarget): Promise<number> {
 }
 
 /**
- * The batch quota pool: totals for a batch rather than the caller's whole
- * scratch space. A batch is not subject-scoped — its owning subject already
+ * why: a batch's pool is not subject-scoped: its owning subject already
  * governs every row's read access, so the quota pool doesn't need to repeat
  * that filter.
  */
@@ -137,7 +131,7 @@ export async function deleteFile(
   return record ? toStored(record) : undefined;
 }
 
-/** Rows past their expiry — the sweep deletes each one's bytes, then this row. */
+/** invariant: the sweep deletes each one's bytes, then this row. */
 export async function listExpired(limit: number): Promise<(StoredFile & { expiresAt: Date })[]> {
   const records = await getDataStore().sandboxFiles.listExpired(new Date(), limit);
   return records.map((record) => ({ ...toStored(record), expiresAt: record.expiresAt }));

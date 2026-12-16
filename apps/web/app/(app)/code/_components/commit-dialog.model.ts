@@ -1,14 +1,3 @@
-/**
- * The code pane's Commit dialog (commit-dialog.tsx): which changed files
- * are ticked, the message, a new branch or not, and — once committed —
- * the hash and whether it was pushed.
- *
- * The component makes the commit and push calls and dispatches their
- * answers; what a commit sends or refuses, how the ticks follow the
- * working tree, what each row is tagged and what the buttons say are
- * here, tested in commit-dialog.model.test.ts.
- */
-
 export interface ChangedRow {
   path: string;
   status: string;
@@ -24,7 +13,10 @@ export interface Committed {
 
 export interface CommitState {
   selected: ReadonlySet<string>;
-  /** The paths listed last, ticked or not: one not among them starts ticked. */
+  /**
+   * invariant: the paths listed last, ticked or not: one not among them starts
+   * ticked.
+   */
   seen: ReadonlySet<string>;
   subject: string;
   body: string;
@@ -34,12 +26,11 @@ export interface CommitState {
   error: string | null;
   committed: Committed | null;
   pushed: { remoteBranch: string } | null;
-  /** The file whose diff is unfolded. */
+
   diffOpen: string | null;
 }
 
 export type CommitAction =
-  /** The working tree's changed files, as they are now. */
   | { type: 'changed'; files: ChangedRow[] }
   | { type: 'toggle'; path: string; on: boolean }
   | { type: 'all'; files: ChangedRow[] }
@@ -55,7 +46,6 @@ export type CommitAction =
   | { type: 'committed'; commit: Committed }
   | { type: 'pushed'; remoteBranch: string };
 
-/** Opens with every changed file ticked. */
 export function initialCommit(files: ChangedRow[]): CommitState {
   return {
     selected: new Set(files.map((file) => file.path)),
@@ -75,8 +65,8 @@ export function initialCommit(files: ChangedRow[]): CommitState {
 export function commitReducer(state: CommitState, action: CommitAction): CommitState {
   switch (action.type) {
     case 'changed': {
-      // A file that turns up while the dialog is open (a save) starts
-      // ticked; one that is no longer changed drops off. A file the
+      // invariant: a file that turns up while the dialog is open (a save)
+      // starts ticked; one that is no longer changed drops off. A file the
       // person unticked stays unticked however often the list refreshes.
       const paths = new Set(action.files.map((file) => file.path));
       const selected = new Set([...state.selected].filter((path) => paths.has(path)));
@@ -116,7 +106,6 @@ export function commitReducer(state: CommitState, action: CommitAction): CommitS
   }
 }
 
-/** The ticked files' line counts, together. */
 export function selectedTotals(
   state: CommitState,
   files: ChangedRow[]
@@ -129,7 +118,6 @@ export function selectedTotals(
     );
 }
 
-/** What Commit sends, or why it does not. */
 export function commitRequest(
   state: CommitState,
   files: ChangedRow[]
@@ -141,7 +129,8 @@ export function commitRequest(
   if (state.selected.size === 0) return { ok: false, error: 'Pick at least one file.' };
   const branchName = state.branchName.trim();
   if (state.newBranch && !branchName) return { ok: false, error: 'Name the new branch.' };
-  // Every file ticked commits the whole tree; otherwise the ticked paths.
+  // invariant: every file ticked commits the whole tree; otherwise the ticked
+  // paths.
   const all = files.length > 0 && state.selected.size === files.length;
   return {
     ok: true,
@@ -153,7 +142,6 @@ export function commitRequest(
   };
 }
 
-/** The Commit button: off with nothing ticked, and counting what is. */
 export function commitButton(state: CommitState): { label: string; disabled: boolean } {
   const count = state.selected.size;
   return {
@@ -162,12 +150,11 @@ export function commitButton(state: CommitState): { label: string; disabled: boo
   };
 }
 
-/** "Files · 1 of 3 selected". */
+/** example: "Files · 1 of 3 selected". */
 export function filesHeading(state: CommitState, files: ChangedRow[]): string {
   return `Files · ${state.selected.size} of ${files.length} selected`;
 }
 
-/** Unsaved edits are not on disk and so not in the commit: the dialog says so. */
 export function unsavedNotice(dirtyPaths: string[]): string | null {
   if (dirtyPaths.length === 0) return null;
   return dirtyPaths.length === 1
@@ -175,7 +162,7 @@ export function unsavedNotice(dirtyPaths: string[]): string | null {
     : `${dirtyPaths.length} files have unsaved edits, which are not part of a commit.`;
 }
 
-/** Who the page knows changed a file: this browser's save first, then the chat's tools. */
+/** invariant: this browser's save first, then the chat's tools. */
 export function whoTag(
   path: string,
   editedHere: ReadonlySet<string>,
@@ -186,7 +173,6 @@ export function whoTag(
   return null;
 }
 
-/** The ask to the chat, after a commit: push too unless that is done. */
 export function askLabel(state: CommitState): string {
   return state.pushed
     ? 'Ask the chat to open a pull request'

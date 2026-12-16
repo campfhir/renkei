@@ -1,36 +1,19 @@
 'use client';
 
 /**
- * The assistant dock: one floating button — the CTA — above everything in
- * the app, which opens and collapses a window that floats over the page.
- * Any page can put its own assistant in that window; the dock draws only
- * while one has.
+ * why: a panel's children render through a portal into the window, so they keep
+ * the page's own state and context. The window is kept mounted while collapsed,
+ * so nothing is lost by collapsing it.
  *
- * Mounted once, around the app's pages (app/(app)/layout.tsx):
+ * invariant: the dock draws only while a page has a panel in it; with more than
+ * one panel mounted, the last one shows. Where the dock sits and its size are
+ * this browser's own (localStorage).
  *
- *   <AssistantDockProvider>{children}</AssistantDockProvider>
- *
- * A page puts its assistant in the window, for as long as it is mounted:
+ * example:
  *
  *   <AssistantDockPanel id="pipeline-assistant" title="Pipeline assistant">
  *     <MyAssistant />
  *   </AssistantDockPanel>
- *
- * Its children render through a portal into the window, so they keep the
- * page's own state and context; the window is kept mounted while
- * collapsed, so nothing is lost by collapsing it. With more than one
- * panel mounted, the last one shows. `useAssistantSlot` is the same as a
- * hook (it hands back the element to portal into), and `useAssistantDock`
- * opens, collapses or toggles the window from anywhere under the provider
- * — a button that asks the assistant something opens it first.
- *
- * The CTA is dragged to any corner, and the window — open or not — goes
- * with it, opening toward the middle of the screen (below a CTA at the
- * top); its edges away from the CTA resize it, an outline showing the
- * size until the pointer lets go. Shift+an arrow key moves the focused
- * CTA corner to corner; Escape collapses the window. Where it sits and
- * its size are this browser's own (localStorage). What the dock decides
- * is assistant-dock.model.ts.
  */
 
 import {
@@ -66,7 +49,7 @@ import {
 } from './assistant-dock.model';
 
 const STORAGE_KEY = 'renkei.assistant-dock';
-/** Above everything the app draws, modals and menus included. */
+/** why: above everything the app draws, modals and menus included. */
 const LAYER = 'z-[2147483000]';
 
 interface Slot {
@@ -79,24 +62,22 @@ interface DockContext {
   dispatch: (action: DockAction) => void;
   slots: Slot[];
   register: (slot: Slot) => () => void;
-  /** The window's body, which the active panel portals into. */
   body: HTMLElement | null;
 }
 
 const Context = createContext<DockContext | null>(null);
 
 export interface AssistantDockControls {
-  /** False outside the provider, or while no page has a panel in the dock. */
+  /** invariant: false outside the provider, or while no page has a panel in the dock. */
   available: boolean;
   isOpen: boolean;
   open: () => void;
   close: () => void;
   toggle: () => void;
-  /** The active panel's title. */
+
   title: string | null;
 }
 
-/** Open, collapse or toggle the dock's window from anywhere under the provider. */
 export function useAssistantDock(): AssistantDockControls {
   const context = useContext(Context);
   const dispatch = context?.dispatch;
@@ -115,9 +96,8 @@ export function useAssistantDock(): AssistantDockControls {
 }
 
 /**
- * Puts a page's assistant in the dock while the calling component is
- * mounted. `target` is the window's body while this slot is the one
- * showing (portal the assistant into it), else null.
+ * invariant: `target` is the window's body while this slot is the one showing
+ * (portal the assistant into it), else null.
  */
 export function useAssistantSlot(slot: Slot): AssistantDockControls & {
   target: HTMLElement | null;
@@ -132,7 +112,6 @@ export function useAssistantSlot(slot: Slot): AssistantDockControls & {
   return { ...controls, active, target: active ? (context?.body ?? null) : null };
 }
 
-/** A page's assistant, drawn in the dock's floating window. */
 export function AssistantDockPanel({
   id,
   title,
@@ -156,7 +135,7 @@ export function AssistantDockProvider({ children }: { children: ReactNode }) {
     return () => setSlots((list) => list.filter((s) => s.id !== slot.id));
   }, []);
 
-  // A page that leaves takes its window with it.
+  // why: a page that leaves takes its window with it.
   const empty = slots.length === 0;
   useEffect(() => {
     if (empty) dispatch({ type: 'close' });
@@ -189,11 +168,11 @@ function DockFrame({ onBody }: { onBody: (element: HTMLElement | null) => void }
   const dispatch = context?.dispatch;
   const title = context?.slots[context.slots.length - 1]?.title ?? 'Assistant';
 
-  // The part of the page the person can see. iOS Safari keeps the layout
-  // viewport — and window.innerHeight — when the keyboard opens and lets the
-  // keys cover its bottom; only the visual viewport shrinks (and scrolls).
-  // The dock is sized to it, and its layer moved onto it (below), so the
-  // window and its input stay above the keyboard.
+  // vendor: iOS Safari keeps the layout viewport, and window.innerHeight, when
+  // the keyboard opens and lets the keys cover its bottom; only the visual
+  // viewport shrinks (and scrolls). The dock is sized to the visual viewport,
+  // and its layer moved onto it (below), so the window and its input stay above
+  // the keyboard.
   const [offset, setOffset] = useState({ left: 0, top: 0 });
   useEffect(() => {
     if (!dispatch) return;
@@ -215,7 +194,8 @@ function DockFrame({ onBody }: { onBody: (element: HTMLElement | null) => void }
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) dispatch({ type: 'restored', ...readRemembered(JSON.parse(raw)) });
     } catch {
-      // Nothing remembered (private window, blocked storage): the defaults.
+      // why: nothing remembered (private window, blocked storage): the
+      // defaults.
     }
     setMounted(true);
     window.addEventListener('resize', measure);
@@ -228,7 +208,6 @@ function DockFrame({ onBody }: { onBody: (element: HTMLElement | null) => void }
     };
   }, [dispatch]);
 
-  // Where it sits and its size, once a gesture ends.
   const settled = !state.drag && !state.resize;
   const keep = JSON.stringify(remembered(state));
   useEffect(() => {
@@ -236,7 +215,7 @@ function DockFrame({ onBody }: { onBody: (element: HTMLElement | null) => void }
     try {
       window.localStorage.setItem(STORAGE_KEY, keep);
     } catch {
-      // Not remembered this time; it still works.
+      // why: not remembered this time; it still works.
     }
   }, [mounted, settled, keep]);
 
@@ -248,9 +227,10 @@ function DockFrame({ onBody }: { onBody: (element: HTMLElement | null) => void }
   if (!point || !placement || !edges) return null;
   const dragging = isDragging(state);
   const gesture = dragging || state.resize !== null;
-  // Snapping to a corner glides; following the pointer does not.
+
   const glide = gesture ? '' : 'motion-safe:transition-[left,top] motion-safe:duration-200';
-  // Pointer positions in the layer's own coordinates (see the offset above).
+  // invariant: pointer positions are in the layer's own coordinates (see the
+  // offset above).
   const at = (e: ReactPointerEvent) => ({
     x: e.clientX - offset.left,
     y: e.clientY - offset.top,
@@ -305,8 +285,8 @@ function DockFrame({ onBody }: { onBody: (element: HTMLElement | null) => void }
     <div
       className={`pointer-events-none fixed top-0 left-0 ${LAYER} ${gesture ? 'select-none' : ''}`}
       data-testid="assistant-dock"
-      // The transform makes this layer the box its fixed children are placed
-      // in, laid over the visible part of the page.
+      // vendor: the transform makes this layer the box its fixed children are
+      // placed in, laid over the visible part of the page.
       style={{
         width: state.viewport?.width,
         height: state.viewport?.height,
@@ -340,7 +320,6 @@ function DockFrame({ onBody }: { onBody: (element: HTMLElement | null) => void }
         </header>
         <div ref={onBody} className="relative min-h-0 flex-1" />
 
-        {/* The edges away from the CTA, and the corner between them. */}
         <div
           aria-hidden
           data-testid="assistant-dock-resize-x"
@@ -389,7 +368,8 @@ function DockFrame({ onBody }: { onBody: (element: HTMLElement | null) => void }
           dispatch({ type: 'press', pointer: at(e) });
         }}
         {...gestureHandlers}
-        // From the keyboard (a pointer's click is its press and release).
+        // why: from the keyboard only; a pointer's click is its press and
+        // release.
         onClick={(e) => {
           if (e.detail === 0) dispatch({ type: 'toggle' });
         }}

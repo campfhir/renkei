@@ -1,10 +1,3 @@
-/**
- * The shared bits every adapter leans on: the Azure hostname sniff, the
- * WireRequestCause narrowing a logging call site uses to pull the raw
- * request back out of an Err.cause without knowing which adapter built it,
- * and maskCredentialHeaders' masking of the one thing in it worth hiding.
- */
-
 import { isAzureHost, maskCredentialHeaders, wireRequestCauseOf } from './contract';
 
 describe('isAzureHost', () => {

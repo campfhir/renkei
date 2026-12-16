@@ -1,9 +1,6 @@
 /**
- * The confirm-then-disconnect control at the foot of every OAuth connect
- * card (disconnect-control.tsx): Disconnect asks first, "Keep it" backs
- * out without a call, "Yes, disconnect" sends the DELETE, and a refusal
- * stays under the buttons in the server's own words. Pure; tested in
- * disconnect-control.model.test.ts.
+ * invariant: "Keep it" backs out without a call, and a refusal stays under
+ * the buttons in the server's own words.
  */
 
 import { recordOrNull } from '@renkei/guards';
@@ -45,15 +42,10 @@ export function disconnectReducer(
   }
 }
 
-/** The confirm button's words while the DELETE is out, and before. */
 export function confirmLabel(state: DisconnectState): string {
   return state.busy ? 'Disconnecting…' : 'Yes, disconnect';
 }
 
-/**
- * What a refused DELETE leaves on screen: the first non-empty string among
- * the body's `errorFields`, in order, or "Could not disconnect".
- */
 export function disconnectRefusal(body: unknown, errorFields: readonly string[]): string {
   const record = recordOrNull(body) ?? {};
   return (
@@ -64,5 +56,4 @@ export function disconnectRefusal(body: unknown, errorFields: readonly string[])
   );
 }
 
-/** What an unreachable server leaves on screen. */
 export const UNREACHABLE = 'Could not reach the server';

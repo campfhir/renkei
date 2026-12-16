@@ -1,23 +1,20 @@
 /**
- * The pages no other spec opens still render: for each page in ./crawl/,
- * stage its data through the routes the UI itself calls, load it (its
- * client components' own requests included), and require it answered,
- * showed no error page and showed what its data — or its empty state —
- * should put on screen. A page a spec already drives is left to that
- * spec, which asserts far more than "it rendered"; this is the floor for
- * the rest.
+ * why: this is the floor for the pages no other spec opens: each must answer,
+ * show no error page, and show what its data, or its empty state, should put
+ * on screen. A page a spec already drives is left to that spec, which asserts
+ * far more than "it rendered".
  */
 
 import { randomUUID } from 'node:crypto';
 import { CRAWL_PAGES } from './crawl';
 import { test, expect } from './fixtures';
 
-// An operator sees every page, the console included.
+// why: an operator sees every page, the console included.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
-// The pages spread over the workers (and CI's shards) like any other
-// test, and a failing page doesn't stop the rest (every offender is
-// reported): each stages its own rows under a tag of its own.
-// Whether a page renders from the store doesn't depend on the colour scheme.
+// why: a failing page doesn't stop the rest (every offender is reported), so
+// each page is a test of its own, staging its rows under a tag of its own.
+// One project is enough: whether a page renders from the store doesn't depend
+// on the colour scheme.
 // eslint-disable-next-line no-empty-pattern
 test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-light', 'one project is enough');

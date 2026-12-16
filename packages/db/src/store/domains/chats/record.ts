@@ -41,7 +41,7 @@ export function newChatValues(chat: NewChat) {
   };
 }
 
-/** The columns a patch sets, apart from the timestamps (archived_at is the caller's). */
+/** invariant: leaves out the timestamps; archived_at is the caller's. */
 export function chatPatchValues(patch: ChatRecordPatch) {
   return {
     ...(patch.title !== undefined ? { title: patch.title } : {}),

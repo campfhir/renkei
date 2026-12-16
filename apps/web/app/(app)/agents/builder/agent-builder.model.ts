@@ -1,17 +1,3 @@
-/**
- * The agent builder's state (agent-builder.tsx): the agent being written
- * (name, instructions, tools, triggers and the switches around them), the
- * trigger panel that is open, the "describe it" drafting box, the
- * worth-checking notes, and the save in flight.
- *
- * The component makes the calls (the draft job and its poll, the save, the
- * re-check), runs the timers, and dispatches what the person did and what
- * the server answered; everything the builder decides from that — what a
- * finished draft fills in and what it leaves alone, whether Save is on,
- * what Save and "Draft it for me" send, what a refused save leaves on
- * screen — is here, and tested in agent-builder.model.test.ts.
- */
-
 import {
   instructionsSkeleton,
   isTriggerDraft,
@@ -26,7 +12,6 @@ import type { MintedApiKey, StoredAgent, TriggerPayload } from '@/lib/agents/sto
 import { parseReviewNotes, type ReviewNote } from '@/lib/agents/notes';
 import { instanceOn, toggledInstances } from '@/lib/connectors/instance-keys';
 
-/** The payload shape plus the read-only decorations a stored row carries. */
 export type BuilderTrigger = TriggerPayload & {
   keyHint?: string | null;
   lastError?: string | null;
@@ -47,14 +32,14 @@ export interface SaveResponse {
 }
 
 export interface BuilderState {
-  /** null until the agent is first saved. */
+  /** invariant: null until the agent is first saved. */
   agentId: string | null;
   /**
-   * The bot is the organization's, not the person's making it: an admin's
-   * choice at the start, sent with the first save and fixed from then on.
+   * invariant: an admin's choice at the start, sent with the first save and
+   * fixed from then on.
    */
   organization: boolean;
-  /** The builder never flips this: the agents list's toggle does. */
+  /** invariant: the builder never flips this: the agents list's toggle does. */
   enabled: boolean;
   name: string;
   instructions: string;
@@ -63,15 +48,14 @@ export interface BuilderState {
   llmModelId: string | null;
   guardrails: string;
   canAskQuestions: boolean;
-  /** Of its act tools, the ones it runs without asking its owner. */
   allowedActions: string[];
-  /** The servers and orgs it is kept to, by connector key; empty is every one. */
+  /** invariant: by connector key; empty is every one. */
   connectorInstances: string[];
-  /** The owner's other bots it works with, by id; chosen on its page, carried through here. */
+  /** invariant: by id; chosen on its page, carried through here. */
   teammates: string[];
   selection: Selection | null;
   saving: boolean;
-  /** What the server refused the last save with; shown instead of the local check. */
+
   serverIssues: ValidationIssue[];
   saveError: string | null;
   saveModal: SaveModal | null;
@@ -84,9 +68,9 @@ export interface BuilderState {
   draftDetail: string | null;
   draftSeconds: number;
   draftMode: 'create' | 'revise';
-  /** The draft job being watched. */
+
   draftId: string | null;
-  /** A draft that finished while the page was closed, offered — never applied unasked. */
+  /** invariant: offered, never applied unasked. */
   pendingDraft: { id: string; createdAt: string } | null;
   drafted: boolean;
   draftQuestions: string[];
@@ -101,9 +85,8 @@ export type BuilderAction =
   | { type: 'guardrailsChanged'; value: string }
   | { type: 'toolsChanged'; tools: string[] }
   | { type: 'flagChanged'; flag: Flag; value: boolean }
-  /** "Runs without asking" switched for one of its act tools. */
   | { type: 'actionAllowed'; tool: string; allowed: boolean }
-  /** One of a connector's servers (`all` of them, by key) ticked or unticked. */
+  /** invariant: `all` is every server key of the connector. */
   | { type: 'instanceToggled'; all: string[]; key: string; on: boolean }
   | { type: 'modelChanged'; llmModelId: string | null }
   | { type: 'sectionAdded'; heading: string }
@@ -116,13 +99,12 @@ export type BuilderAction =
   | { type: 'proseChanged'; value: string }
   | { type: 'proseOpened' }
   | { type: 'proseClosed' }
-  /** "Draft it for me" went out. */
   | { type: 'draftStarted'; mode: 'create' | 'revise' }
   | { type: 'draftQueued'; draftId: string }
   | { type: 'draftStartFailed'; error: string | null }
   | { type: 'draftTick' }
   | { type: 'draftFailed'; error: string | null; detail: string | null }
-  /** The watched draft finished; `localTimezone` reads a schedule that named none. */
+  /** invariant: `localTimezone` reads a schedule that named none. */
   | { type: 'draftArrived'; result: Record<string, unknown>; localTimezone: string }
   | { type: 'pendingDraftFound'; draft: { id: string; createdAt: string } }
   | { type: 'pendingDraftDismissed' }
@@ -134,7 +116,6 @@ export type BuilderAction =
   | { type: 'recheckStarted' }
   | { type: 'recheckFailed'; error: string }
   | { type: 'recheckDone'; agent: StoredAgent | null }
-  /** Update on an existing agent opens the confirm stage without saving. */
   | { type: 'confirmOpened' }
   | { type: 'modalClosed' }
   | { type: 'saveSent' }
@@ -152,14 +133,11 @@ function triggersOf(stored: StoredAgent['triggers']): BuilderTrigger[] {
   }));
 }
 
-/** A new agent starts from the section skeleton with the describe box open. */
-/** What the builder starts from: the bot being edited, or whose a new one will be. */
 export interface BuilderStart {
   existing?: StoredAgent | undefined;
   organization?: boolean | undefined;
 }
 
-/** The reducer's start, from the builder's props. */
 export function initBuilderFor(start: BuilderStart): BuilderState {
   return { ...initBuilder(start.existing), organization: start.organization === true };
 }
@@ -187,7 +165,8 @@ export function initBuilder(existing?: StoredAgent): BuilderState {
     checkNotes: parseReviewNotes(existing?.reviewNotes),
     checking: false,
     prose: '',
-    // On edit the box REVISES the current instructions — a bigger act, behind a link.
+    // why: on edit the box revises the current instructions, a bigger act, so
+    // it stays behind a link.
     proseOpen: !existing,
     drafting: false,
     draftError: null,
@@ -208,16 +187,14 @@ function stringsOf(value: unknown): string[] {
     : [];
 }
 
-/** Whether a finished draft carries instructions the builder can use. */
 export function isUsableDraft(result: Record<string, unknown> | null | undefined): boolean {
   return !!result && typeof result.instructions === 'string' && !!result.instructions.trim();
 }
 
 /**
- * A drafted agent put into the builder — the poll and the on-open offer
- * land identically. It replaces the instructions and tools, and only ever
- * fills what is empty: a name, a guardrails doc, triggers. It only ever
- * turns questions ON.
+ * invariant: the poll and the on-open offer land identically. A draft replaces
+ * the instructions and tools, and only ever fills what is empty: a name, a
+ * guardrails doc, triggers. It only ever turns questions on.
  */
 function applyDraft(
   state: BuilderState,
@@ -227,8 +204,8 @@ function applyDraft(
   const instructions = typeof data.instructions === 'string' ? data.instructions : '';
   let triggers = state.triggers;
   if (state.triggers.length === 0 && Array.isArray(data.triggers)) {
-    // A drafted schedule with no stated timezone means "the prose never
-    // said" — the person's own zone is the only sensible reading.
+    // why: a drafted schedule with no stated timezone means the prose never
+    // said; the person's own zone is the only sensible reading.
     const drafted = data.triggers.filter(isTriggerDraft);
     if (drafted.length > 0) {
       triggers = drafted.map((draft) => ({
@@ -267,7 +244,7 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
     case 'guardrailsChanged':
       return { ...state, guardrails: action.value, serverIssues: [] };
     case 'toolsChanged':
-      // A tool taken away takes its "runs without asking" with it.
+      // invariant: a tool taken away takes its "runs without asking" with it.
       return {
         ...state,
         tools: action.tools,
@@ -404,7 +381,8 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
     case 'saveSent':
       return { ...state, saving: true, saveError: null };
     case 'saveRefused':
-      // The server's issues render where the local ones would; the confirm stage closes on them.
+      // invariant: the server's issues render where the local ones would; the
+      // confirm stage closes on them.
       return { ...state, saving: false, serverIssues: action.issues, saveModal: null };
     case 'saveFailed':
       return {
@@ -424,7 +402,8 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
         agentId,
         triggers,
         serverIssues: [],
-        // Minted keys show once; otherwise `saving` stays on until the overview takes over.
+        // why: minted keys show once; otherwise `saving` stays on until the
+        // overview takes over.
         ...(apiKeys.length > 0
           ? { saving: false, saveModal: { stage: 'keys', apiKeys } }
           : { saving: true }),
@@ -433,9 +412,6 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
   }
 }
 
-// ---------------------------------------------------------------- selectors
-
-/** The agent as the shared validator and the server read it. */
 export function agentDraftOf(state: BuilderState): AgentDraft {
   return {
     name: state.name,
@@ -452,12 +428,11 @@ export function agentDraftOf(state: BuilderState): AgentDraft {
   };
 }
 
-/** The same check the server treats as authority, run here only for inline hints. */
+/** why: the same check the server treats as authority, run here only for inline hints. */
 export function clientIssuesOf(state: BuilderState, tools: ToolDescriptor[]): ValidationIssue[] {
   return validateAgentDraft(agentDraftOf(state), tools);
 }
 
-/** What the fields show: the server's last refusal while it stands, else the local check. */
 export function shownIssues(
   state: BuilderState,
   clientIssues: ValidationIssue[]
@@ -465,23 +440,21 @@ export function shownIssues(
   return state.serverIssues.length > 0 ? state.serverIssues : clientIssues;
 }
 
-/** The messages for one field and everything under it (`tools` covers `tools.0`). */
+/** example: `tools` covers `tools.0`. */
 export function issuesAt(issues: ValidationIssue[], prefix: string): string[] {
   return issues
     .filter((issue) => issue.path === prefix || issue.path.startsWith(`${prefix}.`))
     .map((issue) => issue.message);
 }
 
-/** Whether the instructions say anything beyond the starting skeleton. */
 export function hasRealInstructions(state: BuilderState): boolean {
   const text = state.instructions.trim();
   return text !== '' && text !== instructionsSkeleton().trim();
 }
 
 /**
- * The instructions' messages. An untouched skeleton is where you start,
- * not an error: its missing-content issue still blocks Save, it just is
- * not shown in red.
+ * why: an untouched skeleton is where you start, not an error. Its
+ * missing-content issue still blocks Save, it just is not shown in red.
  */
 export function instructionIssuesOf(state: BuilderState, issues: ValidationIssue[]): string[] {
   return hasRealInstructions(state) || state.serverIssues.length > 0
@@ -489,7 +462,6 @@ export function instructionIssuesOf(state: BuilderState, issues: ValidationIssue
     : [];
 }
 
-/** Save is on once the local check passes and nothing is in flight. */
 export function canSave(state: BuilderState, clientIssues: ValidationIssue[]): boolean {
   return !state.saving && clientIssues.length === 0;
 }
@@ -499,7 +471,6 @@ export function saveLabel(state: BuilderState): string {
   return state.agentId ? 'Update' : 'Save';
 }
 
-/** The line beside Save. */
 export function saveSummary(state: BuilderState, issues: ValidationIssue[]): string {
   if (issues.length > 0) {
     return `${issues.length} thing${issues.length === 1 ? '' : 's'} to fix before saving`;
@@ -509,17 +480,14 @@ export function saveSummary(state: BuilderState, issues: ValidationIssue[]): str
     : 'Saved bots start turned off — you review, then turn them on.';
 }
 
-/** Where Cancel, Done and a finished save go. */
 export function overviewHref(agentId: string | null): string {
   return agentId ? `/agents/${agentId}` : '/agents';
 }
 
-/** Save on an existing agent asks first; a new one saves straight away. */
 export function saveAsksFirst(state: BuilderState): boolean {
   return state.agentId !== null;
 }
 
-/** What Save sends: a create, or an update of the agent being edited. */
 export function saveRequestOf(state: BuilderState): {
   url: string;
   method: 'POST' | 'PUT';
@@ -540,25 +508,23 @@ export function saveRequestOf(state: BuilderState): {
       allowedActions: state.allowedActions,
       connectorInstances: state.connectorInstances,
       teammates: state.teammates,
-      // Every save is content the owner may have changed — the summary is
-      // rewritten in the background (see the PUT route).
+      // why: every save is content the owner may have changed, so the summary
+      // is rewritten in the background (see the PUT route).
       refreshDescription: true,
-      // Whose it is, is said once, when it is made.
+      // invariant: whose it is, is said once, when it is made.
       ...(state.organization && !state.agentId ? { organization: true } : {}),
     },
   };
 }
 
-/** "Draft it for me" is on with ten characters to go on and no draft running. */
 export function canDraft(state: BuilderState): boolean {
   return !state.drafting && state.prose.trim().length >= 10;
 }
 
 /**
- * What "Draft it for me" sends. With real instructions present it is a
- * REVISION (the component confirms first): they go along as context and
- * the model applies the described change. Triggers are suggested only
- * while none are configured.
+ * invariant: with real instructions present this is a revision, which the
+ * component confirms first: they go along as context and the model applies the
+ * described change. Triggers are suggested only while none are configured.
  */
 export function draftRequestOf(state: BuilderState): {
   revising: boolean;
@@ -583,7 +549,6 @@ export function draftButtonLabel(state: BuilderState): string {
   return state.drafted ? 'Draft again' : 'Draft it for me';
 }
 
-/** What the drafting box says while the job runs, by how long it has been. */
 export function draftStatus(state: Pick<BuilderState, 'draftSeconds' | 'draftMode'>): string {
   const seconds = state.draftSeconds;
   if (seconds < 3) return 'Sending your description to your org’s model…';
@@ -598,54 +563,48 @@ export function draftStatus(state: Pick<BuilderState, 'draftSeconds' | 'draftMod
   );
 }
 
-/** What each run is handed by the agent's triggers — what the instructions can refer to. */
 export function triggerValuesOf(state: BuilderState): { name: string; description: string }[] {
   return triggerVariableDescriptors(state.triggers.map((trigger) => trigger.draft));
 }
 
 /**
- * Whether the bot may start when something happens to a person: a mail
- * arriving, a message, a meeting ending. Every event there is so far is one
- * person's, and a bot the organization owns has no person behind it, so it
- * is offered none; it still starts on a schedule, after another bot, or
- * when another system sends it something.
+ * why: every event there is so far is one person's, and a bot the organization
+ * owns has no person behind it, so it is offered none. It still starts on a
+ * schedule, after another bot, or when another system sends it something.
  */
 export function offersEventWatches(state: BuilderState): boolean {
   return !state.organization;
 }
 
-/** The trigger whose editor is open, if one is. */
 export function selectedTriggerOf(state: BuilderState): BuilderTrigger | null {
   return state.selection?.type === 'trigger'
     ? (state.triggers[state.selection.index] ?? null)
     : null;
 }
 
-/** Whether a `## Heading` for the section is present in the text. */
 export function hasSection(instructions: string, heading: string): boolean {
   return new RegExp(`^##\\s+${heading}\\b`, 'mi').test(instructions);
 }
 
-/** The model picker's first option: the org default, named when there is one. */
 export function defaultModelLabel(models: { label: string; isDefault: boolean }[]): string {
   const fallback = models.find((model) => model.isDefault);
   return `Organization default${fallback ? ` (${fallback.label})` : ''}`;
 }
 
-/** One of the agent's act tools, as "Runs without asking" lists it. */
 export interface AllowedActionRow {
   name: string;
   label: string;
   allowed: boolean;
-  /** The organization locks it as high risk: it always waits, and the switch is off. */
+  /**
+   * invariant: the organization locks it as high risk: it always waits, and the
+   * switch is off.
+   */
   locked: boolean;
 }
 
 /**
- * The agent's act tools, each with whether it runs without asking — only
- * what it was given (a read tool never waits, so it is not listed), in
- * the catalog's words. A tool the organization locks shows off and
- * unswitchable: it always waits.
+ * why: a read tool never waits, so it is not listed. A tool the organization
+ * locks always waits, so it shows off and unswitchable.
  */
 export function allowedActionRows(
   state: BuilderState,
@@ -663,7 +622,6 @@ export function allowedActionRows(
     }));
 }
 
-/** The line under "Runs without asking": what it can and cannot skip. */
 export function allowedActionsNote(policy: ActApprovalPolicy): string {
   const base =
     'The bot never changes anything itself: it proposes a batch, and a batch made only of the actions switched on here runs without waiting for you. Tools your organization locks always wait.';
@@ -677,16 +635,14 @@ export function allowedActionsNote(policy: ActApprovalPolicy): string {
   }
 }
 
-/** One connector whose servers the agent can be kept to some of. */
 export interface InstanceChoice {
   connector: string;
   servers: { key: string; label: string; on: boolean }[];
 }
 
 /**
- * The connectors to choose servers for: those the agent has a tool of and
- * its owner is connected to more than one server or org of. Every server
- * is on until one is unticked.
+ * invariant: only connectors the agent has a tool of and its owner is connected
+ * to more than one server or org of. Every server is on until one is unticked.
  */
 export function instanceChoices(
   state: Pick<BuilderState, 'tools' | 'connectorInstances'>,

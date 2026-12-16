@@ -1,12 +1,10 @@
 /**
- * Copying a selection out of rendered Markdown normally hands the clipboard
- * whatever the browser makes of the DOM — which for a table is tab-separated
- * cells at best and, on the narrow-screen card layout, one bare value per
- * line with no column names at all. When a selection reaches into a table,
- * this rebuilds the plain-text copy with each table written back out as a
- * GitHub-flavored Markdown table, so it pastes into a ticket, a wiki page,
- * or another chat as a table again. Selections that touch no table cell
- * are left to the browser.
+ * why: copying out of rendered Markdown hands the clipboard whatever the
+ * browser makes of the DOM. For a table that is tab-separated cells at best
+ * and, on the narrow-screen card layout, one bare value per line with no
+ * column names. Writing each selected table back out as GitHub-flavored
+ * Markdown makes it paste into a ticket, a wiki page or another chat as a
+ * table again.
  */
 
 const BLOCK_TAGS = new Set([
@@ -25,12 +23,11 @@ const BLOCK_TAGS = new Set([
   'HR',
 ]);
 
-/** Whether a cloned selection contains any part of a table's structure. */
 function touchesTable(fragment: DocumentFragment): boolean {
   return fragment.querySelector('table, tr, td, th') !== null;
 }
 
-/** A cell's text on one line, with pipes escaped so they don't split it. */
+/** why: one line, with pipes escaped, so a cell's text does not split its row. */
 function cellText(cell: Element): string {
   return (cell.textContent ?? '').replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|');
 }
@@ -40,10 +37,10 @@ function isCell(node: Element): boolean {
 }
 
 /**
- * The rows of a selected table. A selection that stays inside one row
- * clones its cells with no row around them (the row is the range's common
- * ancestor, which cloneContents leaves out), so a node holding cells
- * directly counts as a row itself.
+ * vendor: a selection that stays inside one row clones its cells with no
+ * row around them (the row is the range's common ancestor, which
+ * cloneContents leaves out), so a node holding cells directly counts as a
+ * row itself.
  */
 function tableRows(container: Element | DocumentFragment): (Element | DocumentFragment)[] {
   if (container instanceof Element && container.tagName === 'TR') return [container];
@@ -54,10 +51,8 @@ function tableRows(container: Element | DocumentFragment): (Element | DocumentFr
 const TABLE_PARTS = new Set(['TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR']);
 
 /**
- * Whether a node is table structure that should be written as one table:
- * a table or part of one, or a node holding rows, row groups or cells
- * directly, as a clone of a selection that starts and ends inside one
- * table does.
+ * vendor: a clone of a selection that starts and ends inside one table
+ * holds rows, row groups or cells directly, with no table around them.
  */
 function isTableLike(node: Element | DocumentFragment): boolean {
   if (node instanceof Element && TABLE_PARTS.has(node.tagName)) return true;
@@ -65,9 +60,8 @@ function isTableLike(node: Element | DocumentFragment): boolean {
 }
 
 /**
- * A table (or the part of one that was selected) as a Markdown table. The
- * header row comes from <th> cells when they were selected; otherwise from
- * the data-label each body cell carries, so a selection that starts in the
+ * why: when no <th> cells were selected the header row comes from the
+ * data-label each body cell carries, so a selection that starts in the
  * middle of a table still pastes with its column names.
  */
 function tableToMarkdown(table: Element | DocumentFragment): string {
@@ -83,7 +77,7 @@ function tableToMarkdown(table: Element | DocumentFragment): string {
     }
     body.push(cells.map(cellText));
   }
-  // One lone cell reads better as its text than as a one-column table.
+  // why: one lone cell reads better as its text than as a one-column table.
   const cellCount = header.length + body.reduce((count, row) => count + row.length, 0);
   if (cellCount === 1) return (header[0] ?? body[0]?.[0] ?? '').replace(/\\\|/g, '|');
   if (header.length === 0 && body.length > 0) {
@@ -101,7 +95,6 @@ function tableToMarkdown(table: Element | DocumentFragment): string {
   return lines.join('\n');
 }
 
-/** Plain text for a node, with tables written as Markdown. */
 function serialize(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) return node.nodeValue ?? '';
   if (node instanceof Element) {
@@ -118,9 +111,8 @@ function serialize(node: Node): string {
 }
 
 /**
- * Writes the current selection to the clipboard with its tables as Markdown.
- * Returns false, having done nothing, when the selection holds no table, so
- * the browser's own copy runs instead.
+ * invariant: returns false, having done nothing, when the selection holds
+ * no table, so the browser's own copy runs instead.
  */
 export function copySelectionWithMarkdownTables(event: ClipboardEvent): boolean {
   const selection = window.getSelection();

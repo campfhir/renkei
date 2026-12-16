@@ -1,10 +1,6 @@
 /**
- * The badge on a space's chat row (chat-pr-badge.tsx): the chat's most
- * recent pull request, or nothing. What the pr-summary route answers is
- * narrowed here — anything that is not a pull request with a number and a
- * known state shows no badge rather than a wrong one — and the badge's
- * text, tone and title are decided here. Tested in
- * chat-pr-badge.model.test.ts.
+ * why: anything in the pr-summary answer that is not a pull request with a
+ * number and a known state shows no badge rather than a wrong one.
  */
 
 import { isRecord } from '@renkei/guards';
@@ -14,7 +10,6 @@ export interface ChatPullRequest {
   state: 'open' | 'merged';
 }
 
-/** The pull request a pr-summary answer names, or null for none (or an answer that is not one). */
 export function chatPullRequestOf(answer: unknown): ChatPullRequest | null {
   if (!isRecord(answer) || !isRecord(answer.pullRequest)) return null;
   const { number, state } = answer.pullRequest;
@@ -23,7 +18,6 @@ export function chatPullRequestOf(answer: unknown): ChatPullRequest | null {
   return { number, state };
 }
 
-/** The badge: `#42`, purple when merged and green while open, its state in the title. */
 export function badgeOf(pullRequest: ChatPullRequest): {
   text: string;
   tone: 'purple' | 'green';

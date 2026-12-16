@@ -1,17 +1,18 @@
 /**
- * The identity provider CLI: see or change the organization's OIDC record
- * straight in the database, for when nobody can sign in to do it in the
- * app (an expired client secret, a re-registered client). What it does is
- * ./idp.ts; DEPLOYMENT.md, "Replacing the identity provider's client
- * secret when nobody can sign in", is the runbook.
+ * why: for when nobody can sign in to change the organization's OIDC
+ * record in the app (an expired client secret, a re-registered client).
+ * DEPLOYMENT.md, "Replacing the identity provider's client secret when
+ * nobody can sign in", is the runbook.
  *
- * Run from a checkout of the repository, with the web app's DATABASE_URL
- * and TOKEN_ENCRYPTION_KEY (or TOKEN_ENCRYPTION_KEYS) in the environment:
+ * example: from a checkout of the repository, with the web app's
+ * DATABASE_URL and TOKEN_ENCRYPTION_KEY (or TOKEN_ENCRYPTION_KEYS) in the
+ * environment:
  *
  *   pnpm --filter @renkei/idp-cli idp show
  *   pnpm --filter @renkei/idp-cli idp set --client-secret
  *
- * It ships in no image: holding the database and the key is the authority.
+ * security: it ships in no image: holding the database and the key is the
+ * authority.
  */
 
 import { createInterface } from 'node:readline';
@@ -20,7 +21,6 @@ import { loadKeyring } from '@renkei/crypto';
 import { closeDataStore, getDataStore } from '@renkei/db';
 import { USAGE, UsageError, applyChange, parseArgs, showIdp, summaryLines } from './idp';
 
-/** A changed field, as the summary below names it. */
 const FIELD_NAMES = {
   issuer: 'issuer',
   clientId: 'client id',
@@ -36,7 +36,6 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-/** The new client secret: IDP_CLIENT_SECRET, piped standard input, or a prompt that does not echo. */
 async function readClientSecret(): Promise<string> {
   const fromEnv = process.env.IDP_CLIENT_SECRET;
   if (fromEnv) return fromEnv.trim();

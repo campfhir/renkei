@@ -1,25 +1,23 @@
 /**
- * SFTP backend over ssh2-sftp-client.
+ * security: an SFTP server follows symlinks, so a link inside the share
+ * pointing at /etc would quietly widen the root. Every operation therefore
+ * resolves its target through the server's realpath and re-checks
+ * containment against the resolved root: reads resolve the target itself,
+ * writes and mkdirs resolve the parent (the target may not exist yet) and
+ * re-attach the final name. A path that resolves outside the root is
+ * answered 'access_denied', the same as any other closed door.
  *
- * The extra care here is symlinks: an SFTP server follows them, so a link
- * inside the share pointing at /etc would quietly widen the root. Every
- * operation therefore resolves its target through the server's realpath
- * and re-checks containment against the resolved root — reads resolve the
- * target itself, writes and mkdirs resolve the PARENT (the target may not
- * exist yet) and re-attach the final name. A path that resolves outside
- * the root is answered 'access_denied', the same as any other closed door.
+ * why: containment is checked case-sensitively regardless of the share's
+ * rule-matching flag. The flag describes how admin rules match, not how the
+ * server's filesystem works, and a case-folding containment check would be
+ * the wider (wrong) direction.
  *
- * Case sensitivity note: containment is checked case-sensitively here
- * regardless of the share's rule-matching flag — the flag describes how
- * ADMIN RULES match, not how the server's filesystem works, and a
- * case-folding containment check would be the wider (wrong) direction.
- *
- * Host keys: every connection runs ssh2's `hostVerifier` (host-key.ts).
- * A share with a pinned fingerprint connects to that key and no other — a
- * mismatch is refused before authentication, naming both keys. A share
- * with none pinned accepts the first key it meets and hands the
- * fingerprint to `onHostKey`, so the service layer can record it
- * (trust-on-first-use) for the admin to confirm.
+ * security: every connection runs ssh2's `hostVerifier` (host-key.ts). A
+ * share with a pinned fingerprint connects to that key and no other; a
+ * mismatch is refused before authentication, naming both keys. A share with
+ * none pinned accepts the first key it meets and hands the fingerprint to
+ * `onHostKey`, so the service layer can record it (trust-on-first-use) for
+ * the admin to confirm.
  */
 
 import SftpClient from 'ssh2-sftp-client';
@@ -45,14 +43,15 @@ function mapError(operation: string, cause: unknown): { kind: BackendError; mess
   }
   const message = cause instanceof Error ? `${operation}: ${cause.message}` : `${operation} failed`;
   const code = isRecord(cause) ? cause.code : undefined;
-  // ssh2-sftp-client surfaces SFTP status codes numerically (2 = no such
-  // file, 3 = permission denied) and socket-level failures as string codes.
+  // vendor: ssh2-sftp-client surfaces SFTP status codes numerically (2 = no
+  // such file, 3 = permission denied) and socket-level failures as string
+  // codes.
   if (code === 2 || /no such file/i.test(message)) return { kind: 'not_found', message };
   if (code === 3 || /permission denied/i.test(message)) return { kind: 'access_denied', message };
   if (code === 4 && /not empty/i.test(message)) return { kind: 'not_empty', message };
   if (code === 4 && /exist/i.test(message)) return { kind: 'exists', message };
-  // OpenSSH reports a non-empty rmdir as a bare SSH_FX_FAILURE with an
-  // unhelpful "Failure" message; the operation name is the only signal.
+  // vendor: OpenSSH reports a non-empty rmdir as a bare SSH_FX_FAILURE with
+  // an unhelpful "Failure" message; the operation name is the only signal.
   if (code === 4 && /rmdir/i.test(operation)) return { kind: 'not_empty', message };
   if (typeof code === 'string') return { kind: 'connection', message };
   return { kind: 'protocol', message };
@@ -72,7 +71,7 @@ export async function openSftpBackend(
     'privateKey' in credentials
       ? { privateKey: credentials.privateKey, passphrase: credentials.passphrase }
       : { password: credentials.password };
-  // The verdict is kept so a refused handshake (which ssh2 reports as a
+  // why: the verdict is kept so a refused handshake (which ssh2 reports as a
   // bare "Host key verification failed") can say which keys disagreed.
   const hostKey: { verdict: HostKeyVerdict | null } = { verdict: null };
   const hostVerifier = makeHostVerifier(share.hostKeyFingerprint, (verdict) => {
@@ -96,8 +95,9 @@ export async function openSftpBackend(
     if (hostKey.verdict && hostKey.verdict.pinned === null && options.onHostKey) {
       await options.onHostKey(hostKey.verdict.seen);
     }
-    // The resolved root anchors every later containment check. A share
-    // whose root does not exist is unusable, which is the right failure.
+    // invariant: the resolved root anchors every later containment check. A
+    // share whose root does not exist is unusable, which is the right
+    // failure.
     const resolvedRoot = await withTimeout(
       'sftp realpath(root)',
       OP_TIMEOUT_MS,
@@ -128,7 +128,7 @@ export async function openSftpBackend(
     return ok(result.val);
   }
 
-  /** Resolve an EXISTING path through the server and re-check containment. */
+  /** invariant: the path must exist; containment is re-checked on what the server resolved. */
   async function resolveExisting(path: string): Promise<Result<string, BackendError>> {
     const target = joined(path);
     if (!target.ok) return target;
@@ -138,8 +138,8 @@ export async function openSftpBackend(
         OP_TIMEOUT_MS,
         client.realPath(target.val)
       );
-      // ssh2-sftp-client answers a nonexistent path with '' rather than an
-      // error; that is absence, not a containment violation.
+      // vendor: ssh2-sftp-client answers a nonexistent path with '' rather
+      // than an error; that is absence, not a containment violation.
       if (resolved === '') {
         return err('not_found' as const, { message: 'Nothing exists at that path.' });
       }
@@ -154,7 +154,7 @@ export async function openSftpBackend(
     }
   }
 
-  /** Resolve the parent of a possibly-new path, re-attach the final name. */
+  /** why: a path about to be made may not exist, so its parent is resolved and the final name re-attached. */
   async function resolveForCreate(path: string): Promise<Result<string, BackendError>> {
     const target = joined(path);
     if (!target.ok) return target;
@@ -210,8 +210,8 @@ export async function openSftpBackend(
           kind: stats.isDirectory ? 'dir' : 'file',
           size: stats.isDirectory ? null : stats.size,
           modifiedAt: Number.isFinite(stats.modifyTime) ? new Date(stats.modifyTime) : null,
-          // SFTPv3 attrs carry numeric ids and no birth time; report the
-          // ids as-is rather than pretending to know names.
+          // vendor: SFTPv3 attrs carry numeric ids and no birth time; the
+          // ids are reported as-is rather than pretending to know names.
           createdAt: null,
           owner: Number.isFinite(stats.uid) ? `uid ${stats.uid}` : null,
           group: Number.isFinite(stats.gid) ? `gid ${stats.gid}` : null,
@@ -274,8 +274,8 @@ export async function openSftpBackend(
           'sftp put at offset',
           TRANSFER_TIMEOUT_MS,
           client.put(Buffer.from(bytes), resolved.val, {
-            // Past the start the block is appended: the caller has just
-            // seen the file be exactly `offset` long.
+            // why: past the start the block is appended, because the caller
+            // has just seen the file be exactly `offset` long.
             writeStreamOptions: { flags: offset === 0 ? 'w' : 'a' },
           })
         );
@@ -301,8 +301,9 @@ export async function openSftpBackend(
     async remove(path, kind) {
       const resolved = await resolveExisting(path);
       if (!resolved.ok) {
-        // Convergent by contract, matching the SMB backend: an already-absent
-        // target IS the desired end state. Callers stat first for the kind.
+        // invariant: convergent by contract, matching the SMB backend: an
+        // already-absent target is the desired end state. Callers stat first
+        // for the kind.
         if (resolved.err.type === 'not_found') return ok(undefined);
         return resolved;
       }
@@ -332,10 +333,12 @@ export async function openSftpBackend(
         return err('protocol' as const, { message: 'Refusing to rename the share root.' });
       }
 
-      // Never clobber: SFTP servers differ on whether rename overwrites, so
-      // the uniform answer comes from probing the destination first. The
-      // probe-then-rename race window is accepted — the ACL already allows
-      // this caller to write both paths.
+      // vendor: SFTP servers differ on whether rename overwrites, so the
+      // uniform never-clobber answer comes from probing the destination
+      // first.
+      //
+      // why: the probe-then-rename race window is accepted. The ACL already
+      // allows this caller to write both paths.
       const collision = await backend.stat(toPath);
       if (collision.ok) {
         return err('exists' as const, { message: `"${toPath}" already exists.` });
@@ -355,7 +358,7 @@ export async function openSftpBackend(
       try {
         await client.end();
       } catch {
-        // Closing a session that already died is not an event.
+        // why: closing a session that already died is not an event.
       }
     },
   };

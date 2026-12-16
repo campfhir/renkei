@@ -1,21 +1,13 @@
 'use client';
 
 /**
- * The voice control in the composer row: one speaker button that says
- * whether replies are being read (a dot when the preference is on, a
- * blinking wave while one is being read) and opens a menu with the
- * preference itself, the voice and pace and language this person hears,
- * and the way into the immersive voice conversation. The wave colours are
- * Preferences' alone: chosen once, not in the middle of a chat. Rendered
- * only when the org has a voice service; a person whose org has none
- * never sees a speaker at all.
+ * invariant: rendered only when the org has a voice service. The wave
+ * colours are Preferences' alone: chosen once, not in the middle of a
+ * chat. Every change here is saved as this person's preference at once,
+ * so the next chat sounds the same.
  *
- * Voices come from the vendor the first time the menu opens (cached by the
- * server for an hour). Language and voice are searchable pickers
- * (voice-picker.tsx), grouped by language and region with this person's
- * language first, and any voice can be heard saying a sentence in its
- * language before it is chosen. Every change here is saved as this
- * person's preference at once, so the next chat sounds the same.
+ * vendor: voices come from the vendor the first time the menu opens
+ * (cached by the server for an hour).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -67,28 +59,28 @@ export default function VoiceMenu({
   embedded,
 }: {
   /**
-   * Rendered as the second level of the composer's tools menu
-   * (composer-tools-menu.tsx): just the panel, always open, with a way back
-   * in place of the speaker button and its own close.
+   * invariant: set when rendered as the second level of the composer's
+   * tools menu (composer-tools-menu.tsx): just the panel, always open,
+   * with a way back in place of the speaker button and its own close.
    */
   embedded?: { onBack: () => void; onClose: () => void };
   prefs: VoicePrefs;
   defaults: { voice: string; locale: string };
   queueState: SpeechQueueState;
-  /** Where the speaker's loudness is read from while reading; null when it cannot be measured. */
+  /** invariant: null when the speaker's loudness cannot be measured. */
   levels: LevelSource | null;
   onChange: (next: VoicePrefs) => void;
-  /** This device's echo-cancellation choice, and how to change it. */
+
   echoCancellation: boolean;
   onEchoCancellation: (on: boolean) => void;
-  /** This device's microphone and speaker choices; null is the system default. */
+  /** invariant: null is the system default. */
   microphone: string | null;
   onMicrophone: (deviceId: string | null) => void;
   audioOutput: string | null;
   onAudioOutput: (deviceId: string | null) => void;
   onStopReading: () => void;
   onStartVoiceMode: () => void;
-  /** Called from the click that turns sound on, to unlock playback. */
+  /** why: called from the click that turns sound on, to unlock playback. */
   onPrime: () => void;
   disabled: boolean;
 }) {
@@ -102,12 +94,12 @@ export default function VoiceMenu({
   } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
-  // Closing the whole menu: the panel's own, or the tools menu around it.
+
   const dismiss = () => (embedded ? embedded.onClose() : setOpen(false));
   useDismiss(menuOpen && !embedded, ref, close);
 
-  // The devices, named, each time the menu opens: a headset connected
-  // since last time, or names that appeared once the microphone was allowed.
+  // why: listed each time the menu opens: a headset may have been connected
+  // since last time, or names appeared once the microphone was allowed.
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -131,7 +123,7 @@ export default function VoiceMenu({
 
   const locale = effectiveLocale(prefs, defaults);
   const locales = useMemo(() => localesOnOffer(voices, prefs, defaults), [voices, prefs, defaults]);
-  // A sample plays through its own queue, after the reply's has been silenced.
+  // invariant: a sample plays through its own queue, after the reply's has been silenced.
   const sample = useVoicePreview({
     rate: prefs.rate,
     outputDevice: audioOutput,
@@ -178,7 +170,7 @@ export default function VoiceMenu({
       {open ? (
         <div
           role="menu"
-          // On a phone the menu is wider than the space beside the speaker
+          // why: on a phone the menu is wider than the space beside the speaker
           // button, so it becomes a panel over the thread, as tall as its
           // content up to the screen, scrolling past that; the pickers'
           // lists open inside it.
@@ -200,7 +192,7 @@ export default function VoiceMenu({
                 Voice
               </p>
             )}
-            {/* An explicit close, not just outside-click/Escape: on a phone this panel
+            {/* why: an explicit close, not just outside-click/Escape: on a phone this panel
                 covers most of the screen, so tapping past it to dismiss is awkward, and
                 choosing a voice or language should not require reopening the panel just
                 to reach the preview button that was already on screen. */}

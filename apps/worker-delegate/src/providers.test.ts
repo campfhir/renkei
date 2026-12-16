@@ -1,9 +1,3 @@
-/**
- * The host list and the stand-ins: a provider's token travels to its own
- * hosts over https and nowhere else, and the development stand-ins that
- * widen that are refused outright in production.
- */
-
 import type { ConnectorConfig } from '@renkei/connector-config';
 import {
   ATLASSIAN_ADMIN,
@@ -128,7 +122,7 @@ describe('hostAllowed', () => {
         const jira = new URL('http://127.0.0.1:8095/jira/c/rest/api/3/role');
         expect(hostAllowed(admin, gateway, ATLASSIAN_ADMIN)).toBe(true);
         expect(hostAllowed(admin, jira, ATLASSIAN_ADMIN)).toBe(true);
-        // Graph's stand-in is not an Atlassian one.
+        // security: Graph's stand-in is not an Atlassian one.
         expect(hostAllowed(admin, jira, MICROSOFT)).toBe(false);
       }
     );
@@ -215,7 +209,7 @@ describe('Salesforce: one host per org, from the app registration', () => {
     expect(
       allowed('https://acme--uat.sandbox.my.salesforce.com/services/data/v68.0/sobjects')
     ).toBe(true);
-    // Production is registered too, but this token is the sandbox's.
+    // security: production is registered too, but this token is the sandbox's.
     expect(allowed('https://acme.my.salesforce.com/services/data/v68.0/sobjects')).toBe(false);
     expect(allowed('https://other.my.salesforce.com/')).toBe(false);
     expect(allowed('http://acme--uat.sandbox.my.salesforce.com/')).toBe(false);
@@ -238,7 +232,7 @@ describe('Salesforce: one host per org, from the app registration', () => {
     expect(tokenEndpointFor(spec, config, 'production')).toBe(
       'https://acme.my.salesforce.com/services/oauth2/token'
     );
-    // No connector named, or one switched off: no endpoint.
+    // invariant: no connector named, or one switched off: no endpoint.
     expect(tokenEndpointFor(spec, config)).toBeNull();
     expect(tokenEndpointFor(spec, config, 'old')).toBeNull();
     expect(spec.credentialsFor?.(config, 'uat')).toEqual({
@@ -256,7 +250,7 @@ describe('Salesforce: one host per org, from the app registration', () => {
       spec.adapter(config, grantIn('https://acme--uat.sandbox.my.salesforce.com'))
     ).not.toBeNull();
     expect(spec.adapter(config, grantIn('https://removed.my.salesforce.com'))).toBeNull();
-    // A switched-off connector neither refreshes nor carries its grants' tokens.
+    // invariant: a switched-off connector neither refreshes nor carries its grants' tokens.
     expect(spec.adapter(config, grantIn('https://acme--old.sandbox.my.salesforce.com'))).toBeNull();
     expect(
       spec.hostsFor?.(config, grantIn('https://acme--old.sandbox.my.salesforce.com'), null)
@@ -281,7 +275,7 @@ describe('standInViolations', () => {
       []
     );
     expect(standInViolations({ NODE_ENV: 'production' })).toEqual([]);
-    // The Atlassian apps share the gateway's, Graph's apps Graph's.
+    // why: the Atlassian apps share the gateway's, Graph's apps Graph's.
     expect(Object.values(STAND_IN_ENV)).toHaveLength(11);
     expect(new Set(Object.values(STAND_IN_ENV).flat()).size).toBe(9);
   });

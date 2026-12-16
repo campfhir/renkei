@@ -1,10 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The listing's promises: each dialect gets its own endpoint with the
- * adapter's exact auth headers (a key that completes must also list),
- * pagination is followed where the API has it, and errors land in the
- * taxonomy so the route can tell "bad key" from "provider down".
- */
 
 import { listAvailableModels } from './models';
 
@@ -74,7 +68,7 @@ describe('listAvailableModels — anthropic', () => {
     });
     const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://gateway.example.com/v1/models?limit=1000');
-    // A custom gateway gets both headers, same as the completion adapter.
+
     const headers = init.headers as Record<string, string>;
     expect(headers['x-api-key']).toBe('sk-test');
     expect(headers.authorization).toBe('Bearer sk-test');
@@ -144,7 +138,7 @@ describe('listAvailableModels — openai', () => {
     if (!result.ok) expect(result.err.type).toBe('auth');
   });
 
-  it('sends Bearer alone on an Azure host — both headers fails Azure\'s gateway', async () => {
+  it("sends Bearer alone on an Azure host — both headers fails Azure's gateway", async () => {
     fetchSpy.mockResolvedValue(jsonResponse(200, { data: [] }));
     await listAvailableModels({
       provider: 'openai',

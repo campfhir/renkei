@@ -1,8 +1,6 @@
 /**
- * The powerbi_ reads of what people look at: workspaces, reports and their
- * pages, a report's visuals and filters, dashboards and their tiles, and
- * installed apps. Live calls as the person; nothing indexed, nothing
- * changed.
+ * invariant: these are live calls as the person. Nothing is indexed, and
+ * nothing in Power BI is changed.
  */
 
 import { z } from 'zod';
@@ -45,7 +43,6 @@ export const workspaceField = z
     'The workspace: its id, or its name exactly as Power BI shows it. "My workspace" is your own.'
   );
 
-/** A report as one line: what it is, and the semantic model it sits on. */
 function reportLine(report: Named): string {
   const paginated = str(report.raw.reportType) === 'PaginatedReport';
   const model = str(report.raw.datasetId);
@@ -55,7 +52,6 @@ function reportLine(report: Named): string {
   );
 }
 
-/** A dashboard's tiles, each with where it comes from. */
 function tileLines(tiles: Record<string, unknown>[]): string[] {
   return tiles.map((tile) => {
     const from = [
@@ -67,9 +63,8 @@ function tileLines(tiles: Record<string, unknown>[]): string[] {
 }
 
 /**
- * A report's file, with a live connection in place of its data. Power BI
- * will not export some reports that way; those are asked for plainly,
- * within the same size cap.
+ * vendor: Power BI will not export some reports with a live connection in
+ * place of their data. Those are asked for plainly, within the same size cap.
  */
 async function exportReport(
   context: PowerBiCallContext,

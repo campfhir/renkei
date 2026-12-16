@@ -1,13 +1,11 @@
 /**
- * Bitbucket Cloud REST client, over the caller's own delegated grant on
- * the fourth Atlassian app ("Renkei Bitbucket"). Follows the Confluence
- * pattern — each call resolves its own access fresh from the grant; the
- * token itself lives in the delegate worker (docs/delegate-key-design.md),
- * whose fetcher attaches it, refreshes it when due and retries a 401 —
- * with one welcome simplification: there is no cloud-id gateway.
- * Everything lives under https://api.bitbucket.org/2.0 and descriptions,
- * PR bodies and comments are plain markdown, so nothing here converts
- * formats.
+ * why: each call resolves its access fresh from the grant. The token itself
+ * lives in the delegate worker (docs/delegate-key-design.md), whose fetcher
+ * attaches it, refreshes it when due and retries a 401.
+ *
+ * vendor: Bitbucket has no cloud-id gateway: everything lives under
+ * https://api.bitbucket.org/2.0. Descriptions, PR bodies and comments are
+ * plain markdown, so nothing here converts formats.
  */
 
 import { ATLASSIAN_BITBUCKET, readBitbucketMetadata } from '@renkei/provider-grants';
@@ -23,37 +21,37 @@ import { grantRefusalText } from '@/lib/grant-refusals';
 import { REQUEST_TIMEOUT_MS, isTimeoutError, timeoutSignal } from '../fetch-guard';
 
 /**
- * Bitbucket Cloud's API. A deployment may point it elsewhere
- * (BITBUCKET_API_BASE_URL) — the browser suite runs the app against a
- * stand-in that answers the few endpoints the Code pages read. The
- * delegate only forwards to Bitbucket's own hosts, so a stand-in needs a
- * delegate that allows it too.
+ * why: a deployment may point it elsewhere (BITBUCKET_API_BASE_URL): the
+ * browser suite runs the app against a stand-in that answers the few
+ * endpoints the Code pages read.
+ *
+ * invariant: the delegate only forwards to Bitbucket's own hosts, so a
+ * stand-in needs a delegate that allows it too.
  */
 export const BITBUCKET_API_BASE =
   process.env.BITBUCKET_API_BASE_URL?.replace(/\/+$/, '') || 'https://api.bitbucket.org/2.0';
 
 export interface BitbucketAccess {
   /**
-   * The fetcher every call goes out through. Production's is the delegate's
-   * for the caller's grant (Bearer attached there); a workspace API token
-   * (test support) would authenticate with Basic auth instead — carrying a
-   * fetcher here is what makes that swappable.
+   * why: a fetcher rather than a token, so the way a call authenticates can
+   * be swapped. Production's is the delegate's for the caller's grant (Bearer
+   * attached there); a workspace API token (test support) would use Basic
+   * auth instead.
    */
   auth: AuthedFetch;
-  /** The connected account's uuid — Bitbucket's durable identity key. */
+  /** vendor: the uuid is Bitbucket's durable identity key. */
   accountId: string;
-  /** The connected account's username, for display and for API paths. */
+
   username: string;
 }
 
-/** The caller's Bitbucket grant as a fetcher, plus who it is. */
 export async function resolveBitbucketAccess(
   context: Pick<MCPToolContext, 'subject' | 'origin'>
 ): Promise<BitbucketAccess | string> {
   if (!context.subject) return 'No signed-in subject on this MCP session.';
 
-  // By subject: the delegate picks the person's grant on this provider, the
-  // way the row lookup here used to (newest wins on a reconnect).
+  // why: by subject, so the delegate picks the person's grant on this
+  // provider (newest wins on a reconnect).
   const ref = {
     provider: ATLASSIAN_BITBUCKET,
     subject: context.subject,
@@ -74,15 +72,15 @@ export async function resolveBitbucketAccess(
 
 type BitbucketLogScope = CallerContext;
 
-/** Cap a logged body: enough to diagnose, bounded against megabyte payloads. */
+/** why: enough to diagnose, bounded against megabyte payloads. */
 function truncateForLog(text: string): string {
   return text.length > 1300 ? `${text.slice(0, 1300)}… (${text.length} chars total)` : text;
 }
 
 /**
- * One Bitbucket API call. The Response comes back as-is, ok or not — the
- * shared `describeBitbucketFailure` renders a non-2xx answer for the model;
- * only an unreachable host becomes a local error string here.
+ * invariant: the Response comes back as-is, ok or not. Only an unreachable
+ * host becomes a local error string here; `describeBitbucketFailure` renders
+ * a non-2xx answer for the model.
  */
 export async function bitbucketRequest(
   scope: BitbucketLogScope,
@@ -93,7 +91,10 @@ export async function bitbucketRequest(
     json?: unknown;
     form?: URLSearchParams;
     accept?: string;
-    /** The body carries a variable's value: a failure is logged without it. */
+    /**
+     * security: set when the body carries a variable's value, so a failure is
+     * logged without it.
+     */
     withholdBody?: boolean;
   }
 ): Promise<{ ok: true; response: Response } | { ok: false; error: string }> {
@@ -101,7 +102,8 @@ export async function bitbucketRequest(
   const body = jsonBody ?? init?.form;
   let response: Response;
   try {
-    // No Authorization here: the fetcher's owner (the delegate) attaches it.
+    // why: no Authorization here: the fetcher's owner (the delegate) attaches
+    // it.
     response = await access.auth(`${BITBUCKET_API_BASE}${pathAndQuery}`, {
       method: init?.method ?? 'GET',
       headers: {
@@ -133,8 +135,8 @@ export async function bitbucketRequest(
   }
   const refusal = delegateRefusal(response);
   if (refusal) {
-    // The delegate's own refusal never reached Bitbucket — the resolver's
-    // words, not Bitbucket's anonymous 404.
+    // why: the delegate's own refusal never reached Bitbucket, so the words
+    // shown are the resolver's, not Bitbucket's anonymous 404.
     logger.warn(
       "the delegate refused {caller}'s Bitbucket call ({refusal}) before it reached Bitbucket; {path} was not made",
       {
@@ -157,12 +159,15 @@ export async function bitbucketRequest(
       path: pathAndQuery,
       method: init?.method ?? 'GET',
       status: response.status,
-      // Which grant the call rode on, never its bytes: Bitbucket answers
-      // credential-less requests with an anonymous 404 that reads like a
-      // wrong URL, and this is the field that tells them apart.
+      // security: which grant the call rode on, never its bytes.
+      //
+      // vendor: Bitbucket answers credential-less requests with an anonymous
+      // 404 that reads like a wrong URL, and this is the field that tells
+      // them apart.
       grantKey: access.auth.grantKey,
-      // A call that carries a variable's value says so: neither it nor the
-      // host's answer to it (which may quote it) is written down, wrapped or not.
+      // security: for a call that carries a variable's value, neither the
+      // value nor the host's answer to it (which may quote it) is written
+      // down, wrapped or not.
       requestBody: init?.withholdBody
         ? 'withheld: it carries a variable’s value'
         : jsonBody === undefined
@@ -179,19 +184,21 @@ export async function bitbucketRequest(
 }
 
 /**
- * Bitbucket's own error prose, when it sent any — {"error": {"message":
- * "…"}} on most endpoints — else a status-line explanation.
+ * vendor: Bitbucket sends its error prose as {"error": {"message": "…"}} on
+ * most endpoints.
  */
 export async function describeBitbucketFailure(response: Response): Promise<string> {
   const body: unknown = await response.json().catch(() => null);
   const record = rec(body);
   const message = str(rec(record.error).message);
-  // Bitbucket hides auth-gated endpoints from requests it treats as
-  // anonymous — a missing or empty Authorization header gets this exact
+  // vendor: Bitbucket hides auth-gated endpoints from requests it treats as
+  // anonymous. A missing or empty Authorization header gets this exact
   // "Resource not found / no API hosted at this URL" 404 on endpoints that
-  // very much exist (a bad token gets 401, a missing scope 403). Verified
-  // against the live API; without this line the error reads as a wrong URL
-  // and sends whoever debugs it in exactly the wrong direction.
+  // exist (a bad token gets 401, a missing scope 403). Verified against the
+  // live API.
+  //
+  // why: without this line the error reads as a wrong URL and sends whoever
+  // debugs it in the wrong direction.
   if (response.status === 404 && message === 'Resource not found') {
     return (
       `Bitbucket API 404: ${message} — either the workspace/repository/id in the request ` +
@@ -212,14 +219,13 @@ export async function describeBitbucketFailure(response: Response): Promise<stri
   return `Bitbucket API answered ${response.status}`;
 }
 
-// Type-only, to keep the runtime import graph acyclic: bitbucket-auth.ts
+// why: type-only, to keep the runtime import graph acyclic. bitbucket-auth.ts
 // imports this module's functions; this module only names its interface.
 import type { BitbucketAuth } from './bitbucket-auth';
 
 /**
- * One JSON call through the injected auth — the shape nearly every tool
- * wants. Non-2xx (local denial or Bitbucket's own answer) becomes the
- * rendered error string.
+ * invariant: a non-2xx answer, whether a local denial or Bitbucket's own,
+ * becomes the rendered error string.
  */
 export async function bbJson(
   auth: BitbucketAuth,
@@ -244,7 +250,6 @@ export async function bbJson(
   return { ok: true, body: body as Record<string, unknown> };
 }
 
-/** One raw-text call — diffs, file contents, step logs. */
 export async function bbRawText(
   auth: BitbucketAuth,
   requiredScopes: readonly string[],
@@ -255,7 +260,7 @@ export async function bbRawText(
   return { ok: true, text: await response.text().catch(() => '') };
 }
 
-/** Paged listings arrive as {values, next?} — the values, defensively. */
+/** vendor: paged listings arrive as {values, next?}. */
 export function values(body: Record<string, unknown>): Record<string, unknown>[] {
   return Array.isArray(body.values)
     ? body.values.filter(
@@ -264,7 +269,7 @@ export function values(body: Record<string, unknown>): Record<string, unknown>[]
     : [];
 }
 
-/** One more page exists — said out loud so a truncated list is never silent. */
+/** why: said out loud so a truncated list is never silent. */
 export function moreLine(body: Record<string, unknown>, hint: string): string {
   return typeof body.next === 'string' && body.next ? `\n\nMore exist — ${hint}` : '';
 }
@@ -281,7 +286,10 @@ export function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** Counts and ids are numbers, not strings — str() would silently return ''. */
+/**
+ * why: counts and ids are numbers, not strings; str() would silently return
+ * ''.
+ */
 export function num(value: unknown): string {
   return typeof value === 'number' ? String(value) : '';
 }
@@ -291,7 +299,6 @@ export function rec(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
 
-/** The browser URL for a repository — links the user can actually open. */
 export function repoUrl(workspace: string, repoSlug: string): string {
   return `https://bitbucket.org/${encodeURIComponent(workspace)}/${encodeURIComponent(repoSlug)}`;
 }

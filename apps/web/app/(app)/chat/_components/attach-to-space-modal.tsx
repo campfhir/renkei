@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * From the library: attach one artifact to one of the viewer's spaces,
- * choosing how that space's chats use it. The space page's picker
- * (attach-artifacts-modal.tsx) is the same act from the other side.
- */
-
 import { useState } from 'react';
 import Modal from '@/components/modal';
 import { chatClient } from '@/lib/chat/client';

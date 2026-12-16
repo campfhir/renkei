@@ -1,12 +1,7 @@
-/**
- * E2E test: OAuth token flow with mock database
- * Tests: OAuth callback → storage → retrieval → usage
- */
-
 import { randomBytes } from 'crypto';
 import { encrypt, decrypt, parseEncryptionKey } from '@renkei/crypto';
 
-/** A `provider_grants` row as the production writer stores it. */
+/** invariant: a `provider_grants` row as the production writer stores it. */
 interface GrantRow {
   provider: string;
   provider_account_id: string;
@@ -19,7 +14,6 @@ interface GrantRow {
 }
 
 describe('OAuth token flow (E2E with mock DB)', () => {
-  // Mock database
   class MockDatabase {
     private store: Map<string, GrantRow> = new Map();
 
@@ -48,7 +42,6 @@ describe('OAuth token flow (E2E with mock DB)', () => {
     }
   }
 
-  // Helper functions mimicking production code
   const simulateOAuthCallback = (accessToken: string, refreshToken: string) => ({
     access_token: accessToken,
     refresh_token: refreshToken,
@@ -67,8 +60,8 @@ describe('OAuth token flow (E2E with mock DB)', () => {
       cloudId: string;
       siteUrl: string;
       expiresAt: string | Date;
-      // Carried by callers for readability; the writer takes the accountId from
-      // its own parameter and does not persist a display name.
+      // why: carried by callers for readability; the writer takes the accountId
+      // from its own parameter and does not persist a display name.
       accountId?: string;
       displayName?: string;
     }
@@ -83,8 +76,8 @@ describe('OAuth token flow (E2E with mock DB)', () => {
       encrypted_access_token: encryptedAccessToken,
       encrypted_refresh_token: encryptedRefreshToken,
       expires_at: grant.expiresAt,
-      // Site coordinates are provider-specific and live in metadata, matching
-      // what `setJiraGrant` writes to the real table.
+      // why: site coordinates are provider-specific and live in metadata,
+      // matching what `setJiraGrant` writes to the real table.
       metadata: { siteUrl: grant.siteUrl, cloudId: grant.cloudId },
       created_at: new Date(),
     });
@@ -133,7 +126,6 @@ describe('OAuth token flow (E2E with mock DB)', () => {
     const accountId = '5b10a2844c20165700ede21g';
     const clientId = 'test-atlassian-client-id';
 
-    // Step 1: OAuth callback receives tokens from Atlassian
     const oauthResponse = simulateOAuthCallback(
       'eyJraWQiOiJhdXRoLmF0bGFzc2lhbi5jb20vY2lkZTMxMTlkOC1jZTU2LTRkODItYjY4Ny00YzQxZDRhNDkwOTQiLCJhbGciOiJSUzI1NiJ9.sample_access_token',
       'AT4xFmF_P0Sx_R1Yt7Nzb00000_sample_refresh_token'
@@ -142,7 +134,6 @@ describe('OAuth token flow (E2E with mock DB)', () => {
     expect(oauthResponse.access_token).toBeDefined();
     expect(oauthResponse.refresh_token).toBeDefined();
 
-    // Step 2: Store grant in database (encrypted)
     const expiresAt = new Date(Date.now() + oauthResponse.expires_in * 1000);
     await simulateSetJiraGrant(db, accountId, encryptionKey, {
       accountId,
@@ -155,14 +146,12 @@ describe('OAuth token flow (E2E with mock DB)', () => {
       expiresAt: expiresAt.toISOString(),
     });
 
-    // Step 3: Verify grant was stored
     const storedGrant = await db.selectOne('provider_grants', accountId);
     if (!storedGrant) throw new Error('grant was not stored');
     expect(storedGrant.encrypted_access_token).not.toBe(oauthResponse.access_token);
     expect(storedGrant.encrypted_refresh_token).not.toBe(oauthResponse.refresh_token);
     console.log('✓ Grant stored with encryption');
 
-    // Step 4: Retrieve and decrypt grant
     const retrievedGrant = await simulateGetJiraGrant(db, accountId, encryptionKey);
     expect(retrievedGrant).toBeDefined();
     expect(retrievedGrant?.accountId).toBe(accountId);
@@ -170,7 +159,6 @@ describe('OAuth token flow (E2E with mock DB)', () => {
     expect(retrievedGrant?.refreshToken).toBe(oauthResponse.refresh_token);
     console.log('✓ Grant retrieved and decrypted');
 
-    // Step 5: Simulate using token in jiraFetch
     if (retrievedGrant) {
       const authHeader = `Bearer ${retrievedGrant.accessToken}`;
       expect(authHeader).toBe(`Bearer ${oauthResponse.access_token}`);
@@ -181,7 +169,6 @@ describe('OAuth token flow (E2E with mock DB)', () => {
   it('should handle token refresh by storing new tokens', async () => {
     const accountId = '5b10a2844c20165700ede21g';
 
-    // Store initial grant
     const initialGrant = {
       accountId,
       atlassianClientId: 'client123',
@@ -195,11 +182,9 @@ describe('OAuth token flow (E2E with mock DB)', () => {
 
     await simulateSetJiraGrant(db, accountId, encryptionKey, initialGrant);
 
-    // Simulate token refresh: new tokens from refresh endpoint
     const refreshedAccessToken = 'new_access_token_after_refresh';
     const refreshedRefreshToken = 'new_refresh_token_after_refresh';
 
-    // Update database with new tokens
     const encryptedAccessToken = encrypt(refreshedAccessToken, encryptionKey);
     const encryptedRefreshToken = encrypt(refreshedRefreshToken, encryptionKey);
 
@@ -213,7 +198,6 @@ describe('OAuth token flow (E2E with mock DB)', () => {
       accountId
     );
 
-    // Verify new tokens are stored and retrievable
     const updatedGrant = await simulateGetJiraGrant(db, accountId, encryptionKey);
     expect(updatedGrant?.accessToken).toBe(refreshedAccessToken);
     expect(updatedGrant?.refreshToken).toBe(refreshedRefreshToken);
@@ -223,7 +207,6 @@ describe('OAuth token flow (E2E with mock DB)', () => {
   it('should prevent decryption with wrong key', async () => {
     const accountId = '5b10a2844c20165700ede21g';
 
-    // Store with correct key
     const grant = {
       accountId,
       atlassianClientId: 'client123',
@@ -237,7 +220,6 @@ describe('OAuth token flow (E2E with mock DB)', () => {
 
     await simulateSetJiraGrant(db, accountId, encryptionKey, grant);
 
-    // Try to decrypt with wrong key
     const wrongKeyEnv = generateValidKey();
     const wrongKeyResult = parseEncryptionKey(wrongKeyEnv);
     expect(wrongKeyResult.ok).toBe(true);
@@ -267,14 +249,12 @@ describe('OAuth token flow (E2E with mock DB)', () => {
 
     await simulateSetJiraGrant(db, accountId, encryptionKey, grant);
 
-    // Simulate concurrent retrievals
     const promises = Array.from({ length: 5 }, () =>
       simulateGetJiraGrant(db, accountId, encryptionKey)
     );
 
     const results = await Promise.all(promises);
 
-    // All should return the same token
     results.forEach((result) => {
       expect(result?.accessToken).toBe(grant.accessToken);
       expect(result?.refreshToken).toBe(grant.refreshToken);
@@ -312,7 +292,6 @@ describe('OAuth token flow (E2E with mock DB)', () => {
     await simulateSetJiraGrant(db, accountId1, encryptionKey, grant1);
     await simulateSetJiraGrant(db, accountId2, encryptionKey, grant2);
 
-    // Verify isolation
     const retrieved1 = await simulateGetJiraGrant(db, accountId1, encryptionKey);
     const retrieved2 = await simulateGetJiraGrant(db, accountId2, encryptionKey);
 

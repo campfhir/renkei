@@ -1,15 +1,5 @@
 'use client';
 
-/**
- * One building block's editor: describe it and let the AI draft it, or
- * fill the definition in by hand — where it runs, its inputs, the
- * variables and secrets it needs, the artifacts it takes and leaves, its
- * caches and its commands — and see it as Bitbucket's or GitHub's
- * pipeline file would get it. Save keeps a draft; Publish makes it the
- * next version. Every rule is block-editor.model.ts's; this makes the
- * calls and draws.
- */
-
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useReducer, useState } from 'react';
@@ -33,11 +23,10 @@ import {
 } from './block-editor.model';
 import { buttonClass, fieldClass } from '@renkei/ui';
 
-/** A field sized by its row; `input` fills its column. */
 const field = fieldClass('sm', true);
 const input = `w-full ${field}`;
 const label = 'flex flex-col gap-1 text-xs font-semibold text-gray-700 dark:text-gray-300';
-/** A cache's field, named above it on every row: rows stack at a phone's width. */
+/** why: a cache's field is named above it on every row, because rows stack at a phone's width. */
 const cacheLabel = 'flex flex-col gap-0.5 text-xs font-normal text-gray-500';
 const secondary = buttonClass('secondary');
 const primary = buttonClass();
@@ -74,7 +63,7 @@ export default function BlockEditor({
     if (state.gone) router.push('/admin/ci-blocks');
   }, [state.gone, router]);
 
-  /** Save what is on screen; the block's id, or null when it was refused. */
+  /** invariant: null when the save was refused. */
   const save = async (): Promise<string | null> => {
     const request = saveRequest(state);
     dispatch({ type: 'sent', busy: 'save' });

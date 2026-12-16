@@ -1,14 +1,14 @@
 /**
- * The orchestrator in force, built from the organization's stored
- * configuration and rebuilt when that changes — an operator saving the
+ * why: the orchestrator is built from the organization's stored
+ * configuration and rebuilt when that changes, so an operator saving the
  * Sandboxes page takes effect within a quarter of a minute, with no
  * restart. Until a usable configuration is stored there is no
  * orchestrator, and every call says why in the operator's own terms.
  *
- * Sandboxes already made are not touched by a change: the next
- * orchestrator reads the same `sandboxes` table. (Changing WHERE
- * sandboxes are made leaves the old provider's machines behind for an
- * operator to remove; their scopes get new sandboxes.)
+ * invariant: sandboxes already made are not touched by a change: the next
+ * orchestrator reads the same `sandboxes` table. Changing where sandboxes
+ * are made leaves the old provider's machines behind for an operator to
+ * remove; their scopes get new sandboxes.
  */
 
 import { createHash } from 'node:crypto';
@@ -34,17 +34,16 @@ const COMPONENT = 'worker-orchestrator/config';
 export const RELOAD_MS = 15_000;
 
 export interface HostOptions {
-  /** The stored row now; null when none. Throws when it cannot be read. */
+  /** invariant: null when no row is stored. Throws when it cannot be read. */
   read: () => Promise<StoredRow | null>;
   masterKey: string;
   logger: OrchestratorLogger;
-  /** Where evicted sandboxes' archives are kept; absent, an eviction removes the work. */
+  /** invariant: absent, an eviction removes the work. */
   archives?: ArchiveOptions;
   deps?: BuildDeps;
   /**
-   * Preparing the disk image for this build, where the setup leaves it to
-   * the orchestrator (stored.ts automaticImageOf). Without it a setup that
-   * pins no disk image makes nothing and says why.
+   * invariant: without it a setup that pins no disk image makes nothing and
+   * says why.
    */
   image?: ImageDeps;
 }
@@ -53,25 +52,30 @@ export class OrchestratorHost {
   private orchestrator: Orchestrator | null = null;
   private fingerprint: string | null = null;
   private problem = 'the sandbox configuration has not been read yet';
-  /** `starting` while a disk image is prepared: a caller is told to try again shortly. */
+  /**
+   * invariant: `starting` while a disk image is prepared: a caller is told to try again shortly.
+   */
   private problemType: OrchestratorErrorType = 'provider';
-  /** The preparation the stored setup is waiting on, by its key; null when it pins its image or is not Azure. */
+  /**
+   * invariant: null when the stored setup pins its image or is not Azure.
+   */
   private imageKey: string | null = null;
   private lastRow: StoredRow | null = null;
-  /** The preparation this host is waiting on to finish, by key: it is waited on once, however it began. */
+  /**
+   * invariant: a preparation is waited on once, however it began.
+   */
   private awaiting: string | null = null;
   private providerName: string | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly options: HostOptions) {}
 
-  /** The orchestrator, or a refusal that says why there is none. */
   current(): Orchestrator {
     if (!this.orchestrator) throw new OrchestratorError(this.problemType, this.problem);
     return this.orchestrator;
   }
 
-  /** The orchestrator when there is one, for work that simply waits otherwise (the sweep). */
+  /** why: for work that simply waits when there is no orchestrator (the sweep). */
   maybe(): Orchestrator | null {
     return this.orchestrator;
   }
@@ -88,9 +92,8 @@ export class OrchestratorHost {
   }
 
   /**
-   * Prepare the stored setup's disk image again — after a failed build,
-   * when an operator asks from Organization → Sandboxes — and put the
-   * orchestrator in force once it is ready. What it says now.
+   * why: for after a failed build, when an operator asks from Organization →
+   * Sandboxes. The orchestrator is put in force once the image is ready.
    */
   async prepareAgain(): Promise<ReturnType<OrchestratorHost['status']>> {
     const row = this.lastRow;
@@ -119,13 +122,12 @@ export class OrchestratorHost {
     this.problemType = type;
   }
 
-  /** Read the stored configuration and, when it has changed, build from it. */
   async reload(): Promise<void> {
     let row: StoredRow | null;
     try {
       row = await this.options.read();
     } catch (error) {
-      // Whatever was in force stays in force: a database blip changes nothing.
+      // why: whatever was in force stays in force: a database blip changes nothing.
       this.options.logger.warn(
         'the sandbox configuration could not be read: {error}; the one in force is kept',
         { component: COMPONENT, error: error instanceof Error ? error.message : String(error) }
@@ -137,7 +139,7 @@ export class OrchestratorHost {
     this.fingerprint = fingerprint;
     this.lastRow = row;
 
-    // A setup that leaves the disk image to the orchestrator is put in
+    // invariant: a setup that leaves the disk image to the orchestrator is put in
     // force only once the image for this build is Ready in its group.
     const image = this.options.image;
     const automatic = row?.enabled ? automaticImageOf(row, image?.commit ?? null) : null;
@@ -179,8 +181,8 @@ export class OrchestratorHost {
           `the disk image for build ${automatic.plan.build} is being prepared from ${automatic.plan.base}; sandboxes are made once it is ready`,
           'starting'
         );
-        // Waited on whoever began it — this host, or a Test connection
-        // run before the setup was saved — and once: when it ends, the
+        // invariant: waited on whoever began it (this host, or a Test connection
+        // run before the setup was saved), and once. When it ends, the
         // setup is read again and the image it came to is taken up.
         if (this.awaiting !== automatic.key) {
           this.awaiting = automatic.key;

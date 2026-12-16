@@ -1,11 +1,11 @@
 /**
- * @renkei/blob-store — the org's object store behind one small interface.
+ * invariant: `getBlobStore()` is one store per process, keyed on the
+ * configuration it was built from: a changed environment is picked up on
+ * restart and a missing one answers closed.
  *
- * `getBlobStore()` is a process singleton keyed on the configuration it
- * was built from, so a changed environment is picked up on restart and a
- * missing one answers closed. Anchored on globalThis like the database
- * client: Next compiles routes, instrumentation and the proxy as separate
- * module graphs, and module scope would give each its own copy.
+ * why: anchored on globalThis like the database client. Next compiles routes,
+ * instrumentation and the proxy as separate module graphs, and module scope
+ * would give each its own copy.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -61,12 +61,11 @@ export function getBlobStore(): Result<BlobStore, 'BLOB_UNCONFIGURED'> {
   return ok(store);
 }
 
-/** Whether uploads can be accepted at all — the UI's "attachments off" switch. */
 export function blobStoreConfigured(): boolean {
   return blobStoreConfig().ok;
 }
 
-/** Test hook. */
+/** why: a test hook. */
 export function resetBlobStore(): void {
   globalThis.__renkeiBlobStore = undefined;
 }

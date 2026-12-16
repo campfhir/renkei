@@ -12,11 +12,6 @@ import {
 import { ROLE_LABEL } from '@/lib/projects/roles';
 import { Faces, HealthBadge, ProgressBar } from './bits';
 
-/**
- * Projects: every project this person is on as a card — how it is
- * going, what is next and when, how far along it is, who is on it and
- * what this person is on it as.
- */
 export default function ProjectsIndex({
   projects,
   today,

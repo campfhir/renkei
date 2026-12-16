@@ -1,25 +1,9 @@
 'use client';
 
 /**
- * Code themes: which theme code is drawn in on a light page and on a dark
- * one. A theme is a VS Code colour theme: one of the predefined themes,
- * or a theme file imported here (a `.json` colour theme, as VS Code and
- * the editors that read its themes keep one). Nothing here edits a
- * theme's colours. Under "By file extension", files of some extensions
- * are given a theme of their own (`.sql` in one, the rest in the usual
- * one).
- *
- * One screen for two owners (code-themes-editor.model.ts, which holds
- * what it may do and what Save sends). On Preferences › Code spaces,
- * under Appearance, a person picks from the predefined themes, the
- * organization's and the ones they imported. On Settings › General an
- * administrator imports the organization's themes and picks its default
- * for each scheme.
- *
- * Nothing changes outside this card until Save: the samples are drawn
- * here, in the themes picked on screen, by the same highlighter the chat
- * uses. After a save the app shell is rendered again and every code block
- * and the editor follow (components/code-themes-provider.tsx).
+ * invariant: nothing changes outside this card until Save. After a save
+ * the app shell is rendered again and every code block and the editor
+ * follow (components/code-themes-provider.tsx).
  */
 
 import { useMemo, useReducer, useRef } from 'react';
@@ -51,7 +35,7 @@ import {
 
 const SCHEME_LABEL: Record<CodeScheme, string> = { light: 'Light', dark: 'Dark' };
 
-/** Code that shows most of what a theme colours at least once. */
+/** why: this code shows most of what a theme colours at least once. */
 const SAMPLE = `// Retry an invoice until it is paid
 import { sleep } from './util';
 
@@ -66,7 +50,7 @@ export class Billing {
   }
 }`;
 
-/** The sample in one scheme's theme, whatever scheme this page is in (globals.css, `data-code-scheme`). */
+/** invariant: drawn in one scheme's theme, whatever scheme this page is in (globals.css, `data-code-scheme`). */
 function Sample({ scheme }: { scheme: CodeScheme }) {
   const drawn = useCodeTokens(SAMPLE, 'typescript');
   return (
@@ -81,7 +65,6 @@ function Sample({ scheme }: { scheme: CodeScheme }) {
   );
 }
 
-/** A select's options: the fallback alone, then each group under its heading. */
 function ThemeChoices({ groups }: { groups: ThemeOptionGroup[] }) {
   return groups.map((group) => {
     const options = group.options.map((option) => (
@@ -105,7 +88,6 @@ export default function CodeThemesEditor({ init }: { init: ThemeEditorInit }) {
   const file = useRef<HTMLInputElement>(null);
   const person = state.owner === 'person';
   const problem = themesProblem(state);
-  // What the samples are drawn in: the picks on screen, saved or not.
   const said = JSON.stringify(previewThemes(state));
   const preview = useMemo(() => previewThemes(state), [said]);
 
@@ -146,7 +128,7 @@ export default function CodeThemesEditor({ init }: { init: ThemeEditorInit }) {
         return;
       }
       dispatch({ type: 'saveSucceeded' });
-      // The shell draws from the saved themes: this tab's and, for a
+      // why: the shell draws from the saved themes: this tab's and, for a
       // person's own, every other tab's.
       if (person) announcePreferencesChanged({ documents: ['theme'] });
       else router.refresh();
@@ -234,7 +216,7 @@ export default function CodeThemesEditor({ init }: { init: ThemeEditorInit }) {
           className="sr-only"
           onChange={(event) => {
             const chosen = event.target.files?.[0];
-            // The same file can be chosen again after a refusal.
+            // why: emptied so the same file can be chosen again after a refusal.
             event.target.value = '';
             if (chosen) void importFile(chosen);
           }}

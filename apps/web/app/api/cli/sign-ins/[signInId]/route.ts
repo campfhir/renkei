@@ -1,11 +1,8 @@
 /**
- * One CLI sign-in, from the signed-in person's side (lib/cli/sign-in.ts):
- * GET says which machine asks, POST accepts it with the person's user key
- * sealed to the machine's public key, DELETE denies it. Accepting and
- * denying answer `redirect`: the machine's loopback port, where the page
- * sends the browser so the machine hears at once. A machine with no such
- * port is answered `code` on accepting instead: the page shows it and
- * the person types it into the terminal.
+ * invariant: accepting and denying answer `redirect`, the machine's
+ * loopback port, where the page sends the browser so the machine hears at
+ * once. A machine with no such port is answered `code` on accepting instead:
+ * the page shows it and the person types it into the terminal.
  */
 
 import type { NextRequest } from 'next/server';
@@ -61,7 +58,7 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Re
     new Date()
   );
   if (accepted === 0) {
-    // Somebody answered it in between: the session just made is nobody's.
+    // why: somebody answered it in between, so the session just made is nobody's.
     await destroySession(made.val.id);
     return jsonError(404, 'not_found', GONE);
   }

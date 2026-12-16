@@ -1,10 +1,7 @@
 /**
- * A bot's photo. GET serves it to anyone signed in: a bot's face is shown
- * wherever the bot is named, like its name. PUT takes the picture's bytes
- * as the request body and keeps them in place of any it had; DELETE takes
- * the photo away and the bot goes back to its letters. Both are for
- * whoever may change the bot: its owner, or a person it is shared with to
- * manage.
+ * security: GET serves the photo to anyone signed in: a bot's face is shown
+ * wherever the bot is named, like its name. PUT and DELETE are for whoever
+ * may change the bot: its owner, or a person it is shared with to manage.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

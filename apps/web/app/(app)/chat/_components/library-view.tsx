@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * One library: its prompts as cards, an editor for editors (with Refine,
- * which rewrites a prompt or drafts one — prompt-editor.model.ts), and the
- * share dialog for the owner. Deleting a library is the owner's.
- */
-
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Modal from '@/components/modal';
@@ -124,8 +118,8 @@ export default function LibraryView({
     router.refresh();
   };
 
-  // Refine: with a draft the dialog asks as soon as it opens (the roster
-  // loads the first time); with none it waits to be told what to write.
+  // invariant: with a draft the Refine dialog asks as soon as it opens;
+  // with none it waits to be told what to write.
   const openRefine = async () => {
     dispatch({ type: 'refineOpened' });
     if (editor.refine.models) return;

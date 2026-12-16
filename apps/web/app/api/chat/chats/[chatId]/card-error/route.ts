@@ -1,16 +1,15 @@
 /**
- * A card in the thread that failed (lib/chat/card-errors.ts): a mockup or
- * chart whose code threw (mockup-card.tsx), or a preview card whose
- * confirm tool answered with an error (widget-card.tsx). Recorded as a
- * note the model reads and, at most once per thing the person did, the
- * user row of a turn the model answers at once (widget-tools.ts's
- * `recordCardError`), so it can say what went wrong and show the card
- * again, corrected. The answer is the model-context route's: the note
- * and the turn to stream, `turn: null` when only the note was written,
- * and `message: null` when the same error was already noted.
+ * why: a failed card is recorded as a note the model reads and, at most
+ * once per thing the person did, the user row of a turn the model answers
+ * at once (widget-tools.ts's `recordCardError`), so it can say what went
+ * wrong and show the card again, corrected.
  *
- * Owner only, like a card's other callbacks: a shared chat's viewer
- * watches, the owner acts.
+ * invariant: the answer is the model-context route's: `turn: null` when only
+ * the note was written, and `message: null` when the same error was already
+ * noted.
+ *
+ * security: owner only, like a card's other callbacks. A shared chat's
+ * viewer watches, the owner acts.
  */
 
 import type { NextRequest } from 'next/server';

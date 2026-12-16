@@ -1,11 +1,12 @@
 /**
- * Ed25519 for the delegate's signed instance list (docs/delegate-key-design.md,
- * "Which delegate am I sealing to?"): a per-deployment keypair whose public
- * half a browser learns once and whose signature over the live-instance
- * list lets that browser accept a new instance's key without asking. Raw
- * 32-byte keys and 64-byte signatures, node's own primitives; the browser
- * half (`browser/webcrypto.ts`, `verifyEd25519`) checks what this signs,
- * which the tests prove.
+ * why: a per-deployment Ed25519 keypair whose public half a browser learns
+ * once, and whose signature over the live-instance list lets that browser
+ * accept a new instance's key without asking (docs/delegate-key-design.md,
+ * "Which delegate am I sealing to?").
+ *
+ * invariant: raw 32-byte keys and 64-byte signatures. The browser half
+ * (`browser/webcrypto.ts`, `verifyEd25519`) checks what this signs, which the
+ * tests prove.
  */
 
 import {
@@ -49,7 +50,6 @@ function publicKeyObject(raw: Buffer): KeyObject {
   return createPublicKey({ key: Buffer.concat([SPKI_PREFIX, raw]), format: 'der', type: 'spki' });
 }
 
-/** The public half of a raw private key. */
 export function ed25519PublicKeyOf(privateKey: Buffer): Buffer {
   const spki = createPublicKey(privateKeyObject(privateKey)).export({
     type: 'spki',

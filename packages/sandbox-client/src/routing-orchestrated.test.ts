@@ -1,8 +1,3 @@
-/**
- * Where a call goes when sandboxes are orchestrated: to the scope's own
- * sandbox, at the address and with the key the orchestrator answers.
- */
-
 import { isRecord } from '@renkei/guards';
 import { useTestDataStore } from '@renkei/db/testing';
 import {
@@ -28,7 +23,6 @@ interface Asked {
 let asked: Asked[] = [];
 let answer: (asked: Asked) => Response | Promise<Response>;
 
-/** The scope an ask names. */
 function keyOf(request: Asked): string {
   return isRecord(request.body) && typeof request.body.key === 'string' ? request.body.key : '';
 }
@@ -92,7 +86,6 @@ describe('with an orchestrator', () => {
       authorization: 'Bearer entra-token',
       'x-sandbox-key': 'key-bob',
     });
-    // Remembered with the address.
     const again = await sandboxEndpointFor('bob', T0 + 1_000);
     expect(again && sandboxAuthHeaders(again)).toEqual(guarded && sandboxAuthHeaders(guarded));
   });
@@ -107,7 +100,6 @@ describe('with an orchestrator', () => {
   it('the orchestrator is told whom the call is for, so the sandbox’s own data calls can be held to them', async () => {
     await sandboxEndpointFor('code-space:p1', T0, 'ann');
     expect(asked[0]?.body).toEqual({ key: 'code-space:p1', subject: 'ann' });
-    // Another member in the same space is asked for separately: each is named once.
     await sandboxEndpointFor('code-space:p1', T0, 'bob');
     await sandboxEndpointFor('code-space:p1', T0 + 1_000, 'ann');
     expect(asked.map((request) => request.body)).toEqual([
@@ -143,7 +135,6 @@ describe('with an orchestrator', () => {
     forgetSandboxEndpoint('ann');
     await sandboxEndpointFor('ann', T0 + 1_000);
     expect(asked[1]?.body).toEqual({ key: 'ann', verify: true });
-    // Once it has answered, the next ask is an ordinary one.
     await sandboxEndpointFor('ann', T0 + 20_000);
     expect(asked[2]?.body).toEqual({ key: 'ann' });
   });

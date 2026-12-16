@@ -1,12 +1,9 @@
 'use client';
 
 /**
- * One remote MCP server's card on the Connectors page: a connector like any
- * other, under the name and picture its admin gave it. Connect signs the
- * person in AT the server (the server owns authorization); one on the
- * organization's credential or open has nothing to connect. What the card
- * shows and what an answer leaves on it is mcp-server-card.model.ts's;
- * this makes the calls and draws.
+ * invariant: Connect signs the person in at the server (the server owns
+ * authorization); one on the organization's credential or open has nothing
+ * to connect.
  */
 
 import { useEffect, useReducer } from 'react';
@@ -57,11 +54,8 @@ export default function McpServerCard({ initial }: { initial: McpServerView }) {
     else dispatch({ type: 'refreshed', tools: data.tools, reveal });
   };
 
-  // An open server has no connect step to list its tools after, so the
-  // first look at the card asks it.
   useEffect(() => {
     if (listsOnFirstSight(initial)) void refresh(false);
-    // Once per card, on mount only.
   }, []);
 
   const disconnect = async () => {

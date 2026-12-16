@@ -1,8 +1,3 @@
-/**
- * A space's own model (space-model.model.ts), as a person setting it
- * would describe it.
- */
-
 import {
   initSpaceModel,
   NO_MODEL_LABEL,

@@ -6,9 +6,9 @@ import { reportFetchFailure } from '@/lib/fetch-json';
 import { buttonClass } from '@renkei/ui';
 
 /**
- * Archive/unarchive control for one decided card. Archiving only changes
- * whether the card occupies the feed — the decision and its audit trail are
- * untouched, and the history view still shows everything.
+ * invariant: archiving only changes whether the card occupies the feed. The
+ * decision and its audit trail are untouched, and the history view still shows
+ * everything.
  */
 export default function ArchiveAction({
   itemId,

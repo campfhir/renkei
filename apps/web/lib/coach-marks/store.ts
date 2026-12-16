@@ -5,11 +5,8 @@ import { applyCoachMarkEvent, type CoachMarkRecord } from './progress';
 import type { CoachMarkProgressView, CoachMarkStatus } from './types';
 
 /**
- * Coach-mark progress (`coach_mark_progress`, migration 114), read and
- * written through the data store. The reducer in progress.ts decides what a
- * row becomes; this file only fetches it and puts it back. No cache: the
- * layout reads a person's rows once per page, and a stale read would show
- * a tour they just finished.
+ * why: no cache. The layout reads a person's rows once per page, and a stale
+ * read would show a tour they just finished.
  */
 
 const STATUSES: readonly CoachMarkStatus[] = ['viewed', 'completed', 'dismissed'];
@@ -22,7 +19,7 @@ function toView(record: CoachMarkProgressRecord): CoachMarkProgressView {
   return { ...record, status: isCoachMarkStatus(record.status) ? record.status : 'viewed' };
 }
 
-/** Every tour this person has a row for. Never throws: a failure reads as nothing seen. */
+/** invariant: never throws. A failure reads as nothing seen. */
 export async function listCoachMarkProgress(subject: string): Promise<CoachMarkProgressView[]> {
   const result = await wrapAsync(
     () => getDataStore().coachMarks.list(subject),
@@ -33,14 +30,12 @@ export async function listCoachMarkProgress(subject: string): Promise<CoachMarkP
 }
 
 /**
- * Apply one reported event to this person's row for the tour and persist it.
- *
- * Read, reduce, write as one step: two reports for the same row can arrive
- * together (a 'step' and the 'completed' right behind it, or two tabs), and
- * without that each would read the row before the other wrote it, and the
- * later write would carry the earlier word. The store makes each apply
- * whole (Postgres with an advisory lock, since the first report of a tour
- * has no row to lock yet); the reducer's own clock check (progress.ts)
+ * why: read, reduce and write are one step. Two reports for the same row can
+ * arrive together (a 'step' and the 'completed' right behind it, or two
+ * tabs), and without that each would read the row before the other wrote it,
+ * and the later write would carry the earlier word. The store makes each
+ * apply whole (Postgres with an advisory lock, since the first report of a
+ * tour has no row to lock yet); the reducer's own clock check (progress.ts)
  * makes their order irrelevant.
  */
 export async function recordCoachMarkEvent(
@@ -59,7 +54,6 @@ export async function recordCoachMarkEvent(
   return ok(toView(written.val));
 }
 
-/** One person's rows on the operator's report. */
 export interface CoachMarkPersonReport {
   subject: string;
   displayName: string | null;
@@ -68,11 +62,11 @@ export interface CoachMarkPersonReport {
 }
 
 /**
- * Every row in the deployment, grouped by person and joined to the
- * identity spine for a name — the shape the admin report renders. Ordered
- * by the most recent activity first, so the people currently exploring
- * lead. Null when the store cannot be read, so the page can say so rather
- * than show an empty report.
+ * why: ordered by the most recent activity first, so the people currently
+ * exploring lead.
+ *
+ * invariant: null when the store cannot be read, so the page can say so
+ * rather than show an empty report.
  */
 export async function listCoachMarkReport(): Promise<CoachMarkPersonReport[] | null> {
   const store = getDataStore();

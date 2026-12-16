@@ -1,39 +1,29 @@
 /**
- * The ADManager Plus worker's HTTP surface — the only process that dials
- * an organization's ADManager Plus servers. Those usually live on a
- * private network the web app's SSRF guard rightly refuses; the guard
- * stays intact because the dialing happens here, behind an authenticated
- * seam, against URLs resolved from the STORED instance registry — a
- * caller can name a tenant and an instance, never a host. (`probe`
- * deliberately accepts an unsaved URL so the admin form can test before
- * saving; it passes the same parser.)
+ * security: this is the process that dials an organization's ADManager Plus
+ * servers, which usually live on a private network the web app's SSRF guard
+ * rightly refuses. The guard stays intact because the dialing happens here,
+ * behind an authenticated seam, against URLs resolved from the stored instance
+ * registry: a caller can name a tenant and an instance, never a host. `probe`
+ * deliberately accepts an unsaved URL so the admin form can test before saving;
+ * it passes the same parser.
  *
- * Unlike the Mirth worker, there is no session to hold: ADManager Plus
- * takes the authtoken directly as the `Authorization` header on every
- * request, so `api` is a straight decrypt-and-forward with no login
- * call, no cookie jar, and no retry-on-401-then-relogin dance. A 401 here
- * means the stored authtoken itself is bad.
+ * security: the bearer key is the trust boundary. Callers holding
+ * ADMANAGER_WORKER_API_KEY are the web app, which has already authenticated its
+ * user (`subject`). Every API call runs on that person's own authtoken, and
+ * ADManager Plus judges the account (its token scope, the technician's
+ * delegated rights) on every request. No key configured means no service: fail
+ * closed, never open.
  *
- *  - The bearer key is the trust boundary. Callers holding
- *    ADMANAGER_WORKER_API_KEY are the web app, which has already
- *    authenticated its user (`subject`) — every API call runs on that
- *    person's own stored authtoken, which only THIS process decrypts, and
- *    ADManager Plus judges the account (its token scope, the
- *    technician's delegated rights) on every request. No key configured
- *    means no service — fail closed, never open.
- *  - The API call is a proxy, not an interpreter. `api` forwards one
- *    request and envelopes the upstream status and body back verbatim;
- *    what a route means, and whether a person may attempt it, is decided
- *    by the tools (the person's exposure choice) and by ADManager Plus
- *    itself (the token's scope and the technician's rights).
+ * vendor: unlike Mirth, ADManager Plus takes the authtoken directly as the
+ * `Authorization` header on every request, so there is no session to hold: no
+ * login call, no cookie jar, no relogin after a 401. A 401 here means the
+ * stored authtoken itself is bad.
  *
- * Ops:
- *   api             — one ADManager Plus REST request with the caller's
- *                      own stored authtoken.
- *   test-connection — probe a stored instance with an UNSAVED authtoken
- *                      (the connect flow's validation).
- *   probe           — reachability of a stored or unsaved instance URL,
- *                      unauthenticated (the admin form's test).
+ * invariant: `api` is a proxy, not an interpreter. It forwards one request and
+ * envelopes the upstream status and body back verbatim. What a route means, and
+ * whether a person may attempt it, is decided by the tools (the person's
+ * exposure choice) and by ADManager Plus itself (the token's scope and the
+ * technician's rights).
  */
 
 import type { Server, ServerResponse } from 'node:http';
@@ -64,19 +54,18 @@ import {
 import { isRecord } from '@renkei/guards';
 
 export interface AdManagerServerDeps {
-  /** Accepted bearer keys; empty means every request is refused. */
+  /** invariant: empty means every request is refused. */
   apiKeys: string[];
   /**
-   * The value ADManager Plus's legacy `/RestAPI/*` endpoints want in
+   * vendor: ADManager Plus's legacy `/RestAPI/*` endpoints want this in
    * PRODUCT_NAME, identifying the calling application to the technician
-   * account's audit trail. Defaults to 'Renkei'; an operator whose
-   * ADManager Plus deployment expects a specific registered name can
-   * override it.
+   * account's audit trail. Unset means 'Renkei'; an operator whose deployment
+   * expects a specific registered name can override it.
    */
   legacyProductName?: () => Promise<string | undefined>;
-  /** Injected in tests; production dials the real server. */
+
   dial?: UpstreamDialer;
-  /** Injected in tests; production reads the store. */
+
   resolveTarget?: (
     target: SubjectTarget,
     provided: AdManagerCredentials | null
@@ -84,26 +73,27 @@ export interface AdManagerServerDeps {
   resolveInstance?: (instanceId: string) => Promise<Result<InstanceRow, 'no_instance' | 'store'>>;
 }
 
-/** Operation requests are JSON; bodies here are small AD attribute bags. */
+/** why: operation requests are JSON; bodies here are small AD attribute bags. */
 const MAX_JSON_BYTES = 1_048_576;
-/** The most of an ADManager Plus answer the worker will buffer. */
+
 const MAX_UPSTREAM_BYTES = 4 * 1_048_576;
 const API_TIMEOUT_MS = 20_000;
 
 /**
- * No domain/filter parameters required, so it works before anything is
- * chosen or saved. NOT assumed lightweight, though — a large org's answer
- * here has been observed well past MAX_UPSTREAM_BYTES, so every caller of
- * this path passes `readBody: false` to `forward()` and never buffers it;
- * only the status line is ever needed.
+ * why: needs no domain or filter parameters, so it works before anything is
+ * chosen or saved.
+ *
+ * vendor: not lightweight. A large org's answer here has been observed well
+ * past MAX_UPSTREAM_BYTES, so every caller of this path passes `readBody:
+ * false` to `forward()` and never buffers it; only the status line is needed.
  */
 const PROBE_PATH = '/api/v1/domain/listDomains';
 
 type WorkerErrorType =
   | 'bad_request'
   | 'unauthorized'
-  // Named by @renkei/worker-kit when a key's caller may not run an op; this
-  // worker does not tell callers apart, so it never answers it itself.
+  // why: named by @renkei/worker-kit when a key's caller may not run an op;
+  // this worker does not tell callers apart, so it never answers it itself.
   | 'forbidden'
   | 'no_instance'
   | 'not_connected'
@@ -147,7 +137,10 @@ export function statusForError(type: WorkerErrorType): number {
 
 const COMPONENT = 'worker-admanager/server';
 
-/** Refusals of the request itself are the caller's mistake, not a failure to log. */
+/**
+ * why: refusals of the request itself are the caller's mistake, not a failure
+ * to log.
+ */
 const UNLOGGED_ERRORS: ReadonlySet<WorkerErrorType> = new Set([
   'bad_request',
   'unauthorized',
@@ -156,7 +149,7 @@ const UNLOGGED_ERRORS: ReadonlySet<WorkerErrorType> = new Set([
   'method_not_allowed',
   'not_connected',
   'no_instance',
-  // Answered by worker-kit only after onUnhandledError has logged it.
+  // why: answered by worker-kit only after onUnhandledError has logged it.
   'internal',
 ]);
 
@@ -168,7 +161,7 @@ function sendError(
 ): void {
   if (!UNLOGGED_ERRORS.has(type)) {
     const log = type === 'store' ? logger.error.bind(logger) : logger.warn.bind(logger);
-    // Synchronous on purpose (every handler returns through here); the
+    // why: synchronous on purpose (every handler returns through here); the
     // name lookup is cached and never throws, so the line follows at once.
     const subject = context?.subject;
     void actorAttrs(subject).then((who) => {
@@ -202,18 +195,16 @@ function tlsOf(instance: InstanceRow): TlsPolicy {
 }
 
 /**
- * Append query parameters exactly once. Built with URLSearchParams, then
- * `+` is turned into `%20`: URLSearchParams follows
- * application/x-www-form-urlencoded (spaces as `+`), but a confirmed
- * production caller of this same API builds its query strings with `qs`,
- * whose default (RFC 3986) percent-encodes spaces as `%20` instead — and
- * ADManager Plus's own parser is that caller's, not URLSearchParams'.
- * Every `+` remaining after URLSearchParams' own encoding IS an encoded
- * space: a literal `+` in a value is itself escaped to `%2B` first, so
- * this replace can't corrupt one. Left uncorrected, any value with a
- * space — a template name ("AD Update Template"), a filter clause on a
- * display name, a group name ("Finance ReadOnly") — arrives at ADManager
- * Plus with literal `+` characters instead of spaces.
+ * vendor: URLSearchParams follows application/x-www-form-urlencoded (spaces as
+ * `+`), but a confirmed production caller of this same API builds its query
+ * strings with `qs`, whose default (RFC 3986) encodes spaces as `%20`, and that
+ * is what ADManager Plus's parser expects. Left as `+`, any value with a space
+ * (a template name "AD Update Template", a filter clause on a display name, a
+ * group name "Finance ReadOnly") arrives with literal `+` characters.
+ *
+ * invariant: every `+` left after URLSearchParams' own encoding is an encoded
+ * space, since a literal `+` in a value is escaped to `%2B` first, so the
+ * replace cannot corrupt one.
  */
 function withQuery(url: string, query: unknown, extra?: Record<string, string>): string {
   const params = new URLSearchParams();
@@ -236,12 +227,12 @@ function withQuery(url: string, query: unknown, extra?: Record<string, string>):
 }
 
 /**
- * ADManager Plus's legacy query-param-driven API (everything under
- * `/RestAPI/*`) — unlock, password reset, create/modify/disable/enable —
- * predates the `/api/v2/*` JSON API's bearer `Authorization` header. It
- * authenticates via an `AuthToken` + `PRODUCT_NAME` pair sent as BOTH
- * request headers and query parameters (matching a real, confirmed-working
- * caller against a production server), never via `Authorization`.
+ * vendor: ADManager Plus's legacy query-param API (everything under
+ * `/RestAPI/*`: unlock, password reset, create/modify/disable/enable) predates
+ * the `/api/v2/*` JSON API's bearer `Authorization` header. It authenticates by
+ * an `AuthToken` + `PRODUCT_NAME` pair sent as both request headers and query
+ * parameters (matching a confirmed-working caller against a production server),
+ * never by `Authorization`.
  */
 function isLegacyRestPath(path: string): boolean {
   return path.startsWith('/RestAPI/');
@@ -249,8 +240,8 @@ function isLegacyRestPath(path: string): boolean {
 
 export function createAdManagerServer(deps: AdManagerServerDeps): Server {
   const dial = deps.dial ?? dialUpstream;
-  // The credential arrives WITH the request, opened by the delegate; this
-  // process holds no key and never reads a stored one.
+  // security: the credential arrives with the request, opened by the delegate;
+  // this process holds no key and never reads a stored one.
   const resolve =
     deps.resolveTarget ??
     ((target: SubjectTarget, provided: AdManagerCredentials | null) =>
@@ -258,18 +249,11 @@ export function createAdManagerServer(deps: AdManagerServerDeps): Server {
   const resolveOne = deps.resolveInstance ?? ((instanceId: string) => resolveInstance(instanceId));
 
   /**
-   * One forwarded request. `/api/v2/*` (and everything else that isn't
-   * the legacy API) sends the authtoken as an `Authorization` header, no
-   * query-param auth. `/RestAPI/*` — the legacy API unlock, reset-password,
-   * create and group-membership actually live on — instead sends
-   * `AuthToken`/`PRODUCT_NAME` as both headers and query parameters; see
-   * `isLegacyRestPath`.
-   *
-   * `readBody: false` for a caller that only reads `status` back (probe,
-   * test-connection's reachability check) — the response is never
-   * buffered or counted against MAX_UPSTREAM_BYTES, so a large answer
-   * from an endpoint that was expected to be small can't fail a call
-   * that was never going to look past the status line.
+   * why: `readBody: false` is for a caller that only reads `status` back
+   * (probe, test-connection's reachability check). The response is never
+   * buffered or counted against MAX_UPSTREAM_BYTES, so a large answer from an
+   * endpoint expected to be small cannot fail a call that was never going to
+   * look past the status line.
    */
   async function forward(
     instance: InstanceRow,
@@ -316,9 +300,9 @@ export function createAdManagerServer(deps: AdManagerServerDeps): Server {
   }
 
   function envelope(response: ServerResponse, upstream: UpstreamResponse): void {
-    // An envelope, not passthrough: the web side needs the upstream status
-    // (a 401 is ADManager Plus's verdict on the token, a 404 a missing
-    // user) without confusing it with this worker's own.
+    // why: an envelope, not passthrough. The web side needs the upstream status
+    // (a 401 is ADManager Plus's verdict on the token, a 404 a missing user)
+    // without confusing it with this worker's own.
     sendJson(response, 200, {
       status: upstream.status,
       contentType: headerOf(upstream, 'content-type'),
@@ -360,10 +344,9 @@ export function createAdManagerServer(deps: AdManagerServerDeps): Server {
     },
 
     async 'test-connection'(body, response) {
-      // The connect flow's validation: a person's unsaved authtoken
-      // crosses the authenticated seam once, is re-validated here at the
-      // trust boundary, and is tried against the STORED instance before
-      // the web app seals and saves it.
+      // security: a person's unsaved authtoken crosses the authenticated seam
+      // once, is re-validated here at the trust boundary, and is tried against
+      // the stored instance before the web app seals and saves it.
       const instanceId = str(body.instanceId);
       const credentials: AdManagerCredentials | null = parseAdManagerCredentials(body.credentials);
       if (!instanceId || !credentials) {
@@ -409,11 +392,10 @@ export function createAdManagerServer(deps: AdManagerServerDeps): Server {
     },
 
     async probe(body, response) {
-      // The admin form's reachability test. Unauthenticated on purpose: a
-      // 401 IS the healthy answer — it proves an ADManager Plus REST API
-      // is listening and demanding a token. The unsaved form wins over
-      // the stored row, so an operator tests what they are ABOUT to
-      // save.
+      // why: unauthenticated on purpose. A 401 is the healthy answer: it proves
+      // an ADManager Plus REST API is listening and demanding a token. The
+      // unsaved form wins over the stored row, so an operator tests what they
+      // are about to save.
       let instance: InstanceRow;
       const unsaved = isRecord(body.unsaved) ? body.unsaved : null;
       if (unsaved) {
@@ -435,7 +417,8 @@ export function createAdManagerServer(deps: AdManagerServerDeps): Server {
             tlsVerify: unsaved.tlsVerify !== false,
             hasCustomCa: typeof unsaved.caPem === 'string' && unsaved.caPem.trim() !== '',
             allowInsecureHttp,
-            // A probe only needs to reach the server; no reset happens here.
+            // why: a probe only needs to reach the server; no reset happens
+            // here.
             resetPasswordTemplateName: null,
             enabled: true,
           },
@@ -463,7 +446,7 @@ export function createAdManagerServer(deps: AdManagerServerDeps): Server {
         false
       );
       if ('failed' in ping) {
-        // A failed probe is a successful request.
+        // why: a failed probe is a successful request.
         logger.warn(
           'the probe of the ADManager Plus instance "{instance}" at {baseUrl} failed; the operator is told it is unreachable: {error}',
           {

@@ -1,10 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * `oauthZoomAuth` and `deniedZoomAuth` in isolation — the scope gate, and
- * that a denied credential never reaches the network. Mirrors
- * webex/webex-auth.test.ts, delegate fake included.
- */
-
 const mockDescribe = jest.fn();
 
 jest.mock('@renkei/delegate-client', () => {
@@ -114,7 +108,7 @@ describe('oauthZoomAuth — the request itself', () => {
 
     const [url, init] = (global.fetch as jest.Mock).mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://api.zoom.us/v2/users/me/meetings?type=upcoming');
-    // The delegate attaches Authorization; nothing here may set one.
+    // security: the delegate attaches Authorization; nothing here may set one.
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 

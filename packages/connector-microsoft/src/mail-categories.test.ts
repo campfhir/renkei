@@ -1,5 +1,3 @@
-/** A category's colour, between the name a person says and Graph's preset. */
-
 import { CATEGORY_COLORS, categoryColorName, categoryPreset } from './mail-categories';
 
 describe('category colours', () => {

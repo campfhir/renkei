@@ -1,9 +1,6 @@
 /**
- * Reading Bitbucket for the Code pages with the signed-in person's own
- * grant: the workspaces they belong to, a workspace's projects, its
- * repositories (by project, or searched by name), and a repository's
- * README. Nothing here writes, and every call is bounded — a picker
- * and a project page, not a mirror.
+ * invariant: Bitbucket is read with the signed-in person's own grant, and
+ * every call is bounded: a picker and a project page, not a mirror.
  */
 
 import { getOrigin } from '@/lib/get-origin';
@@ -34,7 +31,6 @@ export interface RepoChoice {
   updatedOn: string | null;
 }
 
-/** The auth for one signed-in person, from a route's request. */
 export async function bitbucketAuthFor(
   request: NextRequest,
   subject: string
@@ -43,9 +39,9 @@ export async function bitbucketAuthFor(
   return bitbucketAuthOf({ subject, origin: origin.ok ? origin.val : '' });
 }
 
-/** The auth for one person outside a request (a server page). */
+/** why: for a server page, which has no request to take the person from. */
 export function bitbucketAuthOf(context: { subject: string; origin: string }): BitbucketAuth {
-  // The auth only needs the caller's identity and origin; every other
+  // why: the auth only needs the caller's identity and origin; every other
   // field of the tool context is a Jira concern these readers never touch.
   // Scopes are left unknown, so Bitbucket's own 403 is the answer for a
   // connection narrowed away from `repository`.
@@ -82,10 +78,6 @@ export async function listProjects(
   return { ok: true, projects };
 }
 
-/**
- * Repositories: of one workspace (and one of its projects), or across
- * every workspace the person belongs to, filtered by a name fragment.
- */
 export async function listRepositories(
   auth: BitbucketAuth,
   filter: { workspace?: string; project?: string; query?: string }
@@ -130,12 +122,12 @@ export async function listRepositories(
 }
 
 /**
- * A brand-new, empty repository under a workspace's project — for the
- * new-project form's "Create new repository" tab. The slug is derived
- * from the name (Bitbucket's URL takes the slug, not the display name).
- * The repository starts private with no branches, and a pull request
- * needs a destination, so one initial commit on `main` is made here —
- * the README is the only file in it.
+ * why: the repository starts private with no branches, and a pull request
+ * needs a destination, so one initial commit on `main` is made here, the
+ * README the only file in it.
+ *
+ * vendor: Bitbucket's URL takes the slug, not the display name, so the slug
+ * is derived from the name.
  */
 export async function createRepository(
   auth: BitbucketAuth,
@@ -160,8 +152,9 @@ export async function createRepository(
   if (!created.ok) return created;
   const repo = created.body;
   const fullName = str(repo.full_name) || `${workspace}/${slug}`;
-  // The src endpoint is a form post: the file keyed by path, plus message
-  // and branch. On an empty repository that POST creates the branch itself.
+  // vendor: the src endpoint is a form post: the file keyed by path, plus
+  // message and branch. On an empty repository that POST creates the branch
+  // itself.
   const initial = new URLSearchParams();
   initial.set('README.md', `# ${name}\n`);
   initial.set('message', 'Initial commit');
@@ -196,7 +189,6 @@ export interface SourceEntry {
 
 const SOURCE_PAGES = 5;
 
-/** The branch to read: the project's, else the repository's main branch. */
 async function refOf(auth: BitbucketAuth, base: string, branch: string): Promise<string | null> {
   if (branch) return branch;
   const repo = await bbJson(auth, ['repository'], base);
@@ -204,7 +196,7 @@ async function refOf(auth: BitbucketAuth, base: string, branch: string): Promise
   return str(rec(repo.body.mainbranch).name) || null;
 }
 
-/** A project's branch, or the repository's main branch when the project names none; null when unread. */
+/** invariant: the repository's main branch when the project names none; null when unread. */
 export async function branchToRead(
   auth: BitbucketAuth,
   fullName: string,
@@ -220,12 +212,15 @@ export async function branchToRead(
 }
 
 /**
- * What to put in a `/src/{node}/…` path for a branch. Bitbucket splits
- * that path on `/` even when the slash is encoded, so a branch such as
- * `feature/x` reads as the commit `feature` and answers "Commit not
- * found". A name with a slash is therefore looked up first — in the
- * query string, where slashes are safe — and its commit hash used. A
- * plain name goes as it is. Null when the branch is not there.
+ * vendor: Bitbucket splits a `/src/{node}/…` path on `/` even when the slash
+ * is encoded, so a branch such as `feature/x` reads as the commit `feature`
+ * and answers "Commit not found".
+ *
+ * why: a name with a slash is therefore looked up first, in the query string,
+ * where slashes are safe, and its commit hash used. A plain name goes as it
+ * is.
+ *
+ * invariant: null when the branch is not there.
  */
 async function nodeOf(auth: BitbucketAuth, base: string, ref: string): Promise<string | null> {
   if (!ref.includes('/')) return encodeURIComponent(ref);
@@ -242,9 +237,7 @@ async function nodeOf(auth: BitbucketAuth, base: string, ref: string): Promise<s
 }
 
 /**
- * One directory of the repository as Bitbucket has it on the branch —
- * the tree a project page shows before anything is cloned. Directories
- * first, then files with sizes; a few pages at most.
+ * invariant: directories first, then files with sizes; a few pages at most.
  */
 export async function listSource(
   auth: BitbucketAuth,
@@ -286,7 +279,8 @@ export async function listSource(
       }
     }
     const nextUrl = str(listed.body.next);
-    // Bitbucket hands back an absolute URL; the client takes the path.
+    // vendor: Bitbucket hands back an absolute URL; the client takes the
+    // path.
     next = nextUrl ? nextUrl.replace(/^https?:\/\/[^/]+\/2\.0/, '') : null;
   }
   entries.sort((a, b) => {
@@ -297,10 +291,9 @@ export async function listSource(
 }
 
 /**
- * The repository's README on a branch (the project's, or the
- * repository's main branch), as Markdown text — or null when there is
- * none, the branch is unknown, or Bitbucket cannot be read. Best effort:
- * a project page never fails for want of a README.
+ * invariant: null when there is no README, the branch is unknown, or
+ * Bitbucket cannot be read. Best effort: a project page never fails for want
+ * of a README.
  */
 export async function readReadme(
   auth: BitbucketAuth,
@@ -327,13 +320,11 @@ export async function readReadme(
   return null;
 }
 
-/** The largest file the code pane reads from Bitbucket before a clone, in characters. */
 const SOURCE_FILE_MAX_CHARS = 200_000;
 
 /**
- * One file of the repository as Bitbucket has it on the branch — what
- * the code pane shows before any chat has cloned, read-only. A file that
- * is not text answers `binary`; a long one is cut and says so.
+ * invariant: a file that is not text answers `binary`; a long one is cut and
+ * says so.
  */
 export async function readSourceFile(
   auth: BitbucketAuth,

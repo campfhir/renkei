@@ -1,21 +1,12 @@
 /**
- * Chats: the sidebar list and creation.
+ * security: creating inside a space requires access to that space, in any
+ * role, since members chat with the space's context. The chat itself is
+ * always the creator's.
  *
- * Creating inside a space requires access to that space (any role —
- * members chat with the space's context); the chat itself is always
- * the creator's. In a code space any number of chats may be open at
- * once: each works in a worktree of its own (lib/code/turn.ts).
- *
- * `temporary: true` starts a temporary chat (lib/chat/temporary.ts),
- * which stands outside spaces.
- *
- * `projectId` starts a chat about a project the person is on
- * (lib/projects/ask.ts); temporary there is a quick question nobody else
- * reads.
- *
- * Creating a chat in a code space also starts preparing its checkout —
- * the space's clone and the chat's worktree — in the background
- * (lib/code/checkout.ts), as does opening one ([chatId]/route.ts).
+ * invariant: in a code space any number of chats may be open at once: each
+ * works in a worktree of its own (lib/code/turn.ts). A temporary chat
+ * (lib/chat/temporary.ts) stands outside spaces. In a chat about a project
+ * (lib/projects/ask.ts), temporary is a quick question nobody else reads.
  */
 
 import type { NextRequest } from 'next/server';
@@ -53,7 +44,6 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (!access) return jsonError(404, 'not-found', 'No such space');
     spaceId = body.spaceId;
   }
-  // A chat about a project (its Ask tab): anyone on the project starts one.
   let projectId: string | null = null;
   if (typeof body.projectId === 'string' && body.projectId && !spaceId) {
     if (!(await projectAccess(session.subject, body.projectId)))
@@ -64,7 +54,8 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (temporary && spaceId) {
     return jsonError(400, 'temporary-space', TEMPORARY_OUTSIDE_SPACES);
   }
-  // No model asked for: the space's own, else the person's preferred one.
+  // invariant: with no model asked for, the space's own, else the person's
+  // preferred one.
   const llmModelId =
     typeof body.llmModelId === 'string' && isUuid(body.llmModelId)
       ? body.llmModelId
@@ -84,9 +75,9 @@ export async function POST(request: NextRequest): Promise<Response> {
     autoMode: space?.kind === 'code',
     temporary,
   });
-  // A code chat's checkout is prepared now, behind the answer, so its first
-  // message finds the tools ready rather than waiting on the clone. A local
-  // code space has no checkout here to prepare.
+  // why: a code chat's checkout (lib/code/checkout.ts) is prepared now,
+  // behind the answer, so its first message finds the tools ready rather than
+  // waiting on the clone. A local code space has no checkout here to prepare.
   if (space?.kind === 'code' && !space.local) {
     const origin = await getOrigin(request);
     after(() =>

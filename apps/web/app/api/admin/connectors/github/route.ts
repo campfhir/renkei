@@ -1,7 +1,6 @@
 /**
- * Org-admin configuration of Renkei's GitHub App. Same shape as the
- * atlassian-bitbucket connector route, plus `appSlug` (github.com/apps/
- * <slug>) so the connect card can link to the App's own install page.
+ * why: `appSlug` (github.com/apps/<slug>) is stored so the connect card can
+ * link to the App's own install page.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -17,7 +16,6 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { isRecord } from '@renkei/guards';
 
-/** The connector as a log line names it. */
 const CONNECTOR_LABEL = 'GitHub';
 
 export async function GET(_request: NextRequest): Promise<NextResponse> {
@@ -103,9 +101,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
   }
 
-  // Secrets survive settings-only saves: setConnectorConfig replaces secrets
-  // wholesale, so a blank/omitted secret is merged with the stored one here.
-  // A secret is required only when none is stored yet.
+  // why: setConnectorConfig replaces secrets wholesale, so a blank or omitted
+  // secret is merged with the stored one here and a settings-only save keeps it.
   const existing = await getConnectorConfig(GITHUB_CONNECTOR, keyResult.val);
   const storedSecrets = existing.ok && existing.val ? existing.val.secrets : {};
   const mergedClientSecret =
@@ -118,9 +115,9 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
       { status: 400 }
     );
   }
-  // Optional: unset until an operator sets one, in which case the webhook
-  // receiver (app/api/webhooks/github/route.ts) has nothing to
-  // verify deliveries against and refuses them.
+  // invariant: optional. While it is unset the webhook receiver
+  // (app/api/webhooks/github/route.ts) has nothing to verify deliveries against
+  // and refuses them.
   const mergedWebhookSecret =
     typeof webhookSecret === 'string' && webhookSecret.length > 0
       ? webhookSecret

@@ -1,10 +1,11 @@
 /**
- * Which of Monaco's built-in languages a file is written in, by its
- * name — for the code pane's colouring only. There is no space-wide
- * type information on the client, so nothing here decides anything
- * smarter than a tokenizer; an unknown extension is plain text. The
- * highlighter takes these names as they are, or under the few it spells
- * differently (lib/chat/code-languages.ts's `grammarWord`).
+ * why: for the code pane's colouring only. There is no space-wide type
+ * information on the client, so nothing here decides anything smarter than a
+ * tokenizer; an unknown extension is plain text.
+ *
+ * invariant: the names are Monaco's built-in languages. The highlighter takes
+ * them as they are, or under the few it spells differently
+ * (lib/chat/code-languages.ts's `grammarWord`).
  */
 
 const BY_EXTENSION: Record<string, string> = {

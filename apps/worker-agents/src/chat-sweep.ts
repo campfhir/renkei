@@ -1,41 +1,39 @@
 /**
- * Chat hygiene, five sweeps in one module.
+ * why: the janitor. A turn's runner heartbeats its row every few hundred
+ * milliseconds while it works, so a `running` turn whose heartbeat is minutes
+ * old belongs to a process that died. It is marked interrupted, with its
+ * still-streaming reply, so the chat accepts a new turn (the partial unique
+ * index only counts `running`) and the person sees what happened instead of a
+ * spinner that never stops.
  *
- * The janitor: a turn's runner heartbeats its row every few hundred
- * milliseconds while it works, so a `running` turn whose heartbeat is
- * minutes old belongs to a process that died. It is marked interrupted
- * — with its still-streaming reply — so the chat accepts a new turn (the
- * partial unique index only counts `running`) and the person sees what
- * happened instead of a spinner that never stops.
+ * why: abandoned starts. "+ New" creates its chat before anything is said in
+ * it, so one still empty a day later was opened and walked away from. It goes
+ * only if there is nothing in it at all, no message and no attachment, which is
+ * why this never touches a blob; an empty chat someone uploaded into waits for
+ * the org's retention like any other.
  *
- * Abandoned starts: "+ New" creates its chat before anything is said in
- * it, so one still empty a day later was opened and walked away from. It
- * goes only if there is nothing in it at all — no message, no attachment
- * — which is why this never touches a blob; an empty chat someone
- * uploaded into waits for the org's retention like any other.
+ * invariant: temporary chats. One started as temporary
+ * (apps/web/lib/chat/temporary.ts) is deleted, not archived, once it has sat
+ * untouched for a day, with its attachments' bytes first, the way retention
+ * deletes. It runs ahead of auto-archive, so a temporary chat is never archived
+ * instead. Skipped while the chat has a reply running.
  *
- * Temporary chats: one started as temporary (apps/web/lib/chat/temporary.ts)
- * is deleted — not archived — once it has sat untouched for a day, with
- * its attachments' bytes first, the way retention deletes. It runs ahead
- * of auto-archive, so a temporary chat is never archived instead. Skipped
- * while the chat has a reply running.
+ * invariant: auto-archive. A person's chat_archive preference archives their
+ * chats once they have sat untouched for that long. It runs ahead of retention
+ * in the same sweep, and its window is capped at the org's retention, so a chat
+ * is archived before it can be pruned, never after. Skipped while the chat has
+ * a reply running.
  *
- * Auto-archive: a person's chat_archive preference archives their chats
- * once they have sat untouched for that long. It runs ahead of retention
- * in the same sweep, and its window is capped at the org's retention, so
- * a chat is archived before it can be pruned, never after. Skipped while
- * the chat has a reply running.
+ * invariant: retention is the org's chatRetentionDays (0 = keep). Bytes go
+ * before rows: an attachment whose object could not be deleted keeps its row so
+ * a later sweep can try again, and nothing in the store is ever orphaned by a
+ * row that vanished first.
  *
- * Retention: the org's chatRetentionDays (0 = keep). Bytes go before rows
- * — an attachment whose object could not be deleted keeps its row so a
- * later sweep can try again, and nothing in the store is ever orphaned
- * by a row that vanished first.
- *
- * Orphaned grants: resource_access_grants has no foreign key to the
- * polymorphic resource it names; the app deletes grants with their
- * resource, and this catches whatever a crash between the two left. The
- * same goes for a chat's encryption key (resource_keys, migration 133):
- * deleted with the chat, pruned here when that did not land.
+ * why: orphaned grants. resource_access_grants has no foreign key to the
+ * polymorphic resource it names; the app deletes grants with their resource,
+ * and this catches whatever a crash between the two left. The same goes for a
+ * chat's encryption key (resource_keys, migration 133): deleted with the chat,
+ * pruned here when that did not land.
  */
 
 import { actorAttrs, getDataStore } from '@renkei/db';
@@ -48,12 +46,18 @@ import { logger } from './logger';
 export const CHAT_JANITOR_INTERVAL_MS = 5 * 60_000;
 export const CHAT_RETENTION_INTERVAL_MS = 15 * 60_000;
 
-/** Well past the runner's heartbeat cadence; a healthy turn never trips this. */
+/**
+ * why: well past the runner's heartbeat cadence; a healthy turn never trips
+ * this.
+ */
 const STALE_MINUTES = 15;
 const RETENTION_BATCH = 500;
-/** Long enough for anyone to come back to a chat they opened and left. */
+/** why: long enough for anyone to come back to a chat they opened and left. */
 const ABANDONED_CHAT_HOURS = 24;
-/** apps/web/lib/chat/temporary.ts TEMPORARY_CHAT_IDLE_HOURS, which the chat says. */
+/**
+ * invariant: the same as apps/web/lib/chat/temporary.ts
+ * TEMPORARY_CHAT_IDLE_HOURS, which the chat says.
+ */
 const TEMPORARY_CHAT_HOURS = 24;
 
 const MINUTE_MS = 60_000;
@@ -62,14 +66,14 @@ const DAY_MS = 24 * HOUR_MS;
 
 export function createChatTurnJanitor() {
   return async function sweep(): Promise<void> {
-    // staleSince/stage are the turn as it was before the store wrote over
+    // why: staleSince/stage are the turn as it was before the store wrote over
     // it, so the log says how long it had actually been stuck, doing what.
     const stale = await getDataStore().chatThreads.interruptStaleTurns(
       new Date(Date.now() - STALE_MINUTES * MINUTE_MS),
       'The reply stopped unexpectedly and did not finish.'
     );
     for (const row of stale) {
-      // The turn row names only its chat; the chat names the person.
+      // why: the turn row names only its chat; the chat names the person.
       const chat = await getDataStore()
         .chats.get(row.chatId)
         .catch(() => null);
@@ -91,11 +95,11 @@ export function createChatTurnJanitor() {
 export function createChatRetentionSweep(store: () => Promise<BlobStore | null> = blobStore) {
   return async function sweep(): Promise<void> {
     await deleteAbandonedChats();
-    // Before archiving: a temporary chat goes, it is never archived.
+    // invariant: before archiving: a temporary chat goes, it is never archived.
     await deleteTemporaryChats(store);
     const settings = await getOrgSettings();
-    // Archiving runs ahead of pruning: a chat a person has set to archive
-    // is archived before retention can delete it.
+    // invariant: archiving runs ahead of pruning: a chat a person has set to
+    // archive is archived before retention can delete it.
     await archiveIdleChats(settings.ok ? settings.val.chatRetentionDays : 0);
     if (settings.ok && settings.val.chatRetentionDays > 0) {
       const days = settings.val.chatRetentionDays;
@@ -122,7 +126,7 @@ export function createChatRetentionSweep(store: () => Promise<BlobStore | null> 
   };
 }
 
-/** Empty chats past the grace period; their grants go with the orphan prune. */
+/** invariant: their grants go with the orphan prune. */
 async function deleteAbandonedChats(): Promise<void> {
   const deleted = await getDataStore().chats.deleteAbandoned(
     new Date(Date.now() - ABANDONED_CHAT_HOURS * HOUR_MS)
@@ -135,7 +139,7 @@ async function deleteAbandonedChats(): Promise<void> {
   });
 }
 
-/** Temporary chats idle past their day, bytes before rows; their keys go with the orphan prune. */
+/** invariant: bytes before rows; their keys go with the orphan prune. */
 async function deleteTemporaryChats(store: () => Promise<BlobStore | null>): Promise<void> {
   const chatIds = await getDataStore().chats.listTemporaryIdleIds(
     new Date(Date.now() - TEMPORARY_CHAT_HOURS * HOUR_MS),
@@ -157,10 +161,9 @@ async function deleteTemporaryChats(store: () => Promise<BlobStore | null>): Pro
 }
 
 /**
- * Archive each person's chats that have sat untouched past their own window
- * (capped at the org's retention). Same activity clock as retention —
- * `updated_at` — so the two never disagree about what "idle" means. A chat
- * with a reply running is left alone.
+ * invariant: the same activity clock as retention, `updated_at`, so the two
+ * never disagree about what "idle" means. The window is capped at the org's
+ * retention. A chat with a reply running is left alone.
  */
 async function archiveIdleChats(orgRetentionDays: number): Promise<void> {
   const rows = await getDataStore().userPreferences.listByKey(CHAT_ARCHIVE_KEY);
@@ -185,12 +188,12 @@ async function archiveIdleChats(orgRetentionDays: number): Promise<void> {
 }
 
 /**
- * Chats whose own attachment bytes are gone (or never existed); the rest
- * wait. A file a space holds, a person was shared, or someone else owns
- * outlives its chat: it is detached first, so neither the chat's delete
- * cascade nor this sweep's blob delete reaches it. One still under the
- * chat's own key cannot be detached here (re-sealing needs a person's
- * key), so its chat waits for a delete from the app, which can.
+ * invariant: only chats whose own attachment bytes are gone (or never existed)
+ * go on; the rest wait. A file a space holds, a person was shared, or someone
+ * else owns outlives its chat: it is detached first, so neither the chat's
+ * delete cascade nor this sweep's blob delete reaches it. One still under the
+ * chat's own key cannot be detached here (re-sealing needs a person's key), so
+ * its chat waits for a delete from the app, which can.
  */
 async function deleteAttachmentBlobs(
   chatIds: string[],

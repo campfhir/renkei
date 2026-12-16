@@ -1,18 +1,14 @@
 /**
- * The arithmetic of a chart, with nothing drawn: what the data is, which
- * numbers the value axis names, how a number is written, and where each
- * bar and each point of a line sits in a plot of a given size. The
- * components (chart.tsx) draw what these answer.
- *
- * One value axis, always: two measures of different scale are two charts.
+ * invariant: one value axis, always. Two measures of different scale are
+ * two charts.
  */
 
-/** A cell with no number in it (a gap in a line, no bar). */
+/** invariant: null is a cell with no number in it (a gap in a line, no bar). */
 export type ChartValue = number | null;
 
 export interface ChartSeries {
   name: string;
-  /** One value per category, in the categories' order. */
+  /** invariant: one value per category, in the categories' order. */
   values: ChartValue[];
 }
 
@@ -21,10 +17,8 @@ export interface ChartData {
   series: ChartSeries[];
 }
 
-/** The most series a chart colours apart; past it the tail belongs in "Other" or a table. */
+/** invariant: past it the tail belongs in "Other" or a table. */
 export const MAX_SERIES = 8;
-
-// ── Numbers ──────────────────────────────────────────────────────────────
 
 const FULL = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 const COMPACT = new Intl.NumberFormat('en-US', {
@@ -32,20 +26,17 @@ const COMPACT = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 1,
 });
 
-/** A number as a person reads it: 1,284 in full, or 12.9K when `compact`. */
+/** example: 1,284 in full, or 12.9K when `compact`. */
 export function formatNumber(value: number, compact = false): string {
   if (!Number.isFinite(value)) return '';
   return compact ? COMPACT.format(value) : FULL.format(value);
 }
 
-/** An axis writes its numbers one way: compact once it reaches ten thousand. */
 export function axisIsCompact(ticks: readonly number[]): boolean {
   return ticks.some((tick) => Math.abs(tick) >= 10_000);
 }
 
-// ── The value axis ───────────────────────────────────────────────────────
-
-/** The step between ticks: 1, 2 or 5 times a power of ten. */
+/** invariant: 1, 2 or 5 times a power of ten. */
 function niceStep(span: number, target: number): number {
   const rough = span / Math.max(1, target);
   const power = 10 ** Math.floor(Math.log10(rough));
@@ -57,13 +48,13 @@ function niceStep(span: number, target: number): number {
 }
 
 /**
- * The round numbers a value axis names, covering `min` to `max`. The
- * first and last are the axis's own ends, so every mark falls inside.
+ * invariant: the first and last ticks are the axis's own ends, so every
+ * mark falls inside.
  */
 export function niceTicks(min: number, max: number, target = 4): number[] {
   if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
   if (min === max) {
-    // One value alone: an axis from zero to it (or around it, at zero).
+    // why: one value alone gets an axis from zero to it (or around it, at zero).
     if (min === 0) return [0, 1];
     return min > 0 ? niceTicks(0, max, target) : niceTicks(min, 0, target);
   }
@@ -71,7 +62,7 @@ export function niceTicks(min: number, max: number, target = 4): number[] {
   const first = Math.floor(min / step) * step;
   const last = Math.ceil(max / step) * step;
   const ticks: number[] = [];
-  // Counted, not added up: 0.1 + 0.2 is not 0.3.
+  // why: counted, not added up: 0.1 + 0.2 is not 0.3.
   const count = Math.round((last - first) / step);
   for (let index = 0; index <= count; index += 1) {
     ticks.push(Number((first + index * step).toPrecision(12)));
@@ -80,8 +71,8 @@ export function niceTicks(min: number, max: number, target = 4): number[] {
 }
 
 /**
- * The least and the most the value axis has to hold. Bars and areas grow
- * from zero, so zero is always in; a stack holds each category's total.
+ * invariant: bars and areas grow from zero, so zero is always in; a stack
+ * holds each category's total.
  */
 export function valueExtent(
   data: ChartData,
@@ -121,18 +112,13 @@ export function valueExtent(
   return { min, max };
 }
 
-/** Where a value sits between the axis's ends, as a fraction from the low end. */
 export function fractionOf(value: number, ticks: readonly number[]): number {
   const low = ticks[0];
   const high = ticks[ticks.length - 1];
   return high === low ? 0 : (value - low) / (high - low);
 }
 
-// ── Bars ─────────────────────────────────────────────────────────────────
-
-/** The thickest a bar is drawn; what is left of its slot is air. */
 export const MAX_BAR = 24;
-/** The surface showing between two marks that touch. */
 export const MARK_GAP = 2;
 
 export interface BarMark {
@@ -143,7 +129,6 @@ export interface BarMark {
   y: number;
   width: number;
   height: number;
-  /** Whether this is the mark's free end (the one drawn rounded): the top of a stack. */
   end: boolean;
 }
 
@@ -153,9 +138,8 @@ export interface PlotSize {
 }
 
 /**
- * Every bar of a column chart, in a plot `size` big whose top-left is
- * (0, 0). Side by side within a category, or one on another when
- * `stacked`; a hidden series leaves no gap behind.
+ * invariant: the plot's top-left is (0, 0). A hidden series leaves no gap
+ * behind.
  */
 export function barMarks(
   data: ChartData,
@@ -192,14 +176,13 @@ export function barMarks(
           x: middle - width / 2,
           y: top,
           width,
-          // The gap is taken off the segment's inner edge, so stacks stay the right height.
+          // why: the gap is taken off the segment's inner edge, so stacks stay the right height.
           height: Math.max(0, height - (from === 0 ? 0 : MARK_GAP)),
           end: false,
         });
         const mark = column[column.length - 1];
         if (from !== 0 && value < 0) mark.y += MARK_GAP;
       }
-      // The outermost segment each way carries the rounded end.
       const top = column.filter((mark) => mark.value > 0).pop();
       const bottom = column.filter((mark) => mark.value < 0).pop();
       if (top) top.end = true;
@@ -231,8 +214,6 @@ export function barMarks(
   return marks;
 }
 
-// ── Lines ────────────────────────────────────────────────────────────────
-
 export interface LinePoint {
   category: number;
   value: number;
@@ -240,14 +221,14 @@ export interface LinePoint {
   y: number;
 }
 
-/** Where category `index` of `count` sits along a line chart's width: the first and last at the edges. */
+/** invariant: the first and last categories sit at the edges. */
 export function lineX(index: number, count: number, width: number): number {
   return count <= 1 ? width / 2 : (width * index) / (count - 1);
 }
 
 /**
- * A series as the runs of points a line joins: a missing value ends one
- * run and the next number starts another, so a gap is shown as a gap.
+ * invariant: a missing value ends one run and the next number starts
+ * another, so a gap is shown as a gap.
  */
 export function lineRuns(
   series: ChartSeries,
@@ -273,14 +254,12 @@ export function lineRuns(
   return runs;
 }
 
-/** An SVG path through a run's points. */
 export function pathOf(points: readonly LinePoint[]): string {
   return points
     .map((point, index) => `${index === 0 ? 'M' : 'L'}${round(point.x)} ${round(point.y)}`)
     .join(' ');
 }
 
-/** The same run closed down to `baseline`, for the wash under a line. */
 export function areaPathOf(points: readonly LinePoint[], baseline: number): string {
   if (points.length === 0) return '';
   const first = points[0];
@@ -288,7 +267,6 @@ export function areaPathOf(points: readonly LinePoint[], baseline: number): stri
   return `${pathOf(points)} L${round(last.x)} ${round(baseline)} L${round(first.x)} ${round(baseline)} Z`;
 }
 
-/** The category nearest a pointer at `x` in a line chart `width` wide. */
 export function nearestCategory(x: number, count: number, width: number): number {
   if (count <= 1 || width <= 0) return 0;
   const index = Math.round((x / width) * (count - 1));
@@ -299,14 +277,12 @@ function round(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-// ── The category axis ────────────────────────────────────────────────────
-
-/** Roughly how wide a label is drawn at the axis's text size. */
+/** invariant: roughly how wide one character of a label is drawn at the axis's text size. */
 const LABEL_CHAR_WIDTH = 6.5;
 
 /**
- * Which categories the axis names so no two labels touch: every one when
- * they fit, else every second, fifth, tenth… always including the first.
+ * invariant: no two labels touch. Every category is named when they fit,
+ * else every second, fifth, tenth… always including the first.
  */
 export function labelEvery(categories: readonly string[], width: number): number {
   if (categories.length === 0 || width <= 0) return 1;
@@ -318,18 +294,15 @@ export function labelEvery(categories: readonly string[], width: number): number
   return every;
 }
 
-// ── Parts of a whole ─────────────────────────────────────────────────────
-
 export interface SharePart {
   name: string;
   value: number;
-  /** The part's share of the whole, 0 to 1. */
+  /** invariant: 0 to 1. */
   share: number;
-  /** Its place among the parts given, which is the colour it keeps. */
+  /** invariant: its place among the parts given, which is the colour it keeps. */
   index: number;
 }
 
-/** The parts of one whole, each with its share; a part at zero or below is left out. */
 export function shareParts(parts: readonly { name: string; value: ChartValue }[]): SharePart[] {
   const positive = parts
     .map((part, index) => ({ name: part.name, value: part.value ?? 0, index }))
@@ -338,26 +311,25 @@ export function shareParts(parts: readonly { name: string; value: ChartValue }[]
   return positive.map((part) => ({ ...part, share: total === 0 ? 0 : part.value / total }));
 }
 
-/** A share as a whole percentage: "46%", and "<1%" for a sliver. */
+/** example: "46%", and "<1%" for a sliver. */
 export function formatShare(share: number): string {
   const percent = share * 100;
   if (percent > 0 && percent < 1) return '<1%';
   return `${Math.round(percent)}%`;
 }
 
-/** One part of a donut: its share as a ring segment. */
 export interface DonutArc extends SharePart {
-  /** The SVG path of the segment, round a centre at (0, 0). */
+  /** invariant: round a centre at (0, 0). */
   path: string;
 }
 
-/** A point on a circle of `radius`, `turn` of the way round from the top, clockwise. */
+/** invariant: `turn` is how far round from the top, clockwise. */
 function onCircle(radius: number, turn: number): string {
   const angle = turn * 2 * Math.PI - Math.PI / 2;
   return `${round(radius * Math.cos(angle))} ${round(radius * Math.sin(angle))}`;
 }
 
-/** A ring segment from `from` to `to` (turns, 0 to 1), between the two radii. */
+/** invariant: `from` and `to` are turns, 0 to 1. */
 function ringSegment(from: number, to: number, outer: number, inner: number): string {
   const large = to - from > 0.5 ? 1 : 0;
   return (
@@ -367,9 +339,8 @@ function ringSegment(from: number, to: number, outer: number, inner: number): st
 }
 
 /**
- * The parts of one whole as the segments of a ring, clockwise from the
- * top in the order given, the surface showing between neighbours. A part
- * that is the whole is the full ring.
+ * invariant: clockwise from the top in the order given, the surface
+ * showing between neighbours. A part that is the whole is the full ring.
  */
 export function donutArcs(
   parts: readonly { name: string; value: ChartValue }[],
@@ -377,31 +348,29 @@ export function donutArcs(
   inner: number
 ): DonutArc[] {
   const shares = shareParts(parts);
-  // The gap, as a share of the way round at the ring's middle.
+  // invariant: the gap is a share of the way round at the ring's middle.
   const gap = shares.length > 1 ? MARK_GAP / (Math.PI * (outer + inner)) : 0;
   let at = 0;
   return shares.map((part) => {
     const from = at;
     at += part.share;
     if (shares.length === 1) {
-      // An arc cannot end where it starts: two halves make the ring.
+      // vendor: an SVG arc cannot end where it starts, so two halves make the ring.
       return {
         ...part,
         path: `${ringSegment(0, 0.5, outer, inner)} ${ringSegment(0.5, 1, outer, inner)}`,
       };
     }
-    // A sliver thinner than the gap is still drawn, as a hairline.
+    // why: a sliver thinner than the gap is still drawn, as a hairline.
     const start = from + gap / 2;
     const end = Math.max(start + 0.0005, at - gap / 2);
     return { ...part, path: ringSegment(start, end, outer, inner) };
   });
 }
 
-// ── The legend ───────────────────────────────────────────────────────────
-
 /**
- * Pressing a series' name in the legend hides or shows it. The last one
- * showing stays: a chart with nothing on it says nothing.
+ * why: the last series showing stays. A chart with nothing on it says
+ * nothing.
  */
 export function toggleSeries(
   hidden: ReadonlySet<number>,

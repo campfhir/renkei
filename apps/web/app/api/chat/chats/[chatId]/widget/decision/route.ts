@@ -1,13 +1,12 @@
 /**
- * A widget card's decision, once it finishes — Confirm or Cancel, whichever
- * the user picked (bridge.ts's `reportDecision`, sent from every card's
- * `finishDone`). Recorded in `chat_widget_decisions` so the same card,
- * opened on another device or after a reload, reads back this receipt
- * (chat-view.ts's `withResolvedWidgets`) instead of replaying live
- * Confirm/Cancel buttons for something already decided.
+ * why: the decision a card finished with is recorded in
+ * `chat_widget_decisions` so the same card, opened on another device or after
+ * a reload, reads back this receipt (chat-view.ts's `withResolvedWidgets`)
+ * instead of replaying live Confirm/Cancel buttons for something already
+ * decided.
  *
- * Owner only, same as the card's other two callbacks (tool-call,
- * model-context) — a shared chat's viewer watches, the owner acts.
+ * security: owner only, same as the card's other two callbacks (tool-call,
+ * model-context). A shared chat's viewer watches, the owner acts.
  */
 
 import type { NextRequest } from 'next/server';

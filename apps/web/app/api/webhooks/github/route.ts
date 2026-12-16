@@ -1,25 +1,18 @@
 /**
- * GitHub webhook receipt — deliberately thin, the same shape as
- * webhooks/zoom/route.ts (RENKEI.md Decision #17): verify,
- * enqueue the raw delivery, acknowledge. All matching and acting —
- * finding which pr_subscriptions this delivery is about, re-fetching
- * the authoritative run state, merging or noting a fix — happens in the
+ * invariant: this route only verifies, enqueues the raw delivery and
+ * acknowledges (RENKEI.md Decision #17). Finding the pr_subscriptions a
+ * delivery is about, re-fetching the run state and acting on it happen in the
  * worker (apps/worker/src/handlers/pr-pipeline-events.ts).
  *
- * A GitHub App has exactly one webhook URL, configured on the App's own
- * registration (github.com/settings/apps/<slug> → Webhook), covering
- * every repository it's installed on for every tenant that installed
- * it — so unlike Bitbucket there is no per-repository registration step
- * here, only the one App-level URL an operator sets once (this route)
- * and the Webhook secret they set to match the GitHub connector's own
- * (admin/connectors/forms/github-form.tsx).
+ * vendor: a GitHub App has exactly one webhook URL, configured on the App's own
+ * registration (github.com/settings/apps/<slug> → Webhook), covering every
+ * repository it is installed on for every tenant that installed it. So unlike
+ * Bitbucket there is no per-repository registration: an operator sets the URL
+ * once (this route) and the Webhook secret to match the GitHub connector's own.
  *
- * Two event types are useful to this feature: `workflow_run` (a
- * completed Actions run, possibly attached to a pull request) and
- * `pull_request_review` (a review submitted on one) — every other event
- * type this shared App-level webhook necessarily also receives is
- * acknowledged and dropped without enqueueing. The App's registration
- * must subscribe to both ("Workflow runs", "Pull request reviews").
+ * invariant: the App's registration must subscribe to "Workflow runs" and "Pull
+ * request reviews". Every other event type this shared webhook also receives is
+ * acknowledged and dropped without enqueueing.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -43,15 +36,15 @@ import { isRecord } from '@renkei/guards';
 const eventsQueue = webhookEventsQueue();
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  // Throttle, then the credential's shape, then a bounded body — all before
-  // any config or database read (lib/webhook-intake.ts).
+  // invariant: throttle, then the credential's shape, then a bounded body, all
+  // before any config or database read (lib/webhook-intake.ts).
   const verdict = checkWebhookLimit('github', request);
   if (!verdict.allowed) return tooManyRequests(verdict);
   const signature = request.headers.get('x-hub-signature-256');
   if (!hasSignatureShape(signature, GITHUB_SIGNATURE_SHAPE)) return malformedSignature();
   const eventType = request.headers.get('x-github-event');
 
-  // The signature covers the raw bytes; parse only after it verifies.
+  // security: the signature covers the raw bytes; parse only after it verifies.
   const bodyResult = await readWebhookBody(request);
   if (!bodyResult.ok) return payloadTooLarge();
   const rawBody = bodyResult.val;
@@ -112,9 +105,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Malformed webhook payload' }, { status: 400 });
   }
 
-  // Only these feed pull-request subscriptions; every other event type
-  // this App-level webhook also receives is acknowledged without being
-  // queued.
   if (eventType !== 'workflow_run' && eventType !== 'pull_request_review') {
     return NextResponse.json({ accepted: true, ignored: eventType ?? 'unknown' });
   }
@@ -122,10 +112,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const repository = isRecord(body.repository) ? body.repository : {};
   const repoFullName = typeof repository.full_name === 'string' ? repository.full_name : null;
 
-  // The full delivery body is the event payload: the worker re-parses it
-  // and re-fetches everything of substance from the API under the
-  // subscriber's own grant — webhook contents are routing hints, not
-  // trusted data.
+  // security: webhook contents are routing hints, not trusted data. The worker
+  // re-parses the body and re-fetches everything of substance from the API
+  // under the subscriber's own grant.
   const enqueued = await eventsQueue.producer.enqueue({
     source: 'github',
     type: eventType,

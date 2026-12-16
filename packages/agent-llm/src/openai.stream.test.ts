@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The chat-completions streaming path: text, reasoning and tool-call
- * deltas land on fixed content indices, tool arguments are accumulated
- * by the dialect's own per-call index, the usage-only trailer is read,
- * `[DONE]` ends the stream, and the legacy max_tokens retry still runs
- * before any bytes are streamed.
- */
 
 import { OpenAiProvider } from './openai';
 import type { LlmRequest, LlmStreamEvent } from './contract';

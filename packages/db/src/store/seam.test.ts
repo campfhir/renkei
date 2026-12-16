@@ -1,15 +1,15 @@
 /**
- * The data store seam, held statically across the repo: outside this
- * package, code reads and writes through `getDataStore()` and never sees
- * the database — no handle, no Kysely, no SQL. The web app, every worker,
- * every shared package, their scripts, their tests and test-support are
- * scanned: a test seeds its rows with the store methods the application
- * writes them with. The e2e directories are held further still: the
- * Playwright suite drives a running app from outside, through its routes,
- * so it imports nothing of @renkei/db and writes no SQL at all.
+ * invariant: outside this package, code reads and writes through
+ * `getDataStore()` and never sees the database: no handle, no Kysely, no
+ * SQL. Tests and test-support are held to it too: a test seeds its rows
+ * with the store methods the application writes them with.
  *
- * A file that genuinely needs the pg handle goes in ALLOWED with the
- * reason, not around this test.
+ * why: the e2e directories are held further still. The Playwright suite
+ * drives a running app from outside, through its routes, so it imports
+ * nothing of @renkei/db and writes no SQL at all.
+ *
+ * invariant: a file that genuinely needs the pg handle goes in ALLOWED with
+ * the reason, not around this test.
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -17,7 +17,7 @@ import { join, relative, sep } from 'node:path';
 
 const REPO = join(__dirname, '..', '..', '..', '..');
 
-/** Repo-relative paths that may reach the database directly, and why. */
+/** invariant: keyed by repo-relative path; the value is the reason. */
 const ALLOWED: Record<string, string> = {};
 
 const FORBIDDEN: [RegExp, string][] = [
@@ -29,11 +29,10 @@ const FORBIDDEN: [RegExp, string][] = [
   [/\bsql`/, 'raw sql``'],
   [/\.(selectFrom|insertInto|updateTable|deleteFrom)\(/, 'a Kysely query builder'],
   [/\bcontext\.db\b/, 'the request context db getter'],
-  // @renkei/db/testing is the one subpath: a test's own database or a fake.
+  // why: @renkei/db/testing is the one subpath allowed: a test's own database or a fake.
   [/from\s+['"]@renkei\/db\/(?!testing['"])[^'"]+['"]/, 'a deep import past @renkei/db'],
 ];
 
-/** What an e2e directory may not do on top of the rest. */
 const FORBIDDEN_IN_E2E: [RegExp, string][] = [
   [
     /from\s+['"]@renkei\/db(\/[^'"]*)?['"]|import\(\s*['"]@renkei\/db(\/[^'"]*)?['"]\s*\)/,
@@ -59,7 +58,6 @@ function sources(dir: string): string[] {
   });
 }
 
-/** Every workspace directory but this package. */
 function workspaces(): string[] {
   return ['apps', 'packages'].flatMap((group) =>
     readdirSync(join(REPO, group))
@@ -68,7 +66,7 @@ function workspaces(): string[] {
   );
 }
 
-/** Lines of code, comments dropped (line and block comments; good enough for these patterns). */
+/** why: comments are dropped crudely (line and block), which is good enough for these patterns. */
 function codeLines(text: string): string[] {
   return text
     .replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ''))
@@ -86,7 +84,7 @@ describe('data store seam', () => {
     for (const workspace of ['apps/web', 'apps/worker', 'apps/worker-agents', 'packages/queue']) {
       expect(scanned.has(workspace)).toBe(true);
     }
-    // The browser suite too: its specs, support and stubs.
+
     const e2e = join('apps', 'web', 'e2e');
     expect(files.some((file) => relative(REPO, file).startsWith(e2e))).toBe(true);
     expect(files.length).toBeGreaterThan(1000);

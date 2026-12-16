@@ -1,8 +1,7 @@
 /**
- * The places of lib/app-places.ts as the top-bar search draws them: each
- * with the icon of its section. The list, its keywords and the matching
- * are app-places.ts's; this module only adds the icon, so that one has no
- * need of the icon set.
+ * why: the list, its keywords and the matching are lib/app-places.ts's. This
+ * module only adds each section's icon for the top-bar search, so that one
+ * has no need of the icon set.
  */
 
 import { ICONS } from '@/components/icons';
@@ -26,8 +25,8 @@ const withIcon = (place: AppPlaceEntry): AppPlace => ({
 export const APP_PLACES: AppPlace[] = APP_PLACE_ENTRIES.map(withIcon);
 
 /**
- * The places every word of `needle` appears in, title matches first. The
- * caller passes the needle already lower-cased.
+ * invariant: title matches first. The caller passes the needle already
+ * lower-cased.
  */
 export function matchPlaces(needle: string, isOperator: boolean): AppPlace[] {
   return matchPlaceEntries(needle, isOperator).map(withIcon);

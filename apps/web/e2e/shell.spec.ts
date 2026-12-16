@@ -1,14 +1,3 @@
-/**
- * The app shell on the suite's own database: signed-in chrome (the
- * person's name from the identity spine, the unread badge from the
- * notification poll — a colleague shared an agent with them, through the
- * agent's own access route), moving between pages from the menu, the
- * theme a saved preference picks (PATCH /api/preferences, as the
- * preferences form saves it), a signed-out visitor turned away, and the
- * same at phone width. No database anywhere — see
- * playwright.config.ts.
- */
-
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
@@ -18,7 +7,6 @@ import { reviewShot } from './support/screens';
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
-/** The menu on screen: the column on a wide screen, the drawer once opened on a narrow one. */
 function sideMenu(page: Page) {
   return page.getByRole('navigation', { name: 'Application' }).filter({ visible: true });
 }
@@ -46,12 +34,12 @@ test('the shell carries the person and moves between pages from the menu @smoke'
   await expect(page.getByLabel('1 unread notification')).toBeVisible();
   await shot(page, testInfo, 'shell-01-about');
 
-  // Notifications and About sit in the account menu; Home in the side menu.
   await page.getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: /^Notifications/ }).click();
   await expect(page).toHaveURL(/\/notifications$/);
   await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible();
-  // On the page itself — the same row may also be up as a toast.
+  // why: the same row may also be up as a toast, so this looks on the page
+  // itself.
   await expect(page.getByRole('main').getByText(headline)).toBeVisible();
 
   await sideMenu(page).getByRole('link', { name: 'Home' }).click();

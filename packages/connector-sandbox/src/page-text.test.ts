@@ -1,11 +1,3 @@
-/**
- * pageToText's promises: the title is found; the main region wins over
- * the chrome around it, and without one the chrome is dropped; headings,
- * lists, tables, quotes and preformatted blocks keep their shape; links
- * carry their absolute target; scripts, styles and comments never leak;
- * entities are decoded; the cap is honored and reported.
- */
-
 import { decodeEntities, looksLikeHtml, pageTitle, pageToText } from './page-text';
 
 const PAGE = `<!doctype html>

@@ -1,7 +1,3 @@
-/**
- * The card feed: a signed-in user's view of their tenant's actionable items.
- */
-
 import { NextRequest, NextResponse } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { wrapAsync } from '@campfhir/safe-functions/helpers';
@@ -15,8 +11,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
   }
 
-  // Same visibility rule as the home-page feed: tenant-wide cards (no
-  // owner) plus the caller's own; `?archived=1` widens to the history.
+  // security: same visibility rule as the home-page feed: tenant-wide cards
+  // (no owner) plus the caller's own.
   const showArchived = request.nextUrl.searchParams.get('archived') === '1';
   const read = await wrapAsync(
     () =>

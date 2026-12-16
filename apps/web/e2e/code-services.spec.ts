@@ -1,25 +1,12 @@
 /**
- * Code services from the operator's side, in a browser: the allow-list of
- * container images a code space's chat may start beside its checkout,
- * at /admin/code-services. The sandbox worker is the stub in
- * sandbox-stub.mjs, which seeds the same public images migration 122 does
- * and normalizes a rule the way the worker would. The page renders the
- * seeded images with their shapes; the org's private registry with a
- * credential is added through the form — the one press through: the
- * request reaches the route and the worker, and the row is drawn with the
- * username it is pulled as and never the secret; the organization page
- * lists the area; and the page is checked at phone width. Screenshots,
- * in a review run (`E2E_SCREENS`), land under
- * test-results/screens/<project>/code-services-*.png.
- *
- * Where its rules went: the shapes, when Save can be pressed, what it
- * sends, the credential kept, replaced or removed on an edit, the
- * tag-dropped, restored and refused-duplicate messages are
+ * why: only one press goes through the form here. The form's rules are
  * app/(app)/admin/code-services/image-rule-forms.model.test.ts; what the
  * routes hand the worker and pass back is
  * app/api/admin/code-services/rules/route.test.ts.
  *
- * An operator's page: the test's person has the role.
+ * invariant: the sandbox worker is the stub in sandbox-stub.mjs, which seeds
+ * the same public images migration 122 does and normalizes a rule the way the
+ * worker would.
  */
 
 import path from 'node:path';
@@ -30,13 +17,16 @@ import { reviewShot } from './support/screens';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-/** Per-project registry: the Playwright projects share one stub tenant. */
+/**
+ * why: the Playwright projects share one stub tenant, so each gets a registry
+ * of its own.
+ */
 function registryFor(space: string): string {
   const digit = { 'desktop-light': '1', 'desktop-dark': '2', mobile: '3' }[space] ?? '4';
   return `acme${digit}.azurecr.io`;
 }
 
-/** This space's own rule goes, through the routes the page calls (the stub keeps rules across runs). */
+/** why: the stub keeps rules across runs. */
 async function removeRule(request: APIRequestContext, pattern: string): Promise<void> {
   const listed: { rules: { id: string; pattern: string }[] } = await (
     await request.get('/api/admin/code-services/rules')
@@ -52,7 +42,7 @@ test.describe('code services', () => {
     request,
     person: _person,
   }, testInfo) => {
-    // The page manages the rules only while services are switched on.
+    // why: the page manages the rules only while services are switched on.
     await prepareCodeHost(request);
     const registry = registryFor(testInfo.project.name);
     const shot = (name: string) =>
@@ -70,11 +60,13 @@ test.describe('code services', () => {
     await removeRule(page.request, registry);
 
     try {
-      // ── The admin page: the seeded public images, each with its shape ──
       await page.goto(`/admin/code-services`);
       await expect(page.getByRole('heading', { level: 1, name: 'Code services' })).toBeVisible();
       const list = page.getByRole('list', { name: 'Allowed images' });
-      /** The row whose pattern is exactly this — `acme.azurecr.io` is not `acme.azurecr.io/platform/*`. */
+      /**
+       * why: an exact match, because `acme.azurecr.io` is not
+       * `acme.azurecr.io/platform/*`.
+       */
       const rowFor = (pattern: string) =>
         list.locator('li').filter({ has: page.getByText(pattern, { exact: true }) });
       await expect(list.getByText('docker.io/library/postgres')).toBeVisible();
@@ -82,8 +74,6 @@ test.describe('code services', () => {
       await expect(rowFor('docker.io/library/redis')).toContainText('repository');
       await shot('code-services-admin-list.png');
 
-      // ── A private registry, whole, with the service principal it is
-      //    pulled as: the username is shown, the secret is not ──
       await page.getByRole('button', { name: '+ New rule' }).click();
       await page.getByLabel('Rule', { exact: true }).fill(`${registry.toUpperCase()}/`);
       await page.getByLabel(/^Note/).fill('Our platform team’s registry');
@@ -98,7 +88,6 @@ test.describe('code services', () => {
       await expect(page.getByText('super-secret-value')).toHaveCount(0);
       await shot('code-services-admin-list-with-registry.png');
 
-      // ── The organization page lists the area ──
       await page.goto(`/admin`);
       await expect(
         page
@@ -106,7 +95,6 @@ test.describe('code services', () => {
           .getByRole('link', { name: 'Code services' })
       ).toBeVisible();
 
-      // ── Phone width: the list and the form still fit ──
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`/admin/code-services`);
       await expect(page.getByRole('heading', { level: 1, name: 'Code services' })).toBeVisible();

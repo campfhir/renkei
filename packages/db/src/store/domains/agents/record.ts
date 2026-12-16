@@ -8,12 +8,12 @@ import type {
   AgentTriggerRecord,
 } from './types';
 
-/** A grant's `access` column as its type; anything else reads as the narrower kind. */
+/** security: a stored `access` that is not a known kind reads as the narrower one. */
 export function grantAccess(value: string): AgentGrantAccess {
   return value === 'manage' ? 'manage' : 'ask';
 }
 
-/** A grant's `changes` column as its type; anything else reads as waiting for the owner. */
+/** security: a stored `changes` that is not a known kind reads as waiting for the owner. */
 export function grantChanges(value: string): AgentGrantChanges {
   return value === 'deny' || value === 'allow' ? value : 'ask';
 }
@@ -58,13 +58,12 @@ export function agentFromRow(row: Selectable<Agents>, triggers: AgentTriggerReco
   };
 }
 
-/** A stored list of names (allowed actions, connector instances, teammates' ids), whatever jsonb hands back: strings only, sorted, unique. */
 export function actionNames(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return [...new Set(raw.filter((entry): entry is string => typeof entry === 'string'))].sort();
 }
 
-/** The definition as agents columns (tools as JSON text, as pg wants jsonb). */
+/** vendor: pg wants jsonb as JSON text, so `tools` and the lists go in stringified. */
 export function definitionColumns(values: AgentDefinitionValues) {
   return {
     name: values.name,
@@ -80,7 +79,7 @@ export function definitionColumns(values: AgentDefinitionValues) {
   };
 }
 
-/** A refusal on the agents name key — the one uniqueness a save can hit. */
+/** invariant: the agents name key is the one uniqueness a save can hit. */
 export function isNameTaken(error: unknown): boolean {
   return (
     typeof error === 'object' &&
@@ -92,7 +91,6 @@ export function isNameTaken(error: unknown): boolean {
   );
 }
 
-/** `x LIKE pattern` with the pattern's own wildcards escaped. */
 export function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }

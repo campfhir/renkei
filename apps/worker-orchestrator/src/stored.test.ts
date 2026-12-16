@@ -32,7 +32,6 @@ const row = (overrides: Partial<StoredRow> = {}): StoredRow => ({
   ...overrides,
 });
 
-/** A sandbox group that answers, or refuses with the given words. */
 function azureClient(refusal: string | null = null): AzureSandboxClient {
   const never = () => {
     throw new Error('not called in these tests');
@@ -119,7 +118,7 @@ describe('the organization’s stored sandbox setup', () => {
       detail:
         'Reached the sandbox group "renkei-sandbox-group" in PRD_INFRA (eastus2). No sandbox was made.',
     });
-    // A row not yet enabled can be tried all the same.
+
     expect((await checkStored(row({ enabled: false }), deps())).ok).toBe(true);
   });
 
@@ -213,7 +212,6 @@ describe('the orchestrator in force', () => {
 });
 
 describe('Test connection with a test sandbox', () => {
-  /** A sandbox group that makes one sandbox, running at once, and removes it. */
   function makingGroup() {
     const created: AzureCreateRequest[] = [];
     const deleted: string[] = [];
@@ -246,7 +244,7 @@ describe('Test connection with a test sandbox', () => {
         trials,
         masterKey: 'master',
         newId: () => 'trial-1',
-        // The worker boots: it fetches its environment, then answers.
+        // why: a booting worker fetches its environment, then answers.
         probe: async (address) => {
           probed.push(address);
           trials.sealedEnvironment('trial-1');
@@ -281,7 +279,6 @@ describe('the disk image for this build', () => {
     });
   const silent = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
-  /** A group whose disk images build to `outcome` once `finish()` is called. */
   function imageGroup(outcome: 'Ready' | 'Failed' = 'Ready') {
     const images: DiskImageView[] = [];
     const created: string[] = [];
@@ -315,7 +312,6 @@ describe('the disk image for this build', () => {
     };
   }
 
-  /** Until `ready()` holds, letting the preparation's timers and promises run. */
   async function until(ready: () => boolean): Promise<void> {
     for (let i = 0; i < 200 && !ready(); i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -338,7 +334,7 @@ describe('the disk image for this build', () => {
     await live.reload();
     expect(live.maybe()).toBeNull();
     expect(() => live.current()).toThrow(/disk image for build 12112db is being prepared/);
-    // A caller is told to try again shortly, not that sandboxes are broken.
+
     const refusal = (() => {
       try {
         live.current();
@@ -407,8 +403,7 @@ describe('the disk image for this build', () => {
     const group = imageGroup();
     const preparer = new DiskImagePreparer();
     const deps = { azureClient: async () => group.client };
-    // The operator clears the disk image and presses Test before saving:
-    // the test starts the preparation and answers that it is under way.
+
     const tried = await checkStored(
       automatic(),
       deps,
@@ -416,7 +411,7 @@ describe('the disk image for this build', () => {
       { preparer, commit: SHA, testWaitMs: 20, pollMs: 5 }
     );
     expect(tried.detail).toMatch(/is being built from/);
-    // Then saves: the orchestrator finds it under way, and waits on it.
+
     const logs: string[] = [];
     const live = new OrchestratorHost({
       read: async () => automatic(),
@@ -428,7 +423,7 @@ describe('the disk image for this build', () => {
     await live.reload();
     expect(live.maybe()).toBeNull();
     expect(logs).toContainEqual(expect.stringMatching(/^waiting on the disk image for build/));
-    await live.reload(); // the periodic re-read changes nothing, and adds no second wait
+    await live.reload(); // why: the periodic re-read changes nothing, and adds no second wait
 
     group.finish();
     await until(() => live.maybe() !== null);
@@ -468,7 +463,7 @@ describe('the disk image for this build', () => {
       /^Reached the sandbox group .* The disk image for build 12112db is being built from docker\.io\/scotteremiaroden\/renkei-sandbox:12112db66f6b.* Press Test connection again once it is ready\.$/
     );
     expect(group.created).toEqual([BASE]);
-    // The build carries on after the answer; it ends Ready, nothing left polling.
+    // why: the build carries on after the answer; finishing it leaves nothing polling.
     group.finish();
     await until(
       () =>

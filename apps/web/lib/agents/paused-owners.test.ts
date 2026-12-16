@@ -1,7 +1,6 @@
 /**
- * The "Paused people" rules: who is listed (an enabled agent and no
- * automation delegation), what each is called, the order (longest away
- * first), and how "since" reads.
+ * invariant: listed is an owner with an enabled agent and no automation
+ * delegation, longest away first.
  */
 
 import { agoText, pausedOwnersOf, type OwnerKeySummary } from './paused-owners';

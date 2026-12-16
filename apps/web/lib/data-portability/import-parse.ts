@@ -1,29 +1,31 @@
 /**
- * Reading another assistant's export into one plan: the memories to add
- * and the chats to recreate. Pure — files in as text (read-upload.ts
- * unpacks a zip), a plan out — so every format is tested in node, and
- * the route shows the plan as a preview before anything is written.
+ * why: pure, files in as text (read-upload.ts unpacks a zip) and a plan out, so
+ * every format is tested in node, and the route shows the plan as a preview
+ * before anything is written.
  *
- * What is recognised, by the file's shape rather than its name (people
- * rename files):
+ * vendor: a format is recognised by the file's shape rather than its name
+ * (people rename files).
  *
- *   - ChatGPT's data export: `conversations.json`, an array of
- *     conversations whose messages are a tree (`mapping`) walked from
- *     `current_node` back to the root — the branch the person last saw.
- *   - Claude's data export: `conversations.json`, an array with
- *     `chat_messages` (sender `human`/`assistant`), and `memories.json`
- *     (`conversations_memory` and `space_memories`, prose).
- *   - Gemini, through Google Takeout: `MyActivity.json`, one item per
- *     prompt ("Prompted …") with the reply as HTML. Takeout keeps no
- *     conversations, so each day's prompts become one chat.
- *   - Renkei's own export zip (export-bundle.ts): `memory.json` and
- *     `chats/*.json`.
- *   - Markdown or plain text: a list of things about the person — what
- *     ChatGPT's or Gemini's "what do you know about me" answers, or a
- *     profile.md from here (only its memory section is read).
+ * ChatGPT's data export: `conversations.json`, an array of conversations whose
+ * messages are a tree (`mapping`) walked from `current_node` back to the root,
+ * the branch the person last saw.
  *
- * Memories are split to the memory entry limit and deduplicated; chats
- * keep alternating roles (consecutive messages of one role are joined)
+ * Claude's data export: `conversations.json`, an array with `chat_messages`
+ * (sender `human`/`assistant`), and `memories.json` (`conversations_memory` and
+ * `space_memories`, prose).
+ *
+ * Gemini, through Google Takeout: `MyActivity.json`, one item per prompt
+ * ("Prompted …") with the reply as HTML. Takeout keeps no conversations, so
+ * each day's prompts become one chat.
+ *
+ * Renkei's own export zip (export-bundle.ts): `memory.json` and `chats/*.json`.
+ *
+ * Markdown or plain text: a list of things about the person, what ChatGPT's or
+ * Gemini's "what do you know about me" answers, or a profile.md from here (only
+ * its memory section is read).
+ *
+ * invariant: memories are split to the memory entry limit and deduplicated.
+ * Chats keep alternating roles (consecutive messages of one role are joined)
  * and are capped, the newest kept. What is left out is said in `notes`.
  */
 
@@ -38,7 +40,10 @@ import type {
   ImportedMessage,
 } from './types';
 
-/** user-memory.ts's USER_MEMORY_ENTRY_MAX_CHARS and USER_MEMORY_HARD_CAP (kept equal by app/api/account/import/route.test.ts). */
+/**
+ * invariant: equal to user-memory.ts's USER_MEMORY_ENTRY_MAX_CHARS and
+ * USER_MEMORY_HARD_CAP (kept equal by app/api/account/import/route.test.ts).
+ */
 export const IMPORT_MEMORY_MAX_CHARS = 500;
 export const IMPORT_MAX_MEMORIES = 300;
 export const IMPORT_MAX_CHATS = 500;
@@ -58,9 +63,10 @@ export function sourceName(source: ImportSource): string {
   return SOURCE_NAMES[source];
 }
 
-// ── Text helpers ────────────────────────────────────────────────────────
-
-/** Unix seconds (ChatGPT) or an ISO string, as ISO; null when neither. */
+/**
+ * vendor: ChatGPT gives Unix seconds, the others an ISO string. Null when
+ * neither.
+ */
 function isoOf(value: unknown): string | null {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
     return new Date(value * 1000).toISOString();
@@ -81,7 +87,6 @@ const ENTITIES: Record<string, string> = {
   nbsp: ' ',
 };
 
-/** Tags that end a line of text: a block closing, or a line break. */
 const LINE_ENDING_TAGS = new Set([
   'p',
   'div',
@@ -98,7 +103,7 @@ const LINE_ENDING_TAGS = new Set([
   'tr',
 ]);
 
-/** One HTML entity as its character, or the entity as written when unknown. */
+/** invariant: an unknown entity stays as written. */
 function decodeEntity(whole: string, code: string): string {
   if (code.startsWith('#x') || code.startsWith('#X')) {
     const point = parseInt(code.slice(2), 16);
@@ -112,12 +117,12 @@ function decodeEntity(whole: string, code: string): string {
 }
 
 /**
- * HTML (a Takeout reply) as plain text: paragraphs and list items on lines
- * of their own. One pass over the characters rather than a chain of tag
- * regexes: every tag is dropped wherever it starts, the contents of
- * <script> and <style> go with them, and entities are decoded once, last,
- * so a decoded `<` stays text. The result is only ever stored and shown as
- * text (a chat message), never as markup.
+ * why: one pass over the characters rather than a chain of tag regexes. Every
+ * tag is dropped wherever it starts, the contents of <script> and <style> go
+ * with them, and entities are decoded once, last, so a decoded `<` stays text.
+ *
+ * security: the result is only ever stored and shown as text (a chat message),
+ * never as markup.
  */
 export function htmlToText(html: string): string {
   let text = '';
@@ -157,7 +162,6 @@ export function htmlToText(html: string): string {
     .trim();
 }
 
-/** Text split after each run of sentence-ending punctuation (and any closing quote or bracket). */
 function sentencesOf(text: string): string[] {
   const out: string[] = [];
   let start = 0;
@@ -177,7 +181,6 @@ function sentencesOf(text: string): string[] {
   return out;
 }
 
-/** Text cut into pieces of at most `max` characters, at sentence ends where it can. */
 export function chunkText(text: string, max: number): string[] {
   const flat = text.replace(/\s+/g, ' ').trim();
   if (flat.length <= max) return flat ? [flat] : [];
@@ -205,7 +208,10 @@ export function chunkText(text: string, max: number): string[] {
 
 const BULLET = /^\s*(?:[-*•+]|\d+[.)])\s+(.*)$/;
 const DATE_PREFIX = /^\[?\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?\]?\s*[:–—-]?\s*/;
-/** A line that only names a section: `# Work`, `**Work context**`, `Work:`. */
+/**
+ * example: a line that only names a section: `# Work`, `**Work context**`,
+ * `Work:`.
+ */
 const SECTION_LINE = /^(?:#{1,6}\s+.*|\*\*[^*]+\*\*:?|__[^_]+__:?|[^.!?]{1,40}:)$/;
 
 function cleanItem(text: string): string {
@@ -213,10 +219,10 @@ function cleanItem(text: string): string {
 }
 
 /**
- * Things about a person, from Markdown or plain text: each list item is
- * one; without a list, each paragraph is (or each line, when the text is
- * one block of short lines). Headings and lines that only name a section
- * are left out; long items are split to `max`.
+ * invariant: each list item is one thing about the person. Without a list, each
+ * paragraph is (or each line, when the text is one block of short lines).
+ * Headings and lines that only name a section are left out; long items are
+ * split to `max`.
  */
 export function memoriesFromText(text: string, max = IMPORT_MEMORY_MAX_CHARS): string[] {
   const normalized = text.replace(/\r\n?/g, '\n');
@@ -252,7 +258,7 @@ export function memoriesFromText(text: string, max = IMPORT_MEMORY_MAX_CHARS): s
     .flatMap((item) => chunkText(item, max));
 }
 
-/** A profile.md's memory section (between its heading and the next `## `), or null when it has none. */
+/** invariant: null when the profile has none. */
 function profileMemorySection(text: string): string | null {
   const start = text.indexOf(`## ${PROFILE_MEMORY_HEADING}`);
   if (start < 0) return null;
@@ -261,9 +267,10 @@ function profileMemorySection(text: string): string | null {
   return end < 0 ? body : body.slice(0, end);
 }
 
-// ── Chats ───────────────────────────────────────────────────────────────
-
-/** Alternating roles, no empty messages, each within the length limit, at most the per-chat cap. */
+/**
+ * invariant: alternating roles, no empty messages, each within the length
+ * limit, at most the per-chat cap.
+ */
 export function normalizeMessages(messages: ImportedMessage[]): {
   messages: ImportedMessage[];
   clipped: boolean;
@@ -301,8 +308,6 @@ interface ChatDraft {
   messages: ImportedMessage[];
 }
 
-// ChatGPT ─────────────
-
 function isChatGptConversations(value: unknown): value is unknown[] {
   return Array.isArray(value) && value.some((item) => isRecord(item) && isRecord(item.mapping));
 }
@@ -335,7 +340,8 @@ function chatGptChats(conversations: unknown[]): ChatDraft[] {
       ordered.push(node);
       at = isRecord(node) && isString(node.parent) ? node.parent : null;
     }
-    // No current node (an older export): every node, by time.
+    // vendor: an older export has no current node, so every node is read, by
+    // time.
     const nodes =
       ordered.length > 0
         ? ordered.reverse()
@@ -357,8 +363,6 @@ function chatGptChats(conversations: unknown[]): ChatDraft[] {
     };
   });
 }
-
-// Claude ──────────────
 
 function isClaudeConversations(value: unknown): value is unknown[] {
   return (
@@ -415,8 +419,6 @@ function claudeMemories(items: unknown[]): string[] {
   ]);
 }
 
-// Gemini (Takeout) ────
-
 const GEMINI_HEADERS = new Set(['Gemini Apps', 'Gemini', 'Bard']);
 
 function isGeminiActivity(value: unknown): value is unknown[] {
@@ -451,7 +453,7 @@ function geminiChats(items: unknown[]): ChatDraft[] {
     byDay.set(day, [...(byDay.get(day) ?? []), { time, messages: exchange }]);
   }
   return [...byDay.entries()].map(([day, exchanges]) => {
-    // Takeout lists newest first; a chat reads oldest first.
+    // vendor: Takeout lists newest first; a chat reads oldest first.
     const ordered = exchanges.sort((a, b) => a.time.localeCompare(b.time));
     return {
       title: `Gemini, ${day}`,
@@ -461,15 +463,14 @@ function geminiChats(items: unknown[]): ChatDraft[] {
   });
 }
 
-// Renkei ──────────────
-
 function isRenkeiMemory(name: string, value: unknown): value is Record<string, unknown> {
   return /(^|\/)memory\.json$/.test(name) && isRecord(value) && Array.isArray(value.entries);
 }
 
 function renkeiMemories(memory: Record<string, unknown>): string[] {
   const entries = Array.isArray(memory.entries) ? memory.entries : [];
-  // Newest first in the file; added oldest first, so the newest stays newest.
+  // why: newest first in the file, added oldest first, so the newest stays
+  // newest.
   return entries
     .filter(isRecord)
     .map((entry) => (isString(entry.content) ? entry.content : ''))
@@ -503,8 +504,6 @@ function renkeiChat(chat: Record<string, unknown>): ChatDraft {
   return { title: chat.title, createdAt: isoOf(chat.createdAt), messages };
 }
 
-// ── The plan ────────────────────────────────────────────────────────────
-
 function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
   try {
     return { ok: true, value: JSON.parse(text) };
@@ -525,7 +524,8 @@ export function parseImportFiles(files: ImportFile[]): ImportPlan {
   for (const file of files) {
     const name = file.name.replace(/\\/g, '/');
     if (TEXT_FILE.test(name) || !name.toLowerCase().endsWith('.json')) {
-      // A Renkei zip's own Markdown repeats its JSON; read only the JSON.
+      // why: a Renkei zip's own Markdown repeats its JSON, so only the JSON is
+      // read.
       if (files.some((other) => /(^|\/)manifest\.json$/.test(other.name))) continue;
       const found = memoriesFromText(file.text);
       if (found.length > 0) {
@@ -592,7 +592,8 @@ export function parseImportFiles(files: ImportFile[]): ImportPlan {
       },
     ];
   });
-  // The newest are kept; they are written oldest first, so the newest lands on top.
+  // why: the newest are kept. They are written oldest first, so the newest
+  // lands on top.
   chats.sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
   if (chats.length > IMPORT_MAX_CHATS) {
     notes.push(
@@ -605,8 +606,8 @@ export function parseImportFiles(files: ImportFile[]): ImportPlan {
       `${clippedChats} chat${clippedChats === 1 ? ' was' : 's were'} shortened to fit (very long messages or more than ${IMPORT_MAX_MESSAGES_PER_CHAT} messages).`
     );
   }
-  // An export carries side files (ChatGPT's feedback and shares, say); they
-  // are worth naming only when nothing else in the upload was read.
+  // why: an export carries side files (ChatGPT's feedback and shares, say).
+  // They are worth naming only when nothing else in the upload was read.
   if (unread.length > 0 && sources.size === 0) {
     const shown = unread.slice(0, 3).join(', ');
     notes.push(
@@ -624,7 +625,6 @@ export function parseImportFiles(files: ImportFile[]): ImportPlan {
 
 const SAMPLE_SIZE = 5;
 
-/** The plan as the preview shows it: counts, a few examples, and the notes. */
 export function previewOf(plan: ImportPlan): ImportPreview {
   return {
     sources: plan.sources.map(sourceName),
@@ -632,7 +632,7 @@ export function previewOf(plan: ImportPlan): ImportPreview {
     chats: plan.chats.length,
     messages: plan.chats.reduce((sum, chat) => sum + chat.messages.length, 0),
     sampleMemories: plan.memories.slice(0, SAMPLE_SIZE),
-    // The newest first: the plan holds them oldest first, for writing.
+    // why: newest first here. The plan holds them oldest first, for writing.
     sampleChats: plan.chats
       .slice(-SAMPLE_SIZE)
       .reverse()

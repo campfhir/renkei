@@ -1,11 +1,9 @@
 /**
- * The record-number pattern language.
- *
- * The security property is the reason this exists: every compiled pattern is a
- * flat sequence of single-character classes with bounded repetition, so there
- * is nothing for the regex engine to backtrack over. The final test measures
- * that rather than asserting it, because "should be fast" is the kind of claim
- * that quietly stops being true.
+ * security: every compiled pattern is a flat sequence of single-character
+ * classes with bounded repetition, so there is nothing for the regex
+ * engine to backtrack over. The final test measures that instead of
+ * asserting it, because "should be fast" is the kind of claim that quietly
+ * stops being true.
  */
 
 import { compileFormat, describeFormatProblem, formatIsGeneric } from './format';
@@ -39,19 +37,18 @@ describe('compileFormat', () => {
   });
 
   it('does not match a fragment of a hyphenated token', () => {
-    // The one that mattered: a word boundary sits between a digit and a
-    // hyphen, so `####-##` matched `2026-08` inside `2026-08-13` and a
-    // generic format would have redacted every ISO date in every result.
+    // why: a word boundary sits between a digit and a hyphen, so `####-##`
+    // matched `2026-08` inside `2026-08-13` and a generic format would have
+    // redacted every ISO date in every result.
     expect(matches('####-##', '2026-08-13')).toBe(false);
     expect(matches('####-##', 'Sprint 2026-08-01 to 2026-08-14')).toBe(false);
-    // Still matches when it IS the whole token.
     expect(matches('####-##', 'MRN 1234-05 admitted')).toBe(true);
     expect(matches('####-##', 'chart 1234-05.')).toBe(true);
   });
 
   it('treats regex syntax as ordinary text, not as syntax', () => {
-    // Someone pasting a regular expression gets a pattern matching that
-    // literal text — useless, but harmless, which is the point.
+    // why: someone pasting a regular expression gets a pattern matching that
+    // literal text: useless, but harmless.
     const compiled = compileFormat('(a+)+$#');
     expect(compiled).not.toBeNull();
     expect(compiled?.regex.source).toContain('\\(');
@@ -59,9 +56,9 @@ describe('compileFormat', () => {
   });
 
   it('refuses patterns that would match ordinary words', () => {
-    // All-literal would redact every mention of "PATIENT" in every result.
-    // This is also why the letter placeholder is @ and not A: with A, the one
-    // inside PATIENT made it a wildcard and the pattern was accepted.
+    // why: all-literal would redact every mention of "PATIENT" in every
+    // result. This is also why the letter placeholder is @ and not A: with A,
+    // the one inside PATIENT made it a wildcard and the pattern was accepted.
     expect(compileFormat('PATIENT')).toBeNull();
     expect(compileFormat('MRN')).toBeNull();
     expect(describeFormatProblem('PATIENT')).toContain('at least one');
@@ -83,9 +80,9 @@ describe('compileFormat', () => {
   });
 
   it('cannot be made to backtrack catastrophically', () => {
-    // The measurement that matters. As a raw regex, `(a+)+$` against this
-    // input takes over a minute of blocked event loop; as a pattern in this
-    // language it is literal text and returns immediately.
+    // security: as a raw regex, `(a+)+$` against this input takes over a
+    // minute of blocked event loop; as a pattern in this language it is
+    // literal text and returns immediately.
     const compiled = compileFormat('(a+)+$#');
     const hostile = `${'a'.repeat(5000)}b`;
     const started = Date.now();
@@ -104,7 +101,7 @@ describe('compileFormat', () => {
 
 describe('formatIsGeneric', () => {
   it('flags a shape with no fixed text of its own', () => {
-    // `####-##` is also an invoice number and a year-month.
+    // why: `####-##` is also an invoice number and a year-month.
     expect(formatIsGeneric('####-##')).toBe(true);
     expect(formatIsGeneric('#{8}')).toBe(true);
     expect(formatIsGeneric('*{6}')).toBe(true);

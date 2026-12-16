@@ -128,7 +128,7 @@ const sealedFixture = {
   ],
 };
 
-/** New rows share a creation instant and random ids: compare them sorted. */
+/** why: new rows share a creation instant and random ids, so they are compared sorted. */
 const sorted = <T extends { instanceId: string; scope: string }>(rows: T[]) =>
   [...rows].sort((a, b) =>
     `${a.scope}/${a.instanceId}`.localeCompare(`${b.scope}/${b.instanceId}`)
@@ -150,8 +150,8 @@ export const userKeyScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       await store.userKeys.registerInstance(id(5), 'i5'),
       (await store.userKeys.liveInstances(new Date(at(28)))).map((i) => i.id),
-      // Instance 4 went silent at minute 10: registering it again (a restart
-      // of a persistent instance) makes it live without a second row.
+      // why: instance 4 went silent at minute 10. Registering it again (a
+      // restart of a persistent instance) makes it live without a second row.
       await store.userKeys.registerInstance(id(4), 'i4-again'),
       (await store.userKeys.liveInstances(new Date(at(28)))).map((i) => [i.id, i.publicKey]),
       await store.userKeys.delegationsOf('ann', now),

@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The issue-preview widget's structuredContent for an approval card: which
- * tools get one at all, the header/editable-key shape (unchanged from
- * before the widget grew typed fields), and — the new part —
- * approvalFieldRows' classification of each field into a text/text-array/
- * number/select/checkboxes control from a (possibly absent) live schema.
- */
 
 let resolvedSchema: unknown = null;
 jest.mock('./approval-field-schema', () => ({
@@ -129,13 +122,10 @@ describe('approvalFieldRows', () => {
 describe('jiraIssueApprovalPreview', () => {
   it('returns null for a tool a needsApproval gate never proposes directly', async () => {
     expect(await jiraIssueApprovalPreview('jira_add_comment', {}, 'alice')).toBeNull();
-    // The chat-only twins — a step's `tool` never references these.
-    expect(
-      await jiraIssueApprovalPreview('jira_create_issue_preview', {}, 'alice')
-    ).toBeNull();
-    expect(
-      await jiraIssueApprovalPreview('jira_create_issue_confirm', {}, 'alice')
-    ).toBeNull();
+    // invariant: these are the chat-only twins. A step's `tool` never
+    // references them.
+    expect(await jiraIssueApprovalPreview('jira_create_issue_preview', {}, 'alice')).toBeNull();
+    expect(await jiraIssueApprovalPreview('jira_create_issue_confirm', {}, 'alice')).toBeNull();
   });
 
   it('builds the same issue-preview widget shape for a create call', async () => {
@@ -159,24 +149,24 @@ describe('jiraIssueApprovalPreview', () => {
       confirmOutcome: 'approved',
       editable: { summaryKey: 'summary', descriptionKey: 'description' },
     });
-    // Cancel doubles as decline — a distinct tool name (never a real MCP
-    // tool) so the host can tell it apart from Confirm, and an explicit
-    // outcome tag so it does not have to know that name to do so.
+    // why: Cancel doubles as decline. A distinct tool name (never a real MCP
+    // tool) lets the host tell it apart from Confirm, and an explicit outcome
+    // tag means it does not have to know that name to do so.
     expect(preview?.structuredContent.cancelTool).toBeTruthy();
     expect(preview?.structuredContent.cancelTool).not.toBe('jira_create_issue');
     expect(preview?.structuredContent.cancelLabel).toBe('Decline');
     expect(preview?.structuredContent.cancelOutcome).toBe('declined');
-    // The confirm button's args are the call's own, verbatim — nothing
-    // resolved or stripped, so a round-trip through the card changes only
-    // what the person actually edited.
+    // invariant: the confirm button's args are the call's own, verbatim, with
+    // nothing resolved or stripped, so a round-trip through the card changes
+    // only what the person actually edited.
     expect(preview?.structuredContent.confirmArgs).toEqual({
       projectKey: 'CIO',
       issueType: 'Project',
       summary: 'Salesforce Incentive-Program Tracking',
       fields: { 'Anti-Kickback Review': 'Required' },
     });
-    // Every previewId is fresh — no stale "already decided" receipt from a
-    // localStorage lookup keyed off a repeated id.
+    // why: every previewId is fresh, so no stale "already decided" receipt
+    // comes from a localStorage lookup keyed off a repeated id.
     const again = await jiraIssueApprovalPreview(
       'jira_create_issue',
       { projectKey: 'CIO' },
@@ -198,8 +188,8 @@ describe('jiraIssueApprovalPreview', () => {
       confirmLabel: 'Update',
       editable: { summaryKey: 'summary' },
     });
-    // description was never part of this update, so there is nothing to
-    // offer editing — matches jira_update_issue_preview's own behavior.
+    // why: description was never part of this update, so there is nothing to
+    // offer editing. This matches jira_update_issue_preview's own behavior.
     expect(preview?.structuredContent.editable).not.toHaveProperty('descriptionKey');
   });
 

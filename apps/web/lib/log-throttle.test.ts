@@ -1,7 +1,6 @@
 /**
- * Rationing a log line that would otherwise repeat thousands of times.
- * What must hold: the first one speaks, the rest are silent, the window
- * genuinely reopens, and the suppressed count is reported — a flood that
+ * invariant: the first line speaks, the rest are silent, the window
+ * genuinely reopens, and the suppressed count is reported. A flood that
  * looks like three isolated events is worse than no log at all.
  */
 
@@ -23,7 +22,7 @@ describe('throttleLog', () => {
     for (let i = 0; i < 500; i += 1) throttleLog('k', 60_000, now + 100 + i);
     const next = throttleLog('k', 60_000, now + 60_001);
     expect(next.log).toBe(true);
-    // The count is what turns "an occasional warning" into "this is a flood".
+    // why: the count is what turns "an occasional warning" into "this is a flood".
     expect(next.suppressed).toBe(500);
   });
 

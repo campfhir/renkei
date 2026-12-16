@@ -1,24 +1,9 @@
-/**
- * The Your data page's import (your-data.tsx): bringing
- * chats and memories in from another assistant. The person picks a file
- * (an export zip, one of its JSON files, Markdown or text) or pastes text;
- * Preview asks the server what it found, which shows counts and a few
- * examples; they choose memories, chats or both (and whether the chats go
- * to the archive); Import writes it and says what landed.
- *
- * What the page decides — when Preview and Import are allowed, what a
- * new file or new text does to a preview already shown, what each request
- * asks for, and the words for a preview, an outcome and a refusal — is
- * here, tested in your-data.model.test.ts. The downloads are
- * plain links (GET /api/account/export and …/profile) with nothing to
- * decide. The server parses and refuses on its own
- * (app/api/account/import, route.test.ts beside it).
- */
+/** invariant: the server parses and refuses on its own (app/api/account/import). */
 
 import { isString, recordOrNull } from '@renkei/guards';
 import type { ImportOutcome, ImportPreview } from '@/lib/data-portability/types';
 
-/** app/api/account/import's own cap (read-upload.ts), refused here before uploading. */
+/** invariant: app/api/account/import's own cap (read-upload.ts), refused here before uploading. */
 export const IMPORT_MAX_FILE_BYTES = 100 * 1024 * 1024;
 
 export type ImportInput = 'file' | 'paste';
@@ -31,7 +16,6 @@ export interface YourDataState {
   phase: ImportPhase;
   preview: ImportPreview | null;
   outcome: ImportOutcome | null;
-  /** Notes the server returned with an outcome (what the parser left out). */
   notes: string[];
   problem: string | null;
   memories: boolean;
@@ -49,7 +33,6 @@ export type YourDataAction =
   | { type: 'toggled'; option: 'memories' | 'chats' | 'archiveChats' }
   | { type: 'importSent' }
   | { type: 'imported'; outcome: ImportOutcome; notes: string[] }
-  /** Refused by the server, or unreachable: the words to show. */
   | { type: 'failed'; problem: string }
   | { type: 'startedOver' };
 
@@ -69,7 +52,7 @@ export function initYourData(): YourDataState {
   };
 }
 
-/** What is to be imported changed: whatever was found for the old one no longer holds. */
+/** why: what is to be imported changed, so whatever was found for the old one no longer holds. */
 function changed(state: YourDataState): YourDataState {
   return { ...state, phase: 'idle', preview: null, outcome: null, notes: [], problem: null };
 }
@@ -91,7 +74,6 @@ export function yourDataReducer(state: YourDataState, action: YourDataAction): Y
         ...state,
         phase: 'previewed',
         preview: action.preview,
-        // Offer what was found, and only that.
         memories: action.preview.memories > 0,
         chats: action.preview.chats > 0,
       };
@@ -110,7 +92,6 @@ export function yourDataReducer(state: YourDataState, action: YourDataAction): Y
 
 const busy = (state: YourDataState) => state.phase === 'previewing' || state.phase === 'importing';
 
-/** Why the chosen file cannot be sent, or null. */
 export function fileProblem(state: YourDataState): string | null {
   if (state.input !== 'file' || !state.file) return null;
   if (state.file.size === 0) return 'That file is empty.';
@@ -130,22 +111,19 @@ export function canPreview(state: YourDataState): boolean {
 
 export function canImport(state: YourDataState): boolean {
   const preview = state.preview;
-  // After a refused import the preview stays, so it can be tried again.
+  // why: after a refused import the preview stays, so it can be tried again.
   if ((state.phase !== 'previewed' && state.phase !== 'failed') || !preview) return false;
   return (state.memories && preview.memories > 0) || (state.chats && preview.chats > 0);
 }
 
-/** The name the upload goes under: the file's own, or pasted text as Markdown. */
 function uploadName(state: YourDataState): string {
   return state.input === 'file' && state.file ? state.file.name : 'pasted.md';
 }
 
-/** The query string of the preview request (POST /api/account/import?…). */
 export function previewQuery(state: YourDataState): string {
   return new URLSearchParams({ mode: 'preview', name: uploadName(state) }).toString();
 }
 
-/** The query string of the import request: only what is chosen and was found. */
 export function importQuery(state: YourDataState): string {
   const params = new URLSearchParams({ mode: 'import', name: uploadName(state) });
   if (state.memories && (state.preview?.memories ?? 0) > 0) params.set('memories', '1');
@@ -164,7 +142,7 @@ function listed(words: string[]): string {
   return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 
-/** "Found 12 memories and 3 chats (40 messages) from ChatGPT." */
+/** example: "Found 12 memories and 3 chats (40 messages) from ChatGPT." */
 export function previewWords(preview: ImportPreview): string {
   const found: string[] = [];
   if (preview.memories > 0) found.push(plural(preview.memories, 'memory', 'memories'));
@@ -175,7 +153,6 @@ export function previewWords(preview: ImportPreview): string {
   return `Found ${listed(found)}${from}.`;
 }
 
-/** What an import wrote, and what it did not, in words. */
 export function outcomeWords(outcome: ImportOutcome): string[] {
   const added: string[] = [];
   if (outcome.memoriesAdded > 0) added.push(plural(outcome.memoriesAdded, 'memory', 'memories'));
@@ -194,7 +171,6 @@ export function outcomeWords(outcome: ImportOutcome): string[] {
   return lines;
 }
 
-/** The words for a refused request, from its JSON body. */
 export function refusalWords(body: unknown): string {
   const error = recordOrNull(body)?.error;
   return typeof error === 'string' && error ? error : 'Could not import that.';
@@ -208,7 +184,6 @@ export function importLabel(state: YourDataState): string {
   return state.phase === 'importing' ? 'Importing…' : 'Import';
 }
 
-/** Whether the preview (and its choices) shows: once found, until an import lands. */
 export function showsPreview(state: YourDataState): boolean {
   return state.preview !== null && state.phase !== 'imported';
 }
@@ -217,7 +192,6 @@ const count = (value: unknown): number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter(isString) : []);
 
-/** The preview in a 200 answer from the preview request, or null when it has none. */
 export function previewFromAnswer(answer: unknown): ImportPreview | null {
   const preview = recordOrNull(recordOrNull(answer)?.preview);
   if (!preview) return null;
@@ -237,7 +211,6 @@ export function previewFromAnswer(answer: unknown): ImportPreview | null {
   };
 }
 
-/** The outcome and notes in a 200 answer from the import request, or null when it has none. */
 export function importedFromAnswer(
   answer: unknown
 ): { outcome: ImportOutcome; notes: string[] } | null {

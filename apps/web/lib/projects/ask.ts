@@ -1,13 +1,12 @@
 /**
- * A chat about a project, server side: what its assistant is told and
- * the two things it can do there for anyone. asking.ts says what the
- * brief holds; a chat turn (lib/chat/start-turn.ts) reads this each
- * turn, so the assistant answers from the project as it stands.
+ * why: a chat turn (lib/chat/start-turn.ts) reads this each turn, so the
+ * assistant answers from the project as it stands (asking.ts says what the
+ * brief holds).
  *
- * Everyone's chat about a project has these two, which need no project
- * id, beside the project tools (lib/mcp-tools/projects), which do on it
- * what the person's role lets them do on its pages. A stakeholder's chat
- * has those and nothing else of theirs.
+ * invariant: everyone's chat about a project has these two tools, which
+ * need no project id, beside the project tools (lib/mcp-tools/projects),
+ * which do on it what the person's role lets them do on its pages. A
+ * stakeholder's chat has those and nothing else of theirs.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -23,14 +22,15 @@ import { sharePointFileText } from './sharepoint-folder';
 export const PROJECT_REQUEST_TOOL = 'project_send_request';
 export const PROJECT_FILE_TOOL = 'project_read_file';
 
-/** A file's text is cut here: a model reads a long document in its first part. */
+/** why: a model reads a long document in its first part, so a file's text is cut here. */
 const FILE_TEXT_MAX_CHARS = 60_000;
 
 export interface ProjectAsk {
-  /** What the assistant is told about the project. */
   brief: string;
   tools: LocalTool[];
-  /** The asker is a stakeholder: the chat has the project tools and these, nothing else. */
+  /**
+   * invariant: the asker is a stakeholder: the chat has the project tools and these, nothing else.
+   */
   readOnly: boolean;
 }
 
@@ -62,13 +62,11 @@ function requestTool(actor: ProjectActor): LocalTool {
   };
 }
 
-/** A library file's text, as the asker may open it. */
 async function libraryText(subject: string, artifactId: string): Promise<string | null> {
   const access = await resolveArtifactAccess(subject, artifactId);
   return access ? getAttachmentText(artifactId, access.cipher) : null;
 }
 
-/** The text of a file the project keeps in SharePoint, as the asker may open it there. */
 async function sharePointText(
   subject: string,
   projectId: string,
@@ -80,9 +78,8 @@ async function sharePointText(
 }
 
 /**
- * A project file's text as this person may open it — from their library
- * or the project's SharePoint folder — cut to its first part when long;
- * null when it holds no text that can be read here.
+ * invariant: the text as this person may open it, cut to its first part
+ * when long; null when it holds no text that can be read here.
  */
 export async function projectFileText(
   subject: string,
@@ -128,7 +125,7 @@ function fileTool(
   };
 }
 
-/** The project a chat is about, as its asker has it; null when they are no longer on it. */
+/** invariant: null when the asker is no longer on the project. */
 export async function projectAsk(projectId: string, subject: string): Promise<ProjectAsk | null> {
   const [access, project, person] = await Promise.all([
     projectAccess(subject, projectId),

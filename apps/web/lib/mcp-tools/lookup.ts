@@ -1,22 +1,21 @@
 /**
- * Name lookups for generated preview cards.
+ * why: a builder (previews/card.ts) is pure, so it can only show what the call's
+ * arguments hold, and an argument is often an id (a sprint, a page, a
+ * channel). Ids are for the confirm call, not for a person, so a connector
+ * that can read the name registers a lookup beside its tools, where its
+ * auth already is.
  *
- * A builder (card.ts) is pure, so it can only show what the call's arguments
- * hold — and an argument is often an id (a sprint, a page, a channel). Ids
- * are for the confirm call, not for a person, so a connector that can read
- * the name registers a lookup beside its tools, where its auth already is:
- *
+ * example:
  *   registerPreviewLookups(context, {
  *     jira_complete_sprint: async (args) => ({ [nameKey('sprint', id)]: 'Sprint 5' }),
  *   });
  *
- * The generated preview runs the tool's lookup (best effort, bounded) and
- * hands the answers to the builder as `names`. A lookup that fails, times
- * out or finds nothing just leaves the entry out; the builder then says
- * "the sprint", never the id. Lookups only READ.
+ * invariant: lookups only read. A lookup that fails, times out or finds
+ * nothing leaves the entry out; the builder then says "the sprint", never
+ * the id.
  *
- * Keyed by the registration's context — the one object every module of a
- * registration shares — so the registry needs no global and two callers
+ * why: keyed by the registration's context, the one object every module of
+ * a registration shares, so the registry needs no global and two callers
  * never see each other's lookups.
  */
 
@@ -38,7 +37,7 @@ export function registerPreviewLookups(
   registry.set(context, known);
 }
 
-/** The names a tool's lookup finds for these arguments; {} when there is none or it fails. */
+/** invariant: {} when the tool has no lookup or it fails. */
 export async function lookupNames(
   context: MCPToolContext | undefined,
   tool: string,

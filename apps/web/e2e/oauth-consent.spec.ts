@@ -1,20 +1,9 @@
 /**
- * The MCP OAuth consent page: a signed-in browser sent to the authorize
- * endpoint by a client lands on a page naming the client, Deny returns
- * `access_denied` to the client's loopback callback, Allow returns a code
- * the client can exchange (with its PKCE verifier) for tokens, and the
- * same page at phone width still reads.
+ * why: a request without an S256 PKCE challenge never reaching the consent
+ * page is app/api/mcp/oauth/authorize/route.test.ts's, on Postgres.
  *
- * A request without an S256 PKCE challenge never reaching the consent
- * page (sent back to the client with invalid_request, nothing recorded) is
- * app/api/mcp/oauth/authorize/route.test.ts on Postgres.
- *
- * The client registers itself the way an MCP client does (dynamic
- * registration, e2e/support/mcp-client.ts — the org setting that opens it
- * is put back as it was), once per project, under a name of its own. The person who
- * consents is the test's own, with a name of its own, so the audit
- * trail's lines (read on the Audit page by an operator) are theirs alone.
- * Pinned Chromium; mobile is a viewport resize.
+ * why: the person who consents is the test's own, with a name of its own,
+ * so the audit trail's lines are theirs alone.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -27,7 +16,10 @@ import { test, expect } from './fixtures';
 import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
-/** A port no real listener holds; the callback is intercepted with page.route. */
+/**
+ * why: a port no real listener holds; the callback is intercepted with
+ * page.route.
+ */
 const CALLBACK = 'http://127.0.0.1:47391/callback';
 
 function tagOf(testInfo: TestInfo): string {
@@ -35,8 +27,8 @@ function tagOf(testInfo: TestInfo): string {
 }
 
 /**
- * One registered client per project per worker, shared by this file's
- * tests: registration is rate-limited (ten per caller per ten minutes,
+ * why: one registered client per project per worker, shared by this file's
+ * tests. Registration is rate-limited (ten per caller per ten minutes,
  * app/api/mcp/oauth/register), and a run that registered per test would
  * leave the next run on the same server refused.
  */
@@ -61,7 +53,10 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   });
 }
 
-/** Catch the client's loopback callback in the browser instead of letting it fail to connect. */
+/**
+ * why: caught in the browser, or the client's loopback callback would fail
+ * to connect.
+ */
 async function interceptCallback(page: Page): Promise<() => URL | null> {
   let landed: URL | null = null;
   await page.route(`${CALLBACK}**`, async (route) => {
@@ -89,7 +84,6 @@ test('an MCP client must be allowed on the consent page before it gets a code @s
   const clientName = client.clientName;
   const callback = await interceptCallback(page);
 
-  // Deny first: the client hears access_denied and nothing was minted.
   await page.goto(authorizeUrl(client, 'state-deny').url);
   await expect(
     page.getByRole('heading', { name: `Allow ${clientName} to act as you?` })
@@ -106,8 +100,8 @@ test('an MCP client must be allowed on the consent page before it gets a code @s
   expect(denied?.searchParams.get('state')).toBe('state-deny');
   expect(denied?.searchParams.get('code')).toBeNull();
 
-  // Allow: the callback receives a code bound to this person and to the
-  // S256 challenge — the client's verifier, and only it, redeems it.
+  // security: the code is bound to this person and to the S256 challenge; the
+  // client's verifier, and only it, redeems it.
   const allow = authorizeUrl(client, 'state-allow');
   await page.goto(allow.url);
   await expect(page.getByRole('button', { name: 'Allow' })).toBeVisible();
@@ -140,7 +134,6 @@ test('an MCP client must be allowed on the consent page before it gets a code @s
   );
   expect(tokens.accessToken).toBeTruthy();
 
-  // Both answers are on the audit trail, as this person.
   const operatorPage = await browser.newContext({
     reducedMotion: 'reduce',
     baseURL: APP_BASE_URL,
@@ -148,14 +141,13 @@ test('an MCP client must be allowed on the consent page before it gets a code @s
   await signIn(operatorPage, operator);
   const audit = await operatorPage.newPage();
   await audit.goto('/admin/audit');
-  // The list streams in: until it is swapped into place the page also holds
-  // a hidden copy of each row outside main (AGENTS.md, "Pitfalls").
+  // why: the list streams in, and until it is swapped into place the page also
+  // holds a hidden copy of each row outside main (AGENTS.md, "Pitfalls").
   const trail = audit.getByRole('main');
   await expect(trail.getByText(`${personName} oauth.consent_denied`)).toBeVisible();
   await expect(trail.getByText(`${personName} oauth.consent_granted`).first()).toBeVisible();
   await operatorPage.close();
 
-  // Phone width: the same page, buttons stacked, nothing clipped.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(authorizeUrl(client, 'state-mobile').url);
   await expect(page.getByRole('button', { name: 'Allow' })).toBeVisible();

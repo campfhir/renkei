@@ -1,10 +1,8 @@
 /**
- * The in-page walk, run in a real Chromium when one is at hand (the
- * SANDBOX_BROWSER_EXECUTABLE the image pins, this environment's pinned
- * build, or playwright-core's own install): what a long job description
- * reads as is the one thing a scripted DOM cannot answer, since the walk
- * hangs on innerText and layout. Skipped — not failed — where no browser
- * is installed, as in CI.
+ * why: run in a real Chromium because what a long job description reads
+ * as is the one thing a scripted DOM cannot answer: the walk hangs on
+ * innerText and layout. Skipped, not failed, where no browser is
+ * installed, as in CI.
  */
 
 import { existsSync } from 'node:fs';
@@ -20,7 +18,7 @@ function executable(): string | null {
   try {
     candidates.push(chromium.executablePath());
   } catch {
-    // No install of its own; the pinned paths above may still be there.
+    // why: no install of its own; the pinned paths above may still be there.
   }
   return candidates.find((path): path is string => !!path && existsSync(path)) ?? null;
 }
@@ -61,7 +59,7 @@ const exe = executable();
   it('reads a long description whole — a line per paragraph and bullet, nothing cut short', async () => {
     const sentence =
       'Manages the daily operations of ambulatory care services throughout the continuum. ';
-    // Longer than one snapshot line may be, with no block break inside.
+    // why: longer than one snapshot line may be, with no block break inside.
     const paragraph = sentence.repeat(20);
     const bullets = Array.from(
       { length: 5 },
@@ -72,8 +70,8 @@ const exe = executable();
     );
     expect(walked.truncated).toBe(false);
     const text = textOf(walked);
-    // The paragraph continues across lines, cut at a word, so joining the
-    // lines back with a space gives it back exactly.
+    // why: the paragraph continues across lines, cut at a word, so joining
+    // the lines back with a space gives it back exactly.
     expect(text.join(' ')).toContain(paragraph.trim());
     expect(text.every((line) => line.length <= 1000)).toBe(true);
     expect(text.some((line) => line.endsWith('…'))).toBe(false);

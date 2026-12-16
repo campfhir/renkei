@@ -1,10 +1,3 @@
-/**
- * A space's tool settings for its chats (GET/PUT
- * /api/spaces/:spaceId/tool-permissions), on a test database:
- * an editor sets Allow and Ask and clears them; a locked tool cannot be
- * allowed; someone without the space finds nothing.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/chat/permission-catalog', () => ({ listChatToolGroups: async () => [] }));
 

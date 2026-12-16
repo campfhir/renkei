@@ -1,12 +1,8 @@
 'use client';
 
 /**
- * A space page's Knowledge tab: what every chat in the space starts
- * out knowing. The instructions (editors write them, with Refine and a
- * Save of their own; viewers read them), the files, and the memory
- * (editors add notes and forget them). The instructions' rules are
- * space-about.model.ts's, held by the page so a draft survives a look
- * at another tab.
+ * why: the instructions' state (space-about.model.ts) is held by the page,
+ * so a draft survives a look at another tab.
  */
 
 import { useId, useState, type Dispatch } from 'react';
@@ -48,7 +44,6 @@ export default function SpaceKnowledge({
   onSave: () => void;
   onOpenRefine: () => void;
   onRefine: () => void;
-  /** The field holds a code space's standing brief, shown but not kept yet. */
   briefUnsaved: boolean;
   className: string;
 }) {
@@ -158,7 +153,6 @@ export default function SpaceKnowledge({
   );
 }
 
-/** Notes the assistant keeps across the space's chats: read, added to, forgotten. */
 function SpaceMemory({
   spaceId,
   memory,

@@ -1,11 +1,9 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The service layer's contract: per-user credential resolution, path
- * discipline, and error tagging — the exact seam the fileshare worker
- * serves over HTTP. The store and protocol backends are mocked; the
- * credential envelope runs for real. There is deliberately no
- * authorization to test here beyond resolution: the file server judges
- * every operation by the caller's own account.
+ * why: the store and protocol backends are mocked; the credential envelope
+ * runs for real. There is deliberately no authorization to test here beyond
+ * resolution: the file server judges every operation by the caller's own
+ * account.
  */
 
 jest.mock('./store', () => {
@@ -17,8 +15,9 @@ jest.mock('./store', () => {
   };
 });
 jest.mock('./backend', () => ({ openBackend: jest.fn() }));
-// The credential opens under the caller's own key (user-credentials.ts); the
-// service only needs what comes out, so the opener is stood in for.
+// why: the credential opens under the caller's own key
+// (user-credentials.ts); the service only needs what comes out, so the
+// opener is stood in for.
 jest.mock('./user-credentials', () => ({ openCredentialsForSubject: jest.fn() }));
 jest.mock('./limits', () => {
   const actual = jest.requireActual<typeof import('./limits')>('./limits');
@@ -364,8 +363,8 @@ describe('test connection', () => {
       password: 'pw',
     });
     expect(result).toMatchObject({ ok: true, val: { entries: 1 } });
-    // The stored credential is never consulted: the test is of the
-    // credential the person just typed.
+    // why: the stored credential is never consulted, since the test is
+    // of the credential the person just typed.
     expect(readConnectionCiphertext).not.toHaveBeenCalled();
   });
 
@@ -405,7 +404,7 @@ describe('a file written in pieces', () => {
     const calls = arm(tree);
     const total = WRITE_BLOCK_BYTES + 3 * MIB;
 
-    // The source's own cuts do not matter: blocks are the service's.
+    // why: the source's own cuts do not matter; blocks are the service's.
     const first = await serviceWritePart(
       deps(),
       target(),

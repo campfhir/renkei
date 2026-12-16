@@ -1,25 +1,15 @@
 'use client';
 
 /**
- * A picture the model had drawn (chat_generate_image), shown inline where
- * the call was made — never folded away with the other tool calls.
+ * invariant: a picture the model had drawn (chat_generate_image) is shown
+ * inline where the call was made, never folded away with the other tool
+ * calls.
  *
- *   - Waiting for the person's permission, the card is just its caption:
- *     nothing is being drawn yet, so there is no outline to promise one.
- *   - Once it is approved and being drawn, the card is an outline of the
- *     picture's SHAPE — the aspect ratio of the `size` or `aspectRatio` the
- *     model chose, read even from half-arrived input — so the thread does
- *     not jump when the image lands.
- *   - When it is done the image appears in that outline, and opens in a
- *     preview window with a Download button. It is the file the call kept (the chat's
- *     Artifacts), found by the tool_results row that carried it.
- *   - When it failed, the reason is shown plainly beside the image icon.
- *
- * A call for a .gif is an animation: the same card, worded as one, and the
- * GIF plays in place once it is made.
- *
- * What it shows in each state is image-card.model.ts (tested in node);
- * this holds the element, its load events and the preview window.
+ * why: waiting for the person's permission, the card is just its caption:
+ * nothing is being drawn yet, so there is no outline to promise one. Once
+ * approved, the card is an outline of the picture's shape (the `size` or
+ * `aspectRatio` the model chose, read even from half-arrived input), so the
+ * thread does not jump when the image lands.
  */
 
 import { useEffect, useReducer, useRef } from 'react';
@@ -43,7 +33,7 @@ export type { ImageCardState } from './image-card.model';
 type CallBlock = Extract<ChatBlock, { type: 'tool_use' }>;
 type ResultBlock = Extract<ChatBlock, { type: 'tool_result' }>;
 
-/** The tallest the picture (or its outline) stands in the thread, in pixels. */
+/** invariant: pixels. */
 const MAX_HEIGHT = 384;
 
 export default function ImageCard({
@@ -55,14 +45,14 @@ export default function ImageCard({
   call: CallBlock;
   result: ResultBlock | null;
   state: ImageCardState;
-  /** The stored file this call kept, once there is one. */
   image: AttachmentView | null;
 }) {
   const [local, dispatch] = useReducer(imageCardReducer, undefined, initImageCard);
   const { loaded, open } = local;
   const imgRef = useRef<HTMLImageElement>(null);
-  // An image the server rendered (or the browser had cached) can finish
-  // before React hydrates, and then onLoad never fires: ask the element.
+  // vendor: an image the server rendered (or the browser had cached) can
+  // finish before React hydrates, and then onLoad never fires: ask the
+  // element.
   const src = image ? chatClient.attachmentUrl(image.id) : null;
   useEffect(() => {
     const element = imgRef.current;
@@ -70,7 +60,6 @@ export default function ImageCard({
     dispatch({ type: element.naturalWidth > 0 ? 'loaded' : 'broken' });
   }, [src]);
   const ratio = skeletonRatio(call.input, call.partialJson);
-  // Width that makes the outline MAX_HEIGHT tall at most, and never wider than the thread.
   const outline = {
     aspectRatio: String(ratio),
     maxWidth: `min(100%, ${Math.round(MAX_HEIGHT * ratio)}px)`,
@@ -122,7 +111,6 @@ export default function ImageCard({
           data-testid={showPicture ? 'image-card-picture' : 'image-card-skeleton'}
         >
           {showImage && src ? (
-            // A picture the model drew opens in a preview window, where it can be saved.
             <button
               type="button"
               onClick={() => dispatch({ type: 'opened' })}
@@ -155,7 +143,6 @@ export default function ImageCard({
         </div>
       )}
       {showPicture && image && src ? (
-        // Saved from right under the picture, the same line as every file a reply made.
         <FileCaption
           href={src}
           filename={image.filename}

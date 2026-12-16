@@ -1,15 +1,11 @@
 /**
- * Microsoft Fabric access for the fabric_ tools, over the caller's own
- * delegated grant on the Fabric app registration — the THIRD Entra app
- * (lib/fabric-app.ts), on its own grant provider (FABRIC), so nothing here
- * reads the Microsoft 365 or Entra Developer grants.
- *
- * The entra-developer/client.ts pattern: access is resolved fresh on every
- * call, never captured in a handler closure, and no token is read here —
- * the delegate holds the grant and hands back a fetch that authenticates,
- * refreshes and retries once on a 401. The Fabric calls themselves are
- * @renkei/connector-fabric's (long-running operations, definition parts);
- * this module adds who is calling, logging, and the shaping helpers.
+ * security: the fabric_ tools run on the caller's own delegated grant on the
+ * Fabric app registration, the third Entra app (lib/fabric-app.ts), on its own
+ * grant provider (FABRIC), so nothing here reads the Microsoft 365 or Entra
+ * Developer grants. As in entra-developer/client.ts, access is resolved fresh
+ * on every call, never captured in a handler closure, and no token is read
+ * here: the delegate holds the grant and hands back a fetch that
+ * authenticates, refreshes and retries once on a 401.
  */
 
 import { FABRIC } from '@renkei/provider-grants';
@@ -29,23 +25,20 @@ import { callerAttrs, type CallerContext } from '../common';
 const LABEL = 'Microsoft Fabric';
 
 export interface FabricAccess {
-  /** Fabric calls as the person; the delegate supplies the credential. */
+  /** invariant: the delegate supplies the credential. */
   fetcher: FabricFetch;
-  /** The API root (Fabric's own, or the browser suite's stand-in). */
   base: string;
-  /** The Microsoft account whose grant this rides on (its oid). */
+  /** invariant: a Microsoft account's oid. */
   accountId: string;
-  /** The person's user principal name, for "connected as". */
   upn: string;
 }
 
-/** What the request wrapper needs of its caller — an MCPToolContext satisfies it. */
 export interface FabricCallContext extends CallerContext {
   subject?: string;
   origin?: string;
 }
 
-/** The caller's Fabric grant as a fetcher; a string is why there is none. */
+/** invariant: a string is why there is no grant. */
 export async function resolveFabricAccess(
   context: FabricCallContext
 ): Promise<FabricAccess | string> {
@@ -66,7 +59,6 @@ export async function resolveFabricAccess(
   };
 }
 
-/** One Fabric call, with a log line when Fabric (or Renkei) refuses it. */
 export async function fabricCall(
   context: FabricCallContext,
   access: FabricAccess,
@@ -92,7 +84,6 @@ export async function fabricCall(
   return answer;
 }
 
-/** Every record of a listing, following Fabric's continuation. */
 export async function fabricList(
   context: FabricCallContext,
   access: FabricAccess,
@@ -115,8 +106,6 @@ export async function fabricList(
   return listed;
 }
 
-// ——— shaping ———
-
 export function textResult(text: string) {
   return { content: [{ type: 'text' as const, text }] };
 }
@@ -133,7 +122,6 @@ export function str(value: unknown): string {
 export const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isGuid = (value: string): boolean => GUID.test(value.trim());
 
-/** The Fabric portal's page for a workspace, or an item in it. */
 export function portalLink(workspaceId: string, item?: { type: string; id: string }): string {
   const base = `https://app.fabric.microsoft.com/groups/${encodeURIComponent(workspaceId)}`;
   if (!item) return base;

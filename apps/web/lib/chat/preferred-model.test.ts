@@ -1,9 +1,3 @@
-/**
- * The model a new chat starts on: its space's own, else (in a code
- * space) its owner's preferred code space model, else its owner's
- * preferred chat model, else none (the organization's default).
- */
-
 import { useTestDataStore } from '@renkei/db/testing';
 import { patchChatModelPrefs, patchCodeModelPrefs } from '@renkei/user-prefs';
 import { firstOffered, preferredChatModelId } from './preferred-model';

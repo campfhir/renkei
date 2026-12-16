@@ -1,11 +1,13 @@
 /**
- * OnBase tokens come from a customer-hosted Hyland IdP that only the
- * OnBase egress worker dials (apps/worker-onbase). The delegate therefore
- * asks that worker to refresh, exchange and revoke OnBase tokens, the way
- * the web app used to — the token itself still lands only here.
+ * vendor: OnBase tokens come from a customer-hosted Hyland IdP that only
+ * the OnBase egress worker dials (apps/worker-onbase). The delegate
+ * therefore asks that worker to refresh, exchange and revoke OnBase tokens,
+ * the way the web app used to.
  *
- * Configuration: ONBASE_WORKER_URL + ONBASE_WORKER_API_KEY; absent means
- * OnBase refreshes fail closed as REFRESH_FAILED.
+ * security: the token itself still lands only here.
+ *
+ * invariant: without ONBASE_WORKER_URL and ONBASE_WORKER_API_KEY, OnBase
+ * refreshes fail closed as REFRESH_FAILED.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -48,7 +50,6 @@ export async function onbaseWorkerCall(
   return ok(json);
 }
 
-/** A token-endpoint answer from the worker, as the generic lifecycle wants it. */
 export function refreshedOf(
   json: Record<string, unknown>,
   previousRefreshToken: string

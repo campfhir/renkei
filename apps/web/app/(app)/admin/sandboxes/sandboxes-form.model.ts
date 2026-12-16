@@ -1,45 +1,23 @@
 /**
- * The Organization → Sandboxes form's state (sandboxes-form.tsx): where
- * the organization's sandboxes are made, how they are sized, when they
- * are suspended and evicted, and what each is started with.
+ * invariant: secrets are write-only. A stored one shows as stored, a blank
+ * field keeps it, and a save clears what was typed.
  *
- * The component makes the calls and dispatches what the person did and
- * what the server answered; everything the screen decides from that is
- * here, and tested in sandboxes-form.model.test.ts:
- *   - the draft a stored setup opens as, and the empty one;
- *   - which provider's fields show, and when the service principal and
- *     the Entra allow-list are asked for;
- *   - secrets are write-only: a stored one shows as stored, a blank
- *     field keeps it, and a save clears what was typed;
- *   - the variables a sandbox is started with: added, renamed, removed,
- *     a value typed;
- *   - what Save and Test send;
- *   - what a save, a test and a failure leave on screen, and the badge
- *     and the line that say what the orchestrator is doing;
- *   - Test connection as a job the orchestrator runs: started, read every
- *     few seconds while it runs (its steps shown), cancelled; the button
- *     is off until it ends, and its answer is shown when it does;
- *   - the disk image: left to the orchestrator when none is pinned (the
- *     image repository is then asked for), the line that says which build
- *     sandboxes boot from, and preparing it again after a failed build.
- *
- * What makes a setup VALID is not decided here: the server checks it
- * (@renkei/sandbox-client orchestrator-config.ts) and its sentence is
- * shown as it came.
+ * why: what makes a setup valid is not decided here. The server checks it
+ * (@renkei/sandbox-client orchestrator-config.ts) and its sentence is shown
+ * as it came.
  */
 
 import type { SandboxesView } from '@/lib/sandboxes-admin';
 
 export interface EnvRow {
   name: string;
-  /** What was typed this visit; blank keeps a stored value. */
+  /** invariant: blank keeps a stored value. */
   value: string;
 }
 
 export interface SandboxesDraft {
   enabled: boolean;
   provider: 'azure' | 'docker';
-  /** Where a sandbox reaches the orchestrator. */
   callbackUrl: string;
   idleSuspendMinutes: string;
   idleEvictHours: string;
@@ -49,7 +27,10 @@ export interface SandboxesDraft {
     sandboxGroup: string;
     region: string;
     endpoint: string;
-    /** Blank: the orchestrator has the image for its build made from `imageRepository`. */
+    /**
+     * invariant: blank means the orchestrator has the image for its build
+     * made from `imageRepository`.
+     */
     diskImage: string;
     imageRepository: string;
     cpu: string;
@@ -58,19 +39,19 @@ export interface SandboxesDraft {
     suspendMode: 'Memory' | 'Disk';
     vnetConnection: string;
     portAuth: 'entra' | 'anonymous';
-    /** One identity per line. */
+    /** invariant: one identity per line. */
     entraAllowed: string;
-    /** One range per line. */
+    /** invariant: one range per line. */
     allowedCidrs: string;
     tenantId: string;
     clientId: string;
   };
-  /** Typed this visit; blank keeps the stored one. */
+  /** invariant: blank keeps the stored one. */
   azureClientSecret: string;
   docker: {
     image: string;
     host: string;
-    /** Comma-separated. */
+    /** invariant: comma-separated. */
     networks: string;
     publishHost: string;
     suspend: 'stop' | 'pause';
@@ -81,16 +62,14 @@ export interface SandboxesDraft {
   env: EnvRow[];
 }
 
-/** Test connection's job, as the orchestrator runs it. */
 export type CheckJob = NonNullable<SandboxesView['check']>;
 
 export interface SandboxesState {
-  /** The setup as last read or saved; null when it could not be read. */
+  /** invariant: null when it could not be read. */
   view: SandboxesView | null;
   draft: SandboxesDraft;
-  /** The test running, or the last one; null when there has been none. */
+  /** invariant: null when there has been no test. */
   check: CheckJob | null;
-  /** A request in flight: Save, starting or cancelling a test, preparing the image. */
   busy: 'save' | 'test' | 'cancel' | 'image' | null;
   notice: string | null;
   error: string | null;
@@ -106,18 +85,14 @@ export type SandboxesAction =
   | { type: 'envRemoved'; index: number }
   | { type: 'sent'; what: 'save' | 'test' | 'cancel' | 'image' }
   | { type: 'saved'; view: SandboxesView }
-  /** The orchestrator was asked to prepare the disk image again; the setup as it reads now. */
   | { type: 'imagePrepared'; view: SandboxesView }
-  /** A test was started (or the running one answered), or cancelling it was asked. */
   | { type: 'checkStarted'; job: CheckJob }
-  /** What the test is doing now, read while it runs. */
   | { type: 'checkRead'; job: CheckJob | null }
   | { type: 'failed'; message: string };
 
 /**
- * What a sandbox worker needs to be started with, offered as the first
- * rows of an empty setup. No database URL: a sandbox has no database
- * access (its worker asks the orchestrator).
+ * why: no database URL, because a sandbox has no database access (its worker
+ * asks the orchestrator).
  */
 export const SUGGESTED_ENV = [
   'DELEGATE_WORKER_URL',
@@ -166,7 +141,6 @@ export function draftOf(view: SandboxesView | null): SandboxesDraft {
       memoryMb: String(docker?.memoryMb ?? 4096),
       cpus: String(docker?.cpus ?? 0),
     },
-    // A setup never saved starts with the variables a worker needs, to be filled in.
     env: (view?.configured ? (settings?.envNames ?? []) : SUGGESTED_ENV).map((name) => ({
       name,
       value: '',
@@ -185,7 +159,6 @@ export function init(view: SandboxesView | null): SandboxesState {
   };
 }
 
-/** An ended test's answer: passed is a notice; failed or cancelled, an error to read. */
 function answerOf(job: CheckJob): { notice: string | null; error: string | null } {
   if (job.state === 'running') return { notice: null, error: null };
   const detail =
@@ -213,7 +186,8 @@ export function reducer(state: SandboxesState, action: SandboxesAction): Sandbox
       return edited({
         ...state.draft,
         env: state.draft.env.map((row, index) =>
-          // A variable's name is capitals, digits and underscores: typed as such.
+          // invariant: a variable's name is capitals, digits and underscores,
+          // and is typed as such.
           index === action.index
             ? { ...row, name: action.name.toUpperCase().replace(/[^A-Z0-9_]/g, '_') }
             : row
@@ -234,7 +208,8 @@ export function reducer(state: SandboxesState, action: SandboxesAction): Sandbox
     case 'sent':
       return { ...state, busy: action.what, notice: null, error: null };
     case 'saved':
-      // The server's answer is the setup now; what was typed as a secret is gone from the page.
+      // invariant: the server's answer is the setup now; what was typed as a
+      // secret is gone from the page.
       return {
         view: action.view,
         draft: draftOf(action.view),
@@ -244,7 +219,8 @@ export function reducer(state: SandboxesState, action: SandboxesAction): Sandbox
         error: null,
       };
     case 'imagePrepared':
-      // Only what the orchestrator says changes: what is being typed stays.
+      // invariant: only what the orchestrator says changes; what is being
+      // typed stays.
       return {
         ...state,
         view: action.view,
@@ -258,7 +234,8 @@ export function reducer(state: SandboxesState, action: SandboxesAction): Sandbox
       const was = state.check;
       const job = action.job;
       if (!job) return state;
-      // The answer is shown once, when the test this page watched ends.
+      // invariant: the answer is shown once, when the test this page watched
+      // ends.
       const ended = job.state !== 'running' && (was?.state === 'running' || was?.id !== job.id);
       return { ...state, check: job, ...(ended ? answerOf(job) : {}) };
     }
@@ -267,7 +244,7 @@ export function reducer(state: SandboxesState, action: SandboxesAction): Sandbox
   }
 }
 
-/** Save and Test are one at a time. */
+/** invariant: Save and Test are one at a time. */
 export function canSubmit(state: SandboxesState): boolean {
   return state.busy === null;
 }
@@ -276,12 +253,10 @@ export function saveLabel(state: SandboxesState): string {
   return state.busy === 'save' ? 'Saving…' : 'Save';
 }
 
-/** A test is running on the orchestrator: the page reads it every few seconds until it ends. */
 export function testRunning(state: SandboxesState): boolean {
   return state.check?.state === 'running';
 }
 
-/** Test connection is off while a test runs, until it ends or is cancelled. */
 export function canTest(state: SandboxesState): boolean {
   return state.busy === null && !testRunning(state);
 }
@@ -299,25 +274,21 @@ export function cancelTestLabel(state: SandboxesState): string {
   return state.busy === 'cancel' ? 'Cancelling…' : 'Cancel test';
 }
 
-/** What the test has done, in order — shown while it runs and after it ends. */
 export function testSteps(state: SandboxesState): string[] {
   return state.check?.steps.map((step) => step.text) ?? [];
 }
 
-/** The id to cancel: the running test's. */
 export function runningTestId(state: SandboxesState): string | null {
   return testRunning(state) ? (state.check?.id ?? null) : null;
 }
 
-/** No disk image pinned: the orchestrator makes the one for its build, from the repository asked for. */
 export function leavesImageToOrchestrator(state: SandboxesState): boolean {
   return state.draft.provider === 'azure' && state.draft.azure.diskImage.trim() === '';
 }
 
 /**
- * The line about the disk image when the orchestrator made it and
- * sandboxes boot from it; null otherwise (while it is prepared, or when
- * it failed, the orchestrator's own line says so).
+ * why: null while the image is prepared, or when it failed, because the
+ * orchestrator's own line says so then.
  */
 export function imageLine(state: SandboxesState): string | null {
   const image = state.view?.orchestrator.image;
@@ -327,7 +298,6 @@ export function imageLine(state: SandboxesState): string | null {
   }, from ${image.base}.`;
 }
 
-/** After a failed build, an operator may have it prepared again — one thing at a time. */
 export function canPrepareImage(state: SandboxesState): boolean {
   return state.busy === null && state.view?.orchestrator.image?.state === 'failed';
 }
@@ -336,17 +306,14 @@ export function prepareImageLabel(state: SandboxesState): string {
   return state.busy === 'image' ? 'Asking…' : 'Prepare the disk image again';
 }
 
-/** A service principal is being named: its client secret is then asked for. */
 export function usesServicePrincipal(state: SandboxesState): boolean {
   return Boolean(state.draft.azure.tenantId.trim() || state.draft.azure.clientId.trim());
 }
 
-/** With Entra on the worker port, the identities allowed to call a worker are asked for. */
 export function asksEntraAllowed(state: SandboxesState): boolean {
   return state.draft.azure.portAuth === 'entra';
 }
 
-/** Whether a variable's value is already stored: its field may then be left blank. */
 export function envIsStored(state: SandboxesState, name: string): boolean {
   return Boolean(name) && (state.view?.envStored ?? []).includes(name);
 }
@@ -368,7 +335,7 @@ function lines(text: string): string[] {
     .filter(Boolean);
 }
 
-/** What Save and Test send: the whole setup, secrets only where one was typed. */
+/** invariant: the whole setup is sent, secrets only where one was typed. */
 export function requestBody(state: SandboxesState): Record<string, unknown> {
   const { draft } = state;
   const named = draft.env.filter((row) => row.name.trim());
@@ -406,10 +373,6 @@ export function badge(state: SandboxesState): SetupBadge {
   return state.view.enabled ? 'Enabled' : 'Disabled';
 }
 
-/**
- * What the orchestrator is doing with the setup, in a sentence: the line
- * under the heading. `tone` says how it should look.
- */
 export function orchestratorLine(state: SandboxesState): {
   tone: 'ok' | 'warn' | 'off';
   text: string;
@@ -430,7 +393,8 @@ export function orchestratorLine(state: SandboxesState): {
     image?.state === 'ready' &&
     /is being prepared/.test(orchestrator.problem)
   ) {
-    // The image finished a moment before the orchestrator took it up: not a problem to show.
+    // why: the image finished a moment before the orchestrator took it up,
+    // which is not a problem to show.
     return {
       tone: 'ok',
       text: `The disk image for build ${image.build} is ready; the orchestrator is making sandboxes from it.`,

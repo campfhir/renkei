@@ -1,10 +1,3 @@
-/**
- * The notebook kernel route, with the sandbox worker answered by a
- * double: what it sends the worker for each action, who it refuses
- * before sending anything, and how each answer goes back. What a real
- * kernel does is apps/worker-sandbox/src/kernel-sessions.test.ts.
- */
-
 jest.mock('@/lib/code/route-access', () => ({ codeSpaceContext: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@renkei/sandbox-client', () => ({
@@ -125,7 +118,7 @@ describe('running a cell', () => {
       },
     });
     const response = await post({ path: NOTEBOOK, action: 'execute', code: 'x' });
-    // The answer had begun before the cell ended: the status rides in the body.
+    // why: the answer had begun before the cell ended, so the status rides in the body.
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       error: 'The notebook kernel ended while the cell ran.',
@@ -144,7 +137,7 @@ describe('running a cell', () => {
         })
       );
       const response = await post({ path: NOTEBOOK, action: 'execute', code: 'slow()' });
-      // Answered before the cell has finished.
+
       expect(response.status).toBe(200);
       expect(response.headers.get('content-type')).toBe('application/json');
       const reader = response.body!.getReader();
@@ -160,7 +153,8 @@ describe('running a cell', () => {
         if (done) break;
         text += Buffer.from(value).toString('utf8');
       }
-      // Two spaces, fifteen seconds apart, then the run: still one JSON value.
+      // why: two keep-alive spaces, fifteen seconds apart, come before the run,
+      // and the whole is still one JSON value.
       expect(text.startsWith('  {')).toBe(true);
       expect(JSON.parse(text).run.executionCount).toBe(1);
     } finally {

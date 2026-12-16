@@ -1,14 +1,13 @@
 /**
- * How the github_ tools reach GitHub — injected, not resolved inline. The
- * full GitHubAuth shape mirrors BitbucketAuth: fetch(requiredScopes,
- * path, init) wraps the call-time capability check around the real call,
- * and the same mapping (./scopes.ts) gates registration via withScopeGate
- * — one mapping, two enforcement points that cannot drift apart.
+ * invariant: fetch(requiredScopes, path, init) wraps the call-time
+ * capability check around the real call, and the same mapping (./scopes.ts)
+ * gates registration via withScopeGate: one mapping, two enforcement points
+ * that cannot drift apart.
  *
- * Unlike JSM's jiraFetch, the Response here is the provider's real
- * answer, ok or not: a non-2xx status can be GitHub's own (rendered by
- * describeGitHubFailure) or this module's local denial (authFailure) —
- * both carry a {message} body, so one render path serves both.
+ * invariant: unlike JSM's jiraFetch, the Response here is the provider's
+ * real answer, ok or not. A non-2xx status can be GitHub's own (rendered by
+ * describeGitHubFailure) or this module's local denial (authFailure); both
+ * carry a {message} body, so one render path serves both.
  */
 
 import { authFailure } from '../auth-support';
@@ -16,7 +15,7 @@ import { resolveGitHubAccess, githubRequest } from './client';
 import type { MCPToolContext } from '../common';
 
 export interface GitHubAuth {
-  /** For log/error context — which mechanism actually made the call. */
+  /** why: for log/error context, which mechanism actually made the call. */
   readonly kind: 'oauth';
   fetch(
     requiredScopes: readonly string[],
@@ -25,7 +24,6 @@ export interface GitHubAuth {
   ): Promise<Response>;
 }
 
-/** Production's only implementation: the caller's own GitHub grant. */
 export function oauthGitHubAuth(context: MCPToolContext): GitHubAuth {
   const granted = context.githubScopes === undefined ? null : new Set(context.githubScopes);
   return {

@@ -1,31 +1,28 @@
 /**
- * Adaptive Cards for forward-to-Renkei (RENKEI.md use case #3).
+ * why: forward-to-Renkei (RENKEI.md use case #3) lives in the WebEx
+ * client. When the bot is mentioned and ambient classification captured
+ * nothing, it replies with this card, and the "Push to Renkei" button
+ * ingests the message on purpose: a human saying "this matters" overrides
+ * any heuristic. Nothing here asks the user to leave WebEx.
  *
- * The interaction lives in the WebEx client: when the bot is mentioned and
- * ambient classification did not capture anything, it replies with this
- * card, and the "Push to Renkei" button deliberately ingests the message —
- * a human saying "this matters" overrides any heuristic. Renkei is the
- * receiver; nothing here asks the user to leave WebEx.
- *
- * A pressed Action.Submit arrives as an attachmentActions webhook whose
- * substance the worker RE-FETCHES from the WebEx API before acting — the
- * card's `data` payload carries routing only (which message to capture,
- * where to reply); the actor's identity comes from the fetched action.
+ * security: a pressed Action.Submit arrives as an attachmentActions
+ * webhook whose substance the worker fetches again from the WebEx API
+ * before acting. The card's `data` payload carries routing only (which
+ * message to capture, where to reply); the actor's identity comes from
+ * the fetched action.
  */
 
 export const CARD_COMMAND_PUSH = 'push_to_renkei';
 
-/** The card input id whose value carries the pusher's optional note. */
 export const CARD_INPUT_NOTE = 'note';
 
 export interface PushCardInput {
-  /** The message the button will push into Renkei. */
   messageId: string;
-  /** Thread root the capture confirmation should land under (cosmetic). */
+  /** invariant: cosmetic only. */
   replyTo?: string;
 }
 
-/** The attachment shape the create-message API expects. */
+/** vendor: the attachment shape WebEx's create-message API expects. */
 export interface CardAttachment {
   contentType: 'application/vnd.microsoft.card.adaptive';
   content: Record<string, unknown>;
@@ -80,10 +77,7 @@ export interface ParsedPushAction {
   replyTo: string | null;
 }
 
-/**
- * Narrow a fetched attachment action's inputs to the push card's contract.
- * Returns null for anything that is not this card's action.
- */
+/** invariant: null for anything that is not this card's action. */
 export function parsePushAction(inputs: Record<string, unknown>): ParsedPushAction | null {
   if (inputs.command !== CARD_COMMAND_PUSH) return null;
 

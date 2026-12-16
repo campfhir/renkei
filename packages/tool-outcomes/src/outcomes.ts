@@ -1,38 +1,36 @@
 /**
- * What a tool call can come back saying — enumerated, so a person can plan
- * for it before it happens.
- *
- * The agent builder shows each step's tool with the ways that tool can fail
- * ("The item couldn't be found", "You don't have access") and lets the
+ * why: the agent builder shows each step's tool with the ways that tool can
+ * fail ("The item couldn't be found", "You don't have access") and lets the
  * author choose, per condition, whether the step retries with guidance or
  * the agent stops. That requires the failure conditions to exist as a
- * finite, named list BEFORE any call is made — which nothing provided:
- * failures today are prose in an isError text block.
+ * finite, named list before any call is made, which nothing provided:
+ * failures were prose in an isError text block.
  *
- * This module is that list. Pure data, no I/O, importable from client and
- * server alike (the connector-catalog precedent). Resolution is layered so
- * 245 registration sites need no edits:
+ * why: resolution is layered so 245 registration sites need no edits:
  *
- *   1. `_meta.outcomes` on a tool's registration — the long-term home, for
+ *   1. `_meta.outcomes` on a tool's registration: the long-term home, for
  *      tools that declare their own conditions at the definition site.
- *   2. `CURATED_OUTCOMES` here — hand-written entries for the tools people
+ *   2. `CURATED_OUTCOMES` here: hand-written entries for the tools people
  *      automate most, richer than the generic set.
- *   3. `genericOutcomes(kind)` — the default every other tool gets.
+ *   3. `genericOutcomes(kind)`: the default every other tool gets.
  *
- * Whatever the source, `other` is ALWAYS present: the builder always has a
- * catch-all row to offer, and the runtime always has somewhere to land a
- * failure it cannot classify. Codes are stable identifiers — saved agents
- * key their failure handling on them, so renaming one is a breaking change.
+ * invariant: pure data, no I/O, importable from client and server alike
+ * (the connector-catalog precedent).
+ *
+ * invariant: whatever the source, `other` is always present. The builder
+ * always has a catch-all row to offer, and the runtime always has somewhere
+ * to land a failure it cannot classify. Codes are stable identifiers: saved
+ * agents key their failure handling on them, so renaming one is a breaking
+ * change.
  */
 
 export interface ToolFailureOutcome {
-  /** Stable machine code; saved agents and run records key on this. */
+  /** invariant: stable machine code; saved agents and run records key on this. */
   code: string;
-  /** Human phrase for the builder, e.g. "The item couldn't be found". */
+  /** example: "The item couldn't be found", a human phrase for the builder. */
   label: string;
-  /** One sentence shown under the label in the failure panel. */
+  /** invariant: one sentence. */
   description: string;
-  /** Whether "try again with corrective guidance" is a sensible offer. */
   retriable: boolean;
 }
 
@@ -41,7 +39,7 @@ export interface ToolOutcomes {
   failures: ToolFailureOutcome[];
 }
 
-/** The catch-all — appended to every set, curated or not. */
+/** invariant: appended to every set, curated or not. */
 export const OTHER_FAILURE: ToolFailureOutcome = {
   code: 'other',
   label: 'Anything else goes wrong',
@@ -50,9 +48,9 @@ export const OTHER_FAILURE: ToolFailureOutcome = {
 };
 
 /**
- * The default failure set. `not-found` is retriable because corrective
- * guidance can fix a wrong key or ID; `no-permission` is not, because no
- * amount of retrying grants access.
+ * why: `not-found` is retriable because corrective guidance can fix a wrong
+ * key or ID; `no-permission` is not, because no amount of retrying grants
+ * access.
  */
 export const GENERIC_FAILURES: ToolFailureOutcome[] = [
   {
@@ -91,7 +89,6 @@ export function genericOutcomes(kind: 'read' | 'act'): ToolOutcomes {
   };
 }
 
-/** A tool-specific condition plus the generic set it extends. */
 function curated(
   successLabel: string,
   specific: ToolFailureOutcome[],
@@ -108,9 +105,10 @@ function curated(
 }
 
 /**
- * Hand-written outcome sets for the tools people automate most. Living here
- * rather than at the registration sites keeps the seed reviewable in one
- * place; a site that later declares `_meta.outcomes` takes precedence.
+ * why: living here rather than at the registration sites keeps the seed
+ * reviewable in one place.
+ *
+ * invariant: a site that later declares `_meta.outcomes` takes precedence.
  */
 export const CURATED_OUTCOMES: Record<string, ToolOutcomes> = {
   jira_create_issue: curated('The issue was created', [
@@ -143,7 +141,7 @@ export const CURATED_OUTCOMES: Record<string, ToolOutcomes> = {
       retriable: true,
     },
   ]),
-  // Codes are site-wide labels (apps/web/lib/agents/run-labels.ts keys one
+  // why: codes are site-wide labels (apps/web/lib/agents/run-labels.ts keys one
   // label per code across every tool), so a move's own failures get their
   // own codes rather than reusing the create/update ones with new wording.
   jira_move_issues: curated('The issues were moved to the target project', [
@@ -280,7 +278,7 @@ function isFailureEntry(value: unknown): value is ToolFailureOutcome {
   );
 }
 
-/** Light shape guard — `_meta` is untyped and travels across module seams. */
+/** why: `_meta` is untyped and travels across module seams, so its shape is checked lightly. */
 function isDeclaredOutcomes(value: unknown): value is ToolOutcomes {
   if (typeof value !== 'object' || value === null) return false;
   const candidate: { success?: unknown; failures?: unknown } = value;
@@ -297,8 +295,8 @@ function withCatchAll(outcomes: ToolOutcomes): ToolOutcomes {
 }
 
 /**
- * The outcome set for a tool: registration-declared, else curated, else
- * generic — with the `other` catch-all guaranteed regardless of source.
+ * invariant: registration-declared, else curated, else generic, with the
+ * `other` catch-all guaranteed regardless of source.
  */
 export function resolveOutcomes(
   name: string,
@@ -311,13 +309,12 @@ export function resolveOutcomes(
   return genericOutcomes(kind);
 }
 
-/** The `_meta` key the runtime reads a classified outcome code from. */
 export const OUTCOME_META_KEY = 'renkei/outcome';
 
 /**
- * An error result that names its condition. Handlers adopt this gradually —
- * the enumeration above never depends on it, but a handler that uses it
- * gives the agent runtime an exact classification instead of a heuristic.
+ * why: handlers adopt this gradually. The enumeration above never depends
+ * on it, but a handler that uses it gives the agent runtime an exact
+ * classification instead of a heuristic.
  */
 export function outcomeError(
   code: string,

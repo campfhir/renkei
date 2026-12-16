@@ -1,15 +1,12 @@
 'use client';
 
 /**
- * Keeps the composer's unsent text on the server (lib/chat/drafts.ts) so a
- * reload or another device finds it. Typing is debounced — a save goes out
- * once the box has been still for `SAVE_DELAY_MS`, not per keystroke —
- * while clearing the box (a send, a cancel) saves at once so a sent
- * message never comes back as a draft. One save is in flight at a time and
- * the newest text always goes last, so a slow earlier request cannot
- * overwrite a later one. Leaving the page flushes what is pending. Those
- * rules are draft-sync.model.ts, tested beside it; this hook holds the
- * timer and makes the requests.
+ * why: typing is debounced, but clearing the box (a send, a cancel) saves
+ * at once so a sent message never comes back as a draft.
+ *
+ * invariant: one save is in flight at a time and the newest text always
+ * goes last, so a slow earlier request cannot overwrite a later one.
+ * Those rules are draft-sync.model.ts's.
  */
 
 import { useCallback, useEffect, useRef } from 'react';
@@ -37,7 +34,7 @@ export function useDraftSync(chatId: string, text: string, enabled: boolean, ini
         try {
           ok = !(await chatClient.saveDraft(chatId, step.save, keepalive)).error;
         } catch {
-          // Saved stays behind: the next change tries again.
+          // why: saved stays behind: the next change tries again.
         }
         step = saveAnswered(sync.current, ok, latest.current);
         sync.current = step.state;
@@ -57,8 +54,8 @@ export function useDraftSync(chatId: string, text: string, enabled: boolean, ini
     return () => window.clearTimeout(timer);
   }, [text, enabled, push]);
 
-  // Leaving — a tab closed, a phone app backgrounded, the chat navigated
-  // away from — must not lose what the debounce is still holding.
+  // why: leaving (a tab closed, a phone app backgrounded, the chat
+  // navigated away from) must not lose what the debounce is still holding.
   useEffect(() => {
     if (!enabled) return;
     const flush = () => void push(true);

@@ -1,10 +1,9 @@
 /**
- * The identity-provider record's writers agree on what they persist. The
- * first-run insert (createTenantOidcIfAbsent) and the operator's upsert
- * (setTenantOidc) take the same input; a column one of them dropped would
- * make the first configuration mean something different from every later
- * one — which is how the groups claim collected on the setup form once went
- * unrecorded until an operator re-saved the mapping.
+ * why: the first-run insert (createTenantOidcIfAbsent) and the operator's
+ * upsert (setTenantOidc) take the same input, and a column one of them
+ * dropped would make the first configuration mean something different from
+ * every later one. That is how the groups claim collected on the setup form
+ * once went unrecorded until an operator re-saved the mapping.
  */
 
 jest.mock('@renkei/crypto', () => ({
@@ -39,10 +38,8 @@ const OIDC: TenantOidc = {
 
 useTestDataStore();
 
-/** The record as the registered store holds it. */
 const stored = () => getDataStore().oidcConfig.get();
 
-/** Run `body` with a database of its own registered, dropped after. */
 async function onItsOwn(body: (db: TestDatabase) => Promise<void>): Promise<void> {
   const db = await createTestDatabase();
   try {
@@ -54,7 +51,6 @@ async function onItsOwn(body: (db: TestDatabase) => Promise<void>): Promise<void
 
 describe('the identity provider record', () => {
   it('is written the same by first-run setup and by an operator', async () => {
-    // Two organizations: one set up at first run, one by an operator.
     expect(await createTenantOidcIfAbsent(OIDC)).toEqual({ ok: true, val: true });
     const first = await stored();
 
@@ -63,7 +59,6 @@ describe('the identity provider record', () => {
     await onItsOwn(async () => {
       expect((await setTenantOidc(OIDC)).ok).toBe(true);
       insertedByOperator = await stored();
-      // …and an operator replacing an existing record writes the same again.
       expect((await setTenantOidc(OIDC)).ok).toBe(true);
       replacedByOperator = await stored();
     });

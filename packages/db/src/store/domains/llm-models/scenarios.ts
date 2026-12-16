@@ -61,7 +61,10 @@ const space = (n: number, owner: string, model: number | null) => ({
   updated_at: new Date('2026-01-01T00:00:00.000Z'),
 });
 
-/** ann: a space, two chats and an agent on haiku; bob: an agent; cat: a chat; eve: a space; dan: elsewhere. */
+/**
+ * example: ann has a space, two chats and an agent on haiku; bob an agent; cat
+ * a chat; eve a space; dan is elsewhere.
+ */
 const usedFixture = {
   ...fixture,
   spaces: [space(1, 'ann', 2), space(2, 'eve', 2), space(3, 'dan', 1)],
@@ -75,7 +78,6 @@ const usedFixture = {
   agents: [agent(1, 'ann', 2), agent(2, 'bob', 2), agent(3, 'dan', 4)],
 };
 
-/** Which model each space, chat and agent names, by id. */
 const pointers = async (store: DataStore) => [
   await Promise.all(
     usedFixture.spaces.map(async (row) => (await store.spaces.get(row.id))?.llmModelId ?? null)

@@ -1,12 +1,14 @@
 /**
- * Copy a chat file — an artifact the assistant produced, or an upload —
- * somewhere of the person's own: today a network file share they have
- * connected, through the same executor the upload slots use, so it is
- * written with their credentials. A file over the direct attachment limit
- * is not read into this process: it is copied in the background as a
- * transfer (lib/transfers/transfers.ts), answered 202 with the transfer.
- * The working copy in the org's store is untouched. Anyone who may read the file may copy it; the destination's
- * own permissions decide whether the write lands.
+ * security: the copy goes through the same executor the upload slots use, so
+ * it is written with the person's own credentials. Anyone who may read the
+ * file may copy it; the destination's own permissions decide whether the
+ * write lands.
+ *
+ * why: a file over the direct attachment limit is not read into this
+ * process. It is copied in the background as a transfer
+ * (lib/transfers/transfers.ts), answered 202 with the transfer.
+ *
+ * invariant: the working copy in the org's store is untouched.
  */
 
 import { randomUUID } from 'node:crypto';

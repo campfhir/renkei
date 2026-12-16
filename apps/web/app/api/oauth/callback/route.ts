@@ -1,18 +1,16 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The shared OAuth callback for every connector. No token passes through
- * this process (docs/delegate-key-design.md, "Phase 1 as built"): the code
- * is exchanged by the delegate (`oauth/exchange`), which keeps the tokens
- * behind a ten-minute handle; the identity calls a connect needs next ride
- * that handle (`grantFetch({ pending })`); and `grant/commit` seals the
- * tokens as the person's grant. What this route decides is WHO authorized
- * and what to record about them — the delegate decides nothing about
- * identity and never answers a token.
+ * security: no token passes through this process (docs/delegate-key-design.md,
+ * "Phase 1 as built"). The delegate exchanges the code and keeps the tokens
+ * behind a ten-minute handle; the identity calls a connect needs ride that
+ * handle, and `grant/commit` seals the tokens as the person's grant. This route
+ * decides only who authorized and what to record about them. The delegate
+ * decides nothing about identity and never answers a token.
  *
- * The delegate also decodes the granted scopes from the minted token's own
- * claims at commit time (Atlassian and Graph tokens carry them; WebEx,
- * Zoom, GitHub, Bitbucket and OnBase tokens are opaque and record null —
- * unknown, honestly), so nothing here assumes granted equals requested.
+ * vendor: Atlassian and Graph tokens carry their granted scopes as claims,
+ * which the delegate decodes at commit. WebEx, Zoom, GitHub, Bitbucket and
+ * OnBase tokens are opaque and record null, meaning unknown, so nothing here
+ * assumes granted equals requested.
  */
 import { PROVIDER_OF_PRODUCT, accountIdOfPending } from '@/lib/organization-accounts/accounts';
 import { ORGANIZATION_GRANT_SUBJECT, PRODUCT_LABELS } from '@/lib/organization-accounts/rules';
@@ -93,7 +91,7 @@ function isJiraUserInfo(data: unknown): data is JiraUserInfo {
   return typeof obj.accountId === 'string';
 }
 
-/** Decode a JWT's payload without verification — claims for identity hints only. */
+/** security: the payload is not verified; its claims are identity hints only. */
 function decodeJwtPayload(token: string): Record<string, unknown> | null {
   try {
     const parts = token.split('.');
@@ -108,10 +106,10 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
 }
 
 /**
- * The Atlassian account id from the AUTHORIZATION CODE's sub claim. The
- * code is itself a JWT; with the access token out of reach (it lives in
- * the delegate), the code's claims are the identity hint a token without
- * Jira scopes — one /myself is closed to — can still offer.
+ * vendor: an Atlassian authorization code is itself a JWT whose sub claim is
+ * the account id. With the access token out of reach in the delegate, and
+ * /myself closed to a token without Jira scopes, the code's claims are the
+ * identity hint left.
  */
 function subFromCodeClaims(code: string): string | null {
   const claims = decodeJwtPayload(code);
@@ -119,9 +117,9 @@ function subFromCodeClaims(code: string): string | null {
 }
 
 /**
- * The Jira site's cloud id from the authorization code's resource ARIs
- * (ari:cloud:jira::site/{cloudId}) — the fallback when accessible-resources
- * has nothing to say because the token carries no Jira scopes.
+ * vendor: the code's resource ARIs (ari:cloud:jira::site/{cloudId}) name the
+ * Jira site. This is the fallback when accessible-resources has nothing to say
+ * because the token carries no Jira scopes.
  */
 function cloudIdFromCodeClaims(code: string): string | null {
   const claims = decodeJwtPayload(code);
@@ -154,7 +152,6 @@ function isResourceArray(data: unknown): data is AtlassianResource[] {
   );
 }
 
-/** A response body as a record, or null when it is not JSON or not an object. */
 async function jsonRecord(response: Response): Promise<Record<string, unknown> | null> {
   const parsed: unknown = await response.json().catch(() => null);
   return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
@@ -162,10 +159,6 @@ async function jsonRecord(response: Response): Promise<Record<string, unknown> |
     : null;
 }
 
-/**
- * The connector a pending row's provider names, in the words the connectors
- * page uses — for log lines about a callback before its handler runs.
- */
 function connectorLabel(provider: string | null): string {
   switch (provider) {
     case null:
@@ -203,7 +196,7 @@ function connectorLabel(provider: string | null): string {
   return provider;
 }
 
-/** A pending-token request that failed to send reads as a 502 with an empty body. */
+/** invariant: a request that failed to send reads as a 502 with an empty body. */
 async function pendingGet(
   pending: AuthedFetch,
   url: string,
@@ -227,7 +220,6 @@ async function pendingGet(
   }
 }
 
-/** The app origin could not be resolved: logged with the connect it stops, phrased for the browser. */
 function originFailed(
   label: string,
   actor: ActorFields,
@@ -245,7 +237,6 @@ function originFailed(
   return NextResponse.json({ error: 'Config error' }, { status: 500 });
 }
 
-/** The delegate could not exchange the code: logged, and phrased for the browser. */
 function exchangeFailed(
   label: string,
   actor: ActorFields,
@@ -258,9 +249,9 @@ function exchangeFailed(
       ...actor,
       label,
       reason: error.type,
-      // The delegate relays the provider's own error_description — no token
-      // material reaches a failed exchange's body, and this is exactly what a
-      // wrong client secret needs to diagnose instead of a bare tag.
+      // why: the delegate relays the provider's own error_description, which is
+      // what diagnosing a wrong client secret needs instead of a bare tag. No
+      // token material reaches a failed exchange's body.
       error: error.message ?? error.type,
     }
   );
@@ -274,7 +265,6 @@ function exchangeFailed(
   );
 }
 
-/** The delegate could not seal the grant (the handle expired, or the row would not store). */
 function storeFailed(
   label: string,
   actor: ActorFields,
@@ -294,9 +284,9 @@ function storeFailed(
 }
 
 function logExchanged(label: string, actor: ActorFields, outcome: ExchangeOutcome): void {
-  // Only whether tokens came back, never any of their bytes: these records
-  // are persisted by the Postgres log adapter and are readable over HTTP by
-  // tenant users — and the bytes are in the delegate anyway.
+  // security: only whether tokens came back, never any of their bytes. These
+  // records are persisted by the Postgres log adapter and are readable over
+  // HTTP by tenant users.
   logger.debug(
     '{actor}: the {label} code was exchanged for tokens{withRefresh}; the access token expires at {expiresAt}',
     {
@@ -311,10 +301,10 @@ function logExchanged(label: string, actor: ActorFields, outcome: ExchangeOutcom
 }
 
 /**
- * The browser binding (lib/connect-flow-binding.ts) is checked inside; this
- * wrapper exists so the binding cookie is cleared on EVERY response once the
- * state has been recognised — success, refusal, or a provider handler's
- * own error — without threading the cookie through each provider branch.
+ * why: a wrapper, so the browser-binding cookie (lib/connect-flow-binding.ts)
+ * is cleared on every response once the state has been recognised (success,
+ * refusal, or a provider handler's own error) without threading the cookie
+ * through each provider branch.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const flow = { stateKnown: false };
@@ -333,7 +323,6 @@ async function handleCallback(
   const error = searchParams.get('error');
   const errorDescription = searchParams.get('error_description');
 
-  // Handle Jira OAuth error response
   if (error) {
     return NextResponse.json(
       { error, error_description: errorDescription || 'Unknown error' },
@@ -345,14 +334,9 @@ async function handleCallback(
     return NextResponse.json({ error: 'Missing code or state' }, { status: 400 });
   }
 
-  // Who started the flow and which connector it is for, once the pending
-  // row is known: what every line below, the catch-all included, names.
   let startedBy: ActorFields | null = null;
   let connector = 'a connector';
   try {
-    // Look up the pending authorization by state (single-use token). The
-    // pending record tells us which tenant this flow is for and which
-    // provider's token endpoint the code must be exchanged at.
     const pendingSignIn = await store.pendingSignins.findByState(state);
 
     if (!pendingSignIn) {
@@ -363,12 +347,12 @@ async function handleCallback(
     const actor = await whoIs(pendingSignIn.subject);
     startedBy = actor;
 
-    // CSRF / grant-planting defense (lib/connect-flow-binding.ts): the state
-    // must match the cookie the authorize route set in THIS browser, and the
-    // browser must hold a session for the SAME subject the pending row
+    // security: CSRF and grant-planting defense (lib/connect-flow-binding.ts).
+    // The state must match the cookie the authorize route set in this browser,
+    // and the browser must hold a session for the same subject the pending row
     // recorded. A callback URL captured from one browser and replayed into
-    // another carries neither, so it is refused — and the state is consumed
-    // either way, so it cannot be retried with a different browser.
+    // another carries neither. The state is consumed either way, so it cannot
+    // be retried with a different browser.
     if (!isConnectFlowBound(request, state)) {
       await store.pendingSignins.deleteByState(state);
       logger.warn(
@@ -403,9 +387,9 @@ async function handleCallback(
       );
     }
 
-    // The authorize step records who initiated the connect. A pending row without
-    // one predates per-user grants; completing it would produce an unowned grant
-    // that no caller can use, so send the user back through a fresh sign-in.
+    // why: a pending row without a subject predates per-user grants. Completing
+    // it would produce an unowned grant that no caller can use, so the user
+    // goes back through a fresh sign-in.
     if (!pendingSignIn.subject) {
       logger.error(
         'a {connector} connect callback arrived on a pending row that names no person (from before per-user grants); no grant can be owned, so the person was sent to sign in again',
@@ -418,17 +402,14 @@ async function handleCallback(
       return NextResponse.json({ error: 'Sign in again before connecting Jira' }, { status: 400 });
     }
 
-    // Delete pending record (single-use) to prevent replay attacks
+    // security: the pending record is single-use; deleting it prevents replay.
     await store.pendingSignins.deleteByState(state);
 
-    // Verify state is not expired
     const stateExpiresAt = pendingSignIn.expiresAt;
     if (stateExpiresAt < new Date()) {
       return NextResponse.json({ error: 'State expired' }, { status: 400 });
     }
 
-    // A service account's sign-in, started from the admin page: the same
-    // providers as a person's own connect, sealed for the organization.
     const organizationAccountId = accountIdOfPending(pendingSignIn.connectorKey);
     if (organizationAccountId) {
       return handleOrganizationAccountCallback(
@@ -441,8 +422,8 @@ async function handleCallback(
       );
     }
 
-    // Dispatch on the provider the authorize step recorded. Null predates
-    // the column and means Atlassian — the only provider that existed then.
+    // invariant: a null provider predates the column and means Atlassian, the
+    // only provider that existed then.
     if (pendingSignIn.provider === 'webex-user') {
       return handleWebexUserCallback(request, pendingSignIn.subject, code, pendingSignIn.scopes);
     }
@@ -480,10 +461,10 @@ async function handleCallback(
       return handleMicrosoftCallback(request, pendingSignIn.subject, code, pendingSignIn.scopes);
     }
     if (pendingSignIn.provider === 'entra-developer') {
-      // A SEPARATE Entra app registration from 'microsoft' above — see
-      // lib/entra-developer-app.ts — so it rides the same token exchange
-      // with a different app, grant provider and label, and none of the
-      // Microsoft 365 grant's indexing bootstrap.
+      // why: a separate Entra app registration from 'microsoft' above
+      // (lib/entra-developer-app.ts): the same token exchange with a different
+      // app, grant provider and label, and none of the Microsoft 365 grant's
+      // indexing bootstrap.
       return handleEntraDeveloperCallback(
         request,
         pendingSignIn.subject,
@@ -492,9 +473,9 @@ async function handleCallback(
       );
     }
     if (pendingSignIn.provider === FABRIC) {
-      // A THIRD Entra app registration (lib/fabric-app.ts), whose token is
-      // for Fabric's API alone: the same exchange, identified from the
-      // id_token only, since the token cannot read Graph's /me.
+      // why: a third Entra app registration (lib/fabric-app.ts). Its token is
+      // for Fabric's API alone and cannot read Graph's /me, so it is identified
+      // from the id_token only.
       return handleEntraResourceCallback(
         FABRIC_APP,
         request,
@@ -504,8 +485,8 @@ async function handleCallback(
       );
     }
     if (pendingSignIn.provider === POWERBI) {
-      // A FOURTH (lib/powerbi-app.ts), for Power BI's API alone: Fabric's
-      // arrangement exactly, on its own registration and grant.
+      // why: a fourth (lib/powerbi-app.ts), for Power BI's API alone: Fabric's
+      // arrangement on its own registration and grant.
       return handleEntraResourceCallback(
         POWERBI_APP,
         request,
@@ -540,9 +521,9 @@ async function handleCallback(
       );
     }
     if (pendingSignIn.provider === 'onbase-admin') {
-      // A SEPARATE Hyland OAuth client from 'onbase' above — see
-      // lib/onbase-app.ts's header — so it rides the identical callback
-      // logic with a different connector key, grant provider and label.
+      // why: a separate Hyland OAuth client from 'onbase' above
+      // (lib/onbase-app.ts's header): the identical callback logic with a
+      // different connector key, grant provider and label.
       return handleOnBaseCallback(
         request,
         pendingSignIn.subject,
@@ -553,7 +534,6 @@ async function handleCallback(
       );
     }
 
-    // An admin signing the organization in to a remote MCP server.
     const mcpOrgServerId = serverIdOfOrgPending(pendingSignIn.provider ?? '');
     if (mcpOrgServerId) {
       return handleMcpOrgCallback(
@@ -565,7 +545,6 @@ async function handleCallback(
       );
     }
 
-    // A remote MCP server: its own authorization server issued the code.
     const mcpServerId = serverIdOfProvider(pendingSignIn.provider ?? '');
     if (mcpServerId) {
       return handleMcpServerCallback(
@@ -583,10 +562,9 @@ async function handleCallback(
       ...actor,
     });
 
-    // The org's Atlassian app registration, from connector config: the
-    // redirect URI the authorize step used (the exchange must present the
-    // same one), the client id the grant records, and the default scopes.
-    // The client secret stays in the delegate's reading of the same config.
+    // invariant: the exchange must present the redirect URI the authorize step
+    // used. The client secret stays in the delegate's reading of the same
+    // config.
     const appOriginResult = await getOrigin(request);
     if (!appOriginResult.ok) return originFailed('Jira', actor, appOriginResult.err);
     const atlassianApp = await getAtlassianApp(appOriginResult.val);
@@ -611,19 +589,18 @@ async function handleCallback(
     if (connect instanceof NextResponse) return connect;
     const { handle, pending, resources } = connect;
 
-    // Use the first accessible resource for the site identity. A token with
-    // no Jira scopes (an ops-only or otherwise narrowed grant) surfaces no
-    // resources here, and /myself is equally closed to it — for that shape,
-    // identity comes from the authorization code's own claims and the site
-    // from the caller's previous grant.
+    // vendor: a token with no Jira scopes (an ops-only or otherwise narrowed
+    // grant) surfaces no accessible resources, and /myself is equally closed to
+    // it. For that shape, identity comes from the authorization code's own
+    // claims and the site from the caller's previous grant.
     const resource = resources[0] ?? null;
     let cloudId = resource?.id ?? '';
     let siteUrl = resource?.url ?? '';
     if (!resource) {
-      // The AUTHORIZATION CODE is itself a JWT and reliably carries the
-      // site's ARI — the primary fallback. Disconnect-then-reconnect deletes
-      // the caller's own prior grant, so the tenant's other grants stand in
-      // for the siteUrl: one org, one site, in practice.
+      // why: the authorization code is itself a JWT and reliably carries the
+      // site's ARI, so it is the primary fallback. Disconnect-then-reconnect
+      // deletes the caller's own prior grant, so the tenant's other grants
+      // stand in for the siteUrl: one org, one site, in practice.
       cloudId = cloudIdFromCodeClaims(code) ?? '';
 
       const prior = await store.providerGrants.latestOf([ATLASSIAN]);
@@ -655,7 +632,7 @@ async function handleCallback(
       ...actor,
       cloudId,
     });
-    // Get user info via API gateway path for OAuth 2.0 3LO, on the pending token.
+
     let identity = await atlassianMyself(pending, cloudId, actor);
     if (identity) {
       logger.debug('{actor}: Jira named the authorizing Atlassian account', {
@@ -664,9 +641,9 @@ async function handleCallback(
         accountId: identity.accountId,
       });
     } else {
-      // /myself is a Jira-scoped endpoint; a jira-less token cannot call it.
-      // The authorization code's sub claim is the Atlassian account id, and
-      // the caller's existing grant the fallback behind that.
+      // vendor: /myself is a Jira-scoped endpoint; a jira-less token cannot
+      // call it. The authorization code's sub claim is the Atlassian account
+      // id, and the caller's existing grant is the fallback behind that.
       const accountId = await atlassianAccountIdOffline(pendingSignIn.subject, code);
       if (!accountId) {
         logger.error(
@@ -689,7 +666,6 @@ async function handleCallback(
     const accountId = identity.accountId;
     const displayName = identity.displayName || accountId;
 
-    // Cache the displayName for logging
     cacheUserDisplayName(accountId, displayName);
 
     logger.debug('{actor}: sealing the Jira grant as "{atlassianUser}" on site {site}', {
@@ -701,10 +677,8 @@ async function handleCallback(
       siteUrl,
       site: siteUrl || cloudId,
     });
-    // Seal the grant: the delegate stores the tokens it holds behind the
-    // handle, with the identity and site decided here. Site identity is
-    // Atlassian-specific, so it lives in metadata rather than as columns
-    // every other provider would leave NULL.
+    // why: site identity is Atlassian-specific, so it lives in metadata rather
+    // than as columns every other provider would leave NULL.
     const stored = await delegateGrants().commit({
       provider: ATLASSIAN,
       handle,
@@ -712,10 +686,10 @@ async function handleCallback(
       accountId,
       displayName,
       clientId: atlassianApp.clientId,
-      // Provenance kept separate on purpose: requested is what the (possibly
-      // user-narrowed) authorize step asked for; granted is decoded by the
-      // delegate from the minted token's own claims — the credential
-      // Atlassian's gateway actually evaluates.
+      // invariant: requested and granted are kept separate on purpose.
+      // Requested is what the (possibly user-narrowed) authorize step asked
+      // for; granted is decoded by the delegate from the minted token's own
+      // claims, the credential Atlassian's gateway actually evaluates.
       requestedScopes: (pendingSignIn.scopes || atlassianApp.scopes).split(' '),
       metadata: { cloudId, siteUrl },
     });
@@ -740,7 +714,7 @@ async function handleCallback(
       targetLabel: 'atlassian',
     });
     invalidateToolCatalogCache(pendingSignIn.subject);
-    // Back to the connectors page, which shows the fresh connection status.
+
     const connectorsUrl = new URL(`/connectors`, appOriginResult.val);
     logger.debug('{actor}: redirecting to {url} after the Jira connect', {
       component: 'auth/oauth',
@@ -764,22 +738,22 @@ async function handleCallback(
   }
 }
 
-/* ------------------------------ Atlassian ------------------------------ */
-
-/** What an Atlassian code becomes: the handle, a fetcher on it, and the sites it sees. */
 interface AtlassianConnect {
   handle: string;
   pending: AuthedFetch;
-  /** accessible-resources — empty when the token carries no Jira scopes. */
+  /**
+   * vendor: accessible-resources is empty when the token carries no Jira
+   * scopes.
+   */
   resources: AtlassianResource[];
 }
 
 /**
- * Exchange an Atlassian authorization code at the delegate and list the
- * sites the minted token reaches. Shared by all four 3LO apps (Jira, JSM,
- * Confluence, Jira Admin): same token endpoint, a different client per
- * provider, which the delegate reads from that provider's connector
- * config. A NextResponse is the failure already phrased for the browser.
+ * why: shared by all four 3LO apps (Jira, JSM, Confluence, Jira Admin): same
+ * token endpoint, a different client per provider, which the delegate reads
+ * from that provider's connector config.
+ *
+ * invariant: a NextResponse is the failure already phrased for the browser.
  */
 async function exchangeAtlassianCode(
   label: string,
@@ -809,8 +783,8 @@ async function exchangeAtlassianCode(
   );
   const list: unknown = response.ok ? await response.json().catch(() => null) : null;
   if (!response.ok) {
-    // A token with no Jira scopes is refused here; the fallbacks below
-    // (code claims, prior grants) take over, so this is a debug line.
+    // why: a debug line, because the fallbacks below (code claims, prior
+    // grants) take over when a token with no Jira scopes is refused here.
     logger.debug(
       '{actor}: Atlassian refused accessible-resources for the {label} token ({status}); the site will come from the code claims or a prior grant',
       {
@@ -837,7 +811,6 @@ interface AtlassianIdentity {
   displayName: string | null;
 }
 
-/** /myself on the pending token: the real account id and name, when the token carries Jira scopes. */
 async function atlassianMyself(
   pending: AuthedFetch,
   cloudId: string,
@@ -855,10 +828,10 @@ async function atlassianMyself(
 }
 
 /**
- * The Atlassian account id without a Jira call, for a token /myself is
- * closed to: the authorization code's sub claim, else the account id on
- * the caller's existing Atlassian grant of any flavor — same human, same
- * Atlassian account across Jira, JSM, Confluence and Jira Admin.
+ * why: same human, same Atlassian account across Jira, JSM, Confluence and Jira
+ * Admin. So for a token /myself is closed to, the account id on the caller's
+ * existing Atlassian grant of any flavor stands behind the authorization code's
+ * sub claim.
  */
 async function atlassianAccountIdOffline(subject: string, code: string): Promise<string | null> {
   const fromCode = subFromCodeClaims(code);
@@ -870,7 +843,6 @@ async function atlassianAccountIdOffline(subject: string, code: string): Promise
   return prior?.accountId ?? null;
 }
 
-/** The caller's Jira grant row, whose display name and site a sibling connect borrows. */
 async function callerJiraGrant(
   subject: string
 ): Promise<{ display_name: string; metadata: unknown } | undefined> {
@@ -880,7 +852,6 @@ async function callerJiraGrant(
   return grant && { display_name: grant.displayName, metadata: grant.metadata };
 }
 
-/** The cloud id recorded on any prior grant of the given Atlassian providers in this tenant. */
 async function priorCloudId(providers: string[]): Promise<string | null> {
   const prior = await getDataStore().providerGrants.latestOf(providers);
   if (prior && typeof prior.metadata === 'object' && prior.metadata !== null) {
@@ -891,11 +862,10 @@ async function priorCloudId(providers: string[]): Promise<string | null> {
 }
 
 /**
- * Complete the OAuth flow for the second Atlassian app ("Renkei JSM": JSM +
- * Ops scopes on their own grant). Same token endpoint and callback as the
- * Jira app — a different client id, and a token that usually carries no Jira
- * scopes, so identity comes from the code's claims and the site identity from
- * the claims/prior-grant fallbacks the ops-only experiment established.
+ * vendor: the JSM app uses the Jira app's token endpoint and callback with a
+ * different client id. Its token usually carries no Jira scopes, so identity
+ * comes from the code's claims and the site from the claims and prior-grant
+ * fallbacks the ops-only experiment established.
  */
 async function handleAtlassianJsmCallback(
   request: NextRequest,
@@ -926,9 +896,9 @@ async function handleAtlassianJsmCallback(
   if (connect instanceof NextResponse) return connect;
   const { handle, pending, resources } = connect;
 
-  // Site identity: a JSM/Ops-scoped token may surface no accessible
-  // resources, so fall through the chain the ops-only experiment proved out —
-  // the code JWT's site ARI, then any prior Atlassian grant in this tenant.
+  // why: a JSM/Ops-scoped token may surface no accessible resources, so the
+  // site falls through the chain the ops-only experiment proved out: the code
+  // JWT's site ARI, then any prior Atlassian grant in this tenant.
   const cloudId =
     resources[0]?.id ??
     cloudIdFromCodeClaims(code) ??
@@ -941,9 +911,9 @@ async function handleAtlassianJsmCallback(
     return NextResponse.json({ error: 'No Jira site resolvable for this token' }, { status: 502 });
   }
 
-  // The account id comes from the code's claims — /myself is closed to a
-  // token without Jira scopes — with the token's own answer as the last
-  // resort. Display name borrows from the caller's Jira grant when one
+  // why: /myself is closed to a token without Jira scopes, so the account id
+  // comes from the code's claims, with the token's own answer as the last
+  // resort. The display name borrows from the caller's Jira grant when one
   // exists (same human, same Atlassian account).
   const accountId =
     (await atlassianAccountIdOffline(subject, code)) ??
@@ -991,21 +961,18 @@ async function handleAtlassianJsmCallback(
 }
 
 /**
- * A service account signed in for one of the organization's accounts
- * (lib/organization-accounts). The exchange and the site are a person's
- * connect over again, on the product's own app; what differs is whose the
- * grant is and who it names:
+ * invariant: the grant is sealed for the organization
+ * (`ORGANIZATION_GRANT_SUBJECT`), under the organization's key, never for the
+ * admin who sat through the consent screen.
  *
- * - It is sealed for the organization (`ORGANIZATION_GRANT_SUBJECT`),
- *   under the organization's key, never for the admin who sat through the
- *   consent screen.
- * - The Atlassian account is the one the CODE names, or the token's own
- *   answer — never borrowed from the admin's grants, which is where a
- *   person's connect looks when both are closed: that would file the
- *   admin's own Jira as the service account.
- * - The delegate refuses an Atlassian account already connected as a
- *   person's own (ACCOUNT_TAKEN). That is an admin who was signed in to
- *   Atlassian as themself; they are sent back to be told so.
+ * security: the Atlassian account is the one the code names, or the token's own
+ * answer. It is never borrowed from the admin's grants, which is where a
+ * person's connect looks when both are closed: that would file the admin's own
+ * Jira as the service account.
+ *
+ * why: the delegate refuses an Atlassian account already connected as a
+ * person's own (ACCOUNT_TAKEN). That is an admin who was signed in to Atlassian
+ * as themself; they are sent back to be told so.
  */
 async function handleOrganizationAccountCallback(
   request: NextRequest,
@@ -1130,7 +1097,8 @@ async function handleOrganizationAccountCallback(
     return back('not-stored');
   }
   await store.organizationAccounts.setGrant(account.id, provider, serviceAccountId);
-  // The account is usable from now: everyone it is open to has more tools.
+  // why: the account is usable from now, so everyone it is open to has more
+  // tools.
   invalidateToolCatalogCache();
 
   logger.info('{actor} signed in the service account of {label} as "{atlassianUser}"', {
@@ -1151,11 +1119,6 @@ async function handleOrganizationAccountCallback(
   return back();
 }
 
-/**
- * The same for an organization account of a Salesforce org: the org's own
- * token endpoint with the PKCE verifier, the check that the login is that
- * org's, and the grant held by the organization instead of the admin.
- */
 async function organizationSalesforceCallback(
   from: {
     adminSubject: string;
@@ -1268,7 +1231,8 @@ async function organizationSalesforceCallback(
     SALESFORCE_CRM_KIND.provider,
     serviceAccountId
   );
-  // The account is usable from now: everyone it is open to has more tools.
+  // why: the account is usable from now, so everyone it is open to has more
+  // tools.
   invalidateToolCatalogCache();
 
   logger.info('{actor} signed in the service account of {label} as "{salesforceUser}"', {
@@ -1290,13 +1254,9 @@ async function organizationSalesforceCallback(
 }
 
 /**
- * The same for an organization account of SharePoint: the organization's
- * Microsoft app, the scopes the authorize step asked for (SharePoint's
- * alone, within the account's ceiling), and the grant held by the
- * organization instead of the admin. Unlike a person's own Microsoft
- * connect, no `grant.connected` event is queued: an organization account
- * is never indexed into anybody's Library, and holds no Graph
- * subscriptions (the worker's sweep passes over it too).
+ * why: unlike a person's own Microsoft connect, no `grant.connected` event is
+ * queued. An organization account is never indexed into anybody's Library and
+ * holds no Graph subscriptions (the worker's sweep passes over it too).
  */
 async function organizationSharePointCallback(
   from: {
@@ -1360,7 +1320,8 @@ async function organizationSharePointCallback(
     return back(stored.err.type === 'ACCOUNT_TAKEN' ? 'personal-account' : 'not-stored');
   }
   await getDataStore().organizationAccounts.setGrant(account.id, MICROSOFT, oid);
-  // The account is usable from now: everyone it is open to has more tools.
+  // why: the account is usable from now, so everyone it is open to has more
+  // tools.
   invalidateToolCatalogCache();
 
   logger.info('{actor} signed in the service account of {label} as "{microsoftUser}"', {
@@ -1381,13 +1342,10 @@ async function organizationSharePointCallback(
 }
 
 /**
- * The third Atlassian app ("Renkei Confluence"): Confluence's own product
- * API, a genuinely separate surface from Jira/JSM (not the same-site
- * shortcut JSM is), but the OAuth mechanics and cloud-id resolution chain
- * are identical — same auth.atlassian.com, same accessible-resources call,
- * same JWT-claim/prior-grant fallback (a tenant's Jira and Confluence
- * products normally live under the same Atlassian site/cloud id, so a
- * prior Jira/JSM grant's cloud id is still a valid fallback here).
+ * vendor: Confluence's product API is a separate surface from Jira/JSM, but the
+ * OAuth mechanics and the cloud-id resolution chain are identical. A tenant's
+ * Jira and Confluence normally live under the same Atlassian site and cloud id,
+ * so a prior Jira/JSM grant's cloud id is still a valid fallback here.
  */
 async function handleAtlassianConfluenceCallback(
   request: NextRequest,
@@ -1421,10 +1379,10 @@ async function handleAtlassianConfluenceCallback(
   if (connect instanceof NextResponse) return connect;
   const { handle, pending, resources } = connect;
 
-  // Site identity: a Confluence-scoped token may surface no accessible
-  // resources, so fall through the same chain JSM uses — the code JWT's
-  // site ARI, then any prior Atlassian grant in this tenant (Jira,
-  // JSM, or a previous Confluence connect).
+  // why: a Confluence-scoped token may surface no accessible resources, so the
+  // site falls through the chain JSM uses: the code JWT's site ARI, then any
+  // prior Atlassian grant in this tenant (Jira, JSM, or a previous Confluence
+  // connect).
   const cloudId =
     resources[0]?.id ??
     cloudIdFromCodeClaims(code) ??
@@ -1440,9 +1398,9 @@ async function handleAtlassianConfluenceCallback(
     );
   }
 
-  // The account id comes from the code's claims — /myself is closed to a
-  // token without Jira scopes — with the token's own answer as the last
-  // resort. Display name borrows from the caller's Jira grant when one
+  // why: /myself is closed to a token without Jira scopes, so the account id
+  // comes from the code's claims, with the token's own answer as the last
+  // resort. The display name borrows from the caller's Jira grant when one
   // exists (same human, same Atlassian account).
   const accountId =
     (await atlassianAccountIdOffline(subject, code)) ??
@@ -1490,16 +1448,13 @@ async function handleAtlassianConfluenceCallback(
 }
 
 /**
- * The fifth Atlassian app ("Renkei Jira Admin"): Jira administration with
- * classic scopes. Same token endpoint and fallback chain as Confluence, with
- * two differences that matter for an admin grant:
+ * why: the site is chosen, not taken first. accessible-resources lists every
+ * site the person reaches; when their Jira grant names one of them, this grant
+ * targets the same site, so admin changes never land on a different Jira from
+ * the one they work in. Otherwise the first site, as elsewhere.
  *
- * - The SITE is chosen, not taken first. accessible-resources lists every
- *   site the person reaches; when their Jira grant names one of them, this
- *   grant targets the same site, so admin changes never land on a different
- *   Jira from the one they work in. Otherwise the first site, as elsewhere.
- * - The token carries read:jira-user, so /myself answers with the person's
- *   real display name instead of borrowing one from another grant.
+ * vendor: the token carries read:jira-user, so /myself answers with the
+ * person's real display name instead of borrowing one from another grant.
  */
 async function handleAtlassianAdminCallback(
   request: NextRequest,
@@ -1551,7 +1506,7 @@ async function handleAtlassianAdminCallback(
     return NextResponse.json({ error: 'No Jira site resolvable for this token' }, { status: 502 });
   }
 
-  // read:jira-user lets /myself answer with the real name; the code's
+  // vendor: read:jira-user lets /myself answer with the real name; the code's
   // claims and the borrowed Jira identity stand behind it.
   const myself = await atlassianMyself(pending, cloudId, actor);
   const accountId = myself?.accountId ?? (await atlassianAccountIdOffline(subject, code));
@@ -1599,13 +1554,14 @@ async function handleAtlassianAdminCallback(
 }
 
 /**
- * Complete a Bitbucket connect — the fourth Atlassian app, on Bitbucket's
- * own OAuth system rather than the 3LO platform. The token endpoint wants
- * HTTP Basic app auth and a form body (Zoom-style), which the delegate
- * supplies from the connector config. Identity comes from GET /2.0/user
- * (the always-requested `account` scope exists exactly for this call).
- * Bitbucket tokens are opaque, so the granted scopes are whatever the
- * exchange answer echoed, handed to the delegate at commit.
+ * vendor: Bitbucket is on its own OAuth system rather than the 3LO platform.
+ * The token endpoint wants HTTP Basic app auth and a form body (Zoom-style),
+ * which the delegate supplies from the connector config. Bitbucket tokens are
+ * opaque, so the granted scopes are whatever the exchange answer echoed, handed
+ * to the delegate at commit.
+ *
+ * why: the always-requested `account` scope exists for the GET /2.0/user
+ * identity call.
  */
 async function handleAtlassianBitbucketCallback(
   request: NextRequest,
@@ -1638,9 +1594,9 @@ async function handleAtlassianBitbucketCallback(
     pending: handle,
   });
 
-  // Identity: Bitbucket tokens are opaque (no JWT claims to decode), so the
-  // /2.0/user read is the only source. Its uuid is the durable account key;
-  // the username is display material and rides in metadata.
+  // vendor: Bitbucket tokens are opaque (no JWT claims to decode), so the
+  // /2.0/user read is the only source of identity. Its uuid is the durable
+  // account key; the username is display material and rides in metadata.
   const userResponse = await pendingGet(pending, 'https://api.bitbucket.org/2.0/user', actor);
   const user = (await jsonRecord(userResponse)) ?? {};
   const accountId = typeof user.uuid === 'string' ? user.uuid : '';
@@ -1667,8 +1623,9 @@ async function handleAtlassianBitbucketCallback(
     displayName,
     clientId: app.clientId,
     requestedScopes: (requestedScopes || app.scopes).split(' '),
-    // Opaque token: what Bitbucket's exchange answer said was granted is the
-    // only record of it, so it is passed along for the tool gate.
+    // why: the token is opaque, so what Bitbucket's exchange answer said was
+    // granted is the only record of it, and it is passed along for the tool
+    // gate.
     grantedScopes: exchanged.val.scope ? exchanged.val.scope.split(' ').filter(Boolean) : undefined,
     metadata: { username },
   });
@@ -1694,13 +1651,6 @@ async function handleAtlassianBitbucketCallback(
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
 }
 
-/* -------------------------------- WebEx -------------------------------- */
-
-/**
- * The WebEx leg of the shared callback: exchange the code at the delegate,
- * ask /people/me who authorized, seal the grant bound to the signed-in
- * subject. Read access only — the scopes were fixed at the authorize step.
- */
 async function handleWebexUserCallback(
   request: NextRequest,
   subject: string | null,
@@ -1735,10 +1685,12 @@ async function handleWebexUserCallback(
   const handle = exchanged.val.handle;
   const pending = grantFetch({ provider: WEBEX_USER, pending: handle });
 
-  // Who granted this. personId is the durable account key; email is what the
-  // access verifier checks room membership against. Requires the always-on
-  // spark:people_read scope — a 403 here means the Integration at
-  // developer.webex.com does not have it selected.
+  // invariant: personId is the durable account key; email is what the access
+  // verifier checks room membership against.
+  //
+  // vendor: /people/me requires the always-on spark:people_read scope. A 403
+  // here means the Integration at developer.webex.com does not have it
+  // selected.
   const meResponse = await pendingGet(pending, 'https://webexapis.com/v1/people/me', actor);
   const me = await jsonRecord(meResponse);
   const personId = typeof me?.id === 'string' ? me.id : null;
@@ -1782,9 +1734,9 @@ async function handleWebexUserCallback(
     accountId: personId,
     displayName,
     clientId: app.clientId,
-    // WebEx does not echo scopes in its token response and its tokens are
-    // opaque, so the (possibly user-narrowed) request carried through the
-    // pending row is the record; granted stays null — unknown, honestly.
+    // vendor: WebEx does not echo scopes in its token response and its tokens
+    // are opaque, so the (possibly user-narrowed) request carried through the
+    // pending row is the record. Granted stays null, meaning unknown.
     requestedScopes: (requestedScopes || app.scopes).split(' '),
     metadata: { personEmail: emails[0] ?? null },
   });
@@ -1807,17 +1759,15 @@ async function handleWebexUserCallback(
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
 }
 
-/* -------------------------------- GitHub -------------------------------- */
-
 /**
- * Complete the OAuth flow for Renkei's GitHub App: the delegate exchanges
- * the code at github.com's token endpoint (a normal client_id/client_secret
- * POST, the Bitbucket shape rather than Zoom's Basic auth — and GitHub's
- * HTTP-200-with-{error} answer to a rejected code reads as an exchange
- * failure there, since no access_token comes back); identity via GET /user.
- * Permissions are fixed on the App, not requested here, so the (possibly
+ * vendor: github.com's token endpoint takes a normal client_id/client_secret
+ * POST (the Bitbucket shape rather than Zoom's Basic auth) and answers a
+ * rejected code with HTTP 200 and {error}. The delegate reads that as an
+ * exchange failure, since no access_token comes back.
+ *
+ * why: permissions are fixed on the App, not requested here, so the (possibly
  * user-narrowed) request carried through the pending row is what tool
- * registration narrows by, same as Bitbucket/Zoom.
+ * registration narrows by, same as Bitbucket and Zoom.
  */
 async function handleGitHubCallback(
   request: NextRequest,
@@ -1853,9 +1803,9 @@ async function handleGitHubCallback(
   const handle = exchanged.val.handle;
   const pending = grantFetch({ provider: GITHUB, pending: handle });
 
-  // Who granted this. The account id (a stable numeric id, not the login,
-  // which can be renamed) is the durable key; login is what API paths and
-  // the connect card display.
+  // invariant: the account id (a stable numeric id, not the login, which can be
+  // renamed) is the durable key; login is what API paths and the connect card
+  // display.
   const meResponse = await pendingGet(pending, 'https://api.github.com/user', actor, {
     Accept: 'application/vnd.github+json',
   });
@@ -1904,15 +1854,10 @@ async function handleGitHubCallback(
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
 }
 
-/* ------------------------------- Microsoft ------------------------------- */
-
 /**
- * Complete the OAuth flow for the Microsoft (Entra) app: exchange at the
- * org's own tenant token endpoint, identity from the id_token claims (oid,
- * tid, preferred_username) with GET /me as fallback, and a `grant.connected`
- * event enqueued so the WORKER bootstraps Graph subscriptions and the
- * initial delta backfill — the subscription handshake calls our webhook
- * route synchronously, so it cannot run inside this request.
+ * why: a `grant.connected` event is enqueued so the worker bootstraps Graph
+ * subscriptions and the initial delta backfill. The subscription handshake
+ * calls our webhook route synchronously, so it cannot run inside this request.
  */
 async function handleMicrosoftCallback(
   request: NextRequest,
@@ -1953,8 +1898,8 @@ async function handleMicrosoftCallback(
   if (exchanged instanceof NextResponse) return exchanged;
   const { handle, oid, tid, upn, displayName, email } = exchanged;
 
-  // A reconnect replaces the metadata wholesale, and the indexing opt-in
-  // lives there — carry it over, or reconnecting silently turns a user's
+  // why: a reconnect replaces the metadata wholesale, and the indexing opt-in
+  // lives there. Without carrying it over, reconnecting silently turns a user's
   // indexing off.
   let carriedIndexing: Record<string, unknown> = {};
   {
@@ -1992,15 +1937,15 @@ async function handleMicrosoftCallback(
     displayName: displayName ?? upn,
     clientId: app.clientId,
     requestedScopes: (requestedScopes || app.scopes).split(' '),
-    // tid keeps refresh pointed at the right authority; upn/email are what
-    // the refIds and the access verifier are built from.
+    // why: tid keeps refresh pointed at the right authority; upn and email are
+    // what the refIds and the access verifier are built from.
     metadata: { tid, upn, email: email ?? null, ...carriedIndexing },
   });
   if (!stored.ok) return storeFailed('Microsoft', actor, stored.err);
 
-  // Subscription creation + initial delta backfill belong in the worker: the
-  // Graph handshake POSTs to our webhook route while the create call is in
-  // flight, and a backfill is minutes of work, not callback work.
+  // why: subscription creation and the initial delta backfill belong in the
+  // worker. The Graph handshake POSTs to our webhook route while the create
+  // call is in flight, and a backfill is minutes of work, not callback work.
   const enqueued = await webhookEventsQueue().producer.enqueue({
     source: MICROSOFT,
     type: 'grant.connected',
@@ -2037,7 +1982,6 @@ async function handleMicrosoftCallback(
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
 }
 
-/** What a Microsoft authorization code becomes, for either Entra app registration. */
 interface MicrosoftExchange {
   handle: string;
   oid: string;
@@ -2048,15 +1992,13 @@ interface MicrosoftExchange {
 }
 
 /**
- * Exchange an authorization code at the org's own tenant token endpoint
- * (the delegate builds it from `directoryTenantId`) and identify who
- * granted — the id_token claims (oid, tid, preferred_username) with GET /me
- * on the pending token as fallback. Shared by the Microsoft 365, Entra
- * Developer and Fabric callbacks: three app registrations, one exchange. A
- * NextResponse is the failure already phrased for the browser.
+ * why: shared by the Microsoft 365, Entra Developer and Fabric callbacks: three
+ * app registrations, one exchange.
  *
- * `graphFallback: false` for a token minted for another resource (Fabric):
- * it cannot read Graph, so the id_token is the only witness — openid and
+ * invariant: a NextResponse is the failure already phrased for the browser.
+ *
+ * vendor: a token minted for another resource (Fabric) cannot read Graph, so
+ * with `graphFallback: false` the id_token is the only witness. openid and
  * profile are always requested, so oid and preferred_username are there.
  */
 async function exchangeMicrosoftCode(
@@ -2082,8 +2024,8 @@ async function exchangeMicrosoftCode(
   logExchanged(label, actor, exchanged.val);
   const handle = exchanged.val.handle;
 
-  // Who granted this. The id_token claims answer directly; /me is the
-  // fallback when a claim is missing (some Entra configs omit email).
+  // vendor: some Entra configs omit email from the id_token, so /me is the
+  // fallback when a claim is missing.
   const claims = exchanged.val.idToken ? decodeJwtPayload(exchanged.val.idToken) : null;
   let oid = typeof claims?.oid === 'string' ? claims.oid : null;
   const tid = typeof claims?.tid === 'string' ? claims.tid : app.directoryTenantId;
@@ -2118,11 +2060,8 @@ async function exchangeMicrosoftCode(
 }
 
 /**
- * Complete the OAuth flow for the Entra Developer app — the SECOND Entra
- * app registration (lib/entra-developer-app.ts). Same exchange as the
- * Microsoft 365 callback, stored under its own grant provider; no
- * `grant.connected` event, since this connector indexes nothing and holds
- * no Graph subscriptions for the worker to bootstrap.
+ * why: no `grant.connected` event, since this connector indexes nothing and
+ * holds no Graph subscriptions for the worker to bootstrap.
  */
 async function handleEntraDeveloperCallback(
   request: NextRequest,
@@ -2171,7 +2110,7 @@ async function handleEntraDeveloperCallback(
     displayName: displayName ?? upn,
     clientId: app.clientId,
     requestedScopes: (requestedScopes || app.scopes).split(' '),
-    // tid keeps refresh pointed at the right authority; upn names the
+    // why: tid keeps refresh pointed at the right authority; upn names the
     // person on the card and in the tools' "connected as" line.
     metadata: { tid, upn, email: email ?? null },
   });
@@ -2195,11 +2134,8 @@ async function handleEntraDeveloperCallback(
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
 }
 
-/** An Entra app registration whose token is for one API that is not Graph. */
 interface EntraResourceApp {
-  /** The connector as a person and a log line name it. */
   label: string;
-  /** Its grant provider, and the audit trail's label for it. */
   provider: string;
   app: (origin: string) => Promise<MicrosoftApp | null>;
 }
@@ -2212,11 +2148,8 @@ const FABRIC_APP: EntraResourceApp = {
 const POWERBI_APP: EntraResourceApp = { label: 'Power BI', provider: POWERBI, app: getPowerBiApp };
 
 /**
- * Complete the OAuth flow for the Microsoft Fabric app or the Power BI app
- * — the THIRD and FOURTH Entra app registrations (lib/fabric-app.ts,
- * lib/powerbi-app.ts). Same exchange as the other two, identified from the
- * id_token alone (the token is for that API, not Graph), stored under its
- * own grant provider; no `grant.connected` event, since nothing is indexed.
+ * why: identified from the id_token alone, since the token is for that API and
+ * not Graph. No `grant.connected` event, since nothing is indexed.
  */
 async function handleEntraResourceCallback(
   { label, provider, app: readApp }: EntraResourceApp,
@@ -2267,7 +2200,7 @@ async function handleEntraResourceCallback(
     displayName: displayName ?? upn,
     clientId: app.clientId,
     requestedScopes: (requestedScopes || app.scopes).split(' '),
-    // tid keeps refresh pointed at the right authority; upn names the
+    // why: tid keeps refresh pointed at the right authority; upn names the
     // person on the card and in the tools' "connected as" line.
     metadata: { tid, upn, email: email ?? null },
   });
@@ -2292,20 +2225,17 @@ async function handleEntraResourceCallback(
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
 }
 
-/* ------------------------------ Salesforce ------------------------------ */
-
 /**
- * Complete a connect to one Salesforce connector (one org): the code is
- * traded at that org's own token endpoint, with that connector's app and
- * the PKCE verifier the authorize step stored. The token answer names the
- * org it was minted for (instance_url) and who granted it (the identity
- * URL, `…/id/<orgId>/<userId>`); a token from any org but this connector's
- * is refused here, before anything is stored — the delegate would refuse to
- * send it anywhere else anyway, and a grant nothing can use is not a
- * connection. The account id is `<orgId>/<userId>` (a sandbox keeps
- * production's user ids), the metadata names the connector, and a person
- * reconnecting the same connector — as another Salesforce user, say —
- * replaces their earlier connection to it rather than holding two.
+ * security: a token from any org but this connector's is refused here, before
+ * anything is stored. The delegate would refuse to send it anywhere else
+ * anyway, and a grant nothing can use is not a connection.
+ *
+ * vendor: the token answer names the org it was minted for (instance_url) and
+ * who granted it (the identity URL, `…/id/<orgId>/<userId>`). A sandbox keeps
+ * production's user ids, so the account id is `<orgId>/<userId>`.
+ *
+ * invariant: a person reconnecting the same connector, as another Salesforce
+ * user say, replaces their earlier connection to it rather than holding two.
  */
 async function handleSalesforceCallback(
   kind: SalesforceKind,
@@ -2402,7 +2332,6 @@ async function handleSalesforceCallback(
   const userId = to18(identity.userId);
   const accountId = salesforceAccountId(orgId, userId);
 
-  // Who granted this, in words: name and username for the card.
   const pending = grantFetch({ provider: kind.provider, pending: handle });
   const infoResponse = await pendingGet(
     pending,
@@ -2431,8 +2360,8 @@ async function handleSalesforceCallback(
   });
   if (!stored.ok) return storeFailed('Salesforce', actor, stored.err);
 
-  // One connection per person per connector: an earlier one to this org as
-  // someone else goes (revoked at Salesforce too).
+  // invariant: one connection per person per connector. An earlier one to this
+  // org as someone else goes (revoked at Salesforce too).
   const earlier = (await listSalesforceConnections(subject, [connector], kind.provider)).filter(
     (connection) => connection.connector === connector.key && connection.accountId !== accountId
   );
@@ -2465,15 +2394,11 @@ async function handleSalesforceCallback(
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
 }
 
-/* --------------------------------- Zoom --------------------------------- */
-
 /**
- * Complete the OAuth flow for Zoom: a Basic-auth code exchange (the
- * delegate supplies it), identity from GET /users/me. Zoom's consent screen
- * always covers the Marketplace app's full scope set — the (possibly
- * user-narrowed) request carried through the pending row is what tool
- * registration narrows by, so it is recorded as requestedScopes even though
- * Zoom never saw it.
+ * vendor: Zoom's consent screen always covers the Marketplace app's full scope
+ * set. The (possibly user-narrowed) request carried through the pending row is
+ * what tool registration narrows by, so it is recorded as requestedScopes even
+ * though Zoom never saw it.
  */
 async function handleZoomCallback(
   request: NextRequest,
@@ -2508,15 +2433,15 @@ async function handleZoomCallback(
   logExchanged('Zoom', actor, exchanged.val);
   const handle = exchanged.val.handle;
   const pending = grantFetch({ provider: ZOOM, pending: handle });
-  // The token-response echo names what the app was actually minted —
-  // always the full Marketplace set, which is exactly why narrowing gates
-  // on requested. The delegate relays it; Zoom tokens carry no scope claim.
+  // vendor: the token-response echo names what the app was actually minted,
+  // always the full Marketplace set, which is why narrowing gates on requested.
+  // The delegate relays it; Zoom tokens carry no scope claim.
   const scopeEcho = exchanged.val.scope;
 
-  // The minted token must be able to say who it belongs to. When the echo
-  // says user:read:user was not granted, /users/me can only fail — say why
-  // instead of letting the 400 speak for itself (a granular Marketplace app
-  // without the scope, or one that dropped it from the build flow).
+  // why: when the echo says user:read:user was not granted, /users/me can only
+  // fail. Say why instead of letting the 400 speak for itself (a granular
+  // Marketplace app without the scope, or one that dropped it from the build
+  // flow).
   if (scopeEcho && !scopeEcho.split(/[\s,]+/).includes('user:read:user')) {
     logger.error(
       '{actor} authorized Zoom, but the token was minted without user:read:user, so the account cannot be identified; the grant was not stored',
@@ -2526,10 +2451,10 @@ async function handleZoomCallback(
         scopeEcho,
       }
     );
-    // The echo names what WAS minted, which distinguishes the causes: an
-    // empty/default set means the app ignored or lacks the requested
-    // scopes; a near-complete set missing only this one means it is
-    // marked Optional and was unchecked at consent.
+    // why: the echo names what was minted, which distinguishes the causes. An
+    // empty or default set means the app ignored or lacks the requested scopes;
+    // a near-complete set missing only this one means it is marked Optional and
+    // was unchecked at consent.
     return NextResponse.json(
       {
         error: 'Could not identify Zoom user',
@@ -2543,21 +2468,21 @@ async function handleZoomCallback(
     );
   }
 
-  // Who granted this. The Zoom user id is the durable key — it is also what
-  // webhook deliveries carry as host_id, which is how a transcript event
-  // finds its way back to this grant.
+  // invariant: the Zoom user id is the durable key. It is also what webhook
+  // deliveries carry as host_id, which is how a transcript event finds its way
+  // back to this grant.
   const meResponse = await pendingGet(pending, 'https://api.zoom.us/v2/users/me', actor);
   const meBodyText = await meResponse.text().catch(() => '');
   let meData: unknown = null;
   try {
     meData = JSON.parse(meBodyText);
   } catch {
-    // handled below via zoomUserId null
+    // why: a body that is not JSON is handled below, where zoomUserId is null.
   }
   const me = meData as Record<string, unknown> | null;
   const zoomUserId = typeof me?.id === 'string' ? me.id : null;
   if (!meResponse.ok || !zoomUserId) {
-    // Zoom's error body names the missing scope (code 4711) — without it
+    // vendor: Zoom's error body names the missing scope (code 4711). Without it
     // this failure was undiagnosable from the log line alone.
     logger.error(
       '{actor} authorized Zoom, but /users/me did not identify them ({status}); the grant was not stored',
@@ -2614,15 +2539,10 @@ async function handleZoomCallback(
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
 }
 
-/* -------------------------------- OnBase -------------------------------- */
-
 /**
- * Complete the connect flow of a remote MCP server. The server's own
- * authorization server issued the code, the delegate (which registered
- * Renkei there) exchanges it, and the tokens are sealed as the person's
- * grant under `mcp:<server id>`. The MCP authorization flow carries no
- * identity claim, so the grant is keyed by the person themselves — one
- * connection per person per server.
+ * vendor: the MCP authorization flow carries no identity claim, so the grant
+ * (under `mcp:<server id>`) is keyed by the person themselves: one connection
+ * per person per server.
  */
 async function handleMcpServerCallback(
   request: NextRequest,
@@ -2676,7 +2596,7 @@ async function handleMcpServerCallback(
   });
   if (!stored.ok) return storeFailed(label, actor, stored.err);
 
-  // The first listing, so the tools are there the moment the person lands
+  // why: the first listing, so the tools are there the moment the person lands
   // back on the page. A failure is not fatal: the cache refills on demand.
   const listed = await refreshToolList(server.val, subject);
   if (!listed.ok) {
@@ -2713,12 +2633,10 @@ async function handleMcpServerCallback(
 }
 
 /**
- * Complete an admin's sign-in to a remote MCP server FOR THE ORGANIZATION.
- * The code is exchanged exactly as a person's is, but the tokens are not
- * anyone's grant: the delegate seals them with the deployment key on the
- * server's row (`mcp/commit-org`), and they are used for everybody who adds
- * the server. Who signed in is recorded and nothing more: the sign-in does
- * not depend on them afterwards.
+ * invariant: the tokens are not anyone's grant. The delegate seals them with
+ * the deployment key on the server's row (`mcp/commit-org`), and they are used
+ * for everybody who adds the server. Who signed in is recorded and nothing
+ * more: the sign-in does not depend on them afterwards.
  */
 async function handleMcpOrgCallback(
   request: NextRequest,
@@ -2730,7 +2648,7 @@ async function handleMcpOrgCallback(
   if (!subject || !codeVerifier) {
     return NextResponse.json({ error: 'Start the sign-in again' }, { status: 400 });
   }
-  // Asked again here, not only where the sign-in started: storing a
+  // security: asked again here, not only where the sign-in started. Storing a
   // credential for everybody is an operator's act at the moment it happens.
   const operator = await checkAccess([ROLE_OPERATOR]);
   if (!operator || operator.subject !== subject) {
@@ -2762,7 +2680,7 @@ async function handleMcpOrgCallback(
   const stored = await delegateGrants().mcpCommitOrg({ provider, handle: exchanged.val.handle });
   if (!stored.ok) return storeFailed(label, actor, stored.err);
 
-  // Whatever anyone had listed was listed without this sign-in.
+  // why: whatever anyone had listed was listed without this sign-in.
   await getDataStore().mcpServers.clearToolListsForServer(serverId);
   logger.info(
     '{actor} signed the organization in to MCP server "{label}"; everyone who adds it now uses that sign-in',
@@ -2784,13 +2702,15 @@ async function handleMcpOrgCallback(
   return NextResponse.redirect(new URL(`/admin/mcp`, originResult.val));
 }
 
-/** Which of the two Hyland connectors handleOnBaseCallback is completing. */
 interface OnBaseCallbackSpec {
-  /** connector_configs key AND pending_oidc_signin.provider — same string. */
+  /**
+   * invariant: the connector_configs key and pending_oidc_signin.provider are
+   * the same string.
+   */
   connector: string;
-  /** provider_grants.provider to store the resulting grant under. */
+
   grantProvider: string;
-  /** For log/error prose: "OnBase" or "OnBase Administration". */
+
   label: string;
 }
 
@@ -2806,18 +2726,17 @@ const ONBASE_ADMIN_SPEC: OnBaseCallbackSpec = {
 };
 
 /**
- * Complete an OnBase connect — either connector, per `spec`: 'onbase' (the
- * Document Management API) and 'onbase-admin' (the Administration API) are
- * separate Hyland OAuth clients (lib/onbase-app.ts's header), but the token
- * exchange and grant-storage logic is identical between them. The delegate
- * runs the exchange through the OnBase worker — the customer's Hyland IdP
- * usually lives on a private network neither this process nor the delegate
- * may dial — presenting the PKCE code_verifier the authorize step stored on
- * the state row. Identity comes from the id_token's `sub` claim, which the
- * exchange relays and this decodes locally: the token arrived over TLS from
- * the IdP's own token endpoint via our trusted worker, which is exactly the
- * case where the OIDC code flow needs no signature check — and it works even
- * when the IdP exposes no userinfo endpoint.
+ * why: 'onbase' (the Document Management API) and 'onbase-admin' (the
+ * Administration API) are separate Hyland OAuth clients (lib/onbase-app.ts's
+ * header), but the token exchange and grant storage are identical. The delegate
+ * runs the exchange through the OnBase worker, because the customer's Hyland
+ * IdP usually lives on a private network neither this process nor the delegate
+ * may dial.
+ *
+ * security: the id_token's `sub` claim is decoded locally with no signature
+ * check. The token arrived over TLS from the IdP's own token endpoint via our
+ * trusted worker, which is the case where the OIDC code flow needs none, and it
+ * works even when the IdP exposes no userinfo endpoint.
  */
 async function handleOnBaseCallback(
   request: NextRequest,
@@ -2842,7 +2761,8 @@ async function handleOnBaseCallback(
   }
   const actor = await whoIs(subject);
   if (!codeVerifier) {
-    // Every OnBase authorize stores one; a row without it is not ours.
+    // invariant: every OnBase authorize stores one; a row without it is not
+    // ours.
     logger.error(
       '{actor} came back from {label}, but the pending row carries no PKCE verifier; nothing was stored and the person was told to start the connect again',
       {
@@ -2880,7 +2800,6 @@ async function handleOnBaseCallback(
   const idClaims = idToken ? decodeJwtPayload(idToken) : null;
   const accountId = typeof idClaims?.sub === 'string' ? idClaims.sub : null;
   if (!accountId) {
-    // Without a subject there is no durable key to store the grant under.
     logger.error(
       '{actor} authorized {label}, but the id_token carried no sub claim, so the account cannot be identified; the grant was not stored',
       {
@@ -2917,9 +2836,9 @@ async function handleOnBaseCallback(
   });
   if (!stored.ok) return storeFailed(spec.label, actor, stored.err);
 
-  // No refresh token means the connection dies with this access token —
-  // an IdP-side setting (offline_access), worth a log line now instead of
-  // a mystery disconnect later.
+  // why: no refresh token means the connection dies with this access token. It
+  // is an IdP-side setting (offline_access), worth a log line now instead of a
+  // mystery disconnect later.
   if (!hasRefreshToken) {
     logger.warn(
       '{actor} connected {label}, but without a refresh token (offline_access not granted?); the connection will end when the access token expires',

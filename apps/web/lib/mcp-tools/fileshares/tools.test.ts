@@ -1,13 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The fileshare tools' contract at the model boundary. Since the fileshare
- * worker owns all I/O on the caller's own credentials, what these tools
- * own is what this suite pins: traversal refusals before any network
- * call, faithful forwarding of the caller's target to the worker client,
- * the mapping of worker refusals onto model-readable messages, the
- * per-share LLM-exposure gates (write and delete opt-ins), the shaped
- * registration, the upload-slot mint, and the delete preview/confirm card.
- */
 
 jest.mock('@/lib/file-shares/service-client', () => ({
   fsListFolder: jest.fn(),
@@ -122,10 +113,6 @@ function opError(type: string, message?: string, status = 400) {
 
 beforeEach(() => jest.clearAllMocks());
 
-// ---------------------------------------------------------------------------
-// Registration shape — the tool list reflects the caller's exposure.
-// ---------------------------------------------------------------------------
-
 test('no write exposure anywhere registers the read tools only', () => {
   const handlers = register(connectionOf({ toolAccess: 'read' }), { write: false, del: false });
   expect([...handlers.keys()].sort()).toEqual([
@@ -150,10 +137,6 @@ test('full exposure registers the delete pair too', () => {
   expect(handlers.has('fileshare_delete_entry_preview')).toBe(true);
   expect(handlers.has('fileshare_delete_entry_confirm')).toBe(true);
 });
-
-// ---------------------------------------------------------------------------
-// Discovery.
-// ---------------------------------------------------------------------------
 
 test('list_shares reports name, id, account and the exposure choice', async () => {
   const handlers = register();
@@ -246,7 +229,7 @@ test('read_file decodes the returned bytes and caps them', async () => {
   });
   expect(result.isError).toBeUndefined();
   expect(textOf(result)).toContain('hello world');
-  // The requested cap honors the org attachment limit from the context.
+  // why: the requested cap is the org attachment limit from the context.
   expect(client.fsReadFile).toHaveBeenCalledWith(TARGET, '/notes.txt', 1024 * 1024);
 });
 
@@ -277,12 +260,8 @@ test('download_file hands out the session-guarded REST link, folders refused', a
   expect(textOf(folder)).toContain('is a folder');
 });
 
-// ---------------------------------------------------------------------------
-// The per-share exposure gates on act tools.
-// ---------------------------------------------------------------------------
-
 test('a registered write tool still refuses a share exposed read-only', async () => {
-  // Registered because ANOTHER share exposes write; this one does not.
+  // why: registered because another share exposes write; this one does not.
   const handlers = register(connectionOf({ toolAccess: 'read' }), { write: true, del: true });
   const result = await handlers.get('fileshare_create_folder')!({
     shareId: SHARE_ID,

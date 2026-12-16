@@ -1,8 +1,3 @@
-/**
- * The browser's log lines are written under the session's subject, never
- * one the body names, and only for a signed-in caller.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/logger', () => ({
   logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn() },
@@ -53,7 +48,12 @@ it('logs the line under the session subject with a client/ component', async () 
   expect(response.status).toBe(200);
   expect(logger.error).toHaveBeenCalledWith(
     'POST /api/chat/attachments/ocr failed (500)',
-    expect.objectContaining({ component: 'client/fetch', subject: 'sub-a', status: 500, page: '/chat/c1' })
+    expect.objectContaining({
+      component: 'client/fetch',
+      subject: 'sub-a',
+      status: 500,
+      page: '/chat/c1',
+    })
   );
 });
 

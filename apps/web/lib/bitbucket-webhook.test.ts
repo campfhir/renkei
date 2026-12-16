@@ -23,7 +23,7 @@ describe('verifyBitbucketSignature', () => {
   });
 
   it('agrees with the example in Bitbucket’s own documentation', () => {
-    // "Testing the webhook payload validation", Manage webhooks.
+    // vendor: "Testing the webhook payload validation", Manage webhooks.
     expect(
       verifyBitbucketSignature(
         'Hello World!',

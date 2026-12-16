@@ -1,17 +1,13 @@
 /**
- * The rest of git as code_* tools — history, the remote, branches,
- * rebase and merge, stash, reset, clean, sparse checkout — beside the
- * four tools.ts has always had (status, commit, push, pull). Local tools
- * bound to the chat's worktree like the others; every verb is one bounded
- * thing the sandbox worker does (apps/worker-sandbox/src/git-verbs.ts),
- * and a remote operation spends the chatting person's own grant for one
- * call, exactly as a push does.
+ * invariant: every verb is one bounded thing the sandbox worker does
+ * (apps/worker-sandbox/src/git-verbs.ts), and a remote operation spends the
+ * chatting person's own grant for one call, exactly as a push does.
  *
- * Rebase and merge are shaped for the way a developer finishes one: the
+ * why: rebase and merge are shaped for the way a developer finishes one. The
  * answer says whether it completed or stopped on conflicts and in which
- * files, and the same tool continues, skips or aborts. The tool
- * descriptions carry the warnings (reset and clean discard work) so the
- * model says what will go before it goes.
+ * files, and the same tool continues, skips or aborts. The tool descriptions
+ * carry the warnings (reset and clean discard work) so the model says what
+ * will go before it goes.
  */
 
 import {
@@ -52,11 +48,11 @@ import { cleanupRefusal, deleteRemoteBranch } from './branch-cleanup';
 
 export interface GitToolDeps {
   target: SandboxTarget;
-  /** The checkout the tools work in, read at call time (a recovery moves it). */
+  /** why: read at call time, because a recovery moves the checkout. */
   ref: { id: string };
   origin: string;
   repoProvider: string;
-  /** `owner/repo`: a git ticket is bound to it. */
+  /** invariant: `owner/repo`; a git ticket is bound to it. */
   repoFullName: string;
   failed: (error: SandboxClientError) => McpToolResult;
 }
@@ -69,7 +65,6 @@ function num(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
-/** The allowed word a caller passed, or the fallback — no assertion, the list decides. */
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return allowed.find((candidate) => candidate === value) ?? fallback;
 }
@@ -93,7 +88,6 @@ const revisionProperty = (description: string) => ({
   description,
 });
 
-/** How a rebase or merge step reads to the model: done, stopped on conflicts, or nothing to do. */
 export function renderOperation(
   what: 'Rebase' | 'Merge',
   tool: string,
@@ -123,7 +117,10 @@ export function renderOperation(
 export function moreGitTools(deps: GitToolDeps): LocalTool[] {
   const { target, ref, failed } = deps;
 
-  /** The person a commit git makes on their behalf is authored as — rebase and merge make commits too. */
+  /**
+   * why: rebase and merge make commits too, so they need the person a commit
+   * made on their behalf is authored as.
+   */
   const authorFor = async (context: LocalToolContext) => {
     const credential = await resolveWorkspaceGitAccess(
       {
@@ -142,7 +139,7 @@ export function moreGitTools(deps: GitToolDeps): LocalTool[] {
     );
   };
 
-  /** A read ticket on the space's host for one fetch, or the refusal to show. */
+  /** invariant: a string answer is the refusal to show. */
   const readTicket = async (context: LocalToolContext) => {
     const credential = await resolveWorkspaceGitAccess(
       {

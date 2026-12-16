@@ -1,15 +1,14 @@
 /**
- * log_search's contract: self-scoped to the caller's own Jira-linked
- * account by default, fails closed without a subject or a Jira grant,
- * widens to an organization-wide search only for a caller whose context.roles
- * includes renkei-operator (undefined/empty roles stay self-scoped), and
- * never renders the secure()-marked request/response body attributes back
- * to the model in either branch.
+ * security: log_search is self-scoped to the caller's own Jira-linked
+ * account by default and fails closed without a subject or a Jira grant. It
+ * widens to an organization-wide search only for a caller whose
+ * context.roles includes renkei-operator (undefined or empty roles stay
+ * self-scoped), and never renders the secure()-marked request/response
+ * body attributes back to the model in either branch.
  */
 
 jest.mock('@/lib/log-encryption', () => ({ resolveLogCipher: jest.fn() }));
 
-/** The adapter's answer, as the store's `activityLogs.search` turns it into rows or a rejection. */
 const mockQuery = jest.fn();
 jest.mock('@renkei/db', () => ({
   getDataStore: () => ({
@@ -32,7 +31,6 @@ jest.mock('@/lib/log-query', () => ({
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { FilterExpr } from '@campfhir/bored-logs';
 
-/** Narrows one recorded call's first argument, for the assertions that need to walk the tree. */
 function firstCallFilter(): FilterExpr | null {
   const [combined] = mockBuildLogQueryOptions.mock.calls[0]!;
   const isFilterExpr = (value: unknown): value is FilterExpr =>

@@ -1,7 +1,7 @@
 /**
- * Every area of the data store, by the key callers reach it under:
+ * invariant: each area's key is what callers reach it under:
  * `getDataStore().<key>`. Adding an area is a folder beside these (see
- * ../domain.ts) and one line here and one in ./scenarios.ts.
+ * ../domain.ts), one line here and one in ./scenarios.ts.
  */
 
 import { batchJobSchedules } from './batch-job-schedules';

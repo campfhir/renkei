@@ -1,11 +1,9 @@
 /**
- * Making a local code space: a code space whose files are on the
- * person's own machine (migration 219). The Renkei CLI makes one for the
- * folder it is started in; the row names no repository, nothing is cloned,
- * and no sandbox is asked for — so, unlike lib/code/create-space.ts,
- * neither a git host connection nor code workspaces on the deployment are
- * needed. The space keeps a chat space's instructions, memory,
- * toolset, sharing and chats.
+ * invariant: a local code space's files are on the person's own machine. The
+ * row names no repository, nothing is cloned and no sandbox is asked for, so,
+ * unlike lib/code/create-space.ts, neither a git host connection nor code
+ * workspaces on the deployment are needed. The space keeps a chat space's
+ * instructions, memory, toolset, sharing and chats.
  */
 
 import type { ActorFields } from '@renkei/db';
@@ -21,8 +19,8 @@ export type CreateLocalCodeSpaceOutcome =
   | { ok: false; status: number; code: string; message: string };
 
 /**
- * `body` is the request as the CLI sends it: `name` (the folder's name,
- * unless the person chose another), and optionally `description` and
+ * invariant: `body` is the request as the CLI sends it: `name` (the folder's
+ * name, unless the person chose another), and optionally `description` and
  * `instructions`. `actor` is who a log line names (docs/logging.md).
  */
 export async function createLocalCodeSpace(
@@ -36,9 +34,8 @@ export async function createLocalCodeSpace(
   if (!name) return refuse(400, 'invalid', 'A space needs a name.');
   const description = optionalString(body.description, 2_000) ?? null;
   const instructions = optionalString(body.instructions, SPACE_INSTRUCTIONS_MAX_CHARS) ?? null;
-  // The person's own default for code spaces, else the code default,
-  // copied onto the space now as for any code space. Nothing is locked
-  // on: a local space needs no git host and has no sandbox.
+  // why: nothing is locked on, because a local space needs no git host and
+  // has no sandbox.
   const toolConfig =
     (await getDefaultChatTools(subject, { fresh: true, kind: 'code' })) ??
     defaultToolConfig('code');

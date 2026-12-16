@@ -1,19 +1,8 @@
 /**
- * The assistant dock (components/assistant-dock), in a browser, where a
- * page puts an assistant in it (a code space's Pipeline tab): its
- * button floats above the page in the bottom-right corner and opens the
- * dock above it; the dock's free corner resizes it, an outline
- * following the pointer until it lets go; dragged with the dock open,
- * the button carries the dock and anchors to the top-left corner,
- * where the dock opens below it; Shift+an arrow key moves it corner to
- * corner; Escape collapses it; the corner is remembered across a reload;
- * and on a phone the dock fits the screen.
- *
- * Where the rules went — the corners, which side the dock opens, the
- * sizes kept and fitted, a click versus a drag — is
- * assistant-dock.model.test.ts; this spec shows the pointer, the layout
- * and the stacking only a browser has. The pipeline's assistant itself is
- * pipeline-assistant.spec.ts.
+ * why: the rules (the corners, which side the dock opens, the sizes kept
+ * and fitted, a click versus a drag) are assistant-dock.model.test.ts's;
+ * this spec shows the pointer, the layout and the stacking only a browser
+ * has. The pipeline's assistant itself is pipeline-assistant.spec.ts.
  */
 
 import path from 'node:path';
@@ -74,7 +63,6 @@ test('assistant dock: floats above the page, resizes with an outline, drags to a
     page.getByRole('main').getByRole('region', { name: 'Found in this repository' })
   ).toBeVisible({ timeout: 30_000 });
 
-  // --- In the bottom-right corner, above everything. ---
   const viewport = page.viewportSize()!;
   const open = page.getByRole('button', { name: 'Open the Pipeline assistant' });
   const collapse = page.getByRole('button', { name: 'Collapse the Pipeline assistant' }).last();
@@ -90,7 +78,6 @@ test('assistant dock: floats above the page, resizes with an outline, drags to a
   );
   expect(onTop).toBe(true);
 
-  // --- A click opens the dock above it, lined up with its right edge. ---
   await open.click();
   await expect(dock).toBeVisible();
   await expect(open).toHaveCount(0);
@@ -98,21 +85,20 @@ test('assistant dock: floats above the page, resizes with an outline, drags to a
   expect(Math.round(frame.x + frame.width)).toBe(cta.x + CTA);
   expect(Math.round(frame.y + frame.height)).toBe(cta.y - GAP);
 
-  // --- Its free corner resizes it: an outline follows, and the dock takes it. ---
   const handle = await box(page.getByTestId('assistant-dock-resize-corner'));
   await page.mouse.move(handle.x + 4, handle.y + 4);
   await page.mouse.down();
   await page.mouse.move(handle.x + 4 - 80, handle.y + 4 - 50, { steps: 6 });
   const outline = page.getByTestId('assistant-dock-outline');
   await expect(outline).toBeVisible();
-  // Pointer moves paint at the next frame: wait for the outline to get there.
+  // vendor: pointer moves paint at the next frame, so the outline is waited for.
   await expect
     .poll(async () => {
       const drawn = await box(outline);
       return [Math.round(drawn.width), Math.round(drawn.height)];
     })
     .toEqual([Math.round(frame.width + 80), Math.round(frame.height + 50)]);
-  // The dock waits for the pointer to let go.
+
   expect((await box(dock)).width).toBe(frame.width);
   await shot(page, testInfo, 'assistant-dock-00-resizing');
   await page.mouse.up();
@@ -124,7 +110,6 @@ test('assistant dock: floats above the page, resizes with an outline, drags to a
     })
     .toEqual([Math.round(frame.width + 80), Math.round(frame.height + 50)]);
 
-  // --- Dragged with the dock open, the button carries it, then anchors top-left. ---
   cta = await box(collapse);
   await page.mouse.move(cta.x + CTA / 2, cta.y + CTA / 2);
   await page.mouse.down();
@@ -132,11 +117,11 @@ test('assistant dock: floats above the page, resizes with an outline, drags to a
   await expect.poll(async () => Math.round((await box(collapse)).x + CTA / 2)).toBe(260);
   const midway = await box(collapse);
   frame = await box(dock);
-  // In the top half, the dock turns to open below the button.
+
   expect(Math.round(frame.y)).toBe(Math.round(midway.y + CTA + GAP));
   expect(Math.round(frame.x)).toBe(Math.round(midway.x));
   await page.mouse.up();
-  await expect(dock).toBeVisible(); // a drag is not a click
+  await expect(dock).toBeVisible(); // why: a drag is not a click
   await expect
     .poll(async () => {
       const at = await box(collapse);
@@ -146,11 +131,10 @@ test('assistant dock: floats above the page, resizes with an outline, drags to a
   frame = await box(dock);
   expect(Math.round(frame.x)).toBe(EDGE);
   expect(Math.round(frame.y)).toBe(EDGE + CTA + GAP);
-  // Never past the bottom of the viewport.
+
   expect(frame.y + frame.height).toBeLessThanOrEqual(viewport.height - EDGE + 1);
   await shot(page, testInfo, 'assistant-dock-01-top-left');
 
-  // --- From the keyboard: Shift+→ moves it to the top-right; Escape collapses it. ---
   await collapse.focus();
   await page.keyboard.press('Shift+ArrowRight');
   await expect
@@ -161,7 +145,6 @@ test('assistant dock: floats above the page, resizes with an outline, drags to a
   await expect(dock).toBeHidden();
   await expect(open).toBeFocused();
 
-  // --- This browser remembers the corner. ---
   await page.reload();
   await expect
     .poll(async () => {
@@ -170,7 +153,6 @@ test('assistant dock: floats above the page, resizes with an outline, drags to a
     })
     .toEqual([viewport.width - EDGE - CTA, EDGE]);
 
-  // --- On a phone, the dock fits the screen below the button. ---
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open the Pipeline assistant' }).click();
   await expect(dock).toBeInViewport({ ratio: 1 });

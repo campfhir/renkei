@@ -1,15 +1,11 @@
 /**
- * A person's own connection to one Mirth instance — the connect/disconnect
- * flow the connectors card drives. POST with credential fields validates
- * the credential against the live Mirth server (through the Mirth worker)
- * BEFORE anything is stored, then seals it under TOKEN_ENCRYPTION_KEY;
- * POST without credential fields updates only the permissions, keeping
- * the stored credential. DELETE forgets the connection, credential
- * included, and asks the worker to end the Mirth session.
+ * invariant: POST with credential fields validates the credential against the
+ * live Mirth server (through the Mirth worker) before anything is stored, then
+ * seals it under TOKEN_ENCRYPTION_KEY.
  *
- * The plaintext credential exists in the web process only for the duration
- * of this request; it is never logged, never echoed, and only the worker
- * ever decrypts the sealed copy.
+ * security: the plaintext credential exists in the web process only for the
+ * duration of this request. It is never logged, never echoed, and only the
+ * worker ever decrypts the sealed copy.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -29,7 +25,6 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { isRecord } from '@renkei/guards';
 
-/** Whether the body carries any credential field (vs. exposure-only). */
 function carriesCredential(body: Record<string, unknown>): boolean {
   return ['username', 'password'].some(
     (field) => typeof body[field] === 'string' && body[field] !== ''
@@ -67,7 +62,8 @@ export async function POST(
   }
 
   if (!carriesCredential(body)) {
-    // Exposure-only update: the checkboxes on an already-connected card.
+    // invariant: no credential fields means an exposure-only update: the
+    // checkboxes on an already-connected card.
     const exposure = parseExposurePayload(body);
     if ('error' in exposure) {
       return NextResponse.json({ error: exposure.error }, { status: 400 });
@@ -99,7 +95,7 @@ export async function POST(
   const parsed = parseConnectPayload(body);
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
-  // Validate against the live server before storing anything — a wrong
+  // why: validated against the live server before storing anything, so a wrong
   // password is a 4xx here, never a stored credential that fails later.
   const tested = await mirthTestConnection({
     instanceId,
@@ -126,8 +122,8 @@ export async function POST(
     return NextResponse.json({ error: message }, { status: failure.status });
   }
 
-  // Sealed under the connecting person's own key by the delegate — the one
-  // process that holds a key; this one never derives it.
+  // security: sealed under the connecting person's own key by the delegate, the
+  // one process that holds a key. This one never derives it.
   const sealed = await delegateClient().sealForSubject(session.subject, [
     JSON.stringify(parsed.credentials),
   ]);
@@ -208,8 +204,8 @@ export async function DELETE(
   }
   if (!existing.val) return NextResponse.json({ error: 'Not connected' }, { status: 404 });
 
-  // End the Mirth session first, while the worker can still resolve the
-  // instance; the stored credential goes right after regardless.
+  // why: the Mirth session is ended first, while the worker can still resolve
+  // the instance; the stored credential goes right after regardless.
   await mirthLogout({ instanceId, subject: session.subject });
 
   const deleted = await deleteConnection(instanceId, session.subject);

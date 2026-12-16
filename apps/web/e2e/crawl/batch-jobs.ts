@@ -1,8 +1,8 @@
 import type { CrawlPage } from './types';
 
 /**
- * Batch jobs and their schedules run over a file share the person has
- * connected, and connecting one reaches the share's server: the lists show
+ * why: batch jobs and their schedules run over a file share the person has
+ * connected, and connecting one reaches the share's server. So the lists show
  * their empty states, and a job's or a schedule's own page is not crawled.
  */
 export const batchJobsPages: CrawlPage[] = [

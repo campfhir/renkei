@@ -1,12 +1,8 @@
 'use client';
 
 /**
- * A unified diff, rendered: one fold per file with its +added −deleted,
- * the hunks inside. On a wide screen the old and new sides sit next to
- * each other (deletions paired with the additions that replaced them);
- * on a narrow one the lines stack in git's order. The context around a
- * hunk is whatever the diff carries — the caller asks the worker for
- * more or fewer lines.
+ * invariant: the context around a hunk is whatever the diff carries. The caller
+ * asks the worker for more or fewer lines.
  */
 
 import { useMemo } from 'react';
@@ -152,7 +148,6 @@ export function FileDiff({
   file: DiffFile;
   open: boolean;
   sideBySide: boolean;
-  /** Open the file in the code pane; the summary gets an Open link when given. */
   onOpen?: ((path: string) => void) | null;
 }) {
   const status = statusWord(file);
@@ -198,11 +193,6 @@ export function FileDiff({
   );
 }
 
-/**
- * @param diff the unified diff text
- * @param openAll every file's fold starts open (a single file's diff in a
- *   tool result); otherwise only the first few do.
- */
 export default function DiffView({
   diff,
   openAll = false,
@@ -211,9 +201,8 @@ export default function DiffView({
 }: {
   diff: string;
   openAll?: boolean;
-  /** 'auto' picks side by side on a wide screen; the others force it. */
+  /** invariant: 'auto' picks side by side on a wide screen; the others force it. */
   layout?: 'auto' | 'split' | 'stacked';
-  /** Open a file in the code pane, when there is one to open it in. */
   onOpen?: ((path: string) => void) | null;
 }) {
   const wide = useMediaQuery(WIDE);

@@ -1,15 +1,8 @@
 /**
- * The chat's context meter: how many tokens the conversation uses against
- * the model's recorded context window, as a small ring. The reply's usage
- * is the model's own: the scripted stand-in model
- * (e2e/support/stub-model.ts) reports 40k in, 2k out, 30k of it cached,
- * and the turn engine records it as a finished turn does. Here: that
- * usage reaches the ring on the real server, a compaction since the reply
- * drops it to the estimate, and a phone-width pass.
- *
- * What the ring shows for a count — the percentage, the colour, the
- * tooltip's wording, and no ring for a model with no recorded window — is
- * app/(app)/chat/_components/context-meter.model.test.ts.
+ * why: the reply's usage is the model's own. The scripted stand-in model
+ * (e2e/support/stub-model.ts) reports 40k in, 2k out, 30k of it cached, and the
+ * turn engine records it as a finished turn does. What the ring shows for a
+ * count is app/(app)/chat/_components/context-meter.model.test.ts.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -20,7 +13,7 @@ import { addStubModel, removeModel, scripted } from './support/stub-model';
 import { createChat, send, settled } from './support/chat';
 import { reviewShot } from './support/screens';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const HELLO = scripted('Hello there.', [
@@ -58,7 +51,7 @@ test.describe('chat context meter', () => {
         title: limitedTitle,
       });
       await send(page.request, limitedChat, HELLO, limitedModel);
-      // Long enough that a compaction pass has something to fold
+      // why: long enough that a compaction pass has something to fold
       // (compaction.ts keeps the last 20 messages and folds at least 6).
       const foldedChat = await createChat(page.request, {
         llmModelId: limitedModel,
@@ -80,7 +73,6 @@ test.describe('chat context meter', () => {
       await shot(page, testInfo, 'chat-context-meter-limited-mobile');
       await page.setViewportSize({ width: 1440, height: 900 });
 
-      // Before the compaction the last reply's usage is the measure.
       await page.goto(`/chat/${foldedChat}`);
       await expect(page.getByRole('heading', { level: 1, name: foldedTitle })).toBeVisible();
       await expect(page.getByTestId('context-meter').filter({ visible: true })).toHaveAttribute(
@@ -88,10 +80,10 @@ test.describe('chat context meter', () => {
         '21'
       );
 
-      // A compaction newer than the last reply: its usage no longer describes
-      // the history, so the ring falls to the estimate — the chat's prompt
-      // and tools as the last turn measured them, plus the summary and what
-      // was kept.
+      // why: after a compaction newer than the last reply, its usage no longer
+      // describes the history, so the ring falls to the estimate: the chat's
+      // prompt and tools as the last turn measured them, plus the summary and
+      // what was kept.
       const compacted = await page.request.post(`/api/chat/chats/${foldedChat}/compact`);
       expect(compacted.status(), await compacted.text()).toBe(202);
       await settled(page.request, foldedChat);

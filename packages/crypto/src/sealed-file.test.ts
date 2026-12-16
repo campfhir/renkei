@@ -1,9 +1,3 @@
-/**
- * A file sealed in pieces: it opens to the same bytes however it was cut
- * up on the way in and on the way out, and a file that was cut short,
- * reordered or changed does not open at all.
- */
-
 import { randomBytes, randomUUID } from 'node:crypto';
 import { DecryptionError } from './secretbox';
 import { generateDataKey, isResourceSealedBytes, sealBytesWithResourceKey } from './keys';
@@ -29,11 +23,10 @@ import {
 
 const keyId = randomUUID();
 const key = generateDataKey();
-/** Small, so a few hundred bytes are many chunks. */
+/** why: small, so a few hundred bytes are many chunks. */
 const CHUNK = 64;
 const TAG = 16;
 
-/** `bytes` handed over `size` at a time. */
 async function* cut(bytes: Uint8Array, size: number): AsyncGenerator<Uint8Array> {
   for (let at = 0; at < bytes.byteLength; at += size) yield bytes.subarray(at, at + size);
 }
@@ -116,10 +109,11 @@ describe('the length of a sealed file', () => {
 
   it('has no answer for a length no file seals to', () => {
     const start = header.bytes.byteLength;
-    // Less than one tag after the header.
+    // why: less than one tag after the header.
     expect(plainFileLength(header, start)).toBeNull();
     expect(plainFileLength(header, start + TAG - 1)).toBeNull();
-    // A full chunk and then part of a tag, or an empty chunk after a full one.
+    // why: a full chunk and then part of a tag, or an empty chunk after a full
+    // one.
     expect(plainFileLength(header, start + CHUNK + TAG + 3)).toBeNull();
     expect(plainFileLength(header, start + CHUNK + TAG + TAG)).toBeNull();
   });
@@ -152,7 +146,8 @@ describe('a sealed file that was changed', () => {
       }
     })();
     await expect(reading).rejects.toThrow(DecryptionError);
-    // The first chunk was whole and checked; the second claimed to be the last and was not.
+    // why: the first chunk was whole and checked; the second claimed to be the
+    // last and was not.
     expect(Buffer.concat(got).equals(plain.subarray(0, CHUNK))).toBe(true);
   });
 
@@ -206,7 +201,6 @@ describe('a sealed file that was changed', () => {
 describe('part of a sealed file', () => {
   const plain = randomBytes(5 * CHUNK + 9);
 
-  /** Bytes `start` to `end` of the file, read from storage the way a ranged download does. */
   async function part(sealed: Buffer, start: number, end: number): Promise<Buffer> {
     const header = parseSealedFileHeader(sealed)!;
     const span = sealedFileSpan(header, plain.byteLength, start, end);
@@ -241,7 +235,7 @@ describe('part of a sealed file', () => {
     expect(span.offset).toBe(header.bytes.byteLength + CHUNK + TAG);
     expect(span.length).toBe(2 * (CHUNK + TAG));
     expect(span.skip).toBe(5);
-    // The last chunk is short, and the span ends where the file does.
+    // why: the last chunk is short, and the span ends where the file does.
     const tail = sealedFileSpan(header, plain.byteLength, 5 * CHUNK, plain.byteLength - 1);
     expect(tail.length).toBe(9 + TAG);
   });
@@ -263,7 +257,7 @@ describe('part of a sealed file', () => {
     await expect(open(stored.subarray(0, stored.byteLength - 3), 1)).rejects.toThrow(
       DecryptionError
     );
-    // The right bytes read as if they started one chunk later.
+    // why: the right bytes read as if they started one chunk later.
     await expect(open(stored, 2)).rejects.toThrow(DecryptionError);
     await expect(open(stored, 1, generateDataKey())).rejects.toThrow(DecryptionError);
     await expect(open(Buffer.alloc(0), 1)).rejects.toThrow(DecryptionError);
@@ -275,7 +269,7 @@ describe('one chunk of a sealed file', () => {
   const fileKey = sealedFileKey(header, key);
 
   it('seals on its own, so a part of a file needs none of the rest', async () => {
-    // The file sealed chunk by chunk, out of order, as an upload's parts arrive.
+    // why: sealed chunk by chunk, out of order, as an upload's parts arrive.
     const plain = randomBytes(2 * CHUNK + 10);
     const pieces = [
       plain.subarray(0, CHUNK),
@@ -300,7 +294,8 @@ describe('one chunk of a sealed file', () => {
     const sealed = sealFileChunk(header, fileKey, 0, true, Buffer.from('a chunk'));
     const other = newSealedFileHeader(keyId, CHUNK);
     expect(openFileChunk(other, sealedFileKey(other, key), 0, true, sealed).ok).toBe(false);
-    // The same salt under another chunk size is another header, and another key.
+    // why: the same salt under another chunk size is another header, and
+    // another key.
     const resized = parseSealedFileHeader(
       Buffer.concat([
         header.bytes.subarray(0, header.bytes.byteLength - 1),

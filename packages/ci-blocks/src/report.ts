@@ -1,27 +1,26 @@
 /**
- * "Report to Renkei": what every deploy step in a pipeline built from
- * blocks says to Renkei — that it started, then that it succeeded or
- * failed — so the Deployments page shows what runs where without anyone
- * typing it in.
+ * why: every deploy step of a pipeline built from blocks tells Renkei that
+ * it started, then that it succeeded or failed, so the Deployments page
+ * shows what runs where without anyone typing it in.
  *
- * A report carries no secret. It is signed by the host: a Bitbucket step
- * with `oidc: true` holds a short-lived OpenID Connect token for itself
- * (`$BITBUCKET_STEP_OIDC_TOKEN`), and a GitHub job allowed `id-token:
- * write` asks the runner for one with Renkei as its audience. Renkei checks
- * the token against the host's published keys and learns from it which
- * repository is reporting; the body says which environment, commit and
- * target, and how it went.
+ * security: a report carries no secret. It is signed by the host: a
+ * Bitbucket step with `oidc: true` holds a short-lived OpenID Connect token
+ * for itself (`$BITBUCKET_STEP_OIDC_TOKEN`), and a GitHub job allowed
+ * `id-token: write` asks the runner for one with Renkei as its audience.
+ * Renkei checks the token against the host's published keys and learns
+ * from it which repository is reporting; the body says which environment,
+ * commit and target, and how it went.
  *
- * A report that cannot be sent never fails the deploy: curl's answer is
- * printed and the step goes on.
+ * invariant: a report that cannot be sent never fails the deploy: curl's
+ * answer is printed and the step goes on.
  */
 
 import type { Host } from './render';
 
 export interface ReportTo {
-  /** Renkei's report endpoint, like https://renkei.example.com/api/deployments/report. */
+  /** example: https://renkei.example.com/api/deployments/report */
   url: string;
-  /** The audience a GitHub job asks its token for: Renkei's own address. */
+  /** invariant: Renkei's own address. */
   audience: string;
 }
 
@@ -45,19 +44,17 @@ const HOST_ENV: Record<Host, { commit: string; branch: string; run: string; toke
 };
 
 /**
- * A body for inside the shell's double quotes: backslashes first, then the
- * quotes, so neither ends the string early. `$` is left as it is: the body's
- * variables are meant to expand.
+ * why: backslashes first, then the quotes, so neither ends the string
+ * early. `$` is left as it is: the body's variables are meant to expand.
  */
 const shellDoubleQuoted = (value: string) => value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 
-/** Single quotes for the shell; the names that reach here are letters, digits, . _ - and /. */
+/** invariant: the names that reach here are letters, digits, . _ - and /. */
 const quoted = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
 
 /**
- * The shell that sends one report. `status` and `detail` are shell words
- * (a literal or a variable), so the finishing report can pass what the
- * step's exit code says.
+ * why: `status` and `detail` are shell words (a literal or a variable), so
+ * the finishing report can pass what the step's exit code says.
  */
 export function reportCommand(
   host: Host,
@@ -86,23 +83,16 @@ export function reportCommand(
   return lines.join('\n');
 }
 
-/** Bitbucket: the exit code `after-script` sees, as a status and a detail. */
+/** vendor: Bitbucket's `after-script` sees the step's exit code as $BITBUCKET_EXIT_CODE. */
 export const BITBUCKET_OUTCOME =
   'if [ "$BITBUCKET_EXIT_CODE" = 0 ]; then renkei_status=succeeded; renkei_detail=; else renkei_status=failed; renkei_detail="exit code $BITBUCKET_EXIT_CODE"; fi';
 
-/** GitHub: the job's status (`job.status`, passed in as $RENKEI_JOB_STATUS), as a status and a detail. */
+/** invariant: the job's status (`job.status`) is passed in as $RENKEI_JOB_STATUS. */
 export const GITHUB_OUTCOME =
   'if [ "$RENKEI_JOB_STATUS" = success ]; then renkei_status=succeeded; renkei_detail=; else renkei_status=failed; renkei_detail="$RENKEI_JOB_STATUS"; fi';
 
 const PLACEHOLDER = 'echo "your deploy commands go here"';
 
-/**
- * The report, for a pipeline written by hand: what to put in the step (or
- * job) that deploys `environment`, as YAML to copy into the file. The same
- * three things a pipeline built from blocks carries — the host signs a
- * token for the step, the step says it started, and whatever comes of it
- * says how it went — around a line standing in for the deploy itself.
- */
 export function reportSnippet(host: Host, to: ReportTo, environment: string): string {
   const started = reportCommand(host, to, environment, null, 'started', '');
   const ended = reportCommand(host, to, environment, null, '$renkei_status', '$renkei_detail');

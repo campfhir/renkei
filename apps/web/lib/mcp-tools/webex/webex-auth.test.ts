@@ -1,13 +1,8 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * `oauthWebexAuth` and `deniedWebexAuth` in isolation — the scope gate, and
- * that a denied credential never reaches the network. `webex.test.ts` stubs
- * this interface entirely to test the TOOLS; this file is the other half,
- * proving the concrete implementations do what WebexAuth promises.
- *
- * The delegate is faked at the client boundary: `describe` answers what a
- * grant row would, and the grant's fetcher rides global fetch so the
- * suite's fetch mock sees each request as the delegate would forward it.
+ * why: the delegate is faked at the client boundary. `describe` answers what a
+ * grant row would, and the grant's fetcher rides global fetch so the suite's
+ * fetch mock sees each request as the delegate would forward it.
  */
 
 const mockDescribe = jest.fn();
@@ -124,7 +119,7 @@ describe('oauthWebexAuth — the request itself', () => {
 
     const [url, init] = (global.fetch as jest.Mock).mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://webexapis.com/v1/rooms?max=10');
-    // The delegate attaches Authorization; nothing here may set one.
+    // security: the delegate attaches Authorization; nothing here may set one.
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 
@@ -150,9 +145,8 @@ describe('oauthWebexAuth — the request itself', () => {
   });
 
   it('reports an unresolved grant as a Response, not a thrown error', async () => {
-    // No subject on the context is resolveWebexAccess's own "not signed in"
-    // failure — proving it comes back through fetch()'s ordinary Response
-    // channel, exactly like a missing scope or a real 4xx would.
+    // why: no subject on the context is resolveWebexAccess's own "not signed
+    // in" failure.
     const auth = oauthWebexAuth(context({ subject: undefined }));
 
     const response = await auth.fetch([], '/rooms');
@@ -164,7 +158,7 @@ describe('oauthWebexAuth — the request itself', () => {
   });
 
   it('turns a delegate refusal into the resolver’s own words, not a WebEx answer', async () => {
-    // The delegate never reached WebEx: the grant was revoked between the
+    // why: the delegate never reached WebEx: the grant was revoked between the
     // describe and the call. Its refusal carries x-delegate-error.
     global.fetch = jest.fn(
       async () =>

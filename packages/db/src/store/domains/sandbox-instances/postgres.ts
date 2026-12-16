@@ -106,7 +106,7 @@ export function postgresSandboxInstances(db: () => Kysely<DB>): SandboxInstanceS
         .select('instance_id')
         .where('subject', '=', input.subject)
         .executeTakeFirst();
-      // With `replacing` set and no row at all, nothing was there to move: say what was asked for.
+      // why: with `replacing` set and no row at all, nothing was there to move: say what was asked for.
       return row?.instance_id ?? input.instanceId;
     },
   };

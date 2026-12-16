@@ -1,20 +1,8 @@
-/**
- * The Add files dialog (add-files-modal.tsx): where the files go, the
- * folder, the files picked so far, and — once Add is pressed — which
- * batch of the upload queue it is watching.
- *
- * The component holds the File objects' input, enqueues the batch and
- * draws the queue's table; what a pick adds, what each file's path will
- * be, what the button says and what batch Add sends are here, tested in
- * add-files-modal.model.test.ts.
- */
-
-/** The table's rows: every file, or the failures (upload-queue.model.ts's UploadFilter). */
+/** invariant: the same values as upload-queue.model.ts's UploadFilter. */
 export type UploadFilter = 'all' | 'failed';
 
 export type AddFilesDestination = 'checkout' | 'artifacts';
 
-/** What the dialog needs of a picked file. */
 export interface PickedFile {
   name: string;
   size: number;
@@ -24,7 +12,7 @@ export interface AddFilesState<F extends PickedFile = PickedFile> {
   destination: AddFilesDestination;
   folder: string;
   files: F[];
-  /** The batch Add started, while the dialog shows its table. */
+  /** invariant: null while choosing. */
   batchId: string | null;
   filter: UploadFilter;
 }
@@ -36,7 +24,6 @@ export type AddFilesAction<F extends PickedFile = PickedFile> =
   | { type: 'removed'; file: F }
   | { type: 'started'; batchId: string }
   | { type: 'filter'; filter: UploadFilter }
-  /** "Add more": back to choosing, the table's filter reset. */
   | { type: 'addMore' };
 
 export function initialAddFiles<F extends PickedFile>(): AddFilesState<F> {
@@ -54,7 +41,7 @@ export function addFilesReducer<F extends PickedFile>(
       return { ...state, folder: action.folder };
     case 'picked': {
       if (action.files.length === 0) return state;
-      // A name already on the list is not added twice.
+
       const names = new Set(state.files.map((file) => file.name));
       const fresh: F[] = [];
       for (const file of action.files) {
@@ -75,13 +62,11 @@ export function addFilesReducer<F extends PickedFile>(
   }
 }
 
-/** The path a file lands at in the checkout: its name under the folder, if any. */
 export function checkoutPath(folder: string, name: string): string {
   const prefix = folder.trim().replace(/^\/+|\/+$/g, '');
   return prefix ? `${prefix}/${name}` : name;
 }
 
-/** How a picked file is listed: its checkout path, or its bare name for artifacts. */
 export function listedAs(state: AddFilesState, name: string): string {
   return state.destination === 'checkout' ? checkoutPath(state.folder, name) : name;
 }
@@ -90,20 +75,18 @@ export function canAdd(state: AddFilesState): boolean {
   return state.files.length > 0;
 }
 
-/** The Add button's words, with the count once there is more than one. */
 export function addLabel(state: AddFilesState): string {
   const base = state.destination === 'checkout' ? 'Add to repository' : 'Add to artifacts';
   return state.files.length > 1 ? `${base} (${state.files.length})` : base;
 }
 
-/** The footer's count of picked files; null with none. */
+/** invariant: null with no files picked. */
 export function countLabel(state: AddFilesState): string | null {
   const count = state.files.length;
   if (count === 0) return null;
   return `${count} file${count === 1 ? '' : 's'}`;
 }
 
-/** The batch Add hands the queue: its title, and each file's label and checkout path. */
 export function batchPlan<F extends PickedFile>(
   state: AddFilesState<F>,
   spaceName: string

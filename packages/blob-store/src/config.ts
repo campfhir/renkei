@@ -1,10 +1,10 @@
 /**
- * Which backend, and its credentials — from the environment, the same
- * way the worker URLs and keys are wired. Unconfigured means closed:
- * every store operation answers `BLOB_UNCONFIGURED` and the upload UI
- * says so, rather than anything falling back to disk.
+ * invariant: unconfigured means closed: every store operation answers
+ * `BLOB_UNCONFIGURED` and the upload UI says so, rather than anything falling
+ * back to disk.
  *
- *   BLOB_STORE_PROVIDER   'azure', or 'local' — files on this machine's
+ * invariant: what the environment's values mean:
+ *   BLOB_STORE_PROVIDER   'azure', or 'local': files on this machine's
  *                         disk, for development and the Playwright suite
  *                         (local.ts); 's3' is the next slot and is refused
  *                         until it exists

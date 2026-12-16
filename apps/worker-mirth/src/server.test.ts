@@ -1,11 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The HTTP seam's own contract: bearer auth fails closed, the api op
- * resolves the caller's OWN credential, logs in once and reuses the
- * session, retries exactly once on a lapsed session, envelopes the
- * upstream status verbatim, and never lets a request name a host. The
- * upstream dialer and the store are injected — the subject is the wire
- * and the session dance, not Mirth.
+ * why: the upstream dialer and the store are injected. The subject is the
+ * wire and the session dance, not Mirth.
  */
 
 import type { Server } from 'node:http';

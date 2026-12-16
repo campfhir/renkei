@@ -42,7 +42,10 @@ export function outcomeColumns(outcome: OptimizationOutcome, now: Date) {
       };
 }
 
-/** `COALESCE(value, '{}'::jsonb) || addition` for an object addition, as jsonb concatenates. */
+/**
+ * invariant: the same answer as `COALESCE(value, '{}'::jsonb) || addition` for
+ * an object addition, as jsonb concatenates.
+ */
 export function jsonbConcat(value: Json | null, addition: { [key: string]: Json }): Json {
   if (value === null) return { ...addition };
   if (Array.isArray(value)) return [...value, addition];

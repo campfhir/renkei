@@ -1,54 +1,48 @@
 /**
- * The one place a request to Microsoft Graph leaves this codebase.
+ * invariant: this is the one place a request to Microsoft Graph leaves this
+ * codebase. It owns only what has to be true of every call: the lane
+ * limiter, the per-mailbox gate and the throttle retry. Parsing, logging
+ * and error wording stay with the callers.
  *
- * Everything above it — graphRequest here, the web app's Outlook and
- * SharePoint helpers — keeps its own parsing, logging and error wording;
- * this layer owns only what has to be true of EVERY call:
+ * vendor: Exchange Online lets one app run about four operations against
+ * one mailbox at a time and answers the fifth with 503
+ * CommandConcurrencyLimitReached. That is a ceiling on in-flight requests,
+ * not on rate, so a token bucket does not see it coming. Graph fans a
+ * $batch out four-wide by itself.
  *
- *  1. Per-process rate limiting by lane (LaneLimiter), as before.
- *  2. A per-mailbox concurrency gate. Exchange Online lets one app run about
- *     four operations against one mailbox at a time and answers the fifth
- *     with 503 CommandConcurrencyLimitReached — a ceiling on in-flight
- *     requests, not on rate, so the token bucket never saw it coming. A chat
- *     turn firing four reads at once, a bulk job's $batch (which Graph fans
- *     out four-wide by itself) and the worker's delta rounds all land on the
- *     same mailbox. The gate is keyed by the grant (the fetcher's
- *     `grantKey`), which names the mailbox as well as anything the callers
- *     have in common; drive, site and directory URLs are not gated, since
- *     they are not Exchange's limit.
+ * why: the gate is keyed by the grant (the fetcher's `grantKey`), which
+ * names the mailbox as well as anything a chat turn, a bulk job and the
+ * worker's delta rounds have in common. Drive, site and directory URLs are
+ * not gated, since they are not Exchange's limit. The web app and the
+ * worker are separate processes with a gate each, so MAILBOX_CONCURRENCY
+ * is sized for the two together to stay at four, a chained $batch
+ * (mail-batch.ts) counting as one.
  *
- * The request itself goes out through the caller's `AuthedFetch`: the
- * delegate worker attaches the Authorization header, refreshes the token
- * and retries a 401, so none of that happens here. Anything a caller puts
- * in Authorization is dropped by the delegate.
- *  3. Retry on a throttled answer (429, and 503 for the concurrency case),
- *     waiting what Retry-After says, bounded per lane. Only idempotent
- *     methods retry by default: Microsoft has been known to send the mail
- *     and still answer sendMail with this 503, so a blind POST retry can
- *     double-send. A caller that knows its POST is safe passes `retry: true`.
+ * why: only idempotent methods retry a throttled answer by default.
+ * Microsoft has been known to send the mail and still answer sendMail with
+ * this 503, so a blind POST retry can double-send.
  *
- * The web app and the worker are separate processes, so each has its own
- * gate; MAILBOX_CONCURRENCY is sized so the two together stay at Exchange's
- * four, with a chained $batch (mail-batch.ts) counting as one.
+ * invariant: no Authorization is set here. The delegate worker behind the
+ * caller's `AuthedFetch` attaches it, refreshes the token and retries a
+ * 401, and drops anything a caller puts in that header.
  */
 
 import type { AuthedFetch } from '@renkei/delegate-client';
 import { GateTimeoutError, KeyedGate, LaneLimiter, type RequestLane } from '@renkei/rate-limit';
 
 /**
- * Graph's v1.0 root. `MICROSOFT_GRAPH_BASE_URL` points it at a stand-in
- * (the browser suite's sandbox stub, e2e/server-env.ts) so a test server
- * never reaches Microsoft; unset, as in production, it is Graph itself.
- * Read once here, so every Graph request in the app and the worker follows
- * it.
+ * why: `MICROSOFT_GRAPH_BASE_URL` points this at a stand-in (the browser
+ * suite's sandbox stub, apps/web/e2e/server-env.ts) so a test server never
+ * reaches Microsoft. Read once here, so every Graph request in the app and
+ * the worker follows it.
  */
 export const GRAPH_BASE_URL =
   process.env.MICROSOFT_GRAPH_BASE_URL?.replace(/\/+$/, '') || 'https://graph.microsoft.com/v1.0';
 
 /**
- * A Graph path made a URL under GRAPH_BASE_URL. An absolute one — a paging
- * or delta link Graph handed back, or one a caller already built on the
- * base, which a stand-in may serve over plain http — is used as it is.
+ * why: an absolute URL is used as it is. It is a paging or delta link Graph
+ * handed back, or one a caller already built on the base, which a stand-in
+ * may serve over plain http.
  */
 export function graphUrl(pathOrUrl: string): string {
   return pathOrUrl.startsWith('https://') || pathOrUrl.startsWith(GRAPH_BASE_URL)
@@ -57,77 +51,73 @@ export function graphUrl(pathOrUrl: string): string {
 }
 
 /**
- * Bounds every call out to Graph — see the identical comment in
- * connector-webex's client.ts.
+ * why: bounds every call out to Graph, for the reason given at the same
+ * constant in connector-webex's client.ts.
  */
 export const REQUEST_TIMEOUT_MS = 15_000;
 
 /**
- * In-flight requests per mailbox per process. Two here plus two in the
- * other process is Exchange's four; interactive callers beyond that queue
- * for a moment instead of being refused.
+ * invariant: in-flight requests per mailbox per process.
+ *
+ * why: two here plus two in the other process is Exchange's four.
+ * Interactive callers beyond that queue for a moment instead of being
+ * refused.
  */
 export const MAILBOX_CONCURRENCY = 2;
 
-/** How long a request waits for a mailbox slot before giving up, per lane. */
 const GATE_WAIT_MS: Record<RequestLane, number> = { interactive: 20_000, background: 60_000 };
 
-/** Attempts per call (the first plus retries), per lane. */
+/** invariant: counts the first attempt as well as the retries. */
 const ATTEMPTS: Record<RequestLane, number> = { interactive: 3, background: 4 };
 
-/** The longest single Retry-After honored, per lane — a hostile value must not hang a caller. */
+/** security: caps a single Retry-After, so a hostile value cannot hang a caller. */
 const MAX_RETRY_WAIT_MS: Record<RequestLane, number> = { interactive: 10_000, background: 30_000 };
 
-/** Backoff when a throttled answer carries no Retry-After. */
 const DEFAULT_RETRY_WAIT_MS = 1_000;
 
-/** Methods safe to re-send after a throttled answer without a caller's say-so. */
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'PUT', 'PATCH', 'DELETE']);
 
 /**
- * Process-scoped, split by lane — see `LaneLimiter` in @renkei/rate-limit.
- *
- * Background bounds bursts from the subscription health sweep (many
- * tenants/grants) and from delta-sync paging. Interactive keeps a reserve for
- * work a person is waiting on — above all the SharePoint ACL check, which
- * runs inside the retrieval gate's 3s budget and whose $batch call must not
- * queue behind a sweep, since anything unverified by the deadline is withheld
- * and reads as a denial.
+ * why: background bounds bursts from the subscription health sweep (many
+ * tenants and grants) and from delta-sync paging. Interactive keeps a
+ * reserve for work a person is waiting on, above all the SharePoint ACL
+ * check. That check runs inside the retrieval gate's 3s budget and its
+ * $batch call must not queue behind a sweep, since anything unverified by
+ * the deadline is withheld and reads as a denial.
  */
 const limiter = new LaneLimiter(
   {
     interactive: { capacity: 20, refillPerSecond: 10 },
     background: { capacity: 5, refillPerSecond: 5 },
   },
-  // Per grant, in front of the interactive lane: one person's (or one
-  // looping agent's) calls cannot drain the reserve everyone else's ACL
+  // why: per grant, in front of the interactive lane, so one person's (or
+  // one looping agent's) calls cannot drain the reserve everyone else's ACL
   // checks need.
   { capacity: 10, refillPerSecond: 5 }
 );
 
 const mailboxGate = new KeyedGate({ limit: MAILBOX_CONCURRENCY });
 
-/** Options accepted alongside a standard RequestInit. */
 export interface GraphFetchOptions {
-  /** Defaults to 'background'; verifiers and MCP tools pass 'interactive'. */
+  /** invariant: unset means 'background'. */
   lane?: RequestLane;
   /**
-   * Per-attempt ceiling override, for requests Graph is legitimately slow to
+   * why: a per-attempt ceiling, for requests Graph is legitimately slow to
    * answer (delta pages of full mail bodies). The 15s default fits
-   * interactive calls; a background sync page is worth waiting longer for
+   * interactive calls. A background sync page is worth waiting longer for
    * than it is worth failing, because a retry re-pays the same latency.
    */
   timeoutMs?: number;
   /**
-   * Whether a throttled answer (429/503) is re-sent. Defaults to true for
-   * idempotent methods and false for POST — see the header comment.
+   * invariant: unset means a throttled answer (429/503) is re-sent for
+   * idempotent methods and not for POST. A caller that knows its POST is
+   * safe passes true.
    */
   retry?: boolean;
-  /** Gate key override; defaults to the fetcher's `grantKey` (one per mailbox). */
+  /** invariant: unset means the fetcher's `grantKey`, one per mailbox. */
   mailboxKey?: string;
 }
 
-/** Is this Graph URL an Exchange (mailbox) resource, subject to the per-mailbox cap? */
 export function isMailboxUrl(url: string): boolean {
   let path: string;
   try {
@@ -135,14 +125,15 @@ export function isMailboxUrl(url: string): boolean {
   } catch {
     return false;
   }
-  // "/v1.0/me/messages", "/v1.0/users/{id}/events", "/v1.0/$batch"...
+  // example: "/v1.0/me/messages", "/v1.0/users/{id}/events", "/v1.0/$batch"
   const segments = path.split('/').filter(Boolean);
   const [, scope, subject, resource] = segments;
   if (scope === '$batch') return true;
   const first = scope === 'me' ? subject : scope === 'users' ? resource : undefined;
   if (!first) return false;
-  // Graph's Outlook family: mail, calendar, contacts, To Do. Everything
-  // else under /me (drive, photo, memberOf, ...) is another service.
+  // vendor: Graph's Outlook family is mail, calendar, contacts and To Do.
+  // Everything else under /me (drive, photo, memberOf, ...) is another
+  // service.
   return (
     first.startsWith('mailfolders') ||
     first.startsWith('messages') ||
@@ -158,14 +149,16 @@ export function isMailboxUrl(url: string): boolean {
   );
 }
 
-/** Whether Graph is telling the caller to back off rather than that the request is wrong. */
+/** vendor: with these two statuses Graph asks the caller to back off; the request is not wrong. */
 export function isThrottled(status: number): boolean {
   return status === 429 || status === 503;
 }
 
 /**
- * The header's value in milliseconds, or null when absent or unreadable.
- * Graph sends delay-seconds; the HTTP-date form is handled for completeness.
+ * invariant: null means the header is absent or unreadable.
+ *
+ * vendor: Graph sends delay-seconds. The HTTP-date form is handled for
+ * completeness.
  */
 export function retryAfterMs(headers: Headers | null | undefined): number | null {
   const raw = headerOf(headers, 'retry-after');
@@ -176,17 +169,16 @@ export function retryAfterMs(headers: Headers | null | undefined): number | null
   return Number.isFinite(at) ? Math.max(0, at - Date.now()) : null;
 }
 
-/** Retry-After in whole seconds for a person-facing message, or null. */
 export function retryAfterSeconds(headers: Headers | null | undefined): number | null {
   const ms = retryAfterMs(headers);
   return ms === null ? null : Math.ceil(ms / 1000);
 }
 
 /**
- * A response's headers as a plain object for a log line. Bounded, and
- * without the fields that only repeat what the line already carries.
- * Graph's diagnostics — request-id, client-request-id, x-ms-ags-diagnostic,
- * Retry-After — are what Microsoft support asks for on a 5xx.
+ * why: for a log line, so bounded, and without the fields that only repeat
+ * what the line already carries. Graph's diagnostics (request-id,
+ * client-request-id, x-ms-ags-diagnostic, Retry-After) are what Microsoft
+ * support asks for on a 5xx.
  */
 export function headersForLog(headers: Headers | null | undefined): Record<string, string> {
   const out: Record<string, string> = {};
@@ -198,7 +190,7 @@ export function headersForLog(headers: Headers | null | undefined): Record<strin
       out[key] = value.length > 300 ? `${value.slice(0, 300)}…` : value;
     });
   } catch {
-    // A test double that is not a real Headers — nothing to log.
+    // why: a test double that is not a real Headers has nothing to log.
   }
   return out;
 }
@@ -212,26 +204,25 @@ function headerOf(headers: Headers | null | undefined, name: string): string | n
   }
 }
 
-/** Replaceable so a test can collapse the retry wait and no other timer. */
+/** why: replaceable so a test can collapse the retry wait and no other timer. */
 export const retryClock = {
   sleep: (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms)),
 };
 
-/** Free the connection behind an answer whose body nobody will read. */
+/** why: reading the body frees the connection behind an answer nobody will read. */
 async function discardBody(response: Response): Promise<void> {
   try {
     if (typeof response.arrayBuffer === 'function') await response.arrayBuffer();
   } catch {
-    // Already consumed, or a double without a body.
+    // why: already consumed, or a double without a body; nothing to free.
   }
 }
 
 /**
- * Send one request to Graph with the limiter, the mailbox gate and the
- * throttle retry applied. Resolves with the final Response — still a 429 or
- * 503 when the retries ran out, so callers keep their own status handling.
- * Rejects the way fetch does (a TimeoutError on the per-attempt deadline),
- * plus GateTimeoutError when no mailbox slot freed up in time.
+ * invariant: resolves with the final Response, still a 429 or 503 when the
+ * retries ran out, so callers keep their own status handling. Rejects the
+ * way fetch does (a TimeoutError on the per-attempt deadline), plus
+ * GateTimeoutError when no mailbox slot freed up in time.
  */
 export async function graphFetch(
   auth: AuthedFetch,
@@ -247,9 +238,9 @@ export async function graphFetch(
   const gated = isMailboxUrl(url);
   const gateKey = init?.mailboxKey ?? auth.grantKey;
 
-  // Kept as a plain object when the caller gave one (test doubles read
-  // keys back case-sensitively). No Authorization is added: the delegate
-  // behind `auth` attaches it.
+  // why: kept as a plain object when the caller gave one, since test
+  // doubles read keys back case-sensitively. No Authorization is added: the
+  // delegate behind `auth` attaches it.
   const given = init?.headers;
   const headers: Record<string, string> = {};
   if (given instanceof Headers || Array.isArray(given)) {
@@ -262,7 +253,7 @@ export async function graphFetch(
     }
   }
 
-  // The options this layer consumes must not reach fetch as unknown keys.
+  // why: the options this layer consumes must not reach fetch as unknown keys.
   const { lane: _lane, timeoutMs: _timeout, retry: _retry, mailboxKey: _key, ...rest } = init ?? {};
   void _lane;
   void _timeout;
@@ -277,9 +268,9 @@ export async function graphFetch(
       response = await auth(url, {
         ...rest,
         headers,
-        // A caller-supplied signal still wins — theirs may carry its own
-        // cancellation semantics we should not override. Ours is per
-        // attempt: a retry deserves a fresh deadline.
+        // why: a caller-supplied signal wins, since theirs may carry its
+        // own cancellation semantics. Ours is per attempt, so a retry gets
+        // a fresh deadline.
         signal: init?.signal ?? AbortSignal.timeout(timeoutMs),
       });
     } finally {
@@ -300,7 +291,7 @@ export async function graphFetch(
 
 export { GateTimeoutError };
 
-/** Graph's `{error: {code, message}}` refusal, bounded — what said no and why. */
+/** vendor: Graph refuses with `{error: {code, message}}`. */
 export async function graphErrorDetail(response: Response): Promise<string> {
   if (typeof response.text !== 'function') return '';
   const text = await response.text().catch(() => '');
@@ -314,7 +305,7 @@ export async function graphErrorDetail(response: Response): Promise<string> {
       return [code, message].filter(Boolean).join(' — ').slice(0, 300);
     }
   } catch {
-    // Not JSON: the raw excerpt below.
+    // why: not JSON, so the raw excerpt below is the detail.
   }
   return text.trim().slice(0, 300);
 }

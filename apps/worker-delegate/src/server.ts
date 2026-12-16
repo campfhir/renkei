@@ -1,40 +1,12 @@
 /**
- * The delegate's HTTP surface (docs/delegate-key-design.md): the bearer
- * key is the trust boundary, every op names a tenant and a subject the
- * caller has already authenticated, and what comes back is the least the
- * caller's request needs.
+ * security: the bearer key is the trust boundary (docs/delegate-key-design.md).
+ * Every op names a tenant and a subject the caller has already
+ * authenticated, and what comes back is the least the caller's request
+ * needs. The organization's key is never answered; the web app says who is
+ * an admin. Provider tokens never leave this process (grants.ts).
  *
- * Key ops (the token proxy and the connector forwarders join them in
- * their own modules):
- *
- *   keys/instances    — the live delegate instances and their public keys:
- *                       what a browser seals a person's key to.
- *   keys/status       — a person's enrollment and what is delegated for
- *                       them, for the browser and the agents worker.
- *   keys/enroll       — first sign-in: the browser's keys recorded, the
- *                       person's earlier rows moved, delegations stored.
- *   keys/delegate     — a later sign-in or a re-seal: fresh delegations.
- *   keys/revoke-automation, keys/rotate, keys/shred, keys/census.
- *   org-key/join, leave, status
- *                     — the organization's key, wrapped for each admin
- *                       (user-keys, organization-key.ts). The web app says
- *                       who is an admin; the key itself is never answered.
- *   resource-key/ensure, open, open-many, create, share, wrap-under,
- *   grant-automation, revoke, delete, has, holders
- *                     — a chat's or space's data key, wrapped per holder.
- *                       `ensure`/`open`/`open-many` answer the key itself
- *                       (base64), for the caller's ContentCipher.
- *   user-sealed/seal, open
- *                     — values that belong to one person only, opened and
- *                       sealed here under the key their scope names.
- *   maintenance/prune-orphan-keys
- *                     — the sweep's orphan prune.
- *
- * Token ops (grants.ts): api (raw, streaming), oauth/exchange,
- * grant/commit, grant/store, grant/describe, grant/revoke, grant/delete,
- * mcp/commit-org.
- * Connector workers (forward.ts): forward/<connector>/<op>.
- * Git for code workspaces (git.ts): grant/git-ticket, and /git/<ticket>/….
+ * invariant: `resource-key/ensure`, `open` and `open-many` answer the data
+ * key itself (base64), for the caller's ContentCipher.
  */
 
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
@@ -93,29 +65,31 @@ import type { InstanceSigner } from './signing';
 import { isRecord } from '@renkei/guards';
 
 export interface DelegateServerDeps {
-  /** TOKEN_ENCRYPTION_KEY: opens the org-wide connector configs a refresh needs. */
+  /**
+   * invariant: TOKEN_ENCRYPTION_KEY.
+   */
   encryptionKey: Buffer;
   /**
-   * Accepted bearer keys with the caller each names (callers.ts). A plain
-   * string is the web app's key — the one-shared-key form from before.
-   * Empty means every request is refused.
+   * invariant: each key names its caller (callers.ts). A plain string is the web
+   * app's key, the one-shared-key form from before.
+   *
+   * security: empty means every request is refused.
    */
   apiKeys: readonly (string | NamedApiKey)[];
-  /** Injected in tests; production dials the provider. */
+  /** why: injected in tests; production dials the provider. */
   fetchImpl?: typeof fetch;
-  /** The worker's logger; silent when omitted (tests, in-process use). */
+  /** invariant: silent when omitted (tests, in-process use). */
   logger?: DelegateLogger;
-  /** Injected in tests; production dials the git host with node's own client. */
+  /** why: injected in tests; production dials the git host with node's own client. */
   gitDialer?: GitDialer;
   /**
-   * The deployment's instance-list signer (signing.ts), loaded at boot;
-   * absent or null, `keys/instances` goes unsigned and a browser asks the
-   * person before sealing to an instance it has not seen.
+   * invariant: absent or null, `keys/instances` goes unsigned and a browser asks
+   * the person before sealing to an instance it has not seen (signing.ts).
    */
   signer?: Promise<InstanceSigner | null> | InstanceSigner | null;
 }
 
-/** A batch of values to seal or open; a chat's whole memory list fits many times over. */
+/** why: a batch of values to seal or open; a chat's whole memory list fits many times over. */
 const MAX_JSON_BYTES = 8 * 1_048_576;
 
 const KINDS: readonly ResourceKeyKind[] = [
@@ -175,7 +149,6 @@ function dateOf(value: unknown): Date | null {
   return Number.isNaN(at.getTime()) ? null : at;
 }
 
-/** The delegation half of an enroll/delegate/rotate body, or null when malformed. */
 function delegationInputOf(body: Record<string, unknown>): DelegationInput | null {
   const subject = str(body.subject);
   const sessionId = str(body.sessionId);
@@ -192,14 +165,12 @@ function delegationInputOf(body: Record<string, unknown>): DelegationInput | nul
   };
 }
 
-/** The subject an op is about, under whichever name its body uses. */
 function subjectOf(body: Record<string, unknown>): string {
   return (
     str(body.subject) || str(body.ownerSubject) || str(body.fromSubject) || str(body.bySubject)
   );
 }
 
-/** An id the op is about, for the access record: a resource, an account, a provider. */
 function targetOf(body: Record<string, unknown>): string | undefined {
   return str(body.resourceId) || str(body.accountId) || str(body.provider) || undefined;
 }
@@ -217,19 +188,18 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
 
   type Handler = (body: Record<string, unknown>, response: ServerResponse) => Promise<void>;
 
-  /** Whether the run named belongs to the person the op is about: the agents worker's binding. */
   async function runBelongsTo(runId: string, subject: string): Promise<boolean> {
     if (!/^[0-9a-f-]{36}$/i.test(runId)) return false;
     return getDataStore().agentRuns.isOwnedBy(runId, subject);
   }
 
   /**
-   * Every op runs through here (callers.ts, request-scope.ts): the caller
-   * is known from its key; a request naming a session is bound to it after
-   * the session is checked against the tenant and subject; the agents
-   * worker names the run it acts for; a worker never opens a session ring;
-   * and every op leaves an access line, the sensitive ones a row. Every
-   * line logged while it runs carries the person's subjectHash (log-scope.ts).
+   * security: every op runs through here (callers.ts). The caller is known from
+   * its key; a request naming a session is bound to it after the session is
+   * checked against the tenant and subject; the agents worker names the run
+   * it acts for; a worker never opens a session ring; and every op leaves an
+   * access line, the sensitive ones a row. Every line logged while it runs
+   * carries the person's subjectHash (log-scope.ts).
    */
   function guarded(op: string, handler: Handler): JsonRpcHandler {
     return (body, response, context) =>
@@ -280,7 +250,6 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
   }
 
   const handlers: Record<string, Handler> = {
-    // ── the person's keys ──────────────────────────────────────────────────
     'keys/instances': async (_body, response) => {
       const instances = await liveInstances();
       const signer = (await deps.signer) ?? null;
@@ -358,7 +327,6 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
       sendJson(response, 200, await enrollmentCensus());
     },
 
-    // ── the organization's key ─────────────────────────────────────────────
     'org-key/join': async (body, response) => {
       const subject = str(body.subject);
       if (!subject) return sendError(response, 'bad_request');
@@ -375,7 +343,6 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
       sendJson(response, 200, await organizationKeyStatus());
     },
 
-    // ── resource keys ──────────────────────────────────────────────────────
     'resource-key/ensure': async (body, response) => {
       const ref = refOf(body);
       const ownerSubject = str(body.ownerSubject);
@@ -476,7 +443,6 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
       sendJson(response, 200, { holders: await listResourceKeyHolders(ref) });
     },
 
-    // ── person-only values ─────────────────────────────────────────────────
     'user-sealed/seal': async (body, response) => {
       const subject = str(body.subject);
       const values = strings(body.values);
@@ -494,7 +460,7 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
       const subject = str(body.subject);
       const stored = strings(body.stored);
       if (!subject || !stored) return sendError(response, 'bad_request');
-      // A value that will not open is null in its slot; a key that is
+      // invariant: a value that will not open is null in its slot; a key that is
       // missing or not delegated fails the whole batch, since nothing would open.
       const opened: (string | null)[] = [];
       for (const value of stored) {
@@ -510,12 +476,10 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
       sendJson(response, 200, { opened });
     },
 
-    // ── maintenance ────────────────────────────────────────────────────────
     'maintenance/prune-orphan-keys': async (_body, response) => {
       sendJson(response, 200, { pruned: await pruneOrphanResourceKeys() });
     },
 
-    // ── provider grants (tokens never leave this process; see grants.ts) ───
     'oauth/exchange': (body, response) => grants.exchange(body, response),
     'grant/commit': (body, response) => grants.commit(body, response),
     'grant/store': (body, response) => grants.store(body, response),
@@ -523,9 +487,9 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
     'grant/revoke': (body, response) => grants.revoke(body, response),
     'grant/delete': (body, response) => grants.deleteOp(body, response),
     'grant/git-ticket': (body, response) => git.issue(body, response),
-    // Discovery and client registration for a remote MCP server's connect flow.
+
     'mcp/prepare': (body, response) => mcp.prepare(body, response),
-    // An admin's sign-in for everybody, sealed with the deployment key.
+    // invariant: an admin's sign-in for everybody, sealed with the deployment key.
     'mcp/commit-org': (body, response) => grants.commitShared(body, response),
   };
 
@@ -535,7 +499,9 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
     sessionId: null,
   });
 
-  /** The proxy's grant header, for the access record: tenant, subject, provider — never the body. */
+  /**
+   * security: only the header's tenant, subject and provider reach the access record, never the body.
+   */
   function grantHeaderOf(request: IncomingMessage): {
     subject: string;
     provider: string;
@@ -570,7 +536,7 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
     handlers: Object.fromEntries(
       Object.entries(handlers).map(([op, handler]) => [op, guarded(op, handler)])
     ),
-    // The proxy streams a raw body in and the provider's answer out.
+
     rawHandlers: {
       api: async (request, response, context) => {
         const grant = grantHeaderOf(request);
@@ -591,13 +557,12 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
         }
       },
     },
-    // Git over HTTPS for code workspaces: the ticket in the path is the
-    // credential, so these routes sit outside the bearer check (git.ts).
+    // security: the ticket in the path is the credential, so these routes sit
+    // outside the bearer check (git.ts).
     openPrefixes: [
       { prefix: '/git/', handler: (request, response) => git.proxy(request, response) },
     ],
-    // forward/<connector>/<op>: the connector workers, with the person's
-    // credential attached here (forward.ts).
+
     fallback: async (op, request, response, context) => {
       const handled = await withKeyRequestScope(scopeFor(context), () =>
         forwarder.handle(op, request, response)

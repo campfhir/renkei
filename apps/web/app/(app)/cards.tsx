@@ -16,7 +16,6 @@ import QuestionActions from './question-actions';
 import ArchiveAction from './archive-action';
 import { badgeToneClass } from '@renkei/ui';
 
-/** One row of the feed query (page.tsx) — exactly what a card needs to render. */
 export interface ActionableItemRow {
   id: string;
   source: string;
@@ -34,34 +33,27 @@ export interface ActionableItemRow {
 }
 
 /**
- * The curated-card feed (use case #1's human half): what Renkei suggests,
- * with approve/dismiss one click away. The default view shows the live feed
- * — unarchived cards — while the audit trail survives in full behind the
- * "Show archived" toggle: archiving hides a card, it never deletes one.
- * Dismissing archives in the same stroke, so a dismissed card leaves the
- * feed immediately; executed/failed cards stay until archived by hand.
+ * invariant: archiving hides a card, it never deletes one: the audit trail
+ * stays in full behind "Show archived". Dismissing archives in the same
+ * stroke; executed and failed cards stay until archived by hand.
  *
- * Visibility (migration 041): a card with no owner is tenant-wide — the
- * original shape — while an owned card (a user's or their agent's, over
- * MCP) appears only on that owner's feed. Informational cards render with
- * dismiss as their one control: there is nothing to approve.
+ * invariant: (migration 041) a card with no owner is tenant-wide; an owned
+ * card (a user's or their agent's, over MCP) appears only on that owner's
+ * feed.
  *
- * A component, not a page of its own: the cards lead the Notifications
- * page as "Needs you" (notifications/page.tsx); Home says only that some
- * are waiting.
- *
- * Pure rendering, one page's worth of already-fetched rows — the query
- * (paged, PAGE_SIZE at a time — see page.tsx) lives in the server page
- * alongside the pager, which needs the same "is there another page?"
- * answer the query produces.
+ * why: renders one page of already-fetched rows. The query lives in the
+ * server page beside the pager, which needs the same "is there another
+ * page?" answer the query produces.
  */
 export default function ActionableCards({
   items,
   showArchived = false,
 }: {
   items: ActionableItemRow[];
-  /** Whose feed this is — every decision on these cards requires the
-   * card's owner_subject to match it (server-side). */
+  /**
+   * security: every decision on these cards requires the card's
+   * owner_subject to match this (server-side).
+   */
   subject: string;
   showArchived?: boolean;
 }): React.ReactNode {
@@ -116,7 +108,7 @@ export default function ActionableCards({
 
         {item.status === 'suggested' &&
           (item.kind === 'approval' ? (
-            // No dismiss here: declining is the "no", and doing nothing
+            // why: no dismiss here. Declining is the "no", and doing nothing
             // lets the wait treat it as not accepted.
             <ApprovalActions itemId={item.id} />
           ) : item.kind === 'question' ? (
@@ -146,12 +138,9 @@ export default function ActionableCards({
 }
 
 /**
- * The batch of staged actions an agent proposed — the card's whole point.
- * Accepting (ApprovalActions, below it) accepts every action, in this
- * order; nothing runs from here: a separate executor makes the calls and
- * reports each outcome back to the agent. Each action reads as what it
- * would do and why, with its arguments behind a disclosure — laid out by
- * cards.model.ts for its tool family.
+ * invariant: accepting (ApprovalActions) accepts every action, in this
+ * order. Nothing runs from here: a separate executor makes the calls and
+ * reports each outcome back to the agent.
  */
 function ProposedBatch({ suggestedAction }: { suggestedAction: unknown }): React.ReactNode {
   const actions = proposedActions(suggestedAction);
@@ -185,17 +174,13 @@ function ProposedBatch({ suggestedAction }: { suggestedAction: unknown }): React
 }
 
 /**
- * Which KIND of pause this is, before anyone reads a word of the card.
+ * why: an approval wants a verdict on an act already specified; a question
+ * wants a fact the agent could not determine. In a feed they were
+ * indistinguishable until you scrolled to the controls, and someone
+ * triaging six cards decides in what order to open them from this line.
  *
- * An approval wants a verdict on an act already specified; a question
- * wants a fact the agent could not determine — and in a feed they were
- * indistinguishable until you scrolled to the controls: same title shape,
- * same "via <agent> · suggested". Someone triaging six cards decides in
- * what order to open them from this line, so the line has to carry it.
- *
- * Only on an undecided card: a decided one renders its outcome underneath,
- * which is the more useful thing to say about it, and a "needs your
- * answer" chip above that would just be stale.
+ * why: only on an undecided card. A decided one renders its outcome
+ * underneath, and a "needs your answer" chip above that would be stale.
  */
 function PauseKindChip({ kind }: { kind: 'approval' | 'question' }): React.ReactNode {
   const asking = kind === 'question';
@@ -211,7 +196,6 @@ function PauseKindChip({ kind }: { kind: 'approval' | 'question' }): React.React
   );
 }
 
-/** What happened to a decided approval or question card — the feed's audit line. */
 function PauseOutcome({
   kind,
   status,
@@ -230,8 +214,8 @@ function PauseOutcome({
 }
 
 /**
- * Similar prior discussion the pipeline found, already cleared through the
- * live ACL gate for the reporting user at enrichment time.
+ * security: the excerpts were already cleared through the live ACL gate
+ * for the reporting user at enrichment time.
  */
 function RelatedEvidence({ evidence }: { evidence: unknown }): React.ReactNode {
   const excerpts = relatedExcerpts(evidence);

@@ -1,8 +1,7 @@
 /**
- * Recurrence for outlook_create_event: the shared repeat vocabulary
- * (../recurrence.ts) mapped onto Graph's patternedRecurrence — six pattern
- * types where a person thinks in four, an index for "second Tuesday", and
- * a range that must start on the event's own date.
+ * vendor: Graph's patternedRecurrence has six pattern types where a person
+ * thinks in four, an index for "second Tuesday", and a range that must start
+ * on the event's own date.
  */
 
 import {
@@ -42,16 +41,14 @@ export interface GraphRecurrence {
 }
 
 export interface OutlookRecurrence {
-  /** What Graph is sent. */
   recurrence: GraphRecurrence;
-  /** The series in a person's words, for the reply. */
+
   description: string;
 }
 
 export type RecurrenceResult =
   { ok: true; val: OutlookRecurrence | null } | { ok: false; error: string };
 
-/** The tool's `recurrence` input — for the schema the model sees. */
 export const recurrenceFieldSchema = sharedRecurrenceField({
   frequencies: ['daily', 'weekly', 'monthly', 'yearly'],
 });
@@ -91,9 +88,8 @@ function patternOf(input: RecurrenceInput): GraphRecurrence['pattern'] {
 }
 
 /**
- * Graph's recurrence for the tool's `recurrence` argument, null when none
- * was given, or the complaint to hand back. `start` is the event's start
- * as the tool received it; the series begins on its date.
+ * invariant: `start` is the event's start as the tool received it; the series
+ * begins on its date.
  */
 export function parseRecurrence(value: unknown, start: string, timezone: string): RecurrenceResult {
   const parsed = parseRecurrenceInput(value, start);
@@ -135,9 +131,8 @@ function weekOfMonth(value: unknown): WeekOfMonth {
 }
 
 /**
- * A series as Graph returns it (an event's `recurrence`), in a person's
- * words — for outlook_get_event and the update tool's reply. Null for an
- * event that does not repeat or a shape this cannot read.
+ * invariant: null for an event that does not repeat or a shape this cannot
+ * read.
  */
 export function describeGraphRecurrence(value: unknown): string | null {
   const pattern = rec(rec(value).pattern);

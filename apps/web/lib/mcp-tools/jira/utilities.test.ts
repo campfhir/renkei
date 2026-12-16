@@ -1,12 +1,10 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Regression tests for the jira_connect tool.
- *
- * Two bugs are pinned here: the existing-grant check used to be tenant-wide,
- * reporting one user's Jira connection to another; and the connect link was a
- * hand-built auth.atlassian.com URL whose literal state ('jira-setup') could
- * never match a pending_oidc_signin row, so following it always failed at the
- * callback.
+ * why: two bugs are pinned here. The existing-grant check used to be
+ * tenant-wide, reporting one user's Jira connection to another; and the connect
+ * link was a hand-built auth.atlassian.com URL whose literal state
+ * ('jira-setup') could never match a pending_oidc_signin row, so following it
+ * always failed at the callback.
  */
 
 jest.mock('@/lib/logger', () => ({

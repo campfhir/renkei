@@ -43,7 +43,7 @@ describe('withSchemaGuard', () => {
     const factory = (max: number) => z.number().max(max).optional();
     server.registerTool(
       'broken',
-      // The mistake this guards against: the factory passed uncalled.
+      // why: the mistake this guards against is the factory passed uncalled.
       // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
       { inputSchema: z.object({ limit: factory as unknown as z.ZodType }) },
       jest.fn()

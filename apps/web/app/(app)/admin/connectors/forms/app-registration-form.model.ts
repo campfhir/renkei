@@ -1,36 +1,27 @@
-/**
- * An OAuth app registration form with a scope ceiling — the five Atlassian
- * apps (atlassian-forms.tsx) and Entra Developer (entra-developer-form.tsx)
- * — with no network or React: the fields as the stored registration fills
- * them, which capability boxes start ticked, what Save sends (a blank
- * secret keeps the stored one; the always-on scopes ride on every save),
- * how the secret field reads once a secret is stored, and what a save
- * leaves on screen. Tested in app-registration-form.model.test.ts.
- */
-
 import { optionWithin, scopesOfOptions, type ScopeOption } from '@/lib/scope-catalog';
 
-/** What GET /api/admin/connectors/<connector> answers, as far as these forms read it. */
 export interface AppRegistrationConfig {
   configured: boolean;
   enabled: boolean;
   clientId: string | null;
   scopes: string | null;
   hasClientSecret: boolean;
-  /** Atlassian apps: an override of the OAuth callback. */
+  /** invariant: Atlassian apps only. */
   redirectUri?: string | null;
-  /** Entra Developer: the directory the app authorizes against. */
+  /** invariant: Entra Developer only. */
   directoryTenantId?: string | null;
 }
 
-/** What a form is for: its scope catalog, and the extra fields it carries. */
 export interface AppRegistrationSpec {
   options: readonly ScopeOption[];
-  /** Scopes added to every save, never offered as a box (offline_access, `account`, openid…). */
+  /**
+   * invariant: scopes added to every save, never offered as a box
+   * (offline_access, `account`, openid…).
+   */
   alwaysScopes: readonly string[];
-  /** Entra Developer: a required Directory (tenant) ID. */
+  /** invariant: Entra Developer: a required Directory (tenant) ID. */
   directory?: boolean;
-  /** Atlassian: an optional redirect URI override. */
+  /** invariant: Atlassian: an optional redirect URI override. */
   redirectUri?: boolean;
 }
 
@@ -40,7 +31,7 @@ export interface AppRegistrationFields {
   directoryTenantId: string;
   redirectUri: string;
   enabled: boolean;
-  /** The ticked capability boxes, by option id. */
+  /** invariant: option ids. */
   checkedIds: ReadonlySet<string>;
 }
 
@@ -52,7 +43,6 @@ export interface AppRegistrationState {
 }
 
 export type AppRegistrationAction =
-  /** The stored registration arrived (or arrived again after a save). */
   | { type: 'loaded'; config: AppRegistrationConfig }
   | {
       type: 'edit';
@@ -63,7 +53,6 @@ export type AppRegistrationAction =
   | { type: 'saved' }
   | { type: 'save-failed'; error: string };
 
-/** A form never saved: every box its catalog ticks by default, and on. */
 export function initialAppRegistration(spec: AppRegistrationSpec): AppRegistrationState {
   return {
     fields: {
@@ -83,10 +72,11 @@ export function initialAppRegistration(spec: AppRegistrationSpec): AppRegistrati
 }
 
 /**
- * The boxes a stored ceiling ticks: an option is ticked when the ceiling
- * covers its whole bundle. A ceiling that matches no option (one saved
- * before the granular migration) leaves the current boxes as they are, so
- * re-saving lands on sane scopes.
+ * invariant: an option is ticked when the ceiling covers its whole bundle.
+ *
+ * why: a ceiling that matches no option (one saved before the granular
+ * migration) leaves the current boxes as they are, so re-saving lands on sane
+ * scopes.
  */
 export function checkedFromCeiling(
   options: readonly ScopeOption[],
@@ -116,7 +106,8 @@ export function appRegistrationReducer(
             checkedIds: config.configured
               ? checkedFromCeiling(spec.options, config.scopes, state.fields.checkedIds)
               : state.fields.checkedIds,
-            // A registration never saved starts enabled: saving it is turning it on.
+            // why: a registration never saved starts enabled: saving it is
+            // turning it on.
             enabled: config.configured ? config.enabled : true,
           },
         };
@@ -132,7 +123,8 @@ export function appRegistrationReducer(
       case 'saving':
         return { ...state, busy: true, notice: null, error: null };
       case 'saved':
-        // The secret typed is stored now; the field goes blank, meaning "keep".
+        // why: the secret typed is stored now; the field goes blank, meaning
+        // "keep".
         return {
           ...state,
           busy: false,
@@ -145,14 +137,12 @@ export function appRegistrationReducer(
   };
 }
 
-/** The ceiling Save stores: the ticked bundles' scopes and the always-on ones, each once. */
 export function ceilingScopes(spec: AppRegistrationSpec, checkedIds: ReadonlySet<string>): string {
   return [...new Set([...scopesOfOptions(spec.options, checkedIds), ...spec.alwaysScopes])].join(
     ' '
   );
 }
 
-/** What Save sends: trimmed values, and the secret only when one was typed. */
 export function saveBody(
   spec: AppRegistrationSpec,
   fields: AppRegistrationFields
@@ -162,7 +152,8 @@ export function saveBody(
   return {
     clientId: fields.clientId.trim(),
     ...(spec.directory ? { directoryTenantId: fields.directoryTenantId.trim() } : {}),
-    // Blank means keep the stored secret — omit it from the payload.
+    // why: blank means keep the stored secret, so it is left out of the
+    // payload.
     ...(clientSecret ? { clientSecret } : {}),
     enabled: fields.enabled,
     scopes: ceilingScopes(spec, fields.checkedIds),
@@ -172,7 +163,6 @@ export function saveBody(
 
 export const STORED_SECRET_PLACEHOLDER = 'Stored — leave blank to keep';
 
-/** How a secret field reads: required until one is stored, then blank means keep. */
 export function secretField(stored: boolean): {
   required: boolean;
   placeholder: string;

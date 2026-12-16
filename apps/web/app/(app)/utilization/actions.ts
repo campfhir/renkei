@@ -1,12 +1,11 @@
 'use server';
 
 /**
- * The usage page's report — one person's overall utilization.
- *
- * The subject is the SESSION's, never a parameter: this page answers "what
- * have I used", and there is no argument a caller can send that turns it
- * into someone else's answer. Operators who want another person's numbers
- * pick them on Organization usage, which checks their role on every call.
+ * security: the subject is the session's, never a parameter. This page
+ * answers "what have I used", and there is no argument a caller can send
+ * that turns it into someone else's answer. Operators who want another
+ * person's numbers pick them on Organization usage, which checks their
+ * role on every call.
  */
 
 import { getSessionFromCookies } from '@/lib/session';
@@ -57,42 +56,30 @@ import { who } from '@/lib/log-actor';
 export interface UtilizationReport {
   periodKey: string;
   days: number;
-  /** The IANA zone every day in the report is bucketed in. */
+  /** invariant: the IANA zone every day in the report is bucketed in. */
   timeZone: string;
   totals: UtilizationTotals;
-  /**
-   * The same buckets Organization usage charts — tokens split by surface,
-   * runs, tool calls — read for this person alone.
-   */
   series: OrgBucket[];
-  /** One square per day (or hour) of the window, for the activity calendar. */
   cells: ActivityCell[];
-  /** This person's tokens by model. */
   byModel: ModelTokenRow[];
-  /** This person's agents by tokens spent. */
   topAgents: TopAgentRow[];
-  /** The tools this person called most, from a chat client or through their agents. */
   topTools: OrgToolRow[];
   agents: AgentUtilizationRow[];
   attention: FailureSignature[];
-  /** This person's own tokens, split the same way Organization Usage splits the org's. */
   surfaceTokens: OrgTokenTotals;
-  /** This person's own agents, ranked by tool calls per token — no active-user rate here, there's only one person. */
+  /** why: ranked by tool calls per token, with no active-user rate, since there is only one person here. */
   efficientAgents: EfficientAgentRow[];
-  /** Replies read to them and their own speech recognised. */
   voice: VoiceTotals;
-  /** The org has a speech service; with none, and nothing ever used, the voice card is left out. */
+  /** invariant: with no speech service, and nothing ever used, the voice card is left out. */
   voiceAvailable: boolean;
-  /** Pictures drawn for them. */
   image: ImageTotals;
-  /** The org has an image generation model; with none, and nothing ever drawn, the image card is left out. */
+  /** invariant: with no image generation model, and nothing ever drawn, the image card is left out. */
   imageAvailable: boolean;
-  /** Summaries and descriptions the model wrote for files they uploaded, and their OCR reads. */
   document: DocumentTotals;
   /**
-   * Where this person stands against the organization's token limits, since
-   * the week and the month began (not the charted period). Null when the
-   * organization sets none and they are not exempt: there is nothing to show.
+   * invariant: counted since the week and the month began, not over the
+   * charted period. Null when the organization sets no limits and they are
+   * not exempt: there is nothing to show.
    */
   limits: OwnTokenLimits | null;
   error?: string;
@@ -124,8 +111,8 @@ export async function getUtilizationReport(
   requestedTimeZone?: string
 ): Promise<UtilizationReport> {
   const period = resolvePeriod(requestedPeriod);
-  // The viewer's zone, validated (an unknown name would fail the query):
-  // every ledger is bucketed in it, so "today" means their today.
+  // why: validated because an unknown name would fail the query. Every
+  // ledger is bucketed in the viewer's zone, so "today" means their today.
   const timeZone = safeTimeZone(requestedTimeZone);
   const empty: UtilizationReport = {
     periodKey: period.key,
@@ -157,8 +144,8 @@ export async function getUtilizationReport(
 
   const subject = session.subject;
   const span = { days: period.days, endOffsetDays: period.endOffsetDays };
-  // One moment for the whole report: the windows the store reads and the
-  // buckets drawn from them agree on what today is.
+  // why: one moment for the whole report, so the windows the store reads
+  // and the buckets drawn from them agree on what today is.
   const now = new Date();
   const window = { span, timeZone, now };
 

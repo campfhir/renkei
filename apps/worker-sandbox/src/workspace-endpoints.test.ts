@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any */
-/**
- * The workspace verbs over the wire: closed when not enabled, scoped to
- * the caller's own row, a credential never echoed, and — the property the
- * feature stands on — a secret's value masked out of a command's output
- * and a file's contents alike. Stores are mocked; the checkout is a real
- * temporary directory.
- */
 
 jest.mock('./workspace-store', () => ({
   getWorkspace: jest.fn(),
@@ -180,7 +173,7 @@ describe('a checkout that vanished from disk', () => {
       expect(result.status).toBe(409);
       expect(result.json.error.type).toBe('not_ready');
       expect(result.json.error.message).toMatch(/checkout is gone .*clones the repository again/);
-      // The caller's directory (tenant-1/hash) is there: only this checkout was removed.
+      // why: the caller's directory (tenant-1/hash) is there, so only this checkout was removed.
       expect(result.json.error.message).toMatch(
         /checkout alone was removed \(worker \S+, up \S+\)/
       );
@@ -276,10 +269,9 @@ describe('secrets never leave as text', () => {
 describe('a command whose caller goes away', () => {
   it('is killed when the request is dropped mid-run, instead of running to its timeout', async () => {
     const controller = new AbortController();
-    // The command writes down its shell's and its sleep's process ids in a
-    // directory of its own that the caller's uid can reach and write,
-    // outside the checkout: written to one side and moved into place, so the
-    // file appears whole.
+    // why: the marks directory is outside the checkout, where the caller's
+    // uid can reach and write. The command writes its process ids to one
+    // side and moves the file into place, so it appears whole.
     const marks = await mkdtemp(join(tmpdir(), 'renkei-wse-marks-'));
     await chmod(marks, 0o777);
     const begun = join(marks, 'started');
@@ -294,14 +286,14 @@ describe('a command whose caller goes away', () => {
       }),
       signal: controller.signal,
     }).catch(() => null);
-    // The command has started before the caller walks away.
+    // why: the command must have started before the caller walks away.
     await appears(begun, request);
     const pids = (await readFile(begun, 'utf8')).trim().split(' ').map(Number);
     expect(pids).toHaveLength(2);
     expect(pids.every(alive)).toBe(true);
     controller.abort();
     await request;
-    // Nothing here kills it: the dropped request alone ends the shell and
+    // invariant: nothing here kills it: the dropped request alone ends the shell and
     // its sleep, within the kill grace rather than after 30 s.
     const started = Date.now();
     while (pids.some(alive) && Date.now() - started < 5_000) {
@@ -313,8 +305,8 @@ describe('a command whose caller goes away', () => {
 });
 
 /**
- * Whether a process still runs, asked without signalling it: a process of
- * another uid answers EPERM to signal 0 while it lives, ESRCH once gone.
+ * vendor: signal 0 asks without signalling. A process of another uid
+ * answers EPERM while it lives, ESRCH once gone.
  */
 function alive(pid: number): boolean {
   try {
@@ -489,7 +481,7 @@ describe('git-diff', () => {
     await writeFile(join(dir, 'tracked.txt'), 'one\n2\nthree\nfour\n');
     await writeFile(join(dir, 'fresh.txt'), 'new\n');
     await rm(join(dir, 'gone.txt'));
-    // Under root the worker drops git to the caller's uid, which must be
+    // why: under root the worker drops git to the caller's uid, which must be
     // able to reach the checkout the way a real clone (owned by it) is.
     const identity = identityFor(TARGET);
     if (identity) {
@@ -531,7 +523,7 @@ describe('git-diff', () => {
 
 describe('git-show', () => {
   it('answers one commit by its hash: header, diff with counts, and whether it was pushed', async () => {
-    // The repository git-diff set up above, with its tracked change now committed.
+    // invariant: runs after the git-diff test above, on its repository, whose tracked change this test commits.
     const dir = workspaceDir(STORAGE_KEY);
     const git = (...args: string[]) =>
       execFileSync('git', args, {
@@ -547,9 +539,9 @@ describe('git-show', () => {
       })
         .toString()
         .trim();
-    // git-diff's test handed the checkout to the caller's uid where the
-    // worker runs as root; git then refuses the test's own commands as
-    // another user's repository unless told the directory is safe.
+    // vendor: git refuses commands in another user's repository unless told
+    // the directory is safe. git-diff's test handed the checkout to the
+    // caller's uid where the worker runs as root.
     git('-c', `safe.directory=${dir}`, 'add', 'tracked.txt');
     git(
       '-c',
@@ -612,8 +604,8 @@ describe('git-show', () => {
 
 describe('git-discard', () => {
   it('resets tracked changes and removes untracked files', async () => {
-    // Reuses the repository git-diff/git-show set up above: branch main,
-    // HEAD at "change two lines", a clean working tree.
+    // invariant: runs after the git-diff and git-show tests above, on their
+    // repository: branch main, HEAD at "change two lines", a clean working tree.
     const dir = workspaceDir(STORAGE_KEY);
     const identity = identityFor(TARGET);
     await writeFile(join(dir, 'tracked.txt'), 'one\n2\nthree\nfour\nFIVE\n');
@@ -647,8 +639,8 @@ describe('git-discard', () => {
 
 describe('ls', () => {
   it('marks entries the checkout ignores, without leaving them out', async () => {
-    // Reuses the repository set up above: branch main, a clean working
-    // tree at "change two lines".
+    // invariant: runs after the git tests above, on their repository: branch
+    // main, a clean working tree at "change two lines".
     const dir = workspaceDir(STORAGE_KEY);
     const identity = identityFor(TARGET);
     await writeFile(join(dir, '.gitignore'), 'ignored-file.txt\nignored-dir/\n');
@@ -743,7 +735,7 @@ describe('uploading in pieces', () => {
   it('gathers the pieces beside the checkout and moves the file in when the last one lands', async () => {
     const first = await part(at('data/big.bin', 0), content.slice(0, 1000));
     expect(first).toEqual({ status: 200, json: { done: false, offset: 1000 } });
-    // Nothing shows in the checkout until the file is whole.
+    // invariant: nothing shows in the checkout until the file is whole.
     await expect(readFile(inCheckout('data/big.bin'))).rejects.toThrow();
     expect((await verb('upload-status', { path: 'data/big.bin' })).json).toEqual({ offset: 1000 });
     const second = await part(at('data/big.bin', 1000), content.slice(1000, 2500));
@@ -765,7 +757,7 @@ describe('uploading in pieces', () => {
     const skipped = await part(at('data/resume.bin', 900), content.slice(900, 1200));
     expect(skipped.status).toBe(409);
     expect(skipped.json.offset).toBe(700);
-    // Carrying on from there finishes the same file.
+
     const rest = await part(at('data/resume.bin', 700), content.slice(700));
     expect(rest.json.done).toBe(true);
     expect(new Uint8Array(await readFile(inCheckout('data/resume.bin')))).toEqual(content);
@@ -802,8 +794,8 @@ describe('uploading in pieces', () => {
 });
 
 describe('downloading', () => {
-  // Its own files: the git tests above commit, clean and discard in this
-  // checkout, so what beforeAll wrote at the top is not relied on here.
+  // why: its own files. The git tests above commit, clean and discard in
+  // this checkout, so what beforeAll wrote at the top is not relied on here.
   beforeAll(async () => {
     const dir = workspaceDir(STORAGE_KEY);
     await mkdir(join(dir, 'pack', 'sub'), { recursive: true });
@@ -811,7 +803,7 @@ describe('downloading', () => {
     await writeFile(join(dir, 'pack', 'sub', 'two.txt'), 'two\n');
     await mkdir(join(dir, 'node_modules', 'left-pad'), { recursive: true });
     await writeFile(join(dir, 'node_modules', 'left-pad', 'index.js'), 'module.exports = 1;\n');
-    // A .git (the git tests' real one, or a stand-in) with something in it.
+
     await mkdir(join(dir, '.git'), { recursive: true });
     await writeFile(join(dir, '.git', 'download-marker'), 'x\n');
   });
@@ -910,8 +902,6 @@ describe('env verbs', () => {
 });
 
 describe('language servers over the wire', () => {
-  // Its own server, with the sessions scripted: the fake speaks the
-  // protocol over stdio exactly as a real one would.
   const { spawn: spawnChild } =
     jest.requireActual<typeof import('node:child_process')>('node:child_process');
   const { LspSessions } = jest.requireActual<typeof import('./lsp-sessions')>('./lsp-sessions');
@@ -952,7 +942,7 @@ describe('language servers over the wire', () => {
   });
 
   it('opens a server for a ready checkout, relays messages both ways, scrubs, and closes', async () => {
-    // The fake's hover says "token=hunter2"; make that a value of the caller's environment.
+    // why: the fake's hover says "token=hunter2", so that is made a value of the caller's environment.
     envStore.listSealedEnv.mockResolvedValue([
       { id: 'e2', name: 'API_TOKEN', sealed: sealEnvValue('hunter2', envSecretsKey()!) },
     ]);
@@ -988,7 +978,6 @@ describe('language servers over the wire', () => {
     expect(opened.json.capabilities.hoverProvider).toBe(true);
     const session: string = opened.json.id;
 
-    // A message naming a file outside the checkout never reaches the server.
     const outside = await post(lspBase, 'workspaces/lsp/send', {
       ...TARGET,
       session,
@@ -1026,7 +1015,6 @@ describe('language servers over the wire', () => {
     });
     expect(sent.status).toBe(202);
 
-    // The events stream: what the server said, one message per event, scrubbed.
     const controller = new AbortController();
     const events = await fetch(`${lspBase}/v1/workspaces/lsp/events`, {
       method: 'POST',
@@ -1119,7 +1107,7 @@ describe('a worktree of a base checkout', () => {
     });
     expect(result.status).toBe(409);
     expect(result.json.error.type).toBe('not_ready');
-    // The words the web app reads to clone the base again (lib/code/checkout.ts).
+    // invariant: the words the web app reads to clone the base again (lib/code/checkout.ts).
     expect(result.json.error.message).toBe('The base checkout is not ready.');
     expect(workspaceStore.setWorkspaceStatus).toHaveBeenCalledWith('ws-gone', 'failed', {
       error: expect.stringContaining('no longer on the worker'),
@@ -1128,8 +1116,6 @@ describe('a worktree of a base checkout', () => {
 });
 
 describe('notebook kernels over the wire', () => {
-  // Its own server, with the kernel scripted: a host that speaks the
-  // protocol from a line of node, echoing the cell and an environment value.
   const { spawn: spawnChild } =
     jest.requireActual<typeof import('node:child_process')>('node:child_process');
   const { KernelSessions } =
@@ -1188,7 +1174,7 @@ describe('notebook kernels over the wire', () => {
       code: 'x = 1',
     });
     expect(first.status).toBe(200);
-    // The answer names the instance that holds the kernel, so the page can
+    // why: the answer names the instance that holds the kernel, so the page can
     // tell a kernel lost where it was from one started somewhere else.
     expect(typeof first.json.kernel.instance).toBe('string');
     expect(first.json.kernel.instance.length).toBeGreaterThan(0);
@@ -1199,7 +1185,7 @@ describe('notebook kernels over the wire', () => {
       succeeded: true,
       timedOut: false,
     });
-    // The kernel had the value; nothing that comes back shows it, in any shape.
+
     expect(JSON.stringify(first.json)).not.toContain('hunter2');
     expect(first.json.outputs[0].text).toBe('x = 1 token=••••••');
     expect(first.json.outputs[1].data['text/plain']).toEqual(['again ', '••••••']);
@@ -1229,8 +1215,7 @@ describe('notebook kernels over the wire', () => {
     process.on('unhandledRejection', caught);
     try {
       const controller = new AbortController();
-      // The caller walks away once the worker is running the cell, which the
-      // scripted host holds for 400ms of its own clock.
+
       const running = new Promise<void>((resolve) => {
         executing.mockImplementationOnce((...args) => {
           resolve();
@@ -1246,9 +1231,8 @@ describe('notebook kernels over the wire', () => {
       await running;
       controller.abort();
       await gone;
-      // The next cell waits its turn behind the slow one, so by its answer the
-      // slow cell has finished with nobody to tell. The kernel is still
-      // there, and so is what it ran.
+      // why: the next cell waits its turn behind the slow one, so by its answer
+      // the slow cell has finished with nobody to tell.
       const next = await post(kernelBase, 'workspaces/kernel/execute', { ...NOTEBOOK, code: 'x' });
       expect(escaped).toEqual([]);
       expect(next.status).toBe(200);

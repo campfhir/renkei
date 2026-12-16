@@ -1,13 +1,13 @@
 /**
- * The Atlassian OAuth (3LO) scopes Renkei's tools actually use — GRANULAR
- * (classic and granular scopes cannot mix in one app) for every app but the
- * Jira Admin one, whose catalog is classic for reasons its own header
- * gives. Grouped into capability bundles rendered as checkboxes via
- * ScopePicker. One checkbox is one capability; the scopes underneath were
- * derived per-endpoint from the vendored OpenAPI specs
- * (docs/atlassian-granular-scopes.md holds the derivation and the console
- * setup blocks). Pure data, importable from client components;
- * atlassian-app.ts re-exports the derived default.
+ * vendor: classic and granular scopes cannot mix in one Atlassian app.
+ * Every catalog here is granular but the Jira Admin one, whose own header
+ * says why it is classic.
+ *
+ * why: one checkbox is one capability. The scopes under it were derived per
+ * endpoint from the vendored OpenAPI specs; docs/atlassian-granular-scopes.md
+ * holds the derivation and the console setup blocks.
+ *
+ * invariant: pure data, importable from client components.
  */
 
 import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
@@ -29,10 +29,12 @@ export const ATLASSIAN_CONFLUENCE_SCOPE_GROUPS: ScopeGroup[] = [
 ];
 
 /**
- * What GET /rest/api/3/user/search demands, complete: Atlassian answers 401
- * "scope does not match" if any one is absent. The Jira read bundle carries
- * them all; each JSM bundle that turns an email into an account id (an
- * assignee, a participant, a customer) carries them too, and the lookup
+ * vendor: GET /rest/api/3/user/search demands all of these and answers 401
+ * "scope does not match" if any one is absent.
+ *
+ * invariant: the Jira read bundle carries them all, each JSM bundle that
+ * turns an email into an account id (an assignee, a participant, a
+ * customer) carries them too, and the lookup
  * (mcp-tools/jira/resolve-user.ts) checks them before it calls.
  */
 export const JIRA_USER_SEARCH_SCOPES = [
@@ -149,9 +151,8 @@ export const ATLASSIAN_SCOPE_OPTIONS: ScopeOption[] = [
 ];
 
 /**
- * The second app's catalog ("Renkei JSM"): JSM + Ops. Everything defaults on
- * — a dedicated app exists to be used; the org ceiling and per-user
- * narrowing still apply.
+ * why: everything defaults on, because a dedicated app exists to be used;
+ * the org ceiling and per-user narrowing still apply.
  */
 export const ATLASSIAN_JSM_SCOPE_OPTIONS: ScopeOption[] = [
   {
@@ -171,17 +172,17 @@ export const ATLASSIAN_JSM_SCOPE_OPTIONS: ScopeOption[] = [
       'read:request:jira-service-management',
       'read:requesttype:jira-service-management',
       'read:servicedesk:jira-service-management',
-      // Cross-family on purpose: JSM request payloads embed user objects, and
-      // Atlassian's all-of enforcement demands read:user:jira on most
-      // servicedeskapi endpoints — so the JSM app carries it too, with the
-      // rest of what looking a person up by email needs.
+      // vendor: JSM request payloads embed user objects, and Atlassian's all-of
+      // enforcement demands read:user:jira on most servicedeskapi endpoints.
+      // So the JSM app carries it too, with the rest of what looking a person
+      // up by email needs.
       ...JIRA_USER_SEARCH_SCOPES,
-      // The second cross-family one, and for the same kind of reason: the
-      // servicedeskapi has no components endpoint at all, so jsm_list_components
-      // has to ask the platform for the desk's project. A grant made before
-      // this was added simply lacks it — the tool still registers, and only
-      // its whole-project listing answers "reconnect with that scope",
-      // naming it. Passing requestTypeId takes the JSM-only path instead.
+      // vendor: the servicedeskapi has no components endpoint at all, so
+      // jsm_list_components has to ask the platform for the desk's project.
+      //
+      // why: a grant made before this was added lacks it. The tool still
+      // registers, and only its whole-project listing answers "reconnect with
+      // that scope", naming it. Passing requestTypeId takes the JSM-only path.
       'read:project.component:jira',
     ],
   },
@@ -200,15 +201,15 @@ export const ATLASSIAN_JSM_SCOPE_OPTIONS: ScopeOption[] = [
       'write:request:jira-service-management',
       'delete:request.participant:jira-service-management',
       ...JIRA_USER_SEARCH_SCOPES,
-      // Two more cross-family scopes, same reasoning as the reads above:
-      // the servicedeskapi cannot set an assignee at all, nor a priority,
-      // story points, an estimate, or a custom field the request form does
-      // not carry — so jsm_create_request finishes them with one platform
-      // edit right after the create, and resolving field names to ids for
-      // that edit reads the platform field schema. A grant made before
-      // these were added simply lacks them — the request is still created,
-      // and the reply names the scope as the fix for the field that did
-      // not stick.
+      // vendor: the servicedeskapi cannot set an assignee at all, nor a
+      // priority, story points, an estimate, or a custom field the request
+      // form does not carry. So jsm_create_request finishes them with one
+      // platform edit right after the create, and resolving field names to
+      // ids for that edit reads the platform field schema.
+      //
+      // why: a grant made before these were added lacks them. The request is
+      // still created, and the reply names the scope as the fix for the field
+      // that did not stick.
       'write:issue:jira',
       'read:issue:jira',
     ],
@@ -271,12 +272,13 @@ export const ATLASSIAN_JSM_SCOPE_OPTIONS: ScopeOption[] = [
 ];
 
 /**
- * The third app's catalog ("Renkei Confluence"): Confluence's own product
- * API, its own dedicated app — unlike JSM this isn't the same site's API,
- * so nothing here shares a scope family with the other two catalogs.
- * Derivation: docs/atlassian-confluence-granular-scopes.md (a few scope
- * names are flagged there as unverified against the actual console — this
- * is a brand-new app, so that's the authoritative source at setup time).
+ * vendor: Confluence is its own product API on its own app. Unlike JSM it
+ * is not the same site's API, so nothing here shares a scope family with
+ * the other two catalogs.
+ *
+ * todo: a few scope names are flagged in
+ * docs/atlassian-confluence-granular-scopes.md (the derivation) as
+ * unverified against the actual console.
  */
 export const ATLASSIAN_CONFLUENCE_SCOPE_OPTIONS: ScopeOption[] = [
   {
@@ -424,13 +426,13 @@ export const ATLASSIAN_CONFLUENCE_SCOPE_OPTIONS: ScopeOption[] = [
 ];
 
 /**
- * The fourth catalog ("Renkei Bitbucket"): Bitbucket Cloud, an Atlassian
- * product on its own OAuth system — consumers live on bitbucket.org, not
- * the 3LO platform, and scopes are FIXED ON THE CONSUMER: the authorize
- * step cannot narrow them, so these checkboxes shape requested_scopes and
- * the tools register on requested ∩ granted (the Zoom arrangement).
- * Scope-per-endpoint derivation:
- * docs/bitbucket-cloud-rest-api-open-api-spec.json.
+ * vendor: Bitbucket Cloud is on its own OAuth system. Consumers live on
+ * bitbucket.org, not the 3LO platform, and scopes are fixed on the
+ * consumer: the authorize step cannot narrow them.
+ *
+ * why: so these checkboxes shape requested_scopes and the tools register on
+ * requested ∩ granted (the Zoom arrangement). The scope of each endpoint
+ * is derived from docs/bitbucket-cloud-rest-api-open-api-spec.json.
  */
 export const ATLASSIAN_BITBUCKET_SCOPE_GROUPS: ScopeGroup[] = [
   { id: 'code', label: 'Repositories & code' },
@@ -445,7 +447,7 @@ export const ATLASSIAN_BITBUCKET_SCOPE_OPTIONS: ScopeOption[] = [
     hint: 'Workspaces, projects, repositories, branches, tags, commits, diffs, file contents, code search',
     group: 'code',
     defaultChecked: true,
-    // `project` rides along: the workspace project listing is the only
+    // why: `project` rides along. The workspace project listing is the only
     // thing that needs it, and offering it as its own checkbox would be a
     // switch whose whole effect is hiding one list tool.
     scopes: ['repository', 'project'],
@@ -479,8 +481,8 @@ export const ATLASSIAN_BITBUCKET_SCOPE_OPTIONS: ScopeOption[] = [
     label: 'Administer projects & repository access',
     hint: 'Create, rename and delete projects; grant and revoke per-repository access for workspace members and groups (project-level permission changes are refused for OAuth by Bitbucket itself)',
     group: 'code',
-    // Admin powers: present in the catalog so an org can offer them, but
-    // never granted by silence.
+    // security: admin powers are in the catalog so an org can offer them,
+    // but are never granted by silence.
     defaultChecked: false,
     scopes: ['project:admin', 'repository:admin'],
   },
@@ -503,9 +505,9 @@ export const ATLASSIAN_BITBUCKET_SCOPE_OPTIONS: ScopeOption[] = [
   {
     id: 'bb-pipelines-variables',
     label: 'Set pipeline variables',
-    // No chat tool stands on this scope, by design: a pipeline variable
-    // is where a deploy key lives, and it is set on a code project's page
-    // with the person's own session (lib/code/bitbucket-pipelines.ts).
+    // security: no chat tool stands on this scope, by design. A pipeline
+    // variable is where a deploy key lives, and it is set on a code project's
+    // page with the person's own session (lib/code/bitbucket-pipelines.ts).
     hint: 'Add, change and remove a repository’s pipeline and deployment variables from a code project’s page — never through a chat tool; no bitbucket_* tool carries this scope',
     userHint:
       'Set the variables your repository’s pipelines run with, from a code project’s page. Chats never see or change them.',
@@ -516,18 +518,20 @@ export const ATLASSIAN_BITBUCKET_SCOPE_OPTIONS: ScopeOption[] = [
 ];
 
 /**
- * The fifth catalog ("Renkei Jira Admin"): Jira administration, and the one
- * catalog here that is CLASSIC rather than granular. One app cannot mix the
- * two, and this app cannot be granular: the Plans API documents only
+ * vendor: one app cannot mix classic and granular scopes, and this app
+ * cannot be granular. The Plans API documents only
  * read:jira-work/write:jira-work, the Forms API creates templates under
  * manage:jira-project, and the configuration endpoints (field contexts and
  * options, schemes, workflows, spaces) list classic manage:* as their
  * current scopes with the granular ones still Beta. Classic scopes are
- * coarse, so even READING configuration takes a manage:* scope. Derivation:
- * docs/atlassian-admin-scopes.md. Only scopes a tool calls today are here —
- * write:jira-work (Plans writes) arrives with the tools that need it.
- * Everything defaults on: the app exists to be used, and only Jira admins
- * connect it.
+ * coarse, so even reading configuration takes a manage:* scope. Derivation:
+ * docs/atlassian-admin-scopes.md.
+ *
+ * invariant: only scopes a tool calls today are here. write:jira-work
+ * (Plans writes) arrives with the tools that need it.
+ *
+ * why: everything defaults on, because the app exists to be used and only
+ * Jira admins connect it.
  */
 export const ATLASSIAN_ADMIN_SCOPE_GROUPS: ScopeGroup[] = [
   { id: 'jira-admin', label: 'Jira administration' },
@@ -566,22 +570,21 @@ export const ATLASSIAN_ADMIN_SCOPE_OPTIONS: ScopeOption[] = [
 ];
 
 /**
- * Always requested, never a choice: without offline_access Atlassian issues
- * no refresh token, and every grant would die within an hour of connecting.
+ * vendor: without offline_access Atlassian issues no refresh token, and
+ * every grant would die within an hour of connecting. So it is always
+ * requested, never a choice.
  */
 export const ATLASSIAN_OFFLINE_SCOPE = 'offline_access';
 export const ATLASSIAN_REQUIRED_SCOPES = [ATLASSIAN_OFFLINE_SCOPE];
 
 /**
- * Bitbucket's equivalent of the always-on scope, with a different reason:
- * `account` is what GET /2.0/user needs, and that call is how a connect
- * learns whose grant it just stored. No offline_access exists on Bitbucket —
- * refresh tokens are always issued.
+ * vendor: `account` is what GET /2.0/user needs, and that call is how a
+ * connect learns whose grant it just stored. Bitbucket has no
+ * offline_access; refresh tokens are always issued.
  */
 export const BITBUCKET_ACCOUNT_SCOPE = 'account';
 export const BITBUCKET_REQUIRED_SCOPES = [BITBUCKET_ACCOUNT_SCOPE];
 
-/** Every scope each catalog knows, across its bundles. */
 export const ALL_ATLASSIAN_SCOPES = [
   ...new Set(ATLASSIAN_SCOPE_OPTIONS.flatMap((option) => option.scopes)),
 ];
@@ -647,10 +650,10 @@ export const DEFAULT_ATLASSIAN_BITBUCKET_SCOPES = [
 ].join(' ');
 
 /**
- * The org's usable ceiling from a stored scopes string. Settings saved before
- * the granular migration hold classic scopes the catalog no longer knows —
- * filtering to known scopes and falling back to the default set keeps those
- * orgs connectable (at defaults) until an admin re-saves Connector setup.
+ * why: settings saved before the granular migration hold classic scopes
+ * the catalog no longer knows. Filtering to known scopes and falling back
+ * to the default set keeps those orgs connectable (at defaults) until an
+ * admin re-saves Connector setup.
  */
 export function usableAtlassianCeiling(stored: string | null | undefined): string[] {
   return usableCeiling(stored, ALL_ATLASSIAN_SCOPES, DEFAULT_ATLASSIAN_SCOPES);
@@ -689,20 +692,22 @@ function usableCeiling(
   return kept.length > 0 ? kept : fallback.split(' ');
 }
 
-/** How long a vendor's consent address may be: what it carries besides the scopes, and the most in all. */
+/**
+ * invariant: `baseChars` is what a consent address carries besides the
+ * scopes, `limit` the most it may be in all.
+ */
 export interface ConsentBudget {
   baseChars: number;
   limit: number;
 }
 
 /**
- * Atlassian enforces every documented granular scope per endpoint, and its
- * CDN answers 414 when the consent redirect chain re-encodes a long
+ * vendor: Atlassian enforces every documented granular scope per endpoint,
+ * and its CDN answers 414 when the consent redirect chain re-encodes a long
  * authorize URL (the cliff was seen at about 3.1k characters).
  */
 export const ATLASSIAN_CONSENT_BUDGET: ConsentBudget = { baseChars: 250, limit: 2900 };
 
-/** Whether a consent address asking for these scopes stays within the budget. */
 export function consentAddressFits(budget: ConsentBudget, scopes: string): boolean {
   return budget.baseChars + encodeURIComponent(scopes).length <= budget.limit;
 }

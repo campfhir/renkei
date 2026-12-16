@@ -1,8 +1,6 @@
 /**
- * The data-store contract: a set of cases written as a page uses the
- * store, run by contract.test.ts against a database of its own. Every
- * case writes under subjects, ids and setting keys of its own and asserts
- * only about those, so the cases share the one database.
+ * invariant: every case writes under subjects, ids and setting keys of its own
+ * and asserts only about those, so the cases share the one database.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -10,7 +8,7 @@ import type { CoachMarkProgressRecord, DataStore } from './types';
 
 export interface ContractHarness {
   store: DataStore;
-  /** Remove whatever the suite wrote under these subjects and setting keys. */
+
   cleanup(written: { subjects: string[]; settingKeys: string[] }): Promise<void>;
 }
 
@@ -435,7 +433,8 @@ export function describeDataStoreContract(
       it('files made one after another come back oldest first, in the order they were made', async () => {
         const me = subject();
         const ids: string[] = [];
-        // As quickly as a reply writes five files: well inside one millisecond apart.
+        // why: as quickly as a reply writes five files, well inside one
+        // millisecond apart.
         for (const name of ['report.pdf', 'memo.docx', 'q4.xlsx', 'notes.md', 'deck.pptx']) {
           const id = randomUUID();
           ids.push(id);

@@ -1,5 +1,5 @@
 /**
- * The key store: one data key per resource, held at rest only wrapped
+ * invariant: one data key per resource, held at rest only wrapped
  * (migrations 133, 138). What a wrapping is under is its `holder_kind`:
  *
  *   user        the person's user key — their own chats and spaces;
@@ -11,18 +11,10 @@
  *   resource    another resource's key — a chat's key under its space's,
  *               so every member of the space opens it.
  *
- * The shapes a caller needs:
- *   - create / ensure: a fresh key for a resource, wrapped for its owner;
- *   - open: the key as one person, through whichever wrapping their keys
- *     reach; `open-many` for a sidebar's worth;
- *   - share: wrap to a grantee's public key; wrapUnder: to a parent key;
- *   - grantAutomation: let the person's agents at a resource;
- *   - revoke / delete: forget one person's wrappings, or the key entirely.
- *
- * Nothing here decides WHO may share or open — `resource_access_grants`
- * and apps/web/lib/chat/access.ts do. This module only makes the bytes
- * follow those decisions, and it never derives a key: every open goes
- * through the person's ring (keyring.ts).
+ * security: nothing here decides who may share or open:
+ * `resource_access_grants` and apps/web/lib/chat/access.ts do. This module
+ * only makes the bytes follow those decisions, and it never derives a
+ * key: every open goes through the person's ring (keyring.ts).
  */
 
 import { getDataStore, type ResourceKeyWrappingRecord } from '@renkei/db';
@@ -40,7 +32,6 @@ import { getKeyRing, readKeyRow, type KeyError, type KeyRing } from './keyring';
 export type ResourceKeyKind = 'chat' | 'space' | 'prompt_library' | 'artifact' | 'project';
 export type HolderKind = 'user' | 'automation' | 'public' | 'resource';
 
-/** A resource's data key, opened: what a cipher seals and opens with. */
 export interface ResourceKey {
   id: string;
   key: Buffer;
@@ -53,19 +44,16 @@ export interface ResourceRef {
 
 export type OpenKeyError =
   | Exclude<KeyError, 'NO_USER_KEY'>
-  /** The resource has no key (a chat from before keys, not yet re-sealed). */
+  /** invariant: the resource has no key (a chat from before keys, not yet re-sealed). */
   | 'NO_KEY'
-  /** The resource has a key, but none of this person's keys reach a wrapping of it. */
+  /** invariant: the resource has a key, but none of this person's keys reach a wrapping of it. */
   | 'NO_ACCESS';
 
-export type ShareKeyError =
-  | OpenKeyError
-  /** The grantee has not enrolled: there is no public key to wrap to yet. */
-  | 'GRANTEE_NOT_ENROLLED';
+export type ShareKeyError = OpenKeyError | 'GRANTEE_NOT_ENROLLED';
 
 type GrantRow = ResourceKeyWrappingRecord;
 
-/** How deep a chain of `resource` wrappings is followed: a chat under its space, no further. */
+/** invariant: a chat under its space, no further. */
 const MAX_PARENT_DEPTH = 1;
 
 async function keyRow(ref: ResourceRef): Promise<{ id: string } | null> {
@@ -96,10 +84,10 @@ async function upsertWrapping(
 }
 
 /**
- * One key's wrappings against one ring, no database: the user wrapping
- * (session), the automation wrapping (either), the public wrapping
- * (session, through the private key). `needsSession` says a wrapping
- * exists that only the person's presence would open.
+ * invariant: the user wrapping opens in a session ring, the automation
+ * wrapping in either, the public wrapping in a session ring through the
+ * private key. `needsSession` says a wrapping exists that only the
+ * person's presence would open.
  */
 function openDirect(
   rows: GrantRow[],
@@ -131,10 +119,6 @@ function openDirect(
   return { key: null, needsSession };
 }
 
-/**
- * A key opened through its parent: for each `resource` wrapping, open the
- * parent key as this person and unwrap under it.
- */
 async function openThroughParents(
   rows: GrantRow[],
   ring: KeyRing,
@@ -155,7 +139,7 @@ async function openThroughParents(
   return needsSession ? err('NEEDS_SESSION' as const) : null;
 }
 
-/** A public wrapping just opened becomes a user wrapping, so the next open is a plain unwrap. */
+/** why: a public wrapping just opened becomes a user wrapping, so the next open is a plain unwrap. */
 async function convertPublicWrapping(keyId: string, ring: KeyRing, key: Buffer): Promise<void> {
   if (!ring.userKey) return;
   await upsertWrapping(keyId, 'user', ring.subject, wrapKey(key, ring.userKey), ring.version, null);
@@ -179,16 +163,15 @@ async function openKeyById(
 }
 
 function ringError(error: KeyError): OpenKeyError {
-  // A person with no key row holds no wrapping: to them the resource is simply closed.
+  // why: a person with no key row holds no wrapping, so to them the resource is simply closed.
   return error === 'NO_USER_KEY' ? 'NO_ACCESS' : error;
 }
 
-/** Does the resource have a key at all? (Not whether anyone in particular may open it.) */
+/** invariant: says a key exists, not that anyone in particular may open it. */
 export async function hasResourceKey(ref: ResourceRef): Promise<boolean> {
   return (await keyRow(ref)) !== null;
 }
 
-/** The resource's key as this person: through whichever of their wrappings their keys reach. */
 export async function openResourceKey(
   ref: ResourceRef,
   subject: string
@@ -202,17 +185,18 @@ export async function openResourceKey(
 }
 
 export interface CreateKeyOptions {
-  /** Also wrap under the owner's automation key: their agents may open it unattended. */
+  /** invariant: also wraps under the owner's automation key, so their agents may open it unattended. */
   automation?: boolean;
 }
 
 /**
- * Mint the resource's key and wrap it for its owner — under their user
- * key when the person is present, under their automation key when only
- * their agents are (a chat an agent opens for them), and under both when
- * asked. If a key already exists (two requests racing on a legacy
- * resource's first write), the existing one is opened for the owner
- * instead — the owner always holds a wrapping of the key that won.
+ * invariant: the key is wrapped under the owner's user key when the
+ * person is present, under their automation key when only their agents
+ * are (a chat an agent opens for them), and under both when asked.
+ *
+ * why: two requests can race on a legacy resource's first write. The one
+ * that finds a key already there opens it for the owner instead, so the
+ * owner always holds a wrapping of the key that won.
  */
 export async function createResourceKey(
   ref: ResourceRef,
@@ -256,10 +240,6 @@ async function wrapForRing(
   }
 }
 
-/**
- * The key, as this person if they hold a wrapping and otherwise created
- * for them — the owner's path on a legacy resource's first keyed write.
- */
 export async function ensureResourceKey(
   ref: ResourceRef,
   ownerSubject: string,
@@ -271,9 +251,8 @@ export async function ensureResourceKey(
 }
 
 /**
- * Let the person's agents at the resource: a wrapping under their
- * automation key beside whatever they already hold. Needs the key to open
- * for them now (either scope: the automation key is in both rings).
+ * invariant: the key must open for the person now. Either scope does: the
+ * automation key is in both rings.
  */
 export async function grantAutomationAccess(
   ref: ResourceRef,
@@ -297,9 +276,11 @@ export async function grantAutomationAccess(
 }
 
 /**
- * Many resources' keys at once, each as a named person: one ring per
- * distinct subject and one query for the wrappings. The map holds only
- * what opened; a caller decides what to do about the rest.
+ * why: a list opens many keys at once, so this takes one ring per
+ * distinct subject and one query for the wrappings.
+ *
+ * invariant: the map holds only what opened; a caller decides what to do
+ * about the rest.
  */
 export async function openResourceKeys(
   kind: ResourceKeyKind,
@@ -343,11 +324,12 @@ export async function openResourceKeys(
 }
 
 /**
- * Sharing: open the key as `fromSubject`, seal it to `toSubject`'s public
- * key. The grantee need not be present, and nothing is re-encrypted — the
- * content stays under the one data key; only a new wrapping is written.
- * A grantee who already holds the key through their own wrappings is left
- * as they are.
+ * why: sealed to the grantee's public key, so the grantee need not be
+ * present, and nothing is re-encrypted: the content stays under the one
+ * data key and only a new wrapping is written.
+ *
+ * invariant: a grantee who already holds the key through their own
+ * wrappings is left as they are.
  */
 export async function shareResourceKey(
   ref: ResourceRef,
@@ -377,9 +359,8 @@ export async function shareResourceKey(
 }
 
 /**
- * A chat's key under its space's: whoever opens the space opens the
- * chat. Both keys are opened as `bySubject`; the wrapping is under the
- * parent's key, so a new member of the space needs nothing more.
+ * why: a chat's key goes under its space's, so whoever opens the space
+ * opens the chat, and a new member of the space needs nothing more.
  */
 export async function wrapResourceKeyUnder(
   ref: ResourceRef,
@@ -401,7 +382,7 @@ export async function wrapResourceKeyUnder(
   return ok();
 }
 
-/** Unsharing: forget this person's wrappings. The key itself and everyone else's stay. */
+/** invariant: the key itself and everyone else's wrappings stay. */
 export async function revokeResourceKey(ref: ResourceRef, subject: string): Promise<boolean> {
   const row = await keyRow(ref);
   if (!row) return false;
@@ -413,7 +394,7 @@ export async function revokeResourceKey(ref: ResourceRef, subject: string): Prom
   return deleted > 0;
 }
 
-/** The resource is gone: its key and every wrapping go with it (grants cascade). */
+/** vendor: the wrappings go with the key row (grants cascade). */
 export async function deleteResourceKey(ref: ResourceRef): Promise<void> {
   await getDataStore().resourceKeys.delete(ref.kind, ref.resourceId);
 }
@@ -429,7 +410,6 @@ function holderKindOf(value: string): HolderKind {
   return value === 'automation' || value === 'public' || value === 'resource' ? value : 'user';
 }
 
-/** Who holds a wrapping of this resource's key — for the owner's view and for tests. */
 export async function listResourceKeyHolders(ref: ResourceRef): Promise<ResourceKeyHolder[]> {
   const row = await keyRow(ref);
   if (!row) return [];
@@ -438,9 +418,8 @@ export async function listResourceKeyHolders(ref: ResourceRef): Promise<Resource
 }
 
 /**
- * Keys whose resource no longer exists — the sweep's half of "the app
- * deletes a resource's key with the resource". Returns how many were
- * removed.
+ * why: the sweep's half of "the app deletes a resource's key with the
+ * resource".
  */
 export async function pruneOrphanResourceKeys(): Promise<number> {
   return getDataStore().resourceKeys.pruneOrphans();

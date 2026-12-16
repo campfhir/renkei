@@ -1,21 +1,20 @@
 /**
- * How zoom_* tools reach the Zoom API — injected, not resolved inline.
+ * why: auth is injected, not resolved inline, for the same reasons as
+ * webex/webex-auth.ts. No personal-token equivalent exists for Zoom either, so
+ * the eventual sandbox implementation will still be `oauthZoomAuth`-shaped,
+ * closing over a stored sandbox credential instead of a live per-request grant
+ * lookup. `deniedZoomAuth` is the stand-in until that credential exists
+ * (zoom.no-sandbox.test.ts).
  *
- * Same shape and same reasoning as webex/webex-auth.ts: no personal-token
- * equivalent exists for Zoom either, so the eventual sandbox implementation
- * will still be `oauthZoomAuth`-shaped, just closing over a stored sandbox
- * credential instead of a live per-request grant lookup. `deniedZoomAuth` is
- * the stand-in until that credential exists — see zoom.no-sandbox.test.ts.
+ * why: zoom_get_transcript and zoom_get_meeting_summary construct a
+ * `ZoomClient` from @renkei/connector-zoom directly instead of going through
+ * ZoomAuth.fetch(), because the client's own request layer (lane limiting, VTT
+ * download) is what they want. They resolve the caller's grant via
+ * `resolveZoomAccess` and hand the client the same `AuthedFetch` this module
+ * sends its own calls through (index.ts).
  *
- * Two tools — zoom_get_transcript and zoom_get_meeting_summary — construct
- * a `ZoomClient` from @renkei/connector-zoom directly rather than going
- * through ZoomAuth.fetch(), because the client's own request layer (lane
- * limiting, VTT download) is what they want. They resolve the caller's
- * grant via `resolveZoomAccess` and hand the client the same `AuthedFetch`
- * this module sends its own calls through — see index.ts.
- *
- * No token is read here (docs/delegate-key-design.md): the fetcher comes
- * from the delegate, which attaches the credential, refreshes it when due
+ * security: no token is read here (docs/delegate-key-design.md). The fetcher
+ * comes from the delegate, which attaches the credential, refreshes it when due
  * and retries once on a 401.
  */
 
@@ -26,22 +25,18 @@ import { logger, secure } from '@/lib/logger';
 import { callerAttrs, type MCPToolContext } from '../common';
 import { authFailure } from '../auth-support';
 
-/** Exported so index.ts's two ZoomClient-based tools can share it — see this file's header. */
 export const ZOOM_API_BASE = 'https://api.zoom.us/v2';
 const API = ZOOM_API_BASE;
 const LABEL = 'Zoom';
 
 export interface ZoomAccess {
-  /** `fetch` on the caller's own Zoom grant; the delegate supplies the credential. */
   auth: AuthedFetch;
   email: string | null;
 }
 
 /**
- * The caller's Zoom grant as a fetcher, plus the account email the grant
- * recorded. Resolved FRESH on every call — see WebEx's identical note on
- * why no module-level cache exists here. Exported for the summary
- * collectors AND for the two ZoomClient-based tools in index.ts.
+ * invariant: resolved FRESH on every call; see WebEx's identical note in
+ * webex/webex-auth.ts.
  */
 export async function resolveZoomAccess(
   context: Pick<MCPToolContext, 'subject'>
@@ -56,14 +51,13 @@ export async function resolveZoomAccess(
 }
 
 export interface ZoomAuth {
-  /** For log/error context — which mechanism actually made the call. */
+  /** why: for log and error context, which mechanism actually made the call. */
   readonly kind: 'oauth' | 'denied';
   /**
-   * Perform one Zoom API call, after confirming this credential carries
-   * `requiredScopes`. Same wrapping-the-call reasoning as every other
-   * XAuth in this codebase — see JsmOpsAuth's fuller note.
+   * security: the scope check wraps the call itself, at every call, as in every
+   * other auth interface here. See JsmOpsAuth's fuller note.
    *
-   * `path` is relative to https://api.zoom.us/v2.
+   * invariant: `path` is relative to https://api.zoom.us/v2.
    */
   fetch(requiredScopes: readonly string[], path: string, init?: RequestInit): Promise<Response>;
 }
@@ -72,12 +66,12 @@ function truncateForLog(text: string): string {
   return text.length > 1300 ? `${text.slice(0, 1300)}… (${text.length} chars total)` : text;
 }
 
-/** Production's only implementation: the caller's own Zoom user grant. */
 export function oauthZoomAuth(context: MCPToolContext): ZoomAuth {
-  // Scope nuance unique to Zoom: a classic-scope Marketplace app ignores the
-  // authorize request's scope parameter and mints its full scope set, so
-  // context.zoomScopes already arrives as requested ∩ granted — computed by
-  // the OAuth callback route, not here. See index.ts's original header.
+  // vendor: a classic-scope Marketplace app ignores the authorize request's
+  // scope parameter and mints its full scope set.
+  //
+  // invariant: so context.zoomScopes already arrives as requested ∩ granted,
+  // computed by the OAuth callback route, not here.
   const granted = context.zoomScopes;
 
   return {
@@ -122,7 +116,7 @@ export function oauthZoomAuth(context: MCPToolContext): ZoomAuth {
         return authFailure('Could not reach api.zoom.us');
       }
 
-      // The delegate refusing (grant gone, token unrefreshable, delegate
+      // why: the delegate refusing (grant gone, token unrefreshable, delegate
       // down) is not a Zoom answer; it comes back in the resolvers' words.
       const refused = refusalTextOf(response, LABEL);
       if (refused) return authFailure(refused, 400);
@@ -148,9 +142,8 @@ export function oauthZoomAuth(context: MCPToolContext): ZoomAuth {
 }
 
 /**
- * The other implementation, for when no Zoom sandbox exists to run
- * `oauthZoomAuth` against for real. See webex-auth.ts's `deniedWebexAuth`
- * for the full reasoning — identical here.
+ * why: no Zoom sandbox exists to run `oauthZoomAuth` against for real. See
+ * webex-auth.ts's `deniedWebexAuth` for the full reasoning, identical here.
  */
 export function deniedZoomAuth(): ZoomAuth {
   return {

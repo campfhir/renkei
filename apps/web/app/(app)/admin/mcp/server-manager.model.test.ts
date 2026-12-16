@@ -43,7 +43,8 @@ function row(overrides: Partial<ServerRow> = {}): ServerRow {
     supportsRegistration: true,
     ...overrides,
   };
-  // Offered as set up, the way the server reckons it, unless a test says otherwise.
+  // invariant: `ready` is reckoned the way the server reckons it, unless a test
+  // says otherwise.
   const ready =
     server.authMode !== 'org' ||
     (server.orgAuthKind === 'client'

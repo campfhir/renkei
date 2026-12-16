@@ -51,7 +51,7 @@ export function scheduleValues(schedule: NewBatchJobSchedule) {
   };
 }
 
-/** The columns a patch sets (updated_at aside). */
+/** invariant: updated_at is not among them. */
 export function schedulePatch(patch: BatchJobSchedulePatch) {
   return {
     ...(patch.name !== undefined ? { name: patch.name } : {}),

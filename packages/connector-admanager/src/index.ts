@@ -1,17 +1,14 @@
 /**
- * @renkei/connector-admanager — operator-registered ManageEngine
- * ADManager Plus instances where each person connects with their OWN
- * ADManager Plus authtoken and ADManager Plus is the authorization
- * authority (its token scope and the technician's delegated rights), the
- * same delegation the Mirth and file-share connectors practice. Renkei
- * stores connection details (admin), a sealed per-user credential, and
- * the person's LLM-exposure choice — never an ACL.
+ * invariant: each person connects with their OWN ADManager Plus authtoken,
+ * and ADManager Plus is the authorization authority (its token scope and
+ * the technician's delegated rights), the same delegation the Mirth and
+ * file-share connectors practice. Renkei stores connection details
+ * (admin), a sealed per-user credential, and the person's LLM-exposure
+ * choice, never an ACL.
  *
- * The export surface is deliberate: the pure API helpers and types (safe
- * anywhere, including client components), the credential envelope, the
- * Kysely store, and the worker's resolution step. All HTTP to an
- * ADManager Plus server happens in apps/worker-admanager, the dedicated
- * egress process, so the web app never dials a private host.
+ * security: all HTTP to an ADManager Plus server happens in
+ * apps/worker-admanager, the dedicated egress process, so the web app
+ * never dials a private host.
  */
 
 export {

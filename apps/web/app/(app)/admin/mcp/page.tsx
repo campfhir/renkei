@@ -4,12 +4,8 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import ServerManager from './server-manager';
 
 /**
- * Remote MCP servers — the list. Each row is one server an admin chose to
- * offer: where it is, how it speaks, what it is for, its picture, and how
- * it is reached — each person signing in at the server, everybody on a
- * credential the organization holds, or nobody signing in at all. To the
- * people who use it a server is a connector of its own, under its own name:
- * they add it on the Connectors page and switch it on in a chat.
+ * invariant: to the people who use it a server is a connector of its own, under
+ * its own name: they add it on the Connectors page and switch it on in a chat.
  */
 export default async function AdminMcpPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {

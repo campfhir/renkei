@@ -1,10 +1,7 @@
 /**
- * The lines every pipeline builder route starts with: the session and the
- * person's access to the code space (codeSpaceContext), the host the
- * repository is on, and — for a save or a pull request — that the person
- * is an editor and the organization not read-only. Not codeSpaceContext's
- * own `write` option: that gates on the sandbox worker, which the builder
- * never touches.
+ * why: a save or a pull request is gated here, not by codeSpaceContext's own
+ * `write` option: that gates on the sandbox worker, which the builder never
+ * touches.
  */
 
 import type { NextRequest } from 'next/server';
@@ -25,7 +22,7 @@ export interface BuilderContext {
   origin: string;
   host: Host;
   canEdit: boolean;
-  /** What the person's connection to the host carries; null when not connected. */
+  /** invariant: null when not connected, and on a request that is not a write. */
   scopes: string[] | null;
 }
 
@@ -75,23 +72,20 @@ export async function builderContext(
 }
 
 export interface BranchContext extends BuilderContext {
-  /** The branch asked about; `space.repo.branch` is it too. */
+  /** invariant: `space.repo.branch` is this branch too. */
   branch: string;
-  /** The environment the branch is assigned to. */
   environment: string;
   production: boolean;
 }
 
-/** The branch a request names, in its query (`?branch=`); null when it names none. */
 export function branchAsked(request: NextRequest): string | null {
   const branch = request.nextUrl.searchParams.get('branch')?.trim() ?? '';
   return branch && branch.length <= 200 ? branch : null;
 }
 
 /**
- * builderContext for a route about one branch's pipeline: the branch is
- * named in the query and must be assigned to one of the space's
- * environments, since the environment is what its pipeline deploys.
+ * why: the branch must be assigned to one of the space's environments, since
+ * the environment is what its pipeline deploys.
  */
 export async function branchContext(
   request: NextRequest,

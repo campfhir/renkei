@@ -2,12 +2,14 @@ import type { Kysely } from 'kysely';
 import type { DB } from '../../../db.types';
 
 /**
- * Whether a run belongs to a person — the delegate's check that the agents
- * worker acts for the run it names. Kept apart from the rest of the
- * repository so the two grow without colliding; index.ts joins them.
+ * why: kept apart from the rest of the repository so the two grow without
+ * colliding; index.ts joins them.
  */
 export interface AgentRunOwnershipStore {
-  /** True when the run exists and its owner is `ownerSubject`; a malformed id is refused. */
+  /**
+   * invariant: true only when the run exists and its owner is `ownerSubject`; a
+   * malformed id is refused.
+   */
   isOwnedBy(runId: string, ownerSubject: string): Promise<boolean>;
 }
 

@@ -1,7 +1,7 @@
 /**
- * What CodeQL asked of this package: the patterns that read block commands
- * and names stay linear on inputs built to make a backtracking pattern
- * crawl, and a report's body survives the shell with a backslash in it.
+ * why: CodeQL asked this of the package: the patterns that read block commands
+ * and names stay linear on inputs built to make a backtracking pattern crawl,
+ * and a report's body survives the shell with a backslash in it.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -18,7 +18,7 @@ describe('reading commands and names in linear time', () => {
     const hostile = '${'.repeat(50_000) + 'x';
     expect(fast(() => placeholdersIn(hostile))).toBeLessThan(500);
     expect(fast(() => substitute(hostile, 'github', {}, 'dev'))).toBeLessThan(500);
-    // Ordinary commands read as before.
+
     expect(placeholdersIn('deploy ${input.name} to ${env} at ${commit}')).toEqual([
       'input.name',
       'env',
@@ -57,7 +57,7 @@ describe('a report through the shell', () => {
       'failed',
       'C:\\\\builds'
     );
-    // A curl that prints the body it was given.
+
     const out = execFileSync(
       'sh',
       ['-c', `curl() { while [ "$1" != -d ]; do shift; done; printf '%s' "$2"; }\n${command}`],

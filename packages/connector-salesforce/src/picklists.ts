@@ -1,16 +1,15 @@
 /**
- * Picklist values wherever they live: a field's own value set, a global
- * value set (shared by every field that uses it), or a standard value set
- * (Lead Source, Industry, Opportunity Stage… — the standard fields' values,
- * which are Salesforce's own sets, some shared by several objects). And
- * which of them each record type offers — or, for the four fields a
- * business process controls (Opportunity Stage, Lead and Case Status,
- * Solution Status), each process.
+ * vendor: picklist values live in a field's own value set, a global value
+ * set (shared by every field that uses it), or a standard value set (Lead
+ * Source, Industry, Opportunity Stage: Salesforce's own sets, some shared by
+ * several objects). Each record type offers some of them, except for the
+ * four fields a business process controls (Opportunity Stage, Lead and Case
+ * Status, Solution Status), where each process does.
  *
- * One merge for the value lists, so every place refuses the same things:
- * values are never deleted (deactivated, as Setup does — records keep
- * them), a value already there is not added twice, and a change that
- * changes nothing is refused. Pure.
+ * why: one merge for the value lists, so every place refuses the same
+ * things: values are never deleted (deactivated, as Setup does, so records
+ * keep them), a value already there is not added twice, and a change that
+ * changes nothing is refused.
  */
 
 import { metadataFileName } from './metadata-xml';
@@ -40,38 +39,36 @@ export type ForecastCategory = (typeof FORECAST_CATEGORIES)[number];
 export interface NewValue {
   value: string;
   label?: string;
-  /** Opportunity Stage: 0–100, required there. */
+  /** invariant: Opportunity Stage only: 0–100, required there. */
   probability?: number;
-  /** Opportunity Stage: required there. */
+  /** invariant: Opportunity Stage only: required there. */
   forecastCategory?: ForecastCategory;
-  /** Opportunity Stage, Case and Task Status: a closed status. */
+  /** invariant: Opportunity Stage, Case and Task Status. */
   closed?: boolean;
-  /** Opportunity Stage: a won stage (closed too). */
+  /** invariant: Opportunity Stage: a won stage (closed too). */
   won?: boolean;
-  /** Lead Status: a converted status. */
+  /** invariant: Lead Status. */
   converted?: boolean;
-  /** Task Priority: a high priority. */
+  /** invariant: Task Priority. */
   highPriority?: boolean;
 }
 
 export interface PicklistChanges {
   add?: NewValue[];
-  /** A new label for a value. The value itself (what records hold) does not change. */
+  /** invariant: the value itself (what records hold) does not change. */
   relabel?: { value: string; label: string }[];
-  /** Values to stop offering; records that hold them keep them. */
+  /** invariant: records that hold them keep them. */
   deactivate?: string[];
-  /** Values to offer again. */
   activate?: string[];
-  /** The values in their new order; values not named keep their order after these. */
+  /** invariant: values not named keep their order after these. */
   order?: string[];
-  /** The value selected by default, or '' for none. */
+  /** invariant: '' for none. */
   defaultValue?: string;
 }
 
 /**
- * The changes merged into a value list in place (each entry has
- * `fullName`, `label`, `default`, `isActive`), with a row per change — or
- * the errors. `newValue` builds an added entry (or says why it cannot be).
+ * invariant: the list is changed in place; each entry has `fullName`,
+ * `label`, `default`, `isActive`.
  */
 export function mergeValueList(
   values: Json[],
@@ -163,7 +160,6 @@ export function mergeValueList(
   return { rows, errors };
 }
 
-/** A global value set's metadata (Tooling `GlobalValueSet.Metadata`) with the changes merged in. */
 export function mergeGlobalValueSetChanges(
   metadata: Json,
   changes: PicklistChanges
@@ -184,9 +180,11 @@ export function mergeGlobalValueSetChanges(
 }
 
 /**
- * Standard fields whose values are a standard value set, by `Object.Field`.
- * Several fields share one set (Lead Source on leads, contacts and
- * opportunities), so a change to one is a change to all of them.
+ * vendor: several standard fields share one standard value set (Lead Source
+ * on leads, contacts and opportunities), so a change to one is a change to
+ * all of them.
+ *
+ * invariant: keyed by `Object.Field`.
  */
 export const STANDARD_VALUE_SETS: Readonly<Record<string, string>> = {
   'Account.AccountSource': 'AccountSource',
@@ -216,14 +214,12 @@ export const STANDARD_VALUE_SETS: Readonly<Record<string, string>> = {
   'Task.Status': 'TaskStatus',
 };
 
-/** Every standard field a value set is on, for "this also changes…". */
 export function fieldsOfValueSet(name: string): string[] {
   return Object.entries(STANDARD_VALUE_SETS)
     .filter(([, set]) => set === name)
     .map(([field]) => field);
 }
 
-/** The standard value set a standard field takes its values from, or null. */
 export function standardValueSetOf(object: string, field: string): string | null {
   const key = Object.keys(STANDARD_VALUE_SETS).find(
     (candidate) => candidate.toLowerCase() === `${object}.${field}`.toLowerCase()
@@ -232,9 +228,9 @@ export function standardValueSetOf(object: string, field: string): string | null
 }
 
 /**
- * Fields whose values per record type come from the record type's
- * business process (sales, lead, support, solution process), not the
- * record type itself.
+ * vendor: these fields' values per record type come from the record type's
+ * business process (sales, lead, support, solution process), not the record
+ * type itself.
  */
 export const PROCESS_FIELDS: Readonly<Record<string, string>> = {
   'Opportunity.StageName': 'sales process',
@@ -250,16 +246,14 @@ export function processOf(object: string, field: string): string | null {
   return key ? PROCESS_FIELDS[key] : null;
 }
 
-/** One value of a standard value set as read (describe, plus the status objects' flags). */
 export interface StandardValueRead {
   value: string;
   label: string;
   default: boolean;
-  /** Set-specific flags as the Metadata API names them (closed, won, probability…). */
+  /** invariant: named as the Metadata API names them (closed, won, probability). */
   flags?: Record<string, string | number | boolean>;
 }
 
-/** A new standard value's set-specific flags, or why it needs more. */
 function standardFlags(set: string, add: NewValue): Json | string {
   switch (set) {
     case 'OpportunityStage': {
@@ -287,11 +281,10 @@ function standardFlags(set: string, add: NewValue): Json | string {
 }
 
 /**
- * A standard value set's metadata with the changes merged in. It is built
- * from the values as read — active ones, with their flags — since no API
- * reads a standard value set whole; deploying one adds and changes values
- * and leaves out none that matter (inactive values the read cannot see
- * stay inactive).
+ * vendor: no API reads a standard value set whole, so it is built from the
+ * values as read: active ones, with their flags. Deploying one adds and
+ * changes values and leaves out none that matter (inactive values the read
+ * cannot see stay inactive).
  */
 export function mergeStandardValueSetChanges(
   set: string,
@@ -318,8 +311,10 @@ export function mergeStandardValueSetChanges(
 }
 
 /**
- * A value as a record type or business process names it: percent-encoded
- * where the Metadata API encodes it (`Closed%2FWon`). Compared decoded.
+ * vendor: a record type or business process names a value percent-encoded
+ * where the Metadata API encodes it (`Closed%2FWon`).
+ *
+ * invariant: names are compared decoded.
  */
 export function availableValueName(value: string): string {
   return metadataFileName(value);
@@ -334,18 +329,16 @@ function decodedName(value: string): string {
 }
 
 export interface AvailabilityChange {
-  /** Values to offer on this record type (or process). */
   add?: string[];
-  /** Values to stop offering here (they stay on the picklist and on records). */
+  /** invariant: values removed here stay on the picklist and on records. */
   remove?: string[];
-  /** This record type's default, or '' for none. */
+  /** invariant: '' for none. */
   defaultValue?: string;
 }
 
 /**
- * A list of `{fullName, default}` entries — what a record type offers of
- * one picklist, or a business process's values — with the change merged
- * in place. `known` is every value of the picklist, active or not.
+ * invariant: the list is changed in place; `known` is every value of the
+ * picklist, active or not.
  */
 export function mergeAvailable(
   entries: Json[],
@@ -395,7 +388,6 @@ export function mergeAvailable(
   return { rows, errors };
 }
 
-/** A record type's metadata (Tooling `RecordType.Metadata`) with one picklist's values changed. */
 export function mergeRecordTypePicklist(
   recordType: Json,
   picklist: string,
@@ -407,7 +399,7 @@ export function mergeRecordTypePicklist(
   next.picklistValues = picklists;
   const where = `Record type ${str(next.label) || 'this record type'}`;
   const entry = picklists.find((p) => str(p.picklist).toLowerCase() === picklist.toLowerCase());
-  // A record type that does not list the picklist leaves its values to
+  // vendor: a record type that does not list the picklist leaves its values to
   // Salesforce; listing it here with a few values would hide the rest.
   if (!entry) return { ok: false, errors: [`${where} does not list ${picklist}.`] };
   const values = list(entry.values);
@@ -420,7 +412,6 @@ export function mergeRecordTypePicklist(
     : { ok: true, metadata: next, rows: merged.rows };
 }
 
-/** A business process's metadata (Tooling `BusinessProcess.Metadata`) with its values changed. */
 export function mergeBusinessProcessValues(
   process: Json,
   name: string,

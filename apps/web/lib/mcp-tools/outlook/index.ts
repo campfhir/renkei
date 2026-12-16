@@ -1,25 +1,19 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Outlook (Microsoft Graph) MCP tools over the caller's own delegated grant
- * ("Renkei reads my mailbox as me"). Every call runs on that user's grant
- * — an AuthedFetch the delegate authenticates — so the tools see exactly
- * what the user can see, nothing more, and no token enters this process.
+ * security: every call runs on the caller's own delegated grant, an
+ * AuthedFetch the delegate authenticates, so the tools see exactly what the
+ * user can see, nothing more, and no token enters this process.
  *
- * Mostly reads — list/get/search mail, calendar view, To Do tasks, the
- * employee directory — plus three acting tools the user asked Renkei to be
- * able to take: send a mail, create a calendar event (which sends the
- * invites), and respond to an invite (accept / tentative / decline /
- * propose a new time). The acting tools carry readOnlyHint false, so org
- * read-only mode disables them.
+ * invariant: the acting tools carry readOnlyHint false, so org read-only mode
+ * disables them.
  *
- * Auth is injected (see ../graph/graph-auth.ts's GraphAuth) rather than
- * resolved inline — production passes the caller's own Microsoft grant,
- * shared with the SharePoint/OneDrive tools since all three close over the
- * same context (see registry.ts). auth.resolve() is called fresh on every
- * tool invocation rather than once at registration: grants are revoked and
- * reconnected, handlers are cached, and a stale closure was exactly the
- * failure mode the Jira tools solved with a token-cache layer. Tool volume
- * here is low enough to resolve fresh per call.
+ * why: auth is injected (see ../graph/graph-auth.ts's GraphAuth) and
+ * auth.resolve() is called fresh on every tool invocation, not once at
+ * registration: grants are revoked and reconnected, handlers are cached, and
+ * a stale closure was exactly the failure mode the Jira tools solved with a
+ * token-cache layer. Tool volume here is low enough to resolve fresh per
+ * call. The grant is shared with the SharePoint/OneDrive tools, since all
+ * three close over the same context (see registry.ts).
  */
 
 import { z } from 'zod';
@@ -93,9 +87,8 @@ function describeStatus(
 ): string {
   const detail = graphErrorDetail(responseBody);
   const suffix = detail ? ` — ${detail}` : '';
-  // What Microsoft asked for, when it said: the model reads this and the
-  // person sees it, and "try again shortly" was a guess where Graph had
-  // named the number.
+  // why: the model reads this and the person sees it, and "try again shortly"
+  // was a guess where Graph had named the number.
   const wait = retryAfter !== null ? ` Microsoft asks for a ${retryAfter}s pause first.` : '';
   if (status === 403) {
     return (
@@ -114,7 +107,6 @@ function describeStatus(
   return `Microsoft Graph answered ${status}${suffix}${wait}`;
 }
 
-/** The sentence for a request that never got an answer. */
 function describeFetchFailure(error: unknown): string {
   if (isTimeoutError(error)) return `graph.microsoft.com timed out after ${REQUEST_TIMEOUT_MS}ms`;
   if (error instanceof GateTimeoutError) {
@@ -127,17 +119,15 @@ function describeFetchFailure(error: unknown): string {
 }
 
 /**
- * Graph's own account of what was wrong, pulled out of the error body.
+ * why: without this a rejected query reads only "Microsoft Graph answered
+ * 400", which is what a caller sees and what gets reported. The body went to
+ * the log, where nobody triaging from the chat side can reach it. Diagnosing
+ * the InefficientFilter bug this shipped alongside took a session of
+ * bisecting parameters that Graph would have named outright.
  *
- * Without this a rejected query reads only "Microsoft Graph answered 400",
- * which is what a caller sees and what gets reported — the body went to the
- * log, where nobody triaging from the chat side can reach it. Diagnosing the
- * InefficientFilter bug this shipped alongside took a session of bisecting
- * parameters that Graph would have named outright.
- *
- * Only the code and message are taken. `innerError` carries request ids and
- * timestamps that say nothing to the person reading, and the message itself
- * is Microsoft's fixed prose about the QUERY, not mailbox content — nothing
+ * security: only the code and message are taken. `innerError` carries request
+ * ids and timestamps that say nothing to the person reading, and the message
+ * is Microsoft's fixed prose about the query, not mailbox content: nothing
  * from a message body reaches here.
  */
 function graphErrorDetail(responseBody: string): string {
@@ -153,12 +143,12 @@ function graphErrorDetail(responseBody: string): string {
   const message = str(error.message);
   if (!code && !message) return '';
   const detail = code && message ? `${code}: ${message}` : code || message;
-  // Bounded: Graph is terse here, but a caller's reply should never be
+  // why: bounded. Graph is terse here, but a caller's reply should never be
   // dominated by an error string.
   return detail.length > 400 ? `${detail.slice(0, 400)}…` : detail;
 }
 
-/** Cap a logged body: enough to diagnose, bounded against megabyte payloads. */
+/** why: enough to diagnose, bounded against megabyte payloads. */
 function truncateForLog(text: string): string {
   return text.length > 1300 ? `${text.slice(0, 1300)}… (${text.length} chars total)` : text;
 }
@@ -220,7 +210,7 @@ async function graphGet(
   try {
     body = JSON.parse(responseBody);
   } catch {
-    // fall through to the malformed check
+    // why: an unparseable body is left null for the malformed check below.
   }
   if (typeof body !== 'object' || body === null) {
     return { ok: false, error: 'Malformed Graph API response' };
@@ -229,7 +219,6 @@ async function graphGet(
   return { ok: true, body: body as Record<string, unknown> };
 }
 
-/** POST to Graph; 202/204 answers have no body, JSON answers are parsed. */
 async function graphPost(
   context: MCPToolContext,
   auth: AuthedFetch,
@@ -290,7 +279,8 @@ async function graphPost(
   try {
     body = JSON.parse(responseBody);
   } catch {
-    // 202 Accepted / 204 No Content — success with nothing to parse.
+    // vendor: 202 Accepted and 204 No Content are success with nothing to
+    // parse.
   }
   return {
     ok: true,
@@ -299,7 +289,6 @@ async function graphPost(
   };
 }
 
-/** PATCH to Graph; puts the comment and any added recipients on a reply/forward draft before it is sent. */
 async function graphPatch(
   context: MCPToolContext,
   auth: AuthedFetch,
@@ -359,7 +348,6 @@ async function graphPatch(
   return { ok: true };
 }
 
-/** DELETE a Graph resource — used only as best-effort cleanup of an orphaned draft. */
 async function graphDelete(
   context: MCPToolContext,
   auth: AuthedFetch,
@@ -384,7 +372,6 @@ async function graphDelete(
       );
     }
   } catch (error) {
-    // Best-effort only — the draft is left in the mailbox's Drafts folder.
     logger.warn(
       "{caller}'s orphaned draft could not be deleted; it stays in the mailbox's Drafts folder: {error}",
       {
@@ -398,10 +385,9 @@ async function graphDelete(
 }
 
 /**
- * DELETE a Graph resource and report success/failure — unlike `graphDelete`
- * above (best-effort orphaned-draft cleanup, failures only logged), an
- * intentional delete like removing a mail folder must surface a failure to
- * the caller rather than swallow it.
+ * why: `graphDelete` above is best-effort cleanup of an orphaned draft and
+ * only logs a failure. An intentional delete, like removing a mail folder,
+ * must surface a failure to the caller, not swallow it.
  */
 async function graphDeleteChecked(
   context: MCPToolContext,
@@ -486,17 +472,16 @@ function senderOf(message: Record<string, unknown>): string {
 }
 
 /**
- * The GROUPING key: address only, lowercased. Anything involving the
- * display name is a bad key — automated senders routinely vary it per
- * message ("Jira (PROJ-1)", "Jira (PROJ-2)") while the address stays
- * constant, and collapsing exactly that is the point of sender grouping.
+ * why: the grouping key is the address only, lowercased. Automated senders
+ * routinely vary the display name per message ("Jira (PROJ-1)", "Jira
+ * (PROJ-2)") while the address stays constant, and collapsing exactly that is
+ * the point of sender grouping.
  */
 function senderKeyOf(message: Record<string, unknown>): string {
   const address = rec(rec(message.from).emailAddress);
   return (str(address.address) || str(address.name) || '(unknown sender)').toLowerCase();
 }
 
-/** The human-readable label for a group — name plus address when both exist. */
 function senderLabelOf(message: Record<string, unknown>): string {
   const address = rec(rec(message.from).emailAddress);
   const email = str(address.address);
@@ -506,11 +491,9 @@ function senderLabelOf(message: Record<string, unknown>): string {
 }
 
 /**
- * Content types whose bytes are worth decoding straight to text for the
- * model, rather than handing back base64 it can do nothing with.
- * Deliberately a allow-list of formats that are genuinely plain text —
- * PDF/DOCX/XLSX are binary container formats that would decode to noise,
- * so they're reported as binary instead of pretending to extract them.
+ * why: an allow-list of formats that are genuinely plain text, whose bytes
+ * are worth decoding for the model. PDF/DOCX/XLSX are binary container
+ * formats that would decode to noise, so they are reported as binary.
  */
 function isTextualContentType(contentType: string): boolean {
   const type = contentType.toLowerCase().split(';')[0]?.trim() ?? '';
@@ -528,23 +511,22 @@ function isTextualContentType(contentType: string): boolean {
   ].includes(type);
 }
 
-/** Decoded-text ceiling per attachment — matches outlook_get_message's body cap. */
+/** why: in characters, the same ceiling as outlook_get_message's body cap. */
 const ATTACHMENT_TEXT_MAX_CHARS = 60_000;
 /**
- * Formats the model can be shown as-is: PDFs (page-rendered by the
- * provider from a document block) and the raster images vision models
- * accept. Everything else binary goes through text extraction only.
+ * invariant: with PDFs (page-rendered by the provider from a document block),
+ * the raster images vision models accept are the formats the model can be
+ * shown as-is. Everything else binary goes through text extraction only.
  */
 const RENDERABLE_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 /**
- * Ceiling on bytes attached as a viewable document/image. These bytes ride
- * the MCP transport once and become typed content the provider decodes —
- * never text tokens — but page-rendering is priced per page, so huge files
- * still fall back to extracted text alone.
+ * why: these bytes ride the MCP transport once and become typed content the
+ * provider decodes, never text tokens, but page-rendering is priced per page,
+ * so huge files still fall back to extracted text alone.
  */
 const ATTACHMENT_DOCUMENT_MAX_BYTES = 10_000_000;
 
-/** Human byte size, mirroring graph/client's — this module predates it. */
+/** why: the same as graph/client's; this module predates it. */
 function byteSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
@@ -571,13 +553,17 @@ function attachmentLine(attachment: Record<string, unknown>): string {
 }
 
 /**
- * How many 100-message pages a client-side subject scan may pull before
- * giving up and handing the caller a pageToken to continue from. Bounded
- * because a rare substring against a 24k-message mailbox would otherwise
- * walk the entire thing in one tool call.
+ * invariant: counted in 100-message pages of a client-side subject scan; past
+ * it the caller is handed a pageToken to continue from.
+ *
+ * why: a rare substring against a 24k-message mailbox would otherwise walk
+ * the entire thing in one tool call.
  */
 const SUBJECT_SCAN_PAGE_BUDGET = 10;
-/** Same idea for countOnly, which has to walk rows to build a sender breakdown. */
+/**
+ * why: countOnly has to walk rows to build a sender breakdown, so it is
+ * bounded the same way.
+ */
 const COUNT_SCAN_PAGE_BUDGET = 10;
 
 function messageLine(message: Record<string, unknown>): string {
@@ -590,9 +576,9 @@ function messageLine(message: Record<string, unknown>): string {
 }
 
 /**
- * outlook_bulk_search_messages's line: no body preview (these results feed
- * bulk actions, not reading), but shows read/flag/category state since
- * that's usually exactly what the caller filtered on.
+ * why: no body preview, since outlook_bulk_search_messages's results feed
+ * bulk actions, not reading. Read/flag/category state is shown because that
+ * is usually what the caller filtered on.
  */
 function bulkSearchLine(message: Record<string, unknown>): string {
   const flag = describeFlag(message.flag);
@@ -618,7 +604,6 @@ function addressesOf(entries: unknown): string[] {
     : [];
 }
 
-/** `base` (Graph's auto-populated recipients, if any) plus `extra`, address de-duplicated. */
 function unionAddresses(base: readonly string[], extra: readonly string[]): string[] {
   const seen = new Set(base.map((address) => address.toLowerCase()));
   const merged = [...base];
@@ -633,29 +618,24 @@ function unionAddresses(base: readonly string[], extra: readonly string[]): stri
 }
 
 /**
- * Reply / reply-all / forward all follow the same shape once recipients can
- * be edited: Graph's one-shot `/reply`, `/replyAll`, `/forward` actions only
- * take a comment (and, for forward, a fixed `toRecipients`) — there is no
- * way to also add a cc/bcc or extra "to" in that single call. The
- * `createX` + PATCH + `send` sequence creates a real draft first, so
- * recipients can be edited before it goes out. `additionalTo`/`cc`/`bcc`
- * are unioned onto whatever Graph auto-populated (the original sender for
- * reply, sender + all recipients for reply-all, nothing for forward — so
- * "union with nothing" is exactly "use what was given").
+ * vendor: Graph's one-shot `/reply`, `/replyAll` and `/forward` actions take
+ * only a comment (and, for forward, a fixed `toRecipients`); a cc/bcc or
+ * extra "to" cannot be added in that call. So reply, reply-all and forward
+ * create a real draft (`createX`), PATCH it and send it.
+ * `additionalTo`/`cc`/`bcc` are unioned onto whatever Graph auto-populated:
+ * the original sender for reply, sender and all recipients for reply-all,
+ * nothing for forward.
  *
- * The comment rides on that same PATCH rather than on the create call.
- * Graph drops a `comment` into the draft's body verbatim, and that body is
- * HTML whenever the original was — so every newline in the caller's text
- * collapsed into a run-on paragraph, and no formatting was possible at
- * all. `prependComment` renders the caller's Markdown and puts it atop the
- * quoted thread in the draft's own content type instead.
+ * why: the comment rides on that same PATCH, not on the create call. Graph
+ * drops a `comment` into the draft's body verbatim, and that body is HTML
+ * whenever the original was, so every newline in the caller's text collapsed
+ * into a run-on paragraph and no formatting was possible. `prependComment`
+ * renders the caller's Markdown and puts it atop the quoted thread in the
+ * draft's own content type.
  */
 /**
- * How every composed body explains itself. Markdown in, HTML out — the
- * model writes Markdown reliably and Outlook renders HTML reliably, and
- * `markdownToHtml` is the bridge. Spelled out because a model told merely
- * "Markdown" tends to reach for headings and tables; an email wants
- * paragraphs, emphasis and lists.
+ * why: spelled out because a model told merely "Markdown" tends to reach for
+ * headings and tables; an email wants paragraphs, emphasis and lists.
  */
 const MARKDOWN_CONVENTIONS =
   'Markdown: blank lines between paragraphs, **bold**, *italic*, "- " bullets, ' +
@@ -664,7 +644,6 @@ const BODY_MARKDOWN_HINT = `Body, ${MARKDOWN_CONVENTIONS}`;
 const REPLY_MARKDOWN_HINT = `Reply body, ${MARKDOWN_CONVENTIONS} atop the quoted thread`;
 const FORWARD_NOTE_HINT = `Note prepended above the forwarded message, ${MARKDOWN_CONVENTIONS}`;
 
-/** What a created (not yet sent) draft looks like to a caller or a preview card. */
 interface DraftInfo {
   ok: true;
   draftId: string;
@@ -673,25 +652,24 @@ interface DraftInfo {
   bcc: string[];
   subject: string;
   /**
-   * The caller's own Markdown, as given: the whole body for a compose, the
-   * comment atop the quoted thread for a reply/forward. NOT Graph's
-   * bodyPreview — that is capped at 255 characters and flattened to one
-   * line, which is no way to review an email before sending it.
+   * invariant: the caller's own Markdown, as given: the whole body for a
+   * compose, the comment atop the quoted thread for a reply/forward.
+   *
+   * why: not Graph's bodyPreview, which is capped at 255 characters and
+   * flattened to one line: no way to review an email before sending it.
    */
   body: string;
   /**
-   * Outlook-on-the-web link to the message, taken straight from Graph.
+   * vendor: a draft keeps its id when it is sent (the message moves to Sent
+   * Items, it is not recreated), so the Outlook-on-the-web link captured here
+   * still resolves afterwards. It is also the only moment a link is
+   * available: `/send` answers 202 with an empty body.
    *
-   * A draft KEEPS its id when it is sent — the message moves to Sent Items
-   * rather than being recreated — so the link captured here still resolves
-   * afterwards, and it is the only moment a link is available at all:
-   * `/send` answers 202 with an empty body. This is what puts an "open it"
-   * on the notification for a reply.
+   * why: this is what puts an "open it" on the notification for a reply.
    */
   webLink: string;
 }
 
-/** A reply-family card's kind, as the Graph action that drafts it. */
 const REPLY_ACTIONS = new Map<string, 'createReply' | 'createReplyAll' | 'createForward'>([
   ['reply', 'createReply'],
   ['replyAll', 'createReplyAll'],
@@ -728,9 +706,9 @@ async function createDraftAction(
     options.additionalTo.length > 0 || options.cc.length > 0 || options.bcc.length > 0;
   if (needsRecipientPatch || options.comment) {
     if (toRecipients.length === 0) {
-      // Forward auto-populates nothing, so this only fires for a forward
-      // whose caller-supplied "to" turned out empty — reply/reply-all always
-      // have Graph's own auto-populated sender/all to fall back to.
+      // why: forward auto-populates nothing, so this only fires for a forward
+      // whose caller-supplied "to" turned out empty. Reply and reply-all
+      // always have Graph's own auto-populated recipients to fall back to.
       await graphDelete(context, auth, `/me/messages/${encodeURIComponent(draftId)}`);
       return { ok: false, error: 'No recipient to send to' };
     }
@@ -763,9 +741,9 @@ async function createDraftAction(
 }
 
 /**
- * Graph's PidTagDeferredSendTime: a message carrying it sits in the Outbox
- * and Exchange delivers it at that instant. It is the only scheduled send
- * the API offers, set as an extended property on the message itself.
+ * vendor: Graph's PidTagDeferredSendTime. A message carrying it sits in the
+ * Outbox and Exchange delivers it at that instant. It is the only scheduled
+ * send the API offers, set as an extended property on the message itself.
  */
 const DEFERRED_SEND_PROPERTY_ID = 'SystemTime 0x3FEF';
 const MIN_SCHEDULE_LEAD_MS = 60_000;
@@ -774,14 +752,16 @@ const SEND_AT_HINT =
   'e.g. 2026-11-02T14:00:00-05:00 — resolve "9am Monday" with resolve_date first. Omit to ' +
   "send now. It must be at least a minute ahead. The message waits in Outlook's Outbox " +
   'and Exchange sends it then; deleting it from the Outbox cancels it.';
-/** Preview tools only pre-set the card's "Send later" time; the user confirms it on the card. */
+/**
+ * invariant: a preview tool only pre-sets the card's "Send later" time; the
+ * user confirms it on the card.
+ */
 const PREVIEW_SEND_AT_HINT =
   'Pre-set the preview card\'s "Send later" time to this moment (same format as sendAt on ' +
   'outlook_send_mail: ISO 8601 with a UTC offset or "Z", resolved with resolve_date first). ' +
   'The user sees it filled in and can change or clear it before confirming. Omit to leave ' +
   'the card on Send.';
 
-/** `sendAt` as the UTC instant Graph wants, or null when none was given. */
 function parseSendAt(
   value: unknown
 ): { ok: true; at: string | null } | { ok: false; error: string } {
@@ -808,7 +788,6 @@ const deferredSendProperties = (at: string) => ({
   singleValueExtendedProperties: [{ id: DEFERRED_SEND_PROPERTY_ID, value: at }],
 });
 
-/** Send an existing draft. `keepOnFailure` leaves it in Drafts for a retry. */
 async function sendDraft(
   context: MCPToolContext,
   auth: AuthedFetch,
@@ -863,13 +842,10 @@ async function sendDraftAction(
 }
 
 /**
- * The receipt for a message that has just gone out, so its notification can
- * name it and link to it.
- *
- * The SUBJECT is the identifier, not the message id. A person says "the one
- * about the invoice"; nobody has ever read a Graph message id aloud, and a
- * notification reading "Sent an email AAMkAGI2…" is worse than one that
- * just says "Sent an email". Quoted so it reads as a title rather than as
+ * why: the subject is the identifier in the receipt, not the message id. A
+ * person says "the one about the invoice"; nobody reads a Graph message id
+ * aloud, and a notification reading "Sent an email AAMkAGI2…" is worse than
+ * one that just says "Sent an email". Quoted so it reads as a title, not as
  * the rest of the sentence.
  */
 function sentMailMeta(sent: { webLink: string; subject: string }): Record<string, unknown> {
@@ -897,11 +873,13 @@ function eventLine(event: Record<string, unknown>): string {
 }
 
 /**
- * The event a change or cancellation lands on. An occurrence of a
- * recurring event has its own id and its own start; the series it belongs
- * to is another event (the series master, `seriesMasterId`). Meant for the
- * whole series, the change goes to the master; otherwise to the event
- * given, which for an occurrence leaves the rest of the series alone.
+ * vendor: an occurrence of a recurring event has its own id and its own
+ * start; the series it belongs to is another event (the series master,
+ * `seriesMasterId`).
+ *
+ * invariant: a change meant for the whole series goes to the master;
+ * otherwise to the event given, which for an occurrence leaves the rest of
+ * the series alone.
  */
 function seriesTargetOf(
   event: Record<string, unknown>,
@@ -918,7 +896,6 @@ const CATEGORY_COLOR_HINT = `Colour: one of ${CATEGORY_COLORS.join(', ')}`;
 const unknownColor = (color: string): string =>
   `"${color}" is not a category colour. Use one of: ${CATEGORY_COLORS.join(', ')}.`;
 
-/** Which Graph scope each tool stands on; registration filters against the grant. */
 export function outlookScopeFor(toolName: string): string[] {
   switch (toolName) {
     case 'outlook_list_events':
@@ -928,8 +905,8 @@ export function outlookScopeFor(toolName: string): string[] {
     case 'outlook_list_task_lists':
     case 'outlook_list_tasks':
       return ['Tasks.Read'];
-    // The preview/confirm pairs stand on the same scope as the sends they
-    // gate: a grant that may send may also preview, and vice versa.
+    // why: the preview/confirm pairs stand on the same scope as the sends
+    // they gate: a grant that may send may also preview, and vice versa.
     case 'outlook_send_mail':
     case 'outlook_reply_message':
     case 'outlook_reply_all_message':
@@ -942,9 +919,9 @@ export function outlookScopeFor(toolName: string): string[] {
     case 'outlook_discard_draft_confirm':
     case 'outlook_request_draft_attachment_upload':
       return ['Mail.Send'];
-    // The bulk-job pair shares one scope so it appears and disappears
-    // together — a status tool without its submit tool (or vice versa) is
-    // just noise, the same reasoning as the preview/confirm pairs above.
+    // why: the bulk-job pair shares one scope so it appears and disappears
+    // together. A status tool without its submit tool (or vice versa) is just
+    // noise, the same reasoning as the preview/confirm pairs above.
     case 'outlook_mark_message':
     case 'outlook_flag_message':
     case 'outlook_categorize_message':
@@ -956,9 +933,9 @@ export function outlookScopeFor(toolName: string): string[] {
     case 'outlook_rename_mail_folder':
     case 'outlook_delete_mail_folder':
       return ['MailboxFolder.ReadWrite'];
-    // The category list and the inbox rules live in the mailbox's settings,
-    // not in mail. Each read stands on the same scope as its writes so the
-    // tools come and go together, like the bulk-job pair above.
+    // why: the category list and the inbox rules live in the mailbox's
+    // settings, not in mail. Each read stands on the same scope as its writes
+    // so the tools come and go together, like the bulk-job pair above.
     case 'outlook_list_categories':
     case 'outlook_create_category':
     case 'outlook_update_category':
@@ -981,14 +958,13 @@ export function outlookScopeFor(toolName: string): string[] {
     case 'outlook_list_group_members':
       return ['Group.Read.All'];
     default:
-      // list/get/search message tools
       return ['Mail.Read'];
   }
 }
 
-// The directory query, its required header and its $select live in
-// ../graph/directory.ts — the people picker in the builder needs the same
-// three and they are each a silent-failure waiting to drift.
+// why: the directory query, its required header and its $select live in
+// ../graph/directory.ts. The people picker in the builder needs the same
+// three, and each is a silent failure waiting to drift.
 const USER_SELECT = DIRECTORY_USER_SELECT;
 
 function userLine(user: Record<string, unknown>): string {
@@ -1025,18 +1001,19 @@ export async function registerOutlookTools(
   context: MCPToolContext,
   auth: GraphAuth
 ): Promise<void> {
-  // A tool whose scope this user's grant does not carry is not registered at
-  // all — the org may have narrowed the checkboxes, or the user narrowed
-  // their own connect.
+  // why: a tool whose scope this user's grant does not carry is not
+  // registered at all. The org may have narrowed the checkboxes, or the user
+  // narrowed their own connect.
   const server = withScopeGate(rawServer, context.graphScopes, (name) => outlookScopeFor(name));
   registerOutlookPreviewLookups(context, auth);
 
-  // The async bulk mail job pair (replacing the synchronous outlook_bulk_*
-  // act tools) lives in its own module — this file is long enough.
+  // why: the async bulk mail job pair (replacing the synchronous
+  // outlook_bulk_* act tools) lives in its own module; this file is long
+  // enough.
   registerBulkJobTools(server, context, auth);
 
-  // outlook_request_draft_attachment_upload — files reach a composed email
-  // via an out-of-band endpoint, never as model-generated base64.
+  // why: files reach a composed email via an out-of-band endpoint, never as
+  // model-generated base64.
   server.registerTool(
     'outlook_request_draft_attachment_upload',
     {
@@ -1199,7 +1176,6 @@ export async function registerOutlookTools(
             .join(', ')
         : '';
       const bodyText = str(rec(message.body).content);
-      // A long thread can be a lot of text; cap what one tool call returns.
       const MAX = 60_000;
       const capped =
         bodyText.length > MAX
@@ -1313,8 +1289,8 @@ export async function registerOutlookTools(
       const size = typeof attachment.size === 'number' ? attachment.size : 0;
       const kind = attachmentKindOf(attachment);
 
-      // A reference attachment is a link to a cloud file — there are no
-      // bytes to fetch here at all.
+      // vendor: a reference attachment is a link to a cloud file; there are
+      // no bytes to fetch here at all.
       if (kind === 'reference') {
         return textResult(
           `"${name}" is a link to a cloud file, not an attached copy — there are no bytes to ` +
@@ -1323,8 +1299,8 @@ export async function registerOutlookTools(
         );
       }
 
-      // An item attachment is an embedded message/event/contact. Re-fetch
-      // with the expand Graph requires to see the item itself.
+      // vendor: an item attachment is an embedded message/event/contact, and
+      // Graph requires the expand to show the item itself.
       if (kind === 'item') {
         const expanded = await graphGet(
           context,
@@ -1357,13 +1333,13 @@ export async function registerOutlookTools(
         return textResult(`${name} (${contentType}, ${size} bytes):\n\n${capped}`);
       }
 
-      // Binary formats: NEVER base64-as-text — the model cannot decode it
-      // and it burns ~1 token per 2-3 characters saying nothing. Instead:
-      // text is EXTRACTED server-side (the same pipeline the document read
-      // tools use), and formats a model can look at (PDF pages, images)
-      // additionally ride the result's _meta as typed blocks the agent
-      // engine feeds to the model as actual pages. MCP clients that ignore
-      // _meta still get the extracted text.
+      // why: binary formats never go back as base64 text. The model cannot
+      // decode it and it burns about 1 token per 2-3 characters saying
+      // nothing. Text is extracted server-side (the same pipeline the
+      // document read tools use), and formats a model can look at (PDF pages,
+      // images) also ride the result's _meta as typed blocks the agent engine
+      // feeds to the model as actual pages. MCP clients that ignore _meta
+      // still get the extracted text.
       const mediaType = contentType.split(';')[0].trim().toLowerCase();
       const bytes = Buffer.from(contentBytes, 'base64');
       const visual =
@@ -1375,8 +1351,8 @@ export async function registerOutlookTools(
         : undefined;
 
       if (RENDERABLE_IMAGE_TYPES.has(mediaType)) {
-        // Images carry no text to extract; MCP has a first-class image
-        // content type vision clients render for the model directly.
+        // vendor: images carry no text to extract; MCP has a first-class
+        // image content type vision clients render for the model directly.
         return {
           content: [
             { type: 'text' as const, text: `${name} (${mediaType}, ${byteSize(size)}), attached:` },
@@ -1666,12 +1642,12 @@ export async function registerOutlookTools(
       const groupBySender = args.groupBySender === true;
       const pageToken = str(args.pageToken);
 
-      // The clause builder is shared with the worker's mail bulk jobs —
-      // filter shape, InefficientFilter-safe ordering, and the client-side
-      // matcher all live in @renkei/connector-microsoft now.
+      // why: the clause builder is shared with the worker's mail bulk jobs.
+      // Filter shape, InefficientFilter-safe ordering and the client-side
+      // matcher all live in @renkei/connector-microsoft.
       const searchFilters = mailSearchFiltersOf(args);
-      // Anything Exchange cannot apply is applied after fetching, which is
-      // what makes a page thin and the scan long.
+      // why: anything Exchange cannot apply is applied after fetching, which
+      // is what makes a page thin and the scan long.
       const scanning = hasClientSideFilter(searchFilters);
       const select = clientSideSelect(
         searchFilters,
@@ -1680,12 +1656,13 @@ export async function registerOutlookTools(
       const buildQuery = (top: number, withCount: boolean): string =>
         buildMailQueryPath(searchFilters, { top, withCount, select });
 
-      // ---- dry run: a total, plus who it's from, without listing anything.
       if (countOnly) {
-        // With no client-side filter Graph can answer the count itself in
-        // one call ($count is supported on mail, unlike ConsistencyLevel,
-        // which is a directory-objects-only feature and is deliberately not
-        // sent). A sender breakdown still needs real rows, so scan for it.
+        // vendor: with no client-side filter Graph can answer the count
+        // itself in one call. $count is supported on mail without
+        // ConsistencyLevel, which is a directory-objects-only feature and is
+        // deliberately not sent.
+        //
+        // why: a sender breakdown still needs real rows, so scan for it.
         const senderCounts = new Map<string, { label: string; count: number }>();
         const domainCounts = new Map<string, number>();
         let scanned = 0;
@@ -1736,19 +1713,18 @@ export async function registerOutlookTools(
         return textResult(sections.join('\n\n'));
       }
 
-      // ---- listing mode.
-      // A client-side filter can throw away most of a page, so keep pulling
-      // pages until one page's worth of MATCHES is collected (or the scan
-      // budget runs out). With nothing to match after fetching this is a
-      // single call and the loop exits immediately.
+      // why: a client-side filter can throw away most of a page, so keep
+      // pulling pages until one page's worth of matches is collected (or the
+      // scan budget runs out). With nothing to match after fetching this is a
+      // single call.
       //
-      // Every match in a page we fetched is kept, even once `max` is met, so
-      // a scan can return a little more than the page size asked for. That
-      // is deliberate and it is a bug fix: capping mid-page used to DISCARD
-      // the rest of that page's matches and then hand back a pageToken
-      // pointing at the page AFTER it, so those messages were unreachable by
-      // any later call. Since `next` always advances a whole page, keeping
-      // the whole page is what makes the continuation honest.
+      // invariant: every match in a fetched page is kept, even once `max` is
+      // met, so a scan can return a little more than the page size asked for.
+      // Capping mid-page used to discard the rest of that page's matches and
+      // then hand back a pageToken pointing at the page after it, so those
+      // messages were unreachable by any later call. `next` always advances a
+      // whole page, so keeping the whole page is what makes the continuation
+      // honest.
       const collected: Record<string, unknown>[] = [];
       let scanned = 0;
       let next: string | null = pageToken || buildQuery(scanning ? 100 : max, false);
@@ -2047,8 +2023,9 @@ export async function registerOutlookTools(
       const profile = await graphGet(context, access.auth, `/users/${encoded}?${USER_SELECT}`);
       if (!profile.ok) return errText(profile.error);
 
-      // Manager and reports are separate calls; either may legitimately be
-      // empty (the CEO, a leaf IC) — absence is an answer, not an error.
+      // why: manager and reports are separate calls, and either may
+      // legitimately be empty (the CEO, a leaf IC). Absence is an answer, not
+      // an error.
       const [manager, reports] = await Promise.all([
         graphGet(context, access.auth, `/users/${encoded}/manager?${USER_SELECT}`),
         graphGet(context, access.auth, `/users/${encoded}/directReports?${USER_SELECT}`),
@@ -2208,30 +2185,24 @@ export async function registerOutlookTools(
         sendAt: schedule.at ?? undefined,
         recipients: to.length + cc.length,
       });
-      /*
-        The subject, and NO link — the one send in this file that cannot
-        offer one.
-
-        `/me/sendMail` answers 202 with an empty body, so there is no id to
-        link to. Drafting first (POST /me/messages, then /send) WOULD yield
-        a webLink, and it is tempting because reply/reply-all/forward
-        already work that way — but creating a message resource needs
-        Mail.ReadWrite, and this tool stands on Mail.Send alone (see
-        `outlookScopeFor`, and `MICROSOFT_SCOPE_OPTIONS`, where
-        Mail.ReadWrite is off by default and warns that anyone already
-        connected must reconnect to gain it). Buying a link with a 403 for
-        every default grant is not a trade worth making.
-
-        Hunting Sent Items for the message afterwards is the other tempting
-        option and is worse: sendMail is asynchronous, so the match is
-        racy, and a notification linking to somebody else's email is the
-        exact failure this module refuses to risk.
-
-        The subject still goes in, because it is not inferred from anything
-        — it is what the caller asked to send. "Sent an email" alone tells
-        you nothing; "Sent an email “Q3 invoice follow-up”" tells you what
-        happened even without somewhere to click.
-      */
+      // why: the subject and no link; this is the one send in this file that
+      // cannot offer one. `/me/sendMail` answers 202 with an empty body, so
+      // there is no id to link to. Drafting first (POST /me/messages, then
+      // /send) would yield a webLink, as reply/reply-all/forward do, but
+      // creating a message resource needs Mail.ReadWrite and this tool stands
+      // on Mail.Send alone (see `outlookScopeFor`, and
+      // `MICROSOFT_SCOPE_OPTIONS`, where Mail.ReadWrite is off by default and
+      // anyone already connected must reconnect to gain it). A link is not
+      // worth a 403 for every default grant.
+      //
+      // why: hunting Sent Items for the message afterwards is worse: sendMail
+      // is asynchronous, so the match is racy, and a notification linking to
+      // somebody else's email is the exact failure this module refuses to
+      // risk.
+      //
+      // why: the subject still goes in because it is not inferred from
+      // anything; it is what the caller asked to send. "Sent an email" alone
+      // tells you nothing.
       return {
         ...textResult(
           schedule.at
@@ -2457,12 +2428,11 @@ export async function registerOutlookTools(
     }
   );
 
-  // ——— Interactive previews (MCP Apps) ————————————————————————————————
-  // Each preview tool creates a REAL Graph draft and binds its result to the
-  // email card (ui://widget/email-compose.html): the user sees exactly what
-  // Graph will send and the card's buttons run the app-only confirm tools
-  // below. On a host without MCP Apps support the draft still exists — the
-  // text result says so, and the user can send it from Outlook's Drafts.
+  // why: each preview tool creates a real Graph draft and binds its result to
+  // the email card (ui://widget/email-compose.html), so the user sees exactly
+  // what Graph will send and the card's buttons run the app-only confirm
+  // tools below. On a host without MCP Apps support the draft still exists:
+  // the text result says so, and the user can send it from Outlook's Drafts.
 
   const previewResultText = (draft: DraftInfo, what: string, scheduledAt: string | null = null) =>
     `${what} is drafted and awaiting the user's decision on the preview card — ` +
@@ -2474,9 +2444,9 @@ export async function registerOutlookTools(
     `sends or discards from the card. If no card appeared in this client, tell the user the ` +
     `draft is in their Outlook Drafts folder.`;
 
-  // `messageId` (reply-family only) is what lets the card edit the reply's
-  // own text: the confirm tool rebuilds the draft from that message rather
-  // than editing a body the quoted thread is part of.
+  // why: `messageId` (reply-family only) is what lets the card edit the
+  // reply's own text. The confirm tool rebuilds the draft from that message,
+  // since the quoted thread is part of the draft's body.
   const draftStructured = (
     kind: string,
     draft: DraftInfo,
@@ -2564,8 +2534,6 @@ export async function registerOutlookTools(
     }
   );
 
-  // The three reply-family previews share their shape with the direct tools
-  // above — same inputs, same draft pipeline — but stop before the send.
   const replyPreviews = [
     {
       name: 'outlook_reply_preview',
@@ -2708,13 +2676,15 @@ export async function registerOutlookTools(
   );
 
   /**
-   * Send a reply/forward whose own text the user edited on the card. The
-   * comment can't be swapped inside the draft — Graph's body is the comment
-   * and the quoted thread as one blob of HTML, which Exchange re-serializes
-   * — so a fresh draft is made from the same message with the new comment,
-   * given the card's recipients and subject exactly (the previewed draft's
-   * where the card sent none), and sent. The previewed draft is deleted
-   * only once that send went out, so a failure leaves it for a retry.
+   * vendor: the comment cannot be swapped inside the draft. Graph's body is
+   * the comment and the quoted thread as one blob of HTML, which Exchange
+   * re-serializes.
+   *
+   * why: so a reply/forward whose text the user edited on the card is a fresh
+   * draft from the same message with the new comment, given the card's
+   * recipients and subject exactly (the previewed draft's where the card sent
+   * none). The previewed draft is deleted only once that send went out, so a
+   * failure leaves it for a retry.
    */
   const sendRebuiltReply = async (
     authed: AuthedFetch,
@@ -2747,8 +2717,8 @@ export async function registerOutlookTools(
       bcc,
     });
     if (!rebuilt.ok) return errText(rebuilt.error);
-    // Graph re-adds the people a reply goes to; the card's list is the one
-    // to keep, removals included.
+    // vendor: Graph re-adds the people a reply goes to; the card's list is
+    // the one to keep, removals included.
     const exact = await graphPatch(
       context,
       authed,
@@ -2855,7 +2825,8 @@ export async function registerOutlookTools(
           `/me/messages/${encodeURIComponent(draftId)}`,
           patch
         );
-        // Keep the draft: the card shows the error and the user can retry.
+        // why: keep the draft: the card shows the error and the user can
+        // retry.
         if (!patched.ok) return errText(patched.error);
       }
 
@@ -3061,9 +3032,6 @@ export async function registerOutlookTools(
     }
   );
 
-  // The category list itself (Graph's masterCategories). Tagging a message
-  // above takes any name; these four keep the list those names and their
-  // colours come from.
   server.registerTool(
     'outlook_list_categories',
     {
@@ -3195,14 +3163,16 @@ export async function registerOutlookTools(
     }
   );
 
-  // ---- inbox rules (rules.ts says what a rule may say, and why not more)
   const RULES_PATH = '/me/mailFolders/inbox/messageRules';
   const rulePath = (ruleId: string) => `${RULES_PATH}/${encodeURIComponent(ruleId)}`;
   const NOT_FOR_EXISTING_MAIL =
     'A rule acts only on mail that arrives after it is saved; for mail already in the ' +
     'mailbox, run outlook_start_bulk_mail_job with the same selection.';
 
-  /** A folder a rule files into, as Graph needs it: by id, whatever name the call used. */
+  /**
+   * vendor: Graph files a rule's mail by folder id, whatever name the call
+   * used.
+   */
   const ruleFolder = async (
     authed: AuthedFetch,
     folder: string
@@ -3240,7 +3210,6 @@ export async function registerOutlookTools(
       );
       if (rules.length === 0) return textResult('This mailbox has no inbox rules.');
 
-      // A rule files by folder id; the listing names the folder.
       const folderIds = new Set<string>();
       for (const rule of rules) {
         const actions = rec(rule.actions);
@@ -3332,8 +3301,9 @@ export async function registerOutlookTools(
       };
       const result = await graphPost(context, access.auth, RULES_PATH, rule);
       if (!result.ok) return errText(result.error);
-      // Described from what was sent, with what Graph answered over it: an
-      // answer that leaves a part out must not read as a rule that does nothing.
+      // why: described from what was sent, with what Graph answered over it.
+      // An answer that leaves a part out must not read as a rule that does
+      // nothing.
       const saved = { ...rule, ...(result.body ?? {}) };
       const folderName = (id: string) => (folder && id === folder.id ? folder.name : 'a folder');
       return textResult(
@@ -3376,8 +3346,8 @@ export async function registerOutlookTools(
       const parts = ['conditions', 'exceptions', 'actions'].filter((part) => isRecord(args[part]));
       let folder: { id: string; name: string } | null = null;
       if (parts.length > 0) {
-        // Graph replaces a part whole: read the rule so what only Outlook
-        // sets on it survives (rules.ts, mergeRulePart).
+        // vendor: Graph replaces a part whole, so the rule is read first and
+        // what only Outlook sets on it survives (rules.ts, mergeRulePart).
         const current = await graphGet(context, access.auth, rulePath(ruleId));
         if (!current.ok) return errText(current.error);
         if (current.body.isReadOnly === true) {
@@ -3676,9 +3646,10 @@ export async function registerOutlookTools(
       });
       const title = str(event.subject) || str(args.subject);
       return {
-        // The first line is the card's headline, so it names the meeting and
-        // its people; the id sits on its own line below. The model needs the
-        // id to change the event later, and the card reads only the first line.
+        // why: the first line is the card's headline, so it names the meeting
+        // and its people; the id sits on its own line below. The model needs
+        // the id to change the event later, and the card reads only the first
+        // line.
         ...textResult(
           `Created "${title}"` +
             (recurrence.val ? `, repeating ${recurrence.val.description}` : '') +
@@ -3688,9 +3659,9 @@ export async function registerOutlookTools(
             `\nEvent id: ${str(event.id) || 'unknown'}` +
             (str(event.webLink) ? `\n[Open in Outlook](${str(event.webLink)})` : '')
         ),
-        // The meeting's own title, for the same reason a sent mail carries
-        // its subject: it is the half of "Scheduled a meeting" a person
-        // needs in order to know WHICH meeting.
+        // why: the meeting's own title, for the same reason a sent mail
+        // carries its subject: it is the half of "Scheduled a meeting" a
+        // person needs in order to know which meeting.
         _meta: actMeta({
           ...(title ? { id: `“${title}”` } : {}),
           ...(str(event.webLink) ? { url: str(event.webLink) } : {}),
@@ -3788,8 +3759,8 @@ export async function registerOutlookTools(
         `/me/events/${encodeURIComponent(eventId)}?${select}`
       );
       if (!lookup.ok) return errText(lookup.error);
-      // A change to how it repeats is a change to the series, whatever id
-      // the model held; the master carries the start the range must match.
+      // why: a change to how it repeats is a change to the series, whatever
+      // id the model held; the master carries the start the range must match.
       const target = seriesTargetOf(
         lookup.body,
         args.scope === 'series' || repeatGiven || stopRepeating
@@ -3811,8 +3782,9 @@ export async function registerOutlookTools(
       if (str(args.end)) patch.end = { dateTime: str(args.end), timeZone: timezone };
       if (str(args.body)) patch.body = { contentType: 'Text', content: str(args.body) };
       if (str(args.location)) patch.location = { displayName: str(args.location) };
-      // Graph replaces the whole attendees list on a PATCH, so the change is
-      // merged into the list as it stands, and only the organizer may make it.
+      // vendor: Graph replaces the whole attendees list on a PATCH, so the
+      // change is merged into the list as it stands, and only the organizer
+      // may make it.
       const invitedNow: string[] = [];
       const removedNow: string[] = [];
       const notInvited: string[] = [];
@@ -4003,7 +3975,8 @@ export async function registerOutlookTools(
         meetingDuration: `PT${durationMinutes}M`,
         returnSuggestionReasons: true,
         maxCandidates: max,
-        // Every required attendee must be free; optional attendees only affect confidence.
+        // why: every required attendee must be free; optional attendees only
+        // affect confidence.
         minimumAttendeePercentage: requiredAttendees.length > 0 ? 100 : 0,
       });
       if (!result.ok) return errText(result.error);
@@ -4098,8 +4071,9 @@ export async function registerOutlookTools(
 
       const proposedStart = str(args.proposedStart);
       const proposedEnd = str(args.proposedEnd);
-      // Graph only carries a counter-proposal on tentativelyAccept/decline —
-      // an accept with a new time is a contradiction the API refuses.
+      // vendor: Graph only carries a counter-proposal on
+      // tentativelyAccept/decline. An accept with a new time is a
+      // contradiction the API refuses.
       if (proposedStart && action === 'accept') {
         return errText('A new time can only be proposed with tentative or decline.');
       }
@@ -4132,17 +4106,14 @@ export async function registerOutlookTools(
         eventId,
         response,
       });
-      /*
-        Accepting and declining are opposite news, and one tool name cannot
-        say which happened — so the handler says it, in the receipt. This is
-        the case ActReceipt.label exists for.
-
-        The link is best-effort and deliberately AFTER the response: Graph's
-        accept/decline endpoints answer 202 with no body, and a declined
-        event is often gone from the calendar by the time we ask, which
-        yields no link. That is the right outcome rather than a bug — a
-        notification about turning something down has nothing to open.
-      */
+      // why: accepting and declining are opposite news, and one tool name
+      // cannot say which happened, so the handler says it in the receipt.
+      // This is the case ActReceipt.label exists for.
+      //
+      // vendor: Graph's accept/decline endpoints answer 202 with no body, so
+      // the link is best-effort and fetched after the response. A declined
+      // event is often gone from the calendar by then, which yields no link;
+      // a notification about turning something down has nothing to open.
       const answered =
         response === 'accept'
           ? 'Accepted a meeting invitation'
@@ -4290,9 +4261,10 @@ export async function registerOutlookTools(
       if (typeof access === 'string') return errText(access);
       const eventId = str(args.eventId);
       if (!eventId) return errText('eventId is required');
-      // The organizer/attendee split is re-checked HERE, never trusted from
-      // the card's args: the card passes confirmArgs through verbatim, and
-      // organizer-cancel vs self-remove must not be forgeable (or stale).
+      // security: the organizer/attendee split is re-checked here, never
+      // trusted from the card's args. The card passes confirmArgs through
+      // verbatim, and organizer-cancel vs self-remove must not be forgeable
+      // (or stale).
       const lookup = await graphGet(
         context,
         access.auth,
@@ -4301,7 +4273,8 @@ export async function registerOutlookTools(
       if (!lookup.ok) return errText(lookup.error);
       const subject = str(lookup.body.subject) || '(no subject)';
       const isOrganizer = lookup.body.isOrganizer === true;
-      // The series is resolved here too, from the event, not from the card.
+      // security: the series is resolved here too, from the event, not from
+      // the card.
       const target = seriesTargetOf(lookup.body, args.scope === 'series');
       const what = target.series
         ? target.occurrence

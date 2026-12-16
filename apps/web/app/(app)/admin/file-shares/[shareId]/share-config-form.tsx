@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * Edit one share's connection details — no credentials here: people
- * connect the share with their own account from the connectors page, which
- * is also where a connection gets proven against the live server.
+ * why: no credentials here. People connect the share with their own account
+ * from the connectors page, which is also where a connection gets proven
+ * against the live server.
  */
 
 import { useCallback, useEffect, useReducer } from 'react';

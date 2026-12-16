@@ -1,12 +1,14 @@
 /**
- * Writing the voice ledger (migration 110): one row per call to the
- * speech service, after the vendor has answered, attributed to the
- * person who asked. Best-effort, like `recordLlmCall`: a ledger row that
- * could not be written is logged and the audio still reaches the person,
- * because a reply they cannot hear is worse than a count that is short.
+ * invariant: the voice ledger (migration 110) gets one row per call to the
+ * speech service, after the vendor has answered, attributed to the person
+ * who asked.
  *
- * Content-free by construction — the text read and the words recognised
- * never come near this file; only how much of each.
+ * why: best-effort, like `recordLlmCall`. A ledger row that could not be
+ * written is logged and the audio still reaches the person, because a
+ * reply they cannot hear is worse than a count that is short.
+ *
+ * security: content-free by construction. The text read and the words
+ * recognised never come near this file; only how much of each.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -18,11 +20,11 @@ export type VoiceUsageKind = 'speech' | 'transcription';
 export interface RecordVoiceUsageInput {
   subject: string;
   kind: VoiceUsageKind;
-  /** Characters sent to be spoken (`speech`); 0 for a transcription. */
+  /** invariant: 0 for a transcription. */
   characters?: number;
   /**
-   * Milliseconds of audio: sent to be recognised (`transcription`), or
-   * delivered to the person's speaker (`speech`) — the time they listened.
+   * invariant: milliseconds of audio sent to be recognised (`transcription`),
+   * or delivered to the person's speaker (`speech`): the time they listened.
    */
   audioMs?: number;
   provider: string;
@@ -30,13 +32,13 @@ export interface RecordVoiceUsageInput {
   locale?: string | null;
 }
 
-/** Bytes of a constant-bitrate encoding (MP3 at `kbps`) as milliseconds of sound. */
+/** invariant: right only for a constant-bitrate encoding (MP3 at `kbps`). */
 export function encodedDurationMs(byteLength: number, kbps: number): number {
   if (!(kbps > 0)) return 0;
   return Math.max(0, Math.round((byteLength * 8) / kbps));
 }
 
-/** The bytes of a 16 kHz, 16-bit, mono PCM WAV as milliseconds of sound. */
+/** invariant: the bytes are a 16-bit mono PCM WAV with a 44-byte header. */
 export function wavDurationMs(byteLength: number, sampleRate = 16_000): number {
   const header = 44;
   const bytesPerSecond = sampleRate * 2;

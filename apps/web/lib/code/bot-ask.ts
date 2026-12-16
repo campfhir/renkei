@@ -1,31 +1,28 @@
 /**
- * Bots in a code space: `code_ask_bot` hands one of the person's bots a
- * task on the space's files, and answers with the bot's report.
+ * why: anywhere else a bot asked from a chat is a task of its own, run in the
+ * background on its owner's accounts (lib/chat/agent-asks.ts). A code space's
+ * files are not its owner's to reach: they are the checkout the asking
+ * person's grant cloned, or the folder on that person's own machine. So here
+ * the bot works inside the asking person's turn, the way a helper bot does
+ * (delegate.ts): its own instructions, guardrails and model, over this chat's
+ * code tools.
  *
- * Anywhere else a bot asked from a chat is a task of its own, run in the
- * background on its owner's accounts (lib/chat/agent-asks.ts). A code
- * space's files are not its owner's to reach: they are the checkout the
- * asking person's grant cloned, or the folder on that person's own
- * machine. So here the bot works inside the asking person's turn, the way
- * a helper bot does (delegate.ts): its own instructions, guardrails and
- * model, over this chat's code tools, with the asking person's access
- * and nobody else's. It brings none of its own connectors, memory or
- * notes, which are its owner's.
+ * security: the bot works with the asking person's access and nobody else's.
+ * It brings none of its own connectors, memory or notes, which are its
+ * owner's.
  *
- * What it may do is the space's say, per bot (space_agents, set under
- * the space's Team):
+ * invariant: what it may do is the space's say, per bot (space_agents, set
+ * under the space's Team). It always reads: list, find, search and read
+ * files, git's status and log. `mayWrite` adds changing files and running
+ * commands. `mayUseGit` adds git (commits, branches, pushes, never a forced
+ * one) and the repository host's tools. A bot that is not on the space's team
+ * reads only.
  *
- * - it always reads: list, find, search and read files, git's status
- *   and log;
- * - `mayWrite` adds changing files and running commands;
- * - `mayUseGit` adds git (commits, branches, pushes, never a forced one)
- *   and the repository host's tools.
- *
- * A bot that is not on the space's team reads only. Who may be asked
- * is who the person could ask anywhere (their own bots and those shared
- * with them), and the person's say-so is the same as in any chat: a bot
- * on the team, one already in the chat, or the one they addressed with
- * `@` is asked freely; any other is refused with what to do instead.
+ * invariant: who may be asked is who the person could ask anywhere (their own
+ * bots and those shared with them), and the person's say-so is the same as in
+ * any chat: a bot on the team, one already in the chat, or the one they
+ * addressed with `@` is asked freely; any other is refused with what to do
+ * instead.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -63,20 +60,18 @@ import {
 
 export { CODE_ASK_BOT_TOOL } from '@/lib/chat/subagent-tools';
 
-/** What a code space lets one bot do beyond reading. */
 export interface BotGrants {
   mayWrite: boolean;
   mayUseGit: boolean;
 }
 
-/** A bot nobody put on the space's team: it reads. */
+/** invariant: a bot nobody put on the space's team reads. */
 export const READS_ONLY: BotGrants = { mayWrite: false, mayUseGit: false };
 
 const GIT_PREFIX = 'code_git_';
 const PUSH_TOOL = 'code_git_push';
 const HOST_CALL_TIMEOUT_MS = 120_000;
 
-/** The repository host's connector tools, by name: GitHub's and Bitbucket's. */
 export function isHostTool(name: string): boolean {
   return (
     (name.startsWith('github_') || name.startsWith('bitbucket_')) && !name.endsWith('_preview')
@@ -84,9 +79,8 @@ export function isHostTool(name: string): boolean {
 }
 
 /**
- * The code tools a bot gets in this space: every tool that only reads,
- * then what its grants add. Never what a helper bot is not given either
- * (delegate.ts), nor a way to hand work on.
+ * invariant: every tool that only reads, then what the grants add. Never what
+ * a helper bot is not given either (delegate.ts), nor a way to hand work on.
  */
 export function botCodeTools(tools: readonly LocalTool[], grants: BotGrants): LocalTool[] {
   return tools
@@ -99,7 +93,6 @@ export function botCodeTools(tools: readonly LocalTool[], grants: BotGrants): Lo
     .map((tool) => (tool.def.name === PUSH_TOOL ? subagentPushTool(tool) : tool));
 }
 
-/** What a bot is told it may do here, in a sentence. */
 export function grantsSentence(grants: BotGrants): string {
   if (grants.mayWrite && grants.mayUseGit) {
     return 'You may read and change the files, run commands, and use git and the repository host’s tools: commit and push what you change, never with a forced push.';
@@ -113,7 +106,6 @@ export function grantsSentence(grants: BotGrants): string {
   return 'You may only read here: list, search and read the files. You cannot change anything or run commands; when the task needs that, say exactly what should change in your report.';
 }
 
-/** The bot's system prompt: who it is, where it works, what it may do. */
 export function botSystemPrompt(
   bot: { name: string; instructions: string; guardrails: string | null },
   grants: BotGrants,
@@ -126,7 +118,6 @@ export function botSystemPrompt(
   ].join('\n\n');
 }
 
-/** How a bot reads in the brief: its name, id, and what it may do here. */
 function briefLine(bot: AskableAgent, grants: BotGrants | null): string {
   const may = !grants
     ? 'not on this space’s team: reads only'
@@ -141,13 +132,11 @@ function briefLine(bot: AskableAgent, grants: BotGrants | null): string {
   return `- ${bot.name} (id ${bot.id}; ${may}${whose})${bot.description ? `: ${bot.description}` : ''}`;
 }
 
-/** How many bots the brief names. */
 const BRIEF_BOTS = 12;
 
 /**
- * What a code space's chat is told about the person's bots, or null when
- * they have none to ask. `addressedAgentId` comes back only when the
- * person may ask that bot.
+ * invariant: null when the person has no bots to ask. `addressedAgentId`
+ * comes back only when the person may ask that bot.
  */
 export async function codeBotsBrief(input: {
   subject: string;
@@ -185,16 +174,15 @@ export async function codeBotsBrief(input: {
 
 export interface AskBotOptions {
   chat: { id: string; title: string | null; spaceId: string };
-  /** The bot the person addressed this turn's message to, if they did. */
   addressedAgentId: string | null;
-  /** The repository host's connector tools the turn has, on the asking person's access. */
+  /** invariant: on the asking person's access. */
   host?: {
     defs: LlmToolDef[];
     call(name: string, args: Record<string, unknown>, timeoutMs: number): Promise<McpToolResult>;
   } | null;
-  /** The chat is in auto mode: the bot gets a helper bot's long limits. */
+  /** invariant: the chat is in auto mode: the bot gets a helper bot's long limits. */
   auto?: boolean;
-  /** How the bot's own model becomes a provider; a fake in tests. */
+  /** why: how the bot's own model becomes a provider is passed in so that tests hand a fake. */
   resolve?: ResolveSubagentLlm;
 }
 
@@ -207,8 +195,8 @@ function argsOf(input: unknown): Record<string, unknown> {
 }
 
 /**
- * The tool, over the chat's code tools (`tools`: the space's whole set,
- * bound to this chat's checkout or the person's machine).
+ * invariant: `tools` is the space's whole set, bound to this chat's checkout
+ * or the person's machine.
  */
 export function codeAskBotTool(tools: readonly LocalTool[], options: AskBotOptions): LocalTool {
   const auto = options.auto === true;
@@ -284,8 +272,9 @@ export function codeAskBotTool(tools: readonly LocalTool[], options: AskBotOptio
           }
         : READS_ONLY;
 
-      // The bot's own model, held to the asking person's limit for it; the
-      // turn's when the bot names none or its own cannot be used just now.
+      // invariant: the bot's own model, held to the asking person's limit for
+      // it; the turn's when the bot names none or its own cannot be used just
+      // now.
       let llm = context.llm;
       if (bot.llmModelId && bot.llmModelId !== llm.modelConfigId) {
         const blocked = await checkTokenLimit(context.subject, bot.llmModelId);
@@ -298,7 +287,8 @@ export function codeAskBotTool(tools: readonly LocalTool[], options: AskBotOptio
       const set = createLocalToolSet(botCodeTools(tools, grants));
       const host = grants.mayUseGit && options.host ? options.host : null;
       const hostNames = new Set((host?.defs ?? []).map((tool) => tool.name));
-      // Asking a bot is how it comes into the chat: its face shows in the header from here on.
+      // why: asking a bot is how it comes into the chat: its face shows in
+      // the header from here on.
       if (!member) await addChatMember(context.subject, options.chat, agentId);
 
       return runSubagent({
@@ -316,7 +306,8 @@ export function codeAskBotTool(tools: readonly LocalTool[], options: AskBotOptio
               return set.run(name, args, {
                 ...context,
                 toolUseId,
-                // A bot's own tools record nothing further: one run, one record.
+                // why: a bot's own tools record nothing further: one run, one
+                // record.
                 subagents: undefined,
                 taskActor: 'subagent',
               });

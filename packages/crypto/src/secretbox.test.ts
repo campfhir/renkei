@@ -90,15 +90,14 @@ describe('secretbox encryption', () => {
 
     const key = keyResult.ok ? keyResult.val : Buffer.alloc(0);
 
-    // Too few parts
+    // why: too few parts.
     const result1 = decrypt('v1.invalid.ciphertext', key);
     expect(result1.ok).toBe(false);
 
-    // Wrong version
     const result2 = decrypt('v2.part.part.part', key);
     expect(result2.ok).toBe(false);
 
-    // Wrong IV size
+    // why: wrong IV size.
     const result3 = decrypt('v1.aW52YWxpZA==.aW52YWxpZA==.Y2lwaGVydGV4dA==', key);
     expect(result3.ok).toBe(false);
   });
@@ -150,7 +149,6 @@ describe('secretbox encryption', () => {
 
     expect(encrypted1).not.toBe(encrypted2);
 
-    // But both should decrypt to the same plaintext
     const decrypted1 = decrypt(encrypted1, key);
     const decrypted2 = decrypt(encrypted2, key);
 
@@ -179,7 +177,7 @@ describe('keyrings (rotation)', () => {
     expect(sealed).toMatch(/^v2\.[0-9a-f]{8}\./);
     expect(envelopeKeyId(sealed)).toBe(keyId(ring.val));
     expect(envelopeKeyId(encrypt('x', bare.val))).toBeNull();
-    // Same bytes, so each opens what the other wrote.
+    // why: same bytes, so each opens what the other wrote.
     expect(decrypt(sealed, bare.val)).toEqual({ ok: true, val: 'x' });
     expect(decrypt(encrypt('x', bare.val), ring.val)).toEqual({ ok: true, val: 'x' });
   });
@@ -198,10 +196,10 @@ describe('keyrings (rotation)', () => {
     const rewrapped = encrypt('token', after.val);
     expect(envelopeKeyId(underOld)).toBe(keyId(before.val));
     expect(envelopeKeyId(rewrapped)).toBe(keyId(after.val));
-    // The new ring opens both: v2 by kid.
+    // why: the new ring opens both, v2 by kid.
     expect(decrypt(underOld, after.val)).toEqual({ ok: true, val: 'token' });
     expect(decrypt(rewrapped, after.val)).toEqual({ ok: true, val: 'token' });
-    // The old ring alone cannot open what the new key sealed.
+
     const stale = decrypt(rewrapped, before.val);
     expect(stale.ok).toBe(false);
     if (!stale.ok) expect(stale.err.message).toContain('no key with id');
@@ -217,7 +215,7 @@ describe('keyrings (rotation)', () => {
     const legacy = encrypt('legacy', bareOld.val);
     expect(legacy).toMatch(/^v1\./);
     expect(decrypt(legacy, ring.val)).toEqual({ ok: true, val: 'legacy' });
-    // A v1 under a key that is in no ring stays closed.
+
     const other = parseKeyring(fresh());
     if (!other.ok) return;
     expect(decrypt(legacy, other.val).ok).toBe(false);
@@ -259,7 +257,7 @@ describe('keyrings (rotation)', () => {
     const missing = loadKeyring('TOKEN_ENCRYPTION_KEY', {});
     expect(missing.ok).toBe(false);
     if (!missing.ok) expect(missing.err.type).toBe('INVALID_ENCRYPTION_KEY');
-    // One bad entry fails the whole ring rather than dropping it.
+    // why: one bad entry fails the whole ring rather than dropping it.
     const partial = loadKeyring('TOKEN_ENCRYPTION_KEY', {
       TOKEN_ENCRYPTION_KEYS: `${a},not-a-key`,
     });

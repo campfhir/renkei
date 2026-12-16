@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * The Mirth instance config form fields, shared by the create form (list
- * page) and the edit form (detail page) so the two can never drift. Pure
- * controlled fields over an InstanceDraft — connection details only: no
- * credential ever appears on the admin surface, because every person
- * connects an instance with their own Mirth account from the connectors
- * page.
+ * why: shared by the create form (list page) and the edit form (detail page) so
+ * the two can never drift.
+ *
+ * security: connection details only. No credential ever appears on the admin
+ * surface, because every person connects an instance with their own Mirth
+ * account from the connectors page.
  */
 
 import { parseBaseUrl } from '@renkei/connector-mirth/pure';
@@ -19,9 +19,9 @@ export interface InstanceDraft {
   environment: string;
   baseUrl: string;
   tlsVerify: boolean;
-  /** The PEM to store; empty keeps what is stored on edit and stores nothing on create. */
+  /** invariant: empty keeps what is stored on edit and stores nothing on create. */
   caPem: string;
-  /** Whether the edit form should clear a stored CA (an explicit choice). */
+
   clearCa: boolean;
   hasCustomCa: boolean;
   allowInsecureHttp: boolean;
@@ -42,21 +42,19 @@ export function emptyDraft(): InstanceDraft {
   };
 }
 
-/** What the admin routes accept. */
 export function draftPayload(draft: InstanceDraft): Record<string, unknown> {
   return {
     name: draft.name,
     environment: draft.environment,
     baseUrl: draft.baseUrl,
     tlsVerify: draft.tlsVerify,
-    // Absent keeps the stored CA; null clears it; text replaces it.
+    // invariant: absent keeps the stored CA; null clears it; text replaces it.
     ...(draft.clearCa ? { caPem: null } : draft.caPem.trim() ? { caPem: draft.caPem } : {}),
     allowInsecureHttp: draft.allowInsecureHttp,
     enabled: draft.enabled,
   };
 }
 
-/** The live normalization the server will apply to the URL. */
 export function urlPreview(draft: InstanceDraft): { text: string; error: boolean } {
   if (!draft.baseUrl.trim())
     return { text: 'The REST API is reached at <server URL>/api.', error: false };

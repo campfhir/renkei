@@ -1,10 +1,10 @@
 /**
- * The trigger half of drafting: how the drafting prompt teaches the model
- * the trigger vocabulary (the event catalog, schedule rules, chained and
- * API triggers), and how a proposed trigger off the wire becomes a real
- * TriggerDraft — or quotable feedback, never a trigger the save would
- * bounce. Split out of the drafting module so the prompt and the parser
- * that must agree live side by side.
+ * why: split out of the drafting module so the prompt that teaches the
+ * trigger vocabulary and the parser of what comes back, which must agree,
+ * live side by side.
+ *
+ * invariant: a proposed trigger becomes a real TriggerDraft or quotable
+ * feedback, never a trigger the save would bounce.
  */
 
 import { z } from 'zod';
@@ -20,27 +20,24 @@ import {
   type Weekday,
 } from '@renkei/agents';
 
-/** Another agent the caller owns, offered as an agent-finished trigger target. */
 export interface AgentOption {
   id: string;
   name: string;
 }
 
 /**
- * Present when the builder has NO triggers yet and wants the draft to
- * propose them from the prose — and only then: with triggers already
- * configured, proposing more would duplicate what the user set up.
+ * invariant: present only when the builder has no triggers yet and wants the
+ * draft to propose them from the prose. With triggers already configured,
+ * proposing more would duplicate what the user set up.
  */
 export interface TriggerOffer {
   otherAgents: AgentOption[];
 }
 
-/** Where a parse records what went wrong, for the model's corrective round. */
 export interface TriggerParseState {
   softProblems: string[];
 }
 
-/** The prompt lines that teach the trigger vocabulary. */
 export function triggerPromptLines(triggerOffer: TriggerOffer): string[] {
   return [
     'Triggers — WHEN the automation runs. Include a "triggers" array (at most 3 entries) ' +
@@ -71,9 +68,9 @@ export function triggerPromptLines(triggerOffer: TriggerOffer): string[] {
                 ? 'one string'
                 : 'a list of strings'
         } — ${field.label.toLowerCase()}. ${field.hint}`,
-        // Taught explicitly rather than left to be guessed: the
-        // default is the permissive one, so the only way to get ALL
-        // wrong is to write it when the user did not ask for it.
+        // why: taught explicitly rather than left to be guessed: the default
+        // is the permissive one, so the only way to get ALL wrong is to write
+        // it when the user did not ask for it.
         ...(field.modeKey
           ? [
               `        match.${field.modeKey}: "all" ONLY when the description says every ` +
@@ -83,10 +80,9 @@ export function triggerPromptLines(triggerOffer: TriggerOffer): string[] {
           : []),
       ]),
     ]),
-    // The filters are deterministic and cheap, so a stated one is
-    // worth capturing — but an INVENTED one silently stops an agent
-    // firing, and nothing downstream ever reports why. Guessing here
-    // is strictly worse than omitting.
+    // why: the filters are deterministic and cheap, so a stated one is worth
+    // capturing. An invented one silently stops an agent firing, and nothing
+    // downstream reports why, so guessing is worse than omitting.
     '  Include "match" ONLY for a narrowing the description states outright ("emails from ' +
       'billing@acme.com", "messages in the #support space"). Never infer one from context, ' +
       'never guess an address or an id, and omit "match" entirely when in doubt. A filter ' +
@@ -141,9 +137,9 @@ const EVENT_TRIGGER_SHAPE = z.object({
   kind: z.literal('event'),
   eventId: z.string().min(1, 'is required'),
   /**
-   * Deterministic filters. Loosely typed here on purpose — the legal field
-   * ids are catalog data that varies per event, so the shape gate is
-   * structural and `normalizeMatchForEvent` does the real narrowing.
+   * why: loosely typed on purpose. The legal field ids are catalog data that
+   * varies per event, so the shape gate is structural and
+   * `normalizeMatchForEvent` does the real narrowing.
    */
   match: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional(),
 });
@@ -175,7 +171,6 @@ function weekdayOf(value: number): Weekday | null {
   }
 }
 
-/** One schedule rule off the wire → a real Recurrence, or a diagnosis. */
 function recurrenceOf(raw: unknown, label: string, state: TriggerParseState): Recurrence | null {
   const checked = SCHEDULE_RULE_SHAPE.safeParse(raw);
   if (!checked.success) {
@@ -217,11 +212,10 @@ function recurrenceOf(raw: unknown, label: string, state: TriggerParseState): Re
 }
 
 /**
- * Parse the reply's proposed triggers. A broken entry degrades to quotable
- * feedback and is dropped — an invented event id
- * or unknown agent name must never reach the builder as a chip the save
- * would bounce. An empty result is fine: "the prose never said when" is the
- * honest answer the prompt asked for.
+ * invariant: a broken entry becomes quotable feedback and is dropped: an
+ * invented event id or unknown agent name must never reach the builder as a
+ * chip the save would bounce. An empty result is fine: "the prose never said
+ * when" is the honest answer the prompt asked for.
  */
 export function parseTriggerEntries(
   entries: unknown[],
@@ -254,8 +248,8 @@ export function parseTriggerEntries(
             `${label} names the timezone "${given}", which is not a recognized IANA zone — it was dropped (the user's own timezone applies).`
           );
         }
-        // '' = "the prose named none": the builder fills in the USER'S zone,
-        // which this code cannot know.
+        // invariant: '' means the prose named no zone: the builder fills in
+        // the user's zone, which this code cannot know.
         const timezone = given && isValidTimezone(given) ? given : '';
         drafts.push({ kind: 'schedule', recurrences, timezone });
         break;
@@ -272,10 +266,11 @@ export function parseTriggerEntries(
           );
           break;
         }
-        // A filter the model got wrong is DROPPED, not fatal. Drafting is
-        // advisory — the builder is where a trigger is finished — and
+        // why: a filter the model got wrong is dropped, not fatal. Drafting
+        // is advisory and the builder is where a trigger is finished;
         // refusing the whole draft over a mistyped address would throw away
-        // the instructions too. The soft problem carries it into the next round.
+        // the instructions too. The soft problem carries it into the next
+        // round.
         const eventId = checked.data.eventId;
         const filterProblems = validateMatchForEvent(eventId, checked.data.match);
         for (const problem of filterProblems) {
@@ -283,9 +278,9 @@ export function parseTriggerEntries(
         }
         const match =
           filterProblems.length > 0 ? {} : normalizeMatchForEvent(eventId, checked.data.match);
-        // Omitted when empty rather than sent as {}: a draft should say only
-        // what the prose said, and an empty match is indistinguishable from
-        // no match to everything downstream anyway.
+        // why: omitted when empty rather than sent as {}: a draft should say
+        // only what the prose said, and an empty match is indistinguishable
+        // from no match to everything downstream.
         drafts.push({
           kind: 'event',
           eventId,

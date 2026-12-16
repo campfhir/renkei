@@ -42,7 +42,7 @@ const fixture = {
   ],
 };
 
-/** Leaves out what a write stamps with now(). */
+/** why: a write stamps these with now(), so they are left out. */
 function settled(row: AgentOptimizationRecord | null) {
   return (
     row && {

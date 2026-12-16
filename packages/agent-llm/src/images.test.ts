@@ -1,15 +1,7 @@
-/**
- * The Images API client's promises: the request goes where the chat
- * adapter would send it (Azure's v1 route, OpenAI's, a pasted full
- * endpoint) with the credential headers that host accepts; the body asks
- * for one image in the format wanted; a base64 answer comes back as bytes;
- * and every way it can go wrong comes back as a kind the caller can speak
- * to — the safety system saying no included.
- */
-
 import { generateImage } from './images';
 
-// Only the magic number matters here: the client sniffs the type, validation is the caller's.
+// why: only the magic number matters here: the client sniffs the type,
+// validation is the caller's.
 const PNG_BYTES = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
   Buffer.from('rest'),
@@ -70,10 +62,10 @@ describe('generateImage', () => {
       size: '1024x1536',
       quality: 'low',
       output_format: 'jpeg',
-      // transparency needs a PNG, so it is not asked for on a JPEG
+      // vendor: transparency needs a PNG, so it is not asked for on a JPEG.
     });
     expect(result.ok && result.val.mediaType).toBe('image/jpeg');
-    // Off Azure the key rides as both headers.
+
     expect(call.init.headers).toMatchObject({ authorization: 'Bearer sk-1', 'api-key': 'sk-1' });
   });
 
@@ -203,7 +195,8 @@ describe('generateImage — FLUX on Azure AI Foundry', () => {
     const result = await generateImage(flux, {
       prompt: 'A photograph of a red fox in an autumn forest',
       size: '1536x1024',
-      // FLUX has no quality or background knobs (not sent); the format is.
+      // vendor: FLUX has no quality or background knobs, so they are not sent;
+      // the format is.
       quality: 'high',
       outputFormat: 'jpeg',
       background: 'transparent',
@@ -310,20 +303,21 @@ describe('generateImage — editing a source image', () => {
     const { url, init, form } = editCall(spy);
     expect(url).toBe('https://api.openai.com/v1/images/edits');
     expect(form).toBeInstanceOf(FormData);
-    // The person's words, untouched, and the options asked for.
+
     expect(form.get('prompt')).toBe('make it bluer');
     expect(form.get('model')).toBe('gpt-image-1');
     expect(form.get('n')).toBe('1');
     expect(form.get('size')).toBe('1024x1536');
     expect(form.get('quality')).toBe('low');
     expect(form.get('output_format')).toBe('png');
-    // The picture is a file part carrying its name, type and exact bytes.
+
     const file = form.get('image');
     if (!(file instanceof File)) throw new Error('expected a file part');
     expect(file.name).toBe('cute_polar_bear.png');
     expect(file.type).toBe('image/png');
     expect(Buffer.from(await file.arrayBuffer()).equals(PNG_BYTES)).toBe(true);
-    // fetch sets the multipart boundary itself; a JSON type would break it.
+    // vendor: fetch sets the multipart boundary itself; a JSON type would break
+    // it.
     expect(init.headers).not.toHaveProperty('content-type');
     expect(init.headers).toMatchObject({ authorization: 'Bearer sk-1', 'api-key': 'sk-1' });
   });
@@ -544,7 +538,7 @@ describe('generateImage — BFL’s own asynchronous API', () => {
       prompt_upsampling: false,
     });
     expect(spy.mock.calls[1]?.[1]?.headers).toEqual({ 'x-key': 'bfl-key' });
-    // The signed download carries no credentials.
+    // security: the signed download carries no credentials.
     expect(spy.mock.calls[2]?.[1]?.headers).toBeUndefined();
   });
 

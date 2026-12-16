@@ -1,12 +1,10 @@
 /**
- * A chat's tasks and its one wait (chat_tasks, chat_task_waits, migration
- * 171): the plan a chat's model keeps for itself and its sub-agents, and
- * the listener it suspends on until some of that plan finishes. Title,
- * detail, progress note and result are sealed under the chat's key; the
- * store keeps them as given and the web app opens them
- * (apps/web/lib/chat/tasks/store.ts). Every rule — which status may
- * follow which, what a dependency blocks, when a wait fires — is the
- * caller's (apps/web/lib/chat/tasks/graph.ts).
+ * invariant: a chat has at most one wait. Title, detail, progress note and
+ * result are sealed under the chat's key; the store keeps them as given and the
+ * web app opens them (apps/web/lib/chat/tasks/store.ts).
+ *
+ * why: every rule (which status may follow which, what a dependency blocks,
+ * when a wait fires) is the caller's (apps/web/lib/chat/tasks/graph.ts).
  */
 
 export type ChatTaskStatus =
@@ -18,20 +16,20 @@ export interface ChatTaskRecord {
   id: string;
   chatId: string;
   parentId: string | null;
-  /** The task's short handle in its chat: 1, 2, 3… in the order they were made. */
+  /** invariant: the task's short handle in its chat: 1, 2, 3… in the order they were made. */
   number: number;
-  /** Sealed, as stored. */
+  /** invariant: sealed, as stored. */
   title: string;
-  /** Sealed, as stored. */
+  /** invariant: sealed, as stored. */
   detail: string | null;
   status: ChatTaskStatus;
-  /** 0–100, when someone said how far along it is. */
+  /** invariant: 0–100; null until someone said how far along it is. */
   progress: number | null;
-  /** Sealed, as stored. */
+  /** invariant: sealed, as stored. */
   progressNote: string | null;
-  /** Sealed, as stored: what finishing it came to. */
+  /** invariant: sealed, as stored. */
   result: string | null;
-  /** Ids of this chat's tasks that must be completed before this one starts. */
+  /** invariant: ids of this chat's tasks. */
   dependsOn: string[];
   createdBy: ChatTaskCreator;
   createdAt: Date;
@@ -51,7 +49,7 @@ export interface NewChatTask {
   startedAt: Date | null;
 }
 
-/** The columns an update may set; absent leaves the column as it is. */
+/** invariant: absent leaves the column as it is. */
 export interface ChatTaskPatch {
   title?: string;
   detail?: string | null;
@@ -64,7 +62,6 @@ export interface ChatTaskPatch {
   finishedAt?: Date | null;
 }
 
-/** The finishes a wait can be woken by. */
 export type ChatTaskWaitEvent = 'completed' | 'failed' | 'cancelled';
 
 export interface ChatTaskWaitRecord {
@@ -73,9 +70,12 @@ export interface ChatTaskWaitRecord {
   events: ChatTaskWaitEvent[];
   mode: 'any' | 'all';
   deadlineAt: Date | null;
-  /** What a sleep is waiting for, in the model's words, sealed as stored; null when it gave none. */
+  /** invariant: sealed as stored; null when the model gave none. */
   reason: string | null;
-  /** Who the woken turn runs as: the chat's owner, with the roles they had when it suspended. */
+  /**
+   * invariant: the woken turn runs as the chat's owner, with the roles they had
+   * when it suspended.
+   */
   subject: string;
   roles: string[];
   createdAt: Date;
@@ -86,28 +86,27 @@ export type NewChatTaskWait = Omit<ChatTaskWaitRecord, 'createdAt' | 'reason'> &
 };
 
 export interface ChatTaskStore {
-  /** The chat's tasks, by number. */
+  /** invariant: ordered by number. */
   list(chatId: string): Promise<ChatTaskRecord[]>;
-  /** One of the chat's tasks, or null. */
   get(chatId: string, id: string): Promise<ChatTaskRecord | null>;
-  /** A new task, numbered one past the chat's highest. */
+  /** invariant: numbered one past the chat's highest. */
   create(task: NewChatTask): Promise<ChatTaskRecord>;
-  /** Set these columns of one of the chat's tasks (and its updated time); the row after, or null. */
+  /** invariant: also sets the updated time; null when the chat has no such task. */
   update(chatId: string, id: string, patch: ChatTaskPatch): Promise<ChatTaskRecord | null>;
   /**
-   * Delete these tasks of the chat, with every subtask beneath them, and
-   * take their ids out of the remaining tasks' `dependsOn`; how many rows went.
+   * invariant: every subtask beneath them goes too, and their ids come out of
+   * the remaining tasks' `dependsOn`. Returns how many rows went.
    */
   delete(chatId: string, ids: string[]): Promise<number>;
-  /** The chat's wait, or null when it is not suspended. */
+  /** invariant: null when the chat is not suspended. */
   getWait(chatId: string): Promise<ChatTaskWaitRecord | null>;
-  /** Suspend the chat on this wait, replacing any it had. */
+  /** invariant: replaces any wait the chat had. */
   putWait(wait: NewChatTaskWait): Promise<ChatTaskWaitRecord>;
   /**
-   * Remove the chat's wait; true only for the caller that removed it, so
-   * of two that race to fire one wait, one wins.
+   * invariant: true only for the caller that removed it, so of two that race to
+   * fire one wait, one wins.
    */
   clearWait(chatId: string): Promise<boolean>;
-  /** Waits whose deadline is at or before `now`, earliest first (ties by chat id), at most `limit`. */
+  /** invariant: deadline at or before `now`, earliest first, ties by chat id. */
   listDueWaits(now: Date, limit: number): Promise<ChatTaskWaitRecord[]>;
 }

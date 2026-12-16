@@ -1,18 +1,17 @@
 /**
- * What a person lets their LLM do on a connected Mirth instance, as a set
- * of named permissions a person recognises — "deploy channels", "delete
- * messages" — rather than a read / act / destructive ladder. Each mirth_*
- * tool names exactly one permission; a tool registers for a caller only
- * when some connected instance grants it, and every call re-checks the
- * permission on the instance it targets.
+ * why: named permissions a person recognises ("deploy channels", "delete
+ * messages"), not a read / act / destructive ladder.
  *
- * These narrow what the tools may ATTEMPT with a credential the person
- * already holds. They never widen anything: the Mirth server's own roles
- * still judge every request by the connected account.
+ * security: each mirth_* tool names exactly one permission. A tool
+ * registers for a caller only when some connected instance grants it, and
+ * every call re-checks the permission on the instance it targets. These
+ * narrow what the tools may attempt with a credential the person already
+ * holds. They never widen anything: the Mirth server's own roles still
+ * judge every request by the connected account.
  *
- * The ids are stored on the connection row (`permissions text[]`), so
- * renaming one is a migration; adding one is a new entry here plus the
- * tools that name it.
+ * invariant: the ids are stored on the connection row (`permissions
+ * text[]`), so renaming one is a migration. Adding one is a new entry here
+ * plus the tools that name it.
  */
 
 export const MIRTH_PERMISSIONS = [
@@ -155,25 +154,23 @@ export function isMirthPermission(value: unknown): value is MirthPermission {
   return typeof value === 'string' && MIRTH_PERMISSION_IDS.some((id) => id === value);
 }
 
-/** The catalog entry, for labels in refusals and on the card. */
 export function mirthPermission(id: MirthPermission) {
   const found = MIRTH_PERMISSIONS.find((permission) => permission.id === id);
   if (!found) throw new Error(`unknown Mirth permission ${id}`);
   return found;
 }
 
-/** The group order the card renders in. */
+/** invariant: the order the card renders the groups in. */
 export const MIRTH_PERMISSION_GROUPS: readonly string[] = [
   ...new Set(MIRTH_PERMISSIONS.map((permission) => permission.group)),
 ];
 
-/** Unknown values dropped, duplicates folded, catalog order kept. */
+/** invariant: unknown values dropped, duplicates folded, catalog order kept. */
 export function normalizePermissions(values: readonly unknown[]): MirthPermission[] {
   const wanted = new Set(values.filter(isMirthPermission));
   return MIRTH_PERMISSION_IDS.filter((id) => wanted.has(id));
 }
 
-/** Named starting points the card offers. */
 export const MIRTH_PERMISSION_PRESETS: readonly {
   id: string;
   label: string;
@@ -216,7 +213,6 @@ export const MIRTH_PERMISSION_PRESETS: readonly {
   },
 ];
 
-/** What a new connection starts with when nothing was chosen. */
 export const DEFAULT_MIRTH_PERMISSIONS: readonly MirthPermission[] = MIRTH_PERMISSION_IDS.filter(
   (id) => id.endsWith('.read')
 );

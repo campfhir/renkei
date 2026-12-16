@@ -1,33 +1,19 @@
 'use client';
 
 /**
- * Switching a code chat's worktree to another branch — the read-only
- * branch label in the chat's title bar (chat-title.tsx, rendered from
- * `space.branch` there, not by anything in this file) has a "Switch
- * branch" entry in the title bar's overflow menu, which opens
- * `BranchPickerModal`: the branch list and the switch POST, inside the
- * shared `Modal`, portalled to `<body>` so it answers only to the
- * viewport (modal.tsx's own header comment has this exact class of
- * clipping/overlap bug, and why the portal fixes it) — there is no
- * inline dropdown anywhere; the title bar has no reliable room for one
- * (a long branch name once rendered past its bounds, over the
- * transcript, and a wide viewport still narrows this column when the
- * code pane sits beside it), so the modal is the one way to switch, at
- * every width. It calls the chat's own route
- * (…/code/spaces/[spaceId]/chats/[chatId]/branch), which refuses
- * mid-turn and dirty-tree switches with a clear reason — the space
- * screen carries no branch picker or mention of one, since it is about
- * the repository as a whole, not any chat's branch.
+ * why: the modal is the one way to switch, at every width. The title bar has no
+ * reliable room for an inline dropdown: a long branch name once rendered past
+ * its bounds, over the transcript, and a wide viewport still narrows this
+ * column when the code pane sits beside it. The shared Modal is portalled to
+ * `<body>`, so it answers only to the viewport. The space screen carries no
+ * branch picker, since it is about the repository as a whole, not any chat's
+ * branch.
  *
- * A switch refused for a dirty tree (branch/route.ts's 409 'dirty') used
- * to leave a person stuck — an error line with no way to actually clean
- * the tree short of asking a chat to run git. `useBranchSwitch` tracks
- * the failure's own `code` and, on 'dirty', offers "Discard changes and
- * switch" — …/code/spaces/[id]/discard (git reset --hard + git clean
- * -fd on the sandbox), then the same switch retried automatically.
- *
- * What each answer leaves on screen — the refusal, the discard offer,
- * the branch shown — is branch-switcher.model.ts.
+ * why: a switch refused for a dirty tree (branch/route.ts's 409 'dirty') used
+ * to leave a person stuck, with an error line and no way to clean the tree
+ * short of asking a chat to run git. On 'dirty' the dialog offers "Discard
+ * changes and switch": …/code/spaces/[id]/discard (git reset --hard and git
+ * clean -fd on the sandbox), then the same switch retried.
  */
 
 import { codeSpaceUrl } from '@/lib/code/urls';
@@ -46,14 +32,13 @@ import {
 } from './branch-switcher.model';
 import { buttonClass } from '@renkei/ui';
 
-/** The branch list + switch mechanics behind the modal picker. */
 function useBranchSwitch(base: string, discardBase: string, branch: string | null) {
   const router = useRouter();
   const [state, dispatch] = useReducer(branchReducer, branch, initialBranch);
-  // Shown immediately on a successful switch, rather than waiting on the
-  // server round-trip a router.refresh() triggers — the person just
-  // watched it happen. Re-synced whenever the space's own idea of the
-  // branch moves for some other reason (a new chat cloning fresh, say).
+  // why: shown at once on a successful switch, rather than waiting on the
+  // server round-trip a router.refresh() triggers. Re-synced whenever the
+  // space's own idea of the branch moves for some other reason (a new chat
+  // cloning fresh, say).
   useEffect(() => dispatch({ type: 'branchChanged', branch }), [branch]);
 
   const load = () => {
@@ -99,7 +84,6 @@ function useBranchSwitch(base: string, discardBase: string, branch: string | nul
   return { ...state, load, pick, discardAndRetry };
 }
 
-/** A switch's failure, and — on a dirty tree — the way through. */
 function SwitchBlockedNotice({
   notice,
   discarding,
@@ -132,10 +116,6 @@ function SwitchBlockedNotice({
   );
 }
 
-/**
- * The branch list and switch POST, inside the shared Modal — opened from
- * the chat title bar's overflow menu (see this file's header comment).
- */
 export function BranchPickerModal({
   spaceId,
   chatId,
@@ -144,15 +124,15 @@ export function BranchPickerModal({
   onSwitched,
 }: {
   spaceId: string;
-  /** The chat whose worktree is switched. */
+
   chatId: string;
   branch: string | null;
   onClose: () => void;
   /**
-   * The modal unmounts on close, taking its own optimistic `shown` state
-   * with it. The caller uses this to update whatever `branch` it passes
-   * to the title bar's other, still-mounted label immediately, rather
-   * than waiting on a full router.refresh() round-trip to reach it.
+   * why: the modal unmounts on close, taking its own optimistic `shown` state
+   * with it. The caller uses this to update the `branch` it passes to the title
+   * bar's other, still-mounted label at once, rather than waiting on a full
+   * router.refresh() round-trip.
    */
   onSwitched?: (branch: string) => void;
 }) {
@@ -171,7 +151,7 @@ export function BranchPickerModal({
     discardAndRetry,
   } = switcher;
   const notice = blockedNotice(switcher);
-  // Mount-once: the modal is unmounted (not just hidden) on close, so
+  // why: mount-once. The modal is unmounted (not just hidden) on close, so
   // there is no "reopened" case to re-key this on.
   useEffect(() => {
     load();

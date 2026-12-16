@@ -11,11 +11,7 @@ import LibraryTabs from '@/components/library-tabs';
 import { indexableSources } from '../sources.model';
 import SourcesList from './sources-list';
 
-/**
- * What this person's knowledge is built from: the Jira projects, Confluence
- * spaces and SharePoint libraries they chose to index, in one list.
- * Connecting is Connectors' business; indexing is only here.
- */
+/** invariant: connecting is Connectors' business; indexing is only here. */
 export default async function KnowledgeSourcesPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
   if (!session) {

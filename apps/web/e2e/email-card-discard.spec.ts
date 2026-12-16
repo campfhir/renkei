@@ -1,31 +1,18 @@
 /**
- * Email preview cards in one chat: discarding one must leave the other a
- * live form in its own iframe — its To, Subject and Body typeable, not the
- * receipt the discarded card shows. And a reply card is just as editable
- * in the browser, at a phone's width too.
+ * why: the rules are lib/mcp-widgets/src/email-compose.model.test.ts: each
+ * draft's decision kept under its own key, which fields each kind of card makes
+ * editable, what Discard and an edited reply send, what a refusal leaves. The
+ * one press left here is a Discard, end to end.
  *
- * The rules moved to lib/mcp-widgets/src/email-compose.model.ts and its
- * .model.test.ts: each draft's decision is kept under its own key (so a
- * discard never turns another card, or the next one in the chat, into a
- * receipt), which fields a new email, reply, forward or old reply card
- * makes editable, that Discard sends only the draft id and ends on
- * "Discarded", what a refused discard or send leaves, and exactly what an
- * edited reply sends (overrides plus `replyTo`). The one press left here
- * is a Discard, end to end: the call out, the receipt drawn, the model
- * answering the note, and the card beside it still a form.
- *
- * The real built email-compose bundle, the real decision and model-context
- * routes, a chat on the stand-in model whose turns run for real. What
- * Outlook's draft tools would have answered the model with — they need a
- * Microsoft grant, which only an OAuth sign-in makes — is handed to the
+ * why: Outlook's draft tools need a Microsoft grant, which only an OAuth
+ * sign-in makes. What they would have answered the model with is handed to the
  * page as each turn's rows at the stream's browser edge
- * (e2e/support/tool-cards.ts), and the card's `tools/call` is answered
- * there too — for real it would reach Microsoft Graph.
+ * (e2e/support/tool-cards.ts), and the card's `tools/call`, which for real
+ * would reach Microsoft Graph, is answered there too.
  *
- * Not reached: the discarded card's receipt after a reload. A reload
- * renders the chat from the server's own rows, which hold no card (the
- * card only ever existed at the browser edge), so the discard test checks
- * the receipt and the other card on the live page instead.
+ * why: the discarded card's receipt after a reload is not reached. A reload
+ * renders the chat from the server's own rows, which hold no card, so the
+ * discard test checks the receipt and the other card on the live page.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -41,7 +28,7 @@ import { reviewShot } from './support/screens';
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const EMAIL_COMPOSE_URI = widgetUri('email-compose.ts', 'email-compose');
 
-// Staging the stand-in model on the roster is an operator's.
+// why: staging the stand-in model on the roster takes an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 interface Draft {
@@ -49,7 +36,7 @@ interface Draft {
   draftId: string;
   subject: string;
   body: string;
-  /** A reply card: the message it answers. */
+  /** invariant: set on a reply card. */
   replyTo?: string;
 }
 
@@ -83,7 +70,6 @@ function draftFor(which: 'a' | 'b'): Draft {
   };
 }
 
-/** A chat of the person's own on the stand-in model. */
 async function openChat(page: Page, testInfo: TestInfo) {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const modelId = await addStubModel(page.request, tag);
@@ -94,7 +80,6 @@ async function openChat(page: Page, testInfo: TestInfo) {
   return { modelId, chatId };
 }
 
-/** Stand in for Graph: the discard succeeds. Returns what the card called. */
 async function mockGraph(page: Page): Promise<unknown[]> {
   const calls: unknown[] = [];
   await page.route('**/chat/chats/*/widget/tool-call', async (route) => {
@@ -128,7 +113,7 @@ test('a card already on the page stays editable after another card is discarded'
     modelId = chat.modelId;
     const calls = await mockGraph(page);
     const discarded = draftFor('a');
-    // One reply, two drafts: both cards are on the page before either is decided.
+
     await sendForCards(page, {
       ...chat,
       prompt: 'Email the vendor, and draft one more.',
@@ -140,9 +125,9 @@ test('a card already on the page stays editable after another card is discarded'
     const first = page.frameLocator('iframe[title="Preview card"]').first();
     const discard = first.getByRole('button', { name: 'Discard' });
     await expect(discard).toBeEnabled();
-    // The card has just opened and sized itself to its form: until Chrome
-    // routes the pointer to the button as drawn now, a press can land on
-    // what was there before and the card never hears it (AGENTS.md, "Pitfalls").
+    // why: the card has just opened and sized itself to its form. Until Chrome
+    // routes the pointer to the button as drawn now, a press can land on what
+    // was there before and the card never hears it (AGENTS.md, "Pitfalls").
     await pointerReaches(page, discard);
     await discard.click();
     await expect(first.locator('.done-headline')).toHaveText('Discarded');

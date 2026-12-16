@@ -1,13 +1,3 @@
-/**
- * The work-item card's rules (issue-preview.ts), with no DOM and no
- * storage of its own: what a preview becomes on screen (an error, the
- * receipt of a decision already made, or the live form), which rows are
- * editable and as what, exactly what Confirm or a host's Cancel sends,
- * and what each answer leaves on the card and tells the model. The card
- * reads its controls, passes their values in, and renders what comes
- * back. Tested in issue-preview.model.test.ts.
- */
-
 import { asRecord } from '@renkei/guards';
 import { resultText, type ToolResult } from './bridge';
 import { doneStateOf, parseLinks, str, type DoneState, type FieldOption } from './ui';
@@ -26,11 +16,10 @@ const FIELD_KINDS: readonly string[] = [
 const isFieldKind = (value: unknown): value is FieldKind =>
   typeof value === 'string' && FIELD_KINDS.includes(value);
 
-/** How a row may be edited: where its value goes in the confirm arguments, and as what control. */
 export interface FieldEdit {
   path: string[];
   kind: FieldKind;
-  /** A list for checkboxes and chips, a string otherwise. */
+  /** invariant: a list for checkboxes and chips, a string otherwise. */
   value: string | string[];
   options: FieldOption[];
 }
@@ -38,28 +27,25 @@ export interface FieldEdit {
 export interface FieldRow {
   label: string;
   value: string;
-  /** An update's current value, shown as "was: …". */
   oldValue?: string;
   editable?: FieldEdit;
-  /** A document this row stands for, opened in a new tab rather than drawn (a staged XML file). */
   link?: { href: string; label: string };
 }
 
-/** A preview the card can act on. */
 export interface IssuePreview {
   title: string;
   subtitle: string;
   confirmTool: string;
   confirmLabel: string;
-  /** Empty: Cancel is local. Set: Cancel is a second confirm-shaped call (an approval's Decline). */
+  /** invariant: empty, Cancel is local; set, Cancel is a second confirm-shaped call (an approval's Decline). */
   cancelTool: string;
   cancelLabel: string;
-  /** Passed through verbatim on confirm, with the card's edits laid over it. */
+  /** invariant: passed through verbatim on confirm, with the card's edits laid over it. */
   confirmArgs: Record<string, unknown>;
   summaryKey: string;
   descriptionKey: string;
   rows: FieldRow[];
-  /** The card's own key (`renkei-preview:<previewId>`), or '' for a preview from an older server. */
+  /** invariant: `renkei-preview:<previewId>`, or '' for a preview from an older server. */
   stateKey: string;
 }
 
@@ -83,7 +69,7 @@ function fieldOptions(value: unknown): FieldOption[] {
   });
 }
 
-/** A row's `editable`, when the preview said enough to edit it; otherwise it is a plain value. */
+/** invariant: undefined unless the preview said enough to edit the row; it is then a plain value. */
 export function fieldEditOf(record: Record<string, unknown>): FieldEdit | undefined {
   const raw = asRecord(record.editable);
   const path = strings(raw.path);
@@ -116,11 +102,11 @@ function rowsOf(value: unknown): FieldRow[] {
 }
 
 /**
- * The card's key, minted by the preview tool for THIS card. It used to be
+ * why: the key is minted by the preview tool for THIS card. It used to be
  * the confirm tool plus a slice of its arguments, so a second preview of
  * the same kind recalled the first one's receipt and rendered as already
- * cancelled. No id means an older server: no key, so nothing is recalled
- * — forgetting a cancellation costs one extra click; showing a stale one
+ * cancelled. No id means an older server: no key, so nothing is recalled.
+ * Forgetting a cancellation costs one extra click; showing a stale one
  * makes the tool unusable.
  */
 export function stateKeyOf(previewId: string): string {
@@ -128,10 +114,9 @@ export function stateKeyOf(previewId: string): string {
 }
 
 /**
- * What a tool result shows: an error card, the receipt of a decision
- * already made (the server's `resolved` first, then what this browser
- * remembers under the card's key — `recall`, asked only when there is a
- * key and no `resolved`), or the live form.
+ * invariant: the server's `resolved` comes first, then what this browser
+ * remembers under the card's key. `recall` is asked only when there is a
+ * key and no `resolved`.
  */
 export function issueCardOf(
   result: ToolResult,
@@ -168,22 +153,17 @@ export function issueCardOf(
   };
 }
 
-/** The Summary box's starting text, or null when the card has no Summary box. */
+/** invariant: null when the card has no Summary box. */
 export function summaryValue(preview: IssuePreview): string | null {
   return preview.summaryKey ? str(preview.confirmArgs[preview.summaryKey]) : null;
 }
 
-/** The Description box's starting text, or null when the card has no Description box. */
+/** invariant: null when the card has no Description box. */
 export function descriptionValue(preview: IssuePreview): string | null {
   return preview.descriptionKey ? str(preview.confirmArgs[preview.descriptionKey]) : null;
 }
 
-/**
- * What an editable row's control holds, as the confirm tool takes it: a
- * number box's number (empty is null, not zero), a list box split on
- * commas, a text box trimmed, a pick list's value and a multi-select's
- * values as they are.
- */
+/** invariant: an empty number box is null, not zero. */
 export function fieldValue(kind: FieldKind, raw: string | string[]): unknown {
   if (Array.isArray(raw)) return raw;
   switch (kind) {
@@ -202,10 +182,9 @@ export function fieldValue(kind: FieldKind, raw: string | string[]): unknown {
 }
 
 /**
- * Set `value` at `path` inside `obj`, copying each object the path passes
- * through rather than mutating it in place — `confirmArgs` (and its nested
- * `fields`) stays the object the preview handed over, untouched, even
- * though several edits may each set a different path into it.
+ * why: each object the path passes through is copied rather than mutated
+ * in place, so the preview's `confirmArgs` (and its nested `fields`) stays
+ * untouched even though several edits may each set a different path.
  */
 function setPath(obj: Record<string, unknown>, path: readonly string[], value: unknown): void {
   let target = obj;
@@ -218,19 +197,16 @@ function setPath(obj: Record<string, unknown>, path: readonly string[], value: u
   target[path[path.length - 1]!] = value;
 }
 
-/** The card's controls as the person left them. */
 export interface IssueInputs {
-  /** The Summary box, or null when there is none. */
   summary: string | null;
-  /** The Description box, or null when there is none. */
+
   description: string | null;
-  /** Each editable row's control, read raw. */
+
   fields: { edit: FieldEdit; raw: string | string[] }[];
 }
 
 /**
- * The arguments a press sends: the preview's own, with the edits laid
- * over them. A summary cleared to nothing keeps the preview's; a
+ * invariant: a summary cleared to nothing keeps the preview's; a
  * description cleared to nothing is left out.
  */
 export function gatherArgs(preview: IssuePreview, inputs: IssueInputs): Record<string, unknown> {
@@ -250,17 +226,14 @@ export function gatherArgs(preview: IssuePreview, inputs: IssueInputs): Record<s
 
 export type Press = 'confirm' | 'cancel';
 
-/** What the card shows once decided, and what the model is told. */
 export interface Settled {
   receipt: DoneState;
   context: string;
 }
 
-/** What a press does before anything reaches a server. */
 export type PressPlan =
-  /** Run a tool with these arguments, then `settle` its answer. */
   | { kind: 'call'; name: string; args: Record<string, unknown> }
-  /** Cancel with no cancel tool: nothing was written, so nothing is called. */
+  /** why: Cancel with no cancel tool: nothing was written, so nothing is called. */
   | ({ kind: 'local' } & Settled);
 
 export function planPress(preview: IssuePreview, press: Press, inputs: IssueInputs): PressPlan {
@@ -278,11 +251,9 @@ export function planPress(preview: IssuePreview, press: Press, inputs: IssueInpu
 }
 
 /**
- * What a tool's answer leaves on the card: the line shown beside the
- * buttons when it failed, or the receipt and the model's note. The card
- * shows the first line of the result ("Created issue SCRUM-42") with
- * whatever it linked to; the model gets the whole result, since it needs
- * the key and link for its next reply.
+ * why: the card shows only the first line of the result ("Created issue
+ * SCRUM-42") with whatever it linked to; the model gets the whole result,
+ * since it needs the key and link for its next reply.
  */
 export function settle(
   preview: IssuePreview,

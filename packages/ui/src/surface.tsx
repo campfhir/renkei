@@ -1,14 +1,7 @@
 /**
- * Surfaces that sit over or inside the page, beside the card (card.tsx):
- *
- * - a **menu** (a dropdown, a popover, a listbox): raised, so a shade
- *   lighter than a card in the dark, with a shadow. Where it sits and its
- *   padding are the caller's.
- * - a **menu item**: one row of a menu or a picker — the whole row is the
- *   press.
- * - a **dialog** panel: the box of a modal, over a dimmed page.
- * - an **inset**: a small box inside a card — a quoted value, a snippet —
- *   with a tighter corner than the card it sits in.
+ * invariant: a menu is raised, so a shade lighter than a card in the dark, with
+ * a shadow; where it sits and its padding are the caller's. An inset has a
+ * tighter corner than the card it sits in.
  */
 
 import type { ButtonHTMLAttributes } from 'react';
@@ -23,8 +16,8 @@ export function menuItemClass(): string {
 }
 
 /**
- * A row of a menu: full width, its content in a line, and a `menuitem` to
- * a screen reader and to the arrow keys (use-menu.ts).
+ * invariant: a `menuitem` to a screen reader and to the arrow keys
+ * (use-menu.ts).
  */
 export function MenuItem({
   type = 'button',

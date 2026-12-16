@@ -1,29 +1,26 @@
 /**
- * What the Artifacts page asks the library for, as the URL carries it
- * (`/chat/artifacts?q=…&show=…&space=…&page=…`): the parsing the page
- * and the route share, and the query string the client builds. Pure, so
- * the browser bundle can hold it; the query itself is
- * artifact-library-query.ts.
+ * why: pure, so the browser bundle can hold it and the page and the route share
+ * one parsing; the query itself is artifact-library-query.ts.
  */
 
 export type LibraryShow = 'all' | 'uploaded' | 'generated' | 'shared';
 
 export interface LibraryFilters {
   show: LibraryShow;
-  /** Only files this space holds. */
+
   spaceId: string | null;
-  /** Words to find in a file's name, summary or keywords. */
+  /** invariant: matched against a file's name, summary or keywords. */
   query: string;
 }
 
 export interface LibraryQuery extends LibraryFilters {
-  /** 1-based. */
+  /** invariant: 1-based. */
   page: number;
-  /** A file to open to: the page is the one it sits on when `page` was not asked for. */
+  /** invariant: a file to open to; the page is the one it sits on when `page` was not asked for. */
   focus: string | null;
 }
 
-/** Rows per page: enough to scan, few enough that the pager means something. */
+/** why: enough rows to scan, few enough that the pager means something. */
 export const LIBRARY_PAGE_SIZE = 25;
 export const QUERY_MAX_CHARS = 200;
 
@@ -33,7 +30,6 @@ export function isLibraryShow(value: unknown): value is LibraryShow {
   return value === 'all' || value === 'uploaded' || value === 'generated' || value === 'shared';
 }
 
-/** The query's words, lowercased, as the name match wants them. */
 export function queryTermsOf(query: string): string[] {
   return query.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
 }
@@ -46,7 +42,6 @@ function read(params: Params, key: string): string | null {
   return Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
 }
 
-/** The URL's parameters as a query; anything malformed falls back to the default. */
 export function parseLibraryQuery(params: Params): LibraryQuery {
   const show = read(params, 'show');
   const space = read(params, 'space') ?? '';
@@ -61,7 +56,7 @@ export function parseLibraryQuery(params: Params): LibraryQuery {
   };
 }
 
-/** The query string for a page of the library; defaults are left out so the plain page stays `/chat/artifacts`. */
+/** why: defaults are left out so the plain page stays `/chat/artifacts`. */
 export function libraryQueryString(
   filters: LibraryFilters,
   page: number,

@@ -6,21 +6,19 @@ import { useNotifications, type AppNotification } from '@/components/notificatio
 import { notificationSourceLabel } from '@/lib/notifications/batch-meta';
 
 /**
- * Arrivals, stacked in a corner like a pile of cards.
+ * why: at most three, layered rather than listed. The newest sits square on top
+ * and the ones under it peek out by a few pixels, so the pile says "and some
+ * more" without spending three cards' worth of screen saying it.
  *
- * At most three, LAYERED rather than listed: the newest sits square on top
- * and the ones under it peek out by a few pixels, so the pile says "and
- * some more" without spending three cards' worth of screen saying it.
- * Hovering fans them apart.
+ * invariant: the corner, width and z-index all live in the parent,
+ * `NotificationCorner`. This renders as a plain block so it can share that one
+ * fixed-position box with `NotificationPermissionNudge` instead of anchoring
+ * itself. The z-index is set against the nav: the drawer is z-50 and its menu
+ * is z-40, so a toast can never cover the menu somebody just opened to get away
+ * from it.
  *
- * The corner, width and z-index (against the nav — the drawer is z-50 and
- * its menu is z-40, so a toast can never cover the menu somebody just
- * opened to get away from it) all live in the parent, `NotificationCorner`
- * — this renders as a plain block so it can share that one fixed-position
- * box with `NotificationPermissionNudge` instead of anchoring itself.
- *
- * Auto-dismiss PAUSES on hover and on focus. A card that carries a link and
- * then vanishes as the pointer reaches it is the classic toast failure, and
+ * why: auto-dismiss pauses on hover and on focus. A card that carries a link
+ * and then vanishes as the pointer reaches it is the classic toast failure, and
  * these carry links to the ticket that was just filed.
  */
 
@@ -28,13 +26,13 @@ const VISIBLE = 3;
 const DISMISS_MS = 8_000;
 
 /**
- * Newest first: offset, scale and opacity for each layer of the pile.
+ * invariant: newest first.
  *
- * The offsets go UP, not down. The stack is anchored to the bottom of the
- * screen, so pushing the older cards downward hides their edges off the
- * bottom of the viewport and the pile looks like a single card. Lifting
- * them instead puts a sliver of each above the newest one, which is the
- * only thing telling you there is more than one.
+ * why: the offsets go up, not down. The stack is anchored to the bottom of the
+ * screen, so pushing the older cards downward hides their edges off the bottom
+ * of the viewport and the pile looks like a single card. Lifting them instead
+ * puts a sliver of each above the newest one, which is the only thing telling
+ * you there is more than one.
  */
 const LAYERS = [
   'translate-y-0 scale-100 opacity-100 z-[3]',
@@ -43,13 +41,11 @@ const LAYERS = [
 ];
 
 /**
- * Collapse repeats of the same tool in the same run into one card.
- *
- * A foreach loop commenting on forty issues is forty notifications, and
+ * why: a foreach loop commenting on forty issues is forty notifications, and
  * without this it is also forty toasts. The page still lists those
- * individually — this is only about what the corner shows. (An act that is
- * itself a batch — a bulk mail job — is already ONE tallied row per run by
- * the time it gets here; see the worker's act-tally.ts.)
+ * individually; this is only about what the corner shows. An act that is itself
+ * a batch (a bulk mail job) is already one tallied row per run by the time it
+ * gets here; see the worker's act-tally.ts.
  */
 function coalesce(
   arrivals: AppNotification[]
@@ -91,7 +87,7 @@ export default function ToastStack() {
         }, DISMISS_MS)
       );
     }
-    // Anything no longer shown loses its timer.
+
     const live = new Set(shown.map(({ entry }) => entry.id));
     for (const [id, timer] of running) {
       if (!live.has(id)) {
@@ -126,7 +122,7 @@ export default function ToastStack() {
       onBlurCapture={() => setPaused(false)}
       className="pointer-events-auto w-full"
     >
-      {/* Fixed height so the pile does not make the page jump as cards
+      {/* why: fixed height so the pile does not make the page jump as cards
           arrive and leave; the cards are absolutely positioned inside it. */}
       <div className={fanned ? 'relative' : 'relative h-24'}>
         {shown.map(({ entry, extra, ids }, index) => (
@@ -142,7 +138,7 @@ export default function ToastStack() {
               </span>
               <div className="min-w-0 flex-1">
                 {/*
-                  The card is the link, stretched from the headline by a
+                  why: the card is the link, stretched from the headline by a
                   pseudo-element rather than wrapped around everything — an
                   anchor around the whole card would swallow the dismiss
                   button inside it, and a toast you cannot dismiss without
@@ -155,7 +151,7 @@ export default function ToastStack() {
                   {entry.refUrl ? (
                     <a
                       href={entry.refUrl}
-                      // A link on this origin (a chat waiting on you) stays in
+                      // invariant: a link on this origin (a chat waiting on you) stays in
                       // this tab; the provider's own link opens a new one.
                       {...(entry.refUrl.startsWith('/') && !entry.refUrl.startsWith('//')
                         ? {}
@@ -187,7 +183,7 @@ export default function ToastStack() {
                   ↗
                 </span>
               ) : null}
-              {/* A plain close, NOT RemoveButton: that one is red and means
+              {/* why: a plain close, NOT RemoveButton: that one is red and means
                   destructive, and dismissing a toast destroys nothing.
                   `relative z-10` keeps it above the stretched link, and the
                 padding makes it a finger-sized target on a phone. */}

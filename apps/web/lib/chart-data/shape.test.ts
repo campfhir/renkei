@@ -1,8 +1,3 @@
-/**
- * Shaping a table before it is drawn: keep columns, group and total, sort,
- * keep the top rows.
- */
-
 import { NO_SHAPE, parseShape, shapeTable, type Shape } from './shape';
 import type { DataTable } from './table';
 

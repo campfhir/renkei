@@ -1,6 +1,6 @@
 /**
- * What a person's sources let their search find: every provider is named,
- * so a provider they have nothing of proposes nothing.
+ * invariant: every provider is named in a person's scopes, so a provider
+ * they have nothing of proposes nothing.
  */
 
 jest.mock('@renkei/knowledge', () => ({ deleteChunksByMetadata: jest.fn() }));

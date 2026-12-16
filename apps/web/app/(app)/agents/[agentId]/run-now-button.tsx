@@ -1,19 +1,15 @@
 'use client';
 
 /**
- * "Check for work now" on a bot's page: the way to see it work once without
- * waiting for what it watches ("does this thing actually work before 8am
- * tomorrow?"). The press itself is a row of the header's menu
- * (bot-actions.tsx), and a menu closes when pressed, so what the press led
- * to is drawn outside it: `useStartTask` holds the call and its answer,
- * `StartTaskOutcome` shows the link to the new task, the reason it did not
- * start, or the question asked when one is already under way.
+ * why: the press is a row of the header's menu (bot-actions.tsx), and a menu
+ * closes when pressed, so what the press led to is drawn outside it.
  *
- * Same endpoint as the bots list's button (POST .../invoke), so the run is
- * `manual`, executes on the OWNER's grants, and records the presser. On
- * success the new task is linked directly — the reason for pressing it is
- * to watch what happens — and the page refreshes so the Tasks tab catches
- * up.
+ * invariant: same endpoint as the bots list's button (POST .../invoke), so the
+ * run is `manual`, executes on the owner's grants, and records the presser.
+ *
+ * why: on success the new task is linked directly, because the reason for
+ * pressing is to watch what happens, and the page refreshes so the Tasks tab
+ * catches up.
  */
 
 import { useState } from 'react';

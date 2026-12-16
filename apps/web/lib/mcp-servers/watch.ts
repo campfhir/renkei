@@ -1,17 +1,17 @@
 /**
- * Keeping a person's cached tool list current without asking: when a server
- * advertises `tools.listChanged`, hold its notification stream and refresh
- * the list the moment it says the tools changed. A server that does not
- * advertise it (or offers no stream) is simply not watched — the timer
- * (`TOOL_LIST_TTL_MS`), the Refresh button and the refresh after a failed
- * call stand in, which is the whole fallback.
+ * why: a server that does not advertise `tools.listChanged` (or offers no
+ * stream) is simply not watched. The timer (`TOOL_LIST_TTL_MS`), the Refresh
+ * button and the refresh after a failed call stand in, which is the whole
+ * fallback.
  *
- * A watch is one long-lived request through the delegate per (person,
- * server) in THIS process, so it exists only while it is wanted: started
- * when the person connects or their tool surface is resolved, and let go
- * once nothing has asked for it for `IDLE_MS`, on a sign-in failure, or
- * when the server is disabled, moved or deleted. Each replica watches for
- * itself; a refresh is idempotent, so two watchers do no harm.
+ * why: a watch is one long-lived request through the delegate per (person,
+ * server) in this process, so it exists only while it is wanted: started when
+ * the person connects or their tool surface is resolved, and let go once
+ * nothing has asked for it for `IDLE_MS`, on a sign-in failure, or when the
+ * server is disabled, moved or deleted.
+ *
+ * invariant: each replica watches for itself. A refresh is idempotent, so two
+ * watchers do no harm.
  */
 
 import {
@@ -24,13 +24,14 @@ import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { mcpFetchFor, refreshToolList } from './remote';
 
-/** Let go of a watch nothing has asked for in this long. */
 export const IDLE_MS = 30 * 60_000;
-/** The delegate ends a proxied request at its timeout; this is the longest it allows. */
+/**
+ * why: the delegate ends a proxied request at its timeout; this is the longest
+ * it allows.
+ */
 const STREAM_TIMEOUT_MS = 10 * 60_000;
 const MIN_BACKOFF_MS = 5_000;
 const MAX_BACKOFF_MS = 5 * 60_000;
-/** A server found not to announce changes is not asked again for this long. */
 const UNSUPPORTED_MS = 60 * 60_000;
 
 interface Watch {
@@ -58,7 +59,6 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** Whether the server still exists, is on, and is where the watch was opened. */
 async function stillWanted(server: McpServer): Promise<McpServer | null> {
   const read = await getServer(server.id);
   if (!read.ok || !read.val || !read.val.enabled) return null;
@@ -101,7 +101,8 @@ async function run(server: McpServer, subject: string, watch: Watch) {
           unsupportedUntil.set(server.id, Date.now() + UNSUPPORTED_MS);
           return;
         }
-        // A stream that ran its course is a healthy one: reconnect promptly.
+        // why: a stream that ran its course is a healthy one: reconnect
+        // promptly.
         backoff = MIN_BACKOFF_MS;
       } catch (error) {
         if (error instanceof McpAuthRequired) return;
@@ -125,10 +126,8 @@ async function run(server: McpServer, subject: string, watch: Watch) {
 }
 
 /**
- * Make sure this process is listening for the person's tool changes on this
- * server, if it can. Cheap to call on every request: an existing watch just
- * has its idle clock reset, and a server known not to announce changes is
- * skipped.
+ * why: cheap to call on every request. An existing watch just has its idle
+ * clock reset, and a server known not to announce changes is skipped.
  */
 export function ensureWatching(server: McpServer, subject: string): void {
   const key = keyOf(server.id, subject);
@@ -143,14 +142,13 @@ export function ensureWatching(server: McpServer, subject: string): void {
   void run(server, subject, watch);
 }
 
-/** Stop listening for one person on one server (disconnect). */
 export function stopWatching(serverId: string, subject: string): void {
   const key = keyOf(serverId, subject);
   watches.get(key)?.abort.abort();
   watches.delete(key);
 }
 
-/** Tests: forget everything. */
+/** why: for tests only. */
 export function resetWatches(): void {
   for (const watch of watches.values()) watch.abort.abort();
   watches.clear();

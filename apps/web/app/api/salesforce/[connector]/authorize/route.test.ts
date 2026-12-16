@@ -1,13 +1,6 @@
 /**
- * Connecting one Salesforce connector (lib/salesforce-connect-authorize.ts),
- * run for real on a test database with connectors saved through the
- * operator's own admin route: the redirect is a PKCE consent request to
- * that org's own My Domain with its own consumer key and Salesforce's
- * fixed scopes, the person's narrowing is recorded on the pending sign-in
- * and never sent, a capability beyond the ceiling is refused (400) and a
- * connector that is not set up is unavailable (503). These were the
- * authorize checks in salesforce.spec.ts and salesforce-admin.spec.ts,
- * which keep one real connect each.
+ * why: these were the authorize checks in salesforce.spec.ts and
+ * salesforce-admin.spec.ts, which keep one real connect each.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));

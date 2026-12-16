@@ -9,9 +9,9 @@ import { readRegistration } from '@/lib/oauth-client-registration';
 import { recordAuditEvent } from '@/lib/audit-events';
 
 /**
- * Open by specification (RFC 7591) and each call writes a row, so the
- * throttle is what keeps it from being a client-row factory — the same
- * budget as the MCP endpoint's own registration route, keyed on this one.
+ * security: open by specification (RFC 7591) and each call writes a row, so the
+ * throttle is what keeps it from being a client-row factory. The same budget as
+ * the MCP endpoint's own registration route, keyed on this one.
  */
 const LIMITS = {
   perClient: { limit: 10, windowMs: 10 * 60_000 },
@@ -19,19 +19,12 @@ const LIMITS = {
 };
 
 /**
- * Dynamic Client Registration endpoint (RFC 7591), at the path a client
- * that never fetched the discovery metadata guesses. The organization's
- * own registration setting decides whether it answers at all.
+ * why: Dynamic Client Registration (RFC 7591) at the path a client that never
+ * fetched the discovery metadata guesses.
  *
- * Example request:
- *   POST /api/oauth/register
- *   Content-Type: application/json
- *   {
- *     "client_name": "Claude Code",
- *     "redirect_uris": ["http://localhost:3000/callback"],
- *     "response_types": ["code"],
- *     "grant_types": ["authorization_code", "refresh_token"]
- *   }
+ * example: POST /api/oauth/register with the JSON body { "client_name": "Claude
+ * Code", "redirect_uris": ["http://localhost:3000/callback"], "response_types":
+ * ["code"], "grant_types": ["authorization_code", "refresh_token"] }
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const verdict = checkInboundLimit('oauth/register', request, LIMITS);
@@ -78,8 +71,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     await getDataStore().oauthConsents.registerClient({
       clientId,
-      // Only the digest is stored; the secret itself exists solely in the
-      // registration response below and in the client that receives it.
+      // security: only the digest is stored. The secret itself exists solely in
+      // the registration response below and in the client that receives it.
       clientSecretHash: hashToken(clientSecret),
       clientName: client_name,
       redirectUris: redirect_uris,
@@ -95,7 +88,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       details: { clientId, clientName: client_name, redirectUris: redirect_uris, via: 'system' },
     });
 
-    // Return registration response (RFC 7591 section 3.2)
+    // vendor: the registration response of RFC 7591 section 3.2.
     const response = {
       client_id: clientId,
       client_secret: clientSecret,
@@ -103,7 +96,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       redirect_uris,
       response_types,
       grant_types,
-      // Recommended additional fields
+
       token_endpoint_auth_method: 'client_secret_basic',
       client_id_issued_at: Math.floor(Date.now() / 1000),
     };

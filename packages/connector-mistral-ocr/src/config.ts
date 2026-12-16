@@ -1,12 +1,8 @@
 /**
- * Per-tenant configuration for the Mistral OCR connector — same shape as
- * every other service-credential connector here (connector_configs:
- * `settings` for the inspectable endpoint/model, `encrypted_secrets` for
- * the API key). Unlike OnBase, there is no per-user OAuth: one org-wide
- * key authorizes every call, so a single resolve function is the whole
- * auth story for both the ad-hoc sandbox_ocr_file tool (apps/web) and the
- * document-ocr-pipeline batch handler (apps/worker) — both import this
- * directly rather than each re-deriving it.
+ * why: unlike OnBase there is no per-user OAuth: one org-wide key authorizes
+ * every call. The ad-hoc sandbox_ocr_file tool (apps/web) and the
+ * document-ocr-pipeline batch handler (apps/worker) both resolve it here so
+ * neither re-derives it.
  */
 
 import { loadKeyring } from '@renkei/crypto';
@@ -15,7 +11,7 @@ import type { MistralOcrConfig } from './types';
 
 export const MISTRAL_OCR_CONNECTOR = 'mistral-ocr';
 
-/** The model/deployment name Microsoft's Foundry blog names as the OCR 4 catalog entry. */
+/** vendor: the model/deployment name Microsoft's Foundry blog names as the OCR 4 catalog entry. */
 export const DEFAULT_MISTRAL_OCR_MODEL = 'mistral-ocr-4-0';
 
 function str(value: unknown): string {
@@ -24,8 +20,9 @@ function str(value: unknown): string {
 
 export type ResolveMistralOcrError = 'unconfigured' | 'db_error';
 
-export async function resolveMistralOcrConfig(
-): Promise<{ ok: true; val: MistralOcrConfig } | { ok: false; err: ResolveMistralOcrError }> {
+export async function resolveMistralOcrConfig(): Promise<
+  { ok: true; val: MistralOcrConfig } | { ok: false; err: ResolveMistralOcrError }
+> {
   const key = loadKeyring('TOKEN_ENCRYPTION_KEY');
   if (!key.ok) return { ok: false, err: 'unconfigured' };
 

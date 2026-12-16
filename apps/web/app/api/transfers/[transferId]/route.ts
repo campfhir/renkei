@@ -1,8 +1,3 @@
-/**
- * One transfer: GET says how far it has got; POST `{ action }` pauses,
- * resumes or cancels it (lib/transfers/transfers.ts).
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';

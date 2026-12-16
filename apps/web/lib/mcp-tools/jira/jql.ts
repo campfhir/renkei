@@ -1,55 +1,49 @@
 /**
- * Catching the JQL mistakes a model actually makes, before Jira does.
- *
- * The observed failure, from an agent run:
+ * why: a model opens a group and writes `ORDER BY` while still inside it. Jira
+ * answers, as seen in an agent run:
  *
  *   Jira API 400: Error in the JQL Query: Expecting ')' but got 'ORDER'.
  *   (line 1, character 67)
  *
- * A model had opened a group and written `ORDER BY` while still inside it.
- * Jira's message names a character offset and a token, which is precise and
- * almost useless to a caller holding the query as one long string — so the
- * model retries with the same shape, or gives up and reports failure to the
- * person waiting.
+ * A character offset and a token are almost useless to a caller holding the
+ * query as one long string, so the model retries with the same shape, or gives
+ * up and reports failure to the person waiting.
  *
- * What this module does NOT do is repair the query. Inserting the missing
- * `)` immediately before `ORDER BY` is the likely intent, but it is not the
- * only possible one — `a AND (b OR c` could equally have wanted the group to
- * close later — and a search that silently returns results for a DIFFERENT
- * question than the one asked is far worse than a search that fails. The
- * whole point of catching it here is to say something the caller can act on;
- * the caller resubmits.
+ * invariant: the query is never repaired. A `)` before `ORDER BY` is the likely
+ * intent but not the only one (`a AND (b OR c` could have wanted the group to
+ * close later), and a search that silently answers a different question than
+ * the one asked is far worse than one that fails. The caller is told what is
+ * wrong and resubmits.
  *
- * Quote handling is the only subtlety: JQL string literals may contain
- * parentheses, and both `'` and `"` quote them, with backslash escapes. A
- * naive count over the raw text reports `summary ~ "fix (urgent)"` as
- * unbalanced, which would turn this from a help into an obstacle.
+ * vendor: JQL string literals may contain parentheses, and both `'` and `"`
+ * quote them, with backslash escapes. A count over the raw text would report
+ * `summary ~ "fix (urgent)"` as unbalanced.
  */
 
 export interface JqlProblem {
-  /** One sentence naming what is wrong. */
   message: string;
-  /** The query as it would need to look, when that is unambiguous. */
+  /** invariant: set only when the fix is unambiguous. */
   suggestion?: string;
 }
 
 interface Scan {
-  /** Depth at the end of the string; negative means a `)` with no opener. */
+  /**
+   * invariant: depth at the end of the string; negative means a `)` with no
+   * opener.
+   */
   depth: number;
-  /** True if a `)` ever appeared with nothing open. */
+
   closedTooMany: boolean;
-  /** Index of the ORDER BY that sits inside a group, if any. */
+
   orderByInsideAt: number | null;
-  /** Index of the top-level ORDER BY, if any. */
+
   orderByAt: number | null;
 }
 
 /**
- * Walk the query tracking quote state and paren depth.
- *
- * Deliberately not a JQL parser: this recognises exactly the two structural
- * mistakes worth pre-empting and is blind to everything else, so a valid
- * query it does not understand still reaches Jira untouched.
+ * why: deliberately not a JQL parser. It recognises the two structural mistakes
+ * worth pre-empting and is blind to everything else, so a valid query it does
+ * not understand still reaches Jira untouched.
  */
 function scan(jql: string): Scan {
   const result: Scan = {
@@ -64,7 +58,8 @@ function scan(jql: string): Scan {
     const char = jql[index];
 
     if (quote) {
-      // A backslash escapes the next character, including the closing quote.
+      // vendor: a backslash escapes the next character, including the closing
+      // quote.
       if (char === '\\') {
         index += 1;
         continue;
@@ -86,8 +81,8 @@ function scan(jql: string): Scan {
       else result.depth -= 1;
       continue;
     }
-    // ORDER BY, case-insensitive, on a word boundary. Only the first one
-    // matters: a second is a different error and Jira can own it.
+    // why: only the first ORDER BY matters: a second is a different error and
+    // Jira can own it.
     if ((char === 'o' || char === 'O') && result.orderByAt === null) {
       const ahead = jql.slice(index, index + 8);
       const before = index === 0 ? ' ' : jql[index - 1];
@@ -102,10 +97,8 @@ function scan(jql: string): Scan {
 }
 
 /**
- * The problem with this query, or null when nothing recognisable is wrong.
- *
- * Null is NOT a claim that the query is valid — only that it does not carry
- * one of the two mistakes this catches. Everything else is still Jira's to
+ * invariant: null is not a claim that the query is valid, only that it carries
+ * neither of the two mistakes this catches. Everything else is still Jira's to
  * judge.
  */
 export function checkJql(jql: string): JqlProblem | null {
@@ -125,8 +118,8 @@ export function checkJql(jql: string): JqlProblem | null {
   if (result.depth > 0) {
     const missing = result.depth;
     const plural = missing === 1 ? '' : 's';
-    // The ORDER BY case is the one worth spelling out, because it is both the
-    // most common and the one whose fix is not obvious from Jira's message.
+    // why: spelled out because it is both the most common mistake and the one
+    // whose fix is not obvious from Jira's message.
     if (result.orderByInsideAt !== null) {
       const head = trimmed.slice(0, result.orderByInsideAt).trimEnd();
       const tail = trimmed.slice(result.orderByInsideAt);
@@ -146,8 +139,8 @@ export function checkJql(jql: string): JqlProblem | null {
     };
   }
 
-  // Balanced overall, but ORDER BY was written inside a group that later
-  // closed: `(a OR b ORDER BY x)` parses as nonsense to Jira too.
+  // vendor: balanced overall, but ORDER BY written inside a group that later
+  // closed, `(a OR b ORDER BY x)`, is nonsense to Jira too.
   if (result.orderByInsideAt !== null) {
     return {
       message:
@@ -159,7 +152,6 @@ export function checkJql(jql: string): JqlProblem | null {
   return null;
 }
 
-/** The problem as the text a tool returns, suggestion included. */
 export function describeJqlProblem(problem: JqlProblem): string {
   return problem.suggestion
     ? `${problem.message}\n\nDid you mean:\n${problem.suggestion}`
@@ -167,9 +159,7 @@ export function describeJqlProblem(problem: JqlProblem): string {
 }
 
 /**
- * The `jql` parameter description, shared by every tool that takes one.
- *
- * States the ORDER BY rule outright: getting it right the first time is
+ * why: states the ORDER BY rule outright: getting it right the first time is
  * cheaper than any error message, however good.
  */
 export const JQL_PARAMETER_DESCRIPTION =

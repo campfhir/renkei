@@ -1,14 +1,13 @@
 /**
- * Which model runs an agent, and with whose key.
+ * invariant: the agent's own override answers only if set and still enabled;
+ * else the org's default row. No configured model is a typed `NO_MODEL`, so the
+ * engine fails the run as configuration before spending anything.
  *
- * Resolution order: the agent's own override (if set AND still enabled),
- * else the org's default row. No configured model is a typed `NO_MODEL` —
- * the engine fails the run as configuration before spending anything.
+ * security: secrets decrypt with the deployment key (TOKEN_ENCRYPTION_KEY) at
+ * the moment of use and live only in the returned provider instance.
  *
- * Secrets decrypt with the deployment key (TOKEN_ENCRYPTION_KEY) at the
- * moment of use and live only in the returned provider instance. A short
- * cache (the readConnectorConfigCached pattern) keeps the per-run cost at
- * one lookup without letting an admin's key rotation take longer than a
+ * why: a short cache (the readConnectorConfigCached pattern) keeps the per-run
+ * cost at one lookup without letting an admin's key rotation take longer than a
  * minute to bite.
  */
 
@@ -26,20 +25,19 @@ import { dataHandlingOf, type LlmDataHandling } from './data-handling';
 
 export interface ResolvedLlm {
   provider: LlmProvider;
-  /** The llm_model_configs row that answered, recorded on run history. */
   modelConfigId: string;
   providerName: string;
   model: string;
   maxOutputTokens: number;
   temperature?: number;
-  /** The model's context window in tokens, when the operator recorded one (settings jsonb). */
+  /** invariant: in tokens, when the operator recorded one (settings jsonb). */
   contextWindow?: number;
-  /** The operator's statement of where this model's data goes (settings jsonb); absent = unknown. */
+  /** invariant: absent means unknown. */
   dataHandling?: LlmDataHandling;
   /**
-   * Send the chat's discoverable tools as `defer_loading` tools declared up
-   * front, and surface them with `tool_reference` results, so the tool list
-   * never changes mid-chat (see LlmToolDef.deferred). Absent = false.
+   * why: the tool list never changes mid-chat (see LlmToolDef.deferred). The
+   * chat's discoverable tools go as `defer_loading` tools declared up front and
+   * are surfaced with `tool_reference` results. Absent means false.
    */
   deferTools?: boolean;
 }
@@ -47,11 +45,11 @@ export interface ResolvedLlm {
 export type ResolveLlmError = 'NO_MODEL' | 'UNSUPPORTED_PROVIDER' | 'CONFIG_ERROR' | 'DB_ERROR';
 
 /**
- * A model row whose API surface is an image one (settings.apiSurface
- * 'images' — the OpenAI Images API — or 'flux'): an image generation
- * model such as gpt-image-1 or FLUX.2-flex. It is not a chat model, so it
- * must never be offered where a chat model is chosen — the picker, the
- * org default, an agent's override, a sub-agent's roster.
+ * invariant: a row whose API surface is an image one (settings.apiSurface
+ * 'images', the OpenAI Images API, or 'flux') is an image generation model such
+ * as gpt-image-1 or FLUX.2-flex. It is not a chat model, so it must never be
+ * offered where a chat model is chosen: the picker, the org default, an agent's
+ * override, a sub-agent's roster.
  */
 export function imageSurfaceOf(settings: unknown): ImageSurface | null {
   if (typeof settings !== 'object' || settings === null || Array.isArray(settings)) return null;
@@ -63,7 +61,7 @@ export function isImageModelSettings(settings: unknown): boolean {
   return imageSurfaceOf(settings) !== null;
 }
 
-/** How long a resolved model is served from memory (RENKEI_CONFIG_CACHE_TTL_MS overrides it). */
+/** invariant: RENKEI_CONFIG_CACHE_TTL_MS overrides it. */
 export const LLM_CACHE_TTL_MS = 60_000;
 const DEFAULT_MAX_OUTPUT_TOKENS = 4_096;
 
@@ -74,7 +72,6 @@ interface CacheEntry {
 
 const cache = new Map<string, CacheEntry>();
 
-/** Test hook, and the admin routes' invalidation on config writes. */
 export function invalidateLlmCache(): void {
   cache.clear();
 }
@@ -88,7 +85,6 @@ interface ModelRow {
   encrypted_secrets: string | null;
 }
 
-/** The store's record in the shape the helpers below read. */
 function modelRowOf(record: LlmModelConfigRecord): ModelRow & { label: string } {
   return {
     id: record.id,
@@ -122,7 +118,7 @@ function settingsOf(row: ModelRow): {
   };
 }
 
-/** The optional string knobs stored in settings jsonb; blank = absent. */
+/** invariant: blank means absent. */
 function settingString(
   row: ModelRow,
   key: 'apiVersion' | 'reasoningEffort' | 'apiSurface'
@@ -146,20 +142,22 @@ function buildProvider(row: ModelRow, apiKey: string): Result<LlmProvider, Resol
   switch (row.provider) {
     case 'anthropic':
       return ok(new AnthropicProvider(shared));
-    // The OpenAI-spec dialect covers OpenAI, Azure AI Foundry's v1 surface,
-    // and self-hosted gateways — one adapter, distinguished by base_url.
-    // 'responses' opts a config into the Responses API adapter instead —
-    // some reasoning-model deployments (a gpt-6-astra-1 case discovered in
-    // production) cannot do function/tool calling on chat-completions at
-    // ANY reasoning_effort value and require it. Every existing config
-    // predates this setting and keeps the chat-completions default.
+    // vendor: the OpenAI-spec dialect covers OpenAI, Azure AI Foundry's v1
+    // surface, and self-hosted gateways: one adapter, distinguished by
+    // base_url. Some reasoning-model deployments (a gpt-6-astra-1 case
+    // discovered in production) cannot do function/tool calling on
+    // chat-completions at any reasoning_effort value and require the Responses
+    // API, which 'responses' opts a config into.
+    //
+    // invariant: every config from before this setting keeps the
+    // chat-completions default.
     case 'openai':
       return ok(
         settingString(row, 'apiSurface') === 'responses'
           ? new OpenAiResponsesProvider(shared)
           : new OpenAiProvider(shared)
       );
-    // 'gemini' slots in here.
+    // todo: 'gemini' slots in here.
     default:
       return err('UNSUPPORTED_PROVIDER' as const, {
         message: `No adapter for provider "${row.provider}"`,
@@ -167,7 +165,6 @@ function buildProvider(row: ModelRow, apiKey: string): Result<LlmProvider, Resol
   }
 }
 
-/** The row's API key, decrypted with the deployment key at the moment of use. */
 function apiKeyOf(row: ModelRow): Result<string, ResolveLlmError> {
   const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
   if (!keyResult.ok) return err('CONFIG_ERROR' as const, { message: 'Encryption key missing' });
@@ -207,8 +204,8 @@ export async function resolveAgentLlm(
   }, 'DB_ERROR' as const);
   if (!rowResult.ok) return rowResult;
 
-  // An override that no longer resolves falls back to the org default —
-  // the agent should degrade to the org's model, not to nothing.
+  // why: an override that no longer resolves falls back to the org default. The
+  // agent should degrade to the org's model, not to nothing.
   if (!rowResult.val && agentModelConfigId) {
     return resolveAgentLlm(null);
   }
@@ -242,7 +239,6 @@ export async function resolveAgentLlm(
   return ok(resolved);
 }
 
-/** A resolved model's context window: the recorded one, else inferred from its name. */
 export function contextWindowOfLlm(llm: Pick<ResolvedLlm, 'model' | 'contextWindow'>): number {
   return llm.contextWindow ?? contextWindowOf(llm.model);
 }
@@ -250,16 +246,16 @@ export function contextWindowOfLlm(llm: Pick<ResolvedLlm, 'model' | 'contextWind
 export interface ResolvedImageModel {
   modelConfigId: string;
   label: string;
-  /** What the Images API call needs; the key lives only in this object. */
+  /** security: the key lives only in this object. */
   config: ImageModelConfig;
 }
 
 /**
- * The enabled image generation model `modelConfigId`, or — with null —
- * the first one the org has. Never a chat model: a row is an image model
- * only when its API surface is an image one.
+ * invariant: resolveImageModel answers the enabled image generation model
+ * `modelConfigId` or, with null, the first one the org has. Never a chat model:
+ * a row is an image model only when its API surface is an image one.
  */
-/** `settings.fluxOptions` — BFL's advanced knobs; ranges are enforced where they are sent. */
+/** invariant: ranges are enforced where they are sent. */
 function fluxOptionsOf(row: ModelRow): ImageModelConfig['fluxOptions'] {
   const settings: { fluxOptions?: unknown } =
     typeof row.settings === 'object' && row.settings !== null && !Array.isArray(row.settings)
@@ -292,7 +288,8 @@ export async function resolveImageModel(
   if (!row) {
     return err('NO_MODEL' as const, { message: 'No image generation model is configured.' });
   }
-  // Both image surfaces are OpenAI-dialect (OpenAI itself, Azure AI Foundry); Anthropic has no image API.
+  // vendor: both image surfaces are OpenAI-dialect (OpenAI itself, Azure AI
+  // Foundry); Anthropic has no image API.
   if (row.provider !== 'openai') {
     return err('UNSUPPORTED_PROVIDER' as const, {
       message: `No image adapter for provider "${row.provider}"`,

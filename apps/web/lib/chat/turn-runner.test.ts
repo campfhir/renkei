@@ -1,12 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions -- a null db for fakes that never touch it */
-/**
- * The loop's promises, against fakes: a plain reply completes the turn;
- * tool calls are run, fed back as a tool_results row, and answered by a
- * fresh assistant row; a cancel between chunks or between calls ends the
- * turn as canceled; the wall clock and the iteration cap end it as
- * interrupted / failed; a model error is reported in the person's words;
- * and every event the channel saw reassembles into the stored rows.
- */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import type {
@@ -36,17 +28,11 @@ import { resourceCipher } from './content-crypto';
 import type { ToolPermissionDecision } from './views';
 import { decideTool, emptyLayers } from './tool-decision';
 
-/**
- * A turn's permissions from a sketch of the layers (tool-decision.ts):
- * the person's always-allowed tools, blocked ones, the organization's
- * locks, and Auto mode's high-risk tools when it is on.
- */
 function permit(sketch: {
   allow?: string[];
   deny?: string[];
   locked?: string[];
   autoHighRisk?: string[];
-  /** This chat's Ask: a read tool made to ask. */
   ask?: string[];
 }): TurnPermissions {
   const locked = new Set(sketch.locked ?? []);
@@ -63,7 +49,7 @@ function permit(sketch: {
   return { decide: (name, kind) => decideTool(layers, name, kind), locked };
 }
 
-/** A chat key for the fixtures: the ciphers under test only care that one is there. */
+/** why: the ciphers under test only care that a chat key is there. */
 const testCipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
@@ -87,8 +73,8 @@ function fakeStore() {
   const usage: number[] = [];
   const artifacts: { messageId: string; filename: string }[] = [];
   const stages: (string | null)[] = [];
-  // The permission column: the ask the runner wrote, and the answer a
-  // "route" (the test) writes into it for the poll to find.
+  // why: stands in for the permission column: the ask the runner wrote, and
+  // the answer the test writes into it, as the route would, for the poll to find.
   const asks: { toolUseId: string; name: string; messageId: string; locked?: boolean }[] = [];
   let pending: { toolUseId: string; decision: ToolPermissionDecision | null } | null = null;
   let cleared = 0;
@@ -175,7 +161,7 @@ function fakeStore() {
     suspensions,
     pending: () => pending,
     cleared: () => cleared,
-    /** What the decision route does to the row, minus the channel. */
+    /** why: stands in for what the decision route does to the row, minus the channel. */
     decideOnRow(decision: 'once' | 'always' | 'deny') {
       if (pending) pending = { ...pending, decision };
     },
@@ -223,7 +209,6 @@ const toolCall = (name: string, input: unknown): LlmResponse => ({
   usage: { inputTokens: 20, outputTokens: 8 },
 });
 
-/** A reply that said nothing: just a thought, no text and no tool call. */
 const silentThinking = (
   thinking: string,
   stopReason: LlmResponse['stopReason'] = 'max_tokens'
@@ -247,7 +232,7 @@ function fakeMcp(calls: string[]): McpClient {
 }
 
 const localContext: LocalToolContext = {
-  // The fakes never touch it.
+  // why: the fakes never touch it.
   subject: 'u',
   chatId: 'c',
   cipher: testCipher,
@@ -265,7 +250,7 @@ function inputFor(turnId: string): TurnInput {
   };
 }
 
-/** Polls until `predicate` is true, instead of racing a fixed sleep against the flush timer. */
+/** why: polls rather than racing a fixed sleep against the flush timer. */
 async function waitUntil(predicate: () => boolean, timeoutMs = 2000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (!predicate()) {
@@ -381,7 +366,7 @@ describe('runChatTurn', () => {
         channel,
         store: fake.store,
         limits: { flushMs: 5 },
-        // A clock that does not move, so every durationMs below is 0 by
+        // why: a clock that does not move, so every durationMs below is 0 by
         // construction rather than by a fast runner.
         now: () => 0,
       },
@@ -399,8 +384,8 @@ describe('runChatTurn', () => {
       'assistant/assistant/complete',
     ]);
     expect(rows[1].blocks).toEqual([
-      // durationMs is the call's wall time by the runner's own clock — the
-      // fixed clock above does not move, so it reads 0, and it is there.
+      // invariant: durationMs is the call's wall time by the runner's own clock.
+      // The fixed clock above does not move, so it reads 0.
       {
         type: 'tool_result',
         toolUseId: 'tu_jira_search',
@@ -411,13 +396,13 @@ describe('runChatTurn', () => {
     expect(rows[3].blocks).toEqual([
       { type: 'tool_result', toolUseId: 'tu_local_echo', content: 'echo 1', durationMs: 0 },
     ]);
-    // The thinking block is kept on the stored row (signature and all)...
+
     expect(rows[0].blocks[0]).toEqual({
       type: 'thinking',
       thinking: 'let me check',
       signature: 'sig',
     });
-    // ...and the view reassembled from the stream matches, minus the signature.
+
     const state = watched.state();
     expect(state.messages).toHaveLength(5);
     expect(state.messages[0].blocks[0]).toEqual({ type: 'thinking', thinking: 'let me check' });
@@ -463,7 +448,7 @@ describe('runChatTurn', () => {
     );
     expect(outcome.status).toBe('completed');
     expect(ran).toBe(1);
-    // One model call: the step is the runner's, not the model's.
+    // why: one model call, because the step is the runner's, not the model's.
     expect(outcome.iterations).toBe(1);
     const rows = [...fake.rows.values()].sort((a, b) => a.seq - b.seq);
     expect(rows.map((row) => `${row.role}/${row.kind}/${row.status}`)).toEqual([
@@ -484,7 +469,7 @@ describe('runChatTurn', () => {
       content: 'Cloned acme/demo @ main — 4.1 MB on the sandbox, 12s.',
     });
     expect(rows[2].blocks).toEqual([{ type: 'text', text: 'Cloned, and here is the answer' }]);
-    // The stream showed the step pending, then its result, then the reply.
+
     const types = watched.events.map((event) => event.type);
     expect(types.indexOf('tool_call_start')).toBeGreaterThan(-1);
     expect(types.indexOf('tool_call_start')).toBeLessThan(types.lastIndexOf('message_start'));
@@ -533,8 +518,7 @@ describe('runChatTurn', () => {
       inputFor('turn-2d')
     );
     expect(outcome.status).toBe('completed');
-    // Round 1 offers only find_tools; round 2, after discovery, also offers
-    // jira_search_issues — never sent up front, only once find_tools surfaced it.
+
     expect(requests[0]).toEqual(['find_tools']);
     expect(requests[1].sort()).toEqual(['find_tools', 'jira_search_issues']);
     expect(requests[2].sort()).toEqual(['find_tools', 'jira_search_issues']);
@@ -587,20 +571,21 @@ describe('runChatTurn', () => {
       inputFor('turn-2e')
     );
     expect(outcome.status).toBe('completed');
-    // The list is the same before and after the find: a thinking block is
-    // signed against it, and a list that grew fails the check on Fable 5.2.
+    // vendor: a thinking block is signed against the tool list, and a list
+    // that grew fails the check on Fable 5.2, so the list is the same before
+    // and after the find.
     expect(seen[0].tools).toEqual([
       { name: 'find_tools', deferred: undefined },
       { name: 'jira_search_issues', deferred: true },
     ]);
     expect(seen[1].tools).toEqual(seen[0].tools);
     expect(seen[2].tools).toEqual(seen[0].tools);
-    // The find's result names what it made callable; that is what surfaces it.
+    // why: the find's result names what it made callable; that is what surfaces it.
     const results = seen[1].messages.flatMap((message) =>
       message.content.filter((block) => block.type === 'tool_result')
     );
     expect(results[0]).toMatchObject({ toolReferences: ['jira_search_issues'] });
-    // And it still runs: the discovery widened what may be called.
+
     expect(calls).toEqual(['jira_search_issues:{"jql":"a"}']);
   });
 
@@ -611,8 +596,8 @@ describe('runChatTurn', () => {
     const captureProvider: LlmProvider = {
       async complete(request) {
         requests.push(request.tools.map((tool) => tool.name));
-        // Remembered from an earlier turn, its schema absent — the kind of
-        // call that arrives with an array sent as JSON text.
+        // why: remembered from an earlier turn, its schema absent. This is the
+        // kind of call that arrives with an array sent as JSON text.
         if (requests.length === 1) {
           return ok(toolCall('outlook_create_event', { requiredAttendees: '["a@b.c"]' }));
         }
@@ -640,7 +625,7 @@ describe('runChatTurn', () => {
       inputFor('turn-2r')
     );
     expect(outcome.status).toBe('completed');
-    // The first call still runs (the MCP server is the judge of its
+    // why: the first call still runs (the MCP server is the judge of its
     // arguments); the retry is made with the schema in the request.
     expect(calls).toEqual([
       'outlook_create_event:{"requiredAttendees":"[\\"a@b.c\\"]"}',
@@ -653,7 +638,7 @@ describe('runChatTurn', () => {
   it('runs read-only calls of a round together, acts alone, and keeps the order', async () => {
     const fake = fakeStore();
     const channel = openTurnChannel('turn-2c');
-    // Each call records when it started and finished against a shared
+    // why: each call records when it started and finished against a shared
     // counter, so overlap is observable without timers.
     let clock = 0;
     const spans = new Map<string, { started: number; finished: number }>();
@@ -694,11 +679,10 @@ describe('runChatTurn', () => {
       },
       inputFor('turn-2c')
     );
-    // Both reads of the first group are in flight before either answers;
-    // the act has not started.
+
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect([...gates.keys()].sort()).toEqual(['jira_search_issues', 'search_knowledge']);
-    // Finishing them out of order changes nothing about the transcript.
+
     gates.get('jira_search_issues')!();
     gates.get('search_knowledge')!();
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -756,7 +740,7 @@ describe('runChatTurn', () => {
       },
       inputFor('turn-2e')
     );
-    // Both are at work before either reports.
+
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect([...gates.keys()].sort()).toEqual(['a', 'b']);
     gates.get('b')!();
@@ -1037,10 +1021,10 @@ describe('runChatTurn', () => {
       },
       inputFor('turn-stage')
     );
-    // A heartbeat tick lands while the model call is still in flight.
+
     await waitUntil(() => fake.stages.includes('model'));
     model.release?.();
-    // ...and again once the reply calls a tool.
+
     await waitUntil(() => fake.stages.includes('tool:agent_patch_steps'));
     gates.get('agent_patch_steps')!();
     await run;
@@ -1075,7 +1059,7 @@ describe('runChatTurn', () => {
         toolUseId: 'tu_local_stuck',
         content: expect.stringContaining('local_stuck did not answer within 0s'),
         isError: true,
-        // Real clock here (the timeout is a real timer): the time waited, whatever it was.
+        // why: a real clock here (the timeout is a real timer), so the time waited is whatever it was.
         durationMs: expect.any(Number),
       },
     ]);
@@ -1084,10 +1068,10 @@ describe('runChatTurn', () => {
   it("honors a local tool's own longer timeout over the turn's default", async () => {
     const fake = fakeStore();
     const channel = openTurnChannel('turn-patient');
-    // The turn's own toolTimeoutMs is far too short for this tool, but the
-    // tool declares its own budget — a sub-agent's, in the real code —
-    // and the runner must race against THAT, not the turn's default, or
-    // it abandons work that was always going to finish in time.
+    // why: the turn's own toolTimeoutMs is far too short for this tool, but the
+    // tool declares its own budget (a sub-agent's, in the real code). The runner
+    // must race against that, not the turn's default, or it abandons work that
+    // was always going to finish in time.
     const patient: LocalTool = {
       def: { name: 'local_patient', description: 'takes a while', inputSchema: { type: 'object' } },
       timeoutMs: 500,
@@ -1157,7 +1141,7 @@ describe('runChatTurn suspending on tasks', () => {
     expect(outcome.status).toBe('completed');
     expect(asked).toBe(1);
     const rows = [...fake.rows.values()].sort((a, b) => a.seq - b.seq);
-    // The call and its answer are kept; no fresh assistant row is opened after them.
+
     expect(rows.map((row) => row.kind)).toEqual(['assistant', 'tool_results']);
     expect(rows[1]?.blocks).toEqual([
       expect.objectContaining({
@@ -1243,7 +1227,7 @@ describe('runChatTurn permissions', () => {
       name: 'jira_create_issue',
       messageId: 'm1',
     });
-    // Nothing has run, and the stream says the call is waiting, not running.
+
     expect(calls).toEqual([]);
     expect(watched.state().pendingToolCalls).toEqual([]);
     channel.resolveToolPermission('tu_1', 'once');
@@ -1334,7 +1318,7 @@ describe('runChatTurn permissions', () => {
     const outcome = await runChatTurn(
       deps(fake, channel, [act('tu_1', 'outlook_send_mail'), text('Understood')], calls, {
         permissions: {
-          // Even "always allow" cannot let the plain tool past its card.
+          // security: even "always allow" cannot let the plain tool past its card.
           ...permit({ allow: ['outlook_send_mail'] }),
           previewOnly: new Map([['outlook_send_mail', 'outlook_send_mail_preview']]),
         },
@@ -1501,7 +1485,7 @@ describe('runChatTurn permissions', () => {
       inputFor('turn-p5')
     );
     await waitUntil(() => fake.asks.length === 1);
-    // Answered on the row alone — another replica's route — and found by the poll.
+    // why: answered on the row alone, as another replica's route would, and found by the poll.
     fake.decideOnRow('deny');
     const outcome = await run;
     expect(outcome.status).toBe('completed');
@@ -1521,12 +1505,12 @@ describe('runChatTurn permissions', () => {
     const channel = openTurnChannel('turn-p5b');
     const calls: string[] = [];
     let modelCalls = 0;
-    // The reply that follows the tool round is a pooled connection's first
-    // use since the ask started — exactly what a gateway between us and
-    // the provider tends to have quietly dropped by the time a person
-    // actually gets to Deny. It fails outright, before a single byte
-    // reaches the channel; the runner should retry it rather than fail
-    // the whole turn over a refusal the person just answered correctly.
+    // vendor: the reply that follows the tool round is a pooled connection's
+    // first use since the ask started, which a gateway between us and the
+    // provider tends to have quietly dropped by the time a person gets to Deny.
+    // It fails outright, before a single byte reaches the channel. The runner
+    // should retry it rather than fail the whole turn over a refusal the person
+    // just answered correctly.
     const staleThenFine: LlmProvider = {
       async complete() {
         modelCalls += 1;
@@ -1581,7 +1565,7 @@ describe('runChatTurn permissions', () => {
       inputFor('turn-p7')
     );
     await waitUntil(() => fake.asks.length === 1);
-    // An hour passes while the person is away, then they allow it.
+
     clock = 3_600_000;
     channel.resolveToolPermission('tu_1', 'once');
     const outcome = await run;
@@ -1642,10 +1626,10 @@ describe('runChatTurn on a reply that said nothing', () => {
   });
 
   it('retries a thinking-only reply that stopped naturally too, not only on max_tokens', async () => {
-    // The model can decide to stop right after thinking, with an
-    // ordinary end_turn — the person still gets nothing to read, and
-    // this happened turn after turn (each needing a fresh "continue"
-    // from the person) before this fix, not just once mid-thought.
+    // why: the model can decide to stop right after thinking, with an
+    // ordinary end_turn, and the person still gets nothing to read. Before the
+    // fix this happened turn after turn, each needing a fresh "continue" from
+    // the person, not just once mid-thought.
     const fake = fakeStore();
     const channel = openTurnChannel('turn-trunc-1b');
     const outcome = await runChatTurn(
@@ -1686,8 +1670,8 @@ describe('runChatTurn on a reply that said nothing', () => {
       inputFor('turn-trunc-2')
     );
     expect(outcome.status).toBe('completed');
-    // The first reply plus one retry per MAX_SILENT_RETRIES (2), then it
-    // stops trying and completes on the last (still empty) reply.
+    // why: the first reply plus one retry per MAX_SILENT_RETRIES (2), after
+    // which it stops trying and completes on the last (still empty) reply.
     expect(outcome.iterations).toBe(3);
     const nudges = [...fake.rows.values()].filter((row) => row.kind === 'nudge');
     expect(nudges).toHaveLength(2);
@@ -1725,12 +1709,12 @@ describe('runChatTurn on a reply that said nothing', () => {
 
 describe('runChatTurn on a request that fails mid-argument-stream', () => {
   it('keeps the partial JSON on the persisted block instead of a blank input', async () => {
-    // A real provider streams a tool call's arguments piece by piece
+    // vendor: a real provider streams a tool call's arguments piece by piece
     // (block_start with an empty `{}` placeholder, then input_json_delta
-    // chunks) before the request as a whole resolves. If the request
-    // fails or drops after the arguments finished streaming but before
-    // the provider signals the call is done, the runner must not have
-    // discarded what it already saw.
+    // chunks) before the request as a whole resolves. If the request fails or
+    // drops after the arguments finished streaming but before the provider
+    // signals the call is done, the runner must not have discarded what it
+    // already saw.
     const fake = fakeStore();
     const channel = openTurnChannel('turn-partial-1');
     const droppedMidStream: LlmProvider = {
@@ -1746,7 +1730,7 @@ describe('runChatTurn on a request that fails mid-argument-stream', () => {
         });
         options.onEvent({ type: 'input_json_delta', index: 0, partialJson: '{"name": "Test' });
         options.onEvent({ type: 'input_json_delta', index: 0, partialJson: 'Step"}' });
-        // The connection drops here — no block_stop, no message_end.
+        // why: the connection drops here, with no block_stop and no message_end.
         return err('network' as const);
       },
     };
@@ -1777,15 +1761,14 @@ describe('runChatTurn on a request that fails mid-argument-stream', () => {
 
 describe('runChatTurn on a tool call cut off by the output-token ceiling', () => {
   it('refuses the call with a clear reason instead of silently ending the turn on it', async () => {
-    // Unlike the mid-stream drop above, the request itself completes: the
-    // model simply ran out of room while still emitting this call's JSON.
-    // The accumulator (stream-accumulator.ts) resolves that the lenient
-    // way, same as a genuinely empty-input call — `{}` — so the only
-    // telltale is the raw partialJson the mirror saw stream by, which
-    // never parses. Left unhandled, `toolUses.length > 0` but
-    // `stopReason !== 'tool_use'` used to skip the tool round outright:
-    // the call was never run AND never refused, so the turn just ended
-    // as if nothing had been asked.
+    // why: unlike the mid-stream drop above, the request itself completes: the
+    // model ran out of room while still emitting this call's JSON. The
+    // accumulator (agent-llm's stream-accumulator.ts) resolves that the lenient
+    // way, as `{}`, same as a genuinely empty-input call, so the only telltale
+    // is the raw partialJson the mirror saw stream by, which never parses.
+    // `toolUses.length > 0` with `stopReason !== 'tool_use'` used to skip the
+    // tool round outright: the call was never run and never refused, so the
+    // turn ended as if nothing had been asked.
     const fake = fakeStore();
     const channel = openTurnChannel('turn-truncated-1');
     let calls = 0;
@@ -1807,7 +1790,7 @@ describe('runChatTurn on a tool call cut off by the output-token ceiling', () =>
             index: 0,
             partialJson: '{"name": "Big Bot", "steps": [{"id": "s1"',
           });
-          // No block_stop for this block — the provider hit its output
+          // vendor: no block_stop for this block. The provider hit its output
           // ceiling mid-argument and went straight to message_end.
           const usage = { inputTokens: 10, outputTokens: 500 };
           options.onEvent({ type: 'message_end', stopReason: 'max_tokens', usage });
@@ -1817,7 +1800,7 @@ describe('runChatTurn on a tool call cut off by the output-token ceiling', () =>
             usage,
           });
         }
-        // Retried, told why, and this time it fits: a normal reply.
+
         const usage = { inputTokens: 10, outputTokens: 5 };
         options.onEvent({ type: 'message_start' });
         options.onEvent({ type: 'block_start', index: 0, block: { type: 'text', text: '' } });
@@ -1880,8 +1863,8 @@ describe('runChatTurn logs every tool call attempt', () => {
         mcp: fakeMcp(calls),
         localTools: createLocalToolSet([echo]),
         localContext,
-        // jira_create_issue is not in readOnlyTools, so it needs asking —
-        // deny it to exercise the refused path in the same test.
+        // why: jira_create_issue is not in readOnlyTools, so it needs asking.
+        // Denying it exercises the refused path in the same test.
         permissions: permit({}),
         readOnlyTools: new Set(['local_echo']),
         channel,
@@ -1891,7 +1874,7 @@ describe('runChatTurn logs every tool call attempt', () => {
       },
       inputFor('turn-log-1')
     );
-    // Deny the ask as soon as it appears.
+
     await waitUntil(() => fake.asks.length === 1);
     fake.decideOnRow('deny');
     await run;
@@ -1946,8 +1929,8 @@ describe('runChatTurn logs the actual request on a model error', () => {
     expect(outcome.status).toBe('failed');
     const errorLog = logged.find((row) => row.message.includes('chat turn model error'));
     expect(errorLog).toMatchObject({ level: 'error', fields: { kind: 'invalid_request' } });
-    // Plain text, not secure() — no credential ever lives in a request
-    // body, so there is nothing here worth the encrypt-at-rest treatment.
+    // security: plain text, not secure(). No credential ever lives in a
+    // request body, so nothing here is worth the encrypt-at-rest treatment.
     const requestField = errorLog?.fields.request;
     expect(typeof requestField).toBe('string');
     const parsed: { model?: unknown; messages?: unknown } = JSON.parse(
@@ -1956,8 +1939,8 @@ describe('runChatTurn logs the actual request on a model error', () => {
     expect(parsed.model).toBe('gpt-6-astra-1');
     expect(Array.isArray(parsed.messages)).toBe(true);
 
-    // The URL rides plain; the credential-bearing header is masked, every
-    // other header is plain.
+    // security: the URL rides plain. The credential-bearing header is masked,
+    // every other header is plain.
     expect(errorLog?.fields.url).toBe('https://api.openai.com/v1/chat/completions');
     const headers = errorLog?.fields.headers as
       | { authorization?: { _secure?: boolean; value?: string }; 'content-type'?: unknown }
@@ -2029,9 +2012,7 @@ describe('runChatTurn in auto mode', () => {
     expect(outcome.status).toBe('completed');
     expect(outcome.iterations).toBe(4);
     const rows = [...fake.rows.values()].sort((a, b) => a.seq - b.seq);
-    // The first reply (a tool call), its result, the reply that stops
-    // without finishing, the nudge in the person's place, the reply that
-    // called task_complete, its result, and the final reply.
+
     expect(rows.map((row) => `${row.role}:${row.kind}`)).toEqual([
       'assistant:assistant',
       'user:tool_results',
@@ -2097,7 +2078,7 @@ describe('runChatTurn in auto mode', () => {
       inputFor('turn-auto-2')
     );
     expect(outcome.status).toBe('completed');
-    // The sub-agent call, its result, the reply plus one per nudge.
+    // why: the sub-agent call, the reply, and one more reply per nudge.
     expect(outcome.iterations).toBe(5);
     const nudges = [...fake.rows.values()].filter((row) => row.kind === 'nudge');
     expect(nudges).toHaveLength(3);
@@ -2121,7 +2102,7 @@ describe('runChatTurn in auto mode', () => {
       inputFor('turn-auto-2b')
     );
     expect(outcome.status).toBe('completed');
-    // The tool call, its result, and the final reply — no nudge in between.
+    // why: the tool call and the final reply, with no nudge in between.
     expect(outcome.iterations).toBe(2);
     expect([...fake.rows.values()].some((row) => row.kind === 'nudge')).toBe(false);
   });
@@ -2183,7 +2164,6 @@ describe('runChatTurn in auto mode', () => {
 });
 
 describe('runChatTurn on shutdown', () => {
-  /** A model that answers only when its call is aborted — a reply still streaming when the process goes. */
   function hangingProvider(): LlmProvider & { calls: () => number } {
     let calls = 0;
     return {
@@ -2230,7 +2210,7 @@ describe('runChatTurn on shutdown', () => {
     expect(fake.outcome()).toBeNull();
     expect(watched.events.some((event) => event.type === 'turn_end')).toBe(false);
     expect(channel.closed).toBe(true);
-    // The reply's row is still streaming: the resume drops it and asks again.
+    // why: the reply's row is still streaming, so the resume drops it and asks again.
     expect(fake.rows.get('m1')?.status ?? 'streaming').toBe('streaming');
   });
 
@@ -2362,7 +2342,7 @@ describe('runChatTurn resumed', () => {
         },
       }
     );
-    // The fourth model call ran its tool; a fifth would pass the cap.
+    // why: the fourth model call ran its tool; a fifth would pass the cap.
     expect(calls).toEqual(['a:{}']);
     expect(outcome.status).toBe('failed');
     expect(outcome.iterations).toBe(4);
@@ -2508,7 +2488,7 @@ describe('runChatTurn Stop while a tool call runs', () => {
 
 describe('attachmentBlocksOfMeta', () => {
   const budget = () => ({ blocks: 0, base64Chars: 0 });
-  // Five MB of decoded bytes is 5 * 1_048_576 bytes, about 6.99M base64 characters.
+  // invariant: five MB of decoded bytes is 5 * 1_048_576 bytes, about 6.99M base64 characters.
   const bigBase64 = Buffer.alloc(5 * 1_048_576 + 1).toString('base64');
   const smallBase64 = Buffer.alloc(1024).toString('base64');
 
@@ -2550,11 +2530,11 @@ describe('attachmentBlocksOfMeta', () => {
 
 describe('runChatTurn saving the reply while it streams', () => {
   it('lands the finished reply last, even when a timed save of the streamed one is still writing', async () => {
-    // The flush timer saves what has streamed so far; the finished reply
-    // is saved once the request resolves. A timed save still writing when
-    // the final one starts must not land after it, or the row keeps the
-    // streamed blocks: a tool call's `{}` placeholder instead of its
-    // arguments, drawn as a step with no subject.
+    // why: the flush timer saves what has streamed so far; the finished reply
+    // is saved once the request resolves. A timed save still writing when the
+    // final one starts must not land after it, or the row keeps the streamed
+    // blocks: a tool call's `{}` placeholder instead of its arguments, drawn as
+    // a step with no subject.
     const fake = fakeStore();
     const saves: string[] = [];
     let slowSaves = 1;
@@ -2577,7 +2557,7 @@ describe('runChatTurn saving the reply while it streams', () => {
         options.onEvent({ type: 'message_start' });
         options.onEvent({ type: 'block_start', index: 0, block: { type: 'text', text: '' } });
         options.onEvent({ type: 'text_delta', index: 0, text: 'Hel' });
-        // Long enough for the timer to start a save of "Hel".
+        // why: long enough for the timer to start a save of "Hel".
         await new Promise((resolve) => setTimeout(resolve, 20));
         return ok(text('Hello there'));
       },
@@ -2596,7 +2576,7 @@ describe('runChatTurn saving the reply while it streams', () => {
       inputFor('turn-flush-order')
     );
     expect(outcome.status).toBe('completed');
-    // Whatever was still writing has had its time.
+    // why: long enough for whatever was still writing to finish.
     await new Promise((resolve) => setTimeout(resolve, 60));
     expect(fake.rows.get('m1')?.blocks).toEqual([{ type: 'text', text: 'Hello there' }]);
     expect(saves[0]).toContain('"Hel"');

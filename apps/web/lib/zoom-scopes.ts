@@ -1,17 +1,18 @@
 /**
- * The Zoom granular scopes Renkei's tools use — rendered as grouped
- * checkboxes via ScopePicker. Pure data, importable from client components;
- * the server config reader re-exports the default.
+ * why: pure data, importable from client components, because ScopePicker
+ * renders it as grouped checkboxes; the server config reader re-exports
+ * the default.
  *
- * Two Zoom particulars the picker copy must not hide:
- * - This catalog must MIRROR the Marketplace app's selected scopes: the
- *   authorize request may only name scopes that exist on the app (granular
- *   apps honor a `scope` parameter — the advanced authorization query — so
- *   the narrowed selection IS what gets minted; a scope missing from the
- *   app fails the authorize).
- * - Narrowing is additionally enforced by Renkei at tool registration, so
- *   even a token minted wider than the selection (classic-scope apps
- *   ignore the scope parameter entirely) exposes only the chosen tools.
+ * vendor: this catalog must MIRROR the Marketplace app's selected scopes.
+ * The authorize request may only name scopes that exist on the app:
+ * granular apps honor a `scope` parameter (the advanced authorization
+ * query), so the narrowed selection IS what gets minted, and a scope
+ * missing from the app fails the authorize.
+ *
+ * security: narrowing is additionally enforced by Renkei at tool
+ * registration, so even a token minted wider than the selection
+ * (classic-scope apps ignore the scope parameter entirely) exposes only
+ * the chosen tools.
  */
 
 import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
@@ -76,13 +77,13 @@ export const ZOOM_SCOPE_OPTIONS: ScopeOption[] = [
     defaultChecked: true,
   },
   {
-    // Its own option, not folded into the notes bundle: the search lives in
-    // the Zoom DOCS (Canvas) API, which is provisioned separately from My
-    // Notes — an org without Docs should be able to grant notes reading
+    // why: its own option, not folded into the notes bundle. The search lives
+    // in the Zoom DOCS (Canvas) API, which is provisioned separately from My
+    // Notes: an org without Docs should be able to grant notes reading
     // without this, and a bundled invisible scope would hide the whole
     // notes option from any connect card whose ceiling predates it.
     id: 'zoom-notes-search',
-    // "write" is only Zoom's granular naming for a POST endpoint; it reads.
+    // vendor: "write" is only Zoom's granular naming for a POST endpoint; it reads.
     scopes: ['canvas:write:file_search'],
     label: 'Search notes across meetings',
     hint:
@@ -117,9 +118,10 @@ export const ZOOM_SCOPE_OPTIONS: ScopeOption[] = [
 ];
 
 /**
- * Always requested, never a choice — structural, not a capability:
- * user:read:user is how the callback identifies WHO granted (GET /users/me),
- * and how webhook deliveries map host_id back to a grant.
+ * vendor: always requested, never a choice, because it is structural and
+ * not a capability. user:read:user is how the callback identifies WHO
+ * granted (GET /users/me), and how webhook deliveries map host_id back to
+ * a grant.
  */
 export const ZOOM_REQUIRED_SCOPES = ['user:read:user'];
 

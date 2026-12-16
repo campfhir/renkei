@@ -1,21 +1,9 @@
 'use client';
 
 /**
- * Charts, drawn in SVG and plain HTML with the app's own classes, light
- * and dark: columns (side by side or stacked), horizontal bars, lines
- * (with a wash under them as an area), one whole split into parts as a
- * bar or a donut, a row of headline numbers and a sparkline. chart.model.ts works out where
- * everything sits; these draw it and answer the pointer and the keyboard.
- *
- * What every chart here does the same:
- *
- * - One value axis, round numbers on it, hairline grid.
- * - A series keeps its colour whatever else is hidden (`SERIES`, in order,
- *   eight at most). Text is never in a series' colour: a swatch beside it
- *   says which series it is.
- * - Two or more series get a legend; a press on a name hides that series.
- * - Hovering or focusing a mark shows its value; `onPick` hears a click
- *   (or Enter) on one, and `picked` marks it.
+ * invariant: a series keeps its colour whatever else is hidden (`SERIES`, in
+ * order, eight at most). Text is never in a series' colour: a swatch beside it
+ * says which series it is.
  */
 
 import {
@@ -51,20 +39,16 @@ import {
   type ChartValue,
 } from './chart.model';
 
-// ── Colour ───────────────────────────────────────────────────────────────
-
 interface SeriesColour {
   fill: string;
   stroke: string;
   bg: string;
-  /** The ink of a label printed inside this colour. */
   ink: string;
 }
 
 /**
- * The eight series colours, in the order they are given out. The order is
- * what keeps neighbours apart for colour-blind readers, in both themes;
- * change a colour or the order only with a palette check.
+ * invariant: the order is what keeps neighbours apart for colour-blind readers,
+ * in both themes; change a colour or the order only with a palette check.
  */
 const SERIES: readonly SeriesColour[] = [
   {
@@ -121,16 +105,17 @@ function colourOf(series: number): SeriesColour {
   return SERIES[series % MAX_SERIES];
 }
 
-/** The card a chart sits on, as a stroke: the gap between marks and the ring round a dot. */
+/**
+ * invariant: the colour of the card a chart sits on, as a stroke: the gap
+ * between marks and the ring round a dot.
+ */
 const SURFACE_STROKE = 'stroke-white dark:stroke-gray-950';
 const GRID = 'stroke-gray-200 dark:stroke-gray-800';
 const BASELINE = 'stroke-gray-300 dark:stroke-gray-700';
 const AXIS_TEXT = 'fill-gray-500 text-[11px] tabular-nums dark:fill-gray-400';
 const QUIET_TEXT = 'text-gray-500 dark:text-gray-400';
 
-// ── Shared pieces ────────────────────────────────────────────────────────
-
-/** One mark a person picked: a category, and the series when the mark is one series' own. */
+/** invariant: `series` is set only when the mark is one series' own. */
 export interface ChartPick {
   category: number;
   series: number | null;
@@ -138,15 +123,14 @@ export interface ChartPick {
 
 export interface ChartProps {
   data: ChartData;
-  /** The plot's height in pixels, axis labels included. */
+  /** invariant: in pixels, axis labels included. */
   height?: number;
-  /** Hears a click, or Enter, on a mark. */
   onPick?: (pick: ChartPick) => void;
   picked?: ChartPick | null;
   className?: string;
 }
 
-/** The width an element is drawn at, measured, so text is never scaled with the chart. */
+/** why: measured, so text is never scaled with the chart. */
 function useWidth(initial: number): [RefObject<HTMLDivElement | null>, number] {
   const ref = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(initial);
@@ -166,7 +150,6 @@ function useWidth(initial: number): [RefObject<HTMLDivElement | null>, number] {
   return [ref, width];
 }
 
-/** Which series are hidden, and the legend's press. */
 function useHidden(count: number): [ReadonlySet<number>, (index: number) => void] {
   const [hidden, setHidden] = useState<ReadonlySet<number>>(() => new Set());
   return [hidden, (index) => setHidden((now) => toggleSeries(now, index, count))];
@@ -175,14 +158,13 @@ function useHidden(count: number): [ReadonlySet<number>, (index: number) => void
 export interface LegendProps {
   names: readonly string[];
   hidden?: ReadonlySet<number>;
-  /** A press on a name; without it the legend only names the series. */
+  /** invariant: without it the legend only names the series. */
   onToggle?: (index: number) => void;
-  /** How the swatch is drawn: a block for bars, a stroke for lines. */
+  /** invariant: a block for bars, a stroke for lines. */
   mark?: 'block' | 'line';
   className?: string;
 }
 
-/** The series by name, each beside its colour; a pressed name hides its series. */
 export function Legend({ names, hidden, onToggle, mark = 'block', className }: LegendProps) {
   return (
     <div className={cx('flex flex-wrap gap-x-4 gap-y-1 text-xs', className)}>
@@ -232,7 +214,6 @@ interface TipRow {
   value: ChartValue;
 }
 
-/** The small box beside the pointer: the category, then each series' value, the number first. */
 function Tip({
   left,
   top,
@@ -246,7 +227,7 @@ function Tip({
   rows: readonly TipRow[];
   width: number;
 }) {
-  // Kept inside the chart: past the middle it sits to the pointer's left.
+  // why: kept inside the chart: past the middle it sits to the pointer's left.
   const flip = left > width / 2;
   return (
     <div
@@ -274,10 +255,9 @@ function Tip({
   );
 }
 
-/** The room round a plot for its axis labels. */
+/** why: room round a plot for its axis labels. */
 const MARGIN = { top: 8, right: 8, bottom: 24, left: 44 };
 
-/** The value axis's grid and numbers, and the zero line. */
 function ValueAxis({
   ticks,
   width,
@@ -305,7 +285,7 @@ function ValueAxis({
   );
 }
 
-/** The category names under a plot, thinned so none touch. `xOf` is each one's middle. */
+/** invariant: `xOf` is each name's middle; names are thinned so none touch. */
 function CategoryAxis({
   categories,
   width,
@@ -323,7 +303,7 @@ function CategoryAxis({
     <g>
       {categories.map((name, index) => {
         if (index % every !== 0) return null;
-        // The end labels are kept inside the plot's own width.
+        // why: the end labels are kept inside the plot's own width.
         const anchor =
           index === 0 && xOf(0) < 20
             ? 'start'
@@ -356,9 +336,6 @@ function onEnter(event: KeyboardEvent, act: () => void): void {
   act();
 }
 
-// ── Columns ──────────────────────────────────────────────────────────────
-
-/** A bar's outline: square where it stands on the zero line, rounded at its free end. */
 function barPath(mark: BarMark): string {
   const { x, y, width, height } = mark;
   const radius = mark.end ? Math.min(4, width / 2, height) : 0;
@@ -370,11 +347,9 @@ function barPath(mark: BarMark): string {
 }
 
 export interface BarChartProps extends ChartProps {
-  /** One on another instead of side by side. */
   stacked?: boolean;
 }
 
-/** Columns: one per category and series, growing from zero. */
 export function BarChart({
   data,
   stacked = false,
@@ -423,7 +398,7 @@ export function BarChart({
                         'stroke-gray-900 stroke-2 dark:stroke-white'
                     )}
                   />
-                  {/* The press and the hover take more than the painted bar. */}
+                  {/* why: the press and the hover take more than the painted bar. */}
                   <rect
                     x={mark.x - 1}
                     y={Math.min(mark.y, plot.height - 24)}
@@ -470,14 +445,10 @@ export function BarChart({
   );
 }
 
-// ── Lines ────────────────────────────────────────────────────────────────
-
 export interface LineChartProps extends ChartProps {
-  /** A wash of each series' colour under its line. */
   area?: boolean;
 }
 
-/** Lines over the categories in order: a trend. The pointer finds the nearest category. */
 export function LineChart({
   data,
   area = false,
@@ -554,7 +525,7 @@ export function LineChart({
                     ))}
                   {runs.map((run) =>
                     run.length === 1 ? (
-                      // A point with no neighbour is still a point.
+                      // why: a point with no neighbour is still a point.
                       <circle
                         key={`dot-${run[0].category}`}
                         cx={run[0].x}
@@ -595,7 +566,7 @@ export function LineChart({
                 </g>
               );
             })}
-            {/* One sheet over the plot hears the pointer and the arrow keys. */}
+            {/* why: one sheet over the plot hears the pointer and the arrow keys. */}
             <rect
               x={0}
               y={0}
@@ -641,13 +612,12 @@ export function LineChart({
   );
 }
 
-// ── Horizontal bars ──────────────────────────────────────────────────────
-
 /**
- * A row per category: its name, a bar per series and the number. For
- * names too long to sit under a column, and for ranking parts of a whole.
- * Bars are measured from zero; a value below zero draws no bar and keeps
- * its number.
+ * why: for names too long to sit under a column, and for ranking parts of a
+ * whole.
+ *
+ * invariant: bars are measured from zero; a value below zero draws no bar and
+ * keeps its number.
  */
 export function HorizontalBarChart({ data, onPick, picked, className }: ChartProps) {
   const [hidden, toggle] = useHidden(data.series.length);
@@ -715,8 +685,6 @@ export function HorizontalBarChart({ data, onPick, picked, className }: ChartPro
   );
 }
 
-// ── One whole, split into parts ──────────────────────────────────────────
-
 export interface ShareBarProps {
   parts: readonly { name: string; value: ChartValue }[];
   onPick?: (index: number) => void;
@@ -725,9 +693,8 @@ export interface ShareBarProps {
 }
 
 /**
- * One bar for one whole, a block per part as wide as its share, the share
- * printed on a block wide enough to hold it. For six parts or fewer, read
- * at a glance; to compare parts closely, use horizontal bars.
+ * why: for six parts or fewer, read at a glance; to compare parts closely, use
+ * horizontal bars.
  */
 export function ShareBar({ parts, onPick, picked, className }: ShareBarProps) {
   const [ref, width] = useWidth(640);
@@ -737,7 +704,7 @@ export function ShareBar({ parts, onPick, picked, className }: ShareBarProps) {
       <div ref={ref} className="flex h-7 w-full gap-0.5">
         {shares.map((part) => {
           const label = formatShare(part.share);
-          // Printed only where it fits with room either side.
+          // why: printed only where it fits with room either side.
           const fits = part.share * width >= label.length * 7 + 14;
           const colour = colourOf(part.index);
           const pick = () => onPick?.(part.index);
@@ -784,16 +751,14 @@ export function ShareBar({ parts, onPick, picked, className }: ShareBarProps) {
 }
 
 export interface DonutChartProps extends ShareBarProps {
-  /** The ring's width and height in pixels. */
+  /** invariant: the ring's width and height in pixels. */
   size?: number;
-  /** What the number in the middle is called. */
   totalLabel?: string;
 }
 
 /**
- * One whole as a ring, the total in its middle and the parts listed
- * beside it with their amounts and shares. For a handful of parts whose
- * rough proportions matter; to compare close values, use horizontal bars.
+ * why: for a handful of parts whose rough proportions matter; to compare close
+ * values, use horizontal bars.
  */
 export function DonutChart({
   parts,
@@ -807,7 +772,6 @@ export function DonutChart({
   const outer = size / 2;
   const arcs = donutArcs(parts, outer, outer * 0.62);
   const total = arcs.reduce((sum, arc) => sum + arc.value, 0);
-  // The middle names the part under the pointer, or the whole.
   const shown = arcs.find((arc) => arc.index === hover) ?? { name: totalLabel, value: total };
   return (
     <div className={cx('flex flex-wrap items-center gap-x-6 gap-y-3', className)}>
@@ -851,7 +815,7 @@ export function DonutChart({
           <span className={cx('max-w-[60%] truncate text-[11px]', QUIET_TEXT)}>{shown.name}</span>
         </div>
       </div>
-      {/* Wide enough to read: beside the ring where there is room, under it where not. */}
+      {/* why: wide enough to read: beside the ring where there is room, under it where not. */}
       <ul className="max-w-xs min-w-44 flex-1 space-y-1 text-xs">
         {arcs.map((arc) => (
           <li key={arc.index} className="flex items-center gap-2">
@@ -871,8 +835,6 @@ export function DonutChart({
   );
 }
 
-// ── Headline numbers ─────────────────────────────────────────────────────
-
 export interface SparklineProps {
   values: readonly ChartValue[];
   width?: number;
@@ -880,7 +842,6 @@ export interface SparklineProps {
   className?: string;
 }
 
-/** A trend with no axes, for beside a number: the shape, and a dot on the latest value. */
 export function Sparkline({ values, width = 96, height = 28, className }: SparklineProps) {
   const numbers = values.filter((value): value is number => typeof value === 'number');
   if (numbers.length === 0) return null;
@@ -912,15 +873,13 @@ export function Sparkline({ values, width = 96, height = 28, className }: Sparkl
 
 export interface StatProps {
   label: ReactNode;
-  /** A number is shortened when long (12.9K); text is shown as given. */
+  /** invariant: a number is shortened when long (12.9K); text is shown as given. */
   value: number | string | null;
-  /** The change against `deltaLabel`'s period: "+4.2%". */
+  /** example: "+4.2%", the change against `deltaLabel`'s period. */
   delta?: string;
-  /** Whether the change is good news (green), bad (red), or neither. */
   deltaTone?: 'good' | 'bad' | 'neutral';
-  /** What the change is against: "vs last month". */
+  /** example: "vs last month". */
   deltaLabel?: string;
-  /** Recent values, drawn as a sparkline beside the number. */
   trend?: readonly ChartValue[];
   className?: string;
 }
@@ -931,7 +890,6 @@ const DELTA_TONE: Record<NonNullable<StatProps['deltaTone']>, string> = {
   neutral: QUIET_TEXT,
 };
 
-/** One headline number: what it is, the number, and how it has moved. */
 export function Stat({
   label,
   value,

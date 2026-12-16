@@ -3,16 +3,15 @@ import { chipClass } from '@renkei/ui';
 import { LIBRARY_PAGES } from '@/app/(app)/nav.model';
 
 /**
- * The Library's three pages, one press apart: Knowledge, Artifacts and
- * Files each keep their own address and their own page, and carry this
- * strip at the top so they read as one place (the menu's Library row is
- * lit on all three). The strip goes when the three become one list.
+ * why: Knowledge, Artifacts and Files each keep their own address and their
+ * own page, and carry this strip at the top so they read as one place.
+ *
+ * todo: the strip goes when the three become one list.
  */
 export default function LibraryTabs({
   current,
   className = 'mb-4',
 }: {
-  /** The address of the page this strip is on. */
   current: (typeof LIBRARY_PAGES)[number]['href'];
   className?: string;
 }) {

@@ -1,10 +1,10 @@
 /**
- * WebEx webhook mechanics: signature verification and payload parsing.
+ * vendor: WebEx signs each delivery with HMAC-SHA1 of the raw body using
+ * the secret chosen at webhook registration, sent as the X-Spark-Signature
+ * header.
  *
- * WebEx signs each delivery with HMAC-SHA1 of the raw body using the secret
- * chosen at webhook registration, sent as the X-Spark-Signature header.
- * Verification runs over the RAW body string — re-serializing parsed JSON
- * would change byte order and break the digest.
+ * invariant: verification runs over the raw body string. Re-serializing
+ * parsed JSON would change byte order and break the digest.
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -22,20 +22,18 @@ export function verifyWebexSignature(rawBody: string, signature: string, secret:
   return timingSafeEqual(left, right);
 }
 
-/** The `${resource}.${event}` type the events pipeline routes on. */
+/** invariant: the `${resource}.${event}` type the events pipeline routes on. */
 export const WEBEX_MESSAGE_CREATED = 'messages.created';
 
 export interface WebexWebhookEvent {
-  /** `${resource}.${event}`, e.g. 'messages.created'. */
+  /** example: `${resource}.${event}`, as in 'messages.created'. */
   type: string;
   resource: string;
   event: string;
-  /** The resource's id — for messages, the message id to fetch. */
   dataId: string;
   roomId: string | null;
   personId: string | null;
   personEmail: string | null;
-  /** The raw webhook `data` object, kept whole on the event row. */
   data: Record<string, unknown>;
 }
 
@@ -44,9 +42,8 @@ function optionalString(value: unknown): string | null {
 }
 
 /**
- * Narrow a parsed webhook body to the fields the pipeline needs. Returns an
- * error rather than throwing: a malformed body is a caller problem to report
- * with a 400, not a crash.
+ * why: answers an error rather than throwing, because a malformed body is
+ * a caller problem to report with a 400, not a crash.
  */
 export function parseWebhookPayload(body: unknown): Result<WebexWebhookEvent, 'INVALID_PAYLOAD'> {
   if (!isRecord(body)) return err('INVALID_PAYLOAD' as const);

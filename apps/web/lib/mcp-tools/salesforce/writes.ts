@@ -1,22 +1,17 @@
 /**
- * The salesforce_ single-record writes: create, update and upsert any
- * record, relate two records through their junction object, and the
- * everyday activity — log a call or meeting, create a follow-up task, add a
- * note. Direct, not preview + confirm: that is how people use a CRM, and the
- * result is the receipt (docs/salesforce-connectors-design.md, "Confirm
- * rule"). Many records at once, deletes and owner changes are cards
- * (bulk.ts).
+ * why: single-record writes are direct, not preview + confirm: that is how
+ * people use a CRM, and the result is the receipt
+ * (docs/salesforce-connectors-design.md, "Confirm rule"). Many records at once,
+ * deletes and owner changes are cards (bulk.ts).
  *
- * Every write:
- *  - resolves lookup values given as names, and checks every value against
- *    the object's describe before anything is sent (checkWrite);
- *  - updates with If-Unmodified-Since, so a colleague's save in between is a
- *    412 to re-read, not a lost update;
- *  - reads the record back and reports what changed — including the fields
- *    the org's own automation set — so nobody is surprised by a stamped date;
- *  - returns a blocked save in Salesforce's own words, with the field the
- *    validation rule is attached to, so the model asks the person for that
- *    value rather than inventing one.
+ * invariant: every write resolves lookup values given as names and checks every
+ * value against the object's describe before anything is sent (checkWrite). It
+ * updates with If-Unmodified-Since, so a colleague's save in between is a 412
+ * to re-read, not a lost update. It reads the record back and reports what
+ * changed, the fields the org's own automation set included, so nobody is
+ * surprised by a stamped date. A blocked save comes back in Salesforce's own
+ * words, with the field the validation rule is attached to, so the model asks
+ * the person for that value rather than inventing one.
  */
 
 import { z } from 'zod';
@@ -61,9 +56,9 @@ export interface PreparedWrite {
 }
 
 /**
- * Lookup values given as names become ids (a single-target lookup only; a
- * polymorphic one needs an id), then every value is checked against the
- * describe — the record type's picklist values when there is one.
+ * invariant: a name resolves only for a single-target lookup; a polymorphic one
+ * needs an id. Picklist values are checked against the record type's when there
+ * is one.
  */
 export async function prepareWrite(
   context: MCPToolContext,
@@ -119,7 +114,6 @@ export async function prepareWrite(
   return { values: checked.values, errors: [...errors, ...checked.errors] };
 }
 
-/** Salesforce's own words for a blocked save, with the field a rule names. */
 export function blocked(result: Extract<SalesforceResult, { ok: false }>, what: string) {
   const own = describeErrors(result.errors);
   const fields = [...new Set(result.errors.flatMap((error) => error.fields))];
@@ -137,7 +131,10 @@ export function blocked(result: Extract<SalesforceResult, { ok: false }>, what: 
   );
 }
 
-/** The schema moved under us (a field or picklist value the cache did not know): describe again next time. */
+/**
+ * why: the schema moved under us (a field or picklist value the cache did not
+ * know), so describe again next time.
+ */
 function forgetSchemaOn(result: SalesforceResult, access: SalesforceAccess, object: string): void {
   if (
     !result.ok &&
@@ -151,7 +148,6 @@ function forgetSchemaOn(result: SalesforceResult, access: SalesforceAccess, obje
   }
 }
 
-/** The record as Salesforce holds it now, less what the connector hides. */
 async function readRecord(
   context: MCPToolContext,
   access: SalesforceAccess,
@@ -166,8 +162,8 @@ async function readRecord(
   if (!result.ok) return result.error;
   const record = rec(result.body);
   delete record.attributes;
-  // The whole record includes what the connector hides; it goes before the
-  // record is compared or shown.
+  // security: the whole record includes what the connector hides; it goes
+  // before the record is compared or shown.
   const hidden = await hiddenFields(context, access, object);
   if (typeof hidden === 'string') return hidden;
   for (const key of Object.keys(record)) {
@@ -181,10 +177,6 @@ function display(value: unknown): string {
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
-/**
- * What a write changed: the fields sent (old → new), then what the org's
- * own automation set alongside (stamped dates, rolled-up totals).
- */
 export function changeLines(
   describe: DescribeSObject,
   before: Record<string, unknown>,
@@ -487,7 +479,9 @@ export function registerWriteTools(
     }
   );
 
-  /** WhoId (a contact or lead) and WhatId (anything else) for an activity. */
+  /**
+   * vendor: an activity's WhoId is a contact or lead, its WhatId anything else.
+   */
   async function activityTargets(
     access: SalesforceAccess,
     refs: { object?: string; record: string }[]
@@ -619,7 +613,8 @@ export function registerWriteTools(
       if (typeof access === 'string') return errText(access);
       const found = await resolveRef(context, access, args);
       if (typeof found === 'string') return errText(found);
-      // ContentNote holds HTML; the text is escaped and its lines kept.
+      // vendor: ContentNote holds HTML, so the text is escaped and its lines
+      // kept.
       const html = args.text
         .split('\n')
         .map(

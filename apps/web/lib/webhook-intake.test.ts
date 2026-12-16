@@ -31,7 +31,7 @@ describe('readWebhookBody', () => {
     const result = await readWebhookBody(request);
     expect(result.ok).toBe(false);
     expect(!result.ok && result.err.type).toBe('TOO_LARGE');
-    // Nothing was consumed: the stream is still readable.
+    // why: refused on the header alone, so nothing was consumed and the stream is still readable.
     expect(request.bodyUsed).toBe(false);
   });
 
@@ -49,13 +49,13 @@ describe('readWebhookBody', () => {
       method: 'POST',
       headers: { 'content-length': '10' },
       body: stream,
-      // undici needs duplex for a streaming body.
+      // vendor: undici needs duplex for a streaming body.
       duplex: 'half',
     });
     const result = await readWebhookBody(request, 4 * 1024);
     expect(result.ok).toBe(false);
     expect(!result.ok && result.err.type).toBe('TOO_LARGE');
-    // Abandoned early: well short of the twenty chunks on offer.
+    // why: abandoned early means well short of the twenty chunks on offer.
     expect(sent).toBeLessThan(20);
   });
 });
@@ -90,7 +90,7 @@ describe('checkWebhookLimit', () => {
       expect(checkWebhookLimit('github', request).allowed).toBe(true);
     }
     expect(checkWebhookLimit('github', request).allowed).toBe(false);
-    // Another provider's budget is untouched.
+
     expect(checkWebhookLimit('zoom', request).allowed).toBe(true);
   });
 });

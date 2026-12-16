@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Labels: v2 for listing (documented, read-heavy), v1 for add/remove.
- * Confluence's v2 API docs don't clearly confirm label mutation exists
- * there, so this uses v1's content-label endpoint — well-established,
- * and (unlike search/upload) works uniformly across pages, blog posts,
- * and attachments via v1's generic "content" resource.
+ * vendor: v2 for listing (documented, read-heavy), v1 for add/remove.
+ * Confluence's v2 API docs don't clearly confirm label mutation exists there,
+ * so this uses v1's content-label endpoint. It is well-established and,
+ * unlike search/upload, works uniformly across pages, blog posts, and
+ * attachments via v1's generic "content" resource.
  */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';

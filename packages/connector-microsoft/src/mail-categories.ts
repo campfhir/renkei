@@ -1,10 +1,8 @@
 /**
- * The mailbox's category list (Graph's masterCategories): the names a
- * message can be tagged with and the colour each one shows in. Graph spells
- * a colour as one of 25 presets ("preset0" … "preset24") or "none"; people
- * say "red". This is the map between the two, in Graph's own order.
+ * vendor: Graph spells a category's colour as one of 25 presets ("preset0"
+ * to "preset24") or "none", where people say "red". The names below are in
+ * Graph's own order.
  */
-
 const COLORS = [
   'red',
   'orange',
@@ -33,12 +31,12 @@ const COLORS = [
   'dark cranberry',
 ] as const;
 
-/** Every colour a category can take, as a person names it; "none" first. */
+/** invariant: "none" comes first. */
 export const CATEGORY_COLORS: readonly string[] = ['none', ...COLORS];
 
 const squashed = (value: string): string => value.toLowerCase().replace(/[\s_-]+/g, '');
 
-/** A colour name ("Dark Blue", "darkblue", "grey") or a preset as Graph's value, else null. */
+/** example: "Dark Blue", "darkblue", "grey" or a preset itself gives Graph's value; anything else null. */
 export function categoryPreset(color: string): string | null {
   const wanted = squashed(color).replace('grey', 'gray');
   if (!wanted) return null;
@@ -49,7 +47,7 @@ export function categoryPreset(color: string): string | null {
   return index >= 0 ? `preset${index}` : null;
 }
 
-/** Graph's preset as the colour's name; an unknown value is shown as given. */
+/** invariant: an unknown value is returned as given. */
 export function categoryColorName(preset: string): string {
   if (!preset || preset.toLowerCase() === 'none') return 'none';
   const match = /^preset(\d{1,2})$/i.exec(preset);

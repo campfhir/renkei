@@ -1,16 +1,14 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Chat is offered a preview card in place of every act tool of an external
- * system (tool-surface.ts's previewRouting). That is only true if every such
- * tool HAS one, so this runs the real registration for every connector —
- * through the same enumeration the tools page uses, with every scope
- * granted, plus Mirth and ADManager registered directly like their own
- * suites do, and the Salesforce file tools, which need a sandbox worker — and fails naming any act tool that has neither a hand-written
- * preview nor a builder in this directory.
+ * why: chat is offered a preview card in place of every act tool of an
+ * external system (lib/chat/tool-surface.ts's previewRouting), which is only
+ * true if every such tool has one. So a new act tool arrives with its card,
+ * or this test says which one is missing. A builder for a tool that no longer
+ * exists is dead code, and is named too.
  *
- * A new act tool therefore arrives with its card, or this test says which
- * one is missing. The reverse holds too: a builder for a tool that no
- * longer exists is dead code, and is named.
+ * why: Mirth and ADManager are registered directly, like their own suites do,
+ * and the Salesforce file tools need a sandbox worker; the rest come through
+ * the same enumeration the tools page uses.
  */
 
 const fetchSpy = jest.fn();
@@ -26,8 +24,8 @@ jest.mock('@/lib/logger', () => ({
   secure: (value: unknown) => value,
 }));
 
-// Every provider has a grant with every scope the file-and-mail tools need;
-// the scope gates are bypassed below so the whole surface registers.
+// why: the scope gates are bypassed below so the whole surface registers; the
+// grant still holds every scope the file-and-mail tools need.
 const GRANT = {
   provider_account_id: 'acct-1',
   requested_scopes: [
@@ -43,14 +41,15 @@ const GRANT = {
 };
 
 jest.mock('@renkei/db', () => ({
-  // One read/write share connection with delete: the whole fileshare surface.
+  // why: read/write with delete registers the whole fileshare surface.
   getDataStore: () => ({
-    // The organization holds no accounts here: every connection is the caller's own.
+    // why: the organization holds no accounts here, so every connection is
+    // the caller's own.
     organizationAccounts: { listForProduct: async () => [] },
     fileShares: {
       connectionExposures: async () => [{ toolAccess: 'read_write', allowDelete: true }],
     },
-    // Every provider connected, with the grant's scopes.
+
     providerGrants: {
       listForSubject: async (subject: string, options: { provider?: string } = {}) => [
         {
@@ -180,7 +179,6 @@ function admanagerTools(): Map<string, Config> {
   return tools;
 }
 
-/** The Salesforce file tools, as a deployment with a sandbox worker registers them. */
 function salesforceFileTools(): Map<string, Config> {
   const { server, tools } = collecting();
   registerSalesforceFileTools(server, context, deniedSalesforceAuth(), true);
@@ -194,9 +192,9 @@ beforeEach(() => {
 });
 
 /**
- * Every tool of the real registration, minus the preview/confirm pairs this
- * layer itself generated — those would make "has a preview" true of
- * everything with a builder, which is the thing under test.
+ * why: the preview/confirm pairs this layer itself generated are left out.
+ * They would make "has a preview" true of everything with a builder, which is
+ * the thing under test.
  */
 async function surface() {
   const catalog = await listAvailableTools('subject-1');

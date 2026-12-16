@@ -1,11 +1,5 @@
 /**
- * @renkei/connector-salesforce — the pure Salesforce logic both Salesforce
- * connectors share: the pinned API version and the org host, record ids,
- * SOQL safety, checking writes against the describe, relationship paths
- * between objects, report runs shaped for reading, and what a connector
- * keeps away from the model.
- *
- * Deliberately dependency- and I/O-free (the connector-onbase shape):
+ * invariant: dependency-free and I/O-free (the connector-onbase shape).
  * Salesforce is internet SaaS, so HTTP happens in apps/web through the
  * delegate's authenticated fetch. See docs/salesforce-connectors-design.md.
  */

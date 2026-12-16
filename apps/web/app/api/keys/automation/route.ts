@@ -1,7 +1,7 @@
 /**
- * The person's automation delegation: DELETE revokes it everywhere, so
- * their agents pause until their next sign-in (renewing it is a delegate
- * call with a window, from a browser holding the key).
+ * invariant: DELETE revokes the automation delegation everywhere, so the
+ * person's agents pause until their next sign-in. Renewing it is a delegate
+ * call with a window, from a browser holding the key.
  */
 
 import type { NextRequest } from 'next/server';

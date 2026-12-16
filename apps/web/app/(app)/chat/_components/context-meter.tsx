@@ -1,13 +1,10 @@
 'use client';
 
 /**
- * How full the conversation's context is, as a small ring inside the model
- * picker's button: tokens the next request will carry (the server's
- * estimate, which drops after a compaction) against the selected model's
- * context window. Without a recorded window there is nothing to measure
- * against, so the picker draws none. The exact counts are in the tooltip
- * and in the picker's menu. What it shows is context-meter.model.ts,
- * tested in node.
+ * invariant: the ring measures the tokens the next request will carry (the
+ * server's estimate, which drops after a compaction) against the selected
+ * model's context window. Without a recorded window there is nothing to
+ * measure against, so the picker draws none.
  */
 
 import type { MeterTone, MeterView } from './context-meter.model';
@@ -15,7 +12,6 @@ import type { MeterTone, MeterView } from './context-meter.model';
 const RADIUS = 7;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-/** The ring's colour, and the bar's in the picker's menu. */
 export const METER_TONE: Record<MeterTone, string> = {
   normal: 'text-blue-500',
   warning: 'text-amber-500',

@@ -1,9 +1,6 @@
 /**
- * MCP HTTP endpoint using mcp-handler.
- *
- * Handles JSON-RPC 2.0 messages via HTTP POST.
- * Caches server per (tenantId, accountId) to avoid recreating and registering
- * 43+ tools on every request. Cache persists for the lifetime of the Next.js process.
+ * why: the handler is cached so a request does not recreate the server and
+ * register 43+ tools again.
  */
 
 import { createHash, randomUUID } from 'node:crypto';
@@ -51,19 +48,19 @@ import type { MCPToolContext } from '@/lib/mcp-tools/common';
 import type { McpServer } from '@modelcontextprotocol/server';
 
 /**
- * Derived once per process from the deployment secret, so a given identifier
- * gets the same pseudonym in every request and every conversation. Deriving it
- * per call would still redact, but the tokens would stop being comparable,
- * which is most of what makes them useful.
+ * why: derived once per process from the deployment secret, so a given
+ * identifier gets the same pseudonym in every request and every conversation.
+ * Deriving it per call would still redact, but the tokens would stop being
+ * comparable, which is most of what makes them useful.
  */
 const redactionKeyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
 const redactionKey = deriveRedactionKey(redactionKeyResult.ok ? redactionKeyResult.val : null);
 
 /**
- * The caller's Jira grant as the context needs it: the site identity from
- * the delegate's description of the grant, and a fetcher the delegate
- * attaches the token to. `revoked` is the one failure the caller must act
- * on — the grant row is gone, so a reconnect is the only way forward.
+ * invariant: the site identity comes from the delegate's description of the
+ * grant, and the fetcher is one the delegate attaches the token to. `revoked`
+ * is the one failure the caller must act on: the grant row is gone, so a
+ * reconnect is the only way forward.
  */
 interface JiraGrantContext {
   auth: AuthedFetch;
@@ -107,20 +104,18 @@ async function resolveJiraGrant(
 }
 
 /**
- * The caller's grant on the second Atlassian app ("Renkei JSM"), as a
- * fetcher plus its site — or null when they have not connected it (JSM
- * tools then fall back to the main grant). Effective scopes prefer what the
- * token actually carries.
+ * invariant: null when the caller has not connected the second Atlassian app
+ * ("Renkei JSM"); JSM tools then fall back to the main grant. Effective scopes
+ * prefer what the token actually carries.
  *
- * Null for any OTHER reason is not a quiet fallback — the caller HAS a JSM
+ * why: null for any other reason is not a quiet fallback. The caller has a JSM
  * grant, and returning null makes every jsm_* tool vanish from this request's
- * tool list while the connect page still shows JSM connected. Without the
- * warns this presents as tools that "sometimes disappear" with nothing in
- * the logs to say why.
+ * tool list while the connect page still shows JSM connected. Without the warns
+ * this presents as tools that "sometimes disappear" with nothing in the logs to
+ * say why.
  */
 async function resolveJsmGrant(
   subject: string,
-  /** The organization's account for Service Management, when the caller has no grant of their own. */
   organizationAccountId: string | null
 ): Promise<{ auth: AuthedFetch; cloudId: string; accountId: string; scopes?: string[] } | null> {
   const [own] = await getDataStore().providerGrants.listForSubject(subject, {
@@ -152,8 +147,9 @@ async function resolveJsmGrant(
 }
 
 const handler = async (request: NextRequest): Promise<Response> => {
-  // request.url is the internal URL behind a reverse proxy (localhost:3000), so any
-  // link built from it is unreachable for the user. getOrigin resolves the public one.
+  // why: request.url is the internal URL behind a reverse proxy
+  // (localhost:3000), so any link built from it is unreachable for the user.
+  // getOrigin resolves the public one.
   const originResult = await getOrigin(request);
   if (!originResult.ok) {
     logger.error(
@@ -168,9 +164,10 @@ const handler = async (request: NextRequest): Promise<Response> => {
   const origin = originResult.val;
 
   try {
-    // Identify the caller. Without this the server cannot tell one user of a
-    // tenant from another and previously acted as whichever grant came back
-    // first — attributing every comment, transition and worklog to that account.
+    // security: without identifying the caller the server cannot tell one user
+    // of a tenant from another. It previously acted as whichever grant came
+    // back first, attributing every comment, transition and worklog to that
+    // account.
     const bearer = getBearerToken(request);
     if (!bearer) {
       logger.warn(
@@ -180,14 +177,14 @@ const handler = async (request: NextRequest): Promise<Response> => {
       return unauthorizedResponse(origin, 'Authorization required');
     }
 
-    // Three token classes reach this endpoint: MCP-client tokens ('jira',
-    // issued via the OAuth AS), agent-runner tokens ('agent', minted by
-    // the agents worker for one run under the owner's subject — and by the
-    // web app for a chat turn) and widget-confirm tokens ('widget', minted
-    // by the chat's card confirm path for one *_confirm call). Each class
-    // is looked up explicitly — resolveAccessToken never matches across
-    // applications — so accepting the others is a deliberate widening here,
-    // not a loosening of the token store.
+    // security: three token classes reach this endpoint: MCP-client tokens
+    // ('jira', issued via the OAuth AS), agent-runner tokens ('agent', minted
+    // by the agents worker for one run under the owner's subject, and by the
+    // web app for a chat turn) and widget-confirm tokens ('widget', minted by
+    // the chat's card confirm path for one *_confirm call). Each class is
+    // looked up explicitly, since resolveAccessToken never matches across
+    // applications, so accepting the others is a deliberate widening here, not
+    // a loosening of the token store.
     const tokenRecord =
       (await resolveAccessToken(bearer)) ??
       (await resolveAccessToken(bearer, 'agent')) ??
@@ -201,13 +198,11 @@ const handler = async (request: NextRequest): Promise<Response> => {
     }
 
     const subject = tokenRecord.subject;
-    // The acting agent, when this is an agent-runner token. Everything else
-    // about the call is the OWNER's (subject, email, grants, gates) — this
-    // only lets tools stamp agent provenance on what they write.
+    // invariant: set only for an agent-runner token. Everything else about the
+    // call is the owner's (subject, email, grants, gates); this only lets tools
+    // stamp agent provenance on what they write.
     const agentId = tokenRecord.application === 'agent' ? tokenRecord.agentId : null;
-    // The caller in words, for every log line about this request and for the
-    // tools' own lines (docs/logging.md): the person, and the agent with its
-    // owner when an agent is calling. Both cached, both total.
+    // invariant: both lookups are cached and never throw.
     const actor = await describeActor(subject);
     const agentActor = agentId ? await describeAgent(agentId) : undefined;
     const who = {
@@ -217,73 +212,70 @@ const handler = async (request: NextRequest): Promise<Response> => {
         ? `bot "${agentActor.agentName}" of ${agentActor.owner.label}`
         : actor.label,
     };
-    // App-only tools (a preview card's *_confirm buttons) register for this
-    // class alone — see withAppOnlyGate. Every other caller gets a surface
+    // security: app-only tools (a preview card's *_confirm buttons) register
+    // for this class alone (withAppOnlyGate). Every other caller gets a surface
     // without them, whatever its allow-list names.
     const widgetCaller = isWidgetConfirmToken(tokenRecord);
 
-    // Captured before any of the reads below that feed tool registration
-    // (Jira grant, connector availability, org settings, JSM grant, email):
-    // those are several separate, unsynchronized round trips, and a write to
-    // any table this version covers (surface-version.ts) landing among them
-    // must never be reflected in `availability`/`context` while the cache
-    // key built here still names the state from before that write — a
-    // stale-tools-cached-under-a-fresh-key handler would then be served
-    // deterministically for up to the cache's TTL instead of self-healing on
-    // the next request. Reading the version first means the reverse can
-    // happen instead — a slightly newer availability snapshot filed under a
-    // slightly older key — which is harmless: the key it lands under either
-    // already has a correct handler cached (a hit, this build is discarded)
-    // or gets rebuilt correctly as soon as a request computes the new
-    // version, exactly the "reuse whatever is cached, next request corrects
-    // it" fallback this cache is designed around.
+    // invariant: captured before any of the reads below that feed tool
+    // registration (Jira grant, connector availability, org settings, JSM
+    // grant, email). Those are several separate, unsynchronized round trips,
+    // and a write to any table this version covers (surface-version.ts) landing
+    // among them must never show in `availability` or `context` while the cache
+    // key still names the state from before that write: a handler with stale
+    // tools cached under a fresh key would be served for up to the cache's TTL
+    // instead of healing on the next request.
+    //
+    // why: reading the version first allows only the reverse, a slightly newer
+    // availability snapshot filed under a slightly older key, which is
+    // harmless. That key either already has a correct handler cached (a hit,
+    // this build is discarded) or is rebuilt correctly as soon as a request
+    // computes the new version.
     const surfaceVersion = await toolSurfaceVersion(subject);
-    // Roles ride in the cache key, not just surfaceVersion: they come from
-    // the token, not a row surfaceVersion watches, and two tokens for the
-    // same subject can carry different roles (a re-authorize after the IdP
-    // role changed) — without this, whichever request built the cached
-    // handler first would pin its role-gated tool set for every later
-    // caller of this subject until the TTL/version otherwise busts it.
+    // why: roles ride in the cache key, not just surfaceVersion. They come from
+    // the token, not a row surfaceVersion watches, and two tokens for the same
+    // subject can carry different roles (a re-authorize after the IdP role
+    // changed). Without this, whichever request built the cached handler first
+    // would pin its role-gated tool set for every later caller of this subject
+    // until the TTL or version busts it.
     const roles = tokenRecord.roles;
-    // A run token's allow-list (migration 096) shapes the registered set
+    // why: a run token's allow-list (migration 096) shapes the registered set
     // too, so two runs of different agents under one owner never share a
-    // handler: the sorted list rides in the key, hashed to keep it short.
+    // handler. The sorted list rides in the key, hashed to keep it short.
     const toolNames = tokenRecord.toolNames;
     const allowListKey = toolNames
       ? createHash('sha256').update(toolNames.join('\n')).digest('hex').slice(0, 16)
       : 'all';
-    // The token class rides in the key too: a widget token and a run token
-    // naming the same one tool must not share a handler, since only the
+    // security: the token class rides in the key too. A widget token and a run
+    // token naming the same one tool must not share a handler, since only the
     // first may have that tool registered at all.
-    // The sandbox scope (migration 169) is baked into every sandbox tool's
+    //
+    // why: the sandbox scope (migration 169) is baked into every sandbox tool's
     // context, so two chats of one person never share a handler either.
     const sandboxScope = tokenRecord.sandboxScope ?? '';
-    // The servers and orgs a token is kept to (migration 215) decide what
+    // why: the servers and orgs a token is kept to (migration 215) decide what
     // a call may reach, so they shape the handler like the allow-list does.
     const connectorInstances = tokenRecord.connectorInstances ?? undefined;
     const instancesKey = connectorInstances
       ? createHash('sha256').update(connectorInstances.join('\n')).digest('hex').slice(0, 16)
       : 'all';
-    // Who a shared bot's task is for (migration 232) decides which of the
+    // why: who a shared bot's task is for (migration 232) decides which of the
     // organization's accounts it may go through, so it shapes the handler.
     const askedBy = tokenRecord.askedBy;
     const cacheKey = `${subject}:${tokenRecord.application}:${agentId ?? 'none'}:${roles.join(',')}:${allowListKey}:${instancesKey}:${sandboxScope}:${askedBy ?? ''}:${surfaceVersion}`;
 
-    // This caller's own Jira grant. A grant with a NULL subject predates per-user
-    // ownership and is deliberately not matched: we cannot prove it belongs to
-    // this caller, and serving it would let one user act as another in Jira.
+    // security: a grant with a NULL subject predates per-user ownership and is
+    // deliberately not matched. We cannot prove it belongs to this caller, and
+    // serving it would let one user act as another in Jira.
     const grants = (
       await getDataStore().providerGrants.listForSubject(subject, { provider: ATLASSIAN })
     ).slice(0, 1);
 
-    // Which connectors this caller has, resolved BEFORE the Jira decision:
-    // a caller with no Jira but a Microsoft grant gets their real (Jira-less)
-    // tool set below, same relaxation the tool catalog applies. Shared with
-    // the tools page so the list it shows is the list this route registers.
+    // why: resolved before the Jira decision. A caller with no Jira but a
+    // Microsoft grant gets their real (Jira-less) tool set below, the same
+    // relaxation the tool catalog applies. Shared with the tools page so the
+    // list it shows is the list this route registers.
     const availability = await resolveConnectorAvailability(subject, askedBy, connectorInstances);
-    // The Jira account the call rides on: the caller's own, else the
-    // organization's account for Jira where an admin opened one to them
-    // (and, for a shared bot's task, to whoever asked).
     const jiraAccountId =
       grants[0]?.accountId ?? availability.organization?.jira?.row.provider_account_id ?? null;
     const anyOtherConnector =
@@ -299,31 +291,30 @@ const handler = async (request: NextRequest): Promise<Response> => {
       availability.filesharesAvailable ||
       availability.mirthAvailable ||
       availability.onbaseAvailable ||
-      // Org-provisioned like knowledge: a caller who has linked nothing of
-      // their own still has `web_search` once an admin switched it on, and
-      // the tool catalog lists it for them. Leaving it out here served that
-      // caller the connect-Jira stub instead, and a chat — which offers only
-      // what the catalog AND this endpoint both return — silently lost it.
+      // why: org-provisioned like knowledge. A caller who has linked nothing of
+      // their own still has `web_search` once an admin switched it on, and the
+      // tool catalog lists it for them. Leaving it out here served that caller
+      // the connect-Jira stub instead, and a chat, which offers only what the
+      // catalog and this endpoint both return, silently lost it.
       availability.webSearchAvailable ||
       availability.mcpServers.length > 0;
 
-    // The connect-Jira pointer is for an MCP client a person points here.
+    // why: the connect-Jira pointer is for an MCP client a person points here.
     // An agent-runner token (an agent run, a chat turn) never shows it to
-    // anyone, and its owner still has Renkei's own tools — cards, agents,
-    // the sandbox — which the tool catalog offers them with nothing
-    // connected: serving the pointer instead left an agent built with
-    // card_create unable to call it ("not available to this agent"). Nor
-    // does a card's confirm token (application 'widget'): the card it
-    // answers was put on screen by a tool the person has, and a person with
-    // only a code host connected — which this list does not name — got the
-    // pointer instead, and every card's Save failed as "tool not found".
+    // anyone, and its owner still has Renkei's own tools (cards, agents, the
+    // sandbox), which the tool catalog offers them with nothing connected.
+    // Serving the pointer instead left an agent built with card_create unable
+    // to call it ("not available to this agent"). The same goes for a card's
+    // confirm token (application 'widget'): the card it answers was put on
+    // screen by a tool the person has, and a person with only a code host
+    // connected, which this list does not name, got the pointer instead, and
+    // every card's Save failed as "tool not found".
     if (
       jiraAccountId === null &&
       !anyOtherConnector &&
       tokenRecord.application !== 'agent' &&
       !widgetCaller
     ) {
-      // Nothing connected at all — serve only the jira_connect pointer.
       const mcpHandler = createMcpHandler(
         async (server: McpServer) => {
           server.registerTool(
@@ -347,19 +338,19 @@ const handler = async (request: NextRequest): Promise<Response> => {
           );
         },
         {
-          // We do NOT send notifications/tools/list_changed: nothing in this
-          // codebase publishes one, and GET on this endpoint is 405, so there
-          // is no stream for one to travel on. The SDK advertises the bit as
-          // `true` by default the moment a tool is registered
-          // (registerCapabilities uses `?? true`), which tells a client the
-          // server will announce changes — an invitation to cache the tool
-          // list indefinitely and wait for a notification that never comes.
-          // Saying `false` is simply the truth, and leaves a client to
-          // re-list on its own terms.
+          // why: we do not send notifications/tools/list_changed: nothing in
+          // this codebase publishes one, and GET on this endpoint is 405, so
+          // there is no stream for one to travel on.
+          //
+          // vendor: the SDK advertises the bit as `true` by default the moment
+          // a tool is registered (registerCapabilities uses `?? true`), which
+          // tells a client the server will announce changes: an invitation to
+          // cache the tool list indefinitely and wait for a notification that
+          // never comes. `false` leaves a client to re-list on its own terms.
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
           serverInfo: {
             name: 'Renkei MCP',
-            // A fixed surface — one connect pointer — so a fixed version.
+            // why: a fixed surface, one connect pointer, so a fixed version.
             version: '1.0.0+unconnected',
           },
           instructions: 'Jira authentication required',
@@ -380,9 +371,9 @@ const handler = async (request: NextRequest): Promise<Response> => {
         });
       }
       if (resolved === 'revoked') {
-        // The grant row is gone (revoked and swept) - direct user to re-authenticate.
-        // Link to the origin, not the Jira authorize endpoint: the user has to sign in to
-        // the MCP first, otherwise the Atlassian grant would be bound without authentication.
+        // security: link to the origin, not the Jira authorize endpoint. The
+        // user has to sign in to the MCP first, otherwise the Atlassian grant
+        // would be bound without authentication.
         return new Response(
           JSON.stringify({
             error: 'Jira grant revoked',
@@ -395,7 +386,6 @@ const handler = async (request: NextRequest): Promise<Response> => {
     }
     const accountId = grant ? grant.accountId : '';
 
-    // Org policy (read-only mode, limits) comes from the database per tenant.
     const settingsResult = await getOrgSettings();
     if (!settingsResult.ok) {
       logger.error(
@@ -411,23 +401,24 @@ const handler = async (request: NextRequest): Promise<Response> => {
     }
     const settings = settingsResult.val;
 
-    // Seed the display-name cache from the grant's durable record. The cache
-    // is in-memory, so a restarted container logged every tool call with
-    // displayName: null until the user happened to reconnect or ask who they
-    // are — while provider_grants.display_name held the answer all along.
+    // why: the display-name cache is in-memory, so a restarted container logged
+    // every tool call with displayName: null until the user happened to
+    // reconnect or ask who they are, while provider_grants.display_name held
+    // the answer all along.
     if (grant?.displayName) {
       cacheUserDisplayName(accountId, grant.displayName);
     }
 
-    // The caller's recorded email (identity spine): what the knowledge gate
-    // verifies provider access against. Absent = the gate fails closed.
+    // security: the caller's recorded email (identity spine) is what the
+    // knowledge gate verifies provider access against. Absent, the gate fails
+    // closed.
     const emailResult = await getIdentityEmail(subject);
     const userEmail = emailResult.ok ? emailResult.val : null;
 
-    // Only what this scope still reads by name. The per-connector availability
-    // flags used to be destructured here to build the cache key; the key is now
-    // derived from row versions, and `availability` itself is what
-    // registerRenkeiTools gates on.
+    // why: only what this scope still reads by name. The per-connector
+    // availability flags used to be destructured here to build the cache key;
+    // the key is now derived from row versions, and `availability` itself is
+    // what registerRenkeiTools gates on.
     const {
       webexAvailable,
       webexScopes,
@@ -452,25 +443,24 @@ const handler = async (request: NextRequest): Promise<Response> => {
       salesforceAdminAvailable,
       salesforceAdminScopes,
     } = availability;
-    // No Jira grant → an empty scope list, which the scope gate reads as
-    // "register no Jira/JSM tools" (never undefined — that means a legacy
-    // grant with no provenance and passes everything).
+    // invariant: no Jira grant gives an empty scope list, which the scope gate
+    // reads as "register no Jira/JSM tools". Never undefined: that means a
+    // legacy grant with no provenance and passes everything.
     const jiraScopes = grant ? (grant.grantedScopes ?? grant.requestedScopes) : [];
 
-    // The second Atlassian app's grant ("Renkei JSM": JSM + Ops scopes) —
-    // JSM/Ops tools run on this grant when it exists; absent, they fall back
-    // to the main grant, the pre-split single-app shape.
+    // invariant: JSM and Ops tools run on the second Atlassian app's grant
+    // ("Renkei JSM") when it exists; absent, they fall back to the main grant,
+    // the pre-split single-app shape.
     const jsmGrant = await resolveJsmGrant(
       subject,
       availability.organization?.jsm?.row.provider_account_id ?? null
     );
 
-    // cacheKey (identity plus a version derived from the rows the tool
-    // surface is built from) was captured above, before availability/settings/
-    // jsmGrant/email were read — see the comment there for why the ordering
-    // matters. Re-checking here, rather than reusing a lookup from up there,
-    // also picks up a handler a concurrent request may have finished building
-    // in the meantime.
+    // why: cacheKey was captured above, before availability, settings, jsmGrant
+    // and email were read; the comment there says why the order matters.
+    // Looking the handler up here, rather than reusing a lookup from up there,
+    // also picks up one a concurrent request may have finished building in the
+    // meantime.
     let cachedHandler = getHandler(cacheKey);
 
     if (!cachedHandler) {
@@ -484,7 +474,6 @@ const handler = async (request: NextRequest): Promise<Response> => {
         }
       );
 
-      // Create MCP handler with tool registration
       cachedHandler = createMcpHandler(
         async (rawServer: McpServer) => {
           try {
@@ -494,24 +483,24 @@ const handler = async (request: NextRequest): Promise<Response> => {
               accountId,
             });
 
-            // Outermost of all: an app-only tool that somehow registers for a
-            // caller other than a widget-confirm token answers a refusal
-            // instead of running — the fail-closed twin of the registration
-            // gate below (withAppOnlyGate), which is what normally keeps such
-            // a tool out of this caller's list altogether.
+            // security: outermost of all. An app-only tool that somehow
+            // registers for a caller other than a widget-confirm token answers
+            // a refusal instead of running: the fail-closed twin of the
+            // registration gate below (withAppOnlyGate), which is what normally
+            // keeps such a tool out of this caller's list altogether.
             const guarded = withAppOnlyCallGuard(rawServer, widgetCaller);
 
-            // Outermost of the observing wrappers, so it observes exactly the
-            // tools that actually register: the gates inside it drop the ones
-            // this user may not have, and a tool that was never registered
-            // cannot be called and so should never appear in usage.
+            // invariant: outermost of the observing wrappers, so it observes
+            // exactly the tools that actually register. The gates inside it
+            // drop the ones this user may not have, and a tool that was never
+            // registered cannot be called and so should never appear in usage.
             const tracked = withUsageTracking(guarded, { subject, agentId });
 
-            // Outside usage tracking, so the timing it records includes the
-            // filtering — that cost is real and belongs in the latency the
+            // why: outside usage tracking, so the timing it records includes
+            // the filtering; that cost is real and belongs in the latency the
             // tools page shows. When redaction is switched off the server is
-            // passed through unwrapped rather than wrapped in a no-op, the
-            // same idiom withScopeGate uses for "gate not configured".
+            // passed through unwrapped rather than wrapped in a no-op, the same
+            // idiom withScopeGate uses for "gate not configured".
             const server = settings.redactionEnabled
               ? withRedaction(tracked, {
                   detectors: knownDetectors(settings.redactionDetectors),
@@ -562,15 +551,17 @@ const handler = async (request: NextRequest): Promise<Response> => {
               roles,
             };
 
-            // Register all tools, filtered through the per-user capability
-            // projection (RENKEI.md Decision #12). Org policy first: READ_ONLY
-            // is the org-wide read-only capability flag, so mutating tools are
-            // simply never registered under it. A caller without a Jira grant
-            // still reaches here on their other connectors; the empty Jira
-            // scope list keeps that namespace unregistered. Connector
-            // audiences are resolved from the caller's recorded identity —
-            // a run token carries no roles, and a restriction must hold for
-            // an agent exactly as for the person it runs for.
+            // invariant: every tool is registered through the per-user
+            // capability projection (RENKEI.md Decision #12). Org policy comes
+            // first: READ_ONLY is the org-wide read-only capability flag, so
+            // mutating tools are never registered under it. A caller without a
+            // Jira grant still reaches here on their other connectors; the
+            // empty Jira scope list keeps that namespace unregistered.
+            //
+            // security: connector audiences are resolved from the caller's
+            // recorded identity. A run token carries no roles, and a
+            // restriction must hold for an agent exactly as for the person it
+            // runs for.
             const audience = await resolveAudience(subject);
             const projection = buildProjection({
               settings,
@@ -579,25 +570,25 @@ const handler = async (request: NextRequest): Promise<Response> => {
               audience,
               connectorInstances,
             });
-            // A run token names the only tools it may see (migration 096):
-            // an agent run's steps, plus the notifier's own. Everything
-            // else is never registered, so tools/list is a handful of
-            // schemas and a call to anything else is refused before any
-            // gate below runs. Person tokens (null) keep the full surface.
+            // security: a run token names the only tools it may see (migration
+            // 096): an agent run's steps, plus the notifier's own. Everything
+            // else is never registered, so tools/list is a handful of schemas
+            // and a call to anything else is refused before any gate below
+            // runs. Person tokens (null) keep the full surface.
             const allowListed = toolNames ? withToolAllowList(server, new Set(toolNames)) : server;
-            // A preview card's *_confirm tools exist for the card's own
-            // button and nothing else: they register only for a token the
+            // security: a preview card's *_confirm tools exist for the card's
+            // own button and nothing else: they register only for a token the
             // chat's confirm path minted (application 'widget'). An external
-            // MCP client, an agent run or a chat turn never lists them, so
-            // the card a preview puts in front of a person cannot be skipped
-            // by calling its confirm half directly.
+            // MCP client, an agent run or a chat turn never lists them, so the
+            // card a preview puts in front of a person cannot be skipped by
+            // calling its confirm half directly.
             const modelFacing = withAppOnlyGate(allowListed, widgetCaller);
             await registerRenkeiTools(modelFacing, context, availability, projection);
 
-            // A caller with other connectors but no Jira still gets the
-            // pointer to connect it — as a normal tool, so it shows up in
-            // their list without hijacking the whole server. Not for an
-            // allow-listed run: a step cannot click a connect link.
+            // why: a caller with other connectors but no Jira still gets the
+            // pointer to connect it, as a normal tool, so it shows up in their
+            // list without hijacking the whole server. Not for an allow-listed
+            // run: a step cannot click a connect link.
             if (!grant && !toolNames) {
               server.registerTool(
                 'jira_connect',
@@ -617,10 +608,10 @@ const handler = async (request: NextRequest): Promise<Response> => {
               );
             }
 
-            // The MCP Apps widget templates (ui:// resources) go on the raw
-            // server: the gate proxies only intercept registerTool, and a
+            // why: the MCP Apps widget templates (ui:// resources) go on the
+            // raw server. The gate proxies only intercept registerTool, and a
             // template is inert until a preview tool that survived the gates
-            // binds to it via _meta.ui.resourceUri — so per-user filtering
+            // binds to it via _meta.ui.resourceUri, so per-user filtering
             // happens where it always has, on the tools.
             registerWidgetResources(rawServer);
 
@@ -647,25 +638,24 @@ const handler = async (request: NextRequest): Promise<Response> => {
           }
         },
         {
-          // We do NOT send notifications/tools/list_changed: nothing in this
-          // codebase publishes one, and GET on this endpoint is 405, so there
-          // is no stream for one to travel on. The SDK advertises the bit as
-          // `true` by default the moment a tool is registered
-          // (registerCapabilities uses `?? true`), which tells a client the
-          // server will announce changes — an invitation to cache the tool
-          // list indefinitely and wait for a notification that never comes.
-          // Saying `false` is simply the truth, and leaves a client to
-          // re-list on its own terms.
+          // why: we do not send notifications/tools/list_changed: nothing in
+          // this codebase publishes one, and GET on this endpoint is 405, so
+          // there is no stream for one to travel on.
+          //
+          // vendor: the SDK advertises the bit as `true` by default the moment
+          // a tool is registered (registerCapabilities uses `?? true`), which
+          // tells a client the server will announce changes: an invitation to
+          // cache the tool list indefinitely and wait for a notification that
+          // never comes. `false` leaves a client to re-list on its own terms.
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
           serverInfo: {
             name: 'Renkei MCP',
-            // The surface version rides in the build metadata, so a client
+            // why: the surface version rides in the build metadata, so a client
             // that keys anything off server identity sees this server change
-            // when its tool set does. Costs nothing — it is the same value
-            // the handler cache is keyed on, already computed above — and
-            // even when a client ignores it, it says which surface a given
-            // session is holding, which is most of what made the stale-tool
-            // reports hard to diagnose.
+            // when its tool set does. It is the same value the handler cache is
+            // keyed on. Even when a client ignores it, it says which surface a
+            // given session is holding, which is most of what made the
+            // stale-tool reports hard to diagnose.
             version: `1.0.0+${surfaceVersion}`,
           },
           instructions:
@@ -709,7 +699,6 @@ const handler = async (request: NextRequest): Promise<Response> => {
         }
       );
 
-      // Store in cache
       setHandler(cacheKey, cachedHandler);
     } else {
       logger.debug('serving {caller} from the cached MCP tool surface', {
@@ -719,19 +708,17 @@ const handler = async (request: NextRequest): Promise<Response> => {
       });
     }
 
-    // Handle the request with cached handler.
-    //
-    // The attempt rides in AsyncLocalStorage rather than on the context the
-    // handler closed over: handlers are cached and shared, and this value
-    // changes on every retry. See lib/mcp-tools/attempt-context.ts.
-    // The run id rides the same way (run-context.ts), read by the PHI
-    // access trail when an agent's call reaches a clinical record.
+    // why: the attempt rides in AsyncLocalStorage rather than on the context
+    // the handler closed over: handlers are cached and shared, and this value
+    // changes on every retry (lib/mcp-tools/attempt-context.ts). The run id
+    // rides the same way (run-context.ts), read by the PHI access trail when an
+    // agent's call reaches a clinical record.
     return await withRun(runIdFromHeaders(request.headers), () =>
       withAttempt(attemptFromHeaders(request.headers), () => cachedHandler(request))
     );
   } catch (error) {
-    // The text of the failure stays in the log; the client gets a fixed
-    // string and an id to quote.
+    // security: the text of the failure stays in the log; the client gets a
+    // fixed string and an id to quote.
     const correlationId = randomUUID();
     logger.error(
       'an MCP request failed before or while its handler ran, and was answered with a JSON-RPC internal error: {error}',

@@ -1,25 +1,16 @@
 /**
- * What the Code pages stand on, staged the way people make it:
+ * invariant: the sandbox features and the code hosts' OAuth apps are
+ * organization-wide, so they are switched on and left on, never off.
  *
- *   - the organization's sandbox features on (an operator's
- *     PUT /api/admin/org-settings) and the Bitbucket OAuth consumer
- *     configured (PUT /api/admin/connectors/atlassian-bitbucket) — both
- *     organization-wide, so they are switched on and left on, never off;
- *   - the person's own Bitbucket connection, through the real connect
- *     flow: GET /api/atlassian-bitbucket/authorize, which on the
- *     suite's app consents at once (fake OAuth,
- *     @renkei/provider-grants' fake-oauth.ts) and lands on
- *     /api/oauth/callback, where the grant is stored as production stores
- *     it; the repository APIs the token is then used on are the sandbox
- *     stub's (BITBUCKET_API_BASE_URL, GITHUB_API_BASE_URL);
- *   - a code space (POST /api/code/spaces), chats in it
- *     (POST /api/chat/chats), and turns asked in them
- *     (POST …/turns) — a code chat's first turn clones the repository
- *     and gives the chat its worktree, as it does for a person.
+ * why: the person's connection goes through the real connect flow. The
+ * suite's app consents at once (fake OAuth,
+ * packages/provider-grants/src/fake-oauth.ts) and lands on
+ * /api/oauth/callback, where the grant is stored as production stores it.
+ * The repository APIs the token is then used on are the sandbox stub's
+ * (BITBUCKET_API_BASE_URL, GITHUB_API_BASE_URL).
  *
- * `setUpCode` does the first two and puts the stand-in model on the
- * roster (the page's person must be an operator); remove the model with
- * `removeModel` afterwards.
+ * invariant: `setUpCode` needs the page's person to be an operator; remove
+ * its model with `removeModel` afterwards.
  */
 
 import type { APIRequestContext, Page } from '@playwright/test';
@@ -43,14 +34,13 @@ function field(body: unknown, name: string): unknown {
     : undefined;
 }
 
-/** The org's OAuth app for each code host: its admin route and a test registration. */
 const HOSTS = {
   bitbucket: {
     admin: '/api/admin/connectors/atlassian-bitbucket',
     registration: {
       clientId: 'e2e-bitbucket-client',
       clientSecret: 'e2e-bitbucket-secret',
-      // Every scope the catalog offers, the admin bundle included (the
+      // why: every scope the catalog offers, the admin bundle included (the
       // Pipelines switch stands on it): a connect without narrowing gets them all.
       scopes:
         'account repository space repository:write pullrequest pullrequest:write ' +
@@ -63,7 +53,7 @@ const HOSTS = {
     registration: {
       clientId: 'e2e-github-client',
       clientSecret: 'e2e-github-secret',
-      // The catalog's non-default bundle too — Configure Actions, which
+      // why: the catalog's non-default bundle too, Configure Actions, which
       // the Actions page's switch and variables stand on.
       scopes:
         'repository repository:write pullrequest pullrequest:write actions actions:write ' +
@@ -76,9 +66,8 @@ const HOSTS = {
 export type CodeHost = keyof typeof HOSTS;
 
 /**
- * Sandbox features on and both code hosts' OAuth apps configured, by an
- * operator of the helper's own (the spec's person keeps the roles it
- * asked for).
+ * why: an operator of the helper's own does this, so the spec's person
+ * keeps the roles it asked for.
  */
 export async function prepareCodeHost(request: APIRequestContext): Promise<void> {
   const operator = await createPerson(request, {
@@ -105,7 +94,7 @@ export async function prepareCodeHost(request: APIRequestContext): Promise<void>
     );
     const scopes = field(current, 'scopes');
     const wantsScopes = 'scopes' in host.registration ? host.registration.scopes : null;
-    // A registration written before it named scopes (or an older list) is
+    // why: a registration written before it named scopes (or an older list) is
     // written again: the same values, from every spec.
     if (
       field(current, 'enabled') !== true ||
@@ -124,10 +113,8 @@ export async function prepareCodeHost(request: APIRequestContext): Promise<void>
 }
 
 /**
- * Connect the page's person to a code host through its connect flow, as
- * the card's Connect link does; ends on /connectors. The suite's
- * fake consent sends the browser straight back to the callback, and every
- * person is their own fake account.
+ * why: the suite's fake consent sends the browser straight back to the
+ * callback, and every person is their own fake account.
  */
 export async function connectCodeHost(page: Page, which: CodeHost): Promise<void> {
   await page.goto(HOSTS[which].authorize);
@@ -139,7 +126,7 @@ export async function connectBitbucket(page: Page): Promise<void> {
 }
 
 export interface CodeSpaceInput {
-  /** Bitbucket unless named. */
+  /** invariant: Bitbucket unless named. */
   provider?: 'atlassian-bitbucket' | 'github';
   name: string;
   repository: string;
@@ -149,7 +136,6 @@ export interface CodeSpaceInput {
   env?: string;
 }
 
-/** A code space, the way the new-space form makes one; answers its id. */
 export async function createCodeSpace(
   request: APIRequestContext,
   input: CodeSpaceInput
@@ -165,7 +151,6 @@ export async function createCodeSpace(
   return id;
 }
 
-/** A chat (in a space when one is named), as "New chat" makes it, then titled; answers its id. */
 export async function createChat(
   request: APIRequestContext,
   input: { spaceId?: string; title?: string; llmModelId?: string }
@@ -187,12 +172,10 @@ export async function createChat(
 }
 
 /**
- * A turn asked in a chat (the composer's send) and waited out: in a code
- * space the first one clones the repository and gives the chat its
- * worktree (lib/code/turn.ts) before the model answers. The stand-in
- * model calls tools when the prompt scripts them (`scripted`,
- * ./stub-model.ts); a call the turn parks behind a
- * permission ask is allowed once, as the person's "Allow" does.
+ * invariant: in a code space the first turn clones the repository and gives
+ * the chat its worktree (lib/code/turn.ts) before the model answers. A call
+ * the turn parks behind a permission ask is allowed once, as the person's
+ * "Allow" does.
  */
 export async function askAndWait(
   request: APIRequestContext,
@@ -225,17 +208,13 @@ export async function askAndWait(
       );
       continue;
     }
-    // The server answers in a few milliseconds: ask again soon.
+    // why: the server answers in a few milliseconds, so ask again soon.
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   throw new Error(`the turn in chat ${chatId} did not finish in ${timeoutMs}ms`);
 }
 
-/**
- * Everything a Code spec starts from, for the page's person (an
- * operator): the organization set up, their Bitbucket connected, and the
- * stand-in model on the roster, tagged. Answers the model's id.
- */
+/** invariant: the page's person must be an operator. */
 export async function setUpCode(
   page: Page,
   request: APIRequestContext,
@@ -248,14 +227,13 @@ export async function setUpCode(
 
 export interface StagedCodeSpace {
   spaceId: string;
-  /** In the order their titles were given. */
+  /** invariant: in the order their titles were given. */
   chatIds: string[];
 }
 
 /**
- * A code space with chats in it. With `clone`, a turn is asked in each
- * chat first, so the space has its checkout and every chat its own
- * worktree, as a first chat leaves them.
+ * why: with `clone`, a turn is asked in each chat first, so the space has
+ * its checkout and every chat its own worktree, as a first chat leaves them.
  */
 export async function stageCodeSpace(
   request: APIRequestContext,
@@ -278,11 +256,6 @@ export interface StagedEnvironment {
   branches: string[];
 }
 
-/**
- * The space's environments and the branches assigned to them, as its
- * Environments page saves them. With none given: production, deploying
- * from main.
- */
 export async function assignEnvironments(
   request: APIRequestContext,
   spaceId: string,
@@ -301,7 +274,6 @@ export async function assignEnvironments(
   );
 }
 
-/** A branch's pipeline tab on the space's Environments page. */
 export function pipelineTab(spaceId: string, environment = 'production', branch = 'main'): string {
   return `/code/${spaceId}/environments?env=${encodeURIComponent(environment)}&branch=${encodeURIComponent(branch)}`;
 }

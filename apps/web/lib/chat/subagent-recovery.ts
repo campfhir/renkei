@@ -1,16 +1,13 @@
 /**
- * Sub-agents that lost their process.
- *
- * A background sub-agent (subagent-tasks.ts) works on after the turn that
- * started it has ended, so when its process dies — a deploy, a crash —
+ * why: a background sub-agent (subagent-tasks.ts) works on after the turn
+ * that started it has ended, so when its process dies (a deploy, a crash)
  * no turn is left for the turn recovery to pick up: its run would read
- * "working" and its task "in progress" for good. A working sub-agent
- * touches its run row every few seconds (subagent.ts); one that has not
- * been touched for a while, under a turn that is no longer running, has
- * no process. The sweep on every web process (turn-recovery.ts, from its
- * first pass at start-up) ends such a run as interrupted and fails the
- * task it was working, which wakes a chat suspended on it — the
- * assistant is told, and can start the work again. Nothing is resumed: a
+ * "working" and its task "in progress" for good. Failing the task wakes a
+ * chat suspended on it; the assistant is told, and can start the work again.
+ *
+ * invariant: a run counts as lost only when it has not been touched for a
+ * while (a working sub-agent touches its row every few seconds,
+ * subagent.ts) and its turn is no longer running. Nothing is resumed: a
  * sub-agent's conversation lived in the process that died.
  */
 
@@ -26,8 +23,8 @@ import { changeTask, listTasks } from './tasks/store';
 import { wakeSoon } from './tasks/wake';
 
 /**
- * A run not touched for this long has no process: several heartbeats
- * (SUBAGENT_HEARTBEAT_MS) missed, so a slow database write is not a death.
+ * why: several heartbeats (SUBAGENT_HEARTBEAT_MS) missed, so a slow database
+ * write is not taken for a death.
  */
 export const SUBAGENT_IDLE_SECONDS = 120;
 
@@ -36,10 +33,6 @@ export const SUBAGENT_LOST_ERROR = 'The service restarted while this helper bot 
 export const SUBAGENT_LOST_TASK_RESULT =
   'The service restarted while a helper bot was working this task, and its work in progress was lost with it. What it had committed is still on its branch; start the task again to finish it.';
 
-/**
- * One pass: end the runs with no process, and fail the task each was
- * working. Returns how many runs were ended, for the log and the tests.
- */
 export async function interruptLostSubagentRuns(now: Date = new Date()): Promise<number> {
   const lost = await getDataStore().chatThreads.interruptIdleSubagentRuns(
     new Date(now.getTime() - SUBAGENT_IDLE_SECONDS * 1000),
@@ -65,8 +58,8 @@ export async function interruptLostSubagentRuns(now: Date = new Date()): Promise
 }
 
 /**
- * The task the lost run was working, failed. The run does not name its
- * task; the delegating call does, in the turn's own rows (`task_id`).
+ * why: the run does not name its task; the delegating call does, in the
+ * turn's own rows (`task_id`).
  */
 async function failTaskOf(
   chat: NonNullable<Awaited<ReturnType<typeof getChatRow>>>,
@@ -93,7 +86,7 @@ async function failTaskOf(
     { status: 'failed', result: SUBAGENT_LOST_TASK_RESULT },
     new Date()
   );
-  // A chat suspended on the task hears of it now.
+  // why: a chat suspended on the task hears of it now.
   wakeSoon(run.chatId);
   return failed.ok;
 }

@@ -1,18 +1,10 @@
 /**
- * DAX queries against a semantic model, as the person.
- *
- * Power BI has two calls for this and they differ in what they accept:
- *
- * - `executeDaxQueries` answers in Apache Arrow (one stream per EVALUATE,
- *   LZ4-compressed batches). It takes the INFO functions — the only way to
- *   list a model's measures over REST — and a row limit, but not every
- *   model supports it. A query error is a 200 whose stream's schema says
- *   `IsError`.
- * - `executeQueries` answers JSON: one table per query, no INFO functions,
- *   100,000 rows at most.
- *
- * `runDax` asks the first and, when Power BI will not run it that way,
- * the second. Both come back as the same tables.
+ * vendor: Power BI has two calls for a DAX query and they differ in what they
+ * accept. `executeDaxQueries` answers in Apache Arrow (one stream per EVALUATE,
+ * LZ4-compressed batches). It takes the INFO functions, the only way to list a
+ * model's measures over REST, and a row limit, but not every model supports it.
+ * A query error is a 200 whose stream's schema says `IsError`. `executeQueries`
+ * answers JSON: one table per query, no INFO functions, 100,000 rows at most.
  */
 
 import {
@@ -43,7 +35,6 @@ export interface DaxTable {
 export type DaxOutcome =
   { ok: true; tables: DaxTable[]; truncated: boolean; via: 'arrow' | 'json' } | PowerBiFailure;
 
-/** The most an Arrow answer may weigh before it is refused. */
 const MAX_ARROW_BYTES = 32 * 1024 * 1024;
 
 let lz4Registered = false;
@@ -56,7 +47,6 @@ function registerLz4(): void {
   lz4Registered = true;
 }
 
-/** A decimal's unscaled digits with its point put back. */
 function scaled(digits: string, scale: number): string {
   if (scale <= 0) return digits;
   const negative = digits.startsWith('-');
@@ -66,7 +56,6 @@ function scaled(digits: string, scale: number): string {
   return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`;
 }
 
-/** One Arrow cell as a value a reader (and JSON) can hold. */
 function cellOf(value: unknown, field: Field): DaxValue {
   if (value === null || value === undefined) return null;
   const type = field.type;
@@ -92,10 +81,7 @@ function cellOf(value: unknown, field: Field): DaxValue {
   return String(value);
 }
 
-/**
- * An `executeDaxQueries` body: its tables, or the query's error. Rows
- * past `maxRows` in a table are dropped and reported as `truncated`.
- */
+/** invariant: rows past `maxRows` in a table are dropped and reported as `truncated`. */
 export function readArrowAnswer(
   bytes: Uint8Array,
   maxRows: number
@@ -145,14 +131,14 @@ function jsonCell(value: unknown): DaxValue {
   return JSON.stringify(value);
 }
 
-/** An `executeQueries` body: its one table, or the query's error. */
 export function readJsonAnswer(
   body: Record<string, unknown>,
   maxRows: number
 ): { ok: true; tables: DaxTable[]; truncated: boolean } | { ok: false; error: string } {
   const result = Array.isArray(body.results) ? asRecord(body.results[0]) : {};
   const table = Array.isArray(result.tables) ? asRecord(result.tables[0]) : {};
-  // More rows than allowed is a 200 with an error beside the rows it kept.
+  // vendor: more rows than allowed is a 200 with an error beside the rows it
+  // kept.
   const failure = [body.error, result.error, table.error].find(isRecord);
   const records = Array.isArray(table.rows) ? table.rows.filter(isRecord) : [];
   if (failure && records.length === 0) {
@@ -176,7 +162,6 @@ export function readJsonAnswer(
   };
 }
 
-/** Whether another way of asking could still pass after this refusal. */
 function worthTheOtherCall(failure: PowerBiFailure): boolean {
   if (failure.code === 'Refused' || failure.code === 'Timeout' || failure.code === 'Unreachable') {
     return false;
@@ -185,9 +170,9 @@ function worthTheOtherCall(failure: PowerBiFailure): boolean {
 }
 
 /**
- * One DAX query against a semantic model, at most `maxRows` rows per table.
- * `datasetPath` is the model's own path: `/groups/{workspace}/datasets/{id}`,
- * or `/datasets/{id}` for one in My workspace.
+ * invariant: `datasetPath` is the model's own path:
+ * `/groups/{workspace}/datasets/{id}`, or `/datasets/{id}` for one in My
+ * workspace. `maxRows` is per table.
  */
 export async function runDax(
   fetcher: PowerBiFetch,
@@ -198,7 +183,7 @@ export async function runDax(
 ): Promise<DaxOutcome> {
   const dataset = datasetPath;
   const arrow = await powerbiBytes(fetcher, base, 'POST', `${dataset}/executeDaxQueries`, {
-    // One more than wanted, so a cut-off answer is known to be one.
+    // why: one more than wanted, so a cut-off answer is known to be one.
     body: { query, resultSetRowCountLimit: maxRows + 1 },
     accept: 'application/vnd.apache.arrow.stream',
     maxBytes: MAX_ARROW_BYTES,
@@ -227,12 +212,13 @@ export async function runDax(
 }
 
 /**
- * A query's column names as a person reads them: `Sales[Region]` is
- * "Region" and `[Total]` is "Total". Where two columns would then share a
- * name (a Region in each of two tables), both keep the name Power BI gave.
+ * example: `Sales[Region]` reads "Region" and `[Total]` reads "Total".
+ *
+ * invariant: where two columns would then share a name (a Region in each of two
+ * tables), both keep the name Power BI gave.
  */
 export function daxColumnLabels(columns: readonly string[]): string[] {
-  // Read by position, not by pattern: a name is whatever a query calls it.
+  // why: read by position, not by pattern: a name is whatever a query calls it.
   const short = columns.map((name) => {
     const trimmed = name.trim();
     const open = trimmed.lastIndexOf('[');
@@ -245,14 +231,14 @@ export function daxColumnLabels(columns: readonly string[]): string[] {
   });
 }
 
-/** A table as text a model reads: a header row, then a row per line. */
 export function daxTableText(table: DaxTable): string {
   if (table.columns.length === 0) return '(no columns)';
   const cell = (value: DaxValue) =>
     value === null
       ? ''
       : String(value)
-          // The backslash first, so one already in the value is not read as an escape.
+          // why: the backslash first, so one already in the value is not read
+          // as an escape.
           .replace(/\\/g, '\\\\')
           .replace(/\|/g, '\\|')
           .replace(/\r?\n/g, ' ');

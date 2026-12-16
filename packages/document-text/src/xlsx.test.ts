@@ -1,6 +1,6 @@
 /**
- * Excel extraction. The serialization tests matter most: they are the
- * difference between chunks that can be retrieved and chunks that cannot.
+ * why: the serialization tests matter most: they are the difference between
+ * chunks that can be retrieved and chunks that cannot.
  */
 
 import { extractText } from './index';
@@ -12,7 +12,7 @@ interface SheetSpec {
   hidden?: boolean;
 }
 
-/** Column index (0-based) → Excel letters: 0 → A, 25 → Z, 26 → AA. */
+/** example: a 0-based column index gives Excel letters: 0 → A, 25 → Z, 26 → AA. */
 function columnLetters(index: number): string {
   let letters = '';
   let n = index + 1;
@@ -25,10 +25,11 @@ function columnLetters(index: number): string {
 }
 
 /**
- * Build an xlsx with inline strings, so no sharedStrings indirection. Shaped
- * the way Excel writes a sheet: every cell carries its `r="D3"` address and a
- * blank cell is simply absent from the XML, so a reader that ignores `r`
- * slides every later value one column left.
+ * why: inline strings, so there is no sharedStrings indirection.
+ *
+ * vendor: shaped the way Excel writes a sheet. Every cell carries its
+ * `r="D3"` address and a blank cell is simply absent from the XML, so a
+ * reader that ignores `r` slides every later value one column left.
  */
 function buildXlsx(sheets: SheetSpec[], options: { addresses?: boolean } = {}): Uint8Array {
   const addresses = options.addresses ?? true;
@@ -89,8 +90,8 @@ const textOf = async (bytes: Uint8Array): Promise<string> => {
 
 describe('xlsx extraction', () => {
   it('labels each row with its column header so a chunk stands alone', async () => {
-    // The whole point: chunk 2 of a long table must still be interpretable,
-    // and a bare `EMEA | Widget A | 1200` is not.
+    // why: chunk 2 of a long table must still be interpretable, and a bare
+    // `EMEA | Widget A | 1200` is not.
     const text = await textOf(
       buildXlsx([
         {
@@ -109,10 +110,10 @@ describe('xlsx extraction', () => {
   });
 
   it('keeps a value under its own header when an earlier cell in the row is blank', async () => {
-    // The GenServe case: a patient with no home phone must not have their
-    // mobile number land under "Home Phone", nor every later column slide
-    // left by one. Excel omits blank cells from the XML, so position comes
-    // from the cell address, not from counting <c> elements.
+    // why: the GenServe case. A patient with no home phone must not have
+    // their mobile number land under "Home Phone", nor every later column
+    // slide left by one. Excel omits blank cells from the XML, so position
+    // comes from the cell address, not from counting <c> elements.
     const text = await textOf(
       buildXlsx([
         {
@@ -130,15 +131,16 @@ describe('xlsx extraction', () => {
       'MRN: 1002 · Patient: Grace Hopper · Mobile Phone: 415-555-0202 · Language: Cantonese'
     );
     expect(text).toContain('MRN: 1003 · Patient: Mary Jackson · MyChart: Inactive');
-    // The exact mislabelings the collapse produces.
+    // why: these are the exact mislabelings the collapse produces.
     expect(text).not.toContain('Home Phone: 415-555-0202');
     expect(text).not.toContain('MyChart: Cantonese');
     expect(text).not.toContain('Home Phone: Inactive');
   });
 
   it('keeps alignment when a blank cell is present but valueless', async () => {
-    // A styled-but-empty cell is written as `<c r="C2" s="3"/>` — present,
-    // no <v>. It must hold its column open exactly like an absent cell.
+    // vendor: a styled-but-empty cell is written as `<c r="C2" s="3"/>`:
+    // present, no <v>. It must hold its column open exactly like an absent
+    // cell.
     const bytes = buildZip({
       'xl/workbook.xml':
         '<?xml version="1.0"?><workbook xmlns:r="r"><sheets><sheet name="S" sheetId="1" r:id="r1"/></sheets></workbook>',
@@ -162,8 +164,8 @@ describe('xlsx extraction', () => {
   });
 
   it('still reads a sheet whose cells carry no addresses, in document order', async () => {
-    // `r` is optional in the spec; a writer that omits it lays cells out
-    // consecutively, and that is the only position information there is.
+    // vendor: `r` is optional in the spec; a writer that omits it lays cells
+    // out consecutively, and that is the only position information there is.
     const text = await textOf(
       buildXlsx(
         [
@@ -184,8 +186,8 @@ describe('xlsx extraction', () => {
   });
 
   it('labels a column whose header cell is blank rather than abandoning the table', async () => {
-    // A blank header cell previously made the header "collapse" so the row
-    // still looked fully labelled; held open, it needs a stand-in label.
+    // why: a blank header cell previously made the header "collapse" so the
+    // row still looked fully labelled; held open, it needs a stand-in label.
     const text = await textOf(
       buildXlsx([
         {
@@ -202,8 +204,8 @@ describe('xlsx extraction', () => {
   });
 
   it('falls back to plain rows when a sheet is not tabular', async () => {
-    // A single-column sheet has no header to label anything with, so forcing
-    // the key-value form would invent structure that is not there.
+    // why: a single-column sheet has no header to label anything with, so
+    // forcing the key-value form would invent structure that is not there.
     const text = await textOf(
       buildXlsx([{ name: 'Notes', rows: [['Just a note'], ['Another note']] }])
     );
@@ -224,8 +226,8 @@ describe('xlsx extraction', () => {
   });
 
   it('follows workbook order, not sheet filename order', async () => {
-    // sheet1.xml is not necessarily the first sheet; resolving through the
-    // relationship is what keeps the output in the workbook's own order.
+    // why: sheet1.xml is not necessarily the first sheet; resolving through
+    // the relationship is what keeps the output in the workbook's own order.
     const bytes = buildZip({
       'xl/workbook.xml':
         '<?xml version="1.0"?><workbook xmlns:r="r"><sheets>' +
@@ -261,7 +263,7 @@ describe('xlsx extraction', () => {
     });
     const text = await textOf(bytes);
     expect(text).toContain('Total revenue');
-    // Phonetic annotations duplicate the text they annotate.
+    // why: phonetic annotations duplicate the text they annotate.
     expect(text).not.toContain('furigana');
   });
 

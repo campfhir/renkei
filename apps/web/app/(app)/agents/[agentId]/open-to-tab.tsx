@@ -1,10 +1,8 @@
 'use client';
 
 /**
- * "Open to" on the Team tab of a bot the organization owns: the people and
- * groups who may ask it. An admin's alone; the rules are
- * open-to.model.ts's, and a person's own bot has "Shared with" here
- * instead (shared-with-tab.tsx).
+ * invariant: an admin's alone, on a bot the organization owns. A person's
+ * own bot has "Shared with" here instead (shared-with-tab.tsx).
  */
 
 import { useReducer } from 'react';
@@ -33,7 +31,6 @@ export default function OpenToTab({
 }) {
   const [state, dispatch] = useReducer(openToReducer, audience, initOpenTo);
 
-  /** The organization's people matching what was typed, as the picker's options. */
   async function loadPeople(query: string): Promise<ChipOption[]> {
     const wanted = query.trim().toLowerCase();
     return people

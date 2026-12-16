@@ -36,7 +36,7 @@ export function emptyUtilizationDay(day: string): UtilizationDay {
   };
 }
 
-/** Add one chat bucket's tokens ('chat' | 'space' | 'code') to a day. */
+/** invariant: `bucket` is 'chat', 'space' or 'code'. */
 export function foldChatBucket(point: OrgDay, bucket: string, input: number, output: number) {
   if (bucket === 'chat') {
     point.chatInputTokens += input;

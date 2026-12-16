@@ -1,10 +1,9 @@
 'use client';
 
 /**
- * Dismiss-on-outside-click + Escape for small popovers (the flow canvas's
- * "+" menu and friends). Listeners attach only while the popover is open;
- * clicks INSIDE the ref (including the toggle button, when it lives there)
- * are the popover's own business.
+ * invariant: listeners attach only while the popover is open. A click inside
+ * the ref, the toggle button included when it lives there, is the popover's own
+ * business.
  */
 
 import { useEffect, type RefObject } from 'react';

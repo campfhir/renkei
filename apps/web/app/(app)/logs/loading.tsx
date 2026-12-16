@@ -1,6 +1,5 @@
 import { LoadingRegion, Skeleton, SkeletonTable } from '@/components/skeleton';
 
-/** Activity: the header, the filter row, the search, then the log panel. */
 export default function LogsLoading() {
   return (
     <LoadingRegion label="Loading activity…" wide className="flex flex-col gap-4">

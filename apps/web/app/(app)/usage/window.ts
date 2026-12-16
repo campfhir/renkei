@@ -1,14 +1,14 @@
 /**
- * The usage pages' time zone check, kept apart from the server actions so it
- * can be tested without a database.
+ * why: kept apart from the server actions so it can be tested without a
+ * database.
  */
 
 /**
- * An IANA zone name we are willing to hand to Postgres, or UTC.
+ * security: the zone reaches `AT TIME ZONE` as a bound parameter, so it
+ * cannot inject. The check is for correctness.
  *
- * This reaches `AT TIME ZONE` as a bound parameter, so it cannot inject; the
- * check is for correctness, since Postgres raises on an unknown zone and would
- * turn a bad browser value into a failed page rather than a slightly wrong one.
+ * vendor: Postgres raises on an unknown zone, which would turn a bad browser
+ * value into a failed page rather than a slightly wrong one.
  */
 export function safeTimeZone(timeZone: string | undefined): string {
   if (!timeZone) return 'UTC';

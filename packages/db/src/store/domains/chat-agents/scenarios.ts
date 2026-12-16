@@ -73,7 +73,8 @@ const fixture = {
     ask(RUN.three, CHAT.annA, 'toolu_c', AGENT.triage, 30),
     ask(RUN.two, CHAT.annA, 'toolu_b', AGENT.billing, 20),
     ask(RUN.one, CHAT.annA, 'toolu_a', AGENT.triage, 20),
-    // Two tasks the triage run handed on to billing, in the same minute.
+    // invariant: both handoffs from the triage run to billing fall in the same
+    // minute.
     ask(RUN.six, CHAT.annA, 'handoff_f', AGENT.billing, 50, RUN.three),
     ask(RUN.five, CHAT.annA, 'handoff_e', AGENT.billing, 50, RUN.three),
   ],
@@ -89,7 +90,7 @@ const fixture = {
   ],
 };
 
-/** A record without its insert time, which each store stamps from its own clock. */
+/** why: each store stamps the insert time from its own clock. */
 const timeless = <T extends { createdAt: Date }>(record: T | null) => {
   if (!record) return null;
   const { createdAt: _createdAt, ...rest } = record;

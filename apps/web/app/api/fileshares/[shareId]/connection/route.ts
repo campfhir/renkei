@@ -1,15 +1,12 @@
 /**
- * A person's own connection to one share — the connect/disconnect flow the
- * connectors card drives. POST with credential fields validates the
- * credential against the live file server (through the fileshare worker)
- * BEFORE anything is stored, then seals it under TOKEN_ENCRYPTION_KEY;
- * POST without credential fields updates only the LLM-exposure choice,
- * keeping the stored credential. DELETE forgets the connection, credential
- * included.
+ * invariant: POST with credential fields validates the credential against the
+ * live file server (through the fileshare worker) before anything is stored.
+ * POST without them updates only the LLM-exposure choice and keeps the stored
+ * credential. DELETE forgets the connection, credential included.
  *
- * The plaintext credential exists in the web process only for the duration
- * of this request; it is never logged, never echoed, and only the worker
- * ever decrypts the sealed copy.
+ * security: the plaintext credential exists in the web process only for the
+ * duration of this request. It is never logged, never echoed, and only the
+ * worker ever decrypts the sealed copy.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -29,7 +26,6 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { isRecord } from '@renkei/guards';
 
-/** Whether the body carries any credential field (vs. exposure-only). */
 function carriesCredential(body: Record<string, unknown>): boolean {
   return ['username', 'password', 'privateKey', 'passphrase', 'domain'].some(
     (field) => typeof body[field] === 'string' && body[field] !== ''
@@ -67,7 +63,6 @@ export async function POST(
   }
 
   if (!carriesCredential(body)) {
-    // Exposure-only update: the checkboxes on an already-connected card.
     const exposure = parseExposurePayload(body);
     if ('error' in exposure) {
       return NextResponse.json({ error: exposure.error }, { status: 400 });
@@ -100,8 +95,8 @@ export async function POST(
   const parsed = parseConnectPayload(share.val.summary.protocol, body);
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
-  // Validate against the live server before storing anything — a wrong
-  // password is a 4xx here, never a stored credential that fails later.
+  // why: validated against the live server before anything is stored, so a
+  // wrong password is a 4xx here, never a stored credential that fails later.
   const tested = await fsTestConnection({ shareId, credentials: parsed.credentials });
   if (!tested.ok) {
     const failure = clientFailure(tested.err);
@@ -124,8 +119,8 @@ export async function POST(
     return NextResponse.json({ error: message }, { status: failure.status });
   }
 
-  // Sealed under the connecting person's own key by the delegate — the one
-  // process that holds a key; this one never derives it.
+  // security: sealed under the connecting person's own key by the delegate,
+  // the one process that holds a key. This one never derives it.
   const sealed = await delegateClient().sealForSubject(session.subject, [
     JSON.stringify(parsed.credentials),
   ]);
@@ -181,8 +176,7 @@ export async function POST(
     targetLabel: share.val.summary.name,
     details: { toolAccess: parsed.toolAccess, allowDelete: parsed.allowDelete },
   });
-  // SFTP: the host key this connection verified — and whether it was the
-  // first to see it (recorded for the admin to confirm on the share's page).
+  // invariant: `hostKey` is SFTP's.
   return NextResponse.json({
     ok: true,
     ...(tested.val.hostKey ? { hostKey: tested.val.hostKey } : {}),

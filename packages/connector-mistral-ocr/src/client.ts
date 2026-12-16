@@ -1,40 +1,29 @@
 /**
- * The OCR call itself — one document per call, whole (even multi-page), to
- * Mistral Document AI (OCR 4) on Microsoft Foundry. Mistral bills per PAGE
- * and pitches this as "optimized for high-throughput batch document
- * processing," which is the tell that the model paginates internally: the
- * caller sends one file and gets back one entry per page, not the other
- * way around. That's what shapes the document-ocr-pipeline batch kind —
- * one call per source FILE, never a manual pre-split into page images.
+ * vendor: Mistral Document AI (OCR 4) on Microsoft Foundry bills per page and
+ * paginates internally: the caller sends one whole file and gets back one entry
+ * per page. So the document-ocr-pipeline batch kind makes one call per source
+ * file and never pre-splits into page images.
  *
- * *** VERIFY BEFORE PRODUCTION USE ***
- * This targets Mistral's own public OCR API contract
- * (`POST /v1/ocr` on api.mistral.ai: `{model, document: {type, ...}}` →
- * `{pages: [{index, markdown, ...}], usage_info: {pages_processed}}`).
- * Confirmed (not just assumed) that Foundry proxies this model's native API
- * rather than wrapping it in the chat-completions shape: Microsoft's own
- * guidance for Mistral Document AI on Foundry says not to append
- * `/v1/chat/completions` to the dashboard's Target URI, and that the native
- * `@mistralai/mistralai` SDK works against a Foundry deployment by simply
- * pointing its `serverURL` at the Azure endpoint — which only works if the
- * wire shape matches Mistral's own. So `config.endpoint` should be the
- * dashboard's Target URI with `/v1/ocr` appended (e.g.
- * `https://<resource>.services.ai.azure.com/v1/ocr`), and this file's
- * request/response shape should already be correct. Still worth checking
- * the "Sample inference code" tab in the Foundry portal for this specific
- * deployment before production use — Foundry's per-model proxying has been
- * known to vary — and adjust `buildRequestBody`/`parseResponse`/the auth
- * header below if it differs. Everything specific to the wire contract is
- * isolated to those three spots on purpose, so a mismatch is a small,
- * local fix.
+ * vendor: this targets Mistral's own public OCR contract (`POST /v1/ocr` on
+ * api.mistral.ai: `{model, document: {type, ...}}` in, `{pages: [{index,
+ * markdown, ...}], usage_info: {pages_processed}}` out). Foundry proxies the
+ * model's native API and does not wrap it in the chat-completions shape:
+ * Microsoft's guidance says not to append `/v1/chat/completions` to the
+ * dashboard's Target URI, and the native `@mistralai/mistralai` SDK works
+ * against a Foundry deployment by pointing its `serverURL` at the Azure
+ * endpoint. So `config.endpoint` is the Target URI with `/v1/ocr` appended
+ * (e.g. `https://<resource>.services.ai.azure.com/v1/ocr`).
  *
- * The Azure-hosted schema also rejects Mistral-native-only request fields
- * (e.g. `confidence_scores_granularity`) with a 422 unless the request
- * carries `extra-parameters: pass-through`, telling the Azure gateway to
- * forward unrecognized fields through instead of validating them strictly.
- * `buildRequestBody` doesn't send any such fields today, but the header
- * costs nothing to always include and avoids a confusing 422 the moment
- * one is added.
+ * todo: verify before production use. Foundry's per-model proxying has been
+ * known to vary: check the "Sample inference code" tab in the Foundry portal
+ * for this deployment and adjust `buildRequestBody`, `parseResponse` and the
+ * auth header if it differs. The wire contract is kept to those three spots so
+ * a mismatch is a small, local fix.
+ *
+ * vendor: the Azure-hosted schema rejects Mistral-native-only request fields
+ * (e.g. `confidence_scores_granularity`) with a 422 unless the request carries
+ * `extra-parameters: pass-through`. `buildRequestBody` sends no such field
+ * today; the header is always sent so adding one does not produce that 422.
  */
 
 import { secure } from '@campfhir/bored-logs';
@@ -43,26 +32,25 @@ import { isRecord } from '@renkei/guards';
 
 const REQUEST_TIMEOUT_MS = 120_000;
 
-/** How much of a raw response body a debug log line keeps — bounded, since a
- *  successful OCR response's markdown can be sizeable and this exists to show
- *  the SHAPE of what Foundry sent back, not to capture the full extracted
- *  text. */
+/**
+ * why: bounded because a successful response's markdown can be sizeable, and
+ * the preview is there to show the shape of what Foundry sent back, not the
+ * full extracted text.
+ */
 const DEBUG_BODY_PREVIEW_CHARS = 4_000;
 
 /**
- * The structural slice of a bored-logs logger this package needs — the
- * `LoopLogger`/`EventLoopDeps.logger` shape every app already builds
- * (`apps/web/lib/logger.ts`, `apps/worker/src/logger.ts`, ...). Declared
- * locally (not imported from `@campfhir/bored-logs`) so this package never
- * needs to CONSTRUCT a logger of its own — no adapters, no app-specific
- * identity — callers always pass their own app's real logger in, so its
- * adapters (ConsoleAdapter's `maskSecure`, a PostgresAdapter's encryption)
- * are the ones actually enforcing what `secure()`/`redact()` mean below.
+ * why: declared here and not imported from `@campfhir/bored-logs` so this
+ * package never constructs a logger of its own. Callers pass their own app's
+ * logger, so its adapters (ConsoleAdapter's `maskSecure`, a PostgresAdapter's
+ * encryption) are the ones enforcing what `secure()` and `redact()` mean below.
  */
 export interface MistralOcrLogger {
   debug(message: string, attrs?: Record<string, unknown>): void;
-  /** A call that ends in failure — logged at warn so it reaches the Activity
-   *  log at the default level, not only under debug. */
+  /**
+   * why: warn, so a failed call reaches the Activity log at the default level
+   * and not only under debug.
+   */
   warn?(message: string, attrs?: Record<string, unknown>): void;
 }
 
@@ -74,16 +62,18 @@ export interface MistralOcrInput {
 
 export interface MistralOcrCallOptions {
   /**
-   * Enables debug logging of the request (endpoint, model, document type,
-   * byte size, and the API key wrapped in bored-logs' `secure()` — masked
-   * to `[secure]` wherever the attached adapter has `maskSecure` on, which
-   * every app here sets from NODE_ENV=production) and the response (status,
-   * a bounded preview of the raw body — NOT wrapped in `redact()`: doing so
-   * would mask it identically to `secure()` under the same maskSecure rule,
-   * hiding it from exactly the console output this option exists to show).
-   * Document bytes themselves are never logged either way. Off by default;
-   * pass the caller's own app logger and set the organization's log level
-   * to debug (admin → Settings → Data & logs) to see it.
+   * security: debug logging shows the request with the API key wrapped in
+   * `secure()`, masked to `[secure]` wherever the adapter has `maskSecure` on
+   * (every app here sets it from NODE_ENV=production). Document bytes are never
+   * logged.
+   *
+   * why: the response's body preview is not wrapped in `redact()`: the same
+   * maskSecure rule would hide it from the console output this option exists to
+   * show.
+   *
+   * invariant: off by default. It shows only with the caller's app logger
+   * passed in and the organization's log level set to debug (admin → Settings →
+   * Data & logs).
    */
   logger?: MistralOcrLogger;
 }
@@ -92,12 +82,12 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** Bytes as a data: URL — Mistral's OCR API accepts an inline document this way. */
+/** vendor: Mistral's OCR API accepts an inline document as a data: URL. */
 function dataUrl(bytes: Uint8Array, contentType: string): string {
   return `data:${contentType};base64,${Buffer.from(bytes).toString('base64')}`;
 }
 
-/** 'document_url' for a PDF, 'image_url' otherwise — shared by the request builder and the debug log line so they can never disagree. */
+/** why: one function for the request builder and the debug log line, so the two cannot disagree. */
 function documentTypeFor(input: MistralOcrInput): 'document_url' | 'image_url' {
   const isPdf = input.contentType === 'application/pdf' || /\.pdf$/i.test(input.filename);
   return isPdf ? 'document_url' : 'image_url';
@@ -151,11 +141,10 @@ export async function callMistralOcr(
     filename: input.filename,
     contentType: input.contentType,
     bytesLength: input.bytes.byteLength,
-    // secure(): masked to `[secure]` by any adapter with maskSecure on
-    // (every app here sets that from NODE_ENV=production, baked into every
-    // Docker stage) — the codebase's own mechanism, not a bespoke
-    // placeholder, so it degrades the same way every other secret in these
-    // logs does rather than needing its own one-off rule.
+    // security: secure() is masked to `[secure]` by any adapter with maskSecure
+    // on (every app sets that from NODE_ENV=production, baked into every Docker
+    // stage). It is the codebase's own mechanism, so the key degrades the way
+    // every other secret in these logs does.
     headers: {
       authorization: secure(`Bearer ${config.apiKey}`),
       'content-type': 'application/json',
@@ -168,14 +157,13 @@ export async function callMistralOcr(
     response = await fetch(config.endpoint, {
       method: 'POST',
       headers: {
-        // Most Azure AI Foundry serverless deployments accept a bearer
+        // vendor: most Azure AI Foundry serverless deployments accept a bearer
         // token here; some model-as-a-service resources expect `api-key`
-        // instead — see this file's header comment.
+        // instead.
         authorization: `Bearer ${config.apiKey}`,
         'content-type': 'application/json',
-        // Tells the Azure gateway to forward request fields it doesn't
-        // recognize straight to the model instead of rejecting them with a
-        // 422 — see this file's header comment.
+        // vendor: tells the Azure gateway to forward request fields it does not
+        // recognize to the model instead of rejecting them with a 422.
         'extra-parameters': 'pass-through',
       },
       body: JSON.stringify(buildRequestBody(config, input)),
@@ -192,14 +180,13 @@ export async function callMistralOcr(
     return { ok: false, err: { type: 'unreachable', message } };
   }
 
-  // Read the raw bytes once, up front — .json() consumes the body stream and
-  // gives no access to it on a parse failure, and the debug log wants the
-  // raw shape on every path (success, refusal, or malformed body) rather
-  // than duplicating a fallback into each branch. Decoded as UTF-8 text
-  // strictly (fatal: true) rather than via response.text() (which silently
-  // replaces bad bytes with U+FFFD) so a genuinely binary or wrongly-encoded
-  // body is DETECTED as such — "empty preview" then means the body really
-  // was empty, not that decoding quietly ate it.
+  // why: the raw bytes are read once, up front. .json() consumes the body
+  // stream and gives no access to it on a parse failure, and the debug log
+  // wants the raw shape on every path.
+  //
+  // why: decoded strictly (fatal: true) and not via response.text(), which
+  // silently replaces bad bytes with U+FFFD. A binary or wrongly encoded body
+  // is then detected, and an empty preview means the body really was empty.
   const bodyBytes = new Uint8Array(await response.arrayBuffer().catch(() => new ArrayBuffer(0)));
   let bodyText: string;
   try {
@@ -212,13 +199,12 @@ export async function callMistralOcr(
     status: response.status,
     ok: response.ok,
     bodyBytesLength: bodyBytes.byteLength,
-    // Stringified so an empty/absent body is unambiguous ("" vs a value
-    // that failed to render) and any embedded braces/newlines can't be
-    // misread as separate attrs by anyone eyeballing the raw log line.
+    // why: stringified so an empty or absent body reads as "" and not as a
+    // value that failed to render, and embedded braces or newlines cannot be
+    // misread as separate attrs in the raw log line.
     bodyPreview: JSON.stringify(bodyText.slice(0, DEBUG_BODY_PREVIEW_CHARS)),
-    // Only when there ARE bytes but they didn't decode as UTF-8 text (bad
-    // encoding, or genuinely binary) — the raw bytes, so nothing is lost to
-    // a failed decode.
+    // why: when there are bytes that did not decode as UTF-8 (bad encoding, or
+    // binary), the raw bytes go in so nothing is lost to the failed decode.
     ...(bodyText === '' && bodyBytes.byteLength > 0
       ? { bodyBase64: Buffer.from(bodyBytes).toString('base64').slice(0, DEBUG_BODY_PREVIEW_CHARS) }
       : {}),
@@ -239,8 +225,8 @@ export async function callMistralOcr(
   try {
     parsedJson = JSON.parse(bodyText);
   } catch {
-    // Not the parser's message: V8 quotes the body in it, and a 200 body is
-    // the document's text.
+    // security: not the parser's message. V8 quotes the body in it, and a 200
+    // body is the document's text.
     log?.warn?.('mistral ocr answered a response that was not valid JSON', {
       component,
       status: response.status,
@@ -262,7 +248,6 @@ export async function callMistralOcr(
   return { ok: true, val: parsed.val };
 }
 
-// Re-exported for callers building error messages without importing types.ts too.
 export function describeMistralOcrError(error: MistralOcrError): string {
   switch (error.type) {
     case 'unconfigured':

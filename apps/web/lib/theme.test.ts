@@ -1,8 +1,7 @@
 /**
- * The browser side of the theme preference, exercised against a hand-rolled
- * window/document: Jest runs in the node environment here, and these
- * helpers only touch localStorage, matchMedia, `<html>`'s attribute and
- * window events — nothing worth a DOM implementation.
+ * why: against a hand-rolled window/document. Jest runs in the node
+ * environment here, and these helpers only touch localStorage, matchMedia,
+ * `<html>`'s attribute and window events: nothing worth a DOM implementation.
  */
 
 import {
@@ -32,7 +31,7 @@ class FakeWindow extends EventTarget {
 }
 
 function storageEvent(key: string | null): Event {
-  // Node has no StorageEvent; the handler only reads `key`.
+  // vendor: Node has no StorageEvent; the handler only reads `key`.
   return Object.assign(new Event('storage'), { key });
 }
 
@@ -121,12 +120,13 @@ describe('the per-browser cache', () => {
   it("tells a subscriber what another tab wrote, and 'auto' once it is gone", () => {
     const seen: string[] = [];
     const unsubscribe = subscribeStoredThemeMode((mode) => seen.push(mode));
-    // Another tab's write shows up as a storage event, never as our custom one.
+    // vendor: another tab's write shows up as a storage event, never as our
+    // custom one.
     stored.set(themeStorageKey(), 'dark');
     window.dispatchEvent(storageEvent(themeStorageKey()));
-    // Some other key in the same origin is not our business.
+    // why: some other key in the same origin is not our business.
     window.dispatchEvent(storageEvent('renkei:something-else'));
-    // localStorage.clear() elsewhere arrives with a null key.
+    // vendor: localStorage.clear() elsewhere arrives with a null key.
     stored.clear();
     window.dispatchEvent(storageEvent(null));
     expect(seen).toEqual(['dark', 'auto']);

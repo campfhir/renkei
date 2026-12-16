@@ -1,17 +1,16 @@
 /**
- * Arrow answers as `executeDaxQueries` sends them — concatenated IPC streams
- * whose record batches are LZ4-frame compressed — written with pyarrow
+ * vendor: Arrow answers as `executeDaxQueries` sends them: concatenated IPC
+ * streams whose record batches are LZ4-frame compressed. Written with pyarrow
  * (`IpcWriteOptions(compression='lz4')`) and held as base64.
  *
- * ARROW_TWO_TABLES: a table of six columns (text, double, int64,
+ * invariant: ARROW_TWO_TABLES is a table of six columns (text, double, int64,
  * decimal(19,4), timestamp, boolean; three rows, the last all blank but
  * [Orders] = 0), then a second stream with one row of two text columns.
- * ARROW_QUERY_ERROR: one stream whose schema metadata says IsError, with
- * FaultString "The syntax for 'EVALUTE' is incorrect.".
- * ARROW_MODEL_SCHEMA: four streams, as the INFO.VIEW functions answer for a
- * model of two tables (Sales; Date, hidden), three columns (Sales[Amount]
- * hidden, Date[Year] calculated), the measure [Total Sales] and one
- * relationship.
+ * ARROW_QUERY_ERROR is one stream whose schema metadata says IsError, with
+ * FaultString "The syntax for 'EVALUTE' is incorrect.". ARROW_MODEL_SCHEMA is
+ * four streams, as the INFO.VIEW functions answer for a model of two tables
+ * (Sales; Date, hidden), three columns (Sales[Amount] hidden, Date[Year]
+ * calculated), the measure [Total Sales] and one relationship.
  */
 
 export const ARROW_TWO_TABLES =

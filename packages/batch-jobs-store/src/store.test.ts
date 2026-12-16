@@ -1,11 +1,9 @@
 /**
- * The batch lifecycle on a test database.
- *
- * recordItemOutcome is a distributed counter: the batch only finalizes once
- * succeeded+failed+skipped reaches total, the terminal status reflects
- * whether anything failed, and it never finalizes early (total still null,
- * or the count not yet complete) or twice (the guarded flip — only a
- * 'running' batch is finalized, so a second finisher gets nothing back).
+ * invariant: recordItemOutcome is a distributed counter. The batch finalizes
+ * only once succeeded+failed+skipped reaches total, the terminal status
+ * reflects whether anything failed, and it never finalizes early (total still
+ * null, or the count not yet complete) or twice (only a 'running' batch is
+ * finalized, so a second finisher gets nothing back).
  */
 
 import { useTestDataStore } from '@renkei/db/testing';
@@ -28,7 +26,6 @@ const db = useTestDataStore();
 
 const BATCH = '00000000-0000-4000-8000-0000000000b1';
 
-/** A running batch with these counters already in. */
 async function seedRunning(counters: {
   total: number | null;
   succeeded?: number;
@@ -83,14 +80,14 @@ describe('recordItemOutcome', () => {
   it('finalizes as succeeded when the last item lands with no failures', async () => {
     const itemId = await seedRunning({ total: 5, succeeded: 4 });
     const finalized = await recordItemOutcome(BATCH, itemId, { ok: true });
-    // The winner gets the finalized row back — that is what tells the
+    // why: the winner gets the finalized row back; that is what tells the
     // handler it is the one call that announces the batch.
     expect(finalized).toMatchObject({ id: BATCH, status: 'succeeded', succeeded: 5, total: 5 });
     expect(finalized?.finished_at).toBeInstanceOf(Date);
   });
 
   it('hands the row to nobody when a concurrent finisher won the terminal flip', async () => {
-    // Both finishers see the counters complete; only one guarded flip
+    // why: both finishers see the counters complete; only one guarded flip
     // matches a 'running' row. The loser must not think it finalized.
     const itemId = await seedRunning({ total: 2, succeeded: 0 });
     const other = await insertItem(BATCH, { documentKey: 'doc-2' });
@@ -98,8 +95,8 @@ describe('recordItemOutcome', () => {
     expect(first).toBeUndefined();
     const second = await recordItemOutcome(BATCH, other.id, { ok: true });
     expect(second?.status).toBe('succeeded');
-    // A redelivered last item: counters are past total, but the batch is
-    // no longer running, so nothing is handed back.
+    // why: a redelivered last item finds the counters past total, but the batch
+    // is no longer running, so nothing is handed back.
     expect(await recordItemOutcome(BATCH, other.id, { ok: true })).toBeUndefined();
   });
 
@@ -128,7 +125,8 @@ describe('recordItemOutcome', () => {
     });
 
     expect((await getItem(itemId))?.status).toBe('skipped');
-    // Skipped items neither help nor hurt the outcome: nothing failed, so succeeded.
+    // invariant: skipped items neither help nor hurt the outcome: nothing
+    // failed, so succeeded.
     expect(finalized).toMatchObject({ status: 'succeeded', skipped: 2, succeeded: 3 });
   });
 
@@ -165,14 +163,14 @@ describe('the batch lifecycle', () => {
     );
     expect((await claimItem(item.id))?.status).toBe('processing');
     expect(await claimItem(item.id)).toBeUndefined();
-    // The fast item lands before activation knows the total…
+    // why: the fast item lands before activation knows the total.
     expect(await recordItemOutcome(batch.id, item.id, { ok: true })).toBeUndefined();
-    // …so activation is the terminal transition.
+    // why: with that item already in, activation is the terminal transition.
     const activated = await activateBatch(batch.id, 2, 1);
     expect(activated).toMatchObject({ status: 'succeeded', total: 2, skipped: 1, succeeded: 1 });
 
-    // Both items land within the same millisecond on a fast run, so their
-    // order is the id tie-breaker's: compare the set, not the order.
+    // why: both items land within the same millisecond on a fast run, so their
+    // order is the id tie-breaker's. Compare the set, not the order.
     expect((await listItems(batch.id)).map((i) => i.payload.documentKey).sort()).toEqual([
       'a',
       'b',

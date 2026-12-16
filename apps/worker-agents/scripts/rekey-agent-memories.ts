@@ -1,15 +1,14 @@
 /**
- * The rollout sweep for sealed agent memory (packages/agents/src/memory.ts):
- * every `agent_memories` row still in plaintext is sealed under its agent
- * owner's automation key through the delegate, the way a new entry is
- * written. The readers accept a plaintext row until it is moved, so this
- * runs after the deploy, as often as wanted, until it reports nothing
- * left; a row already sealed is skipped.
+ * why: the readers of sealed agent memory (packages/agents/src/memory.ts)
+ * accept a plaintext row until it is moved, so this runs after the deploy, as
+ * often as wanted, until it reports nothing left; a row already sealed is
+ * skipped.
  *
- * The delegate seals only for an owner whose automation delegation is
- * live (they have signed in within their window). Owners without one are
- * reported and skipped — run again after they sign in. From this
- * package, with the worker's own environment (DATABASE_URL,
+ * invariant: the delegate seals only for an owner whose automation delegation
+ * is live (they have signed in within their window). Owners without one are
+ * reported and skipped; run again after they sign in.
+ *
+ * example: from this package, with the worker's own environment (DATABASE_URL,
  * DELEGATE_WORKER_URL, DELEGATE_WORKER_API_KEY):
  *
  *   pnpm --filter @renkei/worker-agents rekey-agent-memories
@@ -45,7 +44,6 @@ async function main(): Promise<void> {
     if (rows.length === 0) break;
     lastId = rows[rows.length - 1].id;
 
-    // One delegate call per owner in the batch.
     const byOwner = new Map<string, typeof rows>();
     for (const row of rows) {
       const key = row.ownerSubject;
@@ -68,7 +66,8 @@ async function main(): Promise<void> {
         continue;
       }
       for (const [index, row] of owned.entries()) {
-        // Only if nothing re-sealed it meanwhile (a compaction, say).
+        // invariant: only if nothing re-sealed it meanwhile (a compaction,
+        // say).
         await agents.replaceMemoryContent(row.id, row.content, envelopes.val[index]);
         sealed += 1;
       }

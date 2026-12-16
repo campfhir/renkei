@@ -204,8 +204,8 @@ const fixture = {
 const listing = { agentId: id(1), limit: 50 } as const;
 
 /**
- * The moment the evidence is read at: the window is the N days before it,
- * so rows sit that many days (and a millisecond more) back from it.
+ * why: the window is the N days before the moment the evidence is read at, so
+ * rows sit that many days (and a millisecond more) back from it.
  */
 const EVIDENCE_NOW = new Date('2026-03-18T15:30:00.000Z');
 const daysAgo = (days: number, ms = 0) => new Date(EVIDENCE_NOW.getTime() - days * 86_400_000 - ms);
@@ -237,7 +237,8 @@ const evidence = {
     logged(56, 'running', 1),
     logged(57, 'failed', 60),
     logged(58, 'failed', 1, { owner_subject: 'bob' }),
-    // The window's first instant is in it; a millisecond before is not.
+    // invariant: the window's first instant is in it; a millisecond before is
+    // not.
     logged(59, 'failed', 30, { error: 'on the edge' }),
     logged(60, 'failed', 30, { created_at: daysAgo(30, 1), error: 'just outside' }),
   ],
@@ -365,7 +366,6 @@ const lifecycleFixture = {
   ],
 };
 
-/** What the executor's methods start from (worker-agents engine and actions). */
 const execution = {
   agents,
   agent_runs: [
@@ -591,7 +591,7 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
         run(72, 1, 'ann', 2, { status: 'canceled', error_kind: 'force_halted' }),
         run(73, 1, 'ann', 3, { status: 'canceled', error_kind: null }),
         run(74, 1, 'ann', 4, { status: 'queued', error_kind: null }),
-        // Created early, but resumed late: its clock is the resume.
+        // why: created early, but resumed late: its clock is the resume.
         run(75, 1, 'ann', 5, { status: 'running', error_kind: null, resumed_at: at(40) }),
         run(76, 1, 'ann', 30, { status: 'running', error_kind: null }),
         run(77, 1, 'ann', 6, { status: 'waiting', error_kind: 'needs-sign-in' }),
@@ -634,7 +634,7 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
         run(64, 1, 'ann', 2, { status: 'running' }),
         run(65, 1, 'ann', 1, { status: 'succeeded', title: 'Finished long ago' }),
         run(66, 2, 'bob', 6, { status: 'waiting', waiting_until: at(50), title: 'Book the room' }),
-        // Waiting on a teammate's answer: counted with the running ones.
+        // why: waiting on a teammate's answer is counted with the running ones.
         run(60, 2, 'bob', 8, {
           status: 'waiting',
           waiting_until: at(50),
@@ -969,7 +969,8 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
       return {
         outcomes,
         states: await Promise.all([11, 12, 13, 14].map(state)),
-        // The first request is kept, not overwritten by the cancel that carried it out.
+        // invariant: the first request is kept, not overwritten by the cancel
+        // that carried it out.
         earlier: (await store.agentRuns.findCancelState(id(12)))?.cancelRequestedAt,
       };
     },

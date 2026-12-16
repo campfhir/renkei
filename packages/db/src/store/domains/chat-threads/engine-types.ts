@@ -1,36 +1,26 @@
-/**
- * The turn engine's writes on a chat's thread (apps/web/lib/chat/turns.ts,
- * messages.ts, start-turn.ts, compaction.ts, turn-recovery.ts,
- * subagent-runs.ts, resend.ts, widget-tools.ts): turns opened, heartbeat,
- * parked behind a permission ask, finished or claimed back after a lost
- * process; messages appended and flushed; summaries; sub-agent runs.
- * Content goes in sealed and comes back as stored.
- */
+/** invariant: content goes in sealed and comes back as stored. */
 
 import type { ChatMessageRecord, ChatTurnRecord } from './types';
 
-/** A new turn row: running, with what a resume needs (`runner`, JSON-serializable or null). */
+/** invariant: the row starts running; `runner` is JSON-serializable or null. */
 export interface ChatTurnInsert {
   chatId: string;
   kind: string;
   llmModelId: string | null;
   thinkingBudget: number | null;
   runner: unknown;
-  /**
-   * The id the client gave the send that opens this turn; unique within
-   * the chat (a retry is answered with the turn, not a second one).
-   */
+  /** invariant: unique within the chat; a retry is answered with the turn, not a second one. */
   sendId?: string | null;
 }
 
-/** The turn a send opened, with its rows so far in seq order. */
+/** invariant: `messages` in seq order. */
 export interface SentTurn {
   turnId: string;
   status: string;
   messages: { id: string; seq: number; role: string; kind: string; createdAt: Date }[];
 }
 
-/** A new message row, appended at the chat's next seq; `content` already sealed. */
+/** invariant: appended at the chat's next seq; `content` is already sealed. */
 export interface ChatMessageInsert {
   chatId: string;
   turnId: string | null;
@@ -49,7 +39,7 @@ export interface InsertedChatMessage {
   createdAt: Date;
 }
 
-/** What a flush changes on a message; absent fields stay. `usage`/`timing`: JSON objects or null. */
+/** invariant: absent fields stay. `usage` and `timing` are JSON objects or null. */
 export interface ChatMessagePatch {
   content?: string;
   status?: string;
@@ -59,7 +49,6 @@ export interface ChatMessagePatch {
   error?: string | null;
 }
 
-/** How a running turn ended. */
 export interface ChatTurnOutcome {
   status: string;
   error: string | null;
@@ -68,7 +57,7 @@ export interface ChatTurnOutcome {
   outputTokens: number;
 }
 
-/** A sub-agent run as it starts (chat_subagent_runs); task and instructions sealed. */
+/** invariant: task and instructions are sealed. */
 export interface ChatSubagentRunStart {
   chatId: string;
   turnId: string;
@@ -80,21 +69,21 @@ export interface ChatSubagentRunStart {
   llmModelId: string | null;
   provider: string | null;
   model: string | null;
-  /** The task of the chat's list it was handed, when it was handed one. */
+  /** invariant: null when it was handed none. */
   taskId?: string | null;
-  /** Its delegating call answered at once and left it working. */
+  /** invariant: true when its delegating call answered at once and left it working. */
   background?: boolean;
 }
 
 /**
- * A background run as the chat's activity indicator reads it: no
- * transcript, no report — what it is on and how far it is.
+ * why: the chat's activity indicator reads it, so no transcript and no report,
+ * only what it is on and how far it is.
  */
 export interface ChatBackgroundRunRecord {
   toolUseId: string;
   taskId: string | null;
   status: string;
-  /** Sealed, as stored. */
+  /** invariant: sealed, as stored. */
   task: string;
   readOnly: boolean;
   steps: number;
@@ -112,7 +101,7 @@ export interface ChatSubagentRunRecord {
   turnId: string;
   toolUseId: string;
   status: string;
-  /** Sealed, as stored. */
+  /** invariant: sealed, as stored. */
   task: string;
   instructions: string | null;
   readOnly: boolean;
@@ -121,13 +110,13 @@ export interface ChatSubagentRunRecord {
   llmModelId: string | null;
   provider: string | null;
   model: string | null;
-  /** The model config's label as it reads now; null once the config is gone. */
+  /** invariant: the model config's label as it reads now; null once the config is gone. */
   modelLabel: string | null;
   steps: number;
   maxSteps: number;
   toolCalls: number;
   lastTool: string | null;
-  /** Sealed, as stored. */
+  /** invariant: sealed, as stored. */
   transcript: string | null;
   report: string | null;
   error: string | null;
@@ -139,56 +128,53 @@ export interface ChatSubagentRunRecord {
 }
 
 export interface ChatTurnEngineStore {
-  /** A new running turn's id; rejects with 23505 while the chat has a running turn already. */
+  /** invariant: rejects with 23505 while the chat has a running turn already. */
   createTurn(turn: ChatTurnInsert): Promise<string>;
-  /**
-   * Send's write, all or nothing: the turn, its messages in order (each at
-   * the chat's next seq), and — with `link` — the owner's listed artifacts
-   * of the chat pointed at the message at `messageIndex`. Rejects with
-   * 23505 while another turn runs.
-   */
-  /** The turn of the chat a send with this id opened; null when none did. */
   turnForSend(chatId: string, sendId: string): Promise<SentTurn | null>;
+  /**
+   * invariant: all or nothing: the turn, its messages in order (each at the
+   * chat's next seq) and, with `link`, the owner's listed artifacts of the chat
+   * pointed at the message at `messageIndex`. Rejects with 23505 while another
+   * turn runs.
+   */
   openTurn(input: {
     turn: ChatTurnInsert;
     messages: Omit<ChatMessageInsert, 'chatId' | 'turnId'>[];
     link?: { messageIndex: number; ownerSubject: string; artifactIds: string[] };
   }): Promise<{ turnId: string; messages: InsertedChatMessage[] }>;
-  /** Append one message at the chat's next seq. */
+  /** invariant: appended at the chat's next seq. */
   insertMessage(message: ChatMessageInsert): Promise<InsertedChatMessage>;
   /**
-   * Append one message only while no turn of the chat is running (the chat
-   * row locked for the check and the insert); null when one is.
+   * invariant: the chat row is locked for the check and the insert; null when a
+   * turn of the chat is running.
    */
   insertMessageWhenIdle(message: ChatMessageInsert): Promise<InsertedChatMessage | null>;
-  /** One message of one chat, or null. */
   getMessage(chatId: string, messageId: string): Promise<ChatMessageRecord | null>;
-  /** Change one message, bumping `updatedAt`. */
+  /** invariant: bumps `updatedAt`. */
   updateMessage(messageId: string, patch: ChatMessagePatch): Promise<void>;
   deleteMessage(messageId: string): Promise<void>;
-  /** Every still-streaming message of a turn gets `status`. */
+  /** invariant: only the turn's still-streaming messages change. */
   settleStreamingMessages(turnId: string, status: string): Promise<void>;
   /**
-   * Resend's cut: every message of the chat at or after `fromSeq`, the
-   * model's artifacts on them, and the turns they belonged to, deleted in
-   * one transaction. The artifacts removed, by id.
+   * invariant: every message of the chat at or after `fromSeq`, the model's
+   * artifacts on them and the turns they belonged to go in one transaction.
+   * Returns the artifacts removed.
    */
   truncateFrom(chatId: string, fromSeq: number): Promise<{ id: string; blobKey: string }[]>;
   /**
-   * The running turn's liveness: `updatedAt` now, `iterations` and
-   * `stage` set, `stageAt` now only when the stage changed. Whether a
-   * cancel was requested (false for a turn not running).
+   * invariant: `stageAt` moves only when the stage changed. Returns whether a
+   * cancel was requested; false for a turn not running.
    */
   heartbeatTurn(turnId: string, iterations: number, stage: string | null): Promise<boolean>;
-  /** End a running turn (its pending ask cleared, finished now); a settled turn is left alone. */
+  /** invariant: clears its pending ask; a settled turn is left alone. */
   finishTurn(turnId: string, outcome: ChatTurnOutcome): Promise<void>;
-  /** A running turn left by its runner: suspended now, no stage. */
+  /** invariant: for a running turn left by its runner; its stage is cleared. */
   suspendTurn(turnId: string, iterations: number): Promise<void>;
   /**
-   * Claim running reply turns nobody runs — suspended, or a heartbeat older
-   * than `staleSeconds` — resumed fewer than `maxResumes` times, oldest
-   * heartbeat first, at most `limit`: each unsuspended, its resume count
-   * bumped, its ask and stage cleared. The claimed turns, by start (ties by id).
+   * invariant: claims running reply turns nobody runs (suspended, or a
+   * heartbeat older than `staleSeconds`) resumed fewer than `maxResumes` times,
+   * oldest heartbeat first. Each is unsuspended, its resume count bumped, its
+   * ask and stage cleared. Returned by start, ties by id.
    */
   claimResumableTurns(options: {
     staleSeconds: number;
@@ -196,21 +182,22 @@ export interface ChatTurnEngineStore {
     limit: number;
   }): Promise<ChatTurnRecord[]>;
   /**
-   * End as interrupted (with `error`) the orphaned reply turns resumed
-   * `maxResumes` times already, and their streaming messages. Their ids, ascending.
+   * invariant: ends as interrupted the orphaned reply turns resumed
+   * `maxResumes` times already, and their streaming messages. Returns their
+   * ids, ascending.
    */
   interruptExhaustedTurns(options: {
     staleSeconds: number;
     maxResumes: number;
     error: string;
   }): Promise<string[]>;
-  /** Mark a cancel on the chat's running turn; whether it was running. */
+  /** invariant: returns whether the turn was running. */
   requestTurnCancel(chatId: string, turnId: string): Promise<boolean>;
-  /** Park a running turn behind this ask (JSON-serializable), bumping `updatedAt`. */
+  /** invariant: `ask` is JSON-serializable; bumps `updatedAt`. */
   setToolPermission(turnId: string, ask: unknown): Promise<void>;
   /**
-   * Merge the answer into the running turn's ask for `toolUseId`, only
-   * while that ask is unanswered; whether it was written.
+   * invariant: written only while the ask for `toolUseId` is unanswered;
+   * returns whether it was.
    */
   decideToolPermission(
     chatId: string,
@@ -218,10 +205,13 @@ export interface ChatTurnEngineStore {
     toolUseId: string,
     answer: { decision: string; decidedAt: string }
   ): Promise<boolean>;
-  /** The turn's ask as stored (parsed JSON), or null. */
+  /** invariant: parsed JSON as stored, or null. */
   getToolPermission(turnId: string): Promise<unknown>;
   clearToolPermission(turnId: string): Promise<void>;
-  /** A compaction pass's summary (sealed), and the messages it folded attributed to it; its id. */
+  /**
+   * invariant: the summary is sealed; the messages it folded are attributed to
+   * it. Returns its id.
+   */
   insertSummary(summary: {
     chatId: string;
     content: string;
@@ -230,7 +220,7 @@ export interface ChatTurnEngineStore {
     createdBy: string;
     messageIds: string[];
   }): Promise<string>;
-  /** Record a card's decision; the first for a key wins, later ones change nothing. */
+  /** invariant: the first decision for a key wins; later ones change nothing. */
   recordWidgetDecision(decision: {
     chatId: string;
     stateKey: string;
@@ -239,17 +229,16 @@ export interface ChatTurnEngineStore {
     decidedBy: string;
   }): Promise<void>;
   /**
-   * Messages of these chats of these kinds, for a scan: newest chat first
-   * (by `updatedAt`, ties by chat id), newest message first within one
-   * (seq descending), a page at a time.
+   * invariant: newest chat first (by `updatedAt`, ties by chat id), newest
+   * message first within one (seq descending).
    */
   searchMessages(
     chatIds: string[],
     options: { kinds: string[]; limit: number; offset: number }
   ): Promise<{ id: string; chatId: string; content: string }[]>;
-  /** A sub-agent run for this call, starting over the row a retry of the same call had; its id. */
+  /** invariant: starts over the row a retry of the same call had. Returns its id. */
   startSubagentRun(run: ChatSubagentRunStart): Promise<string>;
-  /** A running run's counters; tokens are added to what it spent so far. */
+  /** invariant: tokens are added to what it spent so far. */
   progressSubagentRun(
     runId: string,
     state: {
@@ -260,7 +249,7 @@ export interface ChatTurnEngineStore {
       outputTokens: number;
     }
   ): Promise<void>;
-  /** The run's end; transcript and report sealed. */
+  /** invariant: transcript and report are sealed. */
   finishSubagentRun(
     runId: string,
     outcome: {
@@ -272,33 +261,33 @@ export interface ChatTurnEngineStore {
       error: string | null;
     }
   ): Promise<void>;
-  /** Every run of the turn still running ends interrupted with `error`. */
+  /** invariant: only the turn's runs still running end, interrupted with `error`. */
   interruptSubagentRuns(turnId: string, error: string): Promise<void>;
   /**
-   * Runs left running by a process that died: still `running`, not
-   * touched since `idleSince` (the loop touches its row every few
-   * seconds), and of a turn that is itself no longer running — a
-   * background sub-agent, which outlives its turn; a running turn's runs
-   * are its recovery's. Each ends interrupted with `error`; the answer
-   * names them, by tool_use id.
+   * invariant: ends only runs still `running`, not touched since `idleSince`,
+   * of a turn that is itself no longer running. Returns them by tool_use id.
+   *
+   * why: the loop touches its row every few seconds, so an untouched one was
+   * left by a process that died. A background sub-agent outlives its turn; a
+   * running turn's runs are its recovery's.
    */
   interruptIdleSubagentRuns(
     idleSince: Date,
     error: string
   ): Promise<{ chatId: string; turnId: string; toolUseId: string }[]>;
   /**
-   * One run, asked to stop: still running, it ends interrupted with
-   * `error` and the answer is true; finished already (or not there), it
-   * is left as it is and the answer is false. The loop that runs it reads
-   * the row between steps and stops when it is no longer running.
+   * invariant: true when the run was still running and now ends interrupted
+   * with `error`; false when it had finished already or is not there, and it is
+   * left as it is.
+   *
+   * why: the loop that runs it reads the row between steps and stops when it is
+   * no longer running.
    */
   stopSubagentRun(chatId: string, toolUseId: string, error: string): Promise<boolean>;
-  /** One run by the chat and the tool_use id that started it, or null. */
   getSubagentRunByCall(chatId: string, toolUseId: string): Promise<ChatSubagentRunRecord | null>;
   /**
-   * The chat's background runs worth showing: those still running, and
-   * those that failed at or after `failedSince`. Oldest first by start,
-   * ties by tool_use id.
+   * invariant: those still running, and those that failed at or after
+   * `failedSince`; oldest first by start, ties by tool_use id.
    */
   listBackgroundSubagentRuns(chatId: string, failedSince: Date): Promise<ChatBackgroundRunRecord[]>;
 }

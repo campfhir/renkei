@@ -1,8 +1,3 @@
-/**
- * The browser suite's database gate: the flag alone opens nothing, nor
- * does the name alone; both together do.
- */
-
 import { e2eDatabaseActive } from './e2e';
 
 const saved = { flag: process.env.RENKEI_E2E, url: process.env.DATABASE_URL };

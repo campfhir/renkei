@@ -1,9 +1,8 @@
 /**
- * Filename hygiene for staged files. The sandbox has no folder tree — every
- * file lives flat under its (tenantId, subject) scope, named by its own
- * generated id on disk — so all a filename has to be is a safe, displayable
- * label: no path separators, no traversal, no null bytes. Mirrors the same
- * rule `fileshare_request_file_upload` applies to a new file's name.
+ * why: the sandbox has no folder tree. Every staged file lives flat under
+ * its (tenantId, subject) scope, named by its own generated id on disk, so
+ * all a filename has to be is a safe, displayable label. Mirrors the rule
+ * `fileshare_request_file_upload` applies to a new file's name.
  */
 
 const MAX_FILENAME_LENGTH = 255;

@@ -1,34 +1,33 @@
 /**
- * Image generation models, over two wire surfaces:
+ * vendor: two wire surfaces. 'images' is the OpenAI Images API (gpt-image-* on
+ * OpenAI itself, and on Azure AI Foundry's v1 surface): POST
+ * {base}/images/generations with `size`, `quality`, `output_format`,
+ * `background`. 'flux' is Black Forest Labs' FLUX models as Azure AI Foundry
+ * serves them (FLUX.2-flex, FLUX.1 Kontext pro, …): POST to the model's own
+ * provider URL, e.g.
+ * https://{resource}.services.ai.azure.com/providers/blackforestlabs/v1/flux-2-flex
+ * (the base URL is the full endpoint, since the path names the model) with
+ * `width` and `height` in place of `size`, and no quality, format or background
+ * knobs.
  *
- *   - 'images' — the OpenAI Images API (gpt-image-* on OpenAI itself, and
- *     on Azure AI Foundry's v1 surface): POST {base}/images/generations
- *     with `size`, `quality`, `output_format`, `background`.
- *   - 'flux' — Black Forest Labs' FLUX models as Azure AI Foundry serves
- *     them (FLUX.2-flex, FLUX.1 Kontext pro, …): POST to the model's own
- *     provider URL, e.g.
- *     https://{resource}.services.ai.azure.com/providers/blackforestlabs/v1/flux-2-flex
- *     — the base URL IS the full endpoint, since the path names the model —
- *     with `width` and `height` in place of `size`, and no quality,
- *     format or background knobs.
+ * vendor: with a source image (ImageRequest.image) the call is an edit. The
+ * OpenAI surface posts multipart to /images/edits (`image` is the file); FLUX
+ * takes the picture as base64 in `input_image`, the field Black Forest Labs'
+ * own API edits with.
  *
- * With a source image (ImageRequest.image) the call is an EDIT — "make it
- * bluer" applied to a picture already drawn: the OpenAI surface posts
- * multipart to /images/edits (`image` is the file), and FLUX sends the
- * picture as base64 in `input_image`, the field Black Forest Labs' own API
- * edits with. The prompt is the person's, untouched, either way.
+ * vendor: Azure's gateway fails a request carrying a pair of credential
+ * headers, so an Azure host gets Bearer alone and anything else both, the same
+ * rules as the chat adapter (openai.ts).
  *
- * Both are spoken with the same credential-header rules as the chat
- * adapter (openai.ts): an Azure host gets Bearer alone, anything else both
- * headers, because Azure's gateway fails a request carrying a pair.
+ * invariant: these models are not chat models and never go through LlmProvider.
+ * The prompt is the person's, untouched, on a generation and on an edit.
  *
- * These models are not chat models and never go through LlmProvider: one
- * request, one picture back. gpt-image models always answer base64
- * (`b64_json`), which is what this returns — bytes the caller must still
- * treat as untrusted (the chat's image tool runs them through
- * @renkei/document-render before keeping them). The media type comes from
- * the bytes themselves, not from the format asked for: FLUX answers PNG
- * whatever is requested, and a gateway may ignore `output_format`.
+ * security: the bytes returned are untrusted; the chat's image tool runs them
+ * through @renkei/document-render before keeping them.
+ *
+ * why: the media type comes from the bytes themselves, not from the format
+ * asked for. FLUX answers PNG whatever is requested, and a gateway may ignore
+ * `output_format`.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -37,27 +36,35 @@ import { isAzureHost, looksLikeCredentialFailure, transportErrorKind } from './c
 import type { LlmErrorKind } from './contract';
 
 const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
-/** Generation takes 10–30 s, up to a minute for complex prompts. */
+/** vendor: generation takes 10–30 s, up to a minute for complex prompts. */
 const REQUEST_TIMEOUT_MS = 180_000;
-/** Larger than any 4K PNG gpt-image returns; a guard on a hostile or broken gateway. */
+/**
+ * security: larger than any 4K PNG gpt-image returns; a guard on a hostile or
+ * broken gateway.
+ */
 const RESPONSE_MAX_BYTES = 40 * 1024 * 1024;
 
-/** The wire dialects an image generation model can speak. */
 export const IMAGE_SURFACES = ['images', 'flux'] as const;
 export type ImageSurface = (typeof IMAGE_SURFACES)[number];
 
 export interface ImageModelConfig {
   apiKey: string;
-  /** Model id — for Azure AI Foundry, the DEPLOYMENT name (FLUX: the model name, e.g. FLUX.2-flex). */
+  /**
+   * invariant: for Azure AI Foundry, the deployment name (FLUX: the model name,
+   * e.g. FLUX.2-flex).
+   */
   model: string;
-  /** Which wire dialect; absent = the OpenAI Images API. */
+  /** invariant: absent means the OpenAI Images API. */
   surface?: ImageSurface;
-  /** The API root; for 'flux', the model's full provider URL. */
+  /** invariant: for 'flux', the model's full provider URL. */
   baseUrl?: string | null;
-  /** Azure surfaces version routes with ?api-version=; null = omit. */
+  /**
+   * vendor: Azure surfaces version their routes with ?api-version=; null omits
+   * it.
+   */
   apiVersion?: string | null;
   /**
-   * 'flux' only — BFL's advanced knobs, sent when set: `steps` 1–50,
+   * vendor: 'flux' only. BFL's advanced knobs, sent when set: `steps` 1–50,
    * `guidance` 1.5–10, `safetyTolerance` 0–5 (0 strictest), `promptUpsampling`.
    */
   fluxOptions?: {
@@ -70,43 +77,46 @@ export interface ImageModelConfig {
 
 export interface ImageRequest {
   prompt: string;
-  /** 'auto', or WIDTHxHEIGHT; the model's own limits apply. */
+  /** invariant: 'auto', or WIDTHxHEIGHT; the model's own limits apply. */
   size?: string;
   quality?: 'low' | 'medium' | 'high';
   outputFormat?: 'png' | 'jpeg';
-  /** 'transparent' needs a PNG. */
+  /** vendor: 'transparent' needs a PNG. */
   background?: 'auto' | 'transparent';
   /**
-   * A picture to start from, which makes the call an edit. Already
-   * validated by the caller; the filename is only what the multipart part
-   * is called.
+   * invariant: a picture to start from makes the call an edit. Already
+   * validated by the caller; the filename is only what the multipart part is
+   * called.
    */
   image?: { bytes: Buffer; mediaType: 'image/png' | 'image/jpeg'; filename: string };
   signal?: AbortSignal;
 }
 
-/** What the provider billed, when it said (gpt-image does; FLUX does not). */
+/** vendor: gpt-image says what it billed; FLUX does not. */
 export interface ImageUsage {
   inputTokens: number;
   outputTokens: number;
 }
 
 export interface GeneratedImage {
-  /** The image as the provider sent it — untrusted until validated. */
+  /** security: as the provider sent it; untrusted until validated. */
   bytes: Buffer;
   mediaType: 'image/png' | 'image/jpeg';
-  /** Tokens billed for the call; null when the provider reports none. */
+  /** invariant: null when the provider reports none. */
   usage: ImageUsage | null;
-  /** BFL's own billing for the call (credits and megapixels), when the route reports it. */
+  /**
+   * vendor: BFL's own billing for the call (credits and megapixels), when the
+   * route reports it.
+   */
   cost?: { credits: number | null; inputMp: number | null; outputMp: number | null } | null;
 }
 
-/** An error kind of the chat adapters, plus the provider's safety system saying no. */
 export type ImageErrorKind = LlmErrorKind | 'content_filter';
 
 function errorKindOf(status: number, body: string): ImageErrorKind {
-  // The wording differs by route: OpenAI's codes, Azure's "safety system", and the
-  // gateway's "blocked due to content moderation policies" on the native FLUX route.
+  // vendor: the wording differs by route: OpenAI's codes, Azure's "safety
+  // system", and the gateway's "blocked due to content moderation policies" on
+  // the native FLUX route.
   if (
     /content_?filter|content_policy_violation|moderation|content safety|safety system/i.test(body)
   ) {
@@ -120,7 +130,7 @@ function errorKindOf(status: number, body: string): ImageErrorKind {
   return 'provider_error';
 }
 
-/** The advanced knobs that are in BFL's documented ranges; anything else is dropped. */
+/** invariant: a knob outside BFL's documented range is dropped, not sent. */
 function bflOptions(options: ImageModelConfig['fluxOptions']): Record<string, unknown> {
   if (!options) return {};
   const within = (value: unknown, min: number, max: number, whole: boolean) =>
@@ -149,7 +159,7 @@ function isBflHost(url: string): boolean {
   }
 }
 
-/** Credentials for a FLUX call: BFL's own host takes `x-key`; Azure takes Bearer alone. */
+/** vendor: BFL's own host takes `x-key`; Azure takes Bearer alone. */
 function fluxHeaders(url: string, apiKey: string): Record<string, string> {
   if (isBflHost(url)) return { 'x-key': apiKey };
   return {
@@ -161,10 +171,12 @@ function fluxHeaders(url: string, apiKey: string): Record<string, string> {
 const POLL_INTERVAL_MS = 1_500;
 
 /**
- * BFL's route is asynchronous: the submit answers {id, polling_url, cost,
- * input_mp, output_mp}; the picture is fetched by polling until Ready, then
- * downloaded from result.sample. The polling URL is provider-supplied, so
- * credentials follow it only to the endpoint's own origin or a bfl.ai host.
+ * vendor: BFL's route is asynchronous. The submit answers {id, polling_url,
+ * cost, input_mp, output_mp}; the picture is fetched by polling until Ready,
+ * then downloaded from result.sample.
+ *
+ * security: the polling URL is provider-supplied, so credentials follow it only
+ * to the endpoint's own origin or a bfl.ai host.
  */
 async function pollForSample(
   pollingUrl: string,
@@ -246,16 +258,16 @@ function costOf(raw: unknown): GeneratedImage['cost'] {
   return cost.credits === null && cost.inputMp === null && cost.outputMp === null ? null : cost;
 }
 
-/** What the chosen surface sends: where, and the body — JSON, or multipart for an OpenAI edit. */
 function requestFor(
   config: ImageModelConfig,
   request: ImageRequest
 ): { url: string; body: Record<string, unknown> | FormData } {
   const version = config.apiVersion ? `?api-version=${encodeURIComponent(config.apiVersion)}` : '';
   if (config.surface === 'flux') {
-    // The base URL is the model's own endpoint; a query string already on it is kept.
+    // invariant: the base URL is the model's own endpoint; a query string
+    // already on it is kept.
     const endpoint = (config.baseUrl ?? '').replace(/\/+$/, '');
-    // FLUX takes pixels, not a size name; 'auto' (or anything unparsable) is 1024x1024.
+    // vendor: FLUX takes pixels, not a size name.
     const match = /^(\d{2,5})x(\d{2,5})$/.exec(request.size ?? '');
     return {
       url: version
@@ -263,18 +275,19 @@ function requestFor(
         : endpoint,
       body: {
         prompt: request.prompt,
-        // BFL's own host names the model in the path; Azure's gateway wants it in the body.
+        // vendor: BFL's own host names the model in the path; Azure's gateway
+        // wants it in the body.
         ...(isBflHost(endpoint) ? {} : { model: config.model, num_images: 1 }),
         width: match ? Number(match[1]) : 1024,
         height: match ? Number(match[2]) : 1024,
         output_format: request.outputFormat ?? 'png',
         ...bflOptions(config.fluxOptions),
-        // An edit: the picture to start from, as base64 (BFL's `input_image`).
+
         ...(request.image ? { input_image: request.image.bytes.toString('base64') } : {}),
       },
     };
   }
-  // Tolerate a pasted FULL endpoint: the path is appended here.
+  // why: tolerate a pasted full endpoint: the path is appended here.
   const baseUrl = (config.baseUrl || DEFAULT_BASE_URL)
     .replace(/\/+$/, '')
     .replace(/\/images\/(generations|edits)$/, '');
@@ -286,13 +299,14 @@ function requestFor(
     ...(request.size ? { size: request.size } : {}),
     ...(request.quality ? { quality: request.quality } : {}),
     output_format: format,
-    // Transparency only exists in PNG; asking for it on a JPEG is a 400.
+    // vendor: transparency only exists in PNG; asking for it on a JPEG is a
+    // 400.
     ...(request.background === 'transparent' && format === 'png'
       ? { background: 'transparent' }
       : {}),
   };
   if (!request.image) return { url: `${baseUrl}/images/generations${version}`, body: fields };
-  // An edit is multipart: every field a form part, the picture a file part.
+
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.append(key, String(value));
   form.append(
@@ -304,9 +318,8 @@ function requestFor(
 }
 
 /**
- * `usage` as the routes send it: gpt-image's {input_tokens, output_tokens},
- * or Azure's native provider shape {prompt_tokens, completion_tokens}.
- * Null when absent or not numbers.
+ * vendor: gpt-image sends {input_tokens, output_tokens}; Azure's native
+ * provider shape is {prompt_tokens, completion_tokens}.
  */
 function usageOf(raw: unknown): ImageUsage | null {
   if (typeof raw !== 'object' || raw === null) return null;
@@ -319,7 +332,6 @@ function usageOf(raw: unknown): ImageUsage | null {
   return { inputTokens: whole(input), outputTokens: whole(output) };
 }
 
-/** PNG or JPEG by magic number; null for anything else (WebP, HTML, junk). */
 function mediaTypeOf(bytes: Buffer): GeneratedImage['mediaType'] | null {
   if (
     bytes.length > 8 &&
@@ -334,10 +346,9 @@ function mediaTypeOf(bytes: Buffer): GeneratedImage['mediaType'] | null {
 }
 
 /**
- * Fetches a picture the provider answered as a link. Only https to a named
- * host (no IP literal, no localhost), no redirects, no credentials sent,
- * capped in size and time — the link is provider-supplied, so it is treated
- * as untrusted input.
+ * security: the link is provider-supplied, so it is treated as untrusted input:
+ * only https to a named host (no IP literal, no localhost), no redirects, no
+ * credentials sent, capped in size and time.
  */
 async function downloadImage(
   link: string,
@@ -410,7 +421,8 @@ export async function generateImage(
     response = await fetch(url, {
       method: 'POST',
       headers: {
-        // A multipart body carries its own content type, with the boundary fetch picks.
+        // vendor: a multipart body carries its own content type, with the
+        // boundary fetch picks.
         ...(body instanceof FormData ? {} : { 'content-type': 'application/json' }),
         ...(config.surface === 'flux'
           ? fluxHeaders(authority, config.apiKey)
@@ -449,7 +461,7 @@ export async function generateImage(
       message: String(parsed.error.message ?? 'The images endpoint reported an error.'),
     });
   }
-  // BFL's asynchronous answer: poll for the finished picture.
+  // vendor: BFL answers asynchronously: a polling URL, not the picture.
   const pollingUrl: unknown =
     typeof payload === 'object' && payload ? Reflect.get(payload, 'polling_url') : null;
   if (config.surface === 'flux' && typeof pollingUrl === 'string' && pollingUrl) {
@@ -477,7 +489,7 @@ export async function generateImage(
     }
     bytes = Buffer.from(b64, 'base64');
   } else if (typeof link === 'string' && link) {
-    // FLUX routes may answer a URL instead of bytes.
+    // vendor: FLUX routes may answer a URL instead of bytes.
     const downloaded = await downloadImage(link, request.signal);
     if (!downloaded.ok) return downloaded;
     bytes = downloaded.val;

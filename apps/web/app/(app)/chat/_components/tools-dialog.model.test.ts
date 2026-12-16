@@ -195,7 +195,7 @@ describe('the footer', () => {
     expect(explanation(props)).toBe(
       'Connectors chats in this space start with, unless a chat picks its own.'
     );
-    // The new code space form offers it there all the same.
+    // why: the new code space form offers it there all the same.
     expect(footer(loaded(), { ...props, saveDefault: true }).save).not.toBeNull();
   });
 

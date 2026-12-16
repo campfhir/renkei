@@ -1,8 +1,7 @@
 /**
- * Folder creation from the files browser — the REST twin of
- * fileshare_create_folder. The fileshare worker authorizes on the PARENT
- * folder (read/write there is what permits bringing a new child into
- * being) and performs the mkdir; this route supplies the session subject.
+ * security: the fileshare worker authorizes on the parent folder, since
+ * read/write there is what permits making a new child in it. This route only
+ * supplies the session subject.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

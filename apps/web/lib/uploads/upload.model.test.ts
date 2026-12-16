@@ -1,5 +1,3 @@
-/** One file going up in parts: what goes next, what counts as sent, and how it ends. */
-
 import {
   bytesSent,
   init,
@@ -13,7 +11,6 @@ import {
 } from './upload.model';
 
 const MIB = 1_048_576;
-/** Five parts: four of a mebibyte and a last one of 100 bytes. */
 const plan = { sizeBytes: 4 * MIB + 100, partBytes: MIB, partCount: 5 };
 
 const after = (actions: UploadAction[], from: UploadState = init({ plan })): UploadState =>
@@ -152,7 +149,8 @@ describe('a failure', () => {
       { type: 'partFailed', index: 0, error: 'This upload was given up.', retryable: false },
     ]);
     expect(state).toMatchObject({ phase: 'failed', error: 'This upload was given up.' });
-    // The part still on its way lands or fails without changing the reason shown.
+    // invariant: the part still on its way lands or fails without changing
+    // the reason shown.
     const later = reducer(state, {
       type: 'partFailed',
       index: 1,

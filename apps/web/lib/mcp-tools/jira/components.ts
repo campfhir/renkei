@@ -1,8 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
-/**
- * Component tools for Jira MCP.
- * Manage project components and categorization.
- */
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -22,8 +18,6 @@ export async function registerComponentTools(
   context: MCPToolContext,
   auth: JiraAuth
 ): Promise<void> {
-  // jira_list_components (already exists in project.ts, but we can add more functionality)
-  // jira_get_component
   server.registerTool(
     'jira_get_component',
     {
@@ -80,7 +74,6 @@ export async function registerComponentTools(
     }
   );
 
-  // jira_create_component
   server.registerTool(
     'jira_create_component',
     {
@@ -115,7 +108,7 @@ export async function registerComponentTools(
           };
         }
 
-        // Create is POST /component with the project KEY in the body —
+        // vendor: create is POST /component with the project KEY in the body —
         // /project/{key}/component only answers GET. Resolving first turns a
         // lowercase key or a numeric ID into the key Jira expects.
         const project = await resolveProject(auth, String(projectKey));
@@ -127,7 +120,7 @@ export async function registerComponentTools(
         };
 
         if (description) body.description = description as string;
-        // Jira Cloud identifies the lead by accountId only; a user key or
+        // vendor: Jira Cloud identifies the lead by accountId only; a user key or
         // email in the body is dropped or refused (resolve-user.ts).
         if (typeof lead === 'string' && lead.trim()) {
           const resolved = await resolveUserId(auth, lead);
@@ -167,7 +160,6 @@ export async function registerComponentTools(
     }
   );
 
-  // jira_delete_component
   server.registerTool(
     'jira_delete_component',
     {

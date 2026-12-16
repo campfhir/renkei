@@ -1,26 +1,13 @@
 'use client';
 
-/**
- * "Your day" on Home: the day's meetings as blocks on a strip of the
- * person's working hours. A block is as tall as its meeting is long and
- * meetings that overlap stand side by side, so a full morning and a free
- * afternoon show without a time being read. What takes the whole day is
- * a row of its own over the strip, one under another. A block's words wrap and end
- * in an ellipsis where the block runs out; resting on it says the whole
- * line, and pressing it opens the day in full.
- *
- * Where the blocks sit is day-blocks.model.ts.
- */
-
 import React, { useState } from 'react';
 import { cardClass } from '@renkei/ui';
 import Modal from '@/components/modal';
 import { dayInWords, layoutDay, linesThatFit, nowOnStrip, type DayEvent } from './day-blocks.model';
 
-/** How tall an hour is drawn. */
 const HOUR_PX = 48;
 
-/** The minutes after midnight it is now, where the person is. */
+/** invariant: minutes after midnight, where the person is. */
 function minutesNow(timeZone: string): number | null {
   try {
     const parts = new Intl.DateTimeFormat('en-US', {
@@ -46,7 +33,10 @@ export default function DayBlocks({
   activeHours: { from: number; to: number };
   timeZone: string;
 }) {
-  /** The meeting whose block was pressed (by its place in the day), or 'all' for the "+n more" mark. */
+  /**
+   * invariant: the meeting whose block was pressed (by its place in the day), or
+   * 'all' for the "+n more" mark.
+   */
   const [open, setOpen] = useState<string | null>(null);
   const day = layoutDay(events, activeHours);
   const height = ((day.to - day.from) / 60) * HOUR_PX;

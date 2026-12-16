@@ -1,12 +1,6 @@
 /**
- * One bot's page (page.tsx): which tabs it has and which one the address
- * asks for, the line under the bot's name, whether Message can be pressed,
- * and what the Tasks tab lists and the quiet line over it.
- *
- * Tasks is what the page opens on, so it is the tab the address does not
- * name. The tabs follow the space page's (space-page.model.ts): the
- * address says which is in front, and the arrow keys walk them. Tested in
- * bot-page.model.test.ts.
+ * why: Tasks is what the page opens on, so it is the tab the address does
+ * not name.
  */
 
 import { isTask, lookedAtLine, taskCount } from '@/lib/bots/task-words';
@@ -28,32 +22,23 @@ const LABELS: Record<BotTab, string> = {
 };
 
 /**
- * A bot has its tasks, what it watches, what it knows, what it may do, how
- * much it has been used, and its team: the people it is shared with and
- * the bots it works with. Everyone who can see the bot has every tab; what
- * only its owner may change is left out of the tab's content, not the row.
+ * invariant: everyone who can see the bot has every tab. What only its owner
+ * may change is left out of the tab's content, not the row.
  */
 export function botTabs(): BotTabItem[] {
   const ids: BotTab[] = ['tasks', 'watches', 'knows', 'may', 'usage', 'team'];
   return ids.map((id) => ({ id, label: LABELS[id] }));
 }
 
-/** What a tab was called in an address written before it was renamed. */
+/** why: an address written before a tab was renamed still names it the old way. */
 const OLD_TAB_NAMES: Record<string, BotTab> = { shared: 'team' };
 
-/**
- * The tab `?tab=` asks for; Tasks when it names none or one there is not.
- * An old link to "Shared with" (`?tab=shared`) opens Team, where sharing is.
- */
 export function tabFromParam(param: string | null, tabs: BotTabItem[]): BotTab {
   const asked = param === null ? null : (OLD_TAB_NAMES[param] ?? param);
   return tabs.find((tab) => tab.id === asked)?.id ?? 'tasks';
 }
 
-/**
- * The address's query once a tab is pressed, everything else in it kept:
- * `?tab=knows`, and for Tasks no `tab` at all ('' when nothing is left).
- */
+/** example: `?tab=knows`, and for Tasks no `tab` at all ('' when nothing is left). */
 export function tabQuery(tab: BotTab, search: string): string {
   const params = new URLSearchParams(search);
   if (tab === 'tasks') params.delete('tab');
@@ -62,10 +47,6 @@ export function tabQuery(tab: BotTab, search: string): string {
   return query ? `?${query}` : '';
 }
 
-/**
- * Where a key moves from the current tab: the arrows step and wrap, Home
- * and End go to the ends; any other key goes nowhere (null).
- */
 export function tabForKey(key: string, current: BotTab, tabs: BotTabItem[]): BotTab | null {
   const index = tabs.findIndex((tab) => tab.id === current);
   if (index < 0) return null;
@@ -87,20 +68,20 @@ export function tabForKey(key: string, current: BotTab, tabs: BotTabItem[]): Bot
   return to === null ? null : tabs[to]!.id;
 }
 
-/** The places on this page a link names with `#…`, and the tab each is on. */
 const HASH_TABS: Record<string, BotTab> = { improve: 'knows' };
 
 /**
- * The tab a link's `#…` is on, for a link written before the page had
- * tabs (the usage page's "Improve" goes to `#improve`). Null when the
- * address names no such place, or one on a tab this viewer lacks.
+ * why: a link written before the page had tabs names a place with `#…`
+ * (the usage page's "Improve" goes to `#improve`).
+ *
+ * invariant: null when the address names no such place, or one on a tab
+ * this viewer lacks.
  */
 export function tabForHash(hash: string, tabs: BotTabItem[]): BotTab | null {
   const named = HASH_TABS[hash.replace(/^#/, '')];
   return named && tabs.some((tab) => tab.id === named) ? named : null;
 }
 
-/** What the dot beside the status line says: one colour each. */
 export type BotStatusTone = 'off' | 'waiting' | 'working' | 'free';
 
 export interface BotStatus {
@@ -109,10 +90,9 @@ export interface BotStatus {
 }
 
 /**
- * The line under the bot's name. Off says so and nothing else: a bot that
- * is off starts nothing, whatever is left in its queue. A task waiting for
- * the person comes before the work in hand, since it is the one thing here
- * that needs them. Work in hand is what it is doing and what is up next.
+ * why: a bot that is off starts nothing, whatever is left in its queue, so
+ * off says so and nothing else. A task waiting for the person comes before
+ * the work in hand, since it is the one thing here that needs them.
  */
 export function botStatus(
   enabled: boolean,
@@ -128,8 +108,8 @@ export function botStatus(
 }
 
 /**
- * Message opens a chat with the bot. A bot that is off answers nobody, so
- * the button is shown but cannot be pressed, and says why.
+ * why: a bot that is off answers nobody, so the button is shown but cannot
+ * be pressed, and says why.
  */
 export function messageButton(
   agentId: string,
@@ -141,24 +121,22 @@ export function messageButton(
 }
 
 /**
- * Whether "Check for work now" is offered. A bot that only ever starts from
- * something it watches expects what arrived, and started by hand it has
- * none of it: a confusing failure rather than a try-out, so the menu
- * leaves it out there.
+ * why: a bot that only ever starts from something it watches expects what
+ * arrived, and started by hand it has none of it: a confusing failure
+ * rather than a try-out, so the menu leaves it out there.
  */
 export function canStartByHand(watchKinds: readonly string[]): boolean {
   return watchKinds.length === 0 || watchKinds.some((kind) => kind !== 'event');
 }
 
-/** How many of the bot's latest pieces of work the page reads to fill the Tasks tab. */
 export const RECENT_WINDOW = 50;
-/** How many tasks make the tab's list worth having without reading further back. */
+/** why: this many tasks make the tab's list worth having without reading further back. */
 export const TASK_ROWS = 10;
 
 /**
- * Whether the latest work alone leaves the list short. A bot that watches
- * a busy inbox mostly finds nothing to do, and a window full of that holds
- * few tasks: the page then asks for the latest tasks by themselves.
+ * why: a bot that watches a busy inbox mostly finds nothing to do, and a
+ * window full of that holds few tasks. The page then asks for the latest
+ * tasks by themselves.
  */
 export function needsOlderTasks(recent: readonly { status: string }[]): boolean {
   return (
@@ -167,20 +145,18 @@ export function needsOlderTasks(recent: readonly { status: string }[]): boolean 
 }
 
 export interface TasksView<Run> {
-  /** The tasks the tab holds, newest first; it shows a handful and gives more when asked. */
+  /** invariant: newest first. */
   rows: Run[];
-  /** How much it looked at against how much became a task, when some of it needed nothing. */
+  /** invariant: null unless some of what it looked at needed nothing. */
   line: string | null;
-  /** Whether there may be older work than the page read: the full history has it. */
+  /** invariant: true when there may be older work than the page read. */
   more: boolean;
 }
 
 /**
- * What the Tasks tab holds. `recent` is the bot's latest work of every
- * kind, newest first; what needed nothing is left out of the rows and
- * counted in the quiet line instead. `latestTasks` is the latest tasks
- * alone, read when `needsOlderTasks` said the window was short of them.
- * What the tab then shows of the rows is tasks-list.model.ts.
+ * invariant: `recent` is the bot's latest work of every kind, newest first.
+ * `latestTasks` is the latest tasks alone, read when `needsOlderTasks` said
+ * the window was short of them.
  */
 export function tasksView<Run extends { status: string }>(
   recent: readonly Run[],

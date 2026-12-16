@@ -1,27 +1,26 @@
 /**
- * The client for the fileshare worker (apps/worker-fileshares) — the ONLY
- * way any other process touches share bytes. SMB/SFTP sessions are heavy
- * I/O against servers with no self-defense, so they live in that dedicated
- * process; a caller of this client holds no protocol library and decrypts
- * no credential — the worker resolves the CALLER'S OWN stored credential
- * per call, which is why every function here carries the caller's
- * `subject`: the file server then authorizes each operation as that
- * account.
+ * security: this client for the fileshare worker is the only way any other
+ * process touches share bytes. SMB/SFTP sessions are heavy I/O against
+ * servers with no self-defense, so they live in that dedicated process. A
+ * caller of this client holds no protocol library and decrypts no credential:
+ * the worker resolves the caller's own stored credential per call, which is
+ * why every function here carries the caller's `subject`, and the file server
+ * then authorizes each operation as that account.
  *
- * Shared between apps/web (interactive fileshare_* tools, the files
+ * why: shared between apps/web (interactive fileshare_* tools, the files
  * browser REST routes) and apps/worker (the document-ocr-pipeline batch
- * handler reading source documents) — both need to reach the same
- * isolated worker over the same authenticated HTTP seam, and a single
- * client here is what keeps the two from drifting apart.
+ * handler reading source documents). Both reach the same isolated worker over
+ * the same authenticated HTTP seam, and a single client keeps the two from
+ * drifting apart.
  *
- * Configuration: DELEGATE_WORKER_URL + DELEGATE_WORKER_API_KEY (the delegate
- * forwards to the worker; see `config()`). Both
- * absent-or-set-together; a missing pair means every operation answers
- * 'unconfigured' — file shares are down, never open.
+ * invariant: DELEGATE_WORKER_URL and DELEGATE_WORKER_API_KEY are absent or set
+ * together (the delegate forwards to the worker; see `config()`). A missing
+ * pair means every operation answers 'unconfigured': file shares are down,
+ * never open.
  *
- * Errors keep the worker's tag + message so each surface phrases its own
- * refusals; `clientFailure` gives callers one shared status+string mapping
- * so a person and a model hear the same answer.
+ * why: errors keep the worker's tag and message so each surface phrases its
+ * own refusals; `clientFailure` gives callers one shared status and string
+ * mapping so a person and a model hear the same answer.
  */
 
 import type { EntryKind, ShareCredentials } from '@renkei/connector-fileshares';
@@ -32,7 +31,7 @@ export interface WireShareRef {
   name: string;
 }
 
-/** A directory entry as the worker serializes it (dates as ISO strings). */
+/** invariant: as the worker serializes it, dates as ISO strings. */
 export interface WireEntry {
   name: string;
   path: string;
@@ -73,11 +72,10 @@ export interface WireRelocation {
 }
 
 export type FileshareClientError =
-  /** DELEGATE_WORKER_URL / _API_KEY are not set. */
   | { kind: 'unconfigured' }
-  /** The worker could not be reached or answered garbage. */
+  /** invariant: the worker could not be reached or answered garbage. */
   | { kind: 'unreachable'; message: string }
-  /** The worker refused or failed the operation; type is the service tag. */
+  /** invariant: `type` is the service tag. */
   | { kind: 'op'; type: string; message: string | undefined; status: number };
 
 export type ClientResult<T> = { ok: true; val: T } | { ok: false; err: FileshareClientError };
@@ -98,11 +96,11 @@ function optStr(value: unknown): string | undefined {
 }
 
 /**
- * The worker is reached THROUGH the delegate (docs/delegate-key-design.md,
- * decision 2): `forward/fileshares/<op>` on DELEGATE_WORKER_URL. The
- * delegate opens the person's share credential — this process holds no
- * key — and forwards the op with it attached; FILESHARES_WORKER_URL is
- * the delegate's setting now.
+ * why: the worker is reached through the delegate
+ * (docs/delegate-key-design.md, decision 2), at `forward/fileshares/<op>` on
+ * DELEGATE_WORKER_URL. The delegate opens the person's share credential, this
+ * process holds no key, and forwards the op with it attached.
+ * FILESHARES_WORKER_URL is the delegate's setting now.
  */
 function config(): { url: string; key: string } | null {
   const url = process.env.DELEGATE_WORKER_URL?.trim().replace(/\/$/, '');
@@ -125,10 +123,10 @@ async function opFailure(response: Response): Promise<{ ok: false; err: Fileshar
       message = optStr(parsed.error.message);
     }
   } catch {
-    // A non-JSON failure body: keep the generic tag.
+    // why: a non-JSON failure body keeps the generic tag.
   }
-  // The delegate answers `unconfigured` when it has no address for the
-  // file-share worker — the same fail-closed "not configured" as before.
+  // why: the delegate answers `unconfigured` when it has no address for the
+  // file-share worker, the same fail-closed "not configured" as before.
   if (type === 'unconfigured') return { ok: false, err: { kind: 'unconfigured' } };
   return { ok: false, err: { kind: 'op', type, message, status: response.status } };
 }
@@ -264,8 +262,9 @@ export async function fsWriteFile(
   const cfg = config();
   if (!cfg) return { ok: false, err: { kind: 'unconfigured' } };
   const query = new URLSearchParams({ ...target, path });
-  // Copy into a plain ArrayBuffer: BodyInit does not accept a view over a
-  // possibly-shared buffer, and the copy is bounded by the org's upload cap.
+  // vendor: BodyInit does not accept a view over a possibly-shared buffer, so
+  // the bytes are copied into a plain ArrayBuffer. The copy is bounded by the
+  // org's upload cap.
   const payload = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(payload).set(bytes);
   let response: Response;
@@ -288,29 +287,27 @@ export async function fsWriteFile(
   }
 }
 
-/** How a piece of a file written at an offset landed (`fsWritePart`). */
 export interface WireWritePart {
-  /** How much of the file the share holds now. */
+  /** invariant: how much of the file the share holds now. */
   offset: number;
-  /** The file is whole and at its path. */
+  /** invariant: the file is whole and at its path. */
   done: boolean;
   /**
-   * The piece did not start where the share's copy ends and was not
+   * invariant: the piece did not start where the share's copy ends and was not
    * written; `offset` says where the next one starts.
    */
   moved: boolean;
 }
 
-/** One piece of a file may take this long: it is streamed, and a slow share is not a dead one. */
+/** why: a piece is streamed, and a slow share is not a dead one. */
 const WRITE_PART_TIMEOUT_MS = 10 * 60_000;
 
 /**
- * One piece of a file of any size, written at `offset` as it arrives:
- * `body` is passed on through the delegate to the share, never held.
- * `total` is the file's size; the piece that reaches it moves the file
+ * invariant: `body` is passed on through the delegate to the share, never
+ * held. `total` is the file's size; the piece that reaches it moves the file
  * into place, over one already there. The share's own count of what has
- * arrived is the truth: a piece that starts elsewhere comes back `moved`
- * with where to carry on, and a piece at 0 starts the file over.
+ * arrived is the truth: a piece that starts elsewhere comes back `moved` with
+ * where to carry on, and a piece at 0 starts the file over.
  */
 export async function fsWritePart(
   target: FileshareTarget,
@@ -335,7 +332,7 @@ export async function fsWritePart(
       method: 'POST',
       headers: { authorization: `Bearer ${cfg.key}`, 'content-type': 'application/octet-stream' },
       body: piece.body,
-      // A streamed body is sent as it is read: Node asks for this to be said.
+      // vendor: Node requires `duplex: 'half'` to be said for a streamed body, sent as it is read.
       duplex: 'half',
       signal: AbortSignal.timeout(WRITE_PART_TIMEOUT_MS),
     };
@@ -351,7 +348,8 @@ export async function fsWritePart(
     return unreachable('The file share service answered an unreadable response.');
   }
   if (!isRecord(parsed) || typeof parsed.offset !== 'number') {
-    // A 409 that is not about the offset (something is at the path) is a refusal like any other.
+    // invariant: a 409 that is not about the offset (something is at the path) is a refusal
+    // like any other.
     const error = isRecord(parsed) && isRecord(parsed.error) ? parsed.error : {};
     return {
       ok: false,
@@ -369,7 +367,10 @@ export async function fsWritePart(
   };
 }
 
-/** Drops what has arrived of a file written in pieces to `path`; the file itself is not touched. */
+/**
+ * invariant: only what has arrived of a file written in pieces is dropped; the file itself
+ * is not touched.
+ */
 export async function fsDiscardPart(
   target: FileshareTarget,
   path: string
@@ -457,14 +458,16 @@ export async function fsRenameEntry(
 }
 
 export interface TestConnectionPayload {
-  /** The stored share the credential is tried against. */
   shareId: string;
   credentials: ShareCredentials;
 }
 
 export interface TestConnectionResult {
   entries: number;
-  /** SFTP: the host key the handshake verified, and whether this connection was the one that recorded it (trust-on-first-use). */
+  /**
+   * invariant: SFTP only. The host key the handshake verified, and whether this connection
+   * was the one that recorded it (trust-on-first-use).
+   */
   hostKey?: { fingerprint: string; recorded: boolean };
 }
 
@@ -483,11 +486,12 @@ export async function fsTestConnection(
 }
 
 /**
- * One shared mapping from a client error to an HTTP answer, so a person in
- * the files browser and a model over MCP hear the same refusal. Resolution
- * tags get their own phrasings; backend tags fall back to the worker's
- * message. 'access_denied' is the file server's own verdict on the caller's
- * account — Renkei adds no verdicts of its own.
+ * why: one shared mapping, so a person in the files browser and a model over
+ * MCP hear the same refusal.
+ *
+ * invariant: resolution tags get their own phrasings; backend tags fall back
+ * to the worker's message. 'access_denied' is the file server's own verdict
+ * on the caller's account; Renkei adds no verdicts of its own.
  */
 export function clientFailure(error: FileshareClientError): { status: number; message: string } {
   if (error.kind === 'unconfigured') {

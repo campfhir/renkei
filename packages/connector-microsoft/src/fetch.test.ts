@@ -1,11 +1,3 @@
-/**
- * graphFetch's contract: throttled answers are re-sent after Retry-After
- * (idempotent methods only, unless the caller opts in), mailbox URLs share
- * a per-grant concurrency gate while other Graph resources do not, every
- * request goes out through the grant's own fetcher with no Authorization
- * of ours, and the header helpers read what Graph sends.
- */
-
 import {
   graphFetch,
   graphUrl,
@@ -25,7 +17,6 @@ function jsonResponse(status: number, body: unknown, headers?: Record<string, st
   });
 }
 
-/** A grant's fetcher as a test double: the mock IS the delegate. */
 function fakeAuth(grantKey = 'grant-1') {
   const send = jest.fn<Promise<Response>, [string, RequestInit?]>();
   return Object.assign(send, { grantKey });
@@ -36,7 +27,7 @@ const sleeps: number[] = [];
 beforeEach(() => {
   sleeps.length = 0;
   jest.spyOn(retryClock, 'sleep').mockImplementation(async (ms: number) => {
-    // Collapse the retry backoff so a throttling test does not sleep for
+    // why: collapses the retry backoff so a throttling test does not sleep for
     // real; every other timer keeps its delay.
     sleeps.push(ms);
   });
@@ -191,7 +182,7 @@ describe('graphFetch retry', () => {
     const headers = new Headers(init?.headers);
     expect(headers.get('Authorization')).toBeNull();
     expect(headers.get('Accept')).toBe('application/json');
-    // A per-attempt deadline still rides on every request.
+    // invariant: a per-attempt deadline still rides on every request.
     expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 });
@@ -222,7 +213,7 @@ describe('graphFetch mailbox gate', () => {
     const calls = Array.from({ length: 5 }, () =>
       graphFetch(auth, '/me/messages', { lane: 'interactive' })
     );
-    // Let every call reach the gate.
+    // why: lets every call reach the gate.
     for (let i = 0; i < 10; i += 1) await Promise.resolve();
     expect(inFlight).toBe(MAILBOX_CONCURRENCY);
 
@@ -277,8 +268,8 @@ describe('graphFetch mailbox gate', () => {
       graphFetch(bob, '/me/messages', { lane: 'interactive' }),
       graphFetch(bob, '/me/messages', { lane: 'interactive' }),
     ];
-    // Polled rather than counted in microtasks: the process-wide limiter
-    // may owe this test a refill after the suite above. One shared gate
+    // why: polled rather than counted in microtasks, because the process-wide
+    // limiter may owe this test a refill after the suite above. One shared gate
     // would hold the count at MAILBOX_CONCURRENCY until something settles.
     const deadline = Date.now() + 2_000;
     while (inFlight < 2 * MAILBOX_CONCURRENCY && Date.now() < deadline) {

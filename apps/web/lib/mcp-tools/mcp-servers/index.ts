@@ -1,23 +1,24 @@
 /**
- * The tools of a remote MCP server, registered as this caller's own.
+ * invariant: what a server lists is data, not code. Its tools come from the
+ * person's cached `tools/list` (lib/mcp-servers/remote.ts keeps it fresh), so
+ * registration performs no I/O, like every other tool module.
  *
- * What a server lists is data, not code: its tools come from the person's
- * cached `tools/list` (mcp-servers/remote.ts keeps it fresh), so
- * registration performs no I/O, exactly like every other tool module. Each
- * tool is named `<slug>__<tool>` after the server, registered under the
- * capability key `mcp-<slug>` — so the org's off switch, a restricted
- * audience and the person's own hide choices all apply per server — and its
- * handler forwards the call to the server through the delegate as that
+ * why: each tool is named `<slug>__<tool>` and registered under the
+ * capability key `mcp-<slug>`, so the org's off switch, a restricted
+ * audience and the person's own hide choices all apply per server.
+ *
+ * security: the handler forwards the call through the delegate as that
  * person. The server's own authorization is the only authorization: Renkei
  * adds none and removes none.
  *
- * Arguments are not validated here. The server's published JSON Schema is
- * advertised as given and the server validates the call; a schema Renkei
- * could not compile would otherwise hide a tool that works.
+ * why: arguments are not validated here. The server's published JSON
+ * Schema is advertised as given and the server validates the call; a
+ * schema Renkei could not compile would otherwise hide a tool that works.
  *
- * A tool is an act unless the server marked it `readOnlyHint: true` — the
- * same conservative reading every connector gets — so a read-only org
- * removes the rest, and a chat asks before running one.
+ * invariant: a tool is an act unless the server marked it
+ * `readOnlyHint: true`, the same conservative reading every connector
+ * gets. So a read-only org removes the rest, and a chat asks before
+ * running one.
  */
 
 import type { McpServer, StandardSchemaWithJSON } from '@modelcontextprotocol/server';
@@ -34,24 +35,22 @@ import { callRemoteTool, refreshInBackground } from '@/lib/mcp-servers/remote';
 import { logger } from '@/lib/logger';
 import { isRecord } from '@renkei/guards';
 
-/** What registration needs to know about a connected server. */
 export interface McpServerRegistration {
   id: string;
   slug: string;
   name: string;
   url: string;
   transport: 'streamable_http' | 'sse';
-  /** Whose credential a call carries; the delegate decides, this words the refusals. */
+  /** invariant: the delegate decides; here it only words the refusals. */
   authMode?: McpAuthMode;
   tools: McpListedTool[];
 }
 
-/** Longest text a single result block may carry back to a model. */
 const MAX_TEXT_CHARS = 100_000;
 
 type Args = Record<string, unknown>;
 
-/** Accepts any object; the remote server validates. Advertises the server's own schema. */
+/** why: accepts any object, because the remote server validates. */
 export function passthroughSchema(
   jsonSchema: Record<string, unknown>
 ): StandardSchemaWithJSON<Args> {
@@ -73,7 +72,6 @@ function clip(text: string): string {
     : text;
 }
 
-/** Unique registered names for a server's tools, in listing order. */
 export function registeredNames(slug: string, tools: McpListedTool[]): Map<string, McpListedTool> {
   const names = new Map<string, McpListedTool>();
   for (const tool of tools) {
@@ -87,7 +85,6 @@ export function registeredNames(slug: string, tools: McpListedTool[]): Map<strin
   return names;
 }
 
-/** The most content blocks of one remote result that are relayed. */
 const MAX_RESULT_BLOCKS = 50;
 
 export function registerMcpServerTools(
@@ -115,8 +112,8 @@ export function registerMcpServerTools(
         }
         try {
           const result = await callRemoteTool(entry, subject, tool.name, args);
-          // Text only, and a bounded number of blocks: an image or audio block
-          // from a remote server is unbounded bytes nothing here can read or
+          // security: text only, and a bounded number of blocks. An image or audio
+          // block from a remote server is unbounded bytes nothing here can read or
           // filter, so it is replaced by a note rather than relayed.
           const content = result.content.slice(0, MAX_RESULT_BLOCKS).map((block) =>
             block.type === 'text' && typeof block.text === 'string'
@@ -129,7 +126,6 @@ export function registerMcpServerTools(
                   }
           );
           return {
-            // The server's blocks are relayed; the cast is to the SDK's content union.
             // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
             content: content as { type: 'text'; text: string }[],
             ...(result.isError ? { isError: true as const } : {}),
@@ -146,8 +142,8 @@ export function registerMcpServerTools(
               isError: true as const,
             };
           }
-          // A tool the server no longer lists is the usual reason a call
-          // fails outright; refresh so the next turn sees the real list.
+          // why: a tool the server no longer lists is the usual reason a call fails
+          // outright. Refresh so the next turn sees the real list.
           const read = await getServer(entry.id);
           if (read.ok && read.val) refreshInBackground(read.val, subject);
           logger.warn(

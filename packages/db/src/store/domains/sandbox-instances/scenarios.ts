@@ -82,35 +82,32 @@ export const sandboxInstanceScenarios: Scenario<DataStore>[] = [
     name: 'first come: a new caller is assigned, a taken one keeps its instance, a move needs the instance it is moving from',
     fixture,
     run: async (store) => [
-      // Nobody yet: assigned as asked.
       await store.sandboxInstances.assign({
         subject: 'dee',
         instanceId: 'sandbox-b',
         replacing: null,
         at: at(50),
       }),
-      // Already ann's: the first choice stands.
       await store.sandboxInstances.assign({
         subject: 'ann',
         instanceId: 'sandbox-b',
         replacing: null,
         at: at(51),
       }),
-      // Moved off the instance that is gone.
       await store.sandboxInstances.assign({
         subject: 'cy',
         instanceId: 'sandbox-b',
         replacing: 'sandbox-gone',
         at: at(52),
       }),
-      // A move from where the caller no longer is: someone moved it first.
+      // why: a move from where the caller no longer is means someone moved it first.
       await store.sandboxInstances.assign({
         subject: 'cy',
         instanceId: 'sandbox-a',
         replacing: 'sandbox-gone',
         at: at(53),
       }),
-      // A move for a caller with no assignment at all moves nothing.
+      // why: a move for a caller with no assignment at all moves nothing.
       await store.sandboxInstances.assign({
         subject: 'eve',
         instanceId: 'sandbox-a',

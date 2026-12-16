@@ -1,8 +1,7 @@
 /**
- * The contextual header: derived from whichever title key a connector
- * set, prepended to the embedding input of multi-chunk pieces only, and
- * never to a single-chunk object (whose stored content already opens
- * with its own head, and whose precomputed vector depends on that).
+ * why: the header goes on multi-chunk pieces only. A single-chunk object's
+ * stored content already opens with its own head, and its precomputed
+ * vector depends on that.
  */
 
 import { chunkContext, titleOf, embeddingInput } from './context';

@@ -1,9 +1,7 @@
 /**
- * What hangs off one chat and makes up its thread on screen: messages,
- * turns, the newest compaction summary, widget decisions, the composer's
- * saved draft and queue. Content comes back as stored — sealed under the
- * chat's key (apps/web/lib/chat/content-crypto.ts opens it) — and JSON
- * columns unparsed beyond what pg does.
+ * invariant: content comes back as stored, sealed under the chat's key
+ * (apps/web/lib/chat/content-crypto.ts opens it), and JSON columns unparsed
+ * beyond what pg does.
  */
 
 import type { ChatTurnEngineStore } from './engine-types';
@@ -18,7 +16,7 @@ export interface ChatMessageRecord {
   role: string;
   kind: string;
   status: string;
-  /** Sealed blocks, as stored. */
+  /** invariant: sealed blocks, as stored. */
   content: string;
   llmModelId: string | null;
   provider: string | null;
@@ -58,7 +56,7 @@ export interface ChatTurnRecord {
 export interface ChatSummaryRecord {
   id: string;
   chatId: string;
-  /** Sealed, as stored. */
+  /** invariant: sealed, as stored. */
   content: string;
   throughSeq: number;
   foldedCount: number;
@@ -66,56 +64,48 @@ export interface ChatSummaryRecord {
   createdAt: Date;
 }
 
-/** One card's recorded decision (chat_widget_decisions). */
 export interface ChatWidgetDecisionRecord {
   stateKey: string;
-  /** The card's receipt, as stored (the caller validates it). */
+  /** invariant: as stored; the caller validates it. */
   state: unknown;
   decision: string;
   decidedBy: string;
 }
 
 export interface ChatThreadStore extends ChatTurnEngineStore {
-  /** A chat's messages in order (seq ascending). */
+  /** invariant: seq ascending. */
   listMessages(chatId: string): Promise<ChatMessageRecord[]>;
-  /** One turn's messages in order (seq ascending, ties by id). */
+  /** invariant: seq ascending, ties by id. */
   listTurnMessages(turnId: string): Promise<ChatMessageRecord[]>;
-  /** The chat's running turn, if any (at most one runs per chat). */
+  /** invariant: at most one turn runs per chat. */
   getActiveTurn(chatId: string): Promise<ChatTurnRecord | null>;
-  /** How many turns are running across all the chats this person owns. */
   countRunningForOwner(ownerSubject: string): Promise<number>;
-  /** One turn of one chat; null when the turn is not that chat's. */
+  /** invariant: null when the turn is not that chat's. */
   getTurn(chatId: string, turnId: string): Promise<ChatTurnRecord | null>;
-  /** The chat's newest compaction summary (ties by id), or null. */
+  /** invariant: the newest, ties by id. */
   latestSummary(chatId: string): Promise<ChatSummaryRecord | null>;
-  /**
-   * Every widget decision recorded in the chat, by state key ascending:
-   * the card's state, which way it went and who decided it.
-   */
+  /** invariant: by state key ascending. */
   listWidgetDecisions(chatId: string): Promise<ChatWidgetDecisionRecord[]>;
-  /** One decision's state by its key, or null. */
   getWidgetDecision(stateKey: string): Promise<unknown>;
-  /** The composer's saved draft, sealed, or null when there is none. */
+  /** invariant: sealed; null when there is none. */
   getDraft(chatId: string): Promise<string | null>;
-  /** Insert or replace the draft (sealed). */
   saveDraft(chatId: string, sealed: string): Promise<void>;
   deleteDraft(chatId: string): Promise<void>;
-  /** The composer's queue as stored (JSON), or null when there is none. */
+  /** invariant: JSON as stored; null when there is none. */
   getQueue(chatId: string): Promise<unknown>;
-  /** Insert or replace the queue (JSON-serializable). */
+  /** invariant: `queue` is JSON-serializable. */
   saveQueue(chatId: string, queue: unknown): Promise<void>;
   deleteQueue(chatId: string): Promise<void>;
   /**
-   * The janitor: every `running` turn (anyone's) last updated before
-   * `staleBefore` is marked interrupted with `error`, finished now, and its
-   * still-streaming messages interrupted with it. Returns those turns by
-   * id, with their chat, stage and `staleSince` (the update time they had
-   * before this wrote over it).
+   * invariant: every `running` turn, anyone's, last updated before
+   * `staleBefore` ends interrupted with `error`, and its still-streaming
+   * messages with it. Returned by id; `staleSince` is the update time they had
+   * before this wrote over it.
    */
   interruptStaleTurns(staleBefore: Date, error: string): Promise<ChatStaleTurnRecord[]>;
 }
 
-/** A turn the janitor interrupted, as it was just before. */
+/** invariant: as it was just before the interrupt. */
 export interface ChatStaleTurnRecord {
   id: string;
   chatId: string;

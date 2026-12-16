@@ -1,8 +1,9 @@
 /**
- * The Docker Engine API calls the Docker provider makes, over the
- * engine's unix socket or a TCP address: plain node:http, no dependency.
- * The engine is the ORCHESTRATOR's alone — a trusted process that runs
- * nobody's code — which is the point of the orchestrator: no sandbox,
+ * why: plain node:http over the engine's unix socket or a TCP address, so
+ * there is no dependency.
+ *
+ * security: the engine is the orchestrator's alone, a trusted process that
+ * runs nobody's code. That is the point of the orchestrator: no sandbox,
  * and nothing a sandbox runs, holds a way to the engine any more.
  */
 
@@ -23,7 +24,7 @@ export interface EngineTransport {
   ): Promise<EngineResponse>;
 }
 
-/** How the engine is reached: `unix:///var/run/docker.sock` (the default) or `tcp://host:port`. */
+/** example: `unix:///var/run/docker.sock` (the default) or `tcp://host:port`. */
 export interface DockerAddress {
   socketPath?: string;
   host?: string;
@@ -41,7 +42,7 @@ export function parseDockerHost(raw: string | undefined): DockerAddress {
   throw new Error(`not a usable Docker engine address: ${value}`);
 }
 
-/** JSON from the engine, or null when it is not JSON — never a throw. */
+/** invariant: null when the body is not JSON, never a throw. */
 export function parseEngineJson(body: Buffer): unknown {
   try {
     return JSON.parse(body.toString('utf8') || 'null');
@@ -50,7 +51,6 @@ export function parseEngineJson(body: Buffer): unknown {
   }
 }
 
-/** The engine's own words for a failure. */
 export function engineMessage(response: EngineResponse): string {
   const parsed = parseEngineJson(response.body);
   if (isRecord(parsed) && typeof parsed.message === 'string') return parsed.message;

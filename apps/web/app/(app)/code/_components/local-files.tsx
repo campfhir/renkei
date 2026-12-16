@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * A local code space's Files tab: the space's folder on the person's
- * own machine as a tree, a file open in the editor, and Save writing it
- * back there with a spinner while it goes. The folder is read through the
- * machine's line (lib/code/local/files.ts), and read again when the CLI
- * says it changed (the files watch). What the tab decides is
- * local-files.model.ts; this makes the calls and draws it.
- */
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { asRecord, isString } from '@renkei/guards';
 import { Button } from '@renkei/ui';
@@ -54,7 +46,8 @@ async function call(url: string, init?: RequestInit): Promise<Answer> {
     const body = asRecord(json(text));
     const error = isString(body.error) ? body.error : `Request failed (${response.status})`;
     const code = isString(body.code) ? body.code : '';
-    // A file changed there, or the machine gone, is the tab's to say, not a failure.
+    // why: a file changed there, or the machine gone, is the tab's to say, not
+    // a failure.
     if (code !== 'conflict' && code !== 'machine-offline')
       reportFetchFailure(method, url, response.status, error);
     return { ok: false, status: response.status, code, error };
@@ -72,14 +65,13 @@ export const STATUS_TONES = {
 } as const;
 
 /**
- * The folder's state and the calls that change it: a listing, a read, a
- * save, and the watch that reads again what changed on the machine. The
- * space page's Files tab and a local chat's Files pane (local-files-pane.tsx)
- * draw it each their own way.
+ * why: a hook of its own because the space page's Files tab and a local chat's
+ * Files pane draw it each their own way.
  */
 export function useLocalFiles(spaceId: string, machine: Machine | null) {
   const [state, dispatch] = useReducer(filesReducer, machine, initialFilesState);
-  // The handlers read the state as it is when they run, not as it was drawn.
+  // why: the handlers read the state as it is when they run, not as it was
+  // drawn.
   const latest = useRef<FilesState>(state);
   useEffect(() => {
     latest.current = state;
@@ -139,7 +131,8 @@ export function useLocalFiles(spaceId: string, machine: Machine | null) {
         return;
       }
       if (!answer.ok && answer.code === 'conflict') {
-        // Changed on the machine: what is there now is what "Save anyway" replaces.
+        // why: changed on the machine, so what is there now is what "Save
+        // anyway" replaces.
         const now = await read(request.path);
         const disk = now.ok ? parseFile(now.text) : null;
         dispatch({ type: 'saveConflict', message: answer.error, diskSha256: disk?.sha256 ?? null });
@@ -155,7 +148,6 @@ export function useLocalFiles(spaceId: string, machine: Machine | null) {
     if (file) void open(file.path);
   }, [open]);
 
-  // The machine as the watch says, and what changed in its folder.
   useEffect(
     () =>
       subscribeFilesWatch(spaceId, (event) => {
@@ -177,7 +169,8 @@ export function useLocalFiles(spaceId: string, machine: Machine | null) {
     [spaceId, list, read]
   );
 
-  // Connected when the page was drawn: the watch's first word changes nothing, so read now.
+  // why: connected when the page was drawn, the watch's first word changes
+  // nothing, so read now.
   useEffect(() => {
     if (machine?.connected) void list('');
   }, [machine?.connected, list]);
@@ -195,14 +188,13 @@ export function useLocalFiles(spaceId: string, machine: Machine | null) {
 
 export type LocalFilesHandle = ReturnType<typeof useLocalFiles>;
 
-/** The folder as a tree, or what stands in its place: who is away, a spinner, why not. */
 export function LocalTree({
   files,
   onOpen,
   className,
 }: {
   files: LocalFilesHandle;
-  /** A file pressed in the tree; folders open and close in place. */
+  /** invariant: called for a file pressed in the tree; folders open and close in place. */
   onOpen: (path: string) => void;
   className: string;
 }) {
@@ -275,7 +267,7 @@ export default function LocalFiles({
   machine,
 }: {
   spaceId: string;
-  /** The viewer's machine as the page was rendered; the watch keeps it current. */
+  /** invariant: the viewer's machine as the page was rendered; the watch keeps it current. */
   machine: Machine | null;
 }) {
   const files = useLocalFiles(spaceId, machine);

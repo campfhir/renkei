@@ -1,14 +1,20 @@
 /**
- * Shared look and DOM helpers for the preview cards.
- *
- * One small stylesheet, injected at runtime, keeps the three cards visually
- * one system. Colors are CSS custom properties so a host that provides style
+ * why: one small stylesheet, injected at runtime, keeps the cards visually one
+ * system. Colors are CSS custom properties so a host that provides style
  * variables (hostContext.styles.variables) restyles the card; the fallbacks
- * below cover hosts that provide none, in both themes. Theme selection is
- * `data-theme` stamped by the bridge, falling back to prefers-color-scheme.
+ * below cover hosts that provide none, in both themes.
+ *
+ * invariant: the theme is `data-theme` stamped by the bridge, falling back to
+ * prefers-color-scheme.
  */
 
-import { chipLabel, chipsReducer, initialChips, offeredOptions, type ChipsAction } from './chips.model';
+import {
+  chipLabel,
+  chipsReducer,
+  initialChips,
+  offeredOptions,
+  type ChipsAction,
+} from './chips.model';
 
 const STYLE = `
 :root {
@@ -231,14 +237,12 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** Label + read-only value block. */
 export function readonlyField(label: string, value: string): HTMLElement {
   const field = el('div', 'field');
   field.append(el('div', 'field-label', label), el('div', 'field-value', value));
   return field;
 }
 
-/** Label + single-line input; returns both so callers can read the value back. */
 export function inputField(
   label: string,
   value: string
@@ -251,9 +255,9 @@ export function inputField(
 }
 
 /**
- * Label + HTML the server rendered from the caller's Markdown. The markup
- * is ours (markdown.ts escapes raw HTML and drops unsafe link targets), so
- * innerHTML is the point, not a hazard; links open outside the iframe.
+ * security: the markup is the server's own, rendered from the caller's Markdown
+ * with raw HTML escaped and unsafe link targets dropped, so innerHTML is the
+ * point, not a hazard. Links open outside the iframe.
  */
 export function htmlField(label: string, html: string): HTMLElement {
   const field = el('div', 'field');
@@ -267,7 +271,6 @@ export function htmlField(label: string, html: string): HTMLElement {
   return field;
 }
 
-/** Label + textarea; returns both so callers can read the value back. */
 export function textField(
   label: string,
   value: string
@@ -279,7 +282,6 @@ export function textField(
   return { field, input };
 }
 
-/** Label + number input; returns both so callers can read the value back. */
 export function numberField(
   label: string,
   value: string
@@ -292,17 +294,17 @@ export function numberField(
   return { field, input };
 }
 
-/** One option a select/checkbox field offers. */
 export interface FieldOption {
   label: string;
   value: string;
 }
 
 /**
- * Label + single-choice dropdown — a Jira `option` field (priority, a
- * single-select custom field). `blankLabel` becomes an empty, unselected
- * first entry when `value` matches none of `options` — clearing a field
- * is a legitimate edit, and a dropdown needs somewhere to land for it.
+ * example: a Jira `option` field (priority, a single-select custom field).
+ *
+ * why: `blankLabel` becomes an empty, unselected first entry when `value`
+ * matches none of `options`. Clearing a field is a legitimate edit, and a
+ * dropdown needs somewhere to land for it.
  */
 export function selectField(
   label: string,
@@ -322,10 +324,11 @@ export function selectField(
 }
 
 /**
- * Label + a checkbox per option — a Jira `array` field whose members are
- * themselves option-shaped (a multi-select custom field, components,
- * versions). Returns a getter rather than one input, since the value is
- * every checked box's value, not any single control's.
+ * example: a Jira `array` field whose members are themselves option-shaped (a
+ * multi-select custom field, components, versions).
+ *
+ * why: returns a getter rather than one input, since the value is every checked
+ * box's value, not any single control's.
  */
 export function checkboxGroupField(
   label: string,
@@ -352,12 +355,8 @@ export function checkboxGroupField(
 let chipsCount = 0;
 
 /**
- * Label + a combo box, with its picks collected below it as removable chips — for a
- * multi-select with too many options for a checkbox per option (a desk's
- * components can run to dozens). Type to narrow the list, pick (or press
- * Enter on an exact label) to add a chip, press its × to take it off.
- * Options already chosen leave the list. Returns a getter for the chosen
- * values, like checkboxGroupField.
+ * why: for a multi-select with too many options for a checkbox per option (a
+ * desk's components can run to dozens).
  */
 export function chipsField(
   label: string,
@@ -404,7 +403,7 @@ export function chipsField(
   const take = () => {
     if (dispatch({ type: 'typed', text: input.value })) input.value = '';
   };
-  // A pick from the list fires `input` with the full label; typing a
+  // why: a pick from the list fires `input` with the full label; typing a
   // prefix does not match, so a half-typed word never adds a chip.
   input.addEventListener('input', take);
   input.addEventListener('change', take);
@@ -423,9 +422,8 @@ export function chipsField(
 }
 
 /**
- * The card's footer: a status line that doubles as the error surface, and the
- * cancel/confirm pair. `run` wires a button to an async action with every
- * button disabled while it runs — a second click mid-flight would double-send.
+ * why: `run` disables every button while its action runs, because a second
+ * click mid-flight would double-send.
  */
 export interface CardActions {
   actions: HTMLElement;
@@ -468,13 +466,13 @@ export function cardActions(buttons: HTMLButtonElement[]): CardActions {
 }
 
 /**
- * The card's terminal state: once the user has sent or cancelled, the form
- * has no further job — it collapses to a compact receipt. `remember`/`recall`
- * keep that receipt across re-renders (a host may re-mount the iframe when
- * the conversation reopens, and re-showing an editable form for an email
- * that already went out invites a double send). localStorage may be
- * unavailable in an opaque-origin sandbox, so persistence is best-effort —
- * without it the card degrades to re-showing the form, never to re-sending.
+ * why: the receipt is kept across re-renders (`rememberDone`/`recallDone`). A
+ * host may re-mount the iframe when the conversation reopens, and re-showing an
+ * editable form for an email that already went out invites a double send.
+ *
+ * vendor: localStorage may be unavailable in an opaque-origin sandbox, so
+ * persistence is best-effort. Without it the card degrades to re-showing the
+ * form, never to re-sending.
  */
 export interface DoneLink {
   label: string;
@@ -486,19 +484,16 @@ export interface DoneState {
   headline: string;
   detail?: string;
   /**
-   * Where the thing that was just created now lives. Without these the card
-   * ends at "Created ENG-789" and finding it means going back to the model
-   * and asking for a link it already had.
+   * why: without these the card ends at "Created ENG-789" and finding it means
+   * going back to the model and asking for a link it already had.
    */
   links?: DoneLink[];
 }
 
 /**
- * Markdown links in a tool's reply text, in order.
- *
- * The confirm tools already answer with `[Open in Jira](url)` because that
- * is what the model needs; the card can use the same text rather than
- * inventing a second channel for it.
+ * why: the confirm tools already answer with `[Open in Jira](url)` because that
+ * is what the model needs; the card uses the same text rather than inventing a
+ * second channel for it.
  */
 export function parseLinks(text: string): DoneLink[] {
   const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
@@ -527,8 +522,8 @@ export function renderDone(root: HTMLElement, state: DoneState): void {
       const anchor = document.createElement('a');
       anchor.textContent = link.label;
       anchor.href = link.href;
-      // The card runs in a sandboxed iframe; without an explicit target the
-      // navigation would try to replace the card itself.
+      // why: the card runs in a sandboxed iframe; without an explicit target
+      // the navigation would try to replace the card itself.
       anchor.target = '_blank';
       anchor.rel = 'noopener noreferrer';
       row.append(anchor);
@@ -544,16 +539,17 @@ export function rememberDone(key: string, state: DoneState): void {
   try {
     localStorage.setItem(key, JSON.stringify(state));
   } catch {
-    // opaque-origin sandbox — the receipt lives only as long as the iframe
+    // why: an opaque-origin sandbox has no localStorage, so the receipt lives
+    // only as long as the iframe.
   }
 }
 
 /**
- * A `DoneState`, from wherever one might arrive already parsed — the
+ * why: permissive on purpose. A `DoneState` may arrive already parsed from the
  * server's own `resolved` field (chat-view.ts stamps it onto structuredContent
- * from `chat_widget_decisions`) as well as JSON.parse'd localStorage. Kept
- * permissive on purpose: an older or newer shape than this build expects
- * degrades to "nothing remembered" rather than a rendering error.
+ * from `chat_widget_decisions`) or from JSON.parse'd localStorage, and an older
+ * or newer shape than this build expects degrades to "nothing remembered"
+ * rather than a rendering error.
  */
 export function doneStateOf(value: unknown): DoneState | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -588,7 +584,6 @@ export function recallDone(key: string): DoneState | null {
   }
 }
 
-/** First letter of up to the first two words, uppercased — for an avatar with no image. */
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '?';
@@ -598,7 +593,7 @@ export function initials(name: string): string {
     .join('');
 }
 
-/** A plain initials avatar — the `results-list` card overlays a photo on the same markup. */
+/** invariant: the `results-list` card overlays a photo on this same markup. */
 export function avatar(name: string, size?: 'lg'): HTMLElement {
   return el('div', `avatar${size ? ` ${size}` : ''}`, initials(name));
 }
@@ -611,7 +606,7 @@ export function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** "a@x.com, b@y.com" back into a list; the inverse of how lists render. */
+/** example: "a@x.com, b@y.com" back into a list; the inverse of how lists render. */
 export function splitAddresses(value: string): string[] {
   return value
     .split(',')

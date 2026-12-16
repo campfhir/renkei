@@ -14,7 +14,7 @@ export async function DELETE(
   const { session } = ready.context;
   const revoked = await revokeResourceGrant(session.subject, 'chat', chatId, grantId);
   if (!revoked) return jsonError(404, 'not-found', 'No such share');
-  // The grant is gone; so is their wrapping of the chat's key.
+  // security: with the grant gone, their wrapping of the chat's key goes too.
   await revokeKey('chat', chatId, revoked);
   return NextResponse.json({ ok: true });
 }

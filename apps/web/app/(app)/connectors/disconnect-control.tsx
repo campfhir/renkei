@@ -1,18 +1,14 @@
 'use client';
 
 /**
- * The confirm-then-disconnect control every OAuth-style connect card ends
- * with: a plain button that turns into a "yes / keep it" pair, a DELETE call,
- * and a refresh on success. This was six near-identical copies of the same
- * three-state widget (Jira, JSM, Confluence, Bitbucket, Zoom, GitHub,
- * Microsoft, WebEx); the only things that differ between them are the
- * endpoint, the button/confirm copy, and — for Jira's `/api/mcp/...` route —
- * how the error message is shaped.
+ * why: this was near-identical copies of the same three-state widget (Jira,
+ * JSM, Confluence, Bitbucket, Zoom, GitHub, Microsoft, WebEx). They differ
+ * only in the endpoint, the button and confirm copy, and, for Jira's
+ * `/api/mcp/...` route, how the error message is shaped.
  *
- * Owns its own error notice, shown right under its own buttons rather than
- * lifted to the top of the card: a failed disconnect and the control that
- * caused it belong together. Its states and what a refusal shows are
- * disconnect-control.model.ts's.
+ * why: the error notice sits right under its own buttons, not at the top of
+ * the card: a failed disconnect and the control that caused it belong
+ * together.
  */
 
 import { useReducer } from 'react';
@@ -33,17 +29,18 @@ export default function DisconnectControl({
   buttonLabel,
   errorFields = ['error'],
 }: {
-  /** DELETE endpoint that revokes the grant. */
+  /** invariant: a DELETE on it revokes the grant. */
   endpoint: string;
-  /** The sentence shown once "Disconnect" is clicked, asking to confirm. */
+
   confirmText: React.ReactNode;
-  /** Label on the initial button, e.g. "Disconnect Zoom". */
+  /** example: "Disconnect Zoom". */
   buttonLabel: string;
   /**
-   * The fields of a failed response body that carry its message, tried in
-   * order. Data rather than a parse function: the cards that render this
-   * are server components, and a function cannot cross into a client
-   * component — passing one failed the whole connectors page.
+   * invariant: tried in order.
+   *
+   * why: data, not a parse function: the cards that render this are server
+   * components, and a function cannot cross into a client component. Passing
+   * one failed the whole connectors page.
    */
   errorFields?: readonly string[];
 }) {

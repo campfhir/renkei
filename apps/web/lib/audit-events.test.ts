@@ -1,7 +1,7 @@
 /**
- * The audit recorder's two load-bearing properties: it writes what it was
- * told (attributed, labelled, capped), and it can never break the action it
- * describes — a down database is a logged shrug, not an error.
+ * invariant: the audit recorder writes what it was told (attributed,
+ * labelled, capped), and it can never break the action it describes. A
+ * down database is a logged shrug, not an error.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -22,8 +22,8 @@ beforeEach(() => {
 const pause = () => new Promise((resolve) => setTimeout(resolve, 10));
 
 /**
- * The trail once the unawaited write has landed: the recorder does not
- * hand back its write, so this looks until a row is there (or gives up).
+ * why: the recorder does not hand back its write, so this looks until a
+ * row is there (or gives up).
  */
 async function written() {
   for (let attempt = 0; attempt < 100; attempt++) {

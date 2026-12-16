@@ -1,10 +1,3 @@
-/**
- * The composer's speaker menu (voice-menu.model.ts), as a person using it
- * would describe it. Choosing a language or voice there is
- * voice-picker.model.test.ts's; the browser specs keep the menu opening
- * over the chat, a reply read aloud and a sample heard.
- */
-
 import {
   SPEEDS,
   deviceChoosers,
@@ -65,7 +58,7 @@ describe('devices', () => {
     expect(
       deviceChoosers({ devices: none, microphone: null, audioOutput: null, canChooseOutput: true })
     ).toEqual({ microphone: false, output: false, unnamed: true });
-    // A choice made earlier keeps its chooser.
+
     expect(
       deviceChoosers({
         devices: none,

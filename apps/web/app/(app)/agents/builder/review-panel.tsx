@@ -1,17 +1,14 @@
 'use client';
 
 /**
- * The save-confirm modal for edits: Update opens it WITHOUT persisting;
- * "Save" is the click that writes to the database (loading state on the
- * button, errors shown right here) and then navigation back to the
- * agent's overview page follows. "Keep editing" just closes it — nothing
- * was saved.
+ * invariant: Update opens this modal without persisting. "Save" is the click
+ * that writes to the database; "Keep editing" closes it with nothing saved. A
+ * brand-new agent skips the confirm stage and only surfaces here for minted
+ * keys.
  *
- * The one other thing this modal ever shows is the keys stage: API keys
- * minted by a save are displayed once and only here, so a save that
- * minted any swaps to that stage instead of navigating straight away.
- * A brand-new agent skips the confirm stage entirely (one-click save)
- * and only ever surfaces here for minted keys.
+ * security: API keys minted by a save are displayed once and only here, so a
+ * save that minted any swaps to the keys stage instead of navigating straight
+ * away.
  */
 
 import type { MintedApiKey } from '@/lib/agents/store';

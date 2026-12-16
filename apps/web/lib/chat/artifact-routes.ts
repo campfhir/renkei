@@ -1,11 +1,8 @@
 /**
- * The artifact routes share one body each (the grant-routes.ts idiom):
- * the library, one artifact (details, rename, replace, delete or leave),
- * its shares, hand-over and copy, and a space's attachments. Every
- * route resolves the caller's access through artifact-access.ts and
- * answers 404 — never 403 — for what they may not see, matching the
- * structural-ownership rule everywhere else; 403 is kept for what they
- * can see but may not change.
+ * security: every route resolves the caller's access through artifact-access.ts
+ * and answers 404, never 403, for what they may not see, matching the
+ * structural-ownership rule everywhere else; 403 is kept for what they can see
+ * but may not change.
  */
 
 import type { NextRequest } from 'next/server';
@@ -53,7 +50,7 @@ import { refusalResponse } from '@/lib/uploads/uploads';
 import { fits, overAllowance } from '@/lib/uploads/storage-allowance';
 import { storageUse } from '@/lib/uploads/storage-use';
 
-/** What a failed act was, so a store or key failure reaches the log with the person who tried it. */
+/** why: so a store or key failure reaches the log with the person who tried it. */
 interface ActFailure {
   action: string;
   session: Pick<Session, 'subject' | 'actor'>;
@@ -76,7 +73,7 @@ function actError(error: ArtifactActError, failure?: ActFailure): Response {
   return jsonError(status, code, message);
 }
 
-/** What each refused act answers, here and in a bulk job's line for the file. */
+/** invariant: the same answers serve here and in a bulk job's line for the file. */
 const ACT_ERRORS: Record<ArtifactActError, { status: number; code: string; message: string }> = {
   NOT_FOUND: { status: 404, code: 'not-found', message: 'No such file' },
   FORBIDDEN: { status: 403, code: 'forbidden', message: 'You may use this file, not change it.' },
@@ -96,10 +93,8 @@ const ACT_ERRORS: Record<ArtifactActError, { status: number; code: string; messa
   INVALID: { status: 400, code: 'invalid', message: 'This file has no text to keep in context.' },
 };
 
-/** The sentence a refused act shows the person. */
 export const actErrorMessage = (error: ArtifactActError): string => ACT_ERRORS[error].message;
 
-/** What a refused OCR request says, and its status. */
 export const OCR_REFUSALS: Record<OcrRefusal, { status: number; message: string }> = {
   unsupported: { status: 422, message: 'OCR reads PDFs and images only.' },
   unconfigured: { status: 503, message: 'OCR is not set up for this organization.' },
@@ -109,9 +104,9 @@ export const OCR_REFUSALS: Record<OcrRefusal, { status: number; message: string 
 const modeOf = (value: unknown): ReferenceMode => (isReferenceMode(value) ? value : 'on_demand');
 
 /**
- * GET: a page of the library, chosen by the same parameters the page's
- * URL carries (artifact-library-params.ts) — or, with `all=1`, the whole
- * of it, for a picker that lists everything at once.
+ * invariant: the page is chosen by the same parameters the page's URL carries
+ * (artifact-library-params.ts); `all=1` gives the whole library, for a picker
+ * that lists everything at once.
  */
 export async function listLibraryRoute(request: NextRequest): Promise<Response> {
   const ready = await chatRequestContext(request);
@@ -163,7 +158,7 @@ export async function renameArtifactRoute(
   return NextResponse.json({ ok: true });
 }
 
-/** PUT with raw bytes: the owner replaces the file, keeping every attachment and share. */
+/** invariant: PUT with raw bytes; every attachment and share is kept. */
 export async function replaceArtifactRoute(
   request: NextRequest,
   artifactId: string
@@ -205,7 +200,10 @@ export async function replaceArtifactRoute(
   return NextResponse.json({ ok: true, extractStatus: replaced.val.extractStatus });
 }
 
-/** DELETE: the owner removes it for everyone; a person it was shared with takes it off their list. */
+/**
+ * invariant: the owner removes it for everyone; a person it was shared with
+ * only takes it off their list.
+ */
 export async function deleteArtifactRoute(
   request: NextRequest,
   artifactId: string
@@ -227,8 +225,8 @@ export async function deleteArtifactRoute(
 }
 
 /**
- * Starts OCR on a file the owner holds. The answer comes back at once with
- * 202; the read runs after it, and the library shows its progress.
+ * invariant: the answer comes back at once with 202; the read runs after it,
+ * and the library shows its progress.
  */
 export async function startOcrRoute(request: NextRequest, artifactId: string): Promise<Response> {
   const ready = await chatRequestContext(request);
@@ -262,7 +260,7 @@ export async function transferRoute(request: NextRequest, artifactId: string): P
   const newOwnerSubject =
     typeof body.newOwnerSubject === 'string' ? body.newOwnerSubject.trim() : '';
   if (!newOwnerSubject) return jsonError(400, 'invalid', 'Choose a person');
-  // A file handed over counts against its new owner, and has to fit.
+  // why: a file handed over counts against its new owner, and has to fit.
   const mine = isUuid(artifactId) ? await resolveArtifactAccess(session.subject, artifactId) : null;
   if (mine?.role === 'owner' && newOwnerSubject !== session.subject) {
     const theirs = await storageUse(newOwnerSubject);
@@ -298,7 +296,7 @@ export async function copyRoute(request: NextRequest, artifactId: string): Promi
       : null;
   const filename = typeof body.filename === 'string' && body.filename.trim() ? body.filename : null;
   const directLimit = settings?.maxAttachmentBytes ?? 20_971_520;
-  // A file over the direct limit is copied in the background, part by
+  // why: a file over the direct limit is copied in the background, part by
   // part; the answer is the transfer to watch, not the copy.
   const source = isUuid(artifactId)
     ? await resolveArtifactAccess(session.subject, artifactId)
@@ -335,7 +333,7 @@ export async function copyRoute(request: NextRequest, artifactId: string): Promi
       ? jsonError(400, 'self', 'It is yours already; a copy is for a file someone shared with you.')
       : actError(result.err.type, { action: 'copy', session, artifactId });
   }
-  // A copy of an undigested file is digested as the copier's own.
+  // why: a copy of an undigested file is digested as the copier's own.
   deferDigest(session.subject, [result.val], after);
   return NextResponse.json({ ok: true, artifactId: result.val.id }, { status: 201 });
 }
@@ -362,7 +360,8 @@ export async function addArtifactGrantRoute(
   const body = await readJsonBody(request);
   const granteeSubject = typeof body.granteeSubject === 'string' ? body.granteeSubject.trim() : '';
   if (!granteeSubject) return jsonError(400, 'invalid', 'Choose a person');
-  // Artifacts are shared to use, never to edit; a role sent along is ignored.
+  // security: artifacts are shared to use, never to edit; a role sent along is
+  // ignored.
   void isGrantRole;
   const expiresAt = parseExpiry(body.expiresAt);
   if (expiresAt === undefined) return jsonError(400, 'invalid', 'Invalid expiry');
@@ -395,7 +394,6 @@ export async function revokeArtifactGrantRoute(
   return NextResponse.json({ ok: true });
 }
 
-/** A space's artifacts with how each is used, and the "always" budget. */
 export async function listSpaceArtifactsRoute(
   request: NextRequest,
   spaceId: string

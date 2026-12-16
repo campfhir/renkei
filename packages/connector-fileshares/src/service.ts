@@ -1,25 +1,22 @@
 /**
- * The operation layer — one function per thing a caller may do to a share,
- * each resolving the CALLER'S OWN stored credential fresh and then opening
- * a bounded backend session. There is no Renkei-side authorization in this
- * model: the file server judges every operation by the account the person
- * connected with, exactly as a provider judges an OAuth token. What the
- * server refuses surfaces as 'access_denied'; Renkei adds no verdicts of
- * its own beyond path hygiene.
+ * security: each operation resolves the caller's own stored credential
+ * fresh. There is no Renkei-side authorization in this model: the file
+ * server judges every operation by the account the person connected with,
+ * exactly as a provider judges an OAuth token. What the server refuses
+ * surfaces as 'access_denied'; Renkei adds no verdicts of its own beyond
+ * path hygiene.
  *
- * This exists as its own seam because the file-share I/O runs in a
- * DEDICATED WORKER PROCESS (apps/worker-fileshares): SMB/SFTP sessions are
- * heavy, slow I/O against servers with no rate limits of their own, and
- * isolating them keeps a wedged NAS from tying up web request handlers.
- * The web app never opens a backend connection — it calls the worker over
- * authenticated HTTP, and the worker calls THESE functions. The worker is
- * also the only process that decrypts a stored credential.
+ * why: its own seam because the file-share I/O runs in a dedicated worker
+ * process (apps/worker-fileshares). SMB/SFTP sessions are heavy, slow I/O
+ * against servers with no rate limits of their own, and isolating them keeps
+ * a wedged NAS from tying up web request handlers. The web app never opens a
+ * backend connection: it calls the worker over authenticated HTTP, and the
+ * worker calls these functions.
  *
- * Errors are one tag union across resolution and backend failures so the
- * HTTP layer maps them mechanically. 'no_share' covers "missing" and
- * "disabled" alike; 'not_connected' means this person has not stored a
- * credential for the share. Refusal messages are user-facing and phrased
- * here, once, so the MCP tools and REST routes answer identically.
+ * why: errors are one tag union across resolution and backend failures so
+ * the HTTP layer maps them mechanically. Refusal messages are user-facing
+ * and phrased here, once, so the MCP tools and REST routes answer
+ * identically.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -34,26 +31,24 @@ import { getShare, readConnectionCiphertext, recordHostKeyFingerprint } from './
 
 export type ServiceError =
   | BackendError
-  /** Share missing or disabled. */
+  /** invariant: share missing or disabled. */
   | 'no_share'
-  /** This person has not connected the share with their own credentials. */
   | 'not_connected'
-  /** A stored credential exists but cannot be decrypted or parsed. */
+  /** invariant: a stored credential exists but cannot be decrypted or parsed. */
   | 'bad_credentials'
-  /** The store could not be read; always fail closed. */
+  /** invariant: the store could not be read; always fail closed. */
   | 'store'
-  /** The supplied path or name is unusable; the message says how. */
+  /** invariant: the supplied path or name is unusable; the message says how. */
   | 'bad_path';
 
 /**
- * What the service needs from its caller. Nothing today: the store is
- * reached through `getDataStore()` and credentials through the caller's
- * key; kept as a parameter so a dependency can return without touching
- * every operation's signature.
+ * why: nothing today. The store is reached through `getDataStore()` and
+ * credentials through the caller's key; kept as a parameter so a dependency
+ * can return without touching every operation's signature.
  */
 export type ServiceDeps = Record<never, never>;
 
-/** The share fields responses echo so callers can name it without a DB read. */
+/** why: responses echo these fields so callers can name the share without a DB read. */
 export interface ShareRef {
   id: string;
   name: string;
@@ -68,11 +63,12 @@ export interface SubjectTarget {
   shareId: string;
   subject: string;
   /**
-   * The person's credential as the DELEGATE opened and attached it — the
-   * one process that holds a key (docs/delegate-key-design.md). Null means
-   * the caller named none: the worker has nothing to open a stored one
-   * with and answers `not_connected`. Undefined keeps the stored lookup,
-   * for the package's own in-process callers and tests.
+   * invariant: set, it is the person's credential as the delegate opened
+   * and attached it, the one process that holds a key
+   * (docs/delegate-key-design.md). Null means the caller named none: the
+   * worker has nothing to open a stored one with and answers
+   * `not_connected`. Undefined keeps the stored lookup, for the package's
+   * own in-process callers and tests.
    */
   credentials?: ShareCredentials | null;
 }
@@ -87,9 +83,9 @@ function badPath(kind: PathError): Result<never, ServiceError> {
 }
 
 /**
- * Resolve the share and THIS caller's decrypted credential. Every op starts
- * here — nothing is cached across calls, so a disconnect on the connectors
- * page takes effect on the next operation, not the next connection.
+ * why: every op starts here and nothing is cached across calls, so a
+ * disconnect on the connectors page takes effect on the next operation, not
+ * the next connection.
  */
 export async function resolveConnection(
   deps: ServiceDeps,
@@ -115,13 +111,14 @@ export async function resolveConnection(
 }
 
 /**
- * The trust-on-first-use hook for an SFTP share with no pinned host key:
- * the key the first successful handshake verified is recorded on the share
- * (only while none is pinned — store.recordHostKeyFingerprint), so every
+ * security: trust on first use for an SFTP share with no pinned host key.
+ * The key the first successful handshake verified is recorded on the share
+ * (only while none is pinned, store.recordHostKeyFingerprint), so every
  * later connection, by anyone, is held to it and the admin sees it on the
- * share's page to confirm. A store failure here is logged by the store's
- * caller contract, not fatal to the operation: the connection itself
- * already succeeded against the key the admin will be shown.
+ * share's page to confirm.
+ *
+ * why: a store failure here is not fatal to the operation. The connection
+ * itself already succeeded against the key the admin will be shown.
  */
 function hostKeyRecorder(
   _deps: ServiceDeps,
@@ -135,7 +132,7 @@ function hostKeyRecorder(
   };
 }
 
-/** One bounded backend session: open, run, always close. */
+/** invariant: the backend is always closed, whatever `work` does. */
 async function withShareSession<T>(
   deps: ServiceDeps,
   connection: ResolvedConnection,
@@ -189,7 +186,7 @@ export interface EntryDetails {
   kind: EntryKind;
   size: number | null;
   modifiedAt: Date | null;
-  /** Null where the protocol has nothing to say (see RawEntry). */
+  /** invariant: null where the protocol has nothing to say (see RawEntry). */
   createdAt: Date | null;
   owner: string | null;
   group: string | null;
@@ -269,27 +266,25 @@ export async function serviceWriteFile(
   return ok({ share: shareRef(connection.val.share), path: path.val });
 }
 
-/** A file written in pieces is gathered here, beside where it will go, until it is whole. */
 export function partialPathFor(path: string): string {
   const cut = path.lastIndexOf('/');
   return `${path.slice(0, cut + 1)}.${path.slice(cut + 1)}.renkei-partial`;
 }
 
-/** One block handed to the share at a time: what a write holds in memory. */
+/** invariant: one block is handed to the share at a time; it is what a write holds in memory. */
 export const WRITE_BLOCK_BYTES = 4 * 1_048_576;
 
 export interface WritePartResult {
   share: ShareRef;
   path: string;
-  /** How much of the file the share holds now. */
+  /** invariant: how much of the file the share holds now. */
   offset: number;
-  /** The file is whole and at `path`. */
+  /** invariant: the file is whole and at `path`. */
   done: boolean;
-  /** The piece did not start where the share's copy ends and was not written. */
+  /** invariant: the piece did not start where the share's copy ends and was not written. */
   moved: boolean;
 }
 
-/** `source` cut into blocks of `size` (the last may be shorter), each a buffer of its own. */
 async function* inBlocks(source: AsyncIterable<Uint8Array>, size: number): AsyncGenerator<Buffer> {
   let held: Buffer[] = [];
   let bytes = 0;
@@ -303,7 +298,7 @@ async function* inBlocks(source: AsyncIterable<Uint8Array>, size: number): Async
       bytes = 0;
     }
     if (rest.byteLength > 0) {
-      // Copied: the source may reuse the memory once it is asked for more.
+      // why: copied, because the source may reuse the memory once it is asked for more.
       held.push(Buffer.from(rest));
       bytes += rest.byteLength;
     }
@@ -312,13 +307,11 @@ async function* inBlocks(source: AsyncIterable<Uint8Array>, size: number): Async
 }
 
 /**
- * One piece of a file of `total` bytes, written as it arrives: `source`
- * is never held, only a block of it at a time. The piece goes onto a
- * partial file beside `rawPath`; the piece that reaches `total` moves it
- * into place, over a file already there. What the share holds is the
- * truth: a piece that starts anywhere but its end is not written and
- * comes back `moved` with where to carry on. A piece at 0 starts the
- * file over.
+ * invariant: `source` is never held, only a block of it at a time. What the
+ * share holds is the truth: a piece that starts anywhere but its end is not
+ * written and comes back `moved` with where to carry on. A piece at 0 starts
+ * the file over. The piece that reaches `total` moves the partial file into
+ * place, over a file already there.
  */
 export async function serviceWritePart(
   deps: ServiceDeps,
@@ -366,7 +359,7 @@ export async function serviceWritePart(
     }
     if (at < total) return ok({ share, path: path.val, offset: at, done: false, moved: false });
 
-    // Whole: into place, over what is there (rename itself never replaces).
+    // why: the whole file goes into place over what is there, and rename itself never replaces.
     const existing = await backend.stat(path.val);
     if (existing.ok) {
       if (existing.val.kind === 'dir') {
@@ -383,7 +376,6 @@ export async function serviceWritePart(
   });
 }
 
-/** Drops what has arrived of a file written in pieces to `rawPath`. */
 export async function serviceDiscardPart(
   deps: ServiceDeps,
   target: SubjectTarget,
@@ -421,9 +413,8 @@ export async function serviceMakeFolder(
 }
 
 /**
- * Delete one file or EMPTY folder — a stat for the kind, then the
- * non-recursive remove (a non-empty folder is the backend's 'not_empty',
- * never a tree delete).
+ * invariant: non-recursive. A non-empty folder is the backend's 'not_empty',
+ * never a tree delete.
  */
 export async function serviceRemoveEntry(
   deps: ServiceDeps,
@@ -456,9 +447,10 @@ export interface RemovePreview {
 }
 
 /**
- * Everything the delete confirmation card needs, with NO destructive
- * backend call — plus a non-empty-folder refusal here, because the card
- * must never promise a deletion the confirm path would refuse.
+ * invariant: no destructive backend call is made.
+ *
+ * why: a non-empty folder is refused here because the card must never
+ * promise a deletion the confirm path would refuse.
  */
 export async function servicePreviewRemove(
   deps: ServiceDeps,
@@ -495,9 +487,9 @@ export async function servicePreviewRemove(
 
 export interface RelocationOutcome {
   share: ShareRef;
-  /** The entry's path after the operation. */
+  /** invariant: the entry's path after the operation. */
   path: string;
-  /** True when source and destination were already the same path — no I/O ran. */
+  /** invariant: true when source and destination were already the same path; no I/O ran. */
   unchanged: boolean;
 }
 
@@ -517,7 +509,6 @@ async function relocate(
   return ok({ share: shareRef(connection.share), path: destination, unchanged: false });
 }
 
-/** Move an entry into another folder on the same share, keeping its name. */
 export async function serviceMoveEntry(
   deps: ServiceDeps,
   target: SubjectTarget,
@@ -539,7 +530,7 @@ export async function serviceMoveEntry(
   return relocate(deps, connection.val, source.val, destination);
 }
 
-/** Rename an entry in place; the new name must be a plain single name. */
+/** invariant: the new name must be a plain single name. */
 export async function serviceRenameEntry(
   deps: ServiceDeps,
   target: SubjectTarget,
@@ -565,17 +556,19 @@ export async function serviceRenameEntry(
 }
 
 /**
- * Try a credential against a stored share before it is saved — the connect
- * flow's validation. The credential arrives explicit (unsaved) over the
- * authenticated worker seam and is re-validated at that boundary; success
- * means the account opened a session and listed the share root.
+ * security: the credential arrives explicit (unsaved) over the authenticated
+ * worker seam and is re-validated at that boundary.
+ *
+ * invariant: success means the account opened a session and listed the share
+ * root.
  */
 export interface TestConnectionOutcome {
   entries: number;
   /**
-   * SFTP: the host key the handshake verified — pinned already, or recorded
-   * by this very connection (`recorded`, trust-on-first-use) for the admin
-   * to confirm on the share's page. Absent for SMB.
+   * invariant: SFTP only, absent for SMB. The host key the handshake
+   * verified: pinned already, or recorded by this very connection
+   * (`recorded`, trust-on-first-use) for the admin to confirm on the
+   * share's page.
    */
   hostKey?: { fingerprint: string; recorded: boolean };
 }

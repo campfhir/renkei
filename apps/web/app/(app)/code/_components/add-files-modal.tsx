@@ -1,27 +1,10 @@
 'use client';
 
 /**
- * Files into a code space, from its chat's title bar: picked or
- * dropped, then sent to one of two places the person chooses — the
- * repository's checkout, each at its name under an optional folder, as
- * an untracked file the chat's tools then see (git status lists it, the
- * diff shows it, a commit can take it); or the space's artifacts, the
- * files every chat in the space can read without them being part of
- * the repository.
- *
- * Two screens in one dialog. Choosing: the destination, the folder, and
- * the files so far in a list that scrolls on its own, so the buttons
- * stay put however many files are added. Uploading: the same files as a
- * live table (components/uploads/upload-table.tsx) — a bar per file
- * while it goes, then Added or why not, with Failed narrowing the rows
- * to the failures. The sends themselves run in the app-wide queue
- * (upload-queue.tsx): closing the dialog, or moving to another page,
- * leaves them running, and the title bar's indicator shows them; a
- * reload is asked about first. `onUploaded` fires as each file lands in
- * the checkout so the tree beside the chat reads the folder again.
- *
- * What a pick adds, each file's path, the button's words and the batch
- * Add sends are add-files-modal.model.ts.
+ * why: the sends run in the app-wide queue (upload-queue.tsx), so closing the
+ * dialog, or moving to another page, leaves them running. The files so far
+ * scroll in a list of their own, so the buttons stay put however many are
+ * added.
  */
 
 import { useReducer, useRef, useState, type DragEvent } from 'react';
@@ -58,17 +41,14 @@ export { checkoutPath } from './add-files-modal.model';
 const inputClass = fieldClass('sm');
 
 /**
- * Puts a file at `path` in the checkout behind `filesBase` (`…/files`),
- * a piece at a time, each at its offset: the checkout's own count of
- * what has arrived says where the next piece starts, so a piece that was
- * lost is sent again and the file may be as large as the workspace
- * allows. Which piece goes next and when to give up are
- * lib/uploads/pieces.ts.
+ * why: each piece goes at its offset, and the checkout's own count of what has
+ * arrived says where the next piece starts, so a piece that was lost is sent
+ * again and the file may be as large as the workspace allows.
  */
 export function checkoutSender(filesBase: string, path: string): UploadSender {
   return async (file, report, signal) => {
     let state = startPieces(file.size);
-    // An empty file has no piece to send: the route says so itself.
+    // why: an empty file has no piece to send: the route says so itself.
     for (let piece = nextPiece(state) ?? { start: 0, end: 0 }; ;) {
       const { start } = piece;
       const url = `${filesBase}?${new URLSearchParams({
@@ -120,7 +100,6 @@ export function checkoutSender(filesBase: string, path: string): UploadSender {
   };
 }
 
-/** Keeps a file as one of the space's artifacts. */
 export function artifactSender(spaceId: string): UploadSender {
   return async (file, report) => {
     const result = await chatClient.uploadArtifact({ spaceId }, file, report);
@@ -136,12 +115,12 @@ export default function AddFilesModal({
   onClose,
   onUploaded,
 }: {
-  /** The chat's checkout routes (`codeSpaceUrl(spaceId, chatId)`). */
+  /** invariant: the chat's checkout routes, `codeSpaceUrl(spaceId, chatId)`. */
   base: string;
   spaceId: string;
   spaceName: string;
   onClose: () => void;
-  /** A file landed in the checkout at this path. */
+
   onUploaded?: (path: string) => void;
 }) {
   const queue = useUploadQueue();
@@ -177,7 +156,7 @@ export default function AddFilesModal({
         if (job.status === 'done' && toCheckout) onUploaded?.(job.label);
       },
       onDone: () => {
-        // The space page's Artifacts card is server data.
+        // why: the space page's Artifacts card is server data.
         if (!toCheckout) router.refresh();
       },
     });
@@ -206,7 +185,6 @@ export default function AddFilesModal({
           </div>
           <div className="mt-3 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-gray-200 pt-3 dark:border-gray-800">
             {queue.active > 0 ? (
-              // Its own line on a phone, beside the buttons where there is room.
               <p className="basis-full text-xs text-gray-500 sm:mr-auto sm:basis-auto">
                 Closing this keeps the upload going; the title bar shows it.
               </p>

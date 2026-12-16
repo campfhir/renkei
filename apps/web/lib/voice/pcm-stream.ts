@@ -1,17 +1,14 @@
 /**
- * Raw 16-bit PCM as it streams from the speech route, turned into
- * segments of samples the queue can put on the clock one after another
- * (speech-queue.ts). Pure, so it can be tested without a network or Web
- * Audio.
+ * why: a chunk boundary does not respect two things. A sample is two bytes and
+ * a chunk may end after one of them, so the odd byte is carried into the next.
+ * A chunk may be far shorter than is worth a source node of its own
+ * (speech-queue.ts), so bytes accumulate until a segment is at least
+ * `minSamples` long, and whatever is left goes out at the end.
  *
- * Two things a chunk boundary does not respect: a sample is two bytes and
- * a chunk may end after one of them (the odd byte is carried into the
- * next), and a chunk may be far shorter than is worth a source node of
- * its own (bytes accumulate until a segment is at least `minSamples`
- * long, and whatever is left goes out at the end).
+ * why: pure, so it can be tested without a network or Web Audio.
  */
 
-/** Little-endian signed 16-bit samples as floats in [-1, 1]. */
+/** invariant: little-endian signed 16-bit samples in, floats in [-1, 1] out. */
 export function pcm16ToFloat(bytes: Uint8Array): Float32Array<ArrayBuffer> {
   const view = new DataView(
     bytes.buffer,
@@ -32,7 +29,7 @@ export class PcmSegmenter {
 
   constructor(private readonly minSamples: number) {}
 
-  /** More bytes; a segment when enough have arrived for one, else null. */
+  /** invariant: null until enough bytes have arrived for a segment. */
   push(bytes: Uint8Array): Float32Array<ArrayBuffer> | null {
     let whole = bytes;
     if (this.carry) {
@@ -53,9 +50,9 @@ export class PcmSegmenter {
     return this.take();
   }
 
-  /** Whatever is left, at the end of the stream; null when nothing is. */
+  /** invariant: called at the end of the stream; null when nothing is left. */
   flush(): Float32Array<ArrayBuffer> | null {
-    // A trailing odd byte is not a sample; it is dropped.
+    // why: a trailing odd byte is not a sample; it is dropped.
     this.carry = null;
     return this.pendingLength > 0 ? this.take() : null;
   }

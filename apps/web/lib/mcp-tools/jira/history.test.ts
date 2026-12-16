@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * jira_get_issue_history: the changelog rendered as who changed what and
- * when, paged fully before filtering (Jira serves oldest first, 100 a page),
- * narrowed by field or date window, and capped with a "showing N" note.
+ * vendor: Jira serves the changelog oldest first, 100 a page, so it is paged
+ * fully before filtering.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -10,7 +9,6 @@ import type { MCPToolContext } from '../common';
 
 const jiraFetchMock = jest.fn();
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -81,7 +79,7 @@ interface RawChange {
   items: Record<string, unknown>[];
 }
 
-/** Serve `entries` as Jira would: oldest first, `pageSize` per page, with total/isLast. */
+/** vendor: Jira serves oldest first, `pageSize` per page, with total/isLast. */
 function serve(entries: RawChange[], pageSize = 100): void {
   requestedUrls = [];
   jiraFetchMock.mockReset();
@@ -175,7 +173,7 @@ describe('jira_get_issue_history', () => {
     expect(text).toContain('• 2026-09-10T08:00:00.000Z — Carol');
     expect(text).toContain('    status: In Progress → Done');
     expect(text).toContain('Issue: https://example.atlassian.net/browse/PROJ-7');
-    // Oldest first, as Jira serves it.
+    // vendor: oldest first, as Jira serves it.
     expect(text.indexOf('Alice')).toBeLessThan(text.indexOf('Carol'));
   });
 

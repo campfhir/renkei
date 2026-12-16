@@ -1,7 +1,7 @@
 /**
- * The follow-up a flag can carry, as the single-message tool and the bulk
- * job's flag action both take it. What the fields become on the wire is
- * followUpPatch (@renkei/connector-microsoft).
+ * invariant: the single-message tool and the bulk job's flag action both
+ * take this shape. What the fields become on the wire is followUpPatch
+ * (@renkei/connector-microsoft).
  */
 
 import { z } from 'zod';

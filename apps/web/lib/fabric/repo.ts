@@ -1,16 +1,15 @@
 /**
- * Fabric changes as pull requests: the files of one or more Fabric items
- * (@renkei/connector-fabric git-format.ts) committed to a fresh branch of a
- * code space's repository, and a pull request opened against the branch
- * its first environment deploys from — so a change reaches Fabric only when
- * someone merges it and the space's pipeline runs its "Fabric: deploy
- * items" block (packages/db migration 189).
+ * why: a change reaches Fabric only when someone merges it and the space's
+ * pipeline runs its "Fabric: deploy items" block, so the files of the items
+ * (@renkei/connector-fabric git-format.ts) go to a fresh branch and a pull
+ * request against the branch the first environment deploys from.
  *
- * Every call is the person's own: their access to the code space (an
- * editor's, in an organization that is not read-only) and their grant on
- * the repository's host. The pipeline builder's pull request
- * (lib/ci/pipeline-builder.ts) is the model; this one carries several files
- * and never reuses a branch.
+ * security: every call is the person's own: their access to the code space (an
+ * editor's, in an organization that is not read-only) and their grant on the
+ * repository's host.
+ *
+ * invariant: the pipeline builder's pull request (lib/ci/pipeline-builder.ts)
+ * is the model, but this one carries several files and never reuses a branch.
  */
 
 import type { Host } from '@renkei/ci-blocks';
@@ -42,8 +41,9 @@ export interface RepoSpace {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * A code space the person may change, by id or exact name; a string says
- * why not. Only a Bitbucket or GitHub repository has a pipeline to deploy.
+ * invariant: a string says why the person may not change the space.
+ *
+ * why: only a Bitbucket or GitHub repository has a pipeline to deploy.
  */
 export async function resolveRepoSpace(subject: string, ref: string): Promise<RepoSpace | string> {
   let spaceId = ref.trim();
@@ -73,7 +73,6 @@ export async function resolveRepoSpace(subject: string, ref: string): Promise<Re
   return { space: { ...space, repo: space.repo }, host };
 }
 
-/** The space's environments that have a branch assigned, each with its first; none before one is. */
 export async function pipelineEnvironments(
   space: CodeRepoSpace
 ): Promise<{ name: string; branch: string }[]> {
@@ -82,14 +81,13 @@ export async function pipelineEnvironments(
   );
 }
 
-/** The branch a change is proposed against: the one asked for, the first environment's, or the space's. */
 export async function proposalBase(space: CodeRepoSpace, asked?: string): Promise<string> {
   if (asked?.trim()) return asked.trim();
   const [first] = await pipelineEnvironments(space);
   return first?.branch ?? space.repo.branch;
 }
 
-/** A branch name for one proposal: renkei/fabric/<what>-<minute>. */
+/** example: renkei/fabric/<what>-<minute>. */
 export function proposalBranch(what: string, now: Date): string {
   const slug = trimChar(
     trimChar(what.toLowerCase().replace(/[^a-z0-9]+/g, '-'), '-').slice(0, 40),
@@ -99,7 +97,7 @@ export function proposalBranch(what: string, now: Date): string {
   return `renkei/fabric/${slug || 'change'}-${stamp}`;
 }
 
-/** One file's text on a branch; null when it is not there. */
+/** invariant: null when the file is not on the branch. */
 export async function readRepoFile(
   caller: Caller,
   { space, host }: RepoSpace,
@@ -130,7 +128,10 @@ export async function readRepoFile(
   return response.ok ? await response.text() : null;
 }
 
-/** The logical id an item's `.platform` on the branch already carries, so a replacement stays the same item. */
+/**
+ * why: the logical id an item's `.platform` on the branch already carries is
+ * reused, so a replacement stays the same item.
+ */
 export async function existingLogicalId(
   caller: Caller,
   repo: RepoSpace,
@@ -240,7 +241,8 @@ async function proposeOnGithub(
     };
   const baseCommit = await ghJson(auth, ['repository'], `${path}/git/commits/${baseSha}`);
   if (!baseCommit.ok) return baseCommit;
-  // One commit for every file: a tree over the base's, a commit on it, a branch at it.
+  // why: the Git data API, so every file lands in one commit: a tree over the
+  // base's, a commit on it, a branch at it.
   const tree = await ghJson(auth, write, `${path}/git/trees`, {
     method: 'POST',
     json: {
@@ -283,7 +285,6 @@ async function proposeOnGithub(
   return { ok: true, branch: proposal.branch, url: str(rec(pr.body).html_url) };
 }
 
-/** Commit the files to a new branch and open the pull request against `base`. */
 export async function proposeFiles(
   caller: Caller,
   repo: RepoSpace,

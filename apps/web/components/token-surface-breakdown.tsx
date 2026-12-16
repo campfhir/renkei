@@ -1,8 +1,7 @@
 /**
- * "Tokens by surface": how spend splits across chat, chat spaces, code
- * spaces, agents, images and documents — the same five buckets and the same colors whether
- * it's read org-wide (Organization Usage) or for one person (My usage),
- * so a color always means the same surface everywhere it appears.
+ * invariant: the same buckets and the same colors whether it's read org-wide
+ * (Organization Usage) or for one person (My usage), so a color always means
+ * the same surface everywhere it appears.
  */
 
 import { formatTokens } from '@/lib/format-tokens';
@@ -14,16 +13,13 @@ const SURFACES: { key: keyof OrgTokenTotals; label: string; className: string }[
   { key: 'spaces', label: 'Chat spaces', className: 'bg-teal-500' },
   { key: 'codeSpaces', label: 'Code spaces', className: 'bg-amber-500' },
   { key: 'agents', label: 'Bots', className: 'bg-purple-500' },
-  // What image generation models billed; pink — distinct from the Agents purple — like the Images leaderboard and chart segment.
+  // invariant: pink, distinct from the Agents purple, like the Images
+  // leaderboard and chart segment.
   { key: 'images', label: 'Images', className: 'bg-pink-500' },
-  // What the model billed to summarize uploaded files and describe their pictures; green, distinct from the rest.
+  // invariant: green, distinct from the rest.
   { key: 'documents', label: 'Documents', className: 'bg-emerald-500' },
 ];
 
-/**
- * The Documents row's activity, in the words of the work done: OCR reads
- * (and their pages), summaries of text, and pictures described.
- */
 function documentsDetail(documents: DocumentTotals): string | null {
   const parts = [
     documents.ocrReads > 0
@@ -80,7 +76,7 @@ export function TokenSurfaceBreakdown({
   heading = 'Tokens by surface',
 }: {
   tokens: OrgTokenTotals;
-  /** The Documents work behind the Documents row: OCR reads and pages, summaries, pictures. */
+
   documents?: DocumentTotals;
   heading?: string;
 }) {

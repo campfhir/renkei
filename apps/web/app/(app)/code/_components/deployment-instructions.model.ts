@@ -1,34 +1,30 @@
 /**
- * The instructions for another tool (deployment-instructions.tsx): a
- * Markdown page a person copies into an LLM working in the space's own
- * repository, so that its deploys report to Renkei and its application
- * checks in. What it says is built from the same generators the pipeline
- * builder and the health card use (@renkei/ci-blocks report.ts,
- * health-checkins.model.ts), so the page cannot drift from what Renkei
- * accepts. It holds no secret: a token is named, never written.
- * Tested in deployment-instructions.model.test.ts. Pure: the origin is
- * passed in.
+ * invariant: built from the same generators the pipeline builder and the health
+ * card use (@renkei/ci-blocks report.ts, health-checkins.model.ts), so the page
+ * cannot drift from what Renkei accepts.
+ *
+ * security: it holds no secret. A token is named, never written.
  */
 
 import { reportSnippet, HOST_LABEL, type Host, type ReportTo } from '@renkei/ci-blocks';
 import { HEALTH_PATH, HEALTH_TOKEN_VARIABLE, HEALTH_URL_VARIABLE } from '@/lib/ci/health-rules';
 import { checkInExample } from './health-checkins.model';
 
-/** Renkei's deploy report endpoint (lib/ci/report-step.ts and ci-blocks report.ts name it too). */
+/** invariant: the path lib/ci/report-step.ts and ci-blocks report.ts name too. */
 const REPORT_PATH = '/api/deployments/report';
 
 export interface InstructionsInput {
-  /** This Renkei's address, as the browser sees it: https://renkei.example.com. */
+  /** example: https://renkei.example.com, this Renkei's address as the browser sees it. */
   origin: string;
   spaceId: string;
   spaceName: string;
   repoFullName: string;
   host: Host;
-  /** The environment names exactly as Renkei keeps them. */
+  /** invariant: the names exactly as Renkei keeps them. */
   environments: string[];
 }
 
-/** The page, or null when the origin is not an address Renkei can be reached at. */
+/** invariant: null when the origin is not an address Renkei can be reached at. */
 export function deploymentInstructions(input: InstructionsInput): string | null {
   const base = input.origin.replace(/\/+$/, '');
   if (!/^https?:\/\/[^/\s]+$/.test(base)) return null;

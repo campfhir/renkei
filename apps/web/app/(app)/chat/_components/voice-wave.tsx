@@ -1,17 +1,8 @@
 'use client';
 
 /**
- * The voice, drawn: a wave that moves with the sound — the microphone's
- * level while the person talks, the speaker's while the assistant does —
- * inside a glow that swells and feathers with the same signal. With no
- * sound behind it (thinking, or nothing to measure) the wave still moves,
- * slowly, so the screen never looks frozen. Colour is the person's own
- * choice: a rainbow, or one hue.
- *
- * Canvas, redrawn every frame it is on screen: three sine layers at
- * different speeds whose amplitude follows a smoothed level (quick to
- * rise, slower to fall, like a meter), a gradient stroke, and behind it a
- * blurred radial glow whose size and opacity track the same level.
+ * why: with no sound behind it (thinking, or nothing to measure) the wave
+ * still moves, slowly, so the screen never looks frozen.
  */
 
 import { useEffect, useRef } from 'react';
@@ -47,7 +38,7 @@ export default function VoiceWave({
   height = 160,
   className,
 }: {
-  /** Where the sound is read from: the microphone while listening, the speaker while speaking; null for none. */
+  /** invariant: the microphone while listening, the speaker while speaking; null for none. */
   levels: LevelSource | null;
   tone: WaveTone;
   accent: WaveAccent;
@@ -57,7 +48,7 @@ export default function VoiceWave({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const glow = useRef<HTMLDivElement>(null);
-  // The latest inputs, read by the animation loop without restarting it.
+  // why: the animation loop reads the latest inputs here without restarting.
   // The level arrives by subscription, never through a render.
   const inputs = useRef({ level: 0, tone, accent });
   inputs.current.tone = tone;
@@ -99,11 +90,9 @@ export default function VoiceWave({
       const elapsed = Math.min(0.1, (now - last) / 1000);
       last = now;
       const { level: target, tone: currentTone, accent: currentAccent } = inputs.current;
-      // A meter: quick to rise, slower to fall.
+      // why: a meter: quick to rise, slower to fall.
       const wanted = Math.min(1, Math.max(0, target));
       smoothed += (wanted - smoothed) * (wanted > smoothed ? 0.35 : 0.08);
-      // Sound moves the wave; with none, it idles — quickly while
-      // thinking, barely at all when idle.
       const idle = currentTone === 'thinking' ? 0.14 : currentTone === 'idle' ? 0.05 : 0.08;
       const amplitude = idle + smoothed * 0.9;
       const speed = reduceMotion
@@ -130,7 +119,6 @@ export default function VoiceWave({
         context.beginPath();
         for (let x = 0; x <= width; x += 2) {
           const t = x / width;
-          // Feathered ends: the wave tapers to nothing at both edges.
           const envelope = Math.sin(Math.PI * t) ** 1.4;
           const y =
             middle +
@@ -150,7 +138,6 @@ export default function VoiceWave({
       }
       context.globalAlpha = 1;
 
-      // The glow: bigger and brighter with the sound, feathered by blur.
       const swell =
         0.75 + smoothed * 0.6 + (currentTone === 'thinking' ? Math.sin(phase) * 0.06 : 0);
       halo.style.transform = `scale(${swell.toFixed(3)})`;
@@ -164,7 +151,7 @@ export default function VoiceWave({
   }, [width, height]);
 
   return (
-    // Fixed size and contained: however the glow swells or the wave
+    // why: fixed size and contained: however the glow swells or the wave
     // moves, nothing outside this box is laid out again.
     <div
       className={`voice-wave relative flex items-center justify-center ${className ?? ''}`}
@@ -182,22 +169,20 @@ export default function VoiceWave({
 }
 
 /**
- * The small wave in a button: five bars that dance to the level when a
- * source is given, and on their own when none is — a reply being read, a
- * microphone listening. Anchored on the centre line, so each bar grows
- * up and down like a waveform rather than rising from a floor.
+ * why: anchored on the centre line, so each bar grows up and down like a
+ * waveform rather than rising from a floor.
  *
- * Nothing here reaches the layout: the box is a fixed 20×20 and
+ * invariant: nothing here reaches the layout. The box is a fixed 20×20 and
  * contained, and the bars move by transform alone, set straight on the
- * elements from the level subscription — no render, no reflow, no
- * baseline for a button to follow. Only the animation moves.
+ * elements from the level subscription: no render, no reflow, no baseline for
+ * a button to follow.
  */
 export function VoiceWaveIcon({
   levels,
   accent,
   className,
 }: {
-  /** The sound to follow; null lets the bars dance on their own. */
+  /** invariant: null lets the bars dance on their own. */
   levels?: LevelSource | null;
   accent: WaveAccent;
   className?: string;
@@ -213,7 +198,8 @@ export function VoiceWaveIcon({
       BAR_HEIGHTS.forEach((base, index) => {
         const bar = bars.current[index];
         if (!bar) return;
-        // Never past the bar's own resting height: the box is the ceiling.
+        // why: never past the bar's own resting height: the box is the
+        // ceiling.
         const scale = Math.min(1, base * (0.25 + smoothed * 1.1)) / base;
         bar.style.transform = `scaleY(${Math.max(0.15, scale).toFixed(3)})`;
       });
@@ -243,5 +229,5 @@ export function VoiceWaveIcon({
   );
 }
 
-/** Each bar's resting height, as a share of the box. */
+/** invariant: each bar's resting height, as a share of the box. */
 const BAR_HEIGHTS = [0.45, 0.8, 1, 0.7, 0.5];

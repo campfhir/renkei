@@ -1,23 +1,19 @@
 /**
- * Memory compaction — the sweep that keeps agent memory EXPRESSIVE, not
- * the one that keeps prompts small (that guarantee is render-time, in
- * @renkei/agents/memory). When an agent's entry count crosses the
- * threshold, the older entries are folded into the agent's one rolling
- * summary by the agent's OWN model (BYO-LLM, same resolution as runs),
- * and the folded rows are deleted; the newest entries stay verbatim.
+ * why: this sweep keeps agent memory expressive. Keeping prompts small is
+ * a render-time guarantee, in @renkei/agents/memory. Older entries are
+ * folded into the agent's one rolling summary by the agent's own model
+ * (BYO-LLM, same resolution as runs); the newest stay verbatim.
  *
- * Failure posture, in order of preference:
- *  - LLM unavailable/failed → leave everything, retry next sweep.
- *  - Still over MEMORY_HARD_CAP anyway (compaction failing repeatedly) →
- *    trim the oldest entries mechanically with a loud warn. Bounded
- *    storage beats unbounded fidelity; the render budget never let those
- *    entries into a prompt anyway.
+ * why: on failure, in order of preference. LLM unavailable or failed:
+ * leave everything, retry next sweep. Still over MEMORY_HARD_CAP anyway
+ * (compaction failing repeatedly): trim the oldest entries mechanically
+ * with a loud warn. Bounded storage beats unbounded fidelity, and the
+ * render budget never let those entries into a prompt anyway.
  *
- * Replica races are benign by construction: two sweeps folding the same
- * entries write equivalent summaries (last write wins) and the entry
- * deletes are idempotent — wasted LLM spend at worst, never data loss.
- * Entries appended AFTER a sweep read its fold set are untouched, since
- * deletion is by id.
+ * invariant: replica races are benign. Two sweeps folding the same entries
+ * write equivalent summaries (last write wins) and the entry deletes are
+ * idempotent: wasted LLM spend at worst, never data loss. Entries appended
+ * after a sweep read its fold set are untouched, since deletion is by id.
  */
 
 import { agentAttrs, getDataStore } from '@renkei/db';
@@ -34,9 +30,13 @@ import { logger } from './logger';
 
 export const MEMORY_COMPACTION_SWEEP_MS = 15 * 60_000;
 
-/** Agents compacted per pass; the backlog drains across passes. */
+/**
+ * why: per pass; the backlog drains across passes.
+ */
 const MAX_AGENTS_PER_PASS = 10;
-/** Entries folded per agent per pass — bounds the summarization prompt. */
+/**
+ * why: per agent per pass, which bounds the summarization prompt.
+ */
 const MAX_FOLD_BATCH = 60;
 
 const COMPACTION_SYSTEM_PROMPT =
@@ -72,8 +72,8 @@ export function createMemoryCompactionSweep() {
 }
 
 async function compactOne(agentId: string, ownerSubject: string): Promise<void> {
-  // Oldest-beyond-the-keep-window, capped: the fold set. Null when there is
-  // nothing to fold, or the agent is gone (the FK cascade took its memory).
+  // invariant: null when there is nothing to fold, or the agent is gone (the
+  // FK cascade took its memory).
   const foldSet = await getDataStore().agents.memoryFoldSet(agentId, {
     keepRecent: MEMORY_KEEP_RECENT,
     limit: MAX_FOLD_BATCH,
@@ -87,9 +87,11 @@ async function compactOne(agentId: string, ownerSubject: string): Promise<void> 
   }
   const llm = llmResult.val;
 
-  // The rows are sealed under the owner's automation key (memory.ts);
-  // opened here as the owner, in one call, or the pass is left for the
-  // next sweep — a summary folded from envelopes would be garbage.
+  // security: the rows are sealed under the owner's automation key
+  // (memory.ts) and opened here as the owner, in one call.
+  //
+  // why: if they cannot be opened the pass is left for the next sweep; a
+  // summary folded from envelopes would be garbage.
   const opened = await openAgentMemoryContents(ownerSubject, [
     ...(summaryContent !== null ? [summaryContent] : []),
     ...entries.map((entry) => entry.content),
@@ -100,7 +102,7 @@ async function compactOne(agentId: string, ownerSubject: string): Promise<void> 
   const summaryText = summaryContent !== null ? opened.contents[0] : null;
   const entryTexts = opened.contents.slice(summaryContent !== null ? 1 : 0);
 
-  // Oldest first, so the model reads a timeline.
+  // why: oldest first, so the model reads a timeline.
   const noteLines = [...entries]
     .map((entry, index) => ({ at: entry.createdAt, text: entryTexts[index] }))
     .reverse()
@@ -126,9 +128,9 @@ async function compactOne(agentId: string, ownerSubject: string): Promise<void> 
     .trim();
   if (!summary) throw new Error('the model returned an empty summary');
 
-  // Summary FIRST, then the deletes: a crash between the two leaves the
-  // folded entries present AND summarized — duplication the next fold
-  // collapses — never a hole.
+  // invariant: summary first, then the deletes. A crash between the two
+  // leaves the folded entries present and summarized, a duplication the
+  // next fold collapses, never a hole.
   await writeAgentMemorySummary(agentId, summary);
   await getDataStore().agents.deleteMemoryEntries(
     agentId,
@@ -145,7 +147,6 @@ async function compactOne(agentId: string, ownerSubject: string): Promise<void> 
   );
 }
 
-/** The lossy last resort, only past the hard cap: drop the oldest rows. */
 async function enforceHardCap(agentId: string): Promise<void> {
   const dropped = await getDataStore().agents.trimMemoryEntries(agentId, MEMORY_HARD_CAP);
   if (dropped === 0) return;

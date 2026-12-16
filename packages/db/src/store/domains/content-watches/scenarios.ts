@@ -40,7 +40,7 @@ const space = (scopeKey: string) => ({
   scopeKey,
 });
 
-/** Watches as the scenario compares them: without the generated id and timestamps. */
+/** why: the id and timestamps are generated, so watches are compared without them. */
 async function rows(store: DataStore, subject: string) {
   const watches = await store.contentWatches.list(subject, 'confluence');
   return watches.map(({ id: _id, ...watch }) => watch);
@@ -106,7 +106,8 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
         { subject: 'cy', accountId: 'acct-c' },
         { ...space('ENG'), scopeLabel: null }
       );
-      // A project someone else has read: the newcomer starts where it stands.
+      // why: a project someone else has read: the newcomer starts where it
+      // stands.
       const joined = await store.contentWatches.watch(
         { subject: 'cy', accountId: 'acct-c' },
         { provider: 'jira', scopeType: 'project', scopeKey: 'FIN', scopeLabel: 'Finance' }
@@ -151,7 +152,7 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
         await store.contentWatches.remove('ann', ops),
         await store.contentWatches.remove('ann', ops),
         await store.contentWatches.remove('bob', ops),
-        // A stopped watch goes too.
+        // why: a stopped watch goes too.
         await store.contentWatches.remove('ann', space('ENG')),
         await store.contentWatches.remove('ann', space('NOPE')),
         (await store.contentWatches.listForSubject('ann')).map((watch) => watch.scopeKey),
@@ -250,15 +251,17 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
         watch(6, 'bob', 'sharepoint', 'drive-1', { last_synced_at: at(10), cursor: 'delta-1' }),
         watch(7, 'cy', 'jira', 'NEW', { scope_label: 'New' }),
         watch(8, 'cy', 'jira', 'LATE', { last_synced_at: at(50) }),
-        // Three people on one project: a failed connection goes behind the
-        // others, the longest-failed of two first, and a stopped watch reads nothing.
+        // why: three people on one project: a failed connection goes behind the
+        // others, the longest-failed of two first, and a stopped watch reads
+        // nothing.
         watch(9, 'ann', 'jira', 'TEAM', { reader_failed_at: at(20), cursor: 'c-1' }),
         watch(10, 'bob', 'jira', 'TEAM', { reader_failed_at: at(5), cursor: 'c-1' }),
         watch(11, 'cy', 'jira', 'TEAM', { cursor: 'c-1', scope_label: 'Team' }),
         watch(12, 'dee', 'jira', 'TEAM', { enabled: false }),
-        // Nobody has it switched on: not read at all.
+        // why: nobody has it switched on, so it is not read at all.
         watch(13, 'dee', 'jira', 'OFF', { enabled: false }),
-        // Read lately by one row: the row added since does not make it due.
+        // why: read lately by one row: the row added since does not make it
+        // due.
         watch(14, 'dee', 'jira', 'LATE'),
       ],
     },

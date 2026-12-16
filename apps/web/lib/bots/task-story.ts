@@ -1,17 +1,13 @@
 /**
- * A task, told the way a person asks about it: what was asked, what came
- * of it, and, for whoever wants to look closer, the steps the bot took.
+ * invariant: inside, a task is a run: model turns, tool calls with JSON
+ * arguments, batches of staged actions. None of those words reach the
+ * page. What was asked is the message the task started from. The outcome
+ * is the bot's own answer, or in plain words why there is none yet. A step
+ * is one thing the bot read or changed, named by what it does ("Send
+ * mail") with who or what it was about, and its arguments laid out the way
+ * an approval card lays them out, not printed as JSON.
  *
- * Inside, a task is a run: model turns, tool calls with JSON arguments,
- * batches of staged actions. None of those words reach the page. What was
- * asked is the message the task started from. The outcome is the bot's own
- * answer, or in plain words why there is none yet. A step is one thing the
- * bot read or changed, named by what it does ("Send mail") with who or
- * what it was about, and its arguments laid out the way an approval card
- * lays them out, not printed as JSON.
- *
- * Pure: the task's page and a bot's Tasks tab draw from it. Tested in
- * task-story.test.ts.
+ * invariant: pure.
  */
 
 import { isRecord, isString } from '@renkei/guards';
@@ -23,13 +19,12 @@ import type { RunDetail } from '@/lib/agents/runs-view';
 import { replyOfAttempts } from '@/lib/chat/agent-ask-view';
 import { aboutOf } from './pending-ask';
 
-/** What a task started from, when a person's words started it. */
 export interface TaskAsk {
-  /** What was asked, as it was written; null for a task nothing was said to start. */
+  /** invariant: null for a task nothing was said to start. */
   text: string | null;
-  /** Who asked, as the bot was told ("Ada Lovelace (ada@example.com)"). */
+  /** example: as the bot was told, "Ada Lovelace (ada@example.com)". */
   from: string | null;
-  /** The chat it was asked in, by its title. */
+  /** invariant: the chat it was asked in, by its title. */
   chat: string | null;
 }
 
@@ -42,14 +37,13 @@ export function taskAsk(run: Pick<RunDetail, 'initialState'>): TaskAsk {
 }
 
 export interface TaskOutcome {
-  /** The card's heading: "Outcome" for work that ended well, "What happened" otherwise. */
+  /** invariant: "Outcome" for work that ended well, "What happened" otherwise. */
   heading: string;
-  /** What to read under it (the bot's answer is markdown); null while a card of its own says it. */
+  /** invariant: the bot's answer is markdown; null while a card of its own says it. */
   text: string | null;
   tone: 'done' | 'failed' | 'quiet';
 }
 
-/** What to say when a task has ended with no words of the bot's own. */
 export const NO_ANSWER = 'It finished without saying anything more.';
 export const FOUND_NOTHING = 'It looked at this and found nothing to do.';
 export const STILL_WORKING = 'It is still working on this.';
@@ -58,14 +52,14 @@ export const STOPPED_EARLY =
   'It was stopped before it finished. What it had already done stays done.';
 
 /**
- * What came of a task. A finished one is the bot's own answer. A failed
+ * invariant: a finished task's outcome is the bot's own answer. A failed
  * one is why, in the words its error was recorded in, else the short
  * reason for that kind of failure. One waiting on a person says nothing
  * here: the ask has a card of its own.
  */
 export function taskOutcome(
   run: Pick<RunDetail, 'status' | 'errorKind' | 'error'> & {
-    /** Its turns, oldest first; the last turn alone is enough. */
+    /** invariant: oldest first; the last turn alone is enough. */
     attempts: readonly { detail?: unknown }[];
   }
 ): TaskOutcome {
@@ -86,7 +80,7 @@ export function taskOutcome(
     case 'canceled':
       return { heading: 'What happened', text: STOPPED_EARLY, tone: 'quiet' };
     case 'waiting':
-      // Waiting on a sign-in or a teammate has no card: say so here.
+      // why: waiting on a sign-in or a teammate has no card, so it is said here.
       return {
         heading: 'What happened',
         text:
@@ -102,7 +96,6 @@ export function taskOutcome(
   }
 }
 
-/** A task's outcome in one line, for a row of a list: the first lines of it, markdown marks dropped. */
 export function outcomeLine(text: string | null, max = 220): string | null {
   if (text === null) return null;
   const plain = text
@@ -116,51 +109,49 @@ export function outcomeLine(text: string | null, max = 220): string | null {
   return plain.length <= max ? plain : `${plain.slice(0, max - 1).trimEnd()}…`;
 }
 
-/** One thing the bot read or changed while it worked. */
 export interface TaskStep {
-  /** Its place in the task, from 1. */
+  /** invariant: from 1. */
   ordinal: number;
-  /** What it did, by the tool's plain name: "Send mail". */
+  /** example: the tool's plain name, "Send mail". */
   what: string;
-  /** Who or what it was about, when its arguments say. */
+  /** invariant: null when its arguments do not say. */
   about: string | null;
-  /** A change is something it did to the world; the rest it only read. */
+  /** invariant: a change is something it did to the world; the rest it only read. */
   change: boolean;
   /**
-   * How it went. A change the bot has prepared and not yet made is `asked`
+   * invariant: a change the bot has prepared and not yet made is `asked`
    * while it waits for a go-ahead and `under-way` once it has one.
    */
   state: 'done' | 'failed' | 'not-made' | 'asked' | 'under-way';
-  /** Its arguments laid out for a person; null when they were not kept whole. */
+  /** invariant: null when the arguments were not kept whole. */
   call: ProposedCallView | null;
-  /** The arguments as recorded, for when they could not be laid out. */
   raw: string | null;
-  /** What came back. */
+
   result: string | null;
 }
 
-/** A recorded call's arguments, laid out; null when the record is not whole JSON. */
+/** invariant: null when the record is not whole JSON. */
 export function callViewOf(tool: string, argsPreview: string | null): ProposedCallView | null {
   if (!argsPreview) return null;
   try {
     const parsed: unknown = JSON.parse(argsPreview);
     return isRecord(parsed) ? proposedCallView(tool, parsed) : null;
   } catch {
-    // A long call is recorded cut short, which is no longer JSON.
+    // why: a long call is recorded cut short, which is no longer JSON.
     return null;
   }
 }
 
 export interface TaskSteps {
   steps: TaskStep[];
-  /** Steps whose content this viewer may not see: counted, not listed. */
+  /** security: steps whose content this viewer may not see: counted, not listed. */
   hidden: number;
 }
 
 export function taskSteps(run: RunDetail): TaskSteps {
   const activity = runActivity(run);
-  // A change that has not been made yet is not one that was turned down:
-  // its batch says whether it still waits, or is being carried out.
+  // why: a change that has not been made yet is not one that was turned
+  // down. Its batch says whether it still waits, or is being carried out.
   const batchByTurn = new Map(run.batches.map((batch) => [batch.turn, batch.status]));
   const unmade = (turn: number): TaskStep['state'] => {
     const batch = batchByTurn.get(turn);
@@ -184,7 +175,7 @@ export function taskSteps(run: RunDetail): TaskSteps {
   return { steps, hidden: activity.totalCalls - steps.length };
 }
 
-/** The words beside a step that did not go through; null for one that did. */
+/** invariant: null for a step that went through. */
 export function stepNote(state: TaskStep['state']): string | null {
   switch (state) {
     case 'failed':
@@ -200,7 +191,7 @@ export function stepNote(state: TaskStep['state']): string | null {
   }
 }
 
-/** "4 steps", beside "How it did it"; a task that touched nothing says so. */
+/** example: "4 steps", beside "How it did it"; a task that touched nothing says so. */
 export function stepsLine(story: TaskSteps): string {
   const count = story.steps.length + story.hidden;
   if (count === 0) return 'it used no tools';

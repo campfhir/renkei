@@ -1,14 +1,9 @@
 /**
- * Preview cards for Mirth Connect's administration and message-handling
- * acts: server settings, users, alerts, code templates, extensions,
- * message import and export, and the audit entries a client records.
- * (The channel acts are in integrations.ts.)
- *
- * Most of these send a whole XML document — the server's settings, a
- * user, an alert — named by the id of the staged file that holds it
- * (mirth/staged-xml.ts). The card names the file and links to it rather
- * than drawing it: the XML is exactly what the tool will send, but on a
- * card it is unreadable, and a summary would hide the part that matters.
+ * why: most of these send a whole XML document (the server's settings, a
+ * user, an alert), named by the id of the staged file that holds it
+ * (mirth/staged-xml.ts). The card names the file and links to it rather than
+ * drawing it: the XML is exactly what the tool will send, but on a card it is
+ * unreadable, and a summary would hide the part that matters.
  */
 
 import type { Row } from '@/lib/mcp-widgets/src/act-card';
@@ -23,8 +18,6 @@ const instance = (args: Args, names: Names) => {
   return name ? `Mirth Connect · ${name}` : 'Mirth Connect';
 };
 
-/** What a card calls a thing it looked up; never its id. */
-/** "alert ADT errors", or "an alert" when there is no name to show. */
 const titled = (names: Names, kind: string, noun: string, value: unknown) => {
   const name = labelOr(names, kind, value, '');
   return name ? `${noun} ${name}` : `a ${noun}`;
@@ -42,9 +35,8 @@ const block = (label: string, value: unknown, max = 1500): Row => ({
 });
 
 /**
- * A document the act sends: the staged file by name and size, with a link
- * that opens it. Its XML is not drawn — nobody reads a channel or an alert
- * that way — and the file's id is never shown.
+ * invariant: the staged file's XML is not drawn, as nobody reads a channel or
+ * an alert that way, and the file's id is never shown.
  */
 const xmlBlock = (names: Names, label: string, fileId: unknown): Row => {
   const staged = stagedDocument(names, fileId);

@@ -1,11 +1,8 @@
 /**
- * Chats and their rows — the data layer under every chat surface, over
- * the data store's `chats` repository.
- *
- * Ownership is structural: a chat is written only under its owner's
- * subject, so someone else's chat resolves to "not found" from every
- * mutation. Reading is broader (access.ts decides who may view what);
- * this module only knows how to fetch and change rows.
+ * security: ownership is structural. A chat is written only under its
+ * owner's subject, so someone else's chat resolves to "not found" from every
+ * mutation. Reading is broader (access.ts decides who may view what); this
+ * module only fetches and changes rows.
  */
 
 import { getDataStore, type ChatRecord } from '@renkei/db';
@@ -20,21 +17,19 @@ export interface ChatRow {
   id: string;
   ownerSubject: string;
   spaceId: string | null;
-  /** The project the chat asks about (lib/projects/ask.ts); null for none. */
   projectId: string | null;
   title: string | null;
   llmModelId: string | null;
   toolConfig: ChatToolConfig | null;
   thinkingEnabled: boolean;
-  /** See ChatView.autoMode. */
+
   autoMode: boolean;
-  /** The model's one automatic title has been attempted (chat-title-tools.ts). */
+  /** invariant: true once the model's one automatic title has been attempted (chat-title-tools.ts). */
   autoTitleAsked: boolean;
-  /** See ChatView.temporary. */
+
   temporary: boolean;
-  /** A code chat's worktree on the sandbox worker (lib/code/spaces.ts); null until its first turn makes one. */
+  /** invariant: null until the chat's first turn makes one. */
   workspaceId: string | null;
-  /** The owner's "in this chat" answers from the permission card (chat-permissions.ts). */
   toolAnswers?: ChatToolAnswers;
   lastMessageAt: Date | null;
   archivedAt: Date | null;
@@ -42,7 +37,7 @@ export interface ChatRow {
   updatedAt: Date;
 }
 
-/** The sidebar's ceiling — beyond it, search narrows. */
+/** why: the sidebar's ceiling; beyond it, search narrows. */
 export const CHAT_LIST_LIMIT = 200;
 
 function rowOf(chat: ChatRecord): ChatRow {
@@ -72,9 +67,9 @@ export async function listOwnedChats(
   ownerSubject: string,
   options: {
     includeArchived?: boolean;
-    /** Only chats touched at or after this instant. */
+    /** invariant: touched at or after this instant. */
     since?: Date;
-    /** Only chats touched before this instant — the "load more" cursor. */
+    /** invariant: touched before this instant. */
     before?: Date;
     limit?: number;
   } = {}
@@ -86,12 +81,10 @@ export async function listOwnedChats(
   return rows.map(rowOf);
 }
 
-/** Whether the owner has a chat touched before `before` — the "load more" button's cue to appear. */
 export async function hasOwnedChatBefore(ownerSubject: string, before: Date): Promise<boolean> {
   return getDataStore().chats.hasOwnedBefore(ownerSubject, before);
 }
 
-/** Chats sitting in these spaces, other than the viewer's own. */
 export async function listSpaceChats(
   spaceIds: string[],
   excludeOwner: string | null,
@@ -116,15 +109,15 @@ export async function listChatsById(chatIds: string[]): Promise<ChatRow[]> {
 export async function createChat(input: {
   ownerSubject: string;
   spaceId: string | null;
-  /** The project the chat asks about; never with a space. */
+  /** invariant: never with a space. */
   projectId?: string | null;
-  /** Null takes the space's model, else the owner's preferred one (preferred-model.ts). */
+  /** invariant: null takes the space's model, else the owner's preferred one (preferred-model.ts). */
   llmModelId: string | null;
   toolConfig: ChatToolConfig | null;
   thinkingEnabled: boolean;
-  /** See ChatRow.autoMode. Defaults to off — callers opt in. */
+  /** invariant: defaults to off; callers opt in. */
   autoMode?: boolean;
-  /** See ChatView.temporary; never in a space (the caller checks). */
+  /** invariant: never in a space (the caller checks). */
   temporary?: boolean;
 }): Promise<string> {
   const id = await getDataStore().chats.create({
@@ -137,13 +130,13 @@ export async function createChat(input: {
     autoMode: input.autoMode ?? false,
     temporary: input.temporary ?? false,
   });
-  // The chat's own key, wrapped for its owner (chat-keys.ts): every row
-  // the chat will hold is sealed under it. In a space, also under the
-  // space's key, so every member of the space opens it.
+  // why: every row the chat will hold is sealed under the chat's own key,
+  // wrapped for its owner (chat-keys.ts). In a space, also under the space's
+  // key, so every member of the space opens it.
   const chat = { id, ownerSubject: input.ownerSubject };
   await createKey('chat', chat);
   if (input.spaceId) await wrapKeyUnderSpace(chat, input.spaceId);
-  // A kept chat about a project also opens under the project's key, so
+  // why: a kept chat about a project also opens under the project's key, so
   // its project manager reads it (access.ts) without the asker's session.
   // A quick question is the asker's alone.
   if (input.projectId && !input.temporary) {
@@ -158,7 +151,7 @@ export interface ChatPatch {
   toolConfig?: ChatToolConfig | null;
   thinkingEnabled?: boolean;
   autoMode?: boolean;
-  /** Only while the chat has no message yet and is in no space (the route checks). */
+  /** invariant: only while the chat has no message yet and is in no space (the route checks). */
   temporary?: boolean;
   archived?: boolean;
 }
@@ -178,7 +171,7 @@ export async function updateChat(
   });
 }
 
-/** Moving is only a space_id change; the chat keeps everything else. */
+/** invariant: moving is only a space_id change; the chat keeps everything else. */
 export async function moveChatToSpace(
   ownerSubject: string,
   chatId: string,
@@ -186,9 +179,9 @@ export async function moveChatToSpace(
 ): Promise<boolean> {
   if (!isUuid(chatId)) return false;
   const moved = await getDataStore().chats.move(ownerSubject, chatId, spaceId);
-  // Into a space: the space's members open the chat through its key.
-  // (Out of one: the old wrapping stays inert — the space's access rules
-  // no longer resolve the chat, so nobody reaches it that way.)
+  // why: into a space, the space's members open the chat through its key.
+  // Out of one, the old wrapping stays inert: the space's access rules no
+  // longer resolve the chat, so nobody reaches it that way.
   if (moved && spaceId) {
     await wrapKeyUnderSpace({ id: chatId, ownerSubject }, spaceId);
   }
@@ -196,21 +189,23 @@ export async function moveChatToSpace(
 }
 
 /**
- * A chat's delete takes its own files with it, and only those. A file a
- * space holds, a person was shared, or someone else owns outlives the
- * chat (docs/artifacts-design.md): it is detached (`chat_id` cleared,
- * which the column's cascade would otherwise act on) once its key is its
- * own, so it stays readable with the chat's key gone. The rest have their
- * bytes deleted before their rows, as the retention sweep does. Throws,
- * with the chat left in place, when a kept file's key cannot be made its
- * own or a blob cannot be deleted; a later delete tries again.
+ * invariant: a chat's delete takes its own files with it, and only those. A
+ * file a space holds, a person was shared, or someone else owns outlives
+ * the chat (docs/artifacts-design.md). It throws, with the chat left in
+ * place, when a kept file's key cannot be made its own or a blob cannot be
+ * deleted; a later delete tries again.
+ *
+ * why: a kept file is detached (`chat_id` cleared, which the column's
+ * cascade would otherwise act on) only once its key is its own, so it stays
+ * readable with the chat's key gone. The rest have their bytes deleted
+ * before their rows, as the retention sweep does.
  */
 async function settleChatArtifacts(ownerSubject: string, chatId: string): Promise<void> {
   const store = getDataStore();
   const detach: string[] = [];
   for (const kept of await store.artifacts.listKeptInChats([chatId])) {
     if (kept.keyKind !== 'artifact') {
-      // Still under the chat's key (a row from before artifacts had their own).
+      // why: still under the chat's key (a row from before artifacts had their own).
       // Only its owner's key can mint the new one, so only the owner's delete moves it.
       const { resolveArtifactAccess } = await import('./artifact-access');
       const { promoteKey } = await import('./artifact-library');
@@ -252,7 +247,7 @@ export async function deleteChat(ownerSubject: string, chatId: string): Promise<
   return deleted;
 }
 
-/** Bumps activity; sets the title only while the chat has none. */
+/** invariant: the title is set only while the chat has none. */
 export async function touchChat(
   chatId: string,
   input: { titleIfMissing?: string; llmModelId?: string | null }
@@ -261,9 +256,9 @@ export async function touchChat(
 }
 
 /**
- * Claims the chat's one automatic title (chat-title-tools.ts). Returns the
- * title as it stands — the placeholder the send wrote from the first prompt —
- * when this call is the one that claimed it, or null when it was already claimed.
+ * invariant: a chat has one automatic title to claim (chat-title-tools.ts).
+ * The call that claims it gets the title as it stands, the placeholder the
+ * send wrote from the first prompt; null means it was already claimed.
  */
 export async function claimAutoTitle(
   chatId: string
@@ -272,8 +267,8 @@ export async function claimAutoTitle(
 }
 
 /**
- * Renames the chat only while its title is still `expected`, so a title the
- * person set by hand while the model was thinking is never overwritten.
+ * why: only while the title is still `expected`, so a title the person set
+ * by hand while the model was thinking is never overwritten.
  */
 export async function renameChatIfTitledAs(
   chatId: string,

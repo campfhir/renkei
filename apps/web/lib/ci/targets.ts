@@ -1,10 +1,3 @@
-/**
- * CI targets for the Targets page (the ciTargets store domain;
- * @renkei/ci-blocks says what a target is and which runners fit it):
- * each target with the runners each host reports for its labels, the
- * runners in no target, and what each host's service account could read.
- */
-
 import { getDataStore, type CiTargetRecord } from '@renkei/db';
 import {
   runnersInNoTarget,
@@ -20,16 +13,15 @@ import { accountsView, readAccounts, type AccountsView } from './accounts';
 import { readBitbucketRunners, readGithubRunners, type RunnersRead } from './runners';
 
 export interface TargetView extends Target {
-  /** Runners that fit, per host, as last read. */
   runners: { bitbucket: Runner[]; github: Runner[] };
   online: number;
   total: number;
 }
 
 export interface HostRead {
-  /** No service account for this host. */
+  /** invariant: false when there is no service account for this host. */
   connected: boolean;
-  /** When the runners were read, when they could be. */
+  /** invariant: null when the runners could not be read. */
   readAt: string | null;
   error: string | null;
   count: number;
@@ -37,12 +29,11 @@ export interface HostRead {
 
 export interface TargetsPage {
   accounts: AccountsView;
-  /** Each host as a whole: Bitbucket's is its workspaces together. */
+  /** invariant: each host as a whole; Bitbucket's is its workspaces together. */
   hosts: { bitbucket: HostRead; github: HostRead };
-  /** What each Bitbucket workspace's account could read, in the accounts' order. */
+  /** invariant: in the accounts' order. */
   workspaces: (HostRead & { workspace: string })[];
   targets: TargetView[];
-  /** Runners no target takes. */
   loose: Runner[];
 }
 
@@ -76,9 +67,9 @@ function hostRead(connected: boolean, read: RunnersRead | null): HostRead {
 }
 
 /**
- * Bitbucket as one host: its workspaces' runners together, read as of the
- * one read longest ago, and failing only when no workspace could be read
- * (each workspace says for itself what went wrong with it).
+ * invariant: Bitbucket as one host is read as of the workspace read longest
+ * ago, and fails only when no workspace could be read (each workspace says
+ * for itself what went wrong with it).
  */
 function bitbucketAsOne(workspaces: readonly HostRead[]): HostRead {
   if (workspaces.length === 0) return { connected: false, readAt: null, error: null, count: 0 };
@@ -91,7 +82,6 @@ function bitbucketAsOne(workspaces: readonly HostRead[]): HostRead {
   };
 }
 
-/** Everything the Targets page shows; `fresh` reads the runners again rather than from the minute's cache. */
 export async function targetsPage(
   options: { fresh?: boolean } = {}
 ): Promise<TargetsPage | { error: string }> {
@@ -132,7 +122,6 @@ export interface TargetPayload {
   labels: TargetLabels;
 }
 
-/** A create or save body, checked: the problems named, or the target to store. */
 export function parseTargetPayload(
   body: unknown
 ): TargetPayload | { error: string; problems: string[] } {

@@ -1,8 +1,7 @@
 /**
- * Org-admin CRUD over classifier rules — content-free sender policy (domain/
- * sender/subject pattern → category). Safe for an operator to manage
- * directly: matching a rule never requires looking at message content. See
- * packages/email-sanitizer for the pipeline this configures.
+ * security: classifier rules are content-free sender policy (a domain, sender
+ * or subject pattern to a category), so an operator can manage them directly:
+ * matching a rule never requires looking at message content.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

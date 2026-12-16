@@ -1,11 +1,9 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * loadApprovalFieldSchema's one real job outside plumbing: never throw, and
- * never make an approval card's render fail because Jira is unreachable
- * or not connected. The happy path (grant described → schema fetched and
- * enriched) is a thin wrapper over already-tested primitives
- * (field-schema.test.ts, jira-auth), so what is worth pinning here is the
- * wiring and the failure modes.
+ * why: loadApprovalFieldSchema must never throw, and never make an approval
+ * card's render fail because Jira is unreachable or not connected. The happy
+ * path is a thin wrapper over already-tested primitives (field-schema.test.ts,
+ * jira-auth), so what is pinned here is the wiring and the failure modes.
  */
 
 let describeResult: unknown;
@@ -67,7 +65,7 @@ describe('loadApprovalFieldSchema', () => {
     const result = await loadApprovalFieldSchema('alice', { projectKey: 'CIO' });
     expect(result).toBeNull();
     expect(loadFieldSchema).not.toHaveBeenCalled();
-    // The approver's own grant, by subject — never someone else's.
+    // security: the approver's own grant, by subject, never someone else's.
     expect(describeMock).toHaveBeenCalledWith({
       provider: 'atlassian',
       subject: 'alice',
@@ -96,7 +94,7 @@ describe('loadApprovalFieldSchema', () => {
       expect.anything(),
       { projectKey: 'CIO', issueType: 'Project' }
     );
-    // The grant's fetcher is the delegate's, for the approver's own grant.
+    // security: the fetcher is the delegate's, for the approver's own grant.
     const context = enrichFieldsWithAllowedValues.mock.calls[0][0] as {
       jiraAuth: { grantKey: string };
     };

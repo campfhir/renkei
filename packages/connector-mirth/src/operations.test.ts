@@ -101,7 +101,7 @@ describe('toMirthDate', () => {
     expect(toMirthDate('2026-09-01T00:00:00Z')).toBe('2026-09-01T00:00:00.000+0000');
     expect(toMirthDate('2026-09-01')).toBe('2026-09-01T00:00:00.000+0000');
     expect(toMirthDate('2015-10-21T07:28:00-07:00')).toBe('2015-10-21T14:28:00.000+0000');
-    // The spec's own example form goes through unchanged in value.
+    // example: the spec's own example form; the instant is unchanged.
     expect(toMirthDate('2015-10-21T07:28:00.000-0700')).toBe('2015-10-21T14:28:00.000+0000');
   });
 
@@ -112,12 +112,10 @@ describe('toMirthDate', () => {
 });
 
 /**
- * The table against the server's own OpenAPI document for 4.5.2
- * (docs/mirth-connect-client-api-open-api-spec.json): every route exists,
- * every parameter reaches Mirth under a key the route reads, enumerations
- * agree, every date the spec types as date-time is an `iso-date` here so it
- * gets normalised on the way out, and each body travels as a media type
- * the route consumes.
+ * invariant: the table is held to the server's own OpenAPI document for
+ * 4.5.2 (docs/mirth-connect-client-api-open-api-spec.json). Every date the
+ * spec types as date-time is an `iso-date` here, so it gets normalised on
+ * the way out.
  */
 describe('the operation table against the OpenAPI spec', () => {
   interface SpecParam {
@@ -134,7 +132,7 @@ describe('the operation table against the OpenAPI spec', () => {
     info: { version: string };
     paths: Record<string, Record<string, SpecOperation>>;
   }
-  // JSON.parse answers any; the annotation narrows it without an assertion.
+  // why: JSON.parse answers any, so the annotation narrows it without an assertion.
   const spec: Spec = JSON.parse(
     readFileSync(
       resolve(__dirname, '../../../docs/mirth-connect-client-api-open-api-spec.json'),
@@ -142,7 +140,7 @@ describe('the operation table against the OpenAPI spec', () => {
     )
   );
 
-  /** `{channelId}` and `{eventId}` are the same slot to the router. */
+  /** why: `{channelId}` and `{eventId}` are the same slot to the router. */
   const shape = (path: string): string => path.replace(/\{[^}]+\}/g, '{}');
   const routes = new Map<string, SpecOperation>();
   for (const [path, methods] of Object.entries(spec.paths)) {
@@ -158,15 +156,15 @@ describe('the operation table against the OpenAPI spec', () => {
     );
 
   /**
-   * The document renders an enum through Java's toString(), which for
-   * ContentType is a display name ("Processed Raw"); JAX-RS binds an enum
-   * query parameter through valueOf() (Mirth registers converters only for
-   * Calendar and MetaDataSearch), so the constant name is what the server
-   * parses. A display name folds to its constant here for the comparison.
+   * vendor: the document renders an enum through Java's toString(), which
+   * for ContentType is a display name ("Processed Raw"). JAX-RS binds an
+   * enum query parameter through valueOf() (Mirth registers converters only
+   * for Calendar and MetaDataSearch), so the constant name is what the
+   * server parses. A display name folds to its constant for the comparison.
    */
   const constantOf = (value: string): string => value.toUpperCase().replace(/ /g, '_');
 
-  /** The media type each body kind is sent as (requestFor in apps/web). */
+  /** invariant: must match what requestFor in apps/web sends for each body kind. */
   const MEDIA_TYPE: Record<NonNullable<OperationSpec['body']>['kind'], string> = {
     xml: 'application/xml',
     'xml-value': 'application/xml',
@@ -175,10 +173,10 @@ describe('the operation table against the OpenAPI spec', () => {
     multipart: 'multipart/form-data',
   };
   /**
-   * The servlet declares `@Consumes(TEXT_PLAIN)` on the attachment export
-   * (MessageServletInterface.exportAttachmentServer) while its @RequestBody
-   * annotation, which is what the document renders, says application/xml.
-   * The route reads plain text; text is what is sent.
+   * vendor: the servlet declares `@Consumes(TEXT_PLAIN)` on the attachment
+   * export (MessageServletInterface.exportAttachmentServer) while its
+   * @RequestBody annotation, which is what the document renders, says
+   * application/xml. The route reads plain text, so text is what is sent.
    */
   const CONSUMES_TEXT_DESPITE_SPEC = new Set(['export_message_attachment']);
 
@@ -280,11 +278,10 @@ describe('the operation table against the OpenAPI spec', () => {
   });
 
   /**
-   * Jersey answers 406 Not Acceptable for an Accept header its route has no
-   * writer for — not a helpful error, just a bare "Not Acceptable" that
-   * reads like a missing route. An operation's accept (default
-   * application/json) must be one of the media types the spec says the
-   * route actually produces.
+   * vendor: Jersey answers 406 Not Acceptable for an Accept header its
+   * route has no writer for, a bare "Not Acceptable" that reads like a
+   * missing route. So an operation's accept (application/json when unset)
+   * must be one of the media types the spec says the route produces.
    */
   it('requests a media type its route can actually produce', () => {
     for (const operation of MIRTH_OPERATIONS) {
@@ -293,7 +290,7 @@ describe('the operation table against the OpenAPI spec', () => {
       for (const status of ['default', '200']) {
         for (const type of Object.keys(responses[status]?.content ?? {})) produced.add(type);
       }
-      if (produced.size === 0) continue; // no response body to negotiate (e.g. 204)
+      if (produced.size === 0) continue; // why: no response body to negotiate (e.g. 204)
       const accept = operation.accept ?? 'application/json';
       expect({ tool: operation.tool, accept, accepted: produced.has(accept) }).toEqual({
         tool: operation.tool,

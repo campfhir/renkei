@@ -1,11 +1,9 @@
 /**
- * How token counts and limits are written and typed on screen, for the
- * operator's Token limits page and the limits card on My usage. Pure, and
- * free of the settings package (which reaches the database), so client
- * components can use it.
+ * invariant: pure, and free of the settings package (which reaches the
+ * database), so client components can use it.
  */
 
-/** 1,234,567 → "1.2M"; exact below a thousand. */
+/** example: 1,234,567 → "1.2M"; exact below a thousand. */
 export function formatTokens(tokens: number): string {
   const short = (value: number, unit: string) =>
     `${value >= 100 ? Math.round(value) : Math.round(value * 10) / 10}${unit}`;
@@ -19,8 +17,10 @@ const UNITS: Record<string, number> = { k: 1_000, m: 1_000_000, b: 1_000_000_000
 const MAX_TOKENS = 1_000_000_000_000;
 
 /**
- * A typed amount of tokens: "2M", "500k", "1.5 m", "1,500,000". Blank is 0
- * (which, for a limit, is no limit). Null when the text is not an amount.
+ * example: "2M", "500k", "1.5 m", "1,500,000".
+ *
+ * invariant: blank is 0 (which, for a limit, is no limit). Null when the text
+ * is not an amount.
  */
 export function parseTokens(text: string): number | null {
   const trimmed = text.trim().toLowerCase().replace(/,/g, '').replace(/\s+/g, '');
@@ -31,7 +31,7 @@ export function parseTokens(text: string): number | null {
   return Number.isFinite(value) && value <= MAX_TOKENS ? value : null;
 }
 
-/** A stored limit as the text its field starts with: "" for none, else the shortest exact form. */
+/** invariant: "" for no limit, else the shortest exact form. */
 export function tokensFieldText(tokens: number): string {
   if (tokens <= 0) return '';
   for (const [unit, size] of [
@@ -39,23 +39,24 @@ export function tokensFieldText(tokens: number): string {
     ['M', 1_000_000],
     ['K', 1_000],
   ] as const) {
-    // Up to two decimals keeps the text exact ("1.25M"); anything finer is written out.
+    // why: up to two decimals keeps the text exact ("1.25M"); anything finer
+    // is written out.
     if (tokens >= size && (tokens * 100) % size === 0) return `${tokens / size}${unit}`;
   }
   return String(tokens);
 }
 
 export interface LimitProgress {
-  /** The limit in force, boost included; null when nothing limits this. */
+  /** invariant: boost included; null when nothing limits this. */
   limit: number | null;
   used: number;
-  /** How full the bar is, 0–100. */
+  /** invariant: 0–100. */
   percent: number;
-  /** At or past the limit: nothing new starts. */
+  /** invariant: at or past the limit: nothing new starts. */
   reached: boolean;
-  /** Within a fifth of the limit. */
+  /** invariant: within a fifth of the limit. */
   near: boolean;
-  /** "350K of 1M", or "350K used" with no limit. */
+  /** example: "350K of 1M", or "350K used" with no limit. */
   label: string;
 }
 
@@ -82,16 +83,12 @@ export function limitProgress(used: number, limit: number | null, boost = 0): Li
   };
 }
 
-/**
- * The line a model picker shows under a model no turn can start on: which
- * limit is reached (the person's own, or this model's) and when it resets.
- */
 export function limitReachedNote(block: {
   period: 'week' | 'month';
-  /** Null when it is the person's overall limit, not this model's. */
+  /** invariant: null when it is the person's overall limit, not this model's. */
   llmModelId: string | null;
   resetsAt: string;
-  /** The zone the organization's resets are told in; UTC when left out. */
+  /** invariant: UTC when left out. */
   timeZone?: string;
 }): string {
   const period = block.period === 'week' ? 'weekly' : 'monthly';
@@ -103,9 +100,11 @@ export function limitReachedNote(block: {
 }
 
 /**
- * "Mon 16 Nov, 00:00 UTC", or on the clock of the zone the organization's
- * resets are told in ("Mon 16 Nov, 00:00 EST"). The zone is always said: a
- * reset is the organization's time, not the reader's.
+ * example: "Mon 16 Nov, 00:00 UTC", or on the clock of the zone the
+ * organization's resets are told in ("Mon 16 Nov, 00:00 EST").
+ *
+ * why: the zone is always said: a reset is the organization's time, not the
+ * reader's.
  */
 export function formatReset(iso: string, timeZone = 'UTC'): string {
   const at = new Date(iso);
@@ -125,7 +124,7 @@ export function formatReset(iso: string, timeZone = 'UTC'): string {
   try {
     parts = partsIn(timeZone);
   } catch {
-    // A zone name this browser does not know: UTC is still true.
+    // why: a zone name this browser does not know: UTC is still true.
     parts = partsIn('UTC');
   }
   const read = (type: string) => parts.find((part) => part.type === type)?.value ?? '';

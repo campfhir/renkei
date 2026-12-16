@@ -1,20 +1,16 @@
 /**
- * GitHub REST client, over the caller's own delegated grant on Renkei's
- * GitHub App. Follows the Bitbucket/Confluence pattern — each call
- * resolves its own access fresh from the grant; the token itself lives in
- * the delegate worker (docs/delegate-key-design.md), whose fetcher
- * attaches it, refreshes it when due and retries a 401 — with two shape
- * differences GitHub itself imposes:
+ * invariant: each call resolves its own access fresh from the grant. The
+ * token lives in the delegate worker (docs/delegate-key-design.md), whose
+ * fetcher attaches it, refreshes it when due and retries a 401.
  *
- *  - List endpoints answer a bare JSON array (or, for search, {items,
- *    total_count}), never Bitbucket's {values, next} envelope, and
- *    pagination is a `Link` response header (rel="next"), not a body
- *    field — so `hasMore` here reads that header instead of a `moreLine`
- *    over the parsed body.
- *  - A file's raw content needs the `application/vnd.github.raw+json`
- *    Accept header (otherwise GitHub answers base64-in-JSON), and a
- *    diff needs `application/vnd.github.v3.diff` — both routed through
- *    ghRawText's `accept` parameter.
+ * vendor: list endpoints answer a bare JSON array (or, for search, {items,
+ * total_count}), and pagination is a `Link` response header (rel="next"),
+ * not a body field, so `hasMore` here reads that header.
+ *
+ * vendor: a file's raw content needs the `application/vnd.github.raw+json`
+ * Accept header (otherwise GitHub answers base64-in-JSON), and a diff needs
+ * `application/vnd.github.v3.diff`. Both go through ghRawText's `accept`
+ * parameter.
  */
 
 import { GITHUB, readGitHubMetadata } from '@renkei/provider-grants';
@@ -30,32 +26,29 @@ import { grantRefusalText } from '@/lib/grant-refusals';
 import { REQUEST_TIMEOUT_MS, isTimeoutError, timeoutSignal } from '../fetch-guard';
 
 /**
- * GitHub's REST API. A deployment may point it elsewhere
- * (GITHUB_API_BASE_URL) — the browser suite runs the app against a
- * stand-in that answers the few endpoints the Code pages read. The
- * delegate only forwards to GitHub's own hosts, so a stand-in needs a
- * delegate that allows it too.
+ * why: a deployment may point this elsewhere (GITHUB_API_BASE_URL). The
+ * browser suite runs the app against a stand-in that answers the few
+ * endpoints the Code pages read. The delegate only forwards to GitHub's own
+ * hosts, so a stand-in needs a delegate that allows it too.
  */
 export const GITHUB_API_BASE =
   process.env.GITHUB_API_BASE_URL?.replace(/\/+$/, '') || 'https://api.github.com';
 
 export interface GitHubAccess {
-  /** The fetcher every call goes out through — the delegate's, for the caller's grant. */
   auth: AuthedFetch;
-  /** The connected account's numeric id — GitHub's durable identity key. */
+  /** vendor: the numeric id is GitHub's durable identity key. */
   accountId: string;
-  /** The connected account's login, for display and for API paths. */
+
   login: string;
 }
 
-/** The caller's GitHub grant as a fetcher, plus who it is. */
 export async function resolveGitHubAccess(
   context: Pick<MCPToolContext, 'subject' | 'origin'>
 ): Promise<GitHubAccess | string> {
   if (!context.subject) return 'No signed-in subject on this MCP session.';
 
-  // By subject: the delegate picks the person's grant on this provider, the
-  // way the row lookup here used to (newest wins on a reconnect).
+  // why: by subject, so the delegate picks the person's grant on this
+  // provider, the way the row lookup here used to (newest wins on a reconnect).
   const ref = { provider: GITHUB, subject: context.subject };
   const described = await delegateGrants().describe(ref);
   if (!described.ok) {
@@ -73,15 +66,15 @@ export async function resolveGitHubAccess(
 
 type GitHubLogScope = CallerContext;
 
-/** Cap a logged body: enough to diagnose, bounded against megabyte payloads. */
+/** why: enough to diagnose, bounded against megabyte payloads. */
 function truncateForLog(text: string): string {
   return text.length > 1300 ? `${text.slice(0, 1300)}… (${text.length} chars total)` : text;
 }
 
 /**
- * One GitHub API call. The Response comes back as-is, ok or not — the
- * shared `describeGitHubFailure` renders a non-2xx answer for the model;
- * only an unreachable host becomes a local error string here.
+ * invariant: the Response comes back as-is, ok or not. The shared
+ * `describeGitHubFailure` renders a non-2xx answer for the model; only an
+ * unreachable host becomes a local error string here.
  */
 export async function githubRequest(
   scope: GitHubLogScope,
@@ -91,14 +84,14 @@ export async function githubRequest(
     method?: string;
     json?: unknown;
     accept?: string;
-    /** The body carries a variable's value: a failure is logged without it. */
+    /** security: the body carries a variable's value, so a failure is logged without it. */
     withholdBody?: boolean;
   }
 ): Promise<{ ok: true; response: Response } | { ok: false; error: string }> {
   const jsonBody = init?.json !== undefined ? JSON.stringify(init.json) : undefined;
   let response: Response;
   try {
-    // No Authorization here: the fetcher's owner (the delegate) attaches it.
+    // why: no Authorization here: the fetcher's owner (the delegate) attaches it.
     response = await access.auth(`${GITHUB_API_BASE}${pathAndQuery}`, {
       method: init?.method ?? 'GET',
       headers: {
@@ -131,8 +124,8 @@ export async function githubRequest(
   }
   const refusal = delegateRefusal(response);
   if (refusal) {
-    // The delegate's own refusal never reached GitHub — the resolver's
-    // words, not a GitHub status.
+    // why: the delegate's own refusal never reached GitHub, so these are the
+    // resolver's words, not a GitHub status.
     logger.warn(
       "the delegate refused {caller}'s GitHub call ({refusal}) before it reached GitHub; {path} was not made",
       {
@@ -155,9 +148,9 @@ export async function githubRequest(
       path: pathAndQuery,
       method: init?.method ?? 'GET',
       status: response.status,
-      // Which grant the call rode on, never its bytes.
+      // security: which grant the call rode on, never its bytes.
       grantKey: access.auth.grantKey,
-      // A call that carries a variable's value says so: neither it nor the
+      // security: a call that carries a variable's value says so: neither it nor the
       // host's answer to it (which may quote it) is written down, wrapped or not.
       requestBody: init?.withholdBody
         ? 'withheld: it carries a variable’s value'
@@ -175,9 +168,9 @@ export async function githubRequest(
 }
 
 /**
- * GitHub's own error prose, when it sent any — {"message": "…",
- * "documentation_url": "…"} on most endpoints — else a status-line
- * explanation.
+ * vendor: most endpoints answer an error with {"message": "…",
+ * "documentation_url": "…"}; where there is none, the status line is
+ * explained instead.
  */
 export async function describeGitHubFailure(response: Response): Promise<string> {
   const body: unknown = await response.json().catch(() => null);
@@ -213,21 +206,14 @@ export async function describeGitHubFailure(response: Response): Promise<string>
   return `GitHub API answered ${response.status}`;
 }
 
-// Type-only, to keep the runtime import graph acyclic: github-auth.ts
+// why: type-only, to keep the runtime import graph acyclic: github-auth.ts
 // imports this module's functions; this module only names its interface.
 import type { GitHubAuth } from './github-auth';
 
-/** Whether a Link header carries a rel="next" page. */
 function hasNextPage(response: Response): boolean {
   return /<[^>]+>;\s*rel="next"/.test(response.headers.get('link') ?? '');
 }
 
-/**
- * One JSON call through the injected auth — the shape nearly every tool
- * wants. Non-2xx (local denial or GitHub's own answer) becomes the
- * rendered error string; `hasMore` reads the Link header so callers don't
- * each re-parse it.
- */
 export async function ghJson(
   auth: GitHubAuth,
   requiredScopes: readonly string[],
@@ -246,7 +232,6 @@ export async function ghJson(
   }
 }
 
-/** One raw-text call — diffs, patches, file contents. */
 export async function ghRawText(
   auth: GitHubAuth,
   requiredScopes: readonly string[],
@@ -258,7 +243,6 @@ export async function ghRawText(
   return { ok: true, text: await response.text().catch(() => '') };
 }
 
-/** A list response as an array of records, defensively. */
 export function arr(body: unknown): Record<string, unknown>[] {
   return Array.isArray(body)
     ? body.filter(
@@ -267,7 +251,7 @@ export function arr(body: unknown): Record<string, unknown>[] {
     : [];
 }
 
-/** One more page exists — said out loud so a truncated list is never silent. */
+/** why: said out loud so a truncated list is never silent. */
 export function moreLine(hasMore: boolean, hint: string): string {
   return hasMore ? `\n\nMore exist — ${hint}` : '';
 }
@@ -284,7 +268,7 @@ export function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** Counts and ids are numbers, not strings — str() would silently return ''. */
+/** why: counts and ids are numbers, not strings; str() would silently return ''. */
 export function num(value: unknown): string {
   return typeof value === 'number' ? String(value) : '';
 }
@@ -294,7 +278,6 @@ export function rec(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
 
-/** The browser URL for a repository. */
 export function repoUrl(owner: string, repo: string): string {
   return `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 }

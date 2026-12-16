@@ -1,26 +1,22 @@
 /**
- * Sandboxes as containers the Docker engine runs: the local stand-in for
- * Azure Container Apps sandboxes, and a real provider for a single host.
- * One container per sandbox, made from the sandbox image, on the network
- * the callers share with it.
+ * security: a container is given what the one shared sandbox container
+ * was given before (docker-compose.yaml's worker-sandbox): root inside,
+ * with exactly the capabilities the worker needs to drop a command to its
+ * caller's uid, no-new-privileges, a memory and a pids ceiling.
  *
- * What a container is given is what the one shared sandbox container was
- * given before (docker-compose.yaml's worker-sandbox): root inside, with
- * exactly the capabilities the worker needs to drop a command to its
- * caller's uid, no-new-privileges, a memory and a pids ceiling. Its disk
- * is the container's own (the image's /data and /workspaces volumes are
- * anonymous, made with it and removed with it), so removing a sandbox
- * removes everything it held.
+ * invariant: its disk is the container's own (the image's /data and
+ * /workspaces volumes are anonymous, made with it and removed with it), so
+ * removing a sandbox removes everything it held.
  *
- * Suspending is `stop` by default: the disk is kept and the memory is
- * given back, which is what Azure's disk-mode suspend does. `pause`
+ * why: suspending is `stop` by default. The disk is kept and the memory
+ * is given back, which is what Azure's disk-mode suspend does. `pause`
  * (SANDBOX_DOCKER_SUSPEND=pause) keeps the processes too, like Azure's
  * memory mode, at the price of holding their memory while suspended.
  *
- * Where the worker answers: the container's address on the first
- * configured network, or — for an orchestrator run on the host beside a
- * web app that is also on the host — a loopback port the engine picks
- * (`publishHost`).
+ * invariant: the worker answers at the container's address on the first
+ * configured network. For an orchestrator run on the host beside a web
+ * app that is also on the host, it answers at a loopback port the engine
+ * picks (`publishHost`).
  */
 
 import { isRecord } from '@renkei/guards';
@@ -41,46 +37,45 @@ import {
   type SandboxSpec,
 } from './provider';
 
-/** Every container this provider makes; NOT the label the sandbox worker's own service sweep reaps by. */
+/** invariant: on every container this provider makes; not the label the sandbox worker's own service sweep reaps by. */
 export const DOCKER_MANAGED_LABEL = 'renkei.orchestrator.sandbox';
 const LABEL_ID = 'renkei.orchestrator.sandbox-id';
 const LABEL_KIND = 'renkei.orchestrator.kind';
 const LABEL_DEPLOYMENT = 'renkei.orchestrator.deployment';
 
-/** The capabilities the sandbox worker uses, and nothing else (docker-compose.yaml says why each). */
+/** security: the capabilities the sandbox worker uses, and nothing else (docker-compose.yaml says why each). */
 const CAPABILITIES = ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'KILL', 'SETGID', 'SETUID', 'SETPCAP'];
 
 const STOP_GRACE_SECONDS = 25;
 
 export interface DockerProviderOptions {
-  /** The sandbox image, e.g. `renkei-sandbox:latest`. Must already be on the engine. */
+  /** invariant: must already be on the engine, e.g. `renkei-sandbox:latest`. */
   image: string;
-  /** Networks a sandbox joins; its address is read from the first. */
+  /** invariant: a sandbox's address is read from the first. */
   networks: string[];
-  /** Publish the worker's port on this host address (e.g. `127.0.0.1`) and answer with that instead. */
+  /** invariant: when set, the worker's port is published on this host address (e.g. `127.0.0.1`) and that is answered instead. */
   publishHost?: string | null;
-  /** The container's command, when the image's own is not wanted. */
+  /** invariant: unset, the image's own command runs. */
   command?: string[] | null;
   memoryBytes: number;
   shmBytes: number;
   pidsLimit: number;
-  /** Fractional CPUs; 0 for no ceiling. */
+  /** invariant: fractional CPUs; 0 for no ceiling. */
   cpus: number;
   suspend: 'stop' | 'pause';
   /**
-   * Let a sandbox run a container engine inside itself, for code space
-   * services. An Azure sandbox is a microVM and simply can; a Docker
-   * container can only when it is PRIVILEGED, which gives up the
-   * capability limits above — a developer's machine, never a shared host.
+   * security: lets a sandbox run a container engine inside itself, for code
+   * space services. An Azure sandbox is a microVM and simply can. A Docker
+   * container can only when it is privileged, which gives up the capability
+   * limits above: a developer's machine, never a shared host.
    */
   nestedEngine?: boolean;
   /**
-   * Names this deployment among others sharing an engine, so one
+   * why: names this deployment among others sharing an engine, so one
    * orchestrator never lists (and never removes) another's sandboxes.
    */
   deployment: string;
   transport?: EngineTransport;
-  /** SANDBOX_DOCKER_HOST. */
   host?: string;
 }
 
@@ -96,14 +91,13 @@ function containerName(sandboxId: string): string {
   return `renkei-sandbox-${sandboxId}`;
 }
 
-/** The engine's `State` as the orchestrator's vocabulary. */
 export function dockerState(state: Record<string, unknown>): ProviderSandboxState {
   const status = typeof state.Status === 'string' ? state.Status : '';
   if (state.Paused === true || status === 'paused') return 'suspended';
   if (state.Restarting === true || status === 'restarting') return 'starting';
   if (state.Running === true || status === 'running') return 'running';
   if (state.Dead === true || status === 'dead' || status === 'removing') return 'failed';
-  // created, exited: stopped with its disk — `start` runs it again.
+  // vendor: created, exited: stopped with its disk. `start` runs it again.
   return 'suspended';
 }
 
@@ -167,7 +161,7 @@ export class DockerSandboxProvider implements SandboxProvider {
                   CapDrop: ['ALL'],
                   CapAdd: CAPABILITIES,
                 }),
-            // The orchestrator decides when a sandbox runs; the engine never restarts one.
+            // invariant: the orchestrator decides when a sandbox runs; the engine never restarts one.
             RestartPolicy: { Name: 'no' },
             LogConfig: { Type: 'json-file', Config: { 'max-size': '10m', 'max-file': '2' } },
             ...(options.publishHost
@@ -193,7 +187,7 @@ export class DockerSandboxProvider implements SandboxProvider {
       }
       await this.start(id);
     } catch (error) {
-      // Nothing half-made is left behind for the next attempt to trip on.
+      // why: nothing half-made is left behind for the next attempt to trip on.
       await this.destroy(id).catch(() => undefined);
       throw error;
     }
@@ -202,7 +196,7 @@ export class DockerSandboxProvider implements SandboxProvider {
 
   private async start(id: string): Promise<void> {
     const response = await this.engine.call('POST', `/containers/${encodeURIComponent(id)}/start`);
-    // 304: already running.
+    // vendor: 304 is already running.
     if (response.status === 204 || response.status === 304) return;
     throw failure(response);
   }
@@ -255,7 +249,7 @@ export class DockerSandboxProvider implements SandboxProvider {
     if (this.options.suspend === 'pause') {
       const response = await this.engine.call('POST', `/containers/${id}/pause`);
       if (response.status === 204) return;
-      // Already paused, or not running at all: suspended either way.
+      // vendor: 409 is already paused, or not running at all: suspended either way.
       if (response.status === 409) return;
       throw failure(response);
     }
@@ -264,7 +258,7 @@ export class DockerSandboxProvider implements SandboxProvider {
       `/containers/${id}/stop?t=${STOP_GRACE_SECONDS}`,
       { timeoutMs: (STOP_GRACE_SECONDS + 15) * 1000 }
     );
-    // 304: already stopped.
+    // vendor: 304 is already stopped.
     if (response.status === 204 || response.status === 304) return;
     throw failure(response);
   }
@@ -289,14 +283,14 @@ export class DockerSandboxProvider implements SandboxProvider {
   }
 
   async destroy(providerId: string): Promise<void> {
-    // v: its anonymous volumes (the image's /data and /workspaces) go with it.
+    // vendor: with `v`, its anonymous volumes (the image's /data and /workspaces) go with it.
     const response = await this.engine.call(
       'DELETE',
       `/containers/${encodeURIComponent(providerId)}?v=1&force=1`,
       { timeoutMs: 60_000 }
     );
     if (response.status === 204 || response.status === 404) return;
-    // 409: a removal is already under way.
+    // vendor: 409 is a removal already under way.
     if (response.status === 409 && /already in progress/i.test(engineMessage(response))) return;
     throw failure(response);
   }
@@ -316,7 +310,7 @@ export class DockerSandboxProvider implements SandboxProvider {
     for (const entry of parsed) {
       if (!isRecord(entry) || typeof entry.Id !== 'string') continue;
       const labels = isRecord(entry.Labels) ? entry.Labels : {};
-      // The list answers a summary: `State` is the status word itself.
+      // vendor: the list answers a summary, where `State` is the status word itself.
       const status = typeof entry.State === 'string' ? entry.State : '';
       out.push({
         providerId: entry.Id,

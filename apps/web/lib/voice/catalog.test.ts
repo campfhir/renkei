@@ -65,7 +65,8 @@ describe('voiceMatches', () => {
 describe('groupLocales', () => {
   it('puts regions under their language, languages by name', () => {
     const groups = groupLocales(['en-US', 'de-DE', 'en-GB', 'ja-JP', 'en-AU']);
-    // English, German, Japanese: by the name a person reads, not the code.
+    // invariant: ordered by the name a person reads (English, German,
+    // Japanese), not the code.
     expect(groups.map((group) => group.language)).toEqual(['en', 'de', 'ja']);
     expect(groups.find((group) => group.language === 'en')?.locales).toEqual([
       'en-AU',
@@ -103,7 +104,7 @@ describe('voiceForLocale', () => {
   it("keeps the person's voice when it speaks the language", () => {
     expect(voiceForLocale(all, sonia.id, ava.id, 'en-GB')).toBe(sonia.id);
     expect(voiceForLocale(all, ava.id, sonia.id, 'ja-JP')).toBe(ava.id);
-    // A voice the catalog no longer lists is trusted as it is.
+    // invariant: a voice the catalog no longer lists is trusted as it is.
     expect(voiceForLocale(all, 'en-US-GoneNeural', ava.id, 'ja-JP')).toBe('en-US-GoneNeural');
   });
 

@@ -1,9 +1,3 @@
-/**
- * The option parsers every start path shares, and the consent gate that
- * keeps a batch from doing to a share what its owner never allowed the
- * tools to do there.
- */
-
 import type { ConnectedShare } from '@renkei/connector-fileshares';
 import {
   afterProcessingRefusal,

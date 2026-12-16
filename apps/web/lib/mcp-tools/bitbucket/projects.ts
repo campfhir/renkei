@@ -1,14 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Project administration and access management.
+ * vendor: PROJECT-level permission WRITES refuse OAuth outright
+ * ("integrations and add-ons are not allowed to change permissions", the
+ * spec's words), while project create/update/delete, every permission READ,
+ * and REPOSITORY-level permission writes all take OAuth normally.
  *
- * One asymmetry runs through this file, imposed by Bitbucket rather than
- * chosen here: PROJECT-level permission WRITES refuse OAuth outright
- * ("integrations and add-ons are not allowed to change permissions" — the
- * spec's words), while project create/update/delete, every permission
- * READ, and REPOSITORY-level permission writes all take OAuth normally.
- * So granting someone access happens per repository here; the project
- * permission tools list honestly and say where the write lives.
+ * why: so granting someone access happens per repository here; the project
+ * permission tools list and say where the write lives.
  */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -48,8 +46,8 @@ function projectUrl(workspace: string, projectKey: string): string {
 }
 
 /**
- * The one line that stops an agent from retrying a write Bitbucket will
- * never take over OAuth, everywhere project permissions are surfaced.
+ * why: shown everywhere project permissions are surfaced, to stop an agent
+ * from retrying a write Bitbucket will never take over OAuth.
  */
 const PROJECT_WRITE_CAVEAT =
   'Bitbucket refuses PROJECT-permission changes from OAuth integrations — grant access per ' +
@@ -162,8 +160,8 @@ export async function registerProjectTools(
     async (args: Record<string, any>) => {
       const workspace = str(args.workspace);
       const projectKey = str(args.projectKey);
-      // The PUT is an upsert wanting the full shape — read first and merge,
-      // the same posture bitbucket_update_pull_request takes.
+      // vendor: the PUT is an upsert wanting the full shape, so read first
+      // and merge, as bitbucket_update_pull_request does.
       const current = await bbJson(
         auth,
         bitbucketScopeFor('bitbucket_get_project'),
@@ -286,8 +284,8 @@ export async function registerProjectTools(
           const user = rec(entry.user);
           return `${str(user.display_name)} — ${str(entry.permission)} — uuid: ${str(user.uuid)}`;
         }),
-        // The group read is additive context; its failure costs the groups,
-        // not the listing.
+        // why: the group read is additive context; its failure costs the
+        // groups, not the listing.
         ...(groups.ok
           ? values(groups.body).map(
               (entry) =>
@@ -425,7 +423,7 @@ export async function registerProjectTools(
   );
 }
 
-/** userId XOR group → the permissions-config sub-path and a display label. */
+/** invariant: exactly one of userId and group is given. */
 function permissionTarget(
   args: Record<string, any>
 ): { path: string; label: string } | { error: string } {

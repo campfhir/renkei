@@ -1,17 +1,19 @@
 /**
- * A `.env` file, read the way dotenv reads it: one `NAME=value` per line,
- * `#` comments, an optional `export ` prefix, single or double quotes
+ * vendor: read the way dotenv reads a `.env` file. One `NAME=value` per
+ * line, `#` comments, an optional `export ` prefix, single or double quotes
  * around a value (double quotes unescape `\n`, `\t`, `\"`, `\\`), and a
- * `#` after an unquoted value starting a comment. A line that is not a
- * variable is reported by number rather than silently dropped, so a
- * person pasting a file learns what did not take. Names and values are
- * NOT validated here — the worker's `validateEnvName`/`validateEnvValue`
- * decide what may be stored — this only says what the text contained.
+ * `#` after an unquoted value starting a comment.
+ *
+ * why: a line that is not a variable is reported by number rather than
+ * silently dropped, so a person pasting a file learns what did not take.
+ *
+ * invariant: names and values are NOT validated here. The worker's
+ * `validateEnvName`/`validateEnvValue` decide what may be stored.
  */
 
 export interface ParsedDotenv {
   values: Record<string, string>;
-  /** Lines that were not variables, as "line N: why". */
+  /** example: "line 4: not a NAME=value line", one per line that was not a variable. */
   problems: string[];
 }
 
@@ -51,7 +53,7 @@ export function parseDotenv(text: string): ParsedDotenv {
     let rest = match[2]!;
     let value: string;
     if (rest.startsWith('"')) {
-      // A double-quoted value may span lines until the closing quote.
+      // vendor: a double-quoted value may span lines until the closing quote.
       let body = rest.slice(1);
       let closed = false;
       for (;;) {
@@ -78,7 +80,6 @@ export function parseDotenv(text: string): ParsedDotenv {
       }
       value = rest.slice(1, end);
     } else {
-      // Unquoted: up to an inline comment, trailing space trimmed.
       const comment = rest.search(/\s#/);
       if (comment !== -1) rest = rest.slice(0, comment);
       value = rest.trim();

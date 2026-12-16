@@ -1,21 +1,22 @@
 /**
- * Which code host a local folder's `origin` is on, read from the remote's
- * URL as git keeps it: `git@github.com:acme/site.git`,
- * `https://github.com/acme/site`, `ssh://git@bitbucket.org/acme/site.git`,
- * with or without a user, a port or the `.git`. Only github.com and
- * bitbucket.org are named: the hosts a person connects on the server
- * (repo-host.ts). Any other remote is a remote the machine alone knows.
+ * example: `git@github.com:acme/site.git`, `https://github.com/acme/site`,
+ * `ssh://git@bitbucket.org/acme/site.git`, with or without a user, a port or
+ * the `.git`.
+ *
+ * invariant: only github.com and bitbucket.org are named: the hosts a person
+ * connects on the server (repo-host.ts). Any other remote is a remote the
+ * machine alone knows.
  */
 
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 
 export interface OriginHost {
   provider: typeof GITHUB | typeof ATLASSIAN_BITBUCKET;
-  /** What the host calls the repository: `owner/name`. */
+  /** example: `owner/name`. */
   fullName: string;
-  /** The repository's page on the host. */
+
   url: string;
-  /** The host's name, as a person reads it. */
+
   hostName: 'GitHub' | 'Bitbucket';
 }
 
@@ -43,7 +44,7 @@ export function hostOfOrigin(remote: string | null): OriginHost | null {
   return { ...host, fullName, url: `https://${where.host.toLowerCase()}/${fullName}` };
 }
 
-/** The host and the path of a remote, in URL form or git's scp-like one. */
+/** vendor: a remote is in URL form or git's scp-like one. */
 function locate(remote: string): { host: string; path: string } | null {
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(remote)) {
     try {
@@ -53,7 +54,7 @@ function locate(remote: string): { host: string; path: string } | null {
       return null;
     }
   }
-  // git@github.com:acme/site.git — a colon before any slash.
+  // example: git@github.com:acme/site.git has a colon before any slash.
   const scp = /^(?:[^@/]+@)?([^:/]+):(?!\/)(.+)$/.exec(remote);
   return scp ? { host: scp[1], path: scp[2] } : null;
 }

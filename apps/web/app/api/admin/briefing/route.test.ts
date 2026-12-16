@@ -1,8 +1,3 @@
-/**
- * The organization's briefing settings, read and written through the
- * route the admin Briefings page calls, on a test database.
- */
-
 jest.mock('@/lib/access', () => ({
   checkAccess: jest.fn(),
   ROLE_OPERATOR: 'renkei-operator',

@@ -4,7 +4,6 @@ import type { MCPToolContext } from '../common';
 
 const jiraFetchMock = jest.fn();
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -48,7 +47,6 @@ interface Call {
 }
 let calls: Call[] = [];
 
-/** A paragraph-only ADF document, the shape Jira hands back for a comment body. */
 function adf(text: string) {
   return {
     type: 'doc',
@@ -57,7 +55,7 @@ function adf(text: string) {
   };
 }
 
-/** A body well past the 300 characters the old renderer clipped at. */
+/** why: a body well past the 300 characters the old renderer clipped at. */
 const LONG = Array.from(
   { length: 12 },
   (_, i) => `Line ${i + 1}: something happened at 18:5${i % 10}`
@@ -123,7 +121,7 @@ describe('renderComment', () => {
   });
 
   it('keeps the created timestamp as Jira reports it, offset included', () => {
-    // toLocaleString() printed a server-local time with no zone marker,
+    // why: toLocaleString() printed a server-local time with no zone marker,
     // which is exactly how a UTC-vs-Pacific mix-up starts.
     expect(renderComment(comment('1', 'hi'))).toContain('2026-09-16T18:56:12.345-0700');
   });

@@ -68,7 +68,7 @@ describe('analyzeTranscript', () => {
     });
 
     it('works for any project key, not just SCRUM', () => {
-      // The original patterns hardcoded SCRUM and captured no key, so this
+      // why: the original patterns hardcoded SCRUM and captured no key, so this
       // produced nothing at all.
       const keys = forTool('assign ABC_9-1234 to dana', 'jira_update_issue').map(
         (action) => action.arguments.issueKey
@@ -165,8 +165,8 @@ describe('analyzeTranscript', () => {
   });
 
   it('does not carry regex state between calls', () => {
-    // The patterns are global; without a lastIndex reset the second call would
-    // resume mid-string and miss the opening match.
+    // why: the patterns are global; without a lastIndex reset the second call
+    // would resume mid-string and miss the opening match.
     const first = forTool('assign CHG-20 to dana', 'jira_update_issue');
     const second = forTool('assign CHG-20 to dana', 'jira_update_issue');
     expect(second).toEqual(first);
@@ -208,12 +208,12 @@ describe('meeting type', () => {
   });
 
   it('breaks a tie on duration without overruling wording', () => {
-    // Evenly weighted: "no blockers" (standup) against "do better" (retro).
+    // why: "no blockers" (standup) and "do better" (retro) weigh the same, so
+    // only the duration can decide.
     const tied = 'no blockers. we could do better.';
     expect(detectMeeting(tied, { durationMinutes: 10 }).type).toBe('standup');
     expect(detectMeeting(tied, { durationMinutes: 60 }).type).toBe('retro');
 
-    // Unambiguous wording is not overridden by a long meeting.
     const clear = 'Standup. yesterday I shipped it. today I continue. no blockers.';
     expect(detectMeeting(clear, { durationMinutes: 90 }).type).toBe('standup');
   });
@@ -227,8 +227,8 @@ describe('meeting type', () => {
     });
 
     expect(adHoc[0]?.confidence).toBe('high');
-    // Standups discuss issues that already exist, so this is the weaker reading
-    // — but it is still reported.
+    // why: standups discuss issues that already exist, so this is the weaker
+    // reading, but it is still reported.
     expect(standup[0]?.confidence).toBe('medium');
   });
 
@@ -307,7 +307,8 @@ describe('estimation', () => {
     });
     expect(action?.arguments).toEqual({ issueKey: 'CHG-20', storyPoints: 5 });
     expect(action?.summary).toContain('5 story points');
-    // The per-instance id is jira_update_issue's job to resolve, not this one's.
+    // invariant: the per-instance id is jira_update_issue's job to resolve, not
+    // this one's.
     expect(JSON.stringify(action?.arguments)).not.toContain('customfield');
   });
 

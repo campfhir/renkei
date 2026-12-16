@@ -1,12 +1,7 @@
 /**
- * Cross-process token refresh, provider-agnostic.
- *
- * The orchestration is: take the distributed lock (or wait out whoever holds
- * it and reuse their result), decrypt the refresh token, hand it to the
- * provider adapter, persist what comes back. Only a GRANT_REVOKED verdict
- * from the adapter deletes the grant — every other failure is ours to fix,
- * and deleting there would destroy a working authorization and force a
- * pointless re-consent.
+ * invariant: only a GRANT_REVOKED verdict from the adapter deletes the grant.
+ * Every other failure is ours to fix, and deleting there would destroy a
+ * working authorization and force a pointless re-consent.
  */
 
 import { actorFields, describeAccountActor, getDataStore, type ActorFields } from '@renkei/db';
@@ -17,13 +12,15 @@ import { scopesFromAccessToken, tokenNamesScopes } from './token-claims';
 import { silentLogger } from './types';
 import type { GrantLogger, ProviderAdapter, RefreshedTokens, RefreshError } from './types';
 
-/** A lock older than this belongs to a crashed process and is reclaimed. */
+/**
+ * invariant: a lock older than this belongs to a crashed process and is
+ * reclaimed.
+ */
 const STALE_LOCK_MS = 5 * 60 * 1000;
 
 /**
- * `provider_grants.provider` keys → the names people know them by, for the
- * log lines (the web app's provider-labels.ts says the same; a package
- * cannot import it). An unknown key logs as itself.
+ * why: the web app's provider-labels.ts says the same, and a package cannot
+ * import it.
  */
 const PROVIDER_LABELS: Record<string, string> = {
   atlassian: 'Jira',
@@ -43,12 +40,14 @@ const PROVIDER_LABELS: Record<string, string> = {
   salesforce: 'Salesforce',
 };
 
-/** What every line about one grant's refresh carries: whose grant, to which provider. */
 interface RefreshContext extends ActorFields {
   provider: string;
   providerName: string;
   accountId: string;
-  /** A GrantLogger's context is a plain record; the fields above are what it holds. */
+  /**
+   * why: a GrantLogger's context is a plain record; the fields above are what
+   * it holds.
+   */
   [key: string]: unknown;
 }
 
@@ -84,7 +83,8 @@ async function releaseRefreshLock(about: RefreshContext, logger: GrantLogger): P
   try {
     await getDataStore().providerGrants.releaseRefreshLock(about.provider, about.accountId);
   } catch (error) {
-    // Not fatal — a held lock goes stale and is reclaimed — but worth seeing.
+    // why: not fatal, since a held lock goes stale and is reclaimed, but worth
+    // seeing.
     logger.warn(
       "the refresh lock for {actor}'s {providerName} grant could not be released; it goes stale and is reclaimed in five minutes: {error}",
       {
@@ -95,7 +95,7 @@ async function releaseRefreshLock(about: RefreshContext, logger: GrantLogger): P
   }
 }
 
-/** Poll with exponential backoff until the holder finishes, max ~10 seconds. */
+/** invariant: the wait for the holder ends after about 10 seconds at most. */
 async function waitForRefreshLock(about: RefreshContext, logger: GrantLogger): Promise<void> {
   let attempts = 0;
   const maxAttempts = 20;
@@ -125,9 +125,6 @@ export async function refreshGrantTokens(
   logger: GrantLogger = silentLogger
 ): Promise<Result<RefreshedTokens, RefreshError>> {
   const provider = adapter.provider;
-  // The owner is named from the grant row (its subject) once, up front:
-  // every line below, the lock lines included, is about one person's
-  // connection to one provider.
   const about = await refreshContext(provider, accountId);
   logger.debug("refreshing {actor}'s {providerName} tokens", about);
 
@@ -139,7 +136,6 @@ export async function refreshGrantTokens(
         about
       );
       await waitForRefreshLock(about, logger);
-      // The other process may have refreshed already — reuse its result.
       const refetch = await getGrant(provider, accountId);
       if (refetch.ok && refetch.val) {
         logger.debug(
@@ -183,9 +179,9 @@ export async function refreshGrantTokens(
         await deleteGrant(provider, accountId);
         return err('GRANT_REVOKED' as const);
       }
-      // The kind and the provider's own words: without them this line
-      // cannot distinguish an expired refresh token from a network blip
-      // from a misconfigured client, which are three different fixes.
+      // why: the kind and the provider's own words. Without them this line
+      // cannot tell an expired refresh token from a network blip from a
+      // misconfigured client, which are three different fixes.
       logger.error(
         "{providerName} did not refresh {actor}'s tokens ({kind}); the stored tokens are unchanged: {error}",
         {
@@ -200,18 +196,20 @@ export async function refreshGrantTokens(
 
     const { accessToken, refreshToken, expiresAt } = refreshed.val;
 
-    // A refresh mints a new token, so granted_scopes is re-derived from its
-    // claims — a provider quietly narrowing scopes on refresh becomes visible
-    // in the row instead of only in a downstream 401. Opaque tokens decode to
-    // nothing and leave the column untouched (unknown ≠ revoked). Atlassian's
-    // tokens no longer name their scopes, so theirs are cleared instead —
-    // which also clears the encoded value earlier refreshes stored.
+    // why: a refresh mints a new token, so granted_scopes is re-derived from
+    // its claims. A provider quietly narrowing scopes on refresh then shows in
+    // the row instead of only in a downstream 401. Opaque tokens decode to
+    // nothing and leave the column untouched (unknown is not revoked).
+    //
+    // vendor: Atlassian's tokens no longer name their scopes, so theirs are
+    // cleared instead, which also clears the encoded value earlier refreshes
+    // stored.
     const grantedScopes = tokenNamesScopes(provider)
       ? (scopesFromAccessToken(accessToken) ?? undefined)
       : null;
 
-    // Sealed under the owner's key (store.ts). A grant that opened has an
-    // owner, so the subject is there to seal for.
+    // invariant: sealed under the owner's key (store.ts). A grant that opened
+    // has an owner, so the subject is there to seal for.
     if (!grant.subject) {
       logger.error(
         "{providerName} refreshed {actor}'s tokens, but the grant has no owner to seal them for; nothing was persisted",

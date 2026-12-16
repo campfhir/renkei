@@ -1,7 +1,7 @@
 /**
- * The sandbox's whole case rests on four properties: scripts can transform,
- * scripts cannot reach the host, runaway scripts die at the deadline, and
- * a bad return is an error — never silently adopted output.
+ * invariant: the sandbox's whole case rests on four properties: scripts can
+ * transform, scripts cannot reach the host, runaway scripts die at the
+ * deadline, and a bad return is an error, never silently adopted output.
  */
 
 import { runCleanerScript, validateCleanerScriptSource } from './run';
@@ -32,7 +32,7 @@ describe('runCleanerScript', () => {
       { ...input, replyToAddress: 'no-reply@relay.example' }
     );
     expect(result.ok).toBe(true);
-    // messageId was not supplied → null, so a script can branch on absence.
+    // invariant: messageId was not supplied, so it is null and a script can branch on absence.
     if (result.ok) expect(result.val).toBe('Deploy done|no-reply@relay.example|null');
   });
 
@@ -55,7 +55,7 @@ describe('runCleanerScript', () => {
     const result = await runCleanerScript('() => { while (true) {} }', input, { deadlineMs: 100 });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.err.type).toBe('TIMEOUT');
-    // Well under a second: the interrupt fired, nothing waited it out.
+    // why: the interrupt fired, nothing waited it out.
     expect(Date.now() - started).toBeLessThan(3_000);
   });
 
@@ -114,7 +114,7 @@ describe('content kinds inside the sandbox', () => {
   });
 
   it('exposes the same object as `item` and as `email`', async () => {
-    // `email` is kept for scripts already written against it; `item` exists
+    // why: `email` is kept for scripts already written against it; `item` exists
     // because that name does not lie when the thing in hand is a meeting.
     const result = await runCleanerScript(`() => String(item === email)`, {
       ...input,
@@ -156,9 +156,10 @@ describe('script forms', () => {
   });
 
   it('tolerates a trailing semicolon', async () => {
-    // Every formatter appends one. Without this the script is a syntax
-    // error whose only symptom in production is a last_error nobody reads —
-    // Prettier reformatting the checked-in library is how it was found.
+    // why: every formatter appends a trailing semicolon. Without stripping it the
+    // script is a syntax error whose only symptom in production is a last_error
+    // nobody reads. Prettier reformatting the checked-in library is how it was
+    // found.
     const result = await runCleanerScript(`function (email) { return 'ok'; };`, input);
     expect(result.ok && result.val).toBe('ok');
   });

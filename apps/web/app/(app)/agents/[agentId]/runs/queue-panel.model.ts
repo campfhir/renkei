@@ -1,22 +1,16 @@
 /**
- * The runs page's Queue panel: where an agent's work actually is. A run's
- * status says "queued"; this says why — which job is at the head of the
- * agent's queue (one agent's runs go one at a time), what state it is in,
- * how many deliveries it has had, how long, and the last error, plus the
- * jobs the queue gave up on. Pure: the page passes the jobs (the queue
- * store's listAgentJobs and listAgentDeadLetters) and the clock.
+ * why: a run's status says "queued"; this says why. One agent's runs go one at
+ * a time, so the answer is the job at the head of the agent's queue.
  *
- * The verdicts:
- *  - held: the head is being processed, but its worker stopped renewing
- *    its lease (it renews every few minutes while it works) — it died or
- *    hung, and the queue will reclaim it or give up on it;
- *  - retrying: the head failed and waits to be tried again;
- *  - not picked up: the head has been due for a while and no worker has
- *    claimed it — no agents worker is taking jobs;
- *  - moving: a worker has the head now, or it is next and just arrived.
+ * invariant: the verdicts. Held: the head is being processed, but its worker
+ * stopped renewing its lease (it renews every few minutes while it works), so
+ * it died or hung, and the queue will reclaim it or give up on it. Retrying:
+ * the head failed and waits to be tried again. Not picked up: the head has been
+ * due for a while and no worker has claimed it, so no agents worker is taking
+ * jobs. Moving: a worker has the head now, or it is next and just arrived.
  */
 
-/** A job as the page hands it over (ISO times). */
+/** invariant: times are ISO strings. */
 export interface QueueJob {
   id: string;
   type: string;
@@ -43,7 +37,7 @@ export interface QueueDeadJob {
 export type QueueVerdict = 'clear' | 'moving' | 'retrying' | 'held' | 'not-picked-up';
 
 export interface QueueLine {
-  /** The run it is about, for a link; null for one with no run. */
+  /** invariant: null for a job with no run. */
   runId: string | null;
   text: string;
   error: string | null;
@@ -51,27 +45,26 @@ export interface QueueLine {
 
 export interface QueuePanel {
   verdict: QueueVerdict;
-  /** One sentence on the head of the queue. */
+
   headline: string;
   head: QueueLine | null;
-  /** Runs waiting behind the head ("50+" when the read was cut off). */
+  /** invariant: "50+" when the read was cut off. */
   behind: string;
-  /** The agent's change batches waiting to be made or being made. */
+
   batches: QueueLine[];
-  /** Jobs the queue gave up on, most recent first. */
+  /** invariant: most recent first. */
   gaveUp: QueueLine[];
-  /** Whether there is anything to show at all. */
+
   visible: boolean;
 }
 
-/** A worker renews its lease every few minutes; past this, it has stopped. */
+/** why: a worker renews its lease every few minutes; past this, it has stopped. */
 export const LEASE_STALE_MS = 30 * 60_000;
-/** Due this long with nobody claiming it, the head is not being picked up. */
 export const NOT_PICKED_UP_MS = 5 * 60_000;
-/** Dead letters older than this are history, not news. */
+/** why: dead letters older than this are history, not news. */
 const GAVE_UP_WINDOW_MS = 7 * 24 * 60 * 60_000;
 
-/** "45 s", "12 min", "3 h", "4 d". */
+/** example: "45 s", "12 min", "3 h", "4 d". */
 export function span(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   if (seconds < 60) return `${seconds} s`;
@@ -139,8 +132,8 @@ function headLine(job: QueueJob, nowMs: number): { verdict: QueueVerdict; line: 
 }
 
 /**
- * The panel for `jobs` (oldest first, at most `limit` of them) and
- * `dead` (most recent first) at `nowMs`.
+ * invariant: `jobs` is oldest first, at most `limit` of them; `dead` is most
+ * recent first.
  */
 export function queuePanel(
   jobs: readonly QueueJob[],

@@ -19,8 +19,9 @@ describe('detectIssueRefs', () => {
   });
 
   it('falls back to the branch name when the title names nothing', () => {
-    // A title present but silent on the issue never falls through to the
-    // branch — and a lowercase branch never matches the key pattern anyway.
+    // invariant: a title present but silent on the issue never falls through
+    // to the branch, and a lowercase branch never matches the key pattern
+    // anyway.
     expect(
       detectIssueRefs({ prTitle: 'Fix the retry loop', branch: 'proj-123-retry-loop' })
     ).toEqual({ jiraKey: null, githubIssueNumber: null });

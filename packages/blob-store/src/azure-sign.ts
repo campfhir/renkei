@@ -1,6 +1,6 @@
 /**
- * Azure Storage Shared Key authorization — the string-to-sign, built by
- * hand per the published rules for x-ms-version ≥ 2015-02-21:
+ * vendor: the Shared Key string-to-sign, per Azure Storage's published
+ * rules for x-ms-version ≥ 2015-02-21:
  *
  *   VERB \n Content-Encoding \n Content-Language \n Content-Length \n
  *   Content-MD5 \n Content-Type \n Date \n If-Modified-Since \n If-Match \n
@@ -13,21 +13,21 @@
  * each query parameter (lowercased, sorted) as `\n{name}:{value}`. The
  * signature is HMAC-SHA256 over that string with the base64-decoded key.
  *
- * Pure — no clock, no network — so it can be checked against fixed inputs.
+ * why: no clock and no network, so it can be checked against fixed inputs.
  */
 
 import { createHmac } from 'node:crypto';
 
 export interface SharedKeyInput {
   verb: string;
-  /** Request headers, any casing; only the ones the spec names are read. */
+  /** invariant: any casing; only the headers the spec names are read. */
   headers: Record<string, string>;
-  /** Raw byte length of the body, 0 for none. */
+  /** invariant: raw byte length of the body, 0 for none. */
   contentLength: number;
   account: string;
-  /** `/container/blob` — the path below the account. */
+  /** invariant: `/container/blob`, the path below the account. */
   resourcePath: string;
-  /** Query parameters, decoded. */
+  /** invariant: decoded. */
   query: Record<string, string>;
 }
 

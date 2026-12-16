@@ -1,47 +1,42 @@
 /**
- * Which sandbox instance a caller's calls go to.
+ * why: what a sandbox instance holds for a caller (a notebook's kernel, a
+ * language server, a preview, a browser session and, once instances stop
+ * sharing a disk, the checkouts) is that instance's alone. So every call
+ * made for a caller goes to the one instance the caller is assigned to, at
+ * that instance's own address. The shared address hands each call to
+ * whichever instance it likes.
  *
- * The sandbox worker runs as several instances, and what an instance
- * holds for a caller — a notebook's kernel, a language server, a
- * preview, a browser session, and (once instances stop sharing a disk)
- * the checkouts — is that instance's alone. So every call made for a
- * caller goes to the ONE instance the caller is assigned to, at that
- * instance's own address, rather than to the shared address, which
- * hands each call to whichever instance it likes.
+ * invariant: instances say they are up in `sandbox_instances` (the
+ * worker's heartbeat) and `sandbox_assignments` says which serves each
+ * caller. A caller with no assignment is given the live instance serving
+ * the fewest. A caller whose instance has stopped answering its heartbeat
+ * is moved to another, and what the old one held is made again there: a
+ * kernel starts fresh, a repository is cloned again. An assignment is only
+ * written when nobody else has written one first, so two processes
+ * deciding at once agree.
  *
- * Instances say they are up in `sandbox_instances` (the worker's
- * heartbeat); `sandbox_assignments` says which serves each caller. A
- * caller with no assignment is given the live instance serving the
- * fewest; a caller whose instance has stopped answering its heartbeat
- * is moved to another, and what the old one held is made again there —
- * a kernel starts fresh, a repository is cloned again. Two processes
- * deciding at once agree, because an assignment is only written when
- * nobody else has written one first.
+ * why: an instance lists every address it has, since it may be on networks
+ * this process is not; the one that answers from here is used. For an
+ * instance that is up but answers on none of them, the shared address is
+ * used, so a call goes as it did before this rather than nowhere.
  *
- * An instance says where it is by every address it has, since it may be
- * on networks this process is not; the one that answers from here is the
- * one used. An instance that is up but answers on none of them cannot be
- * called from here, and the shared address is used instead — a call then
- * goes as it did before this, rather than nowhere.
+ * why: where no instance has registered at all (a single worker from
+ * before this, a development setup, the browser suite's stub) the shared
+ * address (SANDBOX_WORKER_URL) is used, as it always was. A call made for
+ * no caller (the worker's capabilities, the org's image rules) goes there
+ * too: any instance answers those alike.
  *
- * Where no instance has registered at all — a single worker from before
- * this, a development setup, the browser suite's stub — the shared
- * address (SANDBOX_WORKER_URL) is used, as it always was. A call made
- * for no caller (the worker's capabilities, the org's image rules) goes
- * there too: any instance answers those alike.
- *
- * WITH AN ORCHESTRATOR (SANDBOX_ORCHESTRATOR_URL and
+ * invariant: with an orchestrator (SANDBOX_ORCHESTRATOR_URL and
  * SANDBOX_ORCHESTRATOR_API_KEY set; docs/sandbox-orchestrator-design.md)
- * none of the above applies. There are no shared instances to be assigned
- * to: each scope — a person, an agent, a code space — has a sandbox of
- * its own, and the orchestrator is asked where it is before a call
- * (`POST /v1/ensure`), which makes the sandbox on the first call, resumes
- * it when it was suspended, and answers its address and its own bearer
- * key. The answer is remembered for a few seconds; asking is also what
- * tells the orchestrator the scope is in use. A call made for no caller
- * goes to the `system` scope's sandbox. `sandboxConfig()` then names the
- * orchestrator, whose `/health` reports what sandboxes can do in the
- * worker's own shape.
+ * none of the above applies. Each scope (a person, an agent, a code space)
+ * has a sandbox of its own, and the orchestrator is asked where it is
+ * before a call (`POST /v1/ensure`). That makes the sandbox on the first
+ * call, resumes it when it was suspended, and answers its address and its
+ * own bearer key. The answer is remembered for a few seconds; asking is
+ * also what tells the orchestrator the scope is in use. A call made for no
+ * caller goes to the `system` scope's sandbox. `sandboxConfig()` then
+ * names the orchestrator, whose `/health` reports what sandboxes can do
+ * in the worker's own shape.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -49,26 +44,22 @@ import { isRecord } from '@renkei/guards';
 import { withoutTrailingSlashes } from './slashes';
 
 export interface SandboxEndpoint {
-  /** The instance's base address, no trailing slash. */
+  /** invariant: no trailing slash. */
   url: string;
   key: string;
   /**
-   * What a call to this endpoint carries to be let in, when it is more
-   * than the bearer key: an orchestrated sandbox behind an ingress that
-   * wants its own token (Entra, on Azure) is called with that token as
-   * `authorization` and the sandbox's key in `x-sandbox-key`. The
-   * orchestrator answers these with the address; absent, the key is the
-   * bearer.
+   * invariant: absent, the key is the bearer. Present for an orchestrated
+   * sandbox behind an ingress that wants its own token (Entra, on Azure):
+   * that token goes as `authorization` and the sandbox's key in
+   * `x-sandbox-key`. The orchestrator answers these with the address.
    */
   headers?: Record<string, string>;
 }
 
-/** The headers that let a call in at `endpoint`. */
 export function sandboxAuthHeaders(endpoint: SandboxEndpoint): Record<string, string> {
   return endpoint.headers ?? { authorization: `Bearer ${endpoint.key}` };
 }
 
-/** Header values from the orchestrator's answer: strings only, nothing else kept. */
 function headersOf(value: unknown): Record<string, string> | undefined {
   if (!isRecord(value)) return undefined;
   const out: Record<string, string> = {};
@@ -78,23 +69,20 @@ function headersOf(value: unknown): Record<string, string> | undefined {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-/** An instance whose heartbeat is older than this is taken for gone. */
 export const SANDBOX_INSTANCE_LIVE_MS = 45_000;
-/** How long a caller's instance is remembered in this process before it is looked up again. */
 const CACHE_MS = 10_000;
 
 const cache = new Map<
   string,
   { url: string; key?: string; headers?: Record<string, string>; until: number }
 >();
-/** Scopes whose last call did not connect: the orchestrator is told to check before answering. */
+/** why: a scope whose last call did not connect has the orchestrator check before answering. */
 const suspect = new Set<string>();
 
-/** The scope of calls made for no caller, as the orchestrator names it. */
+/** invariant: as the orchestrator names it. */
 const SYSTEM_ROUTE_KEY = 'system';
 const ENSURE_TIMEOUT_MS = 150_000;
 
-/** The orchestrator's address and key; null when sandboxes are not orchestrated. */
 export function sandboxOrchestratorConfig(): SandboxEndpoint | null {
   const url = withoutTrailingSlashes(process.env.SANDBOX_ORCHESTRATOR_URL?.trim() ?? '');
   const key = process.env.SANDBOX_ORCHESTRATOR_API_KEY?.trim();
@@ -102,9 +90,8 @@ export function sandboxOrchestratorConfig(): SandboxEndpoint | null {
   return { url, key };
 }
 
-/** The shared address and the key every instance takes; null when the sandbox is not configured. */
 export function sandboxConfig(): SandboxEndpoint | null {
-  // Orchestrated: there is no shared worker; the orchestrator answers for them all.
+  // why: orchestrated, there is no shared worker; the orchestrator answers for them all.
   const orchestrator = sandboxOrchestratorConfig();
   if (orchestrator) return orchestrator;
   const url = process.env.SANDBOX_WORKER_URL?.trim().replace(/\/$/, '');
@@ -113,7 +100,6 @@ export function sandboxConfig(): SandboxEndpoint | null {
   return { url, key };
 }
 
-/** Test-only: forget every remembered instance. */
 export function resetSandboxRoutingForTests(): void {
   cache.clear();
   reachable.clear();
@@ -121,11 +107,10 @@ export function resetSandboxRoutingForTests(): void {
   spaces.clear();
 }
 
-/** A call to the caller's instance did not connect: look it up again next time. */
 export function forgetSandboxEndpoint(subject: string | null | undefined): void {
   if (sandboxOrchestratorConfig()) {
     const key = subject || SYSTEM_ROUTE_KEY;
-    // Whoever it was asked for: every remembered answer for the scope goes.
+    // why: whoever it was asked for, every remembered answer for the scope goes.
     for (const cached of cache.keys()) {
       if (cached === key || cached.startsWith(`${key}\n`)) cache.delete(cached);
     }
@@ -136,19 +121,18 @@ export function forgetSandboxEndpoint(subject: string | null | undefined): void 
 }
 
 /**
- * Where a call goes when the orchestrator could not say where the
- * scope's sandbox is: to the orchestrator's own `/unavailable/<why>`
- * path, which answers any request with that refusal in the sandbox
- * worker's error shape. So every caller's existing handling of a refused
- * call applies — "the sandbox is starting, try again" reaches a person
- * and a model as any other refusal does — and an orchestrator that is
- * down reads as the sandbox being unreachable, which it is.
+ * why: when the orchestrator cannot say where the scope's sandbox is, the
+ * call goes to its own `/unavailable/<why>` path, which answers any
+ * request with that refusal in the sandbox worker's error shape. Every
+ * caller's existing handling of a refused call then applies ("the sandbox
+ * is starting, try again" reaches a person and a model as any other
+ * refusal does), and an orchestrator that is down reads as the sandbox
+ * being unreachable, which it is.
  */
 function unavailableEndpoint(orchestrator: SandboxEndpoint, why: string): SandboxEndpoint {
   return { url: `${orchestrator.url}/unavailable/${why}`, key: orchestrator.key };
 }
 
-/** The cache entry of one scope's sandbox as asked for on one person's behalf. */
 function servedKey(routeKey: string, served: string | null | undefined): string {
   return `${routeKey}\n${served ?? ''}`;
 }
@@ -158,11 +142,11 @@ async function orchestratedEndpoint(
   subject: string | null | undefined,
   now: number,
   /**
-   * Whom the call is for. The orchestrator is told, because the sandbox
-   * has no database of its own: the data store calls its worker makes go
+   * why: the orchestrator is told whom the call is for, because the sandbox
+   * has no database of its own. The data store calls its worker makes go
    * through the orchestrator, which lets it touch only the rows of the
-   * people it has been asked — here, by a caller that has already checked
-   * they may work in this scope — to serve.
+   * people it has been asked to serve. The asker here is a caller that has
+   * already checked they may work in this scope.
    */
   served: string | null | undefined
 ): Promise<SandboxEndpoint> {
@@ -192,7 +176,7 @@ async function orchestratedEndpoint(
       signal: AbortSignal.timeout(ENSURE_TIMEOUT_MS),
     });
   } catch {
-    // The request below fails the same way and says so.
+    // why: the request that follows fails the same way and says so.
     return unavailableEndpoint(orchestrator, 'provider');
   }
   if (!response.ok) {
@@ -214,19 +198,19 @@ async function orchestratedEndpoint(
   return { url, key, ...(headers ? { headers } : {}) };
 }
 
-/** How long an instance's reachable address is remembered, and how long "none answered" is. */
 const REACHABLE_MS = 5 * 60_000;
 const UNREACHABLE_MS = 5_000;
 const PROBE_TIMEOUT_MS = 2_000;
 const reachable = new Map<string, { url: string | null; until: number }>();
 
 /**
- * The address this process can reach an instance at. An instance on
- * several networks advertises an address on each (comma-separated) and
- * cannot know which this process shares with it, so each is asked for
- * its `/health` and the first that answers is used and remembered. Null
- * when none answers: the instance is up (it says so in the database) but
- * not reachable from here.
+ * why: an instance on several networks advertises an address on each
+ * (comma-separated) and cannot know which this process shares with it, so
+ * each is asked for its `/health` and the first that answers is used and
+ * remembered.
+ *
+ * invariant: null means the instance is up (it says so in the database)
+ * but not reachable from here.
  */
 async function reachableUrl(
   instance: { id: string; address: string },
@@ -256,7 +240,6 @@ async function reachableUrl(
   return url;
 }
 
-/** The first address an instance lists, for a call that must go to it whether or not it answers. */
 function firstAddress(address: string): string {
   return (address.split(',')[0] ?? address).trim().replace(/\/+$/, '');
 }
@@ -268,12 +251,12 @@ async function assignedAddress(subject: string, now: number): Promise<string | n
   if (current?.instance && current.instance.lastSeenAt.getTime() >= liveSince.getTime()) {
     const url = await reachableUrl(current.instance, now);
     if (url) return url;
-    // Their instance says it is up but does not answer from here. If this
-    // process reaches other instances, it is theirs that is in trouble (it
-    // is restarting, say): the call goes to it all the same and fails,
-    // rather than to another instance that holds nothing of theirs and
-    // would quietly start everything again. Only a process that reaches no
-    // instance at all — one on another network — uses the shared address.
+    // why: their instance says it is up but does not answer from here. If
+    // this process reaches other instances, it is theirs that is in trouble
+    // (it is restarting, say): the call goes to it all the same and fails,
+    // rather than to another instance that holds nothing of theirs and would
+    // quietly start everything again. Only a process that reaches no instance
+    // at all, one on another network, uses the shared address.
     const others = (await store.listLive(liveSince)).filter(
       (instance) => instance.id !== current.instanceId
     );
@@ -283,7 +266,7 @@ async function assignedAddress(subject: string, now: number): Promise<string | n
     return others.length === 0 ? firstAddress(current.instance.address) : null;
   }
   const live = await store.listLive(liveSince);
-  // Fewest callers first, among those this process can actually call.
+  // invariant: fewest callers first, among those this process can actually call.
   let choice: { id: string; url: string } | null = null;
   for (const instance of live) {
     const url = await reachableUrl(instance, now);
@@ -293,8 +276,8 @@ async function assignedAddress(subject: string, now: number): Promise<string | n
     }
   }
   if (!choice) {
-    // Nobody reachable is saying they are up. The caller's own instance may
-    // only be late with its heartbeat: prefer it to the shared address,
+    // why: nobody reachable is saying they are up. The caller's own instance
+    // may only be late with its heartbeat: prefer it to the shared address,
     // which would hand the call to an instance that holds nothing of theirs.
     return current?.instance ? reachableUrl(current.instance, now) : null;
   }
@@ -305,21 +288,22 @@ async function assignedAddress(subject: string, now: number): Promise<string | n
     at: new Date(now),
   });
   if (assigned === choice.id) return choice.url;
-  // Another process chose first: go where the caller now is.
+  // why: another process chose first, so go where the caller now is.
   const theirs = live.find((instance) => instance.id === assigned);
   return (theirs ? await reachableUrl(theirs, now) : null) ?? choice.url;
 }
 
 /**
- * Where to send a call made for `subject`: their instance's address, or
- * the shared one when there is no caller, no instance has registered, or
- * the assignments cannot be read (a call then still has somewhere to go).
- * Null when the sandbox is not configured.
+ * why: the shared address is the answer when there is no caller, no
+ * instance has registered, or the assignments cannot be read, so a call
+ * still has somewhere to go.
+ *
+ * invariant: null means the sandbox is not configured.
  */
 export async function sandboxEndpointFor(
   subject: string | null | undefined,
   now: number = Date.now(),
-  /** With an orchestrator: whom the call is for (see `orchestratedEndpoint`). */
+  /** invariant: read only with an orchestrator (see `orchestratedEndpoint`). */
   served?: string | null
 ): Promise<SandboxEndpoint | null> {
   const orchestrator = sandboxOrchestratorConfig();
@@ -334,14 +318,15 @@ export async function sandboxEndpointFor(
   } catch {
     return cfg;
   }
-  // Remembered either way: with no instance registered the shared address
-  // is the answer, and asking again on every call would be two reads each.
+  // why: remembered either way. With no instance registered the shared
+  // address is the answer, and asking again on every call would be two reads
+  // each.
   const url = (address ?? cfg.url).replace(/\/$/, '');
   cache.set(subject, { url, until: now + CACHE_MS });
   return { url, key: cfg.key };
 }
 
-/** Every live instance's endpoint (the shared address when none has registered), for a question only one can answer. */
+/** why: for a question only one instance can answer, so all are asked. The shared address when none has registered. */
 export async function sandboxEndpoints(now: number = Date.now()): Promise<SandboxEndpoint[]> {
   const orchestrator = sandboxOrchestratorConfig();
   if (orchestrator) return runningSandboxes(orchestrator);
@@ -355,15 +340,14 @@ export async function sandboxEndpoints(now: number = Date.now()): Promise<Sandbo
     const found = urls.filter((url): url is string => url !== null);
     if (found.length > 0) return found.map((url) => ({ url, key: cfg.key }));
   } catch {
-    // The shared address, below.
+    // why: the shared address is returned below.
   }
   return [cfg];
 }
 
 /**
- * Every sandbox that is running now, as the orchestrator lists them. A
- * suspended sandbox is not asked (and not woken): what only it could
- * answer — whose share link a token is — goes unanswered until a call
+ * why: a suspended sandbox is not asked (and not woken). What only it
+ * could answer (whose share link a token is) goes unanswered until a call
  * made for its scope resumes it.
  */
 async function runningSandboxes(orchestrator: SandboxEndpoint): Promise<SandboxEndpoint[]> {
@@ -398,14 +382,14 @@ async function runningSandboxes(orchestrator: SandboxEndpoint): Promise<SandboxE
   }
 }
 
-/** How long a chat's space is remembered: a chat moved between spaces is noticed within this. */
+/** why: a chat moved between spaces is noticed within this. */
 const SPACE_CACHE_MS = 60_000;
 const spaces = new Map<string, { route: string | null; until: number }>();
 
 /**
- * The sandbox of the space a chat is in — `chat-space:<id>`, or
- * `code-space:<id>` for a code space — or null when the chat is in
- * none (or cannot be read: it is then served as its person's own).
+ * invariant: `chat-space:<id>`, or `code-space:<id>` for a code space.
+ * Null when the chat is in no space, or cannot be read: it is then served
+ * as its person's own.
  */
 async function spaceRouteOfChat(chatId: string, now: number): Promise<string | null> {
   const known = spaces.get(chatId);
@@ -424,24 +408,22 @@ async function spaceRouteOfChat(chatId: string, now: number): Promise<string | n
 }
 
 /**
- * The scope a call for `target` is served in: which sandbox.
- *
- * Its route when it names one (an agent's runs); else the caller's own.
- * With an orchestrator, a SPACE has a sandbox of its own, and what is
- * done in a space is served there rather than in the sandbox of
- * whoever is doing it:
+ * invariant: a target's own route wins when it names one (an agent's
+ * runs); else the caller's own. With an orchestrator a space has a sandbox
+ * of its own, and what is done in a space is served there rather than in
+ * the sandbox of whoever is doing it:
  *
  *  - a call in a code space's scratch space (`space:<id>`) goes to
  *    `code-space:<id>`, beside the checkout;
  *  - a call in a chat's scratch space (`chat:<id>`) goes to the sandbox
- *    of the space that chat is in, when it is in one — so a space
- *    shared with others never works inside one member's personal
- *    sandbox, and each member is still their own caller (their own uid,
- *    their own files) inside the space's.
+ *    of the space that chat is in, when it is in one. So a space shared
+ *    with others never works inside one member's personal sandbox, and
+ *    each member is still their own caller (their own uid, their own
+ *    files) inside the space's.
  *
- * Who may work in a space at all is not decided here: the web app
- * checks that before it makes the call (lib/chat/access.ts), and nothing
- * else reaches a sandbox.
+ * security: who may work in a space at all is not decided here. The web
+ * app checks that before it makes the call (lib/chat/access.ts), and
+ * nothing else reaches a sandbox.
  */
 export async function sandboxRouteKey(
   target: { subject: string; route?: string | null; scope?: string | null },
@@ -460,12 +442,13 @@ export async function sandboxRouteKey(
 }
 
 /**
- * Open a port of a scope's sandbox straight to the named people's own
- * browsers, each signing in as themselves (the orchestrator's
- * `/v1/expose`). The address, or null where there is no orchestrator or
- * its provider has no such door — the caller then serves the port as it
- * always did, through the web app. `emails` must come from the server's
- * own knowledge of who is signed in, never from a request body.
+ * invariant: a null address means there is no orchestrator or its provider
+ * has no door straight to people's browsers (`/v1/expose`, each signing
+ * in as themselves). The caller then serves the port as it always did,
+ * through the web app.
+ *
+ * security: `emails` must come from the server's own knowledge of who is
+ * signed in, never from a request body.
  */
 export async function exposeSandboxPort(
   routeKey: string,
@@ -498,7 +481,7 @@ export async function exposeSandboxPort(
   }
 }
 
-/** Close a port opened with `exposeSandboxPort`. Best effort: a port left open closes with its sandbox. */
+/** why: best effort, since a port left open closes with its sandbox. */
 export async function unexposeSandboxPort(routeKey: string, port: number): Promise<void> {
   const orchestrator = sandboxOrchestratorConfig();
   if (!orchestrator) return;
@@ -513,29 +496,25 @@ export async function unexposeSandboxPort(routeKey: string, port: number): Promi
       signal: AbortSignal.timeout(30_000),
     });
   } catch {
-    // Left open; it closes with the sandbox.
+    // why: left open; it closes with the sandbox.
   }
 }
 
-/** What the orchestrator says of itself: which provider is in force, or why none is. */
-/** The disk image an Azure setup leaves to the orchestrator: where its preparation for this build is. */
 export interface SandboxImageStatus {
   build: string;
   base: string;
   state: 'preparing' | 'ready' | 'failed';
   diskImageId: string | null;
-  /** The group's word while preparing; why, when failed. */
+  /** invariant: the group's word while preparing; why, when failed. */
   detail: string | null;
 }
 
 export interface SandboxOrchestratorStatus {
-  /** Whether callers are configured to use an orchestrator at all. */
   wired: boolean;
-  /** Whether it answered. */
   reachable: boolean;
   provider: string | null;
   problem: string | null;
-  /** Present when the orchestrator prepares the disk image itself. */
+  /** invariant: present when the orchestrator prepares the disk image itself. */
   image?: SandboxImageStatus | null;
 }
 
@@ -578,10 +557,6 @@ export async function sandboxOrchestratorStatus(): Promise<SandboxOrchestratorSt
   }
 }
 
-/**
- * Have the orchestrator prepare the stored setup's disk image again — an
- * operator's ask after a failed build — and say where it is now.
- */
 export async function prepareSandboxImage(): Promise<SandboxOrchestratorStatus> {
   const orchestrator = sandboxOrchestratorConfig();
   if (!orchestrator) return { wired: false, reachable: false, provider: null, problem: null };
@@ -600,13 +575,12 @@ export async function prepareSandboxImage(): Promise<SandboxOrchestratorStatus> 
   }
 }
 
-/** Test connection as the orchestrator runs it: a job the page reads until it ends. */
 export interface SandboxCheckJob {
   id: string;
   state: 'running' | 'passed' | 'failed' | 'cancelled';
-  /** What the test has done so far, in order. */
+  /** invariant: in the order they happened. */
   steps: Array<{ at: string; text: string }>;
-  /** The answer, once it has ended. */
+  /** invariant: null until the test has ended. */
   detail: string | null;
   startedAt: string;
   endedAt: string | null;
@@ -635,7 +609,7 @@ function checkJobOf(value: unknown): SandboxCheckJob | null {
   };
 }
 
-/** A test that could not be started, as a job that has already ended — one shape for the page. */
+/** why: one shape for the page. A test that could not be started is a job that has already ended. */
 export function notStartedCheck(detail: string, at: Date = new Date()): SandboxCheckJob {
   const when = at.toISOString();
   return { id: 'not-started', state: 'failed', steps: [], detail, startedAt: when, endedAt: when };
@@ -670,13 +644,14 @@ async function checkCall(
 }
 
 /**
- * Start trying a sandbox configuration on the orchestrator — the one given
- * (settings and opened secrets, as they would be stored) or, with none,
- * the one stored: it asks the provider whether it answers, then makes a
- * test sandbox and waits for its worker (removed after). That takes
- * minutes, so it runs there as a job; this answers it at once, and
- * `sandboxCheckStatus` reads it until it ends. While one runs, this
- * answers the one running.
+ * why: the check asks the provider whether it answers, then makes a test
+ * sandbox and waits for its worker (removed after). That takes minutes, so
+ * it runs on the orchestrator as a job; this answers it at once, and
+ * `sandboxCheckStatus` reads it until it ends.
+ *
+ * invariant: a null candidate tries the stored configuration; one given is
+ * settings and opened secrets, as they would be stored. While a check
+ * runs, this answers the one running.
  */
 export async function startSandboxCheck(
   candidate: { settings: unknown; secrets: Record<string, string> } | null
@@ -686,13 +661,13 @@ export async function startSandboxCheck(
   return answer.job ?? notStartedCheck('The orchestrator did not start the test.');
 }
 
-/** The test running on the orchestrator, or its last one; null when there has been none or it cannot be asked. */
+/** invariant: null when there has been no test or it cannot be asked. */
 export async function sandboxCheckStatus(): Promise<SandboxCheckJob | null> {
   const answer = await checkCall('/v1/check/status', {});
   return 'error' in answer ? null : answer.job;
 }
 
-/** Cancel the running test; it ends once its sandbox is removed. */
+/** invariant: the job ends once its sandbox is removed, not at once. */
 export async function cancelSandboxCheck(id: string | null): Promise<SandboxCheckJob | null> {
   const answer = await checkCall('/v1/check/cancel', id ? { id } : {});
   return 'error' in answer ? null : answer.job;

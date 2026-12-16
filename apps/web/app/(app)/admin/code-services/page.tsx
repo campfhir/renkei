@@ -4,14 +4,6 @@ import { sandboxServicesEnabled } from '@renkei/sandbox-client';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import ImageRuleForms from './image-rule-forms';
 
-/**
- * The org's service image allow-list (code_service_image_rules): which
- * container images a code space's chat may start beside its checkout
- * — whole registries, namespaces on one, or single repositories — and
- * the credential a private registry is pulled with. Every tenant starts
- * with a handful of public images; an operator adds their own registry,
- * removes what they do not want, or puts the defaults back.
- */
 export default async function AdminCodeServicesPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {
     redirect(`/admin`);

@@ -1,9 +1,8 @@
 /**
- * The service image allow-list (image-rule-forms.model.ts), as an operator
- * would describe it. These were code-services.spec.ts's rule steps (the
- * shapes, the credential kept or removed, the tag-dropped and restored
- * notices, a refused duplicate); what the routes pass to and from the
- * sandbox worker is app/api/admin/code-services/rules/route.test.ts.
+ * why: these were code-services.spec.ts's rule steps (the shapes, the
+ * credential kept or removed, the tag-dropped and restored notices, a refused
+ * duplicate). What the routes pass to and from the sandbox worker is
+ * app/api/admin/code-services/rules/route.test.ts.
  */
 
 import {
@@ -80,7 +79,8 @@ describe('a new rule', () => {
       url: '/api/admin/code-services/rules',
       method: 'POST',
       body: {
-        // The worker normalizes it; the form sends what was typed, trimmed.
+        // why: the worker normalizes it; the form sends what was typed,
+        // trimmed.
         pattern: 'ACME1.AZURECR.IO/',
         note: 'Our platform team’s registry',
         registryUsername: 'sp-renkei-pull',

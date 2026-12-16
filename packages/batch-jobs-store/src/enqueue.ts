@@ -1,21 +1,16 @@
 /**
- * Producer side of the batch-job item queue (batch_job_messages). Every
- * message is tagged source `batch:{batchJobId}` — the embedding_jobs
- * provider-lane precedent, applied per batch instead of per connector, so
- * one huge batch's items can't starve a smaller concurrent batch's. The
- * handler dispatch (apps/worker/src/handlers.ts's colon-fallback) routes
- * both lanes to the same registered handler regardless of which batch
- * tagged them.
+ * why: every message is tagged source `batch:{batchJobId}`, the embedding_jobs
+ * provider-lane precedent applied per batch instead of per connector, so one
+ * huge batch's items cannot starve a smaller concurrent batch's. The handler
+ * dispatch (the colon fallback in apps/worker/src/handlers.ts) routes every
+ * lane to the same registered handler, whichever batch tagged it.
  */
 
 import type { QueueProducer } from '@renkei/queue';
 
 export const BATCH_JOB_SOURCE = 'batch';
 
-export async function enqueueDiscover(
-  producer: QueueProducer,
-  batchJobId: string
-): Promise<void> {
+export async function enqueueDiscover(producer: QueueProducer, batchJobId: string): Promise<void> {
   const enqueued = await producer.enqueue({
     source: `${BATCH_JOB_SOURCE}:${batchJobId}`,
     type: 'discover',

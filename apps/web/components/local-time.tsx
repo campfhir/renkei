@@ -3,22 +3,19 @@
 import { useEffect, useState } from 'react';
 
 /**
- * A timestamp in the VIEWER's timezone.
- *
- * Server components render on the server, so a `toLocaleString()` there
- * speaks the server's clock — a run at 9am reads as 2pm to whoever asked.
- * This is the one client boundary for that: SSR and the hydration pass
- * both emit a deterministic UTC string (anything locale- or zone-dependent
- * would differ between server and browser and tear on hydration), and the
- * first client effect swaps in the local rendering. The brief UTC flash is
- * the honest version of the value, not a loading state.
+ * why: server components render on the server, so a `toLocaleString()`
+ * there speaks the server's clock: a run at 9am reads as 2pm to whoever
+ * asked. This is the one client boundary for that. SSR and the hydration
+ * pass both emit a deterministic UTC string (anything locale- or
+ * zone-dependent would differ between server and browser and tear on
+ * hydration), and the first client effect swaps in the local rendering. The
+ * brief UTC flash is the honest version of the value, not a loading state.
  */
 export default function LocalTime({
   at,
   format = 'datetime',
   className,
 }: {
-  /** ISO timestamp (or anything Date can parse). */
   at: string | number | Date;
   format?: 'datetime' | 'date' | 'time';
   className?: string;

@@ -1,10 +1,8 @@
 /**
- * The person's own words for the turn that is running: what they last
- * typed, exactly. A paste past a size limit is stored across several
- * `prompt` rows (start-turn.ts), so the run of prompt rows ending at the
- * latest one is joined back into the message it was; anything else that
- * sits between — the assistant's replies, tool results, nudges, notes —
- * is not theirs and is skipped over to find it. Pure: it reads rows, not a database.
+ * why: a paste past a size limit is stored across several `prompt` rows, so the
+ * run of prompt rows ending at the latest one is joined back into the message
+ * it was. Anything that sits between (the assistant's replies, tool results,
+ * nudges, notes) is not the person's and is skipped over.
  */
 
 import type { LlmContentBlock } from '@renkei/agent-llm';

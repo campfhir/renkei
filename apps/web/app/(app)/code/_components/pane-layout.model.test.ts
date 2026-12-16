@@ -1,8 +1,3 @@
-/**
- * The code pane's tree width and tab row (pane-layout.model.ts), as a
- * person dragging and typing would describe them.
- */
-
 import {
   CHAT_MIN_PX,
   CODE_PANE_MIN_PX,
@@ -97,7 +92,7 @@ describe('keys on the handle', () => {
 describe('the tab row', () => {
   it('has the overflow button only when the tabs no longer fit', () => {
     expect(tabsOverflow(400, 400)).toBe(false);
-    expect(tabsOverflow(401, 400)).toBe(false); // a pixel of rounding is not overflow
+    expect(tabsOverflow(401, 400)).toBe(false); // why: a pixel of rounding is not overflow
     expect(tabsOverflow(520, 400)).toBe(true);
   });
 });

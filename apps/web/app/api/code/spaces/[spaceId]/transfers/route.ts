@@ -1,8 +1,7 @@
 /**
- * Puts one of the person's stored files into the space's checkout in
- * the background: POST `{ artifactId, path }` starts a transfer
- * (lib/transfers/transfers.ts) and answers at once with it; the file may
- * be as large as the workspace allows. `/api/transfers` follows it.
+ * why: the transfer runs in the background (lib/transfers/transfers.ts) and
+ * POST answers at once with it, because the file may be as large as the
+ * workspace allows. `/api/transfers` follows it.
  */
 
 import type { NextRequest } from 'next/server';

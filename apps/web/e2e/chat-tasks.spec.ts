@@ -1,20 +1,10 @@
 /**
- * The chat's task list end to end, on a scripted stand-in model
- * (e2e/support/stub-model.ts): the assistant plans a task with subtasks
- * and a dependency, hands two subtasks to background sub-agents
- * (chat_delegate with `background`), and suspends on them
- * (chat_task_wait) — the turn ends with nothing running. The tasks dialog,
- * opened from the title bar's More menu, shows what is under way and what
- * is blocked, and the wait. When the sub-agents report, their tasks
- * complete, the chat wakes on its own (lib/chat/tasks/wake.ts) and the
- * open thread follows the woken turn; the dialog then lists everything
- * finished, in the order it finished, and reads as Markdown. Also a pass
- * at phone width.
- *
- * The rules — what starts when, what a cancel takes along, when a wait
- * fires, how the dialog groups and what the owner may press — are
- * lib/chat/tasks/graph.test.ts's, tools.test.ts's and
- * tasks-dialog.model.test.ts's.
+ * why: only the path end to end is here, on a scripted stand-in model
+ * (e2e/support/stub-model.ts): a plan, two background sub-agents, a wait, and
+ * the chat waking on its own (lib/chat/tasks/wake.ts). The rules (what starts
+ * when, what a cancel takes along, when a wait fires, how the dialog groups and
+ * what the owner may press) are lib/chat/tasks/graph.test.ts's, tools.test.ts's
+ * and tasks-dialog.model.test.ts's.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -31,7 +21,7 @@ import {
 import { createChat, settled, startTurn } from './support/chat';
 import { reviewShot } from './support/screens';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const PROMPT = 'Put together the Q4 release notes: what merged, and any open incidents to mention.';
@@ -67,7 +57,7 @@ async function openTasks(page: Page) {
   await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Tasks' }).click();
   const dialog = page.getByRole('dialog', { name: 'Tasks' });
-  // (The list is read on open: a cold route can take a moment.)
+  // why: the list is read on open, and a cold route can take a moment.
   await expect(dialog.locator('[data-tasks-summary]')).toBeVisible({ timeout: 15_000 });
   return dialog;
 }
@@ -80,7 +70,7 @@ test.describe('chat tasks', () => {
     const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
     const hold = `tasks-${tag}`;
     const model = await addStubModel(page.request, `${tag}-main`);
-    // Each sub-agent's report is held until the test lets it go, so the
+    // why: each sub-agent's report is held until the test lets it go, so the
     // dialog can be seen while they work.
     const subagent = (task: string, report: string) =>
       scripted(task, [{ text: report, until: hold }]);
@@ -133,7 +123,7 @@ test.describe('chat tasks', () => {
         text: 'Two helper bots are gathering the changes and the incidents; I’ll pick this up when they report.',
         tools: [{ name: 'chat_task_wait', input: { tasks: [2, 3], timeout_minutes: 10 } }],
       },
-      // ── Woken, with both reports in the note ──
+
       {
         tools: [
           {
@@ -167,14 +157,13 @@ test.describe('chat tasks', () => {
         title: `Q4 release notes ${tag}`,
       });
       await startTurn(page.request, chatId, scripted(PROMPT, steps), model);
-      // The reply ends on chat_task_wait, with the sub-agents still held.
+
       await settled(page.request, chatId);
 
       const main = page.getByRole('main');
       await page.goto(`/chat/${chatId}`);
       await expect(main.getByText('Two helper bots are gathering')).toBeVisible();
 
-      // ── While the sub-agents work: under way, blocked, and the wait ──
       let dialog = await openTasks(page);
       await expect(dialog.locator('[data-tasks-summary]')).toHaveText('0 of 4 completed');
       const inProgress = dialog.locator('[data-tasks-section="in_progress"]');
@@ -194,7 +183,6 @@ test.describe('chat tasks', () => {
       await dialog.getByRole('button', { name: 'Close' }).click();
       await expect(dialog).toHaveCount(0);
 
-      // ── The same, at phone width ──
       const desktop = page.viewportSize();
       await page.setViewportSize({ width: 390, height: 844 });
       dialog = await openTasks(page);
@@ -204,7 +192,6 @@ test.describe('chat tasks', () => {
       await dialog.getByRole('button', { name: 'Close' }).click();
       if (desktop) await page.setViewportSize(desktop);
 
-      // ── The sub-agents report: the chat wakes and the thread follows ──
       await releaseStub(page.request, hold);
       await expect(main.getByText('Task wait finished', { exact: false })).toBeVisible({
         timeout: 30_000,
@@ -212,8 +199,8 @@ test.describe('chat tasks', () => {
       await expect(main.getByText(FINAL)).toBeVisible({ timeout: 30_000 });
       await settled(page.request, chatId);
 
-      // The note that woke it is one line; the reports it carried to the
-      // model stay folded under it, at any width.
+      // invariant: the note that woke it is one line. The reports it carried to
+      // the model stay folded under it, at any width.
       const wake = main.locator('details[data-wake-note]');
       await expect(wake).not.toHaveAttribute('open');
       await expect(wake.getByText('Result:', { exact: false })).toBeHidden();
@@ -226,7 +213,7 @@ test.describe('chat tasks', () => {
       dialog = await openTasks(page);
       await expect(dialog.locator('[data-tasks-summary]')).toHaveText('4 of 4 completed');
       const finished = dialog.locator('[data-tasks-section="finished"] [data-task]');
-      // In the order they finished: the sub-agents' two, the draft, then the parent last.
+
       await expect(finished).toHaveCount(4);
       await expect(finished.nth(2)).toHaveAttribute('data-task', '4');
       await expect(finished.nth(3)).toHaveAttribute('data-task', '1');
@@ -240,7 +227,6 @@ test.describe('chat tasks', () => {
       await shot('chat-tasks-markdown.png');
       await dialog.getByRole('button', { name: 'Close' }).click();
 
-      // ── Phone width ──
       await page.setViewportSize({ width: 390, height: 844 });
       await page.reload();
       await expect(main.getByText(FINAL)).toBeVisible();

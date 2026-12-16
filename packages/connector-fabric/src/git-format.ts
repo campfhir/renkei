@@ -1,16 +1,13 @@
 /**
- * Fabric items as a repository holds them: the format Fabric's own git
- * integration writes and Microsoft's fabric-cicd deploys from. Each item is
- * a folder named `<display name>.<type>` (`Load orders.Notebook`) holding a
- * `.platform` file (its type, name, description and a logical id that ties
- * the folder to the same item in every workspace it is deployed to) and
- * its content: `notebook-content.py` for a notebook in Fabric's source
- * format, `pipeline-content.json` for a data pipeline.
+ * vendor: the format Fabric's own git integration writes and Microsoft's
+ * fabric-cicd deploys from. Each item is a folder named
+ * `<display name>.<type>` (`Load orders.Notebook`) holding a `.platform`
+ * file (its type, name, description and a logical id that ties the folder
+ * to the same item in every workspace it is deployed to) and its content:
+ * `notebook-content.py` for a notebook in Fabric's source format,
+ * `pipeline-content.json` for a data pipeline.
  *
- * Renkei writes these folders into a code project's branch and opens a pull
- * request; merging to an environment branch lets the pipeline's
- * "Fabric: deploy items" block publish them (packages/db migration 189).
- * Pure: no store, no network.
+ * invariant: pure, no store, no network.
  */
 
 import { asRecord } from '@renkei/guards';
@@ -21,13 +18,12 @@ import { trimChar } from './api';
 export const REPO_ITEM_TYPES = ['Notebook', 'DataPipeline'] as const;
 export type RepoItemType = (typeof REPO_ITEM_TYPES)[number];
 
-/** Where a code project keeps its Fabric items unless told otherwise. */
 export const DEFAULT_ITEMS_DIRECTORY = 'fabric';
 
 const PLATFORM_SCHEMA =
   'https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json';
 
-/** A display name as a folder name: path separators and characters Windows refuses become '-'. */
+/** why: path separators and characters Windows refuses become '-'. */
 export function itemFolderName(displayName: string, type: RepoItemType): string {
   const safe = displayName
     .replace(/[\\/:*?"<>|]/g, '-')
@@ -36,7 +32,7 @@ export function itemFolderName(displayName: string, type: RepoItemType): string 
   return `${safe || 'Untitled'}.${type}`;
 }
 
-/** A directory inside the repository: no leading or trailing slash, no `..`. */
+/** invariant: stays inside the repository: no leading or trailing slash, no `..`. */
 export function itemsDirectory(value: string | undefined): string | null {
   const trimmed = trimChar((value ?? DEFAULT_ITEMS_DIRECTORY).trim(), '/');
   if (!trimmed) return '';
@@ -46,7 +42,6 @@ export function itemsDirectory(value: string | undefined): string | null {
   return trimmed;
 }
 
-/** The `.platform` file Fabric's git format keeps beside an item's content. */
 export function platformFile(
   type: RepoItemType,
   displayName: string,
@@ -64,8 +59,6 @@ export function platformFile(
   )}\n`;
 }
 
-// ——— notebooks in Fabric's source format ———
-
 const MARKER = /^# (CELL|MARKDOWN|METADATA|PARAMETERS) \*+\s*$/;
 const HEADER = '# Fabric notebook source';
 
@@ -77,12 +70,11 @@ function trimBlankLines(lines: string[]): string[] {
   return lines.slice(start, end);
 }
 
-/** Whether text is a notebook in Fabric's source format. */
 export function isNotebookSource(text: string): boolean {
   return text.trimStart().startsWith(HEADER);
 }
 
-/** The cells of a notebook in Fabric's source format, in order; metadata blocks are skipped. */
+/** invariant: cells come in order; metadata blocks are skipped. */
 export function cellsFromNotebookSource(text: string): NotebookCell[] {
   const cells: NotebookCell[] = [];
   let kind: 'code' | 'markdown' | 'metadata' | null = null;
@@ -115,7 +107,6 @@ export function cellsFromNotebookSource(text: string): NotebookCell[] {
   return cells;
 }
 
-/** The kernel Fabric names for a language. */
 function kernelOf(language: string): { kernel: string; group: string; language: string } {
   const lower = language.toLowerCase();
   if (lower === 'scala')
@@ -135,7 +126,6 @@ function meta(value: Record<string, unknown>): string[] {
     .map((line) => `# META ${line}`);
 }
 
-/** Cells written as a notebook in Fabric's source format (`notebook-content.py`). */
 export function notebookSourceFromCells(cells: NotebookCell[], language = 'python'): string {
   const { kernel, group, language: cellLanguage } = kernelOf(language);
   const out: string[] = [
@@ -159,10 +149,7 @@ export function notebookSourceFromCells(cells: NotebookCell[], language = 'pytho
   return `${out.join('\n')}\n`;
 }
 
-/**
- * A notebook as given — Jupyter JSON or Fabric's source format — as
- * Fabric's source format, with its cells; a string says why it cannot be.
- */
+/** invariant: a string return says why the notebook cannot be converted. */
 export function notebookAsSource(
   content: string
 ): { source: string; cells: NotebookCell[] } | string {
@@ -179,10 +166,8 @@ export function notebookAsSource(
   return { source: notebookSourceFromCells(cells, notebookLanguage(content) ?? 'python'), cells };
 }
 
-// ——— the files an item becomes ———
-
 export interface RepoFile {
-  /** Relative to the repository root. */
+  /** invariant: relative to the repository root. */
   path: string;
   text: string;
 }
@@ -191,13 +176,16 @@ export interface RepoItem {
   type: RepoItemType;
   displayName: string;
   description: string;
-  /** Notebook: Jupyter JSON or Fabric source. Pipeline: pipeline-content.json. */
+  /**
+   * invariant: for a notebook, Jupyter JSON or Fabric source; for a pipeline,
+   * pipeline-content.json.
+   */
   content: string;
-  /** Kept from an existing `.platform` when replacing an item; fresh otherwise. */
+  /** invariant: kept from an existing `.platform` when replacing an item; fresh otherwise. */
   logicalId: string;
 }
 
-/** The files an item is written as, under `directory`; a string says why it cannot be. */
+/** invariant: a string return says why the item cannot be written. */
 export function repoFilesForItem(item: RepoItem, directory: string): RepoFile[] | string {
   const folder = [directory, itemFolderName(item.displayName, item.type)].filter(Boolean).join('/');
   const platform = {
@@ -225,9 +213,8 @@ export function repoFilesForItem(item: RepoItem, directory: string): RepoFile[] 
 }
 
 /**
- * A definition Fabric handed over (format fabricGitSource) as the files of
- * its folder, with `.platform` written fresh when Fabric did not include
- * one. Parts that are not text are left out and named.
+ * invariant: `.platform` is written fresh when Fabric did not include one.
+ * Parts that are not text are left out and named.
  */
 export function repoFilesFromDefinition(
   result: FabricOperationResult,

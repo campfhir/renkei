@@ -1,18 +1,14 @@
 /**
- * Start a Zoom user-grant flow: "let Renkei see my meetings as me."
- * Mirrors the WebEx flow — signed-in caller, single-use state carrying the
- * subject, provider recorded so the shared callback knows whose token
- * endpoint to visit.
+ * vendor: granular-scope Marketplace apps (every newly created app) honor the
+ * "advanced authorization query", a `scope` parameter listing the granular
+ * scopes this authorization must mint. Without it, consent covers only the
+ * app's default required set, which once minted a token that could not even
+ * call /users/me. So the narrowed selection is sent explicitly; every scope
+ * must also exist on the Marketplace app (the ceiling mirrors it).
  *
- * Zoom scope mechanics: GRANULAR-scope Marketplace apps (every newly
- * created app) honor the "advanced authorization query" — a `scope`
- * parameter listing the granular scopes this authorization must mint.
- * Without it, consent covers only the app's default required set, which
- * once minted a token that could not even call /users/me. So the narrowed
- * selection is sent explicitly; every scope must also exist on the
- * Marketplace app (the ceiling mirrors it). The same selection is recorded
- * on the pending row → requested_scopes, and tool registration gates on
- * it — Renkei's own enforcement stays even where Zoom's is coarse.
+ * security: the same selection is recorded on the pending row as
+ * requested_scopes, and tool registration gates on it, so Renkei's own
+ * enforcement stays even where Zoom's is coarse.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -27,7 +23,7 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  // The resulting grant is bound to whoever completes this flow, so the
+  // why: the resulting grant is bound to whoever completes this flow, so the
   // caller must already be signed in.
   const session = await getSessionFromRequest(request);
   if (!session) {
@@ -57,8 +53,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // The user may narrow the org's scope ceiling, never widen it — enforced
-  // here, not in the picker. The selection is both sent to Zoom (the
+  // security: the user may narrow the org's scope ceiling, never widen it;
+  // enforced here, not in the picker. The selection is both sent to Zoom (the
   // advanced authorization query narrows the minted token) and recorded as
   // requested_scopes for the tool-registration gate.
   const ceiling = new Set(app.scopes.split(/\s+/));
@@ -90,9 +86,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     expiresAt: new Date(Date.now() + 10 * 60 * 1000),
   });
 
-  // Advanced authorization query — see the header comment. Space-delimited
-  // per OAuth convention (Zoom's own token response echoes scopes the same
-  // way); URLSearchParams encodes the spaces.
+  // vendor: the advanced authorization query is space-delimited per OAuth
+  // convention (Zoom's own token response echoes scopes the same way);
+  // URLSearchParams encodes the spaces.
   const authUrl = new URL('https://zoom.us/oauth/authorize');
   authUrl.searchParams.append('client_id', app.clientId);
   authUrl.searchParams.append('redirect_uri', app.redirectUri);
@@ -100,6 +96,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   authUrl.searchParams.append('scope', effectiveScopes);
   authUrl.searchParams.append('state', state);
 
-  // Bound to this browser: the callback requires the cookie this sets.
+  // security: bound to this browser: the callback requires the cookie this
+  // sets.
   return await redirectToConsent(authUrl, state);
 }

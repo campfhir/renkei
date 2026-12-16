@@ -1,14 +1,9 @@
 /**
- * Permission set groups, as their own tools.
- *
- * A group bundles permission sets and is what people are usually given.
- * Salesforce works out what a group grants from the sets in it, and keeps
- * that total in a permission set row under the group's name which nobody
- * can write. So a group is never changed the way a set is: the read here
- * shows its sets (which are the org's own to change, and which come with a
- * licence or a package) and its total; the proposal changes which sets are
- * in it. Access itself is changed in one of its own sets, with
- * salesforce_admin_propose_permission_set.
+ * vendor: a group bundles permission sets and is what people are usually
+ * given. Salesforce works out what a group grants from the sets in it, and
+ * keeps that total in a permission set row under the group's name which
+ * nobody can write. So a group is never changed the way a set is: access
+ * itself is changed in one of its own sets.
  */
 
 import { z } from 'zod';

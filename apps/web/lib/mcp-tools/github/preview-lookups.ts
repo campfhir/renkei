@@ -1,8 +1,6 @@
 /**
- * The names behind the ids a GitHub act's preview card carries (see
- * ../lookup.ts): a pull request's title, the comment being resolved, the
- * workflow run being cancelled. Each lookup only reads, and a failure just
- * leaves the name out — the card then says "the comment", never an id.
+ * invariant: each lookup (see ../lookup.ts) only reads, and a failure just
+ * leaves the name out; the card then says "the comment", never an id.
  */
 
 import type { MCPToolContext } from '../common';

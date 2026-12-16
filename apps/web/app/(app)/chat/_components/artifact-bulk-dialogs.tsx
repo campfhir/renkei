@@ -1,21 +1,13 @@
 'use client';
 
 /**
- * The two dialogs for acting on several artifacts at once from the library:
+ * invariant: hand-over is single-file only: the one-file delete dialog
+ * hands a file over.
  *
- *   - Add to a space: each file the space does not hold yet is attached
- *     with the mode chosen here, as the single file's picker attaches it.
- *   - Delete: the impact of every owned file is worked out first, and the
- *     warning lists the spaces and people that lose it. Files shared with
- *     the viewer only leave their list. Hand-over is single-file only: use
- *     the one-file delete dialog to hand a file over.
- *
- * Confirming sends one request; the server works through the files as a
- * job after answering (lib/chat/artifact-bulk-job.ts), and the library
- * page shows its progress and failures. The dialog closes once the job is
- * taken.
- *
- * What each decides is artifact-bulk-dialogs.model.ts.
+ * invariant: confirming sends one request; the server works through the
+ * files as a job after answering (lib/chat/artifact-bulk-job.ts), and the
+ * library page shows its progress and failures. The dialog closes once the
+ * job is taken.
  */
 
 import { useEffect, useReducer } from 'react';
@@ -47,7 +39,7 @@ export function BulkAddModal({
 }: {
   items: LibraryItem[];
   spaces: { id: string; name: string; kind: string }[];
-  /** The job was taken: the files it was sent for. */
+  /** invariant: called once the job was taken, with the files it was sent for. */
   onDone: (sent: string[]) => void;
   onClose: () => void;
 }) {
@@ -133,7 +125,7 @@ export function BulkDeleteModal({
   onClose,
 }: {
   items: LibraryItem[];
-  /** The job was taken: the files it was sent for. */
+  /** invariant: called once the job was taken, with the files it was sent for. */
   onDone: (sent: string[]) => void;
   onClose: () => void;
 }) {
@@ -157,7 +149,7 @@ export function BulkDeleteModal({
     return () => {
       cancelled = true;
     };
-    // The owned set is fixed for the life of the dialog.
+    // why: the owned set is fixed for the life of the dialog.
   }, []);
 
   const confirm = async () => {

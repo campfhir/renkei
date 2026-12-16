@@ -1,22 +1,13 @@
-/**
- * getEffectiveLogLevel's contract: the organization's configured level,
- * info until one is configured, null when there is nothing to apply (the
- * database is unreachable); watchLogLevel applies that level to every
- * adapter with a `level` property and leaves the rest alone.
- */
-
 import { registerDataStore, resetDataStore } from '@renkei/db';
 import { fakeDataStore } from '@renkei/db/testing';
 import { getEffectiveLogLevel, watchLogLevel } from './log-level-sync';
 import { invalidateSettingsCache } from './index';
 
-/** The one organization's settings, with this log level stored. */
 function stubStore(level?: string): void {
   const stored = new Map<string, unknown>(level === undefined ? [] : [['log_level', level]]);
   registerDataStore(fakeDataStore({ settings: { all: async () => stored } }));
 }
 
-/** A store whose every read fails, as an unreachable database does. */
 function unreachableStore(): void {
   registerDataStore(
     fakeDataStore({ settings: { all: () => Promise.reject(new Error('DB_INIT_ERROR')) } })

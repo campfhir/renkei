@@ -1,12 +1,8 @@
 /**
- * The salesforce_ writes that are cards first: many records at once, a
- * parent created with its children, deletes, and owner changes
- * (docs/salesforce-connectors-design.md, "Confirm rule"). The preview
- * resolves every record and checks every value, and shows exactly what will
- * change on the directory_action_preview card; the confirm acts on the ids
- * the preview resolved — never on names again — re-checks, and sends one
- * all-or-none request (sObject Collections, or sObject Tree), so a batch
- * applies entirely or not at all.
+ * invariant: these writes are cards first (docs/salesforce-connectors-design.md,
+ * "Confirm rule"). The confirm acts on the ids the preview resolved, never
+ * on names again, re-checks, and sends one all-or-none request (sObject
+ * Collections, or sObject Tree), so a batch applies entirely or not at all.
  */
 
 import { z } from 'zod';
@@ -44,13 +40,12 @@ import { prepareWrite, blocked, display } from './writes';
 import { fieldsField, objectField, recordField } from './fields';
 import { resolveRef } from './records';
 
-/** Ids shown on a card are looked up this many at a time at most; the rest read as "a record". */
 const MAX_NAMED_IDS = 20;
 
 /**
- * The names of the records behind any ids among `values` (a lookup field is
- * written as the id it points at), so a card shows "Acme", never "001…".
- * A lookup that fails leaves the id out of the map; `shown` then says so.
+ * why: a lookup field is written as the id it points at, and a card shows
+ * "Acme", never "001…". A lookup that fails leaves the id out of the map;
+ * `shown` then says "a record".
  */
 async function nameIds(
   context: MCPToolContext,
@@ -71,26 +66,24 @@ async function nameIds(
           names.set(id, found.name);
         }
       } catch {
-        // Falls back to "a record".
+        // why: an id with no name falls back to "a record".
       }
     })
   );
   return names;
 }
 
-/** A field value for a card: an id becomes the record's name; anything else as `display` has it. */
 function shown(value: unknown, names: Map<string, string>): string {
   if (typeof value === 'string' && isSalesforceId(value)) return names.get(value) ?? 'a record';
   return display(value);
 }
 
-/** A record's name for a card; objects with no name field would otherwise show their id. */
+/** why: an object with no name field would otherwise show its id. */
 function nameOnCard(entry: { id: string; name: string }, label: string): string {
   return entry.name && entry.name !== entry.id ? entry.name : `A ${label}`;
 }
 
 const MAX_BATCH = 200;
-/** Records listed on a card; the rest are counted. */
 const MAX_SHOWN = 25;
 
 const idListField = z
@@ -98,7 +91,6 @@ const idListField = z
   .min(1)
   .max(MAX_BATCH);
 
-/** Records of one object by id or name, with their current values for `fields`. */
 async function resolveMany(
   context: MCPToolContext,
   access: SalesforceAccess,
@@ -150,8 +142,6 @@ export function registerBulkTools(
   context: MCPToolContext,
   auth: SalesforceAuth
 ): void {
-  // ———————————————————— update many records ————————————————————
-
   const updatesSchema = z.object({
     object: objectField,
     updates: z
@@ -311,8 +301,6 @@ export function registerBulkTools(
     }
   );
 
-  // ———————————————————— delete records ————————————————————
-
   const deleteSchema = z.object({
     object: objectField,
     records: z.array(recordField).min(1).max(MAX_BATCH),
@@ -339,7 +327,7 @@ export function registerBulkTools(
       const found = await resolveMany(context, access, describe, args.records);
       if (typeof found === 'string') return errText(found);
       const ids = found.map((entry) => entry.id);
-      // What goes with them: master-detail children, counted.
+
       const cascades: string[] = [];
       for (const rel of (describe.childRelationships ?? [])
         .filter((r) => r.cascadeDelete)
@@ -418,8 +406,6 @@ export function registerBulkTools(
       );
     }
   );
-
-  // ———————————————————— change owners ————————————————————
 
   server.registerTool(
     'salesforce_change_owner_preview',
@@ -524,8 +510,6 @@ export function registerBulkTools(
     }
   );
 
-  // ———————————————————— a parent with its children ————————————————————
-
   const treeSchema = z.object({
     object: objectField,
     fields: fieldsField,
@@ -584,7 +568,8 @@ export function registerBulkTools(
         }
         const records: Record<string, unknown>[] = [];
         for (const fields of group.records) {
-          // The link to the parent is the tree's to make; not required here.
+          // why: the link to the parent is the tree's to make, so its being
+          // missing is not an error here.
           const prepared = await prepareWrite(context, access, child, fields, 'create');
           const own = prepared.errors.filter((error) => !error.includes(rel.field));
           if (own.length > 0) errors.push(`${child.label}: ${own.join('; ')}`);

@@ -1,9 +1,7 @@
 /**
- * The seven calendar periods every usage surface offers — today through
- * all-time — as one list, so the period pills on the pages and the
- * `period` argument of the agents-over-MCP usage tool name the same
- * buckets by the same labels. Plain data, importable from server and
- * client alike.
+ * why: one list, so the period pills on the pages and the `period` argument
+ * of the agents-over-MCP usage tool name the same buckets by the same labels.
+ * Plain data, importable from server and client alike.
  */
 
 import type { UsageBuckets } from './agent-usage';
@@ -20,7 +18,7 @@ export const PERIODS: { key: UsagePeriod; label: string }[] = [
   { key: 'allTime', label: 'All time' },
 ];
 
-/** The same keys as a non-empty tuple, the shape a zod enum takes. */
+/** vendor: a zod enum takes a non-empty tuple. */
 export const PERIOD_KEYS: [UsagePeriod, ...UsagePeriod[]] = [
   'today',
   'yesterday',

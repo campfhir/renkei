@@ -1,15 +1,9 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The session manager's own contract, against a scripted stand-in for
- * Playwright (no Chromium here — the real browser is exercised by hand,
- * see the module comment in browser.ts): one context per caller and never
- * shared, verbs on a caller with no page refuse, a blocked URL is refused
- * before any launch, refs are validated before they become selectors,
- * idle sessions are swept and the browser released, the session cap
- * evicts the least recently used, and a popup opened by a click becomes
- * the page the next snapshot reads.
+ * why: Playwright is a scripted stand-in here, with no Chromium. The real
+ * browser is exercised by hand.
  *
- * DNS is scripted too: the egress guard refuses a name that does not
+ * why: DNS is scripted too. The egress guard refuses a name that does not
  * resolve, and the hosts here (careers.example.com and friends) are not
  * real, so every lookup answers one public address.
  */
@@ -47,13 +41,13 @@ interface FakePage {
   waitForLoadState: jest.Mock;
   evaluate: jest.Mock;
   on: jest.Mock;
-  /** Calls to evaluate that walked the page (not the DOM-quiet probe). */
+  /** invariant: counts the calls to evaluate that walked the page, not the DOM-quiet probe. */
   walks: () => number;
   locator: (selector: string) => { first: () => FakeLocator };
   keyboard: { press: jest.Mock };
   mouse: { wheel: jest.Mock };
   waitForTimeout: jest.Mock;
-  /** Text → locator returned by getByText; unknown text answers a locator whose waitFor rejects. */
+  /** invariant: unknown text answers a locator whose waitFor rejects. */
   texts: Map<string, FakeLocator>;
   getByText: (text: string) => { first: () => FakeLocator };
   screenshot: jest.Mock;
@@ -69,7 +63,7 @@ interface FakeContext extends EventEmitter {
   waitForEvent: (name: string, options: { timeout: number }) => Promise<FakePage>;
   closed: boolean;
   storageState: jest.Mock;
-  /** What newContext was asked for. */
+
   options: Record<string, unknown>;
 }
 
@@ -100,7 +94,7 @@ function fakePage(url = 'about:blank'): FakePage {
   const page: FakePage = {
     currentUrl: url,
     closed: false,
-    // Enough nodes that the "thin page, wait and re-walk" heuristic stays out of the way.
+    // why: enough nodes that the "thin page, wait and re-walk" heuristic stays out of the way.
     walk: {
       nodes: [
         { role: 'heading', level: 1, name: 'Fake' },
@@ -119,7 +113,7 @@ function fakePage(url = 'about:blank'): FakePage {
     title: async () => 'Fake title',
     isClosed: () => page.closed,
     waitForLoadState: jest.fn(async () => undefined),
-    // The DOM-quiet probe asks for an element count; anything else is a walk.
+    // why: the DOM-quiet probe asks for an element count; anything else is a walk.
     evaluate: jest.fn(async (source: string) =>
       String(source).includes('getElementsByTagName') ? 10 : page.walk
     ),
@@ -223,11 +217,11 @@ function build(overrides: Partial<ConstructorParameters<typeof BrowserSessions>[
 }
 
 /**
- * After a click, a key press or a submit, the manager holds the door for a
- * popup (POPUP_WAIT_MS in browser.ts), and the fake context, like
+ * why: after a click, a key press or a submit, the manager holds the door
+ * for a popup (POPUP_WAIT_MS in browser.ts), and the fake context, like
  * Playwright, gives up waiting for one only at that timeout. The verb runs
  * on Jest's fake clock (only the timers), moved on in steps until it
- * answers, so the wait is kept, and its order against anything else timed
+ * answers. That keeps the wait, and its order against anything else timed
  * (a popup opening a beat after the click), without sitting it out.
  */
 async function onFakeClock<T>(verb: () => Promise<T>): Promise<T> {
@@ -261,7 +255,7 @@ async function expectBrowserError(
   throw new Error(`expected a ${type} error`);
 }
 
-/** A store two "replicas" (two managers) share, as the data volume would be. */
+/** why: one store shared by two "replicas" (two managers), as the data volume would be. */
 function memoryStore(): BrowserStateStore & { files: Map<string, SavedBrowserState> } {
   const files = new Map<string, SavedBrowserState>();
   const key = (target: { subject: string }) => target.subject;
@@ -317,8 +311,8 @@ describe('sessions across replicas', () => {
     await there.sessions.navigate(ALICE, 'https://careers.example.com/jobs', 5000);
     expect(store.files.get('auth0|alice')!.heldBy).toBe('worker-b');
 
-    // Back here, the context still on nems.org is no longer the caller's
-    // flow: it is dropped and the saved page reopened, so a ref from the
+    // why: back here, the context still on nems.org is no longer the caller's
+    // flow. It is dropped and the saved page reopened, so a ref from the
     // last snapshot (the careers page) is looked up on the careers page.
     const stale = here.browsers[0]!.contexts[0]!;
     const page = await here.sessions.snapshot(ALICE, 5000);
@@ -326,13 +320,10 @@ describe('sessions across replicas', () => {
     expect(page.url).toBe('https://careers.example.com/jobs');
     expect(here.sessions.sessionCount()).toBe(1);
     const fresh = here.browsers[0]!.contexts[1]!;
-    expect(fresh.options.storageState).toEqual(
-      store.files.get('auth0|alice')!.storageState
-    );
+    expect(fresh.options.storageState).toEqual(store.files.get('auth0|alice')!.storageState);
     expect(fresh.openPages[0]!.goto).toHaveBeenCalledWith('https://careers.example.com/jobs');
     expect(store.files.get('auth0|alice')!.heldBy).toBe('worker-a');
 
-    // The same replica answering again keeps the page it has.
     await here.sessions.snapshot(ALICE, 5000);
     expect(here.browsers[0]!.contexts).toHaveLength(2);
     expect(fresh.openPages[0]!.goto).toHaveBeenCalledTimes(1);
@@ -375,7 +366,7 @@ describe('sessions across replicas', () => {
     expect(await there.sessions.close(ALICE)).toBe(true);
     expect(store.files.size).toBe(0);
     await expectBrowserError(here.sessions.snapshot(ALICE, 5000), 'no_session').catch(() => {
-      // The session here is still open in memory; that is the replica's own.
+      // why: the session here is still open in memory; that is the replica's own.
     });
   });
 
@@ -542,7 +533,7 @@ describe('refs and actions', () => {
     const back = await sessions.back(ALICE, 5000);
     expect(page.goBack).toHaveBeenCalled();
     expect(back.url).toBe('https://example.com/previous');
-    // Every verb re-walks the page it ends on.
+    // why: every verb re-walks the page it ends on.
     expect(page.walks()).toBe(6);
     await sessions.shutdown();
   });
@@ -732,7 +723,7 @@ describe('run', () => {
     expect(result.failed).toBeNull();
     expect(result.completed).toBe(5);
     expect(result.page?.url).toBe('https://example.com/done');
-    // One snapshot at the end, not one per step.
+    // why: one snapshot at the end, not one per step.
     expect(page.walks()).toBe(2);
     await sessions.shutdown();
   });
@@ -750,7 +741,7 @@ describe('run', () => {
       ALICE,
       [
         { kind: 'type', ref: 'e1', text: 'a' },
-        { kind: 'click', ref: 'e2' }, // no such element
+        { kind: 'click', ref: 'e2' }, // why: e2 is no such element
         { kind: 'click', ref: 'e3' },
       ],
       5000
@@ -846,7 +837,7 @@ describe('re-rendering pages', () => {
     const { sessions, browsers } = build();
     await sessions.navigate(ALICE, 'https://example.com/', 5000);
     const page = browsers[0].contexts[0].openPages[0];
-    // The snapshot the model received: two "Apply" buttons and a search box.
+
     page.walk = {
       nodes: [
         { role: 'textbox', ref: 'e1', name: 'Search jobs' },
@@ -861,8 +852,8 @@ describe('re-rendering pages', () => {
       truncated: false,
     };
     await sessions.snapshot(ALICE, 5000);
-    // The framework re-rendered: attributes gone, a cookie banner inserted
-    // ahead, so document order shifted by one.
+    // why: stands for a framework re-render: attributes gone, a cookie banner
+    // inserted ahead, so document order shifted by one.
     page.walk = {
       nodes: [
         { role: 'button', ref: 'e1', name: 'Accept cookies' },
@@ -880,7 +871,7 @@ describe('re-rendering pages', () => {
     page.locators.set('[data-renkei-probe="e4"]', probed);
     const restamped = fakeLocator(1);
     probed.evaluate.mockImplementation(async () => {
-      // The recovery re-stamps the model's ref on the found element.
+      // why: the recovery re-stamps the model's ref on the found element.
       page.locators.set('[data-renkei-ref="e3"]', restamped);
     });
     await onFakeClock(() => sessions.click(ALICE, 'e3', 5000));
@@ -890,7 +881,7 @@ describe('re-rendering pages', () => {
       value: 'e3',
     });
     expect(restamped.click).toHaveBeenCalled();
-    // The recovery walk used the probe attribute, never the real one.
+
     const recoveryWalk = page.evaluate.mock.calls.find(([source]) =>
       String(source).includes('"data-renkei-probe"')
     );
@@ -938,7 +929,7 @@ describe('re-rendering pages', () => {
     const error = await expectBrowserError(sessions.snapshot(ALICE, 5000), 'navigation_failed');
     expect(error.message).toContain('crashed');
     expect(page.goto).toHaveBeenLastCalledWith('about:blank');
-    // Recovered: the next read works again.
+
     await expect(sessions.snapshot(ALICE, 5000)).resolves.toBeTruthy();
     await sessions.shutdown();
   });
@@ -1004,7 +995,6 @@ describe('secrets', () => {
     expect(state.snapshot).not.toContain('hunter2');
     expect(state.snapshot).toContain('Welcome back, •••••• is not your name');
 
-    // The value stays scrubbed for the rest of the session, URL included.
     const later = await sessions.navigate(ALICE, 'https://portal.vendor.com/', 5000);
     expect(later.url).toBe('https://portal.vendor.com/?q=••••••');
     await sessions.shutdown();
@@ -1069,16 +1059,12 @@ describe('lifetime', () => {
     clock.now += 1000;
     await sessions.navigate(BOB, 'https://example.com/', 5000);
     clock.now += 1000;
-    await sessions.snapshot(ALICE, 5000); // alice is now the more recent
+    await sessions.snapshot(ALICE, 5000); // why: alice is now the more recent
     clock.now += 1000;
-    await sessions.navigate(
-      { subject: 'auth0|carol' },
-      'https://example.com/',
-      5000
-    );
+    await sessions.navigate({ subject: 'auth0|carol' }, 'https://example.com/', 5000);
     expect(sessions.sessionCount()).toBe(2);
-    expect(browsers[0].contexts[1].close).toHaveBeenCalled(); // bob
-    expect(browsers[0].contexts[0].close).not.toHaveBeenCalled(); // alice
+    expect(browsers[0].contexts[1].close).toHaveBeenCalled();
+    expect(browsers[0].contexts[0].close).not.toHaveBeenCalled();
     await expectBrowserError(sessions.snapshot(BOB, 5000), 'no_session');
     await sessions.shutdown();
   });
@@ -1091,7 +1077,7 @@ describe('lifetime', () => {
     expect(sessions.sessionCount()).toBe(0);
     expect(browsers[0].contexts[0].close).toHaveBeenCalled();
     expect(browsers[0].close).toHaveBeenCalled();
-    // The next caller gets a fresh browser.
+
     await sessions.navigate(BOB, 'https://example.com/', 5000);
     expect(browsers).toHaveLength(2);
     await sessions.shutdown();

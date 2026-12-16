@@ -1,8 +1,3 @@
-/**
- * The browser suite's sign-in: a fresh identity and session, the cookie
- * set — on the suite's own database only, and a 404 for anything else.
- */
-
 import { NextRequest } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
@@ -29,8 +24,8 @@ async function signedIn(response: Response): Promise<{ subject: string; sessionI
 
 useTestDataStore();
 
-// The gate reads the flag and the database's name; the store itself is the
-// test's own database, registered above.
+// why: the gate reads the flag and the database's name; the store itself is
+// the test's own database, registered above.
 const SUITE_DATABASE = 'postgres://renkei@127.0.0.1:54329/renkei_e2e_route_test';
 const saved = { flag: process.env.RENKEI_E2E, url: process.env.DATABASE_URL };
 

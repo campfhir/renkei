@@ -1,15 +1,16 @@
 /**
- * A local code space's code pane: the routes under
- * `/api/code/local/spaces/[spaceId]/chats/[chatId]/` answer what a
- * repository's chat's code pane routes answer (`tree`, `files`, `diff`,
- * `commit`, `push`), so the one pane serves both kinds of space. Each is a
- * call the page makes on the viewer's own machine (files.ts `pageCall`),
- * sealed while in flight and kept nowhere after; the CLI answers it in
- * the space folder with the person's own git (pane-parse.ts).
+ * why: the routes under `/api/code/local/spaces/[spaceId]/chats/[chatId]/`
+ * answer what a repository's chat's code pane routes answer (`tree`, `files`,
+ * `diff`, `commit`, `push`), so the one pane serves both kinds of space.
  *
- * Every chat of a local space works in the one folder on its owner's
- * machine, so the chat in the path only says whose pane it is: its owner
- * reads and writes there; nobody else's machine holds those files.
+ * security: each is a call the page makes on the viewer's own machine
+ * (files.ts `pageCall`), sealed while in flight and kept nowhere after; the
+ * CLI answers it in the space folder with the person's own git
+ * (pane-parse.ts).
+ *
+ * invariant: every chat of a local space works in the one folder on its
+ * owner's machine, so the chat in the path only says whose pane it is. Its
+ * owner reads and writes there; nobody else's machine holds those files.
  */
 
 import { resolveChatAccess } from '@/lib/chat/access';
@@ -29,7 +30,7 @@ import {
 
 export * from './pane-parse';
 
-/** How long a push may wait on the network, as the CLI's own git waits. */
+/** why: a push waits on the network, for as long as the CLI's own git waits. */
 const PUSH_WAIT_MS = 300_000;
 
 async function paneCall<T>(
@@ -119,7 +120,6 @@ export function panePush(target: PaneTarget, input: { branch?: string }) {
   );
 }
 
-/** A file read or saved through the pane: the Files tab's own tools, behind the same owner check. */
 export function paneRead(target: PaneTarget, path: string) {
   return paneCall(target.subject, target.spaceId, target.chatId, 'fs_read', { path }, parseFile);
 }

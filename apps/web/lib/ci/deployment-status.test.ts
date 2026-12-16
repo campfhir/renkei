@@ -1,10 +1,3 @@
-/**
- * What the deployments tools answer a chat or an agent, on a database
- * of the test's own: the code spaces a person owns or was given, each environment
- * with its last deployment and the health its application reports — and
- * nobody else's spaces, no token, no variable.
- */
-
 jest.mock('./deployment-changes', () => ({
   raiseChange: jest.fn(async () => true),
   settleHealth: jest.fn(async () => null),
@@ -121,7 +114,7 @@ describe('how a space stands', () => {
     expect(text).toContain('running: succeeded commit 7c1d9e7');
     expect(text).toContain('health: degraded');
     expect(text).toContain('said: queue depth 40');
-    // The token and its hint stay out.
+    // security: the token and its hint stay out.
     expect(JSON.stringify(status)).not.toContain(token);
     expect(JSON.stringify(status)).not.toContain(token.slice(-4));
   });

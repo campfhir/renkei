@@ -1,5 +1,3 @@
-/** The link to a staged file: what a card offers, and what the route reads back. */
-
 import { stagedFileLink, stagedFilePlaceOf } from './staged-file-link';
 
 const placeOf = (link: string | null) => stagedFilePlaceOf(new URL(link ?? '').searchParams);

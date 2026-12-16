@@ -1,8 +1,7 @@
 /**
- * What a batch announces, to whom, and under which preference — and the
- * contract with @renkei/agents' trigger catalog: every key the events
- * carry is one the catalog promised, so a `trigger.*` chip in the builder
- * is never a variable the worker forgot to send.
+ * invariant: every key the events carry is one @renkei/agents' trigger catalog
+ * promised, so a `trigger.*` chip in the builder is never a variable the
+ * worker forgot to send.
  */
 
 jest.mock('../domain-events', () => ({ publishDomainEvent: jest.fn() }));
@@ -70,11 +69,8 @@ function batch(over: Partial<BatchJobRow> = {}): BatchJobRow {
   };
 }
 
-/** What deliverToOwnerChannels is handed; the module itself never queries it. */
-
 const db = useTestDataStore();
 
-/** The feed rows written to the batch owner's notification feed. */
 function inserted() {
   return db.store.notifications.list('auth0|alice', { limit: 20 });
 }
@@ -174,7 +170,7 @@ describe('announceBatchFinished', () => {
       entity: 'batch',
       headline: '“Nightly scans” finished with failures: OCR’d 40 of 42 documents, 2 failed',
     });
-    // The row is keyed to the batch by its name, which the feed record does not show.
+    // why: the row is keyed to the batch by its name, which the feed record does not show.
     expect(
       await db.store.notifications.markReadByRef('auth0|alice', 'batch_finished', 'Nightly scans')
     ).toBe(1);

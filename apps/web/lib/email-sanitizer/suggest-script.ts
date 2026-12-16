@@ -1,16 +1,11 @@
 /**
- * Org-model-drafted cleaner scripts: a pasted sample (plus optional
- * instructions) in, a `(email) => string` function out — pre-flown before
- * the admin ever sees it. The model's output is never trusted as-is:
+ * security: the model's output is never trusted as given. The source must pass
+ * validateCleanerScriptSource (parses, is a function), and it is run against
+ * the sample in the exact production sandbox. A script that throws or times out
+ * on its own motivating example is returned as an error, not a suggestion.
  *
- *  1. the source must pass validateCleanerScriptSource (parses, is a
- *     function), and
- *  2. it is RUN against the sample in the exact production sandbox; a
- *     script that throws or times out on its own motivating example is
- *     returned as an error, not a suggestion.
- *
- * What survives lands in the editor for the admin to read, re-test and
- * save — same trust model as rule and phrase suggestions: the model
+ * invariant: what survives lands in the editor for the admin to read, re-test
+ * and save. Same trust model as rule and phrase suggestions: the model
  * proposes, a person enables.
  */
 
@@ -32,7 +27,7 @@ export interface ScriptSuggestion {
   name: string;
   script: string;
   rationale: string;
-  /** The script's output on the supplied sample — instant before/after. */
+
   sampleOutput: string;
 }
 
@@ -162,14 +157,12 @@ export async function suggestCleanerScript(
     return { error: 'The model wrote an oversized script — try simpler instructions.' };
   }
 
-  // Pre-flight 1: the source itself must be a function.
   const valid = await validateCleanerScriptSource(script);
   if (!valid.ok) {
     return { error: `The drafted script does not compile: ${valid.error}` };
   }
 
-  // Pre-flight 2: it must actually RUN on the sample it was written for —
-  // in the exact production sandbox, same limits.
+  // invariant: run in the exact production sandbox, with the same limits.
   const built = await compileCleanerScript(script);
   if (!built.ok) {
     return { error: built.detail ?? 'The model wrote a script that does not compile.' };

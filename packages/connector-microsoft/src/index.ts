@@ -1,40 +1,34 @@
 /**
- * @renkei/connector-microsoft — the Microsoft Graph connector's ingress
- * surface: mail (inbox), calendar, To Do tasks, and drive documents
- * (SharePoint document libraries and personal OneDrive), per-user.
+ * invariant: the package covers two content families whose access rules
+ * differ, and they must not be conflated.
  *
- * The package covers TWO content families whose access rules genuinely
- * differ, and conflating them is the mistake this header exists to prevent:
+ * Personal (mail, calendar, tasks): indexed into the owner's view alone,
+ * refId `${upn}/${kind}/${id}`, and ownership is the ACL (verifier.ts).
  *
- *   PERSONAL (mail, calendar, tasks) — indexed into the owner's view alone,
- *   refId `${upn}/${kind}/${id}`, ownership IS the ACL (verifier.ts).
+ * Documents (drives): shared by nature, refId `${driveId}/${itemId}` with
+ * no owner segment, ACL answered live per reader against Graph
+ * (drive-verifier.ts). They are stored under their own knowledge provider
+ * key so the right verifier is chosen by a column, not by sniffing a ref.
  *
- *   DOCUMENTS (drives) — shared by nature, refId `${driveId}/${itemId}` with
- *   no owner segment, ACL answered LIVE per reader against Graph
- *   (drive-verifier.ts). Stored under their own knowledge provider key so
- *   the right verifier is chosen by a column rather than by sniffing a ref.
- *
- * Data contract (RENKEI.md, connector contract):
- * 1. Content stored: message/event/task/document content flows through delta
- *    rounds into the knowledge index; this package itself persists nothing.
+ * invariant: the data contract (RENKEI.md, connector contract).
+ * 1. Content stored: message, event, task and document content flows
+ *    through delta rounds into the knowledge index. This package persists
+ *    nothing.
  * 2. Metadata indexed: personal items carry their owner's UPN in the refId;
  *    documents carry drive and item ids, plus cTag for change detection.
  * 3. Retrieval-only: everything else stays live behind graphRequest.
- * 4. Sharing: personal items are indexed only into their OWNER's view and
- *    never cross users. Documents ARE shared — indexing is bounded by the
- *    watching user's access, but disclosure is decided per reader at
- *    retrieval, never by who indexed the file.
+ * 4. Sharing: personal items never cross users. For documents, indexing is
+ *    bounded by the watching user's access, but disclosure is decided per
+ *    reader at retrieval, never by who indexed the file.
  * 5. verifyAccess: ownership equality for personal items; a live per-caller
- *    Graph $batch for documents, where the provider's own answer is the only
- *    tractable and correct one.
+ *    Graph $batch for documents.
  *
- * Ingestion is delegated-grant scoped: every function here takes the user's
- * own `AuthedFetch` (@renkei/delegate-client), and the delegate worker holds
- * the token and attaches it — there is no org credential and no token in
- * this process, so the connector can never index more than each user can see.
+ * security: ingestion is delegated-grant scoped. Every function takes the
+ * user's own `AuthedFetch` (@renkei/delegate-client), and the delegate
+ * worker holds the token and attaches it. There is no org credential and
+ * no token in this process, so the connector can never index more than
+ * each user can see.
  */
-
-/** The connector key used in connector_configs, capability descriptors, and event rows. */
 export const MICROSOFT_CONNECTOR = 'microsoft';
 
 export { GRAPH_BASE_URL, graphRequest, graphUrl, type GraphRequestOptions } from './client';

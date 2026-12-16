@@ -16,17 +16,15 @@ import {
 } from './outlook-indexing-prefs.model';
 
 /**
- * The per-user opt-ins for what Renkei does with Outlook in the background.
- * Everything defaults OFF: granting a scope powers the interactive tools,
- * and anything beyond that is a separate decision made here. Each toggle
- * saves immediately and takes effect within moments (the save triggers the
- * same bootstrap a fresh connect runs).
+ * invariant: everything defaults off. Granting a scope powers the interactive
+ * tools, and anything beyond that is a separate decision made here. A save
+ * takes effect within moments: it triggers the same bootstrap a fresh
+ * connect runs.
  *
- * Nothing in Outlook is indexed — it is all personal. The Mail toggle only
- * lets new mail wake the person's agents through the "An email arrives"
- * trigger; agents then read the message live, as this person. Calendar and
- * To Do have no toggle: they are neither indexed nor watched. What the
- * section decides is outlook-indexing-prefs.model.ts.
+ * why: nothing in Outlook is indexed, it is all personal. The Mail toggle
+ * only lets new mail wake the person's agents through the "An email
+ * arrives" trigger; agents then read the message live, as this person.
+ * Calendar and To Do have no toggle: they are neither indexed nor watched.
  */
 
 export default function OutlookIndexingPrefs() {
@@ -56,7 +54,7 @@ export default function OutlookIndexingPrefs() {
           'Could not reach the server',
           error
         );
-        // The section renders disabled until the next visit.
+        // why: the section renders disabled until the next visit.
       }
     })();
     return () => {

@@ -1,11 +1,7 @@
 /**
- * A checkout's own history, from the sandbox worker rather than the code
- * host: the commits of the current branch (or `?ref=` a revision or a
- * range such as `origin/main..HEAD`, `?path=` for one file's history,
- * `?max=` and `?skip=` to page), as `code_git_log` answers them in a
- * chat — including commits made here and not yet pushed, which
- * commits/route.ts (the host's view) cannot see. Through
- * `/chats/[chatId]/log` it is the chat's worktree.
+ * why: read from the sandbox worker rather than the code host, so it
+ * includes commits made here and not yet pushed, which commits/route.ts
+ * (the host's view) cannot see.
  */
 
 import type { NextRequest } from 'next/server';

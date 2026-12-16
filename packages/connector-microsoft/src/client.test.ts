@@ -1,11 +1,3 @@
-/**
- * graphRequest's contract: relative paths resolve against v1.0, absolute
- * https URLs (delta/paging continuations) pass through verbatim, every
- * request leaves through the grant's fetcher with no Authorization of ours,
- * 204 is a bodiless success, and non-2xx carries the status on the error's
- * cause.
- */
-
 import { graphRequest, GRAPH_BASE_URL } from './client';
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -38,7 +30,7 @@ describe('graphRequest', () => {
     const [url, init] = auth.mock.calls[0]!;
     expect(url).toBe(`${GRAPH_BASE_URL}/me/messages`);
     const headers = new Headers(init?.headers);
-    // The delegate attaches the credential; nothing here may.
+    // security: the delegate attaches the credential; nothing here may.
     expect(headers.get('Authorization')).toBeNull();
     expect(headers.get('Accept')).toBe('application/json');
   });

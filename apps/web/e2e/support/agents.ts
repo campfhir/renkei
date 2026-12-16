@@ -1,15 +1,6 @@
 /**
- * Agents for a spec, made and run the way the app does it: the builder's
- * route (POST /api/agents) and "Run now"'s (POST /api/agents/:id/invoke).
- * The run itself is carried out by the agents worker the suite's server
- * runs in-process, against the stand-in model (e2e/llm-stub.mjs).
- *
- * `stubScript` (./stub-model.ts) in an agent's instructions has the
- * run's model calls go the way its steps say — a read tool,
- * stage_actions, ask_person — before the stub's default finish_run.
- *
- * Agent names are unique across the organization: pass one carrying the
- * spec's own tag.
+ * invariant: agent names are unique across the organization: pass one
+ * carrying the spec's own tag.
  */
 
 import { expect, type APIRequestContext } from '@playwright/test';
@@ -21,7 +12,10 @@ export interface AgentDraft {
   llmModelId?: string;
   canAskQuestions?: boolean;
   allowedActions?: string[];
-  /** Default: switched on. It needs no trigger for that: it is asked in a chat or run by hand. */
+  /**
+   * invariant: unset means switched on. It needs no trigger for that: it is
+   * asked in a chat or run by hand.
+   */
   enabled?: boolean;
   triggers?: unknown[];
 }
@@ -44,7 +38,6 @@ export async function createAgent(request: APIRequestContext, draft: AgentDraft)
   return agentId;
 }
 
-/** What "Run now" sends; answers the queued run's id. */
 export async function runAgent(request: APIRequestContext, agentId: string): Promise<string> {
   const started = await request.post(`/api/agents/${agentId}/invoke`, { data: {} });
   expect(started.status(), await started.text()).toBe(202);
@@ -63,7 +56,6 @@ export interface FeedItem {
   suggested_action: unknown;
 }
 
-/** The person's cards as the feed's own route answers them, archived ones included. */
 export async function feedItems(request: APIRequestContext): Promise<FeedItem[]> {
   const response = await request.get('/api/actionable-items?archived=1');
   const body: unknown = await response.json();

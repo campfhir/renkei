@@ -1,11 +1,7 @@
 /**
- * Record types: a new one checked and written as the object's
- * `<recordTypes>` child, an existing object child written back whole
- * (a record type, a business process) the way existingFieldXml writes a
- * field, and the Profile file that makes a record type visible to a
- * profile and gives it a layout there. A Profile deploy overlays the
- * profile — it changes only what the file names — so the file holds only
- * that. Pure.
+ * vendor: a Profile deploy overlays the profile: it changes only what the
+ * file names. So the Profile file that makes a record type visible to a
+ * profile and gives it a layout there holds only that.
  */
 
 import { developerNameOf, isDeveloperName, xmlEscape } from './metadata';
@@ -17,12 +13,11 @@ type Json = Record<string, unknown>;
 
 const str = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
-/** An object's child component (`recordTypes`, `businessProcesses`, `fields`…), whole. */
 export function objectChildXml(element: string, fullName: string, metadata: Json): string {
   return `    <${element}>\n        <fullName>${xmlEscape(fullName)}</fullName>\n${metadataBody(metadata, '        ')}    </${element}>\n`;
 }
 
-/** Objects whose record types each need a business process. */
+/** vendor: on these objects each record type needs a business process. */
 export const PROCESS_OBJECTS: Readonly<Record<string, string>> = {
   Opportunity: 'sales process',
   Lead: 'lead process',
@@ -32,21 +27,17 @@ export const PROCESS_OBJECTS: Readonly<Record<string, string>> = {
 
 export interface RecordTypeSpec {
   object: string;
-  /** The developer name, without the object. */
+  /** invariant: the developer name, without the object. */
   name: string;
   label: string;
   description?: string;
   active: boolean;
   businessProcess?: string;
-  /** Each picklist's values on this record type; `default` one of them. */
+  /** invariant: `default` is one of `values`. */
   picklists: { picklist: string; values: string[]; default?: string }[];
 }
 
-/**
- * A proposed record type, checked: its names, its business process where
- * the object needs one, and each picklist's values against the picklist's
- * own (`known`, by field name).
- */
+/** invariant: `known` is each picklist's own values, by field name. */
 export function checkRecordTypeSpec(
   input: {
     object: string;
@@ -127,7 +118,6 @@ export function checkRecordTypeSpec(
   };
 }
 
-/** A new record type's metadata, as objectChildXml writes it. */
 export function recordTypeMetadata(spec: RecordTypeSpec): Json {
   return {
     active: spec.active,
@@ -144,7 +134,6 @@ export function recordTypeMetadata(spec: RecordTypeSpec): Json {
   };
 }
 
-/** What a record type's metadata says it offers, decoded: picklist → values. */
 export function recordTypePicklists(metadata: Json): { picklist: string; values: string[] }[] {
   const picklists = Array.isArray(metadata.picklistValues) ? metadata.picklistValues : [];
   return picklists.filter(isRecord).map((p) => ({
@@ -155,7 +144,7 @@ export function recordTypePicklists(metadata: Json): { picklist: string; values:
       try {
         shown = decodeURIComponent(name);
       } catch {
-        // Not encoded.
+        // why: not encoded, so the name is shown as it is.
       }
       return v.default === true ? `${shown} (default)` : shown;
     }),
@@ -163,18 +152,19 @@ export function recordTypePicklists(metadata: Json): { picklist: string; values:
 }
 
 export interface ProfileRecordTypeAccess {
-  /** `Object.RecordType`. */
+  /** invariant: `Object.RecordType`. */
   recordType: string;
-  /** Default record type for the profile on that object. */
   default: boolean;
-  /** The layout's full name (`Object-Layout Name`), or none to leave it. */
+  /**
+   * invariant: the layout's full name (`Object-Layout Name`); absent leaves the
+   * layout as it is.
+   */
   layout?: string;
 }
 
 /**
- * The Profile file for record type access: visible (and the default, if
- * asked) and its layout. A Profile deploy overlays the profile, so this
- * changes those and nothing else.
+ * vendor: a Profile deploy overlays the profile, so this changes the record
+ * type's visibility, default and layout there and nothing else.
  */
 export function profileOverlayFile(access: readonly ProfileRecordTypeAccess[]): string {
   return metadataFile('Profile', {

@@ -16,8 +16,6 @@ import { reportFetchFailure } from '@/lib/fetch-json';
 import { clientLogger } from '@/lib/client-logger';
 import { buttonClass } from '@renkei/ui';
 
-/* ----------------------------------------------------------------------- */
-
 export interface OnBaseConfig {
   configured: boolean;
   enabled: boolean;
@@ -26,7 +24,10 @@ export interface OnBaseConfig {
   clientId: string | null;
   idpScopeName: string | null;
   allowInsecureHttp: boolean;
-  /** The admin's word that this is a production system: https with verification, no exceptions. */
+  /**
+   * invariant: the admin's word that this is a production system: https with
+   * verification, no exceptions.
+   */
   production: boolean;
   hasClientSecret: boolean;
 }
@@ -76,7 +77,8 @@ export function OnBaseForm({ origin }: { origin: string | null }) {
       idpScopeName: idpScopeName.trim(),
       allowInsecureHttp,
       production,
-      // Blank means keep the stored secret — omit it from the payload.
+      // invariant: blank keeps the stored secret: the server leaves it alone when the
+      // field is omitted.
       ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
       enabled,
     });
@@ -90,8 +92,8 @@ export function OnBaseForm({ origin }: { origin: string | null }) {
     reload();
   }
 
-  // Tests the form's CURRENT values (saved or not), through the OnBase
-  // worker — the web app itself never dials the customer's servers.
+  // invariant: tests the form's current values, saved or not, and through the
+  // OnBase worker: the web app itself never dials the customer's servers.
   async function testConnection() {
     setTesting(true);
     setTestResult(null);

@@ -1,7 +1,6 @@
 /**
- * The org's agent-run retention window (agentRunRetentionDays) — how long
- * run history (content included) lives before the worker's sweep prunes
- * it. An org policy in settings, like every other limit.
+ * invariant: agentRunRetentionDays is how long run history (content
+ * included) lives before the worker's sweep prunes it.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

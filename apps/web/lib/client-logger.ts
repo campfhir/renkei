@@ -1,16 +1,16 @@
 /**
- * The browser's logger. A failure the browser sees (a request that answered
- * an error, a caught exception, a render that hit the error boundary) is
- * written to the console as before AND posted to `app/api/logs/client`,
- * which logs it through the server's logger under the signed-in person's
- * subject — so it lands in their Activity view beside the server's lines.
+ * why: a failure the browser sees is written to the console and also posted
+ * to `app/api/logs/client`, which logs it under the signed-in person's
+ * subject, so it lands in their Activity view beside the server's lines.
  *
- * Fire and forget: reporting never throws, never awaits in the caller's
- * path, and a report that cannot be delivered is dropped (logging the
- * failure to log would only loop). Identical lines within a few seconds are
- * sent once, so a component re-rendering into the same error does not flood.
+ * invariant: fire and forget. Reporting never throws, never awaits in the
+ * caller's path, and a report that cannot be delivered is dropped (logging
+ * the failure to log would only loop).
  *
- * Usage, in the service/component scheme the server uses:
+ * why: identical lines within a few seconds are sent once, so a component
+ * re-rendering into the same error does not flood.
+ *
+ * example: in the service/component scheme the server uses:
  *
  *   clientLogger.error('chat/ocr', 'could not start OCR', error, { artifactId });
  *   clientLogger.warn('preferences', 'save refused', undefined, { status: 409 });
@@ -50,7 +50,10 @@ function send(
   attrs: Attrs = {}
 ): void {
   const described = describe(error);
-  const consoleArgs: unknown[] = [`[${component}] ${message}`, ...(error === undefined ? [] : [error])];
+  const consoleArgs: unknown[] = [
+    `[${component}] ${message}`,
+    ...(error === undefined ? [] : [error]),
+  ];
   if (level === 'error') console.error(...consoleArgs);
   else if (level === 'warn') console.warn(...consoleArgs);
   else console.info(...consoleArgs);
@@ -76,12 +79,12 @@ function send(
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
-      // Survives the page unloading right after the failure.
+      // vendor: keepalive lets the request survive the page unloading right after the failure.
       keepalive: true,
       credentials: 'same-origin',
     }).catch(() => undefined);
   } catch {
-    // A report that cannot be sent is dropped; see the header.
+    // why: a report that cannot be sent is dropped; logging the failure to log would only loop.
   }
 }
 
@@ -94,11 +97,7 @@ export const clientLogger = {
     send('info', component, message, undefined, attrs),
 };
 
-/**
- * A response that did not come back ok, logged with its status and the
- * server's own error text when it sent one. Reads a clone, so the caller can
- * still read the body.
- */
+/** why: reads a clone, so the caller can still read the body. */
 export async function logFailedResponse(
   component: string,
   message: string,

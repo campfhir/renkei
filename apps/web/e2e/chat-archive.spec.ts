@@ -1,16 +1,8 @@
 /**
- * The "Archive old chats" preference in a browser: the section renders on
- * the preferences page, one save goes end to end (a window typed, Save
- * pressed, the PATCH reaching /api/preferences, "Saved." drawn, and a reload
- * reading it back), and the field and its note fit a phone's width.
- *
- * Where the rest went: the form's rules (empty is never, Save off until the
- * entry changes, a fraction or a window longer than the organization keeps
- * chats refused before it leaves the page, the refusal's words, the note
- * under the field) are preferences/chat-archive-form.model.test.ts; the
- * server's (the same over-long window refused with a 400, null back to
- * never, the stored value read back) are app/api/preferences/route.test.ts.
- * The sweep that archives chats runs in the worker, not here.
+ * why: only the one save end to end is here. The form's rules are
+ * preferences/chat-archive-form.model.test.ts, the server's are
+ * app/api/preferences/route.test.ts, and the sweep that archives chats runs in
+ * the worker.
  */
 
 import path from 'node:path';
@@ -39,7 +31,6 @@ test('preferences: archive old chats after a chosen number of days', async ({
   await expect(days).toHaveValue('');
   await shot(page, testInfo, 'chat-archive-01-default');
 
-  // A window saves, and a reload reads it back from the server.
   await days.fill('30');
   await section.getByRole('button', { name: 'Save' }).click();
   await expect(section.getByText('Saved.')).toBeVisible();
@@ -47,7 +38,6 @@ test('preferences: archive old chats after a chosen number of days', async ({
   await expect(section.getByLabel('Archive chats after (days)')).toHaveValue('30');
   await shot(page, testInfo, 'chat-archive-02-saved');
 
-  // Phone width: the field and its note still fit and stay usable.
   await page.setViewportSize(MOBILE_VIEWPORT);
   await page.reload();
   await expect(section.getByLabel('Archive chats after (days)')).toBeVisible();

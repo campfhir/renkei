@@ -1,5 +1,5 @@
 /**
- * The reconciler's contract: a healthy tenant reconciles to "kept" with no
+ * invariant: a healthy tenant reconciles to "kept" with no
  * API writes; anything missing is created, anything inactive or signing
  * with the wrong secret is recreated, duplicates are deleted — and the
  * read-only inspection reports each of those states without repairing.
@@ -32,7 +32,6 @@ function hook(over: Partial<WebexWebhook>): WebexWebhook {
   };
 }
 
-/** The one required registration, healthy. */
 function healthyPair(): WebexWebhook[] {
   return [hook({ id: 'hook-msg' })];
 }

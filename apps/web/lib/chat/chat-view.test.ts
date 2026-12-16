@@ -1,9 +1,3 @@
-/**
- * A chat page's first paint stamps every preview card's recorded decision
- * onto its tool_result (chat-view.ts's withResolvedWidgets), so a card
- * opened on another device shows its receipt, not live buttons.
- */
-
 import { withResolvedWidgets } from './chat-view';
 import type { ChatBlock, WidgetDecisionState } from './views';
 

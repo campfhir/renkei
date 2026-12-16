@@ -13,14 +13,13 @@ interface Site {
 }
 
 /**
- * Find a site, then choose one of its libraries.
+ * vendor: Graph's `/sites` requires a search term, so "show me everything I
+ * could index" is not a question it answers.
  *
- * Two steps because Graph offers no third option: `/sites` requires a search
- * term, so "show me everything I could index" is not a question it answers.
- * The opening list is therefore the sites the user FOLLOWS — usually the
- * handful they actually work in — with search for everything else. An empty
- * follow list is normal rather than an error, so it says so and points at the
- * search box instead of showing a failure.
+ * why: the opening list is therefore the sites the user follows, usually the
+ * handful they work in, with search for everything else. An empty follow list
+ * is normal, not an error, so it says so and points at the search box instead
+ * of showing a failure.
  */
 export default function SitePicker({
   busy,
@@ -67,7 +66,6 @@ export default function SitePicker({
     }
   }, []);
 
-  // The followed-sites list, once, when the picker opens.
   useEffect(() => {
     void loadSites('');
   }, [loadSites]);

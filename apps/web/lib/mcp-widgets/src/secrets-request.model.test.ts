@@ -1,5 +1,3 @@
-/** The pipeline-secrets card: what it asks for, what Save sends, and that no value reaches the chat. */
-
 import {
   destination,
   dismissOutcome,

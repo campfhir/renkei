@@ -1,9 +1,7 @@
 /**
- * POST: an application checks in — it says how it is (lib/ci/health-rules.ts
- * has the interface). No session: the bearer token is the one issued for
- * one environment of one code space, kept only as a hash, and all it can
- * do is this. It answers when the next check-in is expected, so an
- * application can pace itself from the answer.
+ * security: no session. The bearer token is the one issued for one
+ * environment of one code space, kept only as a hash, and all it can do is
+ * this.
  */
 
 import type { NextRequest } from 'next/server';
@@ -15,7 +13,6 @@ import { logger } from '@/lib/logger';
 
 const BODY_MAX_BYTES = 8 * 1024;
 
-/** The body as JSON, or null when it is not. */
 function parseJson(text: string): unknown {
   try {
     return text ? JSON.parse(text) : null;
@@ -47,7 +44,8 @@ export async function POST(request: NextRequest): Promise<Response> {
     return NextResponse.json({ error: outcome.error }, { status: outcome.status });
   }
   const { record } = outcome;
-  // The first check-in, and any that is not plain good news, is worth a line; a steady heartbeat is not.
+  // why: the first check-in, and any that is not plain good news, is worth a
+  // line; a steady heartbeat is not.
   if (record.checkins === 1 || (record.status !== 'healthy' && record.status !== 'starting')) {
     const space = await getSpaceRow(record.spaceId);
     logger.info(

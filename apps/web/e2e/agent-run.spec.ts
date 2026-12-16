@@ -1,14 +1,6 @@
 /**
- * An agent run, end to end on the suite's app: the agent created through
- * the agent builder's own route (POST /api/agents), "Check for work now" pressed
- * in its page's menu, and the run carried out by the agents worker the
- * suite's server runs in-process (lib/embedded-workers.ts) — claimed the moment the
- * button enqueued it, its one model call answered by the stand-in model
- * (e2e/llm-stub.mjs) — until its page shows it finished, with the
- * summary the model gave.
- *
- * The model is staged through the admin roster's route, tagged, never the
- * default, named on the agent, and removed again afterwards: the roster
+ * why: the model is staged through the admin roster's route, tagged, never
+ * the default, named on the agent, and removed again afterwards: the roster
  * is everybody's.
  */
 
@@ -22,7 +14,7 @@ import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 test('Check for work now runs the bot to the end, and its page shows the finished task @smoke', async ({
@@ -37,7 +29,7 @@ test('Check for work now runs the bot to the end, and its page shows the finishe
         name: `Stub runner ${tag}`,
         instructions: 'Say that the work is finished, then finish the run.',
         tools: [],
-        // An agent is switched on only with a trigger; an API one needs nothing else.
+        // invariant: an agent is switched on only with a trigger; an API one needs nothing else.
         triggers: [{ draft: { kind: 'api', inputs: [] }, enabled: true }],
         enabled: true,
         llmModelId: modelId,
@@ -51,7 +43,7 @@ test('Check for work now runs the bot to the end, and its page shows the finishe
     await hydrated(page);
     await page.getByRole('button', { name: /^More for / }).click();
     await page.getByRole('menuitem', { name: 'Check for work now' }).click();
-    // What the press led to sits under the buttons: on a phone it does not
+    // why: what the press led to sits under the buttons: on a phone it does not
     // push the menu's button away from Message.
     const started = page.getByRole('link', { name: 'Task started — open it' });
     await expect(started).toBeVisible();
@@ -78,7 +70,6 @@ test('Check for work now runs the bot to the end, and its page shows the finishe
     await started.click();
     await expect(page).toHaveURL(new RegExp(`/agents/${agentId}/runs/[0-9a-f-]+$`));
 
-    // The run page follows the run live; reload until it is no longer in flight.
     await expect(async () => {
       await page.reload();
       await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible({ timeout: 2_000 });

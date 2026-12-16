@@ -1,7 +1,6 @@
 /**
- * Wording for run records — pure functions, so the tests pin the contract:
- * every kind the engine actually writes has a phrase, and unknown values
- * pass through instead of vanishing.
+ * invariant: every kind the engine actually writes has a phrase, and unknown
+ * values pass through instead of vanishing.
  */
 
 import { statusLabel, errorSummary, outcomeCodeLabel, statusNote, statusTone } from './run-labels';

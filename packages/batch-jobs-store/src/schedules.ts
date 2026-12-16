@@ -1,21 +1,19 @@
 /**
- * batch_job_schedules, through the data store
- * (`getDataStore().batchJobSchedules`) — the recurring recipe a batch is
- * defined once against, mirroring agents/agent_triggers' split adapted to
- * batch jobs' simpler shape (one recurring definition, no event/api/agent
- * trigger kinds). Each firing creates an ordinary `batch_jobs` row tagged
- * with `schedule_id` — see store.ts's `createBatch`.
+ * why: a schedule is the recurring recipe a batch is defined once against: the
+ * agents/agent_triggers split in batch jobs' simpler shape (one recurring
+ * definition, no event, api or agent trigger kinds). Each firing creates an
+ * ordinary `batch_jobs` row tagged with `schedule_id`; see `createBatch` in
+ * store.ts.
  *
- * `schedule_config` is a serialized `ScheduleConfig` (packages/agents/src/recurrence.ts)
- * — this package does not import @renkei/agents itself (kept dependency-light,
- * the connector-* precedent); callers own parsing/serializing it and pass
- * `nextRunAt` in, already computed. The due-row scan and the optimistic-lock
- * advance-then-fire the sweep needs live in apps/worker (mirroring
- * apps/worker-agents/src/schedule-sweep.ts, which does its own raw queries
- * rather than going through a store abstraction) — this file is CRUD only.
+ * why: `schedule_config` is a serialized `ScheduleConfig`
+ * (packages/agents/src/recurrence.ts), but this package does not import
+ * @renkei/agents, to stay dependency-light as the connector-* packages do.
+ * Callers parse and serialize it and pass `nextRunAt` in, already computed. The
+ * due-row scan and the optimistic-lock advance-then-fire the sweep needs live
+ * in apps/worker; this file is CRUD only.
  *
- * Names are unique across the organization: a clashing create or rename
- * rejects with `isDuplicateScheduleName(error)` true.
+ * invariant: names are unique across the organization. A clashing create or
+ * rename rejects with `isDuplicateScheduleName(error)` true.
  */
 
 import { getDataStore, type BatchJobScheduleRecord } from '@renkei/db';
@@ -51,7 +49,6 @@ function scheduleOf(record: BatchJobScheduleRecord): BatchJobScheduleRow {
   };
 }
 
-/** The refusal a create or rename gets when another schedule already has that name. */
 export function isDuplicateScheduleName(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const constraint = 'constraint' in error ? error.constraint : undefined;
@@ -68,7 +65,10 @@ export interface CreateScheduleInput {
   kind: string;
   config: Record<string, unknown>;
   scheduleConfig: Record<string, unknown>;
-  /** Already computed by the caller (computeNextRunForSchedule) — this package stays schedule-math-free. */
+  /**
+   * why: already computed by the caller (computeNextRunForSchedule), so this
+   * package stays free of schedule math.
+   */
   nextRunAt: Date;
 }
 
@@ -90,7 +90,9 @@ export async function getSchedule(scheduleId: string): Promise<BatchJobScheduleR
   return record ? scheduleOf(record) : undefined;
 }
 
-/** By name (ties by id). */
+/**
+ * invariant: by name, ties by id.
+ */
 export async function listSchedules(subject: string): Promise<BatchJobScheduleRow[]> {
   return (await getDataStore().batchJobSchedules.list(subject)).map(scheduleOf);
 }
@@ -99,7 +101,10 @@ export interface UpdateScheduleInput {
   name?: string;
   config?: Record<string, unknown>;
   scheduleConfig?: Record<string, unknown>;
-  /** Recomputed by the caller whenever config/scheduleConfig actually changed. */
+  /**
+   * invariant: recomputed by the caller whenever config or scheduleConfig
+   * actually changed.
+   */
   nextRunAt?: Date;
   enabled?: boolean;
 }

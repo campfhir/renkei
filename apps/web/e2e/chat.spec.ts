@@ -1,13 +1,7 @@
 /**
- * The chat thread as a finished turn leaves it: a user prompt, a reply
- * carrying thinking, a tool call and Markdown, and the tool's result —
- * written by the app's own turn engine against the scripted stand-in
- * model (e2e/support/stub-model.ts, in Anthropic's dialect, so the
- * thinking is signed and the thinking switch shows). A file the model
- * wrote (chat_write_file, a real PDF in the blob store) sits behind
- * Artifacts. Asserts the sidebar lists the chat, the thread shows every
- * block kind, the folds hold the tool input and result, and nothing
- * spills horizontally.
+ * why: the thread is written by the app's own turn engine against the scripted
+ * stand-in model (e2e/support/stub-model.ts), in Anthropic's dialect, so the
+ * thinking is signed and the thinking switch shows.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -19,7 +13,7 @@ import { addStubModel, toolStep, removeModel, scripted } from './support/stub-mo
 import { createChat, send } from './support/chat';
 import { reviewShot } from './support/screens';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const QUESTION = 'Which issues slipped out of the last OPS sprint?';
@@ -56,9 +50,9 @@ const REPLY_MARKDOWN = [
 ].join('\n');
 
 /**
- * The person's own prompt, with a fence and a backtick of its own: the
- * same Markdown renderer as the reply's, so this should read as a
- * code-block card and inline monospace rather than literal backticks.
+ * why: the person's own prompt goes through the same Markdown renderer as the
+ * reply's, so its fence and backtick should read as a code-block card and
+ * inline monospace rather than literal backticks.
  */
 const FENCE_PROMPT = [
   'One more thing — does `status != Done` cover every closed state, or should it run as:',
@@ -103,7 +97,8 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
   const asked = scripted(QUESTION, [
     {
       reasoning: 'The closed sprint is the one to search; anything not Done in it slipped.',
-      // The model call takes a moment, so its time reads apart from the tool's.
+      // why: the model call takes a moment, so its time reads apart from the
+      // tool's.
       delayMs: 2_000,
       tools: [{ name: 'space_memory_remember', input: { note: NOTE } }],
     },
@@ -121,10 +116,10 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
       thinkingEnabled: true,
       title,
     });
-    // Both tools act, so each turn asks first: allowed once, as the card would.
+    // why: both tools act, so each turn asks first.
     await send(page.request, chatId, fenced, modelId, { allow: true });
     await send(page.request, chatId, asked, modelId, { allow: true });
-    // An archived chat of the same person: hidden until "Show archived".
+
     const archivedId = await createChat(page.request, {
       llmModelId: modelId,
       title: `${title} (archived)`,
@@ -137,28 +132,27 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
 
     await page.goto(`/chat/${chatId}`);
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
-    // The space the chat sits in reads as a subheading under the name.
+
     await expect(
       page.locator('header').getByRole('link', { name: 'Sprint hygiene' })
     ).toBeVisible();
 
-    // The app menu's Chat section lists the chat in the column beside the
-    // page. The row's name runs on into its space line, and the archived
-    // twin's into "(archived)": anchor the title and rule the twin out.
+    // why: the row's name runs on into its space line, and the archived twin's
+    // into "(archived)", so the pattern anchors the title and rules the twin
+    // out.
     const rowName = new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?! \\(archived)`);
     const row = page
       .getByRole('navigation', { name: 'Chats' })
       .getByRole('link', { name: rowName });
     await expect(row).toBeVisible();
-    // The row names the chat's space underneath, and leads with the mark
-    // of a chat in a chat space (a code space's chats get another).
+
     await expect(row.getByText('Sprint hygiene')).toBeVisible();
     await expect(row.locator('[data-kind="space"]')).toHaveCount(1);
     await expect(page.getByRole('link', { name: 'Library', exact: true })).toBeVisible();
 
-    // The row's "⋯" menu opens dialogs from inside the menu's sticky
-    // column. Each dialog must still cover the whole viewport and take
-    // input: rendered in place it sat under the page's own content.
+    // why: the row's "⋯" menu opens dialogs from inside the menu's sticky
+    // column. Rendered in place, a dialog sat under the page's own content, so
+    // each must still cover the whole viewport and take input.
     const openRowDialog = async (action: string, name: string) => {
       await row.hover();
       await row.locator('..').getByRole('button', { name: 'Chat actions' }).click();
@@ -181,7 +175,8 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     await coversViewport(renameDialog);
     const draft = renameDialog.getByRole('textbox');
     await expect(draft).toHaveValue(title);
-    // fill() hit-tests the field: it fails if anything paints over it.
+    // vendor: fill() hit-tests the field, so it fails if anything paints over
+    // it.
     await draft.fill(`${title} — draft`);
     await expect(draft).toHaveValue(`${title} — draft`);
     await renameDialog.getByRole('button', { name: 'Cancel' }).click();
@@ -199,9 +194,9 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
       .getByRole('navigation', { name: 'Chats' })
       .getByRole('link', { name: `${title} (archived)` });
     await expect(archivedRow).toBeHidden();
-    // The top bar's search finds a chat by what was said in it, not only by
-    // its title: the phrase below sits in the reply's table and nowhere in
-    // the title, and the result found that way shows the matching line.
+    // why: the phrase below sits in the reply's table and nowhere in the title,
+    // so finding it shows the search reads what was said in a chat, not only
+    // its title.
     const search = page.getByRole('searchbox', { name: 'Search Renkei' });
     const results = page.getByRole('listbox', { name: 'Results' });
     await search.fill('rotate the zoom webhook');
@@ -209,12 +204,12 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
       results.getByRole('option', { name: /Rotate the Zoom webhook secret/ })
     ).toBeVisible();
     await search.fill('a phrase no chat has ever held');
-    // No chat matches, and nothing else does either.
+
     await expect(results).toContainText('Nothing matches');
     await search.fill('');
     await expect(results).toBeHidden();
     await expect(row).toBeVisible();
-    // The funnel above the list picks the states shown: active, archived, or both.
+
     await page.getByRole('button', { name: 'Filter chats' }).click();
     const archivedOption = page.getByRole('menuitemcheckbox', { name: /Archived/ });
     await expect(archivedOption).toHaveAttribute('aria-checked', 'false');
@@ -226,15 +221,12 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     await expect(archivedRow).toBeHidden();
     await page.keyboard.press('Escape');
 
-    // The prompt, then the reply's work — thinking and the tool call in one
-    // collapsed line — and the Markdown answer.
     await expect(page.getByText(QUESTION)).toBeVisible();
     const work = page.locator('details.chat-fold', { hasText: 'Thought · 1 tool call' });
     await expect(work).toBeVisible();
-    // Where the time went, from the rows' own timing: the model call
-    // apart from the tool it waited on. The memory tool can finish inside
-    // the millisecond it started in, and a tool time of 0 is left out
-    // (message-list.tsx), so its part is there only when it took time.
+    // why: the memory tool can finish inside the millisecond it started in, and
+    // a tool time of 0 is left out (message-list.tsx), so its part is there
+    // only when it took time.
     await expect(work.locator('> summary')).toContainText(
       /· 2(\.\d)?s thinking(, [\d.]+m?s in tools)?/
     );
@@ -242,7 +234,6 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     await work.locator('> summary').click();
     await expect(work.getByText(/closed sprint is the one to search/)).toBeVisible();
 
-    // The step is named by its tool, with what it was about after the name.
     const call = work.locator('ol > li > details.chat-fold', { hasText: /remember/i });
     await expect(call.locator('[data-call-subject]')).toContainText(NOTE.slice(0, 40));
     await expect(call).toBeVisible();
@@ -251,7 +242,7 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     await expect(call.getByText('Input')).toBeVisible();
     await expect(call.getByText('Result')).toBeVisible();
     await expect(call.getByText(/Remembered/)).toBeVisible();
-    // The call's JSON input is coloured as JSON.
+
     await expect(
       call.locator('.chat-pre.code-themed .tk', { hasText: 'note' }).first()
     ).toBeVisible();
@@ -266,10 +257,6 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     await expect(markdown.locator('pre code').first()).toContainText('closedSprints()');
     await expect(markdown.locator('strong', { hasText: 'move them' })).toBeVisible();
 
-    // Each fenced block is a card: the language named in its header, the
-    // code coloured by that language's grammar — the fence's own word
-    // (`yml`) resolved to the grammar and to a proper name (YAML) — and a
-    // Copy button that is always there, not only under a pointer.
     const sqlBlock = markdown.locator('.chat-code', { hasText: 'closedSprints()' });
     await expect(sqlBlock.locator('.chat-code-lang')).toHaveText('SQL');
     await expect(sqlBlock.locator('.tk', { hasText: 'ORDER' })).toBeVisible();
@@ -281,8 +268,8 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     await expect(yamlBlock.locator('.chat-code-lang')).toHaveText('YAML');
     await expect(yamlBlock.locator('.tk', { hasText: 'sprint' }).first()).toBeVisible();
     await expect(yamlBlock.locator('.tk', { hasText: 'true' }).first()).toBeVisible();
-    // Coloured, not merely split into runs: a keyword and a string of one
-    // block are drawn in different colours of the theme.
+    // why: coloured, not merely split into runs. A keyword and a string of one
+    // block must be drawn in different colours of the theme.
     const colorOf = (text: string) =>
       tsBlock
         .locator('.tk', { hasText: text })
@@ -292,10 +279,10 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     const copy = tsBlock.getByRole('button', { name: 'Copy' });
     await expect(copy).toBeVisible();
-    // What Copy does is fill the clipboard; its "Copied" label lasts 1.5s,
-    // too short to watch for on a starved CPU. The button is drawn by the
-    // server, so a press before hydration does nothing: copying is harmless
-    // to repeat, so press until the clipboard holds the block.
+    // why: the "Copied" label lasts 1.5s, too short to watch for on a starved
+    // CPU, so the clipboard is read instead. The button is drawn by the server,
+    // so a press before hydration does nothing; copying is harmless to repeat,
+    // so it is pressed until the clipboard holds the block.
     await page.evaluate(() => navigator.clipboard.writeText(''));
     await expect(async () => {
       await copy.click({ timeout: 2_000 });
@@ -305,8 +292,8 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     }).toPass({ timeout: 15_000 });
     await shot(page, testInfo, 'chat-code-blocks.png');
 
-    // At phone width a table row is a card; a cell mixing text and inline
-    // code must stay one value beside its label, not split into a grid
+    // invariant: at phone width a table row is a card. A cell mixing text and
+    // inline code must stay one value beside its label, not split into a grid
     // cell per text/code run.
     const tableViewport = page.viewportSize();
     await page.setViewportSize({ width: 390, height: 844 });
@@ -323,21 +310,16 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
       }));
     });
     expect(cellBoxes.length).toBe(2);
-    // Inline code sits inside the value column (right of the label), not
-    // at the card's left edge.
+
     for (const { left, valueLeft } of cellBoxes) expect(left).toBeGreaterThanOrEqual(valueLeft - 1);
     await shot(page, testInfo, 'chat-table-card-inline-code.png');
     if (tableViewport) await page.setViewportSize(tableViewport);
 
-    // The person's own prompt goes through the identical renderer: their
-    // fence is the same code-block card (on the blue bubble's own
-    // colours) and their backtick is monospace, not a literal character.
     const userFence = page.locator('.chat-markdown-user').filter({ hasText: 'closedSprints()' });
     await expect(userFence.locator('code', { hasText: 'status != Done' })).toBeVisible();
     const userCode = userFence.locator('.chat-code');
     await expect(userCode.locator('.chat-code-lang')).toHaveText('JQL');
-    // Off by default: no gutter class, and Copy hands back bare code —
-    // read from the clipboard rather than the button's transient label,
+    // why: read from the clipboard rather than the button's transient label,
     // which a stray re-render could flip back before this reads it.
     await expect(userCode).not.toHaveClass(/line-numbers/);
     await userCode.getByRole('button', { name: 'Copy' }).click();
@@ -345,10 +327,8 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
       .toBe('project = OPS AND sprint in closedSprints() AND status not in (Done, Cancelled)\n');
 
-    // Line numbers are this person's Appearance preference (off by
-    // default, as just shown) — on, every block gets a gutter, a pure
-    // CSS counter rather than a character the markup carries, so Copy
-    // above and here both still return bare code, numbers or not.
+    // why: the gutter is a pure CSS counter rather than a character the markup
+    // carries, so Copy still returns bare code, numbers or not.
     const numbers = await page.request.patch('/api/preferences', {
       data: { theme: { mode: 'auto', codeLineNumbers: true } },
     });
@@ -359,10 +339,10 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
         hasText: 'closedSprints()',
       });
       await expect(numberedSql).toBeVisible();
-      // The gutter's digits are `::before` generated content — not a DOM
-      // text node, so nothing here can read the rendered "1" back out
-      // the way Copy or a selection would; what a script CAN confirm is
-      // that every line is wired to the counter that draws it.
+      // vendor: the gutter's digits are `::before` generated content, not a DOM
+      // text node, so nothing here can read the rendered "1" back out the way
+      // Copy or a selection would. What a script can confirm is that every line
+      // is wired to the counter that draws it.
       const codeLines = numberedSql.locator('.chat-code-line');
       await expect(codeLines).toHaveCount(1);
       await expect
@@ -381,10 +361,10 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
       await page.reload();
     }
 
-    // At phone width the header, and Copy in it, are still there — no hover
-    // to bring a button out — and the block scrolls rather than the page.
-    // (The 16px-fields rule that keeps iOS from zooming is for a touch
-    // device, which a resized desktop viewport is not.)
+    // why: at phone width there is no hover to bring a button out, so the
+    // header and Copy must still be there. The 16px-fields rule that keeps iOS
+    // from zooming is for a touch device, which a resized desktop viewport is
+    // not.
     const wide = page.viewportSize();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(tsBlock.locator('.chat-code-lang')).toHaveText('TypeScript');
@@ -396,7 +376,6 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     await shot(page, testInfo, 'chat-code-blocks-phone.png');
     if (wide) await page.setViewportSize(wide);
 
-    // The owner renames the chat in place with the title bar's pencil.
     const renameViaTitleBar = async (next: string) => {
       await page.getByRole('button', { name: 'Rename chat' }).click();
       const nameField = page.getByRole('textbox', { name: 'Chat name' });
@@ -413,14 +392,14 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     await renameViaTitleBar(title);
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 
-    // Files the assistant produced sit behind Artifacts, each a download.
     await page.getByRole('button', { name: /Artifacts/ }).click();
     const artifact = page.getByRole('menuitem', { name: /sprint-report\.pdf/ });
     await expect(artifact).toBeVisible();
     await shot(page, testInfo, 'chat-artifacts.png');
-    // Picking one opens the modal: save it here, or copy it to a share.
+
     await artifact.click();
-    // (The reply shows the PDF inline with a Download of its own; this one is the modal's.)
+    // why: the reply shows the PDF inline with a Download of its own, so this
+    // one is scoped to the modal.
     const download = page.getByRole('dialog').getByRole('link', { name: 'Download' });
     await expect(download).toHaveAttribute('href', /\/chat\/attachments\/[0-9a-f-]{36}$/);
     await expect(page.getByText('Copy to a network share')).toBeVisible();
@@ -428,7 +407,6 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     await page.keyboard.press('Escape');
     await expect(download).toBeHidden();
 
-    // The owner gets a composer with the model menu, thinking switch inside.
     await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
     await page.getByRole('button', { name: 'Model' }).click();
     await expect(
@@ -441,9 +419,7 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     await shot(page, testInfo, 'chat-model-menu.png');
     await page.keyboard.press('Escape');
 
-    // The owner can rewrite a prompt: Edit fills the box with its text and
-    // says what sending will do; Cancel empties it again. Resend asks
-    // first. Scoped to this prompt's own group — the fenced prompt earlier
+    // why: scoped to this prompt's own group, because the fenced prompt earlier
     // in the chat carries the identical Edit/Resend pair.
     const promptGroup = page.locator('div.group.items-end', { hasText: QUESTION });
     const bubble = promptGroup.getByText(QUESTION);
@@ -460,10 +436,8 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     await expect(page.getByRole('heading', { name: 'Resend this message?' })).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
 
-    // The fenced prompt's own reply is the model's too.
     await expect(page.getByText('It does; the report is attached.')).toBeVisible();
 
-    // Nothing spills horizontally.
     const fits = await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth
     );
@@ -471,19 +445,18 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
 
     await shot(page, testInfo, 'chat-thread.png');
 
-    // "Chat" lands on the most recent chat; "+ New" on an empty one.
     await page.goto(`/chat`);
     await expect(page).toHaveURL(new RegExp(`/chat/[0-9a-f-]{36}$`));
-    // "+ New" creates the empty chat up front and lands on its own address,
-    // so the first Send never has to move the page.
+    // why: "+ New" creates the empty chat up front and lands on its own
+    // address, so the first Send never has to move the page.
     await page.goto(`/chat/new`);
     await expect(page).toHaveURL(new RegExp(`/chat/[0-9a-f-]{36}$`));
     await expect(page.getByRole('heading', { level: 1, name: 'New chat' })).toBeVisible();
     const newChatId = page.url().match(/\/chat\/([0-9a-f-]{36})$/)?.[1] ?? null;
     expect(newChatId).not.toBeNull();
-    // Empty, it is not in the menu.
+
     await expect(page.locator(`a[href="/chat/${newChatId}"]`)).toHaveCount(0);
-    // The archived chat's turn ran on the plain stub reply.
+    // why: the archived chat's turn ran on the plain stub reply.
     await page.goto(`/chat/${archivedId}`);
     await expect(page.getByText(LLM_STUB_REPLY).filter({ visible: true })).toBeVisible();
   } finally {

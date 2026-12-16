@@ -1,9 +1,10 @@
 /**
- * One part of an upload: raw bytes, exactly as long as the part is (the
- * part size, or what is left for the last one). The body is sealed and
- * stored as it arrives and is never held whole, which is why this path
- * is kept out of the request proxy (`proxy.ts`): the proxy buffers the
- * body of every request it runs on. A part sent again replaces the one
+ * why: the body is sealed and stored as it arrives and is never held whole,
+ * which is why this path is kept out of the request proxy (`proxy.ts`): the
+ * proxy buffers the body of every request it runs on.
+ *
+ * invariant: the body is exactly as long as the part is (the part size, or
+ * what is left for the last one), and a part sent again replaces the one
  * before it.
  */
 
@@ -16,7 +17,7 @@ export const runtime = 'nodejs';
 
 type Context = { params: Promise<{ uploadId: string; index: string }> };
 
-/** A request body read a chunk at a time; a reader that stops early lets go of it. */
+/** why: the cancel lets go of the body when a reader stops early. */
 async function* chunksOf(stream: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
   const reader = stream.getReader();
   try {

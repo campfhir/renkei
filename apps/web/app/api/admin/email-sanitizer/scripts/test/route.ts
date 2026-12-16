@@ -1,8 +1,9 @@
 /**
- * Dry-run a cleaner script against a pasted sample, in the same sandbox
- * with the same limits production uses — the admin sees exactly what the
- * pipeline would do before enabling anything. Nothing is persisted and
- * the sample is text the admin pasted themselves.
+ * why: the same sandbox with the same limits production uses, so the admin sees
+ * exactly what the pipeline would do before enabling anything.
+ *
+ * security: nothing is persisted, and the sample is text the admin pasted
+ * themselves.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -10,9 +11,7 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { runCleanerScript, compileCleanerScript, MAX_SCRIPT_CHARS } from '@renkei/email-sanitizer';
 import { isContentKind } from '@/lib/email-sanitizer/content-kinds';
 
-export async function POST(
-  request: NextRequest
-): Promise<NextResponse> {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -41,22 +40,22 @@ export async function POST(
     return NextResponse.json({ error: 'Script too large.' }, { status: 400 });
   }
 
-  // Header fields are settable so a script keyed on them (a reply-to
+  // why: header fields are settable so a script keyed on them (a reply-to
   // domain, an @odspnotify message id) can be exercised before enabling.
   const field = (value: unknown, fallback: string): string =>
     typeof value === 'string' && value.trim() ? value.trim().slice(0, 300) : fallback;
   const optionalField = (value: unknown): string | null =>
     typeof value === 'string' && value.trim() ? value.trim().slice(0, 300) : null;
 
-  // Dry-running an invite as if it were mail would let a script pass here
-  // and behave differently in production, which defeats the point of the
-  // box being the production sandbox.
+  // why: dry-running an invite as if it were mail would let a script pass here
+  // and behave differently in production, which defeats the point of the box
+  // being the production sandbox.
   const kind = isContentKind(payload.kind) ? payload.kind : 'msg';
   const attendees = Array.isArray(payload.attendees)
     ? payload.attendees.filter((entry): entry is string => typeof entry === 'string').slice(0, 50)
     : [];
 
-  // The dry-run must exercise exactly what production would run, which for
+  // why: the dry-run must exercise exactly what production would run, which for
   // a TypeScript script is the stripped output rather than what is typed.
   const built = await compileCleanerScript(script);
   if (!built.ok) {

@@ -1,6 +1,6 @@
 /**
- * The same relay as the space's own (`/previews/[name]/ports/[port]/…`),
- * reached through a chat. The handler reads `chatId` from the path.
+ * why: the space's own handler reads `chatId` from the path, so re-exported
+ * here it relays the chat's previews.
  */
 export {
   GET,

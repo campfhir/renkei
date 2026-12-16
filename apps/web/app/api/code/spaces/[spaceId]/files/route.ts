@@ -1,39 +1,14 @@
 /**
- * One file of the space's repository, for the code pane.
+ * why: every read carries an `etag` (a hash of the text as read) that a save
+ * hands back, so a file that moved underneath is never overwritten unasked.
+ * A code space keeps no files of its own, since what a chat should see
+ * belongs in the repository where a chat can commit it, so PUT is the one
+ * way a person's bytes reach the space.
  *
- * GET `?path=`: the file's text — from the checkout on the sandbox once
- * there is one (the working tree, uncommitted changes included, the same
- * bytes the chat's tools see), and before any chat has cloned, from
- * the repository's git host on the space's branch, read-only. Every answer carries an
- * `etag` (a hash of the text as read) that a save hands back, so a file
- * that moved underneath is never overwritten unasked. Any member may
- * read.
- *
- * PUT `?path=`: the body is the file, `path` says where in the
- * repository it lands, uncommitted — a person's file from Add files, or
- * a save from the code pane (`x-code-editor: save`, with `If-Match: <etag>`
- * from the read: 409 when the checkout's file no longer matches, with
- * the current etag so the pane can offer a reload or an overwrite). A
- * code space keeps no files of its own — what a chat should see
- * belongs in the repository, where a chat can commit it — so this is
- * the one way a person's bytes reach the space. Editors only.
- *
- * POST: `{path}` — an empty new file at `path` (the tree's "New file"),
- * refused if something is already there. Unlike PUT this never
- * overwrites, and unlike an upload it allows zero bytes — the whole
- * point is a blank file to start typing into. A trailing `/` on `path`
- * (checked on the raw string, before `validateWorkspacePath` normalizes
- * it away) creates an empty folder instead — the same dialog's "New
- * file" convention for a folder, mkdir-p over any missing ancestors
- * either way.
- *
- * DELETE `?path=`: the file or folder at `path`, removed from the
- * checkout — recursively for a folder. 404 when there was nothing
- * there (the tree's own view can be a beat stale).
- *
- * PATCH: `{from, to}` — a file or folder renamed or moved within the
- * checkout. Refused (409) onto a destination that already exists — a
- * rename never silently overwrites.
+ * invariant: POST never overwrites and, unlike an upload, allows zero bytes:
+ * the point is a blank file to start typing into. PATCH is refused (409)
+ * onto a destination that exists. DELETE answers 404 when nothing was there,
+ * because the tree's own view can be a beat stale.
  */
 
 import type { NextRequest } from 'next/server';
@@ -83,7 +58,7 @@ export async function GET(
   if (!path.ok || !path.path)
     return jsonError(400, 'invalid', path.ok ? 'Say which file.' : path.message);
   const language = languageForPath(path.path);
-  // A file the pane opens without a language server is counted (never
+  // why: a file the pane opens without a language server is counted (never
   // shown): which language to add next is a query on that table.
   noteLanguageGap({
     target: codeSpaceTarget(spaceId),
@@ -189,9 +164,9 @@ export async function PUT(
   });
   if (!path.ok || !path.path)
     return jsonError(400, 'invalid', path.ok ? 'Say where the file goes.' : path.message);
-  // A file sent in pieces, each at its offset (lib/uploads/pieces.ts): the
-  // body goes on to the checkout as it arrives, and the file may be as
-  // large as the workspace allows.
+  // why: a file sent in pieces, each at its offset (lib/uploads/pieces.ts),
+  // goes on to the checkout as it arrives, and may be as large as the
+  // workspace allows.
   const query = new URL(request.url).searchParams;
   if (query.has('total')) {
     const offset = Number(query.get('offset') ?? '');
@@ -251,7 +226,7 @@ export async function PUT(
   const fromEditor = request.headers.get('x-code-editor') === 'save';
   const ifMatch = request.headers.get('if-match');
   if (ifMatch !== null) {
-    // The guard: the file as it is now must be the file as it was read.
+    // invariant: the file as it is now must be the file as it was read.
     // A file that is gone or binary now is as much a change as new text.
     const current = await sbWorkspaceRead(target, { id: workspaceId, path: path.path });
     const etag = current.ok ? etagOf(current.val.text) : '';
@@ -316,7 +291,7 @@ export async function POST(
     return jsonError(409, 'not-cloned', 'Clone the repository before creating files in it.');
 
   const body = await readJsonBody(request);
-  // Checked on the raw, un-normalized string: validateWorkspacePath below
+  // why: checked on the raw, un-normalized string. validateWorkspacePath below
   // strips a trailing slash as part of normalizing the path, so this is
   // the one place the folder-vs-file signal is still visible.
   const rawPath = typeof body.path === 'string' ? body.path.trim() : '';
@@ -366,7 +341,6 @@ export async function POST(
     return NextResponse.json({ path: made.val.path, created: true, kind: 'dir' });
   }
 
-  // Never silently overwrite — "New file" means new.
   const existing = await sbWorkspaceRead(target, { id: workspaceId, path: path.path });
   if (existing.ok) return jsonError(409, 'exists', `${path.path} already exists.`);
 

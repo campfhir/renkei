@@ -1,19 +1,14 @@
 /**
- * The Power BI REST API (https://api.powerbi.com/v1.0/myorg), as plain
- * calls over a fetch the caller supplies — in Renkei that is always the
- * delegate's authenticated fetch on the person's own Power BI grant
- * (`grantFetch({ provider: POWERBI, subject })`), so nothing here sees a
- * token.
+ * security: every call goes over a fetch the caller supplies. In Renkei that is
+ * always the delegate's authenticated fetch on the person's own Power BI grant
+ * (`grantFetch({ provider: POWERBI, subject })`), so nothing here sees a token.
  *
- * Three shapes of answer, each read once, here:
- *
- * - **JSON**, an object or an OData list (`{ value: [...] }`). Power BI
- *   does not page these listings.
- * - **Bytes**: a report exported as a .pbix file, and a DAX answer in
- *   Apache Arrow. Read whole, up to a cap the caller names.
- * - **Errors**, in the envelope `{ error: { code, message, "pbi.error" } }`;
- *   the person's words come from `message`, or the detail under `pbi.error`
- *   when Power BI left the message empty.
+ * vendor: Power BI answers in three shapes. JSON is an object or an OData list
+ * (`{ value: [...] }`), and Power BI does not page these listings. Bytes are a
+ * report exported as a .pbix file or a DAX answer in Apache Arrow. Errors come
+ * in the envelope `{ error: { code, message, "pbi.error" } }`; the person's
+ * words come from `message`, or the detail under `pbi.error` when Power BI left
+ * the message empty.
  */
 
 import { asRecord, isRecord } from '@renkei/guards';
@@ -21,27 +16,26 @@ import { asRecord, isRecord } from '@renkei/guards';
 export const POWERBI_API_BASE = 'https://api.powerbi.com/v1.0/myorg';
 
 /**
- * The API root a deployment talks to: Power BI's own, or a stand-in
- * (POWERBI_API_BASE_URL) for the browser suite, as FABRIC_API_BASE_URL
- * serves the Fabric tools. The delegate honours the same variable.
+ * why: POWERBI_API_BASE_URL names a stand-in for the browser suite, as
+ * FABRIC_API_BASE_URL does for the Fabric tools. The delegate honours the same
+ * variable.
  */
 export function powerbiApiBase(env: NodeJS.ProcessEnv = process.env): string {
   const raw = env.POWERBI_API_BASE_URL?.trim() ?? '';
-  // Trailing slashes only: the scheme's own // stays.
+  // why: trailing slashes only, so the scheme's own // stays.
   let end = raw.length;
   while (end > 0 && raw[end - 1] === '/') end -= 1;
   const configured = raw.slice(0, end);
   return configured ? `${configured}/v1.0/myorg` : POWERBI_API_BASE;
 }
 
-/** What a Power BI call is made with: a fetch that authenticates as the person. */
+/** invariant: the fetch authenticates as the person. */
 export type PowerBiFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 /**
- * Thrown by a PowerBiFetch when the request never reached Power BI because
- * Renkei itself refused to send it (the delegate has no grant for the
- * person, or their key is locked) — reported in its own words rather than
- * as Power BI being unreachable or refusing.
+ * why: thrown by a PowerBiFetch when Renkei itself refused to send the request
+ * (the delegate has no grant for the person, or their key is locked), so it is
+ * reported in its own words and not as Power BI being unreachable or refusing.
  */
 export class PowerBiRefusal extends Error {
   constructor(message: string) {
@@ -50,7 +44,7 @@ export class PowerBiRefusal extends Error {
   }
 }
 
-/** `status` is Power BI's when it answered; absent when it was unreachable. */
+/** invariant: `status` is Power BI's when it answered; absent when it was unreachable. */
 export interface PowerBiFailure {
   ok: false;
   status?: number;
@@ -66,17 +60,16 @@ export type PowerBiBytes =
   { ok: true; status: number; bytes: Uint8Array; contentType: string } | PowerBiFailure;
 
 const REQUEST_TIMEOUT_MS = 30_000;
-/** A query or an export may take Power BI longer than a listing does. */
+/** why: a query or an export may take Power BI longer than a listing does. */
 export const LONG_REQUEST_TIMEOUT_MS = 120_000;
 
-/** Power BI's own words from its error envelope, when it sent one. */
 export function powerbiReason(body: unknown): { code: string; message: string } {
   const record = asRecord(body);
   const envelope = isRecord(record.error) ? record.error : record;
   const code = typeof envelope.code === 'string' ? envelope.code : '';
   let raw = typeof envelope.message === 'string' ? envelope.message.trim() : '';
   if (!raw) {
-    // A failed query says why under pbi.error.details[].detail.value.
+    // vendor: a failed query says why under pbi.error.details[].detail.value.
     const details = asRecord(envelope['pbi.error']).details;
     if (Array.isArray(details)) {
       raw = details
@@ -88,7 +81,6 @@ export function powerbiReason(body: unknown): { code: string; message: string } 
   return { code, message: raw.length > 600 ? `${raw.slice(0, 600)}…` : raw };
 }
 
-/** What a person should read for a refused or failed call. */
 export function describePowerBiStatus(status: number, reason: { code: string; message: string }) {
   const why = reason.message ? ` ${reason.message}` : '';
   if (status === 401) {
@@ -128,7 +120,7 @@ function refused(response: Response, text: string): PowerBiFailure {
   try {
     parsed = text ? JSON.parse(text) : null;
   } catch {
-    // Not JSON: the status decides what the caller hears.
+    // why: not JSON, so the status decides what the caller hears.
   }
   const reason = powerbiReason(parsed);
   return {
@@ -144,7 +136,7 @@ function urlOf(base: string, pathAndQuery: string): string {
   return /^https?:\/\//.test(pathAndQuery) ? pathAndQuery : `${base}${pathAndQuery}`;
 }
 
-/** One Power BI call that answers JSON. `pathAndQuery` is relative to /v1.0/myorg. */
+/** invariant: `pathAndQuery` is relative to /v1.0/myorg. */
 export async function powerbiRequest(
   fetcher: PowerBiFetch,
   base: string,
@@ -173,12 +165,11 @@ export async function powerbiRequest(
   try {
     parsed = text ? JSON.parse(text) : null;
   } catch {
-    // An empty or unreadable 2xx body reads as {}.
+    // why: an empty or unreadable 2xx body reads as {}.
   }
   return { ok: true, status: response.status, body: asRecord(parsed) };
 }
 
-/** Every record of a listing (`value`). */
 export async function powerbiList(
   fetcher: PowerBiFetch,
   base: string,
@@ -190,11 +181,6 @@ export async function powerbiList(
   return { ok: true, values: Array.isArray(list) ? list.filter(isRecord) : [] };
 }
 
-/**
- * One Power BI call that answers bytes (an exported file, an Arrow
- * stream), read whole. More than `maxBytes` is refused with `TooLarge`
- * rather than held in memory.
- */
 export async function powerbiBytes(
   fetcher: PowerBiFetch,
   base: string,

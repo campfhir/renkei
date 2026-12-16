@@ -1,16 +1,16 @@
 /**
- * Everything the organization's preview host serves (lib/code/preview-host.ts).
- * The operator's reverse proxy forwards that host here, path appended, and
- * does nothing else; which preview a path names, who may see it and how a
- * signed-in member is known on that host are all decided in this file.
+ * invariant: the operator's reverse proxy forwards the preview host here,
+ * path appended, and does nothing else. Which preview a path names, who may
+ * see it and how a signed-in member is known on that host are all decided
+ * in this file.
  *
- * It answers only for the preview host itself: with no host set, or a
- * request that arrived for any other host (the app's own included), it is
- * a 404 — so a preview's HTML is never served on the app's origin through
+ * security: it answers only for the preview host itself. With no host set,
+ * or a request that arrived for any other host (the app's own included), it
+ * is a 404, so a preview's HTML is never served on the app's origin through
  * this prefix.
  *
- * No app session exists on the preview host. A share link is its own
- * credential (the token); a member's preview is reached with the preview
+ * security: no app session exists on the preview host. A share link is its
+ * own credential (the token); a member's preview is reached with the preview
  * host's own cookie, set by `/enter` from a ticket the app minted for the
  * signed-in person, and space access is checked against that subject on
  * every request.
@@ -45,7 +45,7 @@ type Params = Promise<{ path?: string[] }>;
 
 const NOT_FOUND = () => jsonError(404, 'not-found', 'No such preview');
 
-/** The path and query as the preview host's own address has them (the prefix is the proxy's doing). */
+/** why: the prefix is the proxy's doing, not part of the preview host's own address. */
 function hostPathOf(request: NextRequest): string {
   const { pathname, search } = request.nextUrl;
   const path = pathname.startsWith(PREVIEW_HOST_PREFIX)
@@ -88,7 +88,7 @@ async function serve(request: NextRequest, { params }: { params: Params }): Prom
       path: '/',
       maxAge: Math.floor(PREVIEW_SESSION_TTL_MS / 1000),
     });
-    // The ticket was in this address: it goes no further.
+    // security: the ticket was in this address, so it goes no further.
     response.headers.set('referrer-policy', 'no-referrer');
     response.headers.set('cache-control', 'no-store');
     return response;
@@ -101,8 +101,9 @@ async function serve(request: NextRequest, { params }: { params: Params }): Prom
   const cookie = request.cookies.get(PREVIEW_SESSION_COOKIE)?.value ?? '';
   const subject = cookie ? openPreviewSession(key, cookie, Date.now()) : null;
   if (!subject) {
-    // Not known on this host yet: the app checks its own session and hands
-    // the person back. Only a page load can follow that; anything else is told.
+    // why: not known on this host yet, so the app checks its own session and
+    // hands the person back. Only a page load can follow that; anything else
+    // is told.
     const app = getPublicBaseUrl();
     if (app && (request.method === 'GET' || request.method === 'HEAD')) {
       const enter = new URL(PREVIEW_ENTER_PATH, app);

@@ -102,7 +102,7 @@ export function postgresSandboxCrawls(db: () => Kysely<DB>): SandboxCrawlStore {
       return rows.map((row) => row.url);
     },
     async pages(subject, crawlId, query) {
-      // The crawl is the subject's, or nothing comes back.
+      // security: the crawl is the subject's, or nothing comes back.
       let select = db()
         .selectFrom('sandbox_crawl_pages as p')
         .innerJoin('sandbox_crawls as c', 'c.id', 'p.crawl_id')

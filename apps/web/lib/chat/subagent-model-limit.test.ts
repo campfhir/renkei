@@ -1,7 +1,7 @@
 /**
- * A sub-agent's model is the orchestrating model's to pick, so the person's
- * token limit for the picked model is checked there too: the turn's own
- * check saw only the model the chat started on.
+ * why: a sub-agent's model is the orchestrating model's to pick, so the
+ * person's token limit for the picked model is checked there too: the turn's
+ * own check saw only the model the chat started on.
  */
 
 const checkTokenLimit = jest.fn();
@@ -19,7 +19,7 @@ import type { LocalToolContext } from './local-tools';
 const MODELS = [
   { id: 'model-big', label: 'Big', provider: 'openai', model: 'big-1', isDefault: false },
 ];
-// Only the fields pickSubagentLlm reads.
+// why: only the fields pickSubagentLlm reads.
 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
 const context = {
   subject: 'auth0|ann',

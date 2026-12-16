@@ -1,13 +1,3 @@
-/**
- * guardedFetch's contract, driven with a scripted resolver and transport
- * (no network): every redirect hop is re-guarded — a Location into the
- * metadata address, a private range, or an http:// downgrade is refused,
- * as is a chain longer than the ceiling — a public-to-public redirect is
- * followed, each hop is dialled at the address the resolver returned with
- * the original host kept for TLS and the Host header, the method semantics
- * of each redirect status hold, and credentials do not cross hosts.
- */
-
 import net from 'node:net';
 import { Readable } from 'node:stream';
 import { BlockedUrlError } from './egress-guard';
@@ -18,7 +8,6 @@ import {
   type GuardedTransportResponse,
 } from './guarded-fetch';
 
-/** The names the tests know, and what they resolve to. */
 const DNS: Record<string, string> = {
   'public.example': '93.184.216.34',
   'other.example': '198.51.100.7',
@@ -48,7 +37,6 @@ function reply(
   };
 }
 
-/** A transport answering each URL from a script and recording what it was asked to dial. */
 function scripted(
   script: Record<string, GuardedTransportResponse | (() => GuardedTransportResponse)>
 ) {
@@ -137,12 +125,12 @@ describe('guardedFetch redirects', () => {
     expect(await response.text()).toBe('%PDF');
 
     expect(dialled.map((request) => request.address)).toEqual(['93.184.216.34', '198.51.100.7']);
-    // The Host header is the URL's own name, not the address dialled.
+    // invariant: the Host header is the URL's own name, not the address dialled.
     expect(dialled.map((request) => request.headers.host)).toEqual([
       'public.example',
       'other.example',
     ]);
-    // Credentials do not follow the request to another host; other headers do.
+    // security: credentials do not follow the request to another host; other headers do.
     expect(dialled[0].headers.authorization).toBe('Bearer secret');
     expect(dialled[1].headers.authorization).toBeUndefined();
     expect(dialled[1].headers.accept).toBe('application/pdf');

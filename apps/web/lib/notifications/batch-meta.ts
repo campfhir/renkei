@@ -1,26 +1,26 @@
 /**
- * The batch-job side of a notification row, read back.
+ * why: the worker writes `agent_notifications.meta` for the three batch kinds
+ * (apps/worker/src/batch-jobs/lifecycle.ts, `BatchNotificationMeta`). The feed,
+ * the toasts and the notifications page share this parser so a row from an
+ * older or newer worker degrades to "just the headline" rather than a crash:
+ * jsonb hands back whatever was stored, and a shape written by the next deploy
+ * must not break the page reading it today.
  *
- * The worker writes `agent_notifications.meta` for the three batch kinds
- * (apps/worker/src/batch-jobs/lifecycle.ts, `BatchNotificationMeta`); this
- * is the parser the feed, the toasts and the notifications page share, so
- * a row from an older or newer worker degrades to "just the headline"
- * rather than a crash — jsonb hands back whatever was stored, and a shape
- * written by the next deploy must not break the page reading it today.
- *
- * Pure and client-safe: no database, no Node imports.
+ * invariant: pure and client-safe: no database, no Node imports.
  */
 
 import { isRecord } from '@renkei/guards';
 
-/** The row kinds the batch-jobs worker writes. */
 export const BATCH_NOTIFICATION_KINDS = [
   'batch_started',
   'batch_finished',
   'batch_failed',
 ] as const;
 
-/** The row kinds a deployment or health change writes (@renkei/ci-blocks `changeKind`). */
+/**
+ * invariant: the row kinds a deployment or health change writes
+ * (@renkei/ci-blocks `changeKind`).
+ */
 export function isDeploymentNotificationKind(kind: string): boolean {
   return kind.startsWith('deployment_') || kind.startsWith('app_');
 }
@@ -32,7 +32,7 @@ export function isBatchNotificationKind(kind: string): boolean {
 export interface BatchNotificationMeta {
   batchId: string;
   kind: string;
-  /** 'Document OCR pipeline' — what the row shows; `kind` is the handler name. */
+  /** example: 'Document OCR pipeline'. It is what the row shows; `kind` is the handler name. */
   kindLabel: string;
   name: string;
   status: string;
@@ -53,8 +53,8 @@ const int = (value: unknown, fallback = 0): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : fallback;
 
 /**
- * Null unless the meta names a batch — the one field nothing can be shown
- * without, since it is what the row links to. Everything else defaults.
+ * invariant: null unless the meta names a batch, the one field nothing can be
+ * shown without, since it is what the row links to. Everything else defaults.
  */
 export function parseBatchNotificationMeta(raw: unknown): BatchNotificationMeta | null {
   if (!isRecord(raw)) return null;
@@ -79,14 +79,13 @@ export function parseBatchNotificationMeta(raw: unknown): BatchNotificationMeta 
   };
 }
 
-/** Where a batch notification opens — the batch's own page, in-app. */
 export function batchNotificationHref(meta: BatchNotificationMeta): string {
   return `/batch-jobs/${meta.batchId}`;
 }
 
 /**
- * The "12/40 (11 ok, 1 failed)" fragment the batch pages use, for the
- * row's second line. Empty before totals are known (a started row).
+ * example: "12/40 (11 ok, 1 failed)", the fragment the batch pages use. Empty
+ * before totals are known (a started row).
  */
 export function batchNotificationProgress(meta: BatchNotificationMeta): string {
   if (meta.total === null) return '';
@@ -97,9 +96,8 @@ export function batchNotificationProgress(meta: BatchNotificationMeta): string {
 }
 
 /**
- * The line under a headline naming what the notification came from — an
- * agent's name for a run or an act, the kind of job for a batch. Shared by
- * the toast and the page so the two never disagree on it.
+ * why: shared by the toast and the page so the two never disagree on the line
+ * naming what a notification came from.
  */
 export function notificationSourceLabel(row: {
   kind: string;
@@ -110,10 +108,10 @@ export function notificationSourceLabel(row: {
     const meta = parseBatchNotificationMeta(row.meta);
     return meta ? `Batch job · ${meta.kindLabel}` : 'Batch job';
   }
-  // A deployment reported or an application's health changed
+  // why: a deployment reported or an application's health changed
   // (apps/worker/src/deployments/changes.ts): no agent is behind it.
   if (isDeploymentNotificationKind(row.kind)) return 'Deployments';
-  // Nothing here has an agent behind it — the headline already names who
+  // why: nothing here has an agent behind it. The headline already names who
   // shared it or that a reply landed, so "An agent" would just be wrong.
   if (
     row.kind === 'chat_shared' ||

@@ -1,42 +1,37 @@
 /**
- * The web app's client for the ADManager Plus worker
- * (apps/worker-admanager) — the ONLY way any web surface reaches an
- * organization's ManageEngine ADManager Plus servers. Those usually live
- * in private address space the web app's SSRF guard refuses by design,
- * so the web app never dials them: the worker does, against URLs it
- * resolves from the tenant's stored instance registry, on the CALLER'S
- * OWN stored authtoken. This client only ever names a tenant, an
- * instance, a subject, and an API path.
+ * security: this client for the ADManager Plus worker (apps/worker-admanager)
+ * is the only way any web surface reaches an organization's ADManager Plus
+ * servers. Those usually live in private address space the web app's SSRF guard
+ * refuses by design, so the web app never dials them: the worker does, against
+ * URLs it resolves from the tenant's stored instance registry, on the caller's
+ * own stored authtoken. This client only ever names a tenant, an instance, a
+ * subject, and an API path.
  *
- * Configuration: DELEGATE_WORKER_URL + DELEGATE_WORKER_API_KEY (the delegate
- * forwards to the worker; see `config()`). Both
- * absent-or-set-together; a missing pair means every operation answers
- * 'unconfigured' — ADManager Plus is down, never open.
+ * invariant: DELEGATE_WORKER_URL and DELEGATE_WORKER_API_KEY are absent or set
+ * together; a missing pair means every operation answers 'unconfigured'.
+ * ADManager Plus is down, never open.
  *
- * Errors keep the worker's tag + message so each surface phrases its own
- * refusals; `admanagerClientFailure` gives the REST routes one shared
- * status+string mapping so a person and a model hear the same answer.
+ * why: errors keep the worker's tag and message so each surface phrases its own
+ * refusals; `admanagerClientFailure` gives the REST routes one shared mapping
+ * so a person and a model hear the same answer.
  */
 
 import type { HttpMethod, AdManagerCredentials } from '@renkei/connector-admanager';
 import { isRecord } from '@renkei/guards';
 
 export type AdManagerClientError =
-  /** DELEGATE_WORKER_URL / _API_KEY are not set. */
   | { kind: 'unconfigured' }
-  /** The worker could not be reached or answered garbage. */
+  /** invariant: 'unreachable' also covers a worker that answered garbage. */
   | { kind: 'unreachable'; message: string }
-  /** The worker refused or failed the operation; type is the worker's tag. */
   | { kind: 'op'; type: string; message: string | undefined; status: number };
 
 export type AdManagerClientResult<T> =
   { ok: true; val: T } | { ok: false; err: AdManagerClientError };
 
-/** One ADManager Plus REST response, enveloped so the upstream status survives. */
+/** why: enveloped so the upstream status survives. */
 export interface WireApiResponse {
   status: number;
   contentType: string | null;
-  /** The raw response text; JSON when the API answered JSON. */
   body: string;
 }
 
@@ -47,13 +42,13 @@ export interface AdManagerTarget {
 
 export interface AdManagerApiRequest {
   method: HttpMethod;
-  /** An absolute API route, e.g. '/api/v2/users'. */
+  /** example: an absolute API route, '/api/v2/users'. */
   path: string;
-  /** Query parameters, encoded once by the worker; arrays repeat the key. */
+  /** invariant: encoded once by the worker; arrays repeat the key. */
   query?: Record<string, string | number | boolean | string[]>;
-  /** A JSON value (serialized) or a raw string body. */
+  /** invariant: a JSON value (serialized) or a raw string body. */
   body?: unknown;
-  /** The Accept header (default application/json). */
+  /** invariant: defaults to application/json. */
   accept?: string;
 }
 
@@ -68,11 +63,11 @@ function optStr(value: unknown): string | undefined {
 }
 
 /**
- * The worker is reached THROUGH the delegate (docs/delegate-key-design.md,
- * decision 2): `forward/admanager/<op>` on DELEGATE_WORKER_URL. The delegate
- * opens the person's credential — this process holds no key — and
- * forwards the op to the worker with it attached; the answer comes back
- * as the worker gave it. ADMANAGER_WORKER_URL is the delegate's setting now.
+ * security: the worker is reached through the delegate
+ * (docs/delegate-key-design.md, decision 2): `forward/admanager/<op>` on
+ * DELEGATE_WORKER_URL. The delegate opens the person's credential, forwards the
+ * op to the worker with it attached, and returns the worker's answer; this
+ * process holds no key. ADMANAGER_WORKER_URL is the delegate's setting now.
  */
 function config(): { url: string; key: string } | null {
   const url = process.env.DELEGATE_WORKER_URL?.trim().replace(/\/$/, '');
@@ -81,7 +76,6 @@ function config(): { url: string; key: string } | null {
   return { url: `${url}/v1/forward/admanager`, key };
 }
 
-/** Whether the web app can reach an ADManager Plus worker at all. */
 export function admanagerWorkerConfigured(): boolean {
   return config() !== null;
 }
@@ -104,11 +98,11 @@ async function opFailure(response: Response): Promise<{ ok: false; err: AdManage
       message = optStr(parsed.error.message);
     }
   } catch {
-    // A non-JSON failure body: keep the generic tag.
+    // why: a non-JSON failure body keeps the generic tag.
   }
-  // The delegate answers `unconfigured` when it has no address for this
-  // worker: to a caller that is the same "service not configured" it used
-  // to read off its own missing env, so it keeps that shape.
+  // why: the delegate answers `unconfigured` when it has no address for this
+  // worker. To a caller that is the same "service not configured" it used to
+  // read off its own missing env, so it keeps that shape.
   if (type === 'unconfigured') return { ok: false, err: { kind: 'unconfigured' } };
   return { ok: false, err: { kind: 'op', type, message, status: response.status } };
 }
@@ -135,7 +129,6 @@ async function callOp(op: string, body: unknown): Promise<AdManagerClientResult<
   }
 }
 
-/** One REST request on the caller's own stored authtoken. */
 export async function admanagerApi(
   target: AdManagerTarget,
   request: AdManagerApiRequest
@@ -157,12 +150,10 @@ export async function admanagerApi(
 }
 
 export interface TestConnectionPayload {
-  /** The stored instance the credential is tried against. */
   instanceId: string;
   credentials: AdManagerCredentials;
 }
 
-/** The connect flow's validation: probe with an unsaved authtoken. */
 export async function admanagerTestConnection(
   payload: TestConnectionPayload
 ): Promise<AdManagerClientResult<{ ok: true }>> {
@@ -177,7 +168,6 @@ export interface ProbeResult {
   error?: string;
 }
 
-/** The admin form's reachability test, against a stored or unsaved instance. */
 export async function admanagerProbe(
   target:
     | { instanceId: string }
@@ -205,8 +195,8 @@ export async function admanagerProbe(
 }
 
 /**
- * One shared mapping from a client error to an HTTP answer, so a person on
- * the connectors page and a model over MCP hear the same refusal.
+ * why: one shared mapping, so a person on the connectors page and a model over
+ * MCP hear the same refusal.
  */
 export function admanagerClientFailure(error: AdManagerClientError): {
   status: number;

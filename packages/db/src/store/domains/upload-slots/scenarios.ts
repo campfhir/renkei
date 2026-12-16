@@ -36,7 +36,7 @@ const fixture = {
   ],
 };
 
-/** completed_at is the claim's now(): only whether it is set is compared. */
+/** why: completed_at is the claim's now(), so only whether it is set is compared. */
 const settled = (record: UploadSlotRecord | null) =>
   record ? { ...record, completedAt: record.completedAt !== null } : null;
 
@@ -107,7 +107,8 @@ export const uploadSlotScenarios: Scenario<DataStore>[] = [
       await store.uploadSlots.receive(SLOT.expired, `hash-${SLOT.expired}`),
       await store.uploadSlots.receive(SLOT.done, `hash-${SLOT.done}`),
       await store.uploadSlots.receive(uid(99), 'any'),
-      // One that is receiving is not claimed in one piece any more.
+      // invariant: a slot that is receiving is not claimed in one piece any
+      // more.
       settled(await store.uploadSlots.claim(SLOT.open, { subject: 'ann' })),
     ],
   },

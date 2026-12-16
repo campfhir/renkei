@@ -9,7 +9,6 @@ import {
   type Runner,
 } from './index';
 
-/** GitHub's answer for an organization with two runners. */
 const github = {
   total_count: 2,
   runners: [
@@ -35,7 +34,6 @@ const github = {
   ],
 };
 
-/** Bitbucket's answer for a workspace with two runners. */
 const bitbucket = {
   pagelen: 300,
   values: [
@@ -158,7 +156,7 @@ describe('which runners a target has', () => {
       name: 'dmz',
       labels: { bitbucket: ['self.hosted', 'linux', 'dmz'], github: [] },
     });
-    // Only the host's defaults: named after the runner.
+    // why: runners[1] carries only the host's defaults, so it is named after the runner.
     expect(targetFromRunner(runners[1]).name).toBe('build-mac-01');
   });
 });

@@ -204,7 +204,7 @@ describe('Save', () => {
         triggers: [{ draft: API_TRIGGER, enabled: true }],
         enabled: false,
         llmModelId: null,
-        // Blank guardrails are none at all.
+        // invariant: blank guardrails are none at all.
         guardrails: null,
         canAskQuestions: true,
         allowedActions: [],
@@ -247,7 +247,7 @@ describe('Save', () => {
     const organizations = initBuilderFor({ organization: true });
     expect(offersEventWatches(organizations)).toBe(false);
     expect(fold([{ type: 'triggerChosen', draft: mail }], organizations)).toBe(organizations);
-    // The other ways to start it are still its to take.
+
     expect(
       fold([{ type: 'triggerChosen', draft: API_TRIGGER }], organizations).triggers
     ).toHaveLength(1);
@@ -275,7 +275,7 @@ describe('Save', () => {
     expect(refused.saveModal).toBeNull();
     const shown = shownIssues(refused, issuesOf(refused));
     expect(issuesAt(shown, 'tools')).toEqual(['Not yours any more.']);
-    // The local check passes, so Save stays on for another try.
+    // why: the local check passes, so Save stays on for another try.
     expect(canSave(refused, issuesOf(refused))).toBe(true);
   });
 
@@ -487,7 +487,7 @@ describe('describing the bot and drafting it', () => {
       draftError: 'Drafting failed — try again.',
       draftDetail: 'POST /v1/messages (redacted)',
     });
-    // Drafting again clears the last attempt's error and leftovers.
+
     const again = builderReducer(failed, { type: 'draftStarted', mode: 'create' });
     expect(again).toMatchObject({ draftError: null, draftDetail: null, draftSeconds: 0 });
   });
@@ -668,7 +668,7 @@ describe('the switches', () => {
       { type: 'toolsChanged', tools: ['jira_search', 'jira_add_comment', 'outlook_send_mail'] },
       { type: 'actionAllowed', tool: 'jira_add_comment', allowed: true },
       { type: 'actionAllowed', tool: 'outlook_send_mail', allowed: true },
-      // Not one of its tools: nothing to allow.
+      // why: not one of its tools, so there is nothing to allow.
       { type: 'actionAllowed', tool: 'webex_send_message', allowed: true },
     ]);
     expect(allowedActionRows(state, catalog, ['outlook_send_mail'])).toEqual([

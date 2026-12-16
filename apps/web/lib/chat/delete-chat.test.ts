@@ -1,10 +1,3 @@
-/**
- * Deleting a chat on a test database: its own files go, bytes first; a
- * file a space holds, a person was shared or someone else owns is
- * detached and stays; one still under the chat's key that cannot be
- * moved keeps the chat in place.
- */
-
 const deleteObject = jest.fn(async (_key: string): Promise<unknown> => ({ ok: true }));
 jest.mock('@renkei/blob-store', () => ({
   resolveTenantBlobStore: async () => ({ ok: true, val: { deleteObject } }),

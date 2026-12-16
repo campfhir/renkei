@@ -1,9 +1,6 @@
 /**
- * Readable tool names.
- *
- * The rule being pinned is that nothing internal reaches the page: no
- * underscores, no namespace prefix, no Read/Act marker duplicated from the
- * badge beside it.
+ * invariant: nothing internal reaches the page: no underscores, no namespace
+ * prefix, no Read/Act marker duplicated from the badge beside it.
  */
 
 import { friendlyToolName } from './tool-name';
@@ -28,8 +25,8 @@ describe('friendlyToolName', () => {
   });
 
   it('falls back to the identifier when there is no title', () => {
-    // An operator can see a tool their own grants do not include, so this
-    // path is reachable in the tenant-wide view.
+    // why: an operator can see a tool their own grants do not include, so
+    // this path is reachable in the tenant-wide view.
     expect(friendlyToolName('confluence_update_blogpost', null)).toBe('Update blogpost');
     expect(friendlyToolName('whoami', null)).toBe('Whoami');
   });
@@ -54,7 +51,7 @@ describe('friendlyToolName', () => {
 
 describe('separator handling', () => {
   it('does not split on a hyphen inside a word', () => {
-    // "Re-index knowledge" must not become "index knowledge".
+    // invariant: "Re-index knowledge" must not become "index knowledge".
     expect(friendlyToolName('knowledge_reindex', 'Knowledge · Act — Re-index knowledge')).toBe(
       'Re-index knowledge'
     );

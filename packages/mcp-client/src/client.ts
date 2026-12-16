@@ -1,26 +1,26 @@
 /**
- * A minimal MCP client for the app's own transport endpoint — stateless
- * Streamable HTTP, plain JSON-RPC over POST, bearer-authed with a token
- * minted for the caller. Nothing here knows it is talking to "itself"; it
- * is an ordinary MCP caller, which is the point: every gate the endpoint
- * applies to any client applies to an agent run and to a chat turn alike.
+ * security: nothing here knows it is talking to the app's own endpoint. It
+ * is an ordinary MCP caller with a bearer token minted for it, which is the
+ * point: every gate the endpoint applies to any client applies to an agent
+ * run and to a chat turn alike.
  *
- * mcp-handler may answer a POST as `application/json` or as a one-shot
- * `text/event-stream`; both are handled. A session id header, when the
- * server issues one, is echoed back on subsequent calls.
+ * vendor: mcp-handler may answer a POST as `application/json` or as a
+ * one-shot `text/event-stream`. When the server issues a session id header,
+ * it expects it echoed back on subsequent calls.
  */
 
 import { recordOrNull } from '@renkei/guards';
 
 /**
- * A widget's own declared purpose, from `_meta.ui.kind` (widgets.ts):
- * `'approval'` — the card carries a confirm/cancel decision (a preview
- * awaiting the user's send/create/discard); `'display'` — read-only,
- * nothing to confirm (a results list). Absent (older registration, or a
- * tool with no card at all) is not the same as either: a caller that needs
- * to know should treat missing as "unclassified", not "safe to skip
- * asking" — `'approval'` is the majority case and the safer assumption
- * when a card exists at all.
+ * invariant: a widget's own declared purpose, from `_meta.ui.kind`
+ * (widgets.ts). `'approval'` is a card that carries a confirm/cancel
+ * decision (a preview awaiting the user's send/create/discard);
+ * `'display'` is read-only, with nothing to confirm (a results list).
+ *
+ * security: absent (an older registration, or a tool with no card at all)
+ * is neither. A caller that needs to know treats missing as "unclassified",
+ * not "safe to skip asking": `'approval'` is the majority case and the
+ * safer assumption when a card exists at all.
  */
 export type WidgetKind = 'approval' | 'display';
 
@@ -29,19 +29,20 @@ export interface McpToolInfo {
   description: string;
   inputSchema: Record<string, unknown>;
   /**
-   * The `ui://` widget resource this tool's result renders as, from
-   * `_meta.ui.resourceUri` (MCP Apps / SEP-1865 — see widgets.ts). Absent
+   * vendor: the `ui://` widget resource this tool's result renders as, from
+   * `_meta.ui.resourceUri` (MCP Apps / SEP-1865, see widgets.ts). Absent
    * for a tool with no card.
    */
   uiResourceUri?: string;
-  /** The card's own kind, from `_meta.ui.kind`. Present only alongside `uiResourceUri`. */
+  /** invariant: present only alongside `uiResourceUri`. */
   uiKind?: WidgetKind;
   /**
-   * Whether the tool reads or changes something, from its `annotations.
-   * readOnlyHint` as `tools/list` returned it — 'read' only for an explicit
-   * true; an absent or false hint is 'act', the same conservative reading
-   * the gateway's capability gate makes. Present on every tool a live
-   * endpoint lists; the engine's approval policy keys off it. An in-memory
+   * security: 'read' only for an explicit true `annotations.readOnlyHint`
+   * in `tools/list`. An absent or false hint is 'act', the same
+   * conservative reading the gateway's capability gate makes; the engine's
+   * approval policy keys off it.
+   *
+   * invariant: present on every tool a live endpoint lists. An in-memory
    * test double may leave it out, which reads as "not known".
    */
   kind?: 'read' | 'act';
@@ -52,9 +53,10 @@ export interface McpToolResult {
   isError: boolean;
   meta: Record<string, unknown>;
   /**
-   * The widget's data payload (MCP Apps' `structuredContent`) — present
-   * only for a call whose tool declares a `ui.resourceUri`. Opaque here;
-   * each card template defines its own shape.
+   * vendor: the widget's data payload (MCP Apps' `structuredContent`),
+   * which the server sends only for a tool that declares a
+   * `ui.resourceUri`. Opaque here; each card template defines its own
+   * shape.
    */
   structuredContent?: unknown;
 }
@@ -62,17 +64,14 @@ export interface McpToolResult {
 export interface McpClient {
   initialize(): Promise<void>;
   listTools(): Promise<McpToolInfo[]>;
-  /** `signal` ends the wait early (a stopped turn); the call rejects as aborted. */
+  /** invariant: `signal` ends the wait early (a stopped turn); the call rejects as aborted. */
   callTool(
     name: string,
     args: Record<string, unknown>,
     timeoutMs?: number,
     signal?: AbortSignal
   ): Promise<McpToolResult>;
-  /**
-   * Tell the server which try of a step the next calls belong to. Optional
-   * so the in-memory test doubles need not implement it.
-   */
+  /** why: optional so the in-memory test doubles need not implement it. */
   setAttempt?(attempt: number, maxAttempts: number): void;
 }
 
@@ -85,7 +84,6 @@ interface JsonRpcResponse {
   error?: { code?: unknown; message?: unknown };
 }
 
-/** The last complete JSON-RPC message in a one-shot SSE body. */
 export function parseSseBody(body: string): unknown {
   let last: unknown;
   for (const line of body.split('\n')) {
@@ -96,19 +94,17 @@ export function parseSseBody(body: string): unknown {
     try {
       last = JSON.parse(payload);
     } catch {
-      // Partial frame; keep the previous complete one.
+      // why: a partial frame; the previous complete one is kept.
     }
   }
   return last;
 }
 
 export interface HttpMcpClientOptions {
-  /** How this caller introduces itself in `initialize`. */
   clientName?: string;
   /**
-   * The agent run every call belongs to, stamped as `x-renkei-run` so the
-   * server's PHI access trail can say which run read a record. Only the
-   * agent runner sets it.
+   * why: stamped as `x-renkei-run` so the server's PHI access trail can say
+   * which run read a record. Only the agent runner sets it.
    */
   runId?: string;
 }
@@ -120,10 +116,11 @@ export class HttpMcpClient implements McpClient {
   private readonly runId: string | null;
 
   /**
-   * The step attempt every subsequent call belongs to, stamped on each
-   * request so a tool can tell it is being retried. Mutable and safe:
-   * one client serves one run, and a run's attempts are strictly
-   * sequential — concurrent runs each hold their own client.
+   * why: stamped on each request so a tool can tell it is being retried.
+   *
+   * invariant: mutable and safe, because one client serves one run and a
+   * run's attempts are strictly sequential. Concurrent runs each hold their
+   * own client.
    */
   private attempt: { attempt: number; maxAttempts: number } | null = null;
 
@@ -136,7 +133,7 @@ export class HttpMcpClient implements McpClient {
     this.runId = options.runId ?? null;
   }
 
-  /** Called by the engine before each attempt of a step. */
+  /** invariant: the engine calls this before each attempt of a step. */
   setAttempt(attempt: number, maxAttempts: number): void {
     this.attempt = { attempt, maxAttempts };
   }
@@ -160,7 +157,7 @@ export class HttpMcpClient implements McpClient {
           : {}),
       },
       body: JSON.stringify(body),
-      // The caller's own signal (a chat turn stopped mid-call) ends the
+      // why: the caller's own signal (a chat turn stopped mid-call) ends the
       // wait as the timeout would; the call itself may still run to its
       // end on the server, which is the server's to bound.
       signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
@@ -169,7 +166,7 @@ export class HttpMcpClient implements McpClient {
     const sessionId = response.headers.get('mcp-session-id');
     if (sessionId) this.sessionId = sessionId;
 
-    // Notifications are fire-and-forget; 202 carries no body.
+    // vendor: notifications are fire-and-forget; their 202 carries no body.
     if (response.status === 202) return undefined;
     if (!response.ok) {
       const text = await response.text().catch(() => '');
@@ -277,14 +274,12 @@ export class HttpMcpClient implements McpClient {
   }
 }
 
-/** `_meta.ui.resourceUri` off a tool's `tools/list` entry (widgets.ts's `previewToolMeta`). */
 function widgetResourceUriOf(meta: unknown): string | undefined {
   const top = recordOrNull(meta);
   const ui = top ? recordOrNull(top.ui) : null;
   return typeof ui?.resourceUri === 'string' ? ui.resourceUri : undefined;
 }
 
-/** `_meta.ui.kind` off a tool's `tools/list` entry (widgets.ts's `previewToolMeta`). */
 function widgetKindOf(meta: unknown): WidgetKind | undefined {
   const top = recordOrNull(meta);
   const ui = top ? recordOrNull(top.ui) : null;

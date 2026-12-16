@@ -1,17 +1,17 @@
 /**
- * The mailjobs/bulk-action handler: executes one mail_bulk_jobs row — the
- * async form of the retired outlook_bulk_* tools. The queue message is a
- * bare { jobId } pointer; this row is the source of truth and the status
- * tool's read model, so counts are updated incrementally as chunks settle.
+ * invariant: the queue message is a bare { jobId } pointer; the
+ * mail_bulk_jobs row is the source of truth and the status tool's read
+ * model, so counts are updated incrementally as chunks settle. This is the
+ * async form of the retired outlook_bulk_* tools.
  *
- * Jobs are SINGLE-EFFECTIVE-ATTEMPT: a redelivery that finds the row
- * 'running' means a worker died mid-job. It is finalized as failed/partial,
- * never re-executed — /move returns NEW message ids, so a blind re-run
- * double-acts on a mailbox. Requeue is a fresh submit.
+ * invariant: jobs are SINGLE-EFFECTIVE-ATTEMPT: a redelivery that finds the
+ * row 'running' means a worker died mid-job. It is finalized as
+ * failed/partial, never re-executed: /move returns NEW message ids, so a
+ * blind re-run double-acts on a mailbox. Requeue is a fresh submit.
  *
- * Deliberately NO org read-only check here: the submit tool was gated when
- * the job was accepted, and an accepted job runs to completion (the submit
- * tool's description says so).
+ * why: deliberately NO org read-only check here: the submit tool was gated
+ * when the job was accepted, and an accepted job runs to completion (the
+ * submit tool's description says so).
  */
 
 import { getDataStore } from '@renkei/db';
@@ -37,13 +37,11 @@ import { isRecord } from '@renkei/guards';
 
 const COMPONENT = 'mailjobs/run';
 
-/** Hard ceiling on how many messages one job may touch. */
 export const MAX_JOB_MESSAGES = 1_000;
-/** Default when a filter selection names no maxMessages. */
 export const DEFAULT_JOB_MESSAGES = 500;
-/** Filter expansion pages (100/page) — bounded like every other scan here. */
+/** why: filter expansion pages (100/page), bounded like every other scan here. */
 const EXPANSION_PAGE_BUDGET = 15;
-/** The status tool renders at most this many per-message failures. */
+/** why: the status tool renders at most this many per-message failures. */
 const FAILURES_KEPT = 20;
 
 interface JobFailure {
@@ -61,7 +59,6 @@ function strings(value: unknown): string[] {
     : [];
 }
 
-/** The selection's message ids — explicit, or expanded from filters via Graph. */
 async function expandSelection(
   auth: AuthedFetch,
   selection: Record<string, unknown>
@@ -81,8 +78,8 @@ async function expandSelection(
   );
 
   const ids: string[] = [];
-  // The $select has to carry whatever the client-side matcher reads, or a
-  // filter this job was given silently matches nothing and the action runs
+  // why: the $select has to carry whatever the client-side matcher reads, or
+  // a filter this job was given silently matches nothing and the action runs
   // over the wrong set. clientSideSelect adds exactly those fields.
   let next: string | null = buildMailQueryPath(filters, {
     top: 100,
@@ -99,9 +96,11 @@ async function expandSelection(
       if (!isRecord(row)) continue;
       const id = str(row.id);
       if (!id) continue;
-      // subject/to/cc match client-side — Exchange cannot filter mail
-      // subjects or recipient collections at all (see MailSearchFilters).
-      // Shared with the interactive search on purpose: the two used to
+      // vendor: subject/to/cc match client-side, because Exchange cannot
+      // filter mail subjects or recipient collections at all (see
+      // MailSearchFilters).
+      //
+      // why: shared with the interactive search on purpose: the two used to
       // carry separate copies of this rule, and a job whose copy fell
       // behind would select the wrong messages and then act on them.
       if (!matchesClientSide(row, filters)) continue;
@@ -114,7 +113,6 @@ async function expandSelection(
   return { ok: true, ids };
 }
 
-/** A flag job's params as the PATCH every message gets: the state, and any follow-up dates. */
 function flagPatch(params: Record<string, unknown>) {
   return followUpPatch({
     status: str(params.flagStatus) || 'flagged',
@@ -125,7 +123,6 @@ function flagPatch(params: Record<string, unknown>) {
   });
 }
 
-/** One action's batch requests over a set of message ids. */
 function requestsFor(
   action: string,
   params: Record<string, unknown>,
@@ -142,7 +139,7 @@ function requestsFor(
       }));
     case 'flag': {
       const followUp = flagPatch(params);
-      // The handler has already refused a job whose follow-up makes no sense.
+      // invariant: the handler has already refused a job whose follow-up makes no sense.
       if (!followUp.ok) return [];
       return ids.map((id) => ({
         id,
@@ -200,7 +197,7 @@ export function createMailBulkJobHandler(): EventHandler {
 
     if (job.status !== 'queued') {
       if (job.status === 'running') {
-        // A previous delivery died mid-job. Do NOT re-execute — /move
+        // why: a previous delivery died mid-job. Do NOT re-execute: /move
         // returns new ids, a re-run double-acts. Finalize and stop.
         const succeeded = Number(job.succeeded ?? 0);
         const lastError = `worker restarted mid-job; ${succeeded} of ${job.total ?? '?'} had completed`;
@@ -211,13 +208,13 @@ export function createMailBulkJobHandler(): EventHandler {
           { ...about, status, error: lastError }
         );
       }
-      // Terminal (or just finalized): a redelivery is an idempotent no-op.
+      // why: terminal (or just finalized): a redelivery is an idempotent no-op.
       return;
     }
 
     await jobs.markRunning(job.id);
 
-    // From here nothing may throw: a throw would redeliver into the
+    // invariant: from here nothing may throw: a throw would redeliver into the
     // running-guard above (harmless but noisy). Every failure lands on the
     // row instead.
     const fail = async (message: string, counts?: { succeeded: number; total: number | null }) => {
@@ -242,7 +239,7 @@ export function createMailBulkJobHandler(): EventHandler {
       const params = isRecord(job.params) ? job.params : {};
       const action = job.action;
 
-      // The submit tool checks a flag's follow-up before it accepts the job;
+      // why: the submit tool checks a flag's follow-up before it accepts the job;
       // a row that says otherwise changes nothing rather than half of it.
       const followUp = action === 'flag' ? flagPatch(params) : null;
       if (followUp && !followUp.ok) {
@@ -273,7 +270,7 @@ export function createMailBulkJobHandler(): EventHandler {
       };
 
       if (action === 'categorize') {
-        // add/remove need each message's current categories first; replace
+        // why: add/remove need each message's current categories first; replace
         // skips the read pass (the retired tool's exact two-pass shape).
         const add = strings(params.add);
         const remove = strings(params.remove);
@@ -302,10 +299,10 @@ export function createMailBulkJobHandler(): EventHandler {
           onChunk: record,
         });
       } else if (action === 'archive' && params.markRead !== false) {
-        // Mark first, move second, and only move what the mark step actually
-        // touched: /move returns a NEW message id in the destination folder,
-        // so marking afterwards would need the post-move ids. A message
-        // whose mark fails counts as failed and is not moved.
+        // vendor: /move returns a NEW message id in the destination folder, so
+        // marking afterwards would need the post-move ids. Hence mark first,
+        // move second, and only move what the mark step actually touched. A
+        // message whose mark fails counts as failed and is not moved.
         const markBatch = await graphBatch(
           access.auth,
           requestsFor('markRead', { isRead: true }, ids),

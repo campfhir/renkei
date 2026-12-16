@@ -1,13 +1,14 @@
 'use client';
 
 /**
- * Auto/Light/Dark, applied the instant it's picked — not just on save — so
- * choosing one is its own preview. The pick goes into this browser's cache
- * (see lib/theme.ts), which is how the shell's ThemeSync — this tab's and
- * every other open tab's — learns to render it and, for Auto, to start
- * following the system again. Saving is what makes it survive: on the next
- * full load the saved preference wins and overwrites an unsaved pick, and
- * only the saved one follows to another browser.
+ * why: applied the instant it's picked, not just on save, so choosing one is
+ * its own preview. The pick goes into this browser's cache (lib/theme.ts),
+ * which is how the shell's ThemeSync, this tab's and every other open tab's,
+ * learns to render it and, for Auto, to start following the system again.
+ *
+ * invariant: saving is what makes it survive: on the next full load the saved
+ * preference wins and overwrites an unsaved pick, and only the saved one
+ * follows to another browser.
  */
 
 import { useState } from 'react';
@@ -49,13 +50,14 @@ export default function ThemeForm({ initial }: { initial: ThemePrefs }) {
       const response = await fetch(`/api/preferences`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        // Only what changed: the mode is also set from the shell's own menu.
+        // why: only what changed: the mode is also set from the shell's own
+        // menu.
         body: JSON.stringify({ theme: changedFields(saved, prefs) }),
       });
       if (response.ok) {
         setSaved(prefs);
         setStatus('saved');
-        // The shell, and every other tab, renders from the saved theme:
+        // why: the shell, and every other tab, renders from the saved theme:
         // the line-number gutter follows now rather than on the next load.
         announcePreferencesChanged({ documents: ['theme'] });
       } else {

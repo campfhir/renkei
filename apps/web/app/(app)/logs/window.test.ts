@@ -11,8 +11,8 @@ describe('defaultLogWindow', () => {
   });
 
   it('is a real bound, not the absence of one', () => {
-    // The bug this exists for: no bound means the adapter substitutes yesterday,
-    // while the picker shows nothing at all.
+    // why: the bug this exists for. No bound means the adapter substitutes
+    // yesterday, while the picker shows nothing at all.
     expect(defaultLogWindow().start).not.toBeNull();
   });
 });

@@ -1,19 +1,19 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * WebEx unread derivation.
+ * vendor: there is no unread flag in WebEx, so unread is computed from each
+ * membership's lastSeenId.
  *
- * There is no unread flag in WebEx, so this is computed from each
- * membership's lastSeenId. That makes it the part most able to be quietly
- * wrong — a brief claiming "12 unread" for messages already read is worse
- * than one that says nothing — so the cursor semantics are pinned here.
+ * why: that makes it the part most able to be quietly wrong. A brief
+ * claiming "12 unread" for messages already read is worse than one that says
+ * nothing, so the cursor semantics are pinned here.
  */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
   secure: (value: unknown) => value,
 }));
-// The grant's fetcher rides global fetch here, so the suite's routes see
-// each request as the delegate would forward it.
+// why: the grant's fetcher rides global fetch here, so the suite's routes
+// see each request as the delegate would forward it.
 jest.mock('../webex/webex-auth', () => {
   const { authedFetch } =
     jest.requireActual<typeof import('@renkei/delegate-client')>('@renkei/delegate-client');
@@ -71,7 +71,7 @@ describe('collectWebex', () => {
         items: [{ id: 'room-1', title: 'Eng', lastActivity: '2026-08-12T10:00:00Z' }],
       },
       { match: '/memberships', items: [{ roomId: 'room-1', lastSeenId: 'm-3' }] },
-      // Newest first, as WebEx returns them.
+      // vendor: WebEx returns them newest first.
       {
         match: '/messages',
         items: [
@@ -88,7 +88,7 @@ describe('collectWebex', () => {
     expect(section?.headline).toContain('2 messages');
     expect(section?.detail).toContain('newest');
     expect(section?.detail).toContain('also new');
-    // Everything at or before the cursor has been seen.
+    // invariant: everything at or before the cursor has been seen.
     expect(section?.detail).not.toContain('already read');
     expect(section?.detail).not.toContain('older');
   });
@@ -111,13 +111,13 @@ describe('collectWebex', () => {
 
     const membershipCalls = requested.filter((url) => url.includes('/memberships'));
     expect(membershipCalls).toHaveLength(1);
-    // And it asks for all of them rather than filtering to one room.
+
     expect(membershipCalls[0]).not.toContain('roomId=');
   });
 
   it('treats a room with no membership cursor as entirely unread', async () => {
-    // No lastSeenId means the person has never opened it; everything in the
-    // window is genuinely new to them.
+    // invariant: no lastSeenId means the person has never opened it;
+    // everything in the window is genuinely new to them.
     routes = [
       {
         match: '/rooms',

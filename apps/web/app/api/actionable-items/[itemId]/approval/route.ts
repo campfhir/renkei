@@ -1,17 +1,12 @@
 /**
- * Deciding a staged action batch's card — the web feed's half of a
- * paused agent run.
+ * why: the claim semantics live in `lib/agents/approvals.ts`, shared with
+ * the MCP tools that offer the same decision to a caller who is not looking
+ * at the feed.
  *
- * The claim semantics live in `lib/agents/approvals.ts`, shared with the
- * MCP tools that offer the same decision to a caller who is not looking at
- * the feed. This route is the HTTP shape over them: which outcome is which
- * status code, and the session that says who is deciding.
- *
- * The two rules worth restating where they are read: the loser of a
- * concurrent decision sees 409 rather than overwriting a decision that
- * already stands, and a failed enqueue is 502 with "will resume
- * automatically" — the claim is durable and the approval sweep picks the
- * run up, so a rollback would be the lie.
+ * invariant: the loser of a concurrent decision sees 409 rather than
+ * overwriting a decision that already stands. A failed enqueue is 502 with
+ * "will resume automatically": the claim is durable and the approval sweep
+ * picks the run up, so a rollback would be the lie.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

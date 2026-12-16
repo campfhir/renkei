@@ -2,12 +2,13 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
-// `../common` reaches the Kysely client, which is ESM and cannot be required
-// here. Faking it also puts the request URL directly in reach, which is half of
-// what these tests are checking.
+// why: `../common` reaches the Kysely client, which is ESM and cannot be
+// required here. Faking it also puts the request URL directly in reach, which
+// is half of what these tests are checking.
 const jiraFetchMock = jest.fn();
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
+  // invariant: the caller's log attributes as the real helper shapes them
+  // (docs/logging.md).
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -76,7 +77,6 @@ const amanda = {
 };
 const dana = { displayName: 'Dana Lin', emailAddress: 'dana@nems.org', accountId: '557058:dana' };
 
-/** Answer each user search from `directory`, keyed by the `query` asked for. */
 function respondFromDirectory(directory: Record<string, unknown[]>): void {
   requestedUrls = [];
   jiraFetchMock.mockReset();
@@ -170,7 +170,8 @@ describe('jira_search_users', () => {
 
     expect(text).toContain('• Amanda Wong (amanda@nems.org) - 557058:amanda');
     expect(text).toContain('Dana Lin — search failed:');
-    // A partial answer is still worth reading, so the call is not an error.
+    // why: a partial answer is still worth reading, so the call is not an
+    // error.
     expect(result.isError).toBeUndefined();
   });
 
@@ -234,7 +235,7 @@ describe('jira_search_users', () => {
 
 describe('jira_list_components', () => {
   it('names the lead and what the component is for', async () => {
-    // Both arrive in this response; the hint's own Lead column was empty.
+    // why: both arrive in this response; the hint's own Lead column was empty.
     requestedUrls = [];
     jiraFetchMock.mockReset();
     jiraFetchMock.mockImplementation(async (url: unknown) => {
@@ -259,7 +260,7 @@ describe('jira_list_components', () => {
       (await tools.get('jira_list_components')!({ projectKey: 'CAS' })).content[0].text ?? '';
 
     expect(text).toContain('• Billing (ID: 10010) — lead: Amanda Wong — Invoicing and payments');
-    // A component with neither stays exactly as it was.
+    // invariant: a component with neither stays exactly as it was.
     expect(text).toContain('• Search (ID: 10011)');
   });
 });
@@ -273,7 +274,6 @@ const fieldDirectory = [
   { name: 'Summary', id: 'summary', schema: { type: 'string' } },
 ];
 
-/** The option values createmeta reports for project CIO, by field id. */
 const createmetaFields: Record<string, unknown> = {
   customfield_12180: {
     allowedValues: [
@@ -290,14 +290,13 @@ const createmetaFields: Record<string, unknown> = {
 };
 
 /**
- * Answer the field directory, and createmeta with `options` (none by
- * default — a site this caller cannot read createmeta on, or a field that
- * is on no create screen).
+ * invariant: no `options` stands for a site this caller cannot read createmeta
+ * on, or a field that is on no create screen.
  */
 function respondWithFields(options: Record<string, unknown> | null = null): void {
   requestedUrls = [];
   jiraFetchMock.mockReset();
-  // The option lookup caches per site and per project, and it would
+  // why: the option lookup caches per site and per project, and it would
   // otherwise carry values from the test before this one.
   clearFieldSchemaCache();
   jiraFetchMock.mockImplementation(async (url: unknown) => {
@@ -309,7 +308,6 @@ function respondWithFields(options: Record<string, unknown> | null = null): void
   });
 }
 
-/** The requests that fetched the field directory, not the option lookup. */
 const directoryFetches = () => requestedUrls.filter((url) => !url.includes('createmeta'));
 
 describe('jira_list_fields', () => {
@@ -334,9 +332,9 @@ describe('jira_list_fields', () => {
     });
     const text = result.content[0].text ?? '';
 
-    // The whole directory is fetched once and filtered here, so extra
-    // filters must not cost extra round trips — that is the entire point.
-    // The option lookup is likewise one call for the whole answer.
+    // why: the whole directory is fetched once and filtered here, so extra
+    // filters must not cost extra round trips. The option lookup is likewise
+    // one call for the whole answer.
     expect(directoryFetches()).toHaveLength(1);
     expect(requestedUrls.filter((url) => url.includes('createmeta'))).toHaveLength(1);
     expect(text).toContain('6 fields on this site, matched against 3 filters:');
@@ -368,8 +366,8 @@ describe('jira_list_fields', () => {
   });
 
   it('spells out what an option field accepts, so a write need not guess', async () => {
-    // The whole point: an id alone leaves a caller inventing a value, and
-    // Jira answers a wrong one with a 400 that names nothing.
+    // why: an id alone leaves a caller inventing a value, and Jira answers a
+    // wrong one with a 400 that names nothing.
     respondWithFields(createmetaFields);
     const tools = await registerTools();
 
@@ -381,7 +379,7 @@ describe('jira_list_fields', () => {
 
     expect(text).toContain('• Project Health (customfield_12180) - option');
     expect(text).toContain('options: "On track" (id 15001), "At risk" (id 15002)');
-    // A number field has no closed set, so it gets no options line.
+    // why: a number field has no closed set, so it gets no options line.
     expect(text).toContain('• Story Points (customfield_10024) - number');
     expect(text).not.toContain('options: pass projectKey');
   });
@@ -394,7 +392,7 @@ describe('jira_list_fields', () => {
     const text = result.content[0].text ?? '';
 
     expect(text).toContain('options: pass projectKey to list them');
-    // Nothing to look them up against, so nothing is looked up.
+    // why: nothing to look them up against, so nothing is looked up.
     expect(requestedUrls.some((url) => url.includes('createmeta'))).toBe(false);
   });
 
@@ -429,7 +427,7 @@ describe('jira_list_fields', () => {
 
     const result = await tools.get('jira_list_fields')!({ query: ['Risk', 'risk'] });
 
-    // Down to one filter, so it renders as the single-filter case.
+    // why: down to one filter, so it renders as the single-filter case.
     expect(result.content[0].text).toContain('3 of 6 fields match "Risk":');
   });
 });

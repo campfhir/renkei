@@ -5,12 +5,7 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { readTokenLimitAdminView } from '@/lib/token-limits/admin';
 import { TokenLimitsForm } from './token-limits-form';
 
-/**
- * Token limits: how many tokens one person may spend in a week and in a
- * month (their agents' runs included), when the week resets, limits on
- * single models, and what an operator decides about one person — exempt
- * them, or grant a boost for the period in progress.
- */
+/** invariant: a person's weekly and monthly limits count their agents' runs too. */
 export default async function TokenLimitsPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {
     redirect(`/admin`);

@@ -1,12 +1,11 @@
 /**
- * Buttons. One primary action per place (blue), secondary beside it
- * (outlined), danger for what cannot be taken back (red outline) and
+ * invariant: one primary action per place (blue), secondary beside it
+ * (outlined), danger for what cannot be taken back (red outline),
  * dangerSolid for the last press that does it (filled red, in a confirm
  * dialog), quiet for an action in a row that should not shout.
  *
- * `buttonClass` is the look alone, for something that is not a <button>
- * but reads as one — a link that starts a flow, a <summary>. `Button` is
- * the element: a plain <button> that does not submit a form unless told.
+ * why: `buttonClass` is the look alone, for something that is not a
+ * <button> but reads as one: a link that starts a flow, a <summary>.
  */
 
 import type { ButtonHTMLAttributes } from 'react';
@@ -31,7 +30,6 @@ const VARIANT: Record<ButtonVariant, string> = {
     'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100',
 };
 
-/** A button's classes: `buttonClass()` is the primary one at the usual size. */
 export function buttonClass(variant: ButtonVariant = 'primary', size: ButtonSize = 'md'): string {
   return `${SIZE[size]} ${VARIANT[variant]} disabled:opacity-50`;
 }

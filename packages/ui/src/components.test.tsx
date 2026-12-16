@@ -1,10 +1,3 @@
-/**
- * What each component draws, as markup: the look a variant and a size
- * stand for, that a caller's own classes are added and never replace it,
- * and the small behaviours (a button that does not submit, a label tied
- * to its control, a notice that is announced).
- */
-
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   Badge,
@@ -59,7 +52,6 @@ describe('a button', () => {
     expect(buttonClass('secondary')).toContain('dark:border-gray-700');
     expect(buttonClass('danger')).toContain('text-red-700');
     expect(buttonClass('danger')).toContain('dark:text-red-300');
-    // The press that does it, in a confirm dialog, is filled.
     expect(buttonClass('dangerSolid')).toContain('bg-red-600');
   });
 

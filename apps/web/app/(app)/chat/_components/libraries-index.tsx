@@ -161,7 +161,6 @@ function Group({
   );
 }
 
-/** Where a library's prompts are offered; shared by the create dialog and the library page. */
 export function ScopeSelect({
   value,
   onChange,

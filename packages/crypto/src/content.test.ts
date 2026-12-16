@@ -1,8 +1,3 @@
-/**
- * The content-at-rest envelope: round-trip, legacy passthrough, and the
- * failure markers surfaces render instead of ciphertext or a 500.
- */
-
 import { randomBytes } from 'node:crypto';
 import {
   contentEncryptionKey,

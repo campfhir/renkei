@@ -1,17 +1,8 @@
-/**
- * chat_write_file's promises: the content comes back as a document the
- * runner keeps as an artifact, named as asked and typed by its extension
- * or the caller's word; a document extension is rendered from the text
- * (the renderers' own promises are in render/*.test.ts); a path, a
- * control character, a format nothing can produce or an oversized body
- * is refused with the reason.
- */
-
 import { createLocalToolSet, type LocalToolContext } from './local-tools';
 import { checkFilename, fileTools, resolveMediaType, WRITE_FILE_MAX_CHARS } from './file-tools';
 import { resourceCipher } from './content-crypto';
 
-/** A chat key for the fixtures: the ciphers under test only care that one is there. */
+/** why: a chat key for the fixtures: the ciphers under test only care that one is there. */
 const testCipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
@@ -138,7 +129,7 @@ describe('chat_write_file', () => {
     );
     const [doc] = documentsOf(result.meta);
     expect(doc?.title).toBe('report.xlsx');
-    // A zip, as every Office file is.
+    // vendor: every Office file is a zip, so it starts with `PK`.
     expect(Buffer.from(doc!.dataBase64, 'base64').subarray(0, 2).toString('latin1')).toBe('PK');
     expect(result.meta.renkeiDocumentsShown).toBe(false);
   });

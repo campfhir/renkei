@@ -1,11 +1,12 @@
 /**
- * Renkei's own capability bundles for the Salesforce admin connector
- * (docs/salesforce-connectors-design.md, "Admin scope picker"), the same
- * bookkeeping as lib/salesforce-scopes.ts: Salesforce's `api` scope cannot
- * tell reading the org's setup from changing it, so these name nothing
- * Salesforce reads. They are what requested_scopes records and what the
- * tool gate (mcp-tools/salesforce-admin/scopes.ts) narrows by; the person's
- * own Salesforce permissions still decide every call. The connector only
+ * vendor: Salesforce's `api` scope cannot tell reading the org's setup from
+ * changing it, so these bundles are Renkei's own and name nothing
+ * Salesforce reads (docs/salesforce-connectors-design.md, "Admin scope
+ * picker"; the same bookkeeping as lib/salesforce-scopes.ts).
+ *
+ * invariant: they are what requested_scopes records and what the tool gate
+ * (mcp-tools/salesforce-admin/scopes.ts) narrows by; the person's own
+ * Salesforce permissions still decide every call. The connector only
  * reads: an org is changed through a code space and its pipeline
  * (docs/salesforce-ci-design.md).
  */
@@ -61,7 +62,6 @@ export const DEFAULT_SALESFORCE_ADMIN_SCOPES = [
   ),
 ].join(' ');
 
-/** The stored ceiling, kept to known capabilities; the defaults when nothing usable is stored. */
 export function usableSalesforceAdminCeiling(stored: string | null | undefined): string[] {
   const known = new Set(ALL_SALESFORCE_ADMIN_SCOPES);
   const usable = (stored ?? '').split(/\s+/).filter((scope) => known.has(scope));

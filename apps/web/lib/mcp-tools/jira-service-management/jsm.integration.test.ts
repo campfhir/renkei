@@ -1,40 +1,35 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Classic JSM tools (service desks, requests, comments) against a REAL
- * Atlassian sandbox.
+ * why: runs against a real Atlassian sandbox to prove that `patJsmAuth`, a
+ * personal API token on Basic auth against the same gateway URL
+ * (api.atlassian.com/ex/jira/{cloudId}) production's `oauthJsmAuth` builds,
+ * authenticates, and that the real registered `jsm_*` tools work unmodified
+ * against it. Nothing here mocks jsm.ts or ../common, so a bug in either
+ * fails this as it would in production.
  *
- * Proves the DI conversion end to end: that `patJsmAuth` — a personal API
- * token, Basic auth, against the SAME gateway URL
- * (api.atlassian.com/ex/jira/{cloudId}) production's `oauthJsmAuth` builds —
- * actually authenticates, and that the real registered `jsm_*` tools work
- * unmodified against it. Nothing here mocks jsm.ts or ../common — a bug in
- * either fails this exactly as it would in production.
+ * vendor: confirmed against the sandbox: unlike JSM Ops, this gateway
+ * accepts Basic auth (no gateway-vs-bare-base trap), but a personal token
+ * does not work as a Bearer token (401). That is why `patJsmAuth` bypasses
+ * `jiraFetch`, which always sends `Bearer ${token}`.
  *
- * Confirmed directly against the sandbox before writing this file: unlike
- * JSM Ops, this gateway accepts Basic auth fine (no gateway-vs-bare-base
- * trap here) — but a personal token does NOT work as a Bearer token (401),
- * which is why `patJsmAuth` bypasses `jiraFetch` (which always sends
- * `Bearer ${token}`) entirely rather than trying to route Basic auth
- * through it.
+ * vendor: the servicedeskapi has no delete-a-request call, but every request
+ * is a Jira issue underneath. The suite creates one disposable request on
+ * the "Development" service desk's generic "General Request or Inquiry"
+ * type (the only one confirmed to need nothing beyond summary/description)
+ * and deletes the underlying issue in afterAll through the plain Jira issue
+ * DELETE endpoint. The sandbox carries real service desk projects, a copy
+ * of the org's own Atlassian site.
  *
- * The sandbox carries real service desk projects (a copy of the org's own
- * Atlassian site) — this suite creates one disposable REQUEST on the
- * "Development" service desk's generic "General Request or Inquiry" type
- * (the only one confirmed to need nothing beyond summary/description) and
- * deletes the underlying issue in afterAll via the plain Jira issue DELETE
- * endpoint — there is no delete-a-request call in the servicedeskapi itself,
- * but every request IS a Jira issue underneath.
- *
- * Needs TEST_JIRA_USER_NAME, TEST_JIRA_API_TOKEN and
+ * invariant: needs TEST_JIRA_USER_NAME, TEST_JIRA_API_TOKEN and
  * TEST_JIRA_SANDBOX_API_BASE_URL in .env.development; run with
- * `pnpm test:integration`. Skips itself, rather than failing, when those are
- * absent — `pnpm test` never depends on this file.
+ * `pnpm test:integration`. It skips itself, rather than failing, when those
+ * are absent, so `pnpm test` never depends on this file.
  */
 
-// jsm.ts imports withPresentationHint from ../common, which transitively
-// imports @renkei/db for OTHER exports this file never touches — and
-// @renkei/db imports kysely, which ships ESM-only and jest's CJS runtime
-// cannot parse. Same guard ops.integration.test.ts and
+// vendor: jsm.ts imports withPresentationHint from ../common, which
+// transitively imports @renkei/db for other exports this file never
+// touches, and @renkei/db imports kysely, which ships ESM-only and jest's
+// CJS runtime cannot parse. Same guard ops.integration.test.ts and
 // confluence.integration.test.ts use.
 jest.mock('kysely', () => ({ sql: () => ({}) }));
 
@@ -53,11 +48,11 @@ jest.setTimeout(30_000);
 
 const creds = sandboxCredentials();
 
-// This sandbox's known-good fixture: a service desk (Development) whose
+// why: this sandbox's known-good fixture: a service desk (Development) whose
 // generic request type needs only summary/description, confirmed by
-// reading its own field list before writing this file — every other
-// request type on this site's other service desks carries clinical
-// custom fields this suite has no business inventing values for.
+// reading its own field list. Every other request type on this site's other
+// service desks carries clinical custom fields this suite has no business
+// inventing values for.
 const SERVICE_DESK_ID = '244';
 const REQUEST_TYPE_ID = '1111';
 
@@ -92,7 +87,7 @@ async function deleteFixtureIssue(creds: SandboxCredentials, issueKey: string): 
   }
 }
 
-// Named so a skip shows WHY in test output, not just that it happened.
+// why: named so a skip shows why in test output, not just that it happened.
 const SUITE_NAME = creds
   ? 'Classic JSM tools (sandbox integration)'
   : 'Classic JSM tools (sandbox integration) — SKIPPED: set TEST_JIRA_USER_NAME, ' +
@@ -110,8 +105,8 @@ describeOrSkip(SUITE_NAME, () => {
     const cloudId = await resolveCloudId(testCreds);
     auth = patJsmAuth(testCreds, cloudId);
 
-    // siteUrl/tenantId/accountId are used for logging and the portal link
-    // only — auth carries everything HTTP-related.
+    // invariant: siteUrl/tenantId/accountId are used for logging and the portal
+    // link only; auth carries everything HTTP-related.
     const context = {
       accountId: 'integration-test',
       siteUrl: testCreds.baseUrl,

@@ -1,7 +1,6 @@
 /**
- * Calendar buckets: today, yesterday, this week (from Monday), month,
- * quarter, year, and all time. Cut on the UTC calendar, today being the
- * UTC date of the `now` the caller passes.
+ * invariant: the week starts on Monday. Buckets are cut on the UTC calendar,
+ * today being the UTC date of the `now` the caller passes.
  */
 export interface UsageBucketsRecord {
   today: number;
@@ -13,7 +12,6 @@ export interface UsageBucketsRecord {
   allTime: number;
 }
 
-/** Ledger tokens (llm_calls) in calendar buckets, per token kind. */
 export interface TokenBucketsRecord {
   input: UsageBucketsRecord;
   output: UsageBucketsRecord;
@@ -29,9 +27,9 @@ export interface ModelTokenBucketsRecord extends TokenBucketsRecord {
 export interface ToolUsageRecord {
   tool: string;
   calls: number;
-  /** Calls whose status is not 'ok'. */
+  /** invariant: calls whose status is not 'ok'. */
   errors: number;
-  /** percentile_disc(0.5) and (0.95) of duration_ms. */
+  /** invariant: percentile_disc(0.5) and (0.95) of duration_ms. */
   medianMs: number;
   p95Ms: number;
 }
@@ -50,11 +48,10 @@ export interface RunTokenTotalsRecord {
   output: number;
   cacheRead: number;
   cacheWrite: number;
-  /** Ledger rows (model turns). */
+  /** invariant: ledger rows, one per model turn. */
   calls: number;
 }
 
-/** Run-log tallies in calendar buckets: every run, and failed ones. */
 export interface RunLogBucketsRecord {
   runs: UsageBucketsRecord;
   failures: UsageBucketsRecord;
@@ -62,31 +59,29 @@ export interface RunLogBucketsRecord {
 
 export interface AgentUsageStore {
   /**
-   * Token buckets summed over these agents' ledger rows, or over every
-   * row in the deployment (chat and optimizer spend included) for null.
-   * An empty list reads as zero.
+   * invariant: null reads every row in the deployment (chat and optimizer spend
+   * included); an empty list reads as zero.
    */
   tokenBuckets(agentIds: readonly string[] | null, now: Date): Promise<TokenBucketsRecord>;
-  /** Token buckets per agent, for every agent with ledger rows, by agent id. */
+  /** invariant: only agents with ledger rows; by agent id. */
   tokenBucketsByAgent(now: Date): Promise<{ agentId: string; usage: TokenBucketsRecord }[]>;
   /**
-   * Token buckets per (provider, model), over these agents or (null)
-   * every row; largest input+output first, ties by provider then model
-   * (nulls last).
+   * invariant: null reads every row. Largest input+output first, ties by
+   * provider then model (nulls last).
    */
   tokenBucketsByModel(
     agentIds: readonly string[] | null,
     now: Date
   ): Promise<ModelTokenBucketsRecord[]>;
   /**
-   * Tool calls these agents made in the `days` before `now` (from that
-   * instant on), per tool; most calls first, ties by tool.
+   * invariant: the window is the `days` before `now`, from that instant on.
+   * Most calls first, ties by tool.
    */
   toolUsage(agentIds: readonly string[], days: number, now: Date): Promise<ToolUsageRecord[]>;
   /**
-   * Calls and tokens in the `days` before `now` (from that instant on), per
-   * agent of this owner (null: every agent), in agent-name order (ties by
-   * id); agents without usage read as zero.
+   * invariant: the window is the `days` before `now`, from that instant on. A
+   * null owner reads every agent. In agent-name order (ties by id); agents
+   * without usage read as zero.
    */
   usageSummaries(
     ownerSubject: string | null,
@@ -94,9 +89,8 @@ export interface AgentUsageStore {
     now: Date
   ): Promise<AgentUsageSummaryRecord[]>;
   /**
-   * Daily input/output tokens of these agents, the day being the calendar
-   * date in `timeZone`, from `days - 1` days before the date `now` falls on
-   * there; by day.
+   * invariant: the day is the calendar date in `timeZone`, from `days - 1` days
+   * before the date `now` falls on there; by day.
    */
   tokenTrend(
     agentIds: readonly string[],
@@ -104,34 +98,32 @@ export interface AgentUsageStore {
     timeZone: string,
     now: Date
   ): Promise<{ day: string; inputTokens: number; outputTokens: number }[]>;
-  /** Token totals per run, for the runs that have ledger rows, by run id. */
+  /** invariant: only runs that have ledger rows; by run id. */
   tokensByRun(
     runIds: readonly string[]
   ): Promise<{ runId: string; totals: RunTokenTotalsRecord }[]>;
-  /** One run's totals per (provider, model); largest input+output first, ties as above. */
+  /** invariant: largest input+output first, ties by provider then model (nulls last). */
   runTokensByModel(
     runId: string
   ): Promise<{ provider: string | null; model: string | null; totals: RunTokenTotalsRecord }[]>;
-  /** One agent's run-log tallies, and every agent's runs started today. */
+  /** invariant: `orgToday` counts every agent's runs started today, not only this agent's. */
   invocationCounts(
     agentId: string,
     now: Date
   ): Promise<{ agent: RunLogBucketsRecord; orgToday: number }>;
-  /** Run-log tallies over the deployment, and per agent (by agent id). */
+  /** invariant: `byAgent` is by agent id. */
   runLogBuckets(now: Date): Promise<{
     totals: RunLogBucketsRecord;
     byAgent: { agentId: string; buckets: RunLogBucketsRecord }[];
   }>;
   /**
-   * Retention over the usage ledgers: from each of the run log, the token
-   * ledger and the voice, image and document ledgers, delete up to `limit`
-   * rows created before `before`, oldest first (ties by key); returns how
-   * many went from each.
+   * invariant: up to `limit` rows from each ledger (the run log, the token
+   * ledger, and the voice, image and document ledgers), created before
+   * `before`, oldest first (ties by key).
    */
   pruneLedgersBefore(before: Date, limit: number): Promise<AgentUsagePrunedRecord>;
 }
 
-/** How many rows a ledger retention pass removed, per ledger. */
 export interface AgentUsagePrunedRecord {
   runLog: number;
   llmCalls: number;

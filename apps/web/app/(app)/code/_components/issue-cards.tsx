@@ -1,14 +1,14 @@
 'use client';
 
 /**
- * Small cards for the Jira issue and/or GitHub issue guessed from the
- * active chat's most recent pull request (…/chats/[chatId]/issues,
- * lib/code/issue-refs.ts's detectIssueRefs) — a Jira key or a GitHub
- * issue number read out of the PR's title, then fetched live with the
- * signed-in person's own grant on each connector. Renders nothing at
- * all when neither resolves: no token, an API failure, or simply no
- * reference found are all the same "say nothing" case here, not an
- * error state to show. What an answer shows is issue-cards.model.ts.
+ * invariant: the issues are guessed. A Jira key or a GitHub issue number is
+ * read out of the title of the active chat's most recent pull request
+ * (lib/code/issue-refs.ts's detectIssueRefs), then fetched live with the
+ * signed-in person's own grant on each connector.
+ *
+ * why: renders nothing at all when neither resolves. No token, an API failure
+ * and no reference found are the same "say nothing" case, not an error state to
+ * show.
  */
 
 import { useEffect, useState } from 'react';

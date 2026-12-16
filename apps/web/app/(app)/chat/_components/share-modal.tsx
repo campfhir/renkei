@@ -1,12 +1,9 @@
 'use client';
 
 /**
- * One sharing dialog for chats, spaces and prompt libraries: who has
- * access, add a person (with a role where the resource has roles, and an
- * optional expiry), revoke. People come from the tenant directory. There
- * is no "publish to the organization": a space's content is under a key
- * wrapped to the people invited (docs/delegate-key-design.md, decision 1),
- * and no tenant-wide key exists to publish under.
+ * security: there is no "publish to the organization". A space's content is
+ * under a key wrapped to the people invited (docs/delegate-key-design.md,
+ * decision 1), and no tenant-wide key exists to publish under.
  */
 
 import { useCallback, useEffect, useReducer } from 'react';

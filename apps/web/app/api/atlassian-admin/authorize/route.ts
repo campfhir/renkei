@@ -10,16 +10,16 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
 /**
- * Authorize against the fifth Atlassian app ("Renkei Jira Admin") — Jira
- * administration on its own grant, with classic scopes. Same shape as the
- * Confluence authorize route: the user may narrow the org ceiling, never
- * widen it, and the pending row records provider + scopes for the shared
- * callback.
+ * invariant: the fifth Atlassian app ("Renkei Jira Admin") is Jira
+ * administration on its own grant, with classic scopes.
+ *
+ * security: the user may narrow the org ceiling, never widen it. The pending
+ * row records provider and scopes for the shared callback.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   let session: Session | null = null;
   try {
-    // The resulting grant is bound to whoever completes this flow.
+    // security: the resulting grant is bound to whoever completes this flow.
     session = await getSessionFromRequest(request);
     if (!session) {
       return NextResponse.json(
@@ -48,7 +48,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // Narrowing only: any requested scope outside the org's set is refused.
     const ceiling = new Set(app.scopes.split(/\s+/));
     const requestedParam = new URL(request.url).searchParams.get('scopes');
     let effectiveScopes = app.scopes;
@@ -99,7 +98,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         urlLength: authUrl.toString().length,
       }
     );
-    // Bound to this browser: the callback requires the cookie this sets.
+    // security: bound to this browser: the callback requires the cookie this
+    // sets.
     return await redirectToConsent(authUrl, state);
   } catch (error) {
     logger.error(

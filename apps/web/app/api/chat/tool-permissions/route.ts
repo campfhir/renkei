@@ -1,11 +1,9 @@
 /**
- * What this person decided ahead of time about the chat's act tools: the
- * always-allowed list ("Always allow" on the card writes to it too) and
- * the blocked list (permission-prefs.ts), edited on the Preferences page.
- * PUT replaces both lists wholesale; a name on neither asks again. The
- * lists are kept per kind of chat session (`kind`: 'chat', the default,
- * 'space' or 'code'), as the query string says for GET and the body for
- * PUT.
+ * invariant: PUT replaces both lists wholesale; a name on neither asks again.
+ * "Always allow" on the card writes to the always-allowed list too
+ * (permission-prefs.ts). The lists are kept per kind of chat session (`kind`:
+ * 'chat', the default, 'space' or 'code'), as the query string says for GET
+ * and the body for PUT.
  */
 
 import type { NextRequest } from 'next/server';

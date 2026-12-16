@@ -1,5 +1,5 @@
 /**
- * The token endpoint's throttle: unauthenticated until a client secret
+ * security: the token endpoint is unauthenticated until a client secret
  * verifies, so a flood from one address must be refused before the org's
  * settings or the database are read.
  */

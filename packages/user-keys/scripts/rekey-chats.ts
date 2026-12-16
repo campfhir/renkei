@@ -1,35 +1,37 @@
 /**
- * The rollout sweep for per-user keys (docs/user-encryption-keys-design.md):
- * give every chat and space a key and move their rows under it, move
- * every person's own memory under their key, and move every person's
- * connector credential under their own key. Batched and resumable —
- * killing it mid-run loses nothing but progress, and a row already under
- * its target key is skipped, so it can run again any time.
+ * why: the rollout sweep for per-user keys
+ * (docs/user-encryption-keys-design.md). It is the one reader of the
+ * retired forms: the application opens only the keyed envelopes (`renc2`
+ * on chat and space rows, `uenc1` on a person's values), so a row still
+ * in the old deployment-key form (`renc1`, bare secretbox) or in plaintext
+ * renders as "content unavailable" or does not open until this sweep has
+ * moved it.
  *
- * THIS IS THE ONE READER OF THE RETIRED FORMS. The application opens only
- * the keyed envelopes (`renc2` on chat and space rows, `uenc1` on a
- * person's values); a row still in the old deployment-key form (`renc1`,
- * bare secretbox) or in plaintext renders as "content unavailable" / does
- * not open until this sweep has moved it. Run it as part of the deploy
- * that ships strict readers, from packages/user-keys, with DATABASE_URL
- * and the keys set (the master chain: USER_KEY_ENCRYPTION_KEY, else
- * CONTENT_ENCRYPTION_KEY, else TOKEN_ENCRYPTION_KEY; the content key for
- * the `renc1` rows; and TOKEN_ENCRYPTION_KEY for the credentials):
+ * invariant: batched and resumable. Killing it mid-run loses nothing but
+ * progress, and a row already under its target key is skipped, so it can
+ * run again any time.
+ *
+ * invariant: a chat's or space's key is wrapped for its owner and for
+ * everyone the resource is currently shared with, under MANAGED keys
+ * (legacy.ts): the sweep runs before anyone has enrolled, and enrollment
+ * moves each person's wrappings to the key they hold. A person already
+ * enrolled is skipped here: their rows are theirs to move, and `enroll`
+ * did. `chat_summaries.content` predates both envelopes and may be
+ * plaintext: such a row is sealed too.
+ *
+ * invariant: the rows come and go through the data store
+ * (legacyEnvelopes); what is opened and re-sealed, and under which key, is
+ * decided here.
+ *
+ * example: run it as part of the deploy that ships strict readers, from
+ * packages/user-keys, with DATABASE_URL and the keys set (the master
+ * chain: USER_KEY_ENCRYPTION_KEY, else CONTENT_ENCRYPTION_KEY, else
+ * TOKEN_ENCRYPTION_KEY; the content key for the `renc1` rows; and
+ * TOKEN_ENCRYPTION_KEY for the credentials):
  *
  *   DATABASE_URL=postgres://… pnpm rekey-chats            # chats only
  *   DATABASE_URL=postgres://… pnpm rekey-chats --connectors
  *   DATABASE_URL=postgres://… pnpm rekey-chats --all
- *
- * A chat's or space's key is wrapped for its owner and for everyone the
- * resource is currently shared with, under MANAGED keys (legacy.ts): the
- * sweep runs before anyone has enrolled, and enrollment moves each
- * person's wrappings to the key they hold. A person already enrolled is
- * skipped here — their rows are theirs to move, and `enroll` did.
- * `chat_summaries.content` predates both envelopes and may be plaintext:
- * such a row is sealed too.
- *
- * The rows come and go through the data store (legacyEnvelopes); what is
- * opened and re-sealed, and under which key, is decided here.
  */
 
 import { closeDataStore, getDataStore, type LegacyEnvelopeCredentialTable } from '@renkei/db';
@@ -60,7 +62,10 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-/** A `renc1` row's text, or a pre-envelope plaintext (summaries only); null when it cannot be opened. */
+/**
+ * invariant: a pre-envelope plaintext is taken for summaries only; null when
+ * the row cannot be opened.
+ */
 function openLegacy(stored: string, contentKey: Buffer, plaintextAllowed: boolean): string | null {
   if (isEncryptedContent(stored)) {
     const opened = decryptContent(stored, contentKey);
@@ -75,7 +80,6 @@ interface Resealer {
   skipped: () => number;
 }
 
-/** The resource's key, minted for its owner and wrapped for its grantees; the resealer over it. */
 async function resealerFor(
   kind: 'chat' | 'space',
   resource: { id: string; ownerSubject: string },
@@ -112,14 +116,14 @@ async function resealerFor(
   };
 }
 
-/** The files of a chat or a space: their extracted text under the home's key. */
 async function resealAttachments(
   keyKind: 'chat' | 'space',
   keyRef: string,
   resealer: Resealer
 ): Promise<void> {
   const store = getDataStore().legacyEnvelopes;
-  // A row still under its chat's or space's key names it (migration 163).
+  // invariant: a row still under its chat's or space's key names it (migration
+  // 163).
   for (const row of await store.attachments(keyKind, keyRef, KEYED)) {
     const next = resealer.reseal(row.extractedText, false);
     if (next !== undefined) {
@@ -169,7 +173,6 @@ async function rekeyChat(
   return { rows: resealer.rows(), skipped: resealer.skipped() };
 }
 
-/** A space: its instructions, its memory, and its files under the space's key. */
 async function rekeySpace(
   space: { id: string; ownerSubject: string; instructions: string | null },
   contentKey: Buffer
@@ -205,7 +208,7 @@ async function rekeySpaces(contentKey: Buffer): Promise<void> {
   );
 }
 
-/** A person's own memory: `renc1` rows moved directly under the person's key. */
+/** invariant: `renc1` rows move directly under the person's key. */
 async function rekeyUserMemories(contentKey: Buffer): Promise<void> {
   const store = getDataStore().legacyEnvelopes;
   const rows = await store.userMemories(USER_SEALED);
@@ -252,7 +255,6 @@ async function rekeyChats(): Promise<void> {
   await rekeyUserMemories(contentKey);
 }
 
-/** One credential table: every row not yet under its owner's key, re-sealed. */
 async function rekeyCredentials(
   table: LegacyEnvelopeCredentialTable,
   legacyKey: Buffer

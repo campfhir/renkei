@@ -25,10 +25,8 @@ import {
 import { buttonClass } from '@renkei/ui';
 
 /**
- * The voice connector: the speech service that reads replies aloud and
- * carries the chat's voice mode. Org-wide like web search — one region
- * (or a custom endpoint) and one key — and nothing about voice is offered
- * to anyone until this is saved and enabled.
+ * invariant: nothing about voice is offered to anyone until this is saved
+ * and enabled.
  */
 export function VoiceForm() {
   const url = `/api/admin/connectors/voice`;

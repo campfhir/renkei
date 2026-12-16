@@ -1,10 +1,6 @@
 /**
- * An environment's health check-ins on the Environments page
- * (health-checkins.tsx): how the application says it is — shown only once
- * a token was issued for it — and issuing, replacing and taking away that
- * token. The interface an application speaks, and how lateness is read
- * from the last check-in and the clock, are lib/ci/health-rules.ts.
- * Tested in health-checkins.model.test.ts. The clock is passed in.
+ * invariant: the interface an application speaks, and how lateness is read from
+ * the last check-in and the clock, are lib/ci/health-rules.ts.
  */
 
 import {
@@ -17,7 +13,10 @@ import {
   type HealthView,
 } from '@/lib/ci/health-rules';
 
-/** A token just issued: in the page's memory until it is dismissed, and nowhere else. */
+/**
+ * security: a token just issued is in the page's memory until it is dismissed,
+ * and nowhere else.
+ */
 export interface Issued {
   environment: string;
   token: string;
@@ -29,7 +28,6 @@ export interface HealthUiState {
   error: string | null;
   issued: Issued | null;
   copied: 'token' | 'example' | null;
-  /** What saving the token as the environment's variables did. */
   saved: string | null;
 }
 
@@ -37,7 +35,7 @@ export type HealthUiAction =
   | { type: 'sent' }
   | { type: 'failed'; error: string }
   | { type: 'issued'; issued: Issued }
-  /** The person has the token: it leaves the page. */
+  /** security: the person has the token, so it leaves the page. */
   | { type: 'dismissed' }
   | { type: 'revoked' }
   | { type: 'copied'; what: 'token' | 'example' }
@@ -93,9 +91,8 @@ const LABEL: Record<HealthState, { label: string; tone: HealthTone }> = {
 export interface HealthLine {
   label: string;
   tone: HealthTone;
-  /** "Checked in 4 minutes ago · next expected within 5 minutes". */
+  /** example: "Checked in 4 minutes ago · next expected within 5 minutes". */
   detail: string;
-  /** What the application said, when it said something. */
   message: string | null;
   version: string | null;
 }
@@ -105,7 +102,6 @@ function agoLabel(iso: string, now: number): string {
   return seconds < 45 ? 'just now' : `${spanLabel(seconds)} ago`;
 }
 
-/** How the environment's application is, as the page says it. */
 export function healthLine(view: HealthView, now: number): HealthLine {
   const reading = readHealth(view, now);
   const look = LABEL[reading.state];
@@ -130,7 +126,6 @@ export function healthLine(view: HealthView, now: number): HealthLine {
   };
 }
 
-/** A check-in as a command, for trying the token and for copying into a script. */
 export function checkInExample(
   issued: Pick<Issued, 'url'>,
   tokenWord = `$${HEALTH_TOKEN_VARIABLE}`
@@ -143,11 +138,6 @@ export function checkInExample(
   ].join('\n');
 }
 
-/**
- * What saving the token for the application sends to the space's
- * variables route: the address as a plain variable and the token as a
- * secret, in the environment's own set.
- */
 export function variablesRequest(issued: Issued): {
   scope: 'environment';
   environment: string;

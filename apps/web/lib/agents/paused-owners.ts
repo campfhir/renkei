@@ -1,55 +1,63 @@
 /**
- * The people whose agents cannot run right now, for Agent oversight.
+ * why: an agent runs under its owner's automation delegation at the delegate
+ * (docs/delegate-key-design.md). A person with an enabled agent and no such
+ * delegation (they have not opened the app since the delegate's instance
+ * changed, their window lapsed, they never enrolled a key) has every
+ * scheduled run park as "sign in to resume", and until this list existed
+ * nothing told an operator.
  *
- * An agent runs under its owner's automation delegation at the delegate
- * (docs/delegate-key-design.md). A person with an enabled agent and no
- * such delegation — they have not opened the app since the delegate's
- * instance changed, their window lapsed, they never enrolled a key — has
- * every scheduled run park as "sign in to resume", and until this list
- * existed nothing told an operator. The rows are built by a pure function
- * from what the store and the delegate answer, so the rules are tested
- * in node; `listPausedOwners` gathers the inputs.
+ * why: the rows are built by a pure function from what the store and the
+ * delegate answer, so the rules are tested in node; `listPausedOwners`
+ * gathers the inputs.
  */
 
 import { getDataStore } from '@renkei/db';
 import { delegateClient } from '@renkei/delegate-client';
 import { listAgentsForAdmin } from './runs-view';
 
-/** What the delegate says about a person's keys, reduced to what the list needs. */
 export interface OwnerKeySummary {
   enrolled: boolean;
-  /** Live instances holding their automation delegation. */
   automationInstances: number;
-  /** Live instances holding one of their session delegations. */
   sessionInstances: number;
 }
 
 export type PausedOwnerState =
-  /** Enrolled, nothing delegated: their agents wait for their next visit. */
+  /**
+   * invariant: enrolled, nothing delegated: their agents wait for their next
+   * visit.
+   */
   | 'no-delegation'
-  /** Only a session delegation: their agents stop when they sign out or it expires. */
+  /**
+   * invariant: only a session delegation: their agents stop when they sign
+   * out or it expires.
+   */
   | 'session-only'
-  /** No key at all: their agents cannot run until they enroll one by signing in. */
+  /**
+   * invariant: no key at all: their agents cannot run until they enroll one
+   * by signing in.
+   */
   | 'not-enrolled'
-  /** The key service did not answer for them. */
+  /** invariant: the key service did not answer for them. */
   | 'unknown';
 
 export interface PausedOwner {
   subject: string;
   email: string | null;
   displayName: string | null;
-  /** Their enabled agents. */
+  /** invariant: counts only their enabled agents. */
   agents: number;
   state: PausedOwnerState;
-  /** When they last used a session, ISO; null for never. */
+  /** invariant: ISO; null for never. */
   lastSeenAt: string | null;
-  /** Their runs parked for sign-in right now. */
   parkedRuns: number;
 }
 
 export interface PausedOwnerInputs {
   agents: readonly { ownerSubject: string; ownerEmail: string | null; enabled: boolean }[];
-  /** By subject; null when the delegate could not be asked. Absent subjects read as null. */
+  /**
+   * invariant: by subject; null when the delegate could not be asked. Absent
+   * subjects read as null.
+   */
   statuses: ReadonlyMap<string, OwnerKeySummary | null>;
   lastSeen: ReadonlyMap<string, Date>;
   names: ReadonlyMap<string, { email: string; displayName: string | null }>;
@@ -65,9 +73,8 @@ function stateOf(status: OwnerKeySummary | null | undefined): PausedOwnerState |
 }
 
 /**
- * Owners of at least one enabled agent whose agents cannot run unattended
- * right now, longest away first (never seen first; ties by subject). An
- * owner with a live automation delegation is left out: their agents run.
+ * invariant: longest away first (never seen first; ties by subject). An owner
+ * with a live automation delegation is left out: their agents run.
  */
 export function pausedOwnersOf(input: PausedOwnerInputs): PausedOwner[] {
   const enabledByOwner = new Map<string, { count: number; email: string | null }>();
@@ -102,7 +109,7 @@ export function pausedOwnersOf(input: PausedOwnerInputs): PausedOwner[] {
   });
 }
 
-/** "3 weeks ago", "yesterday", "just now": how long since `iso`, read at `now`. */
+/** example: "3 weeks ago", "yesterday", "just now". */
 export function agoText(iso: string | null, now: number): string {
   if (iso === null) return 'never';
   const ms = now - Date.parse(iso);
@@ -120,7 +127,6 @@ export function agoText(iso: string | null, now: number): string {
   return `${months} months ago`;
 }
 
-/** What each state means, in the words the page shows. */
 export function stateText(state: PausedOwnerState): string {
   switch (state) {
     case 'no-delegation':
@@ -144,10 +150,12 @@ async function keySummaryOf(subject: string): Promise<OwnerKeySummary | null> {
   };
 }
 
-/** How many waiting runs are read to count the parked ones; past this the count is a floor. */
+/**
+ * invariant: how many waiting runs are read to count the parked ones; past
+ * this the count is a floor.
+ */
 const PARKED_SCAN = 1000;
 
-/** The list, gathered: every agent's owner against the delegate, the session table and the queue. */
 export async function listPausedOwners(): Promise<PausedOwner[]> {
   const agents = await listAgentsForAdmin();
   const owners = [...new Set(agents.filter((a) => a.enabled).map((a) => a.ownerSubject))];

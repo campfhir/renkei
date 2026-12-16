@@ -26,7 +26,7 @@ export function ownRowFromRow(row: {
   };
 }
 
-/** The outcome columns a re-classification replaces. */
+/** invariant: a re-classification replaces these columns and no others. */
 export function outcomeValues(entry: ClassificationEntryRecord) {
   return {
     category: entry.category,

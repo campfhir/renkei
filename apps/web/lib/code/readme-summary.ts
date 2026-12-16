@@ -1,19 +1,23 @@
 /**
- * A one-paragraph description of a repository, taken from its README:
- * the first stretch of plain prose, past the title, badges, images, raw
- * HTML, code and tables. Pure; the caller reads the README.
+ * invariant: the description is the README's first stretch of plain prose, past
+ * the title, badges, images, raw HTML, code and tables. Pure; the caller reads
+ * the README.
  */
 
 export const DESCRIPTION_MAX_CHARS = 300;
 
-/** Raw HTML tags, stripped until none are left (removing one can join the pieces around it into another). */
+/**
+ * why: tags are stripped until none are left: removing one can join the pieces
+ * around it into another.
+ */
 function withoutTags(text: string): string {
   let current = text;
-  for (let previous = ''; previous !== current; ) {
+  for (let previous = ''; previous !== current;) {
     previous = current;
     current = current.replace(/<[^<>]*>/g, '');
   }
-  // What is left is text with no complete tag; a stray bracket is not markup worth keeping.
+  // why: what is left is text with no complete tag; a stray bracket is not
+  // markup worth keeping.
   return current.replace(/[<>]/g, '');
 }
 
@@ -27,7 +31,10 @@ const plain = (line: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/** The README's opening prose, at most DESCRIPTION_MAX_CHARS, or null when it has none. */
+/**
+ * invariant: at most DESCRIPTION_MAX_CHARS; null when the README has no opening
+ * prose.
+ */
 export function summarizeReadme(text: string): string | null {
   const paragraphs: string[][] = [[]];
   let fenced = false;

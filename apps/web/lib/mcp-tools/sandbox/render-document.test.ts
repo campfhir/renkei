@@ -1,10 +1,6 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * sandbox_render_document against a scripted worker client: a text format
- * is staged exactly as written, a document format is rendered first (real
- * rendering, not mocked — the same library chat_write_file uses), a format
- * nothing can produce is refused with what to write instead, and a bad
- * filename is refused before anything is rendered or staged.
+ * why: rendering is real, not mocked: the same library chat_write_file uses.
  */
 
 jest.mock('@/lib/sandbox/service-client', () => ({
@@ -120,7 +116,7 @@ describe('sandbox_render_document', () => {
       Uint8Array,
     ];
     expect(meta.contentType).toMatch(/wordprocessingml/);
-    // A zip, as every Office file is.
+    // vendor: every Office file is a zip.
     expect(Buffer.from(bytes).subarray(0, 2).toString('latin1')).toBe('PK');
     expect(result.content[0]?.text).toMatch(/Staged .*brief\.docx/);
   });

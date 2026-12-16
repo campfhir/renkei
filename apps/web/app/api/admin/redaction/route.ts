@@ -1,16 +1,15 @@
 /**
- * Org-admin configuration of the redaction gate.
+ * why: three settings, and the split between them is deliberate. Whether
+ * redaction runs at all is one switch. Which detectors run is a second,
+ * because two of them, patient names and phone numbers, are precise enough
+ * only for orgs that know their own text. Site-specific MRN shapes are the
+ * third, because nothing can infer that a given site's record numbers look
+ * like `A-1234567`.
  *
- * Three settings, and the split between them is deliberate. Whether redaction
- * runs at all is one switch. Which detectors run is a second, because two of
- * them — patient names and phone numbers — are precise enough only for orgs
- * that know their own text. Site-specific MRN shapes are the third, because no
- * amount of cleverness can infer that a given site's record numbers look like
- * `A-1234567`.
- *
- * Nothing here accepts or returns example content. An admin configuring a
- * filter does not need to see what it caught, and a route that echoed samples
- * back would recreate the exposure the filter exists to remove.
+ * security: nothing here accepts or returns example content. An admin
+ * configuring a filter does not need to see what it caught, and a route that
+ * echoed samples back would recreate the exposure the filter exists to
+ * remove.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -67,8 +66,9 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     if (!Array.isArray(submitted) || submitted.some((d) => typeof d !== 'string')) {
       return NextResponse.json({ error: 'detectors must be strings' }, { status: 400 });
     }
-    // Filtered to what this build knows, so an unrecognised name is rejected
-    // at the door rather than stored and silently doing nothing forever.
+    // why: filtered to what this build knows, so an unrecognised name is
+    // rejected at the door rather than stored and silently doing nothing
+    // forever.
     const strings: string[] = [];
     for (const value of submitted) {
       if (typeof value === 'string') strings.push(value);
@@ -86,10 +86,10 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
       if (typeof value !== 'string') continue;
       const trimmed = value.trim();
       if (trimmed.length === 0) continue;
-      // Rejected here rather than skipped at match time: an admin who typed a
-      // broken pattern should be told, not left believing it protects them.
-      // The detector still skips bad ones defensively, for rows written by an
-      // older version.
+      // why: rejected here rather than skipped at match time: an admin who
+      // typed a broken pattern should be told, not left believing it protects
+      // them. The detector still skips bad ones defensively, for rows written
+      // by an older version.
       const problem = describeFormatProblem(trimmed);
       if (problem) {
         return NextResponse.json(

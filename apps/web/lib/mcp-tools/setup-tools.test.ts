@@ -1,8 +1,6 @@
 /**
- * The listing behind the connector setup pages: every tool of the
- * scope-gated connectors, with the scopes each stands on, read off the
- * real registration — on an empty store and with no network, since it
- * must reach neither.
+ * invariant: the listing is read off the real registration on an empty store
+ * and with no network, since it must reach neither.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -55,7 +53,7 @@ it('tells the connectors apart', async () => {
   const counts: Record<string, number> = {};
   for (const tool of await listSetupTools())
     counts[tool.connector] = (counts[tool.connector] ?? 0) + 1;
-  // Printed once so a change in what a connector offers shows in review.
+  // why: printed once so a change in what a connector offers shows in review.
   expect(Object.keys(counts).sort()).toMatchInlineSnapshot(`
     [
       "agents",

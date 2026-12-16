@@ -1,8 +1,7 @@
 /**
- * The strip has to be faithful: what the sandbox runs must behave exactly
- * like what the admin wrote. So these tests check the OUTPUT RUNS and
- * produces the same answer, not merely that the transform returned
- * something.
+ * why: the strip has to be faithful: what the sandbox runs must behave exactly
+ * like what the admin wrote. So these tests check that the output runs and
+ * gives the same answer, not merely that the transform returned something.
  */
 
 import { compileCleanerScript } from './compile';
@@ -42,9 +41,9 @@ describe('compileCleanerScript', () => {
   });
 
   it('keeps the output valid as a function expression', async () => {
-    // The sandbox wraps the source in parentheses, so a transform that
-    // turned the expression into a statement would break at run time
-    // rather than here. Check the contract the runner actually relies on.
+    // why: the sandbox wraps the source in parentheses, so a transform that
+    // turned the expression into a statement would break at run time rather
+    // than here. This checks the contract the runner relies on.
     const compiled = await compileCleanerScript(
       `function (email: { text: string }): string { return email.text; }`
     );

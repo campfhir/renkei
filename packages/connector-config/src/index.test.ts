@@ -1,9 +1,3 @@
-/**
- * The config store's contract: secrets round-trip through the secretbox and
- * come back typed; missing rows are null, not errors; the cached read serves
- * within its TTL and never caches an error as "not configured".
- */
-
 import { randomBytes } from 'node:crypto';
 import { encrypt, isBoundEnvelope, revealContent } from '@renkei/crypto';
 import { useTestDataStore } from '@renkei/db/testing';

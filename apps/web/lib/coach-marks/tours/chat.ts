@@ -1,6 +1,5 @@
 import type { CoachMarkTour } from '../types';
 
-/** The chat thread and the pages around it. */
 export const CHAT_TOURS: CoachMarkTour[] = [
   {
     id: 'chat',
@@ -51,7 +50,7 @@ export const CHAT_TOURS: CoachMarkTour[] = [
     title: 'More in the composer',
     description: 'Attachments, prompts from a library, dictation, and the thread menu.',
     startPath: '/chat/new',
-    // Only on request: the chat tour already greets a first thread, and
+    // why: only on request. The chat tour already greets a first thread, and
     // two tours on one page is one too many.
     autoStart: false,
     requires: ['chat-prompt'],
@@ -94,8 +93,8 @@ export const CHAT_TOURS: CoachMarkTour[] = [
     title: 'When the assistant asks first',
     description: 'The card a chat shows before a tool changes something outside the conversation.',
     startPath: '/chat/new',
-    // Starts on its own the first time a card like this appears — that is
-    // when the question means something.
+    // why: starts on its own the first time a card like this appears, which
+    // is when the question means something.
     autoStart: true,
     requires: ['chat-permission-card'],
     audience: 'everyone',
@@ -295,8 +294,9 @@ export const CHAT_TOURS: CoachMarkTour[] = [
     title: 'The file tree',
     description: 'Creating files and folders in a code space’s checkout.',
     startPath: '/chat/new',
-    // Reference material for a feature already visible, not a greeting —
-    // opened from the Tutorials page rather than sprung on a first visit.
+    // why: reference material for a feature already visible, not a greeting,
+    // so it is opened from the Tutorials page rather than sprung on a first
+    // visit.
     autoStart: false,
     requires: ['code-tree-new-file'],
     audience: 'everyone',
@@ -317,7 +317,7 @@ export const CHAT_TOURS: CoachMarkTour[] = [
     title: 'Notebooks',
     description: 'Editing and running a Jupyter notebook in a code space.',
     startPath: '/code',
-    // A greeting for the first notebook someone opens that they can run:
+    // why: a greeting for the first notebook someone opens that they can run:
     // the buttons it points at are only there then.
     autoStart: true,
     requires: ['notebook-run-all', 'notebook-packages'],

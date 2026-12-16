@@ -1,9 +1,9 @@
 /**
- * The machine's folder changed: the Renkei CLI says so after each burst
- * of changes settles (apps/cli/internal/watch). Only that — nothing of
- * what changed is sent or kept; a space page open on the files reads
- * them again (`…/spaces/[spaceId]/files/watch`). Only the person
- * whose machine it is says it, and only while it is connected.
+ * invariant: nothing of what changed is sent or kept. A space page open on
+ * the files reads them again (`…/spaces/[spaceId]/files/watch`).
+ *
+ * security: only the person whose machine it is says it, and only while it
+ * is connected.
  */
 
 import type { NextRequest } from 'next/server';

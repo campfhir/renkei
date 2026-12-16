@@ -1,9 +1,5 @@
 import { LoadingRegion, Skeleton, SkeletonRows } from '@/components/skeleton';
 
-/**
- * One bot: its face, name and status line with the buttons at the end,
- * the row of tabs, then the tab in front (Tasks).
- */
 export default function AgentLoading() {
   return (
     <LoadingRegion label="Loading bot…" className="mx-auto max-w-5xl">

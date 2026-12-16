@@ -1,15 +1,14 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * jira_create_component: create goes to POST /component with the project
- * KEY in the body (the per-project path only answers GET), and the lead is
- * resolved to an accountId — Jira Cloud has no user keys.
+ * vendor: create goes to POST /component with the project KEY in the body
+ * (the per-project path only answers GET), and Jira Cloud has no user keys,
+ * so the lead is resolved to an accountId.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',

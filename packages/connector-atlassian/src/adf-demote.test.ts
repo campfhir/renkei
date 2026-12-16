@@ -1,8 +1,7 @@
 /**
- * Nesting one author's headings inside our document.
- *
- * The failure this prevents is not cosmetic: a comment containing `## Fields`
- * reads, to the page and to a model, as the issue's real field list.
+ * why: the failure this prevents is not cosmetic. A comment containing
+ * `## Fields` reads, to the page and to a model, as the issue's real field
+ * list.
  */
 
 import { demoteHeadings } from './adf';
@@ -27,7 +26,7 @@ describe('demoteHeadings', () => {
   });
 
   it('does not rewrite comments inside fenced code', () => {
-    // These are shell comments, not headings. Rewriting them corrupts the
+    // why: these are shell comments, not headings. Rewriting them corrupts the
     // snippet the author pasted.
     const text = [
       'Try this:',

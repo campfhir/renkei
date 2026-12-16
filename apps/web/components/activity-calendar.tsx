@@ -1,14 +1,8 @@
 /**
- * Which days (or hours) a person did anything, as colored squares — the
- * contribution-graph idiom, without the axis labels: a square per
- * calendar day, shaded by that day's tokens, blank when nothing happened.
- *
- * Three shapes, chosen by the window: a one-day window is a single strip
- * of 24 hours; a week is a single strip of seven days; anything longer is
- * laid out as tiny month calendars side by side, each seven columns wide
- * and aligned to the real weekday of each date, so a square is read the
- * way a calendar is. Every square carries its own tooltip, which is where
- * the numbers live.
+ * why: a window longer than a week is laid out as tiny month calendars, each
+ * seven columns wide and aligned to the real weekday of each date, so a square
+ * is read the way a calendar is. There are no axis labels; every square carries
+ * its own tooltip, which is where the numbers live.
  */
 
 import { calendarMonths, formatTokens, type ActivityCell } from '@/app/(app)/admin/usage/window';
@@ -46,7 +40,7 @@ export function ActivityCalendar({
   hourly,
 }: {
   cells: ActivityCell[];
-  /** The cells are the hours of one day rather than days. */
+  /** invariant: the cells are the hours of one day rather than days. */
   hourly: boolean;
 }) {
   if (cells.length === 0) return null;

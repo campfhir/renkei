@@ -1,15 +1,10 @@
 /**
- * Connector staging the way the UI does it, for the specs that need a
- * card on the person's Connectors page:
+ * invariant: PUT /api/connector-selections only takes a connector the org
+ * offers the person, so an OAuth connector needs its admin config saved
+ * before `addConnectors`.
  *
- *   - `addConnectors`: the catalog's "Add" (PUT /api/connector-selections,
- *     one key at a time). The route only takes a connector the org offers
- *     the person, so an OAuth connector needs its admin config saved first.
- *   - `connectorConfig` / `saveConnectorConfig`: the admin connector
- *     page's GET and Save (GET/PUT /api/admin/connectors/<connector>), for
- *     reading what is stored and for putting an org-wide config back. The
- *     routes have no DELETE: a config the test made is disabled again,
- *     the nearest the console comes to removing it.
+ * why: the admin connector routes have no DELETE, so a config a test made
+ * is disabled again, the nearest the console comes to removing it.
  */
 
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
@@ -17,18 +12,17 @@ import { hydrated } from './settle';
 import { DEFAULT_ATLASSIAN_JSM_SCOPES, DEFAULT_ATLASSIAN_SCOPES } from '../../lib/atlassian-scopes';
 
 /**
- * The scopes every spec registers the org's Jira Service Management app
- * with: its defaults. Its admin Save stores the defaults alone when a save
- * names no scopes, so every save writes this.
+ * why: the Jira Service Management app's admin Save stores the defaults
+ * alone when a save names no scopes, so every spec's save writes the
+ * defaults.
  */
 export const E2E_JSM_SCOPES = DEFAULT_ATLASSIAN_JSM_SCOPES;
 
-/** Settings every registration of a connector writes, whoever saves it. */
+/** invariant: every registration of a connector writes these, whoever saves it. */
 const SHARED_SETTINGS: Record<string, Record<string, unknown>> = {
   'atlassian-jsm': { scopes: E2E_JSM_SCOPES },
 };
 
-/** Put each connector on the signed-in person's Connectors page, as its "Add" button does. */
 export async function addConnectors(
   request: APIRequestContext,
   connectors: readonly string[]
@@ -39,7 +33,7 @@ export async function addConnectors(
   }
 }
 
-/** What the admin connector page reads for one connector (presence, never secrets). */
+/** invariant: the admin page reads presence, never secrets. */
 export async function connectorConfig(
   request: APIRequestContext,
   connector: string
@@ -50,7 +44,6 @@ export async function connectorConfig(
   return typeof body === 'object' && body !== null ? { ...body } : {};
 }
 
-/** Save a connector's config as its admin page does. */
 export async function saveConnectorConfig(
   request: APIRequestContext,
   connector: string,
@@ -61,12 +54,12 @@ export async function saveConnectorConfig(
 }
 
 /**
- * The suite's app consents at once (fake OAuth,
+ * why: the suite's app consents at once (fake OAuth,
  * packages/provider-grants/src/fake-oauth.ts): an authorize route's
  * redirect goes straight back to /api/oauth/callback with a fake code.
  * The code carries the authorization request the vendor would have been
- * sent — this answers it, so a spec can still check what the app asked
- * the vendor for (client id, redirect URI, scopes, its consent page).
+ * sent, so a spec can still check what the app asked the vendor for
+ * (client id, redirect URI, scopes, its consent page).
  */
 export function fakeConsentRequest(location: string): URL {
   const callback = new URL(location);
@@ -80,20 +73,13 @@ export function fakeConsentRequest(location: string): URL {
   return new URL(String(request));
 }
 
-/**
- * Connect the page's person through an authorize route (a card's Connect
- * link): on the suite's app the fake consent answers at once and the
- * callback stores the grant as production does, ending on /connectors.
- */
 export async function connectThrough(page: Page, authorize: string): Promise<void> {
   await page.goto(authorize);
   await page.waitForURL(/\/connectors(\?|$)/, { timeout: 30_000 });
 }
 
 /**
- * Register a connector's app for a test (its admin Save, switched on),
- * keeping an earlier registration's client id and the settings named in
- * `keep`. Connector configs are organization-wide and specs run side by
+ * why: connector configs are organization-wide and specs run side by
  * side, so a registration is switched on and left on, never off (as the
  * code hosts are, e2e/support/code-host.ts): another spec may be
  * connecting through it right now.
@@ -124,11 +110,7 @@ export async function registerConnector(
   });
 }
 
-/**
- * Everyday Jira's app registered for the org, the way every spec writes
- * it: what a person connects through, and what an organization account
- * of Jira signs its service account in through.
- */
+/** invariant: every spec writes this registration the same. */
 export async function registerJira(request: APIRequestContext): Promise<void> {
   await registerConnector(request, 'atlassian', {
     clientId: 'e2e-jira-client',
@@ -137,12 +119,7 @@ export async function registerJira(request: APIRequestContext): Promise<void> {
   });
 }
 
-/**
- * The organization's Microsoft 365 app registered for a test, on its
- * default scopes: what a person connects Outlook and the rest through,
- * and what an organization account of SharePoint signs its service
- * account in through.
- */
+/** invariant: registered on its default scopes. */
 export async function registerMicrosoft(request: APIRequestContext): Promise<void> {
   await registerConnector(
     request,
@@ -157,10 +134,9 @@ export async function registerMicrosoft(request: APIRequestContext): Promise<voi
 }
 
 /**
- * Everyday Jira registered for the org and connected for the page's
- * person, through the card's Connect link. Every spec registers it with
- * the same scopes — the defaults and the board writes a sprint card acts
- * with — since the registration is organization-wide and left on.
+ * why: every spec registers it with the same scopes (the defaults and the
+ * board writes a sprint card acts with), since the registration is
+ * organization-wide and left on.
  */
 export async function connectJira(page: Page): Promise<void> {
   await registerJira(page.request);
@@ -168,17 +144,16 @@ export async function connectJira(page: Page): Promise<void> {
   await connectThrough(page, '/api/mcp/authorize');
 }
 
-/**
- * A connected connector is one line on the Connectors page. This opens the
- * row's details (its permissions and controls) the way a person does.
- */
 export async function showDetails(page: Page, card: Locator): Promise<void> {
   await hydrated(page);
   await card.getByRole('button', { name: 'Show details' }).click();
   await expect(card.getByRole('button', { name: 'Hide details' })).toBeVisible();
 }
 
-/** The row's details, opened unless they already are (a row that needs setup starts open). */
+/**
+ * why: a row that needs setup starts open, so the details are opened only
+ * when they are not already.
+ */
 export async function withDetails(page: Page, card: Locator): Promise<void> {
   await hydrated(page);
   await expect(card.getByRole('button', { name: /^(Show|Hide) details$/ })).toBeVisible();

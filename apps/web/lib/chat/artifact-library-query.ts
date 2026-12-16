@@ -1,16 +1,13 @@
 /**
- * One page of a person's library, chosen in the database: what they own
- * and what is shared with them, narrowed by kind, by space and by
- * words — a word in the file's name (a substring, so `invoice` finds
- * `invoices-march.csv`) or in its digest, the summary and keywords the
- * organization's model wrote for it (artifact-digest.ts), matched as
- * full-text terms against the indexed `search_vector`. The sealed text
- * is never read: a search costs an indexed predicate, and the browser
- * is sent one page.
+ * why: the page is chosen in the database and the sealed text is never read: a
+ * search costs an indexed predicate, and the browser is sent one page.
  *
- * Owned files come first, newest first, then shared ones — the order the
- * library has always had — whatever the search, so a page is the same
- * page on the way back.
+ * invariant: a word matches in the file's name as a substring (`invoice` finds
+ * `invoices-march.csv`) or in its digest (artifact-digest.ts) as a full-text
+ * term against the indexed `search_vector`.
+ *
+ * invariant: owned files come first, newest first, then shared ones, whatever
+ * the search, so a page is the same page on the way back.
  */
 
 import { getDataStore, type LibraryFilter } from '@renkei/db';
@@ -20,17 +17,16 @@ import { libraryItems, type LibraryItem } from './artifact-library';
 import { LIBRARY_PAGE_SIZE, queryTermsOf, type LibraryQuery } from './artifact-library-params';
 
 export interface LibraryPage {
-  /** The page's rows, as the library lists them. */
   artifacts: LibraryItem[];
-  /** Files matching the filters, across every page. */
+  /** invariant: files matching the filters, across every page. */
   total: number;
-  /** 1-based; the page shown, which is the one `focus` sits on when it was asked for. */
+  /** invariant: 1-based; the page shown, which is the one `focus` sits on when it was asked for. */
   page: number;
   pageCount: number;
   pageSize: number;
-  /** Everything in the library, filters aside — zero is the empty state. */
+  /** invariant: everything in the library, filters aside; zero is the empty state. */
   libraryCount: number;
-  /** The person's own files: how many, and how much they hold. */
+
   owned: { count: number; bytes: number };
 }
 
@@ -59,15 +55,15 @@ export async function queryLibrary(
   ]);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
-  // A link to one file opens to the page it is on: its place in the
-  // order is the number of rows that sort before it.
+  // why: a link to one file opens to the page it is on: its place in the order
+  // is the number of rows that sort before it.
   let page = Math.min(query.page, pageCount);
   if (query.focus && query.page === 1 && isUuid(query.focus)) {
     const before = await store.artifacts.libraryPosition(filter, query.focus);
     if (before !== null) page = Math.floor(before / pageSize) + 1;
   }
 
-  // Owned first, newest first; then shared, newest first.
+  // invariant: owned first, newest first; then shared, newest first.
   const rows = await store.artifacts.libraryRows(filter, {
     limit: pageSize,
     offset: (page - 1) * pageSize,

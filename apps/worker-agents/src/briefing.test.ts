@@ -1,14 +1,3 @@
-/**
- * The briefing job on a test database, with a scripted model and tool
- * server. What must hold:
- *
- *  - each connector is read under a token that names its read tools only;
- *  - what is stored is sealed, and the document is what Home can draw;
- *  - the spend is on the ledger as 'briefing' and off the person's limits;
- *  - without their key nothing is read; with it turned off, nothing at all;
- *  - one connector failing does not cost them the briefing.
- */
-
 import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
@@ -48,7 +37,10 @@ jest.mock('@renkei/delegate-client', () => ({
   }),
 }));
 
-/** Everything the person's own token lists: two connectors with a summary, one without. */
+/**
+ * invariant: everything the person's own token lists: two connectors with a
+ * summary, one without.
+ */
 const TOOLS: { name: string; kind: 'read' | 'act' }[] = [
   { name: 'jira_search_issues', kind: 'read' },
   { name: 'jira_create_issue', kind: 'act' },
@@ -79,7 +71,6 @@ const calls = (name: string, input: Record<string, unknown> = {}): LlmResponse =
 const lastWasToolResult = (request: LlmRequest): boolean =>
   request.messages.at(-1)?.content.some((block) => block.type === 'tool_result') ?? false;
 
-/** A model that reads once per connector, reports, and writes DOCUMENT when asked to merge. */
 const reads: Scripted = (request) => {
   const tools = (request.tools ?? []).map((tool) => tool.name);
   if (tools.includes(WRITE_BRIEFING_TOOL)) return calls(WRITE_BRIEFING_TOOL, DOCUMENT);
@@ -212,7 +203,8 @@ describe('briefing job', () => {
     const { handle, minted, revoked, toolCalls, requests } = harness(reads);
     await handle({ payload: { subject } });
 
-    // The probe names nothing; each digest's token names one connector's read tools.
+    // invariant: the probe names nothing; each digest's token names one
+    // connector's read tools.
     expect(minted).toEqual([undefined, ['jira_search_issues'], ['outlook_list_messages']]);
     expect(toolCalls.map((call) => call.name).sort()).toEqual([
       'jira_search_issues',
@@ -231,7 +223,8 @@ describe('briefing job', () => {
     expect(digests.map((digest) => digest.connector)).toEqual(['jira', 'microsoft']);
     expect(fakeOpen(digests[0].content)).toBe('Report from jira_search_issues');
 
-    // The merge is told what each part is about, never which product it came from.
+    // invariant: the merge is told what each part is about, never which product
+    // it came from.
     const merge = requests.at(-1);
     const notes = merge?.messages[0].content.flatMap((b) => (b.type === 'text' ? [b.text] : []));
     expect(notes?.join('')).toContain('<note about="work items"');
@@ -340,7 +333,7 @@ describe('briefing job', () => {
     const { handle, toolCalls, requests } = harness((request) => {
       const tools = (request.tools ?? []).map((tool) => tool.name);
       if (tools.includes(WRITE_BRIEFING_TOOL)) return calls(WRITE_BRIEFING_TOOL, DOCUMENT);
-      // Told to wrap up, it is given no tools.
+      // why: told to wrap up, it is given no tools.
       if (tools.length === 0) return says('What I found so far.');
       return calls('jira_search_issues');
     });

@@ -1,9 +1,3 @@
-/**
- * The tests' own databases: each test starts from the migrated schema and
- * sees nothing another test wrote; a seed writes rows as given; a fake
- * answers only what it was given and names the method it was not.
- */
-
 import { getDataStore } from '../store/registry';
 import { createTestDatabase, fakeDataStore, useTestDataStore } from '.';
 

@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * Holiday-calendar CRUD — the rule-forms shape: client-side list plus one
- * draft form serving both create and edit. Dates use the same three entry
- * forms the schedule editor's per-trigger blackouts use: a one-off date, a
- * range, or an annual MM-DD.
- */
-
 import { useCallback, useEffect, useState } from 'react';
 import type { BlackoutEntry } from '@renkei/agents';
 import { getJson, sendJson } from '@/lib/fetch-json';
@@ -203,7 +196,8 @@ export default function CalendarForms() {
 
   return (
     <div className="space-y-4">
-      {/* The tour's anchor covers the note too, so the step has a target while the list is empty. */}
+      {/* why: the tour's anchor covers the note too, so the step has a target while
+        the list is empty. */}
       <div {...listAnchor} className="space-y-4">
         {calendars.length === 0 && !draft ? (
           <p className="text-sm text-gray-600 dark:text-gray-400">No calendars yet.</p>

@@ -1,25 +1,20 @@
 /**
- * The issue cards beside the space screen's active chat
- * (issue-cards.tsx): what the …/chats/[chatId]/issues answer becomes on
- * screen. A Jira issue and a GitHub issue, Jira first, each a link with
- * its key or number, title and status; nothing at all when neither
- * resolves — no token, an API failure (the read failing), or no
- * reference found are the same "say nothing" case, never an error to
- * show. Tested in issue-cards.model.test.ts.
+ * invariant: Jira's card comes first. No token, an API failure (the read
+ * failing) and no reference found are the same "say nothing" case, never an
+ * error to show.
  */
 
 import { isRecord, isString } from '@renkei/guards';
 
 export interface IssueCard {
-  /** `PROJ-9`, or `#41` for a GitHub issue. */
+  /** example: `PROJ-9`, or `#41` for a GitHub issue. */
   label: string;
   title: string;
-  /** Its status or state, as the tracker words it; empty for none. */
+  /** invariant: as the tracker words it; empty for none. */
   sub: string;
   url: string;
 }
 
-/** The cards an answer shows, Jira's first; none for a failed read or an answer that names nothing. */
 export function issueCardsOf(answer: unknown): IssueCard[] {
   if (!isRecord(answer)) return [];
   const cards: IssueCard[] = [];
@@ -43,7 +38,6 @@ export function issueCardsOf(answer: unknown): IssueCard[] {
   return cards;
 }
 
-/** A card's line: its key and, when there is one, its title. */
 export function cardLine(card: IssueCard): string {
   return `${card.label} ${card.title ? `· ${card.title}` : ''}`;
 }

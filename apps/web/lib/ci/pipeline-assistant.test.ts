@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The pipeline builder's assistant: it reads the repository before it
- * proposes; a proposal that does not read goes back to the model with
- * what is wrong; a usable one comes back with the blocks it wrote for the
- * space; only an operator is offered — and can make — a building block
- * for every space; a conversation as sent ends on the person's word.
- */
 
 import type { BlockDefinition, PipelineBlock } from '@renkei/ci-blocks';
 import {
@@ -52,7 +45,7 @@ const ownBuild = {
   },
 };
 
-/** The pipeline is one branch's: its one environment, as every proposal must hold it. */
+/** invariant: a pipeline is one branch's, so every proposal must hold its one environment. */
 const ENV = [{ name: 'production', branch: 'main', steps: [] }];
 
 const input = (overrides: Partial<AssistantInput> = {}): AssistantInput => ({
@@ -120,7 +113,6 @@ function deps(complete: jest.Mock): AssistantDeps {
   };
 }
 
-/** What the model was sent back for each call, in order. */
 function results(complete: jest.Mock): { content: string; isError?: boolean }[] {
   const last = complete.mock.calls[complete.mock.calls.length - 1][0];
   return last.messages.flatMap(
@@ -164,7 +156,7 @@ it('reads the repository, then proposes the pipeline with a block of the space�
     '{"scripts":{"build":"tsc"}}',
     'Proposed. The person reviews it; the file can be written as it is.',
   ]);
-  // It sees the pipeline as the builder has it, and the organization's blocks.
+
   const system: string = complete.mock.calls[0][0].system;
   expect(system).toContain('"block":"node-test"');
   expect(system).toContain('- node-test v1 — Node: test (test, image node:22)');
@@ -244,7 +236,6 @@ it('sends a proposal cut off at the output limit back to be sent again, instead 
 });
 
 it('keeps going as long as it takes, reading until its budget is spent, then answers', async () => {
-  // 41 rounds of listing — far past any round limit — then the answer.
   const steps: Step[] = [
     ...Array.from({ length: 41 }, () => ({
       text: 'Next I’ll look further.',
@@ -261,7 +252,7 @@ it('keeps going as long as it takes, reading until its budget is spent, then ans
   const d = deps(complete);
   const reply = await runPipelineAssistant(input(), d);
   expect(reply).toMatchObject({ reply: 'Apply it.', proposal: { summary: 'Done.' } });
-  // The 41st listing is past the budget: refused, so it proposes.
+  // why: the 41st listing is past the budget, so it is refused and the model proposes.
   expect(d.listFiles).toHaveBeenCalledTimes(40);
   expect(results(complete)[40]).toEqual({
     content: 'That is 40 directories already; propose from what you have seen.',
@@ -449,7 +440,7 @@ describe('the pipeline is one branch’s', () => {
       summary: 'x',
       spec: { environments: ENV },
     });
-    // The environment's name is the space's, whatever its case.
+    // invariant: the environment's name is the space's, whatever its case.
     expect(
       readPipelineProposal(
         { summary: 'x', checks, environments: [{ ...ENV[0], name: 'Production' }] },
@@ -529,7 +520,7 @@ describe('a pipeline written by hand: the file is the pipeline', () => {
     expect(system).toContain('environment "production"');
     expect(system).not.toContain('propose_pipeline');
     expect(system).not.toContain('The organization’s blocks');
-    // A question about the file is answered in words, with nothing proposed.
+
     expect(reply).toEqual({
       reply: 'It runs on every push.',
       proposal: null,
@@ -557,7 +548,7 @@ describe('a pipeline written by hand: the file is the pipeline', () => {
       reply: 'It now runs on pull requests as well.',
       proposal: null,
       buildingBlock: null,
-      // The file it was asked about, whole, ending in a newline.
+      // invariant: a proposed file comes back whole, ending in a newline.
       file: { summary: 'Runs on pull requests too.', name: 'ci.yml', text: `${EDITED}\n` },
       read: ['package.json'],
     });
@@ -576,7 +567,8 @@ describe('a pipeline written by hand: the file is the pipeline', () => {
       { text: 'Done.' },
     ]);
     const reply = await runPipelineAssistant(onFile(), deps(complete));
-    // The conversation is one list the turn adds to: the first results are its third entry.
+    // why: the conversation is one list the turn adds to, so the first results are its
+    // third entry.
     const refused = complete.mock.calls[1][0].messages[2].content[0];
     expect(refused.isError).toBe(true);
     expect(refused.content).toMatch(/^The file cannot be used yet:\n- It is not valid YAML: /);
@@ -656,7 +648,7 @@ describe('a pipeline written by hand: the file is the pipeline', () => {
       name: 'bitbucket-pipelines.yml',
       text: 'pipelines:\n  default: []\n',
     });
-    // One that ends in a newline already is left as it is.
+
     expect(readFileProposal({ summary: 'Kept.', text: 'a: 1\n' }, { name: 'ci.yml' })).toEqual({
       summary: 'Kept.',
       name: 'ci.yml',

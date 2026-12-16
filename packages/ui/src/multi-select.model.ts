@@ -1,20 +1,15 @@
 /**
- * What a multi-select box does, with no React and no document: which
- * options a typed word leaves, what a tick changes, and what a key means
- * while the focus is in its text box. `MultiSelect` (multi-select.tsx)
- * applies the answers.
- *
- * Nothing chosen means everything: the box narrows, it does not switch on.
+ * invariant: nothing chosen means everything: the box narrows, it does not
+ * switch on.
  */
 
 export interface MultiSelectOption {
   id: string;
   label: string;
-  /** A few quiet words beside the label: a count, "none". */
+  /** example: a few quiet words beside the label: a count, "none". */
   note?: string;
 }
 
-/** The options a typed word leaves: those whose label holds it, case aside; all of them for no word. */
 export function matchingOptions<Option extends MultiSelectOption>(
   options: readonly Option[],
   typed: string
@@ -24,12 +19,11 @@ export function matchingOptions<Option extends MultiSelectOption>(
   return options.filter((option) => option.label.toLowerCase().includes(wanted));
 }
 
-/** The choice after a tick on `id`: added last, or taken out. */
 export function toggledChoice(chosen: readonly string[], id: string): string[] {
   return chosen.includes(id) ? chosen.filter((each) => each !== id) : [...chosen, id];
 }
 
-/** The chosen options, in the order they were chosen; an id with no option is left out. */
+/** invariant: in the order they were chosen; an id with no option is left out. */
 export function chosenOptions<Option extends MultiSelectOption>(
   options: readonly Option[],
   chosen: readonly string[]
@@ -38,18 +32,13 @@ export function chosenOptions<Option extends MultiSelectOption>(
 }
 
 export type MultiSelectKeyAnswer =
-  /** Close the list; the focus stays in the box. */
-  | { type: 'close' }
-  /** Tick or untick this option, and clear what was typed. */
-  | { type: 'toggle'; id: string }
-  /** Take this chosen option out. */
-  | { type: 'remove'; id: string }
-  | null;
+  /** invariant: the focus stays in the box. */
+  { type: 'close' } | { type: 'toggle'; id: string } | { type: 'remove'; id: string } | null;
 
 /**
- * A key in the text box. Escape closes the list. Enter takes the one
- * option the typed word leaves (two or more, and the word is not yet a
- * choice). Backspace in an empty box takes out the option chosen last.
+ * invariant: Enter takes an option only when the typed word leaves exactly one;
+ * with two or more, the word is not yet a choice. Backspace takes out the
+ * option chosen last only in an empty box.
  */
 export function multiSelectKey(
   key: string,

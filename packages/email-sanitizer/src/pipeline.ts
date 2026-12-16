@@ -1,9 +1,8 @@
 /**
- * The pure classify → route → clean/extract/exclude orchestration. Pure on
- * purpose: no DB, no network — everything it needs (rules, active templates,
- * an optional owner override) is passed in, so this is independently
- * testable against fixtures and reusable from any connector that produces a
- * `RawEmail`, not just Microsoft's.
+ * why: pure on purpose, with no DB and no network. Everything it needs
+ * (rules, active templates, an optional owner override) is passed in, so it
+ * is testable against fixtures and reusable from any connector that produces
+ * a `RawEmail`, not just Microsoft's.
  */
 
 import { classify } from './classify';
@@ -20,10 +19,13 @@ import type {
 
 export interface SanitizeInputs {
   rules: readonly ClassifierRule[];
-  /** Active template keyed by senderKey. */
+  /** invariant: active templates only, keyed by senderKey. */
   templates: ReadonlyMap<string, ExtractionTemplate>;
   raw: RawEmail;
-  /** The message owner's explicit correction, when one exists — bypasses automatic routing. */
+  /**
+   * invariant: the message owner's explicit correction, when one exists, bypasses automatic
+   * routing.
+   */
   override?: MessageOverride;
 }
 
@@ -96,7 +98,7 @@ export function sanitizeEmail(inputs: SanitizeInputs): SanitizeResult {
           needsReview: false,
         };
       }
-      // Drift: the template no longer matches well. Fail safe to the generic
+      // why: drift, the template no longer matches well. Fail safe to the generic
       // cleaner rather than extracting garbage, and flag for the owner.
       return {
         action: 'index',
@@ -110,7 +112,7 @@ export function sanitizeEmail(inputs: SanitizeInputs): SanitizeResult {
         needsReview: true,
       };
     }
-    // No template yet for this sender: fail safe, flag for the owner to teach one.
+    // why: no template yet for this sender. Fail safe, and flag for the owner to teach one.
     return {
       action: 'index',
       content: `${header}\n\n${decodeBody(bodyText)}`,

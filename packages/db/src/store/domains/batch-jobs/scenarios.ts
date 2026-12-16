@@ -93,7 +93,7 @@ const fixture = {
   ],
 };
 
-/** A batch without the stamps NOW() set, which differ from run to run. */
+/** why: the stamps NOW() sets differ from run to run. */
 function settled(record: BatchJobRecord | undefined) {
   if (!record) return record;
   const { startedAt, finishedAt, createdAt: _createdAt, ...rest } = record;

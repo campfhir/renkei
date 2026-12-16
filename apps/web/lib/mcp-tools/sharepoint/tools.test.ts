@@ -1,18 +1,15 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The SharePoint and OneDrive tool surface, against a stubbed Graph.
- *
- * The scope-map test at the bottom is the important one: withScopeGate
- * filters at REGISTRATION, so a write tool missing from its scopes.ts switch
- * falls to the read default and gets registered for users who should not
- * have it — a silent under-gating with no error anywhere.
+ * security: withScopeGate filters at REGISTRATION, so a write tool missing
+ * from its scopes.ts switch falls to the read default and gets registered
+ * for users who should not have it, a silent under-gating with no error
+ * anywhere. That makes the scope-map test at the bottom the important one.
  */
 
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
-// The delegate, standing in: `describe` answers the one grant these suites
-// need, and the fetcher it hands out sends through global fetch (the Graph
-// stub each test installs) — with no Authorization of its own, since the
-// real delegate attaches that on its side of the wire.
+// why: the delegate's stand-in hands out a fetcher that sends through
+// global fetch (the Graph stub each test installs) with no Authorization of
+// its own, since the real delegate attaches that on its side of the wire.
 jest.mock('@renkei/delegate-client', () => {
   const actual =
     jest.requireActual<typeof import('@renkei/delegate-client')>('@renkei/delegate-client');
@@ -35,7 +32,7 @@ jest.mock('@renkei/delegate-client', () => {
 jest.mock('@renkei/crypto', () => ({ parseEncryptionKey: () => ({ ok: true, val: 'key' }) }));
 jest.mock('@renkei/db', () => ({
   ...jest.requireActual('@renkei/db'),
-  // The upload-slot write a *_request_*_upload tool makes.
+
   getDataStore: () => ({ uploadSlots: { create: async () => undefined } }),
 }));
 jest.mock('@/lib/logger', () => ({
@@ -71,7 +68,7 @@ interface Route {
   status?: number;
 }
 
-// Graph's rate limiter paces this file's calls on a fake clock (see settle).
+// why: Graph's rate limiter paces this file's calls on a fake clock (see settle).
 beforeAll(() => {
   jest.useFakeTimers();
 });
@@ -131,10 +128,10 @@ async function toolsOf(
     },
   } as unknown as McpServer;
   const ctx = { ...context(), ...extra };
-  // oauthGraphAuth, not a stub: this file already mocks the delegate client
-  // to make resolveGraphAccess resolve deterministically (see the top of this
-  // file), so the real auth wrapper is exactly what that mock was built to
-  // exercise.
+  // why: oauthGraphAuth, not a stub. This file already mocks the delegate
+  // client to make resolveGraphAccess resolve deterministically (see the top
+  // of this file), so the real auth wrapper is exactly what that mock was
+  // built to exercise.
   await register(server, ctx, oauthGraphAuth(ctx));
   return registered;
 }
@@ -178,8 +175,9 @@ describe('sharepoint tools', () => {
       site: 'https://contoso.sharepoint.com/sites/eng',
     });
 
-    // The grant is named by the caller's subject; the fetcher it yields is
-    // what carried the requests, and this process attached no credential.
+    // security: the grant is named by the caller's subject; the fetcher it
+    // yields is what carried the requests, and this process attached no
+    // credential.
     expect(mockGrantFetch).toHaveBeenCalledWith(
       expect.objectContaining({ provider: 'microsoft', subject: 'subject-1' })
     );
@@ -203,7 +201,7 @@ describe('sharepoint tools', () => {
       site: 'https://contoso.sharepoint.com/sites/eng/SitePages/Home.aspx',
     });
 
-    // The page path is not part of the site's address; only {host}:{/sites/x}.
+    // vendor: the page path is not part of the site's address; only {host}:{/sites/x}.
     expect(requests[0]!.url).toContain('/sites/contoso.sharepoint.com:/sites/eng');
     expect(textOf(result)).toContain('driveId: drive-1');
   });
@@ -232,7 +230,7 @@ describe('sharepoint tools', () => {
   });
 
   it('names the missing scope when a pasted link cannot be resolved', async () => {
-    // A bare 403 here reads as a broken tool rather than a missing grant.
+    // why: a bare 403 here reads as a broken tool rather than a missing grant.
     routes = [{ match: '/shares/u!', status: 403 }];
     const tools = await toolsOf(registerSharePointTools);
 
@@ -283,7 +281,7 @@ describe('sharepoint tools', () => {
       destinationFolderId: 'dest-1',
     });
 
-    // Graph copies asynchronously; claiming success would be a lie.
+    // vendor: Graph copies asynchronously; claiming success would be a lie.
     expect(textOf(result)).toMatch(/queued/i);
   });
 
@@ -301,9 +299,9 @@ describe('sharepoint tools', () => {
     });
 
     const created = requests.find((request) => request.method === 'POST' && request.body);
-    // Graph cannot infer the page kind without this and rejects the call.
+    // vendor: Graph cannot infer the page kind without this and rejects the call.
     expect(JSON.parse(created!.body!)['@odata.type']).toBe('#microsoft.graph.sitePage');
-    // A created page is a draft until published — the most likely
+    // vendor: a created page is a draft until published, the most likely
     // "it worked but nobody can see it" failure.
     expect(requests.some((request) => request.url.includes('/publish'))).toBe(true);
     expect(textOf(result)).toContain('published');
@@ -359,7 +357,7 @@ describe('sharepoint tools', () => {
     });
 
     expect(textOf(result)).toContain('Restart the worker.');
-    // Silently summarizing half a page is worse than saying what was missed.
+    // why: silently summarizing half a page is worse than saying what was missed.
     expect(textOf(result)).toContain('Not extracted');
   });
 
@@ -394,7 +392,7 @@ describe('sharepoint tools', () => {
       site: 'https://contoso.sharepoint.com/sites/eng',
     });
 
-    // An unresolvable scope would otherwise become a watch that fails
+    // why: an unresolvable scope would otherwise become a watch that fails
     // silently in the background forever.
     expect(upsertWatch).toHaveBeenCalledWith(
       expect.anything(),
@@ -421,13 +419,13 @@ describe('reading document text', () => {
         body: { id: 'item-1', name: 'contract.docx', parentReference: { driveId: 'drive-1' } },
       },
     ];
-    // graphDownload fetches metadata then the pre-authenticated URL; without
-    // a downloadUrl it falls back to /content, which this stub answers.
+    // why: graphDownload fetches metadata then the pre-authenticated URL;
+    // without a downloadUrl it falls back to /content, which this stub answers.
     const tools = await toolsOf(registerSharePointTools);
     global.fetch = jest.fn(async (input: unknown) => {
       const url = String(input);
       if (url.includes('/content')) {
-        // Buffer, not the raw Uint8Array: TS will not accept a
+        // why: Buffer, not the raw Uint8Array: TS will not accept a
         // Uint8Array<ArrayBufferLike> as a BodyInit.
         return new Response(Buffer.from(docx), {
           status: 200,
@@ -460,7 +458,7 @@ describe('reading document text', () => {
 
   it('says why a document cannot be read rather than failing opaquely', async () => {
     const tools = await toolsOf(registerSharePointTools);
-    // A CFB container with the encrypted marker: a password-protected file.
+    // vendor: a CFB container with the encrypted marker is a password-protected file.
     const encrypted = new Uint8Array(9000);
     encrypted.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1], 0);
     encrypted.set(new TextEncoder().encode('EncryptedPackage'), 600);
@@ -519,14 +517,15 @@ describe('downloading the raw file', () => {
 
     const text = textOf(result);
     expect(text).toContain('https://cdn.example.test/preauth?tempauth=abc');
-    // The ids come back with the link so the next call needs no re-resolve.
+    // why: the ids come back with the link so the next call needs no re-resolve.
     expect(text).toContain('driveId: drive-1');
     expect(text).toContain('itemId: item-1');
   });
 
   it('falls back to /content’s redirect when Graph omits the annotation', async () => {
-    // Seen on items shared from another drive: the metadata answer carries
-    // no @microsoft.graph.downloadUrl even though the file downloads fine.
+    // vendor: seen on items shared from another drive: the metadata answer
+    // carries no @microsoft.graph.downloadUrl even though the file downloads
+    // fine.
     const tools = await toolsOf(registerSharePointTools);
     global.fetch = jest.fn(async (input: unknown) => {
       const url = String(input);
@@ -598,7 +597,7 @@ describe('onedrive tools', () => {
     const tools = await toolsOf(registerOneDriveTools);
 
     const text = textOf(await tools.get('onedrive_list_folder')!({}));
-    // `itemId:` and a header `driveId:`, matching the input schema — a listing
+    // why: `itemId:` and a header `driveId:` match the input schema. A listing
     // labelled `id:` leaves the follow-up call guessing which id goes where.
     expect(text).toContain('driveId: my-drive');
     expect(text).toContain('itemId: f1');
@@ -624,8 +623,8 @@ describe('onedrive tools', () => {
     const tools = await toolsOf(registerOneDriveTools);
 
     const text = textOf(await tools.get('onedrive_list_shared_with_me')!({}));
-    // The shared entry is a pointer; only remoteItem's ids work against the
-    // owner's drive. Handing out pointer-1 sends every follow-up call to 404.
+    // vendor: the shared entry is a pointer; only remoteItem's ids work against
+    // the owner's drive. Handing out pointer-1 sends every follow-up call to 404.
     expect(text).toContain('driveId: their-drive');
     expect(text).toContain('itemId: remote-1');
     expect(text).not.toContain('pointer-1');
@@ -643,7 +642,7 @@ describe('onedrive tools', () => {
     });
 
     const text = textOf(result);
-    // Both byte paths, neither of them base64 through the model: curl with
+    // invariant: neither byte path sends base64 through the model: curl with
     // the bearer in the Authorization header, and the fragment-token page.
     expect(text).toContain('https://renkei.example/api/upload/');
     expect(text).toContain("-H 'Authorization: Bearer ");
@@ -653,7 +652,7 @@ describe('onedrive tools', () => {
   it('fails a request against a bad parent folder before any bytes move', async () => {
     routes = [
       { match: '/me/drive?', body: { id: 'my-drive' } },
-      // No stub for the folder itself → resolveDriveItem sees a 404.
+      // why: no stub for the folder itself, so resolveDriveItem sees a 404.
     ];
     const tools = await toolsOf(registerOneDriveTools);
 
@@ -865,11 +864,11 @@ describe('sharepoint list tools', () => {
     expect(text).toContain('Fix login');
     expect(text).toContain('itemId: 7');
     expect(text).toContain('Status: Open');
-    // System fields bury what the list is for.
+    // why: system fields bury what the list is for.
     expect(text).not.toContain('ContentType');
     expect(text).not.toContain('_UIVersionString');
     expect(text).not.toContain('@odata');
-    // A token, never a URL a later call could be pointed elsewhere with.
+    // security: a token, never a URL a later call could be pointed elsewhere with.
     expect(text).toMatch(/pageToken: [A-Za-z0-9_-]+\n/);
     expect(text).not.toContain('graph.microsoft.com');
   });
@@ -900,8 +899,9 @@ describe('sharepoint list tools', () => {
     const token = /pageToken: (\S+)/.exec(first)![1];
     requests = [];
 
-    // The follow-up drops the filter and asks for a different page size: the
-    // token alone decides, so the page stays the one Graph pointed at.
+    // invariant: the token alone decides. The follow-up drops the filter and
+    // asks for a different page size, and the page stays the one Graph pointed
+    // at.
     await tools.get('sharepoint_list_items')!({
       site: SITE,
       list: 'Project Tracker',
@@ -1254,7 +1254,7 @@ describe('people in sharepoint list columns', () => {
       await tools.get('sharepoint_find_site_user')!({ site: SITE, person: 'me' })
     );
 
-    // "me" is the grant's own address, looked up by exact email.
+    // invariant: "me" is the grant's own address, looked up by exact email.
     const call = requests.find((request) => request.url.includes(USERS))!;
     expect(new URL(call.url).searchParams.get('$filter')).toBe(
       "fields/EMail eq 'alice@example.com'"
@@ -1274,7 +1274,7 @@ describe('people in sharepoint list columns', () => {
 
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain('not yet in Eng');
-    // Exact email first, then the login name, quotes escaped for OData.
+
     const filters = requests
       .filter((request) => request.url.includes(USERS))
       .map((request) => new URL(request.url).searchParams.get('$filter'));
@@ -1340,7 +1340,7 @@ describe('people in sharepoint list columns', () => {
 
     expect(text).toContain('ProjectManagerLookupId: 14 (Bryan Smith <bryan@example.com>)');
     expect(text).toContain('AuthorLookupId: 18 (Alice <alice@example.com>)');
-    // A lookup to another list is not a person, and is left as it is.
+    // invariant: a lookup to another list is not a person, and is left as it is.
     expect(text).toContain('ClientLookupId: 5\n');
     expect(requests.some((request) => request.url.includes(`${USERS}/5`))).toBe(false);
   });
@@ -1391,16 +1391,16 @@ describe('people in sharepoint list columns', () => {
     expect(text).toContain(
       'write as ProjectManagerLookupId: the number sharepoint_find_site_user gives'
     );
-    // Created By is read-only: no write hint.
+    // vendor: Created By is read-only, so no write hint.
     expect(text).not.toContain('write as AuthorLookupId');
   });
 });
 
 describe('scope maps', () => {
   /**
-   * Every registered tool must appear in its namespace's switch. A missing
-   * write tool silently inherits the read default and registers for users who
-   * should not have it — no error, no 403, just a tool that should not be there.
+   * security: a write tool missing from its namespace's switch silently
+   * inherits the read default and registers for users who should not have it:
+   * no error, no 403, just a tool that should not be there.
    */
   it('gates every sharepoint write tool explicitly', async () => {
     const tools = await toolsOf(registerSharePointTools);
@@ -1412,8 +1412,8 @@ describe('scope maps', () => {
     expect(writeTools.length).toBeGreaterThan(5);
     for (const name of writeTools) {
       const scopes = sharepointScopeFor(name);
-      // Watch tools legitimately need only read; everything else must be
-      // named in the switch and land on a write or membership scope.
+      // why: watch tools legitimately need only read; everything else must be
+      // named in the switch and land on a ReadWrite or Manage scope.
       if (name.includes('watch')) continue;
       expect(scopes.some((scope) => /ReadWrite|Manage/.test(scope))).toBe(true);
     }
@@ -1438,7 +1438,7 @@ describe('scope maps', () => {
     ]) {
       expect(sharepointScopeFor(name)).toEqual(['Sites.ReadWrite.All']);
     }
-    // A list's shape is a permission above its rows: an org can grant one alone.
+    // vendor: a list's shape is a permission above its rows: an org can grant one alone.
     for (const name of [
       'sharepoint_create_list',
       'sharepoint_add_list_column',

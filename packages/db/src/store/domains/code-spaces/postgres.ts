@@ -448,7 +448,6 @@ export function postgresCodeSpaces(db: () => Kysely<DB>): CodeSpaceStore {
   };
 }
 
-/** An event row as the chat's tools read it. */
 export function prEventFromRow(row: {
   id: string;
   kind: string;

@@ -1,11 +1,3 @@
-/**
- * The promises the binary validators make: a real file of the named format
- * comes out as a rebuilt, equivalent file; anything riding along with it
- * (metadata, script text, trailing bytes, decompression bombs) does not;
- * bytes that are not the format the extension names are refused with a
- * reason the model can act on.
- */
-
 import { randomBytes } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { renderDocument } from '../index';
@@ -65,7 +57,7 @@ describe('PNG', () => {
     expect(out.bytes.subarray(1, 4).toString()).toBe('PNG');
     expect(out.bytes.readUInt32BE(16)).toBe(24);
     expect(out.bytes.readUInt32BE(20)).toBe(16);
-    // What comes out is a fixed point: rebuilding it changes nothing.
+    // invariant: what comes out is a fixed point: rebuilding it changes nothing.
     expect(accepted('png', out.bytes).bytes.equals(out.bytes)).toBe(true);
   });
 
@@ -90,7 +82,7 @@ describe('PNG', () => {
 
   it('refuses pixel data that inflates beyond what the header declares', () => {
     const bomb = Buffer.from(fx.png);
-    // Swap IDAT for a stream that inflates to far more than 24x16 needs.
+
     const idatAt = bomb.indexOf(Buffer.from('IDAT'));
     const length = bomb.readUInt32BE(idatAt - 4);
     const huge = deflateSync(Buffer.alloc(5_000_000));
@@ -150,7 +142,7 @@ describe('TIFF', () => {
 
   it('keeps the strip data byte for byte', () => {
     const out = accepted('tif', fx.tiffRaw);
-    // The 24x16 RGB-or-grey raster is carried over unchanged: a long run of the original pixels survives.
+
     const sample = fx.tiffRaw.subarray(fx.tiffRaw.length - 400, fx.tiffRaw.length - 300);
     expect(sample.length).toBe(100);
     expect(out.bytes.length).toBeGreaterThan(fx.tiffRaw.length - 400);
@@ -225,7 +217,6 @@ function appSegment(marker: number, data: Buffer): Buffer {
 }
 
 function pngChunk(type: string, data: Buffer): Buffer {
-  // CRC through the validator's own accepted fixture path is overkill here; compute it directly.
   const head = Buffer.alloc(8);
   head.writeUInt32BE(data.length, 0);
   head.write(type, 4, 'latin1');
@@ -239,7 +230,7 @@ function pngChunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([head, data, tail]);
 }
 
-/** A w×h RGB PNG of random noise, which does not compress: its file is about w·h·3 bytes. */
+/** why: random noise does not compress, so the file is about w·h·3 bytes. */
 function noisePng(width: number, height: number): Buffer {
   const rows: Buffer[] = [];
   for (let y = 0; y < height; y++)

@@ -8,7 +8,7 @@ describe('sprintWindow', () => {
   });
 
   it('says which half it has when only one date is set', () => {
-    // A board holds future sprints with a start and no end all the time,
+    // why: a board holds future sprints with a start and no end all the time,
     // and "starts Monday" is the answer someone planning against it needs.
     expect(sprintWindow({ startDate: '2026-08-18T10:00:00.000Z' })).toBe('starts 2026-08-18');
     expect(sprintWindow({ endDate: '2026-09-01T10:00:00.000Z' })).toBe('ends 2026-09-01');
@@ -36,7 +36,8 @@ describe('sprintProgress', () => {
     expect(sprintProgress({ startDate: 'not a date', endDate: sprint.endDate }, new Date())).toBe(
       ''
     );
-    // An end at or before the start is a misconfigured sprint, not 0 days.
+    // invariant: an end at or before the start is a misconfigured sprint, not 0
+    // days.
     expect(
       sprintProgress({ startDate: sprint.endDate, endDate: sprint.startDate }, new Date())
     ).toBe('');

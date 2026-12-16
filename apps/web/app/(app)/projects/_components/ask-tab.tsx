@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * A project's Ask tab: a question for the project's assistant, which
- * answers from the plan, the charter and the project's files, and the
- * conversations already had with it. What is asked, and who reads it
- * afterwards, is ask-tab.model.ts's.
- */
-
 import { useEffect, useReducer } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

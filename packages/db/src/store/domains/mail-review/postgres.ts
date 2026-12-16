@@ -15,7 +15,8 @@ export function postgresMailReview(db: () => Kysely<DB>): MailReviewStore {
           ref_id: entry.refId,
           owner_upn: entry.ownerUpn,
           account_id: entry.accountId,
-          // created_at/updated_at are left to their column defaults on insert.
+          // invariant: created_at and updated_at are left to their column
+          // defaults on insert.
           ...outcome,
         })
         .onConflict((oc) =>

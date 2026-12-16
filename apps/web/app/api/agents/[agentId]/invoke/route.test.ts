@@ -1,11 +1,3 @@
-/**
- * The "Run now" button's own guard: a manual (session) invoke with an
- * existing queued/running run for the agent refuses with a distinguishable
- * 409 instead of silently queuing a second one — until the caller resends
- * with confirm:true, at which point it behaves exactly as before. A
- * machine caller (API key) never sees this at all, confirm or not.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/agents/access-grants', () => ({ hasActiveGrant: jest.fn(async () => false) }));
 jest.mock('@renkei/agents/runs', () => ({
@@ -28,7 +20,6 @@ const { createAgentRun: mockCreateAgentRun, findInProgressRun: mockFindInProgres
   );
 const AGENT_ID = '00000000-0000-4000-8000-000000000001';
 
-/** The agent this route reads through the data store. */
 const db = useTestDataStore();
 
 async function seedStore() {
@@ -102,7 +93,6 @@ describe('POST invoke — burst brake', () => {
     expect(blocked.status).toBe(429);
     expect(Number(blocked.headers.get('Retry-After'))).toBeGreaterThan(0);
 
-    // Someone holding a grant on the agent, as a different subject.
     const { hasActiveGrant } = jest.requireMock<{ hasActiveGrant: jest.Mock }>(
       '@/lib/agents/access-grants'
     );

@@ -1,17 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Standing indexing instructions for Confluence spaces.
- *
- * Mirrors jira/watches.ts — same table, same per-user ownership, same live
- * permission re-check at read time. Confluence is the half of this that has
- * no alternative: Atlassian offers a plain OAuth app no webhook mechanism
- * for Confluence at all (it is a Connect-app module, with no REST route and
- * no scope), so polling a watched space is the only way its content stays
+ * vendor: Atlassian offers a plain OAuth app no webhook mechanism for
+ * Confluence at all (it is a Connect-app module, with no REST route and no
+ * scope), so polling a watched space is the only way its content stays
  * current.
  *
- * The watch is keyed by space **id**, not key, because that is what the v2
- * page listing filters on — but users think in keys, so both are accepted
- * and resolved here.
+ * invariant: same table, same per-user ownership and same live permission
+ * re-check at read time as jira/watches.ts.
+ *
+ * why: the watch is keyed by space id, not key, because that is what the v2
+ * page listing filters on. People think in keys, so both are accepted and
+ * resolved here.
  */
 
 import { z } from 'zod';
@@ -22,14 +21,13 @@ import { confluenceGet, values, textResult, errText, str } from './client';
 import { upsertWatch, disableWatch, listWatches, watchLine } from '../content-watches';
 import type { ConfluenceAccess } from './client';
 
-/** Resolve a space key OR id to its canonical id + name, or null. */
 async function resolveSpace(
   context: MCPToolContext,
   access: ConfluenceAccess,
   input: string
 ): Promise<{ id: string; name: string } | null> {
-  // v2 filters by key, so a key lookup is one call; an id that happens to
-  // look like a key simply returns nothing and falls through.
+  // vendor: v2 filters by key, so a key lookup is one call; an id that happens
+  // to look like a key returns nothing and falls through.
   const byKey = await confluenceGet(
     context,
     access,
@@ -71,8 +69,8 @@ export async function registerWatchTools(
       const input = String(args.space ?? '').trim();
       if (!input) return errText('space is required');
 
-      // Resolve before storing — an unresolvable key would otherwise become
-      // a watch that fails silently in the background forever.
+      // why: an unresolvable key stored as it is would become a watch that
+      // fails silently in the background forever.
       const space = await resolveSpace(context, access, input);
       if (!space) {
         return errText(

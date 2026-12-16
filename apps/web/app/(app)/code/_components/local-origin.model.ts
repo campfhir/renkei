@@ -1,17 +1,9 @@
-/**
- * What a local chat's pane says of the repository its folder pushes to
- * (lib/code/local/origin-view.ts): the branch against its upstream, and,
- * when origin is on GitHub or Bitbucket, whether the person's account
- * there reaches it, the pull request open from the branch and its latest
- * CI run. Read whenever the machine says the folder changed.
- */
-
 import type { BadgeTone } from '@renkei/ui';
 import type { OriginView } from '@/lib/code/local/origin-view';
 
 export interface LocalOriginState {
   view: OriginView | null;
-  /** The last read failed and nothing was read before it. */
+  /** invariant: set when the last read failed and nothing was read before it. */
   error: string | null;
 }
 
@@ -28,13 +20,12 @@ export function localOriginReducer(
     case 'answered':
       return { view: action.view, error: null };
     case 'failed':
-      // A machine that drops off leaves what was last read on screen;
-      // the heading says it is not connected.
+      // why: a machine that drops off leaves what was last read on screen; the
+      // heading says it is not connected.
       return state.view ? state : { view: null, error: action.error };
   }
 }
 
-/** The branch against its upstream, as a line. */
 export function branchLine(view: OriginView): string | null {
   if (!view.repo) return null;
   const branch = view.branch || 'a detached HEAD';
@@ -47,13 +38,12 @@ export function branchLine(view: OriginView): string | null {
   return `${branch} · ${moved.length ? moved.join(', ') : `up to date with ${view.upstream}`}`;
 }
 
-/** Where origin is, as the person reads it: the host's repository, or the remote. */
 export function originLabel(view: OriginView): string | null {
   if (!view.repo || !view.origin) return null;
   return view.host ? `${view.host.hostName} · ${view.host.fullName}` : view.origin;
 }
 
-/** Why the person's account there could not read it, or null when it could (or there is no such host). */
+/** invariant: null when the person's account there could read it, or there is no such host. */
 export function reachNote(view: OriginView): string | null {
   const host = view.host;
   if (!host || host.reachable) return null;

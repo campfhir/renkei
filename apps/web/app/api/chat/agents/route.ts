@@ -1,8 +1,8 @@
 /**
- * The agents this person may ask from a chat (lib/chat/agent-asks.ts) —
- * the composer's @-mention list. `?spaceId=` puts that space's team
- * first, and `?chatId=` marks the bots already in that chat and puts them
- * before everyone; a space or chat the person cannot see is ignored.
+ * invariant: `?spaceId=` puts that space's team first, and `?chatId=` marks
+ * the bots already in that chat and puts them before everyone.
+ *
+ * security: a space or chat the person cannot see is ignored.
  */
 
 import type { NextRequest } from 'next/server';
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest): Promise<Response> {
     (await resolveResourceAccess(session.subject, 'space', requested))
       ? requested
       : null;
-  // The chat whose own bots come first and are marked as in it.
+
   const chat = request.nextUrl.searchParams.get('chatId');
   const chatId =
     chat && isUuid(chat) && (await resolveChatAccess(session.subject, chat)) ? chat : null;

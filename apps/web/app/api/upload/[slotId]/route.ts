@@ -1,24 +1,19 @@
 /**
- * The out-of-band upload endpoint. GET serves a minimal self-contained
- * browser page; POST receives the RAW file bytes for a previously minted
- * slot and forwards them to the slot's destination under the requester's
- * stored grants (lib/upload-executors.ts).
- *
- * Authentication is the slot's opaque bearer in the Authorization header —
- * the slot id in the path is deliberately non-secret. The browser flow
- * carries the token in the URL FRAGMENT (…/{slotId}#token): fragments are
- * never sent to the server, so it appears in no access log; the page's JS
+ * security: authentication is the slot's opaque bearer in the Authorization
+ * header; the slot id in the path is deliberately non-secret. The browser
+ * flow carries the token in the URL fragment (…/{slotId}#token): fragments
+ * are never sent to the server, so it appears in no access log; the page's JS
  * lifts it into the Authorization header.
  *
- * A file over the direct attachment limit, on a slot whose destination
- * takes one (lib/uploads/slot-plan.ts), does not come here: the page
- * sends it in parts (./parts, ./complete — lib/uploads/slot-uploads.ts),
- * so no request carries more than a part and nothing is held whole.
+ * why: a file over the direct attachment limit, on a slot whose destination
+ * takes one (lib/uploads/slot-plan.ts), does not come here. The page sends it
+ * in parts (./parts, ./complete; lib/uploads/slot-uploads.ts), so no request
+ * carries more than a part and nothing is held whole.
  *
- * Single-use is enforced by the claim UPDATE: pending + unexpired +
- * matching hash flips to 'completed' (busy marker) in one statement — a
- * second POST, a wrong token, and an expired slot all read as 410, on
- * purpose indistinguishable.
+ * security: single-use is enforced by the claim UPDATE: pending + unexpired +
+ * matching hash flips to 'completed' (busy marker) in one statement. A second
+ * POST, a wrong token, and an expired slot all read as 410, on purpose
+ * indistinguishable.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -61,8 +56,8 @@ export async function GET(
         })
     : null;
 
-  // The page renders regardless (a missing slot still explains itself) —
-  // but only ever non-secret fields.
+  // security: the page renders regardless (a missing slot still explains
+  // itself), but only ever non-secret fields.
   const heading = slot ? `Upload “${slot.filename}”` : 'Upload link not found';
   const note = !slot
     ? 'This upload link does not exist. Request a new one.'
@@ -72,7 +67,8 @@ export async function GET(
         ? 'This upload link has expired. Request a new one.'
         : `Pick the file and upload, up to ${readableByteSize(slot.maxBytes)}. The link is single-use.`;
   const disabled = !slot || slot.status !== 'pending';
-  // Numbers and a flag only: nothing a person typed reaches the script.
+  // security: numbers and a flag only: nothing a person typed reaches the
+  // script.
   const config = JSON.stringify({
     max: slot?.maxBytes ?? 0,
     direct: await directLimit(),
@@ -98,14 +94,16 @@ export async function POST(
 
   const store = getDataStore();
 
-  // Atomic claim; the flip to 'completed' doubles as the busy marker (the
-  // executor's outcome overwrites result/status detail below, or gives the
-  // slot back for another send when the destination refused for now).
+  // invariant: the claim is atomic, and the flip to 'completed' doubles as
+  // the busy marker. The executor's outcome overwrites result/status detail
+  // below, or gives the slot back for another send when the destination
+  // refused for now.
   const record = isUuid(slotId)
     ? await store.uploadSlots.claim(slotId, { tokenHash: hashUploadToken(token) })
     : null;
   if (!record) {
-    // Wrong token, expired, already used, or no such slot — one answer.
+    // security: wrong token, expired, already used, or no such slot: one
+    // answer.
     return NextResponse.json(
       {
         ok: false,
@@ -121,11 +119,11 @@ export async function POST(
     return NextResponse.json({ ok, detail }, { status });
   };
 
-  // Stream the body with a hard running-total cap — an oversized upload is
-  // refused without buffering the remainder.
+  // why: a hard running-total cap, so an oversized upload is refused without
+  // buffering the remainder.
   const reader = request.body?.getReader();
   if (!reader) return finish(false, 'The request carried no body.', 400);
-  // One request holds the file whole, so it takes no more than a direct
+  // why: one request holds the file whole, so it takes no more than a direct
   // attachment whatever the slot was minted for.
   const limit = Math.min(claimed.max_bytes, await directLimit());
   const chunks: Uint8Array[] = [];

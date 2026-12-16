@@ -1,11 +1,10 @@
 /**
- * Shaping a table before it is drawn, in a few fixed steps: keep some
- * columns, group the rows by one or two columns and total the others,
- * sort, and keep the first N. Enough to turn a file of raw rows into the
- * few a chart shows; anything cleverer is a calculation, and belongs to
+ * why: only a few fixed steps, enough to turn a file of raw rows into the
+ * few a chart shows. Anything cleverer is a calculation, and belongs to
  * whoever is asking.
  *
- * The steps run in that order whatever order they are written in.
+ * invariant: the steps run in one fixed order, whatever order they are
+ * written in.
  */
 
 import { isRecord } from '@renkei/guards';
@@ -16,21 +15,21 @@ export const AGGREGATES = ['sum', 'average', 'count', 'min', 'max'] as const;
 export type Aggregate = (typeof AGGREGATES)[number];
 
 export interface Measure {
-  /** The column totalled; not needed for a count of rows. */
+  /** invariant: null only for a count of rows. */
   column: string | null;
   how: Aggregate;
-  /** The name of the column it makes: "Sum of Amount" unless given. */
+  /** invariant: the name of the column it makes, "Sum of Amount" unless given. */
   as: string;
 }
 
 export interface Shape {
-  /** The columns kept, in this order; null for all of them. */
+  /** invariant: kept in this order; null for all of them. */
   columns: string[] | null;
-  /** The columns whose values make the groups; empty for no grouping. */
+  /** invariant: empty for no grouping. */
   groupBy: string[];
   measures: Measure[];
   sort: { column: string; descending: boolean } | null;
-  /** The most rows kept, from the top; null for all. */
+  /** invariant: counted from the top; null for all rows. */
   limit: number | null;
 }
 
@@ -64,7 +63,6 @@ function names(value: unknown): string[] | null {
   return null;
 }
 
-/** A shape as it is asked for (a tool's `shape` input), checked. */
 export function parseShape(input: unknown): ShapeParse {
   if (input === undefined || input === null) return { ok: true, shape: NO_SHAPE };
   if (!isRecord(input)) return { ok: false, message: 'shape must be an object.' };
@@ -111,7 +109,7 @@ export function parseShape(input: unknown): ShapeParse {
     }
   }
   if (groupBy.length > 0 && measures.length === 0) {
-    // Grouping with nothing asked for counts the rows of each group.
+    // invariant: grouping with nothing asked for counts the rows of each group.
     measures.push({ column: null, how: 'count', as: 'Count' });
   }
   if (measures.length > 0 && groupBy.length === 0) {
@@ -145,7 +143,7 @@ function missing(table: DataTable, wanted: readonly string[]): string | null {
     : `No column named ${gone.map((name) => `"${name}"`).join(', ')}. The columns are: ${table.columns.join(', ')}.`;
 }
 
-/** Numbers before text, each in its own order. */
+/** invariant: numbers before text, each in its own order. */
 function compare(a: TableCell, b: TableCell): number {
   if (typeof a === 'number' && typeof b === 'number') return a - b;
   if (typeof a === 'number') return -1;
@@ -171,7 +169,7 @@ function grouped(table: DataTable, shape: Shape): DataTable {
     if (group) group.rows.push(row);
     else groups.set(id, { key, rows: [row] });
   }
-  // Groups come out in the order they were first met.
+  // invariant: groups come out in the order they were first met.
   return {
     columns: [...shape.groupBy, ...shape.measures.map((measure) => measure.as)],
     rows: [...groups.values()].map((group) => [
@@ -184,7 +182,7 @@ function grouped(table: DataTable, shape: Shape): DataTable {
             : group.rows
                 .map((row) => row[column])
                 .filter((cell): cell is number => typeof cell === 'number');
-        // A count over a column counts its filled cells; with no column, the rows.
+        // invariant: a count over a column counts its filled cells; with no column, the rows.
         const counted =
           column === -1
             ? group.rows.length
@@ -195,7 +193,6 @@ function grouped(table: DataTable, shape: Shape): DataTable {
   };
 }
 
-/** The table after the shape's steps, or what in the shape does not fit this table. */
 export function shapeTable(table: DataTable, shape: Shape): TableRead {
   let out = table;
   if (shape.groupBy.length > 0) {
@@ -230,7 +227,9 @@ export function shapeTable(table: DataTable, shape: Shape): TableRead {
     const direction = shape.sort.descending ? -1 : 1;
     out = {
       columns: out.columns,
-      // Indexed, so ties keep their order; an empty cell is last either way.
+      // why: indexed, so ties keep their order.
+      //
+      // invariant: an empty cell is last either way.
       rows: out.rows
         .map((row, index) => ({ row, index }))
         .sort((a, b) => {

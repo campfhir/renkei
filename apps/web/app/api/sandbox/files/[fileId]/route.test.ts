@@ -1,9 +1,3 @@
-/**
- * GET /api/sandbox/files/[fileId] — where a card's "Open the document" link
- * goes: the signed-in person's own staged file, as text a browser shows but
- * never runs.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@renkei/sandbox-client', () => ({
   ...jest.requireActual('@renkei/sandbox-client'),

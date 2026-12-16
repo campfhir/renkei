@@ -1,12 +1,3 @@
-/**
- * Importing from another assistant through POST /api/account/import, on
- * a test database: a preview writes nothing; an import writes memories
- * and chats as the person's own, never pushes out memories they already
- * have, stops cleanly when a chat's key cannot be made, and a Renkei
- * export imports back as it left. What each format parses to is
- * import-parse.test.ts's.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@/lib/chat/chat-keys', () => ({
@@ -180,7 +171,7 @@ describe('importing', () => {
     });
 
     const memory = await readUserMemory(me, { maxEntries: 10 });
-    // Appended within one millisecond here, so their order is a tie: compare as a set.
+    // why: appended within one millisecond here, so their order is a tie: compare as a set.
     expect(memory.entries.map((entry) => entry.content).sort()).toEqual([
       'Lives in Denver',
       'Runs marathons',
@@ -266,7 +257,7 @@ describe('a Renkei export imported again', () => {
       'Prefers metric units',
     ]);
     const chats = await myChats();
-    // A Renkei chat keeps its title as it was: no second "· Claude".
+    // invariant: a Renkei chat keeps its title as it was: no second "· Claude".
     expect(chats.map((chat) => chat.title).sort()).toEqual([
       'Cover letter · Claude',
       'Garden plan · Claude',

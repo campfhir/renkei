@@ -1,16 +1,11 @@
 /**
- * Refine a space's instructions: one model call that rewrites the draft
- * an editor has in the About field into clearer, better organized
- * instructions. It never saves anything — the page shows the proposal
- * beside the draft, and the editor takes it into
- * the field (then Save) or discards it (space-about.model.ts).
+ * invariant: refining never saves anything. The page shows the proposal
+ * beside the draft, and the editor takes it into the field (then Save) or
+ * discards it.
  *
- * The call forces `propose_instructions`. A model that answers in plain
- * text instead has its text taken as the proposal, so a provider that
+ * why: the call forces `propose_instructions`, but a model that answers in
+ * plain text has its text taken as the proposal, so a provider that
  * ignores a forced tool still gives an answer.
- *
- * Its tokens go to the usage ledger under purpose `instructions_refine`,
- * attributed to the editor who asked.
  */
 
 import { resolveAgentLlm, type ResolvedLlm } from '@renkei/agent-llm';
@@ -21,16 +16,14 @@ import { whoIs } from '@/lib/log-actor';
 import { SPACE_INSTRUCTIONS_MAX_CHARS, type SpaceKind } from './spaces';
 
 export const REFINE_TOOL = 'propose_instructions';
-/** What the editor may add about what to change, cut before it is sent. */
 export const REFINE_GUIDANCE_MAX_CHARS = 2_000;
 
 export interface RefineInput {
   kind: SpaceKind;
   name: string;
   description: string | null;
-  /** The draft in the field, saved or not. */
+  /** invariant: the draft in the field, saved or not. */
   instructions: string;
-  /** What the editor wants changed, if they said ("shorter", "add a tone section"). */
   guidance: string | null;
 }
 
@@ -65,7 +58,6 @@ export const REFINE_TOOL_DEF = {
   },
 };
 
-/** The user message: the space, the draft, and what the editor asked for. */
 export function buildRefinePrompt(input: RefineInput): string {
   const lines = [
     `Space: ${input.name}`,
@@ -80,7 +72,6 @@ export function buildRefinePrompt(input: RefineInput): string {
   return lines.join('\n');
 }
 
-/** The proposal out of the model's reply: the tool's input, else its text. */
 export function parseRefineReply(
   content: readonly { type: string; text?: unknown; name?: unknown; input?: unknown }[]
 ): RefineProposal | null {
@@ -102,7 +93,6 @@ export type RefineOutcome =
   | { ok: true; proposal: RefineProposal }
   | { ok: false; status: 400 | 502 | 503; code: string; error: string };
 
-/** The whole pass: the chosen model (the org's default when none) → a proposal. */
 export async function refineInstructions(
   subject: string,
   input: RefineInput,

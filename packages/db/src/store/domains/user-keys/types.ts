@@ -1,12 +1,10 @@
 /**
- * The rows behind a person's keys (docs/delegate-key-design.md), read as
- * stored: their key row (public key, wrapped keys), the delegations their
- * browser sealed to delegate instances, and the instances alive to seal
- * to. Nothing here opens anything — @renkei/user-keys does, with the
- * delegate's own keypair.
+ * security: nothing here opens anything; @renkei/user-keys does, with the
+ * delegate's own keypair (docs/delegate-key-design.md). The rows are read as
+ * stored.
  */
 
-/** A person's `user_encryption_keys` row; the wrapped keys stay wrapped. */
+/** security: the wrapped keys stay wrapped. */
 export interface UserKeyRowRecord {
   version: number;
   mode: string;
@@ -17,14 +15,13 @@ export interface UserKeyRowRecord {
   verifier: string | null;
 }
 
-/** One delegation sealed to one instance, as stored. */
 export interface UserKeyDelegationRecord {
   scope: string;
   sessionId: string | null;
   sealedKey: string;
 }
 
-/** One live delegation, without its sealed key — what the status view counts. */
+/** security: carries no sealed key. */
 export interface UserKeyDelegationSummaryRecord {
   instanceId: string;
   scope: string;
@@ -34,77 +31,69 @@ export interface UserKeyDelegationSummaryRecord {
 
 export interface UserKeyInstanceRecord {
   id: string;
-  /** Raw X25519 public key, base64. */
+  /** invariant: raw X25519 public key, base64. */
   publicKey: string;
 }
 
 export interface UserKeyStore {
   findKeyRow(subject: string): Promise<UserKeyRowRecord | null>;
-  /**
-   * The person's delegations to this instance that expire after `now`,
-   * newest first (ties by id, descending).
-   */
+  /** invariant: only delegations that expire after `now`, newest first (ties by id, descending). */
   liveDelegations(
     subject: string,
     instanceId: string,
     now: Date
   ): Promise<UserKeyDelegationRecord[]>;
-  /** Every delegation of the person expiring after `now`, oldest first (ties by id). */
+  /** invariant: only delegations expiring after `now`, oldest first (ties by id). */
   delegationsOf(subject: string, now: Date): Promise<UserKeyDelegationSummaryRecord[]>;
-  /** Instances whose heartbeat is after `since`, by start time (ties by id). */
+  /** invariant: instances whose heartbeat is after `since`, by start time (ties by id). */
   liveInstances(since: Date): Promise<UserKeyInstanceRecord[]>;
 
-  // ── The delegate instances themselves ───────────────────────────────
-
   /**
-   * The instance's row with its public key: inserted with start and
-   * heartbeat now, or — a persistent instance registering again after a
-   * restart, or from another replica — its heartbeat moved to now and its
-   * public key set, the row and the delegations sealed to it kept.
+   * invariant: one row per instance. A new one is inserted with start and
+   * heartbeat now. A persistent instance registering again after a restart, or
+   * from another replica, has its heartbeat moved to now and its public key
+   * set; the row and the delegations sealed to it are kept.
    */
   registerInstance(id: string, publicKey: string): Promise<void>;
-  /** The instance's heartbeat, moved to `at`. */
+
   heartbeatInstance(id: string, at: Date): Promise<void>;
-  /** Delete the instances whose heartbeat is before `before` (delegations cascade); how many. */
+  /** invariant: delegations cascade; returns how many went. */
   deleteStaleInstances(before: Date): Promise<number>;
-  /** Delete one instance (its delegations cascade); how many went. */
+  /** invariant: its delegations cascade; returns how many went. */
   deleteInstance(id: string): Promise<number>;
 
-  // ── Delegations, enrollment, rotation, the shred ────────────────────
-
   /**
-   * Write a browser's sealed delegations, in one transaction: this
-   * session's session rows replace its earlier ones; when any automation
-   * rows survive, they replace the person's earlier automation rows.
-   * Entries for an instance that is not registered are dropped.
+   * invariant: one transaction. This session's session rows replace its earlier
+   * ones; when any automation rows survive, they replace the person's earlier
+   * automation rows. Entries for an instance that is not registered are
+   * dropped.
    */
   writeDelegations(subject: string, write: UserKeyDelegationWrite): Promise<void>;
-  /** Delete the person's automation delegations; how many went. */
+
   revokeAutomation(subject: string): Promise<number>;
   /**
-   * In one transaction: delete every user, automation and public wrapping
-   * held by the person, then their key row (delegations cascade). True
+   * invariant: one transaction: every user, automation and public wrapping held
+   * by the person is deleted, then their key row (delegations cascade). True
    * when there was a key row.
    */
   shred(subject: string): Promise<boolean>;
-  /** How many key rows there are of each mode, by mode. */
+  /** invariant: ordered by mode. */
   countByMode(): Promise<{ mode: string; count: number }[]>;
   /**
-   * The person's key row, created as a managed row with `salt` when they
-   * have none: its salt, mode and version as stored.
+   * invariant: a managed row with `salt` is created only when the person has
+   * none. Returns the row's salt, mode and version as stored.
    */
   ensureLegacyRow(
     subject: string,
     salt: string
   ): Promise<{ salt: string; mode: string; version: number }>;
   /**
-   * A change of the person's keys, atomically: lock their key row, hand
-   * it (null when there is none) to `plan` with a reader of everything
-   * sealed for them (read and locked on demand), and — when the plan says
-   * commit — write the re-sealed rows, the key row, and the delegations
-   * in the same transaction. `plan` decides; it does no I/O of its own
-   * beyond the reader it is given. A plan that does not commit writes
-   * nothing. Returns the plan's answer.
+   * invariant: atomic. The person's key row is locked and handed (null when
+   * there is none) to `plan` with a reader of everything sealed for them (read
+   * and locked on demand). When the plan says commit, the re-sealed rows, the
+   * key row and the delegations are written in the same transaction; a plan
+   * that does not commit writes nothing. `plan` decides and does no I/O of its
+   * own beyond the reader it is given.
    */
   changeKeys<A>(
     subject: string,
@@ -115,9 +104,7 @@ export interface UserKeyStore {
   ): Promise<A>;
 }
 
-/** What a browser sealed for a sign-in, ready to store. */
 export interface UserKeyDelegationWrite {
-  /** The browser session the session rows live and die with. */
   sessionId: string;
   session: { instanceId: string; sealedKey: string }[];
   sessionExpiresAt: Date;
@@ -125,7 +112,6 @@ export interface UserKeyDelegationWrite {
   automationExpiresAt: Date;
 }
 
-/** A person's key row as a change of keys reads it (the legacy columns included). */
 export interface UserKeyCurrentRecord {
   salt: string;
   mode: string;
@@ -135,7 +121,6 @@ export interface UserKeyCurrentRecord {
   unlockedUntil: Date | null;
 }
 
-/** Tables holding values sealed directly under one person's own keys. */
 export type UserKeySealedTable =
   | 'provider_grants'
   | 'mirth_instance_connections'
@@ -143,23 +128,28 @@ export type UserKeySealedTable =
   | 'file_share_connections'
   | 'chat_user_memories';
 
-/** One row of a sealed table: its identity (the table's id columns, in order) and its sealed columns. */
+/** invariant: `id` is the table's id columns, in order; `values` its sealed columns. */
 export interface UserKeySealedValueRecord {
   table: UserKeySealedTable;
   id: string[];
   values: Record<string, string | null>;
 }
 
-/** Everything at rest under one person's own keys. */
 export interface UserKeySealedRows {
-  /** Their `user` and `automation` wrappings of resource keys, by key id then kind. */
+  /**
+   * invariant: only their `user` and `automation` wrappings of resource keys,
+   * by key id then kind.
+   */
   wrappings: { resourceKeyId: string; holderKind: string; wrappedKey: string }[];
-  /** Their rows of every sealed table, table by table, by id. */
+  /** invariant: table by table, by id. */
   values: UserKeySealedValueRecord[];
 }
 
 export type UserKeyRowChange =
-  /** Enrollment: insert the held row, or turn the legacy row into it (salt kept, rotated_at = enrolledAt). */
+  /**
+   * invariant: enrollment inserts the held row, or turns the legacy row into it
+   * (salt kept, rotated_at = enrolledAt).
+   */
   | {
       kind: 'enroll';
       salt: string;
@@ -171,7 +161,6 @@ export type UserKeyRowChange =
       verifier: string;
       rotatedAt: Date | null;
     }
-  /** Rotation: the new version and wrappings on the existing row. */
   | {
       kind: 'rotate';
       version: number;
@@ -185,7 +174,10 @@ export type UserKeyChangePlan<A> =
   | {
       commit: true;
       answer: A;
-      /** Re-sealed wrappings (by key and kind) and values (by table and id); only the columns given change. */
+      /**
+       * invariant: wrappings are matched by key and kind, values by table and
+       * id; only the columns given change.
+       */
       rewrite: {
         wrappings: {
           resourceKeyId: string;
@@ -196,7 +188,10 @@ export type UserKeyChangePlan<A> =
         values: { table: UserKeySealedTable; id: string[]; values: Record<string, string> }[];
       };
       keyRow: UserKeyRowChange;
-      /** Delete every delegation of the person before writing the new ones (a rotation). */
+      /**
+       * invariant: when true, every delegation of the person is deleted before
+       * the new ones are written (a rotation).
+       */
       dropDelegations: boolean;
       delegations: UserKeyDelegationWrite;
     };

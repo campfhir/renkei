@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * A project's Plan: its milestones in order, each with the deliverables
- * under it — whose each is, when it is due and how far along. Whoever
- * changes the plan edits it in place; a contributor moves their own
- * deliverables along and may take one nobody has; everyone else reads.
- */
-
 import PersonFace from '@/components/person-face';
 import Link from 'next/link';
 import { Icon, ICONS } from '@/components/icons';
@@ -26,7 +19,6 @@ import { StatusBadge } from './bits';
 import { calls, deliverableOffers, offers, ownerOf } from './project-screen.model';
 import type { TabProps } from './project-screen';
 
-/** A deliverable's row: four columns from a tablet up, name then the rest on a phone. */
 const ROW =
   'grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4 sm:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_5.5rem_8rem] [&>:first-child]:col-span-3 sm:[&>:first-child]:col-span-1';
 

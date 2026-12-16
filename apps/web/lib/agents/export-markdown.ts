@@ -1,14 +1,13 @@
 /**
- * One agent as a markdown document whose prompt section is the EXACT
- * system prompt the engine sends the model at run time — rendered through
- * @renkei/agents/run-prompts, the same code the engine calls, so this
- * cannot drift into a paraphrase.
+ * invariant: the prompt section is the exact system prompt the engine sends
+ * the model at run time, rendered through @renkei/agents/run-prompts, the
+ * same code the engine calls, so it cannot drift into a paraphrase.
  *
- * 1:1 has one honest boundary: runtime data. The run's opening message
- * (what triggered it), memory and knowledge notes exist only mid-run and
- * are omitted exactly as the engine omits them when absent; the limits
- * are the org's as of the export; tool SCHEMAS ride beside the messages
- * at run time and are listed here by name.
+ * invariant: the one boundary is runtime data. The run's opening message
+ * (what triggered it), memory and knowledge notes exist only mid-run and are
+ * omitted exactly as the engine omits them when absent. The limits are the
+ * org's as of the export. Tool schemas ride beside the messages at run time
+ * and are listed here by name.
  */
 
 import type { TriggerDraft } from '@renkei/agents';
@@ -26,7 +25,6 @@ export interface AgentExportInput {
   guardrails: string | null;
   canAskQuestions: boolean;
   allowedActions: string[];
-  /** The org's limits, as the run's frame states them. */
   limits: { minutes: number; toolCalls: number };
 }
 
@@ -60,8 +58,8 @@ export function agentMarkdown(agent: AgentExportInput): string {
     '',
     '## System prompt',
     '',
-    // Four backticks: the instructions inside may carry fenced blocks of
-    // their own.
+    // why: four backticks, because the instructions inside may carry fenced
+    // blocks of their own.
     '````',
     runSystemPrompt(
       agent.limits,
@@ -74,9 +72,9 @@ export function agentMarkdown(agent: AgentExportInput): string {
     ),
     '````',
     '',
-    // The round-trip half: everything above is projection; this block is
-    // the SOURCE, verbatim, so the document can be imported back — Import
-    // on the agents page, or the JSON passed to agent_create.
+    // invariant: everything above is projection. This block is the source,
+    // verbatim, so the document can be imported back (Import on the agents
+    // page, or the JSON passed to agent_create).
     '## Definition (machine-readable)',
     '',
     'The fenced block below is the exact stored definition. Paste this whole document',

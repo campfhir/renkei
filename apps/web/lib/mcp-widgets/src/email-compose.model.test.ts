@@ -1,12 +1,7 @@
 /**
- * The email card's rules (email-compose.model.ts): what a preview shows and
- * which fields stay editable, Send and Send later, Discard, and what each
- * answer leaves. The discard and still-editable rules, and what an edited
- * reply sends, used to be driven through the card's iframe
- * (email-card-discard.spec.ts); the spec keeps one Discard press and the
- * browser-only checks. Times are built in
- * the local clock (`new Date(y, m, d, h, min)`) and read back the same way,
- * so the tests hold in any time zone the runner is in.
+ * why: times are built in the local clock (`new Date(y, m, d, h, min)`)
+ * and read back the same way, so the tests hold in any time zone the
+ * runner is in.
  */
 
 import {
@@ -51,7 +46,6 @@ const REPLY: EmailDraft = {
   body: 'Thanks — looks good.',
 };
 
-/** The fields exactly as the card first shows them for a draft. */
 function untouched(draft: EmailDraft, more: Partial<EmailFields> = {}): EmailFields {
   return {
     to: draft.to,
@@ -240,7 +234,6 @@ describe('planSend: a reply', () => {
   });
 });
 
-/** A preview tool's structured content, as the outlook_*_preview tools send it. */
 function previewed(more: Record<string, unknown> = {}) {
   return {
     kind: 'compose',
@@ -301,7 +294,7 @@ describe('which cards open as a form', () => {
     const first = ready(previewed({ draftId: 'AAMkAD-a' }));
     const next = ready(previewed({ draftId: 'AAMkAD-b' }));
     expect(first.stateKey).not.toBe(next.stateKey);
-    // The browser remembers a receipt only for the first card's key; the
+    // why: the browser remembers a receipt only for the first card's key; the
     // next card finds nothing under its own and opens editable.
     expect(openingReceipt(next, null)).toBeNull();
     expect(openingReceipt(first, discarded)).toEqual(discarded);

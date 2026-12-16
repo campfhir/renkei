@@ -1,30 +1,33 @@
 /**
- * Where a browser keeps the person's user key (docs/delegate-key-design.md,
- * "The user key"): IndexedDB, wrapped under a NON-EXTRACTABLE AES-GCM
- * device key that lives in the same database as a CryptoKey object. The
- * device key can be used by this origin's code in this profile and read
- * by nothing — not a script that exfiltrates IndexedDB, not a copied
- * profile on another machine without its key store — which is as far as
- * a web app can bind a secret to a device. Sign-out leaves the key here
- * so the next sign-in is silent; "Forget this device" removes it.
+ * security: the person's user key (docs/delegate-key-design.md, "The user
+ * key") sits in IndexedDB wrapped under a non-extractable AES-GCM device
+ * key, a CryptoKey object in the same database. The device key can be
+ * used by this origin's code in this profile and read by nothing: not a
+ * script that exfiltrates IndexedDB, not a copied profile on another
+ * machine without its key store. That is as far as a web app can bind a
+ * secret to a device.
  *
- * Runs in the page only (there is no IndexedDB on the server); every
- * function fails soft, so a browser without storage reads as a device
- * that does not hold the key.
+ * why: sign-out leaves the key here so the next sign-in is silent;
+ * "Forget this device" removes it.
+ *
+ * invariant: runs in the page only (there is no IndexedDB on the server).
+ * Every function fails soft, so a browser without storage reads as a
+ * device that does not hold the key.
  */
 
 import { clientLogger } from '@/lib/client-logger';
 
 const DB_NAME = 'renkei-keys';
 const STORE = 'keys';
-/** The delegate instance keys this browser has sealed to, and the signing keys it accepts lists from. */
 const TRUST_STORE = 'trust';
 const VERSION = 2;
 /**
- * Each store holds one record. The key path is still called `tenantId`
- * from when a browser could hold a key per organization; records written
- * then are read back whatever their key says (there is only ever one), and
- * new records are written under this value.
+ * invariant: each store holds one record.
+ *
+ * why: the key path is still called `tenantId` from when a browser could
+ * hold a key per organization. Records written then are read back
+ * whatever their key says (there is only ever one), and new records are
+ * written under RECORD_KEY.
  */
 const KEY_PATH = 'tenantId';
 const RECORD_KEY = 'renkei';
@@ -33,11 +36,10 @@ interface StoredKey {
   deviceKey: CryptoKey;
   iv: Uint8Array<ArrayBuffer>;
   wrapped: Uint8Array<ArrayBuffer>;
-  /** The key has been shown and the person confirmed they saved it. */
   acknowledged: boolean;
 }
 
-/** A byte view as plain bytes over its own ArrayBuffer, which is what WebCrypto takes. */
+/** vendor: WebCrypto takes plain bytes over their own ArrayBuffer, not a view into a shared one. */
 function copy(view: Uint8Array): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(view.byteLength);
   out.set(view);
@@ -80,13 +82,11 @@ function requestToPromise<T>(request: IDBRequest<T>): Promise<T | null> {
   });
 }
 
-/** The store's one record, whatever key it was written under. */
 async function firstRecord(db: IDBDatabase, store: string): Promise<unknown> {
   const all = await requestToPromise(db.transaction(store, 'readonly').objectStore(store).getAll());
   return Array.isArray(all) && all.length > 0 ? all[0] : null;
 }
 
-/** Replace the store's record: whatever was there goes, this is what remains. */
 async function replaceRecord(db: IDBDatabase, store: string, record: object): Promise<boolean> {
   return new Promise((resolve) => {
     try {
@@ -153,7 +153,6 @@ async function write(record: StoredKey): Promise<boolean> {
   return done;
 }
 
-/** The user key this device holds, or null. */
 export async function loadUserKey(): Promise<Uint8Array<ArrayBuffer> | null> {
   const record = await read();
   if (!record) return null;
@@ -171,7 +170,6 @@ export async function loadUserKey(): Promise<Uint8Array<ArrayBuffer> | null> {
   }
 }
 
-/** Keep the user key on this device, under a fresh non-extractable device key. */
 export async function saveUserKey(
   userKey: Uint8Array,
   options: { acknowledged?: boolean } = {}
@@ -192,7 +190,6 @@ export async function saveUserKey(
   }
 }
 
-/** Has the person confirmed they wrote the key down? */
 export async function keyAcknowledged(): Promise<boolean> {
   const record = await read();
   return record?.acknowledged === true;
@@ -203,30 +200,32 @@ export async function acknowledgeKey(): Promise<void> {
   if (record) await write({ ...record, acknowledged: true });
 }
 
-/** Forget this device: the key is gone from here; the person types it or approves from another device next time. */
+/** why: after this the person types the key, or approves from another device, next time. */
 export async function forgetUserKey(): Promise<void> {
   const db = await openDatabase();
   if (!db) return;
   try {
     await requestToPromise(db.transaction(STORE, 'readwrite').objectStore(STORE).clear());
   } catch {
-    // Nothing to forget.
+    // why: nothing to forget.
   }
   db.close();
 }
 
 /**
- * Which delegate this browser seals to (docs/delegate-key-design.md, "Which
- * delegate am I sealing to?"): the instance public keys it has sealed a
- * key to before, and the deployment signing keys whose word it takes for a
- * new one. Kept beside the device key: the same browser profile, the same
- * "forget this device" clears neither by accident (trust outlives the key,
- * since it is about the service, not the person).
+ * security: which delegate this browser seals to
+ * (docs/delegate-key-design.md, "Which delegate am I sealing to?"): the
+ * instance public keys it has sealed a key to before, and the deployment
+ * signing keys whose word it takes for a new one.
+ *
+ * why: kept beside the device key, in the same browser profile. Trust
+ * outlives the key, since it is about the service, not the person, so
+ * "forget this device" does not clear it.
  */
 export interface InstanceTrust {
-  /** Raw X25519 instance public keys, base64. */
+  /** invariant: raw X25519 instance public keys, base64. */
   instanceKeys: string[];
-  /** Raw Ed25519 signing keys, base64. */
+  /** invariant: raw Ed25519 signing keys, base64. */
   signingKeys: string[];
 }
 
@@ -236,7 +235,7 @@ function stringList(value: unknown): string[] {
     : [];
 }
 
-/** What this browser trusts; null when it has never sealed here (first use). */
+/** invariant: null when this browser has never sealed here (first use). */
 export async function loadInstanceTrust(): Promise<InstanceTrust | null> {
   const db = await openDatabase();
   if (!db) return null;
@@ -255,7 +254,6 @@ export async function loadInstanceTrust(): Promise<InstanceTrust | null> {
   }
 }
 
-/** Remember these instance keys (and signing key) as trusted, beside what already is. */
 export async function trustInstances(
   instanceKeys: string[],
   signingKey: string | null

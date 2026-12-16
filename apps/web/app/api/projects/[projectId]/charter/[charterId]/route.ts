@@ -1,13 +1,7 @@
 /**
- * The version of a charter that is being written: its text changed or
- * the draft withdrawn (its author, or whoever changes the plan), sent
- * to the sponsors (`{ step: 'send' }`), and a sponsor's yes (`{ step:
- * 'approve' }`) or its return with a note (`{ step: 'sendBack', note
- * }`). It is in force once as many sponsors have said yes as the
- * project asks for, or when the project manager approves on their
- * behalf (`{ step: 'override' }`). The sponsors are told when it is
- * theirs to answer, and its author when it is answered. An approved
- * version is never changed.
+ * invariant: a version is in force once as many sponsors have said yes as the
+ * project asks for, or when the project manager approves on their behalf. An
+ * approved version is never changed.
  */
 
 import type { NextRequest } from 'next/server';

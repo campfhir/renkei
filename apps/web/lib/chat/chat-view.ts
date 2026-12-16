@@ -1,7 +1,6 @@
 /**
- * A chat page's initial data: the chat as the viewer may see it, its
- * messages, and the turn in flight if any — the same shape the SSE
- * snapshot path sends, so the page and a reconnect agree.
+ * invariant: a chat page's initial data has the same shape the SSE snapshot
+ * path sends, so the page and a reconnect agree.
  */
 
 import { connectedMachine, machineView } from '@/lib/code/local/machine';
@@ -26,14 +25,10 @@ import type {
 } from './views';
 
 /**
- * A message's blocks, with every widget card's already-made decision
- * (`chat_widget_decisions`, widget-tools.ts) stamped onto its `tool_result`
- * block as `resolved` — the reader's counterpart to widget-tools.ts's
- * `recordWidgetDecision`. Without this, a card's receipt lives only in the
- * browser that clicked its button (mcp-widgets/src/ui.ts's localStorage
- * rememberDone/recallDone), and opening the same chat elsewhere replays the
- * unchanged tool_result as live Confirm/Cancel buttons for something
- * already decided.
+ * why: without this, a card's receipt lives only in the browser that clicked
+ * its button (mcp-widgets/src/ui.ts's localStorage rememberDone/recallDone),
+ * and opening the same chat elsewhere replays the unchanged tool_result as live
+ * Confirm/Cancel buttons for something already decided.
  */
 export function withResolvedWidgets(
   blocks: ChatBlock[],
@@ -74,14 +69,15 @@ export async function loadChatView(
       : getDataStore().identities.get(chat.ownerSubject),
     getDataStore().artifacts.listByChat(chat.id),
     listWidgetDecisions(chat.id),
-    // Only the owner sends, so only the owner has a queue to show.
+    // why: only the owner sends, so only the owner has a queue to show.
     chat.ownerSubject === viewerSubject ? loadQueuedSends(chat.id) : Promise.resolve([]),
     latestChatSummary(chat.id, access.cipher),
     getRequestOverhead(chat.id),
-    // Like the queue, only the owner has a box to put it back in.
+    // why: like the queue, only the owner has a box to put it back in.
     chat.ownerSubject === viewerSubject ? loadDraft(chat.id, access.cipher) : Promise.resolve(''),
     getDataStore().chatTasks.getWait(chat.id),
-    // What is going on behind the chat, so the page shows it without asking again.
+    // why: loaded here so the page shows what is going on behind the chat
+    // without asking again.
     chatBackground(chat.id, access.cipher),
   ]);
   const branches =

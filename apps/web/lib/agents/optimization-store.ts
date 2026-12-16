@@ -1,8 +1,7 @@
 /**
- * Reads and writes for `agent_optimizations` — the durable half of an
- * optimization pass, shaped exactly like draft-store.ts and scoped the
- * same way: a pass belongs to the agent's OWNER, and every read here is
- * keyed by owner rather than filtered after the fact.
+ * security: shaped like draft-store.ts and scoped the same way: a pass
+ * belongs to the agent's owner, and every read here is keyed by owner rather
+ * than filtered after the fact.
  */
 
 import { getDataStore, type AgentOptimizationRecord, type Json } from '@renkei/db';
@@ -12,7 +11,6 @@ import { parseOptimizationReport, type OptimizationReport } from './optimization
 export type OptimizationStatus = 'queued' | 'running' | 'succeeded' | 'failed';
 
 export interface OptimizationRequest {
-  /** How far back the pass looked, in days. */
   windowDays: number;
 }
 
@@ -61,7 +59,7 @@ function viewOf(row: AgentOptimizationRecord): AgentOptimization {
   };
 }
 
-/** Start a pass. The queue job that does the work is enqueued by the caller. */
+/** invariant: the caller enqueues the queue job that does the work. */
 export async function createOptimization(params: {
   ownerSubject: string;
   agentId: string;
@@ -74,7 +72,7 @@ export async function createOptimization(params: {
   });
 }
 
-/** One pass, for its owner. Null for anyone else — the same answer as "none". */
+/** security: null for anyone but the owner, the same answer as "none". */
 export async function getOptimization(
   ownerSubject: string,
   optimizationId: string
@@ -84,7 +82,7 @@ export async function getOptimization(
   return row ? viewOf(row) : null;
 }
 
-/** The newest pass for an agent, whatever its status — what the page shows. */
+/** invariant: whatever its status. */
 export async function latestOptimization(
   ownerSubject: string,
   agentId: string
@@ -94,16 +92,15 @@ export async function latestOptimization(
   return row ? viewOf(row) : null;
 }
 
-/** A pass still queued or running for this agent — one at a time is plenty. */
+/** why: one pass at a time per agent is plenty. */
 export async function inFlightOptimization(agentId: string): Promise<{ id: string } | null> {
   if (!isUuid(agentId)) return null;
   return getDataStore().agentOptimizations.inFlight(agentId);
 }
 
 /**
- * Mark a pass as being worked on. The `queued` guard makes a redelivered
- * queue row a no-op rather than a second model call — the draft claim's
- * shape, for the same reason.
+ * invariant: the `queued` guard makes a redelivered queue row a no-op rather
+ * than a second model call, as the draft claim does.
  */
 export async function claimOptimization(optimizationId: string): Promise<boolean> {
   return getDataStore().agentOptimizations.claim(optimizationId);
@@ -136,21 +133,19 @@ export async function finishOptimization(
   );
 }
 
-/** The report as the JSON it is stored as. */
 function reportJson(report: OptimizationReport): Json {
   const json: Json = JSON.parse(JSON.stringify(report));
   return json;
 }
 
-/** Remove a pass whose job could not be queued. */
+/** why: for a pass whose job could not be queued. */
 export async function deleteOptimization(optimizationId: string): Promise<void> {
   await getDataStore().agentOptimizations.delete(optimizationId);
 }
 
 /**
- * Record that the owner turned the report into a revision draft. The draft
- * id lands INSIDE the stored result so the page can link to it without a
- * second column, and `applied_at` says it happened.
+ * why: the draft id lands inside the stored result so the page can link to it
+ * without a second column; `applied_at` says it happened.
  */
 export async function markOptimizationApplied(
   ownerSubject: string,

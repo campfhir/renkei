@@ -6,9 +6,9 @@ import { reportFetchFailure } from '@/lib/fetch-json';
 import { buttonClass } from '@renkei/ui';
 
 /**
- * "Start fresh": wipe this agent's memory (summary + entries). Two-click —
- * the first arms it — because the delete is immediate and unrecoverable,
- * and a confirm dialog would be heavier than the action deserves.
+ * why: two clicks, the first arms it, because the delete is immediate and
+ * unrecoverable, and a confirm dialog would be heavier than the action
+ * deserves.
  */
 export default function ClearMemoryButton({ agentId }: { agentId: string }) {
   const { refresh, pending } = useRefresh();

@@ -1,9 +1,3 @@
-/**
- * The staged-file store over a test's own Postgres data store: a file is listed, read and deleted only from the scope it was
- * staged in (migration 169), a batch's files by their batch from any
- * scope, and the quota counts the subject's files across every scope.
- */
-
 import { randomUUID } from 'node:crypto';
 import { useTestDataStore } from '@renkei/db/testing';
 import * as store from './store';
@@ -43,7 +37,6 @@ describe('sandbox file store scopes', () => {
     expect(await store.deleteFile(chatB, file.id)).toBeUndefined();
     expect((await store.getFile(chatA, file.id))?.filename).toBe('a.txt');
 
-    // The quota is the person's, whichever scope staged the file.
     expect(await store.countFiles(chatB)).toBe(2);
   });
 

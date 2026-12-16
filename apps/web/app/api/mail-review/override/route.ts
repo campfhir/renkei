@@ -1,18 +1,15 @@
 /**
- * A mailbox owner's own correction: remove a message entirely, or send it
- * down a different cleaning path. This is the only way either can happen —
- * there is no admin equivalent. There is deliberately no "index it as-is"
- * action: automatic classification is the trusted default, and a correction
- * still goes through the normal pipeline for whatever category it's
- * corrected to — it never bypasses cleaning.
+ * invariant: a mailbox owner's own correction is the only way a message is
+ * removed or sent down a different cleaning path; there is no admin equivalent.
+ * There is deliberately no "index it as-is" action: automatic classification is
+ * the trusted default, and a correction still goes through the normal pipeline
+ * for the category it is corrected to. It never bypasses cleaning.
  *
- * The row is re-read server-side by (tenantId, the caller's own identity,
- * refId) rather than trusting provider/accountId from the client, per the
- * Server Actions security guidance this app follows elsewhere: the client
- * names WHICH message, the server derives everything about it from a
- * trusted source. A refId that is not this caller's own resolves as
- * "not found" — confirming it belongs to someone else would itself leak
- * information.
+ * security: the row is re-read server-side by the caller's own identity and
+ * refId rather than trusting provider or accountId from the client: the client
+ * names which message, the server derives everything about it from a trusted
+ * source. A refId that is not this caller's own resolves as "not found",
+ * because confirming it belongs to someone else would itself leak information.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -103,9 +100,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Could not record the override' }, { status: 500 });
   }
 
-  // Reprocessing is wired for Microsoft mail only — the one connector this
-  // pass integrates. A future connector adds its own event/handler pair
-  // here; the override itself is already recorded either way.
+  // todo: reprocessing is wired for Microsoft mail only. A future connector
+  // adds its own event and handler pair here; the override itself is already
+  // recorded either way.
   if (row.provider === MICROSOFT) {
     const objectId = objectIdOfMicrosoftRefId(row.refId);
     if (!objectId) {
@@ -129,7 +126,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         refId: row.refId,
         override: { action, category, senderKey },
       },
-      // Two overrides of the same message apply in the order they were made.
+      // invariant: two overrides of the same message apply in the order they
+      // were made.
       orderingKey: `microsoft/override/${row.refId}`,
     });
     if (!enqueued.ok) {

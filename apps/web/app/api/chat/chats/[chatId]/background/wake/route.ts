@@ -1,9 +1,10 @@
 /**
- * Wake now: the person ends their chat's sleep early (lib/chat/tasks/
- * wake.ts). The chat is woken as it would have been at its time, with a
- * note saying who woke it. Owner only — a viewer of a shared chat sees
- * the sleep, and wakes nothing. While a reply is under way the sleep
- * stays as it is and the answer says so.
+ * security: owner only. A viewer of a shared chat sees the sleep, and wakes
+ * nothing.
+ *
+ * invariant: the chat is woken as it would have been at its time, with a
+ * note saying who woke it. While a reply is under way the sleep stays as it
+ * is and the answer says so.
  */
 
 import type { NextRequest } from 'next/server';

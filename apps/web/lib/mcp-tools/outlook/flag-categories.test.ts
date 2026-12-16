@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Follow-ups and the mailbox's category list, as the tools send them to
- * Graph: a flag carries its dates and reminder in one PATCH, a request that
- * makes no sense is refused before Graph is asked, and the category tools
- * speak colour names while Graph gets its presets. The four category tools
+ * invariant: a flag carries its dates and reminder in one PATCH, and a
+ * request that makes no sense is refused before Graph is asked. The category
+ * tools speak colour names while Graph gets its presets; the four of them
  * stand on their own scope and are absent without it.
  */
 
@@ -11,10 +10,9 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
-// The delegate, standing in: `describe` answers the one grant these suites
-// need, and the fetcher it hands out sends through global fetch (the Graph
-// stub each test installs) — with no Authorization of its own, since the
-// real delegate attaches that on its side of the wire.
+// why: the fetcher this stand-in delegate hands out sends through global
+// fetch (the Graph stub each test installs) with no Authorization of its
+// own, since the real delegate attaches that on its side of the wire.
 jest.mock('@renkei/delegate-client', () => {
   const actual =
     jest.requireActual<typeof import('@renkei/delegate-client')>('@renkei/delegate-client');
@@ -73,7 +71,6 @@ type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
 
 const CATEGORY = '5a9a6aa8-b65f-4357-b1f9-60c6bf6330d8';
 
-/** Every Graph request the tools made, in order. */
 let requests: { method: string; url: string; body: unknown }[] = [];
 
 beforeEach(() => {

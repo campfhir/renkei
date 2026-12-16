@@ -1,13 +1,7 @@
 /**
- * The mockup route's own rules, which the browser spec used to check over
- * HTTP: it answers only for a chat the person may read and a
- * chat_show_mockup call that exists in it, and every answer — the
- * document or a failure page — goes out as HTML under the locked-down
- * mockup CSP (no network, sandboxed even when the URL is opened on its
- * own). The session, the chat's access and its stored messages are the
- * seams; the request parsing and the document build are the real ones.
- * That the sandbox really holds inside a frame is the spec's
- * (mockups.spec.ts), in a browser.
+ * why: the browser spec used to check these rules over HTTP. That the sandbox
+ * really holds inside a frame stays the spec's (mockups.spec.ts), in a
+ * browser.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));

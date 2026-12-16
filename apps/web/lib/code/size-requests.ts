@@ -1,13 +1,10 @@
 /**
- * Requests for a larger code-workspace checkout than the org's limit
- * (sandboxWorkspaceMaxBytes), and the admin's decision on each.
- *
- * A request belongs to a code space — the worker's subject for its
- * checkout is `code-space:<id>` (./scope.ts) — and an approved one
- * raises that checkout's limit and nothing else; `getWorkspaceLimitBytes`
- * (@renkei/settings) is what the worker consults. One request may be
- * pending per space, so a second click while the first waits is refused
- * rather than queued.
+ * invariant: a request belongs to a code space (the worker's subject for its
+ * checkout is `code-space:<id>`, ./scope.ts), and an approved one raises that
+ * checkout's limit and nothing else; `getWorkspaceLimitBytes`
+ * (@renkei/settings) is what the worker consults. One request may be pending
+ * per space, so a second click while the first waits is refused rather than
+ * queued.
  */
 
 import { getDataStore, type SizeRequestRecord } from '@renkei/db';
@@ -77,13 +74,12 @@ export function validReason(value: unknown): string | null {
   return reason.length > 0 && reason.length <= SIZE_REQUEST_REASON_MAX_CHARS ? reason : null;
 }
 
-/** This space's newest request, whatever its state, for its page. */
 export async function latestSizeRequest(spaceId: string): Promise<SizeRequestView | null> {
   const row = await getDataStore().codeSpaces.latestSizeRequest(codeSpaceTarget(spaceId).subject);
   return row ? toView(row, null) : null;
 }
 
-/** File a request; null when one is already waiting for this space. */
+/** invariant: null when a request is already waiting for this space. */
 export async function createSizeRequest(input: {
   spaceId: string;
   spaceName: string;
@@ -100,7 +96,7 @@ export async function createSizeRequest(input: {
   return row ? toView(row, input.spaceName) : null;
 }
 
-/** The org's requests, pending first then newest, for the admin page. */
+/** invariant: pending first, then newest. */
 export async function listSizeRequests(limit = 100): Promise<SizeRequestView[]> {
   const rows = await getDataStore().codeSpaces.listSizeRequests(SPACE_PREFIX, limit);
   return rows.map((row) => toView(row, row.spaceName));
@@ -108,7 +104,7 @@ export async function listSizeRequests(limit = 100): Promise<SizeRequestView[]> 
 
 export type DecideOutcome = { ok: true; request: SizeRequestView } | { ok: false; reason: 'gone' };
 
-/** Decide a pending request; `approvedBytes` may differ from what was asked. */
+/** invariant: `approvedBytes` may differ from what was asked. */
 export async function decideSizeRequest(input: {
   id: string;
   decision: 'approved' | 'denied';

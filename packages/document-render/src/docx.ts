@@ -1,10 +1,8 @@
 /**
- * Blocks → a Word document, with the `docx` package. Headings map to
- * Word's own heading styles (so the navigation pane and a table of
- * contents work), lists to real numbering (nested up to six levels),
- * tables to bordered tables with a shaded header row, code to Consolas
- * on a light ground, quotes to an indented italic paragraph, and a rule
- * to a bottom border on an empty paragraph.
+ * why: headings map to Word's own heading styles so the navigation pane
+ * and a table of contents work, and lists to real numbering.
+ *
+ * invariant: lists nest up to six levels.
  */
 
 import {
@@ -95,7 +93,7 @@ function listParagraphs(
   numberingInstance: () => number
 ): (Paragraph | Table)[] {
   const out: (Paragraph | Table)[] = [];
-  // A fresh numbering instance per ordered list so each restarts at 1.
+  // why: a fresh numbering instance per ordered list, so each restarts at 1.
   const instance = ordered ? numberingInstance() : 0;
   for (const item of items) {
     out.push(
@@ -182,7 +180,6 @@ function blockChildren(blocks: Block[], numberingInstance: () => number): (Parag
 }
 
 function quoteChildren(blocks: Block[], numberingInstance: () => number): (Paragraph | Table)[] {
-  // Quotes render their paragraphs indented and italic; anything else as is.
   const out: (Paragraph | Table)[] = [];
   for (const block of blocks) {
     if (block.type === 'paragraph') {

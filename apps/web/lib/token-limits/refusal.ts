@@ -1,11 +1,11 @@
 /**
- * The token limit for a person-started model call that is not a chat turn
- * or an agent run (those check where they start: lib/chat/start-turn.ts,
- * packages/agents/src/runs.ts): refining a prompt or a space's
- * instructions, drafting or analysing an agent. Each is small, but they add
- * up, and a person at their limit starts none of them.
+ * why: the token limit for a person-started model call that is not a chat
+ * turn or an agent run (those check where they start: lib/chat/start-turn.ts,
+ * packages/agents/src/runs.ts): refining a prompt or a space's instructions,
+ * drafting or analysing an agent. Each is small, but they add up, and a
+ * person at their limit starts none of them.
  *
- * The refusal to show them, or null when they may go ahead.
+ * invariant: null when they may go ahead.
  */
 import { checkTokenLimit, tokenLimitMessage } from '@renkei/settings';
 

@@ -1,17 +1,12 @@
 /**
- * The HTTP verb for scripts over staged files — dispatched from
- * server.ts under `/v1/scripts/*`, the same bearer-keyed,
- * (tenantId, subject)-scoped JSON POST shape as every other sandbox
- * operation. One verb, `run`: the script's text, which staged files to
- * hand it, how long it may take; the answer is its exit, both streams,
- * what it was given and what it left behind, already staged.
+ * invariant: closed when not enabled (503 `scripts_unavailable`), like
+ * every other optional family, and closed the same way, with the reason,
+ * when the worker cannot isolate a run's network and the operator has not
+ * opted in (features.ts, decideScriptsFor).
  *
- * Closed when not enabled (503 `scripts_unavailable`), like every other
- * optional family — and closed the same way, with the reason, when the
- * worker cannot isolate a run's network and the operator has not opted in
- * (features.ts, decideScriptsFor). A caller that goes away before the answer — the chat
- * turn behind the call was stopped — takes the script with it: its
- * process tree is killed rather than left to run to its timeout unseen.
+ * why: a caller that goes away before the answer (the chat turn behind
+ * the call was stopped) takes the script with it. Its process tree is
+ * killed rather than left to run to its timeout unseen.
  */
 
 import type { ServerResponse } from 'node:http';
@@ -29,13 +24,11 @@ import type { NetworkIsolation } from './workspaces';
 import { logErrorResponse } from './request-log';
 
 export interface ScriptHandlerDeps {
-  /** The runner, or null when this worker has no interpreter. */
+  /** invariant: null when this worker has no interpreter. */
   runner: ScriptRunner | null;
-  /** What this worker can do about scripts (features.ts), found at boot. */
   capability: SandboxCapabilities['scripts'];
-  /** How a run is started with no network; null means it would have this container's. */
+  /** invariant: null means a run would have this container's network. */
   networkIsolation: NetworkIsolation | null;
-  /** The organization's switches, asked per request. */
   orgFeatures: OrgFeaturesLookup;
 }
 
@@ -85,8 +78,6 @@ export function createScriptHandlers(deps: ScriptHandlerDeps) {
   async function run(body: Body, response: ServerResponse): Promise<void> {
     const target = targetOf(body);
     if (!target) return sendError(response, 400, 'bad_request');
-    // Decided per request (features.ts): the boot-time capability and the
-    // organization's own two switches, closed unless both say yes.
     const decision = decideScriptsFor(
       deps.capability,
       deps.networkIsolation,

@@ -1,22 +1,17 @@
 /**
- * The Salesforce implementation of ProviderAdapter — a person's grant on the
- * organization's own External Client App (or connected app), in its own
- * Salesforce org.
+ * vendor: the token endpoint is the org's own (its My Domain,
+ * `https://<domain>.my.salesforce.com/services/oauth2/token`), not a fixed
+ * Salesforce host, so the adapter is built with it.
  *
- * Two Salesforce shapes the generic lifecycle must absorb:
+ * vendor: the token response carries `issued_at` and no `expires_in`. A session
+ * lasts as long as the org's session timeout for that app, which the response
+ * does not say. The grant records an hour (SALESFORCE_SESSION_SECONDS), shorter
+ * than Salesforce's two-hour default, so a refresh comes early rather than
+ * late. The delegate's refresh-and-retry on a 401 covers an org whose timeout
+ * is shorter still.
  *
- *  - The token endpoint is the ORG's (its My Domain,
- *    `https://<domain>.my.salesforce.com/services/oauth2/token`), not a
- *    fixed Salesforce host, so the adapter is built with it.
- *  - The token response carries `issued_at` and no `expires_in`: a session
- *    lasts as long as the org's session timeout for that app, which the
- *    response does not say. The grant records an hour (SESSION_SECONDS) —
- *    shorter than Salesforce's two-hour default, so a refresh comes early
- *    rather than late — and the delegate's refresh-and-retry on a 401 covers
- *    an org whose timeout is shorter still.
- *
- * Refresh tokens do not rotate by default; when the org turns rotation on,
- * the response carries a new one and it replaces the old.
+ * vendor: refresh tokens do not rotate by default. When the org turns rotation
+ * on, the response carries a new one and it replaces the old.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -25,17 +20,19 @@ import type { ProviderAdapter, RefreshedTokens, RefreshError } from './types';
 import { causeOf, oauthErrorSuffix } from './oauth-error';
 import { asRecord } from '@renkei/guards';
 
-/** The CRM connector's grant provider. */
 export const SALESFORCE = 'salesforce';
 
 /**
- * The admin connector's grant provider: its own grants, on its own External
- * Client Apps (one per org), so building in an org is connected — and
- * revoked — separately from working its records.
+ * why: the admin connector has its own grants, on its own External Client Apps
+ * (one per org), so building in an org is connected, and revoked, separately
+ * from working its records.
  */
 export const SALESFORCE_ADMIN = 'salesforce-admin';
 
-/** How long a Salesforce access token is assumed to live; see the header. */
+/**
+ * invariant: an assumed lifetime for a Salesforce access token; the header says
+ * why.
+ */
 export const SALESFORCE_SESSION_SECONDS = 3600;
 
 export class SalesforceAdapter implements ProviderAdapter {
@@ -82,9 +79,9 @@ export class SalesforceAdapter implements ProviderAdapter {
 
     const record = asRecord(await response.json().catch(() => null));
     if (!response.ok) {
-      // invalid_grant is Salesforce's word for a refresh token that is dead:
-      // revoked, expired under the app's refresh token policy, or its user
-      // deactivated. Anything else (a wrong secret, an app turned off) is
+      // vendor: invalid_grant is Salesforce's word for a refresh token that is
+      // dead: revoked, expired under the app's refresh token policy, or its
+      // user deactivated. Anything else (a wrong secret, an app turned off) is
       // the configuration's to fix, not the grant's.
       if (record.error === 'invalid_grant') return err('GRANT_REVOKED' as const);
       return err('REFRESH_FAILED' as const, {
@@ -110,27 +107,21 @@ export class SalesforceAdapter implements ProviderAdapter {
   }
 }
 
-/** The origin without trailing slashes — a loop, not /\/+$/, which backtracks on long runs. */
+/** why: a loop, not /\/+$/, which backtracks on long runs. */
 function withoutTrailingSlashes(origin: string): string {
   let end = origin.length;
   while (end > 0 && origin.charAt(end - 1) === '/') end -= 1;
   return origin.slice(0, end);
 }
 
-/** The token endpoint of an org, from its My Domain origin. */
 export function salesforceTokenEndpoint(myDomainOrigin: string): string {
   return `${withoutTrailingSlashes(myDomainOrigin)}/services/oauth2/token`;
 }
 
-/** The revoke endpoint of an org, from its My Domain origin. */
 export function salesforceRevokeEndpoint(myDomainOrigin: string): string {
   return `${withoutTrailingSlashes(myDomainOrigin)}/services/oauth2/revoke`;
 }
 
-/**
- * What a Salesforce grant keeps in `metadata`: the org and user it belongs
- * to, the instance it was minted for, and the names the card shows.
- */
 export function readSalesforceMetadata(metadata: Record<string, unknown>): {
   orgId: string;
   userId: string;

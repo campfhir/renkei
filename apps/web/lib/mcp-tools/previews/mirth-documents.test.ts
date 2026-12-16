@@ -1,9 +1,3 @@
-/**
- * A Mirth act that sends an XML document shows the staged file by name with
- * a link that opens it — never the XML, which nobody reads on a card, and
- * never the file's id.
- */
-
 import { PREVIEW_BUILDERS } from './index';
 import { nameKey } from './card';
 
@@ -11,7 +5,6 @@ const INSTANCE = '11111111-2222-4333-8444-555555555555';
 const FILE = 'ffffffff-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const LINK = `https://renkei.example/api/sandbox/files/${FILE}?scope=chat%3Ac1`;
 
-/** What the tool's lookup read of the staged file. */
 const staged = (filename: string, name?: string) => ({
   [nameKey('xml file', FILE)]: filename,
   [nameKey('xml length', FILE)]: '48213',

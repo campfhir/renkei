@@ -1,13 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any */
-/**
- * Previews over the wire, with a real server started in a real checkout:
- * a start that waits until the port answers and tells the process where
- * it is served, requests relayed through the session path and the share
- * token path (and nowhere else), the server's own output in the logs, a
- * command that dies at once reported as exited with its last lines, a
- * name in use refused, a stop that ends the process, and the sweep that
- * ends an idle one.
- */
 
 jest.mock('./workspace-store', () => ({
   getWorkspace: jest.fn(),
@@ -54,18 +45,13 @@ const TARGET = { subject: 'code-space:preview' };
 const STORAGE_KEY = 'tenant-1/hash/ws-preview';
 const TOKEN = 'a'.repeat(43);
 /**
- * A start waits for its server by looking for the port every quarter of a
- * second. What the tests wait on is the real server coming up (or the
- * command exiting), so they look often and answer as soon as it has.
+ * why: a start looks for its port every quarter of a second. What the
+ * tests wait on is the real server coming up (or the command exiting), so
+ * they look often and answer as soon as it has.
  */
 const READY_POLL_MS = 10;
 
-/**
- * A server that answers what the proxy must carry: the path and query,
- * the Host it saw, a body echoed back, a redirect to a path of its own,
- * and the environment the sandbox gave it. Plain Python so the dropped
- * uid finds it on the system PATH.
- */
+/** why: plain Python, so the dropped uid finds it on the system PATH. */
 const SERVER_PY = `
 import os, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -113,7 +99,6 @@ print('listening on', os.environ['PORT'], flush=True)
 HTTPServer(('0.0.0.0', int(os.environ['PORT'])), H).serve_forever()
 `;
 
-/** A start body's ports: one, `app`, at a space address, unless named. */
 function portsFor(
   name: string,
   ports: Array<{ name: string; token?: string }> = [{ name: 'app' }]
@@ -246,7 +231,7 @@ describe('a preview', () => {
         workspaceId: 'ws-preview',
       })
     );
-    // The lowest free port of the system's pool, never one of the preview's choosing.
+    // invariant: the lowest free port of the system's pool, never one of the preview's choosing.
     const port: number = started.json.preview.port;
     expect(port).toBe(10_000);
     expect(started.json.preview.ports).toEqual([
@@ -264,8 +249,8 @@ describe('a preview', () => {
     expect(hello.status).toBe(200);
     expect(hello.text).toBe(`hi /hello/there?x=1 host=127.0.0.1:${port}`);
 
-    // The worker's own bearer key and trusted subject stop at the worker:
-    // the server behind the proxy runs the space's code.
+    // security: the worker's own bearer key and trusted subject stop at the
+    // worker, because the server behind the proxy runs the space's code.
     expect((await through('/v1/previews/proxy/web/headers')).text).toBe('auth=None subject=None');
 
     const env = await through('/v1/previews/proxy/web/env');
@@ -279,18 +264,17 @@ describe('a preview', () => {
     });
     expect(echoed.text).toBe('echo:payload');
 
-    // A redirect to the server's own path is carried as it is; the web app
-    // rewrites it under its prefix.
+    // why: a redirect to the server's own path is carried as it is; the web
+    // app rewrites it under its prefix.
     const redirected = await through('/v1/previews/proxy/web/redir');
     expect(redirected.status).toBe(302);
     expect(redirected.headers.get('location')).toBe('/hello');
     expect(redirected.headers.get('x-renkei-preview-base-path')).toBeNull();
-    // Asked from its root, whatever the address ended in; and told no base path.
+
     expect((await through('/v1/previews/proxy/web')).text).toContain('hi / host=');
     expect((await through('/v1/previews/proxy/web/docs/')).text).toContain('hi /docs/ host=');
     expect((await through('/v1/previews/proxy/web/basepath')).text).toBe('BASE=None');
 
-    // Another caller's name is nobody's; the public path needs a token.
     expect((await through('/v1/previews/proxy/web/hello', { subject: 'other' })).status).toBe(404);
     expect((await through('/v1/previews/proxy/web/hello', { subject: null })).status).toBe(404);
     expect((await through(`/v1/previews/public/${TOKEN}/hello`, { subject: null })).status).toBe(
@@ -306,7 +290,6 @@ describe('a preview', () => {
     expect(listed.json.previews.map((p: any) => p.name)).toEqual(['web']);
     expect(listed.json.previews[0].command).toBe('python3 server.py');
 
-    // The same name again is refused while it runs.
     const again = await post('previews/start', {
       name: 'web',
       command: 'python3 server.py',
@@ -374,23 +357,23 @@ describe('a preview', () => {
     expect((await through(`/v1/previews/public/${TOKEN}/basepath`, { subject: null })).text).toBe(
       `BASE=${shared}`
     );
-    // The path as the browser had it, with or without its last slash.
+
     const at = async (path: string) =>
       (await through(`/v1/previews/public/${TOKEN}${path}`, { subject: null })).text;
     expect(await at('/setup?x=1')).toContain(`hi ${shared}/setup?x=1 host=`);
     expect(await at('/docs/')).toContain(`hi ${shared}/docs/ host=`);
     expect(await at('/')).toContain(`hi ${shared}/ host=`);
     expect(await at('')).toContain(`hi ${shared} host=`);
-    // The signed-in address reaches the same server, asked the same way.
+
     expect((await through('/v1/previews/proxy/based/setup')).text).toContain(
       `hi ${shared}/setup host=`
     );
-    // Nothing says the prefix was taken off, because it was not.
+    // why: nothing says the prefix was taken off, because it was not.
     const prefixed = { subject: null, headers: { 'x-forwarded-prefix': '/t/x' } } as const;
     expect((await through(`/v1/previews/public/${TOKEN}/prefix`, prefixed)).text).toBe(
       'PREFIX=None'
     );
-    // Its redirects already carry the path: the answer tells the relay so.
+    // why: its redirects already carry the path, and the answer tells the relay so.
     const inside = await through(`/v1/previews/public/${TOKEN}/inside`, { subject: null });
     expect(inside.headers.get('location')).toBe(`${shared}/hello`);
     expect(inside.headers.get('x-renkei-preview-base-path')).toBe('1');
@@ -414,10 +397,10 @@ describe('a preview', () => {
     expect(web).toEqual(expect.objectContaining({ name: 'web', port: 10_000, token: TOKEN }));
     expect(api).toEqual(expect.objectContaining({ name: 'api', port: 10_001, token: T2 }));
     expect(started.json.preview.token).toBe(TOKEN);
-    // The process was told both: PORT is the first, PORT_<NAME> each.
+
     const told = await through('/v1/previews/proxy/full/ports');
     expect(told.text).toBe('PORT_API=10001 PORT_WEB=10000');
-    // By name through the member path, the port the request reached in the Host it saw.
+
     expect((await through('/v1/previews/proxy/full/hello')).text).toContain('host=127.0.0.1:10000');
     expect((await through('/v1/previews/port/full/web/hello')).text).toContain(
       'host=127.0.0.1:10000'
@@ -426,9 +409,8 @@ describe('a preview', () => {
       'host=127.0.0.1:10001'
     );
     expect((await through('/v1/previews/port/full/nope/hello')).status).toBe(404);
-    // Each port's own share token, and nothing for one that is not held.
-    // A share link names no caller: the app asks each instance whether the
-    // token is one of its own, and only the one running the preview says yes.
+    // why: a share link names no caller. The app asks each instance whether
+    // the token is one of its own, and only the one running the preview says yes.
     expect((await post('previews/holds-token', { token: TOKEN })).json).toEqual({ held: true });
     expect((await post('previews/holds-token', { token: 'z'.repeat(43) })).json).toEqual({
       held: false,
@@ -447,7 +429,7 @@ describe('a preview', () => {
     ).toBe(404);
     expect((await through('/v1/previews/public/short/hello', { subject: null })).status).toBe(404);
     await post('previews/stop', { name: 'full' });
-    // Stopped: both ports go back to the pool, and the lowest is handed out again.
+
     const next = await post('previews/start', {
       name: 'next',
       command: 'python3 server.py',

@@ -1,20 +1,8 @@
 /**
- * The variables a code space's pipelines run with, on its host
- * (lib/code/host-variables.ts), for the Variables tab of its Environments
- * page.
- *
- *   GET ?environment=NAME → the repository's set and, when an environment
- *     of the space is named, the host's deployment environment of that
- *     name (whether it exists, and its set). Secrets come by name only.
- *   PUT { scope: 'repository' | 'environment', environment?, set, remove }
- *     → the change applied (editors): names to set, each with its value
- *     and whether it is a secret, and names to remove. Saving to an
- *     environment the host does not have yet makes it there first, and
- *     `{ scope: 'environment', environment, create: true }` only makes it.
- *
- * The body is what the person typed or the `.env` file they picked, parsed
- * in their browser: it goes from here to the host and nowhere else — not
- * to a model, not to a log. The audit log records the names, never a value.
+ * security: the body is what the person typed or the `.env` file they picked,
+ * parsed in their browser. It goes from here to the host and nowhere else:
+ * not to a model, not to a log. The audit log records the names, never a
+ * value, and GET answers secrets by name only.
  */
 
 import type { NextRequest } from 'next/server';
@@ -40,7 +28,6 @@ import {
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 
-/** The space's environment a request names, as the space spells it; null when it names none it has. */
 async function environmentNamed(
   spaceId: string,
   name: string | null
@@ -100,8 +87,8 @@ export async function PUT(
       : missingScope(scopes, PIPELINES_VARIABLE_SCOPE);
   if (needs) return jsonError(403, 'scope', needs);
   const body = await readJsonBody(request);
-  // `create: true` on an environment's set makes the host's deployment
-  // environment and changes no variable.
+  // invariant: `create: true` on an environment's set makes the host's
+  // deployment environment and changes no variable.
   const createOnly = body.scope === 'environment' && body.create === true;
   const read = readVariableChanges(body, { allowEmpty: createOnly });
   if (!read.ok) return jsonError(400, 'invalid', read.message);
@@ -177,7 +164,8 @@ export async function PUT(
         repository: space.repo.fullName,
         environment: environment?.name ?? null,
         which,
-        // Names and the host's reasons; a value is never in an error.
+        // security: names and the host's reasons only; a value is never in an
+        // error.
         refused: applied.errors.join('; '),
       }
     );

@@ -1,10 +1,3 @@
-/**
- * The organization's locked high-risk tools (GET/PUT
- * /api/admin/high-risk-tools), on a test database: operators only, the
- * list replaced whole, names checked, and every change audited with what
- * was locked and unlocked.
- */
-
 jest.mock('@/lib/access', () => ({ checkAccess: jest.fn(), ROLE_OPERATOR: 'renkei-operator' }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
@@ -48,7 +41,7 @@ async function locked(): Promise<string[]> {
 
 describe('GET/PUT /api/admin/high-risk-tools', () => {
   it('is an operator’s: anyone else gets 401 and nothing changes', async () => {
-    // A new deployment's migrations lock the high-risk tools
+    // why: a new deployment's migrations lock the high-risk tools
     // (196-locked-high-risk-tools), so unchanged is that list, not none.
     const before = await locked();
     mockCheckAccess.mockResolvedValue(null);

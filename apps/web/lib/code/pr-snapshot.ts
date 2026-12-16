@@ -1,13 +1,11 @@
 /**
- * A pull request as its host reports it now — state, head commit, every
- * check on that commit, each reviewer's latest standing — read with the
- * chatting person's own grant, for code_pr_status and code_pr_merge's
- * gate (pr-merge-gate.ts).
+ * invariant: read with the chatting person's own grant, for code_pr_status and
+ * code_pr_merge's gate (pr-merge-gate.ts).
  *
- * On GitHub a pull request's checks are two things: check runs (what
- * Actions and most apps post) and the older commit statuses; both are
- * read, since the combined-status endpoint alone misses every Actions
- * run. On Bitbucket they are the pull request's build statuses.
+ * vendor: on GitHub a pull request's checks are two things: check runs (what
+ * Actions and most apps post) and the older commit statuses. Both are read,
+ * since the combined-status endpoint alone misses every Actions run. On
+ * Bitbucket they are the pull request's build statuses.
  */
 
 import { GITHUB, ATLASSIAN_BITBUCKET } from '@renkei/provider-grants';
@@ -28,7 +26,6 @@ export interface PrHostContext {
 
 type Read = { ok: true; pr: PrSnapshot } | { ok: false; error: string };
 
-/** A GitHub check run's state. */
 export function githubCheckRunState(status: string, conclusion: string): CheckState {
   if (status === 'queued' || status === 'waiting' || status === 'requested') return 'pending';
   if (status && status !== 'completed') return 'running';
@@ -37,7 +34,7 @@ export function githubCheckRunState(status: string, conclusion: string): CheckSt
   return 'failure';
 }
 
-/** A GitHub commit status's (or a Bitbucket build status's) state. */
+/** vendor: a GitHub commit status's state, or a Bitbucket build status's. */
 export function commitStatusState(state: string): CheckState {
   switch (state.toLowerCase()) {
     case 'success':
@@ -52,7 +49,11 @@ export function commitStatusState(state: string): CheckState {
   }
 }
 
-/** Each reviewer's latest review (GitHub lists every one, oldest first); comments do not replace a verdict. */
+/**
+ * vendor: GitHub lists every review, oldest first.
+ *
+ * invariant: comments do not replace a verdict.
+ */
 export function latestReviews(all: PrReview[]): PrReview[] {
   const latest = new Map<string, PrReview>();
   for (const review of all) {
@@ -140,7 +141,8 @@ async function readBitbucket(context: PrHostContext, number: number): Promise<Re
       sourceBranch: str(rec(rec(pr.source).branch).name),
       destinationBranch: str(rec(rec(pr.destination).branch).name),
       headSha: str(rec(rec(pr.source).commit).hash),
-      // Bitbucket says nothing about conflicts here; its merge call will.
+      // vendor: Bitbucket says nothing about conflicts here; its merge call
+      // will.
       mergeable: null,
       checks: statuses.ok
         ? values(statuses.body).map((status) => ({
@@ -170,11 +172,11 @@ export function readPrSnapshot(context: PrHostContext, number: number): Promise<
 }
 
 /**
- * Whether the commit carries a pipeline's configuration — Bitbucket's
- * `bitbucket-pipelines.yml`, or anything under `.github/workflows` — as
- * its host answers: true when it is there, false when the host says it is
- * not, null when the host could not be asked (so a caller does not take
- * "could not tell" for "none").
+ * invariant: true when the commit carries a pipeline's configuration
+ * (Bitbucket's `bitbucket-pipelines.yml`, or anything under
+ * `.github/workflows`), false when the host says it does not, null when the
+ * host could not be asked, so a caller does not take "could not tell" for
+ * "none".
  */
 export async function hasPipelineConfig(
   context: PrHostContext,

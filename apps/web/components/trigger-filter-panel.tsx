@@ -13,23 +13,20 @@ import ChipListInput, { type ChipOption } from '@/components/chip-list-input';
 import { fieldClass } from '@renkei/ui';
 
 /**
- * "Only run when…" — the deterministic layer, given a surface of its own.
+ * why: a filter is checked before a run row exists, so an event it rejects
+ * costs one string comparison instead of a run, a model call and everything the
+ * model then decides to do. The panel is worth the room it takes because that
+ * saving is invisible otherwise, and because a person needs to be able to tell
+ * at a glance that nothing here is a model's judgement.
  *
- * This is the cheapest thing in the product: a filter is checked before a
- * run row exists, so an event it rejects costs one string comparison
- * instead of a run, a model call and everything the model then decides to
- * do. The panel is worth the room it takes because that saving is
- * invisible otherwise, and because a person needs to be able to tell at a
- * glance that nothing here is a model's judgement.
+ * why: the container is deliberately not one of the node colours. It is dashed
+ * and neutral, so it reads as machinery bolted to the trigger rather than as
+ * another step in the flow.
  *
- * The container is deliberately NOT one of the node colours — dashed and
- * neutral, so it reads as machinery bolted to the trigger rather than as
- * another step in the flow. The fields themselves are catalog data
- * (`trigger-catalog.ts`), so a connector gains filters without this file
- * changing.
+ * invariant: the fields themselves are catalog data (`trigger-catalog.ts`), so
+ * a connector gains filters without this file changing.
  */
 
-/** Where a picker's options come from. Mirrors FilterOptionSource. */
 const OPTION_ROUTES: Record<FilterOptionSource, () => string> = {
   'webex-rooms': () => `/api/webex/rooms`,
   'microsoft-people': () => `/api/directory/people`,
@@ -75,7 +72,7 @@ export default function TriggerFilterPanel({
   const fields = triggerFilterFields(eventId);
   if (fields.length === 0) return null;
 
-  // An empty value is REMOVED rather than stored as ''. An empty string
+  // why: an empty value is REMOVED rather than stored as ''. An empty string
   // means "no constraint" to the matcher either way, but keeping it would
   // leave the stored filter looking set when it is not.
   function set(field: TriggerFilterField, value: string | string[]) {
@@ -87,7 +84,7 @@ export default function TriggerFilterPanel({
   }
 
   /**
-   * The mode is stored beside the entries, and only when it is ALL — ANY is
+   * why: the mode is stored beside the entries, and only when it is ALL — ANY is
    * what its absence already means, so writing it would put a key in every
    * saved trigger that changes nothing.
    */
@@ -115,7 +112,7 @@ export default function TriggerFilterPanel({
           const wording = source ? BROWSE_LABELS[source] : null;
 
           if (field.input === 'select') {
-            // The empty option is the "no constraint" choice: set() removes
+            // why: the empty option is the "no constraint" choice: set() removes
             // an empty value, so picking it deletes the filter outright.
             const selected = scalarOf(match, field);
             return (
@@ -144,7 +141,7 @@ export default function TriggerFilterPanel({
           }
 
           if (field.input === 'choice-list') {
-            // None ticked is "no constraint": set() removes an empty list,
+            // why: none ticked is "no constraint": set() removes an empty list,
             // so unticking the last one deletes the filter outright.
             const ticked = valuesOf(match, field);
             return (
@@ -163,7 +160,7 @@ export default function TriggerFilterPanel({
                         onChange={(event) =>
                           set(
                             field,
-                            // Kept in the options' order, whatever order they were ticked in.
+                            // invariant: kept in the options' order, whatever order they were ticked in.
                             (field.options ?? [])
                               .map((each) => each.value)
                               .filter((value) =>
@@ -213,7 +210,7 @@ export default function TriggerFilterPanel({
                 max={field.maxEntries}
                 values={entries}
                 onChange={(next) => set(field, next)}
-                // Always true, picker or not: a picker that cannot list
+                // invariant: always true, picker or not: a picker that cannot list
                 // something must never make it unreachable.
                 allowFreeText
                 normalize={(raw) =>
@@ -227,7 +224,7 @@ export default function TriggerFilterPanel({
                 searchPlaceholder={wording?.search}
                 emptyMeans="Empty means no limit here — every one of these events gets through."
               />
-              {/* Only once there is more than one entry: with a single
+              {/* why: only once there is more than one entry: with a single
                   keyword the two readings are identical, and offering a
                   choice that changes nothing invites the reader to think it
                   does. */}

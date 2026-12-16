@@ -1,14 +1,8 @@
 /**
- * code_pipeline_secrets_confirm — the Save button of the pipeline-secrets
- * card (lib/mcp-widgets/src/secrets-request.ts), which a code space's
- * chat shows with code_pipeline_request_secrets. App-only: no model lists
- * or calls it (widgets.ts's APP_ONLY_META, widget-tools.ts's gate), so the
- * values it carries go from the card to the host and are never in a
- * transcript or a model's context. The work and its rules are
- * lib/code/pipeline-secrets.ts's.
- *
- * Registered beside the deployments tools, for someone with a Bitbucket or
- * GitHub connection (registry.ts).
+ * security: app-only. No model lists or calls this tool (widgets.ts's
+ * APP_ONLY_META, lib/chat/widget-tools.ts's gate), so the values it carries
+ * go from the card to the host and are never in a transcript or a model's
+ * context.
  */
 
 import { z } from 'zod';

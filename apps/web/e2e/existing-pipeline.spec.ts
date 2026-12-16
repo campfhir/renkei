@@ -1,24 +1,14 @@
 /**
- * A branch whose pipeline was written outside Renkei, end to end in a
- * browser, on a Bitbucket repository: the Pipeline tab opens on the
- * `bitbucket-pipelines.yml` that is on the branch, as it is, rather than
- * on the builder; the assistant (the stub, on the space's own model)
- * reads the repository and proposes the file edited, which goes into the
- * editor and is committed to the branch by the person; the report step is
- * taken and copied, and a deploy step that carries it (signed as
- * Bitbucket signs a step's) shows what runs in the environment though no
- * pipeline was built here; and building from blocks is one explicit
- * choice away, with the way back to the file.
+ * why: Bitbucket is the sandbox stub's (`acme/pipeline-demo-*`: branches, its
+ * files by branch, and its OIDC issuer).
  *
- * Bitbucket is the sandbox stub's (`acme/pipeline-demo-*`: branches, its
- * files by branch, and its OIDC issuer). Where the rules went: which file
- * is open, the edit and what Commit sends — existing-pipeline.model.test.ts;
- * when the tab opens on the file — pipeline-builder.model.test.ts; the
- * assistant's file and what it refuses — lib/ci/pipeline-assistant.test.ts;
- * the report step and how a report finds its space —
- * lib/ci/report-step.test.ts and lib/ci/deployment-reports.test.ts.
+ * why: the rules are elsewhere. Which file is open, the edit and what Commit
+ * sends: existing-pipeline.model.test.ts. When the tab opens on the file:
+ * pipeline-builder.model.test.ts. The assistant's file and what it refuses:
+ * lib/ci/pipeline-assistant.test.ts. The report step and how a report finds its
+ * space: lib/ci/report-step.test.ts and lib/ci/deployment-reports.test.ts.
  *
- * The model is organization-wide: it carries this run's tag and goes
+ * invariant: the model is organization-wide. It carries this run's tag and goes
  * again through the admin route at the end.
  */
 
@@ -65,7 +55,10 @@ function field(body: unknown, name: string): unknown {
     : undefined;
 }
 
-/** The page scrolls inside the app's frame: grow the window to what it holds, then put it back. */
+/**
+ * why: the page scrolls inside the app's frame, so the window grows to what it
+ * holds for the shot and is put back.
+ */
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
   const size = page.viewportSize();
   if (size) {
@@ -96,7 +89,7 @@ test('a pipeline written elsewhere: the tab opens on its file, the assistant edi
   request,
   person: _person,
 }, testInfo) => {
-  // A dev server compiles each route the first time it is asked for one.
+  // why: a dev server compiles each route the first time it is asked for one.
   test.setTimeout(240_000);
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const repo = `acme/pipeline-demo-existing-${tag}`;
@@ -116,14 +109,13 @@ test('a pipeline written elsewhere: the tab opens on its file, the assistant edi
       data: { llmModelId: modelId },
     });
     expect(onModel.ok(), await onModel.text()).toBe(true);
-    // The pipeline as someone wrote it in another editor: on the branch, not in Renkei.
+
     const written = await page.request.put(
       `/api/code/spaces/${spaceId}/pipelines/config-file?branch=main`,
       { data: { text: BY_HAND, message: 'Add the pipeline' } }
     );
     expect(written.ok(), await written.text()).toBe(true);
 
-    // The Pipeline tab opens on that file, not on a suggestion to replace it.
     await page.goto(pipelineTab(spaceId));
     const main = page.getByRole('main');
     const file = main.getByRole('region', { name: 'The pipeline on main' });
@@ -138,7 +130,6 @@ test('a pipeline written elsewhere: the tab opens on its file, the assistant edi
     ).toHaveCount(0);
     await shot(page, testInfo, 'existing-pipeline-01-file');
 
-    // The assistant works on the file: it reads the repository and proposes it edited.
     await file.getByRole('button', { name: 'Ask the assistant to change it' }).click();
     const panel = page.getByRole('dialog', { name: 'Pipeline assistant' });
     await expect(panel).toContainText('edits bitbucket-pipelines.yml as it is');
@@ -160,7 +151,7 @@ test('a pipeline written elsewhere: the tab opens on its file, the assistant edi
       (r) => r.url().includes('/pipeline-builder/assistant?branch=main') && r.method() === 'POST'
     );
     await panel.getByRole('button', { name: 'Ask' }).click();
-    // The question carries the file on screen, not a pipeline of blocks.
+
     expect((await asked).postDataJSON().file).toEqual({
       name: 'bitbucket-pipelines.yml',
       text: BY_HAND,
@@ -170,7 +161,6 @@ test('a pipeline written elsewhere: the tab opens on its file, the assistant edi
     await proposed.getByRole('button', { name: 'Put it in the editor' }).click();
     await panel.getByRole('button', { name: 'Collapse the Pipeline assistant' }).click();
 
-    // It is in the editor, to be looked over; the person commits it to the branch.
     const editor = file.getByRole('form', { name: 'Edit the pipeline file' });
     await expect(editor.getByLabel('bitbucket-pipelines.yml')).toHaveValue(EDITED);
     await shot(page, testInfo, 'existing-pipeline-02-proposal-in-editor');
@@ -189,7 +179,6 @@ test('a pipeline written elsewhere: the tab opens on its file, the assistant edi
       '- npm test'
     );
 
-    // The block that records deployments is there, ready to copy into the file.
     const report = main.getByRole('region', { name: 'Record deployments in Renkei' });
     const snippet = report.getByLabel('What records deployments of production');
     await expect(snippet).toContainText('deployment: production');
@@ -198,7 +187,6 @@ test('a pipeline written elsewhere: the tab opens on its file, the assistant edi
     await expect(report.getByRole('button', { name: 'Copy' })).toBeVisible();
     await shot(page, testInfo, 'existing-pipeline-03-report-step');
 
-    // A deploy step carrying it reports, signed as Bitbucket signs a step's token.
     const repository: unknown = await (
       await request.get(`${SANDBOX_STUB_URL}/bitbucket/2.0/repositories/${repo}`)
     ).json();
@@ -223,10 +211,9 @@ test('a pipeline written elsewhere: the tab opens on its file, the assistant edi
     const production = main.getByRole('region', { name: 'production', exact: true });
     await expect(production).toContainText('Healthy', { timeout: 30_000 });
     await expect(production).toContainText('5c1d9e7');
-    // Still on the file: nothing was built or saved here.
+
     await expect(file).toContainText('Not built in Renkei');
 
-    // Building from blocks is an explicit choice, said for what it does, with the way back.
     const build = main.getByRole('region', { name: 'Or build it from blocks' });
     await expect(build).toContainText('merging it replaces the file here');
     await build.getByRole('button', { name: 'Replace it with one built from blocks' }).click();

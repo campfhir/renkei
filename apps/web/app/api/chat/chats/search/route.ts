@@ -1,8 +1,8 @@
 /**
- * Chat search by content: `?q=` against the prompts and replies of every
- * chat the viewer's sidebar lists. The sidebar loader is the access
- * decision — the same set of chats it shows is the set searched — and
- * search.ts bounds the scan. Title matching stays in the client, where
+ * security: the sidebar loader is the access decision: the same set of chats
+ * it shows is the set searched.
+ *
+ * why: search.ts bounds the scan. Title matching stays in the client, where
  * the titles already are; this route answers only what the titles cannot.
  */
 

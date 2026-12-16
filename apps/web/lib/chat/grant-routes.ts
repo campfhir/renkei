@@ -1,7 +1,6 @@
 /**
- * The grants routes for spaces and libraries share one body: list for
- * the owner, add a person with a role and an optional expiry, revoke.
- * Chats have their own copy because their role is fixed to viewer.
+ * why: the grants routes for spaces and libraries share this one body. Chats
+ * have their own copy because their role is fixed to viewer.
  */
 
 import type { NextRequest } from 'next/server';
@@ -51,7 +50,7 @@ export async function addGrantRoute(
   if (outcome === 'NOT_FOUND') return jsonError(404, 'not-found', 'Not found');
   if (outcome === 'SELF') return jsonError(400, 'self', 'That is you');
   if (outcome === 'INVALID_ROLE') return jsonError(400, 'invalid', 'Invalid role');
-  // A space's content is under the space's key: the share rewraps it
+  // why: a space's content is under the space's key, so the share rewraps it
   // for the grantee (chat-keys.ts). Libraries hold no sealed content.
   if (kind === 'space') {
     await shareKey('space', { id: resourceId, ownerSubject: session.subject }, granteeSubject);

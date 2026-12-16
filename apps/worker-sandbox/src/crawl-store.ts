@@ -1,14 +1,12 @@
 /**
- * Web crawls (migration 156), through the data store (`sandboxCrawls`):
- * the crawl, the pages it read, and the recipes saved by name. Every read
- * and write names the subject and filters on it — no cross-caller reads,
- * the store.ts discipline.
+ * security: every read and write names the subject and filters on it: no
+ * cross-caller reads, the store.ts discipline.
  *
- * A page's content — its text and its tables as rows — is sealed before
- * it is written, under a key derived for its subject from the worker's
- * sealing key (the browser-state arrangement): a database copy alone shows
- * which URLs were read, never what they said. A worker with no sealing key
- * stores no content at all; the crawl endpoints refuse instead.
+ * security: a page's content (its text and its tables as rows) is sealed
+ * before it is written, under a key derived for its subject from the
+ * worker's sealing key (the browser-state arrangement): a database copy
+ * alone shows which URLs were read, never what they said. A worker with no
+ * sealing key stores no content at all; the crawl endpoints refuse instead.
  */
 
 import { hkdfSync } from 'node:crypto';
@@ -74,7 +72,7 @@ export interface RecipeRow {
   updatedAt: Date;
 }
 
-/** What the crawler needs of storage — the data store in production, a Map in tests. */
+/** why: an interface so the crawler runs on the data store in production and on a Map in tests. */
 export interface CrawlStore {
   create(input: {
     target: CrawlTarget;
@@ -84,22 +82,22 @@ export interface CrawlStore {
     expiresAt: Date;
   }): Promise<CrawlRow>;
   get(target: CrawlTarget, id: string): Promise<CrawlRow | null>;
-  /** The crawler's own read of a crawl it is running — no caller to scope to. */
+  /** security: the crawler's own read of a crawl it is running; there is no caller to scope to. */
   getById(id: string): Promise<CrawlRow | null>;
   list(target: CrawlTarget, limit: number): Promise<CrawlRow[]>;
-  /** Move to `to` only from one of `from`; false when another writer got there first. */
+  /** invariant: moves to `to` only from one of `from`; false when another writer got there first. */
   transition(
     id: string,
     from: CrawlStatus[],
     to: CrawlStatus,
     error?: string | null
   ): Promise<boolean>;
-  /** The crawl's progress after one page — also its heartbeat. */
+  /** invariant: also the crawl's heartbeat. */
   progress(
     id: string,
     update: { queue: QueuedPage[]; done: number; failed: number }
   ): Promise<void>;
-  /** Give a stopped crawl more pages (a resume) and requeue it. */
+
   extend(id: string, recipe: CrawlRecipe): Promise<void>;
   putPage(
     crawlId: string,
@@ -121,7 +119,7 @@ export interface CrawlStore {
   ): Promise<void>;
   recipe(target: CrawlTarget, name: string): Promise<RecipeRow | null>;
   recipes(target: CrawlTarget): Promise<RecipeRow[]>;
-  /** Crawls left 'running' or 'queued' by a worker that stopped: marked stopped, resumable. */
+  /** invariant: crawls left 'running' or 'queued' by a worker that stopped are marked stopped, resumable. */
   releaseStale(olderThan: Date): Promise<number>;
   sweepExpired(now: Date): Promise<number>;
 }
@@ -129,7 +127,6 @@ export interface CrawlStore {
 const PREFIX = 'crawl1.';
 const HKDF_SALT = 'renkei-crawl-pages';
 
-/** The key a subject's crawled pages are sealed under (the browser-state derivation). */
 export function crawlContentKey(rootKey: Buffer, domain: string, subject: string): Buffer {
   return Buffer.from(hkdfSync('sha256', rootKey, HKDF_SALT, `${domain}\n${subject}`, 32));
 }
@@ -221,10 +218,6 @@ function toRecipe(record: SandboxCrawlRecipeRecord): RecipeRow | null {
   };
 }
 
-/**
- * The store over the data store (`sandboxCrawls`); page content is sealed
- * under keys derived from `rootKey` and `domain` before it is written.
- */
 export function createCrawlStore(rootKey: Buffer, domain: string): CrawlStore {
   const crawls = () => getDataStore().sandboxCrawls;
 

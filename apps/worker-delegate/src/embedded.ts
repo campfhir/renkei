@@ -1,10 +1,9 @@
 /**
- * The delegate inside another process: the same server, instance
- * registration and signing key index.ts boots, listening on a loopback
- * port of the host process's choosing. For the browser suite's app
- * servers (apps/web/lib/embedded-delegate.ts), where one server is the
- * whole app a spec drives, and for nothing in a real deployment, which
- * runs the delegate as its own process (index.ts).
+ * why: the same server, instance registration and signing key index.ts
+ * boots, on a loopback port of the host process's choosing. It exists for
+ * the browser suite's app servers (apps/web/lib/embedded-delegate.ts),
+ * where one server is the whole app a spec drives, and for nothing in a
+ * real deployment, which runs the delegate as its own process (index.ts).
  */
 
 import type { Server } from 'node:http';
@@ -14,18 +13,28 @@ import { loadOrCreateSigningKey } from './signing';
 import { silentDelegateLogger, type DelegateLogger } from './grants';
 
 export interface EmbeddedDelegate {
-  /** `http://127.0.0.1:<port>`: what the host's DELEGATE_WORKER_URL names. */
+  /**
+   * example: `http://127.0.0.1:<port>`, what the host's DELEGATE_WORKER_URL names.
+   */
   url: string;
-  /** Close the listener and retire the instance (its delegations go with it). */
+  /**
+   * invariant: retires the instance too; its delegations go with it.
+   */
   stop(): Promise<void>;
 }
 
 export async function startEmbeddedDelegate(options: {
-  /** TOKEN_ENCRYPTION_KEY, parsed. */
+  /**
+   * invariant: TOKEN_ENCRYPTION_KEY, parsed.
+   */
   encryptionKey: Buffer;
-  /** The one bearer key the host presents, as the `web` caller. */
+  /**
+   * invariant: the one bearer key the host presents, as the `web` caller.
+   */
   apiKey: string;
-  /** The loopback port to listen on; 0 (the default) takes any free one. */
+  /**
+   * invariant: 0 (the default) takes any free loopback port.
+   */
   port?: number;
   logger?: DelegateLogger;
 }): Promise<EmbeddedDelegate> {

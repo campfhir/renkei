@@ -1,20 +1,19 @@
 /**
- * The provider-agnostic grant store: encrypted at rest, subject-bound,
- * keyed (tenant, provider, provider account). Provider-specific identity
- * lives in the metadata jsonb and is round-tripped untouched.
+ * invariant: keyed (tenant, provider, provider account). Provider-specific
+ * identity lives in the metadata jsonb and is round-tripped untouched.
  *
- * Tokens are sealed under their OWNER's key (`uenc1:`, @renkei/user-keys,
- * docs/user-encryption-keys-design.md): a person's credential under a key
- * derived for that person, never shared and never under a deployment-wide
- * key. A grant row is therefore unusable without a subject — the owner is
- * the key — and a row from before per-user keys opens only once the
- * rekey sweep has moved it (`pnpm rekey-chats --connectors`).
+ * security: tokens are sealed under their owner's key (`uenc1:`,
+ * @renkei/user-keys, docs/user-encryption-keys-design.md): a key derived for
+ * that person, never shared and never a deployment-wide key. A grant row is
+ * therefore unusable without a subject, and a row from before per-user keys
+ * opens only once the rekey sweep has moved it (`pnpm rekey-chats
+ * --connectors`).
  *
- * One kind of grant is nobody's: a service account an admin connected for
- * the organization, whose subject is `org:…` and whose tokens go under
- * the organization's key (`oenc1:`), which any admin's key opens
- * (@renkei/user-keys, organization-key.ts). Everything else about the row
- * is the same.
+ * security: one kind of grant is nobody's: a service account an admin connected
+ * for the organization. Its subject is `org:…` and its tokens go under the
+ * organization's key (`oenc1:`), which any admin's key opens
+ * (@renkei/user-keys, organization-key.ts). Everything else about the row is
+ * the same.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -34,7 +33,6 @@ function readMetadata(metadata: unknown): Record<string, unknown> {
   return { ...metadata };
 }
 
-/** A token as stored: under its owner's key. */
 export async function sealGrantToken(
   subject: string,
   token: string
@@ -47,10 +45,9 @@ export async function sealGrantToken(
 }
 
 /**
- * The stored token opened under its owner's key. A row with no subject
- * has no key and cannot be opened; a KEY_LOCKED owner (their own key,
- * not unlocked) reads the same way to a caller — the grant is not usable
- * right now.
+ * invariant: a row with no subject has no key and cannot be opened. A
+ * KEY_LOCKED owner (their own key, not unlocked) reads the same way to a
+ * caller: the grant is not usable right now.
  */
 async function openGrantToken(
   subject: string | null,
@@ -100,18 +97,19 @@ export async function setGrant(
         subject: grant.subject,
         encryptedAccessToken,
         encryptedRefreshToken,
-        // A repeat authorization while a grant already exists can come
-        // back with no refresh_token at all (observed on Bitbucket,
-        // which only reissues one on a genuinely fresh consent) — the
-        // caller then has nothing but '' to offer here. Trusting that
-        // blindly would overwrite a refresh token that still works,
-        // and the breakage wouldn't surface until the access token
-        // from *this* exchange expires and refresh starts failing with
-        // invalid_grant, deleting the grant outright. Keep the stored
-        // token when the new one is empty.
+        // vendor: a repeat authorization while a grant already exists can come
+        // back with no refresh_token at all (observed on Bitbucket, which
+        // reissues one only on a fresh consent). The caller then has nothing
+        // but '' to offer here.
+        //
+        // why: overwriting with it would lose a refresh token that still works,
+        // and the breakage would not surface until the access token from this
+        // exchange expires and refresh starts failing with invalid_grant,
+        // deleting the grant outright. The stored token is kept when the new
+        // one is empty.
         keepStoredRefreshToken: !grant.refreshToken,
         expiresAt: new Date(grant.expiresAt),
-        // Re-stamped on reconnect: the old row's scopes describe the old
+        // why: re-stamped on reconnect. The old row's scopes describe the old
         // authorization, and keeping them once hid a narrowed re-consent.
         requestedScopes: grant.requestedScopes,
         grantedScopes: grant.grantedScopes,

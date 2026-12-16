@@ -1,24 +1,18 @@
 /**
- * sandbox_generate_image — a picture for an org agent, drawn by the
- * organization's image generation model from the agent's own description
- * and staged in the caller's scratch space, where sandbox_run_python can
- * place it in a document (python-docx, python-pptx, reportlab) and
- * sandbox_send_to_upload can move it anywhere a *_request_*_upload tool
- * reaches. The chat's chat_generate_image (lib/chat/image-tools.ts) is
- * the same drawing (lib/image/draw.ts) attached to the chat instead — and
- * drawn from the person's own words, which an agent has none of: here the
- * prompt is the agent's, written for the document it is making, and the
- * result says so.
+ * why: the chat's chat_generate_image (lib/chat/image-tools.ts) is the same
+ * drawing (lib/image/draw.ts) attached to the chat, drawn from the person's own
+ * words. An agent has none of those: here the prompt is the agent's, written
+ * for the document it is making, and the result says so.
  *
- * Which image model: the caller's saved preference while the org still
- * offers it, else the org's first by name — the chat's rule. What comes
- * back is untrusted bytes, rebuilt from the pixels before it is kept
- * (draw.ts), and every picture kept is counted in the image ledger
- * (lib/image/usage.ts) against the caller.
+ * invariant: the image model is the caller's saved preference while the org
+ * still offers it, else the org's first by name: the chat's rule. Every picture
+ * kept is counted in the image ledger (lib/image/usage.ts) against the caller.
+ * Registered only where the organization has an enabled image generation model
+ * (and, being under registerSandboxTools, a sandbox worker): closed, never
+ * open.
  *
- * Registered only where the organization has an enabled image generation
- * model (and, being under registerSandboxTools, a sandbox worker) — closed,
- * never open. Spending money is an act, so an agent's approval policy
+ * security: what comes back is untrusted bytes, rebuilt from the pixels before
+ * it is kept (draw.ts). Spending money is an act, so an agent's approval policy
  * applies as to any other act tool.
  */
 
@@ -50,15 +44,14 @@ import {
 import { recordImageUsage as recordImageUsageRow, type ImageUsageReport } from '@/lib/image/usage';
 
 export const SANDBOX_IMAGE_TOOL = 'sandbox_generate_image';
-/** gpt-image's own limit; the chat tool's too. */
+/** vendor: gpt-image's own limit; the chat tool's too. */
 export const SANDBOX_IMAGE_PROMPT_MAX_CHARS = 32_000;
 const DEFAULT_FILENAME = 'image.png';
 
 /**
- * The org's enabled image models, for deciding whether to register the
- * tool at all. Any trouble reading them — no database in this process,
- * a query that fails — means no image model: the tool is withheld rather
- * than offered to fail.
+ * why: any trouble reading the org's image models (no database in this process,
+ * a query that fails) means no image model: the tool is withheld rather than
+ * offered to fail.
  */
 export async function sandboxImageModels(): Promise<ImageModelChoice[]> {
   try {
@@ -76,15 +69,15 @@ export async function sandboxImageModels(): Promise<ImageModelChoice[]> {
 }
 
 export interface SandboxImageToolDeps {
-  /** The org's enabled image generation models, the first by name the default. */
+  /** invariant: the first by name is the default. */
   models: ImageModelChoice[];
-  /** The Images API call — real by default, a fake in tests. */
+
   generate?: typeof callImagesApi;
-  /** How a chosen row becomes a config with its key — real by default. */
+
   resolve?: typeof resolveImageModelRow;
-  /** The caller's saved image model, if any — real by default. */
+
   preferredModelId?: (subject: string) => Promise<string | null>;
-  /** Where a picture kept is counted — real by default. */
+
   recordUsage?: (subject: string, report: ImageUsageReport) => Promise<void>;
 }
 
@@ -230,8 +223,9 @@ export function registerSandboxImageTools(
       }
       const config = resolved.val.config;
 
-      // A picture to build on is read back from the scratch space and
-      // rebuilt before it goes anywhere — found before anything is spent.
+      // security: a picture to build on is rebuilt before it goes anywhere.
+      //
+      // why: it is read first, so a bad one is found before anything is spent.
       let source: SourcePicture | null = null;
       const sourceFileId = str(args.sourceFileId).trim();
       if (sourceFileId) {
@@ -267,7 +261,7 @@ export function registerSandboxImageTools(
       const { picture } = drawn;
       const kept = nameForFormat(named.filename, picture.extension);
 
-      // Counted once it is kept: a refused or failed call drew nothing.
+      // why: counted once it is kept: a refused or failed call drew nothing.
       await recordUsage(target.subject, {
         surface: config.surface ?? 'images',
         provider: 'openai',

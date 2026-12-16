@@ -1,8 +1,7 @@
 /**
- * Org-admin configuration of the FOURTH Atlassian OAuth app ("Renkei
- * Bitbucket": a Bitbucket Cloud OAuth consumer, registered on
- * bitbucket.org rather than developer.atlassian.com). Same shape as the
- * atlassian-confluence connector route.
+ * vendor: a Bitbucket Cloud OAuth consumer is registered on bitbucket.org
+ * rather than developer.atlassian.com, so Bitbucket is a fourth Atlassian OAuth
+ * app with a route of its own.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -21,7 +20,6 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { isRecord } from '@renkei/guards';
 
-/** The connector as a log line names it. */
 const CONNECTOR_LABEL = 'Bitbucket';
 
 export async function GET(_request: NextRequest): Promise<NextResponse> {
@@ -107,9 +105,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
   }
 
-  // Secrets survive settings-only saves: setConnectorConfig replaces secrets
-  // wholesale, so a blank/omitted secret is merged with the stored one here.
-  // A secret is required only when none is stored yet.
+  // why: setConnectorConfig replaces secrets wholesale, so a blank or omitted
+  // secret is merged with the stored one here and a settings-only save keeps it.
   const existing = await getConnectorConfig(ATLASSIAN_BITBUCKET_CONNECTOR, keyResult.val);
   const storedSecrets = existing.ok && existing.val ? existing.val.secrets : {};
   const mergedClientSecret =
@@ -122,9 +119,10 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
       { status: 400 }
     );
   }
-  // The webhook secret is not this form's. A workspace's webhook registered
-  // from the Targets page before each workspace had a secret of its own was
-  // signed with this one; its deliveries still are, so it is kept across saves.
+  // why: the webhook secret is not this form's. A workspace's webhook
+  // registered from the Targets page before each workspace had a secret of its
+  // own was signed with this one; its deliveries still are, so it is kept
+  // across saves.
   const keptWebhookSecret = storedSecrets.webhookSecret;
 
   const settings: Record<string, unknown> = { clientId, scopes };

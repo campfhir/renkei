@@ -1,10 +1,3 @@
-/**
- * The image board's arithmetic, pinned: bytes read in KB/MB/GB the way the
- * file chips do, the board ranks by size and drops people with no images,
- * and the selected person appears below the top with the ellipsis only
- * when ranks were actually skipped.
- */
-
 import { boardRows, formatBytes, rankImageUsers, type ImageUserRow } from './image-window';
 
 const row = (subject: string, bytes: number, images = bytes > 0 ? 1 : 0): ImageUserRow => ({

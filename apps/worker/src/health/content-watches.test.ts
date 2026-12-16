@@ -1,8 +1,6 @@
 /**
- * A source is read once a round, with the connection of one of the people
- * who have it, and the next person's when that one cannot read it. The
- * vendor reads are stubbed; the watches are made the way the app makes
- * them, in a Postgres database of the test's own.
+ * invariant: a source is read once a round, with the connection of one of the
+ * people who have it, and the next person's when that one cannot read it.
  */
 
 jest.mock('../logger', () => ({
@@ -34,12 +32,10 @@ const ENG = { provider: 'jira', scopeType: 'project', scopeKey: 'ENG', scopeLabe
 
 const db = useTestDataStore();
 
-/** A person takes the source up, as adding it on the Sources tab does. */
 async function has(subject: string): Promise<void> {
   await db.store.contentWatches.watch({ subject, accountId: `acct-${subject}` }, ENG);
 }
 
-/** The accounts the source was read as, in order. */
 const readAs = () => runWatchSync.mock.calls.map(([, row]: [unknown, WatchRow]) => row.account_id);
 
 const stateOf = (subject: string) => db.store.contentWatches.findForSubject(subject, 'jira', 'ENG');
@@ -51,7 +47,7 @@ beforeEach(() => {
     return { cloudId: 'cloud-1', auth: {} };
   });
   runWatchSync.mockReset();
-  // A read that works records its round, as the handler does.
+  // why: a read that works records its round, as the handler does.
   runWatchSync.mockImplementation(async (_access: unknown, row: WatchRow) => {
     await db.store.contentWatches.recordRound(row.id, {
       cursor: 'next',
@@ -119,7 +115,8 @@ describe('sweepContentWatches', () => {
         lastError: UNREADABLE_SOURCE,
       });
     }
-    // Synced all the same: it waits out the interval rather than every pass.
+    // why: synced all the same, so it waits out the interval rather than being
+    // retried every pass.
     runWatchSync.mockClear();
     await sweepContentWatches();
     expect(runWatchSync).not.toHaveBeenCalled();

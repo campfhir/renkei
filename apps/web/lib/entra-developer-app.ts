@@ -1,16 +1,11 @@
 /**
- * The Entra Developer app registration, from the database.
+ * why: a second Entra app registration, separate from the Microsoft 365 app
+ * on purpose: see entra-developer-scopes.ts.
  *
- * Connector 'entra-developer': a SECOND Entra app registration
- * (entra.microsoft.com → App registrations, Web platform, delegated Graph
- * permissions for applications, app role assignments and directory
- * lookups) through which a person grants Renkei the right to provision
- * applications as them. Separate from the Microsoft 365 app on purpose —
- * see entra-developer-scopes.ts — but the same shape: client id, directory
- * (tenant) id and scopes are settings; the client secret is sealed with the
- * deployment key. Its own connector_configs row, grant provider
- * (ENTRA_DEVELOPER) and capability key, so connecting one never connects
- * the other.
+ * invariant: its own connector_configs row, grant provider (ENTRA_DEVELOPER)
+ * and capability key, so connecting one never connects the other. Client id,
+ * directory (tenant) id and scopes are settings; the client secret is sealed
+ * with the deployment key.
  */
 
 import { loadKeyring } from '@renkei/crypto';
@@ -22,7 +17,7 @@ import type { MicrosoftApp } from '@/lib/microsoft-app';
 export const ENTRA_DEVELOPER_CONNECTOR = 'entra-developer';
 export { DEFAULT_ENTRA_DEVELOPER_SCOPES };
 
-/** The tenant's Entra Developer app registration, or null when not (fully) configured. */
+/** invariant: null means the registration is not fully configured. */
 export async function getEntraDeveloperApp(origin: string): Promise<MicrosoftApp | null> {
   const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
   if (!keyResult.ok) {

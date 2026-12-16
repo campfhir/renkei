@@ -1,48 +1,45 @@
 /**
- * Which of this worker's features an organization gets, decided per
- * request rather than per process.
+ * why: decided per request rather than per process. The
+ * SANDBOX_*_ENABLED environment variables that used to be the only switch
+ * (set on two containers, restarted to change) are gone; migration 152
+ * carried their values into each organization's settings.
  *
- * Two things have to hold for a verb to be served. The worker must be
- * ABLE: a Chromium for the browser, a Mermaid bundle for charts, a way to
- * drop commands to a caller's uid for workspaces and scripts, a Docker
- * engine for services, an interpreter and (ideally) network isolation for
- * scripts. Those are found once at boot (index.ts) and reported on
- * `/health` as `SandboxCapabilities`. And the organization must have
- * turned the feature ON: the sandbox switches in its settings (packages/
- * settings, admin → Settings → Sandbox), read here for each request's
- * tenant. The SANDBOX_*_ENABLED environment variables that used to be the
- * only switch — set on two containers, restarted to change — are gone
- * (migration 152 carried their values into each organization's settings).
+ * invariant: two things have to hold for a verb to be served. The worker
+ * must be able: a Chromium for the browser, a Mermaid bundle for charts, a
+ * way to drop commands to a caller's uid for workspaces and scripts, a
+ * Docker engine for services, an interpreter and (ideally) network
+ * isolation for scripts. Those are found once at boot (index.ts) and
+ * reported on `/health` as `SandboxCapabilities`. And the organization
+ * must have turned the feature on: the sandbox switches in its settings
+ * (packages/settings, admin → Settings → Sandbox), read here for each
+ * request's tenant.
  *
- * A settings read that fails opens nothing: closed, never open.
+ * security: a settings read that fails opens nothing: closed, never open.
  */
 
 import { getOrgSettings } from '@renkei/settings';
 import type { NetworkIsolation } from './workspaces';
 
 export interface SandboxCapabilities {
-  /** A browser can be launched (always, in practice: it is lazy). */
+  /** invariant: a browser can be launched (always, in practice: it is lazy). */
   browser: boolean;
-  /** The Mermaid bundle is present. */
+
   charts: boolean;
-  /** Commands can be run for a caller: not root, or root that can drop to a uid. */
+  /** invariant: commands can be run for a caller: not root, or root that can drop to a uid. */
   workspaces: boolean;
-  /** A Docker engine answered at boot. */
+  /** invariant: a Docker engine answered at boot. */
   services: boolean;
   /**
-   * `isolated`: an interpreter and a way to start a run with no network.
-   * `network_only`: an interpreter, but every run would have this
-   * container's network — served only to an organization that accepted
-   * that. `none`: no usable interpreter.
+   * invariant: `isolated`: an interpreter and a way to start a run with
+   * no network. `network_only`: an interpreter, but every run would have
+   * this container's network, served only to an organization that
+   * accepted that. `none`: no usable interpreter.
    */
   scripts: 'isolated' | 'network_only' | 'none';
-  /** How a caller's commands are separated from each other and from this process. */
   uidIsolation: 'per_caller' | 'unisolated';
-  /** Why a capability is missing, by name, for /health readers and the boot log. */
   problems: Partial<Record<'workspaces' | 'services' | 'scripts' | 'charts', string>>;
 }
 
-/** The organization's switches, as the handlers consume them. */
 export interface OrgSandboxFeatures {
   browser: boolean;
   charts: boolean;
@@ -72,7 +69,6 @@ export const ALL_ORG_FEATURES: OrgSandboxFeatures = {
   scriptsAllowNetwork: true,
 };
 
-/** The organization's sandbox switches from its settings; everything off when they cannot be read. */
 export async function orgSandboxFeatures(): Promise<OrgSandboxFeatures> {
   const settings = await getOrgSettings();
   if (!settings.ok) return NO_ORG_FEATURES;
@@ -81,7 +77,7 @@ export async function orgSandboxFeatures(): Promise<OrgSandboxFeatures> {
     browser: org.sandboxBrowserEnabled,
     charts: org.sandboxChartsEnabled,
     workspaces: org.sandboxWorkspacesEnabled,
-    // Services run beside a checkout; without workspaces there is none.
+    // why: services run beside a checkout; without workspaces there is none.
     services: org.sandboxWorkspacesEnabled && org.sandboxServicesEnabled,
     scripts: org.sandboxScriptsEnabled,
     scriptsAllowNetwork: org.sandboxScriptsAllowNetwork,
@@ -89,11 +85,10 @@ export async function orgSandboxFeatures(): Promise<OrgSandboxFeatures> {
 }
 
 /**
- * How a scripts request is answered for one organization: the boot-time
- * capability and the org's two switches, as a table. Closed by default —
- * a tool whose description promises "no network" must not quietly run
- * with one; the org's opt-in keeps the degraded behaviour for an admin
- * who has weighed it, and then nothing promises otherwise.
+ * security: closed by default: a tool whose description promises "no
+ * network" must not quietly run with one. The org's opt-in keeps the
+ * degraded behaviour for an admin who has weighed it, and then nothing
+ * promises otherwise.
  */
 export function decideScriptsFor(
   capability: SandboxCapabilities['scripts'],

@@ -1,13 +1,13 @@
 /**
- * Rows still in a retired envelope form, as the per-user-key rollout
- * sweep (packages/user-keys/scripts/rekey-chats.ts) finds and rewrites
- * them: chat and space content not yet under the resource's key, and
- * a person's memories and connector credentials not yet under their own.
- * Every value is stored and returned sealed (or, for a pre-envelope
- * summary, as the plaintext it is); the sweep opens and re-seals.
+ * invariant: rows still in a retired envelope form, as the per-user-key rollout
+ * sweep (packages/user-keys/scripts/rekey-chats.ts) finds and rewrites them:
+ * chat and space content not yet under the resource's key, and a person's
+ * memories and connector credentials not yet under their own. `notLike` is the
+ * LIKE pattern of the form already moved (`renc2:%`, `uenc1:%`): a value
+ * matching it is left out.
  *
- * `notLike` is the LIKE pattern of the form already moved (`renc2:%`,
- * `uenc1:%`): a value matching it is left out.
+ * security: every value is stored and returned sealed (or, for a pre-envelope
+ * summary, as the plaintext it is); the sweep opens and re-seals.
  */
 
 export interface LegacyEnvelopeChatRows {
@@ -25,7 +25,7 @@ export interface LegacyEnvelopeChatRows {
 export type LegacyEnvelopeCredentialTable =
   'mirth_instance_connections' | 'admanager_instance_connections' | 'file_share_connections';
 
-/** One re-sealed row; only the columns given change. */
+/** invariant: only the columns given change. */
 export type LegacyEnvelopeWrite =
   | {
       table: 'chat_messages' | 'chat_summaries' | 'space_memories' | 'chat_user_memories';
@@ -42,7 +42,7 @@ export type LegacyEnvelopeWrite =
     }
   | { table: 'artifacts'; id: string; extractedText: string }
   | { table: 'spaces'; id: string; instructions: string }
-  /** Every row of the person's in the table still holding `stored`. */
+  /** invariant: every row of the person's in the table still holding `stored`. */
   | { table: LegacyEnvelopeCredentialTable; subject: string; stored: string; next: string }
   | {
       table: 'provider_grants';
@@ -53,33 +53,36 @@ export type LegacyEnvelopeWrite =
     };
 
 export interface LegacyEnvelopeStore {
-  /** Up to `limit` chats after `after` (null to start), by id. */
+  /** invariant: after `after` (null to start), by id, up to `limit`. */
   chatsPage(after: string | null, limit: number): Promise<{ id: string; ownerSubject: string }[]>;
-  /** Every space, by id. */
+  /** invariant: by id. */
   spaces(): Promise<{ id: string; ownerSubject: string; instructions: string | null }[]>;
-  /** A chat's messages, summaries and sub-agent runs not matching `notLike` (task, for runs), each by id. */
+  /**
+   * invariant: messages, summaries and sub-agent runs not matching `notLike`
+   * (task, for runs), each by id.
+   */
   chatRows(chatId: string, notLike: string): Promise<LegacyEnvelopeChatRows>;
   /**
-   * The files still under a chat's or space's key (key_kind, key_ref)
-   * whose extracted text is set and does not match `notLike`, by id.
+   * invariant: the files still under a chat's or space's key (key_kind,
+   * key_ref) whose extracted text is set and does not match `notLike`, by id.
    */
   attachments(
     keyKind: 'chat' | 'space',
     keyRef: string,
     notLike: string
   ): Promise<{ id: string; extractedText: string }[]>;
-  /** A space's memories not matching `notLike`, by id. */
+  /** invariant: only memories not matching `notLike`, by id. */
   spaceMemories(spaceId: string, notLike: string): Promise<{ id: string; content: string }[]>;
-  /** Every person's own memories not matching `notLike`, by id. */
+  /** invariant: only memories not matching `notLike`, by id. */
   userMemories(notLike: string): Promise<{ id: string; ownerSubject: string; content: string }[]>;
-  /** One credential table's rows not matching `notLike`, by subject (ties by the sealed value). */
+  /** invariant: only rows not matching `notLike`, by subject (ties by the sealed value). */
   credentials(
     table: LegacyEnvelopeCredentialTable,
     notLike: string
   ): Promise<{ subject: string; encryptedCredentials: string }[]>;
   /**
-   * Grants with an owner where either token does not match `notLike`, by
-   * provider then account id.
+   * invariant: grants with an owner where either token does not match
+   * `notLike`, by provider then account id.
    */
   providerGrants(notLike: string): Promise<
     {
@@ -90,6 +93,6 @@ export interface LegacyEnvelopeStore {
       encryptedRefreshToken: string;
     }[]
   >;
-  /** Write one re-sealed row; how many rows changed. */
+  /** invariant: resolves to how many rows changed. */
   reseal(write: LegacyEnvelopeWrite): Promise<number>;
 }

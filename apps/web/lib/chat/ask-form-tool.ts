@@ -1,19 +1,16 @@
 /**
- * chat_ask_form — the model's way to ask the person several things at
- * once, as a form drawn in the thread: radio buttons for one of a few
- * options, checkboxes for several, text, long text, number and date boxes,
- * each with its help and a required mark.
+ * why: the call ends the turn, like chat_task_wait does: nothing is to be
+ * guessed while the form waits, and the person's answers are sent back as their
+ * next message ("My answers: Q: … A: …"), which opens the next turn as any
+ * message does. So a form can wait an hour or a day, across a reload, with no
+ * turn held open.
  *
- * The call ends the turn, like chat_task_wait does: nothing is to be
- * guessed while the form waits, and the person's answers are sent back as
- * their next message ("My answers: Q: … A: …"), which opens the next turn
- * as any message does — so a form can wait an hour or a day, across a
- * reload, with no turn held open. The tool keeps nothing itself: the
- * questions ride in the call's own input, which the chat already stores,
- * and the card is drawn from there (ask-form-card.tsx).
+ * invariant: the tool keeps nothing itself: the questions ride in the call's
+ * own input, which the chat already stores, and the card is drawn from there
+ * (ask-form-card.tsx).
  *
- * Every chat has it. It changes nothing, so it never asks permission; it is
- * withheld from sub-agents (chat-delegate.ts) because they have no thread
+ * security: every chat has it. It changes nothing, so it never asks permission;
+ * it is withheld from sub-agents (chat-delegate.ts) because they have no thread
  * to draw a form in.
  */
 

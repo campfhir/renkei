@@ -1,6 +1,5 @@
 /**
- * The optimizer's report — its shape, and the parse of a model reply into
- * it. Pure, so the prompt/parse pair is testable without a database and
+ * why: pure, so the prompt and parse pair is testable without a database and
  * the client can import the types without dragging in `pg`.
  */
 
@@ -10,13 +9,12 @@ export type FindingSeverity = 'high' | 'medium' | 'low';
 export interface OptimizationFinding {
   area: FindingArea;
   severity: FindingSeverity;
-  /** The step the finding is about, by name, when it is about one. */
+  /** invariant: null when the finding is not about one step. */
   step: string | null;
-  /** What is wrong, one or two sentences. */
+  /** invariant: one or two sentences. */
   issue: string;
-  /** The concrete edit the owner should make. */
+
   fix: string;
-  /** Which numbers or failures the finding rests on — its receipt. */
   evidence: string | null;
 }
 
@@ -24,24 +22,20 @@ export interface OptimizationEvidenceSummary {
   windowDays: number;
   runs: number;
   failures: number;
-  /** Average tokens per run over the window, both directions summed. */
+  /** invariant: average over the window, both directions summed. */
   tokensPerRun: number;
   stepsVersion: number;
 }
 
 export interface OptimizationReport {
-  /** Two or three plain sentences for the owner. */
+  /** invariant: two or three plain sentences for the owner. */
   summary: string;
   findings: OptimizationFinding[];
-  /**
-   * The revision, as prose the drafting model can act on — the thing the
-   * "Draft these fixes" button hands to the builder's draft pipeline. Null
-   * when the report found nothing worth changing.
-   */
+  /** invariant: null when the report found nothing worth changing. */
   revisionBrief: string | null;
   expectedImpact: { failures: string | null; tokens: string | null };
   evidence: OptimizationEvidenceSummary;
-  /** Set once the owner turned the brief into a draft. */
+  /** invariant: set once the owner turned the brief into a draft. */
   draftId?: string;
 }
 
@@ -110,8 +104,8 @@ function evidenceOf(value: unknown): OptimizationEvidenceSummary {
 }
 
 /**
- * A stored report back into its shape — tolerant, since a row written by
- * an older build (or hand-edited) must still render rather than throw.
+ * why: tolerant, since a row written by an older build (or hand-edited) must
+ * still render rather than throw.
  */
 export function parseOptimizationReport(value: unknown): OptimizationReport | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
@@ -140,10 +134,11 @@ export function parseOptimizationReport(value: unknown): OptimizationReport | nu
 }
 
 /**
- * The model's reply, which is asked for as JSON and arrives as JSON in a
- * code fence often enough that the fence is stripped first. Null when the
- * reply is not a report at all — the caller turns that into a retry or a
- * failure, never into an empty report.
+ * vendor: the reply is asked for as JSON and arrives as JSON in a code fence
+ * often enough that the fence is stripped first.
+ *
+ * invariant: null when the reply is not a report at all. The caller turns
+ * that into a retry or a failure, never into an empty report.
  */
 export function parseOptimizationReply(
   raw: string,
@@ -162,7 +157,7 @@ export function parseOptimizationReply(
   if (typeof parsed !== 'object' || parsed === null) return null;
   const report = parseOptimizationReport({ ...parsed, evidence, draftId: undefined });
   if (!report) return null;
-  // A brief that only restates "nothing to change" is no brief.
+  // invariant: a brief that only restates "nothing to change" is no brief.
   if (report.findings.length === 0) report.revisionBrief = null;
   return report;
 }

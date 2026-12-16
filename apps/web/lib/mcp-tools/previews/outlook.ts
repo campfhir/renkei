@@ -1,10 +1,9 @@
 /**
- * Preview cards for Outlook: calendar events and the mailbox. (Sending,
- * replying and forwarding mail, and cancelling an event, have hand-written
- * cards next to their tools.)
+ * why: sending, replying and forwarding mail, and cancelling an event, are
+ * not here: they have hand-written cards next to their tools.
  *
- * A mailbox act names its messages and folders by Graph id, which says
- * nothing to a person. The lookup (outlook/preview-lookups.ts) finds the
+ * invariant: a mailbox act names its messages and folders by Graph id, which
+ * says nothing to a person. The lookup (outlook/preview-lookups.ts) finds the
  * subject or folder name; where it could not, the card says "a message" or
  * "another folder", never the id.
  */
@@ -31,7 +30,7 @@ function attendeesOf(required: string[], optional: string[], removed: string[] =
   ];
 }
 
-/** The well-known folder names a call may pass in place of an id, as Outlook shows them. */
+/** vendor: the well-known folder names a call may pass in place of an id, as Outlook shows them. */
 const WELL_KNOWN: Record<string, string> = {
   inbox: 'Inbox',
   archive: 'Archive',
@@ -42,12 +41,10 @@ const WELL_KNOWN: Record<string, string> = {
   outbox: 'Outbox',
 };
 
-/** A folder a call names: a well-known name, its looked-up name, else '' (never an id). */
 function folderOf(names: Names, folder: unknown): string {
   return WELL_KNOWN[text(folder).toLowerCase()] ?? named(names, 'folder', folder);
 }
 
-/** The message a single-message act names: its subject in quotes, else "a message". */
 function messageOf(names: Names, messageId: unknown): { quoted: string; plain: string } {
   const subject = named(names, 'message', messageId);
   return subject
@@ -55,7 +52,6 @@ function messageOf(names: Names, messageId: unknown): { quoted: string; plain: s
     : { quoted: 'a message', plain: '1 message' };
 }
 
-/** The follow-up a flag call carries, as the rows a person reads: the dates, then the reminder. */
 function followUpRows(args: Record<string, unknown>): { label: string; value: string }[] {
   const start = text(args.startDate);
   const due = text(args.dueDate);
@@ -68,12 +64,10 @@ function followUpRows(args: Record<string, unknown>): { label: string; value: st
   ];
 }
 
-/** The category a call names by id: its looked-up name, else '' (never the id). */
 function categoryOf(names: Names, categoryId: unknown): string {
   return named(names, 'category', categoryId);
 }
 
-/** The messages a bulk job was given by id: the first few subjects, then a count. */
 function bulkMessages(names: Names, ids: string[]): string {
   const subjects = ids.map((id) => named(names, 'message', id)).filter(Boolean);
   if (subjects.length === 0) return count(ids.length, 'named message');
@@ -82,7 +76,6 @@ function bulkMessages(names: Names, ids: string[]): string {
   return rest > 0 ? `${shown.join(', ')} and ${count(rest, 'other message')}` : shown.join(', ');
 }
 
-/** A rule's parts as a call gives them, as the rows a person reads. Parts not given are left out. */
 function ruleRows(names: Names, args: Record<string, unknown>): { label: string; value: string }[] {
   const rows: { label: string; value: string }[] = [];
   const conditions = describePredicates(predicatesBody(args.conditions));
@@ -102,7 +95,6 @@ function ruleRows(names: Names, args: Record<string, unknown>): { label: string;
   return rows;
 }
 
-/** The rule a call names by id: its looked-up name, else '' (never the id). */
 function ruleOf(names: Names, ruleId: unknown): string {
   return named(names, 'rule', ruleId);
 }

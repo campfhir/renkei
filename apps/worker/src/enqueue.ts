@@ -1,10 +1,11 @@
 /**
- * Producer side of the embedding queue (Decision #20). Interactive
- * handlers and sweeps call this instead of embedding inline: the enqueue
- * is cheap and local, and the embedding worker — any number of instances —
- * does the network-bound work on its own clock.
+ * why: interactive handlers and sweeps enqueue instead of embedding inline
+ * (RENKEI.md Decision #20). The enqueue is cheap and local, and the
+ * embedding worker, any number of instances, does the network-bound work on
+ * its own clock.
  *
- * Payload shapes, by type (all consumed in handlers/knowledge-ingest.ts):
+ * example: payload shapes, by type (all consumed in
+ * handlers/knowledge-ingest.ts):
  *
  *   ingest.object  { provider, refId, content, metadata, sourceAt,
  *                    chunking?: { maxChars, overlap } }
@@ -18,25 +19,25 @@
  *   reconcile.drive{ provider, driveId, syncEpoch }
  *   enrich.item    { itemId, provider: 'webex', refId, query,
  *                    accessSubject }
- *   reindex.batch  { provider: 'reindex', runId, kind, cursor?, skip? } — one
+ *   reindex.batch  { provider: 'reindex', runId, kind, cursor?, skip? }: one
  *                    link of an admin-started reindex chain
  *                    (handlers/knowledge-reindex.ts).
- *   ingest.webex-window { provider: 'webex', roomId, day, subject } — the
+ *   ingest.webex-window { provider: 'webex', roomId, day, subject }: the
  *                    room-day transcript rebuild (handlers/webex-windows.ts);
  *                    carries identifiers only, the text is refetched.
  *
- * `ingest.document` deliberately carries IDENTIFIERS, not bytes. A 20MB file
- * base64'd into a jsonb payload would be TOASTed, WAL-replicated and kept in
- * the dead-letter table indefinitely, and downloading inside the sync round
+ * why: `ingest.document` carries identifiers, not bytes. A 20MB file base64'd
+ * into a jsonb payload would be TOASTed, WAL-replicated and kept in the
+ * dead-letter table indefinitely, and downloading inside the sync round
  * would outlive the queue's claim lease on any large library. The embedding
  * worker re-downloads for itself.
  *
- * Ordering is per KEY, not per queue: callers pass the ordering key that
- * names the sequence their messages must keep — a mailbox namespace for
- * Microsoft (purge before its re-ingests, deletes after ingests), an
- * object refId for WebEx/Zoom (a message's enrichment after its ingest).
- * Messages with different keys process in parallel across however many
- * embedding workers are running.
+ * invariant: ordering is per key, not per queue. Callers pass the ordering key
+ * that names the sequence their messages must keep: a mailbox namespace for
+ * Microsoft (purge before its re-ingests, deletes after ingests), an object
+ * refId for WebEx/Zoom (a message's enrichment after its ingest). Messages
+ * with different keys process in parallel across however many embedding
+ * workers are running.
  */
 
 import { contentEncryptionKey, encryptContent } from '@renkei/crypto';
@@ -57,27 +58,26 @@ export type KnowledgeEventType =
   | 'reindex.batch';
 
 /**
- * Enqueue one knowledge job. A failed enqueue is logged and swallowed:
- * every call site sits inside a handler that has already done its
- * interactive work, and failing the whole event to retry one index write
- * would re-run side effects that must not repeat (posted replies, created
- * cards). The index self-heals on the next capture or sweep of the same
- * object — the same trade the old inline path made by logging and
- * continuing on embed failure.
+ * why: `enqueueKnowledgeEvent` logs and swallows a failed enqueue. Every call
+ * site sits inside a handler that has already done its interactive work,
+ * and failing the whole event to retry one index write would re-run side
+ * effects that must not repeat (posted replies, created cards). The index
+ * self-heals on the next capture or sweep of the same object.
  *
- * `strict: true` inverts that: the enqueue failure throws. For call sites
- * where nothing irreversible has happened yet (the dispatch handler
- * enqueues knowledge BEFORE agent fan-out) and no later sweep would
- * re-capture the object, retrying the event is strictly better than
- * silently losing it from the index.
+ * why: `strict: true` makes the enqueue failure throw. Where nothing
+ * irreversible has happened yet (the dispatch handler enqueues knowledge
+ * before agent fan-out) and no later sweep would re-capture the object,
+ * retrying the event is better than silently losing it from the index.
  */
 /**
- * The payload fields that carry CONTENT, by type — encrypted at rest in the
- * queue row (and its dead-letter copy) and decrypted by the consumer right
- * before use. Everything else in the payload is identifiers and routing
- * metadata, which stays plaintext because reindex's discardPending and the
- * fairness lanes match on it. `raw` (a whole RawEmail object) rides as one
+ * security: these payload fields carry content, by type. They are encrypted
+ * at rest in the queue row (and its dead-letter copy) and decrypted by the
+ * consumer right before use. `raw` (a whole RawEmail object) rides as one
  * encrypted JSON string.
+ *
+ * why: everything else in the payload is identifiers and routing metadata,
+ * which stays plaintext because reindex's discardPending and the fairness
+ * lanes match on it.
  */
 const CONTENT_FIELDS: Partial<Record<KnowledgeEventType, readonly string[]>> = {
   'ingest.object': ['content'],
@@ -93,9 +93,9 @@ function withEncryptedContent(
   if (!fields) return payload;
   const keyResult = contentEncryptionKey();
   if (!keyResult.ok) {
-    // Refusing to enqueue beats silently queuing plaintext: the caller's
-    // failure path logs it, and the sweep re-captures the object once the
-    // key is configured. (TOKEN_ENCRYPTION_KEY is the fallback, so this is
+    // security: refusing to enqueue beats silently queuing plaintext. The
+    // caller's failure path logs it, and the sweep re-captures the object once
+    // the key is configured. (TOKEN_ENCRYPTION_KEY is the fallback, so this is
     // effectively unreachable in a working deployment.)
     return null;
   }
@@ -134,11 +134,11 @@ export async function enqueueKnowledgeEvent(
     return;
   }
 
-  // The provider becomes a fairness LANE on the source. Every knowledge event
-  // used to be `knowledge`, which made the queue's round-robin useless here:
-  // there was only ever one source to be fair between, so a big Confluence
-  // space could enqueue thousands of pages and every Jira issue behind them
-  // waited its turn. Dispatch resolves the lane back to `knowledge`.
+  // why: the provider becomes a fairness lane on the source. Every knowledge
+  // event used to be `knowledge`, which left the queue's round-robin only one
+  // source to be fair between, so a big Confluence space could enqueue
+  // thousands of pages and every Jira issue behind them waited its turn.
+  // Dispatch resolves the lane back to `knowledge`.
   const provider = typeof payload.provider === 'string' ? payload.provider : null;
   const enqueued = await embeddingQueue.producer.enqueue({
     source: provider ? `${KNOWLEDGE_SOURCE}:${provider}` : KNOWLEDGE_SOURCE,

@@ -10,10 +10,9 @@ const HOUR = 60 * MINUTE;
 
 const db = useTestDataStore();
 
-/** A blob store in memory, and sandboxes whose whole contents are one string each. */
 function archiveFakes(provider: FakeSandboxProvider) {
   const blobs = new Map<string, Uint8Array>();
-  /** What each machine holds, by its address. */
+  /** invariant: keyed by the machine's address. */
   const contents = new Map<string, string>();
   const failNext: { put?: string; download?: string; upload?: string } = {};
   const fail = (name: 'put' | 'download' | 'upload') => {
@@ -69,9 +68,7 @@ function setup(
     archives?: boolean;
     retentionMs?: () => Promise<number | null>;
     callbackUrl?: string;
-    /** The release this orchestrator is. */
     build?: string;
-    /** An upgrade: this orchestrator takes over the other's clock, store and machines. */
     after?: {
       clock: { now: number };
       data: DataStore;
@@ -85,7 +82,7 @@ function setup(
   const provider = overrides.after?.provider ?? new FakeSandboxProvider(() => clock.now);
   const logs: string[] = [];
   const log = (level: string) => (message: string) => void logs.push(`${level}: ${message}`);
-  // Ids of its own, so an upgraded orchestrator never reuses its predecessor's.
+  // why: ids of its own, so an upgraded orchestrator never reuses its predecessor's.
   let ids = overrides.after ? 1000 : 0;
   const fakes = overrides.after?.fakes ?? archiveFakes(provider);
   const orchestrator = new Orchestrator({
@@ -142,7 +139,7 @@ describe('a call for a scope', () => {
       SANDBOX_INSTANCE_ID: endpoint.sandboxId,
       SANDBOX_ORCHESTRATOR_CALLBACK_URL: 'http://orchestrator:8097',
     });
-    // What it is started with otherwise is never in its environment.
+    // security: what it is started with otherwise is never in its environment.
     expect(JSON.stringify(provider.machines.get('m1')?.env)).not.toContain('postgres://');
   });
 
@@ -308,7 +305,6 @@ describe('an idle sandbox', () => {
     expect(provider.machines.size).toBe(0);
     expect(await data.sandboxes.live('ann')).toBeNull();
     expect((await data.sandboxes.get(first.sandboxId))?.state).toBe('deleted');
-    // The next call starts over with a new sandbox.
     const second = await orchestrator.ensure('ann');
     expect(second.sandboxId).not.toBe(first.sandboxId);
   });
@@ -425,7 +421,6 @@ describe('housekeeping', () => {
   });
 });
 
-/** Let a sandbox go idle past the eviction rule: suspended on the way, then swept. */
 async function idleForADay(env: ReturnType<typeof setup>) {
   env.clock.now += 16 * MINUTE;
   await env.orchestrator.sweep();
@@ -444,7 +439,7 @@ describe('a sandbox evicted where archives are kept', () => {
     const archive = await env.data.sandboxArchives.get('ann');
     expect(archive).toMatchObject({ sandboxId: first.sandboxId, sizeBytes: 16 });
     expect(new TextDecoder().decode(env.fakes.blobs.get(archive!.blobKey))).toBe('ann’s checkout');
-    // Resumed to hand its contents over, archived, and only then removed.
+    // invariant: resumed to hand its contents over, archived, and only then removed.
     expect(env.provider.calls.slice(-3)).toEqual(['suspend:m1', 'resume:m1', 'destroy:m1']);
   });
 
@@ -501,7 +496,7 @@ describe('a sandbox evicted where archives are kept', () => {
     });
     expect(await env.data.sandboxArchives.get('ann')).toBeNull();
 
-    // Not at once: a failed eviction is left a quarter of an hour.
+    // invariant: not at once. A failed eviction is left a quarter of an hour.
     env.clock.now += 5 * MINUTE;
     expect((await env.orchestrator.sweep()).removed).toBe(0);
     env.clock.now += 11 * MINUTE;

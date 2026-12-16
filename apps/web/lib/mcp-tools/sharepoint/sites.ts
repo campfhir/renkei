@@ -1,22 +1,20 @@
 /**
- * Finding sites and what is in them.
+ * vendor: `sharepoint_list_site_navigation` does NOT return the configured
+ * quick launch. Graph exposes no navigation resource at all, and
+ * SharePoint's own `_api/web/navigation` needs a token for the SharePoint
+ * resource audience, which is a second OAuth resource and a separate
+ * project. What this returns is a site map assembled from what Graph does
+ * expose, which is usually the same destinations in a different order. The
+ * description says so, so the model never claims to have read the real
+ * navigation.
  *
- * `sharepoint_list_site_navigation` does NOT return the configured quick
- * launch. Graph exposes no navigation resource at all — SharePoint's own
- * `_api/web/navigation` needs a token for the SharePoint resource audience,
- * which is a second OAuth resource and a separate project. What this returns
- * is a site map assembled from what Graph does expose, which is usually the
- * same destinations in a different order. The description says so, so the
- * model never claims to have read the real navigation.
- *
- * Site MEMBERSHIP is deliberately absent. The only delegated route to it is
- * the Microsoft 365 group behind a team site, which means
- * GroupMember.ReadWrite.All — a directory-wide grant that lets the holder
- * restructure any group in the tenant, and one whose blast radius reaches
- * Teams, the group mailbox and the group calendar rather than just the site.
- * That is far too much authority to hand every user of an MCP client for a
- * capability nobody asked for. Managing site access stays in SharePoint's
- * own admin surface, where it belongs.
+ * security: site MEMBERSHIP is deliberately absent. The only delegated route
+ * to it is the Microsoft 365 group behind a team site, which means
+ * GroupMember.ReadWrite.All: a directory-wide grant that lets the holder
+ * restructure any group in the tenant, with a blast radius that reaches
+ * Teams, the group mailbox and the group calendar rather than just the
+ * site. That is far too much authority to hand every user of an MCP client.
+ * Managing site access stays in SharePoint's own admin surface.
  */
 
 import { z } from 'zod';

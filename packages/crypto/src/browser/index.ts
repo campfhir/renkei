@@ -1,7 +1,7 @@
 /**
- * @renkei/crypto/browser — the key code a page runs, over WebCrypto and
- * pure functions only (no node:crypto, no Buffer). Everything here has a
- * node twin in the package root with the same wire format.
+ * invariant: the key code a page runs, over WebCrypto and pure functions
+ * only (no node:crypto, no Buffer). Everything here has a node twin in the
+ * package root with the same wire format.
  */
 
 export {

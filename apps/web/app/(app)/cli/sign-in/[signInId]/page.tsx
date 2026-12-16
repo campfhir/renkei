@@ -7,11 +7,6 @@ import CliSignIn from './sign-in';
 
 export const metadata: Metadata = { title: 'Sign in the Renkei CLI' };
 
-/**
- * Where `renkei login` sends the person: this machine asks to be signed
- * in as you — accept or deny (lib/cli/sign-in.ts). Signed-out visitors
- * sign in first and come back here.
- */
 export default async function CliSignInPage({
   params,
 }: {

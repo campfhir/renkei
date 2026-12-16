@@ -1,15 +1,12 @@
 'use client';
 
 /**
- * Whether chats you have stopped using are archived on their own, and after
- * how many days. Empty means never, which is the default: archiving hides a
- * chat from the list, so it only happens when you ask for it. Archived chats
- * come back from the archive with their messages intact.
+ * why: empty means never, which is the default: archiving hides a chat from
+ * the list, so it only happens when asked for.
  *
- * The organization's chat retention is the ceiling. Past it the chat would be
- * deleted rather than archived, so the field refuses anything longer, and the
- * server checks the same thing again on save. What the form decides is
- * chat-archive-form.model.ts.
+ * invariant: the organization's chat retention is the ceiling. Past it the
+ * chat would be deleted rather than archived, so the field refuses anything
+ * longer, and the server checks the same thing again on save.
  */
 
 import { useReducer } from 'react';
@@ -33,9 +30,9 @@ export default function ChatArchiveForm({
   maxDays,
 }: {
   initial: ChatArchivePrefs;
-  /** The organization's chat retention in days; 0 keeps everything. */
+  /** invariant: days; 0 keeps everything. */
   retentionDays: number;
-  /** The longest window the field accepts. */
+
   maxDays: number;
 }) {
   const [state, dispatch] = useReducer(chatArchiveReducer, initial.afterDays, initChatArchive);

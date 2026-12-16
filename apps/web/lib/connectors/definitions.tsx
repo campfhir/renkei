@@ -1,22 +1,21 @@
 /**
- * The connectors as the admin console configures them: one definition per
- * connector_configs row (configKey), binding the catalog's metadata to the
- * form that edits that row.
+ * invariant: one definition per connector_configs row (configKey), binding the
+ * catalog's metadata to the form that edits that row. This is the only module
+ * that imports the forms. `lib/connector-catalog.ts` stays pure data so chat,
+ * agents and usage can import it anywhere.
  *
- * This is the only module that imports the forms. `lib/connector-catalog.ts`
- * stays pure data so chat, agents and usage can import it anywhere; this
- * file is what the admin (server) pages import, and it grows by one entry
- * in `FORMS` when a connector gains a form. The forms are client
- * components; the definitions themselves are server data, so there is no
- * 'use client' here — that directive would turn the array into a client
- * reference the page could not iterate. A definition with no form is a
- * connector Renkei provides without credentials (cards, agents, the
- * sandbox…) or one configured elsewhere (file shares, Mirth and ADManager
- * Plus instances are registered one at a time on their own pages).
+ * why: the forms are client components, but the definitions themselves are
+ * server data, so there is no 'use client' here. That directive would turn the
+ * array into a client reference the page could not iterate.
  *
- * User cards are deliberately NOT bound here: they are suite cards with
- * server-built props, wired by `suite` in `(app)/connectors/page.tsx`.
- * Binding them by reference would be a fiction the page could not use.
+ * invariant: a definition with no form is a connector Renkei provides without
+ * credentials (cards, agents, the sandbox…) or one configured elsewhere (file
+ * shares, Mirth and ADManager Plus instances are registered one at a time on
+ * their own pages).
+ *
+ * why: user cards are deliberately NOT bound here. They are suite cards with
+ * server-built props, wired by `suite` in `(app)/connectors/page.tsx`. Binding
+ * them by reference would be a fiction the page could not use.
  */
 
 import type { ComponentType } from 'react';
@@ -47,25 +46,29 @@ import { EmbeddingsForm } from '@/app/(app)/admin/connectors/forms/embeddings-fo
 import { WebSearchForm } from '@/app/(app)/admin/connectors/forms/web-search-form';
 import { VoiceForm } from '@/app/(app)/admin/connectors/forms/voice-form';
 
-/** Every admin form takes the same props, so the detail page can render any. */
+/**
+ * why: every admin form takes the same props, so the detail page can render
+ * any.
+ */
 export interface AdminFormProps {
   origin: string | null;
 }
 
 export interface ConnectorDefinition {
-  /** The connector_configs row — and the admin URL segment. */
+  /** invariant: the connector_configs row, and also the admin URL segment. */
   configKey: string;
-  /** What the admin list calls it; a multi-product config gets a suite name. */
   label: string;
-  /** The catalog entries this config provisions (Outlook, SharePoint and OneDrive for 'microsoft'). */
+  /** example: Outlook, SharePoint and OneDrive for 'microsoft'. */
   entries: ConnectorEntry[];
-  /** The form editing this config's credentials and settings, when it has any. */
+  /** invariant: absent when the config has no credentials or settings to edit. */
   adminForm?: ComponentType<AdminFormProps>;
-  /** Where the connector is really managed, when not on its own page here. */
   manageHref?: () => string;
 }
 
-/** The forms, by the configKey whose row they edit. Add a form here and it has a page. */
+/**
+ * invariant: keyed by the configKey whose row the form edits. A form added here
+ * has a page.
+ */
 const FORMS: Record<string, ComponentType<AdminFormProps>> = {
   atlassian: AtlassianForm,
   'atlassian-jsm': AtlassianJsmForm,
@@ -90,7 +93,6 @@ const FORMS: Record<string, ComponentType<AdminFormProps>> = {
   voice: VoiceForm,
 };
 
-/** Labels for a config row that provisions several products. */
 const CONFIG_LABELS: Record<string, string> = {
   microsoft: 'Microsoft 365',
 };
@@ -118,12 +120,11 @@ function build(): ConnectorDefinition[] {
   }));
 }
 
-/** One per configKey, in catalog order. */
+/** invariant: one per configKey, in catalog order. */
 export const CONNECTOR_DEFINITIONS: ConnectorDefinition[] = build();
 
 export function definitionFor(configKey: string): ConnectorDefinition | undefined {
   return CONNECTOR_DEFINITIONS.find((definition) => definition.configKey === configKey);
 }
 
-/** The config keys that have a form — the ones with something to configure. */
 export const CONFIGURABLE_KEYS: readonly string[] = Object.keys(FORMS);

@@ -1,14 +1,3 @@
-/**
- * The checkout's file routes (POST create, PUT upload, PATCH rename,
- * DELETE remove), with the sandbox worker answered by a double: what
- * code-file-management.spec.ts and code-uploads.spec.ts checked through
- * the tree before — a name ending in "/" makes a folder, a nested path
- * goes to the worker whole (it makes the parents), ".." is refused, a
- * taken name is refused, an empty upload is refused, and a delete that
- * finds nothing is a 404. The tree's own rules are
- * app/(app)/code/_components/repo-tree.model.test.ts.
- */
-
 jest.mock('@/lib/code/route-access', () => ({ codeSpaceContext: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@renkei/sandbox-client', () => ({

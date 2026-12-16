@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Halt stuck runs — one (the run page) or all of an agent's (the runs
- * page). What it does on each press is halt-button.model.ts; this
- * sends the request and refreshes the page once it lands.
- */
-
 import { useReducer } from 'react';
 import { useRefresh } from '@/lib/use-refresh';
 import { sendJsonFull } from '@/lib/fetch-json';
@@ -20,7 +14,7 @@ export default function HaltButton({
   label,
 }: {
   agentId: string;
-  /** One run; omit to halt every stuck run of the agent. */
+  /** invariant: omit to halt every stuck run of the agent. */
   runId?: string;
   label: string;
 }) {

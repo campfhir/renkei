@@ -1,9 +1,8 @@
 /**
- * Pause/resume/start on the admin reindex route. The state machine lives
- * here (guarded status transitions, cursor passthrough on resume), so it is
- * worth pinning at the HTTP seam rather than trusting tsc alone — unlike
- * the worker handler's own tests (which cover the queue-chain side of the
- * same feature), nothing here previously exercised this route at all.
+ * why: the state machine lives in the route (guarded status transitions, cursor
+ * passthrough on resume), so it is pinned at the HTTP seam rather than left to
+ * tsc. The worker handler's own tests cover only the queue-chain side of the
+ * feature.
  */
 
 jest.mock('@/lib/access', () => ({
@@ -44,7 +43,6 @@ interface RunSeed {
 
 const db = useTestDataStore();
 
-/** The test's data store, holding one reindex run (or none). */
 async function storeWith(run?: RunSeed): Promise<DataStore> {
   if (run) await db.seed({ knowledge_reindex_runs: [{ id: RUN, ...run }] });
   return db.store;
@@ -135,7 +133,7 @@ describe('POST .../reindex', () => {
       lastError: null,
       finishedAt: null,
     });
-    // No second row — resume reuses the same run, it does not start a new one.
+    // invariant: resume reuses the same run; it does not start a new one.
     expect(await store.knowledgeReindexRuns.listRecent(10)).toHaveLength(1);
     expect(mockEnqueue).toHaveBeenCalledWith(
       expect.objectContaining({

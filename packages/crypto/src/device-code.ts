@@ -1,10 +1,10 @@
 /**
- * The node half of the device code (`browser/key-display.ts` has the
- * WebCrypto half and the shared formatting): SHA-256 of the asking
- * device's ephemeral public key, first ten base32 characters, grouped in
- * fives. The web app's devices route computes it here when a device asks;
- * the asking page computes the same from the key it generated, and the
- * approving device types what it reads off the asker's screen.
+ * invariant: the node half of the device code; `browser/key-display.ts`
+ * has the WebCrypto half and the shared formatting, and both must answer
+ * the same code. The web app's devices route computes it here when a
+ * device asks, the asking page computes the same from the key it
+ * generated, and the approving device types what it reads off the asker's
+ * screen.
  */
 
 import { createHash } from 'node:crypto';

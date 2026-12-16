@@ -1,23 +1,14 @@
 /**
- * The act-preview card: the preview every act tool draws in chat
- * (lib/mcp-tools/previews/). This file is the shell — the headline and verb,
- * the receipt once decided, editing what the person may rewrite, the
- * confirm and cancel buttons — and act-render.ts holds the layout for each
- * kind of act. act-card.ts is the contract between them and the tools.
+ * example: the payload (act-card.ts is the contract; act-render.ts holds
+ * the layout for each kind of body):
  *
  *   { kind: 'act', previewId, verb, tone, icon, title, subtitle?,
  *     confirmLabel?, editable?, body: { kind: 'comment' | 'transition' | … },
  *     confirmTool, confirmArgs }
  *
- * Confirm calls `confirmTool` with `confirmArgs`, with the arguments the
- * person edited on the card written over the ones the model proposed;
- * Cancel runs nothing. Either way the card collapses to a receipt, kept
+ * invariant: Confirm or Cancel, the card collapses to a receipt, kept
  * across devices by the host (bridge.reportDecision) and in this browser
- * (rememberDone) so it can never offer a live button for a decided act.
- *
- * What the card decides — which words are a box, what the twin is sent,
- * the receipt and the model's line — is act-preview.model.ts's, tested in
- * act-preview.model.test.ts; this file draws it and makes the calls.
+ * (rememberDone), so it can never offer a live button for a decided act.
  */
 
 import { WidgetBridge, resultText, type ToolResult } from './bridge';
@@ -72,9 +63,9 @@ function render(bridge: WidgetBridge, result: ToolResult): void {
     return;
   }
 
-  // Keyed by the id minted for THIS card (issue-preview.ts explains why not
-  // by content): a second preview of the same act must not recall the first
-  // one's receipt.
+  // why: keyed by the id minted for THIS card, not by content
+  // (issue-preview.model.ts's stateKeyOf says why): a second preview of the
+  // same act must not recall the first one's receipt.
   const stateKey = decisionKey(card);
   const remembered = doneStateOf(preview.resolved) ?? (stateKey ? recallDone(stateKey) : null);
   if (remembered) {

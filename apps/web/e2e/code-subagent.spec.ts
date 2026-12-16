@@ -1,22 +1,8 @@
 /**
- * A code chat's sub-agent and the model it ran on: the orchestrator sent
- * it on a cheaper model of the org's (`code_delegate`'s `model`,
- * lib/code/delegate.ts), and the run's transcript
- * (lib/chat/subagent-runs.ts, migration 118) names the model that
- * actually answered, by the config's label, with where its time went.
- *
- * All of it runs for real on the suite's app: the space and chat are
- * the test's own person's (e2e/support/code-host.ts), the org's two models
- * are the stand-in (e2e/llm-stub.mjs) under two labels, and the stand-in
- * calls the tools the prompt scripts — the orchestrator `code_delegate`
- * on the "fast" model, the sub-agent `code_grep` in the checkout — before
- * each answers with its fixed reply. Also a viewport pass at phone width.
- * And Stop on one sub-agent that is still working, from its modal: the
- * press reaches the server, the run ends stopped, the reply carries on.
- *
- * What the card says — "on <model>" from the delegation's input,
- * read-only when the task says so, "Sub-agent reported" — is
- * message-list.model.test.ts's.
+ * why: all of it runs for real on the suite's app. The org's two models are
+ * the stand-in (e2e/llm-stub.mjs) under two labels, and the stand-in calls
+ * the tools the prompt scripts before each answers with its fixed reply. What
+ * the card says is message-list.model.test.ts's.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -29,15 +15,15 @@ import { settled, startTurn } from './support/chat';
 import { askAndWait, setUpCode, stageCodeSpace } from './support/code-host';
 import { reviewShot } from './support/screens';
 
-// The stand-in models are staged by an operator.
+// why: the stand-in models are staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const TASK = 'Find every place the invoice job’s retry count is read or written.';
 const PROMPT = 'Why does the invoice job retry forever?';
 
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
-  // The page, and the thread's own scrolling pane: the frame clips the
-  // page, so a card wider than the thread shows as a scrollbar in the pane.
+  // why: the frame clips the page, so a card wider than the thread shows as a
+  // scrollbar in the thread's own scrolling pane, not on the page.
   const overflow = await page.evaluate(() => {
     const pane = document.querySelector('[data-chat-scroll]');
     return Math.max(
@@ -68,7 +54,7 @@ test('a code chat’s helper bot transcript names the model that answered', asyn
       fullPage: false,
     });
   const modelId = await setUpCode(page, request, tag);
-  // The org's cheaper model, the one the orchestrator sends the sub-agent on.
+
   const fastModelId = await addStubModel(page.request, `fast-${tag}`);
   const fastModelLabel = `Stub model fast-${tag}`;
   try {
@@ -81,8 +67,7 @@ test('a code chat’s helper bot transcript names the model that answered', asyn
       llmModelId: modelId,
     });
     const chatId = chatIds[0];
-    // The sub-agent's task scripts its own one grep; the orchestrator's
-    // prompt scripts the delegation.
+
     const delegate = {
       task: scripted(TASK, [toolStep('code_grep', { pattern: 'retryCount' })]),
       readOnly: true,
@@ -99,7 +84,6 @@ test('a code chat’s helper bot transcript names the model that answered', asyn
     await page.goto(`/chat/${chatId}`);
     await expect(main.getByText(PROMPT)).toBeVisible();
 
-    // ── The sub-agent's card unfolds to its report ──
     const subagent = main.locator('details[data-subagent]');
     await expect(subagent).toContainText('Helper bot reported');
     await subagent.locator('> summary').click();
@@ -107,31 +91,26 @@ test('a code chat’s helper bot transcript names the model that answered', asyn
     await expectNoHorizontalOverflow(page);
     await shot('code-chat-subagent-card.png');
 
-    // ── Its transcript: the model that actually answered, by the config's
-    //    label with the provider and model name behind it, the counts, and
-    //    the sub-agent's own steps ──
     await subagent.getByRole('button', { name: 'View transcript' }).click();
     const dialog = page.getByRole('dialog', { name: 'Sub-agent' });
-    // Two model calls: the grep, then the report.
+    // why: two model calls: the grep, then the report.
     await expect(dialog).toContainText(/2 of \d+ model calls · 1 tool call/);
-    // How long it ran: its start to its finish, the run being over.
+
     await expect(dialog.locator('[data-subagent-elapsed]')).toHaveText(/^ran for \d/);
     const model = dialog.locator('[data-subagent-model]');
     await expect(model).toHaveText(`on ${fastModelLabel}`);
     await expect(model).toHaveAttribute('title', 'openai stub-model');
     await expect(dialog.getByText(TASK, { exact: false })).toBeVisible();
-    // The grep is the sub-agent's own step (the stub worker answers no grep,
-    // so the step reads failed — which step it was is what is shown here).
+    // why: the stub worker answers no grep, so the step reads failed. Which
+    // step it was is what is shown here.
     await expect(dialog.getByText(/Search code/).first()).toBeVisible();
-    // Where its time went: each model call's own duration on its heading,
-    // and the tool call's on its line.
+
     await expect(dialog.locator('[data-model-call-duration]').first()).toHaveText(/^· /);
     await expect(dialog.locator('[data-call-duration]')).toHaveText(/s$/);
     await shot('code-chat-subagent-transcript.png');
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(dialog).toHaveCount(0);
 
-    // ── Phone width: the same card, nothing overflowing ──
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expect(main.getByText(PROMPT)).toBeVisible();
@@ -175,7 +154,8 @@ test('a helper bot still working is stopped from its modal, and the reply carrie
       llmModelId: modelId,
     });
     const chatId = chatIds[0];
-    // The sub-agent's first reply is held: it is working for as long as the test looks.
+    // why: the sub-agent's first reply is held, so it is working for as long
+    // as the test looks.
     const delegate = {
       task: scripted(TASK, [{ text: 'Never said.', until: hold, delayMs: 120_000 }]),
       readOnly: true,
@@ -196,7 +176,7 @@ test('a helper bot still working is stopped from its modal, and the reply carrie
     const stop = dialog.getByRole('button', { name: 'Stop helper bot' });
     await expect(stop).toBeVisible();
     await shot('code-chat-subagent-stop.png');
-    // Phone width: the button is still on the page, nothing overflowing.
+
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(stop).toBeVisible();
     await expectNoHorizontalOverflow(page);
@@ -209,13 +189,12 @@ test('a helper bot still working is stopped from its modal, and the reply carrie
     await stop.click();
     expect(await (await stopped).json()).toEqual({ ok: true, running: true });
 
-    // The run ends stopped, by whom, and there is nothing left to stop.
     await expect(dialog).toContainText('stopped by');
     await expect(dialog.getByRole('button', { name: /Stop/ })).toHaveCount(0);
     await shot('code-chat-subagent-stopped-mobile.png');
     await page.setViewportSize({ width: 1440, height: 900 });
     await shot('code-chat-subagent-stopped.png');
-    // The orchestrator was told, and finished its reply.
+
     const view = await settled(page.request, chatId, { timeout: 60_000 });
     expect(JSON.stringify(view.messages)).toContain('The helper bot was stopped');
   } finally {

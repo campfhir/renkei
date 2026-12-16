@@ -1,29 +1,17 @@
 'use client';
 
 /**
- * The model picker in the composer row: one button naming the model in
- * use, opening a menu of the org's models with the extended-thinking
- * switch inside it, for models that take one. Switching a model mid-chat
- * is fine — every turn resends the whole conversation anyway — and the
- * menu says as much once there is a history to resend.
+ * why: switching a model mid-chat is fine, since every turn resends the
+ * whole conversation anyway. The menu says as much once there is a history
+ * to resend.
  *
- * A model the person is at a token limit for (`limitReached`) is listed
- * but cannot be chosen, with the reason and the reset under its name; when
- * it is the model already in use, the button itself is marked.
+ * invariant: a model the person is at a token limit for (`limitReached`) is
+ * listed but cannot be chosen.
  *
- * The button also carries the context ring, and the menu the counts
- * behind it with a way to compact.
- *
- * The menu never outgrows the screen: the roster scrolls inside it under
- * a search box (for a roster long enough to want one), with the thinking
- * switch, the context and the note pinned below.
- *
- * In a narrow composer (a phone, or a chat beside the code pane) the row
- * has no room for the chat's mode switch (Auto, Temporary), so the button
- * names the mode when it is on and the menu is a settings card over the
- * composer: Model, thinking, the mode and the context, with the roster one
- * level in. What it decides is model-select.model.ts; this measures,
- * focuses and draws.
+ * why: a narrow composer (a phone, or a chat beside the code pane) has no
+ * room in its row for the chat's mode switch (Auto, Temporary), so the
+ * button names the mode when it is on and the menu is a settings card over
+ * the composer.
  */
 
 import { useCallback, useLayoutEffect, useReducer, useRef, useState } from 'react';
@@ -46,7 +34,7 @@ import {
 } from './model-select.model';
 import { buttonClass, menuClass, menuItemClass } from '@renkei/ui';
 
-/** The chat's mode switch: Auto in a code space, Temporary on a chat not yet begun. */
+/** invariant: the mode is Auto in a code space, Temporary on a chat not yet begun. */
 export interface ChatMode {
   kind: 'auto' | 'temporary';
   on: boolean;
@@ -87,7 +75,6 @@ export function Switch({ on }: { on: boolean }) {
   );
 }
 
-/** The counts behind the ring, a bar of the same, and Compact where there is something to compact. */
 function ContextRows({ view, onCompact }: { view: MeterView; onCompact: (() => void) | null }) {
   return (
     <div className="flex items-center gap-3 px-2 py-1.5">
@@ -131,11 +118,13 @@ export default function ModelSelect({
   thinking: boolean;
   onThinking: (on: boolean) => void;
   hasHistory: boolean;
-  /** Tokens the next request will carry; with the model's window, the ring in the button. */
   contextTokens?: number | null;
-  /** Compacts the conversation, from the menu; absent where there is nothing to compact. */
+  /** invariant: absent where there is nothing to compact. */
   onCompact?: (() => void) | null;
-  /** The mode switch a narrow composer folds into this menu; the row draws it above 30rem. */
+  /**
+   * invariant: the row draws the mode switch itself above 30rem; a narrower
+   * composer folds it into this menu.
+   */
   mode?: ChatMode | null;
 }) {
   const [state, dispatch] = useReducer(modelSelectReducer, closedModelSelect);
@@ -143,15 +132,15 @@ export default function ModelSelect({
   const [placement, setPlacement] = useState<MenuPlacement | null>(null);
   const modelAnchor = useCoachAnchor('chat-model');
   const ref = useRef<HTMLDivElement>(null);
-  // Shown only in a narrow composer: how the button's press knows which menu to open.
+  // why: shown only in a narrow composer, which is how the button's press knows which menu to open.
   const narrowRef = useRef<HTMLSpanElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const close = useCallback(() => dispatch({ type: 'dismissed' }), []);
   useDismiss(open, ref, close);
 
-  // Fit the menu to the screen as it opens, and again when the screen
-  // changes under it (a phone turning, its keyboard coming up).
+  // why: fitted again when the screen changes under the open menu (a phone
+  // turning, its keyboard coming up).
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => {
@@ -171,14 +160,13 @@ export default function ModelSelect({
       );
     };
     place();
-    // A pointer that types gets the search box at once; a touch screen
+    // why: a pointer that types gets the search box at once; a touch screen
     // would only have its keyboard thrown up over the list.
     if (window.matchMedia('(pointer: fine)').matches) searchRef.current?.focus();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
   }, [open, narrow, level]);
 
-  // The row the keyboard is on stays in view as it moves.
   useLayoutEffect(() => {
     if (!open || !activeId) return;
     listRef.current
@@ -357,7 +345,7 @@ export default function ModelSelect({
                 placeholder="Search models"
                 aria-label="Search models"
                 autoComplete="off"
-                // 16px on a phone: anything smaller makes iOS zoom the page in.
+                // vendor: 16px on a phone, since anything smaller makes iOS zoom the page in.
                 className="w-full rounded-md border border-gray-300 bg-white py-1.5 pr-2 pl-7 text-base outline-none focus:border-blue-500 sm:text-sm dark:border-gray-700 dark:bg-gray-950"
               />
             </div>

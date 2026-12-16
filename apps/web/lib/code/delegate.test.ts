@@ -1,10 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions -- a null db for fakes that never touch it */
-/**
- * The delegate loop against a fake model: it runs the sub-agent's tool
- * calls itself, keeps them out of the answer (only the report comes
- * back), and records the run — start, progress per model call, and the
- * whole transcript at the end — when the turn hands it a recorder.
- */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { LlmProvider, LlmResponse, ResolvedLlm } from '@renkei/agent-llm';
@@ -30,7 +24,7 @@ import {
 } from './delegate';
 import { resourceCipher } from '@/lib/chat/content-crypto';
 
-/** A chat key for the fixtures: the ciphers under test only care that one is there. */
+/** why: a chat key for the fixtures: the ciphers under test only care that one is there. */
 const testCipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
@@ -138,14 +132,16 @@ describe('code_delegate', () => {
     const text = result.content[0]?.text ?? '';
     expect(text).toContain('Helper bot done — 2 model calls, 1 tool call (code_read_file×1)');
     expect(text).toContain('a.ts exports one function');
-    // The sub-agent's own reads never appear in what the chat receives.
+    // invariant: the sub-agent's own reads never appear in what the chat
+    // receives.
     expect(text).not.toContain('contents of a.ts');
     expect(calls).toEqual([
-      // The run records the model it ran on — the turn's own, nothing picked.
+      // why: the run records the model it ran on: the turn's own, nothing
+      // picked.
       'start:d1:true:5:claude-x',
       'progress:run-1:1:1:code_read_file',
       'progress:run-1:2:1:null',
-      // user task, assistant, results, assistant
+      // why: 4 messages: user task, assistant, results, assistant.
       'finish:run-1:completed:2:4',
     ]);
   });
@@ -178,7 +174,6 @@ describe('code_delegate', () => {
     );
     expect(result.isError).toBe(false);
     expect(result.content[0]?.text).toContain('from the fast model');
-    // Resolved by the chosen config's id, with its own key and settings.
     expect(resolve).toHaveBeenCalledWith('model-2');
     const fast = { provider: 'anthropic', model: 'claude-fast', llmModelId: 'model-2' };
     expect(started).toEqual([fast]);
@@ -212,7 +207,7 @@ describe('code_delegate', () => {
   });
 
   it('refuses a pick that no longer resolves rather than quietly running on the default', async () => {
-    // resolveAgentLlm falls back to the org default for a config that is
+    // why: resolveAgentLlm falls back to the org default for a config that is
     // gone or disabled; the orchestrator asked for something else.
     const fallback = provider([done('default answered')]);
     const resolve = jest.fn(async () => ok(llmOf(fallback, 'model-1')));
@@ -253,7 +248,7 @@ describe('code_delegate', () => {
   });
 
   it('declares its own timeout, well past the helper bot wall clock', () => {
-    // The orchestrator races this whole call against a per-tool timeout
+    // why: the orchestrator races this whole call against a per-tool timeout
     // (turn-runner.ts); code_delegate's own loop can legitimately run for
     // DELEGATE_WALL_CLOCK_MS, so the race must not fire before then.
     const tool = codeDelegateTool([]);
@@ -278,7 +273,8 @@ describe('code_delegate', () => {
       };
       const tool = codeDelegateTool([]);
       const promise = tool.execute({ task: 'do it' }, context({ llm: llmOf(flaky) }));
-      // Let the retry's backoff delay elapse without waiting on real time.
+      // why: lets the retry's backoff delay elapse without waiting on real
+      // time.
       await jest.advanceTimersByTimeAsync(10_000);
       const result = await promise;
       expect(attempts).toBe(2);
@@ -293,7 +289,8 @@ describe('code_delegate', () => {
     expect(DELEGATE_AUTO_WALL_CLOCK_MS).toBe(4 * 60 * 60_000);
     const auto = codeDelegateTool([], { auto: true });
     const plain = codeDelegateTool([]);
-    // The orchestrator's race must not fire on a sub-agent still inside its own clock.
+    // invariant: the orchestrator's race must not fire on a sub-agent still
+    // inside its own clock.
     expect(auto.timeoutMs).toBe(DELEGATE_AUTO_TOOL_TIMEOUT_MS);
     expect(auto.timeoutMs).toBeGreaterThan(DELEGATE_AUTO_WALL_CLOCK_MS);
     expect(plain.timeoutMs).toBe(DELEGATE_TOOL_TIMEOUT_MS);
@@ -611,7 +608,7 @@ describe('code_delegate', () => {
     const recorder: SubagentRecorder = {
       start: async () => 'run-1',
       progress: async () => {},
-      // Asked after its first model call: the second is never made.
+      // why: asked after its first model call: the second is never made.
       stopped: async () => (modelCalls >= 1 ? 'stopped by Ann' : null),
       finish: async (_runId, outcome) => {
         finished.push({ status: outcome.status, error: outcome.error });
@@ -650,7 +647,7 @@ describe('code_delegate', () => {
         context({ llm, toolUseId: 'd10', subagents: recorder })
       );
       await jest.advanceTimersByTimeAsync(SUBAGENT_HEARTBEAT_MS * 3);
-      // Three heartbeats, none adding tokens.
+      // why: three heartbeats, none adding tokens.
       expect(beats).toEqual([0, 0, 0]);
       answer(done('Done thinking.'));
       await running;

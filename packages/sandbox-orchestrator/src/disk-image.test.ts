@@ -9,7 +9,6 @@ import {
 const SHA = '12112db66f6bdd6fd42846039b8b9e9432136eb7';
 const plan = diskImagePlanFor('docker.io/acme/renkei-sandbox', SHA);
 
-/** A sandbox group whose images build through the states it is given, one per look. */
 function group(images: DiskImageView[] = [], building: string[] = ['Building', 'Ready']) {
   const created: Array<{ base: string; name: string }> = [];
   const progress = new Map<string, string[]>();
@@ -158,7 +157,7 @@ describe('preparing it once', () => {
     expect(await first).toBe('img-1');
     expect(await second).toBe('img-1');
     expect(preparer.status('group/build')?.state).toBe('ready');
-    // Ready is answered at once from then on.
+    // invariant: Ready is answered at once from then on.
     expect(await preparer.prepare('group/build', plan, run)).toBe('img-1');
     expect(runs).toBe(1);
   });

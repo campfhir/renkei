@@ -1,14 +1,6 @@
 'use client';
 
-/**
- * The Your data page's body (page.tsx beside it): take it with you, and
- * bring it in. Two downloads — everything
- * as a zip (GET /api/account/export), and a Markdown profile another
- * assistant can learn from (…/export/profile) — and an import from
- * ChatGPT, Claude, Gemini (Google Takeout), a Renkei export, or plain
- * Markdown/text, previewed before anything is written. What the import
- * decides is your-data.model.ts.
- */
+/** invariant: an import is previewed before anything is written. */
 
 import { useReducer, useRef } from 'react';
 import Link from 'next/link';
@@ -47,7 +39,6 @@ export default function YourData() {
     return state.input === 'file' && file.current ? file.current : state.pasted;
   }
 
-  /** The 200 answer's body, or the words saying why there is none. */
   async function send(
     query: string
   ): Promise<{ ok: true; answer: unknown } | { ok: false; problem: string }> {

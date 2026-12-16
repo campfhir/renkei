@@ -1,10 +1,6 @@
 /**
- * The generated agent description: a save-time LLM pass that summarizes
- * the instructions in the owner's language and flags gaps, so the review
- * panel can say "here's what this agent does — check it".
- *
- * ADVISORY, NEVER BLOCKING. Any failure — no model configured, timeout,
- * malformed reply — records description_status='failed' and the save has
+ * why: advisory, never blocking. Any failure (no model configured, a timeout,
+ * a malformed reply) records description_status='failed' after the save has
  * already succeeded. Authoring an agent must not depend on the org's model
  * being reachable at that moment.
  */
@@ -21,17 +17,17 @@ import {
   OperationAbortedError,
 } from '@/lib/retry-with-backoff';
 
-const GENERATION_TIMEOUT_MS = 3 * 60 * 1000; // 3 minutes
+const GENERATION_TIMEOUT_MS = 3 * 60 * 1000;
 const MAX_OUTPUT_TOKENS = 1_024;
-const MAX_RETRIES = 2; // 3 total attempts (initial + 2 retries)
-const RETRY_BACKOFF_OFFSET_MS = 2000; // Start with 2 second delay
+const MAX_RETRIES = 2;
+const RETRY_BACKOFF_OFFSET_MS = 2000;
 
 function describeTrigger(draft: TriggerDraft): string {
   switch (draft.kind) {
     case 'event':
       return `when the event "${draft.eventId}" happens`;
     case 'schedule':
-      // Prose, not JSON: the description is read by the owner (and the
+      // why: prose, not JSON: the description is read by the owner (and the
       // reviewing model), and the shared humanizer keeps every surface's
       // wording identical.
       return `on a schedule (${describeSchedule(draft)})`;
@@ -43,9 +39,9 @@ function describeTrigger(draft: TriggerDraft): string {
 }
 
 /**
- * The reviewer prompt, exported so prose drafting can run the SAME critic
- * against a draft before the user ever sees it — the gap-closing loop and
- * the save-time "Worth checking" panel must judge by one set of rules.
+ * why: exported so prose drafting runs the same critic against a draft before
+ * the user sees it. The gap-closing loop and the save-time "Worth checking"
+ * panel must judge by one set of rules.
  */
 export function buildAgentReviewPrompt(
   name: string,
@@ -88,7 +84,7 @@ export function buildAgentReviewPrompt(
 export function parseAgentReviewReply(
   text: string
 ): { summary: string; concerns: ReviewNote[] } | null {
-  // Models fence JSON despite instructions; strip fences before parsing.
+  // vendor: models fence JSON despite instructions.
   const cleaned = text.replace(/```(?:json)?/g, '').trim();
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
@@ -104,10 +100,6 @@ export function parseAgentReviewReply(
   }
 }
 
-/**
- * Generate and persist the description for a just-saved agent. Returns
- * what it stored so the save route can include it in the response.
- */
 export async function generateAgentDescription(agent: {
   id: string;
   name: string;
@@ -116,11 +108,9 @@ export async function generateAgentDescription(agent: {
   triggers: TriggerDraft[];
   llmModelId: string | null;
   guardrails?: string | null;
-  /** Whose save asked for it, so a failure shows in their Activity. */
   subject?: string;
 }): Promise<{ description: string | null; reviewNotes: ReviewNote[] }> {
-  // The agent with its owner, and the person whose save asked, resolved
-  // once: the retry callback below is synchronous.
+  // why: resolved once, up front: the retry callback below is synchronous.
   const saver = agent.subject ? await whoIs(agent.subject) : null;
   const about = {
     component: 'agents/describe',

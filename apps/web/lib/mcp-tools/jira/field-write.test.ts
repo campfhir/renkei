@@ -6,7 +6,6 @@ import {
   type FieldWritePlan,
 } from './field-write';
 
-/** Jira's 400 as jiraFetch surfaces it. */
 const refusal = (fields: Record<string, string>, message = 'Jira API 400: field cannot be set') =>
   Object.assign(new Error(message), { status: 400, fieldErrors: fields });
 
@@ -47,7 +46,7 @@ describe('refusedFields', () => {
   });
 
   it('does not read a built-in id appearing as an ordinary word as blame', () => {
-    // The words are in the prose, not named as fields — dropping either would be
+    // why: the words are in the prose, not named as fields — dropping either would be
     // acting on a coincidence.
     const error = new Error('Jira API 403: you cannot edit the priority or the summary here');
     expect(refusedFields(error, { priority: 1, summary: 'x' })).toEqual([]);
@@ -107,7 +106,7 @@ describe('writeWithFieldFallback', () => {
       send
     );
 
-    // One attempt per refused field, plus the one that succeeds.
+    // why: one attempt per refused field, plus the one that succeeds.
     expect(outcome.attempts).toBe(4);
     expect(outcome.dropped.map((field) => field.label)).toEqual(['a', 'b', 'c']);
   });
@@ -131,7 +130,7 @@ describe('writeWithFieldFallback', () => {
 
     const outcome = await writeWithFieldFallback(plan({ optional: { a: 1 } }), send);
 
-    // The empty payload is never sent: Jira would reject it anyway.
+    // why: the empty payload is never sent: Jira would reject it anyway.
     expect(send).toHaveBeenCalledTimes(1);
     expect(outcome).toMatchObject({ result: null, sent: false, attempts: 1 });
     expect(outcome.dropped).toHaveLength(1);

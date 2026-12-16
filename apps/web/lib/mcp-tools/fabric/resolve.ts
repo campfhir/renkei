@@ -1,8 +1,8 @@
 /**
- * References as a person gives them — an id, or a name exactly as Fabric
- * shows it — resolved to the object. A name that matches more than one is
- * refused with the ids rather than guessed at: these tools create and
- * overwrite, and the wrong "Sales" workspace is a real cost.
+ * why: a reference is an id, or a name exactly as Fabric shows it. A name
+ * that matches more than one is refused with the ids rather than guessed at:
+ * these tools create and overwrite, and the wrong "Sales" workspace is a
+ * real cost.
  */
 
 import { asRecord } from '@renkei/guards';
@@ -66,7 +66,6 @@ function pick<T extends { id: string; displayName: string }>(
   );
 }
 
-/** A workspace by id or exact name. */
 export async function resolveWorkspace(
   context: FabricCallContext,
   access: FabricAccess,
@@ -81,7 +80,6 @@ export async function resolveWorkspace(
   return pick(listed.values.map(workspaceOf), ref, 'workspace');
 }
 
-/** An item of one type in a workspace, by id or exact name. */
 export async function resolveItem(
   context: FabricCallContext,
   access: FabricAccess,
@@ -110,7 +108,6 @@ export async function resolveItem(
   return pick(listed.values.map(itemOf), ref, `${what} in "${workspace.displayName}"`);
 }
 
-/** A capacity by id or exact name, among those the person may use. */
 export async function resolveCapacity(
   context: FabricCallContext,
   access: FabricAccess,

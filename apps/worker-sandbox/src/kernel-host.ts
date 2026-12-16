@@ -1,15 +1,14 @@
 /**
- * The process a notebook kernel session runs (kernel-sessions.ts): a
- * Python that stays up between cells, so what one cell defines the next
- * can use.
+ * why: a notebook kernel session (kernel-sessions.ts) runs a Python that
+ * stays up between cells, so what one cell defines the next can use.
  *
- * `KERNEL_LAUNCH` is the shell that picks the Python and starts the host
- * on it, as the checkout's own uid in the checkout:
+ * invariant: `KERNEL_LAUNCH` picks the Python, as the checkout's own uid
+ * in the checkout, in this order:
  *  - the repository's own environment when it has one (`.venv/bin/python`
  *    or `venv/bin/python`), so a notebook sees what the space installs;
  *  - otherwise a notebook environment of the caller's own, made once
  *    under their home (`~/.renkei/notebook-env`, a venv over the system
- *    Python) — a place `%pip install` can write to, kept from one kernel
+ *    Python): a place `%pip install` can write to, kept from one kernel
  *    to the next. Where the worker has its packaged Python
  *    (`RENKEI_SANDBOX_PYTHON`: pandas, numpy, matplotlib and the rest of
  *    the sandbox image's set) of the same version, that environment's
@@ -17,30 +16,32 @@
  *    import without installing and anything installed here wins;
  *  - failing a venv, the system `python3` as it is.
  *
- * `KERNEL_HOST_SOURCE` is the host: it speaks one JSON object per line.
- * It says `{"ready": true, "engine", "python"}` once, then answers each
+ * invariant: `KERNEL_HOST_SOURCE` speaks one JSON object per line. It says
+ * `{"ready": true, "engine", "python"}` once, then answers each
  * `{"id", "code"}` on its stdin with `{"id", "outputs", "execution_count",
- * "ok"}` — `outputs` in nbformat's own shapes, so the page stores them
- * in the notebook as they are. The protocol has a descriptor of its
- * own: the process's stdout is pointed at its stderr before any cell
- * runs, so nothing a cell or a library prints can be mistaken for it.
+ * "ok"}`. `outputs` is in nbformat's own shapes, so the page stores them
+ * in the notebook as they are. SIGINT interrupts the running cell
+ * (KeyboardInterrupt, as the cell's error) and leaves the session up; end
+ * of input ends it.
  *
- * Two engines, by what the chosen Python has:
- *  - `kernel` — `ipykernel` and `jupyter_client` are installed: a real
- *    Jupyter kernel is started and the host relays to it, so magics and
+ * why: the protocol has a descriptor of its own. The process's stdout is
+ * pointed at its stderr before any cell runs, so nothing a cell or a
+ * library prints can be mistaken for it.
+ *
+ * invariant: two engines, by what the chosen Python has:
+ *  - `kernel`: `ipykernel` and `jupyter_client` are installed, so a real
+ *    Jupyter kernel is started and the host relays to it; magics and
  *    every rich display behave as in Jupyter.
- *  - `builtin` — the standard library alone: each cell `exec`ed in one
+ *  - `builtin`: the standard library alone. Each cell is `exec`ed in one
  *    namespace kept for the session's life, stdout and stderr captured,
  *    the last expression's value shown with its rich forms (a DataFrame
  *    is a table), `display()`, matplotlib figures as PNG, `!command`
  *    lines in a shell, `%pip` (and `!pip`) run on this Python so an
  *    install lands where the kernel imports from, `%time`-style magics
  *    reduced to their statement and the rest skipped.
- * SIGINT interrupts the running cell (KeyboardInterrupt, as the cell's
- * error) and leaves the session up; end of input ends it.
  */
 
-/** A cell's printed text past this many characters is cut, with a line saying so. */
+/** invariant: a cell's printed text past this many characters is cut, with a line saying so. */
 export const KERNEL_STREAM_MAX_CHARS = 400_000;
 
 export const KERNEL_HOST_SOURCE = String.raw`
@@ -253,9 +254,8 @@ stop()
 `;
 
 /**
- * The shell that chooses the Python and becomes the host. `$1` is the
- * host's source, `$2` the notebook's folder. When no Python can be found
- * it says so in the protocol's own words and exits.
+ * invariant: `$1` is the host's source, `$2` the notebook's folder. When
+ * no Python can be found it says so in the protocol's own words and exits.
  */
 export const KERNEL_LAUNCH = String.raw`mkdir -p "$TMPDIR" 2>/dev/null
 PY=""

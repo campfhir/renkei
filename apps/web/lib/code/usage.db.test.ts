@@ -1,10 +1,3 @@
-/**
- * loadCodeSpaceUsage against a real database (skipped without
- * DATABASE_URL): sums `chat_turns` across every turn of every chat in a
- * space — several turns per chat, several chats — and never reaches
- * outside the space it was asked about.
- */
-
 import { randomUUID } from 'node:crypto';
 import { closeDataStore, getDataStore } from '@renkei/db';
 import { loadCodeSpaceUsage } from './usage';
@@ -20,8 +13,6 @@ maybe('loadCodeSpaceUsage', () => {
   let chatB = '';
   let chatOutside = '';
 
-  // A finished turn, the way the turn runner leaves one: opened, then
-  // settled with its token tallies.
   const turn = async (chatId: string, inputTokens: number, outputTokens: number) => {
     const store = getDataStore().chatThreads;
     const turnId = await store.createTurn({
@@ -65,14 +56,14 @@ maybe('loadCodeSpaceUsage', () => {
     chatA = await chatIn(spaceId);
     chatB = await chatIn(spaceId);
     chatOutside = await chatIn(otherSpaceId);
-    // Chat A: two turns — an orchestrator's own call, then a turn whose
-    // total also carries what its sub-agents cost (turn-runner.ts folds
-    // code_delegate usage into the same total before this row is written).
+    // why: chat A's second turn has a total that also carries what its
+    // sub-agents cost (turn-runner.ts folds code_delegate usage into the same
+    // total before this row is written).
     await turn(chatA, 1_000, 200);
     await turn(chatA, 5_000, 900);
-    // Chat B: one turn.
+
     await turn(chatB, 300, 50);
-    // A chat in a different space — never counted here.
+    // invariant: a chat in a different space is never counted here.
     await turn(chatOutside, 10_000, 10_000);
   });
 

@@ -1,15 +1,15 @@
 import type { CoachMarkTour } from '../types';
 
 /**
- * The Connectors page and one tour per product card.
+ * why: the card tours do not start unasked: a page with six cards would
+ * otherwise greet every visit with the next one. They run from the Tutorials
+ * page and from a `?tour=` link.
  *
- * The card tours do not start unasked: a page with six cards would
- * otherwise greet every visit with the next one. They run from the
- * Tutorials page, from a `?tour=` link, and each is pinned to its own
- * card, so a product the organization has not offered this person has no
- * tour to offer either. The controls a first connection goes through (the
- * capability picker, the Connect button) are gone once connected; a step
- * about one then shows centred and reads as a reminder.
+ * invariant: each card tour is pinned to its own card, so a product the
+ * organization has not offered this person has no tour to offer either. The
+ * controls a first connection goes through (the capability picker, the
+ * Connect button) are gone once connected; a step about one then shows
+ * centred and reads as a reminder.
  */
 export const CONNECTOR_TOURS: CoachMarkTour[] = [
   {

@@ -5,12 +5,13 @@ import { getAgentForAdmin, getRunForAdmin } from '@/lib/agents/runs-view';
 import AdminRunLive from './run-live';
 
 /**
- * Admin run detail. The projection this page receives already withheld
- * content on every non-failed attempt (runs-view.ts); the timeline renders
- * those as "details hidden".
+ * security: the projection this page receives already withheld content on
+ * every non-failed attempt (runs-view.ts); the timeline renders those as
+ * "details hidden".
  *
- * Only fetches the first paint; AdminRunLive keeps everything below the
- * header current via its own live stream, not by this page re-rendering.
+ * why: only the first paint is fetched here. AdminRunLive keeps everything
+ * below the header current through its own live stream, not by this page
+ * re-rendering.
  */
 export default async function AdminRunDetailPage({
   params,

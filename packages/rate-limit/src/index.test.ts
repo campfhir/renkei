@@ -1,9 +1,3 @@
-/**
- * TokenBucket's contract: up to `capacity` calls resolve immediately (the
- * allowed burst), the rest queue in FIFO order and are released only as the
- * bucket refills — never all at once, never out of order.
- */
-
 import {
   TokenBucket,
   LaneLimiter,
@@ -28,7 +22,7 @@ describe('TokenBucket', () => {
     for (let i = 0; i < 5; i++) {
       void bucket.take().then(() => resolved.push(i));
     }
-    await Promise.resolve(); // let the microtask queue drain
+    await Promise.resolve();
     await Promise.resolve();
 
     expect(resolved).toEqual([0, 1, 2, 3, 4]);
@@ -43,16 +37,14 @@ describe('TokenBucket', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    // The burst of 5 went through; the other 15 are still queued.
     expect(resolved).toEqual([0, 1, 2, 3, 4]);
 
-    // 5 tokens/sec → roughly one release every 200ms. Advance a full second
-    // and only ~5 more (not all 15) should have been released.
+    // why: 5 tokens a second is one release every 200ms, so a second lets
+    // about 5 more through, not all 15.
     await jest.advanceTimersByTimeAsync(1000);
     expect(resolved.length).toBeGreaterThanOrEqual(9);
     expect(resolved.length).toBeLessThan(20);
 
-    // The rest trickle out over the remaining time, in the order requested.
     await jest.advanceTimersByTimeAsync(3000);
     expect(resolved).toEqual(Array.from({ length: 20 }, (_, i) => i));
   });
@@ -65,8 +57,8 @@ describe('TokenBucket', () => {
 
   it('rejects a queued caller with RateLimitTimeoutError once its timeout elapses', async () => {
     const bucket = new TokenBucket({ capacity: 1, refillPerSecond: 1 });
-    const first = bucket.take(); // consumes the only token immediately
-    const second = bucket.take(500); // queues behind it, times out first
+    const first = bucket.take();
+    const second = bucket.take(500);
 
     await expect(first).resolves.toBeUndefined();
 
@@ -77,7 +69,7 @@ describe('TokenBucket', () => {
 
   it('does not let a timed-out waiter consume a token meant for the next caller', async () => {
     const bucket = new TokenBucket({ capacity: 1, refillPerSecond: 1 });
-    await bucket.take(); // drains the burst
+    await bucket.take();
 
     const timesOut = bucket.take(100);
     await expect(async () => {
@@ -86,7 +78,6 @@ describe('TokenBucket', () => {
       await assertion;
     }).not.toThrow();
 
-    // A token refills a second later; a fresh caller must still get it.
     const afterTimeout = bucket.take();
     let resolved = false;
     void afterTimeout.then(() => {
@@ -115,16 +106,12 @@ describe('TokenBucket', () => {
 
 describe('LaneLimiter', () => {
   it('does not let a saturated background lane delay interactive work', async () => {
-    // The whole reason the class exists: a webhook flood used to drain the
-    // one shared bucket, an ACL check queued behind it, and the retrieval
-    // gate withheld results the user was allowed to see.
     const limiter = new LaneLimiter({
       interactive: { capacity: 2, refillPerSecond: 1 },
       background: { capacity: 1, refillPerSecond: 1 },
     });
     const resolved: string[] = [];
 
-    // Drain background, then pile more behind it.
     void limiter.take('background').then(() => resolved.push('bg-0'));
     void limiter.take('background').then(() => resolved.push('bg-1'));
     void limiter.take('background').then(() => resolved.push('bg-2'));
@@ -133,8 +120,6 @@ describe('LaneLimiter', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    // The interactive call went straight through; two background calls are
-    // still queued behind their own lane's refill.
     expect(resolved).toContain('interactive');
     expect(resolved).not.toContain('bg-1');
   });
@@ -151,7 +136,7 @@ describe('LaneLimiter', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    // A separate lane is not a free pass — the burst is still capacity 1.
+    // why: a lane of its own is still held to its capacity of 1.
     expect(resolved).toEqual([0]);
 
     await jest.advanceTimersByTimeAsync(1000);
@@ -159,8 +144,6 @@ describe('LaneLimiter', () => {
   });
 
   it('treats an unspecified lane as background', async () => {
-    // The conservative default: code that has not thought about lanes is not
-    // the code a person is waiting on.
     const limiter = new LaneLimiter({
       interactive: { capacity: 1, refillPerSecond: 1 },
       background: { capacity: 1, refillPerSecond: 1 },
@@ -173,7 +156,7 @@ describe('LaneLimiter', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    // Both defaults competed for the background token, so the second queued
+    // why: both defaults competed for the background token, so the second queued
     // while the untouched interactive lane let its call straight through.
     expect(resolved).toEqual(['default-1', 'interactive']);
   });
@@ -191,8 +174,7 @@ describe('LaneLimiter per-subject bucket', () => {
     for (let i = 0; i < 5; i++)
       void limiter.take('interactive', undefined, 'loop').then(() => done.push('loop'));
     await jest.advanceTimersByTimeAsync(0);
-    expect(done).toHaveLength(2); // the subject's burst; the rest wait their turn
-    // Another subject still gets straight through, the lane having spent only two tokens.
+    expect(done).toHaveLength(2);
     await limiter.take('interactive', undefined, 'someone-else');
     await limiter.take('interactive', undefined, 'someone-else');
     await jest.advanceTimersByTimeAsync(3_000);
@@ -253,7 +235,7 @@ describe('KeyedGate', () => {
     release();
     release();
     expect(gate.active('k')).toBe(0);
-    // A second holder proves the count did not go negative and wedge.
+    // why: a second holder proves the count did not go negative and wedge.
     const again = await gate.acquire('k');
     expect(gate.active('k')).toBe(1);
     again();

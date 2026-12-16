@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The redaction gate.
+ * invariant: the gate filters the text a model sees, and otherwise changes
+ * nothing: not the call, not the arguments, not the result's shape, not
+ * whether an error is an error.
  *
- * The properties worth pinning are about restraint. It must filter the text a
- * model sees, and otherwise change nothing: not the call, not the arguments,
- * not the result's shape, not whether an error is an error. And when redaction
- * itself breaks it must not hand over the unfiltered result, because a caller
- * cannot tell a filtered result from an unfiltered one.
+ * security: when redaction itself breaks it must not hand over the
+ * unfiltered result, because a caller cannot tell a filtered result from an
+ * unfiltered one.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -63,7 +63,7 @@ describe('withRedaction', () => {
     const original = { content: [{ type: 'text', text: 'PROJ-1 deployed 2026-08-13.' }] };
     server.registerTool('jira_get_issue', {}, async () => original);
 
-    // Identity, not just equality: the common case must not even rebuild the
+    // why: identity, not just equality: the common case must not even rebuild the
     // object, since this runs on every result of every tool.
     expect(await registered.get('jira_get_issue')!({})).toBe(original);
   });
@@ -77,8 +77,6 @@ describe('withRedaction', () => {
     });
 
     await registered.get('jira_search_issues')!({ jql: 'project = ENG' });
-    // The tool ran, with its arguments untouched — this filters results, it
-    // does not gate access.
     expect(calls).toEqual([{ jql: 'project = ENG' }]);
   });
 
@@ -112,7 +110,7 @@ describe('withRedaction', () => {
 
     const result = await registered.get('some_tool')!({});
     const content = (result as { content: Record<string, unknown>[] }).content;
-    // Untouched rather than dropped: pattern matching cannot reach inside an
+    // why: untouched rather than dropped: pattern matching cannot reach inside an
     // image, and discarding it would lose what the caller asked for.
     expect(content[0]).toEqual({ type: 'image', data: 'AAAA', mimeType: 'image/png' });
     expect(content[1]?.text).not.toContain('123-45-6789');
@@ -126,8 +124,8 @@ describe('withRedaction', () => {
   });
 
   it('withholds rather than leaks when redaction itself fails', async () => {
-    // The dangerous branch. A caller cannot distinguish a filtered result from
-    // an unfiltered one, so falling back to "return it raw" would quietly ship
+    // security: a caller cannot distinguish a filtered result from an
+    // unfiltered one, so falling back to "return it raw" would quietly ship
     // the exact data this exists to remove.
     const exploding = context({
       pseudonymizer: {
@@ -156,7 +154,7 @@ describe('withRedaction', () => {
     }));
 
     const result = await registered.get('t')!({});
-    // SSN detection is switched off for this org, so it survives; the MRN does not.
+    // why: SSN detection is switched off for this org, so it survives; the MRN does not.
     expect(text(result)).toContain('123-45-6789');
     expect(text(result)).not.toContain('4417732');
   });
