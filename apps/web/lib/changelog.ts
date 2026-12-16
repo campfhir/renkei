@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-16',
     entries: [
       {
+        kind: 'changed',
+        title: 'Bots, cards, knowledge, memory and the sandbox are built into every chat',
+        detail:
+          'Like projects, they are on in every chat, chat space and code space and no longer listed in the Tools picker or your default tools. Each reaches only what is yours. A temporary chat still has no memory, and there knowledge can be searched and read but not written. Logs, batch jobs and deployments stay a choice in the picker.',
+      },
+      {
         kind: 'added',
         title: 'Do from any chat what you can do on a project',
         detail:

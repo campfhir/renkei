@@ -1,6 +1,7 @@
 import { partitionChatTools, previewRouting, readOnlyToolNames } from './tool-surface';
 import {
   AUTO_DIRECT_CONNECTORS,
+  ALWAYS_ON_CONNECTORS,
   CODE_SPACE_CONNECTORS,
   CODE_SPACE_DEFAULT_CONNECTORS,
   effectiveToolConfig,
@@ -300,35 +301,39 @@ describe('withRequiredConnectors', () => {
 });
 
 describe('spaceToolConfig', () => {
+  const builtIns = [...ALWAYS_ON_CONNECTORS];
+
   it('always carries Bitbucket and GitHub in a code space, whatever the chat chose', () => {
     expect(CODE_SPACE_CONNECTORS).toContain('atlassian-bitbucket');
     expect(CODE_SPACE_CONNECTORS).toContain('github');
     // The code default, when nothing was chosen — both already in it.
     expect(
       spaceToolConfig(effectiveToolConfig(null, null, null, 'code'), 'code').connectors
-    ).toEqual([...new Set([...CODE_SPACE_DEFAULT_CONNECTORS, 'projects'])].sort());
+    ).toEqual([...new Set([...CODE_SPACE_DEFAULT_CONNECTORS, ...builtIns])].sort());
     // A chat that chose without them still gets them.
-    expect(spaceToolConfig({ connectors: ['jira'] }, 'code').connectors).toEqual([
-      'atlassian-bitbucket',
-      'github',
-      'jira',
-      'projects',
-    ]);
+    expect(spaceToolConfig({ connectors: ['jira'] }, 'code').connectors).toEqual(
+      ['atlassian-bitbucket', 'github', 'jira', ...builtIns].sort()
+    );
     // A chat that turned everything off still gets them.
-    expect(spaceToolConfig({ connectors: [] }, 'code').connectors).toEqual([
-      'atlassian-bitbucket',
-      'github',
-      'projects',
-    ]);
+    expect(spaceToolConfig({ connectors: [] }, 'code').connectors).toEqual(
+      ['atlassian-bitbucket', 'github', ...builtIns].sort()
+    );
   });
 
-  it('carries Renkei projects in every chat, chat space or none, whatever was chosen', () => {
+  it('carries the built-ins in every chat, chat space or none, whatever was chosen', () => {
+    expect(builtIns.sort()).toEqual([
+      'agents',
+      'cards',
+      'knowledge',
+      'projects',
+      'sandbox',
+      'user-memory',
+    ]);
     for (const kind of ['chat', null, undefined] as const) {
-      expect(spaceToolConfig({ connectors: ['jira'] }, kind).connectors).toEqual([
-        'jira',
-        'projects',
-      ]);
-      expect(spaceToolConfig({ connectors: [] }, kind).connectors).toEqual(['projects']);
+      expect(spaceToolConfig({ connectors: ['jira'] }, kind).connectors).toEqual(
+        ['jira', ...builtIns].sort()
+      );
+      expect(spaceToolConfig({ connectors: [] }, kind).connectors).toEqual(builtIns.sort());
     }
   });
 });

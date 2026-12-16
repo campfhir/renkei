@@ -12,7 +12,11 @@ import { chatLocalTools } from './chat-local-tools';
 import { unavailableCipher } from './content-crypto';
 import type { LocalToolContext } from './local-tools';
 import { recallTools } from './recall-tools';
-import { withoutMemoryConnectors } from './temporary';
+import {
+  TEMPORARY_KNOWLEDGE_REFUSAL,
+  temporaryUnavailableTools,
+  withoutMemoryConnectors,
+} from './temporary';
 
 const ME = 'temporary-chat-person';
 
@@ -79,5 +83,15 @@ describe('a temporary chat', () => {
     expect(listed).not.toContain(ghost);
     const read = await tool!.execute({ chatId: ghost }, contextFor(here, false));
     expect(textOf(read)).toBe('No such chat.');
+  });
+});
+
+describe('knowledge in a temporary chat', () => {
+  it('is read but never written: its note tools are refused, its search is not', () => {
+    const refused = temporaryUnavailableTools();
+    for (const name of ['knowledge_create_note', 'knowledge_update_note', 'knowledge_delete_note'])
+      expect(refused.get(name)).toBe(TEMPORARY_KNOWLEDGE_REFUSAL);
+    expect(refused.has('search_knowledge')).toBe(false);
+    expect(refused.has('knowledge_list_notes')).toBe(false);
   });
 });

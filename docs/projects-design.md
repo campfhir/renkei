@@ -223,7 +223,7 @@ projects") for its other runs, a scheduled status report or a
 requirements pass among them; there every change waits for its owner
 unless they allowed it.
 
-**Every chat has them too, built in** (`ALWAYS_ON_CONNECTORS`,
+**Every chat has them too, built in** (beside bots, cards, knowledge, memory and the sandbox: `ALWAYS_ON_CONNECTORS`,
 `lib/chat/tool-config.ts`): on in every chat, chat space and code space,
 and left out of the tool pickers (`listChatConnectors`), so there is
 nothing to switch. A chat does what its person could do on the project's
