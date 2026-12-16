@@ -67,6 +67,7 @@ import {
   transcriptBudgetChars,
 } from '@renkei/agent-llm';
 import type { LlmCallModel } from '@renkei/agents/runs';
+import { isRecord } from '@renkei/guards';
 import { randomUUID } from 'node:crypto';
 import { secure } from '@/lib/logger';
 import type { McpClient, McpToolResult } from '@renkei/mcp-client';
@@ -338,6 +339,15 @@ export const TOOL_CALL_TRUNCATED_RESULT =
   "This call's arguments were cut off before they finished — the reply ran out of room mid-call, so it was not made. Retry with a smaller or more focused call (e.g. fewer steps at once, or a narrower patch tool instead of one call for everything).";
 
 /**
+ * Why a call was answered without being made: the person said no ('deny'),
+ * nobody answered in time ('timeout'), a block or the layers refuse it
+ * ('blocked'), the chat goes without it ('unavailable'), it acts only
+ * through a preview card ('preview'), or its arguments were cut off
+ * ('truncated').
+ */
+type Refusal = 'deny' | 'timeout' | 'blocked' | 'unavailable' | 'preview' | 'truncated';
+
+/**
  * Auto mode's other half (auto-mode.ts): a turn that hands work to a
  * sub-agent (`subagentTool`) does not end when the model stops talking
  * without a successful call to `doneTool` — that is answered by the
@@ -473,6 +483,32 @@ const EXTENSION_BY_MEDIA_TYPE: Record<string, string> = {
   'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
 };
 
+/** One well-formed entry of a tool's `_meta.renkeiDocuments`. */
+interface MetaDocument {
+  /** The entry as the tool sent it, for the fields only one reader wants (the digest). */
+  entry: Record<string, unknown>;
+  mediaType: string;
+  dataBase64: string;
+  title: string | null;
+}
+
+/**
+ * The files a tool handed back in `_meta.renkeiDocuments`: every entry with
+ * a media type and some data, in the tool's order; anything else skipped.
+ */
+function documentsOfMeta(meta: Record<string, unknown>): MetaDocument[] {
+  const raw = meta.renkeiDocuments;
+  if (!Array.isArray(raw)) return [];
+  const out: MetaDocument[] = [];
+  for (const entry of raw) {
+    if (!isRecord(entry)) continue;
+    const { mediaType, dataBase64, title } = entry;
+    if (typeof mediaType !== 'string' || typeof dataBase64 !== 'string' || !dataBase64) continue;
+    out.push({ entry, mediaType, dataBase64, title: typeof title === 'string' ? title : null });
+  }
+  return out;
+}
+
 /**
  * Every file a tool handed back in `_meta.renkeiDocuments`, for keeping —
  * unlike `attachmentBlocksOfMeta`, which picks what the model gets to see
@@ -483,24 +519,16 @@ export function artifactsOfMeta(
   toolName: string,
   ordinal: number
 ): ArtifactFile[] {
-  const raw = meta.renkeiDocuments;
-  if (!Array.isArray(raw)) return [];
-  const out: ArtifactFile[] = [];
-  for (const entry of raw) {
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue;
-    const record: { mediaType?: unknown; dataBase64?: unknown; title?: unknown } = entry;
-    if (typeof record.mediaType !== 'string' || typeof record.dataBase64 !== 'string') continue;
-    if (!record.dataBase64) continue;
-    const title = typeof record.title === 'string' && record.title.trim() ? record.title : null;
-    const extension = EXTENSION_BY_MEDIA_TYPE[record.mediaType] ?? '';
-    out.push({
-      filename: title ?? `${toolName}-${ordinal}-${out.length + 1}${extension}`,
-      mediaType: record.mediaType,
-      dataBase64: record.dataBase64,
-      digest: parseDigest(entry),
-    });
-  }
-  return out;
+  return documentsOfMeta(meta).map((document, index) => {
+    const title = document.title?.trim() ? document.title : null;
+    const extension = EXTENSION_BY_MEDIA_TYPE[document.mediaType] ?? '';
+    return {
+      filename: title ?? `${toolName}-${ordinal}-${index + 1}${extension}`,
+      mediaType: document.mediaType,
+      dataBase64: document.dataBase64,
+      digest: parseDigest(document.entry),
+    };
+  });
 }
 
 /**
@@ -514,14 +542,11 @@ export function discoveredToolsOfMeta(meta: Record<string, unknown>): LlmToolDef
   if (!Array.isArray(raw)) return [];
   const out: LlmToolDef[] = [];
   for (const entry of raw) {
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue;
-    const record: { name?: unknown; description?: unknown; inputSchema?: unknown } = entry;
-    if (typeof record.name !== 'string' || typeof record.description !== 'string') continue;
-    if (typeof record.inputSchema !== 'object' || record.inputSchema === null) continue;
-    if (Array.isArray(record.inputSchema)) continue;
-    const inputSchema: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(record.inputSchema)) inputSchema[key] = value;
-    out.push({ name: record.name, description: record.description, inputSchema });
+    if (!isRecord(entry)) continue;
+    const { name, description, inputSchema } = entry;
+    if (typeof name !== 'string' || typeof description !== 'string') continue;
+    if (!isRecord(inputSchema)) continue;
+    out.push({ name, description, inputSchema: { ...inputSchema } });
   }
   return out;
 }
@@ -539,33 +564,21 @@ export function attachmentBlocksOfMeta(
   budget: { blocks: number; base64Chars: number },
   limits: TurnLimits
 ): LlmContentBlock[] {
-  const raw = meta.renkeiDocuments;
-  if (!Array.isArray(raw)) return [];
   if (meta.renkeiDocumentsShown === false) return [];
   const out: LlmContentBlock[] = [];
-  for (const entry of raw) {
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue;
-    const record: { mediaType?: unknown; dataBase64?: unknown; title?: unknown } = entry;
-    if (typeof record.mediaType !== 'string' || typeof record.dataBase64 !== 'string') continue;
-    if (!record.dataBase64) continue;
-    if (Buffer.byteLength(record.dataBase64, 'base64') > PROMPT_FILE_MAX_BYTES) continue;
+  for (const { mediaType, dataBase64, title } of documentsOfMeta(meta)) {
+    if (Buffer.byteLength(dataBase64, 'base64') > PROMPT_FILE_MAX_BYTES) continue;
     if (budget.blocks >= limits.attachmentMaxBlocks) break;
-    if (budget.base64Chars + record.dataBase64.length > limits.attachmentMaxBase64Chars) continue;
-    const title = typeof record.title === 'string' && record.title ? record.title : undefined;
-    if (record.mediaType === 'application/pdf') {
-      out.push({
-        type: 'document',
-        mediaType: record.mediaType,
-        dataBase64: record.dataBase64,
-        ...(title ? { title } : {}),
-      });
-    } else if (IMAGE_MEDIA_TYPES.has(record.mediaType)) {
-      out.push({ type: 'image', mediaType: record.mediaType, dataBase64: record.dataBase64 });
+    if (budget.base64Chars + dataBase64.length > limits.attachmentMaxBase64Chars) continue;
+    if (mediaType === 'application/pdf') {
+      out.push({ type: 'document', mediaType, dataBase64, ...(title ? { title } : {}) });
+    } else if (IMAGE_MEDIA_TYPES.has(mediaType)) {
+      out.push({ type: 'image', mediaType, dataBase64 });
     } else {
       continue;
     }
     budget.blocks += 1;
-    budget.base64Chars += record.dataBase64.length;
+    budget.base64Chars += dataBase64.length;
   }
   return out;
 }
@@ -642,13 +655,6 @@ export function friendlyLlmError(kind: LlmErrorKind): string {
   }
 }
 
-/**
- * Bounds a promise that has no cancellation of its own (a local tool's
- * `execute`, unlike an MCP call, carries no AbortSignal). The loser keeps
- * running orphaned in the background — nothing here can stop it — but the
- * turn is no longer held hostage to it, and the rejection is a real error
- * the caller's own catch logs, not a heartbeat that quietly outlives it.
- */
 /** The runner gave up waiting on a local tool — see raceTimeout. */
 class LocalToolTimeout extends Error {
   constructor(
@@ -664,6 +670,13 @@ export function localToolTimedOutResult(tool: string, ms: number): string {
   return `${tool} did not answer within ${Math.round(ms / 1000)}s and the reply stopped waiting for it; whatever it was doing may still be running or may have finished unseen. Check the result before repeating the call, and for a long command pass a timeoutSeconds that covers it.`;
 }
 
+/**
+ * Bounds a promise that has no cancellation of its own (a local tool's
+ * `execute`, unlike an MCP call, carries no AbortSignal). The loser keeps
+ * running orphaned in the background — nothing here can stop it — but the
+ * turn is no longer held hostage to it, and the rejection is a real error
+ * the caller's own catch logs, not a heartbeat that quietly outlives it.
+ */
 function raceTimeout<T>(promise: Promise<T>, tool: string, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new LocalToolTimeout(tool, ms)), ms);
@@ -712,11 +725,12 @@ function mirroredPartialJson(block: LlmContentBlock | undefined): string | undef
 }
 
 function argsOf(input: unknown): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  if (typeof input === 'object' && input !== null && !Array.isArray(input)) {
-    for (const [key, value] of Object.entries(input)) out[key] = value;
-  }
-  return out;
+  return isRecord(input) ? { ...input } : {};
+}
+
+/** What a caught value says, for a log line or a tool's error text. */
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promise<TurnRunResult> {
@@ -752,6 +766,24 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
     if (unavailable.has(name) || isBlocked(name)) return false;
     if (permissions.decide(name, kindOf(name)) !== 'ask') return false;
     return !(answeredAllowed.has(name) && !locked.has(name));
+  };
+
+  /** What the model is told in place of the result of a call that was not made. */
+  const refusalText = (refusal: Refusal, name: string): string => {
+    switch (refusal) {
+      case 'deny':
+        return PERMISSION_DENIED_RESULT;
+      case 'timeout':
+        return PERMISSION_TIMEOUT_RESULT;
+      case 'blocked':
+        return PERMISSION_BLOCKED_RESULT;
+      case 'unavailable':
+        return unavailable.get(name) ?? PERMISSION_BLOCKED_RESULT;
+      case 'preview':
+        return previewOnlyResult(previewOnly.get(name) ?? 'its preview tool');
+      case 'truncated':
+        return TOOL_CALL_TRUNCATED_RESULT;
+    }
   };
 
   let permissionWaited = 0;
@@ -899,21 +931,31 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
   });
   void suspended.then(() => turnAbort.abort());
 
-  const finalize = async (
+  /**
+   * The one way a turn finishes. `row` is how the assistant row in hand
+   * ends when the turn ends before it was saved — streaming, or opened and
+   * not yet asked — or null when it is already saved (a reply that called
+   * no tool, a tool round) and stays as it is. A crash calls this again
+   * after a failed save, with 'failed': the row is saved and announced
+   * again, so the open thread ends up showing what the database holds.
+   */
+  const endTurn = async (
     status: TurnOutcome['status'],
     error: string | null,
-    assistantStatus: MessageStatus
+    row: MessageStatus | null
   ): Promise<TurnOutcome> => {
     clearInterval(timer);
-    await flush({ status: assistantStatus, error });
-    emit({
-      type: 'message_end',
-      messageId: assistant.id,
-      status: assistantStatus,
-      stopReason: null,
-      usage: null,
-      error,
-    });
+    if (row !== null) {
+      await flush({ status: row, error });
+      emit({
+        type: 'message_end',
+        messageId: assistant.id,
+        status: row,
+        stopReason: null,
+        usage: null,
+        error,
+      });
+    }
     const outcome: TurnOutcome = { status, error, iterations, ...totals };
     await store.finishTurn(outcome);
     emit({ type: 'turn_end', turnId: input.turnId, status, error });
@@ -935,7 +977,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         await flush();
       } catch (error) {
         log('chat turn flush on suspend failed: {message}', {
-          message: error instanceof Error ? error.message : String(error),
+          message: errorMessage(error),
         });
       }
     }
@@ -960,41 +1002,54 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
     });
 
   /**
-   * The tool_results row after a round: stored, streamed, pushed into the
-   * conversation, and the files it carried kept.
+   * A user-role row the runner writes itself, finished as it is written:
+   * stored, streamed whole (start, every block, end) and pushed into the
+   * conversation the next request sends.
    */
-  const appendResultsRow = async (resultBlocks: LlmContentBlock[], produced: ArtifactFile[]) => {
-    const resultsRow = await store.appendMessage({
+  const appendUserRow = async (
+    kind: 'tool_results' | 'nudge',
+    rowBlocks: LlmContentBlock[]
+  ): Promise<{ id: string; seq: number; createdAt: Date }> => {
+    const row = await store.appendMessage({
       role: 'user',
-      kind: 'tool_results',
+      kind,
       status: 'complete',
-      blocks: resultBlocks,
+      blocks: rowBlocks,
     });
     emit({
       type: 'message_start',
-      messageId: resultsRow.id,
+      messageId: row.id,
       turnId: input.turnId,
-      seq: resultsRow.seq,
+      seq: row.seq,
       role: 'user',
-      kind: 'tool_results',
+      kind,
       llmModelId: null,
       provider: null,
       model: null,
-      createdAt: resultsRow.createdAt.toISOString(),
+      createdAt: row.createdAt.toISOString(),
     });
-    resultBlocks.forEach((block, index) => {
-      emit({ type: 'block_start', messageId: resultsRow.id, index, block: toChatBlock(block) });
-      emit({ type: 'block_stop', messageId: resultsRow.id, index });
+    rowBlocks.forEach((block, index) => {
+      emit({ type: 'block_start', messageId: row.id, index, block: toChatBlock(block) });
+      emit({ type: 'block_stop', messageId: row.id, index });
     });
     emit({
       type: 'message_end',
-      messageId: resultsRow.id,
+      messageId: row.id,
       status: 'complete',
       stopReason: null,
       usage: null,
       error: null,
     });
-    messages.push({ role: 'user', content: resultBlocks });
+    messages.push({ role: 'user', content: rowBlocks });
+    return row;
+  };
+
+  /**
+   * The tool_results row after a round: stored, streamed, pushed into the
+   * conversation, and the files it carried kept.
+   */
+  const appendResultsRow = async (resultBlocks: LlmContentBlock[], produced: ArtifactFile[]) => {
+    const resultsRow = await appendUserRow('tool_results', resultBlocks);
     if (produced.length > 0) {
       try {
         for (const artifact of await store.storeArtifacts(resultsRow.id, produced)) {
@@ -1003,7 +1058,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       } catch (error) {
         // A file that could not be kept is not a reason to stop answering.
         log('chat artifact not stored: {message}', {
-          message: error instanceof Error ? error.message : String(error),
+          message: errorMessage(error),
         });
       }
     }
@@ -1016,36 +1071,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
    * note rather than as something the person typed.
    */
   const appendNudgeRow = async (text: string) => {
-    const block: LlmContentBlock = { type: 'text', text };
-    const row = await store.appendMessage({
-      role: 'user',
-      kind: 'nudge',
-      status: 'complete',
-      blocks: [block],
-    });
-    emit({
-      type: 'message_start',
-      messageId: row.id,
-      turnId: input.turnId,
-      seq: row.seq,
-      role: 'user',
-      kind: 'nudge',
-      llmModelId: null,
-      provider: null,
-      model: null,
-      createdAt: row.createdAt.toISOString(),
-    });
-    emit({ type: 'block_start', messageId: row.id, index: 0, block: toChatBlock(block) });
-    emit({ type: 'block_stop', messageId: row.id, index: 0 });
-    emit({
-      type: 'message_end',
-      messageId: row.id,
-      status: 'complete',
-      stopReason: null,
-      usage: null,
-      error: null,
-    });
-    messages.push({ role: 'user', content: [block] });
+    await appendUserRow('nudge', [{ type: 'text', text }]);
   };
 
   /** A fresh assistant row for the next reply, announced. */
@@ -1076,7 +1102,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       toolUseId: use.id,
       messageId: assistant.id,
       name: use.name,
-      requestedAt: new Date().toISOString(),
+      requestedAt: new Date(now()).toISOString(),
       ...(locked.has(use.name) ? { locked: true } : {}),
     };
     stage = `permission:${use.name}`;
@@ -1111,14 +1137,20 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
               // and the clock still end the wait.
             });
         }, limits.permissionPollMs);
+        const onSuspend = () => finish('suspended');
+        let stopWatchingCancel = () => {};
         cleanup = () => {
           unsubscribe();
           clearTimeout(timer);
           clearInterval(poll);
+          stopWatchingCancel();
+          deps.suspendSignal?.removeEventListener('abort', onSuspend);
         };
-        // Registered last: a cancel already requested fires this at once.
-        channel.onCancel(() => finish('canceled'));
-        void suspended.then(() => finish('suspended'));
+        // Registered last: a cancel or shutdown already under way ends the
+        // wait at once.
+        stopWatchingCancel = channel.onCancel(() => finish('canceled'));
+        if (deps.suspendSignal?.aborted) onSuspend();
+        else deps.suspendSignal?.addEventListener('abort', onSuspend, { once: true });
       }
     );
     const waited = now() - startedAt;
@@ -1132,7 +1164,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       await store.clearToolPermission();
     } catch (error) {
       log('chat tool permission not cleared: {message}', {
-        message: error instanceof Error ? error.message : String(error),
+        message: errorMessage(error),
       });
     }
     if (answer !== 'canceled') {
@@ -1159,7 +1191,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
     for (const step of input.prelude ?? []) {
       if (suspendRequested) return await finalizeSuspended();
       if (cancelRequested || channel.cancelRequested)
-        return await finalize('canceled', null, 'canceled');
+        return await endTurn('canceled', null, 'canceled');
       const use: LlmContentBlock = {
         type: 'tool_use',
         id: `prelude_${randomUUID()}`,
@@ -1187,11 +1219,11 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         // The step's tool_use is on the row without a result: the resume
         // answers it as interrupted and runs the step again if it must.
         if (raced === 'suspended') return await finalizeSuspended();
-        if (raced === 'canceled') return await finalize('canceled', null, 'canceled');
+        if (raced === 'canceled') return await endTurn('canceled', null, 'canceled');
         outcome = raced;
       } catch (error) {
         outcome = {
-          content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
+          content: [{ type: 'text', text: errorMessage(error) }],
           isError: true,
           meta: {},
         };
@@ -1218,20 +1250,16 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
     for (;;) {
       if (suspendRequested) return await finalizeSuspended();
       if (cancelRequested || channel.cancelRequested)
-        return await finalize('canceled', null, 'canceled');
+        return await endTurn('canceled', null, 'canceled');
       if (now() > deadline) {
-        return await finalize(
+        return await endTurn(
           'interrupted',
           'The reply exceeded its time budget and was stopped.',
           'interrupted'
         );
       }
       if (iterations >= limits.maxIterations) {
-        return await finalize(
-          'failed',
-          'The reply made too many tool calls in one turn.',
-          'failed'
-        );
+        return await endTurn('failed', 'The reply made too many tool calls in one turn.', 'failed');
       }
       iterations += 1;
 
@@ -1340,12 +1368,14 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       // break — never read until after that first assignment has run.
       let result!: Awaited<ReturnType<typeof streamOrComplete>>;
       const callStartedAt = now();
-      for (let attempt = 0; ; attempt += 1) {
-        const controller = new AbortController();
-        channel.onCancel(() => controller.abort());
-        // Shutdown aborts the call the same way Stop does; which of the two
-        // it was is read off suspendRequested once the call has failed.
-        deps.suspendSignal?.addEventListener('abort', () => controller.abort(), { once: true });
+      // Counted apart from context recoveries: a fold and a fresh
+      // connection answer different failures, and one must not spend the
+      // other's budget.
+      let networkRetries = 0;
+      for (;;) {
+        // Stop and shutdown abort the call through the turn's own signal;
+        // which of the two it was is read off suspendRequested once the
+        // call has failed.
         result = await streamOrComplete(
           llm.provider,
           {
@@ -1359,7 +1389,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
             promptCache: true,
             timeoutMs: 300_000,
           },
-          { onEvent: mirror, signal: controller.signal }
+          { onEvent: mirror, signal: turnAbort.signal }
         );
         if (result.ok) break;
         if (result.err.type === 'aborted' || cancelRequested) break;
@@ -1391,14 +1421,15 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         if (
           blocks.length > 0 ||
           !RETRYABLE_MODEL_ERROR_KINDS.has(result.err.type) ||
-          attempt >= MAX_MODEL_CALL_RETRIES
+          networkRetries >= MAX_MODEL_CALL_RETRIES
         ) {
           break;
         }
+        networkRetries += 1;
         log(
           'chat turn model call failed before any output; retrying ({attempt} of {max}): {kind}',
           {
-            attempt: attempt + 1,
+            attempt: networkRetries,
             max: MAX_MODEL_CALL_RETRIES,
             kind: result.err.type,
             message: result.err.message ?? '',
@@ -1418,7 +1449,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         // is; the resume resets it and asks the model again.
         if (suspendRequested) return await finalizeSuspended();
         if (result.err.type === 'aborted' || cancelRequested) {
-          return await finalize('canceled', null, 'canceled');
+          return await endTurn('canceled', null, 'canceled');
         }
         {
           const cause = wireRequestCauseOf(result.err.cause);
@@ -1443,7 +1474,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
             'error'
           );
         }
-        return await finalize('failed', friendlyLlmError(result.err.type), 'failed');
+        return await endTurn('failed', friendlyLlmError(result.err.type), 'failed');
       }
 
       const reply = result.val;
@@ -1548,12 +1579,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           await startNextAssistant();
           continue;
         }
-        clearInterval(timer);
-        const outcome: TurnOutcome = { status: 'completed', error: null, iterations, ...totals };
-        await store.finishTurn(outcome);
-        emit({ type: 'turn_end', turnId: input.turnId, status: 'completed', error: null });
-        channel.close();
-        return outcome;
+        return await endTurn('completed', null, null);
       }
 
       // A call to a tool the chat has enabled but did not offer this turn
@@ -1579,10 +1605,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       const produced: ArtifactFile[] = [];
       // Calls the person did not allow, or whose own arguments never
       // finished streaming: answered with a refusal, never run.
-      const refused = new Map<
-        string,
-        'deny' | 'timeout' | 'blocked' | 'truncated' | 'preview' | 'unavailable'
-      >();
+      const refused = new Map<string, Refusal>();
       // A call that suspends the chat (chat_task_wait, tasks/wake.ts): the
       // round's results are written, then the turn ends as a reply would.
       let endTurnAfterRound = false;
@@ -1608,18 +1631,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
             content: [
               {
                 type: 'text',
-                text:
-                  refusal === 'deny'
-                    ? PERMISSION_DENIED_RESULT
-                    : refusal === 'blocked'
-                      ? PERMISSION_BLOCKED_RESULT
-                      : refusal === 'unavailable'
-                        ? (unavailable.get(use.name) ?? PERMISSION_BLOCKED_RESULT)
-                        : refusal === 'preview'
-                          ? previewOnlyResult(previewOnly.get(use.name) ?? 'its preview tool')
-                          : refusal === 'truncated'
-                            ? TOOL_CALL_TRUNCATED_RESULT
-                            : PERMISSION_TIMEOUT_RESULT,
+                text: refusalText(refusal, use.name),
               },
             ],
             isError: true,
@@ -1713,7 +1725,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         } catch (error) {
           log('chat tool call failed: {tool} {message}', {
             tool: use.name,
-            message: error instanceof Error ? error.message : String(error),
+            message: errorMessage(error),
           });
           return {
             content: [
@@ -1836,54 +1848,39 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       if (cancelRequested || channel.cancelRequested) {
         // Whatever ran, ran; the transcript keeps the calls without answers
         // and the history builder drops the dangling tool_use next time.
-        clearInterval(timer);
-        const outcome: TurnOutcome = { status: 'canceled', error: null, iterations, ...totals };
-        await store.finishTurn(outcome);
-        emit({ type: 'turn_end', turnId: input.turnId, status: 'canceled', error: null });
-        channel.close();
-        return outcome;
+        return await endTurn('canceled', null, null);
       }
       // Every tool_use must be answered; a break above cannot leave one
       // unanswered because we returned.
       await appendResultsRow([...results, ...attachments], produced);
-      if (endTurnAfterRound) {
-        clearInterval(timer);
-        const outcome: TurnOutcome = { status: 'completed', error: null, iterations, ...totals };
-        await store.finishTurn(outcome);
-        emit({ type: 'turn_end', turnId: input.turnId, status: 'completed', error: null });
-        channel.close();
-        return outcome;
-      }
+      if (endTurnAfterRound) return await endTurn('completed', null, null);
       await startNextAssistant();
     }
   } catch (error) {
     log(
       'chat turn crashed: {message}',
       {
-        message: error instanceof Error ? error.message : String(error),
+        message: errorMessage(error),
         stack: error instanceof Error ? error.stack : undefined,
       },
       'error'
     );
+    const failure = 'Something went wrong while answering.';
     try {
-      return await finalize('failed', 'Something went wrong while answering.', 'failed');
-    } catch (finalizeError) {
+      return await endTurn('failed', failure, 'failed');
+    } catch (endError) {
+      // The janitor marks the row once its heartbeat goes stale.
       log(
         'chat turn failure could not be recorded: {message}',
         {
-          message: finalizeError instanceof Error ? finalizeError.message : String(finalizeError),
-          stack: finalizeError instanceof Error ? finalizeError.stack : undefined,
+          message: errorMessage(endError),
+          stack: endError instanceof Error ? endError.stack : undefined,
         },
         'error'
       );
       clearInterval(timer);
       channel.close();
-      return {
-        status: 'failed',
-        error: 'Something went wrong while answering.',
-        iterations,
-        ...totals,
-      };
+      return { status: 'failed', error: failure, iterations, ...totals };
     }
   }
 }

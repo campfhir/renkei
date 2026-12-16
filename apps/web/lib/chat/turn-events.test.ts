@@ -45,6 +45,16 @@ describe('turn channel', () => {
     expect(channel.cancelRequested).toBe(true);
   });
 
+  it('does not call a cancel listener that unsubscribed first', () => {
+    const channel = openTurnChannel('t');
+    let count = 0;
+    const stop = channel.onCancel(() => (count += 1));
+    channel.onCancel(() => (count += 10));
+    stop();
+    channel.requestCancel();
+    expect(count).toBe(10);
+  });
+
   it('drops nothing on close but stops accepting events', () => {
     const channel = openTurnChannel('t');
     channel.emit(ping(1));

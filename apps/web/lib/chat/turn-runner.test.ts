@@ -354,6 +354,41 @@ describe('runChatTurn', () => {
     expect(channel.closed).toBe(true);
   });
 
+  it('records a turn whose ending could not be saved as failed, and says so on the thread', async () => {
+    const fake = fakeStore();
+    let finishes = 0;
+    const store: TurnStore = {
+      ...fake.store,
+      async finishTurn(outcome) {
+        finishes += 1;
+        if (finishes === 1) throw new Error('the database went away');
+        await fake.store.finishTurn(outcome);
+      },
+    };
+    const channel = openTurnChannel('turn-end-fails');
+    const watched = watch(channel);
+    const outcome = await runChatTurn(
+      {
+        llm: llmOf(provider([text('Hello there')])),
+        tools: [],
+        mcp: null,
+        localTools: createLocalToolSet([]),
+        localContext,
+        channel,
+        store,
+        limits: { flushMs: 5 },
+      },
+      inputFor('turn-end-fails')
+    );
+    expect(outcome.status).toBe('failed');
+    expect(fake.outcome()?.status).toBe('failed');
+    expect(fake.rows.get('m1')?.status).toBe('failed');
+    const state = watched.state();
+    expect(state.messages[0].status).toBe('failed');
+    expect(state.turn?.status).toBe('failed');
+    expect(channel.closed).toBe(true);
+  });
+
   it('runs tool calls, stores the results row, and answers again', async () => {
     const fake = fakeStore();
     const calls: string[] = [];
@@ -931,6 +966,39 @@ describe('runChatTurn', () => {
     );
     expect(outcome.status).toBe('completed');
     expect(systems).toEqual(['be helpful', 'be helpful; summary: …']);
+  });
+
+  it('still retries a dropped connection after compacting for an overflow', async () => {
+    const fake = fakeStore();
+    const channel = openTurnChannel('turn-ctx-net');
+    let calls = 0;
+    const tooLongThenDropped: LlmProvider = {
+      async complete() {
+        calls += 1;
+        if (calls === 1) return err('context_length' as const, { message: 'too long' });
+        if (calls === 2) return err('network' as const, { message: 'stale connection' });
+        return ok(text('ok'));
+      },
+    };
+    const outcome = await runChatTurn(
+      {
+        llm: llmOf(tooLongThenDropped),
+        tools: [],
+        mcp: null,
+        localTools: createLocalToolSet([]),
+        localContext,
+        channel,
+        store: fake.store,
+        limits: { flushMs: 5 },
+        recoverFromContextOverflow: async () => ({
+          history: [{ role: 'user', content: [{ type: 'text', text: 'short' }] }],
+          system: 'be helpful; summary: …',
+        }),
+      },
+      inputFor('turn-ctx-net')
+    );
+    expect(outcome.status).toBe('completed');
+    expect(calls).toBe(3);
   });
 
   it('fails with a plain message when the overflow cannot be compacted away', async () => {

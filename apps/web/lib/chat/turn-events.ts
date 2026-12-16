@@ -34,7 +34,12 @@ export interface TurnChannel {
    */
   subscribe(fromSeq: number, listener: (event: SequencedEvent) => void): (() => void) | null;
   requestCancel(): void;
-  onCancel(listener: () => void): void;
+  /**
+   * Calls `listener` on Stop, at once when Stop was already pressed.
+   * Returns an unsubscribe, so a wait that ends another way does not leave
+   * its listener behind for the rest of the turn.
+   */
+  onCancel(listener: () => void): () => void;
   /**
    * The fast path for a permission answer, the way requestCancel is for
    * Stop: the decision route calls this when the turn runs in this
@@ -130,9 +135,12 @@ export function openTurnChannel(turnId: string): TurnChannel {
     onCancel(listener) {
       if (cancelRequested) {
         listener();
-        return;
+        return () => {};
       }
       cancelListeners.add(listener);
+      return () => {
+        cancelListeners.delete(listener);
+      };
     },
     resolveToolPermission(toolUseId, decision) {
       if (closed) return;
