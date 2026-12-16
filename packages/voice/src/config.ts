@@ -22,7 +22,6 @@
 import { AzureSpeechProvider } from './azure-speech';
 import type { FetchLike, VoiceProvider } from './provider';
 
-/** invariant: the connector_configs key, and the capability key the catalog lists it under. */
 export const VOICE_CONNECTOR = 'voice';
 
 export const VOICE_PROVIDERS = ['azure-speech'] as const;

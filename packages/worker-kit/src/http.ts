@@ -166,7 +166,6 @@ export interface CreateJsonRpcServerOptions {
    * key runs every op.
    */
   allowOp?: (caller: string, op: string) => boolean;
-  /** invariant: told of every refusal `allowOp` made, for the worker's own access record. */
   onForbidden?: (caller: string, op: string) => void;
   /**
    * why: a parameter rather than a shared constant, since Mirth's bulk
@@ -287,5 +286,5 @@ export function createJsonRpcServer(options: CreateJsonRpcServerOptions): Server
   return server;
 }
 
-/** invariant: how long this server keeps an idle connection, outlasting any caller's own keep-alive. */
+/** invariant: outlasts any caller's own keep-alive. */
 export const KEEP_ALIVE_TIMEOUT_MS = 65_000;

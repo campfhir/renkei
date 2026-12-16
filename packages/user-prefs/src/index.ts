@@ -555,10 +555,6 @@ export async function patchCodeWatchPrefs(
 const highRiskCache = new Map<string, { value: HighRiskPrefs; expiresAt: number }>();
 
 /**
- * invariant: read by the agents worker each time a batch is staged and by
- * a code chat's turn at its start; the Preferences page and the route
- * that saves pass `fresh`.
- *
  * security: never fails loudly: a database problem reads as the default,
  * which for agents leaves the organization's locked list in charge and
  * for code spaces asks before everything but the checkout's own work.
@@ -583,7 +579,6 @@ export async function getHighRiskPrefs(
   return value;
 }
 
-/** invariant: answers what was stored, as parsed. */
 export async function setHighRiskPrefs(
   subject: string,
   kind: HighRiskKind,

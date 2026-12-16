@@ -21,11 +21,9 @@ export interface VoiceInfo {
   gender: 'female' | 'male' | 'neutral' | null;
   /**
    * invariant: in the vendor's words when it has any ("Warm, friendly ·
-   * conversation, customer service"), for a picker to show and search; null
-   * when the vendor says nothing.
+   * conversation, customer service"); null when the vendor says nothing.
    */
   description: string | null;
-  /** invariant: speaks other languages than its own well, so a language change need not drop it. */
   multilingual: boolean;
 }
 
@@ -84,7 +82,7 @@ export interface TranscriptionRequest {
 export interface TranscriptionResult {
   /** invariant: empty when the vendor heard no speech. */
   text: string;
-  /** invariant: the language the words were recognised in; null when the vendor did not say. */
+  /** invariant: null when the vendor did not say. */
   locale: string | null;
 }
 
@@ -114,7 +112,6 @@ export interface VoiceProvider {
 /** why: one fetch shape for the vendor files, so tests can hand in a fake. */
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
-/** invariant: the playback speeds a person may pick; anything outside is clamped. */
 export const MIN_RATE = 0.5;
 export const MAX_RATE = 2;
 

@@ -30,7 +30,6 @@
 
 export type HighRiskKind = 'agents' | 'code';
 
-/** invariant: the user_preferences keys, one document per kind. */
 export const HIGH_RISK_KEYS: Readonly<Record<HighRiskKind, string>> = {
   agents: 'agentHighRisk',
   code: 'codeHighRisk',

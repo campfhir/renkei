@@ -14,9 +14,9 @@ export const PART_SIZES: readonly number[] = [8, 16, 32, 64, 100].map((size) => 
 export const MAX_PLANNED_BYTES = MAX_PARTS * PART_SIZES[PART_SIZES.length - 1];
 
 /**
- * invariant: `smallest` lowers the first choice (a test's megabyte parts); it is used only
- * when it is a whole number of mebibytes and the file still fits. Null for a
- * file no part size can carry, or one with no bytes.
+ * invariant: `smallest` lowers the first choice (a test's megabyte parts); it
+ * is used only when it is a whole number of mebibytes and the file still fits.
+ * Null for a file no part size can carry, or one with no bytes.
  */
 export function partBytesFor(sizeBytes: number, smallest?: number): number | null {
   if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 1) return null;

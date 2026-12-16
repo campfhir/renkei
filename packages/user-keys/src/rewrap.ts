@@ -57,26 +57,20 @@ export const REWRAP_BATCH = 200;
 export type RingName = 'token' | 'content' | 'sandbox';
 
 export interface RewrapRings {
-  /** invariant: from TOKEN_ENCRYPTION_KEYS / TOKEN_ENCRYPTION_KEY. */
   token: Keyring;
-  /** invariant: from CONTENT_ENCRYPTION_KEYS / _KEY, else the token ring. */
   content: Keyring;
-  /** invariant: from SANDBOX_ENV_SECRETS_KEYS / _KEY, else the token ring. */
   sandbox: Keyring;
 }
 
 export interface RewrapTarget {
   table: SealedEnvelopeTable;
-  /** invariant: the key columns, in the order rows are walked; text columns only. */
+  /** invariant: in the order rows are walked; text columns only. */
   idColumns: readonly string[];
   column: string;
   /** example: what precedes the secretbox envelope in the stored value: `renc1:`, `env1.`. */
   prefix: string;
   ring: RingName;
-  /**
-   * invariant: the associated data this column's writer binds, from the
-   * row's id columns; absent for columns that still seal without it.
-   */
+  /** invariant: absent for columns that still seal without it. */
   aad?: (id: readonly string[]) => string;
 }
 
@@ -162,7 +156,6 @@ export const REWRAP_TARGETS: readonly RewrapTarget[] = [
 ];
 
 export interface RewrapCounts {
-  /** invariant: rows now sealed under the current key by this run. */
   rewrapped: number;
   /** invariant: rows no key of the ring opened; listed by id in `unreadable`. */
   skipped: number;
@@ -171,7 +164,6 @@ export interface RewrapCounts {
 
 export interface RewrapReport {
   targets: Record<string, RewrapCounts>;
-  /** invariant: platform_settings.vapid_keys, the one JSON-held envelope. */
   vapid: RewrapCounts;
 }
 

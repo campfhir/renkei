@@ -34,10 +34,6 @@ export interface VsCodeTokenColor {
 export type VsCodeSemanticStyle =
   string | { foreground?: string; fontStyle?: string; bold?: boolean; italic?: boolean };
 
-/**
- * invariant: a VS Code colour theme cut down to what the app draws from:
- * the two editor colours, the token colours and the semantic token colours.
- */
 export interface VsCodeTheme {
   type: CodeScheme;
   colors: Record<string, string>;
@@ -49,7 +45,7 @@ export interface ImportedCodeTheme {
   /** invariant: unique within its list (the organization's, or one person's). */
   id: string;
   name: string;
-  /** invariant: the page it is made for, which is the theme file's own `type`. */
+  /** invariant: the theme file's own `type`. */
   scheme: CodeScheme;
   theme: VsCodeTheme;
 }
@@ -155,7 +151,7 @@ function semanticStyle(raw: unknown): VsCodeSemanticStyle | null {
   return Object.keys(style).length > 0 ? style : null;
 }
 
-/** invariant: relative luminance, 0 (black) to 1 (white). */
+/** invariant: 0 (black) to 1 (white). */
 function luminance(hex: string): number {
   const digits = hex.slice(1);
   const wide = digits.length <= 4 ? [...digits].map((digit) => digit + digit).join('') : digits;

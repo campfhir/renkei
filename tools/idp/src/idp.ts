@@ -82,7 +82,7 @@ function isValueFlag(flag: string): flag is ValueFlag {
   return Object.hasOwn(VALUE_FLAGS, flag);
 }
 
-/** invariant: a problem with what was asked; its message is words for the terminal. */
+/** invariant: its message is words for the terminal. */
 export class UsageError extends Error {}
 
 export function parseArgs(argv: readonly string[]): Command {

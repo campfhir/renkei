@@ -49,14 +49,11 @@ export type OpenKeyError =
   /** invariant: the resource has a key, but none of this person's keys reach a wrapping of it. */
   | 'NO_ACCESS';
 
-export type ShareKeyError =
-  | OpenKeyError
-  /** invariant: the grantee has not enrolled, so there is no public key to wrap to yet. */
-  | 'GRANTEE_NOT_ENROLLED';
+export type ShareKeyError = OpenKeyError | 'GRANTEE_NOT_ENROLLED';
 
 type GrantRow = ResourceKeyWrappingRecord;
 
-/** invariant: how deep a chain of `resource` wrappings is followed: a chat under its space, no further. */
+/** invariant: a chat under its space, no further. */
 const MAX_PARENT_DEPTH = 1;
 
 async function keyRow(ref: ResourceRef): Promise<{ id: string } | null> {

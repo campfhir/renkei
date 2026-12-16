@@ -12,7 +12,7 @@
 import { openSealedBox, type X25519KeyPair } from '@renkei/crypto';
 
 export interface KeyVault {
-  /** invariant: `delegate_instances.id`, which says which delegations are this process's to open. */
+  /** invariant: `delegate_instances.id`. */
   instanceId: string;
   publicKey: Buffer;
   /** invariant: null when the box is not for this instance. */

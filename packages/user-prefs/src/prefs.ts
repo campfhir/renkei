@@ -73,9 +73,8 @@ export interface NotificationPrefs {
   runFinished: DeliveryPrefs;
   runFailed: DeliveryPrefs;
   /**
-   * invariant: someone the agent was shared with saved a change to it, and
-   * the owner hears about it. The audit trail records the edit either way;
-   * this switch only controls the notification.
+   * invariant: the audit trail records the edit either way; this switch
+   * only controls the notification.
    */
   agentEditedByOthers: DeliveryPrefs;
   approvalNeeded: PauseDeliveryPrefs;
@@ -581,9 +580,7 @@ export interface VoicePrefs {
    * and for noisy rooms.
    */
   pushToTalk: boolean;
-  /** invariant: the colour of the assistant's wave, drawn while a reply is read. */
   accent: VoiceAccent;
-  /** invariant: the colour of the person's own wave, drawn while listening or dictating. */
   userAccent: VoiceAccent;
 }
 
@@ -773,11 +770,11 @@ export function parseCodeWatchPrefs(stored: unknown): CodeWatchPrefs {
  */
 export const CHAT_ARCHIVE_KEY = 'chat_archive';
 
-/** invariant: the longest idle period a person can pick, in days; past this, retention decides. */
+/** invariant: past this, retention decides. */
 export const CHAT_ARCHIVE_MAX_DAYS = 3_650;
 
 export interface ChatArchivePrefs {
-  /** invariant: days a chat may go untouched before it is archived; null means never. */
+  /** invariant: null means never. */
   afterDays: number | null;
 }
 
@@ -828,17 +825,12 @@ export interface BriefingPrefs {
   /** invariant: minutes after midnight, in `timeZone`. */
   afternoonAt: number;
   weekdaysOnly: boolean;
-  /**
-   * invariant: the hours the person is at work, as minutes after midnight
-   * in `timeZone`. Home draws their meetings in this stretch of the day,
-   * and a briefing is told it is their day.
-   */
+  /** invariant: minutes after midnight, in `timeZone`. */
   activeFrom: number;
   activeTo: number;
   /**
-   * invariant: the zone the times are read in. Null until a browser of
-   * theirs has said where they are; the organization's zone stands in until
-   * then.
+   * invariant: null until a browser of theirs has said where they are; the
+   * organization's zone stands in until then.
    */
   timeZone: string | null;
   /**
