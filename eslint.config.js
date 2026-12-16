@@ -62,6 +62,9 @@ export default [
       // The local ESLint rules themselves — plain ESM consumed by this config,
       // outside every tsconfig project, same category as the scripts above.
       'scripts/eslint-rules/**',
+      // The audit (`pnpm code-audit`): plain Node ESM run by hand, and its
+      // own lint config — same category as the scripts above.
+      'scripts/audit/**',
     ],
   },
   js.configs.recommended,
