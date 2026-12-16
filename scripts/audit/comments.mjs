@@ -142,6 +142,54 @@ function isFunctionLike(node) {
   );
 }
 
+// A path a comment names is looked for as written, beside the file, in its
+// package, and as the tail of any tracked path.
+const tails = new Set();
+const basenames = new Set();
+for (const file of tracked) {
+  const parts = file.split('/');
+  basenames.add(parts[parts.length - 1]);
+  for (let at = 0; at < parts.length; at += 1) tails.add(parts.slice(at).join('/'));
+}
+const PATH_IN_COMMENT =
+  /(?<![\w@/.-])((?:[\w@()[\].-]+\/)*[\w@()[\].-]+\.(?:tsx?|mjs|cjs|jsx?|md|ya?ml|sh|sql|css))(?![\w/])/g;
+const GENERATED =
+  /^(next-env\.d\.ts|index\.html|package\.json|tsconfig\.json|sw\.js)$|\.next\/|node_modules|dist\//;
+
+function pathExists(file, named) {
+  // `(see lib/x.ts)` is a parenthesis, `app/(app)/x.tsx` is a route group.
+  const open = named.startsWith('(') && !named.includes(')') ? named.slice(1) : named;
+  const clean = open.replace(/^\.\//, '');
+  if (GENERATED.test(clean) || /[*<>{}]|^\.[a-z]+$/.test(clean)) return true;
+  if (!clean.includes('/')) return basenames.has(clean);
+  if (clean.startsWith('../'))
+    return tails.has(path.posix.normalize(path.posix.join(path.posix.dirname(file), clean)));
+  return (
+    tails.has(clean) ||
+    tails.has(clean.replace(/^@\//, '')) ||
+    tails.has(path.posix.normalize(path.posix.join(path.posix.dirname(file), clean)))
+  );
+}
+
+const STOP = new Set(
+  'a an the of for to in on by with and or is are be as at it its this that these those from into when which what whether if then each every any all one per not no'.split(
+    ' '
+  )
+);
+const stem = (word) =>
+  word
+    .toLowerCase()
+    .replace(/(ies)$/, 'y')
+    .replace(/(es|s|ed|ing)$/, '');
+const wordsOf = (text) => (text.match(/[A-Za-z][a-z]+|[A-Z]+(?![a-z])/g) ?? []).map(stem);
+const HISTORY =
+  /\b(used to|previously|formerly|originally|before this change|the old (way|code|version|behaviou?r)|we now|until now|was (once|renamed|moved|removed)|has been (renamed|moved|removed)|got (renamed|moved|removed))\b/i;
+
+const stale = [];
+const restating = [];
+const history = [];
+const repeated = new Map();
+
 const perFile = [];
 const documented = [];
 const blocks = [];
@@ -158,6 +206,37 @@ for (const file of tracked.filter(isSource)) {
     if (/eslint-|@ts-|prettier-ignore|istanbul|webpack[A-Z]|@vitest|@jest/.test(body))
       directives += 1;
     chars += body.length;
+    if (!isTest(file)) {
+      const line = lineAt(range.pos) + 1;
+      const said = body
+        .replace(/^\/\*+|\*\/$|^\/\/+/g, '')
+        .replace(/^\s*\*+ ?|^\s*\/\/+ ?/gm, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      for (const match of body.matchAll(PATH_IN_COMMENT))
+        if (!pathExists(file, match[1])) stale.push({ file, line, named: match[1] });
+      if (HISTORY.test(said)) history.push({ file, line, said: said.slice(0, 160) });
+      if (said.length >= 90) {
+        const places = repeated.get(said) ?? [];
+        places.push({ file, line });
+        repeated.set(said, places);
+      }
+      // A short comment whose every word is already in the line under it.
+      const under =
+        text
+          .slice(range.end)
+          .split('\n')
+          .find((next) => next.trim() !== '') ?? '';
+      const mine = wordsOf(said).filter((word) => !STOP.has(word));
+      const theirs = new Set(wordsOf(under));
+      if (
+        mine.length >= 1 &&
+        mine.length <= 7 &&
+        !/eslint-|@ts-|prettier/.test(body) &&
+        mine.every((word) => theirs.has(word))
+      )
+        restating.push({ file, line, said, under: under.trim().slice(0, 90) });
+    }
     for (let line = lineAt(range.pos); line <= lineAt(range.end); line += 1) commentLines.add(line);
   }
   // Runs of comment lines with nothing between them read as one block.
@@ -307,6 +386,33 @@ for (const entry of longerDoc.slice(0, 80))
     `- ${entry.file}:${entry.line} — \`${entry.name}\`: ${entry.docLines} lines of comment over ${entry.bodyLines} of function`
   );
 md.push('');
+
+const sameText = [...repeated.entries()]
+  .filter(([, places]) => new Set(places.map((place) => place.file)).size >= 3)
+  .sort(
+    (a, b) => b[1].length * b[0].length - a[1].length * a[0].length || a[0].localeCompare(b[0])
+  );
+md.push(`## Comments that name a file that is not there (${stale.length})`, '');
+for (const entry of stale.slice(0, 150))
+  md.push(`- ${entry.file}:${entry.line} — \`${entry.named}\``);
+md.push('', `## Comments that say what the next line already says (${restating.length})`, '');
+for (const entry of restating.slice(0, 80))
+  md.push(`- ${entry.file}:${entry.line} — "${entry.said}" over \`${entry.under}\``);
+md.push('', `## The same comment in three or more files (${sameText.length})`, '');
+for (const [said, places] of sameText.slice(0, 40))
+  md.push(
+    `- ×${places.length}: "${said.slice(0, 150)}" — ${places
+      .slice(0, 4)
+      .map((place) => `${place.file}:${place.line}`)
+      .join(', ')}`
+  );
+md.push('', `## Comments that tell the code's history (${history.length})`, '');
+for (const entry of history.slice(0, 80)) md.push(`- ${entry.file}:${entry.line} — ${entry.said}`);
+md.push('');
+writeFileSync(
+  path.join(OUT, 'comments.json'),
+  `${JSON.stringify({ stale, restating, history, repeated: sameText.map(([said, places]) => ({ said, places })) }, null, 1)}\n`
+);
 
 mkdirSync(OUT, { recursive: true });
 writeFileSync(path.join(OUT, 'comments.md'), `${md.join('\n')}\n`);
