@@ -46,6 +46,23 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-16',
+    entries: [
+      {
+        kind: 'changed',
+        title: 'Code and the CLI wait on a code host',
+        detail:
+          'The Code entry in the menu and the Renkei CLI’s download on the Connectors page show once you have Bitbucket or GitHub connected.',
+      },
+      {
+        kind: 'added',
+        title: 'Local code spaces get the code pane',
+        detail:
+          'A chat in a code space on your own machine now has the same code pane as a repository space: the folder’s files in tabs, what changed since the last commit, and a commit and a push through your machine’s own git. When the folder’s origin is on GitHub or Bitbucket, the pane also shows the repository there, with the pull request open from your branch and its latest CI run.',
+      },
+    ],
+  },
+  {
     date: '2026-12-15',
     entries: [
       {
