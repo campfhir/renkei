@@ -89,7 +89,6 @@ export function normalizeCrawlUrl(raw: string, base?: string): string | null {
   return url.toString();
 }
 
-/** security: null unless the origin is https and carries no credentials. */
 function originOf(raw: string): string | null {
   let url: URL;
   try {
@@ -124,10 +123,6 @@ export function crawlPatternRegExp(pattern: string): RegExp {
   return new RegExp(`^${source}$`);
 }
 
-/**
- * security: a followed link is visited only on the origin, without
- * credentials, and matching the pattern.
- */
 export function inCrawlScope(
   url: string,
   recipe: Pick<CrawlRecipe, 'origin' | 'pattern'>
@@ -142,7 +137,6 @@ export function inCrawlScope(
   return crawlPatternRegExp(recipe.pattern).test(`${parsed.pathname}${parsed.search}`);
 }
 
-/** security: each value is encoded into the single segment it fills. */
 export function expandCrawlTemplate(template: { url: string; values: string[] }): string[] {
   return template.values.map((value) => template.url.replace('{value}', encodeURIComponent(value)));
 }

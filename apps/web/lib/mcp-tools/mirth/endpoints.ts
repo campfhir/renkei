@@ -28,7 +28,7 @@ export interface ConnectorEndpoint {
   enabled: boolean;
   /** invariant: '' when the type has no address (JavaScript). */
   endpoint: string;
-  /** why: every scalar the connector's properties hold, for matching. */
+  /** invariant: every scalar the connector's properties hold, for matching. */
   values: string[];
 }
 

@@ -1,6 +1,4 @@
 /**
- * security: editors only, like saving a prompt.
- *
  * invariant: the title and draft are as they stand in the editor, saved or
  * not. With no draft, the request says what the prompt is for. The model is
  * one from the chat roster, the org's default when absent. The answer is a

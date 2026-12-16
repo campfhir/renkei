@@ -616,7 +616,6 @@ export function registerOperationTools(
 
 export const SAMPLE_FILE_ID = 'ffffffff-2222-4333-8444-555555555555';
 
-/** why: exported for the tests only. */
 export function sampleArgsFor(operation: OperationSpec): Record<string, unknown> {
   const args: Record<string, unknown> = { instanceId: '11111111-2222-4333-8444-555555555555' };
   const sample = (param: ParamSpec): unknown => {

@@ -1,8 +1,3 @@
-/**
- * security: membership in the ref's room grants the ref,
- * everything unresolvable denies, and identical room checks are made once.
- */
-
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import { createWebexAccessVerifier, webexRefId } from './verifier';
 

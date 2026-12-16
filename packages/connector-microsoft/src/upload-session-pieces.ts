@@ -134,7 +134,6 @@ export async function graphSendSessionPiece(
   return { kind: 'taken', offset: nextExpected(body) ?? end };
 }
 
-/** why: best-effort, so a failed DELETE is ignored. */
 export async function graphCancelUploadSession(uploadUrl: string): Promise<void> {
   await fetch(uploadUrl, { method: 'DELETE', signal: AbortSignal.timeout(ASK_TIMEOUT_MS) }).catch(
     () => undefined

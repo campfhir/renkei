@@ -4,7 +4,7 @@
  * Notifications.
  *
  * why: this module is words and counts only, so the nav can use it; the cards
- * themselves are read by waiting.ts. Tested in needs-you.test.ts.
+ * themselves are read by waiting.ts.
  */
 
 /**

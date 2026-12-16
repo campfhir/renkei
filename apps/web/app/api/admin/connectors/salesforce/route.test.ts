@@ -1,9 +1,3 @@
-/**
- * why: these were salesforce.spec.ts's and salesforce-admin.spec.ts's refusals
- * and stored-config reads, run here on the real route
- * (lib/salesforce-connectors-admin.ts) for both types.
- */
-
 jest.mock('@/lib/access', () => ({
   checkAccess: jest.fn(),
   ROLE_OPERATOR: 'renkei-operator',

@@ -27,7 +27,6 @@ export interface TabMeasure<T extends string> {
   current: T;
 }
 
-/** why: what is drawn before anything is measured. */
 export const allShown = <T extends string>(ids: readonly T[]): TabSplit<T> => ({
   shown: [...ids],
   more: [],

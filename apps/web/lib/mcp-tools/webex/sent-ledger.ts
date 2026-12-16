@@ -30,8 +30,6 @@ export async function recordSentWebexMessage(
   accountId: string | null
 ): Promise<void> {
   if (!messageId) {
-    // why: no id in the response means nothing to match on later, so the loop
-    // guard cannot cover this message. That is worth a warning.
     logger.warn(
       "WebEx returned no message id for {actor}'s send, so the message cannot be excluded from ingest",
       {

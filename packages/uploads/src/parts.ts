@@ -35,7 +35,6 @@ export type SealPart = (
   final: boolean
 ) => AsyncIterable<Uint8Array> | null;
 
-/** why: for a caller that holds the key itself (the worker). */
 export function sealPartWith(keyId: string, key: Buffer): SealPart {
   return (header, source, firstChunk, final) =>
     header.keyId === keyId ? sealFileChunks(source, header, key, firstChunk, final) : null;

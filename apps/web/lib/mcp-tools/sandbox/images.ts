@@ -2,10 +2,7 @@
  * why: the chat's chat_generate_image (lib/chat/image-tools.ts) is the same
  * drawing (lib/image/draw.ts) attached to the chat, drawn from the person's own
  * words. An agent has none of those: here the prompt is the agent's, written
- * for the document it is making, and the result says so. The picture is staged
- * in the caller's scratch space, where sandbox_run_python can place it in a
- * document (python-docx, python-pptx, reportlab) and sandbox_send_to_upload can
- * move it anywhere a *_request_*_upload tool reaches.
+ * for the document it is making, and the result says so.
  *
  * invariant: the image model is the caller's saved preference while the org
  * still offers it, else the org's first by name: the chat's rule. Every picture

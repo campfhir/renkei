@@ -1,9 +1,3 @@
-/**
- * why: these were jira-admin.spec.ts's "saved for real" checks after the form's
- * press. The form's rules are
- * app/(app)/admin/connectors/forms/app-registration-form.model.test.ts.
- */
-
 jest.mock('@/lib/access', () => ({
   checkAccess: jest.fn(),
   ROLE_OPERATOR: 'renkei-operator',

@@ -132,8 +132,6 @@ export function resetDelegateUnconfiguredReportForTests(): void {
  * should be found at boot, not from the first person's failed request.
  * Development stays quiet, since a developer may well run the app without
  * one.
- *
- * security: the development default key is refused outright in production.
  */
 export function delegateConfigFromEnv(
   env: NodeJS.ProcessEnv = process.env,

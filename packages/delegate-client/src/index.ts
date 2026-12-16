@@ -189,7 +189,7 @@ export class DelegateClient {
     return new DelegateClient(this.transport.withBound({ sessionId }));
   }
 
-  /** security: for the agents worker; the delegate checks the run is the subject's. */
+  /** security: the delegate checks the run is the subject's. */
   forRun(runId: string): DelegateClient {
     return new DelegateClient(this.transport.withBound({ runId }));
   }

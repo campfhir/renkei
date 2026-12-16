@@ -233,10 +233,7 @@ function filtersOf(list: unknown): ReportFilter[] {
     : [];
 }
 
-/**
- * vendor: the legacy layout nests JSON in a string. The fallback ({} or []) is
- * returned when the value is not one.
- */
+/** vendor: the legacy layout nests JSON in a string. */
 function parseNested(value: unknown, fallback: unknown): unknown {
   if (typeof value !== 'string') return value ?? fallback;
   try {

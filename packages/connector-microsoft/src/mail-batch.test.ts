@@ -26,7 +26,6 @@ interface BatchPost {
 
 /** invariant: in dispatch order. */
 let batches: BatchPost[] = [];
-/** why: true while a fetch is in flight, which shows whether chunks are fired concurrently. */
 let inFlight = false;
 let sawConcurrentCalls = false;
 /** invariant: an item with none answers 200. */

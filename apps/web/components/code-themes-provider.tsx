@@ -1,10 +1,8 @@
 'use client';
 
 /**
- * why: the layout resolves the themes and renders this once; a saved
- * change re-renders the layout (preferences-sync.tsx) and with it this.
- * React reads the context (components/code-tokens.tsx); Monaco, which is
- * not React, reads the same value from lib/code-highlight/page-themes.ts.
+ * why: React reads the context (components/code-tokens.tsx); Monaco, which
+ * is not React, reads the same value from lib/code-highlight/page-themes.ts.
  */
 
 import { useEffect, useMemo, type ReactNode } from 'react';

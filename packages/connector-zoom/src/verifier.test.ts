@@ -1,8 +1,3 @@
-/**
- * security: the ref's host segment is the ACL. The meeting host owns the
- * transcript, everyone else is denied, and no network is involved.
- */
-
 import { createZoomAccessVerifier, hostOfZoomRefId, zoomRefId } from './verifier';
 
 describe('zoomRefId / hostOfZoomRefId', () => {

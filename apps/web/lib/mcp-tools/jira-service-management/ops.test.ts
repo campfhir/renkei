@@ -366,7 +366,6 @@ describe('maintenance windows', () => {
       expect(text).toContain('PREVIEW');
       expect(text).toContain('Datadog (51e9e162-767b-47a6-a00a-4cd8b6f94829)');
       expect(text).toContain('confirm: true');
-      // why: one GET per integration for the name, and no POST.
       expect(mockJiraFetch).toHaveBeenCalledTimes(1);
       expect(mockJiraFetch.mock.calls[0]?.[0]).toBe(
         '/integrations/51e9e162-767b-47a6-a00a-4cd8b6f94829'

@@ -2,10 +2,8 @@
  * why: a request without an S256 PKCE challenge never reaching the consent
  * page is app/api/mcp/oauth/authorize/route.test.ts's, on Postgres.
  *
- * why: the client registers itself the way an MCP client does (dynamic
- * registration, e2e/support/mcp-client.ts). The person who consents is the
- * test's own, with a name of its own, so the audit trail's lines are theirs
- * alone.
+ * why: the person who consents is the test's own, with a name of its own,
+ * so the audit trail's lines are theirs alone.
  */
 
 import { randomUUID } from 'node:crypto';

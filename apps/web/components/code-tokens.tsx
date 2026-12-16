@@ -1,9 +1,8 @@
 'use client';
 
 /**
- * why: a surface is drawn in the pair of themes for its file's extension,
- * light and dark at once. Every token carries both colours as CSS
- * variables and the page's scheme picks one (globals.css, `.code-themed`),
+ * why: every token carries both colours as CSS variables and the page's
+ * scheme picks one (globals.css, `.code-themed`),
  * so switching scheme redraws nothing. The surface takes the theme's own
  * background and foreground the same way: spread `surface` onto the
  * element that holds the code.

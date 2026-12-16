@@ -37,7 +37,6 @@ import {
 
 export { fakeAccount, fakeAtlassianSite, fakeOrganization, type FakeAccount };
 
-/** security: on the browser suite's own database only. */
 export function fakeOAuthActive(): boolean {
   return e2eDatabaseActive();
 }

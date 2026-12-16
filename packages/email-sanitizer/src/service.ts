@@ -197,9 +197,6 @@ export async function sanitizeEmailForTenant(
     if (dupResult.ok && dupResult.val) {
       result = excludedAsDuplicate(result);
     } else if (options.embedder) {
-      // why: not byte-identical to anything recent, so check whether it's a
-      // near-duplicate (a recurring notification that varies only in a
-      // timestamp/name) before paying to index it as if it were new.
       const embedded = await options.embedder.embed([result.content]);
       if (embedded.ok && embedded.val[0]) {
         const nearDupResult = await hasNearDuplicateChunk(embedded.val[0], {

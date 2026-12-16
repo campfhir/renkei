@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * why: mirrors ops-auth.test.ts's shape (same two-member interface). There
- * is no denied/no-sandbox tier here, unlike WebEx/Zoom/Graph: classic JSM
- * has a real sandbox, exercised end to end in jsm.integration.test.ts.
+ * why: there is no denied/no-sandbox tier here, unlike WebEx/Zoom/Graph:
+ * classic JSM has a real sandbox, exercised end to end in
+ * jsm.integration.test.ts.
  */
 
 import {

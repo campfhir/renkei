@@ -3,8 +3,7 @@
  * the list, so the thread can see a woken turn begin, or that one came and
  * went.
  *
- * security: anyone who may read the chat may read it. The tasks are opened
- * under the chat's key.
+ * security: the tasks are opened under the chat's key.
  */
 
 import type { NextRequest } from 'next/server';

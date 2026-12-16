@@ -1,9 +1,3 @@
-/**
- * why: this is what outlook-indexing.spec.ts read back through the route with
- * two polls before. The section's own rules are in
- * outlook-indexing-prefs.model.test.ts.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@renkei/queue', () => {
   const enqueue = jest.fn();

@@ -372,8 +372,6 @@ async function graphDelete(
       );
     }
   } catch (error) {
-    // why: best-effort only. The draft is left in the mailbox's Drafts
-    // folder.
     logger.warn(
       "{caller}'s orphaned draft could not be deleted; it stays in the mailbox's Drafts folder: {error}",
       {
@@ -1178,8 +1176,6 @@ export async function registerOutlookTools(
             .join(', ')
         : '';
       const bodyText = str(rec(message.body).content);
-      // why: a long thread can be a lot of text; cap what one tool call
-      // returns.
       const MAX = 60_000;
       const capped =
         bodyText.length > MAX
@@ -3036,8 +3032,6 @@ export async function registerOutlookTools(
     }
   );
 
-  // why: tagging a message above takes any name; these four tools keep the
-  // list (Graph's masterCategories) those names and their colours come from.
   server.registerTool(
     'outlook_list_categories',
     {

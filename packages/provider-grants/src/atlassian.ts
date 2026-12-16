@@ -1,9 +1,3 @@
-/**
- * why: everything Atlassian-specific about token refresh lives here, so the
- * generic lifecycle does not know that the endpoint is auth.atlassian.com. The
- * first adapter, and the template for the next.
- */
-
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import type { ProviderAdapter, RefreshedTokens, RefreshError } from './types';

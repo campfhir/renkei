@@ -1,8 +1,6 @@
 /**
  * why: PUT switches one connector for the CLI's `/tools`; the page's Tools
  * dialog sets the whole list on the chat itself (lib/chat/chat-toolset.ts).
- *
- * security: anyone who reads the chat reads the list; its owner switches.
  */
 
 import type { NextRequest } from 'next/server';

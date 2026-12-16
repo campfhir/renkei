@@ -17,7 +17,6 @@ export interface ExpectedIdTokenClaims {
   nonce: string;
 }
 
-/** why: a small leeway, in seconds, tolerates minor clock skew between hosts. */
 const CLOCK_SKEW_LEEWAY_SECONDS = 60;
 
 export function verifyIdTokenClaims(

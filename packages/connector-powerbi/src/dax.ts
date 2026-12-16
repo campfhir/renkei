@@ -5,9 +5,6 @@
  * model's measures over REST, and a row limit, but not every model supports it.
  * A query error is a 200 whose stream's schema says `IsError`. `executeQueries`
  * answers JSON: one table per query, no INFO functions, 100,000 rows at most.
- *
- * why: `runDax` asks the first and, when Power BI will not run it that way, the
- * second. Both come back as the same tables.
  */
 
 import {

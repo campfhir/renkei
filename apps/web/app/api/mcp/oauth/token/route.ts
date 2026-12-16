@@ -364,9 +364,8 @@ async function exchangeRefreshToken(
     const tokenExpiresIn = settings.accessTokenTtlMinutes * 60;
 
     // security: matched on the digest; the presented token is never compared
-    // against anything stored in the clear. The store carries out the whole
-    // exchange (oauthTokens.rotateRefreshToken). An expired token takes its
-    // family with it, every rotated predecessor too.
+    // against anything stored in the clear. An expired token takes its family
+    // with it, every rotated predecessor too.
     //
     // security: a token already rotated is reuse. It was already exchanged for
     // a successor, so two parties hold copies of the family's history: the

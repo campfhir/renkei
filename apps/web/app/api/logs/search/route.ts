@@ -50,9 +50,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       // why: no body means an empty query.
     }
 
-    // security: a renkei-operator sees the logs of the whole tenant; a
-    // renkei-user only their own.
-
     if (userRoles.has('renkei-operator')) {
       const result = await runQuery(buildLogQueryOptions(userQuery));
 

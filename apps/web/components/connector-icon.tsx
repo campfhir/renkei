@@ -5,10 +5,6 @@ import { mcpIconSources } from '@renkei/connector-mcp/pure';
 import { resolveLogoFile, GLYPH_ONLY, INVERT_ON_DARK } from '@/lib/connector-logos';
 
 /**
- * why: the vendor's official logo from `public/connector-logos/` comes
- * first (its README says what to add and the brand terms that govern it),
- * and a built-in glyph stands in when that file is absent.
- *
  * why: the fallbacks are original shapes in each product's brand colour,
  * deliberately not imitations of the official marks. Approximating a
  * trademark from memory produces something that looks authoritative and

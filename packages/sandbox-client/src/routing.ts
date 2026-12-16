@@ -107,7 +107,6 @@ export function resetSandboxRoutingForTests(): void {
   spaces.clear();
 }
 
-/** why: called when a call to the caller's instance did not connect, so it is looked up again next time. */
 export function forgetSandboxEndpoint(subject: string | null | undefined): void {
   if (sandboxOrchestratorConfig()) {
     const key = subject || SYSTEM_ROUTE_KEY;
@@ -558,7 +557,6 @@ export async function sandboxOrchestratorStatus(): Promise<SandboxOrchestratorSt
   }
 }
 
-/** why: an operator's ask after a failed build. */
 export async function prepareSandboxImage(): Promise<SandboxOrchestratorStatus> {
   const orchestrator = sandboxOrchestratorConfig();
   if (!orchestrator) return { wired: false, reachable: false, provider: null, problem: null };

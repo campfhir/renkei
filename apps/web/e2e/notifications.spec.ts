@@ -3,10 +3,6 @@
  * press sends are app/(app)/notifications/notifications-list.model.test.ts's;
  * the feed newest first and somebody else's rows never shown are
  * app/api/notifications/route.test.ts's.
- *
- * why: the notifications are the app's own. A colleague shares agents with
- * the person through each agent's access route (e2e/support/share-agents.ts),
- * and one is marked read through the feed's route, as its menu does.
  */
 
 import path from 'node:path';

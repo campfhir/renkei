@@ -1,7 +1,6 @@
 /**
  * why: what the panel does with selection, drafts and deletes is
- * knowledge-panel.model.test.ts's (app/(app)/agents/[agentId]/). Here real
- * notes render, one press reaches the panel's model, and nothing overflows.
+ * knowledge-panel.model.test.ts's (app/(app)/agents/[agentId]/).
  *
  * why: one note carries a long unbroken id, which is what used to overflow
  * the card: min-w-0 cannot break a string with no break opportunity.

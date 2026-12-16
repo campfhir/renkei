@@ -1,8 +1,4 @@
 /**
- * why: the orchestrator's tests and the orchestrator service's exercise
- * the lifecycle rules without an engine. Sandboxes are entries in a map,
- * each "answering" at an address of its own.
- *
  * invariant: never selected by configuration.
  */
 

@@ -280,9 +280,6 @@ export async function registerJsmTools(
     }
   );
 
-  // why: each request carries both of its lives, the agent view (the Jira
-  // issue) and the customer portal view. Different URLs, different audiences,
-  // one click each.
   server.registerTool(
     'jsm_list_requests_preview',
     {

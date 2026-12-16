@@ -526,12 +526,6 @@ test('a remote machine signs in with the code its sign-in page shows', async ({ 
   }
 });
 
-/**
- * why: stands in for the network between the command and the server, so
- * a test can cut every connection and refuse new ones, then come back on
- * the same port, as a server restarting or a laptop losing its Wi-Fi looks
- * to the command.
- */
 async function cuttableLink(): Promise<{
   url: string;
   down(): Promise<void>;

@@ -71,10 +71,6 @@ function itemFrom(body: Record<string, unknown>, fallbackDriveId?: string): Driv
   };
 }
 
-/**
- * why: accepts the full browser URL people paste, because that is what they
- * have.
- */
 export async function resolveSite(
   context: GraphCallContext,
   auth: AuthedFetch,

@@ -5,10 +5,7 @@
  *
  * why: when a return re-reads (visible again, or restored from the
  * back-forward cache; not while offline, not on an ordinary page load) and
- * what the list holds after it are chat-nav.model.test.ts's. What stays
- * here is the one path end to end in a browser: the browser's own event on
- * the document, the layout's data re-read from the real server, the new
- * chat drawn in the phone's drawer.
+ * what the list holds after it are chat-nav.model.test.ts's.
  *
  * why: the chat is staged after the page has loaded, so the menu is stale
  * until the return.

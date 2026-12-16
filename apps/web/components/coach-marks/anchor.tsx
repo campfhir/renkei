@@ -38,7 +38,6 @@ export function useCoachAnchor(name: CoachAnchor): CoachAnchorProps {
   return { ref, 'data-coach': name };
 }
 
-/** why: a box of its own, for the places a hook cannot go. */
 export default function CoachTarget({
   name,
   as = 'div',

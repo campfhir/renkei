@@ -39,7 +39,6 @@ export function computeS256(codeVerifier: string): string {
   return createHash('sha256').update(codeVerifier).digest('base64url');
 }
 
-/** security: compared in constant time. */
 export function verifierMatchesChallenge(verifier: string, challenge: string): boolean {
   const computed = Buffer.from(computeS256(verifier));
   const expected = Buffer.from(challenge);

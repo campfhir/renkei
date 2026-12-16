@@ -1,9 +1,5 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * why: `webex.test.ts` stubs this interface entirely to test the TOOLS; this
- * file is the other half, proving the concrete implementations do what
- * WebexAuth promises.
- *
  * why: the delegate is faked at the client boundary. `describe` answers what a
  * grant row would, and the grant's fetcher rides global fetch so the suite's
  * fetch mock sees each request as the delegate would forward it.
@@ -150,8 +146,7 @@ describe('oauthWebexAuth — the request itself', () => {
 
   it('reports an unresolved grant as a Response, not a thrown error', async () => {
     // why: no subject on the context is resolveWebexAccess's own "not signed
-    // in" failure. It must come back through fetch()'s ordinary Response
-    // channel, exactly like a missing scope or a real 4xx would.
+    // in" failure.
     const auth = oauthWebexAuth(context({ subject: undefined }));
 
     const response = await auth.fetch([], '/rooms');

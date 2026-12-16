@@ -398,9 +398,7 @@ function consumerScenarios(): Scenario<DataStore>[] {
   const claimFixture = {
     events: [
       live(41, 'webex', { minute: 1, ordering_key: 'k1' }),
-      // why: behind 41 on its key.
       live(42, 'webex', { minute: 2, ordering_key: 'k1' }),
-      // why: backing off.
       live(43, 'github', { minute: 3, run_after: FUTURE }),
       // why: a dead consumer's orphan: lease long expired.
       live(44, 'github', { minute: 4, status: 'processing', locked_at: PAST, attempts: 2 }),

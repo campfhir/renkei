@@ -19,9 +19,8 @@ import type { GrantLogger, ProviderAdapter, RefreshedTokens, RefreshError } from
 const STALE_LOCK_MS = 5 * 60 * 1000;
 
 /**
- * why: the names people know the `provider_grants.provider` keys by, for the
- * log lines. The web app's provider-labels.ts says the same, and a package
- * cannot import it. An unknown key logs as itself.
+ * why: the web app's provider-labels.ts says the same, and a package cannot
+ * import it.
  */
 const PROVIDER_LABELS: Record<string, string> = {
   atlassian: 'Jira',
@@ -126,9 +125,6 @@ export async function refreshGrantTokens(
   logger: GrantLogger = silentLogger
 ): Promise<Result<RefreshedTokens, RefreshError>> {
   const provider = adapter.provider;
-  // why: the owner is named from the grant row (its subject) once, up front.
-  // Every line below, the lock lines included, is about one person's connection
-  // to one provider.
   const about = await refreshContext(provider, accountId);
   logger.debug("refreshing {actor}'s {providerName} tokens", about);
 
@@ -140,8 +136,6 @@ export async function refreshGrantTokens(
         about
       );
       await waitForRefreshLock(about, logger);
-      // why: the other process may have refreshed already, and its result is
-      // reused.
       const refetch = await getGrant(provider, accountId);
       if (refetch.ok && refetch.val) {
         logger.debug(

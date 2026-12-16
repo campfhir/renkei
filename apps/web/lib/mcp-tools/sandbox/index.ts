@@ -2,10 +2,7 @@
  * why: a per-caller scratch space (apps/worker-sandbox) for staging a file
  * mid-task, e.g. pulling it off a network file share (which only offers a
  * download link) and handing it to a connector that only accepts staged upload
- * bytes (OnBase, Jira, ...). sandbox_render_document is how an agent authors a
- * Word document, a slide deck, a PDF or a workbook: Markdown or tabular text
- * rendered and staged here, then moved anywhere a *_request_*_upload tool
- * reaches with sandbox_send_to_upload.
+ * bytes (OnBase, Jira, ...).
  *
  * why: sandbox_run_python (./scripts.ts) is the one script here, because
  * matching one spreadsheet against another by a key is work a model must not do

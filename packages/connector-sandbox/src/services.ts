@@ -1,10 +1,7 @@
 /**
- * why: a service is a container (Postgres, Redis, a message broker)
- * started beside a space's checkout so its tests have the thing they
- * need, from an image the organization allows. This is the pure half;
- * apps/worker-sandbox (src/services.ts, src/service-endpoints.ts) and
- * apps/web both go through exactly this code so an image is refused the
- * same way everywhere.
+ * why: apps/worker-sandbox (src/services.ts, src/service-endpoints.ts)
+ * and apps/web both go through exactly this code so an image is refused
+ * the same way everywhere.
  *
  * invariant: the allow-list is a set of rules, one of three shapes, each
  * a normalized `host[/path]`:
@@ -328,7 +325,6 @@ export function matchImageRule<T extends { pattern: string }>(
   return best?.row ?? null;
 }
 
-/** why: for picking a credential for a pull. */
 export function imageRuleHost(pattern: string): string | null {
   const normalized = normalizeImageRule(pattern);
   return normalized.ok ? normalized.rule.host : null;

@@ -222,7 +222,6 @@ export function registerUploadStatusTool(server: McpServer, context: MCPToolCont
         };
       }
       const found = await getDataStore().uploadSlots.get(uploadId);
-      // security: scoped by subject: a foreign upload id reads as no upload at all.
       const slot = found && found.subject === context.subject ? found : null;
       if (!slot) {
         return { content: [{ type: 'text' as const, text: 'No such upload.' }], isError: true };

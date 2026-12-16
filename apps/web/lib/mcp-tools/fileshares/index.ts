@@ -157,10 +157,6 @@ export function registerFileshareTools(
   auth: FileshareAuth,
   exposure: FileshareToolExposure
 ): void {
-  /**
-   * security: the caller's own connection, read fresh on every call, must
-   * expose the needed family on this share.
-   */
   const exposureRefusal = async (
     shareId: string,
     need: 'write' | 'delete'

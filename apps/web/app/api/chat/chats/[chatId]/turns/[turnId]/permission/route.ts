@@ -118,7 +118,6 @@ export async function POST(
   const written = await decideToolPermission(chat.id, turnId, toolUseId, decision);
   if (!written) return jsonError(409, 'not-pending', 'The chat is no longer waiting on this call');
   getTurnChannel(turnId)?.resolveToolPermission(toolUseId, decision);
-  // why: the ask is answered, so its notification row need not stay unread.
   await markChatToolPermissionRead(session.subject, toolUseId);
 
   return NextResponse.json({ ok: true, decision });

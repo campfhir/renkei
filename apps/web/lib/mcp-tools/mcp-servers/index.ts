@@ -126,7 +126,6 @@ export function registerMcpServerTools(
                   }
           );
           return {
-            // why: the cast is to the SDK's content union.
             // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
             content: content as { type: 'text'; text: string }[],
             ...(result.isError ? { isError: true as const } : {}),

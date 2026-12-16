@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * why: "Failed" narrows the rows to the failures, so their reasons can be read
- * without scrolling past what worked.
- */
-
 import { Icon, ICONS } from '@/components/icons';
 import { Spinner } from '@/components/skeleton';
 import {

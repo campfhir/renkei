@@ -3,9 +3,6 @@
  * are decided. The model must not answer having seen only one of them
  * (widget-tools.ts's waitingOnSiblings).
  *
- * why: this was widget-card.spec.ts's "two cards from one reply" test;
- * widget-tools.db.test.ts runs the same rule against Postgres.
- *
  * why: starting a turn reaches the model and the runner, which are not under
  * test. `startChatTurn` is replaced by one that writes the turn and its note
  * row the way it does, so the turns can be counted. The chat's key is a fresh
@@ -45,8 +42,6 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockGetSession.mockResolvedValue({ subject: ME, roles: [] });
   mockChatCipher.mockResolvedValue(cipher);
-  // why: the turn and its note row are written as startChatTurn writes them,
-  // so the turns can be counted.
   mockStartChatTurn.mockImplementation(async (input: { chatId: string; text: string }) => {
     const turnId = await getDataStore().chatThreads.createTurn({
       chatId: input.chatId,

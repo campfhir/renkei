@@ -71,7 +71,6 @@ async function capture(page: Page, screens: Screen[]): Promise<void> {
       for (const screen of screens) {
         await page.goto(screen.path);
         await expect(screen.ready(page).first()).toBeVisible(COLD);
-        // why: the dev server's own badge is not the app's.
         await drawn(page);
         await page.screenshot({
           path: path.join(OUT, `${width.name}-${theme}`, `${screen.name}.png`),

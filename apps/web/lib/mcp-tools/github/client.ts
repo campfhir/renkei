@@ -214,11 +214,6 @@ function hasNextPage(response: Response): boolean {
   return /<[^>]+>;\s*rel="next"/.test(response.headers.get('link') ?? '');
 }
 
-/**
- * why: `hasMore` reads the Link header here so callers don't each re-parse
- * it. A non-2xx, a local denial or GitHub's own answer, becomes the
- * rendered error string.
- */
 export async function ghJson(
   auth: GitHubAuth,
   requiredScopes: readonly string[],

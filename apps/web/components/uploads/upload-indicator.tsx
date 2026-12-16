@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * why: nothing is rendered while the queue is empty, so it costs a toolbar
- * nothing to carry one. Any toolbar may: the chat's title bar does.
- */
-
 import { useEffect, useState } from 'react';
 import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';

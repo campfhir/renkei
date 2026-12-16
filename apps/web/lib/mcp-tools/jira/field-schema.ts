@@ -393,7 +393,6 @@ function validateOptionValue(field: JiraField, value: unknown): Coercion {
     return { ok: true, value: { value: stringValue } };
   }
 
-  // why: case-insensitive for user-friendliness.
   const lowerStringValue = stringValue.toLowerCase();
   const match = field.allowedValues.find(
     (opt) =>

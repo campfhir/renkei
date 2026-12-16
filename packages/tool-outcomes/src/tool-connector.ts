@@ -27,7 +27,6 @@ const EXACT: Record<string, string> = {
   check_file_upload: 'jira',
   // why: pure date arithmetic, no connector of its own; grouped with Jira too.
   resolve_date: 'jira',
-  // why: the orchestrator and the two Jira periods it loops over.
   daily_summary: 'jira',
   sprint_summary: 'jira',
   work_item_summary: 'jira',
@@ -41,7 +40,6 @@ const PREFIXES: [string, string][] = [
   // why: before `jira_`: the admin tools are a separate connector and grant.
   ['jira_admin_', 'jira-admin'],
   ['jira_', 'jira'],
-  // why: Jira Service Management: its own connector, apart from Jira.
   ['jsm_', 'jsm'],
   ['confluence_', 'atlassian-confluence'],
   ['bitbucket_', 'atlassian-bitbucket'],

@@ -1,8 +1,4 @@
 /**
- * why: the same batches the admin buttons on the Embeddings card run
- * through the embedding queue (src/reindex.ts holds the work), for
- * operators who would rather run them from a shell.
- *
  * invariant: --lexical touches only rows with no `search_text` (migration
  * 079), so it is resumable, and needs only the content key. --keywords
  * makes one call to the org's default model per object that has no keywords

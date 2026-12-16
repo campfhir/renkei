@@ -1,8 +1,3 @@
-/**
- * why: for the suites that drive the Mirth tools without a sandbox worker.
- * Files are read back as staged-xml.ts reads a real one.
- */
-
 import { MAX_XML_BYTES, xmlFilename, xmlOf, type XmlFiles } from './staged-xml';
 
 export interface MemoryXmlFiles extends XmlFiles {

@@ -237,7 +237,6 @@ const CONNECTION_TESTS: Record<
   }),
 };
 
-/** why: for the refusal that names what Mirth cannot test. */
 export const TESTABLE_TRANSPORTS =
   'TCP Sender, HTTP Sender, Web Service Sender, File Reader, File Writer and Document Writer';
 

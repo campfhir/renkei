@@ -53,7 +53,6 @@ const SHAPE: Record<BadgeSize, string> = {
   sm: 'rounded-full px-2 py-0.5 text-xs font-medium',
 };
 
-/** why: the pill alone, for a badge whose colours come from a map (`badgeToneClass`). */
 export function badgeShapeClass(size: BadgeSize = 'sm'): string {
   return SHAPE[size];
 }

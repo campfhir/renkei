@@ -1,9 +1,4 @@
 /**
- * why: the target holds an MCP client connection made the way a client makes
- * one: the client registers itself (e2e/support/mcp-client.ts), the target
- * allows it on the consent page in their own browser, and the client exchanges
- * the code for an access and a refresh token, the two tokens the button ends.
- *
  * why: that they really stop working (the target's cookie, the bearer token and
  * the refresh token all refused afterwards) and the audit line are
  * app/api/admin/access/[subject]/revoke-sessions/route.test.ts, on Postgres

@@ -16,7 +16,6 @@ jest.mock('@renkei/provider-grants', () => ({
   ATLASSIAN_CONFLUENCE: 'atlassian-confluence',
   MICROSOFT: 'microsoft',
 }));
-// why: no reachable database, so every data-store method rejects.
 jest.mock('@renkei/db', () => ({
   getDataStore: () =>
     new Proxy(

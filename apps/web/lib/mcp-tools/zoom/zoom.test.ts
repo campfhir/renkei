@@ -1,8 +1,5 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * why: the tools run against a stub `ZoomAuth`; how auth works is
- * zoom-auth.test.ts's job. Mirrors webex/webex.test.ts.
- *
  * why: zoom_get_transcript and zoom_get_meeting_summary are the exception (see
  * index.ts's header): they never touch the stub auth, so this file mocks
  * resolveZoomAccess and ZoomClient directly for those two.

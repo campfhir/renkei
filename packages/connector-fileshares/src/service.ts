@@ -266,7 +266,6 @@ export async function serviceWriteFile(
   return ok({ share: shareRef(connection.val.share), path: path.val });
 }
 
-/** why: a file written in pieces is gathered beside where it will go until it is whole. */
 export function partialPathFor(path: string): string {
   const cut = path.lastIndexOf('/');
   return `${path.slice(0, cut + 1)}.${path.slice(cut + 1)}.renkei-partial`;

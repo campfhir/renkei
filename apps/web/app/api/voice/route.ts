@@ -1,9 +1,3 @@
-/**
- * why: the picker calls this when it opens; the chat page learns availability
- * server-side instead. The vendor's voice catalog is cached an hour per org
- * (lib/voice/config.ts).
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { getVoicePrefs } from '@renkei/user-prefs';

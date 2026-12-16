@@ -353,10 +353,8 @@ export async function registerReadTools(
     }
   );
 
-  // why: the same search as jira_search_issues, rendered as a clickable list
-  // instead of flat text the model has to re-format. The text result carries
-  // only keys, so the model can chain into other tools without the full rows
-  // entering its context.
+  // why: the text result carries only keys, so the model can chain into other
+  // tools without the full rows entering its context.
   server.registerTool(
     'jira_search_issues_preview',
     {
@@ -409,10 +407,9 @@ export async function registerReadTools(
         const data = await response.json();
         if (!isRecord(data) || !isArray(data.issues)) return errText('Invalid API response');
 
-        // why: chips take their tone from the status category (To Do / In
+        // why: chips take their tone from the status category, so To Do / In
         // Progress / Done render right in both themes without hardcoding
-        // per-status colors), groups follow board order, and priority gets its
-        // own chip on the row.
+        // per-status colors.
         const categoryTone = (key: string) =>
           key === 'new'
             ? 'todo'

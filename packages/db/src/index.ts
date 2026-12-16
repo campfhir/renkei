@@ -27,8 +27,6 @@ export type * from './db.types';
 export { getDataStore, registerDataStore, resetDataStore } from './store/registry';
 export { e2eDatabaseActive, E2E_DATABASE_PREFIX } from './store/e2e';
 export { queueSignal, type QueueSignal } from './store/signals';
-// why: a store with no database behind it, for a sandbox: its calls go to the
-// orchestrator, which runs the ones a sandbox may make (store/remote.ts).
 export {
   createHttpStoreTransport,
   createRemoteDataStore,
@@ -43,7 +41,6 @@ export {
   type StoreCall,
   type StoreTransport,
 } from './store/remote';
-// why: for a test's seed rows, a JSON column's value as Postgres hands it back.
 export { toJson } from './store/rows';
 // why: the knowledge search's metadata filter is compiled by the store's
 // Postgres side, and @renkei/knowledge re-exports it beside its query splitter.
@@ -61,8 +58,7 @@ export { PR_MAX_FAILURE_WAKES, PR_WATCH_WINDOW_MS } from './store/domains/code-s
 export { getMigrationStatus, EXPECTED_MIGRATIONS, MIGRATION_COMMAND } from './migrations/status';
 
 export { configCacheTtlMs } from './config-cache';
-// why: boot and shutdown without the handle: the log table's adapter over this
-// package's own connection, the boot-time reachability check, the close.
+// why: boot and shutdown without the handle.
 export {
   createLogAdapter,
   checkDataStore,

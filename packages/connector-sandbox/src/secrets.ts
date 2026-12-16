@@ -1,8 +1,6 @@
 /**
  * security: a browser secret is a credential an agent's browser may type
- * but the model may never see. This is the pure half; apps/worker-sandbox
- * (storage, the in-memory vault) and apps/web (the UI that supplies and
- * revokes) both go through exactly this code.
+ * but the model may never see.
  *
  * security: a passphrase, and not the deployment key. Every other
  * credential Renkei holds is sealed under TOKEN_ENCRYPTION_KEY, which
@@ -52,7 +50,7 @@ const TAG_BYTES = 16;
 /** why: scrypt at 32MB and ~50–100ms per derivation is affordable because there is one per unlock, never one per keystroke. */
 const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
-/** security: a secret as every surface describes it; never a value, never the passphrase. */
+/** security: never a value, never the passphrase. */
 export interface SandboxSecretSummary {
   id: string;
   name: string;

@@ -158,8 +158,6 @@ test('the Artifacts page sends a file in parts, and sends a part that failed aga
   expect(person.subject).toBeTruthy();
   const content = randomBytes(2 * MIB + 99);
 
-  // why: the second part's first try is lost on the way, as a dropped
-  // connection loses it; every request is noted as it leaves.
   const sent: string[] = [];
   let dropped = false;
   await page.route('**/api/uploads/**', async (route) => {

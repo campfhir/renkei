@@ -53,11 +53,6 @@ export interface SandboxServiceStore {
   listExpired(before: Date, limit: number): Promise<SandboxServiceRecord[]>;
   /** invariant: sorted. */
   listClaimedContainerIds(): Promise<string[]>;
-  /**
-   * invariant: the distinct subjects, in order; ids with no row count for nothing.
-   *
-   * why: for a caller that holds only an id and must know whose it is before
-   * acting on it.
-   */
+  /** invariant: the distinct subjects, in order; ids with no row count for nothing. */
   subjectsOf(ids: string[]): Promise<string[]>;
 }

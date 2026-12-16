@@ -1,9 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * why: mirrors webex/webex-auth.test.ts, delegate fake included: the concrete
- * implementations are tested here, apart from the tools.
- */
-
 const mockDescribe = jest.fn();
 
 jest.mock('@renkei/delegate-client', () => {

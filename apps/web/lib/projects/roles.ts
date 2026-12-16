@@ -51,7 +51,6 @@ export const canChangePlan = (role: ProjectRole): boolean =>
 /** invariant: covers adding people, changing their roles, taking them off; deleting the project. */
 export const canManagePeople = (role: ProjectRole): boolean => role === 'manager';
 
-/** why: everyone but a stakeholder does work. */
 export const canOwnWork = (role: ProjectRole): boolean => role !== 'stakeholder';
 
 export interface DeliverableChange {

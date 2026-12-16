@@ -1,10 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * why: the tools run against a stub `WebexAuth`; how auth works is
- * webex-auth.test.ts's job. Mirrors jira-service-management/ops.test.ts's
- * split.
- */
-
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
   secure: (value: unknown) => value,
@@ -22,7 +16,6 @@ jest.mock('./webex-auth', () => {
     })),
   };
 });
-// why: no org bot unless a test says so; the solo-space path is the default.
 jest.mock('@/lib/webex-bot', () => ({
   webexBotClient: jest.fn(async () => mockBot),
 }));

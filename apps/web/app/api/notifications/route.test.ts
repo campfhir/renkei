@@ -1,10 +1,3 @@
-/**
- * why: these were the server answers notifications.spec.ts and
- * chat-notifications.spec.ts checked: the feed newest first, somebody else's
- * rows never shown and never touched, "Mark all as read" reaching rows past the
- * page, "Show more" paging backward, and a delete that sticks.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 
 import { NextRequest } from 'next/server';

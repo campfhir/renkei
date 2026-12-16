@@ -114,10 +114,6 @@ export function mergeKeywordCollections(
   });
 }
 
-/**
- * why: reading is forgiving where writing is strict: formattedValue is
- * preferred when the server provides one.
- */
 export function flattenKeywordValues(
   collection: Pick<OnBaseKeywordCollection, 'items'>
 ): { typeId: string; values: string[] }[] {

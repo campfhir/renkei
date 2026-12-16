@@ -195,7 +195,6 @@ function apiRunInputsIssue(
     : `The ${long} input is longer than ${MAX_RUN_INPUT_CHARS} characters.`;
 }
 
-/** why: memory counts appear in three sentences. */
 function entryCount(count: number): string {
   return `${count} ${count === 1 ? 'entry' : 'entries'}`;
 }
@@ -1383,8 +1382,6 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       let agentId = agentIdArg;
       if (runId) {
         if (!isUuid(runId)) return errText('No run of yours has that id.');
-        // security: the run says which agent it belongs to; access is checked
-        // on that.
         const runRow = await getDataStore().agentRuns.findRunAgent(runId);
         if (!runRow) return errText('No run of yours has that id.');
         agentId = runRow.agentId;

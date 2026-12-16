@@ -18,7 +18,7 @@ export interface GifOptions {
 /** why: a guard on memory, not a creative limit. */
 export const GIF_MAX_FRAMES = 64;
 const PALETTE_SIZE = 256;
-/** why: pixels sampled to choose the palette; more is slower without being better. */
+/** why: more samples are slower without being better. */
 const PALETTE_SAMPLES = 200_000;
 
 function flatten(data: Uint8Array, at: number): [number, number, number] {

@@ -9,7 +9,6 @@ jest.mock('@/lib/mcp-servers/remote', () => ({
   callRemoteTool: (...args: unknown[]) => callRemoteTool(...args),
   refreshInBackground: jest.fn(),
 }));
-// why: no reachable database, so every data-store method rejects.
 jest.mock('@renkei/db', () => ({
   getDataStore: () =>
     new Proxy(

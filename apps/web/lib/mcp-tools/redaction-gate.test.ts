@@ -77,8 +77,6 @@ describe('withRedaction', () => {
     });
 
     await registered.get('jira_search_issues')!({ jql: 'project = ENG' });
-    // why: the tool ran, with its arguments untouched. This filters results,
-    // it does not gate access.
     expect(calls).toEqual([{ jql: 'project = ENG' }]);
   });
 

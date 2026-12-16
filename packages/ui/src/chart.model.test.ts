@@ -92,7 +92,6 @@ describe('bars', () => {
     // why: a third of the way up a 100px plot, measured from the top.
     expect(north.y).toBeCloseTo(66.67, 1);
     expect(north.y + north.height).toBeCloseTo(100, 5);
-    // why: the surface shows between the two.
     expect(south.x - (north.x + north.width)).toBeCloseTo(MARK_GAP, 5);
   });
 
@@ -112,7 +111,6 @@ describe('bars', () => {
     const q1 = marks.filter((mark) => mark.category === 0);
     expect(q1.map((mark) => mark.end)).toEqual([false, true]);
     const [lower, upper] = q1;
-    // why: the upper segment ends a gap above the lower one.
     expect(lower.y - (upper.y + upper.height)).toBeCloseTo(MARK_GAP, 5);
     // why: the stack reaches its total: 15 of 45 is a third of the plot.
     expect(upper.y).toBeCloseTo(100 - 100 / 3, 1);

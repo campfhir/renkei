@@ -1,8 +1,4 @@
 /**
- * why: the read-side sibling of the issue-preview card, and generic the
- * same way: a `*_preview` read tool ships everything in structuredContent,
- * and one card renders Jira issues, JSM requests and comment threads alike.
- *
  * example:
  *   { kind: 'results', title, subtitle?,
  *     links?: [{ label, url }],                    // card-level (the issue)

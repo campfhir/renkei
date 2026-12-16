@@ -191,7 +191,6 @@ describe('renc2b sealed bytes', () => {
       true
     );
     expect(parseResourceBytesEnvelope(sealed)?.keyId).toBe(keyId);
-    // security: the content itself is not in the clear anywhere in the envelope.
     expect(sealed.includes(Buffer.from('the whole file'))).toBe(false);
     const opened = openBytesWithResourceKey(sealed, keyId, key);
     expect(opened.ok && opened.val.equals(bytes)).toBe(true);

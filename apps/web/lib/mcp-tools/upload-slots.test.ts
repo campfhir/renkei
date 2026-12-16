@@ -89,7 +89,6 @@ describe('createUploadSlot', () => {
     const hash = createHash('sha256').update(token).digest('hex');
     expect(slot.instructions).not.toContain(hash);
 
-    // security: the slot answers to the token's hash, and to nothing else.
     expect(await db.store.uploadSlots.claim(slot.uploadId, { tokenHash: token })).toBeNull();
     const claimed = await db.store.uploadSlots.claim(slot.uploadId, { tokenHash: hash });
     expect(claimed).toMatchObject({

@@ -2,9 +2,6 @@
  * security: no session. The bearer token is the one issued for one
  * environment of one code space, kept only as a hash, and all it can do is
  * this.
- *
- * why: the answer says when the next check-in is expected, so an application
- * can pace itself from it.
  */
 
 import type { NextRequest } from 'next/server';

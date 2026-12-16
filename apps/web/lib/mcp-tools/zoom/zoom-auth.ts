@@ -25,7 +25,6 @@ import { logger, secure } from '@/lib/logger';
 import { callerAttrs, type MCPToolContext } from '../common';
 import { authFailure } from '../auth-support';
 
-/** why: exported so index.ts's two ZoomClient-based tools can share it. */
 export const ZOOM_API_BASE = 'https://api.zoom.us/v2';
 const API = ZOOM_API_BASE;
 const LABEL = 'Zoom';
@@ -38,9 +37,6 @@ export interface ZoomAccess {
 /**
  * invariant: resolved FRESH on every call; see WebEx's identical note in
  * webex/webex-auth.ts.
- *
- * why: exported for the summary collectors and for the two ZoomClient-based
- * tools in index.ts.
  */
 export async function resolveZoomAccess(
   context: Pick<MCPToolContext, 'subject'>

@@ -93,10 +93,6 @@ function queueError(error: unknown) {
   });
 }
 
-/**
- * why: named for Postgres, which carries it (the store's claim is FOR
- * UPDATE SKIP LOCKED).
- */
 export function createPostgresQueue(config: PostgresQueueConfig): Queue {
   // why: the store is resolved per call, never at construction: building a
   // queue stays side-effect free, so importing a module that wires one up

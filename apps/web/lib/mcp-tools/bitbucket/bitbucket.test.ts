@@ -1,13 +1,5 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * why: pinned here are the wire bodies Bitbucket is strict about (branch
- * targets, reviewer uuids, inline comments, pipeline selectors, the
- * form-encoded src commit), the preview tools never performing the act they
- * preview, the partial-update merge on PRs, and the scope gate registering
- * exactly the families the connection carries.
- *
- * vendor: the PR PUT demands a title even for a description-only edit.
- */
+/** vendor: the PR PUT demands a title even for a description-only edit. */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },

@@ -217,11 +217,6 @@ function messageForm(
   return form;
 }
 
-/**
- * why: markdown over WebEx's limit goes as a multipart send that swaps the body
- * for OVERFLOW_NOTICE and carries the full markdown as message.md, so a long
- * digest or pasted log does not fail. Every send-message path shares this.
- */
 async function postMessage(
   auth: WebexAuth,
   scopes: string[],
@@ -1125,8 +1120,7 @@ export async function registerWebexUserTools(
         `WebEx rejects a 1:1 to your own address. Markdown over WebEx's ${MESSAGE_TEXT_LIMIT_BYTES}-` +
         'byte limit is sent as an attachment automatically, rather than failing. To attach a ' +
         'NEW file instead (an image, a PDF, a document), use webex_request_attachment_upload.',
-      // why: the one acting tool. readOnlyHint is false so org read-only mode
-      // disables it.
+      // why: readOnlyHint is false so org read-only mode disables it.
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         roomId: z.string().describe('Destination room id (from webex_list_rooms)').optional(),
@@ -1453,10 +1447,6 @@ export async function registerWebexUserTools(
 
   // vendor: WebEx has no draft concept, so unlike the Outlook previews nothing
   // is created server-side.
-  //
-  // why: the preview resolves the destination to something a human recognizes
-  // (a room title, not an opaque id) and the card holds the message until its
-  // Send button runs the confirm tool below.
 
   server.registerTool(
     'webex_send_message_preview',

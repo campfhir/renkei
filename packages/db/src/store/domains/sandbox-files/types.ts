@@ -48,11 +48,6 @@ export interface SandboxFileStore {
   listExpired(before: Date, limit: number): Promise<SandboxFileRecord[]>;
   /** security: by id alone, for the sweep. */
   deleteById(id: string): Promise<void>;
-  /**
-   * invariant: the distinct subjects, in order; ids with no row count for nothing.
-   *
-   * why: for a caller that holds only an id and must know whose it is before
-   * acting on it.
-   */
+  /** invariant: the distinct subjects, in order; ids with no row count for nothing. */
   subjectsOf(ids: string[]): Promise<string[]>;
 }

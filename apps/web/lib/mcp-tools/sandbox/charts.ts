@@ -1,11 +1,4 @@
 /**
- * why: the same door as sandbox_render_document: the model writes Mermaid text,
- * the worker's own headless Chromium produces the bytes
- * (apps/worker-sandbox/src/charts.ts), and from the scratch space the file goes
- * wherever a *_request_*_upload tool reaches with sandbox_send_to_upload. The
- * chat's own chat_write_chart (apps/web/lib/chat/chart-tools.ts) renders the
- * same way and attaches the result to the chat directly instead.
- *
  * invariant: registered only where the organization has charts on and the
  * worker can draw them (@renkei/sandbox-client sandboxFeatures): closed, never
  * open.

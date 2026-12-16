@@ -14,7 +14,6 @@ export interface PhotoRecord {
   updatedAt: string;
 }
 
-/** why: that an owner has a photo, and when it was last set, is what a page needs to ask for it. */
 export interface PhotoVersion {
   kind: PhotoOwner['kind'];
   id: string;

@@ -1,8 +1,3 @@
-/**
- * why: these were chat-temporary.spec.ts's requests after the reply; here
- * they run on a test database.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 // why: the chat's own key needs the delegate, which a route's temporary rules
 // never reach.

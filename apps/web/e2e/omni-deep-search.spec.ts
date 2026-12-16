@@ -1,8 +1,4 @@
 /**
- * why: an artifact is found through the library's real search. Its file is
- * written by a chat turn whose stand-in model hands it over with a summary
- * and keywords (chat_write_file), as a chat's own model does.
- *
  * why: which result a query finds and where it points is
  * omni-search.model.test.ts's, matched there by lib/app-index.ts's own
  * matchPlaces.

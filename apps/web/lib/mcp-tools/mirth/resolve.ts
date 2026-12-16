@@ -247,7 +247,6 @@ export function createDirectory(
   };
 }
 
-/** why: exported for the tests only. */
 export function resetDirectoryCache(): void {
   cache.clear();
 }

@@ -132,8 +132,6 @@ export async function registerAttachmentTools(
       const slot = await createUploadSlot(
         context,
         'confluence-attachment',
-        // why: through the organization's account, when the caller has no
-        // Confluence of their own: the file goes out on it when it arrives.
         throughAccount(
           { contentId, ...(str(args.comment) ? { comment: str(args.comment) } : {}) },
           context.confluenceOrganizationAccountId,

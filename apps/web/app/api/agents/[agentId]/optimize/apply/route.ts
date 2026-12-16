@@ -3,9 +3,7 @@
  * drafting pipeline (the one the builder's "describe it" box uses) turns
  * prose into steps against the owner's tool catalog and validates them, and
  * the builder offers the result on open for the owner to look at before
- * saving. This route is the seam between the two: it creates the draft row as
- * the builder would have, scoped to this agent, and records on the pass that
- * it was applied.
+ * saving.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

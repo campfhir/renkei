@@ -119,7 +119,6 @@ export function tablePage(
   };
 }
 
-/** why: a column whose every filled cell is a number is set to the right. */
 export function isNumericColumn(rows: readonly (readonly TableCell[])[], column: number): boolean {
   let seen = false;
   for (const row of rows) {

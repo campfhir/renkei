@@ -86,9 +86,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // security: PKCE (RFC 7636), an S256 challenge derived from a 32-byte
-  // verifier. The verifier survives the redirect on the state row, never in the
-  // URL.
+  // security: the PKCE verifier survives the redirect on the state row, never
+  // in the URL.
   const codeVerifier = randomBytes(32).toString('base64url');
   const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url');
   const scopes = onbaseAuthorizeScopes(app);

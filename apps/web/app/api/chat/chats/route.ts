@@ -44,7 +44,6 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (!access) return jsonError(404, 'not-found', 'No such space');
     spaceId = body.spaceId;
   }
-  // security: anyone on the project starts a chat about it (its Ask tab).
   let projectId: string | null = null;
   if (typeof body.projectId === 'string' && body.projectId && !spaceId) {
     if (!(await projectAccess(session.subject, body.projectId)))

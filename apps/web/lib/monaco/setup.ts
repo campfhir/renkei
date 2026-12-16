@@ -16,9 +16,7 @@
  *
  * why: colouring is not Monaco's own. The tokenizers are the TextMate grammars
  * and the themes the VS Code themes of the app's one highlighter (textmate.ts),
- * so a file in the pane and the same code quoted in a reply read alike. An
- * editor asks for its theme with `useMonacoTheme` (use-theme.ts): the person's
- * for the page's scheme, or the one their rules give the file's extension.
+ * so a file in the pane and the same code quoted in a reply read alike.
  */
 
 import { loader } from '@monaco-editor/react';
@@ -34,12 +32,6 @@ import { conf as javascriptConf } from 'monaco-editor/languages/definitions/java
 
 let configured = false;
 
-/**
- * why: the pane's TypeScript and JavaScript (pane-languages.ts) take Monaco's
- * own configuration for the two (brackets, comments, indentation) under ids the
- * TypeScript worker never attaches to. Their colouring is the highlighter's,
- * like every other language's.
- */
 function registerPaneLanguages(): void {
   const aliases: [string, monacoEditor.languages.LanguageConfiguration][] = [
     [PANE_LANGUAGE_ALIASES.typescript, typescriptConf],

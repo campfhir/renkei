@@ -439,7 +439,6 @@ export async function registerRepositoryTools(
         if (lines.length === 0) return textResult('Empty directory.');
         return textResult(lines.join('\n'));
       }
-      // why: for maxDepth > 1, one call walks the whole ref, then the path prefix and depth filter it.
       const treeResult = await ghJson(
         auth,
         githubScopeFor('github_browse_source'),

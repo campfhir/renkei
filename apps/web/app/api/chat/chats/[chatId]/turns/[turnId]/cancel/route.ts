@@ -2,8 +2,6 @@
  * why: the turn is marked because any replica's runner honors the mark on its
  * next heartbeat. When the turn runs here, the in-flight request is aborted
  * at once as well.
- *
- * security: owner only.
  */
 
 import type { NextRequest } from 'next/server';

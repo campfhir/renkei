@@ -37,11 +37,6 @@ export interface SandboxEnvSecretStore {
   touchUsed(ids: string[], at: Date): Promise<void>;
 
   delete(subject: string, name: string): Promise<{ id: string; name: string } | null>;
-  /**
-   * invariant: the distinct subjects, in order; ids with no row count for nothing.
-   *
-   * why: for a caller that holds only an id and must know whose it is before
-   * acting on it.
-   */
+  /** invariant: the distinct subjects, in order; ids with no row count for nothing. */
   subjectsOf(ids: string[]): Promise<string[]>;
 }

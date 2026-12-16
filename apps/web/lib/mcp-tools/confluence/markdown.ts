@@ -60,7 +60,6 @@ export function notAttachedText(missing: readonly string[], where: string): stri
   );
 }
 
-/** why: a page that does not exist yet has no attachments. */
 export function imagesOnCreateText(kind: 'page' | 'blog post'): string {
   return (
     `Nothing was created: a new ${kind} has no attachments yet, so its images cannot be ` +
@@ -107,7 +106,6 @@ export function confluenceBodyToMarkdown(
   return adfToMarkdown(fileNames ? nameAttachments(parsed, fileNames) : parsed);
 }
 
-/** why: a body that shows no attached file needs no lookup of names. */
 export function bodyHasAttachments(body: unknown): boolean {
   const parsed = parseBody(body);
   const walk = (node: unknown): boolean => {

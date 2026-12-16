@@ -1,9 +1,6 @@
 /**
  * why: credential resolution is pinned in the package's service.test.ts, the
- * worker's authority. These tests pin the seam: session-gated entry, faithful
- * forwarding of the caller's subject and paths, and the mapping from worker
- * errors to HTTP that keeps this surface answering exactly like the MCP
- * tools.
+ * worker's authority.
  */
 
 jest.mock('@/lib/session', () => ({

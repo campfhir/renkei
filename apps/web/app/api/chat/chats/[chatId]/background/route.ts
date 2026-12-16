@@ -1,7 +1,4 @@
 /**
- * why: the indicator above the message box asks every few seconds while
- * there is something to show.
- *
  * security: anyone who may read the chat may read it.
  */
 

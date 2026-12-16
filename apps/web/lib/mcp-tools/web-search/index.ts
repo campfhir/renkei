@@ -39,7 +39,7 @@ export { WEB_SEARCH_CONNECTOR } from './config';
 const MAX_QUERY_CHARS = 2_000;
 const MAX_CALLER_DOMAINS = 20;
 
-/** why: swappable for tests; production uses the real resolver and client. */
+/** why: swappable for tests. */
 export interface WebSearchDeps {
   resolveConfig: () => Promise<WebSearchConfig | null>;
   search: (config: WebSearchConfig, request: WebSearchRequest) => Promise<WebSearchOutcome>;

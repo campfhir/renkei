@@ -1,9 +1,7 @@
 /**
  * security: nothing here opens anything; @renkei/user-keys does, with the
- * delegate's own keypair. The rows behind a person's keys
- * (docs/delegate-key-design.md) are read as stored: their key row (public key,
- * wrapped keys), the delegations their browser sealed to delegate instances,
- * and the instances alive to seal to.
+ * delegate's own keypair (docs/delegate-key-design.md). The rows are read as
+ * stored.
  */
 
 /** security: the wrapped keys stay wrapped. */
@@ -23,7 +21,7 @@ export interface UserKeyDelegationRecord {
   sealedKey: string;
 }
 
-/** security: carries no sealed key. It is what the status view counts. */
+/** security: carries no sealed key. */
 export interface UserKeyDelegationSummaryRecord {
   instanceId: string;
   scope: string;

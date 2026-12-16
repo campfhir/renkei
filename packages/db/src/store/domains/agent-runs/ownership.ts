@@ -2,9 +2,8 @@ import type { Kysely } from 'kysely';
 import type { DB } from '../../../db.types';
 
 /**
- * why: the delegate's check that the agents worker acts for the run it names.
- * Kept apart from the rest of the repository so the two grow without colliding;
- * index.ts joins them.
+ * why: kept apart from the rest of the repository so the two grow without
+ * colliding; index.ts joins them.
  */
 export interface AgentRunOwnershipStore {
   /**

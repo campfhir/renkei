@@ -7,7 +7,6 @@
 
 import { isRecord } from '@renkei/guards';
 
-/** vendor: every Mirth REST route lives under this prefix on the server. */
 export const MIRTH_API_PREFIX = '/api';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';

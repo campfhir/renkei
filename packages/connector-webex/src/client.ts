@@ -443,9 +443,6 @@ export class WebexClient {
   /**
    * vendor: a point in time and a given message are the two cursors WebEx
    * offers into a room's history, which it serves newest first.
-   *
-   * why: the room-day rebuild walks a day backwards with these until it
-   * crosses the day's start.
    */
   async listMessagesBefore(
     roomId: string,
@@ -541,7 +538,6 @@ export class WebexClient {
     });
   }
 
-  /** why: this is how a button press resolves to an identity. */
   async getPerson(personId: string): Promise<Result<WebexPerson, 'WEBEX_API_ERROR'>> {
     const result = await this.get(`/people/${encodeURIComponent(personId)}`);
     if (!result.ok) return result;

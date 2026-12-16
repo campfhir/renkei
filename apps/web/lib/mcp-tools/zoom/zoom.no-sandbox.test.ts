@@ -12,7 +12,6 @@
  */
 
 jest.mock('@renkei/db', () => ({
-  // why: every data-store method rejects, as an unreachable database does.
   getDataStore: () =>
     new Proxy(
       {},

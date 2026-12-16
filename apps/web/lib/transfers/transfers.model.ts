@@ -82,7 +82,6 @@ export function fractionMoved(view: Pick<TransferView, 'sizeBytes' | 'offsetByte
   return Math.min(1, Math.max(0, view.offsetBytes / view.sizeBytes));
 }
 
-/** why: the list keeps asking while any row is still moving or waiting to. */
 export function inFlight(status: TransferStatus): boolean {
   return status === 'queued' || status === 'running';
 }

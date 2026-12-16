@@ -249,8 +249,6 @@ export function zoomScopeFor(toolName: string): string[] {
       return ['meeting:read:list_meetings'];
     case 'zoom_get_meeting':
       return ['meeting:read:meeting'];
-    // why: the preview/confirm pair stands on the same scope as the create it
-    // gates.
     case 'zoom_create_meeting':
     case 'zoom_create_meeting_preview':
     case 'zoom_create_meeting_confirm':
@@ -429,9 +427,6 @@ export async function registerZoomTools(
     }
   );
 
-  // why: nothing is created on Zoom's side at preview time. The card holds the
-  // normalized request and its Create button runs the confirm tool below.
-
   server.registerTool(
     'zoom_create_meeting_preview',
     {
@@ -486,8 +481,6 @@ export async function registerZoomTools(
           durationMinutes,
           ...(str(args.timezone) ? { timezone: str(args.timezone) } : {}),
           ...(str(args.agenda) ? { agenda: str(args.agenda) } : {}),
-          // why: the checked repeat rides on the card to confirm, and its
-          // wording is what the card shows.
           ...(recurrence.val
             ? { recurrence: recurrence.val.input, recurrenceText: recurrence.val.description }
             : {}),
@@ -1077,7 +1070,6 @@ export async function registerZoomTools(
 
       const transcript = rec(note.transcript);
       if (Array.isArray(transcript.items) && transcript.items.length > 0) {
-        // why: speaker ids become names so the transcript reads as dialogue.
         const speakerNames = new Map<string, string>();
         if (Array.isArray(transcript.speakers)) {
           for (const entry of transcript.speakers) {

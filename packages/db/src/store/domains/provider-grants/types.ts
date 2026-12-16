@@ -73,8 +73,6 @@ export interface ProviderGrantStore {
    * invariant: the most recently updated grant on any of these providers (ties
    * by provider, then account id), or only `subject`'s; null when there is
    * none.
-   *
-   * why: a connect borrows a sibling grant's site and identity from it.
    */
   latestOf(
     providers: string[],
@@ -124,8 +122,6 @@ export interface ProviderGrantStore {
   /**
    * invariant: on whichever provider; the first by provider name when several
    * share the id. Null when there is none.
-   *
-   * why: for naming the person behind a connector-side row in a log line.
    */
   findByAccount(accountId: string): Promise<ProviderGrantSummaryRecord | null>;
   /**

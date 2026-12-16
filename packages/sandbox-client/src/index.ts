@@ -4,10 +4,6 @@
  * resolves every operation against the CALLER's own (tenantId, subject) scope,
  * which is why every function here carries the caller's `subject`.
  *
- * why: shared between apps/web (the interactive sandbox_* tools) and apps/worker
- * (the document-ocr-pipeline batch handler staging OCR results), which both
- * reach the same isolated worker over the same authenticated HTTP seam.
- *
  * invariant: SANDBOX_WORKER_URL and SANDBOX_WORKER_API_KEY are absent or set
  * together. A missing pair means every operation answers 'unconfigured': the
  * sandbox is down, never open. A feature (browser, charts, workspaces, services,
@@ -125,7 +121,6 @@ async function endpointFor(target: {
   return sandboxEndpointFor(await routeOf(target), undefined, target.subject);
 }
 
-/** why: the route is the client's business alone, so the worker never gets it. */
 function wireBody(body: unknown): string {
   if (!isRecord(body) || !('route' in body)) return JSON.stringify(body);
   const { route: _route, ...rest } = body;
@@ -193,9 +188,6 @@ export async function sbCapabilities(): Promise<SandboxCapabilities | null> {
 }
 
 /**
- * why: remembered for a minute so a page or a tool catalog does not ask on every
- * call.
- *
  * invariant: null until the worker has answered once. A caller treats null as
  * "capable" (the worker's own 503 is the backstop), so a worker that is slow to
  * answer withholds nothing.
@@ -2355,7 +2347,7 @@ export interface WirePreview {
   command: string;
   /** invariant: the first port is primary (`PORT`, the `…/app/` address). */
   ports: WirePreviewPort[];
-  /** why: the first port's number, token and address, for a reader that wants one of each. */
+  /** invariant: the first port's number, token and address, for a reader that wants one of each. */
   port: number;
   token: string | null;
   url: string;
@@ -3226,7 +3218,6 @@ function chartMeasure(headers: Headers): { width: number; height: number; diagra
   };
 }
 
-/** why: answers the bytes for a caller that keeps them itself (the chat). */
 export async function sbChartRender(
   target: SandboxTarget,
   input: WireChartRequest

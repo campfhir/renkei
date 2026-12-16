@@ -30,8 +30,6 @@ maybe('provider grant store under per-user keys', () => {
   let instanceId = '';
 
   beforeAll(async () => {
-    // why: the owner holds a key, as their browser would have enrolled them,
-    // with a session delegation to this test's own delegate instance.
     const instance = await registerTestInstance();
     instanceId = instance.id;
     await enrollTestPerson({

@@ -135,12 +135,10 @@ describe('graphDownload', () => {
     const result = await settle(graphDownload(auth, 'drive-1', 'item-1'));
 
     expect(result.ok && Array.from(result.val.bytes)).toEqual([7, 7]);
-    // security: the /content request rides the grant and asks for the 3xx back untouched.
     const [contentUrl, contentInit] = auth.mock.calls[1]!;
     expect(contentUrl).toContain('/drives/drive-1/items/item-1/content');
     expect(contentInit?.redirect).toBe('manual');
     expect(new Headers(contentInit?.headers).get('Authorization')).toBeNull();
-    // security: the Location it names is fetched bare, outside the grant.
     expect(cdn).toHaveBeenCalledTimes(1);
     expect(String(cdn.mock.calls[0]![0])).toBe('https://cdn.example.test/x');
     expect(new Headers(cdn.mock.calls[0]![1]?.headers).get('Authorization')).toBeNull();

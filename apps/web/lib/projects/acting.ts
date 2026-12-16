@@ -514,7 +514,6 @@ export async function changeDeliverable(
       to: [deliverable.ownerSubject],
       headline: `${await nameOf(actor)} sent “${deliverable.name}” back with a note`,
     });
-    // why: the bot that did the work puts right what the note says.
     if (deliverable.helperAgentId)
       await startBot(actor, deliverableId, deliverable.helperAgentId, returnedAsk(sentBack.value));
     return { ok: true };

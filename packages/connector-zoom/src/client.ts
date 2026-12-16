@@ -196,7 +196,6 @@ export class ZoomClient {
     return ok(result.val);
   }
 
-  /** why: the token's own identity is how a grant is labeled and its host email learned. */
   async getMe(): Promise<Result<ZoomUser, 'ZOOM_API_ERROR'>> {
     const result = await this.get('/users/me');
     if (!result.ok) {

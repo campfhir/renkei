@@ -135,7 +135,7 @@ export default function DownloadLink({
    */
   reportTaken?: boolean;
 }) {
-  // why: the ref holds the href a fetch was last started for, which keeps
+  // invariant: the ref holds the href a fetch was last started for, which keeps
   // the effect below from fetching again on every render. `settledHref` is
   // the one whose fetch is in hand, or failed and falls back to a new
   // window.

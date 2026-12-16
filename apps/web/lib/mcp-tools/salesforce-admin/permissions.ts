@@ -277,7 +277,6 @@ export function registerAdminPermissionTools(
         if (typeof all === 'string') {
           lines.push('', `System permissions could not be read: ${all}`);
         } else {
-          // why: every Permissions… checkbox of the row, a hundred fields a query.
           const on: string[] = [];
           let failed = '';
           for (let at = 0; at < all.length && !failed; at += 100) {

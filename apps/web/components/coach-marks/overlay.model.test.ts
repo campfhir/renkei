@@ -57,7 +57,6 @@ describe('where the card goes beside the spotlight', () => {
 
   it('falls back to the next side that fits when the preferred one does not', () => {
     const nearTop = { top: 20, left: 600, width: 100, height: 40 };
-    // why: no room above, so the card goes below instead.
     expect(placeCard(nearTop, CARD, 'top', DESKTOP).top).toBe(20 + 40 + GAP);
   });
 

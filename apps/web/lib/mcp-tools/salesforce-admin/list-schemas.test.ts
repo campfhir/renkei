@@ -23,7 +23,6 @@ jest.mock('@/lib/logger', () => ({
   },
   secure: (value: unknown) => value,
 }));
-// why: no reachable database: every data-store method rejects.
 jest.mock('@renkei/db', () => ({
   getDataStore: () =>
     new Proxy(

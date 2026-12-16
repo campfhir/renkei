@@ -467,8 +467,6 @@ export async function registerProjectTools(
         const { query, maxResults = 10 } = args;
         const limit = Math.min(Math.max(Number(maxResults) || 10, 1), 50);
 
-        // why: the same person named twice ("amanda@nems.org" in a list that
-        // also carries "Amanda@nems.org") is one search, not two.
         const requested = Array.isArray(query) ? query : [query];
         const queries: string[] = [];
         const seen = new Set<string>();

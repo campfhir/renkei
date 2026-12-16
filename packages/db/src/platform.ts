@@ -29,7 +29,6 @@ export async function createLogAdapter(
   return ok(new Adapter({ ...options, db: db.val }));
 }
 
-/** why: the two calls of the log adapter that bringing its tables current needs. */
 export type LogTableMigrator = Pick<PostgresAdapter, 'migrate' | 'migrationStatus'>;
 
 /**

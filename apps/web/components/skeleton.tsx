@@ -346,8 +346,6 @@ export function SkeletonForm({
 /**
  * invariant: the one announcement a loading area makes. Screen readers hear
  * `label` once; the grey shapes inside are hidden from them.
- *
- * vendor: `aria-busy` tells assistive tech the region is about to change.
  */
 export function LoadingRegion({
   label = 'Loading…',

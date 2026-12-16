@@ -115,7 +115,6 @@ export async function POST(
       triggerKind: 'manual',
       triggeredBySubject: session.subject,
       ...(initialState ? { initialState } : {}),
-      // why: the same task again keeps its name, whoever or whatever gave it.
       ...(run.title ? { title: run.title } : {}),
     },
     { log: (message, meta) => logger.debug(message, meta) }

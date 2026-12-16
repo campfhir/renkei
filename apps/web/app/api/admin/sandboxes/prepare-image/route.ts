@@ -1,9 +1,7 @@
 /**
- * why: an operator asks for this from Organization → Sandboxes after the
- * orchestrator could not have the group build the image for its release. The
- * orchestrator starts the build (or joins one under way) and puts sandboxes
- * in force once it is Ready; this answers the setup as the page shows it,
- * with where the build is now.
+ * why: for when the orchestrator could not have the group build the image for
+ * its release. The orchestrator starts the build (or joins one under way) and
+ * puts sandboxes in force once it is Ready.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

@@ -274,7 +274,7 @@ export interface OrgSettings {
    * and is told what is left as it goes. The admin API bounds it at 1000.
    */
   agentRunToolCallBudget: number;
-  /** why: the runaway-trigger brake, a ceiling on runs started per day. */
+  /** why: the runaway-trigger brake. */
   agentMaxRunsPerDay: number;
   /**
    * invariant: the agent may ask for a shorter wait; this ceiling clamps
@@ -608,7 +608,6 @@ function coerceActApprovalPolicy(current: unknown, fallback: ActApprovalPolicy):
   return isActApprovalPolicy(current) ? current : fallback;
 }
 
-/** why: a list is not a scalar, so it needs its own guard rather than coerce. */
 function coerceStringList(current: unknown, fallback: string[]): string[] {
   if (!Array.isArray(current)) return fallback;
   return current.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0);

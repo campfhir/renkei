@@ -260,7 +260,6 @@ export function pathOf(points: readonly LinePoint[]): string {
     .join(' ');
 }
 
-/** why: closed down to `baseline`, for the wash under a line. */
 export function areaPathOf(points: readonly LinePoint[], baseline: number): string {
   if (points.length === 0) return '';
   const first = points[0];

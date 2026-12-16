@@ -1,8 +1,4 @@
 /**
- * why: the local stand-in for Azure Container Apps sandboxes, and a real
- * provider for a single host. One container per sandbox, made from the
- * sandbox image, on the network the callers share with it.
- *
  * security: a container is given what the one shared sandbox container
  * was given before (docker-compose.yaml's worker-sandbox): root inside,
  * with exactly the capabilities the worker needs to drop a command to its

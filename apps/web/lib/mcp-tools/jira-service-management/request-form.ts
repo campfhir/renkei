@@ -135,8 +135,6 @@ export async function shapeFormValue(
   const options = async (): Promise<Shaped> => {
     const matched = matchComponents(given, field.options);
     if (field.options.length === 0) {
-      // why: with no list to check against, a numeric id is trusted and
-      // anything else is sent as a name.
       const items = given.map((entry) => (/^\d+$/.test(entry) ? { id: entry } : { name: entry }));
       return { ok: true, value: items };
     }
@@ -209,7 +207,6 @@ export function controlFor(field: FormField): {
   return { kind: 'text', options: [] };
 }
 
-/** why: the card's controls start on the ids behind what was supplied. */
 function initialValue(field: FormField, raw: unknown): string | string[] {
   const list = (Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw]).map(
     (entry) => String(entry).trim()

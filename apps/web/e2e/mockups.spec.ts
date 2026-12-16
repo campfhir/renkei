@@ -14,11 +14,7 @@
  * mockup-card.model.test.ts). The mockup route's headers, its doctype and
  * its 404 for a call that is not in the chat are its route test
  * (app/api/chat/chats/[chatId]/mockups/[toolUseId]/route.test.ts) and
- * lib/mockups/document.test.ts. What is left here is what only a browser
- * shows: each format really draws in its frame and a refused call draws
- * none, the sandbox really holds inside the frame, a key pressed inside the
- * mockup reaches the viewer, focus comes back to the opener, and the cards
- * and viewer fit a phone.
+ * lib/mockups/document.test.ts.
  */
 
 import { randomUUID } from 'node:crypto';

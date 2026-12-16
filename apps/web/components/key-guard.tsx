@@ -1,9 +1,8 @@
 'use client';
 
 /**
- * why: it checks on mount, when the tab regains focus, and every minute,
- * and refreshes the page's server data after it changes anything, so a chat
- * that read as "key not connected" comes back without a reload.
+ * why: the page's server data is refreshed after it changes anything, so a
+ * chat that read as "key not connected" comes back without a reload.
  *
  * invariant: the design is docs/delegate-key-design.md. Not enrolled:
  * enroll silently and keep the key on this device, then ask the person to

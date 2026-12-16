@@ -341,7 +341,6 @@ export async function POST(
     return NextResponse.json({ path: made.val.path, created: true, kind: 'dir' });
   }
 
-  // why: "New file" means new, so it never silently overwrites.
   const existing = await sbWorkspaceRead(target, { id: workspaceId, path: path.path });
   if (existing.ok) return jsonError(409, 'exists', `${path.path} already exists.`);
 

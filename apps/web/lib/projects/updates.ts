@@ -135,7 +135,6 @@ const SECTIONS: readonly { key: keyof UpdateFacts; title: string }[] = [
   { key: 'other', title: 'Also' },
 ];
 
-/** why: this is what a draft says when no model writes it. */
 export function plainUpdate(facts: UpdateFacts): string {
   const sections = SECTIONS.filter(({ key }) => facts[key].length > 0).map(
     ({ key, title }) => `${title}\n${facts[key].map((line) => `- ${line}`).join('\n')}`

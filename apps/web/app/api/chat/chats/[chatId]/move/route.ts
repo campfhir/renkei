@@ -1,6 +1,4 @@
 /**
- * security: owner only, and the target space must be one the owner can open.
- *
  * invariant: not while a reply is in progress, since the running turn already
  * built its context. Never into or out of a code space: its chats belong to
  * its checkout, and which of them may continue is the space's own affair;

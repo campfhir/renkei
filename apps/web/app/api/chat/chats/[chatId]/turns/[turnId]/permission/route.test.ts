@@ -1,8 +1,3 @@
-/**
- * why: these were chat-permission.spec.ts's server checks; here they run on a
- * test database.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 
 import { randomUUID } from 'node:crypto';

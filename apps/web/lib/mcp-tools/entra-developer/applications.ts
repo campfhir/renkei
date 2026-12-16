@@ -107,10 +107,6 @@ function exposedScopeLines(app: Record<string, unknown>): string[] {
   ];
 }
 
-/**
- * why: only a count per resource of what the app requests;
- * entra_list_api_permissions names them.
- */
 function requestedPermissionLines(app: Record<string, unknown>): string[] {
   const resources = recs(app.requiredResourceAccess);
   if (resources.length === 0) return ['API permissions requested: none.'];

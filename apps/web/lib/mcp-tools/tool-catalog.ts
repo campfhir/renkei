@@ -396,10 +396,8 @@ const EVERY_SCOPED_CONNECTOR: ConnectorAvailability = {
 let setupTools: Promise<SetupToolListing[]> | null = null;
 
 /**
- * why: read off the same registration the MCP route runs, with nothing
- * refused and the scope gates reporting instead of filtering. It reaches no
- * provider and no store, and its answer is the build's, so it is worked out
- * once.
+ * why: it reaches no provider and no store, and its answer is the build's,
+ * so it is worked out once.
  *
  * invariant: left out are tools only a card's buttons call, and the preview
  * generated for an act (it goes when its act does).

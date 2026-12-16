@@ -67,7 +67,6 @@ function isFailed(state: string): boolean {
 export interface EnsureDiskImageOptions {
   client: DiskImageClient;
   plan: DiskImagePlan;
-  /** why: told each state the image passes through, for what the page and /health say. */
   onProgress?: (progress: { id: string | null; state: string }) => void;
   timeoutMs?: number;
   pollMs?: number;

@@ -33,8 +33,6 @@ export async function stagedDocumentNames(args: Args, xmlFiles: XmlFiles): Promi
     if (!read?.ok) continue;
     out[nameKey('xml file', fileId)] = read.filename;
     out[nameKey('xml length', fileId)] = String(read.xml.length);
-    // why: the card's title is what the document calls itself (a channel's,
-    // an alert's <name>).
     const name = /<name>([^<]+)<\/name>/.exec(read.xml)?.[1]?.trim();
     if (name) out[nameKey('xml name', fileId)] = name;
     const link = xmlFiles.link(fileId);

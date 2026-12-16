@@ -1,8 +1,3 @@
-/**
- * why: the attachments are looked up only when the Markdown or the body has
- * an image that names one. markdown.ts does the converting and holds the
- * rules.
- */
 import type { MCPToolContext } from '../common';
 import type { ConfluenceAccess } from './client';
 import { listAttachmentFiles } from './attachments';

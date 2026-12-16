@@ -168,8 +168,7 @@ export function ChartView({ spec, onAsk, frameless = false, className }: ChartVi
     </>
   );
 
-  // why: the place it is shown already frames and names it, so only what is
-  // left is drawn: the subtitle and the switch on one row, then the view.
+  // why: the place it is shown already frames and names it.
   if (frameless) {
     return (
       <div className={className}>

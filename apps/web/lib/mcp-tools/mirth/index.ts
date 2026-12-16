@@ -124,7 +124,6 @@ const PHI_OPERATION_ACTIONS: Record<string, PhiAction> = {
   get_dicom_message: 'read',
 };
 
-/** vendor: Mirth's own PHI audit routes (operations.ts), by what happened. */
 const MIRTH_AUDIT_PATHS = {
   accessed: '/channels/_auditAccessedPHIMessage',
   queried: '/channels/_auditQueriedPHIMessage',
@@ -395,10 +394,6 @@ const metadataFilterField = z.object({
     .describe('Ignore case for a text column (default false).'),
 });
 
-/**
- * vendor: the message search filters Mirth's GET /channels/{id}/messages
- * accepts.
- */
 const messageFilterFields = {
   minMessageId: z.number().int().optional(),
   maxMessageId: z.number().int().optional(),
@@ -526,8 +521,6 @@ export function registerMirthTools(
     listConnected: () => auth.listConnected(),
     directory,
   });
-  // why: the names the generated preview cards show in place of ids
-  // (../lookup.ts).
   registerMirthPreviewLookups(context, {
     listConnected: () => auth.listConnected(),
     directory,
@@ -2045,10 +2038,6 @@ export function registerMirthTools(
   // invariant: every route the curated tools do not phrase gets one named
   // tool, for the permissions this caller holds somewhere.
   registerOperationTools(server, runtime, granted);
-
-  // security: each act tool below sits behind the permission it names,
-  // registered when the caller holds it somewhere and re-checked per
-  // instance on every call.
 
   const perChannel = async (
     instanceId: string,

@@ -86,7 +86,6 @@ export function previewToolMeta(
   return { ui: { resourceUri, kind } };
 }
 
-/** security: invocable by the widget, hidden from the model. */
 export const APP_ONLY_META: Record<string, unknown> = { ui: { visibility: ['app'] } };
 
 /**

@@ -7,7 +7,6 @@
  */
 
 jest.mock('@renkei/db', () => ({
-  // why: every data-store method rejects, as an unreachable database does.
   getDataStore: () =>
     new Proxy(
       {},
@@ -107,8 +106,6 @@ const ARGS: Record<string, Record<string, unknown>> = {
   mirth_remove_messages_confirm: { instanceId: INSTANCE, channelId: 'c1', all: true },
 };
 
-// why: the generated half needs arguments that satisfy each operation's
-// schema, for every table operation and both halves of a destructive pair.
 for (const operation of MIRTH_OPERATIONS) {
   const args = sampleArgsFor(operation);
   if (operation.kind === 'destructive') {

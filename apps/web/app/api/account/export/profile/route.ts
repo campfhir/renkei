@@ -16,7 +16,6 @@ export async function GET(request: NextRequest): Promise<Response> {
   const { session } = ready.context;
   const data = await collectExportData(session.subject, new Date());
   const text = renderProfileMarkdown(data);
-  // why: a fetch ahead of a tap is audited as prepared, not exported (see ../route.ts).
   recordAuditEvent({
     actorSubject: session.subject,
     action: isDownloadPrefetch(request) ? 'user.data_export_prepared' : 'user.data_exported',

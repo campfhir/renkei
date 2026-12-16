@@ -6,9 +6,7 @@
  * tool-catalog collector.
  *
  * security: this resolver is context-only and never touches credentials; the
- * fileshare worker is the only process that decrypts them. It answers
- * discovery (which shares the caller connected) and the caller's own
- * LLM-exposure choice, which the tools enforce per call. Exposure can hide
+ * fileshare worker is the only process that decrypts them. Exposure can hide
  * access the person holds and can never mint any; the file server has the
  * final word on every operation.
  */

@@ -1,7 +1,4 @@
 /**
- * security: owner or viewer reads; only the owner changes settings or
- * deletes.
- *
  * invariant: `temporary` changes only while the chat is empty
  * (lib/chat/temporary.ts).
  */

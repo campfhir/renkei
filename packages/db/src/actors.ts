@@ -213,12 +213,10 @@ export async function agentAttrsFor(row: {
   });
 }
 
-/** why: called after a sign-in refreshed what is known about the subject. */
 export function forgetActor(subject: string): void {
   people.delete(subject);
 }
 
-/** why: called after a rename or delete. */
 export function forgetAgent(agentId: string): void {
   agents.delete(agentId);
 }

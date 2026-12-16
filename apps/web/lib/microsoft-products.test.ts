@@ -30,8 +30,6 @@ describe('Microsoft product cards', () => {
   });
 
   it('leaves no capability unreachable', () => {
-    // why: the property that matters to a user is that every option in the
-    // catalog is offered on some card.
     const reachable = new Set(
       MICROSOFT_PRODUCTS.flatMap((product) => optionsOfProduct(product)).map((option) => option.id)
     );

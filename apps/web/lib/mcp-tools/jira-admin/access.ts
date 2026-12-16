@@ -1,10 +1,6 @@
 /**
  * vendor: Jira checks Administer Jira (site configuration, Plans) or
  * Administer Projects (one space's settings) on every admin call.
- *
- * why: jira_admin_check_access is the first call to make when unsure whether
- * a configuration change is possible. It says which of the two the connected
- * person holds before anything else answers 403.
  */
 
 import { z } from 'zod';

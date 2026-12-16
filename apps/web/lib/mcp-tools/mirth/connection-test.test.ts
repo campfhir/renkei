@@ -6,10 +6,6 @@ import {
   connectorLabel,
 } from './connection-test';
 
-/**
- * vendor: a channel as GET /channels/{id} answers in XML, cut down to what
- * matters.
- */
 const CHANNEL_XML = `<channel version="4.5.2">
   <id>c1</id>
   <nextMetaDataId>5</nextMetaDataId>

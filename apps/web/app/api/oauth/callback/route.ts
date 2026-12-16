@@ -2800,7 +2800,6 @@ async function handleOnBaseCallback(
   const idClaims = idToken ? decodeJwtPayload(idToken) : null;
   const accountId = typeof idClaims?.sub === 'string' ? idClaims.sub : null;
   if (!accountId) {
-    // why: without a subject there is no durable key to store the grant under.
     logger.error(
       '{actor} authorized {label}, but the id_token carried no sub claim, so the account cannot be identified; the grant was not stored',
       {

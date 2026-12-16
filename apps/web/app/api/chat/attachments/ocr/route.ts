@@ -1,7 +1,4 @@
 /**
- * why: the composer calls this after a mass upload, in batches, and again
- * for whatever is still pending.
- *
  * security: only the owner's files in their own chat are touched.
  */
 

@@ -307,7 +307,6 @@ export async function resolveConnectorAvailability(
     ? (webexGrantRow.granted_scopes ?? webexGrantRow.requested_scopes)
     : [];
 
-  // why: the same granted-over-requested rule as WebEx.
   const microsoftGrantRow = await grantRow(MICROSOFT, subject);
   const microsoftAvailable = microsoftGrantRow !== undefined;
   const graphScopes = microsoftGrantRow
@@ -377,8 +376,7 @@ export async function resolveConnectorAvailability(
     ? narrowedScopes(zoomGrantRow.requested_scopes, zoomGrantRow.granted_scopes)
     : [];
 
-  // why: the same granted-over-requested rule as WebEx/Microsoft.
-  // Confluence resolves its own access token fresh per call (see
+  // why: Confluence resolves its own access token fresh per call (see
   // confluence/client.ts), so only availability and scopes are needed here.
   //
   // invariant: the grant is the caller's own, on the third Atlassian app

@@ -85,8 +85,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Could not store the token.' }, { status: 500 });
   }
 
-  // security: checked the only way the token may be used: a call through the
-  // delegate.
   const access = await resolveAutomationAccess({ subject: session.subject });
   if (typeof access === 'string') {
     logger.error(

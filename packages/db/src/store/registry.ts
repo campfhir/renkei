@@ -41,7 +41,6 @@ export function getDataStore(): DataStore {
   return state.store;
 }
 
-/** why: a test hook, so the next read builds the default again. */
 export function resetDataStore(): void {
   state.store = null;
 }

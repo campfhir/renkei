@@ -76,10 +76,6 @@ function authOf(connection: InstanceConnection): MirthAuth {
   };
 }
 
-/**
- * why: a fixed directory, so names resolve without the worker: c1/c9 are
- * channels, a1 an alert, t1 a template.
- */
 const directory: Directory = {
   async entries(_instanceId, kind) {
     switch (kind) {

@@ -1,9 +1,6 @@
 /**
- * why: the roster asks this before it removes a model, to offer a replacement
- * for the people who prefer it or whose spaces, chats and agents are set to
- * it. It answers counts, and the names of only the first few: a model can
- * have hundreds of people on it, and the dialog needs to say who only when it
- * is a few.
+ * why: counts, and the names of only the first few: a model can have hundreds
+ * of people on it, and the dialog needs to say who only when it is a few.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

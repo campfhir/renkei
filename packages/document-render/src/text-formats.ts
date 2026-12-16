@@ -1,10 +1,3 @@
-/**
- * why: shared by every caller that turns a model's text into a file. The
- * chat's chat_write_file and the sandbox's sandbox_render_document both
- * resolve a filename through this before deciding whether to render or
- * write the text as is.
- */
-
 /** invariant: only the formats kept as the text written; rendered ones are in ./index. */
 export const MEDIA_TYPE_BY_EXTENSION: Record<string, string> = {
   txt: 'text/plain',

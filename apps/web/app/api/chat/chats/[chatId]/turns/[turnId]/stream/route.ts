@@ -84,7 +84,6 @@ export async function GET(
   // `notifyChatReplyDesktop` (reply-notification.ts) is the only reader, and
   // a missed touch there just costs a suppression, never a wrong send.
   const touchPresence = () => {
-    // why: a store without a database just skips the touch.
     try {
       void pingChatPresence(session.subject, chatId).catch(() => {});
     } catch {

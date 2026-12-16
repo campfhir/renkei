@@ -1,8 +1,6 @@
 /**
  * why: the body is the whole list, so the last write wins and a send that has
  * gone out cannot come back (lib/chat/queued-sends.ts).
- *
- * security: owner only.
  */
 
 import type { NextRequest } from 'next/server';

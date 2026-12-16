@@ -1,8 +1,6 @@
 /**
  * invariant: a sub-agent's transcript is the conversation the chat itself
  * never carried (lib/chat/subagent-runs.ts).
- *
- * security: anyone who may read the chat may read it.
  */
 
 import type { NextRequest } from 'next/server';

@@ -1,8 +1,4 @@
 /**
- * why: the fake microphone speaks twice: once to ask, and once more while
- * the model is "thinking" (the reply held back long enough for that second
- * utterance to land).
- *
  * why: the rules are pinned without a microphone. A few words over a reply
  * being READ interrupt it, a short sound never does, in
  * lib/voice/barge-in.test.ts and lib/voice/recorder.test.ts; what an

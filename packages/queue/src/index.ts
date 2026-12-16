@@ -1,11 +1,3 @@
-/**
- * why: `contract.ts` defines what a queue is (leases, ack/nack, retry, ordering
- * keys, a dead-letter store). `postgres.ts` carries it on the tables of
- * migrations 013/030 and `memory.ts` on arrays for tests, so a future RabbitMQ
- * or Kafka adapter slots in beside them without touching a producer or
- * consumer.
- */
-
 export type {
   ClaimedMessage,
   DeadLetter,

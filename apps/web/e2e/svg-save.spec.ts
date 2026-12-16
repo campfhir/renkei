@@ -1,9 +1,4 @@
 /**
- * why: nothing is mocked. The reply is the scripted stand-in model's
- * (e2e/support/stub-model.ts), the mockup is the app's own
- * chat_show_mockup, the browser parses and rasterises the real markup,
- * and the download's bytes are checked.
- *
  * why: the rules are tested in node. Which blocks count as SVG (and so get
  * the buttons), the size drawn, the PNG's pixels and the file's name are
  * lib/svg-image.test.ts; what the buttons say, that a running save takes

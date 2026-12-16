@@ -43,8 +43,6 @@ describe('compileMetadataFilter', () => {
   it('parameterises the key and the value — never interpolates them', () => {
     const built = compiled(filter('reporter', "Robert'); DROP TABLE knowledge_chunks;--"));
     expect(built).not.toBeNull();
-    // security: both sides arrive as bound parameters; the SQL text carries
-    // neither.
     expect(built!.sql).not.toContain('DROP TABLE');
     expect(built!.sql).not.toContain('reporter');
     expect(built!.parameters).toContain('reporter');

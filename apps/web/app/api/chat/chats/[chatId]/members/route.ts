@@ -2,9 +2,8 @@
  * invariant: a bot in a chat is one the chat may hand work to without asking
  * again (lib/chat/agent-asks.ts).
  *
- * security: anyone who may read the chat reads the list. Only the chat's
- * owner, the one who writes in it, adds a bot, and only one they may ask
- * themselves: their own, or one shared with them.
+ * security: only the chat's owner, the one who writes in it, adds a bot, and
+ * only one they may ask themselves: their own, or one shared with them.
  */
 
 import type { NextRequest } from 'next/server';

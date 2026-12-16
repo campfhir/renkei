@@ -284,7 +284,6 @@ test('the switcher opens on the previous chat, and Enter opens it', async ({
   test.setTimeout(180_000);
   const modelId = await addStubModel(page.request, tagOf(testInfo));
   try {
-    // why: older first, so the second is spoken in after the first.
     const older = await makeChat(page, modelId, 'Expense policy question');
     const newest = await makeChat(page, modelId, 'Quarterly report draft');
 

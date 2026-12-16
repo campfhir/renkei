@@ -52,7 +52,6 @@ describe('a button', () => {
     expect(buttonClass('secondary')).toContain('dark:border-gray-700');
     expect(buttonClass('danger')).toContain('text-red-700');
     expect(buttonClass('danger')).toContain('dark:text-red-300');
-    // why: the press that does it, in a confirm dialog, is filled.
     expect(buttonClass('dangerSolid')).toContain('bg-red-600');
   });
 

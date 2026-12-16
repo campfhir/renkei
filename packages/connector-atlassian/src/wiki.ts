@@ -34,7 +34,6 @@ const MONOSPACE = /\{\{([^{}]+)\}\}/g;
 /** vendor: `{code}` and `{noformat}` blocks delimit literal text. */
 const CODE_FENCE = /^\{(code|noformat)(?::[^}]*)?\}$/i;
 
-/** why: decides only whether conversion is worth attempting. */
 export function looksLikeWikiMarkup(text: string): boolean {
   return (
     /^h[1-6]\.\s/m.test(text) || /\{\{[^{}]+\}\}/.test(text) || /^\{(code|noformat)/im.test(text)

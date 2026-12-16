@@ -3,8 +3,6 @@
  * the transcript as a structured note the server renders, never free text
  * (lib/code/notes.ts). It is refused while a turn is running (409
  * `turn-running`), and the pane sends it again when the turn ends.
- *
- * security: owner only, in a code space's chat only.
  */
 
 import type { NextRequest } from 'next/server';

@@ -170,7 +170,6 @@ async function boxKey(
   return new Uint8Array(bits);
 }
 
-/** security: only the recipient's private key opens what is sealed to its public key. */
 export async function sealToPublicKey(
   recipientPublic: Uint8Array,
   plaintext: Uint8Array

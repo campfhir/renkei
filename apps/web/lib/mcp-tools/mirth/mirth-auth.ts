@@ -61,7 +61,6 @@ export function userMirthAuth(context: MCPToolContext): MirthAuth {
   };
 }
 
-/** why: for test suites that register the tools with no live store behind them. */
 export function deniedMirthAuth(): MirthAuth {
   return {
     kind: 'denied',

@@ -1,8 +1,4 @@
 /**
- * why: the one place that turns a `jira_create_issue`/`jira_update_issue`
- * call's raw arguments into the same rich card chat's own preview tools render
- * (write.ts), typed fields included.
- *
  * invariant: everything else about the call (project, type, which issue) is
  * read-only; see lib/mcp-widgets/src/issue-preview.ts. Field types come from a
  * live, best-effort fetch (approval-field-schema.ts). This module never fails

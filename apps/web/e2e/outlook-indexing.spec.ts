@@ -7,10 +7,8 @@
  * app/api/microsoft/indexing/route.test.ts's, which replaced this spec's two
  * polls of the route.
  *
- * why: on the suite's app the consent is the app's own fake OAuth
- * (packages/provider-grants/src/fake-oauth.ts), and the callback stores the
- * grant as production does. The org's app registration is left on: other
- * specs connect through it too.
+ * why: the org's app registration is left on: other specs connect through
+ * it too.
  */
 
 import path from 'node:path';

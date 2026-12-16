@@ -66,7 +66,6 @@ export async function shareProjectKey(
   return shareKey('project', resource(project), toSubject);
 }
 
-/** security: a person taken off the project no longer holds its key. */
 export const revokeProjectKey = (projectId: string, subject: string): Promise<void> =>
   revokeKey('project', projectId, subject);
 

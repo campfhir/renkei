@@ -48,8 +48,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // security: narrowing only: any requested scope outside the org's set is
-    // refused.
     const ceiling = new Set(app.scopes.split(/\s+/));
     const requestedParam = new URL(request.url).searchParams.get('scopes');
     let effectiveScopes = app.scopes;

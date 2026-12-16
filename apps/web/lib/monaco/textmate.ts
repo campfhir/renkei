@@ -109,10 +109,6 @@ function tokensProvider(
 
 const grammarOf = new Map<string, string>();
 
-/**
- * why: the grammar is fetched when Monaco first meets a file in the language,
- * as Monaco's own would be.
- */
 export function registerTextmateLanguages(
   monaco: typeof Monaco,
   aliases: Readonly<Record<string, string>>

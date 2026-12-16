@@ -1,10 +1,6 @@
 /**
  * security: owner only. A grantee sees the agent but not its run content, and
  * the pass reads run content.
- *
- * why: starting is a job (a row plus a queue message, the draft route's
- * shape). The agents worker calls back into `optimize/[optimizationId]/run`
- * to do the work, and the page polls GET.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

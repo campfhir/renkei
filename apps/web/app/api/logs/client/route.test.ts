@@ -1,8 +1,3 @@
-/**
- * security: the browser's log lines are written under the session's subject,
- * never one the body names, and only for a signed-in caller.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/logger', () => ({
   logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn() },

@@ -3,10 +3,8 @@
  * person's word (chat_widget_resolve), refuses to run its confirm tool again,
  * whatever the catalog says, with the words the card shows.
  *
- * why: these were widget-card.spec.ts's "stale card" test and
- * widget-card-resolve.spec.ts's request after the receipt. The catalog and
- * the MCP call are what the guard stands in front of: both are replaced, so a
- * call that got past it would show.
+ * why: the catalog and the MCP call are what the guard stands in front of:
+ * both are replaced, so a call that got past it would show.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));

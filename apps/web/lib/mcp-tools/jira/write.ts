@@ -108,7 +108,7 @@ export interface ExtraFields {
   fields: Record<string, unknown>;
   /** example: field id -> `Story Points → 5`. */
   labels: Record<string, string>;
-  /** why: field id -> valid options, for refusal messages the caller can act on. */
+  /** invariant: field id -> valid options, for refusal messages the caller can act on. */
   hints: Record<string, string>;
   unwritten: UnwrittenField[];
 }

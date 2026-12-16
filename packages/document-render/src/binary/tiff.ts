@@ -43,8 +43,6 @@ interface TagRule {
 }
 
 /**
- * security: the only tags carried over, and the shapes each may take.
- *
  * vendor: the TIFF tag numbers are 254 NewSubfileType, 255 SubfileType,
  * 256 ImageWidth, 257 ImageLength, 258 BitsPerSample, 259 Compression,
  * 262 PhotometricInterpretation, 266 FillOrder, 273 StripOffsets,

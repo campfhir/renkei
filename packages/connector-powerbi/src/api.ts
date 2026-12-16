@@ -181,7 +181,6 @@ export async function powerbiList(
   return { ok: true, values: Array.isArray(list) ? list.filter(isRecord) : [] };
 }
 
-/** why: more than `maxBytes` is refused with `TooLarge` and not held in memory. */
 export async function powerbiBytes(
   fetcher: PowerBiFetch,
   base: string,

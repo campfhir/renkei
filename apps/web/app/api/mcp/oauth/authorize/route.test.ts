@@ -1,9 +1,3 @@
-/**
- * why: oauth-consent.spec.ts checked these PKCE refusals through a signed-in
- * browser before; route.db.test.ts runs the whole consent step against Postgres
- * when DATABASE_URL is set.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 
 import { randomBytes, randomUUID } from 'node:crypto';
