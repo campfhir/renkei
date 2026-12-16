@@ -45,7 +45,6 @@ const INSTANCE_KEY_INFO = 'renkei/delegate-instance/v1';
 
 export interface DelegateInstance {
   vault: KeyVault;
-  /** invariant: whether this instance's key outlives the process (DELEGATE_INSTANCE_KEY). */
   persistent: boolean;
   /** invariant: an ephemeral instance also deletes its row; a persistent one keeps it. */
   retire(): Promise<void>;

@@ -200,10 +200,6 @@ maybe('bot run engine', () => {
       autoAccept?: boolean;
       canAsk?: boolean;
       triggerKind?: 'manual' | 'event' | 'schedule' | 'api';
-      /**
-       * invariant: started by a colleague the owner shares the bot with, on
-       * this share.
-       */
       sharedWith?: { access: 'ask' | 'manage'; changes: 'deny' | 'ask' | 'allow' };
     } = {}
   ): Promise<{ runId: string; agentId: string }> {

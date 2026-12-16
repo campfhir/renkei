@@ -91,10 +91,6 @@ const TOKEN_TTL_SECONDS = 20 * 60;
 export type BriefingFailure = 'needs-sign-in' | 'no-model' | 'model-failed' | 'unreadable';
 
 export interface BriefingDeps {
-  /**
-   * invariant: the base URL the worker reaches the web app on
-   * (RENKEI_WEB_INTERNAL_URL).
-   */
   webBaseUrl: string;
   createMcpClient?: (token: string, webBaseUrl: string) => McpClient;
   mintToken?: typeof mintRunToken;
@@ -158,12 +154,7 @@ async function inTurns<Item, Answer>(
   return answers;
 }
 
-/**
- * invariant: those with a summary the organization allows in briefings (in its
- * own words where it wrote some: `rules`), whose read tools their token lists
- * (so: enabled for them and connected), less the ones they left out. By
- * connector key, so the order is the same each time.
- */
+/** invariant: by connector key, so the order is the same each time. */
 export function sourcesOf(
   listed: readonly McpToolInfo[],
   excluded: readonly string[],
@@ -196,7 +187,7 @@ export function createBriefingHandler(deps: BriefingDeps) {
   const resolveLlm = deps.resolveLlm ?? resolveAgentLlm;
   const now = deps.now ?? (() => Date.now());
 
-  /** invariant: on the ledger apart from the person's limits. Best effort. */
+  /** invariant: best effort. */
   async function recordUsage(
     subject: string,
     usage: LlmUsage,

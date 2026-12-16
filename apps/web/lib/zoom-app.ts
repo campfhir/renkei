@@ -27,7 +27,7 @@ export { DEFAULT_ZOOM_SCOPES };
 export interface ZoomApp {
   clientId: string;
   clientSecret: string;
-  /** invariant: the Marketplace webhook Secret Token; null until the admin saves one. */
+  /** invariant: null until the admin saves one. */
   secretToken: string | null;
   scopes: string;
   redirectUri: string;

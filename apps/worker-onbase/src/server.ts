@@ -62,7 +62,7 @@ function setCookies(response: Response): string[] {
 }
 
 export interface OnBaseServerDeps {
-  /** invariant: the parsed TOKEN_ENCRYPTION_KEY; opens the tenant's connector secrets. */
+  /** invariant: the parsed TOKEN_ENCRYPTION_KEY. */
   encryptionKey: Buffer;
   /** security: empty means every request is refused. */
   apiKeys: string[];

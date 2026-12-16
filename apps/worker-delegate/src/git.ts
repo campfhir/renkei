@@ -48,9 +48,6 @@ import { silentDelegateLogger, statusForGrantError } from './grants';
 export const GIT_TICKET_TTL_MS = 15 * 60_000;
 const UPSTREAM_TIMEOUT_MS = 10 * 60_000;
 
-/**
- * invariant: the host a provider's repositories live on, and the fixed username its token rides as.
- */
 const HOSTS: Readonly<Record<string, { host: string; user: string }>> = {
   [GITHUB]: { host: 'github.com', user: 'x-access-token' },
   [ATLASSIAN_BITBUCKET]: { host: 'bitbucket.org', user: 'x-token-auth' },

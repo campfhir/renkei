@@ -66,7 +66,7 @@ import { isRecord } from '@renkei/guards';
 
 export interface DelegateServerDeps {
   /**
-   * invariant: TOKEN_ENCRYPTION_KEY, which opens the org-wide connector configs a refresh needs.
+   * invariant: TOKEN_ENCRYPTION_KEY.
    */
   encryptionKey: Buffer;
   /**

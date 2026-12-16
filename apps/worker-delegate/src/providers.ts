@@ -61,7 +61,6 @@ import {
 import { onbaseWorkerRefresh } from './onbase-worker';
 
 export interface ProviderSpec {
-  /** invariant: the connector_configs row the app registration lives in. */
   connector: string;
   /** invariant: null when a worker does the exchange (OnBase), or the endpoint varies (`tokenEndpointFor`). */
   tokenEndpoint: string | null;
@@ -110,7 +109,7 @@ export interface ProviderSpec {
     serverName: string;
     clientId: string;
     kind: McpOrgAuthKind | null;
-    /** invariant: with client credentials, asks for a token for the client itself; null when it cannot. */
+    /** invariant: null when it cannot ask for a token for the client itself. */
     mint: (() => Promise<Result<RefreshedTokens, RefreshError>>) | null;
   };
   /**

@@ -67,9 +67,8 @@ export interface OrgRefresh {
   /** invariant: null when the server has no token endpoint on record (discovery never ran). */
   adapter: ProviderAdapter | null;
   /**
-   * invariant: with client credentials, asks the token endpoint for a token
-   * for the client itself. Null when the client ID, its secret or the token
-   * endpoint is missing.
+   * invariant: null when the client ID, its secret or the token endpoint is
+   * missing.
    */
   mint?: (() => Promise<Result<RefreshedTokens, RefreshError>>) | null;
 }

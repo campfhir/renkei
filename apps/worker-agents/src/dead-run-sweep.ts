@@ -36,7 +36,6 @@ export const WAIT_GRACE_MS = 60 * 60_000;
 /** why: a bigger backlog clears over the next passes. */
 const BATCH = 200;
 
-/** invariant: who the run's record says halted it. */
 export const DEAD_RUN_HALTER = 'system:dead-run-sweep';
 const HALTED_ERROR =
   'Halted automatically — the run had not moved in over a day, or its wait ran out and it was never woken.';

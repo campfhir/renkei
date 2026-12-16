@@ -149,9 +149,6 @@ export function notificationDeliverer(mcp: McpClient, toolsByName: Map<string, M
 }
 
 export interface NotifierContext {
-  /**
-   * invariant: the run's owner, who reads the notification.
-   */
   subject: string;
   agentId: string;
   agentName: string;
@@ -169,9 +166,6 @@ export interface NotifierContext {
 }
 
 export interface Notifier {
-  /**
-   * invariant: `kind` is the registration stamp.
-   */
   act(
     tool: string,
     kind: 'read' | 'act' | null,

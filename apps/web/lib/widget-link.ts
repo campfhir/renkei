@@ -5,7 +5,7 @@
  */
 const OPENABLE_PROTOCOLS = new Set(['https:', 'mailto:', 'webexteams:']);
 
-/** invariant: the URL as the browser would resolve it; null when its scheme is not allowed. */
+/** invariant: null when its scheme is not allowed. */
 export function openableWidgetLink(raw: string): string | null {
   let parsed: URL;
   try {

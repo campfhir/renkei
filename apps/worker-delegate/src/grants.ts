@@ -61,7 +61,6 @@ const REFRESH_MARGIN_MS = 2 * 60_000; // why: the margin ahead of expiry every r
 const MAX_REQUEST_BYTES = 64 * 1_048_576;
 const DEFAULT_TIMEOUT_MS = 60_000;
 const MAX_TIMEOUT_MS = 10 * 60_000;
-/** invariant: tokens from an exchange wait this long for their `grant/commit`. */
 const PENDING_TTL_MS = 10 * 60_000;
 
 /** why: these headers are about the connection, not the answer, so they are never forwarded. */
@@ -183,7 +182,7 @@ export function statusForGrantError(type: GrantError): number {
 
 interface Pending {
   provider: string;
-  /** invariant: the API host the token answer named (Salesforce's instance_url); null elsewhere. */
+  /** invariant: null unless the token answer named an API host (Salesforce's instance_url). */
   instanceUrl: string | null;
   accessToken: string;
   refreshToken: string;
@@ -191,7 +190,7 @@ interface Pending {
   idToken: string | null;
   scope: string | null;
   createdAt: number;
-  /** invariant: the consent behind a fake code (the in-memory app's fake OAuth); null for a real one. */
+  /** invariant: null for a real code. */
   fake: FakeConsent | null;
 }
 

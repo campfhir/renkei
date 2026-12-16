@@ -32,15 +32,8 @@ export interface TallyWrites {
 }
 
 export interface TallyOutcome {
-  /**
-   * invariant: true for the call that inserted the row, the one worth a push or
-   * an email.
-   */
   first: boolean;
-  /**
-   * invariant: how many times this key has been claimed in the run, this call
-   * included.
-   */
+  /** invariant: this call included. */
   count: number;
 }
 

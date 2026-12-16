@@ -69,7 +69,7 @@ describeDb('worker-delegate', () => {
   }[] = [];
   const gitCalls: { url: string; method: string; headers: Record<string, string>; body: string }[] =
     [];
-  /** invariant: a test may script the next upstream answers; the default is a 200 with a small JSON body. */
+  /** invariant: the default answer is a 200 with a small JSON body. */
   const scriptedAnswers: ((url: string, init: RequestInit | undefined) => Response | null)[] = [];
 
   beforeAll(async () => {

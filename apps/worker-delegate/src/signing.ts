@@ -31,7 +31,7 @@ import type { DelegateLogger } from './grants';
 export interface InstanceSigner {
   /** invariant: raw Ed25519 public key, base64; what a browser pins. */
   publicKey: string;
-  /** invariant: shortened the way the browser shows one; for the boot log. */
+  /** invariant: shortened the way the browser shows one. */
   fingerprint: string;
   /** invariant: base64, over `instanceListMessage(instances)`. */
   sign(instances: readonly SignedInstance[]): string;

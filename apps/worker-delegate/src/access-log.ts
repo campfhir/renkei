@@ -62,9 +62,6 @@ export function pseudonym(subject: string | null | undefined): {
   return { subjectHash: hashed, actor: `the person ${hashed}` };
 }
 
-/**
- * invariant: the first sixteen hex characters of the subject's SHA-256, short and stable.
- */
 export function subjectHash(subject: string): string {
   return subject ? createHash('sha256').update(subject).digest('hex').slice(0, 16) : '-';
 }

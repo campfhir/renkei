@@ -51,8 +51,6 @@ export interface FileshareServerDeps {
   /** security: empty means every request is refused. */
   apiKeys: string[];
   /**
-   * invariant: the per-tenant transfer ceiling, the org's attachment limit.
-   *
    * why: injected so tests need no settings store.
    */
   maxTransferBytes?: () => Promise<number>;

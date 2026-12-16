@@ -176,7 +176,6 @@ const TOKEN_SLACK_SECONDS = 15 * 60;
  * chain depth.
  */
 const MAX_CHAIN_WALK = 10;
-/** invariant: model turns in a row that call no tool before the run is ended as stuck. */
 const MAX_IDLE_TURNS = 3;
 /**
  * why: under the hour after which the approval sweep re-drives a waiting run
@@ -202,7 +201,6 @@ export interface FinalizedRun {
   status: 'succeeded' | 'failed' | 'stopped' | 'canceled';
   errorKind: string | null;
   error: string | null;
-  /** invariant: what the run hands a chained agent: its summary and result. */
   vars: Record<string, string>;
   /**
    * invariant: a deliberate silent stop: no notification, no chaining. "Not
@@ -212,14 +210,11 @@ export interface FinalizedRun {
 }
 
 export interface EngineDeps {
-  /** invariant: base URL the worker reaches the web app on (RENKEI_WEB_INTERNAL_URL). */
   webBaseUrl: string;
-  /** invariant: where accepted batches go for the action executor (actions.ts). */
   actionsProducer: QueueProducer;
   /**
-   * invariant: where a run one bot hands a teammate is queued (teammates.ts).
-   * Left out, the actions producer: in the worker they are the one agents
-   * queue.
+   * invariant: left out, the actions producer: in the worker they are the one
+   * agents queue.
    */
   runProducer?: QueueProducer;
   createMcpClient?: (
@@ -234,10 +229,7 @@ export interface EngineDeps {
   mintToken?: typeof mintRunToken;
   revokeToken?: typeof revokeRunToken;
   resolveLlm?: typeof resolveAgentLlm;
-  /**
-   * invariant: called once per terminal run, for chaining and the failure
-   * event.
-   */
+  /** invariant: called once per terminal run. */
   onFinalized?: (run: FinalizedRun) => Promise<void>;
   /**
    * invariant: polled at every checkpoint, before a model call and before a
@@ -259,16 +251,14 @@ interface ToolCallRecord {
   resultChars?: number;
   isError: boolean;
   durationMs: number;
-  /** invariant: whether the call read or changed something, as the gateway stamped it. */
   kind?: 'read' | 'act';
-  /** invariant: a built-in, answered in-process and not billed. */
   free?: boolean;
   /** invariant: stage_actions: how many actions it proposed (each billed once). */
   staged?: number;
   /**
-   * invariant: the tool_use this answers. The turn's sealed `results` hold the full
-   * result under the same id, so the run page shows all of it rather than
-   * the preview. Absent on a sub-agent's calls, whose results are not kept.
+   * invariant: the turn's sealed `results` hold the full result under the same
+   * id, so the run page shows all of it rather than the preview. Absent on a
+   * sub-agent's calls, whose results are not kept.
    */
   toolUseId?: string;
 }
@@ -299,17 +289,13 @@ type Pause =
       form: FormNode[];
       timeoutHours?: number;
     }
-  /** invariant: waiting for the teammate's run `runId` to end; its result is the call's answer. */
   | { kind: 'handoff'; toolUseId: string; runId: string; teammate: string };
 
 interface TurnDetail {
   opening?: string;
   assistant?: LlmContentBlock[];
   results?: ToolResultBlock[];
-  /**
-   * invariant: the tool_use the executor was inside when it last wrote. Its
-   * outcome is unknown.
-   */
+  /** invariant: its outcome is unknown. */
   inFlight?: string;
   pause?: Pause;
   finish?: 'done' | 'nothing_to_do' | 'failed';
@@ -356,7 +342,6 @@ class TransientFailure extends Error {}
  */
 class ExecutorStopping extends Error {}
 
-/** invariant: a cancel click landed while the run was working. */
 class RunCanceled extends Error {}
 
 function clip(text: string, max: number): string {
@@ -1021,7 +1006,6 @@ export function createAgentRunHandler(deps: EngineDeps) {
   class RunLoop {
     private readonly input: LoopInput;
     private readonly segmentStartedAt = now();
-    /** invariant: active time spent before this execution, in ms. */
     private readonly priorActiveMs: number;
 
     constructor(input: LoopInput) {
@@ -2670,11 +2654,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
   }
 
-  /** invariant: why a run cannot start for want of a key, in the words each reader gets; null when the key is there. */
+  /** invariant: null when the key is there. */
   interface KeyPause {
-    /** invariant: the run's own line, on its page. */
     error: string;
-    /** invariant: the notice in the feed of whoever waits on it. */
     headline: string;
     /** invariant: the rest of the log's sentence. */
     why: string;
@@ -2820,11 +2802,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
   }
 
   /**
-   * invariant: who a run's task came from, as the bot's permissions see them:
-   * the owner (or nobody in particular), or another person, with the share the
-   * owner gave them read live. A share taken away mid-task counts from the next
-   * thing the bot does. `rule` is what the bot is told when it may only look
-   * things up for them.
+   * invariant: the share the owner gave another person is read live: one taken
+   * away mid-task counts from the next thing the bot does. `rule` is what the
+   * bot is told when it may only look things up for them.
    */
   async function askerOf(run: RunRow): Promise<{ standing: AskerStanding; rule: string | null }> {
     // why: the organization's bot has no owner for a share to come from: who

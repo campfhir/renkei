@@ -18,9 +18,8 @@ import { logger } from './logger';
 /** why: several renewals inside agent_jobs' 30-minute lease. */
 const LEASE_RENEW_MS = 5 * 60_000;
 /**
- * invariant: the longest one claim is renewed for, and the longest this loop
- * waits on one handler: the stuck-run janitor's horizon. Past it the loop
- * claims the next job; the hung one's lease lapses and the queue reclaims it.
+ * invariant: the stuck-run janitor's horizon. Past it the loop claims the next
+ * job; the hung one's lease lapses and the queue reclaims it.
  */
 const MAX_HOLD_MS = 2 * 60 * 60_000;
 
@@ -34,7 +33,6 @@ export interface AgentJobsConsumer {
 }
 
 export function createAgentJobsConsumer(options: {
-  /** invariant: where the web app answers (its MCP endpoint is how tools run). */
   webBaseUrl: string;
   /**
    * why: what an idle loop waits on instead of its poll interval, when it

@@ -78,7 +78,7 @@ const TOURS = Boolean(process.env.E2E_TOURS);
 // is the same: a review run, started with `E2E_AB=before` or `E2E_AB=after`.
 const AB = Boolean(process.env.E2E_AB);
 
-// invariant: one area of the suite (e2e/areas.ts), as CI runs it; unset, all of them.
+// invariant: unset, every area of the suite (e2e/areas.ts).
 const AREA = parseArea(process.env.E2E_AREA);
 const missing = missingSpecs(readdirSync(path.join(import.meta.dirname, 'e2e')));
 if (missing.length > 0) {

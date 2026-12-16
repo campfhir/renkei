@@ -73,16 +73,11 @@ export type TeamRun = Pick<
   'id' | 'agentId' | 'ownerSubject' | 'triggerKind' | 'triggeredBySubject' | 'parentRunId'
 >;
 
-/**
- * invariant: how far up a chain of hand-offs to look for the person's bot
- * that began it.
- */
 const MAX_CHAIN_WALK = 16;
 
 /**
- * invariant: the person the run's work is for. For the organization's bot,
- * who asked it (nobody, on a schedule). For a person's bot, whoever
- * started the task when that was not its owner, else its owner.
+ * invariant: null when the organization's bot runs on a schedule: nobody
+ * asked it.
  */
 export function workingFor(run: TeamRun): string | null {
   if (isOrganizationBot(run.ownerSubject)) return personAskedFor(run);
@@ -90,9 +85,8 @@ export function workingFor(run: TeamRun): string | null {
 }
 
 /**
- * invariant: the nearest person's bot up the chain of hand-offs is the one
- * that handed this task to the organization's bot. Null when the chain
- * starts at an organization's bot, or cannot be walked.
+ * invariant: null when the chain starts at an organization's bot, or cannot
+ * be walked.
  */
 async function handedOnFor(run: TeamRun): Promise<string | null> {
   const runs = getDataStore().agentRuns;
@@ -190,8 +184,7 @@ export async function loadRunTeam(run: TeamRun, ownTeammates: readonly string[])
 }
 
 /**
- * invariant: `runId` is the teammate's task, for the bot that waits on its
- * answer.
+ * invariant: `runId` is the teammate's task.
  */
 export type HandOffOutcome =
   { ok: true; text: string; runId: string; teammate: string } | { ok: false; text: string };
@@ -220,9 +213,6 @@ export async function handToTeammate(input: {
   team: RunTeam;
   teammateId: string;
   task: string;
-  /**
-   * invariant: the person, or the bot handing over, which then waits.
-   */
   replyTo: HandOffReplyTo;
   /**
    * invariant: one call, one hand-off, however often it is replayed.

@@ -118,9 +118,6 @@ function fail(response: ServerResponse, status: number, type: string, message?: 
   sendJson(response, status, { error: { type, message } });
 }
 
-/**
- * invariant: verbatim: status, headers (minus the wire's own), body streamed.
- */
 async function relay(upstream: Response, response: ServerResponse): Promise<void> {
   response.statusCode = upstream.status;
   upstream.headers.forEach((value, name) => {
