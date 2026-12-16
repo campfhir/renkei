@@ -218,7 +218,6 @@ export interface DelegationStatus {
   automationUntil: Date | null;
 }
 
-/** why: counted across the live instances, for the browser and the agents worker. */
 export async function delegationStatus(
   subject: string,
   sessionId?: string

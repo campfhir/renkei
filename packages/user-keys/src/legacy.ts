@@ -50,7 +50,6 @@ export type LegacyKekError =
   | 'KEY_LOCKED'
   | 'WRONG_PASSPHRASE';
 
-/** why: for the one read that moves everything off a pre-enrollment row. */
 export function legacyKekOf(
   row: LegacyKeyRow,
   domain: string,

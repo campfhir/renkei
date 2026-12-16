@@ -112,7 +112,6 @@ export function cancelSandboxesTest(id: string | null): Promise<SandboxCheckJob 
   return cancelSandboxCheck(id);
 }
 
-/** why: for after a failed build of the stored setup's disk image. */
 export async function prepareSandboxesImage(): Promise<SandboxesView | 'ERROR'> {
   await prepareSandboxImage();
   return readSandboxes();

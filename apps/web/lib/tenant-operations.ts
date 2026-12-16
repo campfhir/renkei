@@ -23,10 +23,6 @@ export interface TenantOidc {
   groupsClaim?: string | null;
 }
 
-/**
- * why: the claim-mapping half of the OIDC config, editable without the client
- * secret.
- */
 export interface TenantOidcClaims {
   roleClaim?: string | null;
   operatorIdpValue?: string | null;

@@ -25,10 +25,6 @@ import { digestsMatch } from '@/lib/mcp-token';
 export { SETUP_SECRET_HEADER } from './setup-secret-header';
 
 export const SETUP_SECRET_ENV = 'SETUP_SECRET';
-/**
- * security: fewer characters than this and the variable is refused as a
- * secret.
- */
 export const SETUP_SECRET_MIN_CHARS = 16;
 
 export async function identityProviderConfigured(): Promise<boolean> {

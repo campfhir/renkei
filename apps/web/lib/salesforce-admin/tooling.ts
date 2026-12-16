@@ -10,7 +10,6 @@ import {
   type SalesforceCallContext,
 } from '@/lib/mcp-tools/salesforce/client';
 
-/** why: a hash of a component's metadata as read tells whether it moved since. */
 export function fingerprintOf(metadata: unknown): string {
   return createHash('sha256').update(JSON.stringify(metadata)).digest('hex');
 }

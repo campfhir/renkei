@@ -152,7 +152,6 @@ export async function getSessionById(sessionId: string): Promise<Session | null>
   };
 }
 
-/** why: for route handlers, which receive the request directly. */
 export async function getSessionFromRequest(request: NextRequest): Promise<Session | null> {
   const sessionId = request.cookies.get(sessionCookieName())?.value;
   if (!sessionId) return null;

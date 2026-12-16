@@ -72,7 +72,6 @@ describe('image usage ledger', () => {
       width: 1024,
       height: 1024,
     });
-    // why: a picture from long ago (60 days back) is outside the span.
     await db.seed({
       image_usage: [
         {

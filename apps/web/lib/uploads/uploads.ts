@@ -252,7 +252,6 @@ function closedReason(upload: UploadRecord): UploadRefusal | null {
   return null;
 }
 
-/** why: which parts are in is what an uploader resuming after a break asks first. */
 export async function uploadStatus(
   session: Uploader,
   uploadId: string

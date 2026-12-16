@@ -50,8 +50,7 @@ export class MessageReleased extends Error {
 }
 
 /**
- * why: quick when draining a backlog, relaxed when idle. The idle delay
- * bounds per-hop latency for push-driven work: an event crosses up to
+ * why: the idle delay bounds per-hop latency for push-driven work: an event crosses up to
  * three queue hops (intake, domain lane, agent job), so 1s keeps the
  * webhook-to-agent-run feel well under the ~30s target while costing only a
  * few indexed single-row claim queries per second across all consumers.
@@ -360,9 +359,6 @@ export function createEventLoop<M extends LoopMessage>(deps: EventLoopDeps<M>): 
     const result = await awaitOrAbandon(work, deps.maxHoldMs);
     stopRenewing();
     if (!result.done) {
-      // why: held past the cap, the lease is left to lapse so the queue can
-      // reclaim the message, and this loop goes on to the next one rather
-      // than sitting behind a handler that may never return.
       logger.error(
         'event {eventId} ({source}/{type}) was held past {maxHoldMs}ms; the loop stops waiting for it and renewing its lease, so the queue can reclaim it',
         { ...eventFields(event), maxHoldMs: deps.maxHoldMs }

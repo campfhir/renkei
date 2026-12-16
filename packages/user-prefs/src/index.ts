@@ -490,10 +490,6 @@ export async function patchChatArchivePrefs(
 
 const briefingCache = new Map<string, { value: BriefingPrefs; expiresAt: number }>();
 
-/**
- * why: same cache and `fresh` discipline as the others. Never fails
- * loudly: a database problem reads as the defaults.
- */
 export async function getBriefingPrefs(
   subject: string,
   options: { fresh?: boolean } = {}
@@ -522,10 +518,6 @@ export async function patchBriefingPrefs(
 
 const codeWatchCache = new Map<string, { value: CodeWatchPrefs; expiresAt: number }>();
 
-/**
- * why: same cache and `fresh` discipline as the others. Never fails
- * loudly: a database problem reads as the defaults (watch, do not fix).
- */
 export async function getCodeWatchPrefs(
   subject: string,
   options: { fresh?: boolean } = {}

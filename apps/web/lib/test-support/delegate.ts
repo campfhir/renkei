@@ -32,9 +32,8 @@ import {
 } from '@renkei/delegate-client';
 
 /**
- * why: started in the describe block's beforeAll and stopped in its afterAll.
- * The data store reconnects lazily, so a sibling block's afterAll closing the
- * database is no obstacle.
+ * why: the data store reconnects lazily, so a sibling block's afterAll closing
+ * the database is no obstacle.
  */
 export function useTestDelegate(): {
   enroll: (subject: string) => Promise<BrowserKeys>;

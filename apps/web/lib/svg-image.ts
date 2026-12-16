@@ -106,10 +106,7 @@ export function pngPixels(
   };
 }
 
-/**
- * why: `scale` is 2 by default, for a sharp result on a dense screen. The
- * background stays transparent.
- */
+/** why: `scale` is 2 by default, for a sharp result on a dense screen. */
 export async function svgToPng(svg: PreparedSvg, scale = 2): Promise<Blob> {
   const size = pngPixels(svg, scale);
   const url = URL.createObjectURL(new Blob([svg.markup], { type: 'image/svg+xml' }));

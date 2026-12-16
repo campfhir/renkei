@@ -1,9 +1,4 @@
 /**
- * why: OAuth 2.0 Web Server flow with PKCE (S256) against the org's own My
- * Domain (lib/salesforce-app.ts), the shape the OnBase routes use for the
- * verifier: it rides the single-use state row with the connector's key,
- * and the shared callback presents it at that org's token endpoint.
- *
  * invariant: as with GitHub, the person's narrowing of Renkei's
  * capabilities is recorded on the pending row (it becomes requested_scopes,
  * which the tool gate narrows by) but never travels to Salesforce, whose

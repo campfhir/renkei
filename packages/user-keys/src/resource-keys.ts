@@ -240,7 +240,6 @@ async function wrapForRing(
   }
 }
 
-/** why: the owner's path on a legacy resource's first keyed write, when no key exists yet. */
 export async function ensureResourceKey(
   ref: ResourceRef,
   ownerSubject: string,
@@ -420,7 +419,7 @@ export async function listResourceKeyHolders(ref: ResourceRef): Promise<Resource
 
 /**
  * why: the sweep's half of "the app deletes a resource's key with the
- * resource": it removes keys whose resource no longer exists.
+ * resource".
  */
 export async function pruneOrphanResourceKeys(): Promise<number> {
   return getDataStore().resourceKeys.pruneOrphans();

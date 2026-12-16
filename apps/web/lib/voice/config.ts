@@ -95,10 +95,6 @@ export async function listVoicesCached(resolved: {
   return result;
 }
 
-/**
- * why: called after the admin form saves, so the next listing uses the new
- * config.
- */
 export function invalidateVoicesCache(): void {
   voicesCache = null;
 }

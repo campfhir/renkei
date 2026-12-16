@@ -332,7 +332,6 @@ async function driveDocument(slot: UploadSlotRow, bytes: Buffer): Promise<Upload
       detail: `Uploaded "${str(uploaded.body.name) || slot.filename}" — itemId: ${str(uploaded.body.id)}.`,
     };
   }
-  // vendor: past the simple-PUT ceiling Graph requires an upload session.
   const uploaded = await graphUploadViaSession(
     access.auth,
     `${item}/createUploadSession`,
@@ -601,8 +600,6 @@ async function onbaseDocument(slot: UploadSlotRow, bytes: Buffer): Promise<Uploa
     }
   }
 
-  // why: the staging reference rides the slot so the archive step can find
-  // it.
   const destination = destinationOf(slot);
   await getDataStore().uploadSlots.setDestination(slot.id, { ...destination, onbaseUploadId });
 

@@ -133,11 +133,6 @@ export async function saveStorage(input: StorageInput): Promise<StorageView | st
   return view === 'ERROR' ? 'Saved, but the configuration could not be read back' : view;
 }
 
-/**
- * why: proves a configuration works before it is saved. The container is
- * created if missing, and a probe object is written, read and deleted. Any
- * step failing comes back as a plain sentence.
- */
 export async function testStorage(input: StorageInput): Promise<{ ok: boolean; detail: string }> {
   const merged = await mergeStorage(input);
   if (merged === 'ERROR') return { ok: false, detail: 'Could not read the stored configuration.' };
