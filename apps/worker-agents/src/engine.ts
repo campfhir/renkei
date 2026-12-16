@@ -247,7 +247,7 @@ interface ToolCallRecord {
   tool: string;
   argsPreview: string;
   resultPreview: string;
-  /** why: the full length of the result text, so a reader can tell what the preview cut. */
+  /** invariant: the full length of the result text, so a reader can tell what the preview cut. */
   resultChars?: number;
   isError: boolean;
   durationMs: number;
@@ -583,7 +583,6 @@ function turnChars(turn: TurnRow): number {
  * takes the same reading.
  */
 export function estimateRunRequestTokens(turns: readonly TurnRow[], requestChars: number): number {
-  // why: the turn the newest fold was made on: calls before it predate the fold.
   let foldAt: { through: number; attempt: number } | null = null;
   for (const turn of turns) {
     const fold = turn.detail.compaction;
@@ -698,8 +697,6 @@ export function createAgentRunHandler(deps: EngineDeps) {
       await finalizeRun(run, 'failed', 'config', 'The saved instructions could not be read.', {});
       return;
     }
-    // why: a run started from a project may use the project tools too
-    // (@renkei/agents' project-work.ts).
     const onProject = projectOfRun(run) !== null;
     const runTools = toolsForRun(definition.tools, onProject);
 
@@ -1083,8 +1080,8 @@ export function createAgentRunHandler(deps: EngineDeps) {
       for (;;) {
         const last = turns[turns.length - 1];
 
-        // why: where the conversation stands decides what happens next. A turn
-        // from before an owner's resume is history: the run goes on past it.
+        // why: a turn from before an owner's resume is history: the run goes on
+        // past it.
         const resumedPast =
           last !== undefined &&
           this.runRow.resumedAt !== null &&
@@ -1790,8 +1787,6 @@ export function createAgentRunHandler(deps: EngineDeps) {
         return 'finished';
       }
 
-      // why: every call answered: the budget line rides on the results, then
-      // the turn closes and the next one is the model's.
       const withBudget = [...results];
       const lastResult = withBudget[withBudget.length - 1];
       if (lastResult) {

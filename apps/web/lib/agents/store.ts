@@ -64,7 +64,7 @@ export interface StoredAgent {
   instructions: string;
   /** invariant: reads are called directly, acts are staged for acceptance. */
   tools: string[];
-  /** why: counts saves, so run records can say which revision they ran. */
+  /** invariant: counts saves, so run records can say which revision they ran. */
   revision: number;
   llmModelId: string | null;
   enabled: boolean;
@@ -418,10 +418,6 @@ async function reconcileTriggers(
   return minted;
 }
 
-/**
- * why: the org's holiday calendars belong to the schedule-calendars area,
- * whose own loader reads them (loadCalendarOptions).
- */
 async function scheduleCalendars(): Promise<{ id: string; dates: BlackoutEntry[] }[]> {
   return loadCalendarOptions();
 }

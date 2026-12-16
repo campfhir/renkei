@@ -8,12 +8,6 @@
  * route), and the builder offers the result for the owner to look at before
  * anything is saved. The model is a reviewer here: the gates and the save
  * validation stay where they are.
- *
- * why: the definition is rendered the way "Copy as Markdown" renders it, the
- * same text a person would paste to ask a colleague for help. The run log
- * (migration 083) and the tool profile from the turn rows (how often each
- * tool was called and failed, how many turns a run takes) say where the calls
- * and the spend go.
  */
 
 import { getDataStore } from '@renkei/db';

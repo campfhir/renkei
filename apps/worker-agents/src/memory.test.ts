@@ -139,7 +139,6 @@ maybe('bot memory', () => {
       hasSummary: true,
     });
     const { summary } = await getDataStore().agents.memorySlice(agentId, 10);
-    // security: sealed at rest; the row is an envelope, not the text.
     expect(summary?.content).toMatch(/^uenc1:/);
     expect(summary?.content).not.toContain('second');
     expect((await readAgentMemory(agentId)).summary).toBe('second');

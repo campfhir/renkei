@@ -44,10 +44,6 @@ function candidateOf(row: {
   };
 }
 
-/**
- * why: read for halting a run, and by agent_run_cancel to tell a caller whose
- * cancel will never land that halting is the way.
- */
 export async function findHaltCandidate(
   agentId: string,
   ownerSubject: string,

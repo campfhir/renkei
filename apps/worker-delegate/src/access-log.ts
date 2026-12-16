@@ -76,8 +76,6 @@ export class AccessLog {
 
   async record(event: AccessEvent): Promise<void> {
     const hashed = subjectHash(event.subject);
-    // security: the person is named by a hash, never a name (header). An op
-    // with no subject (a forward whose body names them) says so.
     const who = pseudonym(event.subject);
     const about = {
       component: 'worker-delegate/access',

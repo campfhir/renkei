@@ -54,7 +54,6 @@ export function createAgentJobsConsumer(options: {
   let stopRequested = false;
   const handleRun = createAgentRunHandler({
     webBaseUrl,
-    // why: accepted batches go onto our own queue, for the action executor.
     actionsProducer: queue.producer,
     // why: chained agents go back onto our queue; failure notifications go to
     // the interactive worker's, which owns the connector delivery paths.

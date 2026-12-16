@@ -1,10 +1,6 @@
 'use client';
 
 /**
- * why: kept current the way the owner page is (the sibling RunLive at
- * app/(app)/agents/[agentId]/runs/[runId]/run-live.tsx): one EventSource onto
- * the admin stream route, no polling.
- *
  * invariant: oversight is read-only, so there is no pause card and no
  * Cancel/Rerun swap, with one deliberate exception: Force halt, for a run the
  * owner's own Cancel button and the stuck-run janitor both fail to reach

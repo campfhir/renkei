@@ -1,8 +1,8 @@
 /**
- * why: the rollout sweep for sealed agent memory
- * (packages/agents/src/memory.ts). The readers accept a plaintext row until it
- * is moved, so this runs after the deploy, as often as wanted, until it reports
- * nothing left; a row already sealed is skipped.
+ * why: the readers of sealed agent memory (packages/agents/src/memory.ts)
+ * accept a plaintext row until it is moved, so this runs after the deploy, as
+ * often as wanted, until it reports nothing left; a row already sealed is
+ * skipped.
  *
  * invariant: the delegate seals only for an owner whose automation delegation
  * is live (they have signed in within their window). Owners without one are
@@ -44,7 +44,6 @@ async function main(): Promise<void> {
     if (rows.length === 0) break;
     lastId = rows[rows.length - 1].id;
 
-    // why: one delegate call per owner in the batch.
     const byOwner = new Map<string, typeof rows>();
     for (const row of rows) {
       const key = row.ownerSubject;

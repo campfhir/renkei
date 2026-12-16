@@ -113,7 +113,6 @@ export function createFinalizeHook(agentProducer: QueueProducer, eventsProducer:
       return;
     }
 
-    // why: the parent run's chain state seeds the children's guards.
     const store = getDataStore();
     const parent = await store.agentRuns.findChainLink(run.runId);
     const parentLineage = Array.isArray(parent?.lineage)
@@ -125,8 +124,6 @@ export function createFinalizeHook(agentProducer: QueueProducer, eventsProducer:
     const chained = await store.agents.listChainTargets(run.agentId);
 
     for (const trigger of chained) {
-      // why: the chained agent and its owner are for the lines createAgentRun
-      // writes.
       const chainedAgent = await agentAttrs(trigger.agentId);
       const produced = [
         ...(run.vars.summary ? [`Its summary: ${run.vars.summary}`] : []),

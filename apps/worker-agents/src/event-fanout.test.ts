@@ -190,7 +190,6 @@ maybe('bot event fan-out', () => {
     const event = mailEvent(soloOwner, { messageId });
 
     const first = await fanOutAgentEvents(queue.producer, event);
-    // why: the duplicate-webhook / replay case: same message, second delivery.
     const second = await fanOutAgentEvents(queue.producer, event);
     const fresh = await fanOutAgentEvents(
       queue.producer,

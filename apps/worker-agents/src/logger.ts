@@ -9,9 +9,6 @@ import packageJson from '../package.json';
  * invariant: the same stack and env contract as apps/worker/src/logger.ts
  * (console plus Postgres or HTTP persistence, component attributes), and
  * the two evolve together.
- *
- * why: this package's identity is stamped on every row so a log line
- * names which process produced it.
  */
 const commit = process.env.GIT_COMMIT;
 const version = commit ? `${packageJson.version}+${commit}` : packageJson.version;

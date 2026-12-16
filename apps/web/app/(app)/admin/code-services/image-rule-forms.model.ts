@@ -122,7 +122,6 @@ export function imageRulesReducer(
           : null,
       };
     case 'removed':
-      // why: deleting the rule being edited closes its form.
       return {
         ...state,
         busy: false,
@@ -138,7 +137,6 @@ export function imageRulesReducer(
             : `Put ${action.added} default ${action.added === 1 ? 'image' : 'images'} back.`,
       };
     case 'failed':
-      // why: the draft stays as typed, with the reason beside it.
       return { ...state, busy: false, error: action.error };
   }
 }

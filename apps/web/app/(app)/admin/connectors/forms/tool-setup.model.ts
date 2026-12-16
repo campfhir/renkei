@@ -97,7 +97,6 @@ export function setupTools(listed: readonly ListedTool[], spec: ToolSetupSpec): 
     scopes: option.scopes.map(short).filter((scope) => !always.has(scope)),
   }));
   const groupLabels = new Map(spec.groups.map((group) => [group.id, group.label]));
-  // why: a registration that provisions several products lists its tools by product.
   const byProduct = new Set(listed.map((tool) => tool.product)).size > 1;
   return listed.map((tool) => {
     const optionIds = boxesFor(

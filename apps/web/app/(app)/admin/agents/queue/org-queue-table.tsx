@@ -35,7 +35,6 @@ interface HaltAllAnswer extends HaltAnswer {
   remaining: number;
 }
 
-/** why: a ceiling on the halt-all loop, however many runs the tab matches. */
 const MAX_BATCHES = 1_000;
 
 export default function OrgQueueTable({
@@ -315,8 +314,6 @@ export default function OrgQueueTable({
         cards={rows.map((row) => (
           <li key={row.id}>
             {state.selecting ? (
-              // why: the whole card is the box's label, so a press anywhere
-              // picks it.
               <label
                 className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2 ${
                   isPicked(state, row.id)

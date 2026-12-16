@@ -1,9 +1,6 @@
 /**
- * why: the top-bar search looks here before it offers a page
- * (lib/app-index.ts adds the icons it draws them with), and the chat's
- * renkei_link tool hands the same places back as links
- * (lib/chat/platform-tools/navigation.ts). No icons here, so a server module
- * can read the list without the icon set.
+ * why: no icons here (lib/app-index.ts adds them), so a server module can
+ * read the list without the icon set.
  *
  * invariant: each place links to the element that holds it (a `#id` the page
  * renders), so "dark mode" lands on the appearance section and "sharepoint"
@@ -244,8 +241,6 @@ const ORGANIZATION_PLACES: AppPlaceEntry[] = [
     section: 'Organization' as const,
     operatorOnly: true,
   },
-  // why: the console's areas come from the same list the Organization page
-  // shows.
   ...adminSections().flatMap((section) =>
     section.areas.map((area) => ({
       title: area.label,

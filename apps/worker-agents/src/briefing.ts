@@ -492,8 +492,6 @@ export function createBriefingHandler(deps: BriefingDeps) {
         settings.val.briefingConnectors
       ).filter(
         (source) =>
-          // why: a connector that wants a covered model sits out on one that is
-          // not.
           !phiCoveredModelRefusal(
             settings.val.phiConnectorsRequireCoveredModel,
             source.tools.map((tool) => tool.name),

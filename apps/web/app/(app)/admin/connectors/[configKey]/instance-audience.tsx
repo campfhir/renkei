@@ -7,8 +7,7 @@ import AudienceControl from './audience-control';
 
 /**
  * why: each Mirth Connect or ADManager Plus server is a connector of its own,
- * so its audience is its own too: the same control a product's setup page
- * carries, saved under the server's key.
+ * so its audience is its own too.
  */
 export default async function InstanceAudience({
   product,

@@ -1,8 +1,8 @@
 /**
  * why: numeric sorts put the largest first, because the point of sorting by
  * tokens is finding the agent that costs the most. The agent's name breaks
- * ties so the order is stable between renders. Name sorts ascending. Kept
- * pure so it is unit-tested away from the component.
+ * ties so the order is stable between renders. Kept pure so it is
+ * unit-tested away from the component.
  */
 
 import type { TokenUsage, UsageBuckets } from '@/lib/agents/agent-usage';

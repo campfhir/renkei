@@ -147,9 +147,6 @@ async function compactOne(agentId: string, ownerSubject: string): Promise<void> 
   );
 }
 
-/**
- * why: the lossy last resort, only past the hard cap.
- */
 async function enforceHardCap(agentId: string): Promise<void> {
   const dropped = await getDataStore().agents.trimMemoryEntries(agentId, MEMORY_HARD_CAP);
   if (dropped === 0) return;

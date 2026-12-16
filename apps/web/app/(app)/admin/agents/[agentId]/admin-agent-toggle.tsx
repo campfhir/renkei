@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * why: unlike the oversight table's disable-only button, an admin here can
- * put an agent back on too (the `enable` route, mirroring `disable`). Both
- * routes audit the change.
- */
-
 import { useState } from 'react';
 import { useRefresh } from '@/lib/use-refresh';
 import { sendJson } from '@/lib/fetch-json';

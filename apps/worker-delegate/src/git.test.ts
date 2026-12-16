@@ -2,9 +2,6 @@
  * security: a git ticket must reach the repository it was issued for and no
  * other. The person's token is good for every repository they can see on
  * the host, and a workspace command holds the ticket for fifteen minutes.
- *
- * why: runs on a test database behind a real local HTTP server with a stub
- * dialer; nothing leaves the process.
  */
 
 import { createServer, type Server } from 'node:http';

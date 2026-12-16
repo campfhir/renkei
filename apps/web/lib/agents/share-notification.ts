@@ -62,7 +62,6 @@ export function notifyAgentShared(input: {
         meta: null,
       });
 
-      // why: fire-and-forget, same as the row above it.
       const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
       if (keyResult.ok) {
         void sendPush(

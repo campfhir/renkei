@@ -1,8 +1,4 @@
 /**
- * why: the same cards the agent page's usage panel shows (overall, by model,
- * by step, tools by connector), written for a model to read rather than a
- * browser to lay out.
- *
  * invariant: one figure format throughout: "12,400 in (3,100 cached) · 900
  * out · 200 cache writes". Cached prompt tokens are a portion of the input
  * (see TokenStat), so the parenthesis says how much of the input was the
