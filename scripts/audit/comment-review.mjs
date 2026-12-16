@@ -4,6 +4,7 @@
  *
  *   node scripts/audit/comment-review.mjs list <path>...     # the untagged comments under these paths
  *   node scripts/audit/comment-review.mjs apply <file.json>  # carry out the decisions in it
+ *   node scripts/audit/comment-review.mjs verify [path]...   # changed files hold the code they held at HEAD
  *
  * A decisions file is `{ "<file>": { "<line>": "<tag>" | "delete" } }`,
  * the line being the comment's first, as `list` prints it. A tag is put at
@@ -120,7 +121,53 @@ if (mode === 'list') {
     }
   }
   console.log(`tagged ${done.tagged}, deleted ${done.deleted}, in ${done.files} files`);
+} else if (mode === 'verify') {
+  // The code of every changed file, comments aside, is what it was at HEAD.
+  const prettier = await import('prettier');
+  const bare = async (file, text) => {
+    let out = text;
+    for (const comment of [...commentsOf(file, text)].sort((a, b) => b.range[0] - a.range[0])) {
+      let [start, end] = comment.range;
+      if (out[start - 1] === '{' && out[end] === '}') {
+        start -= 1;
+        end += 1;
+      }
+      out = out.slice(0, start) + out.slice(end);
+    }
+    const options = await prettier.resolveConfig(path.join(root, file));
+    return prettier.format(out, { ...options, filepath: path.join(root, file) });
+  };
+  const changed = execFileSync('git', ['diff', '--name-only', 'HEAD', '--', ...rest], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+    .split('\n')
+    .filter((file) => /\.tsx?$/.test(file));
+  let differing = 0;
+  for (const file of changed) {
+    const before = execFileSync('git', ['show', `HEAD:${file}`], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 1 << 28,
+    });
+    const after = readFileSync(path.join(root, file), 'utf8');
+    try {
+      if ((await bare(file, before)) !== (await bare(file, after))) {
+        differing += 1;
+        console.log(`CODE CHANGED ${file}`);
+      }
+    } catch (error) {
+      differing += 1;
+      console.log(
+        `DOES NOT PARSE ${file}: ${error instanceof Error ? error.message.split('\n')[0] : error}`
+      );
+    }
+  }
+  console.log(`${changed.length} changed files, ${differing} whose code differs`);
+  process.exit(differing > 0 ? 1 : 0);
 } else {
-  console.error('usage: comment-review.mjs list <path>... | apply <decisions.json>');
+  console.error(
+    'usage: comment-review.mjs list <path>... | apply <decisions.json> | verify [path]...'
+  );
   process.exit(2);
 }

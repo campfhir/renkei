@@ -10,7 +10,8 @@
  *
  * Lines of `//` one under another are one comment, tagged on the first.
  * Comments that speak to a tool rather than a reader (eslint-disable,
- * @ts-expect-error, a triple-slash reference, …) are not held to it.
+ * @ts-expect-error, a triple-slash reference, `@deprecated`, …) are not
+ * held to it.
  *
  * `baseline` is how many untagged comments each file had when the rule was
  * turned on (comment-tags-baseline.json, written by
@@ -21,7 +22,7 @@
 export const DEFAULT_TAGS = ['why', 'invariant', 'security', 'vendor', 'example', 'todo'];
 
 const FOR_A_TOOL =
-  /^\s*(eslint-|eslint\s|global\s|globals\s|@ts-|prettier-ignore|istanbul\s|c8\s|v8\s|webpack[A-Z]|@vite-ignore|turbopackIgnore|[#@]__PURE__|@jest-environment|@vitest-environment|\/\s*<)/;
+  /^\s*(eslint-|eslint\s|global\s|globals\s|@ts-|prettier-ignore|istanbul\s|c8\s|v8\s|webpack[A-Z]|@vite-ignore|turbopackIgnore|[#@]__PURE__|@jest-environment|@vitest-environment|@deprecated\b|@internal\b|\/\s*<)/;
 
 /** The comments of a file as a reader sees them: a run of `//` lines is one. */
 function asWritten(comments) {

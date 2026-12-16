@@ -138,6 +138,12 @@ export default [
     },
   },
   {
+    // A migration is history: it is never edited again, and its comment is
+    // the record of why the schema changed.
+    files: ['packages/db/src/migrations/**'],
+    rules: { 'renkei/comment-tags': 'off' },
+  },
+  {
     files: [
       'packages/db/src/**/*.ts',
       'apps/web/lib/mcp-tools/**/*.ts',
