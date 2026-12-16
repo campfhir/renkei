@@ -229,7 +229,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             ...(by ?? {}),
             changedBy,
             issuer,
-            error: String(setResult.err),
+            error: setResult.err.message ?? setResult.err.type,
           }
         );
         return NextResponse.json({ error: 'Failed to save OIDC configuration' }, { status: 500 });
@@ -264,7 +264,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         {
           component: 'auth/oidc',
           issuer,
-          error: String(createResult.err),
+          error: createResult.err.message ?? createResult.err.type,
         }
       );
       return NextResponse.json({ error: 'Failed to save OIDC configuration' }, { status: 500 });

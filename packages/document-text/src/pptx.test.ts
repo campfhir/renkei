@@ -97,6 +97,17 @@ describe('pptx extraction', () => {
     expect(await textOf(bytes)).toContain('Orphaned slide');
   });
 
+  it('reads slide 2 before slide 10 when the relationship graph is missing', async () => {
+    const bytes = buildZip({
+      'ppt/presentation.xml': '<?xml version="1.0"?><p:presentation xmlns:p="p"/>',
+      'ppt/slides/slide10.xml': slideXml('I am the tenth'),
+      'ppt/slides/slide2.xml': slideXml('I am the second'),
+    });
+
+    const text = await textOf(bytes);
+    expect(text.indexOf('I am the second')).toBeLessThan(text.indexOf('I am the tenth'));
+  });
+
   it('never emits slide-master placeholder text', async () => {
     // Masters hold "Click to edit Master title style"; extracting them would
     // have every deck in the tenant contribute the same noise.

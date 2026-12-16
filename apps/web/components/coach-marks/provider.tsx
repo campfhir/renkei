@@ -245,14 +245,14 @@ export default function CoachMarkProvider({
         if (decision.clearQuery) {
           window.history.replaceState(window.history.state, '', pathname);
         }
-        run({ type: 'begin', tour: decision.tour, manual: true, now: Date.now() });
+        void run({ type: 'begin', tour: decision.tour, manual: true, now: Date.now() });
         return;
       case 'auto': {
         if (decision.clearPending) clearPending();
         const tour = decision.tour;
         const timer = setTimeout(() => {
           if (!stateRef.current.active)
-            run({ type: 'begin', tour, manual: false, now: Date.now() });
+            void run({ type: 'begin', tour, manual: false, now: Date.now() });
         }, AUTO_START_DELAY_MS);
         return () => clearTimeout(timer);
       }
@@ -292,7 +292,7 @@ export default function CoachMarkProvider({
       });
       if (plan.kind === 'none') return;
       if (plan.kind === 'begin') {
-        run({ type: 'begin', tour: plan.tour, manual: true, now: Date.now() });
+        void run({ type: 'begin', tour: plan.tour, manual: true, now: Date.now() });
         return;
       }
       // No storage: fall back to the query, which the start page reads too.

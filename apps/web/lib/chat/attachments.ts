@@ -378,10 +378,10 @@ async function ocrAttempt(
     // An unreachable service is worth another try; anything else is the file.
     const reason = describeMistralOcrError(ocr.err);
     if (ocr.err.type !== 'unreachable') {
-      logOcrFailure(row, 'failed', reason);
+      await logOcrFailure(row, 'failed', reason);
       return 'ocr_failed';
     }
-    logOcrFailure(row, 'deferred', reason);
+    await logOcrFailure(row, 'deferred', reason);
     return NEEDS_OCR;
   }
   // The pages were read and billed whether or not any text came back.
@@ -395,7 +395,7 @@ async function ocrAttempt(
   if (!markdown.trim()) return 'none';
   const sealed = sealText(redactor ? redactor.apply(markdown).text : markdown, cipher);
   if (!sealed.ok) {
-    logOcrFailure(row, 'deferred', `could not seal the OCR text (${sealed.err.type})`);
+    await logOcrFailure(row, 'deferred', `could not seal the OCR text (${sealed.err.type})`);
     return NEEDS_OCR;
   }
   const finishedAt = Date.now();

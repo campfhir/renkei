@@ -75,7 +75,7 @@ export async function register() {
         'the data store is not ready, so the log table was not attached; log lines go to the console only: {error}',
         {
           component: 'web/instrumentation',
-          error: String(ready.err),
+          error: ready.err.message ?? ready.err.type,
         }
       );
       return;
@@ -219,7 +219,7 @@ async function attachLogTable(cipher: LogCipher): Promise<void> {
       'the log table adapter could not be built; log lines go to the console only: {error}',
       {
         component: 'web/instrumentation',
-        error: String(built.err),
+        error: built.err.message ?? built.err.type,
       }
     );
     return;

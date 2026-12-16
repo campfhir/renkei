@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-16',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Slides of a damaged PowerPoint are read in order',
+        detail:
+          'A deck whose slide list could not be read had its text taken in filename order, which put slide 10 before slide 2. Its slides are now read by number. Start-up errors about the database also say what went wrong instead of "[object Object]".',
+      },
+      {
         kind: 'changed',
         title: 'Bots, cards, knowledge, memory and the sandbox are built into every chat',
         detail:

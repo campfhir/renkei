@@ -25,6 +25,11 @@ import { TextBudget } from './types';
 export const PPTX_PARTS =
   /^(ppt\/presentation\.xml|ppt\/_rels\/presentation\.xml\.rels|ppt\/slides\/slide\d+\.xml|ppt\/slides\/_rels\/slide\d+\.xml\.rels|ppt\/notesSlides\/notesSlide\d+\.xml)$/;
 
+/** The 12 of `ppt/slides/slide12.xml`: filenames sort slide10 before slide2. */
+function slideIndex(name: string): number {
+  return Number(/slide(\d+)\.xml$/.exec(name)?.[1] ?? 0);
+}
+
 /** Slide relationship ids in presentation order. */
 function readSlideOrder(xml: string | undefined): string[] {
   if (!xml) return [];
@@ -114,7 +119,9 @@ export function extractPptx(parts: Map<string, Uint8Array>, budget: TextBudget):
   const slideParts =
     order.length > 0
       ? order.map((id) => presentationRels.get(id)).filter((name): name is string => Boolean(name))
-      : [...parts.keys()].filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name)).sort();
+      : [...parts.keys()]
+          .filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name))
+          .sort((a, b) => slideIndex(a) - slideIndex(b));
 
   let slideNumber = 0;
   for (const slidePart of slideParts) {

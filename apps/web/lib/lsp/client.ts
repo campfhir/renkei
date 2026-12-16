@@ -167,7 +167,7 @@ export class LspClient {
       // The server asks the editor something.
       const handler = this.requestHandlers.get(method);
       if (!handler) {
-        this.post({
+        void this.post({
           jsonrpc: '2.0',
           id,
           error: { code: -32601, message: `${method} is not handled by the editor.` },

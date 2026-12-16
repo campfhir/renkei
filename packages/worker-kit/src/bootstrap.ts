@@ -80,7 +80,7 @@ export async function runWorker(options: RunWorkerOptions): Promise<void> {
   }
 
   const ready = checkDataStore();
-  if (!ready.ok) fatal(`database unavailable: ${String(ready.err)}`);
+  if (!ready.ok) fatal(`database unavailable: ${ready.err.message ?? ready.err.type}`);
 
   const portEnv = process.env[`${envPrefix}_PORT`];
   const port = Number(portEnv ?? String(options.defaultPort));

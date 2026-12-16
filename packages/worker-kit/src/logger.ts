@@ -70,7 +70,7 @@ export function createWorkerLogger(options: WorkerLoggerOptions) {
         'the Postgres log adapter was not attached because the data store is not ready; this worker logs to the console only: {error}',
         {
           component: `${component}/logging`,
-          error: String(ready.err),
+          error: ready.err.message ?? ready.err.type,
         }
       );
       return;
@@ -97,7 +97,7 @@ export function createWorkerLogger(options: WorkerLoggerOptions) {
         'the Postgres log adapter could not be built; this worker logs to the console only: {error}',
         {
           component: `${component}/logging`,
-          error: String(built.err),
+          error: built.err.message ?? built.err.type,
         }
       );
       return;

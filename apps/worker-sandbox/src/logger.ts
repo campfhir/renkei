@@ -58,7 +58,7 @@ export async function attachPersistentLogging(): Promise<void> {
       'the data store is not ready, so the Postgres log adapter was not attached; logging to console only: {error}',
       {
         component: 'worker-sandbox/logging',
-        error: String(ready.err),
+        error: ready.err.message ?? ready.err.type,
       }
     );
     return;
@@ -85,7 +85,7 @@ export async function attachPersistentLogging(): Promise<void> {
       'the Postgres log adapter could not be built, so it was not attached; logging to console only: {error}',
       {
         component: 'worker-sandbox/logging',
-        error: String(built.err),
+        error: built.err.message ?? built.err.type,
       }
     );
     return;

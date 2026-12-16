@@ -81,7 +81,7 @@ async function main(): Promise<void> {
   }
 
   const ready = checkDataStore();
-  if (!ready.ok) fatal(`database unavailable: ${String(ready.err)}`);
+  if (!ready.ok) fatal(`database unavailable: ${ready.err.message ?? ready.err.type}`);
 
   const portEnv = process.env.SANDBOX_ORCHESTRATOR_PORT;
   const port = Number(portEnv ?? '8097');

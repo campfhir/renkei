@@ -217,7 +217,7 @@ async function main(): Promise<void> {
   }
 
   const ready = checkDataStore();
-  if (!ready.ok) fatal(`database unavailable: ${String(ready.err)}`);
+  if (!ready.ok) fatal(`database unavailable: ${ready.err.message ?? ready.err.type}`);
 
   // Made by the sandbox orchestrator for ONE scope (a person, an agent, a
   // space), which sets this: no shared-instance registration, no
