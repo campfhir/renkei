@@ -68,8 +68,7 @@ Migration 239, behind `getDataStore().projects`:
 - `project_deliverable_tickets` (migration 247) — the keys of the Jira
   and Service Management tickets a deliverable is tied to ("Tickets",
   below).
-- `project_sharepoint_folders` and `project_sharepoint_files` (migration
-  248) — the SharePoint folder a project keeps its files in, and the
+- `project_sharepoint_folders` and `project_sharepoint_files` (migration 248) — the SharePoint folder a project keeps its files in, and the
   files it keeps there ("Asking, requests and files", below).
   `project_files.move_transfer_id` (migration 249) names the transfer
   carrying a library file there, and migration 250 adds what a
