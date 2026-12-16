@@ -141,7 +141,9 @@ export async function describeActor(subject: string | null | undefined): Promise
     const identity = await getDataStore().identities.get(subject);
     if (identity) actor = actorFrom(subject, identity.displayName, identity.email);
   } catch {
-    // Logging is never worth failing the work it describes.
+    // Logging is never worth failing the work it describes. Not remembered:
+    // the next line about this person asks again.
+    return actor;
   }
   return remember(people, subject, actor);
 }
@@ -166,6 +168,7 @@ export async function describeAccountActor(accountId: string | null | undefined)
     }
   } catch {
     // As above: never fail the work for the sake of its log line.
+    return actor;
   }
   return remember(people, key, actor);
 }
@@ -188,6 +191,7 @@ export async function describeAgent(agentId: string | null | undefined): Promise
     }
   } catch {
     // As above.
+    return agent;
   }
   return remember(agents, agentId, agent);
 }

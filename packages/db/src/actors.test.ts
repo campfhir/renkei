@@ -113,6 +113,18 @@ describe('describing people for logs', () => {
     expect((await describeActor('auth0|ada')).label).toBe('auth0|ada');
   });
 
+  it('asks again after a failed read, rather than remembering the id as the name', async () => {
+    await store.identities.upsert({
+      subject: 'auth0|ada',
+      email: 'ada@example.com',
+      displayName: 'Ada Lovelace',
+      idpGroups: [],
+    });
+    jest.spyOn(store.identities, 'get').mockRejectedValueOnce(new Error('down'));
+    expect((await describeActor('auth0|ada')).label).toBe('auth0|ada');
+    expect((await describeActor('auth0|ada')).label).toBe('Ada Lovelace (ada@example.com)');
+  });
+
   it('names the person behind a provider account through their grant', async () => {
     await store.identities.upsert({
       subject: 'auth0|ada',
