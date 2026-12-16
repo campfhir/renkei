@@ -22,22 +22,56 @@ export const PROJECT_READ_TOOLS = [
   'project_list',
   'project_read',
   'project_deliverable_read',
+  'project_file_read',
+  'project_folder_options',
 ] as const;
 
 /** Changes a bot makes as its person would, without asking, on a run started from a project. */
 export const PROJECT_WORK_TOOLS = [
   'project_deliverable_update',
+  'project_change',
   'project_deliverable_add',
+  'project_deliverable_remove',
   'project_deliverable_ticket',
   'project_milestone_save',
+  'project_milestone_remove',
   'project_charter_draft',
+  'project_charter_withdraw',
   'project_update_draft',
+  'project_update_discard',
+  'project_request_send',
+  'project_file_add',
+  'project_file_remove',
+  'project_file_details',
 ] as const;
 
 /** A person's decisions: a bot only ever proposes them to its owner. */
 export const PROJECT_OWNER_DECIDES_TOOLS = [
   'project_deliverable_sign_off',
   'project_charter_decide',
+  'project_request_answer',
+  'project_sponsors_set',
+  'project_member_save',
+  'project_member_remove',
+  'project_delete',
+] as const;
+
+/**
+ * What only a person does on a project, so it is never given to a run
+ * and a bot that calls it is refused: starting one (whoever starts it
+ * manages it), bringing in, ruling and asking their own bots, handing
+ * their work to one, posting an update, and where its files are kept.
+ */
+export const PROJECT_PERSON_TOOLS = [
+  'project_create',
+  'project_bot_bring',
+  'project_bot_remove',
+  'project_bots_lead',
+  'project_deliverable_hand_to_bot',
+  'project_deliverable_ask_bot',
+  'project_update_post',
+  'project_folder_set',
+  'project_files_move',
 ] as const;
 
 export const PROJECT_TOOLS: readonly string[] = [

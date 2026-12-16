@@ -18,10 +18,32 @@
 
 /**
  * On by default: the renkei platform tools (agents, cards, knowledge) plus
- * the agent scratch space. `logs` is deliberately left out — it's not
+ * the agent scratch space. All of them are built in now
+ * (ALWAYS_ON_CONNECTORS), so this is only the starting point a saved
+ * toolset is measured against. `logs` is deliberately left out — it's not
  * something a chat should reach for without the person opting in.
  */
 export const CHAT_CORE_CONNECTORS: readonly string[] = ['agents', 'cards', 'knowledge', 'sandbox'];
+
+/**
+ * Built in: on in every chat, chat space and code space, whatever the
+ * toolset says, and never listed in a picker (listChatConnectors leaves
+ * them out), so there is nothing to switch. Renkei's own features, each
+ * reaching only what its person may: their bots, their feed's cards, the
+ * knowledge they can read, their memory (none in a temporary chat,
+ * temporary.ts), their scratch space, and the projects they are on,
+ * where a chat does what their role lets them do on the project's pages
+ * (lib/mcp-tools/projects). Logs, batch jobs and deployments stay a
+ * choice.
+ */
+export const ALWAYS_ON_CONNECTORS: readonly string[] = [
+  'agents',
+  'cards',
+  'knowledge',
+  'projects',
+  'sandbox',
+  'user-memory',
+];
 
 /** Always offered whatever the toolset, because they carry no connector risk. */
 export const CHAT_ALWAYS_TOOLS: readonly string[] = ['whoami', 'resolve_date'];
@@ -182,12 +204,21 @@ export function withRequiredConnectors(
   return { connectors: [...new Set([...config.connectors, ...required])].sort() };
 }
 
-/** What a chat in this space gets: its toolset, plus what the space's kind requires. */
+/**
+ * The connectors a picker shows checked and locked for a chat of this
+ * kind: a code space's git hosts. The built-ins are on as well, but are
+ * not shown at all.
+ */
+export function lockedConnectors(spaceKind: 'chat' | 'code' | null | undefined): readonly string[] {
+  return spaceKind === 'code' ? CODE_SPACE_CONNECTORS : [];
+}
+
+/** What a chat in this space gets: its toolset, the built-ins, and what the space's kind requires. */
 export function spaceToolConfig(
   config: ChatToolConfig,
   spaceKind: 'chat' | 'code' | null | undefined
 ): ChatToolConfig {
-  return spaceKind === 'code' ? withRequiredConnectors(config, CODE_SPACE_CONNECTORS) : config;
+  return withRequiredConnectors(config, [...ALWAYS_ON_CONNECTORS, ...lockedConnectors(spaceKind)]);
 }
 
 /** The jsonb form — a fresh literal, since the pg driver serializes objects itself. */

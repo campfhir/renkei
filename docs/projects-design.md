@@ -68,8 +68,7 @@ Migration 239, behind `getDataStore().projects`:
 - `project_deliverable_tickets` (migration 247) — the keys of the Jira
   and Service Management tickets a deliverable is tied to ("Tickets",
   below).
-- `project_sharepoint_folders` and `project_sharepoint_files` (migration
-  248) — the SharePoint folder a project keeps its files in, and the
+- `project_sharepoint_folders` and `project_sharepoint_files` (migration 248) — the SharePoint folder a project keeps its files in, and the
   files it keeps there ("Asking, requests and files", below).
   `project_files.move_transfer_id` (migration 249) names the transfer
   carrying a library file there, and migration 250 adds what a
@@ -224,14 +223,40 @@ projects") for its other runs, a scheduled status report or a
 requirements pass among them; there every change waits for its owner
 unless they allowed it.
 
-A person can still ask the bot for something in the box under "Work so
-far". Asks are kept with the deliverable (`project_bot_asks`, what was
-typed sealed under the project key) and shown with the bot's answers to
-everyone on the project; only the bot's owner gets the link to the run.
+**Every chat has them too, built in** (beside bots, cards, knowledge, memory and the sandbox: `ALWAYS_ON_CONNECTORS`,
+`lib/chat/tool-config.ts`): on in every chat, chat space and code space,
+and left out of the tool pickers (`listChatConnectors`), so there is
+nothing to switch. A chat does what its person could do on the project's
+pages, held to their role by the same steps (`lib/projects/acting.ts`,
+which every route and tool ends in), a stakeholder included. Outside a
+project's own chat they sit behind `find_tools`. Beside the plan's
+tools there are tools for the project itself (`project_create`,
+`project_change`, `project_sponsors_set`, `project_delete`), its people
+and bots (`project_member_save`, `project_member_remove`,
+`project_bot_bring`, `project_bot_remove`, `project_bots_lead`), work
+handed to a bot (`project_deliverable_hand_to_bot`,
+`project_deliverable_ask_bot`), removals (`project_milestone_remove`,
+`project_deliverable_remove`, `project_charter_withdraw`), requests
+(`project_request_send`, `project_request_answer`), updates
+(`project_update_post`, `project_update_discard`), and files
+(`project_file_read`, `project_file_add`, `project_file_remove`,
+`project_file_details`, `project_folder_options`, `project_folder_set`,
+`project_files_move`). People are named by email or subject, bots and
+files by name or id.
 
-The rules are `lib/projects/bots.ts`; starting and reading the runs is
-`bot-work.ts`. Left for later: a teammate asking someone else's bot and
-per-project limits on what a bot may do.
+`packages/agents/src/project-work.ts` sorts them for a bot: reading and
+everyday work it does unasked on a project run; a person's decisions it
+only proposes to its owner (signing off, the charter, answering a
+request, sponsors, people, deleting the project); and what only a person
+does is never given to a run and refused if a bot calls it
+(`PROJECT_PERSON_TOOLS`: starting a project, bringing in, ruling and
+asking their own bots, handing work to one, posting an update, where the
+files are kept).
+
+Not a tool yet: reading other people's kept conversations with the
+project's assistant (the project manager's view on the Ask tab), and
+uploading a file's bytes (a file is put on the project from the person's
+library or chat, `project_file_add`).
 
 ## Asking, requests and files
 
@@ -242,9 +267,10 @@ project as the asker has it that day — goal, people, bots, the plan, the
 charter in force, the requests, the files (`askBrief`,
 `lib/projects/asking.ts`; `lib/projects/ask.ts` hands it to the turn).
 
-- A **stakeholder's** chat has two tools and no others: read one of the
-  project's files, and send a request. It reads; it cannot change
-  anything, on the project or anywhere else.
+- A **stakeholder's** chat has two tools of the chat's own (read one
+  of the project's files, send a request) and the project tools, held
+  to what a stakeholder may do on the pages (suggest a charter change,
+  leave the project), and nothing else of theirs.
 - **Everyone else** also has their own tools and the project's
   (`project_*`), which change what that person may change and ask first,
   as any change from a chat does.

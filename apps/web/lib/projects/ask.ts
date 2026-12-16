@@ -4,9 +4,10 @@
  * brief holds; a chat turn (lib/chat/start-turn.ts) reads this each
  * turn, so the assistant answers from the project as it stands.
  *
- * A stakeholder's chat has these tools and no others: it reads, and it
- * sends a request. Everyone else also has their own tools and the
- * project's (lib/mcp-tools/projects), which change what they may change.
+ * Everyone's chat about a project has these two, which need no project
+ * id, beside the project tools (lib/mcp-tools/projects), which do on it
+ * what the person's role lets them do on its pages. A stakeholder's chat
+ * has those and nothing else of theirs.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -29,7 +30,7 @@ export interface ProjectAsk {
   /** What the assistant is told about the project. */
   brief: string;
   tools: LocalTool[];
-  /** The asker is a stakeholder: the chat reads and sends requests, nothing else. */
+  /** The asker is a stakeholder: the chat has the project tools and these, nothing else. */
   readOnly: boolean;
 }
 
@@ -78,6 +79,26 @@ async function sharePointText(
   return file ? sharePointFileText(subject, file) : null;
 }
 
+/**
+ * A project file's text as this person may open it — from their library
+ * or the project's SharePoint folder — cut to its first part when long;
+ * null when it holds no text that can be read here.
+ */
+export async function projectFileText(
+  subject: string,
+  projectId: string,
+  file: Pick<ProjectFileView, 'id' | 'keptIn'>
+): Promise<string | null> {
+  const text =
+    file.keptIn === 'sharepoint'
+      ? await sharePointText(subject, projectId, file.id)
+      : await libraryText(subject, file.id);
+  if (!text) return null;
+  return text.length > FILE_TEXT_MAX_CHARS
+    ? `${text.slice(0, FILE_TEXT_MAX_CHARS)}\n\n[The file goes on; this is its first part.]`
+    : text;
+}
+
 function fileTool(
   subject: string,
   projectId: string,
@@ -99,16 +120,10 @@ function fileTool(
       const wanted = typeof input.file === 'string' ? input.file.trim().toLowerCase() : '';
       const file = files.find((item) => item.filename.toLowerCase() === wanted);
       if (!file) return errorResult('The project has no file of that name.');
-      const text =
-        file.keptIn === 'sharepoint'
-          ? await sharePointText(subject, projectId, file.id)
-          : await libraryText(subject, file.id);
-      if (!text) return errorResult(`“${file.filename}” has no text that can be read here.`);
-      return textResult(
-        text.length > FILE_TEXT_MAX_CHARS
-          ? `${text.slice(0, FILE_TEXT_MAX_CHARS)}\n\n[The file goes on; this is its first part.]`
-          : text
-      );
+      const text = await projectFileText(subject, projectId, file);
+      return text
+        ? textResult(text)
+        : errorResult(`“${file.filename}” has no text that can be read here.`);
     },
   };
 }

@@ -25,7 +25,7 @@ import { chatClient } from '@/lib/chat/client';
 import type { SpaceView as SpaceViewData } from '@/lib/chat/space-view';
 import ShareModal from './share-modal';
 import ToolsDialog from './tools-dialog';
-import { CODE_SPACE_CONNECTORS } from '@/lib/chat/tool-config';
+import { lockedConnectors } from '@/lib/chat/tool-config';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import DownloadSpaceModal from '../../code/_components/download-space';
 import OverflowMenu, { type OverflowItem } from './overflow-menu';
@@ -306,7 +306,7 @@ export default function SpaceView({
               }}
               context="space"
               kind={variant === 'code' ? 'code' : 'chat'}
-              locked={variant === 'code' && !local ? CODE_SPACE_CONNECTORS : undefined}
+              locked={lockedConnectors(variant === 'code' && !local ? 'code' : 'chat')}
               open={toolsOpen}
               onOpenChange={setToolsOpen}
               trigger={false}

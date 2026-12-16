@@ -9,7 +9,7 @@
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
-import { PROJECT_TOOLS } from '@renkei/agents';
+import { PROJECT_PERSON_TOOLS, PROJECT_TOOLS } from '@renkei/agents';
 import { useTestDataStore } from '@renkei/db/testing';
 import { registerProjectTools } from './index';
 import type { MCPToolContext } from '../common';
@@ -25,6 +25,10 @@ jest.mock('@/lib/projects/project-keys', () => ({
       open: (stored: string) => stored,
     }),
   lockedReason: () => null,
+  createProjectKey: () => Promise.resolve(undefined),
+  shareProjectKey: () => Promise.resolve(undefined),
+  revokeProjectKey: () => Promise.resolve(undefined),
+  deleteProjectKey: () => Promise.resolve(undefined),
 }));
 jest.mock('@/lib/projects/notify', () => ({ notifyProject: () => undefined }));
 jest.mock('@/lib/projects/bot-work', () => ({
@@ -132,8 +136,8 @@ async function portal(): Promise<{ projectId: string; emails: string; flow: stri
 const statusOf = async (projectId: string, id: string) =>
   (await db.store.projects.listDeliverables([projectId])).find((row) => row.id === id)?.status;
 
-it('registers exactly the tools the run engine knows as the project tools', () => {
-  expect([...as(ADA).keys()].sort()).toEqual([...PROJECT_TOOLS].sort());
+it('registers exactly the tools the run engine knows: a run’s, and a person’s alone', () => {
+  expect([...as(ADA).keys()].sort()).toEqual([...PROJECT_TOOLS, ...PROJECT_PERSON_TOOLS].sort());
 });
 
 describe('who sees a project', () => {
@@ -164,7 +168,12 @@ describe('who sees a project', () => {
       status: 'not_started',
       bot: 'Writer',
     });
-    expect(plan.bots).toContainEqual({ name: 'Writer', worksFor: KAT, thereFor: 'Emails' });
+    expect(plan.bots).toContainEqual({
+      agentId: WRITER,
+      name: 'Writer',
+      worksFor: KAT,
+      thereFor: 'Emails',
+    });
   });
 });
 
@@ -339,5 +348,261 @@ describe('bots taking the lead', () => {
       ownerSubject: KAT,
     });
     expect(asked).toEqual([]);
+  });
+});
+
+describe('starting a project from a chat', () => {
+  const people = async () => {
+    await db.store.identities.upsert({
+      subject: KAT,
+      email: 'kat@example.com',
+      displayName: 'Kat',
+      idpGroups: [],
+    });
+  };
+
+  it('makes the person its project manager, with the people and the first plan they named', async () => {
+    await people();
+    const started = await call(as(ADA), 'project_create', {
+      name: 'Billing revamp',
+      goal: 'One invoice a month',
+      targetDate: '2031-06-30',
+      people: [{ email: 'kat@example.com', role: 'contributor' }],
+      milestones: [{ name: 'Design', dueDate: '2031-03-01', deliverables: ['Invoice layout'] }],
+    });
+    expect(started.isError).toBe(false);
+    const projectId = /projectId: ([0-9a-f-]{36})/.exec(started.text)?.[1] ?? '';
+    const read = JSON.parse((await call(as(ADA), 'project_read', { projectId })).text);
+    expect(read).toMatchObject({
+      name: 'Billing revamp',
+      goal: 'One invoice a month',
+      targetDate: '2031-06-30',
+      yourRole: 'Project manager',
+      milestones: [
+        { name: 'Design', dueDate: '2031-03-01', deliverables: [{ name: 'Invoice layout' }] },
+      ],
+    });
+    expect(read.people.map((person: { role: string }) => person.role).sort()).toEqual([
+      'Contributor',
+      'Project manager',
+    ]);
+  });
+
+  it('starts nothing when someone named is not in the organization', async () => {
+    const before = (await db.store.projects.listForMember(ADA)).length;
+    const refused = await call(as(ADA), 'project_create', {
+      name: 'Billing revamp',
+      people: [{ email: 'nobody@example.com', role: 'contributor' }],
+    });
+    expect(refused).toMatchObject({
+      isError: true,
+      text: expect.stringMatching(/nobody@example.com/),
+    });
+    expect((await db.store.projects.listForMember(ADA)).length).toBe(before);
+  });
+
+  it('is never a bot’s to do', async () => {
+    const refused = await call(as(ADA, PLANNER), 'project_create', { name: 'Billing revamp' });
+    expect(refused).toMatchObject({ isError: true, text: expect.stringMatching(/Only a person/) });
+  });
+});
+
+describe('changing the project’s own timeline', () => {
+  it('the project manager, or their bot, moves the target date and renames it', async () => {
+    const { projectId } = await portal();
+    const moved = await call(as(ADA, PLANNER), 'project_change', {
+      projectId,
+      targetDate: '2031-09-30',
+      name: 'Client portal v2',
+    });
+    expect(moved).toEqual({ isError: false, text: 'Project updated.' });
+    const read = JSON.parse((await call(as(ADA), 'project_read', { projectId })).text);
+    expect(read).toMatchObject({ name: 'Client portal v2', targetDate: '2031-09-30' });
+    await call(as(ADA), 'project_change', { projectId, targetDate: null });
+    expect(JSON.parse((await call(as(ADA), 'project_read', { projectId })).text).targetDate).toBe(
+      null
+    );
+  });
+
+  it('a contributor, or their bot, cannot', async () => {
+    const { projectId } = await portal();
+    for (const caller of [as(KAT), as(KAT, WRITER)]) {
+      const refused = await call(caller, 'project_change', { projectId, targetDate: '2031-09-30' });
+      expect(refused.text).toMatch(/Only the project manager and product owner/);
+    }
+  });
+
+  it('says so when nothing is to change', async () => {
+    const { projectId } = await portal();
+    expect((await call(as(ADA), 'project_change', { projectId })).text).toMatch(
+      /Nothing to change/
+    );
+  });
+});
+
+describe('a chat does what its person may do on the project’s pages', () => {
+  const people = async () => {
+    for (const [subject, email] of [
+      [KAT, 'kat@example.com'],
+      [SUE, 'sue@example.com'],
+      ['auth0|lin', 'lin@example.com'],
+    ])
+      await db.store.identities.upsert({ subject, email, displayName: null, idpGroups: [] });
+  };
+
+  it('a stakeholder reads the project, asks for something, suggests nothing they may not, and may leave', async () => {
+    const { projectId } = await portal();
+    await people();
+    const read = JSON.parse((await call(as(SUE), 'project_read', { projectId })).text);
+    expect(read.yourRole).toBe('Stakeholder');
+    const sent = await call(as(SUE), 'project_request_send', {
+      projectId,
+      request: 'A pricing page, please',
+    });
+    expect(sent.isError).toBe(false);
+    const [milestone] = await db.store.projects.listMilestones([projectId]);
+    for (const [tool, args] of [
+      ['project_milestone_remove', { milestoneId: milestone.id }],
+      ['project_change', { targetDate: '2031-01-01' }],
+      ['project_member_save', { person: 'lin@example.com', role: 'contributor' }],
+      ['project_update_discard', {}],
+    ] as const) {
+      expect((await call(as(SUE), tool, { projectId, ...args })).isError).toBe(true);
+    }
+    const left = await call(as(SUE), 'project_member_remove', {
+      projectId,
+      person: 'sue@example.com',
+    });
+    expect(left.isError).toBe(false);
+    expect((await call(as(SUE), 'project_read', { projectId })).text).toMatch(/not on it/);
+  });
+
+  it('the project manager answers a request by taking it on as a deliverable', async () => {
+    const { projectId } = await portal();
+    await call(as(SUE), 'project_request_send', { projectId, request: 'A pricing page' });
+    const read = JSON.parse((await call(as(ADA), 'project_read', { projectId })).text);
+    const [request] = read.requests;
+    expect(request).toMatchObject({ text: 'A pricing page', status: 'open' });
+    const taken = await call(as(ADA), 'project_request_answer', {
+      projectId,
+      requestId: request.requestId,
+      answer: 'take_on',
+      name: 'Pricing page',
+      milestoneId: read.milestones[0].milestoneId,
+    });
+    expect(taken.text).toMatch(/^Taken on\. deliverableId: /);
+    expect(
+      (await db.store.projects.listDeliverables([projectId])).map((row) => row.name).sort()
+    ).toEqual(['Onboarding flow', 'Pricing page', 'Welcome emails']);
+  });
+
+  it('the project manager puts people on, names sponsors, and a contributor cannot', async () => {
+    const { projectId } = await portal();
+    await people();
+    const put = await call(as(ADA), 'project_member_save', {
+      projectId,
+      person: 'lin@example.com',
+      role: 'product_owner',
+    });
+    expect(put).toEqual({
+      isError: false,
+      text: 'lin@example.com is on the project as Product owner.',
+    });
+    const named = await call(as(ADA), 'project_sponsors_set', {
+      projectId,
+      sponsors: ['sue@example.com'],
+      approval: 'all',
+    });
+    expect(named.isError).toBe(false);
+    const read = JSON.parse((await call(as(ADA), 'project_read', { projectId })).text);
+    expect(read.sponsorsApprove).toBe('all');
+    expect(
+      read.people
+        .filter((person: { sponsor: boolean }) => person.sponsor)
+        .map((person: { subject: string }) => person.subject)
+    ).toEqual([SUE]);
+    const refused = await call(as(KAT), 'project_member_save', {
+      projectId,
+      person: 'lin@example.com',
+      role: 'manager',
+    });
+    expect(refused.text).toMatch(/Only the project manager/);
+  });
+
+  it('a project keeps its project manager', async () => {
+    const { projectId } = await portal();
+    const refused = await call(as(ADA), 'project_member_remove', { projectId, person: ADA });
+    expect(refused.text).toMatch(/needs a project manager/);
+  });
+
+  it('the plan’s changers remove a milestone, and the project manager deletes the project', async () => {
+    const { projectId } = await portal();
+    const [milestone] = await db.store.projects.listMilestones([projectId]);
+    const removed = await call(as(ADA, PLANNER), 'project_milestone_remove', {
+      projectId,
+      milestoneId: milestone.id,
+    });
+    expect(removed.isError).toBe(false);
+    expect(await db.store.projects.listDeliverables([projectId])).toEqual([]);
+    expect((await call(as(KAT), 'project_delete', { projectId })).isError).toBe(true);
+    expect((await call(as(ADA), 'project_delete', { projectId })).text).toBe('Project deleted.');
+    expect(await db.store.projects.get(projectId)).toBeNull();
+  });
+
+  it('a person hands their work to their bot and takes it back; a bot does neither', async () => {
+    const { projectId, flow } = await portal();
+    const refused = await call(as(KAT, WRITER), 'project_deliverable_hand_to_bot', {
+      projectId,
+      deliverableId: flow,
+      bot: 'Writer',
+    });
+    expect(refused.text).toMatch(/for a person to do/);
+    const handed = await call(as(KAT), 'project_deliverable_hand_to_bot', {
+      projectId,
+      deliverableId: flow,
+      bot: 'writer',
+    });
+    expect(handed.isError).toBe(false);
+    const helper = async () =>
+      (await db.store.projects.listDeliverables([projectId])).find((row) => row.id === flow)
+        ?.helperAgentId;
+    expect(await helper()).toBe(WRITER);
+    await call(as(KAT), 'project_deliverable_hand_to_bot', {
+      projectId,
+      deliverableId: flow,
+      bot: null,
+    });
+    expect(await helper()).toBeNull();
+  });
+
+  it('a person brings in their own bots only, and takes them off', async () => {
+    const { projectId } = await portal();
+    expect((await call(as(KAT), 'project_bot_bring', { projectId, bot: 'Planner' })).text).toMatch(
+      /no bot of that name/
+    );
+    expect(
+      (await call(as(KAT), 'project_bot_bring', { projectId, bot: 'Reader', focus: 'Proofs' })).text
+    ).toBe('Reader is on the project.');
+    expect((await call(as(KAT), 'project_bot_remove', { projectId, bot: 'Reader' })).isError).toBe(
+      false
+    );
+    const bots = (await db.store.projects.listBots([projectId])).map((bot) => bot.agentId);
+    expect(bots).not.toContain(READER);
+  });
+
+  it('a draft charter is withdrawn by whoever changes the plan', async () => {
+    const { projectId } = await portal();
+    const text = {
+      why: 'Fewer calls',
+      done: [],
+      inScope: [],
+      outOfScope: [],
+      decides: [],
+      risks: [],
+    };
+    await call(as(ADA), 'project_charter_draft', { projectId, text });
+    expect((await call(as(ADA), 'project_charter_withdraw', { projectId })).isError).toBe(false);
+    const read = JSON.parse((await call(as(ADA), 'project_read', { projectId })).text);
+    expect(read.charterBeingWritten).toBeNull();
   });
 });

@@ -27,7 +27,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
-import { CODE_SPACE_CONNECTORS } from '@/lib/chat/tool-config';
+import { lockedConnectors } from '@/lib/chat/tool-config';
 import {
   applyStreamEvent,
   initialThreadState,
@@ -1604,7 +1604,7 @@ export default function ChatThread({
                 <ToolsDialog
                   selected={connectors}
                   onChange={changeConnectors}
-                  locked={codeSpaceId ? CODE_SPACE_CONNECTORS : undefined}
+                  locked={lockedConnectors(codeSpaceId ? 'code' : 'chat')}
                   kind={codeSpaceId ? 'code' : 'chat'}
                   spaceDefault={chat.spaceToolConfig?.connectors ?? null}
                   chatId={chat.id}
@@ -1617,7 +1617,7 @@ export default function ChatThread({
                   <ToolsDialog
                     selected={connectors}
                     onChange={changeConnectors}
-                    locked={codeSpaceId ? CODE_SPACE_CONNECTORS : undefined}
+                    locked={lockedConnectors(codeSpaceId ? 'code' : 'chat')}
                     kind={codeSpaceId ? 'code' : 'chat'}
                     spaceDefault={chat.spaceToolConfig?.connectors ?? null}
                     chatId={chat.id}

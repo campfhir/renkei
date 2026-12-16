@@ -28,15 +28,15 @@ test('a new chat in a space starts from the space’s toolset, not the person’
   page,
   person: _person,
 }, testInfo) => {
-  // A personal default (cards only) unlike both the space's toolset
-  // (agents only) and the core set, so a chat showing the wrong tier is
-  // unambiguous.
+  // A personal default (batch jobs only) unlike both the space's toolset
+  // (logs only) and the core set, so a chat showing the wrong tier is
+  // unambiguous. Both stay in the picker; the built-ins do not.
   const personal = await page.request.put('/api/chat/tools', {
-    data: { userDefault: { connectors: ['cards'] } },
+    data: { userDefault: { connectors: ['batch-jobs'] } },
   });
   expect(personal.ok(), await personal.text()).toBe(true);
   const created = await page.request.post('/api/spaces', {
-    data: { name: 'Docs space', toolConfig: { connectors: ['agents'] } },
+    data: { name: 'Docs space', toolConfig: { connectors: ['logs'] } },
   });
   expect(created.status(), await created.text()).toBe(201);
   const { spaceId } = await created.json();
@@ -49,8 +49,18 @@ test('a new chat in a space starts from the space’s toolset, not the person’
     page.getByRole('button', { name: 'Tools', exact: true }).click()
   );
   const dialog = page.getByRole('dialog', { name: 'Tools' });
-  await expect(page.getByRole('checkbox', { name: /Renkei bots/ })).toBeChecked();
-  await expect(page.getByRole('checkbox', { name: /Renkei cards/ })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Renkei logs/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Renkei batch jobs/ })).not.toBeChecked();
+  // The built-ins are on in every chat, so the picker does not list them.
+  for (const builtIn of [
+    /Renkei projects/,
+    /Renkei bots/,
+    /Renkei cards/,
+    /Renkei memory/,
+    /Renkei sandbox/,
+    /^Knowledge/,
+  ])
+    await expect(dialog.getByRole('checkbox', { name: builtIn })).toHaveCount(0);
 
   await reviewShot(page, {
     path: path.join(SCREENS, testInfo.project.name, 'space-tools-popover-01-inherits-space.png'),
@@ -70,7 +80,7 @@ test('a new chat in a space starts from the space’s toolset, not the person’
   // renders, its footer on screen.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Tools', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: /Renkei bots/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Renkei logs/ })).toBeChecked();
   await expect(footer.getByRole('button', { name: 'Done' })).toBeInViewport();
   await reviewShot(page, {
     path: path.join(SCREENS, testInfo.project.name, 'project-tools-popover-02-mobile.png'),

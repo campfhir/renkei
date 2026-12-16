@@ -528,7 +528,7 @@ test.describe('asking about a project', () => {
       await hers.goto(`/projects/${projectId}?tab=ask`);
       await hydrated(hers);
       const hersMain = hers.getByRole('main');
-      await expect(hersMain.getByText('It cannot change anything')).toBeVisible();
+      await expect(hersMain.getByText('It does what you can do on the project')).toBeVisible();
       await expect(
         hersMain.getByText('Kept: you and the project manager can read it later.')
       ).toBeVisible();

@@ -87,7 +87,6 @@ import {
   CODE_SPACE_EAGER_TOOLS,
   effectiveToolConfig,
   spaceToolConfig,
-  withRequiredConnectors,
 } from './tool-config';
 import { getDefaultChatTools } from './tool-prefs';
 import { getChatToolPermissionPrefs } from './permission-prefs';
@@ -770,9 +769,9 @@ async function executeTurnBody(
   try {
     const space = input.chat.spaceId ? await getSpaceRow(input.chat.spaceId) : null;
     // A chat about a project (lib/projects/ask.ts): its assistant is told
-    // the project as the asker has it today. A stakeholder's chat reads
-    // and sends requests and has no other tool; everyone else also has
-    // the project's own tools beside theirs.
+    // the project as the asker has it today. A stakeholder's chat has the
+    // project's tools, held to what a stakeholder may do, and no other
+    // tool; everyone else also has their own beside them.
     const project = input.chat.projectId
       ? await projectAsk(input.chat.projectId, input.session.subject)
       : null;
@@ -822,11 +821,8 @@ async function executeTurnBody(
       ),
       space?.kind
     );
-    const toolConfig = !project
-      ? chosenTools
-      : project.readOnly
-        ? { connectors: [] }
-        : withRequiredConnectors(chosenTools, [PROJECTS_CONNECTOR]);
+    // A stakeholder's chat on a project has the project's tools and nothing else (lib/projects/ask.ts).
+    const toolConfig = project?.readOnly ? { connectors: [PROJECTS_CONNECTOR] } : chosenTools;
     // A code space's turn is a working session with far higher limits
     // than an ordinary chat's (lib/code/turn.ts); the tool surface lives
     // as long as the turn may.
@@ -857,7 +853,7 @@ async function executeTurnBody(
       // are offered up front rather than behind find_tools.
       ...(defaultsKind === 'code' ? { eager: { tools: CODE_SPACE_EAGER_TOOLS } } : {}),
       // A chat about a project is offered the project's tools by name.
-      ...(project && !project.readOnly ? { eager: { tools: PROJECT_TOOLS } } : {}),
+      ...(project ? { eager: { tools: PROJECT_TOOLS } } : {}),
     }).then((surface) => {
       if (released) void surface.release();
       else release = surface.release;

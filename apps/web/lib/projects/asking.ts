@@ -177,7 +177,7 @@ export function askBrief(project: Asked, asker: { subject: string; name: string 
     `This chat is about the project "${project.name}". You are its assistant: answer from what is written below and from the project's files, and say so plainly when the project does not say.`,
     `You are talking with ${asker.name}, who is on the project as ${ROLE_LABEL[project.myRole].toLowerCase()}.`,
     stakeholder
-      ? 'A stakeholder follows the project and does not hand out or change work. When they want something done or changed, offer to send it as a request with project_send_request: whoever runs the plan answers it. Never say a request has been agreed to.'
+      ? 'A stakeholder follows the project and does not hand out or change work. When they want something done or changed, offer to send it as a request with project_send_request: whoever runs the plan answers it. Never say a request has been agreed to. They may also suggest a change to the charter, which waits for the sponsors.'
       : 'When they want something of the project that is not theirs to change, offer to send it as a request with project_send_request; what they may change themselves, the project tools change.',
     '',
     `Goal: ${project.goal ?? 'not written down'}`,

@@ -50,6 +50,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: 'Bots, cards, knowledge, memory and the sandbox are built into every chat',
+        detail:
+          'Like projects, they are on in every chat, chat space and code space and no longer listed in the Tools picker or your default tools. Each reaches only what is yours. A temporary chat still has no memory, and there knowledge can be searched and read but not written. Logs, batch jobs and deployments stay a choice in the picker.',
+      },
+      {
+        kind: 'added',
+        title: 'Do from any chat what you can do on a project',
+        detail:
+          "Projects are built into every chat, chat space and code space, and no longer listed in the Tools picker. Ask a chat to start a project, move a milestone, a deliverable or the project's target date, put people on it or name its sponsors, answer or send a request, post the update, read or add its files, hand your work to one of your bots, or anything else you could do on the project's pages: what it may do is what your role there allows, a stakeholder included. A bot never starts a project, brings in bots or posts an update, and changing people or answering a request waits for its owner.",
+      },
+      {
+        kind: 'changed',
         title: 'Code and the CLI wait on a code host',
         detail:
           'The Code entry in the menu and the Renkei CLI’s download on the Connectors page show once you have Bitbucket or GitHub connected.',

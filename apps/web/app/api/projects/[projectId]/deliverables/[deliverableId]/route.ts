@@ -11,17 +11,11 @@
  */
 
 import type { NextRequest } from 'next/server';
-import { NextResponse } from 'next/server';
-import { getDataStore } from '@renkei/db';
-import { isUuid } from '@/lib/uuid';
-import { jsonError, readJsonBody } from '@/lib/chat/route-support';
-import { changeDeliverable } from '@/lib/projects/acting';
-import { canChangePlan } from '@/lib/projects/roles';
+import { readJsonBody } from '@/lib/chat/route-support';
+import { changeDeliverable, removeDeliverable } from '@/lib/projects/acting';
 import { actorOf, answer, projectRequest } from '@/lib/projects/route-support';
 
 type Params = { params: Promise<{ projectId: string; deliverableId: string }> };
-
-const noSuchDeliverable = () => jsonError(404, 'not-found', 'No such deliverable');
 
 export async function PATCH(request: NextRequest, { params }: Params): Promise<Response> {
   const { projectId, deliverableId } = await params;
@@ -36,14 +30,5 @@ export async function DELETE(request: NextRequest, { params }: Params): Promise<
   const { projectId, deliverableId } = await params;
   const ready = await projectRequest(request, projectId);
   if (!ready.ok) return ready.response;
-  if (!canChangePlan(ready.access.role))
-    return jsonError(
-      403,
-      'read-only',
-      'Only the project manager and product owner change the plan.'
-    );
-  const deleted =
-    isUuid(deliverableId) &&
-    (await getDataStore().projects.deleteDeliverable(projectId, deliverableId));
-  return deleted ? NextResponse.json({ ok: true }) : noSuchDeliverable();
+  return answer(await removeDeliverable(actorOf(ready), deliverableId));
 }

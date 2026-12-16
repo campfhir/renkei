@@ -11,7 +11,7 @@
 
 import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
 import { productOfKey } from '@/lib/connectors/instance-keys';
-import { CODE_SPACE_CONNECTORS, type ChatToolConfig } from './tool-config';
+import { lockedConnectors, type ChatToolConfig } from './tool-config';
 
 export interface ToolsetRow {
   key: string;
@@ -22,11 +22,6 @@ export interface ToolsetRow {
   on: boolean;
   /** On whatever the chat says: a code space's git hosts. */
   locked: boolean;
-}
-
-/** The connectors a chat of this kind cannot switch off. */
-export function lockedConnectors(spaceKind: 'chat' | 'code' | null): readonly string[] {
-  return spaceKind === 'code' ? CODE_SPACE_CONNECTORS : [];
 }
 
 /** The rows `/tools` lists, by name. `effective` is the toolset the next turn runs with. */
