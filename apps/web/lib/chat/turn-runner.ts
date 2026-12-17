@@ -25,6 +25,13 @@
  * turn-runner.model.ts's: the loop dispatches what happened and reads the
  * answer, and those rules are tested there, without the loop.
  *
+ * Where the rest lives: the turn's state and the helpers every step
+ * shares (emit, flush, endTurn, the row appends) are turn-run.ts's; one
+ * model call is turn-model-call.ts (what a streamed event draws:
+ * turn-stream.ts); one round of tool calls is turn-tool-round.ts (what
+ * a result becomes: turn-tool-results.ts). Each says how it ended, and
+ * the loop below decides what that ending does.
+ *
  * Permission. A call that changes something — anything the catalog does
  * not vouch for as read-only — is not run until the person says so. The
  * runner writes the ask to the turn row (store.requestToolPermission,
@@ -56,7 +63,6 @@
  * there to resume it at all.
  */
 
-import { isChartResultTool } from '@/lib/mockups/chart';
 import {
   type LlmContentBlock,
   type LlmErrorKind,
@@ -66,7 +72,6 @@ import {
   type ResolvedLlm,
 } from '@renkei/agent-llm';
 import type { LlmCallModel } from '@renkei/agents/runs';
-import { isRecord } from '@renkei/guards';
 import { randomUUID } from 'node:crypto';
 import {
   ABORTED,
@@ -88,10 +93,11 @@ import {
   untilAborted,
 } from './turn-run';
 import { callModel } from './turn-model-call';
+import { runToolRound } from './turn-tool-round';
+import { textOfResult } from './turn-tool-results';
 import type { McpClient, McpToolResult } from '@renkei/mcp-client';
-import { endsTurn, type LocalToolContext, type LocalToolSet } from './local-tools';
-import { parseDigest, type ArtifactDigest } from './artifact-digest-input';
-import { PROMPT_FILE_MAX_BYTES } from './attachments';
+import type { LocalToolContext, LocalToolSet } from './local-tools';
+import type { ArtifactDigest } from './artifact-digest-input';
 import type { TurnChannel } from './turn-events';
 import type { AttachmentView, PendingToolPermission, ToolPermissionDecision } from './views';
 import { toChatBlock } from './views';
@@ -99,14 +105,8 @@ import type { MessageStatus, MessageTiming, TurnStatus } from './views';
 import {
   MAX_SILENT_RETRIES,
   OUT_OF_TIME_ERROR,
-  atItsTurn,
   beforeCall,
-  permissionBudgetMs,
-  refusalBeforeRound,
-  refusalOfAnswer,
-  refusalText,
   type AutoContinue,
-  type Refusal,
   type TurnPermissions,
   type TurnResumeSeed,
 } from './turn-runner.model';
@@ -123,6 +123,16 @@ export {
   previewOnlyResult,
 } from './turn-runner.model';
 export type { AutoContinue, TurnPermissions, TurnResumeSeed } from './turn-runner.model';
+// What a tool's answer becomes lives in turn-tool-results.ts and
+// turn-tool-round.ts; these were always imported from here.
+export {
+  artifactsOfMeta,
+  attachmentBlocksOfMeta,
+  discoveredToolsOfMeta,
+  textOfResult,
+  toolGroups,
+} from './turn-tool-results';
+export { localToolTimedOutResult } from './turn-tool-round';
 
 export interface TurnStore {
   /** Appends a row at the chat's next seq; returns its id, seq and time. */
@@ -353,178 +363,6 @@ export interface TurnInput {
   resume?: TurnResumeSeed;
 }
 
-const IMAGE_MEDIA_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
-
-const EXTENSION_BY_MEDIA_TYPE: Record<string, string> = {
-  'application/pdf': '.pdf',
-  'image/png': '.png',
-  'image/svg+xml': '.svg',
-  'image/jpeg': '.jpg',
-  'image/gif': '.gif',
-  'image/webp': '.webp',
-  'image/tiff': '.tiff',
-  'text/plain': '.txt',
-  'text/csv': '.csv',
-  'text/tab-separated-values': '.tsv',
-  'text/markdown': '.md',
-  'text/html': '.html',
-  'application/json': '.json',
-  'application/xml': '.xml',
-  'application/yaml': '.yaml',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
-};
-
-/** One well-formed entry of a tool's `_meta.renkeiDocuments`. */
-interface MetaDocument {
-  /** The entry as the tool sent it, for the fields only one reader wants (the digest). */
-  entry: Record<string, unknown>;
-  mediaType: string;
-  dataBase64: string;
-  title: string | null;
-}
-
-/**
- * The files a tool handed back in `_meta.renkeiDocuments`: every entry with
- * a media type and some data, in the tool's order; anything else skipped.
- */
-function documentsOfMeta(meta: Record<string, unknown>): MetaDocument[] {
-  const raw = meta.renkeiDocuments;
-  if (!Array.isArray(raw)) return [];
-  const out: MetaDocument[] = [];
-  for (const entry of raw) {
-    if (!isRecord(entry)) continue;
-    const { mediaType, dataBase64, title } = entry;
-    if (typeof mediaType !== 'string' || typeof dataBase64 !== 'string' || !dataBase64) continue;
-    out.push({ entry, mediaType, dataBase64, title: typeof title === 'string' ? title : null });
-  }
-  return out;
-}
-
-/**
- * Every file a tool handed back in `_meta.renkeiDocuments`, for keeping —
- * unlike `attachmentBlocksOfMeta`, which picks what the model gets to see
- * under the turn's budget. A file without a title is named after the tool.
- */
-export function artifactsOfMeta(
-  meta: Record<string, unknown>,
-  toolName: string,
-  ordinal: number
-): ArtifactFile[] {
-  return documentsOfMeta(meta).map((document, index) => {
-    const title = document.title?.trim() ? document.title : null;
-    const extension = EXTENSION_BY_MEDIA_TYPE[document.mediaType] ?? '';
-    return {
-      filename: title ?? `${toolName}-${ordinal}-${index + 1}${extension}`,
-      mediaType: document.mediaType,
-      dataBase64: document.dataBase64,
-      digest: parseDigest(document.entry),
-    };
-  });
-}
-
-/**
- * Tool schemas a discovery tool (tool-discovery.ts's find_tools) handed
- * back via `_meta.discoveredTools` — new tools the model may call for the
- * rest of this turn, folded into the active tool set below rather than
- * offered on every turn from the start.
- */
-export function discoveredToolsOfMeta(meta: Record<string, unknown>): LlmToolDef[] {
-  const raw = meta.discoveredTools;
-  if (!Array.isArray(raw)) return [];
-  const out: LlmToolDef[] = [];
-  for (const entry of raw) {
-    if (!isRecord(entry)) continue;
-    const { name, description, inputSchema } = entry;
-    if (typeof name !== 'string' || typeof description !== 'string') continue;
-    if (!isRecord(inputSchema)) continue;
-    out.push({ name, description, inputSchema: { ...inputSchema } });
-  }
-  return out;
-}
-
-/**
- * Document/image blocks a tool handed back in `_meta.renkeiDocuments` —
- * the agents engine's rule, under the chat's smaller budget. A tool that
- * sets `renkeiDocumentsShown: false` keeps its files (artifactsOfMeta
- * still sees them) without the model reading them back: the file the
- * model itself just wrote is the case, and re-reading it on every later
- * turn would be tokens for nothing.
- */
-export function attachmentBlocksOfMeta(
-  meta: Record<string, unknown>,
-  budget: { blocks: number; base64Chars: number },
-  limits: TurnLimits
-): LlmContentBlock[] {
-  if (meta.renkeiDocumentsShown === false) return [];
-  const out: LlmContentBlock[] = [];
-  for (const { mediaType, dataBase64, title } of documentsOfMeta(meta)) {
-    if (Buffer.byteLength(dataBase64, 'base64') > PROMPT_FILE_MAX_BYTES) continue;
-    if (budget.blocks >= limits.attachmentMaxBlocks) break;
-    if (budget.base64Chars + dataBase64.length > limits.attachmentMaxBase64Chars) continue;
-    if (mediaType === 'application/pdf') {
-      out.push({ type: 'document', mediaType, dataBase64, ...(title ? { title } : {}) });
-    } else if (IMAGE_MEDIA_TYPES.has(mediaType)) {
-      out.push({ type: 'image', mediaType, dataBase64 });
-    } else {
-      continue;
-    }
-    budget.blocks += 1;
-    budget.base64Chars += dataBase64.length;
-  }
-  return out;
-}
-
-/**
- * The order a round's tool calls run in: each inner array runs at once,
- * the arrays one after another. Consecutive read-only calls share an
- * array, cut at `width`; so do consecutive calls the caller says are
- * independent of each other though they act (`isConcurrent`: several
- * sub-agents started in one reply), in an array of their own kind, never
- * mixed with the reads around them. Every other call — anything that
- * acts, or that the caller could not vouch for — gets an array of its
- * own, so its effect is complete before the next call that might read
- * it. The
- * model's order is kept within and across arrays, so results can be
- * assembled in the order the calls were made whatever order they finish.
- */
-export function toolGroups<T>(
-  uses: readonly T[],
-  isReadOnly: (use: T) => boolean,
-  width: number,
-  isConcurrent: (use: T) => boolean = () => false
-): T[][] {
-  const groups: T[][] = [];
-  let run: T[] = [];
-  let runKind: 'read' | 'concurrent' | null = null;
-  const flush = () => {
-    if (run.length > 0) groups.push(run);
-    run = [];
-    runKind = null;
-  };
-  for (const use of uses) {
-    const kind =
-      width <= 1 ? null : isReadOnly(use) ? 'read' : isConcurrent(use) ? 'concurrent' : null;
-    if (kind === null) {
-      flush();
-      groups.push([use]);
-      continue;
-    }
-    if (kind !== runKind || run.length >= width) flush();
-    run.push(use);
-    runKind = kind;
-  }
-  flush();
-  return groups;
-}
-
-export function textOfResult(result: McpToolResult): string {
-  return result.content
-    .flatMap((block) => (typeof block.text === 'string' ? [block.text] : []))
-    .join('\n');
-}
-
 export function friendlyLlmError(kind: LlmErrorKind): string {
   switch (kind) {
     case 'auth':
@@ -548,137 +386,9 @@ export function friendlyLlmError(kind: LlmErrorKind): string {
   }
 }
 
-/** The runner gave up waiting on a local tool — see raceTimeout. */
-class LocalToolTimeout extends Error {
-  constructor(
-    public readonly tool: string,
-    public readonly ms: number
-  ) {
-    super(`local tool ${tool} timed out after ${ms}ms`);
-  }
-}
-
-/** What the model is told when the runner stopped waiting on a call. */
-export function localToolTimedOutResult(tool: string, ms: number): string {
-  return `${tool} did not answer within ${Math.round(ms / 1000)}s and the reply stopped waiting for it; whatever it was doing may still be running or may have finished unseen. Check the result before repeating the call, and for a long command pass a timeoutSeconds that covers it.`;
-}
-
-/**
- * Bounds a promise that has no cancellation of its own (a local tool's
- * `execute`, unlike an MCP call, carries no AbortSignal). The loser keeps
- * running orphaned in the background — nothing here can stop it — but the
- * turn is no longer held hostage to it, and the rejection is a real error
- * the caller's own catch logs, not a heartbeat that quietly outlives it.
- */
-function raceTimeout<T>(promise: Promise<T>, tool: string, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new LocalToolTimeout(tool, ms)), ms);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timer);
-        reject(error);
-      }
-    );
-  });
-}
-
-function argsOf(input: unknown): Record<string, unknown> {
-  return isRecord(input) ? { ...input } : {};
-}
-
 export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promise<TurnRunResult> {
   const limits: TurnLimits = { ...DEFAULT_TURN_LIMITS, ...deps.limits };
   const run = openTurnRun(deps, input, limits);
-
-  /**
-   * Park the turn behind one call and wait for the answer. Resolves with
-   * the person's decision, 'timeout' when the turn's wait budget runs out
-   * first, or 'canceled' when Stop arrives meanwhile (the caller then
-   * ends the turn the way any cancel between calls does). The wall clock
-   * is paused for exactly the time waited.
-   */
-  const askPermission = async (
-    use: Extract<LlmContentBlock, { type: 'tool_use' }>
-  ): Promise<ToolPermissionDecision | 'timeout' | 'canceled' | 'suspended'> => {
-    const ask: PendingToolPermission = {
-      toolUseId: use.id,
-      messageId: run.assistant.id,
-      name: use.name,
-      requestedAt: new Date(run.now()).toISOString(),
-      ...(run.locked.has(use.name) ? { locked: true } : {}),
-    };
-    run.stage = `permission:${use.name}`;
-    await run.deps.store.requestToolPermission({ ...ask, input: use.input });
-    emit(run, { type: 'tool_permission_request', turnId: input.turnId, permission: ask });
-    const startedAt = run.now();
-    const budget = permissionBudgetMs(run.turn);
-    const answer = await new Promise<ToolPermissionDecision | 'timeout' | 'canceled' | 'suspended'>(
-      (resolve) => {
-        let settled = false;
-        let cleanup = () => {};
-        const finish = (
-          decision: ToolPermissionDecision | 'timeout' | 'canceled' | 'suspended'
-        ) => {
-          if (settled) return;
-          settled = true;
-          cleanup();
-          resolve(decision);
-        };
-        const unsubscribe = run.deps.channel.onToolPermission((answered) => {
-          if (answered.toolUseId === use.id) finish(answered.decision);
-        });
-        const timer = setTimeout(() => finish('timeout'), budget);
-        const poll = setInterval(() => {
-          void run.deps.store
-            .readToolPermission(use.id)
-            .then((decision) => {
-              if (decision) finish(decision);
-            })
-            .catch(() => {
-              // A failed read is retried on the next tick; the channel
-              // and the clock still end the wait.
-            });
-        }, run.limits.permissionPollMs);
-        const onStop = () => finish(stopReason(run) ?? 'canceled');
-        cleanup = () => {
-          unsubscribe();
-          clearTimeout(timer);
-          clearInterval(poll);
-          run.signal.removeEventListener('abort', onStop);
-        };
-        // Registered last: a stop already under way ends the wait at once.
-        if (run.signal.aborted) onStop();
-        else run.signal.addEventListener('abort', onStop, { once: true });
-      }
-    );
-    const waitedMs = run.now() - startedAt;
-    run.stage = null;
-    // Suspended: the ask stays on the row as it is — the resume answers
-    // the call as interrupted and clears it — and nothing is announced.
-    if (answer === 'suspended') return answer;
-    dispatch(run, { type: 'permissionAnswered', name: use.name, answer, waitedMs });
-    try {
-      await run.deps.store.clearToolPermission();
-    } catch (error) {
-      run.log(
-        'the answered ask in {actor}\'s chat "{chat}" was not cleared from the turn; a reload may still show it until the turn ends: {error}',
-        { error: errorMessage(error) }
-      );
-    }
-    if (answer !== 'canceled') {
-      emit(run, {
-        type: 'tool_permission_decided',
-        turnId: input.turnId,
-        toolUseId: use.id,
-        decision: answer,
-      });
-    }
-    return answer;
-  };
 
   announceAssistant(run);
 
@@ -807,269 +517,11 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         if (discoverable) activate(run, discoverable);
       }
 
-      // Tool round. Calls that only read run side by side: a reply that
-      // searches knowledge three ways is the common case, and each search
-      // is an embedding call, a query and a live access check that none
-      // of the others waits on. Anything that acts runs alone and in
-      // order, like the engine — its effect may be what the next call
-      // reads. Results are assembled in the model's order whatever order
-      // the calls finish in, and the attachment budget is spent in that
-      // order too, so the transcript reads the same as when they ran one
-      // by one.
-      const results: LlmContentBlock[] = [];
-      const attachments: LlmContentBlock[] = [];
-      const produced: ArtifactFile[] = [];
-      // Calls the person did not allow, or whose own arguments never
-      // finished streaming: answered with a refusal, never run.
-      const refused = new Map<string, Refusal>();
-      // A call that suspends the chat (chat_task_wait, tasks/wake.ts): the
-      // round's results are written, then the turn ends as a reply would.
-      let endTurnAfterRound = false;
-      for (const use of toolUses) {
-        const refusal = refusalBeforeRound(run.turn, use.name, truncatedToolIds.has(use.id));
-        if (refusal) refused.set(use.id, refusal);
-      }
-      const runTool = async (use: (typeof toolUses)[number]): Promise<McpToolResult> => {
-        const refusal = refused.get(use.id);
-        if (refusal) {
-          run.log(
-            '{tool} was not run in {actor}\'s chat "{chat}" ({reason}); the model was told why',
-            {
-              tool: use.name,
-              toolUseId: use.id,
-              reason: refusal,
-            },
-            'debug'
-          );
-          return {
-            content: [
-              {
-                type: 'text',
-                text: refusalText(run.turn, refusal, use.name),
-              },
-            ],
-            isError: true,
-            meta: {},
-          };
-        }
-        // A record that the call actually happened, whatever comes of it —
-        // the transcript alone cannot answer "did it even try?" once a
-        // reply is interrupted or its stored blocks lose the arguments
-        // (see the LlmContentBlock.partialJson doc); this always can, at
-        // the cost of turning the chat's own log level down to see it.
-        run.log(
-          'the model called {tool} in {actor}\'s chat "{chat}"',
-          {
-            tool: use.name,
-            toolUseId: use.id,
-            local: run.deps.localTools.has(use.name),
-            input: JSON.stringify(use.input ?? {}),
-          },
-          'debug'
-        );
-        const logOutcome = (outcome: McpToolResult) => {
-          // An MCP tool's error is logged where it ran (usage-tracking.ts);
-          // a local tool's has no other line.
-          const localError = outcome.isError === true && run.deps.localTools.has(use.name);
-          run.log(
-            localError
-              ? '{tool} failed in {actor}\'s chat "{chat}"; the model was told: {result}'
-              : '{tool} answered in {actor}\'s chat "{chat}"',
-            {
-              tool: use.name,
-              toolUseId: use.id,
-              isError: outcome.isError === true,
-              result: localError ? textOfResult(outcome).slice(0, 300) : textOfResult(outcome),
-            },
-            localError ? 'warn' : 'debug'
-          );
-          return outcome;
-        };
-        try {
-          if (run.deps.localTools.has(use.name)) {
-            // Unlike an MCP call, a local tool has no AbortSignal of its own —
-            // it is an in-process await with nothing to cancel it. Race it
-            // against a budget so a local tool that never settles can't hold
-            // the turn (and its heartbeat) open forever; the orphaned call
-            // keeps running, but the loop moves on. Most tools share the
-            // turn's own default; one that runs a bounded loop of its own
-            // (a sub-agent) declares a longer budget so this race does not
-            // fire — and orphan it — while it is still legitimately working.
-            return logOutcome(
-              await raceTimeout(
-                run.deps.localTools.run(use.name, use.input, {
-                  ...run.deps.localContext,
-                  toolUseId: use.id,
-                  signal: run.signal,
-                  // A sub-agent (code_delegate) spends its own model calls
-                  // through this sink rather than the loop above, so its
-                  // usage never reaches `totals` on its own — fold it in
-                  // here, once, so the turn's outcome (and chat_turns) count
-                  // what delegation actually cost.
-                  recordUsage: run.deps.localContext.recordUsage
-                    ? async (usage: LlmUsage, model?: LlmCallModel | null) => {
-                        run.totals.inputTokens += usage.inputTokens;
-                        run.totals.outputTokens += usage.outputTokens;
-                        await run.deps.localContext.recordUsage!(usage, model);
-                      }
-                    : undefined,
-                }),
-                use.name,
-                run.deps.localTools.timeoutMsFor(use.name) ?? run.limits.toolTimeoutMs
-              )
-            );
-          }
-          if (run.deps.mcp) {
-            return logOutcome(
-              await run.deps.mcp.callTool(
-                use.name,
-                argsOf(use.input),
-                run.limits.toolTimeoutMs,
-                run.signal
-              )
-            );
-          }
-          return logOutcome({
-            content: [
-              { type: 'text', text: `The tool ${use.name} is not available in this chat.` },
-            ],
-            isError: true,
-            meta: {},
-          });
-        } catch (error) {
-          run.log(
-            '{tool} could not be run in {actor}\'s chat "{chat}"; the model was told it failed: {error}',
-            { tool: use.name, error: errorMessage(error) }
-          );
-          return {
-            content: [
-              {
-                type: 'text',
-                text:
-                  error instanceof LocalToolTimeout
-                    ? localToolTimedOutResult(error.tool, error.ms)
-                    : 'The tool could not be reached.',
-              },
-            ],
-            isError: true,
-            meta: {},
-          };
-        }
-      };
-      const groups = toolGroups(
-        toolUses,
-        (use) => run.readOnlyTools.has(use.name),
-        run.limits.toolConcurrency,
-        (use) => run.concurrentTools.has(use.name)
-      );
-      for (const group of groups) {
-        if (stopReason(run)) break;
-        // A call that acts is alone in its group (toolGroups) unless it is
-        // one of several concurrent ones (sub-agents), which are asked for
-        // one after another — all before the group's calls are announced
-        // as running, since a refused one never runs.
-        let canceledWhileAsking = false;
-        for (const use of group) {
-          if (refused.has(use.id)) continue;
-          const verdict = atItsTurn(run.turn, use.name);
-          if (verdict === 'blocked') refused.set(use.id, 'blocked');
-          if (verdict !== 'ask') continue;
-          const answer = await askPermission(use);
-          if (answer === 'suspended') return await finalizeSuspended(run);
-          if (answer === 'canceled') {
-            canceledWhileAsking = true;
-            break;
-          }
-          const refusal = refusalOfAnswer(answer);
-          if (refusal) refused.set(use.id, refusal);
-        }
-        if (canceledWhileAsking || stopReason(run)) break;
-        for (const use of group) {
-          if (refused.has(use.id)) continue;
-          emit(run, {
-            type: 'tool_call_start',
-            messageId: run.assistant.id,
-            toolUseId: use.id,
-            name: use.name,
-          });
-        }
-        run.stage = `tool:${group.map((use) => use.name).join(',')}`;
-        // Each call's own wall time, measured here rather than inside
-        // runTool so a group's concurrent calls are timed apart: the
-        // round waits for the slowest, and the line should say which.
-        // Shutdown mid-round walks away from the calls in flight with the
-        // tool_use blocks on the row and no results: the resume answers
-        // them as interrupted. Stop mid-round ends the turn the way a
-        // cancel between rounds does, the calls likewise unanswered (the
-        // history builder drops the dangling tool_use next time). Either
-        // way the calls were told through the signal; one that ignores it
-        // runs on orphaned, as a timed-out one would. A round that
-        // finished before the signal keeps its results — the loop's top
-        // is the next stop.
-        const outcomes = await untilAborted(
-          Promise.all(
-            group.map(async (use) => {
-              const startedAt = run.now();
-              const outcome = await runTool(use);
-              return { outcome, durationMs: run.now() - startedAt };
-            })
-          ),
-          run.signal
-        );
-        if (outcomes === ABORTED) break;
-        run.stage = null;
-        for (const [index, use] of group.entries()) {
-          const { outcome, durationMs } = outcomes[index];
-          dispatch(run, {
-            type: 'toolFinished',
-            name: use.name,
-            isError: outcome.isError === true,
-          });
-          if (!refused.has(use.id) && endsTurn(outcome)) endTurnAfterRound = true;
-          const text = textOfResult(outcome);
-          // A call whose tool declared a widget (tools/list's
-          // _meta.ui.resourceUri, carried here as widgetResourceUris) gets
-          // that binding stamped on its result whether or not the call
-          // itself errored — the card template renders its own error
-          // state from `structuredContent`/`isError` (issue-preview.ts and
-          // friends), same as an external MCP Apps host would route it.
-          const resourceUri = run.widgetResourceUris.get(use.name);
-          results.push({
-            type: 'tool_result',
-            toolUseId: use.id,
-            content: clip(
-              text || (outcome.isError ? 'The tool failed.' : '(no output)'),
-              run.limits.toolResultMaxChars
-            ),
-            ...(outcome.isError ? { isError: true } : {}),
-            ...(resourceUri ? { uiResourceUri: resourceUri } : {}),
-            // Kept for a card to draw from: a widget's data, or the chart a
-            // tool fetched the rows for (lib/mockups/chart.ts).
-            ...((resourceUri || isChartResultTool(use.name)) && 'structuredContent' in outcome
-              ? { structuredContent: outcome.structuredContent }
-              : {}),
-            // A refused call never ran; its instant answer is not a duration.
-            ...(refused.has(use.id) ? {} : { durationMs }),
-          });
-          attachments.push(
-            ...attachmentBlocksOfMeta(outcome.meta, run.attachmentBudget, run.limits)
-          );
-          produced.push(...artifactsOfMeta(outcome.meta, use.name, run.turn.iterations));
-          for (const discovered of discoveredToolsOfMeta(outcome.meta)) activate(run, discovered);
-        }
-      }
-      // Shutdown walks away from the round with the tool_use blocks on the
-      // row and no results: the resume answers them as interrupted. Stop
-      // ends the turn: whatever ran, ran; the transcript keeps the calls
-      // without answers and the history builder drops the dangling
-      // tool_use next time.
-      const stopAfterRound = stopReason(run);
-      if (stopAfterRound === 'suspended') return await finalizeSuspended(run);
-      if (stopAfterRound === 'canceled') return await endTurn(run, 'canceled', null, null);
-      // Every tool_use must be answered; a break above cannot leave one
-      // unanswered because we returned.
-      await appendResultsRow(run, [...results, ...attachments], produced);
-      if (endTurnAfterRound) return await endTurn(run, 'completed', null, null);
+      const round = await runToolRound(run, toolUses, truncatedToolIds);
+      if (round.kind === 'suspended') return await finalizeSuspended(run);
+      if (round.kind === 'canceled') return await endTurn(run, 'canceled', null, null);
+      await appendResultsRow(run, round.blocks, round.produced);
+      if (round.endsTurn) return await endTurn(run, 'completed', null, null);
       await startNextAssistant(run);
     }
   } catch (error) {
