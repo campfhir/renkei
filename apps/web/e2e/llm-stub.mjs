@@ -43,8 +43,9 @@
  *     "usage"?: { "input": n, "output": n, "cached"?: n },
  *     "delayMs"?: n,                           held this long before answering
  *     "until"?: string,                        held until POST /release names
- *                                              this key (delayMs, else a
- *                                              minute, still caps it)
+ *                                              this key, or until the app
+ *                                              hangs up; no clock ends it
+ *                                              (delayMs is ignored beside it)
  *     "oneShot"?: true }
  *
  * A step answers a turn — a request offering tools without forcing one. With
@@ -53,7 +54,7 @@
  * steps never touch.
  */
 
-/* global Buffer, clearTimeout, console, process, setTimeout, URL */
+/* global Buffer, console, process, setTimeout, URL */
 
 import { createServer } from 'node:http';
 import { deflateSync } from 'node:zlib';
@@ -150,18 +151,26 @@ const words = (text) => text.split(/(?<= )/);
 const waiting = new Map();
 const released = new Set();
 
-function hold(step) {
+/**
+ * Waits out a step before it is answered. A step held `until` a key ends
+ * when a release names the key, or when the app hangs up on the request
+ * (a stopped turn, a model call past its timeout): the test decides, not
+ * a clock. Otherwise `delayMs`, if any, is a plain delay.
+ */
+function hold(step, response) {
+  const key = typeof step.until === 'string' ? step.until : null;
+  if (!key) {
+    return new Promise((resolve) => setTimeout(resolve, step.delayMs ?? 0));
+  }
+  if (released.has(key)) return Promise.resolve();
   return new Promise((resolve) => {
-    const key = typeof step.until === 'string' ? step.until : null;
     const done = () => {
-      clearTimeout(timer);
       waiting.get(key)?.delete(done);
+      response.off('close', done);
       resolve();
     };
-    const timer = setTimeout(done, step.delayMs ?? (key ? 60_000 : 0));
-    if (!key) return;
-    if (released.has(key)) return done();
     waiting.set(key, (waiting.get(key) ?? new Set()).add(done));
+    response.on('close', done);
   });
 }
 
@@ -190,7 +199,9 @@ async function openai(response, body) {
     tools,
     JSON.stringify(body.messages).includes('"type":"image')
   );
-  await hold(step);
+  await hold(step, response);
+  // The app hung up while the step was held: nobody is left to answer.
+  if (response.destroyed) return;
   const toolCalls = callsOf(step).map((call) => ({
     id: call.id,
     type: 'function',
@@ -260,7 +271,9 @@ async function anthropic(response, body) {
     tools,
     JSON.stringify(body.messages).includes('"type":"image')
   );
-  await hold(step);
+  await hold(step, response);
+  // The app hung up while the step was held: nobody is left to answer.
+  if (response.destroyed) return;
   const blocks = [
     ...(step.reasoning
       ? [{ type: 'thinking', thinking: step.reasoning, signature: 'stub-signature' }]

@@ -29,6 +29,7 @@ import {
   type TurnPermissions,
   type TurnStore,
 } from './turn-runner';
+import { OUT_OF_TIME_ERROR } from './turn-runner.model';
 import { applyStreamEvent, initialThreadState, type ThreadState } from './stream-events';
 import type { ChatStreamEvent } from './stream-events';
 import type { LocalToolContext } from './local-tools';
@@ -351,6 +352,41 @@ describe('runChatTurn', () => {
     expect(state.messages[0].blocks).toEqual([{ type: 'text', text: 'Hello there' }]);
     expect(state.messages[0].status).toBe('complete');
     expect(state.turn?.status).toBe('completed');
+    expect(channel.closed).toBe(true);
+  });
+
+  it('records a turn whose ending could not be saved as failed, and says so on the thread', async () => {
+    const fake = fakeStore();
+    let finishes = 0;
+    const store: TurnStore = {
+      ...fake.store,
+      async finishTurn(outcome) {
+        finishes += 1;
+        if (finishes === 1) throw new Error('the database went away');
+        await fake.store.finishTurn(outcome);
+      },
+    };
+    const channel = openTurnChannel('turn-end-fails');
+    const watched = watch(channel);
+    const outcome = await runChatTurn(
+      {
+        llm: llmOf(provider([text('Hello there')])),
+        tools: [],
+        mcp: null,
+        localTools: createLocalToolSet([]),
+        localContext,
+        channel,
+        store,
+        limits: { flushMs: 5 },
+      },
+      inputFor('turn-end-fails')
+    );
+    expect(outcome.status).toBe('failed');
+    expect(fake.outcome()?.status).toBe('failed');
+    expect(fake.rows.get('m1')?.status).toBe('failed');
+    const state = watched.state();
+    expect(state.messages[0].status).toBe('failed');
+    expect(state.turn?.status).toBe('failed');
     expect(channel.closed).toBe(true);
   });
 
@@ -931,6 +967,39 @@ describe('runChatTurn', () => {
     );
     expect(outcome.status).toBe('completed');
     expect(systems).toEqual(['be helpful', 'be helpful; summary: …']);
+  });
+
+  it('still retries a dropped connection after compacting for an overflow', async () => {
+    const fake = fakeStore();
+    const channel = openTurnChannel('turn-ctx-net');
+    let calls = 0;
+    const tooLongThenDropped: LlmProvider = {
+      async complete() {
+        calls += 1;
+        if (calls === 1) return err('context_length' as const, { message: 'too long' });
+        if (calls === 2) return err('network' as const, { message: 'stale connection' });
+        return ok(text('ok'));
+      },
+    };
+    const outcome = await runChatTurn(
+      {
+        llm: llmOf(tooLongThenDropped),
+        tools: [],
+        mcp: null,
+        localTools: createLocalToolSet([]),
+        localContext,
+        channel,
+        store: fake.store,
+        limits: { flushMs: 5 },
+        recoverFromContextOverflow: async () => ({
+          history: [{ role: 'user', content: [{ type: 'text', text: 'short' }] }],
+          system: 'be helpful; summary: …',
+        }),
+      },
+      inputFor('turn-ctx-net')
+    );
+    expect(outcome.status).toBe('completed');
+    expect(calls).toBe(3);
   });
 
   it('fails with a plain message when the overflow cannot be compacted away', async () => {
@@ -1896,13 +1965,13 @@ describe('runChatTurn logs every tool call attempt', () => {
     fake.decideOnRow('deny');
     await run;
     const byMessage = (needle: string) => logged.filter((row) => row.message.includes(needle));
-    const refused = byMessage('chat tool call refused');
+    const refused = byMessage('was not run in');
     expect(refused).toHaveLength(1);
     expect(refused[0]).toMatchObject({ level: 'debug', fields: { tool: 'jira_create_issue' } });
-    const attempts = byMessage('chat tool call:');
+    const attempts = byMessage('the model called');
     expect(attempts.map((row) => row.fields.tool)).toEqual(['local_echo']);
     expect(attempts[0]).toMatchObject({ level: 'debug', fields: { local: true } });
-    const outcomes = byMessage('chat tool call outcome');
+    const outcomes = byMessage('answered in');
     expect(outcomes).toHaveLength(1);
     expect(outcomes[0]).toMatchObject({
       level: 'debug',
@@ -1944,7 +2013,7 @@ describe('runChatTurn logs the actual request on a model error', () => {
       inputFor('turn-log-model-error')
     );
     expect(outcome.status).toBe('failed');
-    const errorLog = logged.find((row) => row.message.includes('chat turn model error'));
+    const errorLog = logged.find((row) => row.message.includes('the model could not answer'));
     expect(errorLog).toMatchObject({ level: 'error', fields: { kind: 'invalid_request' } });
     // Plain text, not secure() — no credential ever lives in a request
     // body, so there is nothing here worth the encrypt-at-rest treatment.
@@ -1965,6 +2034,55 @@ describe('runChatTurn logs the actual request on a model error', () => {
     expect(headers?.authorization?._secure).toBe(true);
     expect(headers?.authorization?.value).toBe('Bearer sk-real-secret');
     expect(headers?.['content-type']).toBe('application/json');
+  });
+
+  it('gives a model call only the time the turn has left, and ends the turn as out of time when that runs out', async () => {
+    const timeouts: (number | undefined)[] = [];
+    const slow: LlmProvider = {
+      async complete(request) {
+        timeouts.push(request.timeoutMs);
+        return err('timeout' as const, { message: 'request timed out' });
+      },
+    };
+    const outcome = await runChatTurn(
+      {
+        llm: llmOf(slow),
+        tools: [],
+        mcp: null,
+        localTools: createLocalToolSet([]),
+        localContext,
+        channel: openTurnChannel('turn-out-of-time'),
+        store: fakeStore().store,
+        now: () => 0,
+        limits: { flushMs: 5, wallClockMs: 90_000 },
+      },
+      inputFor('turn-out-of-time')
+    );
+    expect(timeouts).toEqual([90_000]);
+    expect(outcome).toMatchObject({ status: 'interrupted', error: OUT_OF_TIME_ERROR });
+  });
+
+  it('fails a turn whose model call timed out with time still left in the turn', async () => {
+    const slow: LlmProvider = {
+      async complete() {
+        return err('timeout' as const, { message: 'request timed out' });
+      },
+    };
+    const outcome = await runChatTurn(
+      {
+        llm: llmOf(slow),
+        tools: [],
+        mcp: null,
+        localTools: createLocalToolSet([]),
+        localContext,
+        channel: openTurnChannel('turn-call-timeout'),
+        store: fakeStore().store,
+        now: () => 0,
+        limits: { flushMs: 5 },
+      },
+      inputFor('turn-call-timeout')
+    );
+    expect(outcome.status).toBe('failed');
   });
 });
 
@@ -2270,6 +2388,86 @@ describe('runChatTurn on shutdown', () => {
     const reply = rows.find((row) => row.role === 'assistant');
     expect(reply?.status).toBe('complete');
     expect(reply?.blocks.some((block) => block.type === 'tool_use')).toBe(true);
+  });
+
+  it('keeps no stop listener per round, however many rounds the turn takes', async () => {
+    const fake = fakeStore();
+    const channel = openTurnChannel('turn-s-listeners');
+    const read: LocalTool = {
+      def: { name: 'code_read', description: 'reads', inputSchema: { type: 'object' } },
+      execute: async () => ({ content: [{ type: 'text', text: 'ok' }], isError: false, meta: {} }),
+    };
+    const live = new Map<AbortSignal, number>();
+    const add = jest.spyOn(AbortSignal.prototype, 'addEventListener');
+    const remove = jest.spyOn(AbortSignal.prototype, 'removeEventListener');
+    add.mockImplementation(function (this: AbortSignal, ...args) {
+      if (args[0] === 'abort') live.set(this, (live.get(this) ?? 0) + 1);
+      return EventTarget.prototype.addEventListener.apply(this, args);
+    });
+    remove.mockImplementation(function (this: AbortSignal, ...args) {
+      if (args[0] === 'abort') live.set(this, (live.get(this) ?? 0) - 1);
+      return EventTarget.prototype.removeEventListener.apply(this, args);
+    });
+    try {
+      const outcome = await runChatTurn(
+        {
+          llm: llmOf(
+            provider([...Array.from({ length: 5 }, () => toolCall('code_read', {})), text('done')])
+          ),
+          tools: [],
+          mcp: null,
+          localTools: createLocalToolSet([read]),
+          localContext,
+          suspendSignal: new AbortController().signal,
+          channel,
+          store: fake.store,
+          limits: { flushMs: 5 },
+        },
+        inputFor('turn-s-listeners')
+      );
+      expect(outcome.status).toBe('completed');
+    } finally {
+      add.mockRestore();
+      remove.mockRestore();
+    }
+    expect(Math.max(0, ...live.values())).toBeLessThanOrEqual(1);
+  });
+
+  it('leaves the turn for a resume when Stop and shutdown both come during a tool round', async () => {
+    // The Stop is on the turn row too (the cancel route writes it first),
+    // so the resume ends the turn canceled; this process only walks away.
+    const fake = fakeStore();
+    const channel = openTurnChannel('turn-s2b');
+    let started = 0;
+    const stuck: LocalTool = {
+      def: { name: 'code_run', description: 'never returns', inputSchema: { type: 'object' } },
+      execute: () => {
+        started += 1;
+        return new Promise(() => {});
+      },
+    };
+    const suspend = new AbortController();
+    const run = runChatTurn(
+      {
+        llm: llmOf(provider([toolCall('code_run', { command: 'pnpm test' }), text('never')])),
+        tools: [],
+        mcp: null,
+        localTools: createLocalToolSet([stuck]),
+        localContext,
+        suspendSignal: suspend.signal,
+        channel,
+        store: fake.store,
+        limits: { flushMs: 5, toolTimeoutMs: 300 },
+      },
+      inputFor('turn-s2b')
+    );
+    await waitUntil(() => started === 1);
+    channel.requestCancel();
+    suspend.abort();
+    const outcome = await run;
+    expect(outcome.status).toBe('suspended');
+    expect(fake.suspensions).toEqual([1]);
+    expect(fake.outcome()).toBeNull();
   });
 
   it('suspends while parked behind a permission ask, leaving the ask on the row', async () => {

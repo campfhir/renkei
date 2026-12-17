@@ -4,8 +4,8 @@
  * The suite runs one app server per Playwright worker, each on its own
  * database (renkei_e2e_w<i>, copied from the migrated test template when
  * the server starts), so nothing a test writes org-wide reaches a test in
- * another worker. A dev server (`npx playwright test` locally) is one
- * server for every worker: `next dev` instances would share .next/dev.
+ * another worker. A dev server (E2E_DEV=1, below) is one server for every
+ * worker: `next dev` instances would share .next/dev.
  *
  * The seed token is no secret: it only opens the sign-in route
  * (app/api/test/session) on a server whose database is one of the suite's
@@ -15,11 +15,18 @@
 
 export const E2E_WORKERS = 4;
 /**
+ * Whether the suite runs on `next dev` rather than a production build: only
+ * when asked, with E2E_DEV=1, and never in CI. A build is what CI runs, and
+ * answers a route the first time it is asked for one; a dev server
+ * compiles it then, for seconds, and recompiles what changes under it.
+ */
+export const DEV_SERVER =
+  process.env.E2E_DEV === '1' && !process.env.CI && !process.env.E2E_PREBUILT;
+/**
  * The app servers playwright.config.ts starts: one per worker on a build,
  * one dev server for them all. Every worker inherits what decides it.
  */
-export const APP_SERVERS =
-  !process.env.E2E_PREBUILT && !process.env.CI ? 1 : E2E_WORKERS;
+export const APP_SERVERS = DEV_SERVER ? 1 : E2E_WORKERS;
 /** E2E_APP_PORT moves them, so several checkouts can each run their own. */
 export const APP_PORT_BASE = Number(process.env.E2E_APP_PORT ?? 3100);
 

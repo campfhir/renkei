@@ -45,8 +45,12 @@ const THROWS_ON_SUBMIT = `export default function Signup() {
 const FIXED = 'The Submit button threw because the form had no fields; here is a corrected card.';
 
 let modelId = '';
+/** A reply held until the test lets it go: let go here too, so a failed test leaves none waiting. */
+let hold = '';
 
 test.afterEach(async ({ page }) => {
+  if (hold) await releaseStub(page.request, hold);
+  hold = '';
   if (modelId) await removeModel(page.request, modelId);
   modelId = '';
 });
@@ -120,7 +124,7 @@ test('a mockup that throws as it loads, while its reply still streams, is told o
 }, testInfo) => {
   test.slow();
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
-  const hold = `card-error-${tag}`;
+  hold = `card-error-${tag}`;
   modelId = await addStubModel(page.request, tag);
   const steps: StubStep[] = [
     {

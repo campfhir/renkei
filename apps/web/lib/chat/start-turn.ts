@@ -51,7 +51,8 @@ import { chatDelegateTool } from './chat-delegate';
 import { listChatModels } from './models';
 import { tenantBlobStoreConfigured } from '@renkei/blob-store';
 import { logger } from '@/lib/logger';
-import { who, whoIs } from '@/lib/log-actor';
+import { whoIs } from '@/lib/log-actor';
+import type { ActorFields } from '@renkei/db';
 import { getIdentityDisplay } from '@/lib/identity';
 import { isUuid } from '@/lib/uuid';
 import { resolveChatAccess, resolveResourceAccess } from './access';
@@ -107,7 +108,12 @@ import { PLATFORM_CONNECTOR, PLATFORM_LABEL } from './platform-tools';
 import { LINK_TOOL } from './platform-tools/navigation';
 import { openTurnChannel, type TurnChannel } from './turn-events';
 import { createTurnStore } from './turn-store';
-import { runChatTurn, DEFAULT_TURN_LIMITS, type TurnResumeSeed } from './turn-runner';
+import {
+  runChatTurn,
+  DEFAULT_TURN_LIMITS,
+  type TurnPermissions,
+  type TurnResumeSeed,
+} from './turn-runner';
 import { chatLocalTools } from './chat-local-tools';
 import { autoTitleChat } from './chat-title-tools';
 import { agentAsksBrief } from './agent-asks';
@@ -601,7 +607,7 @@ export async function startChatTurn(
         ...(await whoIs(input.session.subject)),
         chatId: chat.id,
         chat: chat.title || 'New chat',
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
         stack: error instanceof Error ? error.stack : undefined,
       }
     );
@@ -685,7 +691,7 @@ export async function executeChatTurn(input: ExecuteTurnInput): Promise<void> {
             chatId: input.chat.id,
             chat: input.chat.title || 'New chat',
             turnId: input.turnId,
-            error: error instanceof Error ? error.message : String(error),
+            error: errorMessage(error),
           }
         );
       });
@@ -700,6 +706,603 @@ export async function executeChatTurn(input: ExecuteTurnInput): Promise<void> {
     // finished, the person completed a task) was left for now: look again.
     if (!suspend.signal.aborted) wakeSoon(input.chat.id);
   }
+}
+
+type TurnSpace = NonNullable<Awaited<ReturnType<typeof getSpaceRow>>>;
+type TurnSurface = Awaited<ReturnType<typeof resolveChatToolSurface>>;
+type TurnLog = (
+  message: string,
+  fields: Record<string, unknown>,
+  level?: 'debug' | 'info' | 'warn' | 'error'
+) => void;
+
+/** What a caught value says, for a log line. */
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Where the turn happens and what it is allowed, read before anything is
+ * assembled: the chat's space and project, the person's lists for this
+ * kind of chat, and the tools the chat has chosen. The flags that several
+ * later steps read (read-only, Auto mode, a code space) are worked out
+ * here, once.
+ */
+async function readTurnSetting(input: ExecuteTurnInput) {
+  const space: TurnSpace | null = input.chat.spaceId ? await getSpaceRow(input.chat.spaceId) : null;
+  // A chat about a project (lib/projects/ask.ts): its assistant is told
+  // the project as the asker has it today. A stakeholder's chat has the
+  // project's tools, held to what a stakeholder may do, and no other
+  // tool; everyone else also has their own beside them.
+  const project = input.chat.projectId
+    ? await projectAsk(input.chat.projectId, input.session.subject)
+    : null;
+  const fixedTools = input.localTools ?? (project?.readOnly ? project.tools : undefined);
+  // The space's content — instructions, memory, files — under its own key.
+  const spaceCipher = space ? await spaceCipherById(space.id) : null;
+  const isCode = space?.kind === 'code';
+  const readOnly = input.settings?.readOnly ?? false;
+  // Auto mode (auto-mode.ts) is a code space's way of working: its tools
+  // run unasked and the turn carries on until task_complete. Read off the
+  // chat row the turn started from, so a switch flipped mid-turn takes
+  // effect on the next Send, never halfway through.
+  const auto = isCode && input.chat.autoMode && !readOnly;
+  // Only consulted when neither the chat nor the space has its own
+  // toolset, so a cache miss here never costs a chat that already has
+  // one. A code space's chat reads the person's code-space default, never
+  // their chat default (tool-prefs.ts keeps the two apart). Fresh: "always
+  // allow" clicked in another chat a moment ago, or a tool just blocked on
+  // the Preferences page, must hold for this turn too; so must Auto mode's
+  // high-risk list just saved under Preferences › Code spaces.
+  const [userDefault, permissionPrefs, codeHighRisk] = await Promise.all([
+    input.chat.toolConfig || space?.toolConfig
+      ? null
+      : getDefaultChatTools(input.session.subject, { kind: isCode ? 'code' : 'chat' }),
+    // The person's lists for this kind of chat: ordinary, chat space, code space.
+    getChatToolPermissionPrefs(input.session.subject, { fresh: true, kind: sessionKindOf(space) }),
+    auto ? getHighRiskPrefs(input.session.subject, 'code', { fresh: true }) : null,
+  ]);
+  // A code space's chats always carry the Bitbucket connector on top of
+  // whatever was chosen (tool-config.ts): the code_* tools push, the
+  // connector's tools open the pull request.
+  const chosenTools = spaceToolConfig(
+    effectiveToolConfig(
+      input.chat.toolConfig,
+      space?.toolConfig ?? null,
+      userDefault,
+      isCode ? 'code' : 'chat'
+    ),
+    space?.kind
+  );
+  const chatAnswers = input.chat.toolAnswers ?? NO_CHAT_TOOL_ANSWERS;
+  // A code space's turn is a working session with far higher limits than
+  // an ordinary chat's (lib/code/turn.ts).
+  const limits = isCode ? CODE_TURN_LIMITS : undefined;
+  return {
+    space,
+    project,
+    fixedTools,
+    spaceCipher,
+    isCode,
+    readOnly,
+    auto,
+    limits,
+    // Where this chat's sandbox tools stage: its code space's scratch
+    // space, else its own — never another chat's (sandbox-scope.ts).
+    sandboxScope: sandboxScopeOf(input.chat, space),
+    // A stakeholder's chat on a project has the project's tools and nothing else.
+    toolConfig: project?.readOnly ? { connectors: [PROJECTS_CONNECTOR] } : chosenTools,
+    // The layers that decide every call (tool-decision.ts): the
+    // organization's locks, the person's lists for this kind of chat, the
+    // space's settings, this chat's own answers.
+    lockedTools: new Set(input.settings?.lockedHighRiskTools ?? []),
+    permissionPrefs,
+    codeHighRisk,
+    chatAnswers,
+    spaceSettings: space ? (space.toolSettings ?? NO_SPACE_TOOL_SETTINGS) : null,
+    denied: new Set([...permissionPrefs.alwaysDeny, ...chatAnswers.deny]),
+  };
+}
+type TurnSetting = Awaited<ReturnType<typeof readTurnSetting>>;
+
+/**
+ * Starts resolving the person's tool surface: the slowest read of the lot
+ * — a token minted, then the app's own MCP endpoint asked three times over
+ * HTTP — so it runs while the rest of the turn's context is read.
+ */
+function startToolSurface(input: ExecuteTurnInput, setting: TurnSetting): Promise<TurnSurface> {
+  const { toolConfig, limits, isCode, auto, project } = setting;
+  const wallClockMs = limits?.wallClockMs ?? DEFAULT_TURN_LIMITS.wallClockMs;
+  // The token must outlive the longest the turn can run: its wall clock
+  // plus every minute it may spend parked behind a permission ask.
+  const permissionWaitMs = limits?.permissionWaitMs ?? DEFAULT_TURN_LIMITS.permissionWaitMs;
+  return resolveChatToolSurface({
+    subject: input.session.subject,
+    roles: input.session.roles,
+    // A temporary chat is offered no memory connector (temporary.ts).
+    config: input.chat.temporary ? withoutMemoryConnectors(toolConfig) : toolConfig,
+    ttlSeconds: Math.ceil((wallClockMs + permissionWaitMs) / 1000) + 15 * 60,
+    excluded: setting.denied,
+    sandboxScope: setting.sandboxScope,
+    // Acts go through preview cards, except a code space's code-work
+    // connectors when the chat is in auto mode (tool-surface.ts).
+    ...(auto ? { directConnectors: new Set(AUTO_DIRECT_CONNECTORS) } : {}),
+    // A code chat is told to open the pull request by name: those tools
+    // are offered up front rather than behind find_tools.
+    ...(isCode ? { eager: { tools: CODE_SPACE_EAGER_TOOLS } } : {}),
+    // A chat about a project is offered the project's tools by name.
+    ...(project ? { eager: { tools: PROJECT_TOOLS } } : {}),
+  });
+}
+
+/**
+ * Everything else the turn needs read, side by side wherever one read does
+ * not feed another, then the chat compacted if its history has outgrown
+ * the model: the guarantee is that THIS turn's request stays bounded. A
+ * failed or unavailable compaction leaves every message as it was for the
+ * next turn's check to retry — never a reason to fail the turn.
+ */
+async function loadTurnContext(
+  input: ExecuteTurnInput,
+  setting: TurnSetting,
+  surfacing: Promise<TurnSurface>,
+  deps: { channel: TurnChannel; log: TurnLog }
+) {
+  const { space, spaceCipher, fixedTools, readOnly } = setting;
+  const [initialRows, person, filesAllowed, code, context, models, surface] = await Promise.all([
+    listMessages(input.chat.id, input.cipher),
+    getIdentityDisplay(input.session.subject),
+    tenantBlobStoreConfigured(),
+    // A code space's checkout, when it is there to work in: the code_*
+    // tools bound to it, and what the prompt says about it either way. A
+    // local code space has no checkout: its tools run on the person's
+    // connected machine (lib/code/local/turn.ts).
+    space?.local
+      ? localCodeContext(space, input.session.subject)
+      : space?.kind === 'code'
+        ? codeSpaceContext(space, {
+            subject: input.session.subject,
+            roles: input.session.roles,
+            chat: { id: input.chat.id, workspaceId: input.chat.workspaceId },
+            // Someone the space is no longer shared with reads as a viewer:
+            // their chat keeps its history, not the tools that change things.
+            spaceRole:
+              (await resolveResourceAccess(input.session.subject, 'space', space.id))?.role ??
+              'viewer',
+            // Auto mode's sub-agents run long (delegate.ts).
+            auto: input.chat.autoMode && !readOnly,
+          })
+        : null,
+    chatPromptContext(input.chat, space, spaceCipher),
+    // The roster a chat's sub-agent picks from; a code space's chat has no
+    // such sub-agent (see assembleTurnTools), nor does a caller with its
+    // own local tools.
+    fixedTools || setting.isCode ? null : listChatModels(),
+    surfacing,
+  ]);
+  let rows = initialRows;
+  // A chat's first prompt is titled by the model beside the reply
+  // (chat-title-tools.ts): started here, awaited just before the loop, so
+  // the sidebar's refresh at turn end already shows the title.
+  const firstPrompt = input.chat.autoTitleAsked ? '' : latestUserPrompt(rows);
+  const titling = firstPrompt
+    ? autoTitleChat({
+        subject: input.session.subject,
+        chatId: input.chat.id,
+        llm: input.llm,
+        firstPrompt,
+      })
+    : Promise.resolve();
+  const [priorSummary, overheadTokens] = await Promise.all([
+    latestChatSummary(input.chat.id, input.cipher),
+    getRequestOverhead(input.chat.id),
+  ]);
+  let folded = false;
+  if (
+    needsCompaction(rows, {
+      contextWindow: input.llm.contextWindow ?? null,
+      maxOutputTokens: input.llm.maxOutputTokens,
+      summary: priorSummary
+        ? { createdAt: priorSummary.createdAt, chars: priorSummary.content.length }
+        : null,
+      overheadTokens,
+    })
+  ) {
+    try {
+      const compacted = await compactChat({
+        chatId: input.chat.id,
+        llm: input.llm,
+        createdBy: 'auto',
+        cipher: input.cipher,
+        messages: rows,
+        onProgress: (progress) =>
+          deps.channel.emit({ type: 'compaction_progress', turnId: input.turnId, ...progress }),
+      });
+      if (compacted) {
+        rows = await listMessages(input.chat.id, input.cipher);
+        folded = true;
+      }
+      // The pass's own end, so the thread's card does not take a reply
+      // that fails later for a fold that did not.
+      deps.channel.emit({
+        type: 'compaction_progress',
+        turnId: input.turnId,
+        foldedSoFar: compacted?.foldedCount ?? 0,
+        totalToFold: compacted?.foldedCount ?? 0,
+        status: 'done',
+      });
+    } catch (error) {
+      deps.log(
+        'older messages in {actor}\'s chat "{chat}" were not folded before the reply; the model gets the whole history: {error}',
+        { error: errorMessage(error) }
+      );
+      deps.channel.emit({
+        type: 'compaction_progress',
+        turnId: input.turnId,
+        foldedSoFar: 0,
+        totalToFold: 0,
+        status: 'failed',
+      });
+    }
+  }
+  // The summary the system prompt carries: a fold just wrote a new one.
+  const chatSummary = folded ? await latestChatSummary(input.chat.id, input.cipher) : priorSummary;
+  return { rows, person, filesAllowed, code, context, models, surface, chatSummary, titling };
+}
+type TurnContext = Awaited<ReturnType<typeof loadTurnContext>>;
+
+/** What every local tool of the turn is handed (local-tools.ts's LocalToolContext). */
+function turnLocalContext(
+  input: ExecuteTurnInput,
+  setting: TurnSetting,
+  context: TurnContext,
+  deps: {
+    store: ReturnType<typeof createTurnStore>;
+    channel: TurnChannel;
+    holdTurn: () => () => void;
+    log: TurnLog;
+    // The person by name and email: what a tool's log lines say, and who
+    // a bot asked in the chat is told is asking (bot-ask.ts).
+    person: ActorFields;
+  }
+) {
+  const { channel, store } = deps;
+  return {
+    subject: input.session.subject,
+    actor: deps.person,
+    roles: input.session.roles,
+    holdTurn: deps.holdTurn,
+    chatId: input.chat.id,
+    cipher: input.cipher,
+    ...(setting.spaceCipher ? { spaceCipher: setting.spaceCipher } : {}),
+    spaceId: input.chat.spaceId,
+    temporary: input.chat.temporary,
+    sandboxScope: setting.sandboxScope,
+    // Links a tool hands back start here (platform-tools/shared.ts).
+    ...(input.origin ? { origin: input.origin } : {}),
+    timeZone: input.timeZone ?? null,
+    userEmail: context.person?.email ?? null,
+    readOnly: setting.readOnly,
+    llm: input.llm,
+    // The person's own words for this turn: the image tool's prompt, verbatim.
+    userPrompt: latestUserPrompt(context.rows),
+    recordImageUsage: (report: ImageUsageReport) =>
+      recordImageUsage({ ...report, subject: input.session.subject }),
+    recordUsage: (usage: LlmUsage, model?: LlmCallModel | null) => store.recordUsage(usage, model),
+    emitProgress: (progress: { foldedSoFar: number; totalToFold: number }) =>
+      channel.emit({ type: 'compaction_progress', turnId: input.turnId, ...progress }),
+    // A card the model marks decided (chat_widget_resolve) flips in the
+    // open thread as the tool returns; the row it wrote is what every
+    // later load reads (chat-view.ts).
+    emitWidgetDecision: (decision: { stateKey: string; state: WidgetDecisionState }) =>
+      channel.emit({ type: 'widget_decided', turnId: input.turnId, ...decision }),
+    // Preferences the model changed (renkei_set_preferences): the open
+    // page re-renders what they decide as the tool returns.
+    emitPreferencesChanged: (change: { documents: string[] }) =>
+      channel.emit({ type: 'preferences_changed', turnId: input.turnId, ...change }),
+    // A chat's sub-agents — code_delegate in a code space, chat_delegate
+    // anywhere else — keep their runs (subagent-runs.ts) and report
+    // progress on the turn's stream; nothing of theirs enters this turn's
+    // history but the report.
+    subagents: createSubagentRecorder(
+      { chatId: input.chat.id, turnId: input.turnId, cipher: input.cipher },
+      (subagent) => channel.emit({ type: 'subagent_progress', turnId: input.turnId, subagent }),
+      deps.log
+    ),
+  };
+}
+type TurnLocalContext = ReturnType<typeof turnLocalContext>;
+
+/**
+ * The tools the turn offers beside the connectors': the chat's own local
+ * tools, a project's, a sub-agent to delegate to, the bots the chat may
+ * hand a task, a code space's code_* tools, Auto mode's task_complete,
+ * the task list, and find_tools over everything not offered up front.
+ */
+async function assembleTurnTools(
+  input: ExecuteTurnInput,
+  setting: TurnSetting,
+  context: TurnContext,
+  localContext: TurnLocalContext,
+  log: TurnLog
+) {
+  const { fixedTools, isCode, readOnly, auto, project, denied, lockedTools } = setting;
+  const { surface, code, models } = context;
+  // An ordinary chat's sub-agent (chat-delegate.ts): over the turn's
+  // reading tools, connector and local alike, on a model picked from the
+  // org's roster. A code space's chat has code_delegate instead, over its
+  // checkout, and is not offered a second way to delegate.
+  const chatTools =
+    fixedTools ?? (await chatLocalTools(localContext, setting.toolConfig, context.filesAllowed));
+  // Agents in chat (agent-asks.ts): an ordinary chat or chat space may
+  // hand one of the person's agents a task. The agent acts on its own
+  // owner's accounts, so org read-only mode offers no way to start one. A
+  // code space's chat asks a bot differently (lib/code/bot-ask.ts): the
+  // bot works on the space's files inside this turn, on the asking
+  // person's access, with what the space lets it do. A brief that cannot
+  // be read is not worth failing the turn over: the chat simply goes
+  // without agents this once.
+  const briefNotRead = (error: unknown) => {
+    log(
+      'the agents {actor} can hand work to were not read for chat "{chat}"; the reply goes on without them: {error}',
+      { error: errorMessage(error) }
+    );
+    return null;
+  };
+  const agentsOffered = !fixedTools && !isCode && !readOnly;
+  const codeSpaceId = !fixedTools && isCode && code && setting.space ? setting.space.id : null;
+  const agents = agentsOffered
+    ? await agentAsksBrief({
+        subject: input.session.subject,
+        chatId: input.chat.id,
+        spaceId: input.chat.spaceId,
+        addressedAgentId: input.addressedAgentId ?? null,
+      }).catch(briefNotRead)
+    : codeSpaceId
+      ? await codeBotsBrief({
+          subject: input.session.subject,
+          chatId: input.chat.id,
+          spaceId: codeSpaceId,
+          addressedAgentId: input.addressedAgentId ?? null,
+        }).catch(briefNotRead)
+      : null;
+  const agentsBrief = agents?.brief ?? null;
+  // Addressed to an agent the person may not ask (or none at all): the
+  // turn carries on as an ordinary message, with nothing allowed unasked.
+  const addressedAgentId = agents?.addressedAgentId ?? null;
+  const hostClient = surface.mcp;
+  const hostTools = hostClient
+    ? [...surface.tools, ...surface.discoverable.map((entry) => entry.def)].filter(
+        (tool) => isHostTool(tool.name) && !denied.has(tool.name) && !lockedTools.has(tool.name)
+      )
+    : [];
+  const botTools = !agentsBrief
+    ? []
+    : codeSpaceId && code
+      ? [
+          codeAskBotTool(code.tools, {
+            chat: { id: input.chat.id, title: input.chat.title, spaceId: codeSpaceId },
+            addressedAgentId,
+            host: hostClient
+              ? {
+                  defs: hostTools,
+                  call: (name, args, timeoutMs) => hostClient.callTool(name, args, timeoutMs),
+                }
+              : null,
+            auto,
+          }),
+        ]
+      : chatBotTools({
+          chat: { id: input.chat.id, title: input.chat.title, spaceId: input.chat.spaceId },
+          addressedAgentId,
+        });
+  const delegate =
+    models === null
+      ? null
+      : chatDelegateTool({
+          surface,
+          localTools: chatTools,
+          models: models.map(({ id, label, provider, model, isDefault }) => ({
+            id,
+            label,
+            provider,
+            model,
+            isDefault,
+          })),
+        });
+  // A blocked local tool is withheld the same way a blocked connector tool
+  // is: the model is never offered a verb it may not use.
+  const baseLocalTools = (
+    fixedTools ?? [
+      ...chatTools,
+      ...(project?.tools ?? []),
+      ...(delegate ? [delegate] : []),
+      ...botTools,
+      ...(code?.tools ?? []),
+      ...(auto ? [taskCompleteTool()] : []),
+    ]
+  ).filter((tool) => !denied.has(tool.def.name));
+  // The task list (tasks/tools.ts) is built in: every chat has it, and no
+  // preference blocks it — it acts only on the chat's own plan.
+  if (!fixedTools) baseLocalTools.push(...taskTools());
+  // Offered even with nothing to find: a new chat starts with core
+  // connectors only, and its model should still find the tool when asked.
+  // What find_tools searches: the enabled connectors' tools beyond the
+  // core set, and the local tools not offered up front (platform-tools/).
+  // Either way a find makes the tool callable, and a later turn offers it
+  // again (recallDiscoveredTools).
+  const discoverable: DiscoverableTool[] = [
+    ...surface.discoverable,
+    ...baseLocalTools
+      .filter((tool) => tool.deferred === true)
+      .map((tool) => ({ connector: PLATFORM_CONNECTOR, label: PLATFORM_LABEL, def: tool.def })),
+  ];
+  const discoveryTool = findToolsTool(discoverable, {
+    alwaysOffer: true,
+    unavailable: surface.unavailable === true,
+  });
+  const localTools = createLocalToolSet(
+    discoveryTool ? [...baseLocalTools, discoveryTool] : baseLocalTools
+  );
+  return { localTools, discoverable, delegate, botTools, agentsBrief };
+}
+type TurnTools = Awaited<ReturnType<typeof assembleTurnTools>>;
+
+/**
+ * The turn's permission policy (turn-runner.model.ts's TurnPermissions):
+ * every call is decided by the layers (tool-decision.ts) — blocked ones
+ * refused, the organization's locked ones asked, then this chat's own
+ * answers, its space's settings and the person's lists for this kind of
+ * chat; with nothing said, a read tool runs and an act tool asks — or, in
+ * Auto mode, runs unless the person marks it high risk for code spaces.
+ * The layers are built once, not on every call.
+ */
+function turnPermissions(
+  input: ExecuteTurnInput,
+  setting: TurnSetting,
+  context: TurnContext,
+  tools: TurnTools
+): TurnPermissions {
+  const { lockedTools, permissionPrefs, spaceSettings, chatAnswers, auto, denied } = setting;
+  const { surface, code } = context;
+  const layers = {
+    locked: lockedTools,
+    user: {
+      allow: new Set(permissionPrefs.alwaysAllow),
+      deny: new Set(permissionPrefs.alwaysDeny),
+    },
+    space: spaceSettings
+      ? { allow: new Set(spaceSettings.allow), ask: new Set(spaceSettings.ask) }
+      : null,
+    session: {
+      // Handing a bot in the chat a task needs no second yes: the person
+      // put it there (agent-ask-tool.ts refuses a bot that is not in the
+      // chat, and bringing one in is a tool of its own that asks).
+      allow: new Set([
+        ...chatAnswers.allow,
+        ...(tools.botTools.length > 0 ? [CHAT_ASK_AGENT_TOOL, CODE_ASK_BOT_TOOL] : []),
+      ]),
+      deny: new Set(chatAnswers.deny),
+      ask: new Set(chatAnswers.ask),
+    },
+    auto: auto
+      ? {
+          highRisk: highRiskTest(
+            setting.codeHighRisk ?? DEFAULT_HIGH_RISK_PREFS,
+            'code',
+            lockedTools
+          ),
+        }
+      : null,
+  };
+  return {
+    decide: (name, kind) => decideTool(layers, name, kind),
+    locked: lockedTools,
+    // A blocked tool's preview card is blocked with it.
+    denied: new Set([...denied, ...surface.blockedPreviews]),
+    previewOnly: surface.previewOnly,
+    // A temporary chat's memory tools: refused, never asked about. So are
+    // a code space's tools in a turn whose checkout is not usable.
+    ...(input.chat.temporary
+      ? { unavailable: temporaryUnavailableTools() }
+      : code && !code.prompt.ready
+        ? {
+            unavailable: setting.space?.local
+              ? machineToolsRefusal()
+              : codeToolsRefusal(code.prompt),
+          }
+        : {}),
+  };
+}
+
+/**
+ * The two halves of the prompt that carry the chat: its history and the
+ * system prompt. Both are functions too, for the runner's recovery from a
+ * context overflow, which rebuilds them after folding the history.
+ */
+async function turnPrompt(
+  input: ExecuteTurnInput,
+  setting: TurnSetting,
+  context: TurnContext,
+  tools: TurnTools
+) {
+  const { surface, code, person, filesAllowed } = context;
+  const { localTools, discoverable, delegate, agentsBrief } = tools;
+  const { toolConfig, readOnly, fixedTools } = setting;
+  const historyOf = (from: TurnContext['rows']) =>
+    buildHistory(
+      from,
+      {
+        turnId: input.turnId,
+        llmModelId: input.llm.modelConfigId,
+        providerName: input.llm.providerName,
+      },
+      input.assistantMessage.id,
+      // A code chat's context is for coordinating: earlier turns' tool
+      // results are trimmed to their head (request-builder.ts), and the
+      // brief says to call again rather than recall.
+      { elideEarlierToolResults: setting.isCode }
+    );
+  const history = historyOf(context.rows);
+  // What earlier turns found through find_tools stays offered: the model
+  // calls a tool it remembers whether or not its schema is in the request,
+  // and only with the schema does it call it right.
+  const recalled = recallDiscoveredTools(history, discoverable);
+  const sandboxOn = toolConfig.connectors.includes('sandbox') && sandboxConfig() !== null;
+  const chartsAllowed = filesAllowed && (await sandboxChartsEnabled());
+  // The document road through sandbox_run_python: the same condition
+  // chat-local-tools.ts offers chat_write_file's pointer under.
+  const pythonAllowed =
+    filesAllowed && sandboxOn && (await sandboxScriptsServed().catch(() => false));
+  // The hours the person's day runs (Preferences › Briefing), for a time
+  // the model proposes: the defaults when they cannot be read.
+  const briefingPrefs = await getBriefingPrefs(input.session.subject);
+  const systemWith = (summary: string | null) =>
+    buildSystemPrompt({
+      personName: person?.displayName ?? person?.email ?? null,
+      orgName: null,
+      space: context.context.space
+        ? { ...context.context.space, code: code?.prompt ?? null }
+        : null,
+      userMemoryText: context.context.userMemoryText,
+      chatSummary: summary,
+      chatFiles: context.context.chatFiles,
+      hasTools: surface.tools.length > 0 || localTools.defs().length > 0,
+      // The connectors' brief; what the platform keeps behind find_tools
+      // is named by its own (hasPlatformTools).
+      hasDiscoverableTools: surface.discoverable.length > 0,
+      hasPlatformTools: localTools.has(LINK_TOOL),
+      hasKnowledge: surface.tools.some((tool) => tool.name === 'search_knowledge'),
+      voice: input.voice === true,
+      hasDelegate: delegate !== null,
+      // A caller with its own local tools offers only those.
+      hasTasks: !fixedTools,
+      projectBrief: setting.project?.brief ?? null,
+      // outlook_search_users is a `microsoft` tool, not a core connector,
+      // so it is almost always in `discoverable` rather than offered up
+      // front — the brief has to work whichever bucket it is in.
+      hasDirectory:
+        surface.tools.some((tool) => tool.name === 'outlook_search_users') ||
+        surface.discoverable.some((entry) => entry.def.name === 'outlook_search_users'),
+      hasSandbox: sandboxOn,
+      // The same condition chat-local-tools.ts offers the remember tools under.
+      canRemember: !readOnly,
+      filesAllowed,
+      chartsAllowed,
+      pythonAllowed,
+      autoMode: setting.auto,
+      agentsBrief,
+      timeZone: input.timeZone ?? null,
+      workday: { from: briefingPrefs.activeFrom, to: briefingPrefs.activeTo },
+      now: new Date(),
+    });
+  return {
+    history,
+    historyOf,
+    systemWith,
+    system: systemWith(context.chatSummary?.content ?? null),
+    toolDefs: [...surface.tools, ...recalled, ...localTools.defs()],
+  };
 }
 
 async function executeTurnBody(
@@ -725,14 +1328,14 @@ async function executeTurnBody(
       llmModelId: input.llm.modelConfigId,
     },
   });
-  const log = (
-    message: string,
-    fields: Record<string, unknown>,
-    level: 'debug' | 'warn' | 'error' = 'warn'
-  ) =>
+  // Every line of the turn names the person and the chat (docs/logging.md);
+  // the runner's own lines rely on `actor` and `chat` being set here.
+  const person = await whoIs(input.session.subject);
+  const log: TurnLog = (message, fields, level = 'warn') =>
     logger[level](message, {
       component: 'chat/turn',
-      subject: input.session.subject,
+      ...person,
+      chat: input.chat.title || 'New chat',
       chatId: input.chat.id,
       turnId: input.turnId,
       ...fields,
@@ -756,206 +1359,28 @@ async function executeTurnBody(
       done = true;
       holds -= 1;
       void releaseUnlessHeld().catch((error: unknown) =>
-        log('chat tool surface release failed: {message}', {
-          message: error instanceof Error ? error.message : String(error),
-        })
+        log(
+          'the tools opened for {actor}\'s turn in chat "{chat}" were not closed after it: {error}',
+          { error: errorMessage(error) }
+        )
       );
     };
   };
-  // Everything before the model's first token is time the person waits
-  // in silence (a voice turn most of all), so the reads below run side by
-  // side wherever one does not feed another, and the whole is logged.
+  // Everything before the model's first token is time the person waits in
+  // silence (a voice turn most of all), so the reads run side by side
+  // wherever one does not feed another, and the whole is logged.
   const preparingSince = Date.now();
   try {
-    const space = input.chat.spaceId ? await getSpaceRow(input.chat.spaceId) : null;
-    // A chat about a project (lib/projects/ask.ts): its assistant is told
-    // the project as the asker has it today. A stakeholder's chat has the
-    // project's tools, held to what a stakeholder may do, and no other
-    // tool; everyone else also has their own beside them.
-    const project = input.chat.projectId
-      ? await projectAsk(input.chat.projectId, input.session.subject)
-      : null;
-    const fixedTools = input.localTools ?? (project?.readOnly ? project.tools : undefined);
-    // The space's content — instructions, memory, files — under its own key.
-    const spaceCipher = space ? await spaceCipherById(space.id) : null;
-    const defaultsKind = space?.kind === 'code' ? 'code' : 'chat';
-    // Where this chat's sandbox tools stage: its code space's scratch
-    // space, else its own — never another chat's (sandbox-scope.ts).
-    const sandboxScope = sandboxScopeOf(input.chat, space);
-    // Only consulted when neither the chat nor the space has its own
-    // toolset, so a cache miss here never costs a chat that already has
-    // one. A code space's chat reads the person's code-space default,
-    // never their chat default (tool-prefs.ts keeps the two apart).
-    // fresh: "always allow" clicked in another chat a moment ago, or a tool
-    // just blocked on the Preferences page, must hold for this turn too.
-    // Auto mode's high-risk list (fresh, like the permissions: a list just
-    // saved under Preferences › Code spaces holds from the next Send).
-    const autoWanted =
-      space?.kind === 'code' && input.chat.autoMode && !(input.settings?.readOnly ?? false);
-    const [userDefault, permissionPrefs, codeHighRisk] = await Promise.all([
-      input.chat.toolConfig || space?.toolConfig
-        ? null
-        : getDefaultChatTools(input.session.subject, { kind: defaultsKind }),
-      // The person's lists for this kind of chat: ordinary, chat space, code space.
-      getChatToolPermissionPrefs(input.session.subject, {
-        fresh: true,
-        kind: sessionKindOf(space),
-      }),
-      autoWanted ? getHighRiskPrefs(input.session.subject, 'code', { fresh: true }) : null,
-    ]);
-    // The layers that decide every call (tool-decision.ts): the
-    // organization's locks, the person's lists for this kind of chat, the
-    // space's settings, this chat's own answers.
-    const lockedTools = new Set(input.settings?.lockedHighRiskTools ?? []);
-    const chatAnswers = input.chat.toolAnswers ?? NO_CHAT_TOOL_ANSWERS;
-    const spaceSettings = space ? (space.toolSettings ?? NO_SPACE_TOOL_SETTINGS) : null;
-    // A code space's chats always carry the Bitbucket connector on top
-    // of whatever was chosen (tool-config.ts): the code_* tools push, the
-    // connector's tools open the pull request.
-    const chosenTools = spaceToolConfig(
-      effectiveToolConfig(
-        input.chat.toolConfig,
-        space?.toolConfig ?? null,
-        userDefault,
-        defaultsKind
-      ),
-      space?.kind
-    );
-    // A stakeholder's chat on a project has the project's tools and nothing else (lib/projects/ask.ts).
-    const toolConfig = project?.readOnly ? { connectors: [PROJECTS_CONNECTOR] } : chosenTools;
-    // A code space's turn is a working session with far higher limits
-    // than an ordinary chat's (lib/code/turn.ts); the tool surface lives
-    // as long as the turn may.
-    const limits = space?.kind === 'code' ? CODE_TURN_LIMITS : undefined;
-    const wallClockMs = limits?.wallClockMs ?? DEFAULT_TURN_LIMITS.wallClockMs;
-    // The token must outlive the longest the turn can run: its wall clock
-    // plus every minute it may spend parked behind a permission ask.
-    const permissionWaitMs = limits?.permissionWaitMs ?? DEFAULT_TURN_LIMITS.permissionWaitMs;
-    const denied = new Set([...permissionPrefs.alwaysDeny, ...chatAnswers.deny]);
-    // The slowest read of the lot — a token minted, then the app's own MCP
-    // endpoint asked three times over HTTP — so it runs while the rest of
-    // the turn's context is read. The release is taken the moment it is
-    // known, so a failure among the other reads still revokes the token.
-    const surfacing = resolveChatToolSurface({
-      subject: input.session.subject,
-      roles: input.session.roles,
-      // A temporary chat is offered no memory connector (temporary.ts).
-      config: input.chat.temporary ? withoutMemoryConnectors(toolConfig) : toolConfig,
-      ttlSeconds: Math.ceil((wallClockMs + permissionWaitMs) / 1000) + 15 * 60,
-      excluded: denied,
-      sandboxScope,
-      // Acts go through preview cards, except a code space's code-work
-      // connectors when the chat is in auto mode (tool-surface.ts).
-      ...(space?.kind === 'code' && input.chat.autoMode && !(input.settings?.readOnly ?? false)
-        ? { directConnectors: new Set(AUTO_DIRECT_CONNECTORS) }
-        : {}),
-      // A code chat is told to open the pull request by name: those tools
-      // are offered up front rather than behind find_tools.
-      ...(defaultsKind === 'code' ? { eager: { tools: CODE_SPACE_EAGER_TOOLS } } : {}),
-      // A chat about a project is offered the project's tools by name.
-      ...(project ? { eager: { tools: PROJECT_TOOLS } } : {}),
-    }).then((surface) => {
+    const setting = await readTurnSetting(input);
+    // The release is taken the moment it is known, so a failure among the
+    // other reads still revokes the token.
+    const surfacing = startToolSurface(input, setting).then((surface) => {
       if (released) void surface.release();
       else release = surface.release;
       return surface;
     });
-
-    const readOnly = input.settings?.readOnly ?? false;
-    const [initialRows, person, filesAllowed, code, context, models, surface] = await Promise.all([
-      listMessages(input.chat.id, input.cipher),
-      getIdentityDisplay(input.session.subject),
-      tenantBlobStoreConfigured(),
-      // A code space's checkout, when it is there to work in: the code_*
-      // tools bound to it, and what the prompt says about it either way.
-      // A local code space has no checkout: its tools run on the
-      // person's connected machine (lib/code/local/turn.ts).
-      space?.local
-        ? localCodeContext(space, input.session.subject)
-        : space?.kind === 'code'
-          ? codeSpaceContext(space, {
-              subject: input.session.subject,
-              roles: input.session.roles,
-              chat: { id: input.chat.id, workspaceId: input.chat.workspaceId },
-              // Someone the space is no longer shared with reads as a viewer:
-              // their chat keeps its history, not the tools that change things.
-              spaceRole:
-                (await resolveResourceAccess(input.session.subject, 'space', space.id))?.role ??
-                'viewer',
-              // Auto mode's sub-agents run long (delegate.ts).
-              auto: input.chat.autoMode && !readOnly,
-            })
-          : null,
-      chatPromptContext(input.chat, space, spaceCipher),
-      // The roster a chat's sub-agent picks from; a code space's chat has
-      // no such sub-agent (see `delegate` below), nor does a caller with
-      // its own local tools.
-      fixedTools || space?.kind === 'code' ? null : listChatModels(),
-      surfacing,
-    ]);
-    // Compaction runs before history is built, not as a background sweep:
-    // the guarantee is that THIS turn's request stays bounded. A failed or
-    // unavailable model leaves every message as it was for the next turn's
-    // check to retry — never a reason to fail the turn that triggered it.
-    let rows = initialRows;
-    // A chat's first prompt is titled by the model beside the reply
-    // (chat-title-tools.ts): started here, awaited just before the loop, so
-    // the sidebar's refresh at turn end already shows the title.
-    const firstPrompt = input.chat.autoTitleAsked ? '' : latestUserPrompt(rows);
-    const titling = firstPrompt
-      ? autoTitleChat({
-          subject: input.session.subject,
-          chatId: input.chat.id,
-          llm: input.llm,
-          firstPrompt,
-        })
-      : Promise.resolve();
-    const [priorSummary, overheadTokens] = await Promise.all([
-      latestChatSummary(input.chat.id, input.cipher),
-      getRequestOverhead(input.chat.id),
-    ]);
-    if (
-      needsCompaction(rows, {
-        contextWindow: input.llm.contextWindow ?? null,
-        maxOutputTokens: input.llm.maxOutputTokens,
-        summary: priorSummary
-          ? { createdAt: priorSummary.createdAt, chars: priorSummary.content.length }
-          : null,
-        overheadTokens,
-      })
-    ) {
-      try {
-        const compacted = await compactChat({
-          chatId: input.chat.id,
-          llm: input.llm,
-          createdBy: 'auto',
-          cipher: input.cipher,
-          messages: rows,
-          onProgress: (progress) =>
-            channel.emit({ type: 'compaction_progress', turnId: input.turnId, ...progress }),
-        });
-        if (compacted) rows = await listMessages(input.chat.id, input.cipher);
-        // The pass's own end, so the thread's card does not take a reply
-        // that fails later for a fold that did not.
-        channel.emit({
-          type: 'compaction_progress',
-          turnId: input.turnId,
-          foldedSoFar: compacted?.foldedCount ?? 0,
-          totalToFold: compacted?.foldedCount ?? 0,
-          status: 'done',
-        });
-      } catch (error) {
-        log('chat auto-compaction failed: {message}', {
-          message: error instanceof Error ? error.message : String(error),
-        });
-        channel.emit({
-          type: 'compaction_progress',
-          turnId: input.turnId,
-          foldedSoFar: 0,
-          totalToFold: 0,
-          status: 'failed',
-        });
-      }
-    }
+    const context = await loadTurnContext(input, setting, surfacing, { channel, log });
+    const { surface } = context;
     // Org policy on PHI connectors (phiConnectorsRequireCoveredModel): with
     // Mirth, OnBase or file-share tools in reach — offered up front or
     // behind find_tools — the model must be one the org records a BAA for.
@@ -967,255 +1392,25 @@ async function executeTurnBody(
       input.llm
     );
     if (phiRefusal) throw new TurnRefused(phiRefusal);
-    const chatSummary = await latestChatSummary(input.chat.id, input.cipher);
-    const localContext = {
-      subject: input.session.subject,
-      actor: who(input.session),
-      roles: input.session.roles,
+    const localContext = turnLocalContext(input, setting, context, {
+      store,
+      channel,
       holdTurn,
-      chatId: input.chat.id,
-      cipher: input.cipher,
-      ...(spaceCipher ? { spaceCipher } : {}),
-      spaceId: input.chat.spaceId,
-      temporary: input.chat.temporary,
-      sandboxScope,
-      // Links a tool hands back start here (platform-tools/shared.ts).
-      ...(input.origin ? { origin: input.origin } : {}),
-      timeZone: input.timeZone ?? null,
-      userEmail: person?.email ?? null,
-      readOnly,
-      llm: input.llm,
-      // The person's own words for this turn: the image tool's prompt, verbatim.
-      userPrompt: latestUserPrompt(rows),
-      recordImageUsage: (report: ImageUsageReport) =>
-        recordImageUsage({
-          ...report,
-          subject: input.session.subject,
-        }),
-      recordUsage: (usage: LlmUsage, model?: LlmCallModel | null) =>
-        store.recordUsage(usage, model),
-      emitProgress: (progress: { foldedSoFar: number; totalToFold: number }) =>
-        channel.emit({ type: 'compaction_progress', turnId: input.turnId, ...progress }),
-      // A card the model marks decided (chat_widget_resolve) flips in the
-      // open thread as the tool returns; the row it wrote is what every
-      // later load reads (chat-view.ts).
-      emitWidgetDecision: (decision: { stateKey: string; state: WidgetDecisionState }) =>
-        channel.emit({ type: 'widget_decided', turnId: input.turnId, ...decision }),
-      // Preferences the model changed (renkei_set_preferences): the open
-      // page re-renders what they decide as the tool returns.
-      emitPreferencesChanged: (change: { documents: string[] }) =>
-        channel.emit({ type: 'preferences_changed', turnId: input.turnId, ...change }),
-      // A chat's sub-agents — code_delegate in a code space, chat_delegate
-      // anywhere else — keep their runs (subagent-runs.ts) and report
-      // progress on the turn's stream; nothing of theirs enters this
-      // turn's history but the report.
-      subagents: createSubagentRecorder(
-        {
-          chatId: input.chat.id,
-          turnId: input.turnId,
-          cipher: input.cipher,
-        },
-        (subagent) => channel.emit({ type: 'subagent_progress', turnId: input.turnId, subagent }),
-        log
-      ),
-    };
-    // Auto mode (auto-mode.ts) is a code space's way of working: its
-    // tools run unasked and the turn carries on until task_complete.
-    // Read off the chat row the turn started from, so a switch flipped
-    // mid-turn takes effect on the next Send, never halfway through.
-    const auto = space?.kind === 'code' && input.chat.autoMode && !readOnly;
-    // An ordinary chat's sub-agent (chat-delegate.ts): over the turn's
-    // reading tools, connector and local alike, on a model picked from
-    // the org's roster. A code space's chat has code_delegate instead,
-    // over its checkout, and is not offered a second way to delegate.
-    const chatTools = fixedTools ?? (await chatLocalTools(localContext, toolConfig, filesAllowed));
-    // Agents in chat (agent-asks.ts): an ordinary chat or chat space may
-    // hand one of the person's agents a task. The agent acts on its own
-    // owner's accounts, so org read-only mode offers no way to start one.
-    // A code space's chat asks a bot differently (lib/code/bot-ask.ts):
-    // the bot works on the space's files inside this turn, on the asking
-    // person's access, with what the space lets it do. A brief that
-    // cannot be read is not worth failing the turn over: the chat simply
-    // goes without agents this once.
-    const briefNotRead = (error: unknown) => {
-      log('chat agents brief not read: {message}', {
-        message: error instanceof Error ? error.message : String(error),
-      });
-      return null;
-    };
-    const agentsOffered = !fixedTools && space?.kind !== 'code' && !readOnly;
-    const codeSpaceId = !fixedTools && space?.kind === 'code' && code ? space.id : null;
-    const agents = agentsOffered
-      ? await agentAsksBrief({
-          subject: input.session.subject,
-          chatId: input.chat.id,
-          spaceId: input.chat.spaceId,
-          addressedAgentId: input.addressedAgentId ?? null,
-        }).catch(briefNotRead)
-      : codeSpaceId
-        ? await codeBotsBrief({
-            subject: input.session.subject,
-            chatId: input.chat.id,
-            spaceId: codeSpaceId,
-            addressedAgentId: input.addressedAgentId ?? null,
-          }).catch(briefNotRead)
-        : null;
-    const agentsBrief = agents?.brief ?? null;
-    // Addressed to an agent the person may not ask (or none at all): the
-    // turn carries on as an ordinary message, with nothing allowed unasked.
-    const addressedAgentId = agents?.addressedAgentId ?? null;
-    const hostTools = surface.mcp
-      ? [...surface.tools, ...surface.discoverable.map((entry) => entry.def)].filter(
-          (tool) => isHostTool(tool.name) && !denied.has(tool.name) && !lockedTools.has(tool.name)
-        )
-      : [];
-    const hostClient = surface.mcp;
-    const botTools = !agentsBrief
-      ? []
-      : codeSpaceId && code
-        ? [
-            codeAskBotTool(code.tools, {
-              chat: { id: input.chat.id, title: input.chat.title, spaceId: codeSpaceId },
-              addressedAgentId,
-              host: hostClient
-                ? {
-                    defs: hostTools,
-                    call: (name, args, timeoutMs) => hostClient.callTool(name, args, timeoutMs),
-                  }
-                : null,
-              auto,
-            }),
-          ]
-        : chatBotTools({
-            chat: { id: input.chat.id, title: input.chat.title, spaceId: input.chat.spaceId },
-            addressedAgentId,
-          });
-    const delegate =
-      models === null
-        ? null
-        : chatDelegateTool({
-            surface,
-            localTools: chatTools,
-            models: models.map(({ id, label, provider, model, isDefault }) => ({
-              id,
-              label,
-              provider,
-              model,
-              isDefault,
-            })),
-          });
-    // A blocked local tool is withheld the same way a blocked connector
-    // tool is: the model is never offered a verb it may not use.
-    const baseLocalTools = (
-      fixedTools ?? [
-        ...chatTools,
-        ...(project?.tools ?? []),
-        ...(delegate ? [delegate] : []),
-        ...botTools,
-        ...(code?.tools ?? []),
-        ...(auto ? [taskCompleteTool()] : []),
-      ]
-    ).filter((tool) => !denied.has(tool.def.name));
-    // The task list (tasks/tools.ts) is built in: every chat has it, and
-    // no preference blocks it — it acts only on the chat's own plan.
-    if (!fixedTools) baseLocalTools.push(...taskTools());
-    // Offered even with nothing to find: a new chat starts with core
-    // connectors only, and its model should still find the tool when asked.
-    // What find_tools searches: the enabled connectors' tools beyond the
-    // core set, and the local tools not offered up front (platform-tools/).
-    // Either way a find makes the tool callable, and a later turn offers
-    // it again (recallDiscoveredTools).
-    const discoverable: DiscoverableTool[] = [
-      ...surface.discoverable,
-      ...baseLocalTools
-        .filter((tool) => tool.deferred === true)
-        .map((tool) => ({ connector: PLATFORM_CONNECTOR, label: PLATFORM_LABEL, def: tool.def })),
-    ];
-    const discoveryTool = findToolsTool(discoverable, {
-      alwaysOffer: true,
-      unavailable: surface.unavailable === true,
+      log,
+      person,
     });
-    const localTools = createLocalToolSet(
-      discoveryTool ? [...baseLocalTools, discoveryTool] : baseLocalTools
-    );
-
-    const historyOf = (from: typeof rows) =>
-      buildHistory(
-        from,
-        {
-          turnId: input.turnId,
-          llmModelId: input.llm.modelConfigId,
-          providerName: input.llm.providerName,
-        },
-        input.assistantMessage.id,
-        // A code chat's context is for coordinating: earlier turns' tool
-        // results are trimmed to their head (request-builder.ts), and the
-        // brief says to call again rather than recall.
-        { elideEarlierToolResults: space?.kind === 'code' }
-      );
-    const history = historyOf(rows);
-    // What earlier turns found through find_tools stays offered: the model
-    // calls a tool it remembers whether or not its schema is in the request,
-    // and only with the schema does it call it right.
-    const recalled = recallDiscoveredTools(history, discoverable);
-    const chartsAllowed = filesAllowed && (await sandboxChartsEnabled());
-    // The document road through sandbox_run_python: the same condition
-    // chat-local-tools.ts offers chat_write_file's pointer under.
-    const pythonAllowed =
-      filesAllowed &&
-      toolConfig.connectors.includes('sandbox') &&
-      sandboxConfig() !== null &&
-      (await sandboxScriptsServed().catch(() => false));
-    // The hours the person's day runs (Preferences › Briefing), for a
-    // time the model proposes: the defaults when they cannot be read.
-    const briefingPrefs = await getBriefingPrefs(input.session.subject);
-    const systemWith = (summary: string | null) =>
-      buildSystemPrompt({
-        personName: person?.displayName ?? person?.email ?? null,
-        orgName: null,
-        space: context.space ? { ...context.space, code: code?.prompt ?? null } : null,
-        userMemoryText: context.userMemoryText,
-        chatSummary: summary,
-        chatFiles: context.chatFiles,
-        hasTools: surface.tools.length > 0 || localTools.defs().length > 0,
-        // The connectors' brief; what the platform keeps behind find_tools
-        // is named by its own (hasPlatformTools).
-        hasDiscoverableTools: surface.discoverable.length > 0,
-        hasPlatformTools: localTools.has(LINK_TOOL),
-        hasKnowledge: surface.tools.some((tool) => tool.name === 'search_knowledge'),
-        voice: input.voice === true,
-        hasDelegate: delegate !== null,
-        // A caller with its own local tools offers only those.
-        hasTasks: !fixedTools,
-        projectBrief: project?.brief ?? null,
-        // outlook_search_users is a `microsoft` tool, not a core connector, so
-        // it is almost always in `discoverable` rather than offered up front —
-        // the brief has to work whichever bucket it is in.
-        hasDirectory:
-          surface.tools.some((tool) => tool.name === 'outlook_search_users') ||
-          surface.discoverable.some((entry) => entry.def.name === 'outlook_search_users'),
-        hasSandbox: toolConfig.connectors.includes('sandbox') && sandboxConfig() !== null,
-        // The same condition chat-local-tools.ts offers the remember tools under.
-        canRemember: !readOnly,
-        filesAllowed,
-        chartsAllowed,
-        pythonAllowed,
-        autoMode: auto,
-        agentsBrief,
-        timeZone: input.timeZone ?? null,
-        workday: { from: briefingPrefs.activeFrom, to: briefingPrefs.activeTo },
-        now: new Date(),
-      });
-    const system = systemWith(chatSummary?.content ?? null);
-    const toolDefs = [...surface.tools, ...recalled, ...localTools.defs()];
+    const tools = await assembleTurnTools(input, setting, context, localContext, log);
+    const { localTools, discoverable } = tools;
+    const prompt = await turnPrompt(input, setting, context, tools);
     // What this chat's requests carry besides its messages, kept for the
-    // context meter and the next turn's compaction check. Not worth failing
-    // a turn over.
-    void setRequestOverhead(input.chat.id, overheadTokensOf(system, toolDefs)).catch(
+    // context meter and the next turn's compaction check. Not worth
+    // failing a turn over.
+    void setRequestOverhead(input.chat.id, overheadTokensOf(prompt.system, prompt.toolDefs)).catch(
       (error: unknown) =>
-        log('chat request overhead not stored: {message}', {
-          message: error instanceof Error ? error.message : String(error),
-        })
+        log(
+          'the size of the prompt for {actor}\'s chat "{chat}" was not stored; the context meter and the next compaction check use the last size stored: {error}',
+          { error: errorMessage(error) }
+        )
     );
     // The provider turned the request down for size: fold the older history
     // now, rebuild both halves of the prompt that carry it, and let the
@@ -1240,16 +1435,20 @@ async function executeTurnBody(
           totalToFold: compacted.foldedCount,
           status: 'done',
         });
-        return { history: historyOf(fresh), system: systemWith(summary?.content ?? null) };
+        return {
+          history: prompt.historyOf(fresh),
+          system: prompt.systemWith(summary?.content ?? null),
+        };
       } catch (error) {
-        log('chat context-overflow compaction failed: {message}', {
-          message: error instanceof Error ? error.message : String(error),
-        });
+        log(
+          '{actor}\'s chat "{chat}" outgrew the model\'s context window and its older messages could not be folded; the reply fails: {error}',
+          { error: errorMessage(error) }
+        );
         return null;
       }
     };
     log(
-      'chat turn prepared in {preparedMs} ms',
+      '{actor}\'s turn in chat "{chat}" was ready for the model in {preparedMs} ms',
       {
         preparedMs: Date.now() - preparingSince,
         tools: surface.tools.length,
@@ -1261,11 +1460,11 @@ async function executeTurnBody(
     // The loop's own heartbeat takes over from here.
     prepared();
 
-    await titling;
+    await context.titling;
     const outcome = await runChatTurn(
       {
         llm: input.llm,
-        tools: [...toolDefs].sort((a, b) => a.name.localeCompare(b.name)),
+        tools: [...prompt.toolDefs].sort((a, b) => a.name.localeCompare(b.name)),
         mcp: surface.mcp,
         localTools,
         localContext,
@@ -1276,63 +1475,8 @@ async function executeTurnBody(
           ...localTools.widgetResourceUris(),
         ]),
         discoverableTools: discoverable.map((entry) => entry.def),
-        // Every call is decided by the layers (tool-decision.ts): blocked
-        // ones refused, the organization's locked ones asked, then this
-        // chat's own answers, its space's settings and the person's lists
-        // for this kind of chat; with nothing said, a read tool runs and an
-        // act tool asks — or, in Auto mode, runs unless the person marks it
-        // high risk for code spaces.
-        permissions: {
-          decide: (name, kind) =>
-            decideTool(
-              {
-                locked: lockedTools,
-                user: {
-                  allow: new Set(permissionPrefs.alwaysAllow),
-                  deny: new Set(permissionPrefs.alwaysDeny),
-                },
-                space: spaceSettings
-                  ? { allow: new Set(spaceSettings.allow), ask: new Set(spaceSettings.ask) }
-                  : null,
-                session: {
-                  // Handing a bot in the chat a task needs no second yes: the person
-                  // put it there (agent-ask-tool.ts refuses a bot that is not in the
-                  // chat, and bringing one in is a tool of its own that asks).
-                  allow: new Set([
-                    ...chatAnswers.allow,
-                    ...(botTools.length > 0 ? [CHAT_ASK_AGENT_TOOL, CODE_ASK_BOT_TOOL] : []),
-                  ]),
-                  deny: new Set(chatAnswers.deny),
-                  ask: new Set(chatAnswers.ask),
-                },
-                auto: auto
-                  ? {
-                      highRisk: highRiskTest(
-                        codeHighRisk ?? DEFAULT_HIGH_RISK_PREFS,
-                        'code',
-                        lockedTools
-                      ),
-                    }
-                  : null,
-              },
-              name,
-              kind
-            ),
-          locked: lockedTools,
-          // A blocked tool's preview card is blocked with it.
-          denied: new Set([...denied, ...surface.blockedPreviews]),
-          previewOnly: surface.previewOnly,
-          // A temporary chat's memory tools: refused, never asked about. So
-          // are a code space's tools in a turn whose checkout is not usable.
-          ...(input.chat.temporary
-            ? { unavailable: temporaryUnavailableTools() }
-            : code && !code.prompt.ready
-              ? {
-                  unavailable: space?.local ? machineToolsRefusal() : codeToolsRefusal(code.prompt),
-                }
-              : {}),
-        },
-        ...(auto
+        permissions: turnPermissions(input, setting, context, tools),
+        ...(setting.auto
           ? {
               autoContinue: {
                 doneTool: TASK_COMPLETE_TOOL,
@@ -1347,15 +1491,15 @@ async function executeTurnBody(
         channel,
         store,
         log,
-        ...(limits ? { limits } : {}),
+        ...(setting.limits ? { limits: setting.limits } : {}),
       },
       {
         turnId: input.turnId,
         assistantMessage: input.assistantMessage,
-        system,
-        history,
+        system: prompt.system,
+        history: prompt.history,
         thinkingBudget: input.thinkingBudget,
-        ...(code?.prelude ? { prelude: [code.prelude] } : {}),
+        ...(context.code?.prelude ? { prelude: [context.code.prelude] } : {}),
         ...(input.resume ? { resume: input.resume.seed } : {}),
       }
     );
@@ -1374,24 +1518,27 @@ async function executeTurnBody(
     // A failure while the process is going down (a pool closing under a
     // read, say) is the shutdown's, not the turn's: leave it for a resume.
     if (suspendSignal.aborted) {
-      log('chat turn suspended before the model ran: {message}', {
-        message: error instanceof Error ? error.message : String(error),
-      });
+      log(
+        '{actor}\'s turn in chat "{chat}" was left for another process to resume, as this one went down before the model ran: {error}',
+        { error: errorMessage(error) },
+        'info'
+      );
       try {
         await suspendTurn(input.turnId, input.resume?.seed.iterations ?? 0);
       } catch (suspendError) {
         // The stale heartbeat says the same thing to the sweep.
-        log('chat turn could not be marked suspended: {error}', {
-          error: suspendError instanceof Error ? suspendError.message : String(suspendError),
-        });
+        log(
+          '{actor}\'s turn in chat "{chat}" could not be marked for a resume; the sweep finds it by its stale heartbeat: {error}',
+          { error: errorMessage(suspendError) }
+        );
       }
       channel.close();
       return;
     }
     log(
-      'chat turn failed before the model ran: {message}',
+      '{actor}\'s turn in chat "{chat}" failed before the model ran; no reply was made: {error}',
       {
-        message: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
         ...(error instanceof TurnRefused
           ? {}
           : { stack: error instanceof Error ? error.stack : undefined }),
@@ -1415,9 +1562,9 @@ async function executeTurnBody(
     } catch (recordError) {
       // The janitor marks it interrupted.
       log(
-        'chat turn failure could not be recorded: {error}',
+        '{actor}\'s turn in chat "{chat}" failed and could not be marked failed; the janitor ends it once its heartbeat goes stale: {error}',
         {
-          error: recordError instanceof Error ? recordError.message : String(recordError),
+          error: errorMessage(recordError),
           stack: recordError instanceof Error ? recordError.stack : undefined,
         },
         'error'

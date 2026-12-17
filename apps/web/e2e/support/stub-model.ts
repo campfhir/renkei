@@ -18,18 +18,35 @@ import type { APIRequestContext } from '@playwright/test';
 import { LLM_STUB_BASE_URL } from '../constants';
 
 /** One model response; llm-stub.mjs plays them in order, a tool round trip apart. */
-export interface StubStep {
+export type StubStep = {
   text?: string;
   reasoning?: string;
   tools?: { name: string; input?: Record<string, unknown> }[];
   usage?: { input: number; output: number; cached?: number };
-  /** Held this long before answering (with `until`, at most this long). */
-  delayMs?: number;
-  /** Held until `releaseStub(key)` lets it go: a reply that waits on the test. */
-  until?: string;
   /** Answers a one-shot call (a title, a digest, a summary) instead of a turn. */
   oneShot?: boolean;
-}
+} & StubHold;
+
+/**
+ * How long a step waits before it answers: a fixed delay, or until the
+ * test lets it go. Never both — a held step ends on the test's word (or
+ * when the app hangs up on it), not on a clock.
+ */
+type StubHold =
+  | {
+      /** Held this long before answering. */
+      delayMs?: number;
+      until?: never;
+    }
+  | {
+      /**
+       * Held until `releaseStub(key)` lets it go: a reply that waits on the
+       * test. Release it in a `finally` too, so a failed test leaves no
+       * reply waiting.
+       */
+      until?: string;
+      delayMs?: never;
+    };
 
 /** The block llm-stub.mjs reads: the steps as base64 JSON, in short words so it wraps. */
 export function stubScript(steps: readonly StubStep[]): string {

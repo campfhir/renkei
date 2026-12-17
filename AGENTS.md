@@ -69,14 +69,18 @@ screenshot, a phone-width pass); its form's rules are
   APIs (`e2e/sandbox-stub.mjs`), an MCP server (`e2e/mcp-stub.mjs`) and a
   model (`e2e/llm-stub.mjs`). From `apps/web`:
   `npx playwright test <spec> [--project=desktop-light]` starts them all
-  and the test Postgres (one dev server for the four workers, reused while
-  it is up; `E2E_APP_PORT` moves it). It runs in CI as a production
-  build, one server per worker, as `CI=1 npx playwright test` does
-  locally: CI builds once (`pnpm e2e:build`, with the servers'
-  environment from `e2e/server-env.ts`) and runs the whole suite on that
-  build in one job per area (`e2e/areas.ts`: vendors, code, cli,
-  platform; `E2E_AREA=<area>` runs one, the larger as `--shard`s;
-  `E2E_PREBUILT=1` starts `.next` as it is), which `e2e (memory store)`
+  and the test Postgres, on a production build as CI runs: it builds the
+  app first (Turbopack's cache makes a rebuild after a change a fraction
+  of the first build) and starts one server per worker; `E2E_PREBUILT=1`
+  starts `.next` as it is, for a rerun with nothing changed, and
+  `E2E_APP_PORT` moves them. `E2E_DEV=1` runs on `next dev` instead, one
+  server for the four workers, reused while it is up: it compiles each
+  route the first time it is asked, often for longer than a look may
+  take, so a first run on it fails where a build does not. CI builds once
+  (`pnpm e2e:build`, with the servers' environment from
+  `e2e/server-env.ts`) and runs the whole suite on that build in one job
+  per area (`e2e/areas.ts`: vendors, code, cli, platform;
+  `E2E_AREA=<area>` runs one, the larger as `--shard`s), which `e2e (memory store)`
   — the check's name from before — requires. A new spec is platform's
   unless `e2e/areas.ts` names it. The suite runs Playwright's full
   Chromium build headless (`channel: 'chromium'`), never its headless
@@ -128,8 +132,8 @@ screenshot, a phone-width pass); its form's rules are
   needs one (`voice-webkit.spec.ts`) skips without it.
 - **Isolate what you create.** Per-person rows need no cleanup: nobody
   else has the subject. Organization-wide rows are shared by every test
-  and both projects on a server (the one dev server serves all four
-  workers) — models, connector configs, org settings, file shares, MCP
+  and both projects on a server (with `E2E_DEV=1`, the one dev server
+  serves all four workers) — models, connector configs, org settings, file shares, MCP
   servers — and agent names are unique org-wide: tag yours
   (`${testInfo.project.name}-${randomUUID().slice(0, 6)}`), scope
   assertions to them, delete them through the UI's own route afterwards,
@@ -143,7 +147,9 @@ screenshot, a phone-width pass); its form's rules are
   for it. No `waitForTimeout`: wait for a response, a locator state, or
   `settled`/`painted`/`steady` (`e2e/support/settle.ts`). A model reply
   that must stay in flight while the test looks holds `until` a key the
-  test lets go with `releaseStub`, rather than a long `delayMs`.
+  test lets go with `releaseStub`, rather than a long `delayMs`: no clock
+  ends the hold, only the release or the app hanging up, so release it in
+  a `finally` too.
 - **How long a look may take is said once**, in `playwright.config.ts`,
   by what the suite runs against: a dev server compiles a route the first
   time it is asked for one, a production build does not. A spec does not
