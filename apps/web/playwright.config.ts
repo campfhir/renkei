@@ -17,12 +17,16 @@
  * via e2e/fixtures.ts → e2e/support/person.ts) and stage everything else
  * through the REST routes the UI itself calls.
  *
- * Locally: `pnpm e2e` or `npx playwright test <spec>` (one dev server on
- * :3100 for every worker — `next dev` instances would share .next/dev —
- * reused while it is up). In CI the app is built and one server per worker
- * started instead — a production build answers a cold route in
- * milliseconds where dev compiles it first. E2E_PREBUILT=1 starts a build
- * already in `.next` (CI builds once and hands it to each `--shard`).
+ * Locally as in CI: `pnpm e2e` or `npx playwright test <spec>` builds the
+ * app (the first server's command; Turbopack's cache in .next/cache makes
+ * a rebuild after a change take a fraction of the first) and starts one
+ * server per worker — a production build answers a cold route in
+ * milliseconds where a dev server compiles it first, often for longer than
+ * a look may take. E2E_PREBUILT=1 starts a build already in `.next` (CI
+ * builds once and hands it to each `--shard`; locally, a rerun with no
+ * change since). E2E_DEV=1 runs on `next dev` instead, one server on :3100
+ * for every worker (`next dev` instances would share .next/dev), reused
+ * while it is up.
  */
 
 import { readdirSync } from 'node:fs';
@@ -32,6 +36,7 @@ import {
   APP_BASE_URL,
   APP_SERVERS,
   appPort,
+  DEV_SERVER,
   E2E_WORKERS,
   LLM_STUB_PORT,
   SANDBOX_STUB_PORT,
@@ -107,8 +112,6 @@ const area = AREA ? areaFilter(AREA) : {};
  * longer to say so. A spec keeps a timeout of its own only for something
  * that is slow whatever serves it (a model's turn, a checkout).
  */
-const DEV_SERVER = !process.env.E2E_PREBUILT && !process.env.CI;
-
 const DB_SCRIPT = 'pnpm --dir ../../packages/db exec tsx scripts/e2e-database.ts';
 
 /** App server `index`: its database made afresh, then the app on its port. */
@@ -118,18 +121,18 @@ function appServer(index: number) {
   // otherwise one it closes just as a spec's request reuses it fails
   // that request with ECONNRESET, which four busy workers hit now and then.
   const start = `pnpm start -p ${port} --keepAliveTimeout 120000`;
-  // The dev server starts on an emptied .next/dev (e2e/dev-server.sh):
-  // one left by an earlier run reloads every page in a loop once the
-  // source has changed under it. CI without a build builds in the first
-  // server's command: Playwright starts the next server once that one
-  // answers.
+  // Without a build handed to it, the first server's command builds:
+  // Playwright starts the next server once that one answers. The dev
+  // server starts on an emptied .next/dev (e2e/dev-server.sh): one left by
+  // an earlier run reloads every page in a loop once the source has
+  // changed under it.
   const app = process.env.E2E_PREBUILT
     ? start
-    : process.env.CI
-      ? index === 0
+    : DEV_SERVER
+      ? `bash e2e/dev-server.sh ${port}`
+      : index === 0
         ? `pnpm build && ${start}`
-        : start
-      : `bash e2e/dev-server.sh ${port}`;
+        : start;
   return {
     command: `${DB_SCRIPT} ${e2eDatabaseName(index)} && ${app}`,
     url: `http://127.0.0.1:${port}/api/health`,
