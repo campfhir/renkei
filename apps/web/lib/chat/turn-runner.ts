@@ -75,12 +75,30 @@ import {
 import type { LlmCallModel } from '@renkei/agents/runs';
 import { isRecord } from '@renkei/guards';
 import { randomUUID } from 'node:crypto';
+import {
+  ABORTED,
+  activate,
+  announceAssistant,
+  appendNudgeRow,
+  appendResultsRow,
+  clip,
+  dispatch,
+  emit,
+  endTurn,
+  errorMessage,
+  finalizeSuspended,
+  flush,
+  leave,
+  openTurnRun,
+  startNextAssistant,
+  stopReason,
+  untilAborted,
+} from './turn-run';
 import { secure } from '@/lib/logger';
 import type { McpClient, McpToolResult } from '@renkei/mcp-client';
 import { endsTurn, type LocalToolContext, type LocalToolSet } from './local-tools';
 import { parseDigest, type ArtifactDigest } from './artifact-digest-input';
 import { PROMPT_FILE_MAX_BYTES } from './attachments';
-import type { ChatStreamEvent } from './stream-events';
 import type { TurnChannel } from './turn-events';
 import type { AttachmentView, PendingToolPermission, ToolPermissionDecision } from './views';
 import { toChatBlock } from './views';
@@ -95,15 +113,12 @@ import {
   afterModelError,
   atItsTurn,
   beforeCall,
-  initialTurnState,
   permissionBudgetMs,
   refusalBeforeRound,
   refusalOfAnswer,
   refusalText,
-  turnReducer,
   type AutoContinue,
   type Refusal,
-  type TurnAction,
   type TurnPermissions,
   type TurnResumeSeed,
 } from './turn-runner.model';
@@ -545,35 +560,6 @@ export function friendlyLlmError(kind: LlmErrorKind): string {
   }
 }
 
-/** What untilAborted answers when the signal won. */
-const ABORTED: unique symbol = Symbol('aborted');
-
-/**
- * `work`'s answer, or ABORTED the moment `signal` aborts (at once if it
- * already has), whichever comes first. The work is not stopped — it is
- * told through the signal, and one that ignores it runs on orphaned — and
- * its later failure is swallowed rather than left unhandled. The listener
- * goes as soon as the race is decided, so a turn of many rounds does not
- * collect one per round.
- */
-function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T | typeof ABORTED> {
-  return new Promise((resolve, reject) => {
-    const onAbort = () => resolve(ABORTED);
-    work.then(
-      (value) => {
-        signal.removeEventListener('abort', onAbort);
-        resolve(value);
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort);
-        reject(error);
-      }
-    );
-    if (signal.aborted) onAbort();
-    else signal.addEventListener('abort', onAbort, { once: true });
-  });
-}
-
 /** The runner gave up waiting on a local tool — see raceTimeout. */
 class LocalToolTimeout extends Error {
   constructor(
@@ -612,12 +598,6 @@ function raceTimeout<T>(promise: Promise<T>, tool: string, ms: number): Promise<
   });
 }
 
-function clip(text: string, max: number): string {
-  return text.length > max
-    ? `${text.slice(0, max)}\n…[${text.length - max} more characters clipped]`
-    : text;
-}
-
 /**
  * Whether a tool_use block's raw streamed JSON never finished — non-empty
  * text that does not parse. The accumulator (stream-accumulator.ts)
@@ -647,304 +627,9 @@ function argsOf(input: unknown): Record<string, unknown> {
   return isRecord(input) ? { ...input } : {};
 }
 
-/** What a caught value says, for a log line or a tool's error text. */
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promise<TurnRunResult> {
   const limits: TurnLimits = { ...DEFAULT_TURN_LIMITS, ...deps.limits };
-  const now = deps.now ?? (() => Date.now());
-  const log = deps.log ?? (() => {});
-  const { channel, store, llm } = deps;
-  const readOnlyTools = deps.readOnlyTools ?? new Set<string>();
-  const concurrentTools = deps.concurrentTools ?? new Set<string>();
-  const widgetResourceUris = deps.widgetResourceUris ?? new Map<string, string>();
-  const locked = deps.permissions?.locked ?? new Set<string>();
-  // The turn's counters and every rule that reads them (turn-runner.model.ts).
-  // The loop dispatches what happened and reads what to do next from here.
-  let turn = initialTurnState(
-    {
-      maxIterations: limits.maxIterations,
-      permissionWaitMs: limits.permissionWaitMs,
-      readOnlyTools,
-      permissions: deps.permissions ?? null,
-      autoContinue: deps.autoContinue ?? null,
-    },
-    { nowMs: now(), wallClockMs: limits.wallClockMs, resume: input.resume }
-  );
-  const dispatch = (action: TurnAction) => {
-    turn = turnReducer(turn, action);
-  };
-
-  const messages: LlmMessage[] = [...input.history];
-  // The prefix of `messages` that is prior turns' history, and the system
-  // prompt that goes with it: both are replaced when an overflow is recovered.
-  let historyLength = input.history.length;
-  let system = input.system;
-  let assistant = input.assistantMessage;
-  let blocks: LlmContentBlock[] = [];
-  let dirty = false;
-  // Grows as find_tools (tool-discovery.ts) surfaces more of the chat's
-  // enabled connectors; every discovery is callable from the very next
-  // model reply onward. Earlier turns' discoveries arrive already in
-  // deps.tools (start-turn.ts recalls them from the history).
-  const activeTools: LlmToolDef[] = [...deps.tools];
-  const activeToolNames = new Set(activeTools.map((tool) => tool.name));
-  const discoverableByName = new Map(
-    (deps.discoverableTools ?? []).map((tool) => [tool.name, tool] as const)
-  );
-  const activate = (tool: LlmToolDef) => {
-    if (activeToolNames.has(tool.name)) return;
-    activeToolNames.add(tool.name);
-    activeTools.push(tool);
-  };
-  // A model that takes deferred tools is sent the same tool list on every
-  // request of the chat: what is offered up front, then every discoverable
-  // tool deferred (find_tools surfaces them with tool_reference blocks).
-  // Growing the list as tools are found would change what a thinking block
-  // was signed against, and the models that check it refuse the request.
-  // `activeTools` stays what may RUN; this is only what is SENT.
-  const deferredTools = deps.llm.deferTools
-    ? [...(deps.discoverableTools ?? [])]
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((tool) => ({ ...tool, deferred: true }))
-    : null;
-  const requestTools: LlmToolDef[] = deferredTools
-    ? [...deps.tools.filter((tool) => !discoverableByName.has(tool.name)), ...deferredTools]
-    : activeTools;
-  const totals = {
-    inputTokens: input.resume?.inputTokens ?? 0,
-    outputTokens: input.resume?.outputTokens ?? 0,
-  };
-  const attachmentBudget = { blocks: 0, base64Chars: 0 };
-  // What the loop is doing right now, for the heartbeat to persist — see
-  // TurnStore.heartbeat. Read fresh on every tick, so it always reflects
-  // the stage in flight when the tick fires, not the stage when the timer
-  // was set up.
-  let stage: string | null = null;
-
-  const emit = (event: ChatStreamEvent) => channel.emit(event);
-
-  // Saves land in the order they were made: the timer's save of what has
-  // streamed so far can still be writing when the finished reply is saved,
-  // and landing after it would put the streamed blocks back (a tool call's
-  // `{}` placeholder in place of its arguments). Each save waits for the
-  // one before it, whether that one worked or not.
-  let saving: Promise<void> = Promise.resolve();
-  const flush = (patch: Parameters<TurnStore['flushAssistant']>[2] = {}): Promise<void> => {
-    dirty = false;
-    const snapshot = blocks;
-    const save = saving
-      .catch(() => {})
-      .then(() => store.flushAssistant(assistant.id, snapshot, patch));
-    saving = save;
-    return save;
-  };
-
-  // The heartbeat doubles as the flush timer: liveness and durability on
-  // the same cadence, and a cancel from another replica read on the way.
-  let tick = 0;
-  const timer = setInterval(() => {
-    tick += 1;
-    if (dirty) flush().catch(() => {});
-    if (tick % 8 === 0) {
-      // A failed heartbeat is skipped, not thrown: the next tick tries again,
-      // and an unhandled rejection here would take the server down.
-      void store
-        .heartbeat(turn.iterations, stage)
-        .then((requested) => {
-          if (requested) channel.requestCancel();
-        })
-        .catch(() => {});
-    }
-  }, limits.flushMs);
-  // Stop and shutdown, the two ways a turn is told to stop, reach the
-  // loop as one signal: every tool call of the turn runs with it
-  // (LocalToolContext.signal, the MCP client's own), so a command on the
-  // sandbox or a sub-agent's loop actually stops rather than running on
-  // after the turn has ended, and every wait the loop has no other way out
-  // of — the model call, a tool round, a prelude step, a permission ask —
-  // ends on it. Which of the two it was is stopReason's to say.
-  const turnAbort = new AbortController();
-  channel.onCancel(() => turnAbort.abort());
-  if (deps.suspendSignal?.aborted) turnAbort.abort();
-  else deps.suspendSignal?.addEventListener('abort', () => turnAbort.abort(), { once: true });
-  /**
-   * Why the turn must stop now, or null while it may go on. Shutdown wins
-   * when both came: the turn is then left for a resume, which reads the
-   * Stop off the row and ends it there. Stop pressed on another replica
-   * arrives through the heartbeat, which raises it on the channel.
-   */
-  const stopReason = (): 'suspended' | 'canceled' | null =>
-    deps.suspendSignal?.aborted ? 'suspended' : channel.cancelRequested ? 'canceled' : null;
-
-  /**
-   * The one way a turn finishes. `row` is how the assistant row in hand
-   * ends when the turn ends before it was saved — streaming, or opened and
-   * not yet asked — or null when it is already saved (a reply that called
-   * no tool, a tool round) and stays as it is. A crash calls this again
-   * after a failed save, with 'failed': the row is saved and announced
-   * again, so the open thread ends up showing what the database holds.
-   */
-  const endTurn = async (
-    status: TurnOutcome['status'],
-    error: string | null,
-    row: MessageStatus | null
-  ): Promise<TurnOutcome> => {
-    clearInterval(timer);
-    if (row !== null) {
-      await flush({ status: row, error });
-      emit({
-        type: 'message_end',
-        messageId: assistant.id,
-        status: row,
-        stopReason: null,
-        usage: null,
-        error,
-      });
-    }
-    const outcome: TurnOutcome = { status, error, iterations: turn.iterations, ...totals };
-    await store.finishTurn(outcome);
-    emit({ type: 'turn_end', turnId: input.turnId, status, error });
-    channel.close();
-    return outcome;
-  };
-
-  /**
-   * The way out on shutdown: what streamed so far is kept on the row (a
-   * resume resets a half-streamed reply anyway), the turn row is marked
-   * suspended, and no turn_end is announced — the turn is not over. The
-   * channel closes so a stream watching it in this process falls back to
-   * the rows, where the resumed turn's progress lands.
-   */
-  const finalizeSuspended = async (): Promise<SuspendedTurn> => {
-    clearInterval(timer);
-    if (dirty) {
-      try {
-        await flush();
-      } catch (error) {
-        log(
-          '{actor}\'s reply in chat "{chat}" was not saved as the process went down; the resume asks the model again: {error}',
-          { error: errorMessage(error) }
-        );
-      }
-    }
-    await store.suspendTurn(turn.iterations);
-    log(
-      '{actor}\'s turn in chat "{chat}" was left for another process to resume, as this one went down',
-      { iterations: turn.iterations },
-      'info'
-    );
-    channel.close();
-    return { status: 'suspended', error: null, iterations: turn.iterations, ...totals };
-  };
-
-  /** The way out for a stop that came while nothing was streaming. */
-  const leave = (reason: 'suspended' | 'canceled'): Promise<TurnRunResult> =>
-    reason === 'suspended' ? finalizeSuspended() : endTurn('canceled', null, 'canceled');
-
-  const announceAssistant = () =>
-    emit({
-      type: 'message_start',
-      messageId: assistant.id,
-      turnId: input.turnId,
-      seq: assistant.seq,
-      role: 'assistant',
-      kind: 'assistant',
-      llmModelId: llm.modelConfigId,
-      provider: llm.providerName,
-      model: llm.model,
-      createdAt: assistant.createdAt.toISOString(),
-    });
-
-  /**
-   * A user-role row the runner writes itself, finished as it is written:
-   * stored, streamed whole (start, every block, end) and pushed into the
-   * conversation the next request sends.
-   */
-  const appendUserRow = async (
-    kind: 'tool_results' | 'nudge',
-    rowBlocks: LlmContentBlock[]
-  ): Promise<{ id: string; seq: number; createdAt: Date }> => {
-    const row = await store.appendMessage({
-      role: 'user',
-      kind,
-      status: 'complete',
-      blocks: rowBlocks,
-    });
-    emit({
-      type: 'message_start',
-      messageId: row.id,
-      turnId: input.turnId,
-      seq: row.seq,
-      role: 'user',
-      kind,
-      llmModelId: null,
-      provider: null,
-      model: null,
-      createdAt: row.createdAt.toISOString(),
-    });
-    rowBlocks.forEach((block, index) => {
-      emit({ type: 'block_start', messageId: row.id, index, block: toChatBlock(block) });
-      emit({ type: 'block_stop', messageId: row.id, index });
-    });
-    emit({
-      type: 'message_end',
-      messageId: row.id,
-      status: 'complete',
-      stopReason: null,
-      usage: null,
-      error: null,
-    });
-    messages.push({ role: 'user', content: rowBlocks });
-    return row;
-  };
-
-  /**
-   * The tool_results row after a round: stored, streamed, pushed into the
-   * conversation, and the files it carried kept.
-   */
-  const appendResultsRow = async (resultBlocks: LlmContentBlock[], produced: ArtifactFile[]) => {
-    const resultsRow = await appendUserRow('tool_results', resultBlocks);
-    if (produced.length > 0) {
-      try {
-        for (const artifact of await store.storeArtifacts(resultsRow.id, produced)) {
-          emit({ type: 'artifact', messageId: resultsRow.id, attachment: artifact });
-        }
-      } catch (error) {
-        // A file that could not be kept is not a reason to stop answering.
-        log(
-          'a file a tool made in {actor}\'s chat "{chat}" was not kept; the reply went on without it: {error}',
-          { error: errorMessage(error) }
-        );
-      }
-    }
-  };
-
-  /**
-   * Auto mode's word to carry on: a user-role row the runner writes in
-   * the person's place, stored, streamed and pushed into the conversation
-   * like a prompt — but of kind 'nudge', so the thread shows it as a
-   * note rather than as something the person typed.
-   */
-  const appendNudgeRow = async (text: string) => {
-    await appendUserRow('nudge', [{ type: 'text', text }]);
-  };
-
-  /** A fresh assistant row for the next reply, announced. */
-  const startNextAssistant = async () => {
-    const nextRow = await store.appendMessage({
-      role: 'assistant',
-      kind: 'assistant',
-      status: 'streaming',
-      blocks: [],
-    });
-    assistant = nextRow;
-    blocks = [];
-    dirty = false;
-    announceAssistant();
-  };
+  const run = openTurnRun(deps, input, limits);
 
   /**
    * Park the turn behind one call and wait for the answer. Resolves with
@@ -958,16 +643,16 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
   ): Promise<ToolPermissionDecision | 'timeout' | 'canceled' | 'suspended'> => {
     const ask: PendingToolPermission = {
       toolUseId: use.id,
-      messageId: assistant.id,
+      messageId: run.assistant.id,
       name: use.name,
-      requestedAt: new Date(now()).toISOString(),
-      ...(locked.has(use.name) ? { locked: true } : {}),
+      requestedAt: new Date(run.now()).toISOString(),
+      ...(run.locked.has(use.name) ? { locked: true } : {}),
     };
-    stage = `permission:${use.name}`;
-    await store.requestToolPermission({ ...ask, input: use.input });
-    emit({ type: 'tool_permission_request', turnId: input.turnId, permission: ask });
-    const startedAt = now();
-    const budget = permissionBudgetMs(turn);
+    run.stage = `permission:${use.name}`;
+    await run.deps.store.requestToolPermission({ ...ask, input: use.input });
+    emit(run, { type: 'tool_permission_request', turnId: input.turnId, permission: ask });
+    const startedAt = run.now();
+    const budget = permissionBudgetMs(run.turn);
     const answer = await new Promise<ToolPermissionDecision | 'timeout' | 'canceled' | 'suspended'>(
       (resolve) => {
         let settled = false;
@@ -980,12 +665,12 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           cleanup();
           resolve(decision);
         };
-        const unsubscribe = channel.onToolPermission((answered) => {
+        const unsubscribe = run.deps.channel.onToolPermission((answered) => {
           if (answered.toolUseId === use.id) finish(answered.decision);
         });
         const timer = setTimeout(() => finish('timeout'), budget);
         const poll = setInterval(() => {
-          void store
+          void run.deps.store
             .readToolPermission(use.id)
             .then((decision) => {
               if (decision) finish(decision);
@@ -994,35 +679,35 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
               // A failed read is retried on the next tick; the channel
               // and the clock still end the wait.
             });
-        }, limits.permissionPollMs);
-        const onStop = () => finish(stopReason() ?? 'canceled');
+        }, run.limits.permissionPollMs);
+        const onStop = () => finish(stopReason(run) ?? 'canceled');
         cleanup = () => {
           unsubscribe();
           clearTimeout(timer);
           clearInterval(poll);
-          turnAbort.signal.removeEventListener('abort', onStop);
+          run.signal.removeEventListener('abort', onStop);
         };
         // Registered last: a stop already under way ends the wait at once.
-        if (turnAbort.signal.aborted) onStop();
-        else turnAbort.signal.addEventListener('abort', onStop, { once: true });
+        if (run.signal.aborted) onStop();
+        else run.signal.addEventListener('abort', onStop, { once: true });
       }
     );
-    const waitedMs = now() - startedAt;
-    stage = null;
+    const waitedMs = run.now() - startedAt;
+    run.stage = null;
     // Suspended: the ask stays on the row as it is — the resume answers
     // the call as interrupted and clears it — and nothing is announced.
     if (answer === 'suspended') return answer;
-    dispatch({ type: 'permissionAnswered', name: use.name, answer, waitedMs });
+    dispatch(run, { type: 'permissionAnswered', name: use.name, answer, waitedMs });
     try {
-      await store.clearToolPermission();
+      await run.deps.store.clearToolPermission();
     } catch (error) {
-      log(
+      run.log(
         'the answered ask in {actor}\'s chat "{chat}" was not cleared from the turn; a reload may still show it until the turn ends: {error}',
         { error: errorMessage(error) }
       );
     }
     if (answer !== 'canceled') {
-      emit({
+      emit(run, {
         type: 'tool_permission_decided',
         turnId: input.turnId,
         toolUseId: use.id,
@@ -1032,39 +717,54 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
     return answer;
   };
 
-  announceAssistant();
+  announceAssistant(run);
 
   try {
     for (const step of input.prelude ?? []) {
-      const stop = stopReason();
-      if (stop) return await leave(stop);
+      const stop = stopReason(run);
+      if (stop) return await leave(run, stop);
       const use: LlmContentBlock = {
         type: 'tool_use',
         id: `prelude_${randomUUID()}`,
         name: step.name,
         input: step.input,
       };
-      blocks = [use];
-      emit({ type: 'block_start', messageId: assistant.id, index: 0, block: toChatBlock(use) });
-      emit({ type: 'block_stop', messageId: assistant.id, index: 0, block: toChatBlock(use) });
-      await flush({ status: 'complete', stopReason: 'tool_use', usage: null, error: null });
-      emit({
+      run.blocks = [use];
+      emit(run, {
+        type: 'block_start',
+        messageId: run.assistant.id,
+        index: 0,
+        block: toChatBlock(use),
+      });
+      emit(run, {
+        type: 'block_stop',
+        messageId: run.assistant.id,
+        index: 0,
+        block: toChatBlock(use),
+      });
+      await flush(run, { status: 'complete', stopReason: 'tool_use', usage: null, error: null });
+      emit(run, {
         type: 'message_end',
-        messageId: assistant.id,
+        messageId: run.assistant.id,
         status: 'complete',
         stopReason: 'tool_use',
         usage: null,
         error: null,
       });
-      messages.push({ role: 'assistant', content: [use] });
-      emit({ type: 'tool_call_start', messageId: assistant.id, toolUseId: use.id, name: use.name });
-      const stepStartedAt = now();
+      run.messages.push({ role: 'assistant', content: [use] });
+      emit(run, {
+        type: 'tool_call_start',
+        messageId: run.assistant.id,
+        toolUseId: use.id,
+        name: use.name,
+      });
+      const stepStartedAt = run.now();
       let outcome: McpToolResult;
       try {
-        const raced = await untilAborted(step.run(), turnAbort.signal);
+        const raced = await untilAborted(step.run(), run.signal);
         // The step's tool_use is on the row without a result: the resume
         // answers it as interrupted and runs the step again if it must.
-        if (raced === ABORTED) return await leave(stopReason() ?? 'canceled');
+        if (raced === ABORTED) return await leave(run, stopReason(run) ?? 'canceled');
         outcome = raced;
       } catch (error) {
         outcome = {
@@ -1075,29 +775,30 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       }
       const text = textOfResult(outcome);
       await appendResultsRow(
+        run,
         [
           {
             type: 'tool_result',
             toolUseId: use.id,
             content: clip(
               text || (outcome.isError ? 'The step failed.' : '(no output)'),
-              limits.toolResultMaxChars
+              run.limits.toolResultMaxChars
             ),
             ...(outcome.isError ? { isError: true } : {}),
-            durationMs: now() - stepStartedAt,
+            durationMs: run.now() - stepStartedAt,
           },
         ],
         []
       );
-      await startNextAssistant();
+      await startNextAssistant(run);
     }
 
     for (;;) {
-      const stop = stopReason();
-      if (stop) return await leave(stop);
-      const may = beforeCall(turn, now());
-      if (!may.go) return await endTurn(may.status, may.error, may.status);
-      dispatch({ type: 'callStarted' });
+      const stop = stopReason(run);
+      if (stop) return await leave(run, stop);
+      const may = beforeCall(run.turn, run.now());
+      if (!may.go) return await endTurn(run, may.status, may.error, may.status);
+      dispatch(run, { type: 'callStarted' });
 
       // When the first block of this call opened: the wait before it is
       // the prefill-and-thinking pause the person sat through, kept on
@@ -1108,44 +809,44 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       const mirror = (event: LlmStreamEvent) => {
         switch (event.type) {
           case 'block_start':
-            if (firstTokenAt === null) firstTokenAt = now();
-            blocks[event.index] = { ...event.block };
-            emit({
+            if (firstTokenAt === null) firstTokenAt = run.now();
+            run.blocks[event.index] = { ...event.block };
+            emit(run, {
               type: 'block_start',
-              messageId: assistant.id,
+              messageId: run.assistant.id,
               index: event.index,
               block: toChatBlock(event.block),
             });
             break;
           case 'text_delta': {
-            const block = blocks[event.index];
+            const block = run.blocks[event.index];
             if (block?.type === 'text')
-              blocks[event.index] = { type: 'text', text: block.text + event.text };
-            emit({
+              run.blocks[event.index] = { type: 'text', text: block.text + event.text };
+            emit(run, {
               type: 'text_delta',
-              messageId: assistant.id,
+              messageId: run.assistant.id,
               index: event.index,
               text: event.text,
             });
             break;
           }
           case 'thinking_delta': {
-            const block = blocks[event.index];
+            const block = run.blocks[event.index];
             if (block?.type === 'thinking') {
-              blocks[event.index] = { ...block, thinking: block.thinking + event.thinking };
+              run.blocks[event.index] = { ...block, thinking: block.thinking + event.thinking };
             }
-            emit({
+            emit(run, {
               type: 'thinking_delta',
-              messageId: assistant.id,
+              messageId: run.assistant.id,
               index: event.index,
               thinking: event.thinking,
             });
             break;
           }
           case 'signature_delta': {
-            const block = blocks[event.index];
+            const block = run.blocks[event.index];
             if (block?.type === 'thinking') {
-              blocks[event.index] = {
+              run.blocks[event.index] = {
                 ...block,
                 signature: (block.signature ?? '') + event.signature,
               };
@@ -1161,16 +862,16 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
             // `partialJson` doc. A normal finish replaces the whole block
             // from the assembled reply (below), which never carries this,
             // so it never lingers on a call that actually completed.
-            const block = blocks[event.index];
+            const block = run.blocks[event.index];
             if (block?.type === 'tool_use') {
-              blocks[event.index] = {
+              run.blocks[event.index] = {
                 ...block,
                 partialJson: (block.partialJson ?? '') + event.partialJson,
               };
             }
-            emit({
+            emit(run, {
               type: 'input_json_delta',
-              messageId: assistant.id,
+              messageId: run.assistant.id,
               index: event.index,
               partialJson: event.partialJson,
             });
@@ -1183,27 +884,27 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           default:
             break;
         }
-        dirty = true;
+        run.dirty = true;
       };
 
-      stage = 'model';
+      run.stage = 'model';
       // One turn can outgrow the model on its own — a dozen long reads in
       // a row — and the chat's compaction only folds between turns. What
       // is sent is fitted to the model's window (again after an overflow
       // recovery swaps the history in); what is kept is untouched.
       const fitted = () =>
         fitMessages(
-          deferredTools ? referenceDiscoveries(messages, deferredTools) : messages,
+          run.deferredTools ? referenceDiscoveries(run.messages, run.deferredTools) : run.messages,
           transcriptBudgetChars({
-            contextWindowTokens: contextWindowOfLlm(llm),
-            maxOutputTokens: llm.maxOutputTokens + (input.thinkingBudget ?? 0),
-            fixedChars: system.length + JSON.stringify(activeTools).length,
+            contextWindowTokens: contextWindowOfLlm(run.deps.llm),
+            maxOutputTokens: run.deps.llm.maxOutputTokens + (input.thinkingBudget ?? 0),
+            fixedChars: run.system.length + JSON.stringify(run.activeTools).length,
           })
         ).messages;
       // Assigned unconditionally on every loop entry below, before any
       // break — never read until after that first assignment has run.
       let result!: Awaited<ReturnType<typeof streamOrComplete>>;
-      const callStartedAt = now();
+      const callStartedAt = run.now();
       // Counted apart from context recoveries: a fold and a fresh
       // connection answer different failures, and one must not spend the
       // other's budget.
@@ -1212,33 +913,35 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       // modelCallTimeout — read again for every attempt.
       let budgetBound = false;
       for (;;) {
-        const timeout = modelCallTimeout(turn, now());
+        const timeout = modelCallTimeout(run.turn, run.now());
         budgetBound = timeout.budgetBound;
         // Stop and shutdown abort the call through the turn's own signal;
         // which of the two it was is read off stopReason once it has failed.
         result = await streamOrComplete(
-          llm.provider,
+          run.deps.llm.provider,
           {
-            system,
+            system: run.system,
             messages: fitted(),
-            tools: requestTools,
-            ...(requestTools.length > 0 ? { toolChoice: 'auto' as const } : {}),
-            maxTokens: llm.maxOutputTokens,
-            ...(llm.temperature !== undefined ? { temperature: llm.temperature } : {}),
+            tools: run.requestTools,
+            ...(run.requestTools.length > 0 ? { toolChoice: 'auto' as const } : {}),
+            maxTokens: run.deps.llm.maxOutputTokens,
+            ...(run.deps.llm.temperature !== undefined
+              ? { temperature: run.deps.llm.temperature }
+              : {}),
             ...(input.thinkingBudget ? { thinking: { budgetTokens: input.thinkingBudget } } : {}),
             promptCache: true,
             timeoutMs: timeout.ms,
           },
-          { onEvent: mirror, signal: turnAbort.signal }
+          { onEvent: mirror, signal: run.signal }
         );
         if (result.ok) break;
-        const recover = deps.recoverFromContextOverflow;
-        const next = afterModelError(turn, {
+        const recover = run.deps.recoverFromContextOverflow;
+        const next = afterModelError(run.turn, {
           kind: result.err.type,
-          stopped: stopReason() !== null,
+          stopped: stopReason(run) !== null,
           // blocks is still whatever startNextAssistant left it as unless
           // something of this attempt reached the channel.
-          streamed: blocks.length > 0,
+          streamed: run.blocks.length > 0,
           canRecoverContext: recover !== undefined,
           networkRetries,
         });
@@ -1247,14 +950,14 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           // The history outgrew the model's window (a model with no recorded
           // window, or an estimate that ran short): fold the older part and
           // ask again rather than failing the person's turn.
-          dispatch({ type: 'contextRecoveryStarted' });
+          dispatch(run, { type: 'contextRecoveryStarted' });
           const recovered = await recover?.();
           // Nothing worth folding: the overflow stands.
           if (!recovered) break;
-          messages.splice(0, historyLength, ...recovered.history);
-          historyLength = recovered.history.length;
-          system = recovered.system;
-          log(
+          run.messages.splice(0, run.historyLength, ...recovered.history);
+          run.historyLength = recovered.history.length;
+          run.system = recovered.system;
+          run.log(
             '{actor}\'s chat "{chat}" outgrew the model\'s context window; its older messages were folded and the model asked again',
             {},
             'info'
@@ -1264,7 +967,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         // One more try on a fresh connection before this counts as a real
         // failure (MAX_MODEL_CALL_RETRIES says why).
         networkRetries += 1;
-        log(
+        run.log(
           'the model call for {actor}\'s chat "{chat}" failed ({kind}) before any output; trying again on a fresh connection ({attempt} of {max}): {error}',
           {
             attempt: networkRetries,
@@ -1274,28 +977,28 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           }
         );
       }
-      stage = null;
+      run.stage = null;
       // A retry on a fresh connection counts too: this is what the person
       // waited for the reply, not what the provider took once reached.
       const timing: MessageTiming = {
-        durationMs: now() - callStartedAt,
+        durationMs: run.now() - callStartedAt,
         firstTokenMs: firstTokenAt === null ? null : firstTokenAt - callStartedAt,
       };
 
       if (!result.ok) {
         // A call cut short by shutdown: the half-streamed row stays as it
         // is; the resume resets it and asks the model again.
-        const stop = stopReason();
-        if (stop || result.err.type === 'aborted') return await leave(stop ?? 'canceled');
+        const stop = stopReason(run);
+        if (stop || result.err.type === 'aborted') return await leave(run, stop ?? 'canceled');
         if (endingAfterFailedCall(result.err.type, budgetBound) === 'interrupted') {
-          log(
+          run.log(
             'the model was still answering {actor} in chat "{chat}" when the turn ran out of time; the reply was stopped there',
             { kind: result.err.type }
           );
-          return await endTurn('interrupted', OUT_OF_TIME_ERROR, 'interrupted');
+          return await endTurn(run, 'interrupted', OUT_OF_TIME_ERROR, 'interrupted');
         }
         const cause = wireRequestCauseOf(result.err.cause);
-        log(
+        run.log(
           'the model could not answer {actor} in chat "{chat}" ({kind}); the reply failed: {error}',
           {
             kind: result.err.type,
@@ -1315,23 +1018,23 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           },
           'error'
         );
-        return await endTurn('failed', friendlyLlmError(result.err.type), 'failed');
+        return await endTurn(run, 'failed', friendlyLlmError(result.err.type), 'failed');
       }
 
       const reply = result.val;
-      totals.inputTokens += reply.usage.inputTokens;
-      totals.outputTokens += reply.usage.outputTokens;
-      await store.recordUsage(reply.usage, undefined, timing.durationMs);
+      run.totals.inputTokens += reply.usage.inputTokens;
+      run.totals.outputTokens += reply.usage.outputTokens;
+      await run.deps.store.recordUsage(reply.usage, undefined, timing.durationMs);
       // The mirror's own blocks, one last time before they are replaced
       // below — its `partialJson` is the raw text `mirror` saw stream in
       // for each tool_use block, which is how a call cut off mid-argument
       // (ran out of output room) is told apart from one that legitimately
       // took no arguments: both parse to the assembled reply's `{}`, but
       // only the cut-off one fails to parse here. See `truncatedToolIds`.
-      const streamedBlocks = blocks;
+      const streamedBlocks = run.blocks;
       // The assembled response is canonical: tool input parsed, nothing
       // the mirror might have missed.
-      blocks = reply.content;
+      run.blocks = reply.content;
       const truncatedToolIds = new Set(
         reply.content
           .filter(
@@ -1343,28 +1046,33 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       );
       reply.content.forEach((block, index) => {
         if (block.type === 'tool_use') {
-          emit({ type: 'block_stop', messageId: assistant.id, index, block: toChatBlock(block) });
+          emit(run, {
+            type: 'block_stop',
+            messageId: run.assistant.id,
+            index,
+            block: toChatBlock(block),
+          });
         } else {
-          emit({ type: 'block_stop', messageId: assistant.id, index });
+          emit(run, { type: 'block_stop', messageId: run.assistant.id, index });
         }
       });
-      await flush({
+      await flush(run, {
         status: 'complete',
         stopReason: reply.stopReason,
         usage: reply.usage,
         timing,
         error: null,
       });
-      emit({
+      emit(run, {
         type: 'message_end',
-        messageId: assistant.id,
+        messageId: run.assistant.id,
         status: 'complete',
         stopReason: reply.stopReason,
         usage: reply.usage,
         timing,
         error: null,
       });
-      messages.push({ role: 'assistant', content: reply.content });
+      run.messages.push({ role: 'assistant', content: reply.content });
 
       const toolUses = reply.content.filter(
         (block): block is Extract<LlmContentBlock, { type: 'tool_use' }> =>
@@ -1373,35 +1081,35 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       // What the reply leads to (turn-runner.model.ts): asked again for
       // having said nothing, nudged on in Auto mode, the turn finished, or
       // its tool calls run.
-      dispatch({ type: 'replied', content: reply.content });
-      if (turn.next === 'silent-retry') {
-        log(
+      dispatch(run, { type: 'replied', content: reply.content });
+      if (run.turn.next === 'silent-retry') {
+        run.log(
           'the model\'s reply in {actor}\'s chat "{chat}" only thought and said nothing; it was asked again ({count} of {max})',
-          { count: turn.silentRetries, max: MAX_SILENT_RETRIES }
+          { count: run.turn.silentRetries, max: MAX_SILENT_RETRIES }
         );
-        await appendNudgeRow(SILENT_REPLY_NUDGE);
-        await startNextAssistant();
+        await appendNudgeRow(run, SILENT_REPLY_NUDGE);
+        await startNextAssistant(run);
         continue;
       }
-      if (turn.next === 'nudge' && deps.autoContinue) {
-        log(
+      if (run.turn.next === 'nudge' && run.deps.autoContinue) {
+        run.log(
           'the model in {actor}\'s chat "{chat}" stopped in Auto mode with work handed off and the task not marked done; it was told to carry on ({count} of {max})',
-          { count: turn.continues, max: deps.autoContinue.maxContinues },
+          { count: run.turn.continues, max: run.deps.autoContinue.maxContinues },
           'info'
         );
-        await appendNudgeRow(deps.autoContinue.nudge);
-        await startNextAssistant();
+        await appendNudgeRow(run, run.deps.autoContinue.nudge);
+        await startNextAssistant(run);
         continue;
       }
-      if (turn.next === 'complete') return await endTurn('completed', null, null);
+      if (run.turn.next === 'complete') return await endTurn(run, 'completed', null, null);
 
       // A call to a tool the chat has enabled but did not offer this turn
       // is the model remembering it from a turn before, schema and all —
       // it gets the real schema from the next request on, so a retry after
       // a type mismatch is made against it rather than from memory again.
       for (const use of toolUses) {
-        const discoverable = discoverableByName.get(use.name);
-        if (discoverable) activate(discoverable);
+        const discoverable = run.discoverableByName.get(use.name);
+        if (discoverable) activate(run, discoverable);
       }
 
       // Tool round. Calls that only read run side by side: a reply that
@@ -1423,13 +1131,13 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       // round's results are written, then the turn ends as a reply would.
       let endTurnAfterRound = false;
       for (const use of toolUses) {
-        const refusal = refusalBeforeRound(turn, use.name, truncatedToolIds.has(use.id));
+        const refusal = refusalBeforeRound(run.turn, use.name, truncatedToolIds.has(use.id));
         if (refusal) refused.set(use.id, refusal);
       }
       const runTool = async (use: (typeof toolUses)[number]): Promise<McpToolResult> => {
         const refusal = refused.get(use.id);
         if (refusal) {
-          log(
+          run.log(
             '{tool} was not run in {actor}\'s chat "{chat}" ({reason}); the model was told why',
             {
               tool: use.name,
@@ -1442,7 +1150,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
             content: [
               {
                 type: 'text',
-                text: refusalText(turn, refusal, use.name),
+                text: refusalText(run.turn, refusal, use.name),
               },
             ],
             isError: true,
@@ -1454,12 +1162,12 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         // reply is interrupted or its stored blocks lose the arguments
         // (see the LlmContentBlock.partialJson doc); this always can, at
         // the cost of turning the chat's own log level down to see it.
-        log(
+        run.log(
           'the model called {tool} in {actor}\'s chat "{chat}"',
           {
             tool: use.name,
             toolUseId: use.id,
-            local: deps.localTools.has(use.name),
+            local: run.deps.localTools.has(use.name),
             input: JSON.stringify(use.input ?? {}),
           },
           'debug'
@@ -1467,8 +1175,8 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         const logOutcome = (outcome: McpToolResult) => {
           // An MCP tool's error is logged where it ran (usage-tracking.ts);
           // a local tool's has no other line.
-          const localError = outcome.isError === true && deps.localTools.has(use.name);
-          log(
+          const localError = outcome.isError === true && run.deps.localTools.has(use.name);
+          run.log(
             localError
               ? '{tool} failed in {actor}\'s chat "{chat}"; the model was told: {result}'
               : '{tool} answered in {actor}\'s chat "{chat}"',
@@ -1483,7 +1191,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           return outcome;
         };
         try {
-          if (deps.localTools.has(use.name)) {
+          if (run.deps.localTools.has(use.name)) {
             // Unlike an MCP call, a local tool has no AbortSignal of its own —
             // it is an in-process await with nothing to cancel it. Race it
             // against a budget so a local tool that never settles can't hold
@@ -1494,35 +1202,35 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
             // fire — and orphan it — while it is still legitimately working.
             return logOutcome(
               await raceTimeout(
-                deps.localTools.run(use.name, use.input, {
-                  ...deps.localContext,
+                run.deps.localTools.run(use.name, use.input, {
+                  ...run.deps.localContext,
                   toolUseId: use.id,
-                  signal: turnAbort.signal,
+                  signal: run.signal,
                   // A sub-agent (code_delegate) spends its own model calls
                   // through this sink rather than the loop above, so its
                   // usage never reaches `totals` on its own — fold it in
                   // here, once, so the turn's outcome (and chat_turns) count
                   // what delegation actually cost.
-                  recordUsage: deps.localContext.recordUsage
+                  recordUsage: run.deps.localContext.recordUsage
                     ? async (usage: LlmUsage, model?: LlmCallModel | null) => {
-                        totals.inputTokens += usage.inputTokens;
-                        totals.outputTokens += usage.outputTokens;
-                        await deps.localContext.recordUsage!(usage, model);
+                        run.totals.inputTokens += usage.inputTokens;
+                        run.totals.outputTokens += usage.outputTokens;
+                        await run.deps.localContext.recordUsage!(usage, model);
                       }
                     : undefined,
                 }),
                 use.name,
-                deps.localTools.timeoutMsFor(use.name) ?? limits.toolTimeoutMs
+                run.deps.localTools.timeoutMsFor(use.name) ?? run.limits.toolTimeoutMs
               )
             );
           }
-          if (deps.mcp) {
+          if (run.deps.mcp) {
             return logOutcome(
-              await deps.mcp.callTool(
+              await run.deps.mcp.callTool(
                 use.name,
                 argsOf(use.input),
-                limits.toolTimeoutMs,
-                turnAbort.signal
+                run.limits.toolTimeoutMs,
+                run.signal
               )
             );
           }
@@ -1534,7 +1242,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
             meta: {},
           });
         } catch (error) {
-          log(
+          run.log(
             '{tool} could not be run in {actor}\'s chat "{chat}"; the model was told it failed: {error}',
             { tool: use.name, error: errorMessage(error) }
           );
@@ -1555,12 +1263,12 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       };
       const groups = toolGroups(
         toolUses,
-        (use) => readOnlyTools.has(use.name),
-        limits.toolConcurrency,
-        (use) => concurrentTools.has(use.name)
+        (use) => run.readOnlyTools.has(use.name),
+        run.limits.toolConcurrency,
+        (use) => run.concurrentTools.has(use.name)
       );
       for (const group of groups) {
-        if (stopReason()) break;
+        if (stopReason(run)) break;
         // A call that acts is alone in its group (toolGroups) unless it is
         // one of several concurrent ones (sub-agents), which are asked for
         // one after another — all before the group's calls are announced
@@ -1568,11 +1276,11 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         let canceledWhileAsking = false;
         for (const use of group) {
           if (refused.has(use.id)) continue;
-          const verdict = atItsTurn(turn, use.name);
+          const verdict = atItsTurn(run.turn, use.name);
           if (verdict === 'blocked') refused.set(use.id, 'blocked');
           if (verdict !== 'ask') continue;
           const answer = await askPermission(use);
-          if (answer === 'suspended') return await finalizeSuspended();
+          if (answer === 'suspended') return await finalizeSuspended(run);
           if (answer === 'canceled') {
             canceledWhileAsking = true;
             break;
@@ -1580,17 +1288,17 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           const refusal = refusalOfAnswer(answer);
           if (refusal) refused.set(use.id, refusal);
         }
-        if (canceledWhileAsking || stopReason()) break;
+        if (canceledWhileAsking || stopReason(run)) break;
         for (const use of group) {
           if (refused.has(use.id)) continue;
-          emit({
+          emit(run, {
             type: 'tool_call_start',
-            messageId: assistant.id,
+            messageId: run.assistant.id,
             toolUseId: use.id,
             name: use.name,
           });
         }
-        stage = `tool:${group.map((use) => use.name).join(',')}`;
+        run.stage = `tool:${group.map((use) => use.name).join(',')}`;
         // Each call's own wall time, measured here rather than inside
         // runTool so a group's concurrent calls are timed apart: the
         // round waits for the slowest, and the line should say which.
@@ -1606,18 +1314,22 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         const outcomes = await untilAborted(
           Promise.all(
             group.map(async (use) => {
-              const startedAt = now();
+              const startedAt = run.now();
               const outcome = await runTool(use);
-              return { outcome, durationMs: now() - startedAt };
+              return { outcome, durationMs: run.now() - startedAt };
             })
           ),
-          turnAbort.signal
+          run.signal
         );
         if (outcomes === ABORTED) break;
-        stage = null;
+        run.stage = null;
         for (const [index, use] of group.entries()) {
           const { outcome, durationMs } = outcomes[index];
-          dispatch({ type: 'toolFinished', name: use.name, isError: outcome.isError === true });
+          dispatch(run, {
+            type: 'toolFinished',
+            name: use.name,
+            isError: outcome.isError === true,
+          });
           if (!refused.has(use.id) && endsTurn(outcome)) endTurnAfterRound = true;
           const text = textOfResult(outcome);
           // A call whose tool declared a widget (tools/list's
@@ -1626,13 +1338,13 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           // itself errored — the card template renders its own error
           // state from `structuredContent`/`isError` (issue-preview.ts and
           // friends), same as an external MCP Apps host would route it.
-          const resourceUri = widgetResourceUris.get(use.name);
+          const resourceUri = run.widgetResourceUris.get(use.name);
           results.push({
             type: 'tool_result',
             toolUseId: use.id,
             content: clip(
               text || (outcome.isError ? 'The tool failed.' : '(no output)'),
-              limits.toolResultMaxChars
+              run.limits.toolResultMaxChars
             ),
             ...(outcome.isError ? { isError: true } : {}),
             ...(resourceUri ? { uiResourceUri: resourceUri } : {}),
@@ -1644,9 +1356,11 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
             // A refused call never ran; its instant answer is not a duration.
             ...(refused.has(use.id) ? {} : { durationMs }),
           });
-          attachments.push(...attachmentBlocksOfMeta(outcome.meta, attachmentBudget, limits));
-          produced.push(...artifactsOfMeta(outcome.meta, use.name, turn.iterations));
-          for (const discovered of discoveredToolsOfMeta(outcome.meta)) activate(discovered);
+          attachments.push(
+            ...attachmentBlocksOfMeta(outcome.meta, run.attachmentBudget, run.limits)
+          );
+          produced.push(...artifactsOfMeta(outcome.meta, use.name, run.turn.iterations));
+          for (const discovered of discoveredToolsOfMeta(outcome.meta)) activate(run, discovered);
         }
       }
       // Shutdown walks away from the round with the tool_use blocks on the
@@ -1654,17 +1368,17 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       // ends the turn: whatever ran, ran; the transcript keeps the calls
       // without answers and the history builder drops the dangling
       // tool_use next time.
-      const stopAfterRound = stopReason();
-      if (stopAfterRound === 'suspended') return await finalizeSuspended();
-      if (stopAfterRound === 'canceled') return await endTurn('canceled', null, null);
+      const stopAfterRound = stopReason(run);
+      if (stopAfterRound === 'suspended') return await finalizeSuspended(run);
+      if (stopAfterRound === 'canceled') return await endTurn(run, 'canceled', null, null);
       // Every tool_use must be answered; a break above cannot leave one
       // unanswered because we returned.
-      await appendResultsRow([...results, ...attachments], produced);
-      if (endTurnAfterRound) return await endTurn('completed', null, null);
-      await startNextAssistant();
+      await appendResultsRow(run, [...results, ...attachments], produced);
+      if (endTurnAfterRound) return await endTurn(run, 'completed', null, null);
+      await startNextAssistant(run);
     }
   } catch (error) {
-    log(
+    run.log(
       '{actor}\'s turn in chat "{chat}" crashed; the reply was marked failed: {error}',
       {
         error: errorMessage(error),
@@ -1674,10 +1388,10 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
     );
     const failure = 'Something went wrong while answering.';
     try {
-      return await endTurn('failed', failure, 'failed');
+      return await endTurn(run, 'failed', failure, 'failed');
     } catch (endError) {
       // The janitor marks the row once its heartbeat goes stale.
-      log(
+      run.log(
         '{actor}\'s turn in chat "{chat}" crashed and could not be marked failed; the janitor ends it once its heartbeat goes stale: {error}',
         {
           error: errorMessage(endError),
@@ -1685,9 +1399,9 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         },
         'error'
       );
-      clearInterval(timer);
-      channel.close();
-      return { status: 'failed', error: failure, iterations: turn.iterations, ...totals };
+      clearInterval(run.timer);
+      run.deps.channel.close();
+      return { status: 'failed', error: failure, iterations: run.turn.iterations, ...run.totals };
     }
   }
 }
