@@ -58,19 +58,12 @@
 
 import { isChartResultTool } from '@/lib/mockups/chart';
 import {
-  streamOrComplete,
-  maskCredentialHeaders,
-  wireRequestCauseOf,
   type LlmContentBlock,
   type LlmErrorKind,
   type LlmMessage,
-  type LlmStreamEvent,
   type LlmToolDef,
   type LlmUsage,
   type ResolvedLlm,
-  contextWindowOfLlm,
-  fitMessages,
-  transcriptBudgetChars,
 } from '@renkei/agent-llm';
 import type { LlmCallModel } from '@renkei/agents/runs';
 import { isRecord } from '@renkei/guards';
@@ -94,7 +87,7 @@ import {
   stopReason,
   untilAborted,
 } from './turn-run';
-import { secure } from '@/lib/logger';
+import { callModel } from './turn-model-call';
 import type { McpClient, McpToolResult } from '@renkei/mcp-client';
 import { endsTurn, type LocalToolContext, type LocalToolSet } from './local-tools';
 import { parseDigest, type ArtifactDigest } from './artifact-digest-input';
@@ -102,15 +95,10 @@ import { PROMPT_FILE_MAX_BYTES } from './attachments';
 import type { TurnChannel } from './turn-events';
 import type { AttachmentView, PendingToolPermission, ToolPermissionDecision } from './views';
 import { toChatBlock } from './views';
-import { referenceDiscoveries } from './tool-discovery';
 import type { MessageStatus, MessageTiming, TurnStatus } from './views';
 import {
-  MAX_MODEL_CALL_RETRIES,
   MAX_SILENT_RETRIES,
   OUT_OF_TIME_ERROR,
-  endingAfterFailedCall,
-  modelCallTimeout,
-  afterModelError,
   atItsTurn,
   beforeCall,
   permissionBudgetMs,
@@ -598,31 +586,6 @@ function raceTimeout<T>(promise: Promise<T>, tool: string, ms: number): Promise<
   });
 }
 
-/**
- * Whether a tool_use block's raw streamed JSON never finished — non-empty
- * text that does not parse. The accumulator (stream-accumulator.ts)
- * already resolves this the lenient way, to `{}`, for a call that
- * genuinely completed with no arguments and for one whose stream was cut
- * alike; this is the one place that tells the two apart, from the raw
- * text `mirror` kept as input_json_delta events arrived (see its
- * `partialJson` doc below).
- */
-function isTruncatedToolInput(raw: string | undefined): boolean {
-  const trimmed = (raw ?? '').trim();
-  if (!trimmed) return false;
-  try {
-    JSON.parse(trimmed);
-    return false;
-  } catch {
-    return true;
-  }
-}
-
-/** A mirrored block's raw streamed args, if it is a tool_use block at all. */
-function mirroredPartialJson(block: LlmContentBlock | undefined): string | undefined {
-  return block?.type === 'tool_use' ? block.partialJson : undefined;
-}
-
 function argsOf(input: unknown): Record<string, unknown> {
   return isRecord(input) ? { ...input } : {};
 }
@@ -800,284 +763,16 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       if (!may.go) return await endTurn(run, may.status, may.error, may.status);
       dispatch(run, { type: 'callStarted' });
 
-      // When the first block of this call opened: the wait before it is
-      // the prefill-and-thinking pause the person sat through, kept on
-      // the row apart from the call's whole duration.
-      let firstTokenAt: number | null = null;
-      // A block's final form (tool input parsed) is what the accumulator
-      // holds; mirror it to the view on block_stop.
-      const mirror = (event: LlmStreamEvent) => {
-        switch (event.type) {
-          case 'block_start':
-            if (firstTokenAt === null) firstTokenAt = run.now();
-            run.blocks[event.index] = { ...event.block };
-            emit(run, {
-              type: 'block_start',
-              messageId: run.assistant.id,
-              index: event.index,
-              block: toChatBlock(event.block),
-            });
-            break;
-          case 'text_delta': {
-            const block = run.blocks[event.index];
-            if (block?.type === 'text')
-              run.blocks[event.index] = { type: 'text', text: block.text + event.text };
-            emit(run, {
-              type: 'text_delta',
-              messageId: run.assistant.id,
-              index: event.index,
-              text: event.text,
-            });
-            break;
-          }
-          case 'thinking_delta': {
-            const block = run.blocks[event.index];
-            if (block?.type === 'thinking') {
-              run.blocks[event.index] = { ...block, thinking: block.thinking + event.thinking };
-            }
-            emit(run, {
-              type: 'thinking_delta',
-              messageId: run.assistant.id,
-              index: event.index,
-              thinking: event.thinking,
-            });
-            break;
-          }
-          case 'signature_delta': {
-            const block = run.blocks[event.index];
-            if (block?.type === 'thinking') {
-              run.blocks[event.index] = {
-                ...block,
-                signature: (block.signature ?? '') + event.signature,
-              };
-            }
-            break;
-          }
-          case 'input_json_delta': {
-            // Kept on the block itself, not just mirrored to the channel:
-            // if the request ends (timeout, error, cancel) before this
-            // block's own block_stop, `blocks` below is what gets
-            // persisted, and it would otherwise still be the `{}`
-            // placeholder block_start opened with — see LlmContentBlock's
-            // `partialJson` doc. A normal finish replaces the whole block
-            // from the assembled reply (below), which never carries this,
-            // so it never lingers on a call that actually completed.
-            const block = run.blocks[event.index];
-            if (block?.type === 'tool_use') {
-              run.blocks[event.index] = {
-                ...block,
-                partialJson: (block.partialJson ?? '') + event.partialJson,
-              };
-            }
-            emit(run, {
-              type: 'input_json_delta',
-              messageId: run.assistant.id,
-              index: event.index,
-              partialJson: event.partialJson,
-            });
-            break;
-          }
-          case 'block_stop':
-            // The parsed input arrives with the assembled response below;
-            // the view learns it there.
-            break;
-          default:
-            break;
-        }
-        run.dirty = true;
-      };
-
-      run.stage = 'model';
-      // One turn can outgrow the model on its own — a dozen long reads in
-      // a row — and the chat's compaction only folds between turns. What
-      // is sent is fitted to the model's window (again after an overflow
-      // recovery swaps the history in); what is kept is untouched.
-      const fitted = () =>
-        fitMessages(
-          run.deferredTools ? referenceDiscoveries(run.messages, run.deferredTools) : run.messages,
-          transcriptBudgetChars({
-            contextWindowTokens: contextWindowOfLlm(run.deps.llm),
-            maxOutputTokens: run.deps.llm.maxOutputTokens + (input.thinkingBudget ?? 0),
-            fixedChars: run.system.length + JSON.stringify(run.activeTools).length,
-          })
-        ).messages;
-      // Assigned unconditionally on every loop entry below, before any
-      // break — never read until after that first assignment has run.
-      let result!: Awaited<ReturnType<typeof streamOrComplete>>;
-      const callStartedAt = run.now();
-      // Counted apart from context recoveries: a fold and a fresh
-      // connection answer different failures, and one must not spend the
-      // other's budget.
-      let networkRetries = 0;
-      // Whether the call's timeout was the turn's own time left — see
-      // modelCallTimeout — read again for every attempt.
-      let budgetBound = false;
-      for (;;) {
-        const timeout = modelCallTimeout(run.turn, run.now());
-        budgetBound = timeout.budgetBound;
-        // Stop and shutdown abort the call through the turn's own signal;
-        // which of the two it was is read off stopReason once it has failed.
-        result = await streamOrComplete(
-          run.deps.llm.provider,
-          {
-            system: run.system,
-            messages: fitted(),
-            tools: run.requestTools,
-            ...(run.requestTools.length > 0 ? { toolChoice: 'auto' as const } : {}),
-            maxTokens: run.deps.llm.maxOutputTokens,
-            ...(run.deps.llm.temperature !== undefined
-              ? { temperature: run.deps.llm.temperature }
-              : {}),
-            ...(input.thinkingBudget ? { thinking: { budgetTokens: input.thinkingBudget } } : {}),
-            promptCache: true,
-            timeoutMs: timeout.ms,
-          },
-          { onEvent: mirror, signal: run.signal }
-        );
-        if (result.ok) break;
-        const recover = run.deps.recoverFromContextOverflow;
-        const next = afterModelError(run.turn, {
-          kind: result.err.type,
-          stopped: stopReason(run) !== null,
-          // blocks is still whatever startNextAssistant left it as unless
-          // something of this attempt reached the channel.
-          streamed: run.blocks.length > 0,
-          canRecoverContext: recover !== undefined,
-          networkRetries,
-        });
-        if (next === 'give-up') break;
-        if (next === 'recover-context') {
-          // The history outgrew the model's window (a model with no recorded
-          // window, or an estimate that ran short): fold the older part and
-          // ask again rather than failing the person's turn.
-          dispatch(run, { type: 'contextRecoveryStarted' });
-          const recovered = await recover?.();
-          // Nothing worth folding: the overflow stands.
-          if (!recovered) break;
-          run.messages.splice(0, run.historyLength, ...recovered.history);
-          run.historyLength = recovered.history.length;
-          run.system = recovered.system;
-          run.log(
-            '{actor}\'s chat "{chat}" outgrew the model\'s context window; its older messages were folded and the model asked again',
-            {},
-            'info'
-          );
-          continue;
-        }
-        // One more try on a fresh connection before this counts as a real
-        // failure (MAX_MODEL_CALL_RETRIES says why).
-        networkRetries += 1;
-        run.log(
-          'the model call for {actor}\'s chat "{chat}" failed ({kind}) before any output; trying again on a fresh connection ({attempt} of {max}): {error}',
-          {
-            attempt: networkRetries,
-            max: MAX_MODEL_CALL_RETRIES,
-            kind: result.err.type,
-            error: result.err.message ?? '',
-          }
-        );
+      const call = await callModel(run);
+      if (call.kind === 'stopped') return await leave(run, call.reason);
+      if (call.kind === 'out-of-time') {
+        return await endTurn(run, 'interrupted', OUT_OF_TIME_ERROR, 'interrupted');
       }
-      run.stage = null;
-      // A retry on a fresh connection counts too: this is what the person
-      // waited for the reply, not what the provider took once reached.
-      const timing: MessageTiming = {
-        durationMs: run.now() - callStartedAt,
-        firstTokenMs: firstTokenAt === null ? null : firstTokenAt - callStartedAt,
-      };
-
-      if (!result.ok) {
-        // A call cut short by shutdown: the half-streamed row stays as it
-        // is; the resume resets it and asks the model again.
-        const stop = stopReason(run);
-        if (stop || result.err.type === 'aborted') return await leave(run, stop ?? 'canceled');
-        if (endingAfterFailedCall(result.err.type, budgetBound) === 'interrupted') {
-          run.log(
-            'the model was still answering {actor} in chat "{chat}" when the turn ran out of time; the reply was stopped there',
-            { kind: result.err.type }
-          );
-          return await endTurn(run, 'interrupted', OUT_OF_TIME_ERROR, 'interrupted');
-        }
-        const cause = wireRequestCauseOf(result.err.cause);
-        run.log(
-          'the model could not answer {actor} in chat "{chat}" ({kind}); the reply failed: {error}',
-          {
-            kind: result.err.type,
-            error: result.err.message ?? '',
-            // Plain text, unclipped — see wireRequestCauseOf's doc: no
-            // credential lives in the URL or body, and the logging
-            // pipeline already handles an oversized value. `headers`
-            // alone is masked, since it's the one part of this that
-            // does carry one (authorization / api-key).
-            ...(cause
-              ? {
-                  url: cause.url,
-                  headers: maskCredentialHeaders(cause.headers, secure),
-                  request: JSON.stringify(cause.request),
-                }
-              : {}),
-          },
-          'error'
-        );
-        return await endTurn(run, 'failed', friendlyLlmError(result.err.type), 'failed');
+      if (call.kind === 'failed') {
+        return await endTurn(run, 'failed', friendlyLlmError(call.error), 'failed');
       }
+      const { reply, toolUses, truncatedToolIds } = call;
 
-      const reply = result.val;
-      run.totals.inputTokens += reply.usage.inputTokens;
-      run.totals.outputTokens += reply.usage.outputTokens;
-      await run.deps.store.recordUsage(reply.usage, undefined, timing.durationMs);
-      // The mirror's own blocks, one last time before they are replaced
-      // below — its `partialJson` is the raw text `mirror` saw stream in
-      // for each tool_use block, which is how a call cut off mid-argument
-      // (ran out of output room) is told apart from one that legitimately
-      // took no arguments: both parse to the assembled reply's `{}`, but
-      // only the cut-off one fails to parse here. See `truncatedToolIds`.
-      const streamedBlocks = run.blocks;
-      // The assembled response is canonical: tool input parsed, nothing
-      // the mirror might have missed.
-      run.blocks = reply.content;
-      const truncatedToolIds = new Set(
-        reply.content
-          .filter(
-            (block, index): block is Extract<LlmContentBlock, { type: 'tool_use' }> =>
-              block.type === 'tool_use' &&
-              isTruncatedToolInput(mirroredPartialJson(streamedBlocks[index]))
-          )
-          .map((block) => block.id)
-      );
-      reply.content.forEach((block, index) => {
-        if (block.type === 'tool_use') {
-          emit(run, {
-            type: 'block_stop',
-            messageId: run.assistant.id,
-            index,
-            block: toChatBlock(block),
-          });
-        } else {
-          emit(run, { type: 'block_stop', messageId: run.assistant.id, index });
-        }
-      });
-      await flush(run, {
-        status: 'complete',
-        stopReason: reply.stopReason,
-        usage: reply.usage,
-        timing,
-        error: null,
-      });
-      emit(run, {
-        type: 'message_end',
-        messageId: run.assistant.id,
-        status: 'complete',
-        stopReason: reply.stopReason,
-        usage: reply.usage,
-        timing,
-        error: null,
-      });
-      run.messages.push({ role: 'assistant', content: reply.content });
-
-      const toolUses = reply.content.filter(
-        (block): block is Extract<LlmContentBlock, { type: 'tool_use' }> =>
-          block.type === 'tool_use'
-      );
       // What the reply leads to (turn-runner.model.ts): asked again for
       // having said nothing, nudged on in Auto mode, the turn finished, or
       // its tool calls run.
