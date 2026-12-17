@@ -118,7 +118,13 @@ export interface LlmRequest {
   system: string;
   messages: LlmMessage[];
   tools: LlmToolDef[];
-  toolChoice?: 'auto' | 'any' | { name: string };
+  /**
+   * 'none' keeps the tools declared but lets the model only answer: a
+   * last call that must be a report sends the same list it always did,
+   * since a thinking block is signed against the tool list it was made
+   * under, and a call with the list taken away fails that check.
+   */
+  toolChoice?: 'auto' | 'any' | 'none' | { name: string };
   maxTokens: number;
   temperature?: number;
   /**

@@ -35,18 +35,23 @@ const testCipher = resourceCipher({
 function provider(replies: LlmResponse[]): {
   provider: LlmProvider;
   requests: LlmToolDef[][];
+  /** The tool_choice of every request. */
+  choices: LlmRequest['toolChoice'][];
   /** The text of every tool result the sub-agent was handed, per request. */
   handed: string[][];
 } {
   let index = 0;
   const requests: LlmToolDef[][] = [];
+  const choices: LlmRequest['toolChoice'][] = [];
   const handed: string[][] = [];
   return {
     requests,
+    choices,
     handed,
     provider: {
       async complete(request) {
         requests.push(request.tools ?? []);
+        choices.push(request.toolChoice);
         const last = request.messages[request.messages.length - 1];
         handed.push(
           last?.role === 'user'
@@ -246,12 +251,12 @@ describe('chat_delegate', () => {
     expect(recorded).toEqual(['start:d1:true:15', 'finish:run-1:completed:2:2']);
   });
 
-  it('out of steps, it is told to stop and gets one tool-less call to report', async () => {
+  it('out of steps, it is told to stop and gets one call that may only answer, with the same tools declared', async () => {
     const { client, calls } = mcpClient();
     const fake = provider([
       calling([{ id: 'u1', name: 'jira_get_issue', input: { key: 'OPS-1' } }]),
       calling([{ id: 'u2', name: 'jira_get_issue', input: { key: 'OPS-2' } }]),
-      // Would keep reading; the last step offers no tools, so this is a report.
+      // Would keep reading; the last step lets it only answer, so this is a report.
       done('OPS-1 and OPS-2 are both open; OPS-3 not reached.'),
     ]);
     const tool = chatDelegateTool({ surface: surface(client), localTools: [] });
@@ -261,7 +266,9 @@ describe('chat_delegate', () => {
     );
     expect(result.isError).toBe(false);
     expect(calls).toHaveLength(2);
-    expect(fake.requests[2]).toEqual([]);
+    // The list stays as it was — a thinking block is signed against it — and tool_choice none ends the reading.
+    expect(fake.requests[2]).toEqual(fake.requests[0]);
+    expect(fake.choices).toEqual(['auto', 'auto', 'none']);
     const text = result.content[0]?.text ?? '';
     expect(text).toContain('Helper bot done — 3 model calls, 2 tool calls');
     expect(text).toContain('OPS-3 not reached');

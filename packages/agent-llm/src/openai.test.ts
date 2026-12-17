@@ -70,6 +70,14 @@ describe('OpenAiProvider.complete', () => {
     expect(body.tool_choice).toBe('required');
   });
 
+  it('sends tool_choice none when the model may only answer', async () => {
+    fetchSpy.mockResolvedValue(jsonResponse(200, okBody));
+    await provider.complete({ ...request, toolChoice: 'none' });
+    const body = JSON.parse(String((fetchSpy.mock.calls[0] as [string, RequestInit])[1].body));
+    expect(body.tool_choice).toBe('none');
+    expect(body.tools).toHaveLength(request.tools.length);
+  });
+
   it('caps the tools array at 128 — the dialect rejects a longer one', async () => {
     fetchSpy.mockResolvedValue(jsonResponse(200, okBody));
     const manyTools: LlmRequest = {

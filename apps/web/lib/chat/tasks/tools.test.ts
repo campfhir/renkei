@@ -562,7 +562,10 @@ describe('a helper bot on a task', () => {
     await call(TASK_TOOL_NAMES.create, { title: 'Old' });
     await call(TASK_TOOL_NAMES.complete, { task: 1 });
     const finished = await delegate().execute({ task: 'x', task_id: 1 }, context({ llm }));
-    expect(finished.content[0]).toMatchObject({ text: '#1 is already completed.' });
+    // It says how to try again, so the assistant does not retry the same number.
+    expect(finished.content[0]?.text).toBe(
+      '#1 is already completed, and a finished task does not reopen: to try again, create a new task with chat_task_create and pass its number as task_id.'
+    );
   });
 });
 
