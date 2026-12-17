@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-17',
     entries: [
       {
+        kind: 'changed',
+        title: 'Bots asked in a chat know who is asking',
+        detail:
+          'A bot you ask from a chat is now told your name and email, so it can address you and say whose request it is working on.',
+      },
+      {
+        kind: 'changed',
+        title: 'A reply that runs out of time or steps says which',
+        detail:
+          "A long reply that reaches its time limit now stops as interrupted, saying it ran out of time, and one that reaches its step limit says so, instead of a generic error. A single slow answer from the model no longer outlasts the reply's own time.",
+      },
+      {
         kind: 'fixed',
         title: 'Claude helper bots no longer fail after finding more tools',
         detail:
