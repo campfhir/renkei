@@ -190,6 +190,17 @@ describe('AnthropicProvider thinking by generation', () => {
     });
     expect(bodyOf().thinking).toBeUndefined();
   });
+
+  it('keeps the tools and its thinking when told to only answer (tool_choice none)', async () => {
+    fetchSpy.mockResolvedValue(okResponse());
+    await new AnthropicProvider({ apiKey: 'k', model: 'claude-sonnet-5' }).complete({
+      ...thinkingRequest,
+      toolChoice: 'none',
+    });
+    expect(bodyOf().tool_choice).toEqual({ type: 'none' });
+    expect(bodyOf().tools).toHaveLength(request.tools.length);
+    expect(bodyOf().thinking).toEqual({ type: 'adaptive', display: 'summarized' });
+  });
 });
 
 describe('AnthropicProvider.complete', () => {

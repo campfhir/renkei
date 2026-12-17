@@ -256,8 +256,18 @@ export async function pickSubagentLlm(
 
 /** What a sub-agent may call, and how: the delegating tool decides. */
 export interface SubagentTools {
-  /** The schemas offered on the next model call — may grow as the run discovers tools. */
+  /**
+   * The schemas offered on the next model call — may grow as the run
+   * discovers tools, unless the model takes deferred tools: then it is the
+   * same list every call (see chat-delegate.ts).
+   */
   defs(): LlmToolDef[];
+  /**
+   * The transcript as the next model call sends it, when the delegating
+   * tool marks some of it — find_tools results as `tool_reference`
+   * blocks, for a model that takes deferred tools. Absent = as it is.
+   */
+  messages?(messages: readonly LlmMessage[]): LlmMessage[];
   run(name: string, input: unknown, toolUseId: string): Promise<McpToolResult>;
 }
 
@@ -385,18 +395,20 @@ async function subagentLoop(
     return status === 'completed' ? textResult(outcome) : errorResult(outcome);
   };
 
-  // The last step is the report: no tools are offered, so the model can
-  // only answer — told so on the step before, as the results come back.
+  // The last step is the report: the tools stay declared — taking them
+  // away would change the list a thinking block was signed against — but
+  // tool_choice none lets the model only answer, told so on the step
+  // before, as the results come back.
   let wrapUp = false;
   const callModel = () => {
-    const defs = wrapUp ? [] : tools.defs();
+    const defs = tools.defs();
     return streamOrComplete(
       llm.provider,
       {
         system: run.system,
-        messages,
+        messages: tools.messages ? tools.messages(messages) : messages,
         tools: defs,
-        ...(defs.length > 0 ? { toolChoice: 'auto' as const } : {}),
+        ...(defs.length > 0 ? { toolChoice: wrapUp ? ('none' as const) : ('auto' as const) } : {}),
         maxTokens: llm.maxOutputTokens,
         ...(llm.temperature !== undefined ? { temperature: llm.temperature } : {}),
         promptCache: true,

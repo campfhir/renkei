@@ -161,6 +161,7 @@ function toolChoiceOf(request: LlmRequest): unknown {
   if (request.toolChoice === undefined || request.tools.length === 0) return undefined;
   if (request.toolChoice === 'auto') return 'auto';
   if (request.toolChoice === 'any') return 'required';
+  if (request.toolChoice === 'none') return 'none';
   // Flat, not nested under `function` — this dialect's tools are
   // internally tagged (see the module doc); unverified against a real
   // named tool_choice call, but consistent with the confirmed tool-def

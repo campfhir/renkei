@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-17',
+    entries: [
+      {
+        kind: 'fixed',
+        title: 'Claude helper bots no longer fail after finding more tools',
+        detail:
+          'A helper bot on a newer Claude model that searched for more tools, or ran out of steps and had to write its report, failed with an error from Anthropic. Both now work. A helper handed a task that has already finished now says to create a new task, so the assistant does not retry the same one.',
+      },
+    ],
+  },
+  {
     date: '2026-12-16',
     entries: [
       {

@@ -18,6 +18,7 @@ import { onShutdown } from '@/lib/shutdown';
 import { errorResult, textResult, type LocalToolContext } from './local-tools';
 import { descendantsOf, findTask, isFinished, taskRef, type ChatTaskView } from './tasks/graph';
 import { changeTask, listTasks } from './tasks/store';
+import { TASK_TOOL_NAMES } from './tasks/tools';
 import { wakeSoon } from './tasks/wake';
 
 /** Where a sub-agent's answer turns from the run's counts to its report (subagent.ts). */
@@ -54,7 +55,12 @@ export async function startLinkedTask(
   const found = findTask(tasks, ref);
   if (!found) return { ok: false, error: errorResult(`No task ${String(ref)} in this chat.`) };
   if (isFinished(found.status)) {
-    return { ok: false, error: errorResult(`${taskRef(found)} is already ${found.status}.`) };
+    return {
+      ok: false,
+      error: errorResult(
+        `${taskRef(found)} is already ${found.status}, and a finished task does not reopen: to try again, create a new task with ${TASK_TOOL_NAMES.create} and pass its number as task_id.`
+      ),
+    };
   }
   const started = await changeTask(
     context.chatId,
