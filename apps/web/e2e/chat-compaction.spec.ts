@@ -134,10 +134,12 @@ test.describe('chat compaction', () => {
     try {
       const chatId = await createChat(page.request, { llmModelId: modelId, title });
       // The pass's summary is held until the running card has been seen.
+      // The cap only bounds a test that never lets go: a cold dev server
+      // can spend half a minute compiling the page and its stream first.
       await longHistory(page.request, chatId, modelId, {
         oneShot: true,
         until: tag,
-        delayMs: 30_000,
+        delayMs: 120_000,
         text: 'A summary of the start.',
       });
       // The pass starts before the page is open: it reaches the browser on load.
@@ -146,13 +148,13 @@ test.describe('chat compaction', () => {
 
       await page.goto(`/chat/${chatId}`);
       await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
-      await expect(page.getByText(/Compacting the conversation…/)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(/Compacting the conversation…/)).toBeVisible();
       await shot(page, testInfo, 'chat-compaction-running');
       // The summary lands; the card settles without a page reload.
       await releaseStub(page.request, tag);
-      await expect(page.getByText(/Compacted \d+ earlier messages? into a summary\./)).toBeVisible({
-        timeout: 20_000,
-      });
+      await expect(
+        page.getByText(/Compacted \d+ earlier messages? into a summary\./)
+      ).toBeVisible();
     } finally {
       await removeModel(page.request, modelId);
     }
@@ -181,7 +183,7 @@ test.describe('chat compaction', () => {
       await box.fill('/compact');
       await page.getByRole('button', { name: 'Send', exact: true }).click();
       await expect(box).toHaveValue('');
-      await expect(page.getByText(NOTHING)).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText(NOTHING)).toBeVisible();
 
       await settled(page.request, chatId);
       expect(passes).toEqual([202]);
@@ -201,11 +203,12 @@ test.describe('chat compaction', () => {
     try {
       const chatId = await createChat(page.request, { llmModelId: modelId, title });
       // A reply in flight from the first paint: the model holds it until
-      // the queue has been looked at (released below), or 45s at most.
+      // the queue has been looked at (released below); the cap only bounds
+      // a test that never lets go.
       await startTurn(
         page.request,
         chatId,
-        scripted(busy, [{ until: tag, delayMs: 45_000, text: 'Finally done.' }]),
+        scripted(busy, [{ until: tag, delayMs: 120_000, text: 'Finally done.' }]),
         modelId
       );
 
@@ -279,8 +282,8 @@ test.describe('chat compaction', () => {
       // compaction pass sends itself the moment the model is free.
       await releaseStub(page.request, tag);
       await expect(page.getByText('Finally done.')).toBeVisible({ timeout: 60_000 });
-      await expect(page.getByText(/queued/)).toBeHidden({ timeout: 10_000 });
-      await expect(page.getByText(NOTHING)).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText(/queued/)).toBeHidden();
+      await expect(page.getByText(NOTHING)).toBeVisible();
       await settled(page.request, chatId);
       expect((await readChat(page.request, chatId)).chat.queue).toEqual([]);
     } finally {
