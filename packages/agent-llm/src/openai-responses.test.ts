@@ -46,6 +46,28 @@ beforeEach(() => {
 });
 
 describe('OpenAiResponsesProvider.complete', () => {
+  it('sends tool_choice none when the model may only answer', async () => {
+    fetchSpy.mockResolvedValue(
+      jsonResponse(200, {
+        status: 'completed',
+        output: [
+          {
+            type: 'message',
+            role: 'assistant',
+            content: [{ type: 'output_text', text: 'ok' }],
+          },
+        ],
+        usage: { input_tokens: 1, output_tokens: 1 },
+      })
+    );
+    await provider.complete({ ...request, toolChoice: 'none' });
+    const body: { tool_choice?: unknown; tools?: unknown[] } = JSON.parse(
+      String((fetchSpy.mock.calls[0] as [string, RequestInit])[1].body)
+    );
+    expect(body.tool_choice).toBe('none');
+    expect(body.tools).toHaveLength(request.tools.length);
+  });
+
   it('sends input items, flat tool defs, tool_choice required, and reasoning.effort', async () => {
     const reasoning = new OpenAiResponsesProvider({
       apiKey: 'sk-test',

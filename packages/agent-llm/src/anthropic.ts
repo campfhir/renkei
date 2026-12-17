@@ -144,6 +144,7 @@ function toolChoiceOf(request: LlmRequest): Record<string, unknown> | undefined 
   if (request.toolChoice === undefined || request.tools.length === 0) return undefined;
   if (request.toolChoice === 'auto') return { type: 'auto' };
   if (request.toolChoice === 'any') return { type: 'any' };
+  if (request.toolChoice === 'none') return { type: 'none' };
   return { type: 'tool', name: request.toolChoice.name };
 }
 
@@ -258,7 +259,13 @@ function thinkingOf(
   generation: AnthropicGeneration
 ): Record<string, unknown> | undefined {
   if (!request.thinking) return undefined;
-  if (request.toolChoice !== undefined && request.toolChoice !== 'auto') return undefined;
+  // Thinking runs beside tool_choice auto or none; a forced tool turns it off.
+  if (
+    request.toolChoice !== undefined &&
+    request.toolChoice !== 'auto' &&
+    request.toolChoice !== 'none'
+  )
+    return undefined;
   if (generation.thinking === 'adaptive') {
     return {
       type: 'adaptive',

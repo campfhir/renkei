@@ -119,7 +119,7 @@ RUN --mount=type=cache,id=renkei-pnpm-store,target=/pnpm-store,sharing=locked \
 # The renkei command (apps/cli, Go), built for every platform it is offered
 # for. The web image hands these out from its Connectors page
 # (apps/web/lib/cli/downloads.ts); nothing of Go is in the runtime image.
-FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS cli
+FROM golang:1.27.5-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS cli
 ARG APP_VERSION
 WORKDIR /src
 COPY apps/cli ./
@@ -705,7 +705,7 @@ RUN python3 -m venv /opt/sandbox-python && \
 ARG TS_LANGUAGE_SERVER_VERSION=6.0.0
 ARG TYPESCRIPT_VERSION=5.9.3
 ARG PYRIGHT_VERSION=1.1.414
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 ARG GOPLS_VERSION=v0.23.0
 # gopls is built here rather than installed as released: its release pins
 # golang.org/x/mod and golang.org/x/text at versions with open advisories

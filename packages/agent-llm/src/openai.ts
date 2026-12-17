@@ -155,6 +155,7 @@ function toolChoiceOf(request: LlmRequest): unknown {
   if (request.toolChoice === undefined || request.tools.length === 0) return undefined;
   if (request.toolChoice === 'auto') return 'auto';
   if (request.toolChoice === 'any') return 'required';
+  if (request.toolChoice === 'none') return 'none';
   return { type: 'function', function: { name: request.toolChoice.name } };
 }
 
