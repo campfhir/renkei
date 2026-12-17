@@ -24,7 +24,7 @@ test('runs waiting behind another show in the Queue panel, and a queued run canc
   page,
   person,
 }, testInfo) => {
-  test.setTimeout(90_000);
+  test.slow();
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const modelId = await addStubModel(page.request, tag);
   const hold = `queue-${tag}`;
@@ -36,7 +36,7 @@ test('runs waiting behind another show in the Queue panel, and a queued run canc
       // queue for as long as the test looks at them — however long the pages
       // take to load, where a reply timed in seconds was a race against them.
       instructions: `## Goal\n\nTake a moment.\n\n${stubScript([
-        { text: 'Working', until: hold, delayMs: 120_000 },
+        { text: 'Working', until: hold },
       ])}`,
     });
     // The runs below are held for as long as this test looks at them, and

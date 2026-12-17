@@ -177,7 +177,7 @@ test('a helper bot still working is stopped from its modal, and the reply carrie
     const chatId = chatIds[0];
     // The sub-agent's first reply is held: it is working for as long as the test looks.
     const delegate = {
-      task: scripted(TASK, [{ text: 'Never said.', until: hold, delayMs: 120_000 }]),
+      task: scripted(TASK, [{ text: 'Never said.', until: hold }]),
       readOnly: true,
     };
     await startTurn(

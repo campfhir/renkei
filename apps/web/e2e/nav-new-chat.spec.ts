@@ -64,6 +64,7 @@ test('app menu: a new chat is listed as soon as its first message is sent', asyn
     await expect(page.getByText('Here is the plan.')).toBeVisible();
     await expect(row).toBeVisible();
   } finally {
+    await releaseStub(page.request, hold);
     await removeModel(page.request, modelId);
   }
 });

@@ -38,6 +38,7 @@ import {
 } from './support/stub-model';
 import { createChat, readChat, send, settled, startTurn } from './support/chat';
 import { reviewShot } from './support/screens';
+import { hydrated } from './support/settle';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -134,12 +135,9 @@ test.describe('chat compaction', () => {
     try {
       const chatId = await createChat(page.request, { llmModelId: modelId, title });
       // The pass's summary is held until the running card has been seen.
-      // The cap only bounds a test that never lets go: a cold dev server
-      // can spend half a minute compiling the page and its stream first.
       await longHistory(page.request, chatId, modelId, {
         oneShot: true,
         until: tag,
-        delayMs: 120_000,
         text: 'A summary of the start.',
       });
       // The pass starts before the page is open: it reaches the browser on load.
@@ -156,6 +154,7 @@ test.describe('chat compaction', () => {
         page.getByText(/Compacted \d+ earlier messages? into a summary\./)
       ).toBeVisible();
     } finally {
+      await releaseStub(page.request, tag);
       await removeModel(page.request, modelId);
     }
   });
@@ -203,12 +202,11 @@ test.describe('chat compaction', () => {
     try {
       const chatId = await createChat(page.request, { llmModelId: modelId, title });
       // A reply in flight from the first paint: the model holds it until
-      // the queue has been looked at (released below); the cap only bounds
-      // a test that never lets go.
+      // the queue has been looked at (released below).
       await startTurn(
         page.request,
         chatId,
-        scripted(busy, [{ until: tag, delayMs: 120_000, text: 'Finally done.' }]),
+        scripted(busy, [{ until: tag, text: 'Finally done.' }]),
         modelId
       );
 
@@ -222,14 +220,12 @@ test.describe('chat compaction', () => {
       // Typing takes Stop out of the send slot for the blue queue button:
       // the one place a thumb goes to send must never stop the reply
       // instead. Stop moves one place to the left, and is the slot again
-      // once the box is empty. (Typed again until it takes: text filled
-      // before the page hydrates is lost.)
+      // once the box is empty. (Text typed before the page hydrates is
+      // lost, so the box is typed in once the page is live.)
       const queueButton = page.getByRole('button', { name: 'Queue this message' });
-      await expect(async () => {
-        await box.fill('');
-        await box.fill('Left this for when it is free.');
-        await expect(queueButton).toBeVisible({ timeout: 1_000 });
-      }).toPass({ timeout: 15_000 });
+      await hydrated(page);
+      await box.fill('Left this for when it is free.');
+      await expect(queueButton).toBeVisible();
       const stop = page.getByRole('button', { name: 'Stop' });
       const leftOfQueue = async () =>
         ((await stop.boundingBox())?.x ?? Infinity) < ((await queueButton.boundingBox())?.x ?? 0);
@@ -281,12 +277,13 @@ test.describe('chat compaction', () => {
       // The model finishes its reply — nobody clicks anything, the queued
       // compaction pass sends itself the moment the model is free.
       await releaseStub(page.request, tag);
-      await expect(page.getByText('Finally done.')).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText('Finally done.')).toBeVisible();
       await expect(page.getByText(/queued/)).toBeHidden();
       await expect(page.getByText(NOTHING)).toBeVisible();
       await settled(page.request, chatId);
       expect((await readChat(page.request, chatId)).chat.queue).toEqual([]);
     } finally {
+      await releaseStub(page.request, tag);
       await removeModel(page.request, modelId);
     }
   });

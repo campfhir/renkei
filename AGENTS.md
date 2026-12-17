@@ -143,7 +143,9 @@ screenshot, a phone-width pass); its form's rules are
   for it. No `waitForTimeout`: wait for a response, a locator state, or
   `settled`/`painted`/`steady` (`e2e/support/settle.ts`). A model reply
   that must stay in flight while the test looks holds `until` a key the
-  test lets go with `releaseStub`, rather than a long `delayMs`.
+  test lets go with `releaseStub`, rather than a long `delayMs`: no clock
+  ends the hold, only the release or the app hanging up, so release it in
+  a `finally` too.
 - **How long a look may take is said once**, in `playwright.config.ts`,
   by what the suite runs against: a dev server compiles a route the first
   time it is asked for one, a production build does not. A spec does not
