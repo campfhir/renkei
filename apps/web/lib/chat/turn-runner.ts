@@ -19,6 +19,12 @@
  *   it, up to MAX_SILENT_RETRIES times, whatever stopped it;
  *   otherwise finish.
  *
+ * What the loop decides at each of those steps — whether the next call may
+ * go out, what a reply leads to, whether a failed call is tried again,
+ * which tool calls are refused, asked about or run — is
+ * turn-runner.model.ts's: the loop dispatches what happened and reads the
+ * answer, and those rules are tested there, without the loop.
+ *
  * Permission. A call that changes something — anything the catalog does
  * not vouch for as read-only — is not run until the person says so. The
  * runner writes the ask to the turn row (store.requestToolPermission,
@@ -76,16 +82,41 @@ import { parseDigest, type ArtifactDigest } from './artifact-digest-input';
 import { PROMPT_FILE_MAX_BYTES } from './attachments';
 import type { ChatStreamEvent } from './stream-events';
 import type { TurnChannel } from './turn-events';
-import type { ToolDecision, ToolKind } from './tool-decision';
-import {
-  isRefusal,
-  type AttachmentView,
-  type PendingToolPermission,
-  type ToolPermissionDecision,
-} from './views';
+import type { AttachmentView, PendingToolPermission, ToolPermissionDecision } from './views';
 import { toChatBlock } from './views';
 import { referenceDiscoveries } from './tool-discovery';
 import type { MessageStatus, MessageTiming, TurnStatus } from './views';
+import {
+  MAX_MODEL_CALL_RETRIES,
+  MAX_SILENT_RETRIES,
+  afterModelError,
+  atItsTurn,
+  beforeCall,
+  initialTurnState,
+  permissionBudgetMs,
+  refusalBeforeRound,
+  refusalOfAnswer,
+  refusalText,
+  turnReducer,
+  type AutoContinue,
+  type Refusal,
+  type TurnAction,
+  type TurnPermissions,
+  type TurnResumeSeed,
+} from './turn-runner.model';
+
+// What the turn decides lives in turn-runner.model.ts; these were always
+// imported from here.
+export {
+  MAX_SILENT_RETRIES,
+  PERMISSION_BLOCKED_RESULT,
+  PERMISSION_DENIED_RESULT,
+  PERMISSION_TIMEOUT_RESULT,
+  RESUMED_TURN_MIN_BUDGET_MS,
+  TOOL_CALL_TRUNCATED_RESULT,
+  previewOnlyResult,
+} from './turn-runner.model';
+export type { AutoContinue, TurnPermissions, TurnResumeSeed } from './turn-runner.model';
 
 export interface TurnStore {
   /** Appends a row at the chat's next seq; returns its id, seq and time. */
@@ -173,31 +204,6 @@ export interface SuspendedTurn {
 
 export type TurnRunResult = TurnOutcome | SuspendedTurn;
 
-/**
- * What a resumed turn hands the loop back (turn-recovery.ts works these
- * out from the turn's rows): the counters the loop keeps in memory, and
- * when the turn began, so a restart never extends its wall clock.
- */
-export interface TurnResumeSeed {
-  /** The turn's original start, epoch ms; the deadline counts from here. */
-  startedAt: number;
-  iterations: number;
-  continues: number;
-  silentRetries: number;
-  spawnedSubagent: boolean;
-  taskDone: boolean;
-  inputTokens: number;
-  outputTokens: number;
-}
-
-/**
- * A resumed turn whose original budget is nearly or entirely spent still
- * gets this long to say something — the restart was not the model's
- * doing, and ending the turn the instant it is picked up would leave the
- * person with an interrupted reply for no reason of their own.
- */
-export const RESUMED_TURN_MIN_BUDGET_MS = 2 * 60_000;
-
 export interface TurnLimits {
   wallClockMs: number;
   maxIterations: number;
@@ -240,130 +246,9 @@ export const DEFAULT_TURN_LIMITS: TurnLimits = {
   permissionPollMs: 2_000,
 };
 
-/**
- * How many times a reply that said nothing — thought, and then just
- * stopped, whatever the stop reason — is quietly asked to try again
- * before the turn gives up and ends on it. See `silentRetries` in
- * runChatTurn.
- */
-export const MAX_SILENT_RETRIES = 2;
-
 /** What the runner tells the model in its own place when this happens. */
 export const SILENT_REPLY_NUDGE =
   'Your last reply stopped without saying anything to the person or calling a tool — it only got as far as thinking. Answer them directly now.';
-
-/**
- * How many times a model call that failed before it produced a single byte
- * — no block_start ever reached the channel — is retried on a fresh
- * connection before the turn gives up on it. This is aimed squarely at the
- * gap a tool permission ask leaves behind: the wait can run anywhere from
- * a couple of seconds to the whole permissionWaitMs budget with no traffic
- * to the model provider at all, and a pooled HTTP connection idle that
- * long is exactly the kind a gateway or load balancer between us and the
- * provider has often already dropped. The next request reusing it then
- * fails immediately — not because the model or the request was bad, but
- * because the wire underneath it was stale. Retrying is safe here
- * specifically because nothing was shown to the person yet to contradict;
- * bounded so a genuinely unreachable provider still fails the turn rather
- * than retrying forever.
- */
-const MAX_MODEL_CALL_RETRIES = 1;
-
-/** Error kinds worth that retry: a transport-level hiccup, not the provider
- *  actually answering "no". */
-const RETRYABLE_MODEL_ERROR_KINDS = new Set<LlmErrorKind>(['network', 'provider_error']);
-
-/**
- * The turn's permission policy. Absent, nothing asks — the runner then
- * runs every call as it always did, which is what a test against fakes
- * and a caller with its own gate want. Present, every call is decided by
- * `decide` (tool-decision.ts over the turn's layers: blocks, the
- * organization's locks, this chat's, its space's and the person's
- * lists, Auto mode): it runs, asks first, or is refused. A read tool can
- * ask too — one the organization locks, or one made to ask. An answer
- * that outlasts its call ("in this chat", "always", a block) holds for
- * the rest of the turn; the route has already stored it for the next.
- */
-export interface TurnPermissions {
-  decide: (name: string, kind: ToolKind) => ToolDecision;
-  /**
-   * The organization's locked high-risk tools (@renkei/settings'
-   * lockedHighRiskTools): an allowing answer to one of them does not stick
-   * — it asks again next time — and the card offers none.
-   */
-  locked?: ReadonlySet<string>;
-  /**
-   * Tools the person blocked outright (permission-prefs.ts). The surface
-   * never offers these, so a call can only come from the model's memory
-   * of an earlier turn — refused without asking, and said so.
-   */
-  denied?: ReadonlySet<string>;
-  /**
-   * Act tools chat does not offer because a preview card stands in front of
-   * them, by that preview (tool-surface.ts's PreviewRouting). Like `denied`
-   * the surface never offers them, so a call can only come from the model's
-   * memory of an earlier turn or an external guess — refused, and told which
-   * preview to call, so the card is never skipped.
-   */
-  previewOnly?: ReadonlyMap<string, string>;
-  /**
-   * Tools this chat goes without, with what the model is told instead — a
-   * temporary chat's memory tools (temporary.ts), a code space's tools
-   * while its checkout is not usable (lib/code/turn.ts). Never offered, so a call
-   * is a guess or a memory of another chat: refused without asking.
-   */
-  unavailable?: Pick<ReadonlyMap<string, string>, 'has' | 'get'>;
-}
-
-/** What the model is told in place of a result for a call that was not made. */
-export const PERMISSION_DENIED_RESULT =
-  'The person declined this tool call, so it was not made. Do not retry it or work around it; tell them what you were going to do and ask how they would like to proceed.';
-export const PERMISSION_TIMEOUT_RESULT =
-  'Nobody allowed this tool call in time, so it was not made. Tell the person what you were going to do; they can ask again when they are ready.';
-export const previewOnlyResult = (preview: string) =>
-  `This tool is not available in chat: it acts only after the person confirms on a preview card. Call ${preview} instead and let them decide from the card; do not repeat its contents in your reply.`;
-export const PERMISSION_BLOCKED_RESULT =
-  'The person has blocked this tool, for this chat or in their preferences, so it cannot be used here. Do not retry it or work around it; tell them what you were going to do and let them decide.';
-/**
- * What the model is told in place of a result for a tool call whose
- * arguments were cut off mid-stream (the reply hit its output-token
- * ceiling while still emitting this call's JSON) — see `truncatedToolIds`
- * in runChatTurn. The call is never made: the arguments the accumulator
- * would parse from a cut-off buffer collapse to `{}` (stream-accumulator.ts),
- * which for a write tool with required fields either fails validation in
- * a way that hides the real cause, or — worse — silently "succeeds" with
- * missing data. Telling the model plainly, so it shrinks the call instead
- * of quietly resending the same oversized one.
- */
-export const TOOL_CALL_TRUNCATED_RESULT =
-  "This call's arguments were cut off before they finished — the reply ran out of room mid-call, so it was not made. Retry with a smaller or more focused call (e.g. fewer steps at once, or a narrower patch tool instead of one call for everything).";
-
-/**
- * Why a call was answered without being made: the person said no ('deny'),
- * nobody answered in time ('timeout'), a block or the layers refuse it
- * ('blocked'), the chat goes without it ('unavailable'), it acts only
- * through a preview card ('preview'), or its arguments were cut off
- * ('truncated').
- */
-type Refusal = 'deny' | 'timeout' | 'blocked' | 'unavailable' | 'preview' | 'truncated';
-
-/**
- * Auto mode's other half (auto-mode.ts): a turn that hands work to a
- * sub-agent (`subagentTool`) does not end when the model stops talking
- * without a successful call to `doneTool` — that is answered by the
- * runner itself with `nudge` as a user-role row of kind 'nudge', and the
- * loop goes again — in the same turn, so Stop, the wall clock and the
- * iteration cap still bound it. After `maxContinues` nudges the turn
- * completes as it is. A turn that never called `subagentTool` is never
- * nudged: nothing was handed off to come back and check on.
- */
-export interface AutoContinue {
-  doneTool: string;
-  nudge: string;
-  maxContinues: number;
-  /** The tool that delegates work to a sub-agent — see the type doc. */
-  subagentTool: string;
-}
 
 export interface TurnRunnerDeps {
   llm: ResolvedLlm;
@@ -766,86 +651,35 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
   const limits: TurnLimits = { ...DEFAULT_TURN_LIMITS, ...deps.limits };
   const now = deps.now ?? (() => Date.now());
   const log = deps.log ?? (() => {});
-  const seed = input.resume;
-  // `let`: every permission wait pushes it out by exactly the time waited.
-  // A resumed turn's clock started when the turn did, not now — with the
-  // floor RESUMED_TURN_MIN_BUDGET_MS describes.
-  let deadline = seed
-    ? Math.max(seed.startedAt + limits.wallClockMs, now() + RESUMED_TURN_MIN_BUDGET_MS)
-    : now() + limits.wallClockMs;
   const { channel, store, llm } = deps;
   const readOnlyTools = deps.readOnlyTools ?? new Set<string>();
   const concurrentTools = deps.concurrentTools ?? new Set<string>();
   const widgetResourceUris = deps.widgetResourceUris ?? new Map<string, string>();
-  // Allowed by an answer during this turn ("in this chat", "always").
-  const answeredAllowed = new Set<string>();
   const locked = deps.permissions?.locked ?? new Set<string>();
-  // Grows with every "block in this chat" or "block always" answered this turn.
-  const denied = new Set(deps.permissions?.denied ?? []);
-  const previewOnly = deps.permissions?.previewOnly ?? new Map<string, string>();
-  const unavailable = deps.permissions?.unavailable ?? new Map<string, string>();
-  const kindOf = (name: string): ToolKind => (readOnlyTools.has(name) ? 'read' : 'act');
-  /** Refused outright: blocked by an answer this turn, or by the layers. */
-  const isBlocked = (name: string): boolean =>
-    denied.has(name) ||
-    (deps.permissions !== undefined && deps.permissions.decide(name, kindOf(name)) === 'refuse');
-  const needsPermission = (name: string): boolean => {
-    const permissions = deps.permissions;
-    if (permissions === undefined) return false;
-    if (unavailable.has(name) || isBlocked(name)) return false;
-    if (permissions.decide(name, kindOf(name)) !== 'ask') return false;
-    return !(answeredAllowed.has(name) && !locked.has(name));
+  // The turn's counters and every rule that reads them (turn-runner.model.ts).
+  // The loop dispatches what happened and reads what to do next from here.
+  let turn = initialTurnState(
+    {
+      maxIterations: limits.maxIterations,
+      permissionWaitMs: limits.permissionWaitMs,
+      readOnlyTools,
+      permissions: deps.permissions ?? null,
+      autoContinue: deps.autoContinue ?? null,
+    },
+    { nowMs: now(), wallClockMs: limits.wallClockMs, resume: input.resume }
+  );
+  const dispatch = (action: TurnAction) => {
+    turn = turnReducer(turn, action);
   };
-
-  /** What the model is told in place of the result of a call that was not made. */
-  const refusalText = (refusal: Refusal, name: string): string => {
-    switch (refusal) {
-      case 'deny':
-        return PERMISSION_DENIED_RESULT;
-      case 'timeout':
-        return PERMISSION_TIMEOUT_RESULT;
-      case 'blocked':
-        return PERMISSION_BLOCKED_RESULT;
-      case 'unavailable':
-        return unavailable.get(name) ?? PERMISSION_BLOCKED_RESULT;
-      case 'preview':
-        return previewOnlyResult(previewOnly.get(name) ?? 'its preview tool');
-      case 'truncated':
-        return TOOL_CALL_TRUNCATED_RESULT;
-    }
-  };
-
-  let permissionWaited = 0;
-  // Auto mode: whether the model has marked the task finished this turn,
-  // how many times it has been told to carry on, and whether it has
-  // handed any work to a sub-agent yet. Only a sub-agent leaves work that
-  // can legitimately be mid-flight when the model stops talking; a reply
-  // that only answered directly (a question, an edit it made itself) is
-  // finished the moment it ends, so it is never nudged into inventing a
-  // task_complete call for nothing.
-  let taskDone = seed?.taskDone ?? false;
-  let continues = seed?.continues ?? 0;
-  let spawnedSubagent = seed?.spawnedSubagent ?? false;
-  // A reply that stopped without any text or tool call — a thought and
-  // nothing else, whether it ran out of room mid-thinking or the model
-  // simply stopped there — has left the person with nothing to read.
-  // That is never actually "done", auto mode or not, so the runner
-  // quietly asks the model to try again rather than ending the turn on
-  // it and making the person type "continue" themselves, turn after
-  // turn. Bounded so a chat that never manages an answer does not loop
-  // forever.
-  let silentRetries = seed?.silentRetries ?? 0;
 
   const messages: LlmMessage[] = [...input.history];
   // The prefix of `messages` that is prior turns' history, and the system
   // prompt that goes with it: both are replaced when an overflow is recovered.
   let historyLength = input.history.length;
   let system = input.system;
-  let contextRecoveries = 0;
   let assistant = input.assistantMessage;
   let blocks: LlmContentBlock[] = [];
   let dirty = false;
-  let iterations = seed?.iterations ?? 0;
   // Grows as find_tools (tool-discovery.ts) surfaces more of the chat's
   // enabled connectors; every discovery is callable from the very next
   // model reply onward. Earlier turns' discoveries arrive already in
@@ -874,7 +708,10 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
   const requestTools: LlmToolDef[] = deferredTools
     ? [...deps.tools.filter((tool) => !discoverableByName.has(tool.name)), ...deferredTools]
     : activeTools;
-  const totals = { inputTokens: seed?.inputTokens ?? 0, outputTokens: seed?.outputTokens ?? 0 };
+  const totals = {
+    inputTokens: input.resume?.inputTokens ?? 0,
+    outputTokens: input.resume?.outputTokens ?? 0,
+  };
   const attachmentBudget = { blocks: 0, base64Chars: 0 };
   // What the loop is doing right now, for the heartbeat to persist — see
   // TurnStore.heartbeat. Read fresh on every tick, so it always reflects
@@ -910,7 +747,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       // A failed heartbeat is skipped, not thrown: the next tick tries again,
       // and an unhandled rejection here would take the server down.
       void store
-        .heartbeat(iterations, stage)
+        .heartbeat(turn.iterations, stage)
         .then((requested) => {
           if (requested) channel.requestCancel();
         })
@@ -962,7 +799,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         error,
       });
     }
-    const outcome: TurnOutcome = { status, error, iterations, ...totals };
+    const outcome: TurnOutcome = { status, error, iterations: turn.iterations, ...totals };
     await store.finishTurn(outcome);
     emit({ type: 'turn_end', turnId: input.turnId, status, error });
     channel.close();
@@ -987,10 +824,10 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         });
       }
     }
-    await store.suspendTurn(iterations);
-    log('chat turn suspended for another process to resume', { iterations });
+    await store.suspendTurn(turn.iterations);
+    log('chat turn suspended for another process to resume', { iterations: turn.iterations });
     channel.close();
-    return { status: 'suspended', error: null, iterations, ...totals };
+    return { status: 'suspended', error: null, iterations: turn.iterations, ...totals };
   };
 
   /** The way out for a stop that came while nothing was streaming. */
@@ -1119,7 +956,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
     await store.requestToolPermission({ ...ask, input: use.input });
     emit({ type: 'tool_permission_request', turnId: input.turnId, permission: ask });
     const startedAt = now();
-    const budget = Math.max(0, limits.permissionWaitMs - permissionWaited);
+    const budget = permissionBudgetMs(turn);
     const answer = await new Promise<ToolPermissionDecision | 'timeout' | 'canceled' | 'suspended'>(
       (resolve) => {
         let settled = false;
@@ -1159,13 +996,12 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         else turnAbort.signal.addEventListener('abort', onStop, { once: true });
       }
     );
-    const waited = now() - startedAt;
-    permissionWaited += waited;
-    deadline += waited;
+    const waitedMs = now() - startedAt;
     stage = null;
     // Suspended: the ask stays on the row as it is — the resume answers
     // the call as interrupted and clears it — and nothing is announced.
     if (answer === 'suspended') return answer;
+    dispatch({ type: 'permissionAnswered', name: use.name, answer, waitedMs });
     try {
       await store.clearToolPermission();
     } catch (error) {
@@ -1181,13 +1017,6 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         decision: answer,
       });
     }
-    // The answers that outlast this call hold for the rest of the turn
-    // too; the route has already stored them for the next one. A locked
-    // tool keeps asking, whatever was answered.
-    if ((answer === 'always' || answer === 'chat') && !locked.has(use.name)) {
-      answeredAllowed.add(use.name);
-    }
-    if (answer === 'deny-chat' || answer === 'deny-always') denied.add(use.name);
     return answer;
   };
 
@@ -1254,17 +1083,9 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
     for (;;) {
       const stop = stopReason();
       if (stop) return await leave(stop);
-      if (now() > deadline) {
-        return await endTurn(
-          'interrupted',
-          'The reply exceeded its time budget and was stopped.',
-          'interrupted'
-        );
-      }
-      if (iterations >= limits.maxIterations) {
-        return await endTurn('failed', 'The reply made too many tool calls in one turn.', 'failed');
-      }
-      iterations += 1;
+      const may = beforeCall(turn, now());
+      if (!may.go) return await endTurn(may.status, may.error, may.status);
+      dispatch({ type: 'callStarted' });
 
       // When the first block of this call opened: the wait before it is
       // the prefill-and-thinking pause the person sat through, kept on
@@ -1394,39 +1215,33 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           { onEvent: mirror, signal: turnAbort.signal }
         );
         if (result.ok) break;
-        if (result.err.type === 'aborted' || stopReason() !== null) break;
-        // The history outgrew the model's window (a model with no recorded
-        // window, or an estimate that ran short): fold the older part and ask
-        // again rather than failing the person's turn. Twice at most, so a
-        // turn whose own tool output is the bulk fails instead of looping.
-        if (
-          result.err.type === 'context_length' &&
-          blocks.length === 0 &&
-          deps.recoverFromContextOverflow &&
-          contextRecoveries < 2
-        ) {
-          contextRecoveries += 1;
-          const recovered = await deps.recoverFromContextOverflow();
-          if (recovered) {
-            messages.splice(0, historyLength, ...recovered.history);
-            historyLength = recovered.history.length;
-            system = recovered.system;
-            log('chat turn hit the context window; compacted and retrying', {});
-            continue;
-          }
+        const recover = deps.recoverFromContextOverflow;
+        const next = afterModelError(turn, {
+          kind: result.err.type,
+          stopped: stopReason() !== null,
+          // blocks is still whatever startNextAssistant left it as unless
+          // something of this attempt reached the channel.
+          streamed: blocks.length > 0,
+          canRecoverContext: recover !== undefined,
+          networkRetries,
+        });
+        if (next === 'give-up') break;
+        if (next === 'recover-context') {
+          // The history outgrew the model's window (a model with no recorded
+          // window, or an estimate that ran short): fold the older part and
+          // ask again rather than failing the person's turn.
+          dispatch({ type: 'contextRecoveryStarted' });
+          const recovered = await recover?.();
+          // Nothing worth folding: the overflow stands.
+          if (!recovered) break;
+          messages.splice(0, historyLength, ...recovered.history);
+          historyLength = recovered.history.length;
+          system = recovered.system;
+          log('chat turn hit the context window; compacted and retrying', {});
+          continue;
         }
-        // Nothing reached the channel for this attempt (blocks is still
-        // whatever startNextAssistant left it as — see MAX_MODEL_CALL_RETRIES),
-        // the failure is the transport's own kind, and there is budget left:
-        // one more try on a fresh connection before this counts as a real
-        // failure.
-        if (
-          blocks.length > 0 ||
-          !RETRYABLE_MODEL_ERROR_KINDS.has(result.err.type) ||
-          networkRetries >= MAX_MODEL_CALL_RETRIES
-        ) {
-          break;
-        }
+        // One more try on a fresh connection before this counts as a real
+        // failure (MAX_MODEL_CALL_RETRIES says why).
         networkRetries += 1;
         log(
           'chat turn model call failed before any output; retrying ({attempt} of {max}): {kind}',
@@ -1529,58 +1344,29 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         (block): block is Extract<LlmContentBlock, { type: 'tool_use' }> =>
           block.type === 'tool_use'
       );
-      const subagentTool = deps.autoContinue?.subagentTool;
-      if (subagentTool && toolUses.some((use) => use.name === subagentTool)) {
-        spawnedSubagent = true;
-      }
-      // A thought and nothing else leaves nothing for the person to
-      // read — that is not a finished reply in any chat, auto mode or
-      // not, whatever stop reason came back with it. Try again a
-      // bounded number of times before falling back to ending the turn
-      // as it stands.
-      const hasAnswer = reply.content.some(
-        (block) => (block.type === 'text' && block.text.trim() !== '') || block.type === 'tool_use'
-      );
-      if (!hasAnswer && silentRetries < MAX_SILENT_RETRIES) {
-        silentRetries += 1;
+      // What the reply leads to (turn-runner.model.ts): asked again for
+      // having said nothing, nudged on in Auto mode, the turn finished, or
+      // its tool calls run.
+      dispatch({ type: 'replied', content: reply.content });
+      if (turn.next === 'silent-retry') {
         log('chat turn said nothing; retrying ({count} of {max})', {
-          count: silentRetries,
+          count: turn.silentRetries,
           max: MAX_SILENT_RETRIES,
         });
         await appendNudgeRow(SILENT_REPLY_NUDGE);
         await startNextAssistant();
         continue;
       }
-      // Whether to run a tool round turns on toolUses itself, not
-      // stopReason: the two agree for every normal reply (both providers
-      // map "tool call(s) present, stream finished cleanly" to
-      // stopReason 'tool_use' — openai.ts/anthropic.ts stopReasonOf), but
-      // they diverge exactly when a call's own arguments were cut off by
-      // running out of output room mid-stream — stopReason comes back
-      // 'max_tokens' even though the truncated block is still sitting in
-      // toolUses. Skipping the tool round there, as `stopReason !==
-      // 'tool_use'` used to, silently ended the turn without ever
-      // running or refusing that call — no error, no retry, nothing for
-      // the person to see. It still gets refused below (truncatedToolIds
-      // / refused), just no longer skipped outright.
-      if (toolUses.length === 0) {
-        // Auto mode: the model stopped, but the task is not marked done —
-        // tell it to carry on and go again, within this same turn. Only
-        // once a sub-agent has actually been spawned: see spawnedSubagent
-        // above for why anything else needs no completion ceremony.
-        const auto = deps.autoContinue;
-        if (auto && !taskDone && spawnedSubagent && continues < auto.maxContinues) {
-          continues += 1;
-          log('chat auto mode: nudging the model on ({count} of {max})', {
-            count: continues,
-            max: auto.maxContinues,
-          });
-          await appendNudgeRow(auto.nudge);
-          await startNextAssistant();
-          continue;
-        }
-        return await endTurn('completed', null, null);
+      if (turn.next === 'nudge' && deps.autoContinue) {
+        log('chat auto mode: nudging the model on ({count} of {max})', {
+          count: turn.continues,
+          max: deps.autoContinue.maxContinues,
+        });
+        await appendNudgeRow(deps.autoContinue.nudge);
+        await startNextAssistant();
+        continue;
       }
+      if (turn.next === 'complete') return await endTurn('completed', null, null);
 
       // A call to a tool the chat has enabled but did not offer this turn
       // is the model remembering it from a turn before, schema and all —
@@ -1610,10 +1396,8 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       // round's results are written, then the turn ends as a reply would.
       let endTurnAfterRound = false;
       for (const use of toolUses) {
-        if (isBlocked(use.name)) refused.set(use.id, 'blocked');
-        else if (unavailable.has(use.name)) refused.set(use.id, 'unavailable');
-        else if (previewOnly.has(use.name)) refused.set(use.id, 'preview');
-        else if (truncatedToolIds.has(use.id)) refused.set(use.id, 'truncated');
+        const refusal = refusalBeforeRound(turn, use.name, truncatedToolIds.has(use.id));
+        if (refusal) refused.set(use.id, refusal);
       }
       const runTool = async (use: (typeof toolUses)[number]): Promise<McpToolResult> => {
         const refusal = refused.get(use.id);
@@ -1631,7 +1415,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
             content: [
               {
                 type: 'text',
-                text: refusalText(refusal, use.name),
+                text: refusalText(turn, refusal, use.name),
               },
             ],
             isError: true,
@@ -1757,20 +1541,17 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         let canceledWhileAsking = false;
         for (const use of group) {
           if (refused.has(use.id)) continue;
-          // Blocked by an answer earlier in this round ("block in this chat").
-          if (isBlocked(use.name)) {
-            refused.set(use.id, 'blocked');
-            continue;
-          }
-          if (!needsPermission(use.name)) continue;
+          const verdict = atItsTurn(turn, use.name);
+          if (verdict === 'blocked') refused.set(use.id, 'blocked');
+          if (verdict !== 'ask') continue;
           const answer = await askPermission(use);
           if (answer === 'suspended') return await finalizeSuspended();
           if (answer === 'canceled') {
             canceledWhileAsking = true;
             break;
           }
-          if (answer === 'timeout') refused.set(use.id, 'timeout');
-          else if (isRefusal(answer)) refused.set(use.id, 'deny');
+          const refusal = refusalOfAnswer(answer);
+          if (refusal) refused.set(use.id, refusal);
         }
         if (canceledWhileAsking || stopReason()) break;
         for (const use of group) {
@@ -1809,9 +1590,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         stage = null;
         for (const [index, use] of group.entries()) {
           const { outcome, durationMs } = outcomes[index];
-          if (deps.autoContinue && use.name === deps.autoContinue.doneTool && !outcome.isError) {
-            taskDone = true;
-          }
+          dispatch({ type: 'toolFinished', name: use.name, isError: outcome.isError === true });
           if (!refused.has(use.id) && endsTurn(outcome)) endTurnAfterRound = true;
           const text = textOfResult(outcome);
           // A call whose tool declared a widget (tools/list's
@@ -1839,7 +1618,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
             ...(refused.has(use.id) ? {} : { durationMs }),
           });
           attachments.push(...attachmentBlocksOfMeta(outcome.meta, attachmentBudget, limits));
-          produced.push(...artifactsOfMeta(outcome.meta, use.name, iterations));
+          produced.push(...artifactsOfMeta(outcome.meta, use.name, turn.iterations));
           for (const discovered of discoveredToolsOfMeta(outcome.meta)) activate(discovered);
         }
       }
@@ -1881,7 +1660,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       );
       clearInterval(timer);
       channel.close();
-      return { status: 'failed', error: failure, iterations, ...totals };
+      return { status: 'failed', error: failure, iterations: turn.iterations, ...totals };
     }
   }
 }
