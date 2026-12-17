@@ -8,7 +8,13 @@
  */
 
 import { ok } from '@campfhir/safe-functions/helpers';
-import type { LlmProvider, LlmResponse, LlmToolDef, ResolvedLlm } from '@renkei/agent-llm';
+import type {
+  LlmProvider,
+  LlmRequest,
+  LlmResponse,
+  LlmToolDef,
+  ResolvedLlm,
+} from '@renkei/agent-llm';
 import type { McpClient, McpToolResult } from '@renkei/mcp-client';
 import type { SubagentRecorder } from './subagent-runs';
 import { textResult, type LocalTool, type LocalToolContext } from './local-tools';
@@ -307,6 +313,40 @@ describe('chat_delegate', () => {
     expect(fake.requests[0]?.map((entry) => entry.name)).not.toContain('outlook_list_messages');
     expect(fake.requests[1]?.map((entry) => entry.name)).toContain('outlook_list_messages');
     expect(fake.requests[1]?.map((entry) => entry.name)).not.toContain('outlook_send_mail');
+  });
+
+  it('on a model that takes deferred tools, sends the same tool list on every call and references what find_tools found', async () => {
+    const { client, calls } = mcpClient();
+    const replies = [
+      calling([{ id: 'u1', name: 'find_tools', input: { query: 'outlook' } }]),
+      calling([{ id: 'u2', name: 'outlook_list_messages', input: { top: 5 } }]),
+      done('Five messages, none about the sprint.'),
+    ];
+    const sent: LlmRequest[] = [];
+    const deferring: LlmProvider = {
+      async complete(request) {
+        sent.push(request);
+        return ok(replies[Math.min(sent.length - 1, replies.length - 1)]);
+      },
+    };
+    const tool = chatDelegateTool({ surface: surface(client), localTools: [] });
+    const result = await tool!.execute(
+      { task: 'Anything in mail about the sprint?' },
+      context({ llm: { ...llmOf(deferring), deferTools: true }, toolUseId: 'd1' })
+    );
+    expect(result.isError).toBe(false);
+    expect(calls).toEqual(['outlook_list_messages:{"top":5}']);
+    // A thinking block is signed against the tool list: it never changes mid-run.
+    const lists = sent.map((request) => JSON.stringify(request.tools));
+    expect(new Set(lists).size).toBe(1);
+    const first = sent[0]?.tools ?? [];
+    expect(first.find((entry) => entry.name === 'outlook_list_messages')?.deferred).toBe(true);
+    expect(first.map((entry) => entry.name)).not.toContain('outlook_send_mail');
+    // The find_tools result points the model at what it found.
+    const results = sent[1]?.messages.flatMap((message) =>
+      message.content.flatMap((block) => (block.type === 'tool_result' ? [block] : []))
+    );
+    expect(results?.[0]?.toolReferences).toEqual(['outlook_list_messages']);
   });
 
   it('refuses to run without a model, before spending anything', async () => {

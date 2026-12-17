@@ -256,8 +256,18 @@ export async function pickSubagentLlm(
 
 /** What a sub-agent may call, and how: the delegating tool decides. */
 export interface SubagentTools {
-  /** The schemas offered on the next model call — may grow as the run discovers tools. */
+  /**
+   * The schemas offered on the next model call — may grow as the run
+   * discovers tools, unless the model takes deferred tools: then it is the
+   * same list every call (see chat-delegate.ts).
+   */
   defs(): LlmToolDef[];
+  /**
+   * The transcript as the next model call sends it, when the delegating
+   * tool marks some of it — find_tools results as `tool_reference`
+   * blocks, for a model that takes deferred tools. Absent = as it is.
+   */
+  messages?(messages: readonly LlmMessage[]): LlmMessage[];
   run(name: string, input: unknown, toolUseId: string): Promise<McpToolResult>;
 }
 
@@ -394,7 +404,7 @@ async function subagentLoop(
       llm.provider,
       {
         system: run.system,
-        messages,
+        messages: tools.messages ? tools.messages(messages) : messages,
         tools: defs,
         ...(defs.length > 0 ? { toolChoice: 'auto' as const } : {}),
         maxTokens: llm.maxOutputTokens,

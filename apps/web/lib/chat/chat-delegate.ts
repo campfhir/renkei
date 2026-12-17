@@ -20,6 +20,11 @@
  * them: the sub-agent gets its own find_tools over the discoverable
  * reads, and a discovery is callable from its next model call
  * (turn-runner.ts's `discoveredToolsOfMeta`, read here the same way).
+ * On a model that takes deferred tools the list sent never grows, as on
+ * the chat: every discoverable read is declared up front, deferred, and a
+ * find_tools result references its matches — a thinking block is signed
+ * against the tool list it was made under, and a list that grew between
+ * two calls of the run fails that check.
  *
  * The loop, the model roster and the record kept of the run are
  * lib/chat/subagent.ts's, shared with `code_delegate`.
@@ -57,7 +62,7 @@ import {
   taskNote,
 } from './subagent-tasks';
 import { CHAT_DELEGATE_TOOL } from './subagent-tools';
-import { FIND_TOOLS_NAME, findToolsTool } from './tool-discovery';
+import { FIND_TOOLS_NAME, findToolsTool, referenceDiscoveries } from './tool-discovery';
 import type { DiscoverableTool } from './tool-surface';
 import { discoveredToolsOfMeta } from './turn-runner';
 
@@ -230,6 +235,19 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
       // The connector tools callable right now: what was offered up front,
       // plus what find_tools surfaces as the run goes.
       const connector = new Map(eager.map((tool) => [tool.name, tool]));
+      // What is SENT on a model that takes deferred tools: the same list on
+      // every call (turn-runner.ts does the same for the chat).
+      const deferred =
+        picked.llm.deferTools && discovery
+          ? discoverable
+              .map((entry) => entry.def)
+              .sort((a, b) => a.name.localeCompare(b.name))
+              .map((tool) => ({ ...tool, deferred: true }))
+          : null;
+      const deferredNames = new Set(deferred?.map((tool) => tool.name));
+      const fixedDefs = deferred
+        ? [...set.defs(), ...eager.filter((tool) => !deferredNames.has(tool.name)), ...deferred]
+        : null;
       const run = async (
         name: string,
         args: unknown,
@@ -278,7 +296,10 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
           taskId: linked?.id ?? null,
           background,
           tools: {
-            defs: () => [...set.defs(), ...connector.values()],
+            defs: () => fixedDefs ?? [...set.defs(), ...connector.values()],
+            ...(deferred
+              ? { messages: (messages) => referenceDiscoveries(messages, deferred) }
+              : {}),
             run: (name, args, toolUseId) => run(name, args, toolUseId),
           },
           context: runContext,
