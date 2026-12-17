@@ -51,7 +51,8 @@ import { chatDelegateTool } from './chat-delegate';
 import { listChatModels } from './models';
 import { tenantBlobStoreConfigured } from '@renkei/blob-store';
 import { logger } from '@/lib/logger';
-import { who, whoIs } from '@/lib/log-actor';
+import { whoIs } from '@/lib/log-actor';
+import type { ActorFields } from '@renkei/db';
 import { getIdentityDisplay } from '@/lib/identity';
 import { isUuid } from '@/lib/uuid';
 import { resolveChatAccess, resolveResourceAccess } from './access';
@@ -960,12 +961,15 @@ function turnLocalContext(
     channel: TurnChannel;
     holdTurn: () => () => void;
     log: TurnLog;
+    // The person by name and email: what a tool's log lines say, and who
+    // a bot asked in the chat is told is asking (bot-ask.ts).
+    person: ActorFields;
   }
 ) {
   const { channel, store } = deps;
   return {
     subject: input.session.subject,
-    actor: who(input.session),
+    actor: deps.person,
     roles: input.session.roles,
     holdTurn: deps.holdTurn,
     chatId: input.chat.id,
@@ -1393,6 +1397,7 @@ async function executeTurnBody(
       channel,
       holdTurn,
       log,
+      person,
     });
     const tools = await assembleTurnTools(input, setting, context, localContext, log);
     const { localTools, discoverable } = tools;
