@@ -50,6 +50,23 @@ export const MAX_MODEL_CALL_RETRIES = 1;
 const RETRYABLE_MODEL_ERROR_KINDS = new Set<LlmErrorKind>(['network', 'provider_error']);
 
 /**
+ * The longest one model call may take, whatever time the turn has left:
+ * a call that runs past it is answered 'timeout'.
+ */
+export const MODEL_CALL_TIMEOUT_MS = 300_000;
+
+/** What the person is told when the turn ran out of time. */
+export const OUT_OF_TIME_ERROR = 'The reply exceeded its time budget and was stopped.';
+
+/**
+ * What the person is told when the turn made as many model calls as it may.
+ * Every call counts — after a tool round, a quiet retry, an Auto-mode nudge
+ * — so it speaks of steps, not tool calls.
+ */
+export const outOfStepsError = (maxIterations: number) =>
+  `The reply reached the limit of ${maxIterations} steps in one turn and was stopped. Send a message to carry on.`;
+
+/**
  * A resumed turn whose original budget is nearly or entirely spent still
  * gets this long to say something — the restart was not the model's
  * doing, and ending the turn the instant it is picked up would leave the
@@ -347,20 +364,40 @@ export function beforeCall(
   nowMs: number
 ): { go: true } | { go: false; status: 'interrupted' | 'failed'; error: string } {
   if (nowMs > state.deadline) {
-    return {
-      go: false,
-      status: 'interrupted',
-      error: 'The reply exceeded its time budget and was stopped.',
-    };
+    return { go: false, status: 'interrupted', error: OUT_OF_TIME_ERROR };
   }
   if (state.iterations >= state.rules.maxIterations) {
-    return {
-      go: false,
-      status: 'failed',
-      error: 'The reply made too many tool calls in one turn.',
-    };
+    return { go: false, status: 'failed', error: outOfStepsError(state.rules.maxIterations) };
   }
   return { go: true };
+}
+
+/**
+ * How long a model call starting at `nowMs` may take: MODEL_CALL_TIMEOUT_MS,
+ * or less when the turn has less time left, so no call runs the turn past
+ * its budget. `budgetBound` says the turn's time was the shorter, so that
+ * a timeout of this call means the turn is out of time (endingAfterFailedCall).
+ */
+export function modelCallTimeout(
+  state: TurnState,
+  nowMs: number
+): { ms: number; budgetBound: boolean } {
+  const left = Math.max(1, state.deadline - nowMs);
+  return left < MODEL_CALL_TIMEOUT_MS
+    ? { ms: left, budgetBound: true }
+    : { ms: MODEL_CALL_TIMEOUT_MS, budgetBound: false };
+}
+
+/**
+ * How the turn ends on a model call that failed for good: interrupted when
+ * it timed out on the turn's own time budget — the same as running out of
+ * time between calls — otherwise failed.
+ */
+export function endingAfterFailedCall(
+  kind: LlmErrorKind,
+  budgetBound: boolean
+): 'interrupted' | 'failed' {
+  return kind === 'timeout' && budgetBound ? 'interrupted' : 'failed';
 }
 
 /**

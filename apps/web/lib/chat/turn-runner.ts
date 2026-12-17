@@ -89,6 +89,9 @@ import type { MessageStatus, MessageTiming, TurnStatus } from './views';
 import {
   MAX_MODEL_CALL_RETRIES,
   MAX_SILENT_RETRIES,
+  OUT_OF_TIME_ERROR,
+  endingAfterFailedCall,
+  modelCallTimeout,
   afterModelError,
   atItsTurn,
   beforeCall,
@@ -308,16 +311,18 @@ export interface TurnRunnerDeps {
   now?: () => number;
   limits?: Partial<TurnLimits>;
   /**
-   * `level` defaults to 'warn' (every existing call site, and the no-op
-   * default below, only ever meant that). 'debug' is for the tool-call
-   * attempt/outcome trace below — routine, not a warning, but real
-   * evidence of what the chat actually did, kept for whoever turns the
-   * log level down to answer "did it even try?" after the fact.
+   * The turn's logger. Its messages name the person and the chat as
+   * `{actor}` and `"{chat}"` (docs/logging.md), so the caller's logger
+   * must always set `actor` and `chat`, with the turn's other ids beside
+   * them. `level` defaults to 'warn'. 'debug' is for the tool-call
+   * attempt/outcome trace — routine, not a warning, but real evidence of
+   * what the chat actually did, kept for whoever turns the log level down
+   * to answer "did it even try?" after the fact.
    */
   log?: (
     message: string,
     fields: Record<string, unknown>,
-    level?: 'debug' | 'warn' | 'error'
+    level?: 'debug' | 'info' | 'warn' | 'error'
   ) => void;
 }
 
@@ -819,13 +824,18 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       try {
         await flush();
       } catch (error) {
-        log('chat turn flush on suspend failed: {message}', {
-          message: errorMessage(error),
-        });
+        log(
+          '{actor}\'s reply in chat "{chat}" was not saved as the process went down; the resume asks the model again: {error}',
+          { error: errorMessage(error) }
+        );
       }
     }
     await store.suspendTurn(turn.iterations);
-    log('chat turn suspended for another process to resume', { iterations: turn.iterations });
+    log(
+      '{actor}\'s turn in chat "{chat}" was left for another process to resume, as this one went down',
+      { iterations: turn.iterations },
+      'info'
+    );
     channel.close();
     return { status: 'suspended', error: null, iterations: turn.iterations, ...totals };
   };
@@ -904,9 +914,10 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         }
       } catch (error) {
         // A file that could not be kept is not a reason to stop answering.
-        log('chat artifact not stored: {message}', {
-          message: errorMessage(error),
-        });
+        log(
+          'a file a tool made in {actor}\'s chat "{chat}" was not kept; the reply went on without it: {error}',
+          { error: errorMessage(error) }
+        );
       }
     }
   };
@@ -1005,9 +1016,10 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
     try {
       await store.clearToolPermission();
     } catch (error) {
-      log('chat tool permission not cleared: {message}', {
-        message: errorMessage(error),
-      });
+      log(
+        'the answered ask in {actor}\'s chat "{chat}" was not cleared from the turn; a reload may still show it until the turn ends: {error}',
+        { error: errorMessage(error) }
+      );
     }
     if (answer !== 'canceled') {
       emit({
@@ -1196,7 +1208,12 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       // connection answer different failures, and one must not spend the
       // other's budget.
       let networkRetries = 0;
+      // Whether the call's timeout was the turn's own time left — see
+      // modelCallTimeout — read again for every attempt.
+      let budgetBound = false;
       for (;;) {
+        const timeout = modelCallTimeout(turn, now());
+        budgetBound = timeout.budgetBound;
         // Stop and shutdown abort the call through the turn's own signal;
         // which of the two it was is read off stopReason once it has failed.
         result = await streamOrComplete(
@@ -1210,7 +1227,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
             ...(llm.temperature !== undefined ? { temperature: llm.temperature } : {}),
             ...(input.thinkingBudget ? { thinking: { budgetTokens: input.thinkingBudget } } : {}),
             promptCache: true,
-            timeoutMs: 300_000,
+            timeoutMs: timeout.ms,
           },
           { onEvent: mirror, signal: turnAbort.signal }
         );
@@ -1237,19 +1254,23 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           messages.splice(0, historyLength, ...recovered.history);
           historyLength = recovered.history.length;
           system = recovered.system;
-          log('chat turn hit the context window; compacted and retrying', {});
+          log(
+            '{actor}\'s chat "{chat}" outgrew the model\'s context window; its older messages were folded and the model asked again',
+            {},
+            'info'
+          );
           continue;
         }
         // One more try on a fresh connection before this counts as a real
         // failure (MAX_MODEL_CALL_RETRIES says why).
         networkRetries += 1;
         log(
-          'chat turn model call failed before any output; retrying ({attempt} of {max}): {kind}',
+          'the model call for {actor}\'s chat "{chat}" failed ({kind}) before any output; trying again on a fresh connection ({attempt} of {max}): {error}',
           {
             attempt: networkRetries,
             max: MAX_MODEL_CALL_RETRIES,
             kind: result.err.type,
-            message: result.err.message ?? '',
+            error: result.err.message ?? '',
           }
         );
       }
@@ -1266,29 +1287,34 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         // is; the resume resets it and asks the model again.
         const stop = stopReason();
         if (stop || result.err.type === 'aborted') return await leave(stop ?? 'canceled');
-        {
-          const cause = wireRequestCauseOf(result.err.cause);
+        if (endingAfterFailedCall(result.err.type, budgetBound) === 'interrupted') {
           log(
-            'chat turn model error: {kind} {message}',
-            {
-              kind: result.err.type,
-              message: result.err.message ?? '',
-              // Plain text, unclipped — see wireRequestCauseOf's doc: no
-              // credential lives in the URL or body, and the logging
-              // pipeline already handles an oversized value. `headers`
-              // alone is masked, since it's the one part of this that
-              // does carry one (authorization / api-key).
-              ...(cause
-                ? {
-                    url: cause.url,
-                    headers: maskCredentialHeaders(cause.headers, secure),
-                    request: JSON.stringify(cause.request),
-                  }
-                : {}),
-            },
-            'error'
+            'the model was still answering {actor} in chat "{chat}" when the turn ran out of time; the reply was stopped there',
+            { kind: result.err.type }
           );
+          return await endTurn('interrupted', OUT_OF_TIME_ERROR, 'interrupted');
         }
+        const cause = wireRequestCauseOf(result.err.cause);
+        log(
+          'the model could not answer {actor} in chat "{chat}" ({kind}); the reply failed: {error}',
+          {
+            kind: result.err.type,
+            error: result.err.message ?? '',
+            // Plain text, unclipped — see wireRequestCauseOf's doc: no
+            // credential lives in the URL or body, and the logging
+            // pipeline already handles an oversized value. `headers`
+            // alone is masked, since it's the one part of this that
+            // does carry one (authorization / api-key).
+            ...(cause
+              ? {
+                  url: cause.url,
+                  headers: maskCredentialHeaders(cause.headers, secure),
+                  request: JSON.stringify(cause.request),
+                }
+              : {}),
+          },
+          'error'
+        );
         return await endTurn('failed', friendlyLlmError(result.err.type), 'failed');
       }
 
@@ -1349,19 +1375,20 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       // its tool calls run.
       dispatch({ type: 'replied', content: reply.content });
       if (turn.next === 'silent-retry') {
-        log('chat turn said nothing; retrying ({count} of {max})', {
-          count: turn.silentRetries,
-          max: MAX_SILENT_RETRIES,
-        });
+        log(
+          'the model\'s reply in {actor}\'s chat "{chat}" only thought and said nothing; it was asked again ({count} of {max})',
+          { count: turn.silentRetries, max: MAX_SILENT_RETRIES }
+        );
         await appendNudgeRow(SILENT_REPLY_NUDGE);
         await startNextAssistant();
         continue;
       }
       if (turn.next === 'nudge' && deps.autoContinue) {
-        log('chat auto mode: nudging the model on ({count} of {max})', {
-          count: turn.continues,
-          max: deps.autoContinue.maxContinues,
-        });
+        log(
+          'the model in {actor}\'s chat "{chat}" stopped in Auto mode with work handed off and the task not marked done; it was told to carry on ({count} of {max})',
+          { count: turn.continues, max: deps.autoContinue.maxContinues },
+          'info'
+        );
         await appendNudgeRow(deps.autoContinue.nudge);
         await startNextAssistant();
         continue;
@@ -1403,7 +1430,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         const refusal = refused.get(use.id);
         if (refusal) {
           log(
-            'chat tool call refused: {tool} {reason}',
+            '{tool} was not run in {actor}\'s chat "{chat}" ({reason}); the model was told why',
             {
               tool: use.name,
               toolUseId: use.id,
@@ -1428,7 +1455,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         // (see the LlmContentBlock.partialJson doc); this always can, at
         // the cost of turning the chat's own log level down to see it.
         log(
-          'chat tool call: {tool}',
+          'the model called {tool} in {actor}\'s chat "{chat}"',
           {
             tool: use.name,
             toolUseId: use.id,
@@ -1443,8 +1470,8 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           const localError = outcome.isError === true && deps.localTools.has(use.name);
           log(
             localError
-              ? 'chat tool call failed: {tool} {result}'
-              : 'chat tool call outcome: {tool} {isError}',
+              ? '{tool} failed in {actor}\'s chat "{chat}"; the model was told: {result}'
+              : '{tool} answered in {actor}\'s chat "{chat}"',
             {
               tool: use.name,
               toolUseId: use.id,
@@ -1507,10 +1534,10 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
             meta: {},
           });
         } catch (error) {
-          log('chat tool call failed: {tool} {message}', {
-            tool: use.name,
-            message: errorMessage(error),
-          });
+          log(
+            '{tool} could not be run in {actor}\'s chat "{chat}"; the model was told it failed: {error}',
+            { tool: use.name, error: errorMessage(error) }
+          );
           return {
             content: [
               {
@@ -1638,9 +1665,9 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
     }
   } catch (error) {
     log(
-      'chat turn crashed: {message}',
+      '{actor}\'s turn in chat "{chat}" crashed; the reply was marked failed: {error}',
       {
-        message: errorMessage(error),
+        error: errorMessage(error),
         stack: error instanceof Error ? error.stack : undefined,
       },
       'error'
@@ -1651,9 +1678,9 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
     } catch (endError) {
       // The janitor marks the row once its heartbeat goes stale.
       log(
-        'chat turn failure could not be recorded: {message}',
+        '{actor}\'s turn in chat "{chat}" crashed and could not be marked failed; the janitor ends it once its heartbeat goes stale: {error}',
         {
-          message: errorMessage(endError),
+          error: errorMessage(endError),
           stack: endError instanceof Error ? endError.stack : undefined,
         },
         'error'

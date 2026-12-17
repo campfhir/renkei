@@ -29,6 +29,7 @@ import {
   type TurnPermissions,
   type TurnStore,
 } from './turn-runner';
+import { OUT_OF_TIME_ERROR } from './turn-runner.model';
 import { applyStreamEvent, initialThreadState, type ThreadState } from './stream-events';
 import type { ChatStreamEvent } from './stream-events';
 import type { LocalToolContext } from './local-tools';
@@ -1964,13 +1965,13 @@ describe('runChatTurn logs every tool call attempt', () => {
     fake.decideOnRow('deny');
     await run;
     const byMessage = (needle: string) => logged.filter((row) => row.message.includes(needle));
-    const refused = byMessage('chat tool call refused');
+    const refused = byMessage('was not run in');
     expect(refused).toHaveLength(1);
     expect(refused[0]).toMatchObject({ level: 'debug', fields: { tool: 'jira_create_issue' } });
-    const attempts = byMessage('chat tool call:');
+    const attempts = byMessage('the model called');
     expect(attempts.map((row) => row.fields.tool)).toEqual(['local_echo']);
     expect(attempts[0]).toMatchObject({ level: 'debug', fields: { local: true } });
-    const outcomes = byMessage('chat tool call outcome');
+    const outcomes = byMessage('answered in');
     expect(outcomes).toHaveLength(1);
     expect(outcomes[0]).toMatchObject({
       level: 'debug',
@@ -2012,7 +2013,7 @@ describe('runChatTurn logs the actual request on a model error', () => {
       inputFor('turn-log-model-error')
     );
     expect(outcome.status).toBe('failed');
-    const errorLog = logged.find((row) => row.message.includes('chat turn model error'));
+    const errorLog = logged.find((row) => row.message.includes('the model could not answer'));
     expect(errorLog).toMatchObject({ level: 'error', fields: { kind: 'invalid_request' } });
     // Plain text, not secure() — no credential ever lives in a request
     // body, so there is nothing here worth the encrypt-at-rest treatment.
@@ -2033,6 +2034,55 @@ describe('runChatTurn logs the actual request on a model error', () => {
     expect(headers?.authorization?._secure).toBe(true);
     expect(headers?.authorization?.value).toBe('Bearer sk-real-secret');
     expect(headers?.['content-type']).toBe('application/json');
+  });
+
+  it('gives a model call only the time the turn has left, and ends the turn as out of time when that runs out', async () => {
+    const timeouts: (number | undefined)[] = [];
+    const slow: LlmProvider = {
+      async complete(request) {
+        timeouts.push(request.timeoutMs);
+        return err('timeout' as const, { message: 'request timed out' });
+      },
+    };
+    const outcome = await runChatTurn(
+      {
+        llm: llmOf(slow),
+        tools: [],
+        mcp: null,
+        localTools: createLocalToolSet([]),
+        localContext,
+        channel: openTurnChannel('turn-out-of-time'),
+        store: fakeStore().store,
+        now: () => 0,
+        limits: { flushMs: 5, wallClockMs: 90_000 },
+      },
+      inputFor('turn-out-of-time')
+    );
+    expect(timeouts).toEqual([90_000]);
+    expect(outcome).toMatchObject({ status: 'interrupted', error: OUT_OF_TIME_ERROR });
+  });
+
+  it('fails a turn whose model call timed out with time still left in the turn', async () => {
+    const slow: LlmProvider = {
+      async complete() {
+        return err('timeout' as const, { message: 'request timed out' });
+      },
+    };
+    const outcome = await runChatTurn(
+      {
+        llm: llmOf(slow),
+        tools: [],
+        mcp: null,
+        localTools: createLocalToolSet([]),
+        localContext,
+        channel: openTurnChannel('turn-call-timeout'),
+        store: fakeStore().store,
+        now: () => 0,
+        limits: { flushMs: 5 },
+      },
+      inputFor('turn-call-timeout')
+    );
+    expect(outcome.status).toBe('failed');
   });
 });
 

@@ -712,7 +712,7 @@ type TurnSurface = Awaited<ReturnType<typeof resolveChatToolSurface>>;
 type TurnLog = (
   message: string,
   fields: Record<string, unknown>,
-  level?: 'debug' | 'warn' | 'error'
+  level?: 'debug' | 'info' | 'warn' | 'error'
 ) => void;
 
 /** What a caught value says, for a log line. */
@@ -931,7 +931,10 @@ async function loadTurnContext(
         status: 'done',
       });
     } catch (error) {
-      deps.log('chat auto-compaction failed: {message}', { message: errorMessage(error) });
+      deps.log(
+        'older messages in {actor}\'s chat "{chat}" were not folded before the reply; the model gets the whole history: {error}',
+        { error: errorMessage(error) }
+      );
       deps.channel.emit({
         type: 'compaction_progress',
         turnId: input.turnId,
@@ -1036,7 +1039,10 @@ async function assembleTurnTools(
   // be read is not worth failing the turn over: the chat simply goes
   // without agents this once.
   const briefNotRead = (error: unknown) => {
-    log('chat agents brief not read: {message}', { message: errorMessage(error) });
+    log(
+      'the agents {actor} can hand work to were not read for chat "{chat}"; the reply goes on without them: {error}',
+      { error: errorMessage(error) }
+    );
     return null;
   };
   const agentsOffered = !fixedTools && !isCode && !readOnly;
@@ -1318,10 +1324,14 @@ async function executeTurnBody(
       llmModelId: input.llm.modelConfigId,
     },
   });
+  // Every line of the turn names the person and the chat (docs/logging.md);
+  // the runner's own lines rely on `actor` and `chat` being set here.
+  const person = await whoIs(input.session.subject);
   const log: TurnLog = (message, fields, level = 'warn') =>
     logger[level](message, {
       component: 'chat/turn',
-      subject: input.session.subject,
+      ...person,
+      chat: input.chat.title || 'New chat',
       chatId: input.chat.id,
       turnId: input.turnId,
       ...fields,
@@ -1345,7 +1355,10 @@ async function executeTurnBody(
       done = true;
       holds -= 1;
       void releaseUnlessHeld().catch((error: unknown) =>
-        log('chat tool surface release failed: {message}', { message: errorMessage(error) })
+        log(
+          'the tools opened for {actor}\'s turn in chat "{chat}" were not closed after it: {error}',
+          { error: errorMessage(error) }
+        )
       );
     };
   };
@@ -1389,7 +1402,10 @@ async function executeTurnBody(
     // failing a turn over.
     void setRequestOverhead(input.chat.id, overheadTokensOf(prompt.system, prompt.toolDefs)).catch(
       (error: unknown) =>
-        log('chat request overhead not stored: {message}', { message: errorMessage(error) })
+        log(
+          'the size of the prompt for {actor}\'s chat "{chat}" was not stored; the context meter and the next compaction check use the last size stored: {error}',
+          { error: errorMessage(error) }
+        )
     );
     // The provider turned the request down for size: fold the older history
     // now, rebuild both halves of the prompt that carry it, and let the
@@ -1419,14 +1435,15 @@ async function executeTurnBody(
           system: prompt.systemWith(summary?.content ?? null),
         };
       } catch (error) {
-        log('chat context-overflow compaction failed: {message}', {
-          message: errorMessage(error),
-        });
+        log(
+          '{actor}\'s chat "{chat}" outgrew the model\'s context window and its older messages could not be folded; the reply fails: {error}',
+          { error: errorMessage(error) }
+        );
         return null;
       }
     };
     log(
-      'chat turn prepared in {preparedMs} ms',
+      '{actor}\'s turn in chat "{chat}" was ready for the model in {preparedMs} ms',
       {
         preparedMs: Date.now() - preparingSince,
         tools: surface.tools.length,
@@ -1496,24 +1513,27 @@ async function executeTurnBody(
     // A failure while the process is going down (a pool closing under a
     // read, say) is the shutdown's, not the turn's: leave it for a resume.
     if (suspendSignal.aborted) {
-      log('chat turn suspended before the model ran: {message}', {
-        message: errorMessage(error),
-      });
+      log(
+        '{actor}\'s turn in chat "{chat}" was left for another process to resume, as this one went down before the model ran: {error}',
+        { error: errorMessage(error) },
+        'info'
+      );
       try {
         await suspendTurn(input.turnId, input.resume?.seed.iterations ?? 0);
       } catch (suspendError) {
         // The stale heartbeat says the same thing to the sweep.
-        log('chat turn could not be marked suspended: {error}', {
-          error: errorMessage(suspendError),
-        });
+        log(
+          '{actor}\'s turn in chat "{chat}" could not be marked for a resume; the sweep finds it by its stale heartbeat: {error}',
+          { error: errorMessage(suspendError) }
+        );
       }
       channel.close();
       return;
     }
     log(
-      'chat turn failed before the model ran: {message}',
+      '{actor}\'s turn in chat "{chat}" failed before the model ran; no reply was made: {error}',
       {
-        message: errorMessage(error),
+        error: errorMessage(error),
         ...(error instanceof TurnRefused
           ? {}
           : { stack: error instanceof Error ? error.stack : undefined }),
@@ -1537,7 +1557,7 @@ async function executeTurnBody(
     } catch (recordError) {
       // The janitor marks it interrupted.
       log(
-        'chat turn failure could not be recorded: {error}',
+        '{actor}\'s turn in chat "{chat}" failed and could not be marked failed; the janitor ends it once its heartbeat goes stale: {error}',
         {
           error: errorMessage(recordError),
           stack: recordError instanceof Error ? recordError.stack : undefined,

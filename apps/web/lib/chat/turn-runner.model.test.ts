@@ -9,12 +9,15 @@ import type { LlmContentBlock } from '@renkei/agent-llm';
 import type { ToolDecision, ToolKind } from './tool-decision';
 import {
   MAX_SILENT_RETRIES,
+  MODEL_CALL_TIMEOUT_MS,
   PERMISSION_BLOCKED_RESULT,
   RESUMED_TURN_MIN_BUDGET_MS,
   afterModelError,
   atItsTurn,
   beforeCall,
+  endingAfterFailedCall,
   initialTurnState,
+  modelCallTimeout,
   permissionBudgetMs,
   refusalBeforeRound,
   refusalOfAnswer,
@@ -101,8 +104,29 @@ describe('the clock and the call count', () => {
     expect(beforeCall(capped, START)).toEqual({
       go: false,
       status: 'failed',
-      error: 'The reply made too many tool calls in one turn.',
+      error:
+        'The reply reached the limit of 2 steps in one turn and was stopped. Send a message to carry on.',
     });
+  });
+});
+
+describe('how long one model call may take', () => {
+  it('gives a call its usual five minutes while the turn has more than that left', () => {
+    expect(modelCallTimeout(fresh(), START)).toEqual({
+      ms: MODEL_CALL_TIMEOUT_MS,
+      budgetBound: false,
+    });
+  });
+
+  it('cuts a call short to what is left of the turn, so the turn ends on time', () => {
+    const late = START + WALL_CLOCK - 90_000;
+    expect(modelCallTimeout(fresh(), late)).toEqual({ ms: 90_000, budgetBound: true });
+  });
+
+  it('ends a turn whose call ran out its time as out of time, not as a failure', () => {
+    expect(endingAfterFailedCall('timeout', true)).toBe('interrupted');
+    expect(endingAfterFailedCall('timeout', false)).toBe('failed');
+    expect(endingAfterFailedCall('network', true)).toBe('failed');
   });
 });
 
