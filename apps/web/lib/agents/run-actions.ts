@@ -18,6 +18,7 @@
 
 import type { AttemptView, RunDetail } from '@/lib/agents/runs-view';
 import { toolResultText } from '@/lib/agents/tool-result';
+import { stripUntrustedFences } from '@renkei/agents';
 import { isRecord } from '@renkei/guards';
 
 export interface RunAction {
@@ -126,7 +127,7 @@ export function runActivity(run: RunDetail): RunActivity {
         notMade: !made && !failed,
         durationMs: result ? result.durationMs : null,
         argsPreview: JSON.stringify(staged.args).slice(0, PREVIEW_CHARS),
-        resultPreview: result ? result.text.slice(0, PREVIEW_CHARS) : null,
+        resultPreview: result ? stripUntrustedFences(result.text).slice(0, PREVIEW_CHARS) : null,
       });
     });
   }

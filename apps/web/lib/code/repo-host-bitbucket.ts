@@ -67,6 +67,40 @@ function runState(raw: Record<string, unknown>): HostPipelineState {
   return 'other';
 }
 
+/**
+ * One run as `GET /repositories/{workspace}/{slug}/pipelines` lists it;
+ * null for one with no build number, which has no page to link to. Its
+ * name is the pipeline's in bitbucket-pipelines.yml — a custom one's
+ * own, a branch's pattern, else `default`. Bitbucket does not list the
+ * commit's message with a run, so a run has no title here.
+ */
+export function bitbucketRunOf(
+  workspace: string,
+  repoSlug: string,
+  raw: Record<string, unknown>
+): HostPipelineRun | null {
+  const buildNumber = typeof raw.build_number === 'number' ? raw.build_number : null;
+  if (buildNumber === null) return null;
+  const target = rec(raw.target);
+  const selector = rec(target.selector);
+  const name = str(selector.pattern) || str(selector.type);
+  const actor = str(rec(raw.creator).display_name);
+  const seconds = raw.duration_in_seconds;
+  const finished = str(rec(rec(raw.state).result).name) !== '';
+  return {
+    id: String(buildNumber),
+    state: runState(raw),
+    ref: str(target.ref_name) || str(rec(target.commit).hash).slice(0, 12),
+    url: pipelineUrl(workspace, repoSlug, buildNumber),
+    startedAt: str(raw.created_on),
+    ...(name ? { name } : {}),
+    ...(actor ? { actor } : {}),
+    ...(finished && typeof seconds === 'number' && seconds >= 0
+      ? { durationSeconds: seconds }
+      : {}),
+  };
+}
+
 export function bitbucketHostAdapter(context: RepoHostContext): RepoHostAdapter {
   const auth: BitbucketAuth = bitbucketAuthOf(context);
   const scopes = ['repository'] as const;
@@ -170,20 +204,8 @@ export function bitbucketHostAdapter(context: RepoHostContext): RepoHostAdapter 
       const result = await bbJson(auth, ['pipeline'], `${base}/pipelines?${parts.join('&')}`);
       if (!result.ok) return result;
       const [workspace, repoSlug] = fullName.split('/');
-      const runs: HostPipelineRun[] = values(result.body)
-        .map((raw) => {
-          const buildNumber = typeof raw.build_number === 'number' ? raw.build_number : null;
-          if (buildNumber === null) return null;
-          const target = rec(raw.target);
-          const run: HostPipelineRun = {
-            id: String(buildNumber),
-            state: runState(raw),
-            ref: str(target.ref_name) || str(rec(target.commit).hash).slice(0, 12),
-            url: pipelineUrl(workspace ?? '', repoSlug ?? '', buildNumber),
-            startedAt: str(raw.created_on),
-          };
-          return run;
-        })
+      const runs = values(result.body)
+        .map((raw) => bitbucketRunOf(workspace ?? '', repoSlug ?? '', raw))
         .filter((run): run is HostPipelineRun => run !== null);
       return { ok: true, runs };
     },

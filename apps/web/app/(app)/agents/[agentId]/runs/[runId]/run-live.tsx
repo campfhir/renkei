@@ -1,15 +1,15 @@
 'use client';
 
 /**
- * A task's page: what was asked, what came of it, and, behind one fold,
- * how the bot did it (lib/bots/task-story.ts says what each of those is).
+ * A task's page: what was asked, what came of it, and how the bot did it
+ * (lib/bots/task-story.ts says what each of those is).
  *
  * Most people open a task for the first two, so they are the page. A task
  * waiting on a person shows what it asks as a card to decide right here
- * (components/pending-ask.tsx). "How it did it" stays shut until asked
- * for: its steps as plain lines, then the whole conversation turn by turn
- * for whoever is working out why a bot did what it did, and the record to
- * copy when asking for help.
+ * (components/pending-ask.tsx). "How it did it" follows, open, and reads
+ * as the chat does (task-transcript.tsx): the bot's words, each tool it
+ * called as a line with what came back beneath it, the changes it staged
+ * where it staged them, then the record to copy when asking for help.
  *
  * A task still under way can be stopped; one that failed can be picked
  * back up with a word on what to do differently. There is no "do it
@@ -27,8 +27,10 @@ import LocalTime from '@/components/local-time';
 import CopyDebugButton from '@/components/copy-debug-button';
 import PendingAskCard from '@/components/pending-ask';
 import Markdown from '@/app/(app)/chat/_components/markdown';
-import { RunTimeline, StatusPill } from '../../../run-timeline';
-import TaskStepList from '../../../task-steps';
+import { StatusPill } from '../../../run-timeline';
+import { runTimesLine } from '../../../run-timeline.model';
+import TaskTranscript from '../../../task-transcript';
+import { taskTranscript } from '../../../task-transcript.model';
 import ResumeButton from './resume-button';
 import CancelButton from './cancel-button';
 import HaltButton from '../halt-button';
@@ -99,6 +101,7 @@ export default function RunLive({
   const ask = taskAsk(run);
   const outcome = taskOutcome(run);
   const story = taskSteps(run);
+  const transcript = taskTranscript(run, outcome.text);
 
   return (
     <div className="space-y-4">
@@ -184,31 +187,30 @@ export default function RunLive({
         </p>
       ) : null}
 
-      {/* Open by itself only when a step broke: on a healthy task this is
-          reference material, on a broken one it is the first thing to read. */}
-      <details
-        open={story.steps.some((step) => step.state === 'failed')}
-        className={`${cardClass('none')} group`}
-      >
-        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 px-4 py-3 text-sm">
+      {/* Read like the chat: the bot's words, each tool it called as a line
+          with its arguments folded under it, and what came back as a bubble
+          beneath. Open as it stands: it is the page's own record of the task,
+          not a drawer. */}
+      <section aria-labelledby="task-how" className={cardClass('none')}>
+        <h2
+          id="task-how"
+          className="flex flex-wrap items-baseline gap-x-2 border-b border-gray-100 px-4 py-3 text-sm dark:border-gray-800"
+        >
           <span className="font-semibold">How it did it</span>
-          <span className="flex-1 text-gray-500 dark:text-gray-400">· {stepsLine(story)}</span>
-          <span className="text-xs font-medium text-blue-600 dark:text-blue-400">
-            <span className="group-open:hidden">Show</span>
-            <span className="hidden group-open:inline">Hide</span>
-          </span>
-        </summary>
-        <div className="space-y-3 border-t border-gray-100 px-4 pb-4 dark:border-gray-800">
-          {story.steps.length > 0 || story.hidden > 0 ? <TaskStepList story={story} /> : null}
-          <details className="pt-3">
-            <summary className="cursor-pointer text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">
-              The whole conversation, turn by turn
-            </summary>
-            <div className="mt-3">
-              <RunTimeline run={run} />
-            </div>
-          </details>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+          <span className="font-normal text-gray-500 dark:text-gray-400">· {stepsLine(story)}</span>
+        </h2>
+        <div className="space-y-3 px-4 py-3">
+          <p className="text-xs text-gray-500 dark:text-gray-400" data-testid="run-times">
+            {runTimesLine(run)}
+          </p>
+          {transcript.length > 0 ? (
+            <TaskTranscript entries={transcript} />
+          ) : (
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              {run.attempts.length === 0 ? 'Nothing has run yet.' : 'It has said nothing yet.'}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
             {/* Offered on EVERY task, not only failed ones. A bot that
                 "misbehaved" has usually succeeded at doing the wrong thing,
                 and that is exactly the task someone needs to paste somewhere. */}
@@ -219,7 +221,7 @@ export default function RunLive({
             <span>Everything on this page as text, to paste when asking for help.</span>
           </div>
         </div>
-      </details>
+      </section>
     </div>
   );
 }

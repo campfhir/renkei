@@ -90,6 +90,21 @@ export function postgresCodeMachines(db: () => Kysely<DB>): CodeMachineStore {
         .executeTakeFirst();
       return row ? codeMachineFromRow(row) : null;
     },
+    async getLastForFolder(subject, label, root) {
+      const row = await db()
+        .selectFrom('code_machines')
+        .innerJoin('spaces', 'spaces.id', 'code_machines.space_id')
+        .selectAll('code_machines')
+        .where('code_machines.subject', '=', subject)
+        .where('code_machines.label', '=', label)
+        .where('code_machines.root', '=', root)
+        .where('spaces.local', '=', true)
+        .orderBy('code_machines.connected_at', 'desc')
+        .orderBy('code_machines.id')
+        .limit(1)
+        .executeTakeFirst();
+      return row ? codeMachineFromRow(row) : null;
+    },
     async markFilesChanged(id, now) {
       const result = await db()
         .updateTable('code_machines')

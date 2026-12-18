@@ -1,6 +1,6 @@
 import type { Scenario } from '../../domain';
 import type { DataStore } from '../../types';
-import { ANN, BOB, CHAT, SPACE, at, chatWorld, uid } from '../chats/fixtures';
+import { ANN, BOB, CHAT, SPACE, at, chatWorld, spaceRow, uid } from '../chats/fixtures';
 
 const MACHINE = { ann: uid(901), bob: uid(902) };
 const STREAM = { ann: uid(911), bob: uid(912), next: uid(913) };
@@ -58,6 +58,41 @@ const fixture = () => ({
     call(8, 1, { machine: MACHINE.bob }),
   ],
 });
+
+/** Ann's folder, made a local code space twice (the CLI lost its note of the first). */
+const LOCAL = { first: uid(931), again: uid(932) };
+
+function folderMachine(n: number, spaceId: string, subject: string, label: string, minute: number) {
+  return {
+    ...machine(uid(940 + n), subject, uid(950 + n), minute),
+    space_id: spaceId,
+    label,
+    root: '/home/ann/app',
+    connected_at: at(minute),
+    disconnected_at: at(minute + 1),
+  };
+}
+
+const folderFixture = () => {
+  const world = chatWorld();
+  return {
+    ...world,
+    spaces: [
+      ...world.spaces!,
+      spaceRow({ id: LOCAL.first, owner_subject: ANN, kind: 'code', name: 'app', local: true }),
+      spaceRow({ id: LOCAL.again, owner_subject: ANN, kind: 'code', name: 'app', local: true }),
+    ],
+    code_machines: [
+      folderMachine(1, LOCAL.first, ANN, 'ann-laptop', 3),
+      folderMachine(2, LOCAL.again, ANN, 'ann-laptop', 8),
+      // The same folder in a space that is not a local one, more recently.
+      folderMachine(3, SPACE.annCode, ANN, 'ann-laptop', 12),
+      // Someone else, and another machine of Ann's, at the same path.
+      folderMachine(4, LOCAL.again, BOB, 'ann-laptop', 14),
+      folderMachine(5, LOCAL.first, 'cy', 'ann-desktop', 15),
+    ],
+  };
+};
 
 const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
 const calls = async (store: DataStore, ns: number[]) =>
@@ -147,6 +182,25 @@ export const codeMachineScenarios: Scenario<DataStore>[] = [
         went,
         back: await store.codeMachines.getLastForSpace(SPACE.annCode, ANN),
         nobody: await store.codeMachines.getLastForSpace(SPACE.annCode, 'cy'),
+      };
+    },
+  },
+  {
+    method: 'codeMachines.getLastForFolder',
+    name: "the person's newest local space from that folder of that machine",
+    fixture: folderFixture(),
+    run: async (store) => {
+      const newest = await store.codeMachines.getLastForFolder(ANN, 'ann-laptop', '/home/ann/app');
+      return {
+        newest: newest?.spaceId,
+        otherMachine: await store.codeMachines.getLastForFolder(
+          ANN,
+          'ann-desktop',
+          '/home/ann/app'
+        ),
+        otherFolder: await store.codeMachines.getLastForFolder(ANN, 'ann-laptop', '/home/ann'),
+        bob: (await store.codeMachines.getLastForFolder(BOB, 'ann-laptop', '/home/ann/app'))
+          ?.spaceId,
       };
     },
   },

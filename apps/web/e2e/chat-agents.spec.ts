@@ -13,7 +13,9 @@
  * "In this chat" dialog adds and removes a bot; a space's Team panel
  * adds and removes one; a bot that needs a go-ahead asks for it on a card
  * in the thread, and Approve there lets it finish; and a phone-width pass
- * over the message.
+ * over the message. Opened again, a chat brings its bots' answers with
+ * the page: the task reads as a message to the bot and its reply as the
+ * bot's own, with nothing fetched for a bot that has answered.
  *
  * What the picker offers and in what order, what the chip and card say in
  * each state, who counts as in the chat, and the team's rules are the
@@ -102,6 +104,31 @@ test('@-mentioning a bot hands it the task, and its reply lands on the card @smo
       new RegExp(`/agents/${agentId}/runs/[0-9a-f-]+$`)
     );
     await reviewShot(page, { path: shot(testInfo.project.name, 'chat-agents-01-replied.png') });
+
+    // Opened again, the page brings the answer with it: the task reads as
+    // a message to the bot, its reply sits under it as the bot's own, and
+    // there is no fold to open — nor anything asked of the server for a
+    // bot that has answered.
+    const html = await (await page.request.get(`/chat/${chatId}`)).text();
+    expect(html).toContain('data-agent-ask-reply');
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/agent-asks/')) asked.push(request.url());
+    });
+    await page.reload();
+    await hydrated(page);
+    const sent = card.locator('[data-agent-ask-task]');
+    await expect(sent).toContainText(`To ${agentName}`);
+    await expect(sent).toContainText(task);
+    await expect(card.locator('[data-agent-ask-reply]')).toContainText(LLM_STUB_REPLY);
+    await expect(card.locator('[data-agent-ask-status]')).toHaveText(`${agentName} replied`);
+    await expect(card.getByRole('button', { name: `Reply to ${agentName}` })).toBeVisible();
+    await expect(card.locator('details')).toHaveCount(0);
+    await expect(card.getByText('The task it was given')).toHaveCount(0);
+    await reviewShot(page, {
+      path: shot(testInfo.project.name, 'chat-agents-01-conversation.png'),
+    });
+    expect(asked).toEqual([]);
 
     // It is in the chat now: its face is in the header. And this chat was
     // opened to it, so the next message is for it again without asking.

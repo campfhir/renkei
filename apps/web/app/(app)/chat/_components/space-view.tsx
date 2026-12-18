@@ -6,6 +6,8 @@
  * (space-page.model.ts says which a space has and what the address
  * calls them). Chats is what the page opens on: the chats inside the
  * space and, on a code space, the repository strip above them.
+ * Actions or Pipelines (a code space on GitHub or Bitbucket) is the
+ * caller's `pipelines`, the repository's newest runs.
  * Repository (a code space on a git host) is the caller's `rail` —
  * pulls, commits, services, environment — and the README. Knowledge is
  * what every chat starts out knowing: instructions, files, memory.
@@ -44,6 +46,7 @@ import {
   type RefineProposal,
 } from './space-about.model';
 import { spaceTabs, tabForKey, tabFromParam, tabQuery, type SpaceTab } from './space-page.model';
+import type { PipelineHost } from '../../code/_components/pipeline-runs.model';
 import { buttonClass, iconButtonClass } from '@renkei/ui';
 
 const sectionClass = 'rounded-lg border border-gray-200 p-4 dark:border-gray-800';
@@ -59,6 +62,8 @@ export default function SpaceView({
   download = null,
   local = false,
   files = null,
+  host = null,
+  pipelines = null,
 }: {
   initial: SpaceViewData;
   /**
@@ -103,6 +108,17 @@ export default function SpaceView({
   local?: boolean;
   /** A local code space's Files tab (code/_components/local-files.tsx). */
   files?: ReactNode;
+  /**
+   * The git host a code space's repository is on, which gives it a tab
+   * of its runs named as the host names them (space-page.model.ts).
+   */
+  host?: PipelineHost | null;
+  /**
+   * That tab (code/_components/pipeline-runs.tsx). An element, because
+   * the page streams it in behind a Suspense boundary: the runs come from
+   * the git host.
+   */
+  pipelines?: ReactNode;
 }) {
   const router = useRouter();
   const { space, role, chats } = initial;
@@ -112,7 +128,7 @@ export default function SpaceView({
 
   // Which tab is in front is the address's to say (`?tab=`), so a link,
   // Back and a refresh all land where the person was.
-  const tabs = spaceTabs({ variant, local });
+  const tabs = spaceTabs({ variant, local, host });
   const tab = tabFromParam(useSearchParams().get('tab'), tabs);
   const tabsId = useId();
   const showTab = (next: SpaceTab) => {
@@ -424,6 +440,7 @@ export default function SpaceView({
             />
           </>
         ) : null}
+        {tab === 'pipelines' ? pipelines : null}
         {tab === 'files' ? (
           <>
             <div className="min-w-0">{strip}</div>

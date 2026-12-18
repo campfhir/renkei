@@ -17,6 +17,9 @@ type args struct {
 	// plain asks for lines printed one after another instead of the full
 	// screen, as a terminal that is not one gets anyway.
 	plain bool
+	// fresh is --new: a new chat, without first being offered the
+	// folder's earlier ones.
+	fresh bool
 }
 
 func parseArgs(words []string) (args, error) {
@@ -43,6 +46,8 @@ func parseArgs(words []string) (args, error) {
 			parsed.typedCode = true
 		case "--plain":
 			parsed.plain = true
+		case "-n", "--new":
+			parsed.fresh = true
 		case "-h", "--help", "help":
 			parsed.command = "help"
 		case "-v", "--version", "version":

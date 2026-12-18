@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -354,6 +355,8 @@ func TestAFileAttachedGoesWithTheNextMessage(t *testing.T) {
 
 func TestHelpListsEveryCommandAndAnUnknownOneSaysSo(t *testing.T) {
 	m := opened(t)
+	// Tall enough for the whole list; a shorter screen scrolls it.
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	write(m, "/help")
 	press(m, "enter")
 	drawn := screen(m)
@@ -1123,5 +1126,54 @@ func TestABotAskedInTheFolderAnswersInTheThreadUnderItsName(t *testing.T) {
 	}
 	if !strings.Contains(drawn, "main.go starts the server.") || !strings.Contains(drawn, "Nothing to change.") || strings.Contains(drawn, "model calls") {
 		t.Errorf("the whole reply:\n%s", drawn)
+	}
+}
+
+func TestRenameNamesTheChatOnTheServerAndOnScreen(t *testing.T) {
+	var sent map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "PATCH" && r.URL.Path == "/api/chat/chats/"+chatID {
+			_ = json.NewDecoder(r.Body).Decode(&sent)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+	m := opened(t)
+	m.options.Chat.API = api.New(server.URL, "session")
+	if !strings.Contains(m.bar(), "New chat") {
+		t.Fatalf("an untitled chat is called New chat: %s", m.bar())
+	}
+	write(m, "/rename   Fix the login page  ")
+	_, command := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if command == nil {
+		t.Fatal("nothing was sent")
+	}
+	if done, ok := command().(doneMsg); !ok || done.err != nil {
+		t.Fatalf("got %#v", done)
+	}
+	if sent["title"] != "Fix the login page" || len(sent) != 1 {
+		t.Fatalf("the server was sent %v", sent)
+	}
+	if m.chat.Title != "Fix the login page" || !strings.Contains(m.bar(), "Fix the login page") ||
+		!strings.Contains(screen(m), "Fix the login page") {
+		t.Fatalf("the screen does not say the new name:\n%s", screen(m))
+	}
+}
+
+func TestRenameWithNoNameSaysWhatItTakes(t *testing.T) {
+	m := opened(t)
+	write(m, "/rename")
+	press(m, "enter")
+	if !m.bad || !strings.Contains(m.notice, "/rename <title>") || m.chat.Title != "" {
+		t.Fatalf("notice %q, title %q", m.notice, m.chat.Title)
+	}
+}
+
+func TestTheTitleTheServerGaveTheChatIsShownWhenItIsReadAgain(t *testing.T) {
+	m := opened(t)
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID, Title: "Budget review"}})
+	if !strings.Contains(m.bar(), "Budget review") || m.View().WindowTitle != "Renkei · Budget review · "+filepath.Base(m.options.Root) {
+		t.Fatalf("bar %q, window %q", m.bar(), m.View().WindowTitle)
 	}
 }

@@ -4,19 +4,33 @@
  * A space page's Chats tab: the chats inside the space, each with the
  * mark the app menu gives its kind. A code space's list says where its
  * chats work, shows the recent ones first with their pull requests and
- * token spend, and carries the latest chat's issue cards under it.
+ * token spend, and carries the latest chat's issue cards under it. The
+ * person's own chats are renamed from their row (space-chats.model.ts), so
+ * the chats a folder's Renkei CLI started can be told apart.
  */
 
-import { useState } from 'react';
+import { useEffect, useReducer } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { IconButton, fieldClass } from '@renkei/ui';
 import LocalTime from '@/components/local-time';
+import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';
+import { chatClient } from '@/lib/chat/client';
 import { resumeCodeOf } from '@/lib/code/local/resume-code';
 import { formatTokens } from '@/lib/format-tokens';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import type { SpaceView as SpaceViewData } from '@/lib/chat/space-view';
 import ChatPrBadge from '../../code/_components/chat-pr-badge';
 import IssueCards from '../../code/_components/issue-cards';
+import { DialogFooter } from './chat-nav';
+import {
+  canRename,
+  initSpaceChats,
+  renameRequest,
+  spaceChatsReducer,
+  titleOf,
+} from './space-chats.model';
 
 /** Chats a row bothers asking for a PR badge — the rest just don't show one. */
 const PR_BADGE_ROW_LIMIT = 10;
@@ -50,21 +64,49 @@ export default function SpaceChats({
   usage: SpaceTokenUsage | null;
   className: string;
 }) {
-  const [allChats, setAllChats] = useState(false);
+  const router = useRouter();
+  const [state, dispatch] = useReducer(spaceChatsReducer, undefined, initSpaceChats);
+  const allChats = state.showAll;
+  const renaming = state.renaming;
+  const renamingChat = renaming ? chats.find((chat) => chat.id === renaming.chatId) : undefined;
+  // A name saved here shows until the page's own list says it too.
+  useEffect(() => dispatch({ type: 'listed', chats }), [chats]);
   const chatsAnchor = useCoachAnchor('space-chats');
   const totalTokens = usage ? usage.total.inputTokens + usage.total.outputTokens : 0;
+
+  const rename = async (chat: Chat) => {
+    const request = renameRequest(state, chat);
+    if (request.kind === 'ignore') return;
+    if (request.kind === 'close') {
+      dispatch({ type: 'rename-cancel' });
+      return;
+    }
+    dispatch({ type: 'rename-sent' });
+    const result = await chatClient.updateChat(chat.id, { title: request.title });
+    if (result.error) {
+      dispatch({ type: 'rename-failed', error: result.error });
+      return;
+    }
+    dispatch({ type: 'rename-saved', chatId: chat.id, title: request.title });
+    router.refresh();
+  };
 
   const chatRow = (chat: Chat, showPrBadge = false) => {
     const chatSpend = usage?.byChat[chat.id];
     const tokens = chatSpend ? chatSpend.inputTokens + chatSpend.outputTokens : 0;
     return (
-      <li key={chat.id}>
-        <Link href={`/chat/${chat.id}`} className="flex items-center gap-2 py-2 hover:underline">
+      <li key={chat.id} className="flex items-center gap-1">
+        <Link
+          href={`/chat/${chat.id}`}
+          className="flex min-w-0 flex-1 items-center gap-2 py-2 hover:underline"
+        >
           <Icon
             path={local ? ICONS.computer : variant === 'code' ? ICONS.code : ICONS.planet}
             className="h-4 w-4 shrink-0 text-gray-400"
           />
-          <span className="min-w-0 flex-1 truncate">{chat.title ?? 'New chat'}</span>
+          <span className="min-w-0 flex-1 truncate" data-testid="space-chat-title">
+            {titleOf(state, chat) ?? 'New chat'}
+          </span>
           {local ? (
             // What the Renkei CLI takes to pick this chat up again (resume-code.ts).
             <code
@@ -89,6 +131,15 @@ export default function SpaceChats({
             <LocalTime at={chat.updatedAt} format="date" />
           </span>
         </Link>
+        {canRename(chat) ? (
+          <IconButton
+            label="Rename chat"
+            size="sm"
+            onClick={() => dispatch({ type: 'rename-open', chat })}
+          >
+            <Icon path={ICONS.pencil} className="h-3.5 w-3.5" />
+          </IconButton>
+        ) : null}
       </li>
     );
   };
@@ -135,7 +186,7 @@ export default function SpaceChats({
           {chats.length > CHATS_SHOWN ? (
             <button
               type="button"
-              onClick={() => setAllChats((value) => !value)}
+              onClick={() => dispatch({ type: 'toggle-all' })}
               className="mt-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
             >
               {allChats ? 'Show fewer' : `Show ${chats.length - CHATS_SHOWN} more`}
@@ -154,6 +205,32 @@ export default function SpaceChats({
           {chats.map((chat) => chatRow(chat))}
         </ul>
       )}
+      {renaming && renamingChat ? (
+        <Modal title="Rename chat" onClose={() => dispatch({ type: 'rename-cancel' })}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void rename(renamingChat);
+            }}
+            className="space-y-3"
+          >
+            <input
+              autoFocus
+              aria-label="Chat name"
+              value={renaming.draft}
+              onChange={(event) => dispatch({ type: 'rename-type', draft: event.target.value })}
+              maxLength={200}
+              className={fieldClass('sm')}
+            />
+            <DialogFooter
+              busy={renaming.saving}
+              error={renaming.error}
+              label="Rename"
+              onCancel={() => dispatch({ type: 'rename-cancel' })}
+            />
+          </form>
+        </Modal>
+      ) : null}
     </section>
   );
 }

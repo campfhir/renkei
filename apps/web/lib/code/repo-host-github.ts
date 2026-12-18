@@ -61,6 +61,37 @@ function runState(status: string, conclusion: string): HostPipelineState {
   return 'other';
 }
 
+/**
+ * One run as `GET /repos/{owner}/{repo}/actions/runs` lists it. A
+ * finished run's length is from when it started to its last update,
+ * which for a completed run is when it finished; a run still going has
+ * none, and neither has one whose times do not read.
+ */
+export function githubRunOf(
+  owner: string,
+  repo: string,
+  run: Record<string, unknown>
+): HostPipelineRun {
+  const status = str(run.status);
+  const startedAt = str(run.run_started_at);
+  const finished = status === 'completed' ? Date.parse(str(run.updated_at)) : NaN;
+  const seconds = Math.round((finished - Date.parse(startedAt)) / 1000);
+  const name = str(run.name);
+  const title = str(run.display_title);
+  const actor = str(rec(run.triggering_actor).login) || str(rec(run.actor).login);
+  return {
+    id: num(run.id),
+    state: runState(status, str(run.conclusion)),
+    ref: str(run.head_branch),
+    url: runUrl(owner, repo, num(run.id)),
+    startedAt,
+    ...(name ? { name } : {}),
+    ...(title ? { title } : {}),
+    ...(actor ? { actor } : {}),
+    ...(Number.isFinite(seconds) && seconds >= 0 ? { durationSeconds: seconds } : {}),
+  };
+}
+
 export function githubHostAdapter(
   context: RepoHostContext,
   /** An auth already in hand, for a caller that reads more than runs with it. */
@@ -180,13 +211,9 @@ export function githubHostAdapter(
         `${repoPath(target.owner, target.repo)}/actions/runs?${parts.join('&')}`
       );
       if (!result.ok) return result;
-      const runs: HostPipelineRun[] = arr(rec(result.body).workflow_runs).map((run) => ({
-        id: num(run.id),
-        state: runState(str(run.status), str(run.conclusion)),
-        ref: str(run.head_branch),
-        url: runUrl(target.owner, target.repo, num(run.id)),
-        startedAt: str(run.run_started_at),
-      }));
+      const runs = arr(rec(result.body).workflow_runs).map((run) =>
+        githubRunOf(target.owner, target.repo, run)
+      );
       return { ok: true, runs };
     },
   };

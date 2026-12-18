@@ -4,12 +4,14 @@
  * A turn's `toolCalls` carry a 2,000-character `resultPreview`; the sealed
  * `results` beside them keep each tool_result whole (the 30,000 characters
  * the model was given, fenced as untrusted data). A call recorded with its
- * `toolUseId` is matched to its result and shown in full, frame removed;
- * one recorded before the id was kept — or a sub-agent's, whose results
- * are not stored — falls back to the preview.
+ * `toolUseId` is matched to its result and shown in full; one recorded
+ * before the id was kept — or a sub-agent's, whose results are not
+ * stored — falls back to the preview. Either way no fence reaches the
+ * page: a preview cut short before its closing tag, a batch's report with
+ * a block per action, are shown with every `<untrusted …>` taken out.
  */
 
-import { unfenceUntrusted } from '@renkei/agents';
+import { stripUntrustedFences } from '@renkei/agents';
 import { isRecord } from '@renkei/guards';
 
 /** A tool_result's content as text: a string, or its text blocks joined. */
@@ -29,14 +31,16 @@ export function toolResultText(
   call: Record<string, unknown>
 ): string | null {
   const preview =
-    typeof call.resultPreview === 'string' && call.resultPreview ? call.resultPreview : null;
+    typeof call.resultPreview === 'string' && call.resultPreview
+      ? stripUntrustedFences(call.resultPreview)
+      : null;
   if (typeof call.toolUseId !== 'string' || !Array.isArray(detail.results)) return preview;
   const stored = detail.results.find(
     (result) => isRecord(result) && result.toolUseId === call.toolUseId
   );
   const text = isRecord(stored) ? contentText(stored.content) : null;
   if (text === null) return preview;
-  const full = unfenceUntrusted(text);
+  const full = stripUntrustedFences(text);
   // Never show less than the preview did.
   return !preview || full.length >= preview.replace(PREVIEW_MARKER, '').length ? full : preview;
 }

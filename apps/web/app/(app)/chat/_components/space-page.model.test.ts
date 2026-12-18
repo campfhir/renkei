@@ -14,6 +14,23 @@ describe('a space page’s tabs', () => {
     expect(ids(code)).toEqual(['chats', 'repository', 'knowledge', 'settings']);
   });
 
+  it('a code space on GitHub has its Actions between its chats and its Repository', () => {
+    const tabs = spaceTabs({ variant: 'code', local: false, host: 'github' });
+    expect(ids(tabs)).toEqual(['chats', 'pipelines', 'repository', 'knowledge', 'settings']);
+    expect(tabs[1]!.label).toBe('Actions');
+  });
+
+  it('a code space on Bitbucket calls the same tab Pipelines', () => {
+    const tabs = spaceTabs({ variant: 'code', local: false, host: 'bitbucket' });
+    expect(tabs.find((tab) => tab.id === 'pipelines')?.label).toBe('Pipelines');
+  });
+
+  it('a local code space has no runs tab, whatever host its origin is on', () => {
+    expect(ids(spaceTabs({ variant: 'code', local: true, host: 'github' }))).not.toContain(
+      'pipelines'
+    );
+  });
+
   it('a local code space has its Files where the Repository would be', () => {
     expect(ids(spaceTabs({ variant: 'code', local: true }))).toEqual([
       'chats',
@@ -32,6 +49,7 @@ describe('a space page’s tabs', () => {
     expect(tabFromParam('repository', chat)).toBe('chats');
     expect(tabFromParam('nonsense', code)).toBe('chats');
     expect(tabFromParam('repository', code)).toBe('repository');
+    expect(tabFromParam('pipelines', code)).toBe('chats');
   });
 
   it('a pressed tab is named in the address, Chats by naming none', () => {

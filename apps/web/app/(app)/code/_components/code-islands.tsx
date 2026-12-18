@@ -3,16 +3,20 @@ import type { SpaceRow } from '@/lib/chat/spaces';
 import {
   loadCodeCheckoutState,
   loadCodeEnvironment,
+  loadCodePipelineRuns,
   loadCodeReadme,
   type CodeSpaceCore,
 } from '@/lib/code/space-view';
 import { CodeRepoStrip, EnvironmentCard } from './code-sections';
 import ReadmeSection from './readme-section';
+import PipelineRuns from './pipeline-runs';
+import type { PipelineHost } from './pipeline-runs.model';
 
 /**
  * The parts of a code space's page that cross the network — the clone
  * as the sandbox worker has it, the environment's names from the same
- * worker, the README from the repository's git host — as server
+ * worker, the README and the pipeline runs from the repository's git
+ * host — as server
  * components of their own, each awaited inside its own Suspense
  * boundary (code/[spaceId]/page.tsx) so the page paints from the
  * database first and these arrive as they are answered. Each renders
@@ -80,4 +84,27 @@ export async function Environment({
 export async function Readme({ viewerSubject, space }: { viewerSubject: string; space: SpaceRow }) {
   const readme = await loadCodeReadme(viewerSubject, space);
   return <ReadmeSection readme={readme} />;
+}
+
+/** The Actions or Pipelines tab: the repository's newest runs, with the viewer's own access. */
+export async function PipelineRunsIsland({
+  viewerSubject,
+  space,
+  host,
+}: {
+  viewerSubject: string;
+  space: SpaceRow & { repo: NonNullable<SpaceRow['repo']> };
+  host: PipelineHost;
+}) {
+  const { runs, error, readAt } = await loadCodePipelineRuns(viewerSubject, space);
+  return (
+    <PipelineRuns
+      spaceId={space.id}
+      host={host}
+      repoFullName={space.repo.fullName}
+      runs={runs}
+      error={error}
+      readAt={readAt}
+    />
+  );
 }

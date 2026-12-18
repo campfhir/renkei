@@ -50,6 +50,9 @@ type Options struct {
 	Update func(ctx context.Context) (string, error)
 }
 
+// titleMax is the longest name the server keeps for a chat.
+const titleMax = 200
+
 // Code is a chat's resume code: the head of its id.
 func Code(chatID string) string {
 	code := strings.ReplaceAll(chatID, "-", "")
@@ -968,6 +971,18 @@ func (m *model) run(name, rest string) tea.Cmd {
 			return nil
 		}
 		return m.another(rest, "Resumed.")
+	case "rename":
+		title := strings.TrimSpace(rest)
+		if title == "" {
+			m.fail("What is it called? /rename <title>")
+			return nil
+		}
+		if runes := []rune(title); len(runes) > titleMax {
+			title = string(runes[:titleMax])
+		}
+		m.chat.Title = title
+		m.say("Renamed this chat %q.", title)
+		return m.set("title", title, "The chat was not renamed")
 	}
 	return nil
 }

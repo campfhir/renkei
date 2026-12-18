@@ -46,6 +46,41 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-18',
+    entries: [
+      {
+        kind: 'changed',
+        title: "A task's steps read like a chat",
+        detail:
+          "How it did it on a task's page is now open and reads like a chat: the bot's words, each call as a line whose details fold out, and what came back as a message, without the markers Renkei adds around tool results.",
+      },
+      {
+        kind: 'changed',
+        title: 'Asking a bot reads like a conversation',
+        detail:
+          'A bot you ask in a chat shows the task as a message to it and its answer as its own message, with no fold to open, and a finished answer is there as soon as the chat opens.',
+      },
+      {
+        kind: 'added',
+        title: "Rename a chat from a space's chat list",
+        detail:
+          "Your own chats in a space's Chats tab have a Rename button, so a chat started from the CLI can be given a name you will recognise.",
+      },
+      {
+        kind: 'added',
+        title: 'The CLI offers your earlier chats',
+        detail:
+          'Running renkei in a folder where you already have chats lists them first, newest first, so you can carry one on or start a new one (renkei --new skips the list). A folder used before on the same computer finds its code space again, and /rename names the chat.',
+      },
+      {
+        kind: 'added',
+        title: 'Actions and Pipelines on a code space',
+        detail:
+          "A code space on GitHub has an Actions tab, and one on Bitbucket a Pipelines tab, listing the repository's newest runs with their state, branch, who started them and how long they took, filtered by branch or state.",
+      },
+    ],
+  },
+  {
     date: '2026-12-17',
     entries: [
       {

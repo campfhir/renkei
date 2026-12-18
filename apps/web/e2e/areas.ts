@@ -53,6 +53,7 @@ const NAMED: Record<Named, readonly string[]> = {
     'code-notebook',
     'code-pane-layout',
     'code-pipelines',
+    'code-pipelines-tab',
     'code-space-artifacts',
     'code-space-bots',
     'code-spaces-list',

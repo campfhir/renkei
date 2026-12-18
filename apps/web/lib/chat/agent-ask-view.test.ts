@@ -1,6 +1,7 @@
 import {
   askIsLive,
   askPhaseOf,
+  botCallsOf,
   orderAskable,
   replyOfAttempts,
   type AskableAgent,
@@ -90,5 +91,46 @@ describe('the order bots are offered in', () => {
     const agents = [agent('1', 'Triage', { description: 'Support queue' }), agent('2', 'Billing')];
     expect(orderAskable(agents, 'QUEUE').map((a) => a.name)).toEqual(['Triage']);
     expect(orderAskable(agents, 'bill').map((a) => a.name)).toEqual(['Billing']);
+  });
+});
+
+describe('what the chat page reads ahead about its bots', () => {
+  const call = (id: string, agentId: string, name = 'chat_ask_agent') => ({
+    type: 'tool_use' as const,
+    id,
+    name,
+    input: { agent_id: agentId, task: 'Look into it' },
+  });
+  const result = (toolUseId: string, isError = false) => ({
+    type: 'tool_result' as const,
+    toolUseId,
+    content: 'Handed over',
+    ...(isError ? { isError: true } : {}),
+  });
+
+  it('reads the asks of calls that went through, and names the bots still waiting for an OK', () => {
+    const messages = [
+      { blocks: [call('call-1', 'agent-1'), call('call-2', 'agent-2', 'chat_add_bot')] },
+      { blocks: [result('call-1')] },
+      { blocks: [call('call-3', 'agent-3'), call('call-4', 'agent-2')] },
+      { blocks: [result('call-3', true)] },
+    ];
+    expect(botCallsOf(messages)).toEqual({
+      answered: ['call-1'],
+      unansweredAgentIds: ['agent-2'],
+    });
+  });
+
+  it('a thread with no bot in it reads nothing', () => {
+    expect(
+      botCallsOf([
+        {
+          blocks: [
+            { type: 'text', text: 'Hi' },
+            { type: 'tool_use', id: 'call-9', name: 'web_search', input: {} },
+          ],
+        },
+      ])
+    ).toEqual({ answered: [], unansweredAgentIds: [] });
   });
 });

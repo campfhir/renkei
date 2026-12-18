@@ -230,10 +230,12 @@ test.describe('code spaces', () => {
     await expect(main.getByRole('link', { name: ids.seededChatTitle })).toBeVisible();
     // One tab at a time, by how often each part is touched: Chats (the
     // repository strip, then the chats — what the page is opened for),
-    // Repository (pulls, commits, services, environment last, then the
-    // README), Knowledge (instructions, memory) and Settings.
+    // the repository's Pipelines (Bitbucket's runs), Repository (pulls,
+    // commits, services, environment last, then the README), Knowledge
+    // (instructions, memory) and Settings.
     await expect(main.getByRole('tab')).toHaveText([
       /^Chats/,
+      'Pipelines',
       'Repository',
       'Knowledge',
       'Settings',

@@ -1,12 +1,15 @@
 'use client';
 
 /**
- * A bot speaking in the thread (agent-ask-card.model.ts): drawn as a
- * teammate's message, not a tool's card — its face and name, where it
- * stands, its reply as the message itself, the task it was given folded
- * under it, the bots it handed part of the work to, and a way to write
- * back to it or open the task. Checks on the bot every few seconds while
- * it, or a bot it handed work to, can still move on its own.
+ * A bot spoken to in the thread (agent-ask-card.model.ts), drawn as two
+ * messages of a conversation rather than a tool's card: the task, as a
+ * message from the chat addressed "To" the bot, and under it the bot's
+ * own message — its face and name, where it stands, its reply, the bots
+ * it handed part of the work to, and a way to write back to it or open
+ * the task. The page reads the ask as it loads (agent-asks-context.tsx),
+ * so an answered bot shows its answer at once; while it, or a bot it
+ * handed work to, can still move on its own the card checks on it every
+ * few seconds.
  */
 
 import Link from 'next/link';
@@ -19,26 +22,19 @@ import type { AskableAgent } from '@/lib/chat/agent-ask-view';
 import { badgeClass } from '@renkei/ui';
 import PendingAskCard from '@/components/pending-ask';
 import Markdown from './markdown';
+import { useAgentAsksFromPage } from './agent-asks-context';
 import {
+  agentAskCardFromPage,
   agentAskCardReducer,
   agentAskCardView,
   agentIdOf,
-  initialAgentAskCard,
   nextCheckDelay,
   shouldPoll,
-  type AgentAskCardView,
   type AskCallState,
 } from './agent-ask-card.model';
 
 /** How often a card checks on an agent still at work. */
 const POLL_MS = 5_000;
-
-const TONE_CLASS: Record<AgentAskCardView['tone'], string> = {
-  failed: 'text-red-600 dark:text-red-400',
-  waiting: 'text-amber-700 dark:text-amber-300',
-  neutral: 'text-gray-500 dark:text-gray-400',
-  done: 'text-gray-500 dark:text-gray-400',
-};
 
 export default function AgentAskCard({
   chatId,
@@ -58,7 +54,12 @@ export default function AgentAskCard({
   /** Address the composer to this agent; absent where the thread cannot send. */
   onReply: ((agent: AskableAgent) => void) | null;
 }) {
-  const [state, dispatch] = useReducer(agentAskCardReducer, initialAgentAskCard);
+  const fromPage = useAgentAsksFromPage();
+  const [state, dispatch] = useReducer(
+    agentAskCardReducer,
+    fromPage.asks[toolUseId],
+    agentAskCardFromPage
+  );
   const poll = shouldPoll(call.state, state);
 
   useEffect(() => {
@@ -76,8 +77,9 @@ export default function AgentAskCard({
         });
       }
     };
-    // The first check right away, and one right after the person decided
-    // an ask on the card; otherwise every few seconds while it is live.
+    // The first check right away unless the page read it, and one right
+    // after the person decided an ask on the card; otherwise every few
+    // seconds while it is live.
     const timer = setTimeout(() => void check(), nextCheckDelay(state, POLL_MS));
     return () => {
       live = false;
@@ -87,34 +89,66 @@ export default function AgentAskCard({
 
   // Before there is an ask to read (the person has not said yes, or the
   // call was refused) the bot's name comes from the list of bots they may
-  // ask, so the card can say who the chat means.
+  // ask, so the card can say who the chat means; the page read it ahead
+  // for the calls it loaded.
   const namedId = agentIdOf(call.input);
-  const needsName = state.ask === null && call.state !== 'done' && namedId !== null;
-  const [known, setKnown] = useState<string | null>(null);
+  const pageName = namedId ? (fromPage.names[namedId] ?? null) : null;
+  const needsName =
+    state.ask === null && call.state !== 'done' && namedId !== null && pageName === null;
+  const [fetched, setFetched] = useState<string | null>(null);
   useEffect(() => {
     if (!needsName) return;
     let live = true;
     void chatClient.askableAgents(null, chatId).then((result) => {
       if (!live || !result.data) return;
-      setKnown(result.data.agents.find((agent) => agent.id === namedId)?.name ?? null);
+      setFetched(result.data.agents.find((agent) => agent.id === namedId)?.name ?? null);
     });
     return () => {
       live = false;
     };
   }, [needsName, namedId, chatId]);
 
-  const view = agentAskCardView(call, state, known);
+  const view = agentAskCardView(call, state, pageName ?? fetched);
   return (
-    <div data-agent-ask data-agent-ask-tone={view.tone} className="my-3 text-sm">
+    <div data-agent-ask data-agent-ask-tone={view.tone} className="my-3 space-y-3 text-sm">
+      {view.task ? (
+        <div data-agent-ask-task className="max-w-[85%]">
+          <p className="mb-1 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+            <Icon path={ICONS.send} className="h-3 w-3" />
+            <span>{view.to}</span>
+          </p>
+          <div className="rounded-2xl rounded-tl-sm bg-gray-100 px-3.5 py-2.5 text-gray-800 dark:bg-gray-800/70 dark:text-gray-200">
+            <div
+              className={
+                view.taskClamped
+                  ? 'max-h-24 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]'
+                  : undefined
+              }
+            >
+              <Markdown text={view.task} />
+            </div>
+            {view.taskLong ? (
+              <button
+                type="button"
+                aria-expanded={!view.taskClamped}
+                onClick={() => dispatch({ type: 'toggleTask' })}
+                className="mt-1 text-xs font-medium text-indigo-700 hover:underline dark:text-indigo-300"
+              >
+                {view.taskClamped ? 'Show more' : 'Show less'}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       {view.joined ? (
         <p
           data-agent-joined
-          className="mb-2 flex items-center gap-2 text-xs text-gray-500 before:h-px before:flex-1 before:bg-gray-200 after:h-px after:flex-1 after:bg-gray-200 dark:before:bg-gray-800 dark:after:bg-gray-800"
+          className="flex items-center gap-2 text-xs text-gray-500 before:h-px before:flex-1 before:bg-gray-200 after:h-px after:flex-1 after:bg-gray-200 dark:before:bg-gray-800 dark:after:bg-gray-800"
         >
           {view.joined}
         </p>
       ) : null}
-      <div className="flex items-start gap-2.5">
+      <div data-agent-ask-message className="flex items-start gap-2.5">
         {view.agentId ? (
           <BotFace id={view.agentId} name={view.title} size="md" className="mt-0.5" />
         ) : (
@@ -123,19 +157,31 @@ export default function AgentAskCard({
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="truncate font-semibold text-gray-900 dark:text-gray-100">
               {view.title}
             </span>
-            <span className={badgeClass('neutral', 'soft', 'sm')}>bot</span>
+            <span className={badgeClass('neutral', 'outline', 'xs')}>bot</span>
             <span
-              className={`flex min-w-0 items-center gap-1.5 text-xs ${TONE_CLASS[view.tone]}`}
+              className={`inline-flex min-w-0 items-center gap-1.5 ${badgeClass(view.badge)}`}
               data-agent-ask-status
             >
               {view.busy ? <Spinner size={3} /> : null}
               <span className="min-w-0">{view.line}</span>
             </span>
           </p>
+          {view.working ? (
+            <div
+              data-agent-ask-working
+              role="status"
+              aria-label={`${view.title} is working`}
+              className="mt-1.5 inline-flex items-center gap-1 rounded-2xl rounded-tl-sm bg-gray-100 px-3 py-2.5 dark:bg-gray-800/70"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-gray-400 motion-safe:animate-pulse" />
+              <span className="h-1.5 w-1.5 rounded-full bg-gray-400 motion-safe:animate-pulse [animation-delay:150ms]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-gray-400 motion-safe:animate-pulse [animation-delay:300ms]" />
+            </div>
+          ) : null}
           {view.reply ? (
             <div data-agent-ask-reply className="mt-1">
               <Markdown text={view.reply} />
@@ -150,20 +196,6 @@ export default function AgentAskCard({
               />
             </div>
           ) : null}
-          {view.task ? (
-            <details className="chat-fold mt-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 dark:border-gray-800">
-              <summary className="text-xs text-gray-500">
-                The task it was given
-                <Icon
-                  path={ICONS.chevron}
-                  className="chat-fold-chevron h-3.5 w-3.5 text-gray-400"
-                />
-              </summary>
-              <p className="mt-1 whitespace-pre-wrap break-words text-gray-700 dark:text-gray-300">
-                {view.task}
-              </p>
-            </details>
-          ) : null}
           {view.handoffs.length > 0 ? (
             <ul
               aria-label={`Bots ${view.title} handed work to`}
@@ -173,12 +205,12 @@ export default function AgentAskCard({
                 <li key={handoff.runId} data-agent-handoff className="flex items-start gap-2">
                   <BotFace id={handoff.agentId} name={handoff.name} size="sm" className="mt-0.5" />
                   <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-x-2">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-medium text-gray-900 dark:text-gray-100">
                         {handoff.name}
                       </span>
                       <span
-                        className={`flex items-center gap-1.5 text-xs ${TONE_CLASS[handoff.tone]}`}
+                        className={`inline-flex items-center gap-1.5 ${badgeClass(handoff.badge, 'soft', 'xs')}`}
                       >
                         {handoff.busy ? <Spinner size={3} /> : null}
                         {handoff.line}

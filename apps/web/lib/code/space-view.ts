@@ -11,7 +11,9 @@
  * repository's git host) each cross the network, so the page streams
  * each of them in behind its own Suspense boundary rather than holding
  * the whole page for the slowest. `loadCodeSpaceView` joins them all
- * for the JSON route that polls a clone.
+ * for the JSON route that polls a clone. `loadCodePipelineRuns` (the git
+ * host again) is the Actions or Pipelines tab's, streamed in the same
+ * way and not part of the JSON.
  */
 
 import type { SpaceAccess } from '@/lib/chat/access';
@@ -21,6 +23,7 @@ import { sandboxWorkspacesEnabled } from '@renkei/sandbox-client';
 import { getPublicBaseUrl, getWorkspaceLimitBytes } from '@renkei/settings';
 import { WORKSPACE_DEFAULT_MAX_BYTES } from '@renkei/connector-sandbox';
 import { GITHUB } from '@renkei/provider-grants';
+import { hostAdapterFor, type HostPipelineRun } from './repo-host';
 import { bitbucketAuthOf, readReadme as readBitbucketReadme } from './bitbucket-browse';
 import { githubAuthOf, readReadme as readGitHubReadme } from './github-browse';
 import { spaceEnv, spaceWorkspace } from './spaces';
@@ -151,6 +154,33 @@ export async function loadCodeReadme(
         space.repo.fullName,
         space.repo.branch
       );
+}
+
+/**
+ * The newest runs across the whole repository, every branch, from its git
+ * host with the viewer's own access, and when they were read — what the
+ * tab measures a running run's time against. The host's refusal is the
+ * error, for the tab to say; a host the app has no adapter for has none.
+ */
+export async function loadCodePipelineRuns(
+  viewerSubject: string,
+  space: SpaceRow
+): Promise<{ runs: HostPipelineRun[]; error: string | null; readAt: number }> {
+  const adapter = space.repo
+    ? hostAdapterFor(space.repo.provider, {
+        subject: viewerSubject,
+        origin: getPublicBaseUrl() ?? '',
+      })
+    : null;
+  if (!space.repo || !adapter) {
+    return { runs: [], error: 'This repository’s host has no runs to read.', readAt: Date.now() };
+  }
+  const result = await adapter.listPipelineRuns(space.repo.fullName, { max: 30 });
+  return {
+    runs: result.ok ? result.runs : [],
+    error: result.ok ? null : result.error,
+    readAt: Date.now(),
+  };
 }
 
 export async function loadCodeSpaceView(

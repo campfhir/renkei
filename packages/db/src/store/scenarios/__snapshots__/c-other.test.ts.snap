@@ -2343,6 +2343,15 @@ exports[`scenarios: c-other codeMachines.getForSpace: own machine, seen since 1`
 ]
 `;
 
+exports[`scenarios: c-other codeMachines.getLastForFolder: the person's newest local space from that folder of that machine 1`] = `
+{
+  "bob": "00000000-0000-4000-8000-000000000932",
+  "newest": "00000000-0000-4000-8000-000000000932",
+  "otherFolder": null,
+  "otherMachine": null,
+}
+`;
+
 exports[`scenarios: c-other codeMachines.getLastForSpace: the folder is known after the machine went, and back when it returns 1`] = `
 {
   "back": {

@@ -13,28 +13,32 @@ import {
   CheckoutStrip,
   CheckoutStripSkeleton,
   Environment,
+  PipelineRunsIsland,
   Readme,
 } from '../_components/code-islands';
+import { PipelineRunsSkeleton } from '../_components/pipeline-runs';
 import ReadmeSection from '../_components/readme-section';
 import LocalStrip from '../_components/local-strip';
 import LocalFiles from '../_components/local-files';
 import { DEFAULT_CODE_INSTRUCTIONS } from '@/lib/code/default-instructions';
+import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 
 /**
  * One code space, a tab at a time (space-view.tsx): the chats first
  * (what the page is opened for) under the repository's checkout as a
- * strip; a Repository tab of pulls, commits, services, the environment
- * and the README; then the Knowledge and Settings tabs a chat space's
- * page has — instructions, files, memory; model, tool permissions,
- * delete. Editors change it; viewers read it and start their own chats
+ * strip; an Actions (GitHub) or Pipelines (Bitbucket) tab of the
+ * repository's newest runs; a Repository tab of pulls, commits,
+ * services, the environment and the README; then the Knowledge and
+ * Settings tabs a chat space's page has — instructions, files, memory;
+ * model, tool permissions, delete. Editors change it; viewers read it and start their own chats
  * in it.
  *
  * The page paints as soon as the database has answered — the space,
- * its chats, its spend — and streams in the three parts that cross the
+ * its chats, its spend — and streams in the parts that cross the
  * network behind Suspense boundaries of their own: the checkout's state
- * and the environment's names from the sandbox worker, the README from
- * the git host (code-islands.tsx). The rail's other cards read their own
- * data in the browser already. A slow worker or host no longer holds the
+ * and the environment's names from the sandbox worker, the README and
+ * the runs from the git host (code-islands.tsx). The rail's other cards
+ * read their own data in the browser already. A slow worker or host no longer holds the
  * whole page.
  *
  * A local code space (its files on the person's own machine) is the
@@ -78,6 +82,12 @@ export default async function CodeSpacePage({
   const core = await loadCodeSpaceCore(session.subject, spaceId, access);
   if (!core) notFound();
   const canEdit = core.view.role !== 'viewer';
+  const host =
+    core.repoProvider === GITHUB
+      ? 'github'
+      : core.repoProvider === ATLASSIAN_BITBUCKET
+        ? 'bitbucket'
+        : null;
   // The elements handed to the client view carry keys: React checks
   // server-made elements it finds among siblings on the client the way it
   // checks a list, and a key is what satisfies it.
@@ -86,11 +96,28 @@ export default async function CodeSpacePage({
       key={spaceId}
       initial={core.view}
       variant="code"
+      host={host}
       defaultInstructions={DEFAULT_CODE_INSTRUCTIONS}
       readme={
         <Suspense key="readme" fallback={<ReadmeSection readme={null} loading />}>
           <Readme viewerSubject={session.subject} space={core.space} />
         </Suspense>
+      }
+      pipelines={
+        host ? (
+          <Suspense
+            key="pipelines"
+            fallback={
+              <PipelineRunsSkeleton
+                spaceId={spaceId}
+                host={host}
+                repoFullName={core.repoFullName}
+              />
+            }
+          >
+            <PipelineRunsIsland viewerSubject={session.subject} space={core.space} host={host} />
+          </Suspense>
+        ) : null
       }
       usage={core.usage}
       download={{ repoFullName: core.repoFullName }}

@@ -6,7 +6,9 @@
  * space-page.model.test.ts.
  */
 
-export type SpaceTab = 'chats' | 'repository' | 'files' | 'knowledge' | 'settings';
+import { pipelinesLabel, type PipelineHost } from '../../code/_components/pipeline-runs.model';
+
+export type SpaceTab = 'chats' | 'pipelines' | 'repository' | 'files' | 'knowledge' | 'settings';
 
 export interface SpaceTabItem {
   id: SpaceTab;
@@ -15,6 +17,7 @@ export interface SpaceTabItem {
 
 const LABELS: Record<SpaceTab, string> = {
   chats: 'Chats',
+  pipelines: 'Pipelines',
   repository: 'Repository',
   files: 'Files',
   knowledge: 'Knowledge',
@@ -27,15 +30,29 @@ const LABELS: Record<SpaceTab, string> = {
  * local one, its files on the person's own machine, has a Files tab
  * instead: the folder, read and saved there while the machine is on the
  * line (code/_components/local-files.tsx).
+ *
+ * A code space on GitHub or Bitbucket has its repository's runs between
+ * its chats and its Repository (code/_components/pipeline-runs.tsx),
+ * named as the host names them: Actions, Pipelines. The address calls it
+ * `pipelines` on either.
  */
-export function spaceTabs(space: { variant: 'chat' | 'code'; local: boolean }): SpaceTabItem[] {
+export function spaceTabs(space: {
+  variant: 'chat' | 'code';
+  local: boolean;
+  host?: PipelineHost | null;
+}): SpaceTabItem[] {
   const ids: SpaceTab[] =
     space.variant === 'code'
       ? space.local
         ? ['chats', 'files', 'knowledge', 'settings']
-        : ['chats', 'repository', 'knowledge', 'settings']
+        : space.host
+          ? ['chats', 'pipelines', 'repository', 'knowledge', 'settings']
+          : ['chats', 'repository', 'knowledge', 'settings']
       : ['chats', 'knowledge', 'settings'];
-  return ids.map((id) => ({ id, label: LABELS[id] }));
+  return ids.map((id) => ({
+    id,
+    label: id === 'pipelines' && space.host ? pipelinesLabel(space.host) : LABELS[id],
+  }));
 }
 
 /** The tab `?tab=` asks for; Chats when it names none, or one this space lacks. */
