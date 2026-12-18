@@ -39,7 +39,7 @@ import {
   stateOptions,
   type PipelineHost,
 } from './pipeline-runs.model';
-import { Button, Notice, Select, buttonClass } from '@renkei/ui';
+import { Button, Notice, buttonClass, fieldClass } from '@renkei/ui';
 
 const sectionClass = 'rounded-lg border border-gray-200 p-4 dark:border-gray-800';
 
@@ -137,12 +137,11 @@ export default function PipelineRuns({
         <>
           {runs.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Select
-                uiSize="sm"
+              <select
                 aria-label="Branch"
                 value={filter.branch ?? ''}
                 onChange={(event) => dispatch({ type: 'branch', branch: event.target.value })}
-                className="w-auto max-w-full"
+                className={`${fieldClass('sm', true)} max-w-full`}
               >
                 <option value="">All branches</option>
                 {branchOptions(runs, filter).map((branch) => (
@@ -150,9 +149,8 @@ export default function PipelineRuns({
                     {branch}
                   </option>
                 ))}
-              </Select>
-              <Select
-                uiSize="sm"
+              </select>
+              <select
                 aria-label="State"
                 value={filter.state ?? ''}
                 onChange={(event) =>
@@ -164,7 +162,7 @@ export default function PipelineRuns({
                       )?.state ?? null,
                   })
                 }
-                className="w-auto"
+                className={fieldClass('sm', true)}
               >
                 <option value="">All states</option>
                 {stateOptions(runs, filter).map((option) => (
@@ -172,7 +170,7 @@ export default function PipelineRuns({
                     {option.label}
                   </option>
                 ))}
-              </Select>
+              </select>
               {isFiltered(filter) ? (
                 <Button variant="quiet" size="sm" onClick={() => dispatch({ type: 'cleared' })}>
                   Clear
