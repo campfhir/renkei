@@ -28,8 +28,8 @@ CVE-2026-102554 exp:2026-12-30
 # stream, which tar 8 no longer returns, so `npm pack` fails on it and
 # no npm release bundles tar 8 yet. docker/Dockerfile raises that copy
 # from 7.5.22 to 7.5.24, which closes CVE-2026-140242. The image's other
-# copies are on tar 8: the CLI's own is replaced with 8.0.5 and the
-# workspace pnpm is 12, which bundles 8.0.2. This copy unpacks what
+# copies are on tar 8: the CLI's own (8.1.6 as of 2.162.7, upstream) and
+# the workspace pnpm 12's (8.0.2). This copy unpacks what
 # `sf plugins install` fetches inside a person's sandbox. Not a workspace
 # dependency, so no auditConfig counterpart.
 # Listed 2026-12-03; review by 2027-01-02: bump SALESFORCE_CLI_VERSION
@@ -43,6 +43,10 @@ CVE-2026-102554 exp:2026-12-30
 # day: npm 12.2.3 is still the latest and depends on tar ^7.5.22, 7.5.24 is
 # still the last 7.x, and the CLI's latest-rc (2.161.16) and nightly
 # (2.162.5) bundle npm ^11.21.3.
+# Checked 2026-12-18 with SALESFORCE_CLI_VERSION at 2.162.7 (latest): the
+# CLI's own tar is now 8.1.6 upstream and no longer replaced, but latest,
+# latest-rc (2.163.5) and nightly (2.164.1) all still bundle npm 11.21.3
+# with tar 7.5.22, and npm 12.2.3 still depends on tar ^7.5.22.
 CVE-2026-140118 exp:2027-01-02
 CVE-2026-140119 exp:2027-01-02
 CVE-2026-140229 exp:2027-01-02

@@ -729,9 +729,8 @@ ARG RUSTUP_VERSION=1.29.1
 ARG RUST_TOOLCHAIN=1.99.0
 ARG TEMURIN_RELEASE=jdk-21.0.12.1+1
 ARG JDTLS_VERSION=1.63.0
-ARG SALESFORCE_CLI_VERSION=2.161.15
+ARG SALESFORCE_CLI_VERSION=2.162.7
 ARG SALESFORCE_CLI_PROTOBUFJS_VERSION=7.6.6
-ARG SALESFORCE_CLI_TAR_VERSION=8.0.5
 ARG SALESFORCE_CLI_NPM_TAR_VERSION=7.5.24
 
 # TypeScript/JavaScript, Python and shell: Node-based, beside the
@@ -865,11 +864,12 @@ RUN ARCH="$(dpkg --print-architecture)" && \
 # converting metadata pulled from an org into source format and the
 # project's own offline commands. No org is ever signed in to from here —
 # a deploy is the project's pipeline's (docs/salesforce-ci-design.md) — so
-# it holds no credential; its state goes under the caller's HOME. 2.161.15
-# is a release candidate (`latest-rc`), taken ahead of `latest` (2.160.6)
-# because it is the first to bundle patched copies of minimatch, ws,
-# websocket-driver and cross-spawn, which 2.159.7 needed replaced here by
-# hand. The same version the starter CI blocks pin, as of their v2
+# it holds no credential; its state goes under the caller's HOME. 2.162.7
+# is `latest`: it bundles the patched copies of minimatch, ws,
+# websocket-driver and cross-spawn that 2.159.7 needed replaced here by
+# hand, and its own copy of tar is now tar 8 (8.1.6, nested under
+# @salesforce/templates), so that copy is no longer replaced here. The
+# starter CI blocks still pin 2.161.15
 # (packages/db/src/migrations/204-salesforce-ci-blocks-cli.ts).
 #
 # The CLI ships its dependencies inside its own package, and its usage
@@ -881,20 +881,16 @@ RUN ARCH="$(dpkg --print-architecture)" && \
 # decodes. Drop the replacement, and the ARG, once a CLI release bundles
 # protobufjs >= 7.6.1.
 #
-# The same for its two copies of tar (nineteen HIGH advisories published
-# together, CVE-2026-140230 to 140252; one fixed in 7.5.24, the rest only
-# in tar 8). The CLI's own copy, 7.5.24, is used by its templates alone,
-# to unpack a custom template repository with extract({cwd, strip, file});
-# tar 8 answers that call the same way and has no dependencies, so that
-# copy is replaced with it, and the build fails unless it is in place and
-# still unpacks a stripped archive. The copy inside the npm the CLI
-# bundles (for `sf plugins install`) cannot follow: npm 11 and 12 call
-# tar.c() as a stream, which tar 8 no longer returns, so `npm pack` fails
-# on it. That copy goes from 7.5.22 to 7.5.24, inside the range npm asks
-# for (^7.5.22) with the same dependencies, and the build fails unless
-# that npm still packs and installs; the advisories 7.5.24 leaves open
-# stay baselined for it in .trivyignore. Drop each replacement, and its
-# ARG, once a CLI release bundles tar >= 8.0.2 there.
+# The same for the copy of tar inside the npm the CLI bundles (for
+# `sf plugins install`; nineteen HIGH advisories published together,
+# CVE-2026-140230 to 140252, one fixed in 7.5.24, the rest only in tar 8).
+# It cannot move to tar 8: npm 11 and 12 call tar.c() as a stream, which
+# tar 8 no longer returns, so `npm pack` fails on it. That copy goes from
+# 7.5.22 to 7.5.24, inside the range npm asks for (^7.5.22) with the same
+# dependencies, and the build fails unless that npm still packs and
+# installs; the advisories 7.5.24 leaves open stay baselined for it in
+# .trivyignore. Drop the replacement, and its ARG, once a CLI release
+# bundles an npm with tar >= 8.0.2.
 RUN npm install -g --no-audit --no-fund @salesforce/cli@${SALESFORCE_CLI_VERSION} && \
     cd /usr/local/lib/node_modules/@salesforce/cli/node_modules && \
     npm pack --silent protobufjs@${SALESFORCE_CLI_PROTOBUFJS_VERSION} && \
@@ -903,15 +899,13 @@ RUN npm install -g --no-audit --no-fund @salesforce/cli@${SALESFORCE_CLI_VERSION
     rm -f protobufjs-${SALESFORCE_CLI_PROTOBUFJS_VERSION}.tgz && \
     node -e "const pb=require('./protobufjs');const T=new pb.Type('T').add(new pb.Field('a',1,'string'));if(require('./protobufjs/package.json').version!==process.argv[1]||T.decode(T.encode({a:'ok'}).finish()).a!=='ok')process.exit(1)" ${SALESFORCE_CLI_PROTOBUFJS_VERSION} && \
     chmod -R a+rX protobufjs && \
-    npm pack --silent tar@${SALESFORCE_CLI_TAR_VERSION} tar@${SALESFORCE_CLI_NPM_TAR_VERSION} && \
-    rm -rf tar npm/node_modules/tar && mkdir tar npm/node_modules/tar && \
-    tar -xzf tar-${SALESFORCE_CLI_TAR_VERSION}.tgz -C tar --strip-components=1 --no-same-owner && \
+    npm pack --silent tar@${SALESFORCE_CLI_NPM_TAR_VERSION} && \
+    rm -rf npm/node_modules/tar && mkdir npm/node_modules/tar && \
     tar -xzf tar-${SALESFORCE_CLI_NPM_TAR_VERSION}.tgz -C npm/node_modules/tar --strip-components=1 --no-same-owner && \
-    rm -f tar-${SALESFORCE_CLI_TAR_VERSION}.tgz tar-${SALESFORCE_CLI_NPM_TAR_VERSION}.tgz && \
-    chmod -R a+rX tar npm/node_modules/tar && \
-    mkdir -p /tmp/tarcheck/src/top/sub /tmp/tarcheck/out /tmp/tarcheck/pkg /tmp/tarcheck/app && \
-    echo ok > /tmp/tarcheck/src/top/sub/f.txt && tar -czf /tmp/tarcheck/t.tgz -C /tmp/tarcheck/src top && \
-    node -e "const v=(d)=>require(d+'/package.json').version;const [own,inner]=process.argv.slice(1);if(v('./tar')!==own||v('./npm/node_modules/tar')!==inner)process.exit(1);require('./tar').extract({cwd:'/tmp/tarcheck/out',strip:1,file:'/tmp/tarcheck/t.tgz'}).then(()=>process.exit(require('fs').readFileSync('/tmp/tarcheck/out/sub/f.txt','utf8').trim()==='ok'?0:1),()=>process.exit(1))" ${SALESFORCE_CLI_TAR_VERSION} ${SALESFORCE_CLI_NPM_TAR_VERSION} && \
+    rm -f tar-${SALESFORCE_CLI_NPM_TAR_VERSION}.tgz && \
+    chmod -R a+rX npm/node_modules/tar && \
+    mkdir -p /tmp/tarcheck/pkg /tmp/tarcheck/app && \
+    node -e "if(require('./npm/node_modules/tar/package.json').version!==process.argv[1])process.exit(1)" ${SALESFORCE_CLI_NPM_TAR_VERSION} && \
     (cd /tmp/tarcheck/pkg && echo '{"name":"tarcheck","version":"1.0.0","files":["a.txt"]}' > package.json && echo ok > a.txt && \
       node /usr/local/lib/node_modules/@salesforce/cli/node_modules/npm/bin/npm-cli.js pack --silent --pack-destination /tmp/tarcheck >/dev/null) && \
     (cd /tmp/tarcheck/app && echo '{"name":"app","version":"1.0.0"}' > package.json && \
