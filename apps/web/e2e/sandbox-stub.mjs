@@ -1540,20 +1540,42 @@ function actionsOf(fullName) {
       variables: [],
       secrets: ['DEPLOY_TOKEN'],
       environments: [{ name: 'production', variables: [], secrets: [] }],
+      // Newest first, across every branch, as GitHub lists them: the
+      // space page's Actions tab (code-pipelines-tab.spec.ts) reads them
+      // all, a branch's Runs tab the same list.
       runs: [
         {
+          id: 9003,
+          name: 'CI',
+          display_title: 'Split the invoice exporter',
+          status: 'in_progress',
+          conclusion: null,
+          head_branch: 'develop',
+          run_started_at: '2026-09-23T08:00:00Z',
+          updated_at: '2026-09-23T08:01:00Z',
+          actor: { login: 'grace' },
+        },
+        {
           id: 9002,
+          name: 'CI',
+          display_title: 'Retry failed invoices',
           status: 'completed',
           conclusion: 'failure',
           head_branch: 'feature/retry-invoices',
           run_started_at: '2026-09-22T14:05:00Z',
+          updated_at: '2026-09-22T14:07:12Z',
+          actor: { login: 'ada' },
         },
         {
           id: 9001,
+          name: 'Deploy',
+          display_title: 'Release 2.0',
           status: 'completed',
           conclusion: 'success',
           head_branch: 'main',
           run_started_at: '2026-09-21T09:30:00Z',
+          updated_at: '2026-09-21T09:34:05Z',
+          actor: { login: 'ada' },
         },
       ],
     });
@@ -4271,7 +4293,7 @@ const server = createServer((request, response) => {
   // suite's own fake OAuth. Only opening a pull request is stood
   // in for — #12, on any repository — so a code chat's milestone card has
   // a host's answer to show — and the Actions API of the actions-demo
-  // repositories (code-actions.spec.ts).
+  // repositories (code-actions.spec.ts, code-pipelines-tab.spec.ts).
   if (url.pathname.startsWith('/github/')) {
     if (request.method === 'POST' && /^\/github\/repos\/[^/]+\/[^/]+\/pulls$/.test(url.pathname)) {
       void readBody(request).then((body) =>

@@ -30,6 +30,7 @@ import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { SANDBOX_STUB_URL } from './constants';
 import { connectBitbucket, createCodeSpace, prepareCodeHost } from './support/code-host';
+import { hydrated } from './support/settle';
 import { reviewShot } from './support/screens';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -159,16 +160,15 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
     // From the space page to its Environments.
     await page.goto(`/code/${spaceId}`);
     const main = page.getByRole('main');
-    await main
-      .getByTestId('code-repo-strip')
-      .getByRole('link', { name: 'Pipelines', exact: true })
-      .click();
-    await expect(page).toHaveURL(new RegExp(`/code/${spaceId}/environments`), {
+    await hydrated(page);
+    await main.getByRole('tab', { name: 'Environments' }).click();
+    await expect(page).toHaveURL(new RegExp(`/code/${spaceId}\\?tab=environments`), {
       timeout: 30_000,
     });
-    await expect(main.getByRole('heading', { name: 'Environments', level: 1 })).toBeVisible({
-      timeout: 30_000,
-    });
+    await expect(main.getByRole('tab', { name: 'Environments' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
     const environments = main.getByRole('navigation', { name: 'Environments' });
     const panel = main.getByRole('region', { name: 'production', exact: true });
     await expect(panel).toContainText('No branch is assigned yet', { timeout: 30_000 });
@@ -338,7 +338,7 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
 
     // The old address lands here; the address keeps what was picked.
     await page.goto(`/deployments/${spaceId}/runs`);
-    await expect(page).toHaveURL(new RegExp(`/code/${spaceId}/environments`));
+    await expect(page).toHaveURL(new RegExp(`/code/${spaceId}\\?tab=environments`));
     await environments.getByRole('button', { name: /^dev/ }).click();
     await expect(dev).toContainText('Healthy', { timeout: 30_000 });
     await expect(dev).toContainText('8e41c2a');

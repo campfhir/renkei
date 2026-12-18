@@ -242,10 +242,11 @@ test('a staged batch: the run page and the card, accepted', async ({
       ask.getByRole('list', { name: 'What it will do' }).getByRole('listitem')
     ).toHaveCount(2);
     await expect(ask.getByRole('button', { name: 'Approve' })).toBeVisible();
-    // The steps and the turns stay folded until asked for.
-    await page.getByText('How it did it').click();
-    await page.getByText('The whole conversation, turn by turn').click();
-    await expect(page.getByTestId('turn-heading').first()).toHaveText('Turn 1');
+    // How it did it reads as the chat does: the read it made as a line,
+    // then the batch it staged, where it staged it.
+    await expect(
+      page.locator('[data-transcript="call"]').filter({ has: page.locator('[title="agent_get"]') })
+    ).toBeVisible();
     await expect(page.getByTestId('staged-batch').first()).toContainText('Proposed 2 changes');
     await expect(page.getByText('Waiting for your go-ahead.').first()).toBeVisible();
     await shot(page, testInfo, '05-run-waiting');

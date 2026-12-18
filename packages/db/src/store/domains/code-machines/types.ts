@@ -71,6 +71,13 @@ export interface CodeMachineStore {
   getForSpace(spaceId: string, subject: string, since: Date): Promise<CodeMachineRecord | null>;
   /** This person's machine for the space as it was last connected, gone or not. */
   getLastForSpace(spaceId: string, subject: string): Promise<CodeMachineRecord | null>;
+  /**
+   * The person's machine last connected from this folder of this machine
+   * (`label` and `root` as the CLI said them), in a local code space that
+   * is still there: the space a CLI that lost its own note of it was
+   * using. Gone or not; the newest connection wins, ties by id.
+   */
+  getLastForFolder(subject: string, label: string, root: string): Promise<CodeMachineRecord | null>;
   /** Its CLI said the folder changed at `now`; false when the machine is gone, or none. */
   markFilesChanged(id: string, now: Date): Promise<boolean>;
   get(id: string): Promise<CodeMachineRecord | null>;

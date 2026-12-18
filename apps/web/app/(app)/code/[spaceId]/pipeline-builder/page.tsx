@@ -1,14 +1,14 @@
 import { redirect } from 'next/navigation';
 
 /**
- * A code space's pipelines, runs and variables are on its Environments
- * page, by branch. Old links land there.
+ * A code space's pipelines, built by branch, are on its Environments
+ * tab. Old links land there.
  */
-export default async function MovedToEnvironments({
+export default async function MovedToTheEnvironmentsTab({
   params,
 }: {
   params: Promise<{ spaceId: string }>;
 }): Promise<never> {
   const { spaceId } = await params;
-  redirect(`/code/${spaceId}/environments`);
+  redirect(`/code/${spaceId}?tab=environments`);
 }

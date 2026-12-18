@@ -45,7 +45,7 @@ func (m *model) opening() string {
 		art,
 		"",
 		strong.Render("Renkei") + faint.Render(" "+m.options.Version+" · working in ") + m.options.Root,
-		faint.Render(m.options.Server + " · this chat: renkei resume " + Code(m.options.Chat.ChatID)),
+		faint.Render(m.options.Server+" · this chat: ") + m.chatTitle() + faint.Render(" · renkei resume "+Code(m.options.Chat.ChatID)+" · /rename names it"),
 		faint.Render("Enter sends · Shift+Enter for a new line · / for commands · # for files · @ for a bot · Ctrl+D leaves"),
 		"",
 	}
@@ -345,9 +345,19 @@ func (m *model) askBox() string {
 	return asking.Width(m.width).Render("Renkei wants to run " + strong.Render(ask.Name) + ".\n" + choices)
 }
 
-// bar is the last line: what the next message will be sent with.
+// chatTitle is what the chat is called: its title, or "New chat" until
+// it has one (the server names it after the first reply, or /rename).
+func (m *model) chatTitle() string {
+	if title := strings.TrimSpace(m.chat.Title); title != "" {
+		return title
+	}
+	return "New chat"
+}
+
+// bar is the last line: which chat this is, and what the next message
+// will be sent with.
 func (m *model) bar() string {
-	parts := []string{m.modelLabel(), "thinking " + onWord(m.chat.Thinking)}
+	parts := []string{m.chatTitle(), m.modelLabel(), "thinking " + onWord(m.chat.Thinking)}
 	if m.chat.Auto {
 		parts = append(parts, "auto mode")
 	}
@@ -502,6 +512,6 @@ func (m *model) layout() {
 func (m *model) View() tea.View {
 	view := tea.NewView(m.scroll.View() + "\n" + m.footer())
 	view.AltScreen = true
-	view.WindowTitle = "Renkei · " + filepath.Base(m.options.Root)
+	view.WindowTitle = "Renkei · " + m.chatTitle() + " · " + filepath.Base(m.options.Root)
 	return view
 }

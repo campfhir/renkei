@@ -25,7 +25,7 @@ import LocalTime from '@/components/local-time';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import { actionsUrl } from '@/lib/code/github-actions-urls';
 import type { HostPipelineRun } from '@/lib/code/repo-host';
-import Pill, { type PillTone } from '@/app/(app)/code/_components/pill';
+import { RunPill } from './pipeline-runs';
 import {
   StatusPill,
   cardClass,
@@ -49,21 +49,6 @@ import {
 } from './actions-page.model';
 import { textRows, type Committed } from './pipelines-page.model';
 import { buttonClass } from '@renkei/ui';
-
-const STATE_TONE: Record<HostPipelineRun['state'], PillTone> = {
-  success: 'green',
-  failure: 'red',
-  running: 'blue',
-  pending: 'gray',
-  other: 'gray',
-};
-const STATE_LABEL: Record<HostPipelineRun['state'], string> = {
-  success: 'Success',
-  failure: 'Failure',
-  running: 'Running',
-  pending: 'Pending',
-  other: 'Unknown',
-};
 
 export default function ActionsPage({
   spaceId,
@@ -428,7 +413,7 @@ function RunsCard({ runs, error }: { runs: HostPipelineRun[]; error: string | nu
                     Run {run.id}
                   </ExternalLink>
                   <span className="ml-auto shrink-0">
-                    <Pill tone={STATE_TONE[run.state]}>{STATE_LABEL[run.state]}</Pill>
+                    <RunPill state={run.state} />
                   </span>
                 </div>
                 <div className="truncate font-mono text-xs" title={run.ref}>
@@ -466,7 +451,7 @@ function RunsCard({ runs, error }: { runs: HostPipelineRun[]; error: string | nu
                     </ExternalLink>
                   </td>
                   <td className="py-1.5 pr-2">
-                    <Pill tone={STATE_TONE[run.state]}>{STATE_LABEL[run.state]}</Pill>
+                    <RunPill state={run.state} />
                   </td>
                   <td className="py-1.5 pr-2 font-mono text-xs">
                     <span className="block max-w-[10rem] truncate" title={run.ref}>

@@ -131,7 +131,13 @@ export {
   projectOfRun,
   toolsForRun,
 } from './project-work';
-export { UNTRUSTED_RULE, UNTRUSTED_TAG, unfenceUntrusted, untrustedBlock } from './untrusted';
+export {
+  UNTRUSTED_RULE,
+  UNTRUSTED_TAG,
+  stripUntrustedFences,
+  unfenceUntrusted,
+  untrustedBlock,
+} from './untrusted';
 export {
   computeNextRun,
   computeNextRunForSchedule,

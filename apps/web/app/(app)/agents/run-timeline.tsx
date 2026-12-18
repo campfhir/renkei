@@ -23,6 +23,7 @@ import { statusLabel, statusTone as toneKey } from '@/lib/agents/run-labels';
 import type { ActionBatchView, AttemptView, RunDetail } from '@/lib/agents/runs-view';
 import { formatDurationMs } from '@/lib/duration';
 import { toolResultText } from '@/lib/agents/tool-result';
+import { stripUntrustedFences } from '@renkei/agents';
 import { isRecord } from '@renkei/guards';
 import {
   batchHeading,
@@ -166,7 +167,9 @@ export function BatchBlock({ batch }: { batch: ActionBatchView }) {
                       <ProposedCall call={proposedCallView(action.tool, action.args)} />
                     </div>
                   </details>
-                  {result?.text ? <ClampedText label="Result" text={result.text} /> : null}
+                  {result?.text ? (
+                    <ClampedText label="Result" text={stripUntrustedFences(result.text)} />
+                  ) : null}
                 </li>
               );
             })}

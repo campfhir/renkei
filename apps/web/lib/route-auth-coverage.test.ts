@@ -164,11 +164,17 @@ const REDIRECT_ONLY: Record<string, string> = {
   '(app)/admin/grants/page.tsx': 'redirects to /admin/access',
   '(app)/agents/[agentId]/edit/page.tsx':
     'redirects to /agents/[agentId], which checks the session',
-  '(app)/code/[spaceId]/pipelines/page.tsx': 'redirects to /code/[spaceId]/environments',
-  '(app)/code/[spaceId]/actions/page.tsx': 'redirects to /code/[spaceId]/environments',
-  '(app)/code/[spaceId]/pipeline-builder/page.tsx': 'redirects to /code/[spaceId]/environments',
+  '(app)/code/[spaceId]/pipelines/page.tsx':
+    'redirects to /code/[spaceId]?tab=pipelines, which checks the session',
+  '(app)/code/[spaceId]/actions/page.tsx':
+    'redirects to /code/[spaceId]?tab=pipelines, which checks the session',
+  '(app)/code/[spaceId]/environments/page.tsx':
+    'redirects to /code/[spaceId]?tab=environments, which checks the session',
+  '(app)/code/[spaceId]/pipeline-builder/page.tsx':
+    'redirects to /code/[spaceId]?tab=environments, which checks the session',
   '(app)/deployments/page.tsx': 'redirects to /code',
-  '(app)/deployments/[spaceId]/[[...rest]]/page.tsx': 'redirects to /code/[spaceId]/environments',
+  '(app)/deployments/[spaceId]/[[...rest]]/page.tsx':
+    'redirects to /code/[spaceId]?tab=environments, which checks the session',
 };
 
 /**

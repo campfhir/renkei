@@ -1029,10 +1029,11 @@ function ChecksPanel({
     environment: state.data?.environment ?? '',
     branch: state.data?.space.branch ?? '',
   };
-  const variablesHref = `/code/${spaceId}/environments?${new URLSearchParams({
+  const variablesHref = `/code/${spaceId}?${new URLSearchParams({
+    tab: 'environments',
     env: at.environment,
     branch: at.branch,
-    tab: 'variables',
+    view: 'variables',
   }).toString()}`;
   return (
     <section aria-labelledby="before-it-runs" className={`${cardClass} space-y-2`}>

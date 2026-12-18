@@ -34,6 +34,7 @@ import {
   createCodeSpace,
   prepareCodeHost,
 } from './support/code-host';
+import { hydrated } from './support/settle';
 import { reviewShot } from './support/screens';
 
 // The catalog's admin page is an operator's.
@@ -110,17 +111,17 @@ test.describe('Code space pipelines', () => {
         fullPage: false,
       });
     const main = page.getByRole('main');
-    const runsPath = `/code/${ids.spaceId}/environments?env=production&branch=main&tab=runs`;
+    const runsPath = `/code/${ids.spaceId}?tab=environments&env=production&branch=main&view=runs`;
 
     // ── The space page: no pipeline card on its Repository tab, only a
-    //    link to the space's Environments page in the repository strip ──
+    //    link to the space's Pipelines tab in the repository strip ──
     await page.goto(`/code/${ids.spaceId}`);
     await expect(page.getByRole('heading', { level: 1, name: ids.name })).toBeVisible({
       timeout: 30_000,
     });
     const strip = main.getByTestId('code-repo-strip');
     const link = strip.getByRole('link', { name: 'Pipelines', exact: true });
-    await expect(link).toHaveAttribute('href', `/code/${ids.spaceId}/environments`);
+    await expect(link).toHaveAttribute('href', `/code/${ids.spaceId}?tab=pipelines`);
     // The Repository tab is drawn once its Environment card is: no runs,
     // setup or variables beside it.
     await main.getByRole('tab', { name: 'Repository' }).click();
@@ -134,14 +135,14 @@ test.describe('Code space pipelines', () => {
     await shot('code-pipelines-card.png');
     await main.getByRole('tab', { name: /^Chats/ }).click();
 
-    // ── Its Environments page, production's branch, the Runs tab: that
+    // ── Its Environments tab, production's branch, the Runs tab: that
     //    branch's runs and the setup ──
-    await link.click();
-    await expect(page).toHaveURL(new RegExp(`/code/${ids.spaceId}/environments`), {
+    await main.getByRole('tab', { name: 'Environments' }).click();
+    await expect(page).toHaveURL(new RegExp(`/code/${ids.spaceId}\\?tab=environments`), {
       timeout: 30_000,
     });
     await main.getByRole('tab', { name: 'Runs' }).click();
-    await expect(page).toHaveURL(/env=production&branch=main&tab=runs$/);
+    await expect(page).toHaveURL(/env=production&branch=main&view=runs$/);
     await expect(main.getByRole('link', { name: 'Open on Bitbucket' })).toHaveAttribute(
       'href',
       `https://bitbucket.org/${ids.repo}/pipelines`,
@@ -283,7 +284,7 @@ test.describe('Code space pipelines', () => {
     await shot('code-pipelines-mobile.png');
   });
 
-  test('a code chat’s overflow menu opens the space’s environments in a new tab', async ({
+  test('a code chat’s overflow menu opens the space’s pipelines in a new tab, its environments beside them', async ({
     page,
   }) => {
     // A dev server compiles each route the first time it is asked for one.
@@ -295,8 +296,10 @@ test.describe('Code space pipelines', () => {
     const opened = page.waitForEvent('popup');
     await page.getByRole('menuitem', { name: 'Pipelines', exact: true }).click();
     const tab = await opened;
-    await expect(tab).toHaveURL(new RegExp(`/code/${ids.spaceId}/environments`));
+    await expect(tab).toHaveURL(new RegExp(`/code/${ids.spaceId}\\?tab=pipelines`));
     const there = tab.getByRole('main');
+    await hydrated(tab);
+    await there.getByRole('tab', { name: 'Environments' }).click();
     await expect(there.getByRole('region', { name: 'production', exact: true })).toBeVisible({
       timeout: 30_000,
     });

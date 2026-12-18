@@ -120,7 +120,7 @@ func (c Client) Models(ctx context.Context) ([]Model, error) {
 	return read.Models, err
 }
 
-// Set changes one of the chat's settings: "llmModelId", "thinkingEnabled"
+// Set changes one of the chat's settings: "title", "llmModelId", "thinkingEnabled"
 // or "autoMode".
 func (c Client) Set(ctx context.Context, setting string, value any) error {
 	return c.API.JSON(ctx, "PATCH", c.path(""), map[string]any{setting: value}, nil)

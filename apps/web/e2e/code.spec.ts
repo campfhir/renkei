@@ -36,6 +36,7 @@ import { askAndWait, setUpCode, stageCodeSpace } from './support/code-host';
 import { openToolsDialog } from './support/tools-dialog';
 import { hydrated } from './support/settle';
 import { importedTheme, vsCodeTheme } from './support/code-themes';
+import { moreTabs, openSpaceTab } from './support/space-tabs';
 import { reviewShot } from './support/screens';
 
 // The stand-in model is staged by an operator.
@@ -167,10 +168,7 @@ test.describe('code spaces', () => {
     const sectionOf = (name: string) =>
       main.locator('section', { has: page.getByRole('heading', { level: 2, name }) });
     // The space page shows one tab at a time (space-view.tsx).
-    const openTab = async (name: string) => {
-      await main.getByRole('tab', { name }).click();
-      await expect(main.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
-    };
+    const openTab = (name: string) => openSpaceTab(main, name);
 
     // ── The index: the seeded space under Mine, its repository beside it ──
     await page.goto(`/code`);
@@ -230,14 +228,23 @@ test.describe('code spaces', () => {
     await expect(main.getByRole('link', { name: ids.seededChatTitle })).toBeVisible();
     // One tab at a time, by how often each part is touched: Chats (the
     // repository strip, then the chats — what the page is opened for),
+    // the repository's Pipelines (Bitbucket's runs), its Environments,
     // Repository (pulls, commits, services, environment last, then the
-    // README), Knowledge (instructions, memory) and Settings.
-    await expect(main.getByRole('tab')).toHaveText([
-      /^Chats/,
-      'Repository',
-      'Knowledge',
-      'Settings',
-    ]);
+    // README), Knowledge (instructions, memory) and Settings. On a phone
+    // what does not fit the row is under More, in the same order.
+    const sections = [/^Chats/, 'Pipelines', 'Environments', 'Repository', 'Knowledge', 'Settings'];
+    if (!mobile) {
+      await expect(main.getByRole('tab')).toHaveText(sections);
+    } else {
+      const inRow = await main.getByRole('tab').count();
+      expect(inRow).toBeGreaterThan(0);
+      await expect(main.getByRole('tab')).toHaveText(sections.slice(0, inRow));
+      await moreTabs(main).click();
+      await expect(
+        main.getByRole('menu', { name: 'More about the space' }).getByRole('menuitem')
+      ).toHaveText(sections.slice(inRow));
+      await page.keyboard.press('Escape');
+    }
     const level2 = () => main.getByRole('heading', { level: 2 }).allTextContents();
     const at = (headings: string[], name: string) =>
       headings.findIndex((text) => text.startsWith(name));

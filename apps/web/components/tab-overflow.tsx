@@ -30,6 +30,17 @@ import { Icon, ICONS } from '@/components/icons';
 import type { CoachAnchorProps } from '@/components/coach-marks/anchor';
 import { allShown, sameSplit, splitTabs, type TabSplit } from './tab-overflow.model';
 
+/** How a tab in such a row looks: underlined in blue while it is open. */
+export const TAB = 'shrink-0 border-b-2 px-1 py-2.5 text-sm font-semibold whitespace-nowrap';
+
+export function tabClass(current: boolean): string {
+  return `${TAB} ${
+    current
+      ? 'border-blue-600 text-blue-700 dark:text-blue-400'
+      : 'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'
+  }`;
+}
+
 /** `ids` is every tab in order: one array for the page's life (a constant), not one made each render. */
 export function useTabOverflow<T extends string>(ids: readonly T[], current: T) {
   const row = useRef<HTMLDivElement>(null);
@@ -126,6 +137,7 @@ export function MoreTabs<T extends string>({
   badge,
   className,
   menuLabel,
+  buttonLabel,
   anchor,
 }: {
   items: MoreTab<T>[];
@@ -135,6 +147,11 @@ export function MoreTabs<T extends string>({
   /** How More is drawn: like a tab that is not open. */
   className: string;
   menuLabel: string;
+  /**
+   * What More is called to a screen reader, where the page has another
+   * button called More (a header's "⋯"); it still reads "More".
+   */
+  buttonLabel?: string;
   /** A tour step's target that is on a tab under More: the tour points at More instead. */
   anchor?: CoachAnchorProps;
 }) {
@@ -150,6 +167,7 @@ export function MoreTabs<T extends string>({
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label={buttonLabel}
         onClick={() => setOpen((was) => !was)}
         className={`inline-flex items-center gap-1 ${className}`}
         {...anchor}

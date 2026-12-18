@@ -1,16 +1,22 @@
 // The renkei command: Renkei working in the folder it is started in.
 //
 //	renkei login --server https://renkei.example.com
-//	renkei                      a new chat in this folder
+//	renkei                      your chats in this folder to carry on, or a new one
+//	renkei --new                a new chat in this folder, without the list
 //	renkei resume 1a2b3c4d      carry on the chat with that resume code
-//	renkei -p "run the tests"   one message, then exit (also with resume)
+//	renkei -p "run the tests"   one message in a new chat, then exit (also with resume)
 //	renkei logout
 //
 // In a terminal the chat takes the whole screen (package tui). With -p,
 // --plain, or input or output that is not a terminal, it is lines printed
 // one after another, for a script to read.
 //
-// The folder becomes a local code space on the first run. While the
+// The folder becomes a local code space on the first run; a folder
+// whose note was lost (a new config folder) is found again by the
+// machine's name and the folder's path, so it is not made twice. Plain
+// renkei in a folder where the person has chats lists them first, newest
+// first, to carry one on; a script's one message (-p), or input that is
+// not a person at a terminal, starts a new one as before. While the
 // command runs, this machine is on the line (package machine): the turn
 // itself runs on the server with the person's connectors and permissions,
 // and its file, command and git calls are carried out here. Closing the
@@ -60,9 +66,10 @@ const notice = `Renkei will work in this folder on your machine, as you.
   spaces) ask you first. Stop it at any time with Ctrl-C.
 `
 
-const help = `renkei                      a new chat in this folder
+const help = `renkei                      your chats in this folder to carry on, or a new one
+renkei --new                a new chat in this folder, without the list
 renkei resume <code>        carry on the chat with that resume code
-renkei -p "<message>"       send one message and exit (also after resume <code>)
+renkei -p "<message>"       send one message in a new chat and exit (also after resume <code>)
 renkei --plain              the chat as plain lines instead of the full screen
 renkei login --server <url> sign this machine in: accept it in your browser
 renkei login --code         the same on a remote machine: type the code the page shows
@@ -246,6 +253,12 @@ func (s *session) spaceFor(client *api.Client, root string) (string, error) {
 	if known := stored.Spaces[root]; known != "" {
 		return known, nil
 	}
+	if spaceID, name := s.lastSpace(client, root); spaceID != "" {
+		stored.Spaces[root] = spaceID
+		_ = store.Write(stored)
+		say(dim(fmt.Sprintf("Carrying on in the code space %q, last used from this folder.", name)))
+		return spaceID, nil
+	}
 	name := filepath.Base(root)
 	made, err := client.Request(s.ctx, "POST", "/api/code/local/spaces", map[string]string{"name": name})
 	if err != nil {
@@ -259,6 +272,105 @@ func (s *session) spaceFor(client *api.Client, root string) (string, error) {
 	_ = store.Write(stored)
 	say(dim(fmt.Sprintf("Made the code space %q for this folder.", name)))
 	return spaceID, nil
+}
+
+// lastSpace is the local code space this person last connected to from
+// this folder of this machine, with its name: what a machine that lost
+// its note of the folder's space carries on in. "" when there is none, or
+// the server cannot say; a new space is made then.
+func (s *session) lastSpace(client *api.Client, root string) (spaceID, name string) {
+	label, _ := os.Hostname()
+	if label == "" {
+		return "", ""
+	}
+	query := url.Values{"label": {label}, "root": {root}}
+	found, err := client.Request(s.ctx, "GET", "/api/code/local/spaces?"+query.Encode(), nil)
+	if err != nil || !found.OK() {
+		return "", ""
+	}
+	return found.Text("spaceId"), found.Text("name")
+}
+
+// earlierShown is how many of the folder's chats the list offers.
+const earlierShown = 10
+
+// earlier are the person's chats in the space, newest first, to offer
+// before a new one is started. None when the server cannot say: a new
+// chat is started as before.
+func earlier(ctx context.Context, client *api.Client, spaceID string) []tui.Prior {
+	var listed struct {
+		Chats []struct {
+			ChatID    string    `json:"chatId"`
+			Code      string    `json:"code"`
+			Title     string    `json:"title"`
+			UpdatedAt time.Time `json:"updatedAt"`
+		} `json:"chats"`
+	}
+	path := fmt.Sprintf("/api/code/local/spaces/%s/chats?limit=%d", spaceID, earlierShown)
+	if client.JSON(ctx, "GET", path, nil, &listed) != nil {
+		return nil
+	}
+	priors := make([]tui.Prior, 0, len(listed.Chats))
+	for _, each := range listed.Chats {
+		priors = append(priors, tui.Prior{ChatID: each.ChatID, Code: each.Code, Title: each.Title, UpdatedAt: each.UpdatedAt})
+	}
+	return priors
+}
+
+// offersEarlier says whether the folder's earlier chats are offered
+// before a new one: only to a person at a terminal, who can answer, and
+// not with --new or a one-message -p.
+func (s *session) offersEarlier() bool {
+	return !s.args.fresh && s.args.prompt == nil && term.IsTerminal(os.Stdin.Fd())
+}
+
+// listed asks which of the earlier chats to carry on: the full screen's
+// list, or numbered lines to answer. picked is false for a new chat.
+func (s *session) listed(priors []tui.Prior) (tui.Prior, bool, error) {
+	if s.fullScreen() {
+		chatID, err := tui.Pick(s.ctx, priors, time.Now())
+		switch {
+		case errors.Is(err, tui.ErrLeft):
+			return tui.Prior{}, false, quit("Nothing was started.")
+		case err != nil:
+			return tui.Prior{}, false, err
+		}
+		for _, prior := range priors {
+			if prior.ChatID == chatID {
+				return prior, true, nil
+			}
+		}
+		return tui.Prior{}, false, nil
+	}
+	say("\nYour chats in this folder:")
+	say("  0  Start a new chat")
+	now := time.Now()
+	for at, prior := range priors {
+		say(fmt.Sprintf("  %d  %s", at+1, tui.PriorLine(prior, now)))
+	}
+	for {
+		typed, more := s.input.ask("Carry on which? Its number or resume code, or Enter for a new chat: ")
+		if !more {
+			return tui.Prior{}, false, nil
+		}
+		if picked, ok := tui.Choose(typed, priors); ok {
+			if picked < 0 {
+				return tui.Prior{}, false, nil
+			}
+			return priors[picked], true, nil
+		}
+		say(fmt.Sprintf("%q is none of them: a number from 0 to %d, or a resume code.", strings.TrimSpace(typed), len(priors)))
+	}
+}
+
+// resuming says which chat is carried on.
+func resuming(title, code string) {
+	if title == "" {
+		title = "the chat"
+	} else {
+		title = fmt.Sprintf("%q", title)
+	}
+	say(dim(fmt.Sprintf("Resuming %s (%s).", title, code)))
 }
 
 // resumed is the space's chat with that resume code, and its title.
@@ -295,13 +407,20 @@ func (s *session) chatFor(client *api.Client, spaceID string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if title == "" {
-			title = "the chat"
-		} else {
-			title = fmt.Sprintf("%q", title)
-		}
-		say(dim(fmt.Sprintf("Resuming %s (%s).", title, code)))
+		resuming(title, code)
 		return chatID, nil
+	}
+	if s.offersEarlier() {
+		if priors := earlier(s.ctx, client, spaceID); len(priors) > 0 {
+			prior, picked, err := s.listed(priors)
+			if err != nil {
+				return "", err
+			}
+			if picked {
+				resuming(prior.Title, prior.Code)
+				return prior.ChatID, nil
+			}
+		}
 	}
 	chatID, err := newChat(s.ctx, client, spaceID)
 	if err != nil {

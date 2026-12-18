@@ -25,3 +25,15 @@ func TestAnUnknownWordOrAResumeWithNoCodeIsRefused(t *testing.T) {
 		t.Fatal("resume with no code was accepted")
 	}
 }
+
+func TestNewSkipsTheListOfEarlierChats(t *testing.T) {
+	for _, flag := range []string{"--new", "-n"} {
+		parsed, err := parseArgs([]string{flag, "--plain"})
+		if err != nil || parsed.command != "chat" || !parsed.fresh || !parsed.plain {
+			t.Fatalf("%s: got %+v, %v", flag, parsed, err)
+		}
+	}
+	if parsed, _ := parseArgs(nil); parsed.fresh {
+		t.Fatal("plain renkei offers the list")
+	}
+}

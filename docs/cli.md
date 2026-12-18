@@ -10,9 +10,10 @@ git calls are carried out on the machine, by this command.
 ```
 renkei login --server https://renkei.example.com
 renkei login --code         the same from a remote machine
-renkei                      a new chat in this folder
+renkei                      your chats in this folder to carry on, or a new one
+renkei --new                a new chat in this folder, without the list
 renkei resume 1a2b3c4d      carry on the chat with that resume code
-renkei -p "run the tests"   one message, then exit (also after resume <code>)
+renkei -p "run the tests"   one message in a new chat, then exit (also after resume <code>)
 renkei --plain              the chat as plain lines instead of the full screen
 renkei logout
 renkei update               replace the command with the server's build
@@ -60,6 +61,7 @@ The message box does what the page's does, less voice:
 | `/compact`                           |        | fold the older part of the chat into a summary             |
 | `/stop`                              | Esc    | stop the reply                                             |
 | `/new`, `/resume <code>`             |        | another chat of this folder                                |
+| `/rename <title>`                    |        | name the chat, to know it again in the list `renkei` shows |
 | `/update`                            |        | replace the command with the server's build                |
 | `/help`, `/exit`                     | Ctrl+D |                                                            |
 
@@ -280,6 +282,28 @@ vouches for; anything else it refuses, and `renkei login` settles it.
   shows.
 - **Resuming.** A chat's resume code is the head of its id; the server
   holds the history, so `renkei resume <code>` needs nothing kept here.
+  Plain `renkei` in a folder where the person already has chats lists
+  them first (`GET /api/code/local/spaces/:id/chats`: their own, not
+  archived, newest first, ten at most), each with its title, how long ago
+  it was last touched and its resume code, under "Start a new chat". On
+  the full screen it is a list picked with Up, Down and Enter (or a row's
+  number; `n` for a new chat, Esc leaves) before the chat takes the
+  screen (`internal/tui/picker.go`); in plain lines, numbered rows and a
+  question, answered with a number, a resume code or Enter for a new
+  chat. `--new` skips it, and so do `-p` and input that is not a person
+  at a terminal (a script's piped lines are messages, not answers): those
+  start a new chat as before. The chat's name is shown in the screen's
+  bottom line and the terminal's title; the server names a chat after
+  its first reply, and `/rename` (the page's own `PATCH
+/api/chat/chats/:id`) or the space page's Chats tab renames it.
+- **The folder's space, found again.** Which space a folder is lives in
+  `cli.json`. A folder with no note there — a new config folder, a
+  reinstall — is first looked up on the server by the machine's name and
+  the folder's path, as the line last said them
+  (`GET /api/code/local/spaces?label=…&root=…`, the person's own
+  connections only); the newest such space that is still there is
+  carried on in and noted, and only when there is none is a new one
+  made.
 
 ## Nothing is confined
 

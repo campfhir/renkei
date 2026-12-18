@@ -58,7 +58,7 @@ test('health check-ins: a token for the environment, the application says how it
   });
   await assignEnvironments(page.request, spaceId);
 
-  await page.goto(`/code/${spaceId}/environments`);
+  await page.goto(`/code/${spaceId}?tab=environments`);
   const main = page.getByRole('main');
   const production = main.getByRole('region', { name: 'production', exact: true });
   const health = production.getByTestId('health-checkins');

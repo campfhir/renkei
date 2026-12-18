@@ -32,4 +32,18 @@ describe('toolResultText', () => {
     expect(toolResultText(detail, { resultPreview: preview, toolUseId: 'tu_1' })).toBe(preview);
     expect(toolResultText({}, {})).toBeNull();
   });
+
+  it('shows no fence of a preview cut short, nor of a result holding several blocks', () => {
+    const cut = '<untrusted source="tool:outlook_bulk_search_messages">\n3 messages… [truncated]';
+    expect(toolResultText({}, { resultPreview: cut })).toBe('3 messages… [truncated]');
+    const detail = {
+      results: [
+        {
+          toolUseId: 'tu_1',
+          content: `Two answers:\n${untrustedBlock('teammate', 'Yes.')}\n${untrustedBlock('teammate', 'No.')}`,
+        },
+      ],
+    };
+    expect(toolResultText(detail, { toolUseId: 'tu_1' })).toBe('Two answers:\nYes.\nNo.');
+  });
 });

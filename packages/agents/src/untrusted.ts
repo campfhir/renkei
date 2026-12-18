@@ -61,3 +61,26 @@ export function unfenceUntrusted(text: string): string {
     .slice(0, -CLOSE_SUFFIX.length)
     .replace(ESCAPED_CLOSE, '</$1');
 }
+
+const FENCE_HINT = new RegExp(`(<|&lt;)\\\\?/?\\s*${UNTRUSTED_TAG}`, 'i');
+const OPEN_ANYWHERE = new RegExp(
+  `(?:<|&lt;)${UNTRUSTED_TAG} source=(?:"|&quot;)[^"<>\\n]*?(?:"|&quot;)(?:>|&gt;)\\n?`,
+  'gi'
+);
+const CLOSE_ANYWHERE = new RegExp(`\\n?(?:<|&lt;)/${UNTRUSTED_TAG}(?:>|&gt;)`, 'gi');
+
+/**
+ * Every fence taken out of a text that holds any number of blocks, or
+ * pieces of one, with words around them: what a person reads of a batch's
+ * report, a result cut short before its closing tag, a teammate's answer
+ * after the line that says how it went. Each opening `<untrusted
+ * source="…">` and closing `</untrusted>` goes with the line break beside
+ * it, the escaped closing tags inside are put back, and the same tags
+ * written as HTML entities (`&lt;untrusted …&gt;`), as a page or a mail
+ * may have quoted them, go too. For display only: what the model is given
+ * keeps its fences.
+ */
+export function stripUntrustedFences(text: string): string {
+  if (!FENCE_HINT.test(text)) return text;
+  return text.replace(OPEN_ANYWHERE, '').replace(CLOSE_ANYWHERE, '').replace(ESCAPED_CLOSE, '</$1');
+}

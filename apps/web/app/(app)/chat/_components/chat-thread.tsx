@@ -1297,12 +1297,12 @@ export default function ChatThread({
   }
   if (codeSpaceId) {
     overflow.push({ label: 'Environment', icon: ICONS.chip, onSelect: codeTools.openEnvironment });
-    // Its environments, with each branch's pipeline, runs and variables; a new tab keeps the chat.
+    // Its repository's runs, the space's tab of that name; a new tab keeps the chat.
     overflow.push({
       // Named as the host names them: Actions on GitHub, Pipelines on Bitbucket.
       label: chat.spaceHost === 'github' ? 'Actions' : 'Pipelines',
       icon: ICONS.deploy,
-      onSelect: () => window.open(`/code/${codeSpaceId}/environments`, '_blank', 'noopener'),
+      onSelect: () => window.open(`/code/${codeSpaceId}?tab=pipelines`, '_blank', 'noopener'),
     });
     if (isOwner)
       overflow.push({ label: 'Add files', icon: ICONS.upload, onSelect: codeTools.openFiles });

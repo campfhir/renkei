@@ -158,7 +158,7 @@ describe('who is told', () => {
       {
         kind: 'deployment_failed',
         headline: 'Deploying production of “Shop” failed',
-        refUrl: `/code/${id}/environments?env=production`,
+        refUrl: `/code/${id}?tab=environments&env=production`,
       },
     ]);
     expect(await rowsOf(SHARED)).toHaveLength(1);
@@ -233,7 +233,7 @@ describe('a person’s own settings', () => {
         email: true,
         webex: true,
         heading: 'production of “Shop” has stopped checking in',
-        body: `It missed 3 check-ins in a row.\n\nOpen it: https://renkei.example.com/code/${id}/environments?env=production`,
+        body: `It missed 3 check-ins in a row.\n\nOpen it: https://renkei.example.com/code/${id}?tab=environments&env=production`,
       })
     );
   });

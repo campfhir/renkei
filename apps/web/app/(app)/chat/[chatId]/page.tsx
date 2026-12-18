@@ -3,11 +3,13 @@ import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { resolveChatAccess } from '@/lib/chat/access';
 import { loadChatView } from '@/lib/chat/chat-view';
+import { loadChatAsks } from '@/lib/chat/agent-asks';
 import { listChatModelsFor } from '@/lib/chat/models';
 import { tenantBlobStoreConfigured } from '@renkei/blob-store';
 import { getOrgSettings } from '@renkei/settings';
 import { loadVoiceAvailability } from '@/lib/voice/availability';
 import ChatThread from '../_components/chat-thread';
+import { AgentAsksProvider } from '../_components/agent-asks-context';
 
 /**
  * One chat. The owner gets the composer; a viewer (shared by name, or a
@@ -38,17 +40,22 @@ export default async function ChatPage({
     loadVoiceAvailability(session.subject),
     getOrgSettings(),
   ]);
+  // The bots the thread asked, read now so an answered one is drawn
+  // with its answer rather than fetched by its card after the page shows.
+  const asks = await loadChatAsks(view.chat, view.messages, session.subject);
   return (
-    <ChatThread
-      key={view.chat.id}
-      subject={session.subject}
-      initialChat={view.chat}
-      initialMessages={view.messages}
-      models={models}
-      uploadsEnabled={uploadsEnabled}
-      massUploadThreshold={orgSettings.ok ? orgSettings.val.massUploadThreshold : 10}
-      voice={voice}
-      addressAgentId={typeof agent === 'string' && agent ? agent : null}
-    />
+    <AgentAsksProvider value={asks}>
+      <ChatThread
+        key={view.chat.id}
+        subject={session.subject}
+        initialChat={view.chat}
+        initialMessages={view.messages}
+        models={models}
+        uploadsEnabled={uploadsEnabled}
+        massUploadThreshold={orgSettings.ok ? orgSettings.val.massUploadThreshold : 10}
+        voice={voice}
+        addressAgentId={typeof agent === 'string' && agent ? agent : null}
+      />
+    </AgentAsksProvider>
   );
 }

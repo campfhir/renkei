@@ -17,8 +17,9 @@
  * and adding is what the person is asked about.
  */
 
-import { isRecord } from '@renkei/guards';
+import { isRecord, isString, recordOrNull } from '@renkei/guards';
 import type { PendingAsk } from '@/lib/bots/pending-ask';
+import type { ChatBlock } from './views';
 
 export const CHAT_ASK_AGENT_TOOL = 'chat_ask_agent';
 /** Lists the bots the person could bring into the chat, and what each does. */
@@ -29,6 +30,52 @@ export const CHAT_ADD_BOT_TOOL = 'chat_add_bot';
 /** Whether a call's card in the thread is a bot speaking: either tool hands a bot a task. */
 export function isBotTaskTool(name: string): boolean {
   return name === CHAT_ASK_AGENT_TOOL || name === CHAT_ADD_BOT_TOOL;
+}
+
+/**
+ * What the chat page read about its bots as it loaded, so a bot that has
+ * answered is drawn with its answer at once: each bot-task call that went
+ * through, by its id, with its ask (null when there is none to read), and
+ * the names of the bots named by calls still waiting for the person's OK.
+ * A call missing from `asks` is one the page did not read; its card asks
+ * the server itself.
+ */
+export interface ChatAsksFromPage {
+  asks: Record<string, AgentAskView | null>;
+  names: Record<string, string>;
+}
+
+export const NO_ASKS_FROM_PAGE: ChatAsksFromPage = { asks: {}, names: {} };
+
+/**
+ * The thread's bot-task calls, as the page needs them to read ahead: the
+ * ids of those that went through (an answer that is not an error), and
+ * the bots named by those with no answer yet, each once.
+ */
+export function botCallsOf(messages: readonly { blocks: readonly ChatBlock[] }[]): {
+  answered: string[];
+  unansweredAgentIds: string[];
+} {
+  const calls = new Map<string, string | null>();
+  const results = new Map<string, boolean>();
+  for (const message of messages) {
+    for (const block of message.blocks) {
+      if (block.type === 'tool_use' && isBotTaskTool(block.name)) {
+        const input = recordOrNull(block.input);
+        calls.set(block.id, isString(input?.agent_id) ? input.agent_id.trim() || null : null);
+      } else if (block.type === 'tool_result') {
+        results.set(block.toolUseId, block.isError === true);
+      }
+    }
+  }
+  const answered: string[] = [];
+  const unanswered = new Set<string>();
+  for (const [id, agentId] of calls) {
+    const failed = results.get(id);
+    if (failed === false) answered.push(id);
+    else if (failed === undefined && agentId) unanswered.add(agentId);
+  }
+  return { answered, unansweredAgentIds: [...unanswered] };
 }
 
 /** An agent the person may ask from a chat. */

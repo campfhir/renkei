@@ -44,14 +44,18 @@ import {
   CHAT_ADD_BOT_TOOL,
   CHAT_ASK_AGENT_TOOL,
   CHAT_LIST_BOTS_TOOL,
+  NO_ASKS_FROM_PAGE,
   askPhaseOf,
+  botCallsOf,
   orderAskable,
   replyOfAttempts,
   type AgentAskView,
   type AskableAgent,
+  type ChatAsksFromPage,
   type ChatMember,
   type SpaceTeamMember,
 } from './agent-ask-view';
+import type { ChatBlock } from './views';
 
 /** How much of a task the agent is handed; the rest is the chat's to summarize. */
 export const ASK_TASK_MAX_CHARS = 8_000;
@@ -291,6 +295,57 @@ export async function readAskByCall(
 ): Promise<AgentAskView | null> {
   const ask = await getDataStore().chatAgents.findAskByCall(chatId, toolUseId);
   return ask ? readAsk(ask, viewer) : null;
+}
+
+/**
+ * The chat page's read-ahead (ChatAsksFromPage): every ask a call in the
+ * loaded thread made, read in one pass over the chat's asks rather than a
+ * request per card, and the names of the bots still waiting for the
+ * person's OK. A call whose ask cannot be read now is left out, and its
+ * card asks for itself.
+ */
+export async function loadChatAsks(
+  chat: { id: string; spaceId: string | null },
+  messages: readonly { blocks: readonly ChatBlock[] }[],
+  viewer: string
+): Promise<ChatAsksFromPage> {
+  const { answered, unansweredAgentIds } = botCallsOf(messages);
+  if (answered.length === 0 && unansweredAgentIds.length === 0) return NO_ASKS_FROM_PAGE;
+  const [asks, agents] = await Promise.all([
+    answered.length > 0 ? getDataStore().chatAgents.listAsks(chat.id) : Promise.resolve([]),
+    unansweredAgentIds.length > 0
+      ? listAskableAgents(viewer, chat.spaceId, chat.id)
+      : Promise.resolve([]),
+  ]);
+  const byCall = new Map(asks.map((ask) => [ask.toolUseId, ask]));
+  const read = await Promise.all(
+    answered.map(async (toolUseId): Promise<[string, AgentAskView | null] | null> => {
+      const ask = byCall.get(toolUseId);
+      if (!ask) return [toolUseId, null];
+      try {
+        return [toolUseId, await readAsk(ask, viewer)];
+      } catch (error) {
+        logger.warn(
+          '{actor} opened a chat whose bot answer could not be read with the page ({error}); its card asks for it instead',
+          {
+            component: 'chat/agent-asks',
+            ...(await whoIs(viewer)),
+            chatId: chat.id,
+            runId: ask.runId,
+            error: error instanceof Error ? error.message : String(error),
+          }
+        );
+        return null;
+      }
+    })
+  );
+  const wanted = new Set(unansweredAgentIds);
+  return {
+    asks: Object.fromEntries(read.flatMap((entry) => (entry ? [entry] : []))),
+    names: Object.fromEntries(
+      agents.filter((agent) => wanted.has(agent.id)).map((agent) => [agent.id, agent.name])
+    ),
+  };
 }
 
 /** What `agentId` was asked and answered earlier in this chat, oldest first, for a new ask. */

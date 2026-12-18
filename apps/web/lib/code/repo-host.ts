@@ -63,6 +63,14 @@ export interface HostPipelineRun {
   ref: string;
   url: string;
   startedAt: string;
+  /** The workflow's name on GitHub; the pipeline's (`default`, a custom one's) on Bitbucket. */
+  name?: string;
+  /** What the run is about: GitHub's display title, most often the commit's first line. */
+  title?: string;
+  /** Who started it: a GitHub login, a Bitbucket display name. */
+  actor?: string;
+  /** How long it took, once it has finished; absent while it runs. */
+  durationSeconds?: number;
 }
 
 export interface RepoHostAdapter {

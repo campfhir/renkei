@@ -202,7 +202,7 @@ test.describe('space pulls and commits', () => {
     await main.getByRole('tab', { name: /^Chats/ }).click();
     await expect(
       main.getByTestId('code-repo-strip').getByRole('link', { name: 'Actions', exact: true })
-    ).toHaveAttribute('href', `/code/${ids.spaceId}/environments`);
+    ).toHaveAttribute('href', `/code/${ids.spaceId}?tab=pipelines`);
 
     // ── The active chat row: its most recent PR, as a badge ──
     const chatRow = main.getByRole('link', { name: ids.chatTitle });

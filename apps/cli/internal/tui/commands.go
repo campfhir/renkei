@@ -36,6 +36,7 @@ var commands = []command{
 	{"stop", "", "stop the reply", "esc"},
 	{"new", "", "start a new chat in this folder", ""},
 	{"resume", "<code>", "carry on another chat of this folder", ""},
+	{"rename", "<title>", "name this chat, to know it again in the list renkei shows", ""},
 	{"update", "", "replace renkei with the version the server hands out", ""},
 	{"help", "", "this list", ""},
 	{"exit", "", "leave Renkei", "ctrl+d"},
