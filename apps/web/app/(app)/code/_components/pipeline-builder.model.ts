@@ -536,9 +536,10 @@ export function variableLinks(
   if (check.fix !== 'variables' || !variable) return [];
   return variable.missingIn.map((environment) => {
     const query = new URLSearchParams({
+      tab: 'environments',
       env: at.environment,
       branch: at.branch,
-      tab: 'variables',
+      view: 'variables',
       set: variable.name,
       scope: environment ? 'environment' : 'repository',
     });
@@ -546,7 +547,7 @@ export function variableLinks(
     return {
       label:
         variable.missingIn.length === 1 ? 'Set it' : `Set for ${environment ?? 'the repository'}`,
-      href: `/code/${at.spaceId}/environments?${query.toString()}`,
+      href: `/code/${at.spaceId}?${query.toString()}`,
     };
   });
 }

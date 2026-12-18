@@ -137,7 +137,7 @@ describe('how a change reads', () => {
 
   it('opens on the environment, on the space’s page', () => {
     expect(changePath(health({ environment: 'test lab' }))).toBe(
-      '/code/p1/environments?env=test%20lab'
+      '/code/p1?tab=environments&env=test%20lab'
     );
   });
 });

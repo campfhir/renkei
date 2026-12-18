@@ -8,7 +8,14 @@
 
 import { pipelinesLabel, type PipelineHost } from '../../code/_components/pipeline-runs.model';
 
-export type SpaceTab = 'chats' | 'pipelines' | 'repository' | 'files' | 'knowledge' | 'settings';
+export type SpaceTab =
+  | 'chats'
+  | 'pipelines'
+  | 'environments'
+  | 'repository'
+  | 'files'
+  | 'knowledge'
+  | 'settings';
 
 export interface SpaceTabItem {
   id: SpaceTab;
@@ -18,6 +25,7 @@ export interface SpaceTabItem {
 const LABELS: Record<SpaceTab, string> = {
   chats: 'Chats',
   pipelines: 'Pipelines',
+  environments: 'Environments',
   repository: 'Repository',
   files: 'Files',
   knowledge: 'Knowledge',
@@ -34,7 +42,10 @@ const LABELS: Record<SpaceTab, string> = {
  * A code space on GitHub or Bitbucket has its repository's runs between
  * its chats and its Repository (code/_components/pipeline-runs.tsx),
  * named as the host names them: Actions, Pipelines. The address calls it
- * `pipelines` on either.
+ * `pipelines` on either. Its Environments follow — the environments it
+ * deploys to, their branches, and by branch the pipeline, its runs and
+ * its variables (code/_components/environments-page.tsx) — since only a
+ * repository on those hosts has pipelines.
  */
 export function spaceTabs(space: {
   variant: 'chat' | 'code';
@@ -46,7 +57,7 @@ export function spaceTabs(space: {
       ? space.local
         ? ['chats', 'files', 'knowledge', 'settings']
         : space.host
-          ? ['chats', 'pipelines', 'repository', 'knowledge', 'settings']
+          ? ['chats', 'pipelines', 'environments', 'repository', 'knowledge', 'settings']
           : ['chats', 'repository', 'knowledge', 'settings']
       : ['chats', 'knowledge', 'settings'];
   return ids.map((id) => ({
@@ -61,11 +72,20 @@ export function tabFromParam(param: string | null, tabs: SpaceTabItem[]): SpaceT
 }
 
 /**
+ * What the Environments tab writes into the address for what is picked
+ * there (environments-page.model.ts `selectionQuery`), and what a link
+ * to a variable adds. They mean nothing on another tab.
+ */
+export const ENVIRONMENT_PARAMS = ['env', 'branch', 'view', 'set', 'scope', 'secret'] as const;
+
+/**
  * The address's query once a tab is pressed, everything else in it kept:
  * `?tab=knowledge`, and for Chats no `tab` at all ('' when nothing is left).
+ * Leaving Environments leaves its picks behind.
  */
 export function tabQuery(tab: SpaceTab, search: string): string {
   const params = new URLSearchParams(search);
+  if (tab !== 'environments') for (const key of ENVIRONMENT_PARAMS) params.delete(key);
   if (tab === 'chats') params.delete('tab');
   else params.set('tab', tab);
   const query = params.toString();

@@ -23,6 +23,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { connectCodeHost, createCodeSpace, prepareCodeHost } from './support/code-host';
 import { reviewShot } from './support/screens';
+import { moreTabs, openSpaceTab } from './support/space-tabs';
 import { hydrated } from './support/settle';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -63,12 +64,13 @@ test('a GitHub code space’s Actions tab lists the repository’s runs and narr
   const main = page.getByRole('main');
   const tab = (name: string) => main.getByRole('tab', { name, exact: true });
 
-  // The tab sits between Chats and Repository, called what GitHub calls it.
+  // The tab sits between Chats and Environments, called what GitHub calls it.
   await page.goto(`/code/${spaceId}`);
   await hydrated(page);
   await expect(main.getByRole('tab')).toHaveText([
     /^Chats/,
     'Actions',
+    'Environments',
     'Repository',
     'Knowledge',
     'Settings',
@@ -94,7 +96,7 @@ test('a GitHub code space’s Actions tab lists the repository’s runs and narr
   );
   await expect(section.getByRole('link', { name: 'Set up in Environments' })).toHaveAttribute(
     'href',
-    `/code/${spaceId}/environments`
+    `/code/${spaceId}?tab=environments`
   );
   await expect(section.getByText('3 runs', { exact: true })).toBeVisible();
   await shot(page, testInfo, 'code-space-actions-tab.png');
@@ -120,4 +122,22 @@ test('a GitHub code space’s Actions tab lists the repository’s runs and narr
   );
   expect(spill).toBeLessThanOrEqual(0);
   await shot(page, testInfo, 'code-space-actions-tab-phone.png');
+
+  // The tabs that do not fit the row are under More rather than scrolled
+  // to; one picked there opens and takes its place in the row.
+  const row = main.getByRole('tablist', { name: 'Space sections' });
+  expect(await row.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+  await moreTabs(main).click();
+  const menu = main.getByRole('menu', { name: 'More about the space' });
+  await expect(menu.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
+  await shot(page, testInfo, 'code-space-tabs-more-phone.png');
+  await menu.getByRole('menuitem', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/\?tab=settings$/);
+  await expect(row.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
+  await openSpaceTab(main, 'Environments');
+  await expect(page).toHaveURL(/[?&]tab=environments/);
+  await expect(main.getByRole('navigation', { name: 'Environments' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await shot(page, testInfo, 'code-space-environments-phone.png');
 });

@@ -202,14 +202,32 @@ export function currentBranch(state: PageState): BranchView | null {
   );
 }
 
-/** The page's address for what is picked, so a reload or a shared link lands on it. */
+/**
+ * What is picked, as the address says it so a reload or a shared link
+ * lands on it: `env`, `branch`, and `view` for Runs or Variables
+ * (Pipeline is the one the page opens on).
+ */
 export function selectionQuery(state: PageState): string {
   const environment = currentEnvironment(state);
   const branch = currentBranch(state);
   const query = new URLSearchParams();
   if (environment) query.set('env', environment.name);
   if (branch) query.set('branch', branch.name);
-  if (state.selection.tab !== 'pipeline') query.set('tab', state.selection.tab);
+  if (state.selection.tab !== 'pipeline') query.set('view', state.selection.tab);
+  const text = query.toString();
+  return text ? `?${text}` : '';
+}
+
+/**
+ * The whole address's query with `picked` (a `selectionQuery`) in it.
+ * The page is a tab of its space (`?tab=environments`), so the rest of
+ * `search` is kept, but a variable the page was sent to set (`set`,
+ * `scope`, `secret`) is asked for once, not on every reload.
+ */
+export function addressWith(search: string, picked: string): string {
+  const query = new URLSearchParams(search);
+  for (const key of ['env', 'branch', 'view', 'set', 'scope', 'secret']) query.delete(key);
+  for (const [key, value] of new URLSearchParams(picked)) query.set(key, value);
   const text = query.toString();
   return text ? `?${text}` : '';
 }

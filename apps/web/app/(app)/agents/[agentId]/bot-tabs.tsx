@@ -16,7 +16,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { scrollToHash } from '@/lib/hash-scroll';
-import { MoreTabs, TabRuler, useTabOverflow } from '@/components/tab-overflow';
+import { MoreTabs, TAB, TabRuler, tabClass, useTabOverflow } from '@/components/tab-overflow';
 import {
   botTabs,
   tabForHash,
@@ -28,11 +28,6 @@ import {
 
 const TABS = botTabs();
 const TAB_IDS = TABS.map((item) => item.id);
-
-const TAB = 'shrink-0 border-b-2 px-1 py-2.5 text-sm font-semibold whitespace-nowrap';
-const TAB_ON = 'border-blue-600 text-blue-700 dark:text-blue-400';
-const TAB_OFF =
-  'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100';
 
 export default function BotTabs({
   panels,
@@ -110,7 +105,7 @@ export default function BotTabs({
                   aria-controls={`${tabsId}-panel`}
                   tabIndex={current ? 0 : -1}
                   onClick={() => showTab(item.id)}
-                  className={`${TAB} ${current ? TAB_ON : TAB_OFF}`}
+                  className={tabClass(current)}
                   {...tabAnchors[item.id]}
                 >
                   {item.label}
@@ -121,7 +116,7 @@ export default function BotTabs({
         <MoreTabs
           menuLabel="More about the bot"
           anchor={moreAnchor}
-          className={`${TAB} ${TAB_OFF}`}
+          className={tabClass(false)}
           items={tabs.filter((item) => more.includes(item.id))}
           onPick={(id) => {
             focusOpened.current = true;

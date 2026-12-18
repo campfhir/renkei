@@ -16,6 +16,7 @@ import {
   historyRows,
   initialPage,
   pageReducer,
+  addressWith,
   readTab,
   removeQuestion,
   removeRequest,
@@ -110,7 +111,7 @@ describe('what is picked', () => {
     const state = page({ environment: 'DEV', branch: 'feature/intake', tab: 'variables' });
     expect(currentEnvironment(state)?.name).toBe('dev');
     expect(currentBranch(state)?.name).toBe('feature/intake');
-    expect(selectionQuery(state)).toBe('?env=dev&branch=feature%2Fintake&tab=variables');
+    expect(selectionQuery(state)).toBe('?env=dev&branch=feature%2Fintake&view=variables');
   });
 
   it('a branch the environment does not have falls back to its first', () => {
@@ -126,13 +127,23 @@ describe('what is picked', () => {
     expect(currentBranch(state)?.name).toBe('develop');
     expect(state.selection.tab).toBe('runs');
     const other = pageReducer(state, { type: 'branchPicked', branch: 'feature/intake' });
-    expect(selectionQuery(other)).toBe('?env=dev&branch=feature%2Fintake&tab=runs');
+    expect(selectionQuery(other)).toBe('?env=dev&branch=feature%2Fintake&view=runs');
   });
 
   it('an environment with no branch has no pipeline, runs or variables to show yet', () => {
     const state = page({ environment: 'staging' });
     expect(currentBranch(state)).toBeNull();
     expect(selectionQuery(state)).toBe('?env=staging');
+  });
+
+  it('keeps its space’s tab in the address, and asks for a variable only once', () => {
+    const state = page({ environment: 'dev', branch: 'develop', tab: 'variables' });
+    expect(
+      addressWith(
+        '?tab=environments&env=production&set=TOKEN&scope=repository&secret=1',
+        selectionQuery(state)
+      )
+    ).toBe('?tab=environments&env=dev&branch=develop&view=variables');
   });
 
   it('reads a tab from the address, the pipeline when it names none', () => {

@@ -12,9 +12,8 @@
  * mention of a branch at all; a chat's title bar is where the checkout's
  * current branch lives and switches) and the state of its checkout on
  * the sandbox — none until the first chat clones it, then ready,
- * cloning, or failed with why — with a link to the space's Environments
- * page, where each environment's branches are and, by branch, its
- * pipeline, runs and variables.
+ * cloning, or failed with why — with a link to the space's Actions or
+ * Pipelines tab, the repository's runs.
  *
  * The rail, most-looked-at first: a card summarizing the space's open pull
  * requests (pulls-summary.tsx / pulls-page.tsx) and its recent commits
@@ -112,9 +111,9 @@ export function CodeRepoStrip({
         <span className="font-mono text-sm">{code.repoFullName}</span>
         {statusPill}
         <span className="ml-auto flex items-center gap-3">
-          {/* Its Environments page, named as the host names what runs there: each environment's branches, and a branch's pipeline, runs and variables. */}
+          {/* Its runs tab, named as the host names what runs there; Environments is the tab beside it. */}
           <Link
-            href={`/code/${spaceId}/environments`}
+            href={`/code/${spaceId}?tab=pipelines`}
             className="text-xs font-medium whitespace-nowrap text-blue-600 hover:underline dark:text-blue-400"
           >
             {isGitHub ? 'Actions' : 'Pipelines'}

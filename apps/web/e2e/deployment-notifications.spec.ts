@@ -226,7 +226,7 @@ test('deployment notifications: the settings, a failing application in the feed,
     // The notification opens the environment it is about.
     await page.goto('/notifications');
     await errorRow.click();
-    await expect(page).toHaveURL(new RegExp(`/code/${spaceId}/environments\\?env=production`));
+    await expect(page).toHaveURL(new RegExp(`/code/${spaceId}\\?tab=environments&env=production`));
     await expect(
       page.getByRole('main').getByRole('region', { name: 'production', exact: true })
     ).toContainText('Healthy', { timeout: 30_000 });

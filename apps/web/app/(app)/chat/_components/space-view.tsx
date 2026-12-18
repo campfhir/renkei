@@ -7,7 +7,8 @@
  * calls them). Chats is what the page opens on: the chats inside the
  * space and, on a code space, the repository strip above them.
  * Actions or Pipelines (a code space on GitHub or Bitbucket) is the
- * caller's `pipelines`, the repository's newest runs.
+ * caller's `pipelines`, the repository's newest runs, and Environments
+ * its `environments`: where its pipelines deploy, by branch.
  * Repository (a code space on a git host) is the caller's `rail` —
  * pulls, commits, services, environment — and the README. Knowledge is
  * what every chat starts out knowing: instructions, files, memory.
@@ -16,9 +17,21 @@
  * the server data. Every chat in a code space works in a worktree of
  * its own, so New chat there goes through the API and any number may be
  * open at once.
+ *
+ * The tabs that do not fit the row's width go under More at its end
+ * (components/tab-overflow.tsx), rather than the row scrolling sideways.
  */
 
-import { useCallback, useEffect, useId, useReducer, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Icon, ICONS } from '@/components/icons';
@@ -29,6 +42,7 @@ import ShareModal from './share-modal';
 import ToolsDialog from './tools-dialog';
 import { lockedConnectors } from '@/lib/chat/tool-config';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { MoreTabs, TAB, TabRuler, tabClass, useTabOverflow } from '@/components/tab-overflow';
 import DownloadSpaceModal from '../../code/_components/download-space';
 import OverflowMenu, { type OverflowItem } from './overflow-menu';
 import SpaceChats, { type SpaceTokenUsage } from './space-chats';
@@ -64,6 +78,7 @@ export default function SpaceView({
   files = null,
   host = null,
   pipelines = null,
+  environments = null,
 }: {
   initial: SpaceViewData;
   /**
@@ -119,6 +134,12 @@ export default function SpaceView({
    * the git host.
    */
   pipelines?: ReactNode;
+  /**
+   * Its Environments tab (code/_components/environments-page.tsx): the
+   * environments it deploys to, their branches, and by branch the
+   * pipeline, its runs and its variables.
+   */
+  environments?: ReactNode;
 }) {
   const router = useRouter();
   const { space, role, chats } = initial;
@@ -128,8 +149,11 @@ export default function SpaceView({
 
   // Which tab is in front is the address's to say (`?tab=`), so a link,
   // Back and a refresh all land where the person was.
-  const tabs = spaceTabs({ variant, local, host });
+  const tabs = useMemo(() => spaceTabs({ variant, local, host }), [variant, local, host]);
+  const tabIds = useMemo(() => tabs.map((item) => item.id), [tabs]);
   const tab = tabFromParam(useSearchParams().get('tab'), tabs);
+  // What fits the row's width stays in it; the rest is under More.
+  const { row, ruler, shown, more } = useTabOverflow(tabIds, tab);
   const tabsId = useId();
   const showTab = (next: SpaceTab) => {
     if (next === tab) return;
@@ -382,50 +406,75 @@ export default function SpaceView({
       ) : null}
 
       <div
-        role="tablist"
-        aria-label="Space sections"
-        className="flex gap-5 overflow-x-auto overflow-y-hidden border-b border-gray-200 px-4 dark:border-gray-800"
-        onKeyDown={(event) => {
-          const next = tabForKey(event.key, tab, tabs);
-          if (!next) return;
-          event.preventDefault();
-          showTab(next);
-          document.getElementById(`${tabsId}-${next}`)?.focus();
-        }}
+        ref={row}
+        className="relative flex items-start border-b border-gray-200 px-4 dark:border-gray-800"
       >
-        {tabs.map((item) => {
-          const current = item.id === tab;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              id={`${tabsId}-${item.id}`}
-              aria-selected={current}
-              aria-controls={`${tabsId}-panel`}
-              tabIndex={current ? 0 : -1}
-              onClick={() => showTab(item.id)}
-              className={`border-b-2 px-1 py-2.5 text-sm font-semibold whitespace-nowrap ${
-                current
-                  ? 'border-blue-600 text-blue-700 dark:text-blue-400'
-                  : 'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'
-              }`}
-              {...tabAnchors[item.id]}
-            >
-              {item.label}
-              {item.id === 'chats' && chats.length > 0 ? (
-                <span className="ml-1.5 font-normal text-gray-500">{chats.length}</span>
-              ) : null}
-            </button>
-          );
-        })}
+        <div
+          role="tablist"
+          aria-label="Space sections"
+          className="flex min-w-0 flex-1 gap-5 overflow-x-clip"
+          onKeyDown={(event) => {
+            const next = tabForKey(event.key, tab, tabs);
+            if (!next) return;
+            event.preventDefault();
+            showTab(next);
+            // A tab under More is brought into the row as it opens; focus it once drawn.
+            requestAnimationFrame(() => document.getElementById(`${tabsId}-${next}`)?.focus());
+          }}
+        >
+          {tabs
+            .filter((item) => shown.includes(item.id))
+            .map((item) => {
+              const current = item.id === tab;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  id={`${tabsId}-${item.id}`}
+                  aria-selected={current}
+                  aria-controls={`${tabsId}-panel`}
+                  tabIndex={current ? 0 : -1}
+                  onClick={() => showTab(item.id)}
+                  className={tabClass(current)}
+                  {...tabAnchors[item.id]}
+                >
+                  <TabFace label={item.label} count={item.id === 'chats' ? chats.length : 0} />
+                </button>
+              );
+            })}
+        </div>
+        <MoreTabs
+          menuLabel="More about the space"
+          // The header's "⋯" is More already.
+          buttonLabel="More sections"
+          anchor={more.map((id) => tabAnchors[id]).find(Boolean)}
+          className={tabClass(false)}
+          items={tabs
+            .filter((item) => more.includes(item.id))
+            .map((item) => ({
+              id: item.id,
+              label: <TabFace label={item.label} count={item.id === 'chats' ? chats.length : 0} />,
+            }))}
+          onPick={showTab}
+        />
+        <TabRuler rulerRef={ruler} className="gap-5" moreClassName={TAB}>
+          {tabs.map((item) => (
+            <span key={item.id} className={TAB}>
+              <TabFace label={item.label} count={item.id === 'chats' ? chats.length : 0} />
+            </span>
+          ))}
+        </TabRuler>
       </div>
 
       <div
         role="tabpanel"
         id={`${tabsId}-panel`}
         aria-labelledby={`${tabsId}-${tab}`}
-        className={`mx-auto space-y-4 p-4 ${variant === 'code' ? 'max-w-5xl' : 'max-w-3xl'}`}
+        // Environments lays a branch's pipeline beside its list: it takes more room.
+        className={`mx-auto space-y-4 p-4 ${
+          tab === 'environments' ? 'max-w-6xl' : variant === 'code' ? 'max-w-5xl' : 'max-w-3xl'
+        }`}
       >
         {tab === 'chats' ? (
           <>
@@ -441,6 +490,7 @@ export default function SpaceView({
           </>
         ) : null}
         {tab === 'pipelines' ? pipelines : null}
+        {tab === 'environments' ? environments : null}
         {tab === 'files' ? (
           <>
             <div className="min-w-0">{strip}</div>
@@ -496,5 +546,15 @@ export default function SpaceView({
         />
       ) : null}
     </div>
+  );
+}
+
+/** A tab's words, and for Chats how many there are. */
+function TabFace({ label, count }: { label: string; count: number }) {
+  return (
+    <>
+      {label}
+      {count > 0 ? <span className="ml-1.5 font-normal text-gray-500">{count}</span> : null}
+    </>
   );
 }

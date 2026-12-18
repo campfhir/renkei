@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: "A code space's Environments are a tab",
+        detail:
+          "Environments sit beside Actions or Pipelines as a tab of the code space, and a space's tabs that don't fit a narrow screen go under More instead of scrolling sideways. Links to the old Environments page still land there.",
+      },
+      {
+        kind: 'changed',
         title: "A task's steps read like a chat",
         detail:
           "How it did it on a task's page is now open and reads like a chat: the bot's words, each call as a line whose details fold out, and what came back as a message, without the markers Renkei adds around tool results.",

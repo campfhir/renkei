@@ -25,6 +25,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { hydrated } from './support/settle';
 import {
   assignEnvironments,
   connectCodeHost,
@@ -72,16 +73,18 @@ test.describe('Code space Actions', () => {
     test.setTimeout(180_000);
     const main = page.getByRole('main');
 
-    // ── The space page: its repository strip links to its Environments ──
+    // ── The space page: its repository strip links to its Actions tab,
+    //    and its Environments tab is beside it ──
     await page.goto(`/code/${ids.spaceId}`);
     await expect(page.getByRole('heading', { level: 1, name: ids.name })).toBeVisible({
       timeout: 30_000,
     });
-    await main
-      .getByTestId('code-repo-strip')
-      .getByRole('link', { name: 'Actions', exact: true })
-      .click();
-    await expect(page).toHaveURL(new RegExp(`/code/${ids.spaceId}/environments`));
+    await expect(
+      main.getByTestId('code-repo-strip').getByRole('link', { name: 'Actions', exact: true })
+    ).toHaveAttribute('href', `/code/${ids.spaceId}?tab=pipelines`);
+    await hydrated(page);
+    await main.getByRole('tab', { name: 'Environments' }).click();
+    await expect(page).toHaveURL(new RegExp(`/code/${ids.spaceId}\\?tab=environments`));
 
     // ── Production's branch, the Runs tab: runs and setup ──
     await main.getByRole('tab', { name: 'Runs' }).click();
@@ -152,15 +155,17 @@ test.describe('Code space Actions', () => {
     await expect(repository.getByLabel('Value of NPM_TOKEN')).toHaveValue('');
     expect(await page.content()).not.toContain('npm_s3cret_value');
 
-    // ── The chat's More menu opens the same page, with what was just done ──
+    // ── The chat's More menu opens the space's Actions, Environments beside it ──
     const chatId = await createChat(page.request, { spaceId: ids.spaceId, title: 'Draft CI' });
     await page.goto(`/chat/${chatId}`);
     await main.getByRole('button', { name: 'More', exact: true }).click();
     const opened = page.waitForEvent('popup');
     await page.getByRole('menuitem', { name: 'Actions', exact: true }).click();
     const tab = await opened;
-    await expect(tab).toHaveURL(new RegExp(`/code/${ids.spaceId}/environments`));
+    await expect(tab).toHaveURL(new RegExp(`/code/${ids.spaceId}\\?tab=pipelines`));
     const there = tab.getByRole('main');
+    await hydrated(tab);
+    await there.getByRole('tab', { name: 'Environments' }).click();
     await there.getByRole('tab', { name: 'Runs' }).click();
     await expect(there.getByText('1 on main.')).toBeVisible({ timeout: 30_000 });
     await there.getByRole('tab', { name: 'Variables' }).click();

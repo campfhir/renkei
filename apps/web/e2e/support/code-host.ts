@@ -301,7 +301,7 @@ export async function assignEnvironments(
   );
 }
 
-/** A branch's pipeline tab on the space's Environments page. */
+/** A branch's pipeline on the space's Environments tab. */
 export function pipelineTab(spaceId: string, environment = 'production', branch = 'main'): string {
-  return `/code/${spaceId}/environments?env=${encodeURIComponent(environment)}&branch=${encodeURIComponent(branch)}`;
+  return `/code/${spaceId}?tab=environments&env=${encodeURIComponent(environment)}&branch=${encodeURIComponent(branch)}`;
 }

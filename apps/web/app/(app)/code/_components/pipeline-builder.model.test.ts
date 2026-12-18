@@ -478,7 +478,7 @@ describe('saving and the pull request', () => {
     expect(variableLinks(checks(state)[0], at)).toEqual([
       {
         label: 'Set it',
-        href: '/code/p1/environments?env=production&branch=main&tab=variables&set=HEALTH_TOKEN&scope=environment&secret=1',
+        href: '/code/p1?tab=environments&env=production&branch=main&view=variables&set=HEALTH_TOKEN&scope=environment&secret=1',
       },
     ]);
     expect(canOpenPullRequest(state)).toBe(true);
@@ -503,7 +503,7 @@ describe('where “Set it” goes', () => {
     ).toEqual([
       {
         label: 'Set it',
-        href: '/code/p1/environments?env=production&branch=main&tab=variables&set=NPM_REGISTRY&scope=repository',
+        href: '/code/p1?tab=environments&env=production&branch=main&view=variables&set=NPM_REGISTRY&scope=repository',
       },
     ]);
   });

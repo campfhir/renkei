@@ -14,9 +14,16 @@ describe('a space page’s tabs', () => {
     expect(ids(code)).toEqual(['chats', 'repository', 'knowledge', 'settings']);
   });
 
-  it('a code space on GitHub has its Actions between its chats and its Repository', () => {
+  it('a code space on GitHub has its Actions and Environments between its chats and its Repository', () => {
     const tabs = spaceTabs({ variant: 'code', local: false, host: 'github' });
-    expect(ids(tabs)).toEqual(['chats', 'pipelines', 'repository', 'knowledge', 'settings']);
+    expect(ids(tabs)).toEqual([
+      'chats',
+      'pipelines',
+      'environments',
+      'repository',
+      'knowledge',
+      'settings',
+    ]);
     expect(tabs[1]!.label).toBe('Actions');
   });
 
@@ -25,10 +32,14 @@ describe('a space page’s tabs', () => {
     expect(tabs.find((tab) => tab.id === 'pipelines')?.label).toBe('Pipelines');
   });
 
-  it('a local code space has no runs tab, whatever host its origin is on', () => {
-    expect(ids(spaceTabs({ variant: 'code', local: true, host: 'github' }))).not.toContain(
-      'pipelines'
-    );
+  it('a local code space has no runs or environments, whatever host its origin is on', () => {
+    const tabs = ids(spaceTabs({ variant: 'code', local: true, host: 'github' }));
+    expect(tabs).not.toContain('pipelines');
+    expect(tabs).not.toContain('environments');
+  });
+
+  it('a code space on a host without pipelines has no Environments', () => {
+    expect(ids(code)).not.toContain('environments');
   });
 
   it('a local code space has its Files where the Repository would be', () => {
@@ -60,6 +71,11 @@ describe('a space page’s tabs', () => {
   it('pressing a tab keeps the rest of the address', () => {
     expect(tabQuery('repository', '?envProblems=A')).toBe('?envProblems=A&tab=repository');
     expect(tabQuery('chats', '?envProblems=A&tab=repository')).toBe('?envProblems=A');
+  });
+
+  it('leaving Environments leaves the environment and branch picked there behind', () => {
+    expect(tabQuery('chats', '?tab=environments&env=production&branch=main&view=runs')).toBe('');
+    expect(tabQuery('environments', '?env=production')).toBe('?env=production&tab=environments');
   });
 
   it('the arrow keys step through the tabs and wrap at the ends', () => {

@@ -10,7 +10,7 @@
  * README is; Refresh reads them again the same way. A branch and a state
  * narrow the list in the browser.
  *
- * Setting a pipeline up or changing one is the Environments page's
+ * Setting a pipeline up or changing one is the Environments tab's
  * (environments-page.tsx), which this links to. What the list shows and
  * what the filters leave is pipeline-runs.model.ts.
  */
@@ -78,7 +78,7 @@ function Header({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {children}
-        <Link href={`/code/${spaceId}/environments`} className={buttonClass('secondary', 'sm')}>
+        <Link href={`/code/${spaceId}?tab=environments`} className={buttonClass('secondary', 'sm')}>
           Set up in Environments
         </Link>
         {onHost ? (

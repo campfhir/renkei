@@ -22,6 +22,42 @@ import LocalStrip from '../_components/local-strip';
 import LocalFiles from '../_components/local-files';
 import { DEFAULT_CODE_INSTRUCTIONS } from '@/lib/code/default-instructions';
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
+import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
+import EnvironmentsPage from '../_components/environments-page';
+import { readTab, type Selection } from '../_components/environments-page.model';
+import type { VariableAsk } from '../_components/variables-editor';
+
+type Query = Record<string, string | string[] | undefined>;
+
+/**
+ * What the address picks on the Environments tab: `env`, `branch` and
+ * `view`, and with `set=NAME&scope=environment|repository&secret=1` (the
+ * pipeline builder's "Set it") a variable to open ready for its value,
+ * on Variables.
+ */
+function environmentsPicked(query: Query): { initial: Selection; ask: VariableAsk | null } {
+  const one = (key: string) => {
+    const value = query[key];
+    return typeof value === 'string' && value.trim() ? value.trim() : null;
+  };
+  const set = one('set');
+  const ask: VariableAsk | null =
+    set && /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(set)
+      ? {
+          name: set,
+          scope: one('scope') === 'repository' ? 'repository' : 'environment',
+          secured: one('secret') === '1',
+        }
+      : null;
+  return {
+    initial: {
+      environment: one('env'),
+      branch: one('branch'),
+      tab: ask ? 'variables' : readTab(one('view')),
+    },
+    ask,
+  };
+}
 
 /**
  * One code space, a tab at a time (space-view.tsx): the chats first
@@ -52,10 +88,11 @@ export default async function CodeSpacePage({
   searchParams,
 }: {
   params: Promise<{ spaceId: string }>;
-  searchParams: Promise<{ envProblems?: string }>;
+  searchParams: Promise<Query>;
 }) {
   const { spaceId } = await params;
-  const { envProblems } = await searchParams;
+  const query = await searchParams;
+  const envProblems = typeof query.envProblems === 'string' ? query.envProblems : null;
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/code/${spaceId}`));
   const access = await resolveSpaceAccess(session.subject, spaceId);
@@ -88,6 +125,8 @@ export default async function CodeSpacePage({
       : core.repoProvider === ATLASSIAN_BITBUCKET
         ? 'bitbucket'
         : null;
+  const environments = host ? environmentsPicked(query) : null;
+  const operator = environments ? (await checkAccess([ROLE_OPERATOR])) !== null : false;
   // The elements handed to the client view carry keys: React checks
   // server-made elements it finds among siblings on the client the way it
   // checks a list, and a key is what satisfies it.
@@ -117,6 +156,22 @@ export default async function CodeSpacePage({
           >
             <PipelineRunsIsland viewerSubject={session.subject} space={core.space} host={host} />
           </Suspense>
+        ) : null
+      }
+      environments={
+        host && environments ? (
+          <EnvironmentsPage
+            // A link that picks something else (the builder's "Set it") starts it over on that.
+            key={JSON.stringify(['environments', environments])}
+            spaceId={spaceId}
+            spaceName={core.space.name}
+            repoFullName={core.repoFullName}
+            host={host}
+            canEdit={canEdit}
+            operator={operator}
+            initial={environments.initial}
+            ask={environments.ask}
+          />
         ) : null
       }
       usage={core.usage}

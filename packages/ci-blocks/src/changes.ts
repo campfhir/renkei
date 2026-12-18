@@ -206,9 +206,9 @@ export function changeDetail(change: DeploymentsChange): string {
   }
 }
 
-/** Where the change is looked at: the environment, on the space's page. */
+/** Where the change is looked at: the environment, on its space's Environments tab. */
 export function changePath(change: DeploymentsChange): string {
-  return `/code/${change.spaceId}/environments?env=${encodeURIComponent(change.environment)}`;
+  return `/code/${change.spaceId}?tab=environments&env=${encodeURIComponent(change.environment)}`;
 }
 
 /**

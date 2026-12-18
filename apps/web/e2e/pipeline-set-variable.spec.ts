@@ -103,12 +103,12 @@ test('pipeline builder: "Set it" opens the variable’s row ready for its value'
     const setIt = checks.getByRole('link', { name: 'Set for production' });
     await expect(setIt).toHaveAttribute(
       'href',
-      /tab=variables&set=DEPLOY_TOKEN&scope=environment&secret=1$/
+      /view=variables&set=DEPLOY_TOKEN&scope=environment&secret=1$/
     );
     await setIt.click();
 
     // The Variables tab, production's set: a locked row, the cursor in its value.
-    await expect(page).toHaveURL(/[?&]tab=variables$/);
+    await expect(page).toHaveURL(/[?&]view=variables$/);
     const production = main.getByTestId('variables-environment-production');
     const value = production.getByLabel('Value of DEPLOY_TOKEN');
     await expect(value).toBeFocused({ timeout: 30_000 });
@@ -131,7 +131,7 @@ test('pipeline builder: "Set it" opens the variable’s row ready for its value'
     });
     await expect(checks.getByRole('link', { name: 'Set it' })).toHaveAttribute(
       'href',
-      `/code/${spaceId}/environments?env=production&branch=main&tab=variables&set=DEPLOY_TOKEN&scope=repository&secret=1`
+      `/code/${spaceId}?tab=environments&env=production&branch=main&view=variables&set=DEPLOY_TOKEN&scope=repository&secret=1`
     );
   } finally {
     if (blockId) await page.request.delete(`/api/admin/ci-blocks/${blockId}`);
