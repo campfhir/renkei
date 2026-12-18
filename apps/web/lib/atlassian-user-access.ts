@@ -22,6 +22,8 @@ import { delegateGrants, grantFetch, type AuthedFetch } from '@renkei/delegate-c
 export interface AtlassianUserAccess {
   auth: AuthedFetch;
   cloudId: string;
+  /** The site's address (`https://acme.atlassian.net`), where people open what it holds. */
+  siteUrl: string;
   accountId: string;
 }
 
@@ -56,5 +58,10 @@ export async function resolveAtlassianUserAccess(
   const site = readAtlassianMetadata(described.val.metadata);
   if (!site.cloudId) return `The ${label} grant is missing its site id; reconnect it above.`;
 
-  return { auth: grantFetch(ref), cloudId: site.cloudId, accountId: described.val.accountId };
+  return {
+    auth: grantFetch(ref),
+    cloudId: site.cloudId,
+    siteUrl: site.siteUrl,
+    accountId: described.val.accountId,
+  };
 }

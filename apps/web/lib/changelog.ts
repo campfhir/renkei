@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-18',
     entries: [
       {
+        kind: 'fixed',
+        title: "A code chat's Jira card opens your site",
+        detail:
+          "The Jira issue card on a code chat linked to an address made of the site's id, which goes nowhere; it now opens the issue on your Jira site.",
+      },
+      {
         kind: 'changed',
         title: "A code space's Environments are a tab",
         detail:
