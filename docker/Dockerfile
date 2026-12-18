@@ -230,8 +230,17 @@ ENTRYPOINT ["dumb-init", "--"]
 # Start the application from its own directory, as `pnpm --filter renkei
 # start` would have: `next start` reads the project from the working
 # directory, and lib/mockups resolves from it.
+#
+# Idle keep-alive connections are closed by the proxy in front, never by
+# this server. Node's default closes one after five seconds, and a proxy
+# that reuses it in that same instant gets the request back as a reset:
+# the browser sees a navigation, a poll or a log report fail with nothing
+# having reached a handler. 65 seconds outlasts the usual proxy pools
+# (nginx's upstream keepalive_timeout and most cloud load balancers idle
+# at 60s), as the workers' servers (packages/worker-kit/src/http.ts) and
+# the e2e suite's already do.
 WORKDIR /app/apps/web
-CMD ["node", "node_modules/next/dist/bin/next", "start"]
+CMD ["node", "node_modules/next/dist/bin/next", "start", "--keepAliveTimeout", "65000"]
 
 # Worker stage - every long-running queue consumer, one image. The
 # queue-consuming processes (interactive events, embeddings, agent runs,
