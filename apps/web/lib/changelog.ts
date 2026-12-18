@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-18',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Opening a chat or a page no longer does nothing now and then',
+        detail:
+          'A click sometimes went nowhere because the server closed an idle connection just as the proxy in front of it reused it. The server now keeps idle connections longer than the proxy does, so the proxy always closes them first.',
+      },
+      {
         kind: 'changed',
         title: "A code space's Environments are a tab",
         detail:
