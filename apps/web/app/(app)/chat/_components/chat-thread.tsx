@@ -1821,6 +1821,7 @@ export default function ChatThread({
                       onThinking={changeThinking}
                       hasHistory={state.messages.length > 0}
                       contextTokens={initialChat.contextTokens}
+                      contextBreakdown={initialChat.contextBreakdown}
                       onCompact={state.messages.length > 0 ? () => void queueOrCompact() : null}
                       mode={
                         codeSpaceId

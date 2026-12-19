@@ -6,6 +6,7 @@
  */
 
 import type { ChatBackgroundView } from './background-view';
+import type { ContextBreakdown } from '@/lib/usage/token-breakdown.model';
 import type { LlmContentBlock, LlmUsage } from '@renkei/agent-llm';
 
 export type ChatRole = 'owner' | 'viewer';
@@ -269,6 +270,12 @@ export interface ChatView {
    * compaction). Null before any reply, and for a chat whose content is sealed.
    */
   contextTokens: number | null;
+  /**
+   * What the last measured request carried, by what it was (platform
+   * context, files, messages, tool results, …), for the context ring's
+   * list. Null before a reply has been broken down.
+   */
+  contextBreakdown: ContextBreakdown | null;
   /** The owner's messages waiting behind the running turn, in send order (queued-sends.ts). */
   queue: QueuedSend[];
   /** The owner's unsent composer text, '' when there is none (drafts.ts). */

@@ -29,6 +29,7 @@ import {
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import {
+  joinSections,
   phiCoveredModelRefusal,
   resolveAgentLlm,
   type LlmContentBlock,
@@ -81,7 +82,7 @@ import { touchChat, type ChatRow } from './store';
 import { getSpaceRow } from './spaces';
 import { deriveTitle } from './titles';
 import { createOutboundRedactor } from './outbound-redaction';
-import { buildHistory, buildSystemPrompt } from './request-builder';
+import { buildHistory, buildSystemSections, userTextOrigin } from './request-builder';
 import { sandboxScopeOf } from './sandbox-scope';
 import {
   AUTO_DIRECT_CONNECTORS,
@@ -110,6 +111,7 @@ import { openTurnChannel, type TurnChannel } from './turn-events';
 import { createTurnStore } from './turn-store';
 import {
   runChatTurn,
+  SILENT_REPLY_NUDGE,
   DEFAULT_TURN_LIMITS,
   type TurnPermissions,
   type TurnResumeSeed,
@@ -911,6 +913,7 @@ async function loadTurnContext(
     try {
       const compacted = await compactChat({
         chatId: input.chat.id,
+        subject: input.session.subject,
         llm: input.llm,
         createdBy: 'auto',
         cipher: input.cipher,
@@ -1257,8 +1260,8 @@ async function turnPrompt(
   // The hours the person's day runs (Preferences › Briefing), for a time
   // the model proposes: the defaults when they cannot be read.
   const briefingPrefs = await getBriefingPrefs(input.session.subject);
-  const systemWith = (summary: string | null) =>
-    buildSystemPrompt({
+  const sectionsWith = (summary: string | null) =>
+    buildSystemSections({
       personName: person?.displayName ?? person?.email ?? null,
       orgName: null,
       space: context.context.space
@@ -1296,11 +1299,13 @@ async function turnPrompt(
       workday: { from: briefingPrefs.activeFrom, to: briefingPrefs.activeTo },
       now: new Date(),
     });
+  const sections = sectionsWith(context.chatSummary?.content ?? null);
   return {
     history,
     historyOf,
-    systemWith,
-    system: systemWith(context.chatSummary?.content ?? null),
+    sectionsWith,
+    sections,
+    system: joinSections(sections),
     toolDefs: [...surface.tools, ...recalled, ...localTools.defs()],
   };
 }
@@ -1419,6 +1424,7 @@ async function executeTurnBody(
       try {
         const compacted = await compactChat({
           chatId: input.chat.id,
+          subject: input.session.subject,
           llm: input.llm,
           createdBy: 'auto',
           cipher: input.cipher,
@@ -1435,9 +1441,11 @@ async function executeTurnBody(
           totalToFold: compacted.foldedCount,
           status: 'done',
         });
+        const systemSections = prompt.sectionsWith(summary?.content ?? null);
         return {
           history: prompt.historyOf(fresh),
-          system: prompt.systemWith(summary?.content ?? null),
+          system: joinSections(systemSections),
+          systemSections,
         };
       } catch (error) {
         log(
@@ -1497,6 +1505,8 @@ async function executeTurnBody(
         turnId: input.turnId,
         assistantMessage: input.assistantMessage,
         system: prompt.system,
+        systemSections: prompt.sections,
+        userText: userTextOrigin(context.rows, [SILENT_REPLY_NUDGE, AUTO_NUDGE_TEXT]),
         history: prompt.history,
         thinkingBudget: input.thinkingBudget,
         ...(context.code?.prelude ? { prelude: [context.code.prelude] } : {}),
@@ -1590,9 +1600,9 @@ export async function chatPromptContext(
   /** The space's cipher (chat-keys.ts), when the chat is in one. */
   spaceCipher: ContentCipher | null
 ): Promise<{
-  space: Parameters<typeof buildSystemPrompt>[0]['space'];
-  userMemoryText: Parameters<typeof buildSystemPrompt>[0]['userMemoryText'];
-  chatFiles: Parameters<typeof buildSystemPrompt>[0]['chatFiles'];
+  space: Parameters<typeof buildSystemSections>[0]['space'];
+  userMemoryText: Parameters<typeof buildSystemSections>[0]['userMemoryText'];
+  chatFiles: Parameters<typeof buildSystemSections>[0]['chatFiles'];
 }> {
   const [chatFiles, spaceFiles] = await Promise.all([
     listAttachments({ chatId: chat.id }),

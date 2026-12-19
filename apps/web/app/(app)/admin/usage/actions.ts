@@ -17,6 +17,9 @@ import {
   getOrgActivityTotals,
   getOrgDailySeries,
   getSurfaceTokenTotals,
+  getTokenBreakdown,
+  ZERO_TOKEN_BREAKDOWN,
+  type TokenBreakdownTotals,
   getTokensByModel,
   getTopAgentsByTokens,
   getTopToolsOrg,
@@ -103,6 +106,8 @@ export interface OrgUsageReport {
   image: ImageTotals;
   /** Summaries and picture descriptions the model wrote, and the OCR reads over the window, scoped like the tokens. */
   document: DocumentTotals;
+  /** The window's tokens by what they were: platform context, files, messages, thinking and the rest. */
+  breakdown: TokenBreakdownTotals;
   /** Who has the most images drawn (by the bytes kept), and the selected person's rank. */
   topImageUsers: RankedImageUserRow[];
   selectedImageUser: RankedImageUserRow | null;
@@ -163,6 +168,7 @@ export async function getOrgUsageReport(
     selectedSpeaker: null,
     image: ZERO_IMAGE_TOTALS,
     document: ZERO_DOCUMENT_TOTALS,
+    breakdown: ZERO_TOKEN_BREAKDOWN,
     topImageUsers: [],
     selectedImageUser: null,
   };
@@ -194,6 +200,7 @@ export async function getOrgUsageReport(
       image,
       imageUsers,
       document,
+      breakdown,
     ] = await Promise.all([
       getSurfaceTokenTotals(window, subject),
       getOrgActivityTotals(window, subject),
@@ -212,6 +219,7 @@ export async function getOrgUsageReport(
       getImageTotals(window, subject),
       getImageUsers(window),
       getDocumentTotals(window, subject),
+      getTokenBreakdown(window, subject),
     ]);
     const ranked = rankUsers(allUsers, subject, TOP_USERS);
     const listeners = rankVoiceUsers(voiceUsers, 'speech', subject, TOP_USERS);
@@ -242,6 +250,7 @@ export async function getOrgUsageReport(
       selectedSpeaker: speakers.selected,
       image,
       document,
+      breakdown,
       topImageUsers: imagers.top,
       selectedImageUser: imagers.selected,
     };

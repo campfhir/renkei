@@ -28,6 +28,7 @@
 
 import { watchSubagentStop } from './subagent-stops';
 import {
+  breakdownOf,
   resolveAgentLlm,
   streamOrComplete,
   type LlmContentBlock,
@@ -400,13 +401,20 @@ async function subagentLoop(
   // tool_choice none lets the model only answer, told so on the step
   // before, as the results come back.
   let wrapUp = false;
+  // The request as it last went out, for the usage breakdown of its reply.
+  let sent: { system: string; messages: LlmMessage[]; tools: LlmToolDef[] } | null = null;
   const callModel = () => {
     const defs = tools.defs();
+    sent = {
+      system: run.system,
+      messages: tools.messages ? tools.messages(messages) : messages,
+      tools: defs,
+    };
     return streamOrComplete(
       llm.provider,
       {
-        system: run.system,
-        messages: tools.messages ? tools.messages(messages) : messages,
+        system: sent.system,
+        messages: sent.messages,
         tools: defs,
         ...(defs.length > 0 ? { toolChoice: wrapUp ? ('none' as const) : ('auto' as const) } : {}),
         maxTokens: llm.maxOutputTokens,
@@ -471,6 +479,9 @@ async function subagentLoop(
       return close('failed', failure, reason, step - 1);
     }
     const reply = result.val;
+    // Nobody typed any of a helper bot's request: its brief is the
+    // platform's, and its task is the chat's own model handing work on.
+    if (sent) reply.usage.breakdown = breakdownOf(sent, reply, { userText: () => 'replies' });
     if (context.recordUsage) await context.recordUsage(reply.usage, model, callMs);
     messages.push({ role: 'assistant', content: reply.content, durationMs: callMs });
     const text = reply.content

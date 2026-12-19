@@ -1009,17 +1009,17 @@ describe('buildSystemPrompt’s code brief', () => {
         },
       },
     });
-    expect(prompt).toContain('So delegate');
+    expect(prompt).toContain('so delegate');
     expect(prompt).toContain('code_delegate');
     expect(prompt).toContain('trimmed from your context');
     // Work only in the worktree is lost when the sandbox restarts mid-run.
     expect(prompt).toContain('Commit and push as the work goes');
-    expect(prompt).toContain('commits its work as it goes and pushes');
-    expect(prompt).toContain('works in a git worktree of its own');
+    expect(prompt).toContain('commits and pushes as it goes');
+    expect(prompt).toContain('works in a worktree and on a branch of its own');
     expect(prompt).toContain('code_git_merge');
     // A wait holds the reply: the background road keeps the orchestrator and the person free.
     expect(prompt).toContain('with `background` true');
-    expect(prompt).toContain('the chat is free for the person to write in');
-    expect(prompt).toContain('the helper bots run side by side');
+    expect(prompt).toContain('the reply ends, the person can write');
+    expect(prompt).toContain('run side by side, up to four at once');
   });
 });

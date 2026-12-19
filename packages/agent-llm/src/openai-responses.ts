@@ -194,6 +194,7 @@ function usageOf(value: unknown): Partial<LlmUsage> {
     input_tokens?: unknown;
     output_tokens?: unknown;
     input_tokens_details?: { cached_tokens?: unknown; cache_write_tokens?: unknown };
+    output_tokens_details?: { reasoning_tokens?: unknown };
   } = typeof value === 'object' && value !== null ? value : {};
   const out: Partial<LlmUsage> = {};
   if (typeof usage.input_tokens === 'number') out.inputTokens = usage.input_tokens;
@@ -206,6 +207,9 @@ function usageOf(value: unknown): Partial<LlmUsage> {
     usage.input_tokens_details.cache_write_tokens > 0
   ) {
     out.cacheWriteInputTokens = usage.input_tokens_details.cache_write_tokens;
+  }
+  if (typeof usage.output_tokens_details?.reasoning_tokens === 'number') {
+    out.reasoningOutputTokens = usage.output_tokens_details.reasoning_tokens;
   }
   return out;
 }

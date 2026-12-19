@@ -104,6 +104,7 @@ export function createTurnStore(scope: {
         ...(usage.cacheWriteInputTokens !== undefined
           ? { cacheWriteInputTokens: usage.cacheWriteInputTokens }
           : {}),
+        ...(usage.breakdown ? { breakdown: usage.breakdown } : {}),
         // A sub-agent on a model of its own says so; everything else is the turn's.
         model: model ?? scope.model,
       });

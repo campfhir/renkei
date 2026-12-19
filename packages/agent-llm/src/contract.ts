@@ -23,6 +23,7 @@
  */
 
 import type { Result } from '@campfhir/safe-functions/types';
+import type { TokenBreakdown } from './usage-breakdown';
 
 export type LlmContentBlock =
   | { type: 'text'; text: string }
@@ -172,6 +173,18 @@ export interface LlmUsage {
   cacheReadInputTokens?: number;
   /** The portion of inputTokens written to the cache this call (billed at a premium). */
   cacheWriteInputTokens?: number;
+  /**
+   * The portion of outputTokens the model spent thinking, where the
+   * provider counts it apart (the OpenAI dialects do; Anthropic bills
+   * thinking inside its output count and says no more).
+   */
+  reasoningOutputTokens?: number;
+  /**
+   * What the tokens were spent on (usage-breakdown.ts). Never set by an
+   * adapter: the caller that built the request works it out and carries it
+   * here to the ledger and to whoever shows the call.
+   */
+  breakdown?: TokenBreakdown;
 }
 
 export interface LlmResponse {

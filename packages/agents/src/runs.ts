@@ -26,7 +26,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { getDataStore } from '@renkei/db';
+import { getDataStore, type LlmCallBreakdown } from '@renkei/db';
 import type { QueueProducer } from '@renkei/queue';
 import { checkTokenLimit, getOrgSettings, tokenLimitMessage } from '@renkei/settings';
 import { ok, err, wrapAsync } from '@campfhir/safe-functions/helpers';
@@ -465,12 +465,16 @@ export interface RecordLlmCallInput {
    * `project_file_details`: describing a file in a project's SharePoint
    * folder for the library's columns (apps/web/lib/projects/describe-file.ts),
    * attributed to who added it.
+   * `compaction`: a chat's older messages folded into its summary
+   * (apps/web/lib/chat/compaction.ts), one row per model call, attributed
+   * to the chat's owner.
    */
   purpose:
     | 'run'
     | 'optimize'
     | 'chat'
     | 'context_window'
+    | 'compaction'
     | 'artifact_digest'
     | 'instructions_refine'
     | 'prompt_refine'
@@ -485,6 +489,8 @@ export interface RecordLlmCallInput {
   /** The cached portions of inputTokens (migration 097); omitted = not reported. */
   cacheReadInputTokens?: number;
   cacheWriteInputTokens?: number;
+  /** The tokens by what they were (migration 252); omitted = not broken down. */
+  breakdown?: LlmCallBreakdown | null;
   /**
    * What the tokens were spent on (migration 098): the provider and model
    * NAME as resolved for this call, plus the config row that answered.
@@ -525,6 +531,7 @@ export async function recordLlmCall(input: RecordLlmCallInput): Promise<Result<v
         outputTokens: input.outputTokens,
         cacheReadInputTokens: input.cacheReadInputTokens ?? null,
         cacheWriteInputTokens: input.cacheWriteInputTokens ?? null,
+        breakdown: input.breakdown ?? null,
         llmModelId: input.model?.llmModelId ?? null,
         provider: input.model?.provider ?? null,
         model: input.model?.model ?? null,

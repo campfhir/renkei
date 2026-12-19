@@ -64,11 +64,13 @@
  */
 
 import {
+  type InputBucket,
   type LlmContentBlock,
   type LlmErrorKind,
   type LlmMessage,
   type LlmToolDef,
   type LlmUsage,
+  type PromptSection,
   type ResolvedLlm,
 } from '@renkei/agent-llm';
 import type { LlmCallModel } from '@renkei/agents/runs';
@@ -318,7 +320,11 @@ export interface TurnRunnerDeps {
    * nothing to fold (the turn then fails with the overflow). The turn's own
    * rows since the history was built are kept by the runner.
    */
-  recoverFromContextOverflow?: () => Promise<{ history: LlmMessage[]; system: string } | null>;
+  recoverFromContextOverflow?: () => Promise<{
+    history: LlmMessage[];
+    system: string;
+    systemSections?: PromptSection[];
+  } | null>;
   channel: TurnChannel;
   store: TurnStore;
   now?: () => number;
@@ -356,6 +362,14 @@ export interface TurnInput {
   turnId: string;
   assistantMessage: { id: string; seq: number; createdAt: Date };
   system: string;
+  /**
+   * `system` in its parts, and whose each piece of user text is: what a
+   * call's usage is broken down by (@renkei/agent-llm's usage-breakdown.ts).
+   * Left out, the whole prompt counts as the platform's and all user text
+   * as the person's.
+   */
+  systemSections?: PromptSection[];
+  userText?: (text: string) => InputBucket;
   history: LlmMessage[];
   thinkingBudget: number | null;
   prelude?: PreludeStep[];

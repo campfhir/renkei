@@ -1295,16 +1295,28 @@ export interface LlmCalls {
   cache_write_input_tokens: number | null;
   created_at: Generated<Timestamp>;
   duration_ms: number | null;
+  file_input_tokens: number | null;
   id: Generated<string>;
   input_tokens: Generated<number>;
+  instruction_input_tokens: number | null;
   llm_model_id: string | null;
+  memory_input_tokens: number | null;
   model: string | null;
   output_tokens: Generated<number>;
+  platform_input_tokens: number | null;
   provider: string | null;
   purpose: string;
+  reply_input_tokens: number | null;
+  response_output_tokens: number | null;
   run_id: string | null;
   step_id: string | null;
   subject: string;
+  summary_input_tokens: number | null;
+  thinking_output_tokens: number | null;
+  tool_call_output_tokens: number | null;
+  tool_definition_input_tokens: number | null;
+  tool_result_input_tokens: number | null;
+  user_input_tokens: number | null;
 }
 
 export interface LlmModelConfigs {

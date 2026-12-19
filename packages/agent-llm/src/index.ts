@@ -95,3 +95,20 @@ export {
   transcriptBudgetChars,
   type FitResult,
 } from './context-budget';
+
+export {
+  INPUT_BUCKETS,
+  OUTPUT_BUCKETS,
+  addBreakdowns,
+  apportion,
+  breakdownOf,
+  emptyBreakdown,
+  joinSections,
+  replyWeights,
+  requestWeights,
+  type BreakdownOptions,
+  type InputBucket,
+  type OutputBucket,
+  type PromptSection,
+  type TokenBreakdown,
+} from './usage-breakdown';

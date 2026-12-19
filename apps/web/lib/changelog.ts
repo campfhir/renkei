@@ -46,6 +46,29 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-19',
+    entries: [
+      {
+        kind: 'fixed',
+        title: 'Compaction is counted once',
+        detail:
+          'Tokens spent folding a long conversation into a summary were missing from the usage ledger for chats and counted twice for bots. They are now recorded once, as compaction.',
+      },
+      {
+        kind: 'changed',
+        title: 'Code chats carry less standing context',
+        detail:
+          'The instructions Renkei gives the model in a code chat say the same in fewer words, and the reminder an auto-mode task repeats is shorter, so more of each request is yours.',
+      },
+      {
+        kind: 'added',
+        title: 'See where your tokens go',
+        detail:
+          "My usage and Organization usage now split tokens by what they were: Renkei's own context and tool definitions, instructions, memory, files, your messages, tool results and earlier replies on the way in, and the response, thinking and tool calls on the way out, with the cached share and what compaction cost beside. The context ring in a chat's model menu lists the same for the last request. The split is an estimate scaled to the provider's own totals, and starts with calls made from now on.",
+      },
+    ],
+  },
+  {
     date: '2026-12-18',
     entries: [
       {

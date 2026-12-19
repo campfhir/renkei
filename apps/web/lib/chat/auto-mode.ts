@@ -42,11 +42,13 @@ export type TaskOutcome = 'done' | 'needs_input';
 /**
  * What the runner writes as the person when a reply ends with the task
  * still open — plain, and the same every time, so the model learns the
- * loop from the transcript itself.
+ * loop from the transcript itself. Short: it is kept in the thread each
+ * time it is written, up to AUTO_MAX_CONTINUES a turn, and the outcomes
+ * to call are spelled out once, in AUTO_BRIEF.
  */
 export const AUTO_NUDGE_TEXT =
-  'Auto mode: a helper bot was started for this task and it has not been marked complete. Carry on with it — check what remains, do the next piece, run what proves it. ' +
-  `When it is genuinely finished and verified, call ${TASK_COMPLETE_TOOL} with outcome "done" and a summary; if you truly cannot proceed without the person, call it with outcome "needs_input" and say what you need.`;
+  'Auto mode: the task has not been marked complete. Carry on — check what remains, do the next piece, run what proves it — ' +
+  `and call ${TASK_COMPLETE_TOOL} once it is finished and verified, or when you cannot proceed without the person.`;
 
 /** The system prompt's brief for an auto-mode turn (request-builder.ts). */
 export const AUTO_BRIEF =

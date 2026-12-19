@@ -18,6 +18,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { addStubModel, removeModel, scripted } from './support/stub-model';
 import { createChat, send, settled } from './support/chat';
+import { hydrated } from './support/settle';
 import { reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
@@ -73,6 +74,13 @@ test.describe('chat context meter', () => {
       await expect(page.getByRole('heading', { level: 1, name: limitedTitle })).toBeVisible();
       const meter = page.getByTestId('context-meter').filter({ visible: true });
       await expect(meter).toHaveAttribute('aria-valuenow', '21');
+      // The model menu lists what that request carried, and its cached share.
+      await hydrated(page);
+      await page.getByRole('button', { name: 'Model' }).filter({ visible: true }).click();
+      const carried = page.getByLabel('What the last request carried').filter({ visible: true });
+      await expect(carried.getByText('Platform context')).toBeVisible();
+      await expect(carried.getByText('30.0k of it read from cache (75%)')).toBeVisible();
+      await page.keyboard.press('Escape');
       await shot(page, testInfo, 'chat-context-meter-limited');
 
       await page.setViewportSize({ width: 390, height: 844 });
@@ -102,6 +110,14 @@ test.describe('chat context meter', () => {
       const resetPercent = Number(await reset.getAttribute('aria-valuenow'));
       expect(resetPercent).toBeGreaterThanOrEqual(0);
       expect(resetPercent).toBeLessThan(21);
+      // Nothing measured describes the folded conversation, so the menu lists nothing.
+      await hydrated(page);
+      await page.getByRole('button', { name: 'Model' }).filter({ visible: true }).click();
+      await expect(
+        page.getByRole('menu').filter({ visible: true }).getByText('Context')
+      ).toBeVisible();
+      await expect(page.getByLabel('What the last request carried')).toHaveCount(0);
+      await page.keyboard.press('Escape');
       await shot(page, testInfo, 'chat-context-meter-after-compaction');
     } finally {
       await removeModel(page.request, limitedModel);

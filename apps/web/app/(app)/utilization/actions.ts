@@ -24,6 +24,9 @@ import {
   getMostEfficientAgents,
   getOrgDailySeries,
   getSurfaceTokenTotals,
+  getTokenBreakdown,
+  ZERO_TOKEN_BREAKDOWN,
+  type TokenBreakdownTotals,
   getTokensByModel,
   getTopAgentsByTokens,
   getTopToolsOrg,
@@ -89,6 +92,8 @@ export interface UtilizationReport {
   imageAvailable: boolean;
   /** Summaries and descriptions the model wrote for files they uploaded, and their OCR reads. */
   document: DocumentTotals;
+  /** The window's tokens by what they were: platform context, files, messages, thinking and the rest. */
+  breakdown: TokenBreakdownTotals;
   /**
    * Where this person stands against the organization's token limits, since
    * the week and the month began (not the charted period). Null when the
@@ -146,6 +151,7 @@ export async function getUtilizationReport(
     image: ZERO_IMAGE_TOTALS,
     imageAvailable: false,
     document: ZERO_DOCUMENT_TOTALS,
+    breakdown: ZERO_TOKEN_BREAKDOWN,
     limits: null,
   };
 
@@ -175,6 +181,7 @@ export async function getUtilizationReport(
       image,
       imageModels,
       document,
+      breakdown,
       byModel,
       topAgents,
       topTools,
@@ -191,6 +198,7 @@ export async function getUtilizationReport(
       getImageTotals(window, subject),
       listImageModels(),
       getDocumentTotals(window, subject),
+      getTokenBreakdown(window, subject),
       getTokensByModel(window, subject),
       getTopAgentsByTokens(window, subject),
       getTopToolsOrg(window, subject),
@@ -215,6 +223,7 @@ export async function getUtilizationReport(
       image,
       imageAvailable: imageModels.length > 0,
       document,
+      breakdown,
       limits: hasTokenLimits(limits) ? limits : null,
     };
   } catch (error) {

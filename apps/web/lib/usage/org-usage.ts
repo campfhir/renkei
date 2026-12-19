@@ -33,6 +33,7 @@ import type {
   OrgTokenTotals,
   OrgToolRow,
   SurfaceTokens,
+  TokenBreakdownTotals,
   TopAgentRow,
   UsageSpan,
   UsageWindow,
@@ -59,6 +60,7 @@ export type {
   OrgTokenTotals,
   OrgToolRow,
   SurfaceTokens,
+  TokenBreakdownTotals,
   TopAgentRow,
   UsageSpan,
   UsageWindow,
@@ -274,3 +276,41 @@ export async function getTokensByModel(
 ): Promise<ModelTokenRow[]> {
   return getDataStore().usage.tokensByModel(window, ownerSubject, limit);
 }
+
+/**
+ * The whole token ledger over the window by what the tokens were: the
+ * platform's own context, instructions, memory, files, what people typed,
+ * tool results, replies sent back, and what the model wrote; with the
+ * cached share and what folding long chats cost beside. Scoped to one
+ * person on request. The buckets are estimates that add up to the
+ * providers' own totals (@renkei/agent-llm's usage-breakdown.ts).
+ */
+export async function getTokenBreakdown(
+  window: UsageWindow,
+  ownerSubject: string | null = null
+): Promise<TokenBreakdownTotals> {
+  return getDataStore().usage.tokenBreakdown(window, ownerSubject);
+}
+
+export const ZERO_TOKEN_BREAKDOWN: TokenBreakdownTotals = {
+  inputTokens: 0,
+  outputTokens: 0,
+  unattributedInputTokens: 0,
+  unattributedOutputTokens: 0,
+  cacheReadInputTokens: 0,
+  cacheWriteInputTokens: 0,
+  compactionInputTokens: 0,
+  compactionOutputTokens: 0,
+  input: {
+    platform: 0,
+    toolDefinitions: 0,
+    instructions: 0,
+    memory: 0,
+    files: 0,
+    summary: 0,
+    userMessages: 0,
+    toolResults: 0,
+    replies: 0,
+  },
+  output: { response: 0, thinking: 0, toolCalls: 0 },
+};

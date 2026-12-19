@@ -30,6 +30,7 @@ export function compactionTools(): LocalTool[] {
         try {
           result = await compactChat({
             chatId: context.chatId,
+            subject: context.subject,
             llm: context.llm,
             createdBy: 'tool',
             cipher: context.cipher,

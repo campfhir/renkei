@@ -10,7 +10,13 @@
  * dropped; empty text blocks and empty messages are not sent.
  */
 
-import type { LlmContentBlock, LlmMessage } from '@renkei/agent-llm';
+import {
+  joinSections,
+  type InputBucket,
+  type LlmContentBlock,
+  type LlmMessage,
+  type PromptSection,
+} from '@renkei/agent-llm';
 import { resolveTime, weekdayOf } from '@renkei/agents';
 import { AUTO_BRIEF } from './auto-mode';
 import type { StoredMessage } from './messages';
@@ -246,13 +252,13 @@ const LOCAL_CODE_BRIEF = `The code_* tools work in that folder, on the person's 
 
 Whenever you name a file of the space in a reply, give its path relative to the space folder (absolute for a file outside it), with the line where you are pointing at something (src/auth/login.ts:42), taken from what you read, not from memory.`;
 
-const CODE_BRIEF = `The code_* tools work in this chat's own git worktree of the repository on the sandbox, on a branch of its own started from the repository's default branch. Other chats in this project work in worktrees of theirs at the same time, so your edits and branch switches never touch theirs and theirs never touch yours; work reaches another chat only once it is committed, pushed and merged. Work the way a careful developer would: read the files you will change and the project's own conventions first (code_ls, code_find, code_grep, code_read_file — the repository is already checked out here, so read and search it with these and never through the Bitbucket or GitHub file, source-browsing or code-search tools, which are slower and see the remote branch rather than this working tree), make changes with code_edit_file rather than rewriting whole files (code_write_file for a new file, code_delete_file and code_move_file to remove or rename one — the repository is yours to reshape, deletions and new files included, as any change on a branch is), run the project's own tests, lint or build with code_run and read what they say, then commit with a clear message (code_git_commit) and push (code_git_push); a pull request is bitbucket_create_pull_request. Commit and push as the work goes, not once at the end: the worktree lives on the sandbox, and a restart of the sandbox or the server in the middle of a run loses whatever was never pushed — the remote is the only copy that survives. So each time a piece of the work stands (a step done, a test passing, a helper bot's report checked), commit it and push the branch, work in progress included; an unfinished branch on the remote costs nothing and is picked up again, lost work is not. Whether to work on a new branch is your call from what the person asks: a change meant for review goes on a branch of its own, a quick fix or an experiment they want on the current branch stays there. The rest of git is there when the work calls for it: code_git_log for the history, code_git_fetch and code_git_branch for the remote's branches and your own, code_git_rebase and code_git_merge (both stop on conflicts and tell you which files — fix each with the file tools, then continue; abort to go back), code_git_stash to set work aside, code_git_reset and code_git_clean to undo (dry by default; both discard work, so say what will go before you do), and code_git_sparse_checkout to narrow a large repository's working tree to the directories the task touches. After a rebase the remote branch has to be replaced: code_git_push with forceWithLease, on your own branch only.
+const CODE_BRIEF = `The code_* tools work in this chat's own git worktree of the repository on the sandbox, on a branch of its own started from the default branch. Other chats in this project have worktrees of their own, so nothing you do touches theirs; work reaches another chat only once it is committed, pushed and merged. Work the way a careful developer would: read the files you will change and the project's conventions first (code_ls, code_find, code_grep, code_read_file — the repository is already checked out here, so read and search it with these and never through the Bitbucket or GitHub file, source-browsing or code-search tools, which are slower and see the remote branch, not this working tree), change files with code_edit_file rather than rewriting them (code_write_file for a new file, code_delete_file and code_move_file to remove or rename one; the repository is yours to reshape, as any change on a branch is), run the project's own tests, lint or build with code_run and read what they say, then commit with a clear message (code_git_commit) and push (code_git_push); a pull request is bitbucket_create_pull_request. Commit and push as the work goes, work in progress included: the worktree lives on the sandbox, a restart loses whatever was never pushed, and the remote is the only copy that survives. A change meant for review goes on a branch of its own; a quick fix or an experiment the person wants on the current branch stays there. The other code_git_* tools are there when the work calls for them. A rebase or a merge stops on conflicts and names the files: fix each with the file tools, then continue, or abort to go back. code_git_reset and code_git_clean discard work, so say what will go before you do. After a rebase, replace the remote branch with code_git_push forceWithLease, on your own branch only.
 
-You are the orchestrator of this conversation, and its context is for coordinating, not for the raw output of every file read and test run: that fills the conversation with detail that is useless a turn later and crowds out what matters. So delegate. Anything that takes more than a handful of tool calls — investigating how something works, finding every place a change touches, implementing one self-contained piece, running and fixing a test suite — goes to a helper bot with code_delegate: give it a complete, self-contained task with what to report (readOnly for a pure investigation), one helper bot per piece, and work from its report. Pieces that do not depend on each other go out together: make the code_delegate calls in the same reply and the helper bots run side by side, up to four at once, instead of one after another. A helper bot that changes things works in a git worktree of its own, on a branch of its own started at the last commit of the branch you are on, so helper bots running at once never touch each other's files or yours. Two things follow. Commit before you delegate: what you have not committed is not in a helper bot's worktree. And its work is not in your checkout when it reports: its answer names its branch, and you bring that in with code_git_merge (action "start", ref the branch), one branch at a time, fixing conflicts where two pieces met, then run the checks on the merged result and push. Split the work so the pieces overlap as little as possible, and run one after another only what builds on an earlier piece. A readOnly helper bot reads your checkout as it is; inPlace puts a changing one there too, for the rare task that needs your uncommitted files. A helper bot that changes files commits its work as it goes and pushes its branch, so a long task survives an interruption. The helper bot's own calls and results never enter this conversation; only its report does, and it is kept for you. Read reports critically — you own the result — and keep for yourself what is quick: a look at one file, a check of what a report claims, the pull request, which only you open, and the last word on what is pushed: after the reports, merge each helper bot's branch, look at code_git_status, and commit and push the result. Results of tool calls from earlier turns are trimmed from your context; if you need one again, call the tool again rather than recall it.
+This conversation's context is for coordinating, not for the raw output of every file read and test run, so delegate. Anything that takes more than a handful of tool calls — investigating how something works, finding every place a change touches, implementing one self-contained piece, running and fixing a test suite — goes to a helper bot with code_delegate: a complete, self-contained task with what to report (readOnly for a pure investigation), one helper bot per piece. Pieces that do not depend on each other go out in the same reply and run side by side, up to four at once; run one after another only what builds on an earlier piece, and split the work so the pieces overlap as little as possible. A helper bot that changes things works in a worktree and on a branch of its own, started at your branch's last commit, and commits and pushes as it goes. So commit before you delegate — what you have not committed is not in its worktree (inPlace puts it in your checkout instead, for the rare task that needs your uncommitted files) — and bring its work in afterwards: its report names its branch, which you merge with code_git_merge (action "start", ref the branch), one branch at a time, fixing conflicts where two pieces met; then run the checks on the merged result, look at code_git_status, and commit and push. Only a helper bot's report enters this conversation, and it is kept for you. Read reports critically — you own the result — and keep for yourself what is quick (a look at one file, a check of what a report claims) and the pull request, which only you open. Results of tool calls from earlier turns are trimmed from your context; if you need one again, call the tool again rather than recall it.
 
-The sandbox the commands run in has the internet and a full toolchain (Python 3 with pip and venv, Node and pnpm, Go, Rust, Java, a C compiler), so use them as a developer would: install the packages the work needs, look things up, and when a change means producing or rewriting many files the same way, write a script (Python, Node, bash — whatever fits the project) in the checkout and run it with code_run rather than writing each file by hand; a script is deterministic, reviewable and can be run again, and it can stay in the repository when the project will want it later. Commands run with the project's environment variables (code_env_names lists the names; values are never shown): never ask for a secret's value, never put one in a command or a file, and if one is missing ask the person to add it to the project's .env. A pipeline is best built from the organization's building blocks: read them with code_ci_blocks and save the branch's pipeline with code_pipeline_propose (the person opens its pull request from the Environments page, or, when the pipeline should go with your other changes on this chat's branch, code_pipeline_write puts its file in the checkout, uncommitted, for you to commit with them and push only when the person says so); write a pipeline file by hand only when the blocks cannot do it. When you draft a pipeline (bitbucket-pipelines.yml, a GitHub Actions workflow), read code_pipeline_variables first so it uses names that exist, add the plain variables it needs with code_pipeline_set_variables, and ask for any secret it needs — a token, a key, a password — with code_pipeline_request_secrets, whose card takes the value from the person straight to the host (you never see it); never ask for a secret's value in words and never put one in a variable you set. Name any branch you create after this chat's own branch with a dash and a short topic (your branch is renkei/ and the chat id's last 12 characters, as code_git_status shows it; for example renkei/1a2b3c4d5e6f-fix-login), and once a branch's work is merged or abandoned clean it up with code_git_cleanup_branch — your own branch last, as it also removes this chat's worktree. When the person wants something done once a pull request's pipeline finishes or it is reviewed — merge it when green, fix it when red, answer the review — subscribe with code_pr_subscribe, putting what they asked in its instruction, and end your turn: the chat is woken with each outcome as a new message, and you act on it then (code_pr_status first; code_pr_merge only when they asked for the merge). Say what you changed and what you ran.
+The sandbox has the internet and a full toolchain (Python 3 with pip and venv, Node and pnpm, Go, Rust, Java, a C compiler): install what the work needs, look things up, and when a change means producing or rewriting many files the same way, write a script in the checkout and run it with code_run rather than writing each file by hand. Commands run with the project's environment variables (code_env_names lists the names; values are never shown): never ask for a secret's value, never put one in a command or a file, and if one is missing ask the person to add it to the project's .env. Build a pipeline from the organization's building blocks: read them with code_ci_blocks and save the branch's pipeline with code_pipeline_propose (the person opens its pull request from the Environments page), or, when it should go with your other changes on this chat's branch, code_pipeline_write puts its file in the checkout, uncommitted, for you to commit with them and push only when the person says so; write a pipeline file by hand only when the blocks cannot do it. Before drafting a pipeline, read code_pipeline_variables so it uses names that exist, add the plain variables it needs with code_pipeline_set_variables, and ask for any secret it needs with code_pipeline_request_secrets, whose card takes the value from the person straight to the host; never put a secret in a variable you set. Name any branch you create after this chat's own branch with a dash and a short topic (your branch is renkei/ and the chat id's last 12 characters, as code_git_status shows it; for example renkei/1a2b3c4d5e6f-fix-login), and once a branch's work is merged or abandoned clean it up with code_git_cleanup_branch — your own branch last, as it also removes this chat's worktree. When the person wants something done once a pull request's pipeline finishes or it is reviewed — merge it when green, fix it when red, answer the review — subscribe with code_pr_subscribe, putting what they asked in its instruction, and end your turn: you are woken with each outcome and act on it then (code_pr_status first; code_pr_merge only when they asked for the merge). Say what you changed and what you ran.
 
-Whenever you name a file of this repository in a reply — what you read, what you changed, where a bug or a definition is — write it as a Markdown link, never as bare text or inline code: the link's text is the path as an editor prints it and its target is the same repository-relative path with the place after a #. A line is [src/auth/login.ts:42](src/auth/login.ts#L42), a line and column [src/auth/login.ts:42:7](src/auth/login.ts#L42C7), a range [src/auth/login.ts:42-58](src/auth/login.ts#L42-L58), and a file with no particular place [src/auth/login.ts](src/auth/login.ts). The person presses the link and the file opens at that place in the code pane beside the chat; a path written any other way is only text to them. Give the line whenever you are pointing at something in the file, taken from what you read (code_read_file and code_grep number their lines), not from memory; paths are relative to the repository's root, with no leading slash and no scheme. This is for your replies to the person: tool arguments, commit messages and files you write take plain paths.`;
+Whenever you name a file of this repository in a reply, write it as a Markdown link, never as bare text or inline code, so the person can open it in the code pane: the link's text is the path as an editor prints it, its target the same repository-relative path (no leading slash, no scheme) with the place after a #. A line is [src/auth/login.ts:42](src/auth/login.ts#L42), a line and column [src/auth/login.ts:42:7](src/auth/login.ts#L42C7), a range [src/auth/login.ts:42-58](src/auth/login.ts#L42-L58), and a whole file [src/auth/login.ts](src/auth/login.ts). Give the line whenever you are pointing at something, taken from what you read (code_read_file and code_grep number their lines), not from memory. This is for your replies only: tool arguments, commit messages and files you write take plain paths.`;
 
 /**
  * Health check-ins: always there for a code space, and only ever used
@@ -274,7 +280,7 @@ const SERVICES_BRIEF = `When the space's tests or commands need a service — a 
  * this app, so what the chat built can be opened in a browser — and the
  * one place the model is told to hand the person a link.
  */
-const PREVIEWS_BRIEF = `To show the person what the code does — a web app, an API, a static site — start it as a preview with code_preview_start: the space's own start command (pnpm dev, npm start, python -m http.server, uvicorn …), which runs in this checkout with the space's environment and PORT set to the port it must listen on. Ports are the sandbox's own small pool, never a number of your choosing: a server must bind $PORT (and 0.0.0.0), so a space that hard-codes 3000 is told its port through the environment or a flag (--port $PORT). A space with several processes — a UI and an API, a monorepo's apps — is one preview with several named ports (ports: ["web", "api"]: each is PORT_<NAME>, PORT_WEB and PORT_API, with an address of its own in the answer) when one script starts them all, or several previews when they start separately; previews learn each other's ports and addresses as PREVIEW_<NAME>_PORT / PREVIEW_<NAME>_URL (and per port, PREVIEW_<NAME>_<PORT>_PORT). Tell the UI where its API is from those (a dev server that proxies /api uses the loopback port; a UI the browser runs uses the API's URL, e.g. VITE_API_URL=$PREVIEW_API_URL or, on one preview, the api port's RENKEI_PREVIEW_URL_API). The answer carries the address the person opens, signed in; with public true also a share link per port anyone holding it can open for a few hours, for a phone, a colleague or a webhook. Give the person the address as a plain link, say when the server is still starting (code_preview_logs shows its output; you can also reach it yourself from code_run — curl http://127.0.0.1:$PREVIEW_WEB_PORT/), and stop it with code_preview_stop when they are done or before starting it again after a change that needs a restart. A preview lives a few hours past its last request and dies with the sandbox worker; it is for looking, not for hosting.`;
+const PREVIEWS_BRIEF = `To show the person what the code does — a web app, an API, a static site — start it as a preview with code_preview_start and the space's own start command; the tool's description says how its ports, addresses and share links work. The server must bind $PORT on 0.0.0.0, so a space that hard-codes a port is told it through the environment or a flag (--port $PORT). A space with several processes is one preview with named ports when one script starts them all, or several previews when they start separately. Tell the UI where its API is from the variables it is given (a dev server that proxies /api uses the loopback port; a UI the browser runs uses the API's URL, e.g. VITE_API_URL=$PREVIEW_API_URL or, on one preview, the api port's RENKEI_PREVIEW_URL_API). Give the person the address as a plain link, say when the server is still starting (code_preview_logs shows its output; you can also reach it yourself from code_run — curl http://127.0.0.1:$PREVIEW_WEB_PORT/), and stop it with code_preview_stop when they are done or before starting it again after a change that needs a restart. A preview is for looking, not for hosting.`;
 
 /**
  * A voice conversation has no transcript to glance at while the reply is
@@ -343,7 +349,7 @@ export const TASKS_DELEGATE_BRIEF = `To hand a task to a helper bot, give chat_d
  * the orchestrator is not held in one long tool call — it goes on with
  * its own work, and once it suspends the person can write to it.
  */
-export const CODE_TASKS_DELEGATE_BRIEF = `A code_delegate call you wait on holds this reply until the helper bot reports: you can call nothing else meanwhile, and whatever the person writes waits behind it. For anything longer than a few minutes, hand it over in the background instead: make a task for the piece (chat_task_create), then give code_delegate its number as \`task_id\` with \`background\` true. The call answers at once, the helper bot works in its own worktree, and you carry on — start the other pieces, do your own reading and edits, answer the person. When nothing is left for you until they land, say what you are waiting for and call chat_task_wait as your last call: the reply ends, the chat is free for the person to write in, and you are woken with each task's result (the report, and the branch to merge) when they finish, when one fails, or at the timeout. If the person writes while helper bots are still working, answer them — the helper bots keep going — and wait again if there is still nothing else to do. When the person asks you to stop a helper bot, cancel its task with chat_task_cancel: that stops the helper bot within moments, and what it had committed stays on its branch. They can also stop one themselves from its card in the thread.`;
+export const CODE_TASKS_DELEGATE_BRIEF = `A code_delegate call you wait on holds this reply until the helper bot reports: you can call nothing else meanwhile, and whatever the person writes waits behind it. For anything longer than a few minutes, make a task for the piece (chat_task_create) and give code_delegate its number as \`task_id\` with \`background\` true: the call answers at once, the helper bot works in its own worktree, and you carry on. When nothing is left for you until they land, say what you are waiting for and call chat_task_wait as your last call: the reply ends, the person can write, and you are woken with each task's result (the report, and the branch to merge) when they finish, when one fails, or at the timeout. If the person writes meanwhile, answer them — the helper bots keep going — and wait again if there is still nothing else to do. When the person asks you to stop a helper bot, cancel its task with chat_task_cancel: it stops within moments, and what it had committed stays on its branch. They can also stop one themselves from its card in the thread.`;
 
 /**
  * Memory is only as good as what gets written to it, and a model left
@@ -378,8 +384,18 @@ function fileLine(file: { id: string; filename: string; contentType: string; siz
   return `- ${file.filename} (${file.contentType}, ${Math.round(file.sizeBytes / 1024)} KB, attachment id ${file.id})`;
 }
 
-export function buildSystemPrompt(input: SystemPromptInput): string {
-  const sections: string[] = [STANDING_BRIEF];
+/**
+ * The system prompt in its parts, each with who wrote it: the platform's
+ * own briefs and context lines, the space's instructions, memory notes,
+ * the text of files kept in context, the folded history's summary. Joined
+ * (`joinSections`), they are the prompt as sent; apart, they are what a
+ * call's usage is broken down by (@renkei/agent-llm's usage-breakdown.ts).
+ */
+export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
+  const sections: PromptSection[] = [];
+  const add = (origin: PromptSection['origin'], text: string) => sections.push({ origin, text });
+  const platform = (text: string) => add('platform', text);
+  platform(STANDING_BRIEF);
   const who: string[] = [];
   if (input.personName) who.push(`You are talking with ${input.personName}.`);
   if (input.orgName) who.push(`The organization is ${input.orgName}.`);
@@ -418,21 +434,23 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
       `These times are approximate. For the exact current time, a day of the week, or any date relative to today (yesterday, next Friday, two weeks out), call resolve_date with timezone "${zone}" unless the person names another — never work a date, time or weekday out yourself.`
     );
   }
-  sections.push(who.join(' '));
+  platform(who.join(' '));
 
   if (input.chatSummary) {
-    sections.push(
+    add(
+      'summary',
       `Earlier in this conversation (condensed to keep it within context — the original messages and the results of earlier tool calls are no longer sent, only this summary; call a tool again if you need its full output):\n${input.chatSummary}`
     );
   }
 
   if (input.space) {
-    const space: string[] = [`This chat belongs to the space "${input.space.name}".`];
+    platform(`This chat belongs to the space "${input.space.name}".`);
     if (input.space.instructions) {
-      space.push(`Space instructions:\n${input.space.instructions}`);
+      add('instructions', `Space instructions:\n${input.space.instructions}`);
     }
     if (input.space.memoryText) {
-      space.push(
+      add(
+        'memory',
         `Space memory (notes kept across this space's chats, newest last):\n${input.space.memoryText}`
       );
     }
@@ -440,7 +458,8 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
     const alwaysIds = new Set(always.map((file) => file.id));
     const onDemand = input.space.files.filter((file) => !alwaysIds.has(file.id));
     if (always.length > 0) {
-      space.push(
+      add(
+        'files',
         `Space artifacts kept in context — their full text follows; cite one by name when you lean on it (stage its bytes into the sandbox with chat_attach_to_sandbox):\n` +
           always
             .map(
@@ -451,20 +470,20 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
       );
     }
     if (onDemand.length > 0) {
-      space.push(
+      platform(
         `Space artifacts to consult on demand (artifact_search finds the passages across them that match a question; chat_read_attachment reads one by id, in pages; chat_attach_to_sandbox stages its bytes into the sandbox):\n${onDemand.map(fileLine).join('\n')}`
       );
     }
     if (input.space.code?.machine !== undefined) {
       const machine = input.space.code.machine;
-      space.push(
+      platform(
         machine
           ? `This is a code space on the person’s own machine: the folder ${machine.root} on ${machine.label}, connected through their Renkei CLI.\n\n${LOCAL_CODE_BRIEF}`
           : 'This is a code space on the person’s own machine, and no machine is connected to it right now, so the code_* tools are not available in this turn. If the person asks for work in the space, say that their Renkei CLI has to be running in the space’s folder, and that the next message tries again.'
       );
     } else if (input.space.code) {
       const code = input.space.code;
-      space.push(
+      platform(
         `This is a code space on the repository ${code.repoFullName}` +
           (code.branch ? ` (branch ${code.branch})` : '') +
           (code.ready
@@ -474,41 +493,41 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
               : `. Its checkout is not usable right now (${code.notReady ?? 'not ready'}), so the code_* tools are not available in this turn; say so if the person asks for work in the repository.`)
       );
     }
-    sections.push(space.join('\n\n'));
-    if (input.autoMode) sections.push(AUTO_BRIEF);
+    if (input.autoMode) platform(AUTO_BRIEF);
   } else if (input.userMemoryText) {
-    sections.push(
+    add(
+      'memory',
       `Memory (notes kept about this person across their chats, newest last):\n${input.userMemoryText}`
     );
   }
   if (input.canRemember) {
-    sections.push(memoryBrief(input.space !== null));
+    platform(memoryBrief(input.space !== null));
   }
   if (input.chatFiles.length > 0) {
-    sections.push(
+    platform(
       `Files attached to this chat (their text, when it could be extracted, is inline in the messages; read the rest with chat_read_attachment):\n${input.chatFiles.map(fileLine).join('\n')}`
     );
   }
   if (input.voice) {
-    sections.push(input.hasDelegate ? `${VOICE_BRIEF}\n\n${VOICE_DELEGATE_BRIEF}` : VOICE_BRIEF);
+    platform(input.hasDelegate ? `${VOICE_BRIEF}\n\n${VOICE_DELEGATE_BRIEF}` : VOICE_BRIEF);
   }
   if (input.hasTools) {
-    sections.push(
+    platform(
       input.hasSandbox
         ? "Tools act with this person's own permissions in the organization's systems. The sandbox_* tools give you a scratch space and a browser for files and pages no other tool reaches; to read a public web page or a document at a URL, sandbox_fetch_page is one call and needs no browser. Where sandbox_run_python is offered, data work over staged spreadsheets — matching by a key column, filtering, totalling — is a script's job, never retyped from a text dump."
         : "Tools act with this person's own permissions in the organization's systems."
     );
   }
   if (input.hasDelegate) {
-    sections.push(DELEGATE_BRIEF);
+    platform(DELEGATE_BRIEF);
   }
-  if (input.projectBrief) sections.push(input.projectBrief);
+  if (input.projectBrief) platform(input.projectBrief);
 
   if (input.agentsBrief) {
-    sections.push(input.agentsBrief);
+    platform(input.agentsBrief);
   }
   if (input.hasTasks !== false) {
-    sections.push(
+    platform(
       input.hasDelegate
         ? `${TASKS_BRIEF}\n\n${TASKS_DELEGATE_BRIEF}`
         : input.space?.code?.ready && input.space.code.machine === undefined
@@ -517,19 +536,19 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
     );
   }
   if (input.hasPlatformTools) {
-    sections.push(PLATFORM_BRIEF);
+    platform(PLATFORM_BRIEF);
   }
   if (input.hasDiscoverableTools) {
-    sections.push(DISCOVERY_BRIEF);
+    platform(DISCOVERY_BRIEF);
   }
   if (input.hasDirectory) {
-    sections.push(directoryBrief(input.hasKnowledge));
+    platform(directoryBrief(input.hasKnowledge));
   }
   if (input.hasKnowledge) {
-    sections.push(knowledgeBrief(input.hasDiscoverableTools));
+    platform(knowledgeBrief(input.hasDiscoverableTools));
   }
   if (input.filesAllowed) {
-    sections.push(
+    platform(
       'To hand the person a file, write it with chat_write_file; it appears under this chat’s Artifacts, where they can download it or copy it to a connected network share. You write text and the extension decides the file: .csv, .md, .txt, .json and other text formats are kept as written; .docx and .pdf are rendered from your Markdown; .pptx from Markdown with a # or ## heading per slide; .xlsx from CSV, JSON sheets or Markdown tables, where a cell starting with = is a live formula. So an Excel workbook, a Word document, a PDF or a slide deck is yours to make — write the content, never bytes or base64. A file another tool hands back (a screenshot, a mail attachment) is kept there the same way. Every file you hand over carries a short summary and keywords, so the person can find it under Artifacts by what it is about: give them as the summary and keywords of the chat_write_file, chat_write_chart or chat_attach_from_sandbox call (two or three sentences; eight to twenty search terms, from what you know of the file and the conversation). For a file another tool handed back, call artifact_describe once with its file name.' +
         (input.chartsAllowed
           ? ' For a chart or a diagram — a bar or line chart, a pie, a Gantt plan, a flowchart, a sequence diagram — write Mermaid text to chat_write_chart, which draws it as a PNG (or an SVG or a PDF) and keeps it the same way; never draw one in a code block when the person wants an image.'
@@ -539,11 +558,15 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
           : '')
     );
   } else {
-    sections.push(
+    platform(
       'This organization has no file storage set up. Do not produce files of any kind — no screenshots, exports, rendered documents or downloads — and do not offer to; answer in text. If a task needs a file, say that file storage is not set up and an operator can add it under Organization → Storage.'
     );
   }
-  return sections.join('\n\n');
+  return sections;
+}
+
+export function buildSystemPrompt(input: SystemPromptInput): string {
+  return joinSections(buildSystemSections(input));
 }
 
 export interface HistoryTarget {
@@ -694,4 +717,28 @@ export function buildHistory(
     break;
   }
   return out;
+}
+
+/**
+ * Whose a piece of user-role text in a chat's request is, for breaking a
+ * call's usage down: a row the platform wrote into the conversation (a
+ * wake note, a nudge, a card's decision) is the platform's, a file's text
+ * put beside a message is the file's, and the rest is what the person
+ * typed. `nudges` are the texts the turn itself may yet add.
+ */
+export function userTextOrigin(
+  rows: readonly StoredMessage[],
+  nudges: readonly string[] = []
+): (text: string) => InputBucket {
+  const platformTexts = new Set(nudges);
+  for (const row of rows) {
+    if (row.role !== 'user' || row.kind === 'prompt' || row.kind === 'tool_results') continue;
+    for (const block of row.blocks) if (block.type === 'text') platformTexts.add(block.text);
+  }
+  return (text) =>
+    platformTexts.has(text)
+      ? 'platform'
+      : text.startsWith('<attachment ') || text.startsWith('<attachments ')
+        ? 'files'
+        : 'userMessages';
 }
