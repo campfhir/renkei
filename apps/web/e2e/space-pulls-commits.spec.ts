@@ -30,9 +30,9 @@
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Page, TestInfo } from '@playwright/test';
+import { hydrated } from './support/settle';
 import { test, expect } from './fixtures';
 import { createPerson, signIn } from './support/person';
-import { hydrated } from './support/settle';
 import { connectCodeHost, createChat, createCodeSpace, prepareCodeHost } from './support/code-host';
 import { reviewShot } from './support/screens';
 
@@ -196,15 +196,15 @@ test.describe('space pulls and commits', () => {
     );
     await shot(page, testInfo, 'space-pulls-commits-cards.png');
 
-    // Pipelines, runs and variables live on its Environments page: a link
-    // in the strip over the chats, no card.
-    await hydrated(page);
-    await main.getByRole('tab', { name: /^Chats/ }).click();
+    // Pipelines, runs and variables live on their own tabs: a link in the
+    // repository strip over these cards, no card.
     await expect(
       main.getByTestId('code-repo-strip').getByRole('link', { name: 'Actions', exact: true })
     ).toHaveAttribute('href', `/code/${ids.spaceId}?tab=pipelines`);
 
-    // ── The active chat row: its most recent PR, as a badge ──
+    // ── The active chat row, on the Chats tab: its most recent PR, as a badge ──
+    await hydrated(page);
+    await main.getByRole('tab', { name: /^Chats/ }).click();
     const chatRow = main.getByRole('link', { name: ids.chatTitle });
     await expect(chatRow.getByTestId('chat-pr-badge')).toHaveText('#42');
 

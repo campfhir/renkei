@@ -25,10 +25,14 @@ const PAD: Record<FieldSize, string> = {
   md: 'px-3 py-2 text-sm',
 };
 
-/** A control's classes; full width unless `fit`. */
+/**
+ * A control's classes; full width unless `fit`. A fitted control is as wide
+ * as what it holds, and never wider than its container: a long option in a
+ * select is cut short on a phone rather than pushing the page sideways.
+ */
 export function fieldClass(size: FieldSize = 'md', fit = false): string {
   return cx(
-    !fit && 'w-full',
+    fit ? 'max-w-full' : 'w-full',
     'rounded-md border border-gray-300 bg-white',
     PAD[size],
     'dark:border-gray-700 dark:bg-gray-900'

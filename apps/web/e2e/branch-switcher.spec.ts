@@ -132,7 +132,7 @@ test.describe('branch switcher', () => {
 
     // ── The space screen: about the repository as a whole, no branch
     //    picker or mention of one in the Repository card ──
-    await page.goto(`/code/${ids.spaceId}`);
+    await page.goto(`/code/${ids.spaceId}?tab=repository`);
     await expect(page.getByRole('heading', { level: 1, name: ids.spaceName })).toBeVisible();
     const repository = main.locator('section', {
       has: page.getByRole('heading', { level: 2, name: 'Repository' }),

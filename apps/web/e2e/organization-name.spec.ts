@@ -117,6 +117,14 @@ test('an operator names the organization', async ({ page, person: _person }, tes
     expect(overflow).toBeLessThanOrEqual(0);
     await narrow.scrollIntoViewIfNeeded();
     await shot(page, testInfo, '03-mobile');
+    // The bots page's long-worded select stays inside the screen, cut short.
+    await page.goto('/admin/settings/agents');
+    const policy = page.getByRole('main').getByLabel('agentActStepsRequireApproval');
+    await expect(policy).toBeVisible();
+    await policy.scrollIntoViewIfNeeded();
+    const box = await policy.boundingBox();
+    expect(box && box.x + box.width).toBeLessThanOrEqual(390);
+    await shot(page, testInfo, '03-mobile-agents');
   } finally {
     // The default back for everyone else on the server.
     const restored = await page.request.put('/api/admin/org-settings', {

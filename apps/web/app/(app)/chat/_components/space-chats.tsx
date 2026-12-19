@@ -2,9 +2,10 @@
 
 /**
  * A space page's Chats tab: the chats inside the space, each with the
- * mark the app menu gives its kind. A code space's list says where its
+ * mark the app menu gives its kind, open or — picked in its filter —
+ * archived. A code space's list says where its
  * chats work, shows the recent ones first with their pull requests and
- * token spend, and carries the latest chat's issue cards under it. The
+ * token spend (the total over the chats the filter lists), and carries the latest chat's issue cards under it. The
  * person's own chats are renamed from their row (space-chats.model.ts), so
  * the chats a folder's Renkei CLI started can be told apart.
  */
@@ -28,7 +29,9 @@ import {
   canRename,
   initSpaceChats,
   renameRequest,
+  shownChats,
   spaceChatsReducer,
+  spendOf,
   titleOf,
 } from './space-chats.model';
 
@@ -52,6 +55,7 @@ type Chat = SpaceViewData['chats'][number];
 export default function SpaceChats({
   spaceId,
   chats,
+  archivedChats,
   variant,
   local,
   usage,
@@ -59,6 +63,7 @@ export default function SpaceChats({
 }: {
   spaceId: string;
   chats: Chat[];
+  archivedChats: Chat[];
   variant: 'chat' | 'code';
   local: boolean;
   usage: SpaceTokenUsage | null;
@@ -68,11 +73,17 @@ export default function SpaceChats({
   const [state, dispatch] = useReducer(spaceChatsReducer, undefined, initSpaceChats);
   const allChats = state.showAll;
   const renaming = state.renaming;
-  const renamingChat = renaming ? chats.find((chat) => chat.id === renaming.chatId) : undefined;
+  const archived = state.shown === 'archived';
+  const listed = shownChats(state, { open: chats, archived: archivedChats });
+  const renamingChat = renaming ? listed.find((chat) => chat.id === renaming.chatId) : undefined;
   // A name saved here shows until the page's own list says it too.
-  useEffect(() => dispatch({ type: 'listed', chats }), [chats]);
+  useEffect(
+    () => dispatch({ type: 'listed', chats: [...chats, ...archivedChats] }),
+    [chats, archivedChats]
+  );
   const chatsAnchor = useCoachAnchor('space-chats');
-  const totalTokens = usage ? usage.total.inputTokens + usage.total.outputTokens : 0;
+  const spend = spendOf(listed, usage?.byChat ?? null);
+  const totalTokens = spend.inputTokens + spend.outputTokens;
 
   const rename = async (chat: Chat) => {
     const request = renameRequest(state, chat);
@@ -146,15 +157,30 @@ export default function SpaceChats({
 
   // A code space: every chat works in a worktree of its own, newest
   // first. A chat space: every chat, as it always was.
-  const latestChat = variant === 'code' ? (chats[0] ?? null) : null;
+  const latestChat = variant === 'code' && !archived ? (chats[0] ?? null) : null;
   return (
     <section className={className} {...chatsAnchor}>
-      <div className="mb-2 flex items-center gap-2">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
         <h2 className="text-sm font-semibold">Chats in this space</h2>
+        <select
+          aria-label="Show chats"
+          value={state.shown}
+          onChange={(event) =>
+            dispatch({
+              type: 'show',
+              shown: event.target.value === 'archived' ? 'archived' : 'open',
+            })
+          }
+          className={fieldClass('xs', true)}
+        >
+          <option value="open">Open</option>
+          <option value="archived">Archived</option>
+        </select>
         {totalTokens > 0 ? (
           <span
             className="ml-auto text-xs text-gray-500"
-            title={`${usage!.total.inputTokens.toLocaleString('en-US')} in · ${usage!.total.outputTokens.toLocaleString('en-US')} out, across every chat`}
+            title={`${spend.inputTokens.toLocaleString('en-US')} in · ${spend.outputTokens.toLocaleString('en-US')} out, across these chats`}
+            data-testid="space-chats-tokens"
           >
             {formatTokens(totalTokens)} tokens total
           </span>
@@ -167,29 +193,31 @@ export default function SpaceChats({
               ? 'Each chat works in the space’s folder on your machine, while the Renkei CLI is connected there. What was asked and answered is kept here.'
               : 'Each chat works in a worktree of its own, on its own branch, so any number can run at once without stepping on each other.'}
           </p>
-          {chats.length === 0 ? (
+          {listed.length === 0 ? (
             <p className="text-sm text-gray-500" data-testid="space-chats-empty">
-              {local
-                ? 'No chats yet. Start one here, or from the Renkei CLI in the space’s folder.'
-                : 'No chats yet. Start a new chat to work in the repository.'}
+              {archived
+                ? 'No archived chats in this space.'
+                : local
+                  ? 'No chats yet. Start one here, or from the Renkei CLI in the space’s folder.'
+                  : 'No chats yet. Start a new chat to work in the repository.'}
             </p>
           ) : (
             <ul
               className="divide-y divide-gray-200 text-sm dark:divide-gray-800"
               data-testid="space-code-chats"
             >
-              {(allChats ? chats : chats.slice(0, CHATS_SHOWN)).map((chat, index) =>
+              {(allChats ? listed : listed.slice(0, CHATS_SHOWN)).map((chat, index) =>
                 chatRow(chat, !local && index < PR_BADGE_ROW_LIMIT)
               )}
             </ul>
           )}
-          {chats.length > CHATS_SHOWN ? (
+          {listed.length > CHATS_SHOWN ? (
             <button
               type="button"
               onClick={() => dispatch({ type: 'toggle-all' })}
               className="mt-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
             >
-              {allChats ? 'Show fewer' : `Show ${chats.length - CHATS_SHOWN} more`}
+              {allChats ? 'Show fewer' : `Show ${listed.length - CHATS_SHOWN} more`}
             </button>
           ) : null}
           {latestChat && !local ? (
@@ -198,11 +226,13 @@ export default function SpaceChats({
             </div>
           ) : null}
         </>
-      ) : chats.length === 0 ? (
-        <p className="text-sm text-gray-500">No chats yet. New chat starts one.</p>
+      ) : listed.length === 0 ? (
+        <p className="text-sm text-gray-500">
+          {archived ? 'No archived chats in this space.' : 'No chats yet. New chat starts one.'}
+        </p>
       ) : (
         <ul className="divide-y divide-gray-200 text-sm dark:divide-gray-800">
-          {chats.map((chat) => chatRow(chat))}
+          {listed.map((chat) => chatRow(chat))}
         </ul>
       )}
       {renaming && renamingChat ? (

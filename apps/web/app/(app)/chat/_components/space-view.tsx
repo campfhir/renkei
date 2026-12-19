@@ -5,12 +5,13 @@
  * menu, New chat) over a row of tabs, one short screen each
  * (space-page.model.ts says which a space has and what the address
  * calls them). Chats is what the page opens on: the chats inside the
- * space and, on a code space, the repository strip above them.
+ * space, open or archived.
  * Actions or Pipelines (a code space on GitHub or Bitbucket) is the
  * caller's `pipelines`, the repository's newest runs, and Environments
  * its `environments`: where its pipelines deploy, by branch.
- * Repository (a code space on a git host) is the caller's `rail` —
- * pulls, commits, services, environment — and the README. Knowledge is
+ * Repository (a code space on a git host) is the repository strip over
+ * the caller's `rail` — pulls, commits, services, environment — and the
+ * README. Knowledge is
  * what every chat starts out knowing: instructions, files, memory.
  * Settings is what is set once: description, model, team, tool
  * permissions, delete. Every change goes through a route and refreshes
@@ -85,8 +86,8 @@ export default function SpaceView({
    * A code space is a chat space with a repository on it: the same
    * page, listed under Code, deleted through the code route (which takes
    * the checkout and the environment with it), with the repository
-   * `strip` over its chats and the caller's `rail` of cards on its
-   * Repository tab.
+   * `strip` over the caller's `rail` of cards on its Repository tab (a
+   * local space's, its machine, over its chats and its Files).
    */
   variant?: 'chat' | 'code';
   strip?: ReactNode;
@@ -478,10 +479,13 @@ export default function SpaceView({
       >
         {tab === 'chats' ? (
           <>
-            {variant === 'code' ? <div className="min-w-0">{strip}</div> : null}
+            {/* A local space has no Repository tab: whether its machine is
+                connected is what its chats wait on, so it heads them. */}
+            {local ? <div className="min-w-0">{strip}</div> : null}
             <SpaceChats
               spaceId={space.id}
               chats={chats}
+              archivedChats={initial.archivedChats}
               variant={variant}
               local={local}
               usage={usage}
@@ -499,6 +503,7 @@ export default function SpaceView({
         ) : null}
         {tab === 'repository' ? (
           <>
+            <div className="min-w-0">{strip}</div>
             <div className="grid items-start gap-4 lg:grid-cols-2">{rail}</div>
             {readme}
           </>
