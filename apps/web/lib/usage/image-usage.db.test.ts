@@ -173,22 +173,28 @@ describe('image usage ledger', () => {
 
   it('counts the tokens image models billed as their own surface, beside chat and bots', async () => {
     const org = await getSurfaceTokenTotals(week);
-    expect(org.images).toEqual({ input: 101, output: 5160 });
+    expect(org.images).toEqual({ input: 101, output: 5160, cacheRead: 0, cacheWrite: 0 });
     // (The chat and agent surfaces are the whole organization's, so other
     // suites' rows in a shared database can land there; they are not judged.)
     // Scoped to a person: Ann's own, and FLUX (which bills no tokens) adds none for Bo.
     expect((await getSurfaceTokenTotals(week, ann)).images).toEqual({
       input: 101,
       output: 5160,
+      cacheRead: 0,
+      cacheWrite: 0,
     });
     expect((await getSurfaceTokenTotals(week, bo)).images).toEqual({
       input: 0,
       output: 0,
+      cacheRead: 0,
+      cacheWrite: 0,
     });
     // The picture from 60 days ago carries no tokens, and a wider span still leaves them as they are.
     expect((await getSurfaceTokenTotals(wide)).images).toEqual({
       input: 101,
       output: 5160,
+      cacheRead: 0,
+      cacheWrite: 0,
     });
   });
 

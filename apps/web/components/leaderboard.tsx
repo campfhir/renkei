@@ -20,6 +20,8 @@ export function Leaderboard<Row>({
   valueOf,
   formatValue,
   barClassName = 'bg-blue-500',
+  barOf,
+  footer,
   rankOf,
   highlightOf,
   gapBefore,
@@ -33,6 +35,10 @@ export function Leaderboard<Row>({
   valueOf: (row: Row) => number;
   formatValue: (row: Row) => string;
   barClassName?: string;
+  /** A bar of the row's own, in place of the one-colour one; `width` (0–100) is the row beside the largest. */
+  barOf?: (row: Row, width: number) => React.ReactNode;
+  /** Under the list: a legend for bars of more than one colour. */
+  footer?: React.ReactNode;
   /** Shown before the label as "#n"; omit for an unnumbered list. */
   rankOf?: (row: Row) => number;
   /** The row to set apart — tinted, with a bolder label. */
@@ -82,20 +88,27 @@ export function Leaderboard<Row>({
                     {formatValue(row)}
                   </span>
                 </div>
-                <div
-                  className="mt-1 h-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800"
-                  aria-hidden="true"
-                >
+                {barOf ? (
+                  <div className="mt-1">
+                    {barOf(row, largest > 0 ? (valueOf(row) / largest) * 100 : 0)}
+                  </div>
+                ) : (
                   <div
-                    className={`h-full rounded-full ${barClassName}`}
-                    style={{ width: `${largest > 0 ? (valueOf(row) / largest) * 100 : 0}%` }}
-                  />
-                </div>
+                    className="mt-1 h-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className={`h-full rounded-full ${barClassName}`}
+                      style={{ width: `${largest > 0 ? (valueOf(row) / largest) * 100 : 0}%` }}
+                    />
+                  </div>
+                )}
               </li>
             );
           })}
         </ol>
       )}
+      {footer && rows.length > 0 ? <div className="mt-3">{footer}</div> : null}
     </section>
   );
 }

@@ -40,7 +40,9 @@ import type {
 import type { PersonProfile } from '@/lib/usage/person-profile';
 import { modelLabel } from '@/lib/agents/model-label';
 import { TokenBreakdownCard } from '@/components/token-breakdown-card';
+import { TokenKindLegend, TokenKindTrack } from '@/components/token-kind-bar';
 import { TokenSurfaceBreakdown } from '@/components/token-surface-breakdown';
+import { modelKinds } from '@/lib/usage/token-kinds.model';
 import { VoiceUsageCard } from '@/components/voice-usage-card';
 import { ImageUsageCard } from '@/components/image-usage-card';
 import { Leaderboard } from '@/components/leaderboard';
@@ -332,7 +334,10 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
           labelOf={(row) => modelLabel(row.provider, row.model)}
           valueOf={(row) => row.inputTokens + row.outputTokens}
           formatValue={(row) => modelLine(row, report.byModel)}
-          barClassName="bg-indigo-500"
+          barOf={(row, width) => (
+            <TokenKindTrack counts={modelKinds(row)} filled={width} size="xs" />
+          )}
+          footer={<TokenKindLegend />}
         />
       </div>
 
