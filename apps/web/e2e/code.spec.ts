@@ -199,8 +199,13 @@ test.describe('code spaces', () => {
     await expect(page.getByText('Your code space')).toBeVisible();
     // The seeded chat's creation started the clone in the background
     // (lib/code/checkout.ts) and the Repository card follows it; the
-    // layout is measured below, so it settles on Ready first.
+    // layout is measured below, so it settles on Ready first. The card is
+    // on the Repository tab, not over the chats.
+    await expect(sectionOf('Repository')).toHaveCount(0);
+    await hydrated(page);
+    await openTab('Repository');
     await expect(sectionOf('Repository').getByText('Ready')).toBeVisible({ timeout: 15_000 });
+    await openTab('Chats');
     // A code space keeps no files of its own, has a toolset of its own
     // (the picker in its header, which its chats start from), and
     // describes itself through its README; its chats are listed here.
@@ -226,8 +231,8 @@ test.describe('code spaces', () => {
       main.getByRole('heading', { level: 2, name: 'Chats in this space' })
     ).toBeVisible();
     await expect(main.getByRole('link', { name: ids.seededChatTitle })).toBeVisible();
-    // One tab at a time, by how often each part is touched: Chats (the
-    // repository strip, then the chats — what the page is opened for),
+    // One tab at a time, by how often each part is touched: Chats (what
+    // the page is opened for),
     // the repository's Pipelines (Bitbucket's runs), its Environments,
     // Repository (pulls, commits, services, environment last, then the
     // README), Knowledge (instructions, memory) and Settings. On a phone
@@ -295,7 +300,7 @@ test.describe('code spaces', () => {
     expect((await memoryNote.boundingBox())!.y).toBeGreaterThan(
       (await memoryTitle.boundingBox())!.y + 10
     );
-    await openTab('Chats');
+    await openTab('Repository');
     const repository = sectionOf('Repository');
     // Ready (waited for above); a space with no chat yet reads "Not
     // cloned yet" (the new-space walks below).
@@ -321,6 +326,7 @@ test.describe('code spaces', () => {
     // ── With a checkout, as the chat's first turn leaves it: Ready ──
     await runFirstTurn(page, ids);
     await page.reload();
+    await openTab('Repository');
     await expect(repository.getByText('Ready')).toBeVisible();
     await expect(repository.getByText(/4\.1 MB on the sandbox/)).toBeVisible();
     await shot('code-space-ready.png');
@@ -549,10 +555,11 @@ test.describe('code spaces', () => {
     await create.click();
     await expect(page).toHaveURL(new RegExp(`/code/[0-9a-f-]{36}$`));
     await expect(page.getByRole('heading', { level: 1, name: ids.newName })).toBeVisible();
+    await hydrated(page);
+    await openTab('Repository');
     const newRepo = sectionOf('Repository');
     await expect(newRepo.getByText('acme/notifications-gateway')).toBeVisible();
     await expect(newRepo.getByText('Not cloned yet')).toBeVisible();
-    await openTab('Repository');
     const newEnv = sectionOf('Environment');
     await expect(newEnv.getByText('SENDGRID_KEY')).toBeVisible();
     await expect(page.getByText('sg_live_abc')).toHaveCount(0);
@@ -1027,6 +1034,8 @@ test.describe('code spaces', () => {
       timeout: 20_000,
     });
     await expect(page.getByRole('heading', { level: 1, name: ids.createdRepoName })).toBeVisible();
+    await hydrated(page);
+    await openSpaceTab(main, 'Repository');
     const newRepo = sectionOf('Repository');
     await expect(newRepo.getByText(`acme/${ids.createdRepoSlug}`)).toBeVisible();
     await expect(newRepo.getByText('Not cloned yet')).toBeVisible();

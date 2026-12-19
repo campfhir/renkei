@@ -92,7 +92,7 @@ async function checkoutLimit(
     data: { sandboxWorkspaceMaxBytes: 8 * GB },
   });
   expect(reset.ok()).toBe(true);
-  const spaceUrl = `/code/${spaceId}`;
+  const spaceUrl = `/code/${spaceId}?tab=repository`;
   const settingsUrl = `/admin/settings/sandbox`;
   // Scoped to the main region: across a navigation the dev server can leave
   // the outgoing page's span in the DOM for a beat, and strict mode would

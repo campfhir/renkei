@@ -182,7 +182,8 @@ describe('form fields', () => {
 
   it('have a denser size, and may be as wide as their content', () => {
     expect(fieldClass('sm')).toContain('px-2 py-1.5');
-    expect(fieldClass('md', true)).not.toContain('w-full');
+    expect(fieldClass('md', true).split(' ')).not.toContain('w-full');
+    expect(fieldClass('md', true).split(' ')).toContain('max-w-full');
   });
 
   it('tie the label to the control, and show an error in place of the hint', () => {

@@ -1,6 +1,7 @@
 /**
- * A space page's Chats tab (space-chats.tsx), with no React: whether the
- * whole list is shown, and renaming a chat from its row — who may, what
+ * A space page's Chats tab (space-chats.tsx), with no React: whether it
+ * lists the open chats or the archived ones, and the tokens those spent;
+ * whether the whole list is shown; and renaming a chat from its row — who may, what
  * the dialog opens on, what Rename sends, what a refusal leaves on
  * screen, and the new name shown at once while the page reads the list
  * again. The component makes the call (`chatClient.updateChat`) and
@@ -23,7 +24,17 @@ export interface Renaming {
   error: string | null;
 }
 
+/** Tokens a chat spent, as the page reads them (lib/code/usage.ts). */
+export interface ChatSpend {
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/** Which chats the tab lists: the space's open chats, or its archived ones. */
+export type ChatsShown = 'open' | 'archived';
+
 export interface SpaceChatsState {
+  shown: ChatsShown;
   /** Every chat is listed, not just the recent ones. */
   showAll: boolean;
   renaming: Renaming | null;
@@ -35,6 +46,8 @@ export interface SpaceChatsState {
 }
 
 export type SpaceChatsAction =
+  /** The Open / Archived filter: the other list, from its newest again. */
+  | { type: 'show'; shown: ChatsShown }
   | { type: 'toggle-all' }
   /** The row's Rename: the dialog opens on the name as the row shows it. */
   | { type: 'rename-open'; chat: SpaceChatRow }
@@ -48,7 +61,33 @@ export type SpaceChatsAction =
   | { type: 'listed'; chats: SpaceChatRow[] };
 
 export function initSpaceChats(): SpaceChatsState {
-  return { showAll: false, renaming: null, renamed: {} };
+  return { shown: 'open', showAll: false, renaming: null, renamed: {} };
+}
+
+/** The chats the filter lists. */
+export function shownChats<Chat>(
+  state: SpaceChatsState,
+  lists: { open: Chat[]; archived: Chat[] }
+): Chat[] {
+  return lists[state.shown];
+}
+
+/**
+ * The tokens these chats spent, in and out: the total over the list the
+ * filter shows, not the space's whole spend.
+ */
+export function spendOf(
+  chats: { id: string }[],
+  byChat: Record<string, ChatSpend> | null
+): ChatSpend {
+  const total: ChatSpend = { inputTokens: 0, outputTokens: 0 };
+  for (const chat of chats) {
+    const spend = byChat?.[chat.id];
+    if (!spend) continue;
+    total.inputTokens += spend.inputTokens;
+    total.outputTokens += spend.outputTokens;
+  }
+  return total;
 }
 
 /** Only the chat's owner renames it; the others in the space read it. */
@@ -66,6 +105,10 @@ export function spaceChatsReducer(
   action: SpaceChatsAction
 ): SpaceChatsState {
   switch (action.type) {
+    case 'show':
+      return action.shown === state.shown
+        ? state
+        : { ...state, shown: action.shown, showAll: false };
     case 'toggle-all':
       return { ...state, showAll: !state.showAll };
     case 'rename-open':

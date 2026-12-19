@@ -115,7 +115,7 @@ test.describe('Code space pipelines', () => {
 
     // ── The space page: no pipeline card on its Repository tab, only a
     //    link to the space's Pipelines tab in the repository strip ──
-    await page.goto(`/code/${ids.spaceId}`);
+    await page.goto(`/code/${ids.spaceId}?tab=repository`);
     await expect(page.getByRole('heading', { level: 1, name: ids.name })).toBeVisible({
       timeout: 30_000,
     });
@@ -124,7 +124,6 @@ test.describe('Code space pipelines', () => {
     await expect(link).toHaveAttribute('href', `/code/${ids.spaceId}?tab=pipelines`);
     // The Repository tab is drawn once its Environment card is: no runs,
     // setup or variables beside it.
-    await main.getByRole('tab', { name: 'Repository' }).click();
     await expect(main.getByRole('heading', { level: 2, name: 'Environment' }).first()).toBeVisible({
       timeout: 30_000,
     });

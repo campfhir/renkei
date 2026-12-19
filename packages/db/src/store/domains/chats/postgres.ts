@@ -67,7 +67,7 @@ export function postgresChats(db: () => Kysely<DB>): ChatStore {
         .selectFrom('chats')
         .selectAll()
         .where('space_id', 'in', spaceIds)
-        .where('archived_at', 'is', null);
+        .where('archived_at', options.archived ? 'is not' : 'is', null);
       if (options.excludeOwner) query = query.where('owner_subject', '!=', options.excludeOwner);
       if (options.since) query = query.where('updated_at', '>=', options.since);
       const rows = await query

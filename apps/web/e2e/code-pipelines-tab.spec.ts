@@ -29,6 +29,8 @@ import { hydrated } from './support/settle';
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const PHONE = { width: 390, height: 844 };
+/** The widest phones, where the header's buttons fit beside its words. */
+const LARGE_PHONE_WIDTH = 440;
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
   await reviewShot(page, {
@@ -121,6 +123,17 @@ test('a GitHub code space’s Actions tab lists the repository’s runs and narr
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(spill).toBeLessThanOrEqual(0);
+  // On any phone, the heading and its line read across the card, with the
+  // buttons under them rather than beside them squeezing the words into a
+  // column (a wide phone, or a narrower font, has room for the buttons).
+  for (const width of [PHONE.width, LARGE_PHONE_WIDTH]) {
+    await page.setViewportSize({ ...PHONE, width });
+    const heading = await section.getByRole('heading', { name: 'Recent runs' }).boundingBox();
+    const setUp = await section.getByRole('link', { name: 'Set up in Environments' }).boundingBox();
+    expect(heading && setUp && setUp.y >= heading.y + heading.height).toBe(true);
+    expect(heading && heading.width > width / 2).toBe(true);
+  }
+  await page.setViewportSize(PHONE);
   await shot(page, testInfo, 'code-space-actions-tab-phone.png');
 
   // The tabs that do not fit the row are under More rather than scrolled
