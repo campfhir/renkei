@@ -2,10 +2,14 @@
  * "Tokens by surface": how spend splits across chat, chat spaces, code
  * spaces, agents, images and documents — the same five buckets and the same colors whether
  * it's read org-wide (Organization Usage) or for one person (My usage),
- * so a color always means the same surface everywhere it appears.
+ * so a color always means the same surface everywhere it appears. Each
+ * row's bar is as long as the surface's share and coloured by how the
+ * provider counted its tokens (input, cache read, cache write, output).
  */
 
+import { TokenKindLegend, TokenKindTrack } from '@/components/token-kind-bar';
 import { formatTokens } from '@/lib/format-tokens';
+import { surfaceKinds } from '@/lib/usage/token-kinds.model';
 import type { OrgTokenTotals, SurfaceTokens } from '@/lib/usage/org-usage';
 import type { DocumentTotals } from '@/lib/usage/document-usage';
 
@@ -55,7 +59,11 @@ function Row({
   return (
     <li>
       <div className="flex items-baseline justify-between gap-2 text-sm">
-        <span className="min-w-0 truncate">{label}</span>
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          {/* The surface's own colour, as the chart over time draws it. */}
+          <span className={`h-2 w-2 shrink-0 rounded-sm ${className}`} aria-hidden="true" />
+          <span className="truncate">{label}</span>
+        </span>
         <span className="shrink-0 tabular-nums text-gray-600 dark:text-gray-400">
           {formatTokens(tokens.input + tokens.output)}
           <span className="ml-1 text-xs text-gray-400">
@@ -64,11 +72,8 @@ function Row({
         </span>
       </div>
       {detail ? <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{detail}</p> : null}
-      <div
-        className="mt-1 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800"
-        aria-hidden="true"
-      >
-        <div className={`h-full rounded-full ${className}`} style={{ width: `${shareOfTotal}%` }} />
+      <div className="mt-1">
+        <TokenKindTrack counts={surfaceKinds(tokens)} filled={shareOfTotal} size="sm" />
       </div>
     </li>
   );
@@ -107,6 +112,11 @@ export function TokenSurfaceBreakdown({
           />
         ))}
       </ul>
+      {total > 0 && (
+        <div className="mt-3">
+          <TokenKindLegend />
+        </div>
+      )}
     </section>
   );
 }

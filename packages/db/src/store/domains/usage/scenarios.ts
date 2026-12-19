@@ -95,6 +95,8 @@ function llm(
     provider?: string | null;
     model?: string | null;
     cached?: number | null;
+    written?: number;
+    chat?: number;
   } = {}
 ) {
   return {
@@ -107,6 +109,8 @@ function llm(
     input_tokens: input,
     output_tokens: output,
     cache_read_input_tokens: extra.cached ?? null,
+    cache_write_input_tokens: extra.written ?? null,
+    chat_id: extra.chat ? chat(extra.chat) : null,
     created_at: at,
   };
 }
@@ -222,10 +226,10 @@ const fixture = {
     },
   ],
   llm_calls: [
-    llm('ann', ago(0), 100, 10, { agent: 1, cached: 40 }),
+    llm('ann', ago(0), 100, 10, { agent: 1, cached: 40, written: 15 }),
     llm('ann', ago(1), 200, 20, { agent: 1, model: 'opus' }),
     llm('ann', ago(1), 50, 5, { agent: 2, provider: null, model: null }),
-    llm('ann', ago(2), 70, 7),
+    llm('ann', ago(2), 70, 7, { chat: 1, cached: 30, written: 20 }),
     llm('bob', ago(1, 0), 300, 30, { agent: 3, provider: 'openai', model: 'gpt' }),
     llm('bob', ago(3), 1, 1, { purpose: 'optimize', provider: null, model: null, cached: 0 }),
     llm('cat', ago(5), 220, 0, { model: 'opus' }),

@@ -35,7 +35,8 @@ export interface TokenKindPart {
   share: number;
 }
 
-const KINDS: { key: TokenKindKey; label: string; hint: string }[] = [
+/** The four kinds, in the order the bar draws them. */
+export const TOKEN_KINDS: { key: TokenKindKey; label: string; hint: string }[] = [
   {
     key: 'input',
     label: 'Input',
@@ -76,7 +77,7 @@ function tokensOf(counts: TokenKindCounts, key: TokenKindKey): number {
  * what is left of it stays empty.
  */
 export function tokenKinds(counts: TokenKindCounts, filled = 100): TokenKindPart[] {
-  const parts = KINDS.map((kind) => ({ ...kind, tokens: tokensOf(counts, kind.key) }));
+  const parts = TOKEN_KINDS.map((kind) => ({ ...kind, tokens: tokensOf(counts, kind.key) }));
   const total = parts.reduce((sum, part) => sum + part.tokens, 0);
   return parts
     .filter((part) => part.tokens > 0)
@@ -93,4 +94,33 @@ export function tokenKindsSummary(parts: TokenKindPart[]): string {
   return parts
     .map((part) => `${part.label} ${part.value} (${Math.round((part.tokens / total) * 100)}%)`)
     .join(', ');
+}
+
+/** A surface's tokens, or a model's, as the bar takes them. */
+export function surfaceKinds(tokens: {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+}): TokenKindCounts {
+  return {
+    inputTokens: tokens.input,
+    outputTokens: tokens.output,
+    cacheReadInputTokens: tokens.cacheRead,
+    cacheWriteInputTokens: tokens.cacheWrite,
+  };
+}
+
+export function modelKinds(row: {
+  inputTokens: number;
+  outputTokens: number;
+  cachedInputTokens: number;
+  cacheWriteInputTokens: number;
+}): TokenKindCounts {
+  return {
+    inputTokens: row.inputTokens,
+    outputTokens: row.outputTokens,
+    cacheReadInputTokens: row.cachedInputTokens,
+    cacheWriteInputTokens: row.cacheWriteInputTokens,
+  };
 }

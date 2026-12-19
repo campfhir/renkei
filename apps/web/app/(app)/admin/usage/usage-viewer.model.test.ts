@@ -22,7 +22,7 @@ import { ZERO_DOCUMENT_TOTALS } from '@/lib/usage/document-usage';
 import { ZERO_TOKEN_BREAKDOWN } from '@/lib/usage/org-usage';
 import type { PersonProfile } from '@/lib/usage/person-profile';
 
-const zero = { input: 0, output: 0 };
+const zero = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
 function profile(subject: string, name: string): PersonProfile {
   return { subject, name, email: null, lastActiveAt: null, idpGroups: [], agents: [] };
@@ -216,12 +216,12 @@ describe('organization usage: what the page shows', () => {
   it('totals the tokens of every surface but documents, and says how much went to bots', () => {
     const r = report({
       tokens: {
-        chat: { input: 1000, output: 500 },
-        spaces: { input: 500, output: 0 },
-        images: { input: 0, output: 1000 },
-        documents: { input: 9_000_000, output: 0 },
+        chat: { input: 1000, output: 500, cacheRead: 0, cacheWrite: 0 },
+        spaces: { input: 500, output: 0, cacheRead: 0, cacheWrite: 0 },
+        images: { input: 0, output: 1000, cacheRead: 0, cacheWrite: 0 },
+        documents: { input: 9_000_000, output: 0, cacheRead: 0, cacheWrite: 0 },
         codeSpaces: zero,
-        agents: { input: 2000, output: 1000 },
+        agents: { input: 2000, output: 1000, cacheRead: 0, cacheWrite: 0 },
       },
     });
     expect(tile(r, 'Tokens')).toEqual({ label: 'Tokens', value: '6.0k', hint: '3.0k in bots' });
@@ -315,6 +315,7 @@ describe('organization usage: what the page shows', () => {
         inputTokens: 3000,
         outputTokens: 0,
         cachedInputTokens: 0,
+        cacheWriteInputTokens: 0,
         calls: 1234,
       },
       {
@@ -323,6 +324,7 @@ describe('organization usage: what the page shows', () => {
         inputTokens: 500,
         outputTokens: 500,
         cachedInputTokens: 0,
+        cacheWriteInputTokens: 0,
         calls: 1,
       },
     ];

@@ -33,8 +33,15 @@ export interface UsageWindow {
 export type UsageGranularity = 'day' | 'hour';
 
 export interface SurfaceTokens {
+  /** Everything the model read, cached or not. */
   input: number;
   output: number;
+  /**
+   * Of `input`: served from the provider's cache, and written to it. From
+   * the token ledger, so 0 for calls recorded before it kept the chat.
+   */
+  cacheRead: number;
+  cacheWrite: number;
 }
 
 export interface OrgTokenTotals {
@@ -126,7 +133,9 @@ export interface ModelTokenRow {
   model: string | null;
   inputTokens: number;
   outputTokens: number;
+  /** Of `inputTokens`: served from the provider's cache, and written to it. */
   cachedInputTokens: number;
+  cacheWriteInputTokens: number;
   calls: number;
 }
 
@@ -233,6 +242,8 @@ export interface TokenBreakdownTotals extends LlmCallBreakdown {
 export interface NewLlmCallUsage {
   subject: string;
   agentId: string | null;
+  /** The chat the call was made in; null outside one. */
+  chatId?: string | null;
   runId: string | null;
   /** A uuid, or null (the ledger's step column is typed uuid). */
   stepId: string | null;

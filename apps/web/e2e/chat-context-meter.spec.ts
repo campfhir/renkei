@@ -74,18 +74,20 @@ test.describe('chat context meter', () => {
       await expect(page.getByRole('heading', { level: 1, name: limitedTitle })).toBeVisible();
       const meter = page.getByTestId('context-meter').filter({ visible: true });
       await expect(meter).toHaveAttribute('aria-valuenow', '21');
-      // The model menu shows that request in one bar, and what it carried on a press.
+      // The model menu shows that request as one bar; pressing it opens what it carried.
       await hydrated(page);
       await page.getByRole('button', { name: 'Model' }).filter({ visible: true }).click();
       const menu = page.getByRole('menu').filter({ visible: true });
-      await expect(
-        menu.getByTestId('token-kind-bar').locator('[data-kind="cacheRead"]')
-      ).toContainText('30.0k');
-      const carried = menu.getByRole('definition').filter({ hasText: '%' });
-      await expect(carried).toHaveCount(0);
-      await menu.getByText('What the last request carried').click();
-      await expect(menu.getByText('Platform context')).toBeVisible();
+      await expect(menu.getByText('Cache read')).toHaveCount(0);
+      await menu.getByRole('button', { name: 'What the last request carried' }).click();
+      const detail = page.getByRole('dialog', { name: 'Context' });
+      await expect(detail.locator('[data-kind="cacheRead"]')).toContainText('30.0k');
+      await expect(detail.getByText('Platform context')).toBeVisible();
       await shot(page, testInfo, 'chat-context-meter-carried');
+      await page.keyboard.press('Escape');
+      await expect(detail).toBeHidden();
+      await page.getByRole('button', { name: 'Model' }).filter({ visible: true }).click();
+      await shot(page, testInfo, 'chat-context-meter-menu');
       await page.keyboard.press('Escape');
       await shot(page, testInfo, 'chat-context-meter-limited');
 
@@ -122,7 +124,9 @@ test.describe('chat context meter', () => {
       await expect(
         page.getByRole('menu').filter({ visible: true }).getByText('Context')
       ).toBeVisible();
-      await expect(page.getByText('What the last request carried')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'What the last request carried' })).toHaveCount(
+        0
+      );
       await page.keyboard.press('Escape');
       await shot(page, testInfo, 'chat-context-meter-after-compaction');
     } finally {

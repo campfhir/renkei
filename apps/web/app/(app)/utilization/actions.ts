@@ -116,12 +116,12 @@ const ZERO: UtilizationTotals = {
 };
 
 const ZERO_SURFACE_TOKENS: OrgTokenTotals = {
-  chat: { input: 0, output: 0 },
-  spaces: { input: 0, output: 0 },
-  images: { input: 0, output: 0 },
-  documents: { input: 0, output: 0 },
-  codeSpaces: { input: 0, output: 0 },
-  agents: { input: 0, output: 0 },
+  chat: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  spaces: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  images: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  documents: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  codeSpaces: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  agents: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 };
 
 export async function getUtilizationReport(

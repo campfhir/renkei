@@ -111,7 +111,12 @@ describe('My usage', () => {
 
   it('splits only my tokens by surface: their bot’s spend is not in my bots bucket', async () => {
     const report = await getUtilizationReport('1m', 'UTC');
-    expect(report.surfaceTokens.agents).toEqual({ input: 300, output: 30 });
+    expect(report.surfaceTokens.agents).toEqual({
+      input: 300,
+      output: 30,
+      cacheRead: 0,
+      cacheWrite: 0,
+    });
   });
 
   it('charts and totals only my spend, in every bucket of the window', async () => {

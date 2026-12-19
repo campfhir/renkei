@@ -52,7 +52,7 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: 'changed',
         title: 'Token usage at a glance: one bar for input, cache read, cache write and output',
         detail:
-          "Where tokens go on My Usage and Organization Usage now opens with one bar in four colours, counted the way your model provider counts them, so the figures can be held beside the provider's own dashboard. What the tokens were is a press away under it. The chat's model menu shows the last request the same way.",
+          "Where tokens go on My Usage and Organization Usage now opens with one bar in four colours, counted the way your model provider counts them, so the figures can be held beside the provider's own dashboard. What the tokens were is a press away under it. Tokens by surface and Tokens by model are coloured the same way, and the chat's model menu shows the last request as one bar of the model's window; pressing it opens the detail.",
       },
       {
         kind: 'changed',
