@@ -95,7 +95,7 @@ export async function hasOwnedChatBefore(ownerSubject: string, before: Date): Pr
 export async function listSpaceChats(
   spaceIds: string[],
   excludeOwner: string | null,
-  options: { since?: Date } = {}
+  options: { since?: Date; archived?: boolean } = {}
 ): Promise<ChatRow[]> {
   const ids = spaceIds.filter(isUuid);
   if (ids.length === 0) return [];

@@ -75,7 +75,7 @@ test.describe('Code space Actions', () => {
 
     // ── The space page: its repository strip links to its Actions tab,
     //    and its Environments tab is beside it ──
-    await page.goto(`/code/${ids.spaceId}`);
+    await page.goto(`/code/${ids.spaceId}?tab=repository`);
     await expect(page.getByRole('heading', { level: 1, name: ids.name })).toBeVisible({
       timeout: 30_000,
     });

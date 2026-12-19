@@ -1,5 +1,6 @@
 /**
- * A space page's Chats tab (space-chats.model.ts): renaming a chat from
+ * A space page's Chats tab (space-chats.model.ts): the Open / Archived
+ * filter and the tokens the listed chats spent; and renaming a chat from
  * its row. Only the owner's own chats offer it; the dialog opens on the
  * name the row shows; Rename saves the trimmed name, or just closes when
  * it is unchanged; a refusal keeps what was typed and says why; and the
@@ -10,7 +11,9 @@
 import {
   initSpaceChats,
   renameRequest,
+  shownChats,
   spaceChatsReducer,
+  spendOf,
   titleOf,
   type SpaceChatRow,
   type SpaceChatsAction,
@@ -122,5 +125,47 @@ describe('renaming a chat from the space’s Chats tab', () => {
   it('Show more lists every chat, and Show fewer the recent ones again', () => {
     expect(fold([{ type: 'toggle-all' }]).showAll).toBe(true);
     expect(fold([{ type: 'toggle-all' }, { type: 'toggle-all' }]).showAll).toBe(false);
+  });
+});
+
+describe('the Chats tab’s Open and Archived filter', () => {
+  const OLD: SpaceChatRow = { id: 'chat-9', title: 'Last year’s plan', via: 'owner' };
+  const lists = { open: [MINE, THEIRS], archived: [OLD] };
+  const usage = {
+    'chat-1': { inputTokens: 1_000, outputTokens: 200 },
+    'chat-3': { inputTokens: 50, outputTokens: 10 },
+    'chat-9': { inputTokens: 7_000, outputTokens: 900 },
+  };
+
+  it('lists the open chats until Archived is picked, then only the archived ones', () => {
+    expect(shownChats(initSpaceChats(), lists)).toEqual([MINE, THEIRS]);
+    expect(shownChats(fold([{ type: 'show', shown: 'archived' }]), lists)).toEqual([OLD]);
+    const back = fold([
+      { type: 'show', shown: 'archived' },
+      { type: 'show', shown: 'open' },
+    ]);
+    expect(shownChats(back, lists)).toEqual([MINE, THEIRS]);
+  });
+
+  it('the token total is the listed chats’ own, so it follows the filter', () => {
+    expect(spendOf(shownChats(initSpaceChats(), lists), usage)).toEqual({
+      inputTokens: 1_050,
+      outputTokens: 210,
+    });
+    const archived = fold([{ type: 'show', shown: 'archived' }]);
+    expect(spendOf(shownChats(archived, lists), usage)).toEqual({
+      inputTokens: 7_000,
+      outputTokens: 900,
+    });
+  });
+
+  it('a chat with no spend, or no usage read at all, adds nothing', () => {
+    expect(spendOf([UNTITLED], usage)).toEqual({ inputTokens: 0, outputTokens: 0 });
+    expect(spendOf([MINE], null)).toEqual({ inputTokens: 0, outputTokens: 0 });
+  });
+
+  it('switching lists starts the other from its newest, not every chat', () => {
+    const state = fold([{ type: 'toggle-all' }, { type: 'show', shown: 'archived' }]);
+    expect(state.showAll).toBe(false);
   });
 });

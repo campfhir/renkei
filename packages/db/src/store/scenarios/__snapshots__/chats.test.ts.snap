@@ -2904,6 +2904,22 @@ exports[`scenarios: chats chats.listInProject: the unarchived chats about one pr
 ]
 `;
 
+exports[`scenarios: chats chats.listInSpaces: archived only, newest first, excluding an owner 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000210",
+    "00000000-0000-4000-8000-000000000211",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000211",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000201",
+    "00000000-0000-4000-8000-000000000205",
+  ],
+]
+`;
+
 exports[`scenarios: chats chats.listInSpaces: unarchived, excluding an owner, bounded 1`] = `
 [
   [

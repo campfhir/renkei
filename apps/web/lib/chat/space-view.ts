@@ -1,7 +1,8 @@
 /**
  * A space page's data: the space as the viewer may see it, its files,
  * its memory, the chats inside it (everyone's — the viewer's own open
- * normally, the others read-only), and the viewer's role.
+ * normally, the others read-only) and those archived there, and the
+ * viewer's role.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -44,6 +45,8 @@ export interface SpaceView {
     }[];
   };
   chats: ChatListItem[];
+  /** The space's archived chats, newest first: the Chats tab's Archived filter. */
+  archivedChats: ChatListItem[];
 }
 
 export async function loadSpaceView(
@@ -54,10 +57,11 @@ export async function loadSpaceView(
   const space = await getSpaceRow(spaceId);
   if (!space) return null;
   const store = getDataStore();
-  const [files, memory, chats] = await Promise.all([
+  const [files, memory, chats, archivedChats] = await Promise.all([
     listSpaceArtifacts(spaceId),
     readSpaceMemory(spaceId, access.cipher, { maxEntries: 300 }),
     listSpaceChats([spaceId], null),
+    listSpaceChats([spaceId], null, { archived: true }),
   ]);
   const fileIds = files.map((file) => file.id);
   const fileChatIds = [...new Set(files.flatMap((file) => (file.chatId ? [file.chatId] : [])))];
@@ -73,12 +77,31 @@ export async function loadSpaceView(
     space.ownerSubject,
     ...files.map((file) => file.ownerSubject),
     ...chats.map((chat) => chat.ownerSubject),
+    ...archivedChats.map((chat) => chat.ownerSubject),
     ...memory.entries.flatMap((entry) => (entry.authorSubject ? [entry.authorSubject] : [])),
   ];
   const unique = [...new Set(subjects)];
   const identities = unique.length > 0 ? await store.identities.listBySubjects(unique) : [];
   const names = new Map(identities.map((row) => [row.subject, row.displayName ?? row.email]));
   const role = access.role === 'owner' ? 'owner' : access.role === 'editor' ? 'editor' : 'viewer';
+  const listItemOf = (chat: (typeof chats)[number]): ChatListItem => ({
+    id: chat.id,
+    title: chat.title,
+    spaceId: chat.spaceId,
+    spaceName: space.name,
+    spaceKind: space.kind,
+    ...(space.local ? { spaceLocal: true } : {}),
+    // The space page names the branch in its own repository section.
+    spaceBranch: null,
+    updatedAt: chat.updatedAt.toISOString(),
+    lastMessageAt: chat.lastMessageAt ? chat.lastMessageAt.toISOString() : null,
+    archived: chat.archivedAt !== null,
+    temporary: chat.temporary,
+    ownerSubject: chat.ownerSubject,
+    ownerName: chat.ownerSubject === viewerSubject ? null : (names.get(chat.ownerSubject) ?? null),
+    via: chat.ownerSubject === viewerSubject ? 'owner' : 'space',
+  });
+
   return {
     space: {
       id: space.id,
@@ -125,23 +148,7 @@ export async function loadSpaceView(
         createdAt: entry.createdAt.toISOString(),
       })),
     },
-    chats: chats.map((chat) => ({
-      id: chat.id,
-      title: chat.title,
-      spaceId: chat.spaceId,
-      spaceName: space.name,
-      spaceKind: space.kind,
-      ...(space.local ? { spaceLocal: true } : {}),
-      // The space page names the branch in its own repository section.
-      spaceBranch: null,
-      updatedAt: chat.updatedAt.toISOString(),
-      lastMessageAt: chat.lastMessageAt ? chat.lastMessageAt.toISOString() : null,
-      archived: chat.archivedAt !== null,
-      temporary: chat.temporary,
-      ownerSubject: chat.ownerSubject,
-      ownerName:
-        chat.ownerSubject === viewerSubject ? null : (names.get(chat.ownerSubject) ?? null),
-      via: chat.ownerSubject === viewerSubject ? 'owner' : 'space',
-    })),
+    chats: chats.map(listItemOf),
+    archivedChats: archivedChats.map(listItemOf),
   };
 }

@@ -3,8 +3,10 @@
  * folder's Renkei CLI started all read "New chat" until they are named,
  * so the person names one from its row, and the new name is the one the
  * row, the CLI's list (`GET /api/code/local/spaces/:id/chats`) and the
- * chat itself carry. What the dialog opens on, sends and keeps on a
- * refusal is space-chats.model.test.ts's.
+ * chat itself carry. And a chat archived there is listed under the tab's
+ * Archived filter, not with the open ones. What the dialog opens on,
+ * sends and keeps on a refusal, and what the filter lists and totals, is
+ * space-chats.model.test.ts's.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -63,4 +65,39 @@ test('a chat is renamed from the code space’s Chats tab', async ({
   // It stays named after the page is read again.
   await page.reload();
   await expect(row.getByTestId('space-chat-title')).toHaveText(`Fix the login page ${tag}`);
+});
+
+test('an archived chat is under the Chats tab’s Archived filter', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const made = await page.request.post('/api/code/local/spaces', {
+    data: { name: `Archive ${tag}` },
+  });
+  expect(made.status(), await made.text()).toBe(201);
+  const { spaceId } = await made.json();
+  const chatIn = async (title: string) => {
+    const started = await page.request.post('/api/chat/chats', { data: { spaceId } });
+    expect(started.status(), await started.text()).toBe(201);
+    const { chatId }: { chatId: string } = await started.json();
+    const named = await page.request.patch(`/api/chat/chats/${chatId}`, { data: { title } });
+    expect(named.ok(), await named.text()).toBe(true);
+    return chatId;
+  };
+  await chatIn(`Still going ${tag}`);
+  const old = await chatIn(`Done with ${tag}`);
+  const archived = await page.request.patch(`/api/chat/chats/${old}`, {
+    data: { archived: true },
+  });
+  expect(archived.ok(), await archived.text()).toBe(true);
+  const main = page.getByRole('main');
+  const titles = main.getByTestId('space-code-chats').getByTestId('space-chat-title');
+
+  await page.goto(`/code/${spaceId}`);
+  await expect(titles).toHaveText([`Still going ${tag}`]);
+  await hydrated(page);
+  await main.getByRole('combobox', { name: 'Show chats' }).selectOption('archived');
+  await expect(titles).toHaveText([`Done with ${tag}`]);
+  await reviewShot(page, { path: `${SHOTS}/3-archived.png` });
 });

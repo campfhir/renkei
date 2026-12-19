@@ -54,6 +54,30 @@ export const CHANGELOG: ChangelogRelease[] = [
         detail:
           'Bots → Import refused every document, including one just copied with “Copy as Markdown”, saying instructions were required. An import now brings the bot back with its instructions, tools and watches, switched off for you to review.',
       },
+      {
+        kind: 'fixed',
+        title: 'Long choices fit a phone in settings',
+        detail:
+          'A select sized to its words, like who must accept bot changes in Organization settings, no longer runs off the side of a phone; its words are cut short instead.',
+      },
+      {
+        kind: 'changed',
+        title: "A code space's repository card is on its Repository tab",
+        detail:
+          'The card naming the repository, its checkout and its size limit moved from over the chats to the Repository tab; a local space still shows its machine over its chats.',
+      },
+      {
+        kind: 'added',
+        title: "Archived chats on a space's Chats tab",
+        detail:
+          "A space's Chats tab can list its archived chats instead of the open ones, and on a code space the token total counts the chats listed.",
+      },
+      {
+        kind: 'fixed',
+        title: "A code space's Actions or Pipelines tab fits a phone",
+        detail:
+          "On a phone, the tab's heading and its line sat beside the buttons and were squeezed into a narrow column over them; the buttons now go under the heading.",
+      },
     ],
   },
   {
