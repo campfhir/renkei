@@ -34,6 +34,8 @@ import type {
   OrgToolRow,
   SurfaceTokens,
   TokenBreakdownTotals,
+  ToolCaller,
+  ToolCallerRow,
   TopAgentRow,
   UsageSpan,
   UsageWindow,
@@ -61,6 +63,8 @@ export type {
   OrgToolRow,
   SurfaceTokens,
   TokenBreakdownTotals,
+  ToolCaller,
+  ToolCallerRow,
   TopAgentRow,
   UsageSpan,
   UsageWindow,
@@ -258,6 +262,21 @@ export async function getTopToolsOrg(
   limit = 10
 ): Promise<OrgToolRow[]> {
   return getDataStore().usage.topTools(window, ownerSubject, limit);
+}
+
+/**
+ * Tools by how often they were called over the window, with how many of
+ * each tool's calls bots made (the rest were people in their chats):
+ * org-wide or one person's own, and for people's calls or bots' alone,
+ * ranked by those. As many rows as asked for, where the pages show ten.
+ */
+export async function getToolsByCaller(
+  window: UsageWindow,
+  ownerSubject: string | null,
+  limit: number,
+  caller: ToolCaller = 'all'
+): Promise<ToolCallerRow[]> {
+  return getDataStore().usage.toolsByCaller(window, ownerSubject, limit, caller);
 }
 
 /**

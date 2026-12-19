@@ -86,8 +86,11 @@ import {
   ELIDED_PICTURE_NOTE,
   buildHistory,
   buildSystemSections,
+  toolsNamedInPrompts,
   userTextOrigin,
 } from './request-builder';
+import { NO_OFFER, defersBuiltIn } from './tool-offer';
+import { currentToolOffer, recordBuiltInCall } from './tool-popularity';
 import { sandboxScopeOf } from './sandbox-scope';
 import {
   AUTO_DIRECT_CONNECTORS,
@@ -823,23 +826,31 @@ function startToolSurface(input: ExecuteTurnInput, setting: TurnSetting): Promis
   // The token must outlive the longest the turn can run: its wall clock
   // plus every minute it may spend parked behind a permission ask.
   const permissionWaitMs = limits?.permissionWaitMs ?? DEFAULT_TURN_LIMITS.permissionWaitMs;
-  return resolveChatToolSurface({
-    subject: input.session.subject,
-    roles: input.session.roles,
-    // A temporary chat is offered no memory connector (temporary.ts).
-    config: input.chat.temporary ? withoutMemoryConnectors(toolConfig) : toolConfig,
-    ttlSeconds: Math.ceil((wallClockMs + permissionWaitMs) / 1000) + 15 * 60,
-    excluded: setting.denied,
-    sandboxScope: setting.sandboxScope,
-    // Acts go through preview cards, except a code space's code-work
-    // connectors when the chat is in auto mode (tool-surface.ts).
-    ...(auto ? { directConnectors: new Set(AUTO_DIRECT_CONNECTORS) } : {}),
-    // A code chat is told to open the pull request by name: those tools
-    // are offered up front rather than behind find_tools.
-    ...(isCode ? { eager: { tools: CODE_SPACE_EAGER_TOOLS } } : {}),
-    // A chat about a project is offered the project's tools by name.
-    ...(project ? { eager: { tools: PROJECT_TOOLS } } : {}),
-  });
+  // The connector tools people call most go up front with the ones this
+  // kind of chat is told to use by name (tool-offer.ts).
+  return currentToolOffer().then((offer) =>
+    resolveChatToolSurface({
+      subject: input.session.subject,
+      roles: input.session.roles,
+      // A temporary chat is offered no memory connector (temporary.ts).
+      config: input.chat.temporary ? withoutMemoryConnectors(toolConfig) : toolConfig,
+      ttlSeconds: Math.ceil((wallClockMs + permissionWaitMs) / 1000) + 15 * 60,
+      excluded: setting.denied,
+      sandboxScope: setting.sandboxScope,
+      // Acts go through preview cards, except a code space's code-work
+      // connectors when the chat is in auto mode (tool-surface.ts).
+      ...(auto ? { directConnectors: new Set(AUTO_DIRECT_CONNECTORS) } : {}),
+      // A code chat is told to open the pull request by name: those tools
+      // are offered up front rather than behind find_tools.
+      eager: {
+        tools: [
+          // A chat about a project is offered the project's tools by name.
+          ...(project ? PROJECT_TOOLS : isCode ? CODE_SPACE_EAGER_TOOLS : []),
+          ...offer.popularConnectorTools,
+        ],
+      },
+    })
+  );
 }
 
 /**
@@ -1133,6 +1144,24 @@ async function assembleTurnTools(
   // The task list (tasks/tools.ts) is built in: every chat has it, and no
   // preference blocks it — it acts only on the chat's own plan.
   if (!fixedTools) baseLocalTools.push(...taskTools());
+  // The chat's own tools nobody has been calling, and no prompt names,
+  // wait behind find_tools (tool-offer.ts). Not the ones handed to this
+  // turn in particular: a bot to ask, a project's tools, the helper bot.
+  const offer = fixedTools ? NO_OFFER : await currentToolOffer();
+  const deferrable = new Set(
+    [...chatTools, ...(code?.tools ?? []), ...taskTools()].map((tool) => tool.def.name)
+  );
+  const named = toolsNamedInPrompts();
+  const offeredLocalTools = baseLocalTools.map((tool) =>
+    tool.deferred !== true &&
+    deferrable.has(tool.def.name) &&
+    defersBuiltIn(tool.def.name, offer, named)
+      ? { ...tool, deferred: true }
+      : tool
+  );
+  const deferredBuiltIns = offeredLocalTools.some(
+    (tool, index) => tool.deferred === true && baseLocalTools[index].deferred !== true
+  );
   // Offered even with nothing to find: a new chat starts with core
   // connectors only, and its model should still find the tool when asked.
   // What find_tools searches: the enabled connectors' tools beyond the
@@ -1141,7 +1170,7 @@ async function assembleTurnTools(
   // again (recallDiscoveredTools).
   const discoverable: DiscoverableTool[] = [
     ...surface.discoverable,
-    ...baseLocalTools
+    ...offeredLocalTools
       .filter((tool) => tool.deferred === true)
       .map((tool) => ({ connector: PLATFORM_CONNECTOR, label: PLATFORM_LABEL, def: tool.def })),
   ];
@@ -1150,9 +1179,11 @@ async function assembleTurnTools(
     unavailable: surface.unavailable === true,
   });
   const localTools = createLocalToolSet(
-    discoveryTool ? [...baseLocalTools, discoveryTool] : baseLocalTools
+    discoveryTool ? [...offeredLocalTools, discoveryTool] : offeredLocalTools,
+    // Which of the chat's own tools people call decides which are declared.
+    fixedTools ? undefined : recordBuiltInCall
   );
-  return { localTools, discoverable, delegate, botTools, agentsBrief };
+  return { localTools, discoverable, delegate, botTools, agentsBrief, deferredBuiltIns };
 }
 type TurnTools = Awaited<ReturnType<typeof assembleTurnTools>>;
 
@@ -1235,7 +1266,7 @@ async function turnPrompt(
   tools: TurnTools
 ) {
   const { surface, code, person, filesAllowed } = context;
-  const { localTools, discoverable, delegate, agentsBrief } = tools;
+  const { localTools, discoverable, delegate, agentsBrief, deferredBuiltIns } = tools;
   const { toolConfig, readOnly, fixedTools } = setting;
   const historyOf = (from: TurnContext['rows']) =>
     buildHistory(
@@ -1279,6 +1310,7 @@ async function turnPrompt(
       // The connectors' brief; what the platform keeps behind find_tools
       // is named by its own (hasPlatformTools).
       hasDiscoverableTools: surface.discoverable.length > 0,
+      hasDeferredBuiltIns: deferredBuiltIns,
       hasPlatformTools: localTools.has(LINK_TOOL),
       hasKnowledge: surface.tools.some((tool) => tool.name === 'search_knowledge'),
       voice: input.voice === true,

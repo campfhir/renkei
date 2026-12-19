@@ -50,6 +50,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: 'Chats start with the tools your organization uses',
+        detail:
+          "The connector tools people in your organization call most are offered to a chat up front, with no search first. Once enough use is on record, tools of Renkei's own that nobody has been calling are found by search instead of being sent with every request, which leaves more of each request for the conversation.",
+      },
+      {
+        kind: 'added',
+        title: 'Ask which tools are used, by people or by bots',
+        detail:
+          "In a chat, ask for tool usage to get every tool called, past the top ten the usage pages show, with how many calls people made in their chats and how many bots made, or either alone. Your own for everyone; the whole organization's for operators. Tools of Renkei's own that a chat calls (files, charts, tasks, code) are now counted too, so Top tools lists them from now on.",
+      },
+      {
+        kind: 'changed',
         title: 'Long chats re-read less of their prompt',
         detail:
           "The part of a chat's instructions that changes during a conversation (the hour, memory, the file list) is now sent after the part that stays the same, so the provider keeps the long part cached instead of reading it afresh each hour or after each upload. An attached PDF is sent to models that read documents as the document alone, without a second copy of its text.",

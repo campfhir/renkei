@@ -5,6 +5,8 @@
  * else.
  */
 
+import { randomUUID } from 'node:crypto';
+import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { getThemePrefs } from '@renkei/user-prefs';
 import { UTILIZATION_PERIODS } from '@/app/(app)/utilization/window';
@@ -18,7 +20,7 @@ import { getLibrary, listPrompts } from '../prompts';
 import { getDefaultChatTools } from '../tool-prefs';
 import { findToolsTool, recallDiscoveredTools } from '../tool-discovery';
 import { platformToolsFor, PLATFORM_CONNECTOR, PLATFORM_LABEL } from './index';
-import { USAGE_PERIODS } from './usage';
+import { USAGE_PERIODS, toolCallerLine } from './usage';
 
 const ME = 'ada';
 const ORIGIN = 'https://renkei.example.org';
@@ -95,6 +97,8 @@ describe('which platform tools a turn has', () => {
       'renkei_delete_prompt',
       'renkei_list_prompt_libraries',
       'renkei_list_spaces',
+      'renkei_my_tool_usage',
+      'renkei_org_tool_usage',
       'renkei_org_usage',
       'renkei_save_prompt',
     ]);
@@ -134,7 +138,9 @@ describe('which platform tools a turn has', () => {
       'renkei_list_prompt_libraries',
       'renkei_list_spaces',
       'renkei_my_briefing',
+      'renkei_my_tool_usage',
       'renkei_my_usage',
+      'renkei_org_tool_usage',
       'renkei_org_usage',
     ]);
   });
@@ -148,7 +154,7 @@ describe('finding the deferred tools', () => {
 
   it('find_tools names the group and finds a tool by what it does', async () => {
     const tool = findToolsTool(discoverable());
-    expect(tool?.def.description).toContain(`${PLATFORM_LABEL} (6)`);
+    expect(tool?.def.description).toContain(`${PLATFORM_LABEL} (7)`);
     const found = await tool!.execute({ query: 'prompt library' }, contextFor());
     expect(found.isError).toBe(false);
     const discovered: unknown = found.meta?.discoveredTools;
@@ -244,6 +250,78 @@ describe('usage', () => {
     const allowed = await call('renkei_org_usage', {}, contextFor(ME, { roles: [ROLE_OPERATOR] }));
     expect(allowed.isError).toBe(false);
     expect(allowed.text).toContain(`${ORIGIN}/admin/usage`);
+  });
+});
+
+describe('tool usage, past the top ten', () => {
+  async function called(subject: string, tool: string, times: number, status = 'ok') {
+    const at = new Date();
+    for (let index = 0; index < times; index += 1) {
+      await getDataStore().toolUsage.recordCall({
+        id: randomUUID(),
+        subject,
+        agentId: null,
+        tool,
+        connector: 'jira',
+        status,
+        startedAt: at,
+        endedAt: at,
+        durationMs: 0,
+        errorSummary: null,
+      });
+    }
+  }
+
+  it('lists a person’s own tools, most called first, and says when the list goes on', async () => {
+    await called(ME, 'jira_search_issues', 3);
+    await called(ME, 'jira_get_issue', 2, 'error');
+    await called(ME, 'jira_list_comments', 1);
+    await called('someone-else', 'jira_add_comment', 9);
+    const all = await call('renkei_my_tool_usage', { period: 'today' });
+    expect(all.text).toContain(
+      '- jira_search_issues (jira): 3 call(s); 3 by people, 0 by bots\n' +
+        '- jira_get_issue (jira): 2 call(s), 2 failed; 2 by people, 2 failed, 0 by bots\n' +
+        '- jira_list_comments (jira): 1 call(s); 1 by people, 0 by bots'
+    );
+    expect(all.text).toContain('That is every tool called in the period: 3.');
+    expect(all.text).not.toContain('jira_add_comment');
+    const two = await call('renkei_my_tool_usage', { period: 'today', limit: 2 });
+    expect(two.text).not.toContain('jira_list_comments');
+    expect(two.text).toContain('There are more tools than these 2');
+    const bots = await call('renkei_my_tool_usage', { period: 'today', caller: 'bots' });
+    expect(bots.text).toContain('none (bots only)');
+  });
+
+  it('gives the whole organization’s list to an operator alone', async () => {
+    await called(ME, 'jira_search_issues', 1);
+    await called('someone-else', 'jira_add_comment', 2);
+    const refused = await call('renkei_org_tool_usage', {});
+    expect(refused.isError).toBe(true);
+    const allowed = await call(
+      'renkei_org_tool_usage',
+      { period: 'today', caller: 'people' },
+      contextFor(ME, { roles: [ROLE_OPERATOR] })
+    );
+    expect(allowed.text).toContain(
+      '- jira_add_comment (jira): 2 call(s)\n- jira_search_issues (jira): 1 call(s)'
+    );
+  });
+
+  it('says how a tool’s calls split between people and bots', () => {
+    const row = {
+      tool: 'outlook_get_message',
+      connector: 'microsoft',
+      calls: 1293,
+      errors: 94,
+      botCalls: 1200,
+      botErrors: 90,
+    };
+    expect(toolCallerLine(row, 'all')).toBe(
+      '- outlook_get_message (microsoft): 1293 call(s), 94 failed; 93 by people, 4 failed, 1200 by bots, 90 failed'
+    );
+    expect(toolCallerLine(row, 'bots')).toBe(
+      '- outlook_get_message (microsoft): 1293 call(s), 94 failed'
+    );
   });
 });
 

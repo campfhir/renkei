@@ -6917,6 +6917,83 @@ exports[`scenarios: t-z usage.tokensByModel: largest first, null model grouped, 
 ]
 `;
 
+exports[`scenarios: t-z usage.toolsByCaller: the bots’ share of each tool, and people’s or bots’ calls alone, ranked by those 1`] = `
+{
+  "annsFirst": [
+    {
+      "botCalls": 0,
+      "botErrors": 0,
+      "calls": 2,
+      "connector": "jira",
+      "errors": 1,
+      "tool": "jira_search",
+    },
+  ],
+  "bots": [
+    {
+      "botCalls": 1,
+      "botErrors": 0,
+      "calls": 1,
+      "connector": null,
+      "errors": 0,
+      "tool": "web_search",
+    },
+  ],
+  "people": [
+    {
+      "botCalls": 0,
+      "botErrors": 0,
+      "calls": 2,
+      "connector": "jira",
+      "errors": 1,
+      "tool": "jira_get",
+    },
+    {
+      "botCalls": 0,
+      "botErrors": 0,
+      "calls": 2,
+      "connector": "jira",
+      "errors": 1,
+      "tool": "jira_search",
+    },
+    {
+      "botCalls": 0,
+      "botErrors": 0,
+      "calls": 1,
+      "connector": null,
+      "errors": 0,
+      "tool": "web_search",
+    },
+  ],
+  "together": [
+    {
+      "botCalls": 0,
+      "botErrors": 0,
+      "calls": 2,
+      "connector": "jira",
+      "errors": 1,
+      "tool": "jira_get",
+    },
+    {
+      "botCalls": 0,
+      "botErrors": 0,
+      "calls": 2,
+      "connector": "jira",
+      "errors": 1,
+      "tool": "jira_search",
+    },
+    {
+      "botCalls": 1,
+      "botErrors": 0,
+      "calls": 2,
+      "connector": null,
+      "errors": 0,
+      "tool": "web_search",
+    },
+  ],
+}
+`;
+
 exports[`scenarios: t-z usage.topAgentsByTokens: largest first, ties by id, bounded, with runs 1`] = `
 [
   [

@@ -19,6 +19,7 @@ import {
   type PromptSection,
 } from '@renkei/agent-llm';
 import { resolveTime, weekdayOf } from '@renkei/agents';
+import { toolNamesIn } from './tool-offer';
 import { AUTO_BRIEF } from './auto-mode';
 import type { StoredMessage } from './messages';
 
@@ -76,6 +77,11 @@ export interface SystemPromptInput {
    * a directory search, say — could supply on its own.
    */
   hasDiscoverableTools: boolean;
+  /**
+   * Some of the chat's own tools wait behind find_tools too (tool-offer.ts):
+   * the model is told what kind, so it looks before saying it cannot.
+   */
+  hasDeferredBuiltIns?: boolean;
   /** search_knowledge is among the tools; the prompt then says when it is worth a call. */
   hasKnowledge: boolean;
   /**
@@ -262,6 +268,13 @@ The sandbox has the internet and a full toolchain (Python 3 with pip and venv, N
 Whenever you name a file of this repository in a reply, write it as a Markdown link, never as bare text or inline code, so the person can open it in the code pane: the link's text is the path as an editor prints it, its target the same repository-relative path (no leading slash, no scheme) with the place after a #. A line is [src/auth/login.ts:42](src/auth/login.ts#L42), a line and column [src/auth/login.ts:42:7](src/auth/login.ts#L42C7), a range [src/auth/login.ts:42-58](src/auth/login.ts#L42-L58), and a whole file [src/auth/login.ts](src/auth/login.ts). Give the line whenever you are pointing at something, taken from what you read (code_read_file and code_grep number their lines), not from memory. This is for your replies only: tool arguments, commit messages and files you write take plain paths.`;
 
 /**
+ * Said when some of the chat's own tools are not declared up front
+ * (tool-offer.ts): a tool the model was never shown does not exist for it
+ * unless it is told to look.
+ */
+const BUILT_IN_DISCOVERY_BRIEF = `Not every tool of Renkei's own is listed here either: the less used ones — showing a chart, a mockup or a form of questions, drawing a picture, working with this chat's files and artifacts, the rarer git and code operations, compacting or renaming the chat — wait behind find_tools. Before saying you cannot do something of that kind, or doing it a longer way round, call find_tools with a few words for it; what it finds is callable at once.`;
+
+/**
  * Health check-ins: always there for a code space, and only ever used
  * when the application's developer wants them — so the model knows the
  * interface without reaching for it unasked (lib/ci/health-rules.ts).
@@ -338,7 +351,7 @@ export const SANDBOX_STARTING_ADVICE =
  * model that was never told to look, so this names them and the words
  * that find them.
  */
-export const PLATFORM_BRIEF = `You can act in Renkei itself for this person, on their own things. For a link to a page, a setting, or one of their spaces or prompt libraries, call renkei_link and hand over the link it returns — never write a Renkei address from memory. renkei_my_usage answers how much they have used; renkei_get_preferences and renkei_set_preferences read and change their preferences (dark mode, line numbers in code, the tools a new chat starts with), and the page they have open follows a change at once. More waits behind find_tools: listing their chat and code spaces (their own and shared) and setting one up, reading and keeping prompts in their prompt libraries, and for an operator the organization's usage — search for it ("space", "prompt library", "organization usage") when they ask. Before making a space, list the ones they have: a second space on the same repository is refused.`;
+export const PLATFORM_BRIEF = `You can act in Renkei itself for this person, on their own things. For a link to a page, a setting, or one of their spaces or prompt libraries, call renkei_link and hand over the link it returns — never write a Renkei address from memory. renkei_my_usage answers how much they have used; renkei_get_preferences and renkei_set_preferences read and change their preferences (dark mode, line numbers in code, the tools a new chat starts with), and the page they have open follows a change at once. More waits behind find_tools: listing their chat and code spaces (their own and shared) and setting one up, reading and keeping prompts in their prompt libraries, every tool they and their bots called and how often ("tool usage"), and for an operator the organization's usage and its tools — search for it ("space", "prompt library", "organization usage") when they ask. Before making a space, list the ones they have: a second space on the same repository is refused.`;
 
 export const TASKS_BRIEF = `This chat keeps a task list (chat_task_*). For work of several steps, plan it there before you start: one task per step, subtasks for the parts of a step, depends_on for what must finish first. Mark a task in progress as you start it, report progress on long ones, and complete it with its result (or fail or cancel it, saying why) — the person can open the list from the chat's menu at any time, so keep it true. Skip it for a question you answer in a reply or two. To wait for something outside this chat — a build, a deployment, a job that takes minutes — say what you are waiting for and call chat_sleep with the minutes, and a few words of \`reason\` the person sees beside the countdown, as your last call: the reply ends, the person can write meanwhile, and you are woken when the time has passed (or when they wake you early) to look again. Never pass the time by running \`sleep\` in a command.`;
 
@@ -568,6 +581,9 @@ export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
   }
   if (input.hasDiscoverableTools) {
     platform(DISCOVERY_BRIEF);
+  }
+  if (input.hasDeferredBuiltIns) {
+    platform(BUILT_IN_DISCOVERY_BRIEF);
   }
   if (input.hasDirectory) {
     platform(directoryBrief(input.hasKnowledge));
@@ -816,4 +832,59 @@ export function userTextOrigin(
       : text.startsWith('<attachment ') || text.startsWith('<attachments ')
         ? 'files'
         : 'userMessages';
+}
+
+type PromptVariant = Partial<SystemPromptInput> & { space?: SystemPromptInput['space'] };
+
+let namedTools: Set<string> | null = null;
+
+/**
+ * Every tool name some chat's system prompt spells out: the prompt with
+ * everything on, for an ordinary chat, a voice one, and a code space in
+ * each of its states. A tool the model is told to call by name has to be
+ * declared for it to call (tool-offer.ts), whatever its use.
+ */
+export function toolsNamedInPrompts(): ReadonlySet<string> {
+  if (namedTools) return namedTools;
+  const everything: SystemPromptInput = {
+    personName: null,
+    orgName: null,
+    space: null,
+    userMemoryText: null,
+    chatSummary: null,
+    chatFiles: [],
+    hasTools: true,
+    hasDiscoverableTools: true,
+    hasDeferredBuiltIns: true,
+    hasKnowledge: true,
+    hasSandbox: true,
+    hasDelegate: true,
+    hasPlatformTools: true,
+    hasDirectory: true,
+    canRemember: true,
+    filesAllowed: true,
+    chartsAllowed: true,
+    pythonAllowed: true,
+    autoMode: true,
+    now: new Date(0),
+  };
+  const code = { repoFullName: 'o/r', branch: 'main', notReady: null, envNames: [] };
+  const inSpace = (codePart: NonNullable<SystemPromptInput['space']>['code']): PromptVariant => ({
+    hasDelegate: false,
+    space: { name: 's', instructions: null, memoryText: null, files: [], code: codePart },
+  });
+  const variants: PromptVariant[] = [
+    {},
+    { voice: true },
+    { filesAllowed: false },
+    inSpace({ ...code, ready: true, servicesEnabled: true, watchPullRequests: true }),
+    inSpace({ ...code, ready: false, starting: true }),
+    inSpace({ ...code, ready: true, machine: { label: 'm', root: '/r' } }),
+  ];
+  namedTools = new Set(
+    variants.flatMap((variant) => [
+      ...toolNamesIn(buildSystemPrompt({ ...everything, ...variant })),
+    ])
+  );
+  return namedTools;
 }

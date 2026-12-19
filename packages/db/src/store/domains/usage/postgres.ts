@@ -391,6 +391,39 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
       }));
     },
 
+    async toolsByCaller(window, owner, limit, caller) {
+      let query = db()
+        .selectFrom('tool_calls')
+        .select([
+          'tool',
+          'connector',
+          sql<string>`count(*)`.as('calls'),
+          sql<string>`count(*) FILTER (WHERE status <> 'ok')`.as('errors'),
+          sql<string>`count(*) FILTER (WHERE agent_id IS NOT NULL)`.as('bot_calls'),
+          sql<string>`count(*) FILTER (WHERE agent_id IS NOT NULL AND status <> 'ok')`.as(
+            'bot_errors'
+          ),
+        ])
+        .where(inSpan('started_at', window))
+        .groupBy(['tool', 'connector'])
+        .orderBy(sql`count(*)`, 'desc')
+        .orderBy('tool')
+        .orderBy('connector')
+        .limit(limit);
+      if (owner !== null) query = query.where('subject', '=', owner);
+      if (caller === 'people') query = query.where('agent_id', 'is', null);
+      if (caller === 'bots') query = query.where('agent_id', 'is not', null);
+      const rows = await query.execute();
+      return rows.map((row) => ({
+        tool: row.tool,
+        connector: row.connector,
+        calls: Number(row.calls),
+        errors: Number(row.errors),
+        botCalls: Number(row.bot_calls),
+        botErrors: Number(row.bot_errors),
+      }));
+    },
+
     async tokensByModel(window, owner, limit) {
       const rows = await sql<{
         provider: string | null;

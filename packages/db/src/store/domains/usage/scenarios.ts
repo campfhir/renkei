@@ -426,6 +426,17 @@ export const usageScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'usage.toolsByCaller',
+    name: 'the bots’ share of each tool, and people’s or bots’ calls alone, ranked by those',
+    fixture,
+    run: async (store) => ({
+      together: await store.usage.toolsByCaller(week, null, 10, 'all'),
+      people: await store.usage.toolsByCaller(week, null, 10, 'people'),
+      bots: await store.usage.toolsByCaller(week, null, 10, 'bots'),
+      annsFirst: await store.usage.toolsByCaller(week, 'ann', 1, 'all'),
+    }),
+  },
+  {
     method: 'usage.tokensByModel',
     name: 'largest first, null model grouped, cached tokens summed',
     fixture,

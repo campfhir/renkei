@@ -112,6 +112,15 @@ export interface OrgToolRow {
   errors: number;
 }
 
+/** Who made a tool call: a person in a chat, or one of their bots. */
+export type ToolCaller = 'all' | 'people' | 'bots';
+
+/** A tool's calls over a window, with how many of them bots made; the rest were people's. */
+export interface ToolCallerRow extends OrgToolRow {
+  botCalls: number;
+  botErrors: number;
+}
+
 export interface ModelTokenRow {
   provider: string | null;
   model: string | null;
@@ -328,6 +337,17 @@ export interface UsageStore {
   ): Promise<SucceededAgentRuns[]>;
   /** Tools by call count, most first (ties by tool, then connector). */
   topTools(window: UsageWindow, owner: string | null, limit: number): Promise<OrgToolRow[]>;
+  /**
+   * Tools by call count with the bots' share of each, most first (ties by
+   * tool, then connector). `caller` keeps only people's calls or only
+   * bots', and ranks by those.
+   */
+  toolsByCaller(
+    window: UsageWindow,
+    owner: string | null,
+    limit: number,
+    caller: ToolCaller
+  ): Promise<ToolCallerRow[]>;
   /** Models by tokens, largest first (ties by provider, then model; nulls last). */
   tokensByModel(window: UsageWindow, owner: string | null, limit: number): Promise<ModelTokenRow[]>;
   /**

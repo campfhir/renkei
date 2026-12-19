@@ -9,7 +9,12 @@
 
 import { splitSections } from '@renkei/agent-llm';
 import { lastContextBreakdown } from './chat-view';
-import { buildSystemPrompt, buildSystemSections, userTextOrigin } from './request-builder';
+import {
+  buildSystemPrompt,
+  buildSystemSections,
+  toolsNamedInPrompts,
+  userTextOrigin,
+} from './request-builder';
 import type { StoredMessage } from './messages';
 
 jest.mock('@renkei/db', () => ({ getDataStore: jest.fn() }));
@@ -164,6 +169,38 @@ describe('the system prompt in its parts', () => {
     // watching on: the two largest standing prompts.
     expect(chars(base, 'platform')).toBeLessThan(9_000);
     expect(chars(codeSpace, 'platform')).toBeLessThan(20_000);
+  });
+});
+
+describe('the tools a prompt tells the model to call', () => {
+  it('are found by name, so they are never left behind find_tools', () => {
+    const named = toolsNamedInPrompts();
+    for (const tool of [
+      'find_tools',
+      'resolve_date',
+      'chat_write_file',
+      'chat_sleep',
+      'chat_task_wait',
+      'chat_delegate',
+      'code_edit_file',
+      'code_git_commit',
+      'code_delegate',
+      'code_preview_start',
+      'renkei_link',
+      'task_complete',
+    ]) {
+      expect([tool, named.has(tool)]).toEqual([tool, true]);
+    }
+    // A family named with a star names no tool in particular.
+    expect(named.has('code_git')).toBe(false);
+    expect(named.has('chat_task')).toBe(false);
+  });
+
+  it('says so when some of the chat’s own tools wait behind find_tools', () => {
+    expect(buildSystemPrompt({ ...base, hasDeferredBuiltIns: true })).toContain(
+      "Not every tool of Renkei's own is listed here either"
+    );
+    expect(buildSystemPrompt(base)).not.toContain("Not every tool of Renkei's own");
   });
 });
 
