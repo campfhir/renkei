@@ -51,3 +51,28 @@ export function extractAgentDefinition(
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- narrowed to a plain object above
   return { ok: true, definition: parsed as Record<string, unknown> };
 }
+
+/**
+ * What an import hands the save path: the block's own fields under the
+ * name the import settled on. Always off, and on the organization's
+ * model: the bot is reviewed and switched on by whoever imported it, and
+ * a model id from another organization means nothing here.
+ */
+export function importPayload(
+  definition: Record<string, unknown>,
+  name: string
+): Record<string, unknown> {
+  return {
+    name,
+    instructions: definition.instructions,
+    tools: definition.tools,
+    triggers: Array.isArray(definition.triggers) ? definition.triggers : [],
+    enabled: false,
+    llmModelId: null,
+    guardrails: definition.guardrails,
+    canAskQuestions: definition.canAskQuestions,
+    allowedActions: definition.allowedActions,
+    connectorInstances: definition.connectorInstances,
+    teammates: definition.teammates,
+  };
+}
