@@ -35,6 +35,7 @@
  * that path has no real capture to verify against yet.
  */
 
+import { systemTextOf } from './contract';
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import { summarizeWireRequest } from './wire-summary';
 import {
@@ -304,7 +305,7 @@ export class OpenAiResponsesProvider implements LlmProvider {
       // results here can carry PHI, and Responses API requests are stored
       // for retrieval by default unless told otherwise.
       store: false,
-      instructions: request.system,
+      instructions: systemTextOf(request),
       input: request.messages.flatMap(toWireItems),
       max_output_tokens: request.maxTokens,
       ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),

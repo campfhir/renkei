@@ -53,11 +53,32 @@ export interface TokenBreakdown {
 export interface PromptSection {
   origin: 'platform' | 'instructions' | 'memory' | 'files' | 'summary';
   text: string;
+  /**
+   * It differs between calls of one conversation (the hour, a file list,
+   * memory): sent after the sections that hold, so they stay a prefix the
+   * provider can cache (LlmRequest.systemTail).
+   */
+  changes?: boolean;
 }
 
-/** The system prompt a list of sections makes: what is sent. */
+/** The text a list of sections makes, in the order given. */
 export function joinSections(sections: readonly PromptSection[]): string {
   return sections.map((section) => section.text).join('\n\n');
+}
+
+/**
+ * A request's system prompt from its sections: those that hold first, as
+ * `system`, and those that change after them, as `systemTail`.
+ */
+export function splitSections(sections: readonly PromptSection[]): {
+  system: string;
+  systemTail?: string;
+} {
+  const tail = sections.filter((section) => section.changes);
+  return {
+    system: joinSections(sections.filter((section) => !section.changes)),
+    ...(tail.length > 0 ? { systemTail: joinSections(tail) } : {}),
+  };
 }
 
 export interface BreakdownOptions {
@@ -123,7 +144,12 @@ function thinkingChars(block: LlmContentBlock): number {
  * its definition before then.
  */
 export function requestWeights(
-  request: { system: string; messages: readonly LlmMessage[]; tools: readonly LlmToolDef[] },
+  request: {
+    system: string;
+    systemTail?: string;
+    messages: readonly LlmMessage[];
+    tools: readonly LlmToolDef[];
+  },
   options: BreakdownOptions = {}
 ): Record<InputBucket, number> {
   const weights = zeroInput();
@@ -132,7 +158,10 @@ export function requestWeights(
     weights[section.origin] += section.text.length;
     accounted += section.text.length;
   }
-  weights.platform += Math.max(0, request.system.length - accounted);
+  weights.platform += Math.max(
+    0,
+    request.system.length + (request.systemTail?.length ?? 0) - accounted
+  );
 
   const surfaced = new Set<string>();
   for (const message of request.messages) {
@@ -236,7 +265,12 @@ export function apportion<Key extends string>(
  * of the output is shared between the response and the tool calls.
  */
 export function breakdownOf(
-  request: { system: string; messages: readonly LlmMessage[]; tools: readonly LlmToolDef[] },
+  request: {
+    system: string;
+    systemTail?: string;
+    messages: readonly LlmMessage[];
+    tools: readonly LlmToolDef[];
+  },
   response: { content: readonly LlmContentBlock[]; usage: LlmUsage },
   options: BreakdownOptions = {}
 ): TokenBreakdown {

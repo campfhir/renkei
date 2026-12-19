@@ -1021,6 +1021,50 @@ describe('buildHistory and what the platform wrote into earlier turns', () => {
   });
 });
 
+describe('buildHistory and an attached PDF', () => {
+  const opening = '<attachment id="a1" name="plan.pdf" type="application/pdf" size="2048">';
+  const document = {
+    type: 'document' as const,
+    mediaType: 'application/pdf',
+    dataBase64: 'AAAA',
+    title: 'plan.pdf',
+  };
+  const rows = [
+    row({
+      seq: 1,
+      role: 'user',
+      blocks: [
+        { type: 'text', text: 'Summarize this.' },
+        { type: 'text', text: `${opening}\nPage one of the plan.\n</attachment>` },
+        document,
+        // A file with no document beside it keeps its text: it is all there is.
+        {
+          type: 'text',
+          text: '<attachment id="a2" name="notes.md" type="text/markdown" size="9">\nNotes.\n</attachment>',
+        },
+      ],
+    }),
+  ];
+
+  it('sends the document without the excerpt of it to a model that reads documents', () => {
+    const [message] = buildHistory(rows, target, null);
+    expect(message.content).toEqual([
+      { type: 'text', text: 'Summarize this.' },
+      {
+        type: 'text',
+        text: `${opening}\n[the document follows in full; chat_read_attachment reads its text in pages]\n</attachment>`,
+      },
+      document,
+      rows[0].blocks[3],
+    ]);
+  });
+
+  it('keeps the excerpt for a model that cannot read the document', () => {
+    const [message] = buildHistory(rows, { ...target, providerName: 'openai' }, null);
+    expect(message.content).toEqual(rows[0].blocks);
+  });
+});
+
 describe('buildHistory after a pass folded a round’s results but kept its call row', () => {
   it('drops the unanswered call and keeps the assistant’s text', () => {
     const rows = [

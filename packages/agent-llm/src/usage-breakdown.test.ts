@@ -7,6 +7,7 @@ import {
   breakdownOf,
   joinSections,
   requestWeights,
+  splitSections,
   type PromptSection,
 } from './usage-breakdown';
 
@@ -186,5 +187,37 @@ describe('one call broken down', () => {
     const both = addBreakdowns(addBreakdowns(null, one), one);
     expect(both.input.platform).toBe(600);
     expect(both.input.userMessages).toBe(200);
+  });
+});
+
+describe('a system prompt in two parts', () => {
+  const sections = [
+    { origin: 'platform' as const, text: 'You are Renkei.' },
+    { origin: 'platform' as const, text: 'It is 10:00.', changes: true },
+    { origin: 'instructions' as const, text: 'Be brief.' },
+    { origin: 'memory' as const, text: 'Ship date is Friday.', changes: true },
+  ];
+
+  it('puts what holds first and what changes after it', () => {
+    expect(splitSections(sections)).toEqual({
+      system: 'You are Renkei.\n\nBe brief.',
+      systemTail: 'It is 10:00.\n\nShip date is Friday.',
+    });
+  });
+
+  it('has no tail when nothing changes', () => {
+    expect(splitSections([sections[0], sections[2]])).toEqual({
+      system: 'You are Renkei.\n\nBe brief.',
+    });
+  });
+
+  it('weighs both parts by their sections', () => {
+    const weights = requestWeights(
+      { ...splitSections(sections), messages: [], tools: [] },
+      { sections }
+    );
+    expect(weights.platform).toBe('You are Renkei.'.length + 'It is 10:00.'.length + 4);
+    expect(weights.instructions).toBe('Be brief.'.length);
+    expect(weights.memory).toBe('Ship date is Friday.'.length);
   });
 });

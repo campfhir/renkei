@@ -542,6 +542,25 @@ describe('AnthropicProvider deferred tools', () => {
     expect(tools.map((t) => 'cache_control' in t)).toEqual([true, false, false]);
   });
 
+  it('sends what changes in the system prompt after the cached block, unmarked', async () => {
+    fetchSpy.mockResolvedValue(empty());
+    await provider.complete({
+      ...request,
+      promptCache: true,
+      systemTail: 'It is 10:00 on a Friday.',
+    });
+    expect(bodyOf().system).toEqual([
+      { type: 'text', text: request.system, cache_control: { type: 'ephemeral' } },
+      { type: 'text', text: 'It is 10:00 on a Friday.' },
+    ]);
+  });
+
+  it('sends one system text when nothing is cached', async () => {
+    fetchSpy.mockResolvedValue(empty());
+    await provider.complete({ ...request, systemTail: 'It is 10:00 on a Friday.' });
+    expect(bodyOf().system).toBe(`${request.system}\n\nIt is 10:00 on a Friday.`);
+  });
+
   it('shows the tools when every one is deferred — the API refuses a request with none shown', async () => {
     fetchSpy.mockResolvedValue(empty());
     await provider.complete({
@@ -576,9 +595,7 @@ describe('AnthropicProvider deferred tools', () => {
     expect(bodyOf().messages[0].content[0]).toEqual({
       type: 'tool_result',
       tool_use_id: 'tu_1',
-      content: [
-        { type: 'tool_reference', tool_name: 'jira_search' },
-      ],
+      content: [{ type: 'tool_reference', tool_name: 'jira_search' }],
     });
   });
 });

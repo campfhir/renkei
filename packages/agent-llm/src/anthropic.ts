@@ -10,6 +10,7 @@
  * message_stop, ping, error) into the contract's events one-to-one.
  */
 
+import { systemTextOf } from './contract';
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import { summarizeWireRequest } from './wire-summary';
 import {
@@ -458,9 +459,14 @@ export class AnthropicProvider implements LlmProvider {
       ...(stream ? { stream: true } : {}),
       // With caching on, the system prompt is its own breakpoint too, so a
       // request with no tools still caches its prefix.
+      // What changes between calls goes after the marked block, unmarked:
+      // a new hour or file list then costs only itself and what follows.
       system: request.promptCache
-        ? [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }]
-        : request.system,
+        ? [
+            { type: 'text', text: request.system, cache_control: { type: 'ephemeral' } },
+            ...(request.systemTail ? [{ type: 'text', text: request.systemTail }] : []),
+          ]
+        : systemTextOf(request),
       messages,
       ...(tools.length > 0 ? { tools } : {}),
       ...(toolChoiceOf(request) ? { tool_choice: toolChoiceOf(request) } : {}),

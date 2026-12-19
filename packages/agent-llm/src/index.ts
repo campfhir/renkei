@@ -27,6 +27,7 @@ export {
   wireRequestCauseOf,
   maskCredentialHeaders,
   CREDENTIAL_HEADER_NAMES,
+  systemTextOf,
 } from './contract';
 export { readSseEvents, IdleTimeoutError, type SseEvent } from './sse-reader';
 export { createAccumulator, type StreamAccumulator } from './stream-accumulator';
@@ -106,6 +107,7 @@ export {
   joinSections,
   replyWeights,
   requestWeights,
+  splitSections,
   type BreakdownOptions,
   type InputBucket,
   type OutputBucket,

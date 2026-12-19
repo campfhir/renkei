@@ -25,6 +25,7 @@
  *     the new one everywhere this adapter targets.
  */
 
+import { systemTextOf } from './contract';
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import { summarizeWireRequest } from './wire-summary';
 import {
@@ -263,7 +264,7 @@ export class OpenAiProvider implements LlmProvider {
       ...(this.config.reasoningEffort ? { reasoning_effort: this.config.reasoningEffort } : {}),
       ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}),
       messages: [
-        { role: 'system', content: request.system },
+        { role: 'system', content: systemTextOf(request) },
         ...request.messages.flatMap(toWireMessages),
       ],
       ...(request.tools.length > 0

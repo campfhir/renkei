@@ -7,7 +7,7 @@
  * change that needs the room, and say what the tokens buy.
  */
 
-import { joinSections } from '@renkei/agent-llm';
+import { splitSections } from '@renkei/agent-llm';
 import { lastContextBreakdown } from './chat-view';
 import { buildSystemPrompt, buildSystemSections, userTextOrigin } from './request-builder';
 import type { StoredMessage } from './messages';
@@ -81,10 +81,55 @@ function row(patch: Partial<StoredMessage>): StoredMessage {
 }
 
 describe('the system prompt in its parts', () => {
-  it('joins to exactly the prompt that is sent', () => {
+  it('sends what holds first and what changes after it, and loses nothing', () => {
     for (const input of [base, codeSpace]) {
-      expect(joinSections(buildSystemSections(input))).toBe(buildSystemPrompt(input));
+      const sections = buildSystemSections(input);
+      const { system, systemTail } = splitSections(sections);
+      expect(buildSystemPrompt(input)).toBe(`${system}\n\n${systemTail}`);
+      for (const section of sections) {
+        expect(section.changes ? systemTail : system).toContain(section.text);
+      }
     }
+  });
+
+  it('keeps the hour, memory, file lists and the checkout’s state out of the cached part', () => {
+    const at = (hour: number): Input => ({
+      ...codeSpace,
+      now: new Date(Date.UTC(2026, 8, 4, hour)),
+      userMemoryText: null,
+      chatSummary: `Summary written at ${hour}.`,
+      chatFiles: [
+        {
+          id: `f${hour}`,
+          filename: `notes-${hour}.md`,
+          contentType: 'text/markdown',
+          sizeBytes: 1,
+        },
+      ],
+      space: codeSpace.space && {
+        ...codeSpace.space,
+        memoryText: `- noted at ${hour}`,
+        files: [
+          {
+            id: `s${hour}`,
+            filename: `spec-${hour}.pdf`,
+            contentType: 'application/pdf',
+            sizeBytes: 1,
+          },
+        ],
+        code: codeSpace.space.code && {
+          ...codeSpace.space.code,
+          clonedNow: hour === 10,
+          envNames: hour === 10 ? ['NPM_TOKEN'] : ['NPM_TOKEN', 'API_URL'],
+        },
+      },
+    });
+    const first = splitSections(buildSystemSections(at(10)));
+    const later = splitSections(buildSystemSections(at(15)));
+    expect(later.system).toBe(first.system);
+    expect(later.systemTail).not.toBe(first.systemTail);
+    // The cached part is the bulk of it.
+    expect(first.system.length).toBeGreaterThan((first.systemTail ?? '').length * 4);
   });
 
   it("counts a space's instructions, memory, pinned files and the summary apart from the platform's own words", () => {

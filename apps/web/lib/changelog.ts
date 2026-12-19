@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-19',
     entries: [
       {
+        kind: 'changed',
+        title: 'Long chats re-read less of their prompt',
+        detail:
+          "The part of a chat's instructions that changes during a conversation (the hour, memory, the file list) is now sent after the part that stays the same, so the provider keeps the long part cached instead of reading it afresh each hour or after each upload. An attached PDF is sent to models that read documents as the document alone, without a second copy of its text.",
+      },
+      {
         kind: 'fixed',
         title: 'Compaction is counted once',
         detail:

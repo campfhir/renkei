@@ -7,6 +7,7 @@
  */
 import {
   breakdownOf,
+  splitSections,
   contextWindowOfLlm,
   fitMessages,
   maskCredentialHeaders,
@@ -67,17 +68,23 @@ export async function callModel(run: TurnRun): Promise<ModelCall> {
   // modelCallTimeout — read again for every attempt.
   let budgetBound: boolean;
   // The request as it went out, for the usage breakdown of the reply.
-  let sent: { system: string; messages: LlmMessage[] };
+  let sent: { system: string; systemTail?: string; messages: LlmMessage[] };
   for (;;) {
     const timeout = modelCallTimeout(run.turn, run.now());
     budgetBound = timeout.budgetBound;
-    sent = { system: run.system, messages: fittedMessages(run) };
+    // In its parts, the prompt goes out as what holds and then what
+    // changes, so the provider's cache of the first survives the second.
+    sent = {
+      ...(run.systemSections ? splitSections(run.systemSections) : { system: run.system }),
+      messages: fittedMessages(run),
+    };
     // Stop and shutdown abort the call through the turn's own signal;
     // which of the two it was is read off stopReason once it has failed.
     result = await streamOrComplete(
       run.deps.llm.provider,
       {
         system: sent.system,
+        ...(sent.systemTail ? { systemTail: sent.systemTail } : {}),
         messages: sent.messages,
         tools: run.requestTools,
         ...(run.requestTools.length > 0 ? { toolChoice: 'auto' as const } : {}),
@@ -183,14 +190,10 @@ export async function callModel(run: TurnRun): Promise<ModelCall> {
   }
 
   const reply = result.val;
-  reply.usage.breakdown = breakdownOf(
-    { system: sent.system, messages: sent.messages, tools: run.requestTools },
-    reply,
-    {
-      ...(run.systemSections ? { sections: run.systemSections } : {}),
-      ...(run.input.userText ? { userText: run.input.userText } : {}),
-    }
-  );
+  reply.usage.breakdown = breakdownOf({ ...sent, tools: run.requestTools }, reply, {
+    ...(run.systemSections ? { sections: run.systemSections } : {}),
+    ...(run.input.userText ? { userText: run.input.userText } : {}),
+  });
   run.totals.inputTokens += reply.usage.inputTokens;
   run.totals.outputTokens += reply.usage.outputTokens;
   await run.deps.store.recordUsage(reply.usage, undefined, timing.durationMs);

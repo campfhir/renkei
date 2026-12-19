@@ -11,7 +11,8 @@
  */
 
 import {
-  joinSections,
+  splitSections,
+  systemTextOf,
   type InputBucket,
   type LlmContentBlock,
   type LlmMessage,
@@ -387,14 +388,21 @@ function fileLine(file: { id: string; filename: string; contentType: string; siz
 /**
  * The system prompt in its parts, each with who wrote it: the platform's
  * own briefs and context lines, the space's instructions, memory notes,
- * the text of files kept in context, the folded history's summary. Joined
- * (`joinSections`), they are the prompt as sent; apart, they are what a
+ * the text of files kept in context, the folded history's summary. Split
+ * (`splitSections`), they are the prompt as sent; apart, they are what a
  * call's usage is broken down by (@renkei/agent-llm's usage-breakdown.ts).
  */
 export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
   const sections: PromptSection[] = [];
   const add = (origin: PromptSection['origin'], text: string) => sections.push({ origin, text });
   const platform = (text: string) => add('platform', text);
+  // What differs between requests of one chat — the hour, memory, a file
+  // list, the checkout's state — is marked, and sent after everything that
+  // holds (splitSections): the long standing text then stays a prefix the
+  // provider reads from its cache instead of writing again each time one
+  // of these moves.
+  const changing = (origin: PromptSection['origin'], text: string) =>
+    sections.push({ origin, text, changes: true });
   platform(STANDING_BRIEF);
   const who: string[] = [];
   if (input.personName) who.push(`You are talking with ${input.personName}.`);
@@ -434,10 +442,10 @@ export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
       `These times are approximate. For the exact current time, a day of the week, or any date relative to today (yesterday, next Friday, two weeks out), call resolve_date with timezone "${zone}" unless the person names another — never work a date, time or weekday out yourself.`
     );
   }
-  platform(who.join(' '));
+  changing('platform', who.join(' '));
 
   if (input.chatSummary) {
-    add(
+    changing(
       'summary',
       `Earlier in this conversation (condensed to keep it within context — the original messages and the results of earlier tool calls are no longer sent, only this summary; call a tool again if you need its full output):\n${input.chatSummary}`
     );
@@ -449,7 +457,7 @@ export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
       add('instructions', `Space instructions:\n${input.space.instructions}`);
     }
     if (input.space.memoryText) {
-      add(
+      changing(
         'memory',
         `Space memory (notes kept across this space's chats, newest last):\n${input.space.memoryText}`
       );
@@ -470,7 +478,8 @@ export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
       );
     }
     if (onDemand.length > 0) {
-      platform(
+      changing(
+        'platform',
         `Space artifacts to consult on demand (artifact_search finds the passages across them that match a question; chat_read_attachment reads one by id, in pages; chat_attach_to_sandbox stages its bytes into the sandbox):\n${onDemand.map(fileLine).join('\n')}`
       );
     }
@@ -483,19 +492,37 @@ export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
       );
     } else if (input.space.code) {
       const code = input.space.code;
-      platform(
+      const where =
         `This is a code space on the repository ${code.repoFullName}` +
-          (code.branch ? ` (branch ${code.branch})` : '') +
-          (code.ready
-            ? `.${code.clonedNow ? ' It is being cloned into the sandbox as this turn’s first step; that step’s result says whether the checkout is usable.' : ''}${code.envNames.length ? ` Its environment sets: ${code.envNames.join(', ')}.` : ' It has no environment variables.'}\n\n${CODE_BRIEF}\n\n${PREVIEWS_BRIEF}\n\n${HEALTH_BRIEF}${code.servicesEnabled ? `\n\n${SERVICES_BRIEF}` : ''}${code.watchPullRequests ? `\n\n${PR_WATCH_BRIEF}` : ''}`
-            : code.starting
+        (code.branch ? ` (branch ${code.branch})` : '');
+      if (code.ready) {
+        // The repository and branch hold; whether it was cloned just now
+        // and what its environment sets can differ from one turn to the next.
+        platform(
+          `${where}.\n\n${CODE_BRIEF}\n\n${PREVIEWS_BRIEF}\n\n${HEALTH_BRIEF}${code.servicesEnabled ? `\n\n${SERVICES_BRIEF}` : ''}${code.watchPullRequests ? `\n\n${PR_WATCH_BRIEF}` : ''}`
+        );
+        changing(
+          'platform',
+          (code.clonedNow
+            ? 'The repository is being cloned into the sandbox as this turn’s first step; that step’s result says whether the checkout is usable. '
+            : '') +
+            (code.envNames.length
+              ? `The code space’s environment sets: ${code.envNames.join(', ')}.`
+              : 'The code space has no environment variables.')
+        );
+      } else {
+        changing(
+          'platform',
+          where +
+            (code.starting
               ? `. Its sandbox is still starting (${code.notReady ?? 'not ready'}) — after a release this takes a few minutes — so the code_* tools are not available in this turn. If the person asks for work in the repository: ${SANDBOX_STARTING_ADVICE}`
               : `. Its checkout is not usable right now (${code.notReady ?? 'not ready'}), so the code_* tools are not available in this turn; say so if the person asks for work in the repository.`)
-      );
+        );
+      }
     }
     if (input.autoMode) platform(AUTO_BRIEF);
   } else if (input.userMemoryText) {
-    add(
+    changing(
       'memory',
       `Memory (notes kept about this person across their chats, newest last):\n${input.userMemoryText}`
     );
@@ -504,7 +531,8 @@ export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
     platform(memoryBrief(input.space !== null));
   }
   if (input.chatFiles.length > 0) {
-    platform(
+    changing(
+      'platform',
       `Files attached to this chat (their text, when it could be extracted, is inline in the messages; read the rest with chat_read_attachment):\n${input.chatFiles.map(fileLine).join('\n')}`
     );
   }
@@ -521,10 +549,10 @@ export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
   if (input.hasDelegate) {
     platform(DELEGATE_BRIEF);
   }
-  if (input.projectBrief) platform(input.projectBrief);
+  if (input.projectBrief) changing('platform', input.projectBrief);
 
   if (input.agentsBrief) {
-    platform(input.agentsBrief);
+    changing('platform', input.agentsBrief);
   }
   if (input.hasTasks !== false) {
     platform(
@@ -565,8 +593,9 @@ export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
   return sections;
 }
 
+/** The whole system prompt as one text: what holds, then what changes. */
 export function buildSystemPrompt(input: SystemPromptInput): string {
-  return joinSections(buildSystemSections(input));
+  return systemTextOf(splitSections(buildSystemSections(input)));
 }
 
 export interface HistoryTarget {
@@ -582,6 +611,11 @@ function keepsThinking(message: StoredMessage, target: HistoryTarget): boolean {
     message.llmModelId === target.llmModelId &&
     target.providerName === 'anthropic'
   );
+}
+
+/** The provider is sent a PDF as a document it reads; the others get a placeholder for one. */
+function readsDocuments(target: HistoryTarget): boolean {
+  return target.providerName === 'anthropic';
 }
 
 function stripThinking(blocks: LlmContentBlock[]): LlmContentBlock[] {
@@ -631,6 +665,29 @@ function elided(block: Extract<LlmContentBlock, { type: 'tool_result' }>) {
   };
 }
 
+/** The opening tag of an attached file's text block (attachments.ts writes it). */
+const ATTACHMENT_OPENING = /^<attachment [^>\n]*>/;
+
+/**
+ * A PDF attached to a message is stored twice: an excerpt of its text and
+ * the document itself. A model that reads the document needs no excerpt
+ * of it, so for one the excerpt gives way to a line; the rest of the text
+ * is still read with chat_read_attachment. A dialect that cannot take a
+ * document keeps the excerpt, which is then all it has.
+ */
+function withoutPdfExcerpts(blocks: LlmContentBlock[]): LlmContentBlock[] {
+  return blocks.map((block, index) => {
+    const next = blocks[index + 1];
+    if (block.type !== 'text' || next?.type !== 'document') return block;
+    const opening = ATTACHMENT_OPENING.exec(block.text)?.[0];
+    if (!opening || !opening.includes('type="application/pdf"')) return block;
+    return {
+      type: 'text',
+      text: `${opening}\n[the document follows in full; chat_read_attachment reads its text in pages]\n</attachment>`,
+    };
+  });
+}
+
 export function buildHistory(
   messages: StoredMessage[],
   target: HistoryTarget,
@@ -676,6 +733,7 @@ export function buildHistory(
         )
       );
       blocks = blocks.filter((block) => block.type !== 'tool_result' || calls.has(block.toolUseId));
+      if (readsDocuments(target)) blocks = withoutPdfExcerpts(blocks);
       if (options.elideEarlierToolResults && message.turnId !== target.turnId) {
         const names = new Map(
           (previous?.role === 'assistant' ? previous.content : []).flatMap((block) =>

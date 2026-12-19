@@ -117,6 +117,15 @@ export interface LlmToolDef {
 
 export interface LlmRequest {
   system: string;
+  /**
+   * The part of the system prompt that changes between calls of one
+   * conversation (the hour, a file list, memory), sent after `system`.
+   * Kept apart so `system` stays a stable prefix: with `promptCache` the
+   * Anthropic adapter marks `system` alone, and a change here re-reads the
+   * tools and `system` from the cache rather than writing them again. The
+   * OpenAI dialects cache by prefix on their own and gain the same.
+   */
+  systemTail?: string;
   messages: LlmMessage[];
   tools: LlmToolDef[];
   /**
@@ -407,4 +416,9 @@ export function wireRequestCauseOf(cause: unknown): WireRequestCause | null {
     if (typeof value === 'string') headers[key] = value;
   }
   return { summary: row.summary, url: row.url, headers, request: { ...row.request } };
+}
+
+/** The whole system prompt of a request, as a dialect with one system slot sends it. */
+export function systemTextOf(request: Pick<LlmRequest, 'system' | 'systemTail'>): string {
+  return request.systemTail ? `${request.system}\n\n${request.systemTail}` : request.system;
 }
