@@ -76,13 +76,13 @@ export interface ChatStore {
   /** Whether the owner has a chat with a message, touched before `before`. */
   hasOwnedBefore(ownerSubject: string, before: Date): Promise<boolean>;
   /**
-   * The unarchived chats in these spaces, most recently touched first
-   * (ties by id), leaving out `excludeOwner`'s own; `since` bounds
-   * `updatedAt` (inclusive).
+   * The unarchived chats in these spaces — or, with `archived`, only the
+   * archived ones — most recently touched first (ties by id), leaving out
+   * `excludeOwner`'s own; `since` bounds `updatedAt` (inclusive).
    */
   listInSpaces(
     spaceIds: string[],
-    options: { excludeOwner: string | null; since?: Date; limit: number }
+    options: { excludeOwner: string | null; since?: Date; archived?: boolean; limit: number }
   ): Promise<ChatRecord[]>;
   /** These chats (unknown ids left out), most recently touched first (ties by id). */
   listByIds(chatIds: string[]): Promise<ChatRecord[]>;

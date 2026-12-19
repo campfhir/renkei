@@ -1,6 +1,6 @@
 import type { Scenario } from '../../domain';
 import type { DataStore } from '../../types';
-import { ANN, BOB, CAT, CHAT, SPACE, at, chatWorld, uid } from './fixtures';
+import { ANN, BOB, CAT, CHAT, SPACE, at, chatRow, chatWorld, uid } from './fixtures';
 
 const fixture = chatWorld();
 const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
@@ -73,6 +73,51 @@ export const chatScenarios: Scenario<DataStore>[] = [
       ),
       ids(await store.chats.listInSpaces([SPACE.annChat], { excludeOwner: null, limit: 1 })),
       await store.chats.listInSpaces([], { excludeOwner: null, limit: 5 }),
+    ],
+  },
+  {
+    method: 'chats.listInSpaces',
+    name: 'archived only, newest first, excluding an owner',
+    fixture: {
+      ...fixture,
+      chats: [
+        ...(fixture.chats ?? []),
+        chatRow({
+          id: uid(210),
+          owner_subject: ANN,
+          title: 'archived in alpha',
+          space_id: SPACE.annChat,
+          archived_at: at(18),
+          created_at: at(3),
+          updated_at: at(18),
+        }),
+        chatRow({
+          id: uid(211),
+          owner_subject: BOB,
+          title: 'bob archived in alpha',
+          space_id: SPACE.annChat,
+          archived_at: at(10),
+          created_at: at(3),
+          updated_at: at(10),
+        }),
+      ],
+    },
+    run: async (store) => [
+      ids(
+        await store.chats.listInSpaces([SPACE.annChat], {
+          excludeOwner: null,
+          archived: true,
+          limit: 50,
+        })
+      ),
+      ids(
+        await store.chats.listInSpaces([SPACE.annChat], {
+          excludeOwner: ANN,
+          archived: true,
+          limit: 50,
+        })
+      ),
+      ids(await store.chats.listInSpaces([SPACE.annChat], { excludeOwner: null, limit: 50 })),
     ],
   },
   {
