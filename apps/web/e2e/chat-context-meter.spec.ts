@@ -85,6 +85,7 @@ test.describe('chat context meter', () => {
       await expect(carried).toHaveCount(0);
       await menu.getByText('What the last request carried').click();
       await expect(menu.getByText('Platform context')).toBeVisible();
+      await shot(page, testInfo, 'chat-context-meter-carried');
       await page.keyboard.press('Escape');
       await shot(page, testInfo, 'chat-context-meter-limited');
 
