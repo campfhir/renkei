@@ -31,7 +31,7 @@ export interface TokenKindPart {
   tokens: number;
   /** "12.4k" */
   value: string;
-  /** 0–100, of the whole bar. */
+  /** 0–100: how much of the bar's width it takes. */
   share: number;
 }
 
@@ -69,8 +69,13 @@ function tokensOf(counts: TokenKindCounts, key: TokenKindKey): number {
   }
 }
 
-/** The bar's parts, in a fixed order; the kinds with nothing in them left out. */
-export function tokenKinds(counts: TokenKindCounts): TokenKindPart[] {
+/**
+ * The bar's parts, in a fixed order; the kinds with nothing in them left
+ * out. They fill the bar unless `filled` (0–100) says how much of it they
+ * take together: the context ring's bar is the model's whole window, and
+ * what is left of it stays empty.
+ */
+export function tokenKinds(counts: TokenKindCounts, filled = 100): TokenKindPart[] {
   const parts = KINDS.map((kind) => ({ ...kind, tokens: tokensOf(counts, kind.key) }));
   const total = parts.reduce((sum, part) => sum + part.tokens, 0);
   return parts
@@ -78,11 +83,14 @@ export function tokenKinds(counts: TokenKindCounts): TokenKindPart[] {
     .map((part) => ({
       ...part,
       value: formatTokens(part.tokens),
-      share: (part.tokens / total) * 100,
+      share: (part.tokens / total) * Math.min(100, Math.max(0, filled)),
     }));
 }
 
 /** The bar in a sentence, for a reader who cannot see it. */
 export function tokenKindsSummary(parts: TokenKindPart[]): string {
-  return parts.map((part) => `${part.label} ${part.value} (${Math.round(part.share)}%)`).join(', ');
+  const total = parts.reduce((sum, part) => sum + part.tokens, 0);
+  return parts
+    .map((part) => `${part.label} ${part.value} (${Math.round((part.tokens / total) * 100)}%)`)
+    .join(', ');
 }

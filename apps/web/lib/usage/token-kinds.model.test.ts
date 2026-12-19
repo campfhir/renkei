@@ -50,6 +50,28 @@ describe('the token bar', () => {
     ).toEqual([]);
   });
 
+  it('leaves the rest of the bar empty when the parts are only some of a whole', () => {
+    const parts = tokenKinds(
+      {
+        inputTokens: 40_000,
+        outputTokens: 2_000,
+        cacheReadInputTokens: 30_000,
+        cacheWriteInputTokens: null,
+      },
+      21
+    );
+    expect(parts.reduce((sum, part) => sum + part.share, 0)).toBeCloseTo(21);
+    expect(parts.map((part) => [part.key, part.share])).toEqual([
+      ['input', 5],
+      ['cacheRead', 15],
+      ['output', 1],
+    ]);
+    // In words it is still each part's share of what was counted.
+    expect(tokenKindsSummary(parts)).toBe(
+      'Input 10.0k (24%), Cache read 30.0k (71%), Output 2.0k (5%)'
+    );
+  });
+
   it('says the bar in words', () => {
     const parts = tokenKinds({
       inputTokens: 20_000,

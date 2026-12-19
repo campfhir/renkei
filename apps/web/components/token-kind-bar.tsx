@@ -2,7 +2,7 @@
  * Tokens at a glance: one bar in four colours — input, cache read, cache
  * write, output — with the figures under it. My usage and Organization
  * Usage draw it over a period, the chat's model menu over the last
- * request. What the parts are is lib/usage/token-kinds.model.ts.
+ * request, as wide as the model's window is full. What the parts are is lib/usage/token-kinds.model.ts.
  */
 
 import {
@@ -24,12 +24,15 @@ const KIND_CLASS: Record<TokenKindKey, string> = {
 export function TokenKindBar({
   counts,
   size = 'md',
+  filled = 100,
 }: {
   counts: TokenKindCounts;
+  /** How much of the bar the parts take together (0–100); the rest stays empty. */
+  filled?: number;
   /** `sm` fits the model menu: a thinner bar and smaller figures. */
   size?: 'sm' | 'md';
 }) {
-  const parts = tokenKinds(counts);
+  const parts = tokenKinds(counts, filled);
   if (parts.length === 0) return null;
   return (
     <div data-testid="token-kind-bar">

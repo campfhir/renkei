@@ -94,9 +94,11 @@ export function Switch({ on }: { on: boolean }) {
 }
 
 /**
- * The counts behind the ring, a bar of the same, the last request in one
- * bar by how the provider counted it — what it carried a press away — and
- * Compact where there is something to compact.
+ * The counts behind the ring and one bar of the model's window: as full
+ * as the last request left it, coloured by how the provider counted that
+ * request, the rest empty — what it carried a press away — and Compact
+ * where there is something to compact. Before a request was measured the
+ * bar is the ring's own, in one colour.
  */
 function ContextRows({
   view,
@@ -114,12 +116,14 @@ function ContextRows({
         <div className="min-w-0 flex-1">
           <span className="block">Context</span>
           <span className="block text-[11px] text-gray-500">{view.detail}</span>
-          <span className="mt-1 block h-1.5 rounded-full bg-gray-200 dark:bg-gray-700">
-            <span
-              className={`block h-1.5 rounded-full bg-current ${METER_TONE[view.tone]}`}
-              style={{ width: `${view.percent}%` }}
-            />
-          </span>
+          {breakdown ? null : (
+            <span className="mt-1 block h-1.5 rounded-full bg-gray-200 dark:bg-gray-700">
+              <span
+                className={`block h-1.5 rounded-full bg-current ${METER_TONE[view.tone]}`}
+                style={{ width: `${view.percent}%` }}
+              />
+            </span>
+          )}
         </div>
         {onCompact ? (
           <button
@@ -133,7 +137,7 @@ function ContextRows({
       </div>
       {breakdown ? (
         <div className="mt-2">
-          <TokenKindBar counts={contextKinds(breakdown)} size="sm" />
+          <TokenKindBar counts={contextKinds(breakdown)} size="sm" filled={view.percent} />
           <details className="mt-1 text-[11px] text-gray-500">
             <summary className="cursor-pointer text-blue-600 hover:underline dark:text-blue-400">
               What the last request carried
