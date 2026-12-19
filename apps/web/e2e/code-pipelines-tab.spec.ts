@@ -139,7 +139,10 @@ test('a GitHub code space’s Actions tab lists the repository’s runs and narr
   // The tabs that do not fit the row are under More rather than scrolled
   // to; one picked there opens and takes its place in the row.
   const row = main.getByRole('tablist', { name: 'Space sections' });
-  expect(await row.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+  // The row sorts its tabs again after the widths above; look until it has.
+  await expect
+    .poll(() => row.evaluate((element) => element.scrollWidth - element.clientWidth))
+    .toBe(0);
   await moreTabs(main).click();
   const menu = main.getByRole('menu', { name: 'More about the space' });
   await expect(menu.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
