@@ -1,4 +1,4 @@
-import { buildHistory, buildSystemPrompt } from './request-builder';
+import { ELIDED_PICTURE_NOTE, buildHistory, buildSystemPrompt } from './request-builder';
 import type { StoredMessage } from './messages';
 
 function row(
@@ -941,6 +941,83 @@ describe('buildHistory with elideEarlierToolResults', () => {
       .flatMap((message) => message.content)
       .find((block) => block.type === 'tool_result' && block.toolUseId === 'r1');
     expect(read && read.type === 'tool_result' ? read.content : '').toBe(long);
+  });
+});
+
+describe('buildHistory and what the platform wrote into earlier turns', () => {
+  const nudge = (seq: number, turnId: string) =>
+    row({
+      seq,
+      role: 'user',
+      kind: 'nudge',
+      turnId,
+      blocks: [{ type: 'text', text: 'Carry on.' }],
+    });
+  const said = (seq: number, turnId: string, text: string) =>
+    row({ seq, role: 'assistant', turnId, blocks: [{ type: 'text', text }] });
+
+  it('does not send an earlier turn’s auto-mode nudges again, and keeps this turn’s where they were written', () => {
+    const rows = [
+      row({ seq: 1, role: 'user', turnId: 'before', blocks: [{ type: 'text', text: 'do it' }] }),
+      said(2, 'before', 'Started.'),
+      nudge(3, 'before'),
+      said(4, 'before', 'Half way.'),
+      nudge(5, 'before'),
+      said(6, 'before', 'Done.'),
+      row({ seq: 7, role: 'user', turnId: 'now', blocks: [{ type: 'text', text: 'and this' }] }),
+      said(8, 'now', 'On it.'),
+      nudge(9, 'now'),
+    ];
+    const texts = (message: { content: { type: string; text?: string }[] }) =>
+      message.content.map((block) => block.text);
+    const history = buildHistory(rows, target, null);
+    expect(history.map((message) => [message.role, texts(message)])).toEqual([
+      ['user', ['do it']],
+      // The replies the nudges stood between read as one reply.
+      ['assistant', ['Started.', 'Half way.', 'Done.']],
+      ['user', ['and this']],
+      ['assistant', ['On it.']],
+      ['user', ['Carry on.']],
+    ]);
+  });
+
+  it('leaves a line where a tool’s picture from an earlier turn was, and keeps this turn’s', () => {
+    const picture = { type: 'image' as const, mediaType: 'image/png', dataBase64: 'AAAA' };
+    const shot = (seq: number, turnId: string | undefined, id: string) => [
+      row({
+        seq,
+        role: 'assistant',
+        ...(turnId ? { turnId } : {}),
+        blocks: [{ type: 'tool_use', id, name: 'code_screenshot', input: {} }],
+      }),
+      row({
+        seq: seq + 1,
+        role: 'user',
+        kind: 'tool_results',
+        ...(turnId ? { turnId } : {}),
+        blocks: [{ type: 'tool_result', toolUseId: id, content: 'shot taken' }, picture],
+      }),
+    ];
+    const rows = [
+      // A picture the person attached is theirs, and stays.
+      row({ seq: 1, role: 'user', blocks: [{ type: 'text', text: 'look' }, picture] }),
+      ...shot(2, undefined, 's1'),
+      row({ seq: 4, role: 'assistant', blocks: [{ type: 'text', text: 'ok' }] }),
+      row({ seq: 5, role: 'user', turnId: 'now', blocks: [{ type: 'text', text: 'again' }] }),
+      ...shot(6, 'now', 's2'),
+    ];
+    const history = buildHistory(rows, target, null, { elideEarlierToolResults: true });
+    expect(history[0].content.map((block) => block.type)).toEqual(['text', 'image']);
+    expect(history[2].content).toEqual([
+      { type: 'tool_result', toolUseId: 's1', content: 'shot taken' },
+      { type: 'text', text: ELIDED_PICTURE_NOTE },
+    ]);
+    expect(history[6].content.map((block) => block.type)).toEqual(['tool_result', 'image']);
+    // Without the option, as in a chat outside a code space, nothing is trimmed.
+    expect(buildHistory(rows, target, null)[2].content.map((block) => block.type)).toEqual([
+      'tool_result',
+      'image',
+    ]);
   });
 });
 

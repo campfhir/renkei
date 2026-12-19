@@ -58,7 +58,7 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: 'changed',
         title: 'Code chats carry less standing context',
         detail:
-          'The instructions Renkei gives the model in a code chat say the same in fewer words, and the reminder an auto-mode task repeats is shorter, so more of each request is yours.',
+          'The instructions Renkei gives the model in a code chat say the same in fewer words, and the reminders an auto-mode task was given are not sent again once that turn is over. A screenshot or other picture a tool returned in an earlier turn of a code chat is no longer resent with every request either; the model takes it again when it needs it.',
       },
       {
         kind: 'added',

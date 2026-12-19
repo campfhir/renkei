@@ -609,13 +609,18 @@ const NEVER_ELIDED = new Set(['code_delegate', 'chat_delegate']);
 
 export interface HistoryOptions {
   /**
-   * Trim the tool results of turns before this one to their head. A code
-   * chat's context is for coordinating, and a file read three turns ago
-   * is not coordination; the model is told to call again rather than
-   * recall (CODE_BRIEF). The current turn's results stay whole.
+   * Trim the tool results of turns before this one to their head, and
+   * leave a line where a tool's picture or document was. A code chat's
+   * context is for coordinating, and a file read or a screenshot from
+   * three turns ago is not coordination; the model is told to call again
+   * rather than recall (CODE_BRIEF). The current turn's results stay whole.
    */
   elideEarlierToolResults?: boolean;
 }
+
+/** What stands in a request for a picture or document a tool returned in an earlier turn. */
+export const ELIDED_PICTURE_NOTE =
+  '[a picture or document a tool returned in an earlier turn, trimmed from context; call the tool again if you need it]';
 
 function elided(block: Extract<LlmContentBlock, { type: 'tool_result' }>) {
   if (block.content.length <= ELIDED_RESULT_KEEP_CHARS) return block;
@@ -638,6 +643,11 @@ export function buildHistory(
     // Folded into the chat's summary (compaction.ts): the summary carries
     // this content now, sent once as system-prompt text, not per message.
     .filter((message) => message.summaryId === null)
+    // An auto-mode nudge is the runner's word to carry on within its own
+    // turn. Once that turn is over it says nothing, so it is not sent
+    // again; inside the turn every nudge stays where it was written, so
+    // the request's prefix, and the provider's cache of it, hold.
+    .filter((message) => message.kind !== 'nudge' || message.turnId === target.turnId)
     .sort((a, b) => a.seq - b.seq);
 
   const out: LlmMessage[] = [];
@@ -677,6 +687,13 @@ export function buildHistory(
             ? elided(block)
             : block
         );
+        if (message.kind === 'tool_results') {
+          blocks = blocks.map((block) =>
+            block.type === 'image' || block.type === 'document'
+              ? { type: 'text', text: ELIDED_PICTURE_NOTE }
+              : block
+          );
+        }
       }
     }
     if (blocks.length === 0) continue;

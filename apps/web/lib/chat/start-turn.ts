@@ -82,7 +82,12 @@ import { touchChat, type ChatRow } from './store';
 import { getSpaceRow } from './spaces';
 import { deriveTitle } from './titles';
 import { createOutboundRedactor } from './outbound-redaction';
-import { buildHistory, buildSystemSections, userTextOrigin } from './request-builder';
+import {
+  ELIDED_PICTURE_NOTE,
+  buildHistory,
+  buildSystemSections,
+  userTextOrigin,
+} from './request-builder';
 import { sandboxScopeOf } from './sandbox-scope';
 import {
   AUTO_DIRECT_CONNECTORS,
@@ -1506,7 +1511,11 @@ async function executeTurnBody(
         assistantMessage: input.assistantMessage,
         system: prompt.system,
         systemSections: prompt.sections,
-        userText: userTextOrigin(context.rows, [SILENT_REPLY_NUDGE, AUTO_NUDGE_TEXT]),
+        userText: userTextOrigin(context.rows, [
+          SILENT_REPLY_NUDGE,
+          AUTO_NUDGE_TEXT,
+          ELIDED_PICTURE_NOTE,
+        ]),
         history: prompt.history,
         thinkingBudget: input.thinkingBudget,
         ...(context.code?.prelude ? { prelude: [context.code.prelude] } : {}),
