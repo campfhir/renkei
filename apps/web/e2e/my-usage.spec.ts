@@ -57,6 +57,12 @@ test('my usage charts my own buckets', async ({ page, person: _person }, testInf
     await expect(main.getByText('Active days')).toBeVisible();
     // Where my tokens went: the model's own counts, split by what they were.
     const breakdown = main.getByRole('region', { name: 'Where tokens go' });
+    // At a glance, one bar as the provider counted them; what they were is a press away.
+    await expect(
+      breakdown.getByTestId('token-kind-bar').locator('[data-kind="output"]')
+    ).toBeVisible();
+    await expect(breakdown.getByText('Platform context')).toBeHidden();
+    await breakdown.getByText('What the tokens were').click();
     await expect(breakdown.getByText('4.0k read · 1.0k written')).toBeVisible();
     await expect(breakdown.getByText('Platform context')).toBeVisible();
     await expect(breakdown.getByText('Response', { exact: true })).toBeVisible();

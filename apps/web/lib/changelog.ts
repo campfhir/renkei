@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: 'Token usage at a glance: one bar for input, cache read, cache write and output',
+        detail:
+          "Where tokens go on My Usage and Organization Usage now opens with one bar in four colours, counted the way your model provider counts them, so the figures can be held beside the provider's own dashboard. What the tokens were is a press away under it. The chat's model menu shows the last request the same way.",
+      },
+      {
+        kind: 'changed',
         title: 'Chats start with the tools your organization uses',
         detail:
           "The connector tools people in your organization call most are offered to a chat up front, with no search first. Once enough use is on record, tools of Renkei's own that nobody has been calling are found by search instead of being sent with every request, which leaves more of each request for the conversation.",

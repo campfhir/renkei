@@ -3,7 +3,8 @@
  * ring's list (the chat's model menu): the rows a breakdown is shown as,
  * their order and wording, each one's share, and the lines beside them.
  *
- * A breakdown is the ledger's tokens by what they were. The input rows are
+ * A breakdown is the ledger's tokens by what they were; how the provider
+ * counted them (cached or not) is the bar over it, token-kinds.model.ts. The input rows are
  * what the model read; the output rows what it wrote. The platform's own
  * context is one row, its tool definitions counted in it and named beside
  * it. A bucket with nothing in it is left out. Tested in
@@ -12,6 +13,7 @@
 
 import { formatTokens } from '@/lib/format-tokens';
 import type { TokenBreakdownTotals } from './org-usage';
+import type { TokenKindCounts } from './token-kinds.model';
 
 export type BreakdownRowKey =
   | 'platform'
@@ -143,7 +145,7 @@ export interface BreakdownView {
   written: BreakdownRow[];
   /** "1.2M read · 80k written", over the calls that were broken down. */
   totals: string;
-  /** Lines under the rows: the cache, compaction, what was not broken down. */
+  /** Lines under the rows: compaction, and what was not broken down. */
   notes: string[];
   /** Nothing in the window was broken down; `notes` may still say why. */
   empty: boolean;
@@ -156,15 +158,6 @@ export function breakdownView(totals: TokenBreakdownTotals): BreakdownView {
   const readTotal = read.reduce((sum, row) => sum + row.tokens, 0);
   const writtenTotal = written.reduce((sum, row) => sum + row.tokens, 0);
   const notes: string[] = [];
-  if (totals.cacheReadInputTokens > 0 || totals.cacheWriteInputTokens > 0) {
-    const share = Math.round(percent(totals.cacheReadInputTokens, totals.inputTokens));
-    notes.push(
-      `Cache: ${formatTokens(totals.cacheReadInputTokens)} of what was read came from the provider's cache (${share}%)` +
-        (totals.cacheWriteInputTokens > 0
-          ? `, and ${formatTokens(totals.cacheWriteInputTokens)} was written to it.`
-          : '.')
-    );
-  }
   const compaction = totals.compactionInputTokens + totals.compactionOutputTokens;
   if (compaction > 0) {
     notes.push(
@@ -186,11 +179,14 @@ export function breakdownView(totals: TokenBreakdownTotals): BreakdownView {
   };
 }
 
-/** What the last request to the model carried, for the context ring's list. */
+/** What the last request to the model carried, for the context ring's bar and list. */
 export interface ContextBreakdown {
   input: TokenBreakdownTotals['input'];
-  /** How much of it the provider served from its cache; null when it did not say. */
+  /** What the reply to it came to. */
+  outputTokens: number;
+  /** How much of it the provider served from its cache, and wrote to it; null when it did not say. */
   cacheReadInputTokens: number | null;
+  cacheWriteInputTokens: number | null;
 }
 
 export interface ContextLine {
@@ -203,28 +199,28 @@ export interface ContextLine {
   detail: string | null;
 }
 
-/** The ring's list: what the last request carried, largest first, and the cached share. */
-export function contextLines(context: ContextBreakdown | null): {
-  lines: ContextLine[];
-  cached: string | null;
-} {
-  if (context === null) return { lines: [], cached: null };
-  const rows = inputRows({
+/** The ring's bar: the last request and its reply as the provider counted them. */
+export function contextKinds(context: ContextBreakdown): TokenKindCounts {
+  const inputTokens = Object.values(context.input).reduce((sum, tokens) => sum + tokens, 0);
+  return {
+    inputTokens,
+    outputTokens: context.outputTokens,
+    cacheReadInputTokens: context.cacheReadInputTokens,
+    cacheWriteInputTokens: context.cacheWriteInputTokens,
+  };
+}
+
+/** The ring's list, opened from the bar: what the last request carried, largest first. */
+export function contextLines(context: ContextBreakdown | null): ContextLine[] {
+  if (context === null) return [];
+  return inputRows({
     input: context.input,
     output: { response: 0, thinking: 0, toolCalls: 0 },
-  });
-  const total = rows.reduce((sum, row) => sum + row.tokens, 0);
-  return {
-    lines: rows.map((row) => ({
-      key: row.key,
-      label: row.label,
-      value: formatTokens(row.tokens),
-      share: row.share,
-      detail: row.detail,
-    })),
-    cached:
-      context.cacheReadInputTokens !== null && total > 0
-        ? `${formatTokens(context.cacheReadInputTokens)} of it read from cache (${Math.round(percent(context.cacheReadInputTokens, total))}%)`
-        : null,
-  };
+  }).map((row) => ({
+    key: row.key,
+    label: row.label,
+    value: formatTokens(row.tokens),
+    share: row.share,
+    detail: row.detail,
+  }));
 }
