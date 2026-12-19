@@ -35,7 +35,8 @@ import { modelPickable } from './chat-thread.model';
 import { ROW_HEIGHT } from './composer-row';
 import ContextMeter, { METER_TONE } from './context-meter';
 import { meterView, type MeterView } from './context-meter.model';
-import { TokenKindBar } from '@/components/token-kind-bar';
+import Modal from '@/components/modal';
+import { TokenKindBar, TokenKindTrack } from '@/components/token-kind-bar';
 import {
   contextKinds,
   contextLines,
@@ -96,20 +97,22 @@ export function Switch({ on }: { on: boolean }) {
 /**
  * The counts behind the ring and one bar of the model's window: as full
  * as the last request left it, coloured by how the provider counted that
- * request, the rest empty — what it carried a press away — and Compact
- * where there is something to compact. Before a request was measured the
- * bar is the ring's own, in one colour.
+ * request, the rest empty. Pressing the bar opens what the colours are
+ * and what the request carried (ContextDetail). Before a request was
+ * measured the bar is the ring's own, in one colour, and opens nothing.
+ * Compact sits beside it where there is something to compact.
  */
 function ContextRows({
   view,
   breakdown,
   onCompact,
+  onDetail,
 }: {
   view: MeterView;
   breakdown: ContextBreakdown | null;
   onCompact: (() => void) | null;
+  onDetail: () => void;
 }) {
-  const lines = contextLines(breakdown);
   return (
     <div className="px-2 py-1.5">
       <div className="flex items-center gap-3">
@@ -136,29 +139,56 @@ function ContextRows({
         ) : null}
       </div>
       {breakdown ? (
-        <div className="mt-2">
-          <TokenKindBar counts={contextKinds(breakdown)} size="sm" filled={view.percent} />
-          <details className="mt-1 text-[11px] text-gray-500">
-            <summary className="cursor-pointer text-blue-600 hover:underline dark:text-blue-400">
-              What the last request carried
-            </summary>
-            <dl aria-label="What the last request carried" className="mt-1 space-y-0.5">
-              {lines.map((line) => (
-                <div key={line.key} className="flex items-baseline justify-between gap-2">
-                  <dt className="min-w-0 truncate">
-                    {line.label}
-                    {line.detail ? <span className="text-gray-400"> · {line.detail}</span> : null}
-                  </dt>
-                  <dd className="shrink-0 tabular-nums">
-                    {line.value} <span className="text-gray-400">({Math.round(line.share)}%)</span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </details>
-        </div>
+        <button
+          type="button"
+          onClick={onDetail}
+          aria-label="What the last request carried"
+          className="mt-2 block w-full rounded-full py-1 hover:opacity-80"
+        >
+          <TokenKindTrack counts={contextKinds(breakdown)} size="sm" filled={view.percent} />
+        </button>
       ) : null}
     </div>
+  );
+}
+
+/** The dialog the context bar opens: the bar again with what its colours are, and what the last request carried. */
+function ContextDetail({
+  view,
+  breakdown,
+  onClose,
+}: {
+  view: MeterView;
+  breakdown: ContextBreakdown;
+  onClose: () => void;
+}) {
+  const lines = contextLines(breakdown);
+  return (
+    <Modal title="Context" subtitle={view.detail} size="sm" onClose={onClose}>
+      <TokenKindBar counts={contextKinds(breakdown)} filled={view.percent} />
+      <h3 className="mb-1 mt-4 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        What the last request carried
+      </h3>
+      <dl
+        aria-label="What the last request carried"
+        className="space-y-1 text-sm text-gray-600 dark:text-gray-300"
+      >
+        {lines.map((line) => (
+          <div key={line.key} className="flex items-baseline justify-between gap-2">
+            <dt className="min-w-0">
+              {line.label}
+              {line.detail ? (
+                <span className="block text-xs text-gray-400">{line.detail}</span>
+              ) : null}
+            </dt>
+            <dd className="shrink-0 tabular-nums">
+              {line.value}{' '}
+              <span className="text-xs text-gray-400">({Math.round(line.share)}%)</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Modal>
   );
 }
 
@@ -199,6 +229,12 @@ export default function ModelSelect({
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const close = useCallback(() => dispatch({ type: 'dismissed' }), []);
+  // The context bar's dialog: opened from the menu, which closes under it.
+  const [detail, setDetail] = useState(false);
+  const openDetail = () => {
+    close();
+    setDetail(true);
+  };
   useDismiss(open, ref, close);
 
   // Fit the menu to the screen as it opens, and again when the screen
@@ -351,7 +387,12 @@ export default function ModelSelect({
             </button>
           ) : null}
           {meter ? (
-            <ContextRows view={meter} breakdown={contextBreakdown} onCompact={compact} />
+            <ContextRows
+              view={meter}
+              breakdown={contextBreakdown}
+              onCompact={compact}
+              onDetail={openDetail}
+            />
           ) : null}
         </div>
       ) : null}
@@ -491,7 +532,12 @@ export default function ModelSelect({
           {!narrow && meter ? (
             <div className="shrink-0">
               <div className="my-1 border-t border-gray-200 dark:border-gray-800" />
-              <ContextRows view={meter} breakdown={contextBreakdown} onCompact={compact} />
+              <ContextRows
+                view={meter}
+                breakdown={contextBreakdown}
+                onCompact={compact}
+                onDetail={openDetail}
+              />
             </div>
           ) : null}
           {hasHistory ? (
@@ -500,6 +546,9 @@ export default function ModelSelect({
             </p>
           ) : null}
         </div>
+      ) : null}
+      {detail && meter && contextBreakdown ? (
+        <ContextDetail view={meter} breakdown={contextBreakdown} onClose={() => setDetail(false)} />
       ) : null}
     </div>
   );

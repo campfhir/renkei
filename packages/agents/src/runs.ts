@@ -442,6 +442,8 @@ export interface RecordLlmCallInput {
   /** Whose spend it is: the run's owner, or the person the call served. */
   subject: string;
   agentId: string | null;
+  /** The chat the call was made in, so usage can tell its surface's cache apart. */
+  chatId?: string | null;
   runId?: string | null;
   stepId?: string | null;
   /**
@@ -524,6 +526,7 @@ export async function recordLlmCall(input: RecordLlmCallInput): Promise<Result<v
       getDataStore().usage.recordLlmCall({
         subject: input.subject,
         agentId: input.agentId,
+        chatId: input.chatId ?? null,
         runId: input.runId ?? null,
         stepId: uuidOrNull(input.stepId),
         purpose: input.purpose,

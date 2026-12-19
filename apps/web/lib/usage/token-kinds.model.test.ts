@@ -1,4 +1,4 @@
-import { tokenKinds, tokenKindsSummary } from './token-kinds.model';
+import { modelKinds, surfaceKinds, tokenKinds, tokenKindsSummary } from './token-kinds.model';
 
 describe('the token bar', () => {
   it('takes the cached tokens out of the input, so the four parts add up to what was read and written', () => {
@@ -82,5 +82,31 @@ describe('the token bar', () => {
     expect(tokenKindsSummary(parts)).toBe(
       'Input 5.0k (20%), Cache read 15.0k (60%), Output 5.0k (20%)'
     );
+  });
+});
+
+describe('a row of the bar', () => {
+  it('for a surface is its input with the cached part named', () => {
+    const parts = tokenKinds(
+      surfaceKinds({ input: 100, output: 20, cacheRead: 60, cacheWrite: 10 })
+    );
+    expect(parts.map((part) => [part.key, part.tokens])).toEqual([
+      ['input', 30],
+      ['cacheRead', 60],
+      ['cacheWrite', 10],
+      ['output', 20],
+    ]);
+  });
+
+  it('for a model is the same four', () => {
+    const parts = tokenKinds(
+      modelKinds({
+        inputTokens: 100,
+        outputTokens: 20,
+        cachedInputTokens: 60,
+        cacheWriteInputTokens: 10,
+      })
+    );
+    expect(parts.map((part) => part.tokens)).toEqual([30, 60, 10, 20]);
   });
 });

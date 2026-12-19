@@ -22,23 +22,44 @@ const CHAT_BUCKET_CASE = () =>
   END
 `;
 
-const ZERO: SurfaceTokens = { input: 0, output: 0 };
+const ZERO: SurfaceTokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
-function surfaceOf(rows: readonly ChatBucketRow[], bucket: string): SurfaceTokens {
-  const row = rows.find((candidate) => candidate.bucket === bucket);
-  return row
-    ? { input: Number(row.input_tokens ?? 0), output: Number(row.output_tokens ?? 0) }
-    : ZERO;
+interface CacheRow {
+  cache_read?: string | null;
+  cache_write?: string | null;
 }
 
-function sums(row: { input_tokens: string; output_tokens: string } | undefined): SurfaceTokens {
-  return { input: Number(row?.input_tokens ?? 0), output: Number(row?.output_tokens ?? 0) };
+function surfaceOf(
+  rows: readonly ChatBucketRow[],
+  cached: readonly (CacheRow & { bucket: string })[],
+  bucket: string
+): SurfaceTokens {
+  const row = rows.find((candidate) => candidate.bucket === bucket);
+  if (!row) return ZERO;
+  const cache = cached.find((candidate) => candidate.bucket === bucket);
+  return {
+    input: Number(row.input_tokens ?? 0),
+    output: Number(row.output_tokens ?? 0),
+    cacheRead: Number(cache?.cache_read ?? 0),
+    cacheWrite: Number(cache?.cache_write ?? 0),
+  };
+}
+
+function sums(
+  row: ({ input_tokens: string; output_tokens: string } & CacheRow) | undefined
+): SurfaceTokens {
+  return {
+    input: Number(row?.input_tokens ?? 0),
+    output: Number(row?.output_tokens ?? 0),
+    cacheRead: Number(row?.cache_read ?? 0),
+    cacheWrite: Number(row?.cache_write ?? 0),
+  };
 }
 
 export function postgresUsage(db: () => Kysely<DB>): UsageStore {
   return {
     async surfaceTokens(window, owner) {
-      const [chatResult, agentRow, imageRow, documentRow] = await Promise.all([
+      const [chatResult, chatCache, agentRow, imageRow, documentRow] = await Promise.all([
         sql<ChatBucketRow>`
           SELECT
             ${CHAT_BUCKET_CASE()} AS bucket,
@@ -51,9 +72,30 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
             ${ownedBy('c.owner_subject', owner)}
           GROUP BY bucket
         `.execute(db()),
-        sql<{ input_tokens: string; output_tokens: string }>`
+        // The turns' totals say nothing of the cache; the ledger's calls
+        // made in those chats do.
+        sql<{ bucket: string; cache_read: string; cache_write: string }>`
+          SELECT
+            ${CHAT_BUCKET_CASE()} AS bucket,
+            COALESCE(SUM(lc.cache_read_input_tokens), 0) AS cache_read,
+            COALESCE(SUM(lc.cache_write_input_tokens), 0) AS cache_write
+          FROM llm_calls lc
+          JOIN chats c ON c.id = lc.chat_id
+          LEFT JOIN spaces cp ON cp.id = c.space_id
+          WHERE ${inSpan('lc.created_at', window)}
+            ${ownedBy('c.owner_subject', owner)}
+          GROUP BY bucket
+        `.execute(db()),
+        sql<{
+          input_tokens: string;
+          output_tokens: string;
+          cache_read: string;
+          cache_write: string;
+        }>`
           SELECT COALESCE(SUM(input_tokens), 0) AS input_tokens,
-                 COALESCE(SUM(output_tokens), 0) AS output_tokens
+                 COALESCE(SUM(output_tokens), 0) AS output_tokens,
+                 COALESCE(SUM(cache_read_input_tokens), 0) AS cache_read,
+                 COALESCE(SUM(cache_write_input_tokens), 0) AS cache_write
           FROM llm_calls
           WHERE agent_id IS NOT NULL
             AND ${inSpan('created_at', window)}
@@ -75,9 +117,9 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
         `.execute(db()),
       ]);
       return {
-        chat: surfaceOf(chatResult.rows, 'chat'),
-        spaces: surfaceOf(chatResult.rows, 'space'),
-        codeSpaces: surfaceOf(chatResult.rows, 'code'),
+        chat: surfaceOf(chatResult.rows, chatCache.rows, 'chat'),
+        spaces: surfaceOf(chatResult.rows, chatCache.rows, 'space'),
+        codeSpaces: surfaceOf(chatResult.rows, chatCache.rows, 'code'),
         agents: sums(agentRow.rows[0]),
         images: sums(imageRow.rows[0]),
         documents: sums(documentRow.rows[0]),
@@ -431,12 +473,14 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
         input_tokens: string;
         output_tokens: string;
         cached_input_tokens: string;
+        cache_write_input_tokens: string;
         calls: string;
       }>`
         SELECT provider, model,
                COALESCE(SUM(input_tokens), 0) AS input_tokens,
                COALESCE(SUM(output_tokens), 0) AS output_tokens,
                COALESCE(SUM(cache_read_input_tokens), 0) AS cached_input_tokens,
+               COALESCE(SUM(cache_write_input_tokens), 0) AS cache_write_input_tokens,
                COUNT(*) AS calls
         FROM llm_calls
         WHERE ${inSpan('created_at', window)}
@@ -451,6 +495,7 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
         inputTokens: Number(row.input_tokens ?? 0),
         outputTokens: Number(row.output_tokens ?? 0),
         cachedInputTokens: Number(row.cached_input_tokens ?? 0),
+        cacheWriteInputTokens: Number(row.cache_write_input_tokens ?? 0),
         calls: Number(row.calls ?? 0),
       }));
     },
@@ -651,6 +696,7 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
         .values({
           subject: call.subject,
           agent_id: call.agentId,
+          chat_id: call.chatId ?? null,
           run_id: call.runId,
           step_id: call.stepId,
           purpose: call.purpose,
@@ -867,12 +913,14 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
         input_tokens: string;
         output_tokens: string;
         cached_input_tokens: string;
+        cache_write_input_tokens: string;
         calls: string;
       }>`
         SELECT provider, model,
                COALESCE(SUM(input_tokens), 0) AS input_tokens,
                COALESCE(SUM(output_tokens), 0) AS output_tokens,
                COALESCE(SUM(cache_read_input_tokens), 0) AS cached_input_tokens,
+               COALESCE(SUM(cache_write_input_tokens), 0) AS cache_write_input_tokens,
                COUNT(*) AS calls
         FROM llm_calls
         WHERE ${inSpan('created_at', window)}
@@ -887,6 +935,7 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
         inputTokens: Number(row.input_tokens ?? 0),
         outputTokens: Number(row.output_tokens ?? 0),
         cachedInputTokens: Number(row.cached_input_tokens ?? 0),
+        cacheWriteInputTokens: Number(row.cache_write_input_tokens ?? 0),
         calls: Number(row.calls ?? 0),
       }));
     },

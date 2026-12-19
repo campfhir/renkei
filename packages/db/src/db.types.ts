@@ -1293,6 +1293,7 @@ export interface LlmCalls {
   agent_id: string | null;
   cache_read_input_tokens: number | null;
   cache_write_input_tokens: number | null;
+  chat_id: string | null;
   created_at: Generated<Timestamp>;
   duration_ms: number | null;
   file_input_tokens: number | null;

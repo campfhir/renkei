@@ -26,7 +26,9 @@ import {
 } from './window';
 import { activeSummary } from '../admin/usage/window';
 import { TokenBreakdownCard } from '@/components/token-breakdown-card';
+import { TokenKindLegend, TokenKindTrack } from '@/components/token-kind-bar';
 import { TokenSurfaceBreakdown } from '@/components/token-surface-breakdown';
+import { modelKinds } from '@/lib/usage/token-kinds.model';
 import { VoiceUsageCard } from '@/components/voice-usage-card';
 import { ImageUsageCard } from '@/components/image-usage-card';
 import { DocumentUsageCard } from '@/components/document-usage-card';
@@ -277,7 +279,10 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
             const share = modelTotal > 0 ? Math.round((total / modelTotal) * 100) : 0;
             return `${formatTokens(total)} · ${share}% · ${row.calls.toLocaleString('en-US')} calls`;
           }}
-          barClassName="bg-indigo-500"
+          barOf={(row, width) => (
+            <TokenKindTrack counts={modelKinds(row)} filled={width} size="xs" />
+          )}
+          footer={<TokenKindLegend />}
         />
       </div>
 

@@ -276,6 +276,7 @@ export const EXPECTED_MIGRATIONS = [
   '250-project-file-details',
   '251-space-agent-code-grants',
   '252-llm-call-breakdown',
+  '253-llm-call-chat',
 ];
 
 export interface MigrationStatus {

@@ -94,6 +94,7 @@ export function createTurnStore(scope: {
       await recordLlmCall({
         subject: scope.subject,
         agentId: null,
+        chatId: scope.chatId,
         purpose: 'chat',
         inputTokens: usage.inputTokens,
         outputTokens: usage.outputTokens,
