@@ -65,14 +65,14 @@ function Header({
 }) {
   const onHost = host === 'github' ? actionsUrl(repoFullName) : pipelinesUrl(repoFullName);
   return (
-    <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
       <div className="min-w-0 flex-1">
         <h2 id={headingId} className="text-sm font-semibold">
           Recent runs
         </h2>
         <p className="text-xs text-gray-500">
           The newest {host === 'github' ? 'workflow' : 'pipeline'} runs on every branch of{' '}
-          <span className="font-mono">{repoFullName}</span>, as{' '}
+          <span className="break-all font-mono">{repoFullName}</span>, as{' '}
           {host === 'github' ? 'GitHub' : 'Bitbucket'} has them.
         </p>
       </div>

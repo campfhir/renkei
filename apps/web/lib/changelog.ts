@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-19',
+    entries: [
+      {
+        kind: 'fixed',
+        title: "A code space's Actions or Pipelines tab fits a phone",
+        detail:
+          "On a phone, the tab's heading and its line sat beside the buttons and were squeezed into a narrow column over them; the buttons now go under the heading.",
+      },
+    ],
+  },
+  {
     date: '2026-12-18',
     entries: [
       {
