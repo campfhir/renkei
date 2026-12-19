@@ -35,7 +35,12 @@ import { modelPickable } from './chat-thread.model';
 import { ROW_HEIGHT } from './composer-row';
 import ContextMeter, { METER_TONE } from './context-meter';
 import { meterView, type MeterView } from './context-meter.model';
-import { contextLines, type ContextBreakdown } from '@/lib/usage/token-breakdown.model';
+import { TokenKindBar } from '@/components/token-kind-bar';
+import {
+  contextKinds,
+  contextLines,
+  type ContextBreakdown,
+} from '@/lib/usage/token-breakdown.model';
 import {
   closedModelSelect,
   enterPicks,
@@ -88,7 +93,13 @@ export function Switch({ on }: { on: boolean }) {
   );
 }
 
-/** The counts behind the ring, a bar of the same, what the last request carried, and Compact where there is something to compact. */
+/**
+ * The counts behind the ring and one bar of the model's window: as full
+ * as the last request left it, coloured by how the provider counted that
+ * request, the rest empty — what it carried a press away — and Compact
+ * where there is something to compact. Before a request was measured the
+ * bar is the ring's own, in one colour.
+ */
 function ContextRows({
   view,
   breakdown,
@@ -98,19 +109,21 @@ function ContextRows({
   breakdown: ContextBreakdown | null;
   onCompact: (() => void) | null;
 }) {
-  const { lines, cached } = contextLines(breakdown);
+  const lines = contextLines(breakdown);
   return (
     <div className="px-2 py-1.5">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <span className="block">Context</span>
           <span className="block text-[11px] text-gray-500">{view.detail}</span>
-          <span className="mt-1 block h-1.5 rounded-full bg-gray-200 dark:bg-gray-700">
-            <span
-              className={`block h-1.5 rounded-full bg-current ${METER_TONE[view.tone]}`}
-              style={{ width: `${view.percent}%` }}
-            />
-          </span>
+          {breakdown ? null : (
+            <span className="mt-1 block h-1.5 rounded-full bg-gray-200 dark:bg-gray-700">
+              <span
+                className={`block h-1.5 rounded-full bg-current ${METER_TONE[view.tone]}`}
+                style={{ width: `${view.percent}%` }}
+              />
+            </span>
+          )}
         </div>
         {onCompact ? (
           <button
@@ -122,24 +135,28 @@ function ContextRows({
           </button>
         ) : null}
       </div>
-      {lines.length > 0 ? (
-        <dl
-          aria-label="What the last request carried"
-          className="mt-2 space-y-0.5 text-[11px] text-gray-500"
-        >
-          {lines.map((line) => (
-            <div key={line.key} className="flex items-baseline justify-between gap-2">
-              <dt className="min-w-0 truncate">
-                {line.label}
-                {line.detail ? <span className="text-gray-400"> · {line.detail}</span> : null}
-              </dt>
-              <dd className="shrink-0 tabular-nums">
-                {line.value} <span className="text-gray-400">({Math.round(line.share)}%)</span>
-              </dd>
-            </div>
-          ))}
-          {cached ? <p className="pt-0.5 text-gray-400">{cached}</p> : null}
-        </dl>
+      {breakdown ? (
+        <div className="mt-2">
+          <TokenKindBar counts={contextKinds(breakdown)} size="sm" filled={view.percent} />
+          <details className="mt-1 text-[11px] text-gray-500">
+            <summary className="cursor-pointer text-blue-600 hover:underline dark:text-blue-400">
+              What the last request carried
+            </summary>
+            <dl aria-label="What the last request carried" className="mt-1 space-y-0.5">
+              {lines.map((line) => (
+                <div key={line.key} className="flex items-baseline justify-between gap-2">
+                  <dt className="min-w-0 truncate">
+                    {line.label}
+                    {line.detail ? <span className="text-gray-400"> · {line.detail}</span> : null}
+                  </dt>
+                  <dd className="shrink-0 tabular-nums">
+                    {line.value} <span className="text-gray-400">({Math.round(line.share)}%)</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        </div>
       ) : null}
     </div>
   );

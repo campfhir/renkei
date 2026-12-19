@@ -248,11 +248,22 @@ describe('what the last request carried', () => {
       row({
         role: 'assistant',
         kind: 'assistant',
-        usage: { inputTokens: 35, outputTokens: 3, cacheReadInputTokens: 30, breakdown },
+        usage: {
+          inputTokens: 35,
+          outputTokens: 3,
+          cacheReadInputTokens: 30,
+          cacheWriteInputTokens: 4,
+          breakdown,
+        },
       }),
       row({ role: 'assistant', kind: 'assistant', status: 'failed', usage: null }),
     ]);
-    expect(view).toEqual({ input: breakdown.input, cacheReadInputTokens: 30 });
+    expect(view).toEqual({
+      input: breakdown.input,
+      outputTokens: 3,
+      cacheReadInputTokens: 30,
+      cacheWriteInputTokens: 4,
+    });
   });
 
   it('is nothing once the conversation was compacted after that reply', () => {

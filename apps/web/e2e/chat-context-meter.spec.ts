@@ -74,12 +74,18 @@ test.describe('chat context meter', () => {
       await expect(page.getByRole('heading', { level: 1, name: limitedTitle })).toBeVisible();
       const meter = page.getByTestId('context-meter').filter({ visible: true });
       await expect(meter).toHaveAttribute('aria-valuenow', '21');
-      // The model menu lists what that request carried, and its cached share.
+      // The model menu shows that request in one bar, and what it carried on a press.
       await hydrated(page);
       await page.getByRole('button', { name: 'Model' }).filter({ visible: true }).click();
-      const carried = page.getByLabel('What the last request carried').filter({ visible: true });
-      await expect(carried.getByText('Platform context')).toBeVisible();
-      await expect(carried.getByText('30.0k of it read from cache (75%)')).toBeVisible();
+      const menu = page.getByRole('menu').filter({ visible: true });
+      await expect(
+        menu.getByTestId('token-kind-bar').locator('[data-kind="cacheRead"]')
+      ).toContainText('30.0k');
+      const carried = menu.getByRole('definition').filter({ hasText: '%' });
+      await expect(carried).toHaveCount(0);
+      await menu.getByText('What the last request carried').click();
+      await expect(menu.getByText('Platform context')).toBeVisible();
+      await shot(page, testInfo, 'chat-context-meter-carried');
       await page.keyboard.press('Escape');
       await shot(page, testInfo, 'chat-context-meter-limited');
 
@@ -116,7 +122,7 @@ test.describe('chat context meter', () => {
       await expect(
         page.getByRole('menu').filter({ visible: true }).getByText('Context')
       ).toBeVisible();
-      await expect(page.getByLabel('What the last request carried')).toHaveCount(0);
+      await expect(page.getByText('What the last request carried')).toHaveCount(0);
       await page.keyboard.press('Escape');
       await shot(page, testInfo, 'chat-context-meter-after-compaction');
     } finally {

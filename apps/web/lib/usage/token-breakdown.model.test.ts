@@ -1,5 +1,11 @@
 import { ZERO_TOKEN_BREAKDOWN, type TokenBreakdownTotals } from './org-usage';
-import { breakdownView, contextLines, inputRows, outputRows } from './token-breakdown.model';
+import {
+  breakdownView,
+  contextKinds,
+  contextLines,
+  inputRows,
+  outputRows,
+} from './token-breakdown.model';
 
 jest.mock('@renkei/db', () => ({}));
 
@@ -62,7 +68,7 @@ describe('where tokens go', () => {
     ]);
   });
 
-  it('says how much came from the cache and how much was written to it', () => {
+  it('leaves the cache to the bar over it: no line of its own', () => {
     const view = breakdownView(
       totals({
         inputTokens: 10_000,
@@ -71,9 +77,7 @@ describe('where tokens go', () => {
         input: input({ platform: 10_000 }),
       })
     );
-    expect(view.notes).toEqual([
-      "Cache: 7.5k of what was read came from the provider's cache (75%), and 1.2k was written to it.",
-    ]);
+    expect(view.notes).toEqual([]);
     expect(view.totals).toBe('10.0k read · 0 written');
   });
 
@@ -109,31 +113,37 @@ describe('where tokens go', () => {
 
 describe('the context ring’s list', () => {
   it('is empty until a reply has been measured', () => {
-    expect(contextLines(null)).toEqual({ lines: [], cached: null });
+    expect(contextLines(null)).toEqual([]);
   });
 
-  it('lists what the last request carried, largest first, and the cached share', () => {
-    const view = contextLines({
-      input: input({
-        platform: 2_000,
-        toolDefinitions: 6_000,
-        userMessages: 500,
-        toolResults: 31_500,
-      }),
-      cacheReadInputTokens: 30_000,
-    });
-    expect(view.lines.map((line) => [line.label, line.value, Math.round(line.share)])).toEqual([
+  const context = {
+    input: input({
+      platform: 2_000,
+      toolDefinitions: 6_000,
+      userMessages: 500,
+      toolResults: 31_500,
+    }),
+    outputTokens: 1_000,
+    cacheReadInputTokens: 30_000,
+    cacheWriteInputTokens: 8_000,
+  };
+
+  it('lists what the last request carried, largest first', () => {
+    const lines = contextLines(context);
+    expect(lines.map((line) => [line.label, line.value, Math.round(line.share)])).toEqual([
       ['Tool results', '31.5k', 79],
       ['Platform context', '8.0k', 20],
       ['Messages', '500', 1],
     ]);
-    expect(view.lines[1].detail).toBe('6.0k of it tool definitions');
-    expect(view.cached).toBe('30.0k of it read from cache (75%)');
+    expect(lines[1].detail).toBe('6.0k of it tool definitions');
   });
 
-  it('says nothing of the cache when the provider did not', () => {
-    expect(
-      contextLines({ input: input({ platform: 10 }), cacheReadInputTokens: null }).cached
-    ).toBeNull();
+  it('hands the bar the request as the provider counted it, and the reply', () => {
+    expect(contextKinds(context)).toEqual({
+      inputTokens: 40_000,
+      outputTokens: 1_000,
+      cacheReadInputTokens: 30_000,
+      cacheWriteInputTokens: 8_000,
+    });
   });
 });

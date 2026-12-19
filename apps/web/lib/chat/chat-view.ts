@@ -179,7 +179,9 @@ export function lastContextBreakdown(
     if (!row.usage.breakdown || (summaryAt !== null && row.updatedAt <= summaryAt)) return null;
     return {
       input: row.usage.breakdown.input,
+      outputTokens: row.usage.outputTokens,
       cacheReadInputTokens: row.usage.cacheReadInputTokens ?? null,
+      cacheWriteInputTokens: row.usage.cacheWriteInputTokens ?? null,
     };
   }
   return null;
