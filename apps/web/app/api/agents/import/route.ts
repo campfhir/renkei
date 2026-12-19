@@ -16,7 +16,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { after } from 'next/server';
 import { getSessionFromRequest } from '@/lib/session';
-import { extractAgentDefinition } from '@/lib/agents/import-markdown';
+import { extractAgentDefinition, importPayload } from '@/lib/agents/import-markdown';
 import { parseAgentPayload } from '@/lib/agents/payload';
 import { saveAgent } from '@/lib/agents/save';
 import { agentNamesLike } from '@/lib/agents/store';
@@ -53,17 +53,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const name = await availableName(
     typeof definition.name === 'string' ? definition.name : 'Imported bot'
   );
-  const parsed = parseAgentPayload({
-    name,
-    steps: definition.steps,
-    triggers: Array.isArray(definition.triggers) ? definition.triggers : [],
-    // Review-first, like agent_create: the builder is the consent surface
-    // for arming an agent.
-    enabled: false,
-    llmModelId: null,
-    guardrails: typeof definition.guardrails === 'string' ? definition.guardrails : null,
-    blockedTools: Array.isArray(definition.blockedTools) ? definition.blockedTools : [],
-  });
+  // Review-first, like agent_create: the bot page is where it is switched on.
+  const parsed = parseAgentPayload(importPayload(definition, name));
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
   const result = await saveAgent(session.subject, parsed, { defer: after });

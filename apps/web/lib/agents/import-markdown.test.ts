@@ -6,7 +6,7 @@
 
 import type { TriggerDraft } from '@renkei/agents';
 import { agentMarkdown, type AgentExportInput } from './export-markdown';
-import { extractAgentDefinition } from './import-markdown';
+import { extractAgentDefinition, importPayload } from './import-markdown';
 import { parseAgentPayload } from './payload';
 
 const instructions = '## Goal\n\nFind the statement.\n\n```\nfenced example inside\n```';
@@ -42,6 +42,35 @@ describe('markdown round trip', () => {
 
     const parsed = parseAgentPayload({ ...extracted.definition, enabled: false });
     expect('error' in parsed).toBe(false);
+  });
+
+  it('an import saves what was exported, switched off', () => {
+    const extracted = extractAgentDefinition(agentMarkdown(agent));
+    if (!extracted.ok) throw new Error(extracted.error);
+    const parsed = parseAgentPayload(
+      importPayload(extracted.definition, 'Statement finder (imported)')
+    );
+    if ('error' in parsed) throw new Error(parsed.error);
+    expect(parsed.input).toMatchObject({
+      name: 'Statement finder (imported)',
+      instructions,
+      tools: ['jira_search_issues', 'jira_add_comment'],
+      enabled: false,
+      guardrails: 'Never invent numbers.',
+      canAskQuestions: true,
+      allowedActions: ['jira_add_comment'],
+    });
+    expect(parsed.input.triggers.map((entry) => entry.draft)).toEqual([trigger]);
+  });
+
+  it('an import of a hand-written block with no watch is a bot that is only asked', () => {
+    const block = JSON.stringify({ name: 'Helper', instructions: '## Goal\n\nHelp.', tools: [] });
+    const extracted = extractAgentDefinition('```json renkei-agent\n' + block + '\n```');
+    if (!extracted.ok) throw new Error(extracted.error);
+    const parsed = parseAgentPayload(importPayload(extracted.definition, 'Helper'));
+    if ('error' in parsed) throw new Error(parsed.error);
+    expect(parsed.input.triggers).toEqual([]);
+    expect(parsed.input.enabled).toBe(false);
   });
 
   it('takes the LAST fenced block, so quoted examples cannot hijack it', () => {
