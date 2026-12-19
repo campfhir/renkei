@@ -112,6 +112,15 @@ export interface OrgToolRow {
   errors: number;
 }
 
+/** Who made a tool call: a person in a chat, or one of their bots. */
+export type ToolCaller = 'all' | 'people' | 'bots';
+
+/** A tool's calls over a window, with how many of them bots made; the rest were people's. */
+export interface ToolCallerRow extends OrgToolRow {
+  botCalls: number;
+  botErrors: number;
+}
+
 export interface ModelTokenRow {
   provider: string | null;
   model: string | null;
@@ -177,6 +186,49 @@ export interface NewVoiceUsage {
   locale: string | null;
 }
 
+/**
+ * A call's tokens by what they were (migration 252). The input buckets add
+ * up to the call's input tokens and the output buckets to its output
+ * tokens; how they are worked out is @renkei/agent-llm's usage-breakdown.ts.
+ */
+export interface LlmCallBreakdown {
+  input: {
+    platform: number;
+    toolDefinitions: number;
+    instructions: number;
+    memory: number;
+    files: number;
+    summary: number;
+    userMessages: number;
+    toolResults: number;
+    replies: number;
+  };
+  output: { response: number; thinking: number; toolCalls: number };
+}
+
+/** The token ledger over a window, by what the tokens were. */
+export interface TokenBreakdownTotals extends LlmCallBreakdown {
+  /** Every token in the window, broken down or not. */
+  inputTokens: number;
+  outputTokens: number;
+  /**
+   * Tokens of calls that carry no breakdown: written before it was kept, or
+   * by a caller that keeps none. A compaction pass's calls are not here:
+   * they are counted whole, below.
+   */
+  unattributedInputTokens: number;
+  unattributedOutputTokens: number;
+  /** Of `inputTokens`: served from the provider's cache, and written to it. */
+  cacheReadInputTokens: number;
+  cacheWriteInputTokens: number;
+  /**
+   * Of the totals: what folding long conversations cost, the compaction
+   * passes' own calls. They carry no breakdown and are in no bucket above.
+   */
+  compactionInputTokens: number;
+  compactionOutputTokens: number;
+}
+
 /** One row of the token ledger (llm_calls), as a caller records it. */
 export interface NewLlmCallUsage {
   subject: string;
@@ -189,6 +241,8 @@ export interface NewLlmCallUsage {
   outputTokens: number;
   cacheReadInputTokens: number | null;
   cacheWriteInputTokens: number | null;
+  /** Null when the caller did not break the call down. */
+  breakdown?: LlmCallBreakdown | null;
   llmModelId: string | null;
   provider: string | null;
   model: string | null;
@@ -283,8 +337,24 @@ export interface UsageStore {
   ): Promise<SucceededAgentRuns[]>;
   /** Tools by call count, most first (ties by tool, then connector). */
   topTools(window: UsageWindow, owner: string | null, limit: number): Promise<OrgToolRow[]>;
+  /**
+   * Tools by call count with the bots' share of each, most first (ties by
+   * tool, then connector). `caller` keeps only people's calls or only
+   * bots', and ranks by those.
+   */
+  toolsByCaller(
+    window: UsageWindow,
+    owner: string | null,
+    limit: number,
+    caller: ToolCaller
+  ): Promise<ToolCallerRow[]>;
   /** Models by tokens, largest first (ties by provider, then model; nulls last). */
   tokensByModel(window: UsageWindow, owner: string | null, limit: number): Promise<ModelTokenRow[]>;
+  /**
+   * The whole token ledger (chats, bots and every other call alike) by what
+   * the tokens were, with the cached share and what compaction cost.
+   */
+  tokenBreakdown(window: UsageWindow, owner: string | null): Promise<TokenBreakdownTotals>;
   /** Voice use by kind, by kind. */
   voiceByKind(window: UsageWindow, owner: string | null): Promise<VoiceKindTotals[]>;
   /** Voice use by subject and kind, by subject then kind. */

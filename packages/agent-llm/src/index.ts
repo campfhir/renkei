@@ -27,6 +27,7 @@ export {
   wireRequestCauseOf,
   maskCredentialHeaders,
   CREDENTIAL_HEADER_NAMES,
+  systemTextOf,
 } from './contract';
 export { readSseEvents, IdleTimeoutError, type SseEvent } from './sse-reader';
 export { createAccumulator, type StreamAccumulator } from './stream-accumulator';
@@ -95,3 +96,21 @@ export {
   transcriptBudgetChars,
   type FitResult,
 } from './context-budget';
+
+export {
+  INPUT_BUCKETS,
+  OUTPUT_BUCKETS,
+  addBreakdowns,
+  apportion,
+  breakdownOf,
+  emptyBreakdown,
+  joinSections,
+  replyWeights,
+  requestWeights,
+  splitSections,
+  type BreakdownOptions,
+  type InputBucket,
+  type OutputBucket,
+  type PromptSection,
+  type TokenBreakdown,
+} from './usage-breakdown';

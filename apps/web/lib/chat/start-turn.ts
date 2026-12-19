@@ -29,6 +29,7 @@ import {
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import {
+  joinSections,
   phiCoveredModelRefusal,
   resolveAgentLlm,
   type LlmContentBlock,
@@ -81,7 +82,15 @@ import { touchChat, type ChatRow } from './store';
 import { getSpaceRow } from './spaces';
 import { deriveTitle } from './titles';
 import { createOutboundRedactor } from './outbound-redaction';
-import { buildHistory, buildSystemPrompt } from './request-builder';
+import {
+  ELIDED_PICTURE_NOTE,
+  buildHistory,
+  buildSystemSections,
+  toolsNamedInPrompts,
+  userTextOrigin,
+} from './request-builder';
+import { NO_OFFER, defersBuiltIn } from './tool-offer';
+import { currentToolOffer, recordBuiltInCall } from './tool-popularity';
 import { sandboxScopeOf } from './sandbox-scope';
 import {
   AUTO_DIRECT_CONNECTORS,
@@ -110,6 +119,7 @@ import { openTurnChannel, type TurnChannel } from './turn-events';
 import { createTurnStore } from './turn-store';
 import {
   runChatTurn,
+  SILENT_REPLY_NUDGE,
   DEFAULT_TURN_LIMITS,
   type TurnPermissions,
   type TurnResumeSeed,
@@ -816,23 +826,31 @@ function startToolSurface(input: ExecuteTurnInput, setting: TurnSetting): Promis
   // The token must outlive the longest the turn can run: its wall clock
   // plus every minute it may spend parked behind a permission ask.
   const permissionWaitMs = limits?.permissionWaitMs ?? DEFAULT_TURN_LIMITS.permissionWaitMs;
-  return resolveChatToolSurface({
-    subject: input.session.subject,
-    roles: input.session.roles,
-    // A temporary chat is offered no memory connector (temporary.ts).
-    config: input.chat.temporary ? withoutMemoryConnectors(toolConfig) : toolConfig,
-    ttlSeconds: Math.ceil((wallClockMs + permissionWaitMs) / 1000) + 15 * 60,
-    excluded: setting.denied,
-    sandboxScope: setting.sandboxScope,
-    // Acts go through preview cards, except a code space's code-work
-    // connectors when the chat is in auto mode (tool-surface.ts).
-    ...(auto ? { directConnectors: new Set(AUTO_DIRECT_CONNECTORS) } : {}),
-    // A code chat is told to open the pull request by name: those tools
-    // are offered up front rather than behind find_tools.
-    ...(isCode ? { eager: { tools: CODE_SPACE_EAGER_TOOLS } } : {}),
-    // A chat about a project is offered the project's tools by name.
-    ...(project ? { eager: { tools: PROJECT_TOOLS } } : {}),
-  });
+  // The connector tools people call most go up front with the ones this
+  // kind of chat is told to use by name (tool-offer.ts).
+  return currentToolOffer().then((offer) =>
+    resolveChatToolSurface({
+      subject: input.session.subject,
+      roles: input.session.roles,
+      // A temporary chat is offered no memory connector (temporary.ts).
+      config: input.chat.temporary ? withoutMemoryConnectors(toolConfig) : toolConfig,
+      ttlSeconds: Math.ceil((wallClockMs + permissionWaitMs) / 1000) + 15 * 60,
+      excluded: setting.denied,
+      sandboxScope: setting.sandboxScope,
+      // Acts go through preview cards, except a code space's code-work
+      // connectors when the chat is in auto mode (tool-surface.ts).
+      ...(auto ? { directConnectors: new Set(AUTO_DIRECT_CONNECTORS) } : {}),
+      // A code chat is told to open the pull request by name: those tools
+      // are offered up front rather than behind find_tools.
+      eager: {
+        tools: [
+          // A chat about a project is offered the project's tools by name.
+          ...(project ? PROJECT_TOOLS : isCode ? CODE_SPACE_EAGER_TOOLS : []),
+          ...offer.popularConnectorTools,
+        ],
+      },
+    })
+  );
 }
 
 /**
@@ -911,6 +929,7 @@ async function loadTurnContext(
     try {
       const compacted = await compactChat({
         chatId: input.chat.id,
+        subject: input.session.subject,
         llm: input.llm,
         createdBy: 'auto',
         cipher: input.cipher,
@@ -1125,6 +1144,24 @@ async function assembleTurnTools(
   // The task list (tasks/tools.ts) is built in: every chat has it, and no
   // preference blocks it — it acts only on the chat's own plan.
   if (!fixedTools) baseLocalTools.push(...taskTools());
+  // The chat's own tools nobody has been calling, and no prompt names,
+  // wait behind find_tools (tool-offer.ts). Not the ones handed to this
+  // turn in particular: a bot to ask, a project's tools, the helper bot.
+  const offer = fixedTools ? NO_OFFER : await currentToolOffer();
+  const deferrable = new Set(
+    [...chatTools, ...(code?.tools ?? []), ...taskTools()].map((tool) => tool.def.name)
+  );
+  const named = toolsNamedInPrompts();
+  const offeredLocalTools = baseLocalTools.map((tool) =>
+    tool.deferred !== true &&
+    deferrable.has(tool.def.name) &&
+    defersBuiltIn(tool.def.name, offer, named)
+      ? { ...tool, deferred: true }
+      : tool
+  );
+  const deferredBuiltIns = offeredLocalTools.some(
+    (tool, index) => tool.deferred === true && baseLocalTools[index].deferred !== true
+  );
   // Offered even with nothing to find: a new chat starts with core
   // connectors only, and its model should still find the tool when asked.
   // What find_tools searches: the enabled connectors' tools beyond the
@@ -1133,7 +1170,7 @@ async function assembleTurnTools(
   // again (recallDiscoveredTools).
   const discoverable: DiscoverableTool[] = [
     ...surface.discoverable,
-    ...baseLocalTools
+    ...offeredLocalTools
       .filter((tool) => tool.deferred === true)
       .map((tool) => ({ connector: PLATFORM_CONNECTOR, label: PLATFORM_LABEL, def: tool.def })),
   ];
@@ -1142,9 +1179,11 @@ async function assembleTurnTools(
     unavailable: surface.unavailable === true,
   });
   const localTools = createLocalToolSet(
-    discoveryTool ? [...baseLocalTools, discoveryTool] : baseLocalTools
+    discoveryTool ? [...offeredLocalTools, discoveryTool] : offeredLocalTools,
+    // Which of the chat's own tools people call decides which are declared.
+    fixedTools ? undefined : recordBuiltInCall
   );
-  return { localTools, discoverable, delegate, botTools, agentsBrief };
+  return { localTools, discoverable, delegate, botTools, agentsBrief, deferredBuiltIns };
 }
 type TurnTools = Awaited<ReturnType<typeof assembleTurnTools>>;
 
@@ -1227,7 +1266,7 @@ async function turnPrompt(
   tools: TurnTools
 ) {
   const { surface, code, person, filesAllowed } = context;
-  const { localTools, discoverable, delegate, agentsBrief } = tools;
+  const { localTools, discoverable, delegate, agentsBrief, deferredBuiltIns } = tools;
   const { toolConfig, readOnly, fixedTools } = setting;
   const historyOf = (from: TurnContext['rows']) =>
     buildHistory(
@@ -1257,8 +1296,8 @@ async function turnPrompt(
   // The hours the person's day runs (Preferences › Briefing), for a time
   // the model proposes: the defaults when they cannot be read.
   const briefingPrefs = await getBriefingPrefs(input.session.subject);
-  const systemWith = (summary: string | null) =>
-    buildSystemPrompt({
+  const sectionsWith = (summary: string | null) =>
+    buildSystemSections({
       personName: person?.displayName ?? person?.email ?? null,
       orgName: null,
       space: context.context.space
@@ -1271,6 +1310,7 @@ async function turnPrompt(
       // The connectors' brief; what the platform keeps behind find_tools
       // is named by its own (hasPlatformTools).
       hasDiscoverableTools: surface.discoverable.length > 0,
+      hasDeferredBuiltIns: deferredBuiltIns,
       hasPlatformTools: localTools.has(LINK_TOOL),
       hasKnowledge: surface.tools.some((tool) => tool.name === 'search_knowledge'),
       voice: input.voice === true,
@@ -1296,11 +1336,13 @@ async function turnPrompt(
       workday: { from: briefingPrefs.activeFrom, to: briefingPrefs.activeTo },
       now: new Date(),
     });
+  const sections = sectionsWith(context.chatSummary?.content ?? null);
   return {
     history,
     historyOf,
-    systemWith,
-    system: systemWith(context.chatSummary?.content ?? null),
+    sectionsWith,
+    sections,
+    system: joinSections(sections),
     toolDefs: [...surface.tools, ...recalled, ...localTools.defs()],
   };
 }
@@ -1419,6 +1461,7 @@ async function executeTurnBody(
       try {
         const compacted = await compactChat({
           chatId: input.chat.id,
+          subject: input.session.subject,
           llm: input.llm,
           createdBy: 'auto',
           cipher: input.cipher,
@@ -1435,9 +1478,11 @@ async function executeTurnBody(
           totalToFold: compacted.foldedCount,
           status: 'done',
         });
+        const systemSections = prompt.sectionsWith(summary?.content ?? null);
         return {
           history: prompt.historyOf(fresh),
-          system: prompt.systemWith(summary?.content ?? null),
+          system: joinSections(systemSections),
+          systemSections,
         };
       } catch (error) {
         log(
@@ -1497,6 +1542,12 @@ async function executeTurnBody(
         turnId: input.turnId,
         assistantMessage: input.assistantMessage,
         system: prompt.system,
+        systemSections: prompt.sections,
+        userText: userTextOrigin(context.rows, [
+          SILENT_REPLY_NUDGE,
+          AUTO_NUDGE_TEXT,
+          ELIDED_PICTURE_NOTE,
+        ]),
         history: prompt.history,
         thinkingBudget: input.thinkingBudget,
         ...(context.code?.prelude ? { prelude: [context.code.prelude] } : {}),
@@ -1590,9 +1641,9 @@ export async function chatPromptContext(
   /** The space's cipher (chat-keys.ts), when the chat is in one. */
   spaceCipher: ContentCipher | null
 ): Promise<{
-  space: Parameters<typeof buildSystemPrompt>[0]['space'];
-  userMemoryText: Parameters<typeof buildSystemPrompt>[0]['userMemoryText'];
-  chatFiles: Parameters<typeof buildSystemPrompt>[0]['chatFiles'];
+  space: Parameters<typeof buildSystemSections>[0]['space'];
+  userMemoryText: Parameters<typeof buildSystemSections>[0]['userMemoryText'];
+  chatFiles: Parameters<typeof buildSystemSections>[0]['chatFiles'];
 }> {
   const [chatFiles, spaceFiles] = await Promise.all([
     listAttachments({ chatId: chat.id }),

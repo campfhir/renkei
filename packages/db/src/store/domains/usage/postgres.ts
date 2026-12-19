@@ -391,6 +391,39 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
       }));
     },
 
+    async toolsByCaller(window, owner, limit, caller) {
+      let query = db()
+        .selectFrom('tool_calls')
+        .select([
+          'tool',
+          'connector',
+          sql<string>`count(*)`.as('calls'),
+          sql<string>`count(*) FILTER (WHERE status <> 'ok')`.as('errors'),
+          sql<string>`count(*) FILTER (WHERE agent_id IS NOT NULL)`.as('bot_calls'),
+          sql<string>`count(*) FILTER (WHERE agent_id IS NOT NULL AND status <> 'ok')`.as(
+            'bot_errors'
+          ),
+        ])
+        .where(inSpan('started_at', window))
+        .groupBy(['tool', 'connector'])
+        .orderBy(sql`count(*)`, 'desc')
+        .orderBy('tool')
+        .orderBy('connector')
+        .limit(limit);
+      if (owner !== null) query = query.where('subject', '=', owner);
+      if (caller === 'people') query = query.where('agent_id', 'is', null);
+      if (caller === 'bots') query = query.where('agent_id', 'is not', null);
+      const rows = await query.execute();
+      return rows.map((row) => ({
+        tool: row.tool,
+        connector: row.connector,
+        calls: Number(row.calls),
+        errors: Number(row.errors),
+        botCalls: Number(row.bot_calls),
+        botErrors: Number(row.bot_errors),
+      }));
+    },
+
     async tokensByModel(window, owner, limit) {
       const rows = await sql<{
         provider: string | null;
@@ -420,6 +453,68 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
         cachedInputTokens: Number(row.cached_input_tokens ?? 0),
         calls: Number(row.calls ?? 0),
       }));
+    },
+
+    async tokenBreakdown(window, owner) {
+      const result = await sql<Record<string, string | null>>`
+        SELECT COALESCE(SUM(input_tokens), 0) AS input_tokens,
+               COALESCE(SUM(output_tokens), 0) AS output_tokens,
+               COALESCE(SUM(input_tokens) FILTER (
+                 WHERE platform_input_tokens IS NULL AND purpose <> 'compaction'), 0)
+                 AS unattributed_input,
+               COALESCE(SUM(output_tokens) FILTER (
+                 WHERE platform_input_tokens IS NULL AND purpose <> 'compaction'), 0)
+                 AS unattributed_output,
+               COALESCE(SUM(cache_read_input_tokens), 0) AS cache_read,
+               COALESCE(SUM(cache_write_input_tokens), 0) AS cache_write,
+               COALESCE(SUM(input_tokens) FILTER (WHERE purpose = 'compaction'), 0)
+                 AS compaction_input,
+               COALESCE(SUM(output_tokens) FILTER (WHERE purpose = 'compaction'), 0)
+                 AS compaction_output,
+               COALESCE(SUM(platform_input_tokens), 0) AS platform,
+               COALESCE(SUM(tool_definition_input_tokens), 0) AS tool_definitions,
+               COALESCE(SUM(instruction_input_tokens), 0) AS instructions,
+               COALESCE(SUM(memory_input_tokens), 0) AS memory,
+               COALESCE(SUM(file_input_tokens), 0) AS files,
+               COALESCE(SUM(summary_input_tokens), 0) AS summary,
+               COALESCE(SUM(user_input_tokens), 0) AS user_messages,
+               COALESCE(SUM(tool_result_input_tokens), 0) AS tool_results,
+               COALESCE(SUM(reply_input_tokens), 0) AS replies,
+               COALESCE(SUM(response_output_tokens), 0) AS response,
+               COALESCE(SUM(thinking_output_tokens), 0) AS thinking,
+               COALESCE(SUM(tool_call_output_tokens), 0) AS tool_calls
+        FROM llm_calls
+        WHERE ${inSpan('created_at', window)}
+          ${ownedBy('subject', owner)}
+      `.execute(db());
+      const row = result.rows[0] ?? {};
+      const of = (column: string) => Number(row[column] ?? 0);
+      return {
+        inputTokens: of('input_tokens'),
+        outputTokens: of('output_tokens'),
+        unattributedInputTokens: of('unattributed_input'),
+        unattributedOutputTokens: of('unattributed_output'),
+        cacheReadInputTokens: of('cache_read'),
+        cacheWriteInputTokens: of('cache_write'),
+        compactionInputTokens: of('compaction_input'),
+        compactionOutputTokens: of('compaction_output'),
+        input: {
+          platform: of('platform'),
+          toolDefinitions: of('tool_definitions'),
+          instructions: of('instructions'),
+          memory: of('memory'),
+          files: of('files'),
+          summary: of('summary'),
+          userMessages: of('user_messages'),
+          toolResults: of('tool_results'),
+          replies: of('replies'),
+        },
+        output: {
+          response: of('response'),
+          thinking: of('thinking'),
+          toolCalls: of('tool_calls'),
+        },
+      };
     },
 
     async voiceByKind(window, owner) {
@@ -563,6 +658,22 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
           output_tokens: call.outputTokens,
           cache_read_input_tokens: call.cacheReadInputTokens,
           cache_write_input_tokens: call.cacheWriteInputTokens,
+          ...(call.breakdown
+            ? {
+                platform_input_tokens: call.breakdown.input.platform,
+                tool_definition_input_tokens: call.breakdown.input.toolDefinitions,
+                instruction_input_tokens: call.breakdown.input.instructions,
+                memory_input_tokens: call.breakdown.input.memory,
+                file_input_tokens: call.breakdown.input.files,
+                summary_input_tokens: call.breakdown.input.summary,
+                user_input_tokens: call.breakdown.input.userMessages,
+                tool_result_input_tokens: call.breakdown.input.toolResults,
+                reply_input_tokens: call.breakdown.input.replies,
+                response_output_tokens: call.breakdown.output.response,
+                thinking_output_tokens: call.breakdown.output.thinking,
+                tool_call_output_tokens: call.breakdown.output.toolCalls,
+              }
+            : {}),
           llm_model_id: call.llmModelId,
           provider: call.provider,
           model: call.model,

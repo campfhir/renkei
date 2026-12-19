@@ -7,7 +7,8 @@
 import { connectedMachine, machineView } from '@/lib/code/local/machine';
 import { getDataStore } from '@renkei/db';
 import type { ChatAccess } from './access';
-import { listMessages, toMessageView } from './messages';
+import { listMessages, toMessageView, type StoredMessage } from './messages';
+import type { ContextBreakdown } from '@/lib/usage/token-breakdown.model';
 import { workspaceBranches } from '@/lib/code/branches';
 import { getSpaceRow } from './spaces';
 import { getActiveTurn, toTurnView } from './turns';
@@ -147,6 +148,7 @@ export async function loadChatView(
             )
           )
         : null,
+      contextBreakdown: lastContextBreakdown(rows, summary?.createdAt ?? null),
       queue,
       draft,
     },
@@ -159,4 +161,26 @@ export async function loadChatView(
       };
     }),
   };
+}
+
+/**
+ * What the chat's last measured request carried, by what it was: the
+ * newest finished reply's breakdown. Null before one, for replies from
+ * before breakdowns were kept, and once a compaction is newer than the
+ * reply (the ring is then an estimate, and nothing measured describes it).
+ */
+export function lastContextBreakdown(
+  rows: Pick<StoredMessage, 'role' | 'status' | 'usage' | 'updatedAt'>[],
+  summaryAt: Date | null = null
+): ContextBreakdown | null {
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index];
+    if (row.role !== 'assistant' || row.status !== 'complete' || !row.usage) continue;
+    if (!row.usage.breakdown || (summaryAt !== null && row.updatedAt <= summaryAt)) return null;
+    return {
+      input: row.usage.breakdown.input,
+      cacheReadInputTokens: row.usage.cacheReadInputTokens ?? null,
+    };
+  }
+  return null;
 }

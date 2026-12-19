@@ -1,6 +1,9 @@
 /**
  * renkei_my_usage and renkei_org_usage — the numbers the My usage and
- * Organization usage pages show, as text the model can answer from.
+ * Organization usage pages show, as text the model can answer from — and
+ * renkei_my_tool_usage and renkei_org_tool_usage, the whole list of tools
+ * called behind those pages' top ten, with who called each: people in
+ * their chats, or bots.
  *
  * Whose numbers is never an input. renkei_my_usage reads the subject the
  * turn runs as and nothing else; renkei_org_usage is built only for a
@@ -22,12 +25,15 @@ import {
   getOrgActivityTotals,
   getSurfaceTokenTotals,
   getTokensByModel,
+  getToolsByCaller,
   getTopAgentsByTokens,
   getTopToolsOrg,
   getTopUsers,
   type ModelTokenRow,
   type OrgTokenTotals,
   type OrgToolRow,
+  type ToolCaller,
+  type ToolCallerRow,
   type TopAgentRow,
 } from '@/lib/usage/org-usage';
 import { errorResult, textResult, type LocalTool, type LocalToolContext } from '../local-tools';
@@ -36,6 +42,8 @@ import { isOperator, markdownLink } from './shared';
 
 export const MY_USAGE_TOOL = 'renkei_my_usage';
 export const ORG_USAGE_TOOL = 'renkei_org_usage';
+export const MY_TOOL_USAGE_TOOL = 'renkei_my_tool_usage';
+export const ORG_TOOL_USAGE_TOOL = 'renkei_org_tool_usage';
 
 /**
  * The windows the usage pages offer, by the same keys
@@ -193,6 +201,125 @@ async function orgUsage(input: Record<string, unknown>, context: LocalToolContex
       section('Most-used tools:', toolLines(topTools)) +
       `\n\nThe full report, with charts and a person picker: ${markdownLink(context, 'Organization usage', '/admin/usage')}`
   );
+}
+
+const TOOL_ROWS_DEFAULT = 50;
+export const TOOL_ROWS_MAX = 500;
+const CALLERS: readonly ToolCaller[] = ['all', 'people', 'bots'];
+
+function callerOf(input: Record<string, unknown>): ToolCaller {
+  return CALLERS.find((caller) => caller === input.caller) ?? 'all';
+}
+
+function rowsOf(input: Record<string, unknown>): number {
+  const asked = typeof input.limit === 'number' ? Math.floor(input.limit) : TOOL_ROWS_DEFAULT;
+  return Math.min(Math.max(asked, 1), TOOL_ROWS_MAX);
+}
+
+const failed = (count: number) => (count > 0 ? `, ${count} failed` : '');
+
+/** One tool's line: its calls, and for the two together how they split. */
+export function toolCallerLine(row: ToolCallerRow, caller: ToolCaller): string {
+  const head = `- ${row.tool}${row.connector ? ` (${row.connector})` : ''}: ${row.calls} call(s)${failed(row.errors)}`;
+  if (caller !== 'all') return head;
+  const people = row.calls - row.botCalls;
+  return (
+    `${head}; ${people} by people${failed(row.errors - row.botErrors)}, ` +
+    `${row.botCalls} by bots${failed(row.botErrors)}`
+  );
+}
+
+const CALLER_WORDS: Record<ToolCaller, string> = {
+  all: 'people and bots together',
+  people: 'people in their chats only',
+  bots: 'bots only',
+};
+
+async function toolUsage(
+  input: Record<string, unknown>,
+  context: LocalToolContext,
+  scope: 'mine' | 'organization'
+) {
+  // Built for operators only; asked again here, behind the tool.
+  if (scope === 'organization' && !isOperator(context)) {
+    return errorResult("Organization usage is for the organization's operators.");
+  }
+  const period = periodOf(input);
+  const caller = callerOf(input);
+  const limit = rowsOf(input);
+  const timeZone = timeZoneOf(context.timeZone) ?? 'UTC';
+  const window = { span: period, timeZone, now: new Date() };
+  // One more than asked for says whether the list went on.
+  const rows = await getToolsByCaller(
+    window,
+    scope === 'mine' ? context.subject : null,
+    limit + 1,
+    caller
+  );
+  const shown = rows.slice(0, limit);
+  const whose =
+    scope === 'mine'
+      ? "This person's own tool calls, and their bots',"
+      : "The organization's tool calls";
+  if (shown.length === 0) {
+    return textResult(`${whose} over ${period.label}: none (${CALLER_WORDS[caller]}).`);
+  }
+  return textResult(
+    `${whose} over ${period.label} (days cut in ${timeZone}), ${CALLER_WORDS[caller]}, most called first:\n` +
+      shown.map((row) => toolCallerLine(row, caller)).join('\n') +
+      (rows.length > limit
+        ? `\n\nThere are more tools than these ${limit}; ask again with a higher limit (up to ${TOOL_ROWS_MAX}).`
+        : `\n\nThat is every tool called in the period: ${shown.length}.`) +
+      '\nOnly tools reached through a connector are counted; a call a person approved or refused is not told apart here.'
+  );
+}
+
+const TOOL_USAGE_SCHEMA = {
+  type: 'object',
+  properties: {
+    period: PERIOD_SCHEMA,
+    caller: {
+      type: 'string',
+      enum: [...CALLERS],
+      description:
+        'Whose calls to count: all (the default: both, each line saying how they split), people (calls made in chats), or bots (calls bots made on their tasks). people and bots rank by their own counts.',
+    },
+    limit: {
+      type: 'integer',
+      minimum: 1,
+      maximum: TOOL_ROWS_MAX,
+      description: `How many tools to list, most called first. ${TOOL_ROWS_DEFAULT} when left out.`,
+    },
+  },
+};
+
+export function myToolUsageTool(): LocalTool {
+  return {
+    readOnly: true,
+    deferred: true,
+    def: {
+      name: MY_TOOL_USAGE_TOOL,
+      description:
+        "Every tool this person and their bots called, most called first, past the top ten their My usage page shows: each tool's calls and failures, split into calls made in their chats and calls their bots made, or either alone. It reads only the person in this chat.",
+      inputSchema: TOOL_USAGE_SCHEMA,
+    },
+    execute: (input, context) => toolUsage(input, context, 'mine'),
+  };
+}
+
+/** For operators (index.ts builds it only for them); found through find_tools. */
+export function orgToolUsageTool(): LocalTool {
+  return {
+    readOnly: true,
+    deferred: true,
+    def: {
+      name: ORG_TOOL_USAGE_TOOL,
+      description:
+        "Every tool called across the organization, most called first, past the top ten the Organization usage page shows: each tool's calls and failures, split into calls people made in chats and calls bots made, or either alone. Counts only, never what a call contained.",
+      inputSchema: TOOL_USAGE_SCHEMA,
+    },
+    execute: (input, context) => toolUsage(input, context, 'organization'),
+  };
 }
 
 export function myUsageTool(): LocalTool {

@@ -6,6 +6,8 @@
  * this says only how the call ended.
  */
 import {
+  breakdownOf,
+  splitSections,
   contextWindowOfLlm,
   fitMessages,
   maskCredentialHeaders,
@@ -14,6 +16,7 @@ import {
   wireRequestCauseOf,
   type LlmContentBlock,
   type LlmErrorKind,
+  type LlmMessage,
   type LlmResponse,
   type LlmStreamEvent,
 } from '@renkei/agent-llm';
@@ -64,16 +67,25 @@ export async function callModel(run: TurnRun): Promise<ModelCall> {
   // Whether the call's timeout was the turn's own time left — see
   // modelCallTimeout — read again for every attempt.
   let budgetBound: boolean;
+  // The request as it went out, for the usage breakdown of the reply.
+  let sent: { system: string; systemTail?: string; messages: LlmMessage[] };
   for (;;) {
     const timeout = modelCallTimeout(run.turn, run.now());
     budgetBound = timeout.budgetBound;
+    // In its parts, the prompt goes out as what holds and then what
+    // changes, so the provider's cache of the first survives the second.
+    sent = {
+      ...(run.systemSections ? splitSections(run.systemSections) : { system: run.system }),
+      messages: fittedMessages(run),
+    };
     // Stop and shutdown abort the call through the turn's own signal;
     // which of the two it was is read off stopReason once it has failed.
     result = await streamOrComplete(
       run.deps.llm.provider,
       {
-        system: run.system,
-        messages: fittedMessages(run),
+        system: sent.system,
+        ...(sent.systemTail ? { systemTail: sent.systemTail } : {}),
+        messages: sent.messages,
         tools: run.requestTools,
         ...(run.requestTools.length > 0 ? { toolChoice: 'auto' as const } : {}),
         maxTokens: run.deps.llm.maxOutputTokens,
@@ -111,6 +123,7 @@ export async function callModel(run: TurnRun): Promise<ModelCall> {
       run.messages.splice(0, run.historyLength, ...recovered.history);
       run.historyLength = recovered.history.length;
       run.system = recovered.system;
+      run.systemSections = recovered.systemSections ?? null;
       run.log(
         '{actor}\'s chat "{chat}" outgrew the model\'s context window; its older messages were folded and the model asked again',
         {},
@@ -177,6 +190,10 @@ export async function callModel(run: TurnRun): Promise<ModelCall> {
   }
 
   const reply = result.val;
+  reply.usage.breakdown = breakdownOf({ ...sent, tools: run.requestTools }, reply, {
+    ...(run.systemSections ? { sections: run.systemSections } : {}),
+    ...(run.input.userText ? { userText: run.input.userText } : {}),
+  });
   run.totals.inputTokens += reply.usage.inputTokens;
   run.totals.outputTokens += reply.usage.outputTokens;
   await run.deps.store.recordUsage(reply.usage, undefined, timing.durationMs);

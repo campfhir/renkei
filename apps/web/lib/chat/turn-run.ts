@@ -11,7 +11,7 @@
  * here (startNextAssistant) or says so where it does.
  */
 
-import type { LlmContentBlock, LlmMessage, LlmToolDef } from '@renkei/agent-llm';
+import type { LlmContentBlock, LlmMessage, LlmToolDef, PromptSection } from '@renkei/agent-llm';
 import type { ChatStreamEvent } from './stream-events';
 import { toChatBlock, type MessageStatus } from './views';
 import {
@@ -61,6 +61,8 @@ export interface TurnRun {
   /** How much of `messages` is prior turns' history; replaced with it when an overflow is recovered. */
   historyLength: number;
   system: string;
+  /** `system` in its parts, for the usage breakdown; null when the caller gave none. */
+  systemSections: PromptSection[] | null;
   /** The assistant row the reply streams into; a fresh one after each round. */
   assistant: AssistantRow;
   /** What has streamed into `assistant` so far. */
@@ -147,6 +149,7 @@ export function openTurnRun(deps: TurnRunnerDeps, input: TurnInput, limits: Turn
     messages: [...input.history],
     historyLength: input.history.length,
     system: input.system,
+    systemSections: input.systemSections ?? null,
     assistant: input.assistantMessage,
     blocks: [],
     dirty: false,

@@ -426,12 +426,59 @@ export const usageScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'usage.toolsByCaller',
+    name: 'the bots’ share of each tool, and people’s or bots’ calls alone, ranked by those',
+    fixture,
+    run: async (store) => ({
+      together: await store.usage.toolsByCaller(week, null, 10, 'all'),
+      people: await store.usage.toolsByCaller(week, null, 10, 'people'),
+      bots: await store.usage.toolsByCaller(week, null, 10, 'bots'),
+      annsFirst: await store.usage.toolsByCaller(week, 'ann', 1, 'all'),
+    }),
+  },
+  {
     method: 'usage.tokensByModel',
     name: 'largest first, null model grouped, cached tokens summed',
     fixture,
     run: async (store) => [
       await grid((w, o) => store.usage.tokensByModel(w, o, 10)),
       await store.usage.tokensByModel(york, null, 2),
+    ],
+  },
+  {
+    method: 'usage.tokenBreakdown',
+    name: 'buckets summed over the broken-down calls, the rest unattributed, cache and compaction beside',
+    fixture: {
+      llm_calls: [
+        {
+          ...llm('ann', ago(1), 1_000, 100, { cached: 600 }),
+          cache_write_input_tokens: 50,
+          platform_input_tokens: 300,
+          tool_definition_input_tokens: 250,
+          instruction_input_tokens: 40,
+          memory_input_tokens: 10,
+          file_input_tokens: 100,
+          summary_input_tokens: 0,
+          user_input_tokens: 60,
+          tool_result_input_tokens: 200,
+          reply_input_tokens: 40,
+          response_output_tokens: 60,
+          thinking_output_tokens: 30,
+          tool_call_output_tokens: 10,
+        },
+        // A fold of a long chat: counted whole, in no bucket and not as unattributed.
+        llm('ann', ago(2), 500, 40, { purpose: 'compaction' }),
+        // Not broken down: counted in the totals and as unattributed.
+        llm('ann', ago(3), 70, 7),
+        llm('bob', ago(1), 300, 30),
+        // Outside the week.
+        llm('ann', ago(20), 999, 99),
+      ],
+    },
+    run: async (store) => [
+      await store.usage.tokenBreakdown(week, null),
+      await store.usage.tokenBreakdown(week, 'ann'),
+      await store.usage.tokenBreakdown(today, 'ann'),
     ],
   },
   {
@@ -621,7 +668,7 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.recordLlmCall',
-    name: 'a recorded call counts toward its run, by model',
+    name: 'a recorded call counts toward its run, by model, and keeps its breakdown',
     fixture: {
       agents: [{ id: '00000000-0000-4000-8000-140000000001', owner_subject: 'ann', name: 'A' }],
       agent_runs: [
@@ -650,9 +697,28 @@ export const usageScenarios: Scenario<DataStore>[] = [
         model: 'claude-x',
         durationMs: 900,
       };
-      await store.usage.recordLlmCall(call);
+      await store.usage.recordLlmCall({
+        ...call,
+        breakdown: {
+          input: {
+            platform: 40,
+            toolDefinitions: 30,
+            instructions: 10,
+            memory: 0,
+            files: 0,
+            summary: 0,
+            userMessages: 5,
+            toolResults: 25,
+            replies: 10,
+          },
+          output: { response: 20, thinking: 4, toolCalls: 6 },
+        },
+      });
       await store.usage.recordLlmCall({ ...call, inputTokens: 5, outputTokens: 1, model: 'other' });
-      return store.agentUsage.runTokensByModel(runId);
+      return [
+        await store.agentUsage.runTokensByModel(runId),
+        await store.usage.tokenBreakdown(live(week), 'ann'),
+      ];
     },
   },
 ];

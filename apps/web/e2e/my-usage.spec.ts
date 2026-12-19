@@ -2,7 +2,7 @@
  * My usage renders on the real server: the same buckets Organization usage
  * charts (tokens by surface, the activity calendar, tokens by model, top
  * agents, top tools) for the signed-in person, one chat of theirs end to
- * end onto the model board, the chart's series switch, a longer window
+ * end onto the model board and into "Where tokens go", the chart's series switch, a longer window
  * re-read, and the phone-width fit.
  *
  * That the report is the session's alone — another person's millions of
@@ -55,6 +55,11 @@ test('my usage charts my own buckets', async ({ page, person: _person }, testInf
     // The org page's buckets, for me: the surface split, calendar, models, agents and tools.
     await expect(main.getByRole('heading', { name: 'Tokens by surface' })).toBeVisible();
     await expect(main.getByText('Active days')).toBeVisible();
+    // Where my tokens went: the model's own counts, split by what they were.
+    const breakdown = main.getByRole('region', { name: 'Where tokens go' });
+    await expect(breakdown.getByText('4.0k read · 1.0k written')).toBeVisible();
+    await expect(breakdown.getByText('Platform context')).toBeVisible();
+    await expect(breakdown.getByText('Response', { exact: true })).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Tokens by model' })).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Top bots' })).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Top tools' })).toBeVisible();

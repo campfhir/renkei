@@ -19,6 +19,7 @@ import {
 import { ZERO_VOICE_TOTALS } from '@/lib/usage/voice-usage';
 import { ZERO_IMAGE_TOTALS } from '@/lib/usage/image-usage';
 import { ZERO_DOCUMENT_TOTALS } from '@/lib/usage/document-usage';
+import { ZERO_TOKEN_BREAKDOWN } from '@/lib/usage/org-usage';
 import type { PersonProfile } from '@/lib/usage/person-profile';
 
 const zero = { input: 0, output: 0 };
@@ -70,6 +71,7 @@ function report(overrides: Partial<OrgUsageReport> = {}): OrgUsageReport {
     selectedSpeaker: null,
     image: ZERO_IMAGE_TOTALS,
     document: ZERO_DOCUMENT_TOTALS,
+    breakdown: ZERO_TOKEN_BREAKDOWN,
     topImageUsers: [],
     selectedImageUser: null,
     ...overrides,

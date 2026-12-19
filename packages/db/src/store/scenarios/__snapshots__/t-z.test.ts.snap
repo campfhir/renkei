@@ -5608,29 +5608,57 @@ exports[`scenarios: t-z usage.recordImage: recorded pictures count, today, per p
 ]
 `;
 
-exports[`scenarios: t-z usage.recordLlmCall: a recorded call counts toward its run, by model 1`] = `
+exports[`scenarios: t-z usage.recordLlmCall: a recorded call counts toward its run, by model, and keeps its breakdown 1`] = `
 [
-  {
-    "model": "claude-x",
-    "provider": "anthropic",
-    "totals": {
-      "cacheRead": 100,
-      "cacheWrite": 0,
-      "calls": 1,
-      "input": 120,
-      "output": 30,
+  [
+    {
+      "model": "claude-x",
+      "provider": "anthropic",
+      "totals": {
+        "cacheRead": 100,
+        "cacheWrite": 0,
+        "calls": 1,
+        "input": 120,
+        "output": 30,
+      },
     },
-  },
-  {
-    "model": "other",
-    "provider": "anthropic",
-    "totals": {
-      "cacheRead": 100,
-      "cacheWrite": 0,
-      "calls": 1,
-      "input": 5,
-      "output": 1,
+    {
+      "model": "other",
+      "provider": "anthropic",
+      "totals": {
+        "cacheRead": 100,
+        "cacheWrite": 0,
+        "calls": 1,
+        "input": 5,
+        "output": 1,
+      },
     },
+  ],
+  {
+    "cacheReadInputTokens": 200,
+    "cacheWriteInputTokens": 0,
+    "compactionInputTokens": 0,
+    "compactionOutputTokens": 0,
+    "input": {
+      "files": 0,
+      "instructions": 10,
+      "memory": 0,
+      "platform": 40,
+      "replies": 10,
+      "summary": 0,
+      "toolDefinitions": 30,
+      "toolResults": 25,
+      "userMessages": 5,
+    },
+    "inputTokens": 125,
+    "output": {
+      "response": 20,
+      "thinking": 4,
+      "toolCalls": 6,
+    },
+    "outputTokens": 31,
+    "unattributedInputTokens": 5,
+    "unattributedOutputTokens": 1,
   },
 ]
 `;
@@ -6507,6 +6535,89 @@ exports[`scenarios: t-z usage.surfaceTokens: empty ledgers 1`] = `
 }
 `;
 
+exports[`scenarios: t-z usage.tokenBreakdown: buckets summed over the broken-down calls, the rest unattributed, cache and compaction beside 1`] = `
+[
+  {
+    "cacheReadInputTokens": 600,
+    "cacheWriteInputTokens": 50,
+    "compactionInputTokens": 500,
+    "compactionOutputTokens": 40,
+    "input": {
+      "files": 100,
+      "instructions": 40,
+      "memory": 10,
+      "platform": 300,
+      "replies": 40,
+      "summary": 0,
+      "toolDefinitions": 250,
+      "toolResults": 200,
+      "userMessages": 60,
+    },
+    "inputTokens": 1870,
+    "output": {
+      "response": 60,
+      "thinking": 30,
+      "toolCalls": 10,
+    },
+    "outputTokens": 177,
+    "unattributedInputTokens": 370,
+    "unattributedOutputTokens": 37,
+  },
+  {
+    "cacheReadInputTokens": 600,
+    "cacheWriteInputTokens": 50,
+    "compactionInputTokens": 500,
+    "compactionOutputTokens": 40,
+    "input": {
+      "files": 100,
+      "instructions": 40,
+      "memory": 10,
+      "platform": 300,
+      "replies": 40,
+      "summary": 0,
+      "toolDefinitions": 250,
+      "toolResults": 200,
+      "userMessages": 60,
+    },
+    "inputTokens": 1570,
+    "output": {
+      "response": 60,
+      "thinking": 30,
+      "toolCalls": 10,
+    },
+    "outputTokens": 147,
+    "unattributedInputTokens": 70,
+    "unattributedOutputTokens": 7,
+  },
+  {
+    "cacheReadInputTokens": 0,
+    "cacheWriteInputTokens": 0,
+    "compactionInputTokens": 0,
+    "compactionOutputTokens": 0,
+    "input": {
+      "files": 0,
+      "instructions": 0,
+      "memory": 0,
+      "platform": 0,
+      "replies": 0,
+      "summary": 0,
+      "toolDefinitions": 0,
+      "toolResults": 0,
+      "userMessages": 0,
+    },
+    "inputTokens": 0,
+    "output": {
+      "response": 0,
+      "thinking": 0,
+      "toolCalls": 0,
+    },
+    "outputTokens": 0,
+    "unattributedInputTokens": 0,
+    "unattributedOutputTokens": 0,
+  },
+]
+`;
+
 exports[`scenarios: t-z usage.tokensByModel: largest first, null model grouped, cached tokens summed 1`] = `
 [
   [
@@ -6804,6 +6915,83 @@ exports[`scenarios: t-z usage.tokensByModel: largest first, null model grouped, 
     },
   ],
 ]
+`;
+
+exports[`scenarios: t-z usage.toolsByCaller: the bots’ share of each tool, and people’s or bots’ calls alone, ranked by those 1`] = `
+{
+  "annsFirst": [
+    {
+      "botCalls": 0,
+      "botErrors": 0,
+      "calls": 2,
+      "connector": "jira",
+      "errors": 1,
+      "tool": "jira_search",
+    },
+  ],
+  "bots": [
+    {
+      "botCalls": 1,
+      "botErrors": 0,
+      "calls": 1,
+      "connector": null,
+      "errors": 0,
+      "tool": "web_search",
+    },
+  ],
+  "people": [
+    {
+      "botCalls": 0,
+      "botErrors": 0,
+      "calls": 2,
+      "connector": "jira",
+      "errors": 1,
+      "tool": "jira_get",
+    },
+    {
+      "botCalls": 0,
+      "botErrors": 0,
+      "calls": 2,
+      "connector": "jira",
+      "errors": 1,
+      "tool": "jira_search",
+    },
+    {
+      "botCalls": 0,
+      "botErrors": 0,
+      "calls": 1,
+      "connector": null,
+      "errors": 0,
+      "tool": "web_search",
+    },
+  ],
+  "together": [
+    {
+      "botCalls": 0,
+      "botErrors": 0,
+      "calls": 2,
+      "connector": "jira",
+      "errors": 1,
+      "tool": "jira_get",
+    },
+    {
+      "botCalls": 0,
+      "botErrors": 0,
+      "calls": 2,
+      "connector": "jira",
+      "errors": 1,
+      "tool": "jira_search",
+    },
+    {
+      "botCalls": 1,
+      "botErrors": 0,
+      "calls": 2,
+      "connector": null,
+      "errors": 0,
+      "tool": "web_search",
+    },
+  ],
+}
 `;
 
 exports[`scenarios: t-z usage.topAgentsByTokens: largest first, ties by id, bounded, with runs 1`] = `

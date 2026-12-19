@@ -23,6 +23,7 @@
  */
 
 import type { Result } from '@campfhir/safe-functions/types';
+import type { TokenBreakdown } from './usage-breakdown';
 
 export type LlmContentBlock =
   | { type: 'text'; text: string }
@@ -116,6 +117,15 @@ export interface LlmToolDef {
 
 export interface LlmRequest {
   system: string;
+  /**
+   * The part of the system prompt that changes between calls of one
+   * conversation (the hour, a file list, memory), sent after `system`.
+   * Kept apart so `system` stays a stable prefix: with `promptCache` the
+   * Anthropic adapter marks `system` alone, and a change here re-reads the
+   * tools and `system` from the cache rather than writing them again. The
+   * OpenAI dialects cache by prefix on their own and gain the same.
+   */
+  systemTail?: string;
   messages: LlmMessage[];
   tools: LlmToolDef[];
   /**
@@ -172,6 +182,18 @@ export interface LlmUsage {
   cacheReadInputTokens?: number;
   /** The portion of inputTokens written to the cache this call (billed at a premium). */
   cacheWriteInputTokens?: number;
+  /**
+   * The portion of outputTokens the model spent thinking, where the
+   * provider counts it apart (the OpenAI dialects do; Anthropic bills
+   * thinking inside its output count and says no more).
+   */
+  reasoningOutputTokens?: number;
+  /**
+   * What the tokens were spent on (usage-breakdown.ts). Never set by an
+   * adapter: the caller that built the request works it out and carries it
+   * here to the ledger and to whoever shows the call.
+   */
+  breakdown?: TokenBreakdown;
 }
 
 export interface LlmResponse {
@@ -394,4 +416,9 @@ export function wireRequestCauseOf(cause: unknown): WireRequestCause | null {
     if (typeof value === 'string') headers[key] = value;
   }
   return { summary: row.summary, url: row.url, headers, request: { ...row.request } };
+}
+
+/** The whole system prompt of a request, as a dialect with one system slot sends it. */
+export function systemTextOf(request: Pick<LlmRequest, 'system' | 'systemTail'>): string {
+  return request.systemTail ? `${request.system}\n\n${request.systemTail}` : request.system;
 }

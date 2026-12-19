@@ -91,7 +91,7 @@ describe('OpenAiResponsesProvider.complete', () => {
           input_tokens: 53,
           input_tokens_details: { cache_write_tokens: 0, cached_tokens: 0 },
           output_tokens: 18,
-          output_tokens_details: { reasoning_tokens: 0 },
+          output_tokens_details: { reasoning_tokens: 6 },
           total_tokens: 71,
         },
       })
@@ -109,7 +109,13 @@ describe('OpenAiResponsesProvider.complete', () => {
         },
       ],
       stopReason: 'tool_use',
-      usage: { inputTokens: 53, outputTokens: 18, cacheReadInputTokens: 0 },
+      // What it reasoned is the provider's own count, kept for the usage breakdown.
+      usage: {
+        inputTokens: 53,
+        outputTokens: 18,
+        cacheReadInputTokens: 0,
+        reasoningOutputTokens: 6,
+      },
     });
 
     const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];

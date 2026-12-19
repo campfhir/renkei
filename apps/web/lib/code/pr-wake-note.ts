@@ -154,8 +154,5 @@ export function wakeNoteText(input: WakeNoteInput): string {
         'do it where the instruction or the person’s settings above allow.'
     );
   }
-  parts.push(
-    'code_pr_status reads the pull request as it stands; code_pr_unsubscribe stops these updates once nothing more is to come.'
-  );
   return parts.join('\n\n');
 }

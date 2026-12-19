@@ -51,6 +51,7 @@
 
 import { after } from 'next/server';
 import { getDataStore } from '@renkei/db';
+import { recordLlmCall } from '@renkei/agents/runs';
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import {
@@ -367,6 +368,8 @@ export interface CompactProgress {
 
 export interface CompactChatInput {
   chatId: string;
+  /** Whose chat it is: the pass's own model calls go on the ledger as theirs. */
+  subject: string;
   llm: ResolvedLlm;
   createdBy: ChatSummaryCreator;
   /** The chat's cipher: the rows it reads and the summary it writes. */
@@ -385,6 +388,7 @@ export interface CompactChatResult {
 
 /** One batch's fold: the running summary in, the updated one out. */
 async function foldBatch(
+  subject: string,
   llm: ResolvedLlm,
   runningSummary: string | null,
   batch: StoredMessage[],
@@ -405,6 +409,23 @@ async function foldBatch(
   if (!completion.ok) {
     throw new Error(completion.err.message ?? `model failed (${completion.err.type})`);
   }
+  // A fold is a model call like any other: on the ledger under its own
+  // purpose, so what keeping a long chat going costs can be told apart
+  // from the turns themselves. Best effort, like every ledger write.
+  await recordLlmCall({
+    subject,
+    agentId: null,
+    purpose: 'compaction',
+    inputTokens: completion.val.usage.inputTokens,
+    outputTokens: completion.val.usage.outputTokens,
+    ...(completion.val.usage.cacheReadInputTokens !== undefined
+      ? { cacheReadInputTokens: completion.val.usage.cacheReadInputTokens }
+      : {}),
+    ...(completion.val.usage.cacheWriteInputTokens !== undefined
+      ? { cacheWriteInputTokens: completion.val.usage.cacheWriteInputTokens }
+      : {}),
+    model: { provider: llm.providerName, model: llm.model, llmModelId: llm.modelConfigId },
+  });
   const summary = completion.val.content
     .flatMap((block) => (block.type === 'text' ? [block.text] : []))
     .join('\n')
@@ -435,7 +456,7 @@ export async function compactChat(input: CompactChatInput): Promise<CompactChatR
   let runningSummary = (await latestChatSummary(input.chatId, input.cipher))?.content ?? null;
   for (let start = 0; start < candidates.length; start += CHAT_COMPACT_BATCH_MESSAGES) {
     const batch = candidates.slice(start, start + CHAT_COMPACT_BATCH_MESSAGES);
-    runningSummary = await foldBatch(input.llm, runningSummary, batch, calls);
+    runningSummary = await foldBatch(input.subject, input.llm, runningSummary, batch, calls);
     input.onProgress?.({ foldedSoFar: Math.min(start + batch.length, total), totalToFold: total });
   }
 
@@ -560,6 +581,7 @@ async function runCompactionTurn(input: {
   try {
     await compactChat({
       chatId: input.chatId,
+      subject: input.subject,
       llm: input.llm,
       createdBy: 'user',
       cipher: input.cipher,

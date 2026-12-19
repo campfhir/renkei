@@ -25,6 +25,7 @@
  *     the new one everywhere this adapter targets.
  */
 
+import { systemTextOf } from './contract';
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import { summarizeWireRequest } from './wire-summary';
 import {
@@ -206,12 +207,16 @@ function usageOf(value: unknown): Partial<LlmUsage> {
     prompt_tokens?: unknown;
     completion_tokens?: unknown;
     prompt_tokens_details?: { cached_tokens?: unknown };
+    completion_tokens_details?: { reasoning_tokens?: unknown };
   } = typeof value === 'object' && value !== null ? value : {};
   const out: Partial<LlmUsage> = {};
   if (typeof usage.prompt_tokens === 'number') out.inputTokens = usage.prompt_tokens;
   if (typeof usage.completion_tokens === 'number') out.outputTokens = usage.completion_tokens;
   if (typeof usage.prompt_tokens_details?.cached_tokens === 'number') {
     out.cacheReadInputTokens = usage.prompt_tokens_details.cached_tokens;
+  }
+  if (typeof usage.completion_tokens_details?.reasoning_tokens === 'number') {
+    out.reasoningOutputTokens = usage.completion_tokens_details.reasoning_tokens;
   }
   return out;
 }
@@ -259,7 +264,7 @@ export class OpenAiProvider implements LlmProvider {
       ...(this.config.reasoningEffort ? { reasoning_effort: this.config.reasoningEffort } : {}),
       ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}),
       messages: [
-        { role: 'system', content: request.system },
+        { role: 'system', content: systemTextOf(request) },
         ...request.messages.flatMap(toWireMessages),
       ],
       ...(request.tools.length > 0

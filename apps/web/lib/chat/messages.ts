@@ -8,7 +8,15 @@
  */
 
 import { getDataStore, type ChatMessageInsert, type ChatMessageRecord } from '@renkei/db';
-import type { LlmContentBlock, LlmUsage } from '@renkei/agent-llm';
+import {
+  INPUT_BUCKETS,
+  OUTPUT_BUCKETS,
+  emptyBreakdown,
+  type LlmContentBlock,
+  type LlmUsage,
+  type TokenBreakdown,
+} from '@renkei/agent-llm';
+import { isRecord } from '@renkei/guards';
 import { isUuid } from '@/lib/uuid';
 import { openBlocks, sealBlocks, type ContentCipher } from './content-crypto';
 import type {
@@ -80,10 +88,12 @@ function usageOf(value: unknown): LlmUsage | null {
     outputTokens?: unknown;
     cacheReadInputTokens?: unknown;
     cacheWriteInputTokens?: unknown;
+    breakdown?: unknown;
   } = parsed;
   if (typeof record.inputTokens !== 'number' || typeof record.outputTokens !== 'number') {
     return null;
   }
+  const breakdown = breakdownOfJson(record.breakdown);
   return {
     inputTokens: record.inputTokens,
     outputTokens: record.outputTokens,
@@ -93,7 +103,25 @@ function usageOf(value: unknown): LlmUsage | null {
     ...(typeof record.cacheWriteInputTokens === 'number'
       ? { cacheWriteInputTokens: record.cacheWriteInputTokens }
       : {}),
+    ...(breakdown ? { breakdown } : {}),
   };
+}
+
+/** A stored breakdown, or null when the row has none or it is not whole. */
+function breakdownOfJson(value: unknown): TokenBreakdown | null {
+  if (!isRecord(value) || !isRecord(value.input) || !isRecord(value.output)) return null;
+  const out = emptyBreakdown();
+  for (const key of INPUT_BUCKETS) {
+    const tokens = value.input[key];
+    if (typeof tokens !== 'number') return null;
+    out.input[key] = tokens;
+  }
+  for (const key of OUTPUT_BUCKETS) {
+    const tokens = value.output[key];
+    if (typeof tokens !== 'number') return null;
+    out.output[key] = tokens;
+  }
+  return out;
 }
 
 function timingOf(value: unknown): MessageTiming | null {
@@ -119,6 +147,7 @@ function usageJson(usage: LlmUsage): {
   outputTokens: number;
   cacheReadInputTokens?: number;
   cacheWriteInputTokens?: number;
+  breakdown?: TokenBreakdown;
 } {
   return {
     inputTokens: usage.inputTokens,
@@ -129,6 +158,7 @@ function usageJson(usage: LlmUsage): {
     ...(usage.cacheWriteInputTokens !== undefined
       ? { cacheWriteInputTokens: usage.cacheWriteInputTokens }
       : {}),
+    ...(usage.breakdown ? { breakdown: usage.breakdown } : {}),
   };
 }
 

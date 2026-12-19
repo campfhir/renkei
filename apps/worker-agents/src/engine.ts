@@ -115,7 +115,7 @@ import {
   buildRunOpening,
   buildStageActionsDef,
   resumeMessage,
-  runSystemPrompt,
+  runSystemSections,
   spawnArgsOf,
   subAgentSystemPrompt,
   untrustedBlock,
@@ -125,6 +125,8 @@ import {
   resolveAgentLlm,
   ESTIMATE_CHARS_PER_TOKEN,
   blockChars,
+  breakdownOf,
+  joinSections,
   contextWindowOfLlm,
   fitMessages,
   messagesChars,
@@ -137,7 +139,9 @@ import {
   type LlmMessage,
   type LlmToolDef,
   type LlmUsage,
+  type PromptSection,
   type ResolvedLlm,
+  type TokenBreakdown,
 } from '@renkei/agent-llm';
 import { getOrgSettings, getPublicBaseUrl } from '@renkei/settings';
 import { toolKindOf } from '@renkei/tool-outcomes';
@@ -286,6 +290,8 @@ interface UsageTotals {
   outputTokens: number;
   cacheReadInputTokens: number | null;
   cacheWriteInputTokens: number | null;
+  /** What the tokens were, for the ledger alone; a turn's kept totals carry none. */
+  breakdown?: TokenBreakdown;
 }
 
 type ToolUseBlock = Extract<LlmContentBlock, { type: 'tool_use' }>;
@@ -1299,7 +1305,12 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
 
     private systemPrompt(): string {
-      return runSystemPrompt(
+      return joinSections(this.systemSections());
+    }
+
+    /** The system prompt in its parts, for the usage breakdown. */
+    private systemSections(): PromptSection[] {
+      return runSystemSections(
         this.input.limits,
         { canAsk: this.input.canAsk, canRemember: this.input.canRemember },
         {
@@ -1381,7 +1392,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           .trim();
         if (text) summary = clip(text, RUN_SUMMARY_MAX_CHARS);
       }
-      await recordUsage(this.runRow, usage, llm, now() - startedAt);
+      await recordUsage(this.runRow, usage, llm, now() - startedAt, 'compaction');
       if (!summary) return usage;
       const through = foldable[foldable.length - 1].attempt;
       row.detail.compaction = { summary, through };
@@ -1441,9 +1452,13 @@ export function createAgentRunHandler(deps: EngineDeps) {
         return messages;
       };
       const startedAt = now();
-      const request = (sent: LlmMessage[]) =>
-        llm.provider.complete({
-          system: this.systemPrompt(),
+      const sections = this.systemSections();
+      // The conversation as it last went out, for the usage breakdown of the reply.
+      let lastSent: LlmMessage[] = [];
+      const request = (sent: LlmMessage[]) => {
+        lastSent = sent;
+        return llm.provider.complete({
+          system: joinSections(sections),
           messages: sent,
           // The tool list never changes within a run: it heads the cached
           // prefix. Exhaustion is expressed through tool_choice alone.
@@ -1453,6 +1468,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           maxTokens: llm.maxOutputTokens,
           ...(llm.temperature !== undefined ? { temperature: llm.temperature } : {}),
         });
+      };
       let completion = await request(fitted(conversation, budget));
       if (!completion.ok && completion.err.type === 'context_length') {
         // The estimate ran short for this model (the provider's own
@@ -1499,10 +1515,18 @@ export function createAgentRunHandler(deps: EngineDeps) {
         }
         throw new RunAbort('llm_error', completion.err.message ?? `The model failed (${kind}).`);
       }
+      // What goes on the ledger for this call, with what its tokens were.
+      const spent = emptyUsage();
+      addUsage(spent, completion.val.usage);
+      spent.breakdown = breakdownOf(
+        { system: joinSections(sections), messages: lastSent, tools: this.input.offered },
+        completion.val,
+        { sections }
+      );
+      // The turn's own totals. The fold's calls went on the ledger as they
+      // happened, so only these take them in as well.
       const usage = emptyUsage();
       addUsage(usage, completion.val.usage);
-      // The fold's own calls were recorded as they happened; the turn's
-      // totals include them.
       if (foldUsage) addUsage(usage, foldUsage);
       const modelCall: ModelCallRecord = {
         durationMs: now() - startedAt,
@@ -1526,7 +1550,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         toolCalls: [],
         results: [],
       };
-      await recordUsage(this.runRow, usage, llm, modelCall.durationMs);
+      await recordUsage(this.runRow, spent, llm, modelCall.durationMs);
       await this.writeTurn(row, idle ? 'succeeded' : 'running');
       await this.saveClock();
       return idle ? 'idle' : 'ok';
@@ -2041,19 +2065,24 @@ export function createAgentRunHandler(deps: EngineDeps) {
       for (let turn = 1; turn <= MAX_SUB_AGENT_TURNS; turn += 1) {
         await this.checkpoint();
         const turnStartedAt = now();
+        const sent = fitMessages(
+          messages,
+          transcriptBudgetChars({
+            contextWindowTokens: contextWindowOfLlm(llm),
+            maxOutputTokens: llm.maxOutputTokens,
+            fixedChars: SUB_AGENT_FIXED_CHARS,
+          })
+        ).messages;
         const completion = await llm.provider.complete({
           system,
-          messages: fitMessages(
-            messages,
-            transcriptBudgetChars({
-              contextWindowTokens: contextWindowOfLlm(llm),
-              maxOutputTokens: llm.maxOutputTokens,
-              fixedChars: SUB_AGENT_FIXED_CHARS,
-            })
-          ).messages,
-          // Once told to wrap up, it can only answer.
-          tools: wrapUp ? [] : defs,
-          ...(wrapUp ? {} : { toolChoice: 'auto' as const }),
+          messages: sent,
+          // Once told to wrap up, it can only answer. The tools stay
+          // declared: they head the cached prefix, and a call without them
+          // would read the whole conversation again at full price.
+          tools: defs,
+          ...(defs.length > 0
+            ? { toolChoice: wrapUp ? ('none' as const) : ('auto' as const) }
+            : {}),
           promptCache: true,
           maxTokens: llm.maxOutputTokens,
           ...(llm.temperature !== undefined ? { temperature: llm.temperature } : {}),
@@ -2070,8 +2099,13 @@ export function createAgentRunHandler(deps: EngineDeps) {
           isError = true;
           break;
         }
+        // Nobody typed any of a helper bot's request: its brief is the
+        // platform's, and its task is the bot's own model handing work on.
         const usage = emptyUsage();
         addUsage(usage, completion.val.usage);
+        usage.breakdown = breakdownOf({ system, messages: sent, tools: defs }, completion.val, {
+          userText: () => 'replies',
+        });
         addUsage((row.detail.usage ??= emptyUsage()), completion.val.usage);
         await recordUsage(this.runRow, usage, llm, now() - turnStartedAt);
 
@@ -2729,7 +2763,8 @@ export function createAgentRunHandler(deps: EngineDeps) {
     run: RunRow,
     usage: UsageTotals,
     llm: ResolvedLlm,
-    durationMs: number
+    durationMs: number,
+    purpose: 'run' | 'compaction' = 'run'
   ): Promise<void> {
     if (usage.inputTokens === 0 && usage.outputTokens === 0) return;
     const ledger = await recordLlmCall({
@@ -2738,7 +2773,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       subject: spenderOf(run),
       agentId: run.agentId,
       runId: run.id,
-      purpose: 'run',
+      purpose,
       inputTokens: usage.inputTokens,
       outputTokens: usage.outputTokens,
       durationMs,
@@ -2748,6 +2783,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       ...(usage.cacheWriteInputTokens !== null
         ? { cacheWriteInputTokens: usage.cacheWriteInputTokens }
         : {}),
+      ...(usage.breakdown ? { breakdown: usage.breakdown } : {}),
       model: { provider: llm.providerName, model: llm.model, llmModelId: llm.modelConfigId },
     });
     if (!ledger.ok) {

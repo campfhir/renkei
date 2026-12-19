@@ -39,6 +39,7 @@ import type {
 } from '@/lib/usage/org-usage';
 import type { PersonProfile } from '@/lib/usage/person-profile';
 import { modelLabel } from '@/lib/agents/model-label';
+import { TokenBreakdownCard } from '@/components/token-breakdown-card';
 import { TokenSurfaceBreakdown } from '@/components/token-surface-breakdown';
 import { VoiceUsageCard } from '@/components/voice-usage-card';
 import { ImageUsageCard } from '@/components/image-usage-card';
@@ -313,6 +314,8 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
           <ActivityCalendar cells={report.cells} hourly={hourly} />
         </figure>
       )}
+
+      <TokenBreakdownCard breakdown={report.breakdown} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <TokenSurfaceBreakdown tokens={tokens} documents={report.document} />

@@ -215,7 +215,25 @@ export function errorResult(text: string): McpToolResult {
   return { content: [{ type: 'text', text }], isError: true, meta: {} };
 }
 
-export function createLocalToolSet(tools: LocalTool[]): LocalToolSet {
+/** One finished call of a tool of the set, for whoever counts them. */
+export interface LocalToolCall {
+  subject: string;
+  tool: string;
+  failed: boolean;
+  startedAt: Date;
+  endedAt: Date;
+}
+
+/**
+ * `onCall` hears of every call once it has answered or thrown: the turn
+ * passes the usage ledger's recorder (tool-popularity.ts). It is handed
+ * in, not imported, because this module is also read by the browser's
+ * bundle, where there is no store.
+ */
+export function createLocalToolSet(
+  tools: LocalTool[],
+  onCall: (call: LocalToolCall) => void = () => undefined
+): LocalToolSet {
   const byName = new Map(tools.map((tool) => [tool.def.name, tool]));
   return {
     has: (name) => byName.has(name),
@@ -239,9 +257,15 @@ export function createLocalToolSet(tools: LocalTool[]): LocalToolSet {
       if (typeof input === 'object' && input !== null && !Array.isArray(input)) {
         for (const [key, value] of Object.entries(input)) args[key] = value;
       }
+      const startedAt = new Date();
+      const counted = (failed: boolean) =>
+        onCall({ subject: context.subject, tool: name, failed, startedAt, endedAt: new Date() });
       try {
-        return await tool.execute(args, context);
+        const result = await tool.execute(args, context);
+        counted(result.isError === true);
+        return result;
       } catch (error) {
+        counted(true);
         logger.error(
           "the tool {tool} threw in {actor}'s chat; the model was told it failed: {error}",
           {

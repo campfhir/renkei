@@ -49,6 +49,42 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-19',
     entries: [
       {
+        kind: 'changed',
+        title: 'Chats start with the tools your organization uses',
+        detail:
+          "The connector tools people in your organization call most are offered to a chat up front, with no search first. Once enough use is on record, tools of Renkei's own that nobody has been calling are found by search instead of being sent with every request, which leaves more of each request for the conversation.",
+      },
+      {
+        kind: 'added',
+        title: 'Ask which tools are used, by people or by bots',
+        detail:
+          "In a chat, ask for tool usage to get every tool called, past the top ten the usage pages show, with how many calls people made in their chats and how many bots made, or either alone. Your own for everyone; the whole organization's for operators. Tools of Renkei's own that a chat calls (files, charts, tasks, code) are now counted too, so Top tools lists them from now on.",
+      },
+      {
+        kind: 'changed',
+        title: 'Long chats re-read less of their prompt',
+        detail:
+          "The part of a chat's instructions that changes during a conversation (the hour, memory, the file list) is now sent after the part that stays the same, so the provider keeps the long part cached instead of reading it afresh each hour or after each upload. An attached PDF is sent to models that read documents as the document alone, without a second copy of its text.",
+      },
+      {
+        kind: 'fixed',
+        title: 'Compaction is counted once',
+        detail:
+          'Tokens spent folding a long conversation into a summary were missing from the usage ledger for chats and counted twice for bots. They are now recorded once, as compaction.',
+      },
+      {
+        kind: 'changed',
+        title: 'Code chats carry less standing context',
+        detail:
+          'The instructions Renkei gives the model in a code chat say the same in fewer words, and the reminders an auto-mode task was given are not sent again once that turn is over. A screenshot or other picture a tool returned in an earlier turn of a code chat is no longer resent with every request either; the model takes it again when it needs it.',
+      },
+      {
+        kind: 'added',
+        title: 'See where your tokens go',
+        detail:
+          "My usage and Organization usage now split tokens by what they were: Renkei's own context and tool definitions, instructions, memory, files, your messages, tool results and earlier replies on the way in, and the response, thinking and tool calls on the way out, with the cached share and what compaction cost beside. The context ring in a chat's model menu lists the same for the last request. The split is an estimate scaled to the provider's own totals, and starts with calls made from now on.",
+      },
+      {
         kind: 'fixed',
         title: 'Long choices fit a phone in settings',
         detail:

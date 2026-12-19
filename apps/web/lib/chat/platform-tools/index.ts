@@ -35,7 +35,7 @@ import { preferenceTools } from './preferences';
 import { spaceTool, codeSpaceTool, listSpacesTool, type CodeHost } from './spaces';
 import { promptLibraryTools } from './prompt-libraries';
 import { isOperator } from './shared';
-import { myUsageTool, orgUsageTool } from './usage';
+import { myToolUsageTool, myUsageTool, orgToolUsageTool, orgUsageTool } from './usage';
 
 export { PLATFORM_CONNECTOR, PLATFORM_LABEL } from './shared';
 
@@ -53,9 +53,10 @@ export function platformToolsFor(options: PlatformToolOptions): LocalTool[] {
   return [
     ...navigationTools(),
     myUsageTool(),
+    myToolUsageTool(),
     ...preferenceTools(),
     ...(options.briefing ? [myBriefingTool()] : []),
-    ...(options.operator ? [orgUsageTool()] : []),
+    ...(options.operator ? [orgUsageTool(), orgToolUsageTool()] : []),
     listSpacesTool(),
     spaceTool(),
     ...(options.codeHosts.length > 0 ? [codeSpaceTool(options.codeHosts)] : []),

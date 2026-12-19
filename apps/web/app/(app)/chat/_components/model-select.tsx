@@ -35,6 +35,7 @@ import { modelPickable } from './chat-thread.model';
 import { ROW_HEIGHT } from './composer-row';
 import ContextMeter, { METER_TONE } from './context-meter';
 import { meterView, type MeterView } from './context-meter.model';
+import { contextLines, type ContextBreakdown } from '@/lib/usage/token-breakdown.model';
 import {
   closedModelSelect,
   enterPicks,
@@ -87,28 +88,58 @@ export function Switch({ on }: { on: boolean }) {
   );
 }
 
-/** The counts behind the ring, a bar of the same, and Compact where there is something to compact. */
-function ContextRows({ view, onCompact }: { view: MeterView; onCompact: (() => void) | null }) {
+/** The counts behind the ring, a bar of the same, what the last request carried, and Compact where there is something to compact. */
+function ContextRows({
+  view,
+  breakdown,
+  onCompact,
+}: {
+  view: MeterView;
+  breakdown: ContextBreakdown | null;
+  onCompact: (() => void) | null;
+}) {
+  const { lines, cached } = contextLines(breakdown);
   return (
-    <div className="flex items-center gap-3 px-2 py-1.5">
-      <div className="min-w-0 flex-1">
-        <span className="block">Context</span>
-        <span className="block text-[11px] text-gray-500">{view.detail}</span>
-        <span className="mt-1 block h-1.5 rounded-full bg-gray-200 dark:bg-gray-700">
-          <span
-            className={`block h-1.5 rounded-full bg-current ${METER_TONE[view.tone]}`}
-            style={{ width: `${view.percent}%` }}
-          />
-        </span>
+    <div className="px-2 py-1.5">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <span className="block">Context</span>
+          <span className="block text-[11px] text-gray-500">{view.detail}</span>
+          <span className="mt-1 block h-1.5 rounded-full bg-gray-200 dark:bg-gray-700">
+            <span
+              className={`block h-1.5 rounded-full bg-current ${METER_TONE[view.tone]}`}
+              style={{ width: `${view.percent}%` }}
+            />
+          </span>
+        </div>
+        {onCompact ? (
+          <button
+            type="button"
+            onClick={onCompact}
+            className={`${buttonClass('secondary', 'sm')} shrink-0`}
+          >
+            Compact
+          </button>
+        ) : null}
       </div>
-      {onCompact ? (
-        <button
-          type="button"
-          onClick={onCompact}
-          className={`${buttonClass('secondary', 'sm')} shrink-0`}
+      {lines.length > 0 ? (
+        <dl
+          aria-label="What the last request carried"
+          className="mt-2 space-y-0.5 text-[11px] text-gray-500"
         >
-          Compact
-        </button>
+          {lines.map((line) => (
+            <div key={line.key} className="flex items-baseline justify-between gap-2">
+              <dt className="min-w-0 truncate">
+                {line.label}
+                {line.detail ? <span className="text-gray-400"> · {line.detail}</span> : null}
+              </dt>
+              <dd className="shrink-0 tabular-nums">
+                {line.value} <span className="text-gray-400">({Math.round(line.share)}%)</span>
+              </dd>
+            </div>
+          ))}
+          {cached ? <p className="pt-0.5 text-gray-400">{cached}</p> : null}
+        </dl>
       ) : null}
     </div>
   );
@@ -122,6 +153,7 @@ export default function ModelSelect({
   onThinking,
   hasHistory,
   contextTokens = null,
+  contextBreakdown = null,
   onCompact = null,
   mode = null,
 }: {
@@ -133,6 +165,8 @@ export default function ModelSelect({
   hasHistory: boolean;
   /** Tokens the next request will carry; with the model's window, the ring in the button. */
   contextTokens?: number | null;
+  /** What the last measured request carried, listed under the ring's counts. */
+  contextBreakdown?: ContextBreakdown | null;
   /** Compacts the conversation, from the menu; absent where there is nothing to compact. */
   onCompact?: (() => void) | null;
   /** The mode switch a narrow composer folds into this menu; the row draws it above 30rem. */
@@ -299,7 +333,9 @@ export default function ModelSelect({
               <Switch on={mode.on} />
             </button>
           ) : null}
-          {meter ? <ContextRows view={meter} onCompact={compact} /> : null}
+          {meter ? (
+            <ContextRows view={meter} breakdown={contextBreakdown} onCompact={compact} />
+          ) : null}
         </div>
       ) : null}
       {open && placement && level === 'models' ? (
@@ -438,7 +474,7 @@ export default function ModelSelect({
           {!narrow && meter ? (
             <div className="shrink-0">
               <div className="my-1 border-t border-gray-200 dark:border-gray-800" />
-              <ContextRows view={meter} onCompact={compact} />
+              <ContextRows view={meter} breakdown={contextBreakdown} onCompact={compact} />
             </div>
           ) : null}
           {hasHistory ? (
