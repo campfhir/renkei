@@ -60,7 +60,11 @@ beforeEach(() => {
   discardPending.mockReset();
   discardPending.mockResolvedValue({ ok: true, val: 3 });
   resolveAtlassianUserAccess.mockReset();
-  resolveAtlassianUserAccess.mockResolvedValue({ accountId: 'acct-new', cloudId: 'cloud-1' });
+  resolveAtlassianUserAccess.mockResolvedValue({
+    accountId: 'acct-new',
+    cloudId: 'cloud-1',
+    siteUrl: 'https://acme.atlassian.net',
+  });
 });
 
 describe('GET /api/watches', () => {

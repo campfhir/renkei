@@ -660,10 +660,12 @@ test('the Tokens chart shows images by colour beside chat and bots, hour by hour
   await expect(legend).toBeVisible();
   await expect(legend.locator('span').first()).toHaveClass(/bg-pink-500/);
 
-  // 30 days, by day: today's bar holds the image tokens, with how many pictures and how big.
-  await expect(imageBars).toHaveCount(1);
-  await expect(imageBars).toHaveAttribute('title', imageTitle);
-  await expect(imageBars.locator('div.bg-pink-500')).toHaveCount(1);
+  // 30 days, by day: today's bar, the last, holds the image tokens, with how many pictures
+  // and how big. The chart is the organization's, so a run that crosses midnight UTC also
+  // has a bar for yesterday from the pictures other specs drew.
+  const today = imageBars.last();
+  await expect(today).toHaveAttribute('title', imageTitle);
+  await expect(today.locator('div.bg-pink-500')).toHaveCount(1);
   await shot(page, testInfo, 'usage-tokens-chart-images-daily.png');
 
   // Today, by hour: the same pink segment in the current hour's bar.
@@ -688,6 +690,6 @@ test('the Tokens chart shows images by colour beside chat and bots, hour by hour
   await page.setViewportSize(MOBILE_VIEWPORT);
   await page.goto(`/admin/usage`);
   await expect(main.getByTestId('image-usage-card')).toBeVisible();
-  await expect(imageBars).toHaveCount(1);
+  await expect(imageBars.last()).toHaveAttribute('title', imageTitle);
   await shot(page, testInfo, 'usage-tokens-chart-images-mobile.png');
 });

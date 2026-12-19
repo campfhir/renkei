@@ -55,6 +55,12 @@ export const CHANGELOG: ChangelogRelease[] = [
           'A click sometimes went nowhere because the server closed an idle connection just as the proxy in front of it reused it. The server now keeps idle connections longer than the proxy does, so the proxy always closes them first.',
       },
       {
+        kind: 'fixed',
+        title: "A code chat's Jira card opens your site",
+        detail:
+          "The Jira issue card on a code chat linked to an address made of the site's id, which goes nowhere; it now opens the issue on your Jira site.",
+      },
+      {
         kind: 'changed',
         title: "A code space's Environments are a tab",
         detail:

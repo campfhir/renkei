@@ -20,7 +20,7 @@ import { latestPrInTranscript } from '@/lib/code/chat-commits';
 import { detectIssueRefs } from '@/lib/code/issue-refs';
 import { getOrigin } from '@/lib/get-origin';
 import { resolveAtlassianUserAccess } from '@/lib/atlassian-user-access';
-import { jiraFetch } from '@/lib/mcp-tools/common';
+import { issueUrl, jiraFetch } from '@/lib/mcp-tools/common';
 import { githubAuthOf } from '@/lib/code/github-browse';
 import { ghJson, rec, str } from '@/lib/mcp-tools/github/client';
 import { logger } from '@/lib/logger';
@@ -42,7 +42,7 @@ interface GitHubIssueCard {
 
 async function lookupJira(subject: string, key: string): Promise<JiraCard | null> {
   const access = await resolveAtlassianUserAccess(subject, ATLASSIAN);
-  if (typeof access === 'string') return null;
+  if (typeof access === 'string' || !access.siteUrl) return null;
   try {
     const response = await jiraFetch(
       `${ATLASSIAN_GATEWAY}/jira/${access.cloudId}/rest/api/3/issue/${encodeURIComponent(key)}?fields=summary,status`,
@@ -55,7 +55,7 @@ async function lookupJira(subject: string, key: string): Promise<JiraCard | null
       key,
       title: str(fields.summary),
       status: str(rec(fields.status).name),
-      url: `https://${access.cloudId}.atlassian.net/browse/${key}`,
+      url: issueUrl(access.siteUrl, key),
     };
   } catch (error) {
     logger.warn(
