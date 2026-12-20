@@ -18,6 +18,7 @@ import {
   type HomeBriefing,
   type HomeDocument,
   centredLine,
+  centredRefresh,
   composerPlace,
   refreshOffered,
   suggestionsShown,
@@ -426,5 +427,47 @@ describe('what waits on the person’s OK', () => {
   it('names the first three and counts the rest', () => {
     expect(waitingOnHome(['A', 'B'])).toEqual({ shown: ['A', 'B'], more: 0 });
     expect(waitingOnHome(['A', 'B', 'C', 'D', 'E'])).toEqual({ shown: ['A', 'B', 'C'], more: 2 });
+  });
+});
+
+describe('the button over a Home with no briefing to show', () => {
+  it('writes the first briefing, and is gone while it is written', () => {
+    const first = after({ type: 'read', briefing: briefing({ document: null }) });
+    expect(centredRefresh(first, NOW)).toBe('Write it now');
+    expect(centredRefresh(homeReducer(first, { type: 'refreshAsked' }), NOW)).toBeNull();
+  });
+
+  it('updates a quiet briefing, so someone who has just connected something need not wait', () => {
+    const quiet = after({ type: 'read', briefing: briefing({ document: EMPTY }) });
+    expect(centredRefresh(quiet, NOW)).toBe('Update it now');
+    expect(canRefresh(quiet, NOW)).toBe(true);
+  });
+
+  it('is not there within the hour of a quiet briefing, and is once the hour is up', () => {
+    const soon = after({
+      type: 'read',
+      briefing: briefing({ document: EMPTY, refreshAt: '2026-12-09T15:30:00.000Z' }),
+    });
+    expect(centredRefresh(soon, NOW)).toBeNull();
+    expect(centredRefresh(soon, new Date('2026-12-09T15:31:00Z'))).toBe('Update it now');
+  });
+
+  it('says a quiet briefing is being updated while it is, with nothing to press', () => {
+    const asked = after(
+      { type: 'read', briefing: briefing({ document: EMPTY }) },
+      { type: 'refreshAsked' }
+    );
+    expect(centredLine(asked)).toBe('Your briefing is being updated.');
+    expect(centredRefresh(asked, NOW)).toBeNull();
+  });
+
+  it('is never there with the briefing off or on a full briefing', () => {
+    expect(
+      centredRefresh(
+        after({ type: 'read', briefing: briefing({ enabled: false, document: null }) }),
+        NOW
+      )
+    ).toBeNull();
+    expect(centredRefresh(after({ type: 'read', briefing: briefing() }), NOW)).toBeNull();
   });
 });

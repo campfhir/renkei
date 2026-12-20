@@ -33,6 +33,7 @@ import { readyLine } from '@/lib/notifications/needs-you';
 import DayBlocks from './day-blocks';
 import {
   canRefresh,
+  centredRefresh,
   refreshOffered,
   canSend,
   dayShown,
@@ -300,6 +301,7 @@ export default function HomeBriefing({
   const suggestions = suggestionsShown(state);
   const ready = waitingOnHome(waiting);
   const line = centredLine(state);
+  const centredButton = centredRefresh(state, now);
 
   const warning = said ? (
     <Notice tone="warning" className="flex flex-wrap items-center justify-between gap-2 text-left">
@@ -338,14 +340,14 @@ export default function HomeBriefing({
             {line ? (
               <p className="flex flex-wrap items-center justify-center gap-x-2 text-gray-600 dark:text-gray-400">
                 <span aria-live="polite">{line}</span>
-                {face === 'first' && !isUpdating(state) ? (
+                {centredButton ? (
                   <Button
                     variant="quiet"
                     size="sm"
                     disabled={!canRefresh(state, now)}
                     onClick={() => void refresh()}
                   >
-                    Write it now
+                    {centredButton}
                   </Button>
                 ) : null}
               </p>

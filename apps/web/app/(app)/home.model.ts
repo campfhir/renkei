@@ -207,7 +207,9 @@ export function centredLine(state: HomeState): string | null {
       ? 'Your first briefing is being written.'
       : 'Your first briefing is on its way.';
   }
-  if (face === 'quiet') return 'Nothing needs you right now.';
+  if (face === 'quiet') {
+    return isUpdating(state) ? 'Your briefing is being updated.' : 'Nothing needs you right now.';
+  }
   return null;
 }
 
@@ -252,6 +254,21 @@ export function canRefresh(state: HomeState, now: Date): boolean {
  */
 export function refreshOffered(state: HomeState, now: Date): boolean {
   return state.briefing?.enabled === true && (isUpdating(state) || !tooSoon(state, now));
+}
+
+/**
+ * The words of the button beside the centred line, or null for none. Before
+ * the first briefing it writes it. A quiet one (nothing needed them, often
+ * because nothing was connected yet) can be updated too, once the hour is
+ * up: someone who connects something next must not wait for the clock. While
+ * one is being written the line says so and there is nothing to press.
+ */
+export function centredRefresh(state: HomeState, now: Date): string | null {
+  if (isUpdating(state)) return null;
+  const face = homeFace(state);
+  if (face === 'first') return 'Write it now';
+  if (face === 'quiet' && refreshOffered(state, now)) return 'Update it now';
+  return null;
 }
 
 /** What a send asks POST …/turns for: the words, and the briefing to go with them. */
