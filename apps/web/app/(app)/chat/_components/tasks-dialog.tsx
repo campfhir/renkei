@@ -158,7 +158,7 @@ export default function TasksDialog({
                   role="tab"
                   aria-selected={state.view === view}
                   onClick={() => dispatch({ type: 'viewChosen', view })}
-                  className={`rounded px-2.5 py-1 text-xs font-medium ${
+                  className={`rounded-sm px-2.5 py-1 text-xs font-medium ${
                     state.view === view
                       ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900'
                       : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'
@@ -326,7 +326,7 @@ function TaskRow({
                 aria-label={`${ACTION_LABEL[action]} ${taskRef(task)}`}
                 title={ACTION_LABEL[action]}
                 onClick={() => onAct(action)}
-                className={`rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-40 dark:hover:bg-gray-800 dark:hover:text-gray-200 ${
+                className={`rounded-sm p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-40 dark:hover:bg-gray-800 dark:hover:text-gray-200 ${
                   action === 'delete' ? 'hover:text-red-600 dark:hover:text-red-400' : ''
                 } ${pendingAction === action ? 'motion-safe:animate-pulse' : ''}`}
               >

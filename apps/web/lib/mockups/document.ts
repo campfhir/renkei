@@ -165,14 +165,15 @@ const HOST_SCRIPT = `
 })();
 `;
 
+// The app theme's font where the document carries one (`look`, below).
 const FONT_CSS =
-  'body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}';
+  'body{font-family:var(--app-font,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif)}';
 
 /** Under Tailwind's own layers: the page a mockup is drawn on, white unless it follows a dark theme. */
 const BASE_CSS: Record<MockupTheme, string> = {
-  light: `:root{color-scheme:light}html,body{margin:0;background:#fff;color:#111827}${FONT_CSS}`,
+  light: `:root{color-scheme:light}html,body{margin:0;background:var(--background,#fff);color:var(--foreground,#111827)}${FONT_CSS}`,
   // The app's own dark surface and text (app/globals.css).
-  dark: `:root{color-scheme:dark}html,body{margin:0;background:#0a0a0a;color:#ededed}${FONT_CSS}`,
+  dark: `:root{color-scheme:dark}html,body{margin:0;background:var(--background,#0a0a0a);color:var(--foreground,#ededed)}${FONT_CSS}`,
 };
 
 /**
@@ -389,7 +390,7 @@ const MOUNT_SCRIPT = `
 
 // ── Assembly ─────────────────────────────────────────────────────────────
 
-function head(request: MockupRequest, theme: MockupTheme, extra = ''): string {
+function head(request: MockupRequest, theme: MockupTheme, look: string): string {
   const tailwind = request.format !== 'svg';
   return [
     '<meta charset="utf-8">',
@@ -406,7 +407,9 @@ function head(request: MockupRequest, theme: MockupTheme, extra = ''): string {
     request.css
       ? `<style type="${tailwind ? 'text/tailwindcss' : 'text/css'}">${request.css.replace(/<\/style/gi, '<\\/style')}</style>`
       : '',
-    extra,
+    // The person's app theme (below): outside Tailwind's layers, so its
+    // values for the palette, the spacing and the corners are the ones used.
+    look ? `<style>${look.replace(/<\/style/gi, '<\\/style')}</style>` : '',
   ].join('');
 }
 
@@ -415,8 +418,8 @@ function escapeText(text: string): string {
 }
 
 /** The document for an HTML source — a whole page, or just what would sit in its <body>. */
-function htmlDocument(request: MockupRequest, theme: MockupTheme): string {
-  const headHtml = head(request, theme);
+function htmlDocument(request: MockupRequest, theme: MockupTheme, look: string): string {
+  const headHtml = head(request, theme, look);
   const tail = `<script>${inlineScript(HOST_SCRIPT)}</script>`;
   const { source } = request;
   if (/<html[\s>]/i.test(source)) {
@@ -432,13 +435,20 @@ function htmlDocument(request: MockupRequest, theme: MockupTheme): string {
 
 /**
  * The document, drawn for `theme` — which only a mockup that follows the
- * theme takes up; any other is on its white page whatever is asked.
+ * theme takes up; any other is on its white page whatever is asked. The
+ * same holds for `appTheme`, the stylesheet of the person's app theme
+ * (@renkei/user-prefs' `appThemeCss`): a chart, or a mockup built from the
+ * app's own components, is drawn in the greys, accent, font and corners of
+ * the page around it, and a design made for a white page is left as made.
  */
 export async function buildMockupDocument(
   request: MockupRequest,
-  asked: MockupTheme = 'light'
+  asked: MockupTheme = 'light',
+  appTheme = ''
 ): Promise<MockupBuild> {
-  const theme = followsTheme(request) ? asked : 'light';
+  const follows = followsTheme(request);
+  const theme = follows ? asked : 'light';
+  const look = follows ? appTheme : '';
   if (request.format === 'react') {
     const component = await compileComponent(request.source);
     if (!component.ok) return component;
@@ -447,7 +457,7 @@ export async function buildMockupDocument(
     return {
       ok: true,
       html:
-        `<!doctype html><html><head>${head(request, theme)}</head>` +
+        `<!doctype html><html><head>${head(request, theme, look)}</head>` +
         `<body><div id="root"></div>` +
         `<script>${inlineScript(HOST_SCRIPT)}</script>` +
         `<script>${inlineScript(runtime)}</script>` +
@@ -460,9 +470,9 @@ export async function buildMockupDocument(
     return {
       ok: true,
       html:
-        `<!doctype html><html><head>${head(request, theme)}</head><body>${request.source}` +
+        `<!doctype html><html><head>${head(request, theme, look)}</head><body>${request.source}` +
         `<script>${inlineScript(HOST_SCRIPT)}</script></body></html>`,
     };
   }
-  return { ok: true, html: htmlDocument(request, theme) };
+  return { ok: true, html: htmlDocument(request, theme, look) };
 }

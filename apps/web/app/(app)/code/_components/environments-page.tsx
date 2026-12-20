@@ -194,7 +194,7 @@ export default function EnvironmentsPage({
                   <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[tab.tone]}`} />
                   <span className="text-sm font-semibold break-all">{tab.name}</span>
                   {tab.production ? (
-                    <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[11px] font-medium text-purple-800 dark:bg-purple-900/40 dark:text-purple-300">
+                    <span className="rounded-sm bg-purple-100 px-1.5 py-0.5 text-[11px] font-medium text-purple-800 dark:bg-purple-900/40 dark:text-purple-300">
                       Production
                     </span>
                   ) : null}
@@ -300,7 +300,7 @@ export default function EnvironmentsPage({
                 </h2>
                 {deployed ? (
                   <span
-                    className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${PILL[deployed.tone]}`}
+                    className={`rounded-sm px-1.5 py-0.5 text-[11px] font-medium ${PILL[deployed.tone]}`}
                   >
                     {deployed.state}
                   </span>
@@ -354,7 +354,7 @@ export default function EnvironmentsPage({
                     </>
                   ) : null}
                   {deployed.note ? (
-                    <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-medium text-red-800 dark:bg-red-950 dark:text-red-300">
+                    <span className="ml-2 rounded-sm bg-red-100 px-1.5 py-0.5 text-[11px] font-medium text-red-800 dark:bg-red-950 dark:text-red-300">
                       {deployed.note}
                     </span>
                   ) : null}
@@ -559,7 +559,7 @@ export default function EnvironmentsPage({
                     </span>
                     <span className="font-mono text-xs">{row.commit}</span>
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${PILL[row.tone]}`}
+                      className={`rounded-sm px-1.5 py-0.5 text-[11px] font-medium ${PILL[row.tone]}`}
                     >
                       {row.result}
                     </span>

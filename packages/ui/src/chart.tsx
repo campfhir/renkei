@@ -752,7 +752,7 @@ export function ShareBar({ parts, onPick, picked, className }: ShareBarProps) {
               onKeyDown={(event) => onEnter(event, pick)}
               style={{ width: `${part.share * 100}%` }}
               className={cx(
-                'flex min-w-0.5 items-center rounded px-1.5 text-xs font-medium tabular-nums',
+                'flex min-w-0.5 items-center rounded-sm px-1.5 text-xs font-medium tabular-nums',
                 colour.bg,
                 colour.ink,
                 onPick && 'cursor-pointer',

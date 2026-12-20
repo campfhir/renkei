@@ -111,7 +111,7 @@ export default function RefineModal({
               type="button"
               onClick={ask}
               disabled={!canRefine(state) || working}
-              className="m-1 flex shrink-0 items-center gap-1 rounded px-2.5 text-xs font-medium text-violet-700 hover:bg-violet-50 disabled:opacity-50 dark:text-violet-300 dark:hover:bg-violet-950"
+              className="m-1 flex shrink-0 items-center gap-1 rounded-sm px-2.5 text-xs font-medium text-violet-700 hover:bg-violet-50 disabled:opacity-50 dark:text-violet-300 dark:hover:bg-violet-950"
             >
               <Icon path={ICONS.sparkles} className="h-3.5 w-3.5" />
               {askLabel(state)}

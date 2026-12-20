@@ -73,7 +73,11 @@ export function useFrameMessages(
 }
 
 /** The page behind a mockup's frame, per theme: the document's own background (lib/mockups/document.ts). */
-export const FRAME_BACKGROUND: Record<MockupTheme, string> = { light: '#fff', dark: '#0a0a0a' };
+export const FRAME_BACKGROUND: Record<MockupTheme, string> = {
+  light: '#fff',
+  // Dark is only ever a mockup that follows the page, app theme and all.
+  dark: 'var(--background, #0a0a0a)',
+};
 
 /**
  * The theme a mockup's frame is asked to draw in: the page's own, for a

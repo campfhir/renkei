@@ -40,7 +40,7 @@ const hint = 'font-normal text-gray-500';
 const secondary = buttonClass('secondary');
 const primary = buttonClass();
 const tag =
-  'inline-block rounded border border-gray-200 bg-gray-50 px-1.5 py-px font-mono text-[11px] text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300';
+  'inline-block rounded-sm border border-gray-200 bg-gray-50 px-1.5 py-px font-mono text-[11px] text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300';
 const TONES = {
   good: badgeToneClass('green'),
   warn: badgeToneClass('amber'),

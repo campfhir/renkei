@@ -436,7 +436,7 @@ export default function WatchesPanel({
           {state.keys.map((minted) => (
             <code
               key={minted.triggerId}
-              className="mb-2 block select-all break-all rounded bg-gray-50 px-2 py-1 text-xs dark:bg-gray-900"
+              className="mb-2 block select-all break-all rounded-sm bg-gray-50 px-2 py-1 text-xs dark:bg-gray-900"
             >
               {minted.key}
             </code>

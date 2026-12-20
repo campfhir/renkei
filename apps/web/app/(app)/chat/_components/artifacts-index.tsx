@@ -348,7 +348,7 @@ export default function ArtifactsIndex({
                 {statusFor(current.extractStatus, current.contentType)}
               </span>
             ) : (
-              <span className="rounded bg-green-100 px-1.5 py-0.5 text-[11px] font-medium text-green-800 dark:bg-green-900/40 dark:text-green-300">
+              <span className="rounded-sm bg-green-100 px-1.5 py-0.5 text-[11px] font-medium text-green-800 dark:bg-green-900/40 dark:text-green-300">
                 Ready to read
               </span>
             )}
@@ -846,7 +846,7 @@ export default function ArtifactsIndex({
                     onChange={() => dispatch({ type: 'pagePickToggled', items })}
                     aria-label={all.label}
                     title={all.label}
-                    className="h-4 w-4 shrink-0 rounded border-gray-300 disabled:opacity-40"
+                    className="h-4 w-4 shrink-0 rounded-sm border-gray-300 disabled:opacity-40"
                   />
                   <span className="font-medium">{bar.label}</span>
                   <button
@@ -926,7 +926,7 @@ export default function ArtifactsIndex({
                             checked={ticked}
                             onChange={() => dispatch({ type: 'pickToggled', item })}
                             aria-label={`Select ${item.filename}`}
-                            className="ml-3 h-4 w-4 shrink-0 rounded border-gray-300"
+                            className="ml-3 h-4 w-4 shrink-0 rounded-sm border-gray-300"
                           />
                         ) : null}
                         <button

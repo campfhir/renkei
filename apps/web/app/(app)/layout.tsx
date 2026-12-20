@@ -10,9 +10,11 @@ import { PATHNAME_HEADER, safeReturnPath } from '@/lib/return-path';
 import {
   getCoachMarkPrefs,
   getNotificationPrefs,
+  getOrgAppThemes,
   getOrgCodeThemes,
   getThemePrefs,
   pageCodeThemes,
+  resolveAppTheme,
 } from '@renkei/user-prefs';
 import { getOrgSettings } from '@renkei/settings';
 import { chatSidebarActiveSince, loadChatSidebar } from '@/lib/chat/sidebar';
@@ -25,6 +27,7 @@ import KeyGuard from '@/components/key-guard';
 import ClientErrorReporter from '@/components/client-error-reporter';
 import ThemeScript from '@/components/theme-script';
 import ThemeSync from '@/components/theme-sync';
+import AppThemeStyle from '@/components/app-theme-style';
 import CodeThemesProvider from '@/components/code-themes-provider';
 import { CodeLineNumbersProvider } from '@/components/code-display-context';
 import { UploadQueueProvider } from '@/components/uploads/upload-queue';
@@ -103,6 +106,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
     coachMarks,
     orgSettings,
     orgCodeThemes,
+    orgAppThemes,
     chats,
     coachMarkProgress,
     photos,
@@ -114,6 +118,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
     getCoachMarkPrefs(session.subject, { fresh: true }),
     getOrgSettings(),
     getOrgCodeThemes(),
+    getOrgAppThemes(),
     loadChatSidebar(session.subject, { since: chatSidebarActiveSince() }).catch(() => null),
     listCoachMarkProgress(session.subject),
     photoIndex(),
@@ -132,13 +137,16 @@ export default async function TenantLayout({ children }: { children: ReactNode }
     ThemeScript has to be the very first thing this layout renders — see
     its own comment. ThemeSync follows it: it is what guarantees
     `data-theme` exists when the script never ran (a client-side mount of
-    this layout).
+    this layout). AppThemeStyle draws the person's app theme (their pick,
+    else the organization's default) and stands before anything visible
+    for the same reason: no page is painted in another theme first.
   */
   return (
     <PhotosProvider photos={photos}>
       <CodeThemesProvider themes={pageCodeThemes(theme, orgCodeThemes)}>
         <CodeLineNumbersProvider value={theme.codeLineNumbers}>
           <ThemeScript />
+          <AppThemeStyle theme={resolveAppTheme(orgAppThemes, theme.appTheme)} />
           <ThemeSync mode={theme.mode} />
           {/* A preference changed outside its own form (the chat's model, another
           tab): this shell is rendered again, which is what carries the new

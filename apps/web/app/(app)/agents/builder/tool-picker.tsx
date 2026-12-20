@@ -103,7 +103,7 @@ export function ToolPicker({
                 {group.list.map((tool) => (
                   <li key={tool.name}>
                     <label
-                      className="flex cursor-pointer items-start gap-2 rounded px-1 py-1 text-sm hover:bg-gray-50 dark:hover:bg-gray-900"
+                      className="flex cursor-pointer items-start gap-2 rounded-sm px-1 py-1 text-sm hover:bg-gray-50 dark:hover:bg-gray-900"
                       title={tool.description ?? tool.name}
                     >
                       <input

@@ -38,7 +38,7 @@ const SETTINGS: AppPlaceEntry[] = [
     title: 'Dark mode and appearance',
     where: 'Preferences · Appearance',
     href: `${PREFERENCES}/appearance`,
-    keywords: 'theme dark light color colour display mode',
+    keywords: 'theme dark light color colour display mode look font density compact spacing',
     section: 'Settings',
     operatorOnly: false,
   },

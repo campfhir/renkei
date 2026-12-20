@@ -173,7 +173,7 @@ export function FileDiff({
               openFile(file.path);
             }}
             title="Open in the code pane"
-            className="rounded px-1.5 py-0.5 text-[11px] font-medium text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/40"
+            className="rounded-sm px-1.5 py-0.5 text-[11px] font-medium text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/40"
           >
             Open
           </button>

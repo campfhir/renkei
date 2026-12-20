@@ -637,7 +637,7 @@ export default function Composer({
               dispatch({ type: 'editCancelled' });
               onCancelEdit();
             }}
-            className="rounded px-1.5 py-0.5 font-medium hover:bg-amber-100 dark:hover:bg-amber-900/40"
+            className="rounded-sm px-1.5 py-0.5 font-medium hover:bg-amber-100 dark:hover:bg-amber-900/40"
           >
             Cancel
           </button>
@@ -806,7 +806,7 @@ export default function Composer({
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'dropCancelled' })}
-                className="rounded px-2 py-1 font-medium hover:bg-blue-100 dark:hover:bg-blue-900/40"
+                className="rounded-sm px-2 py-1 font-medium hover:bg-blue-100 dark:hover:bg-blue-900/40"
               >
                 Cancel
               </button>

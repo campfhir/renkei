@@ -150,7 +150,7 @@ export default function SpaceToolSettings({
                   {group.tools.map((tool) => (
                     <label
                       key={tool.name}
-                      className={`flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 ${
+                      className={`flex cursor-pointer items-center gap-2 rounded-sm px-1.5 py-1 ${
                         tool.selected
                           ? 'bg-blue-50 dark:bg-blue-950/50'
                           : 'hover:bg-gray-50 dark:hover:bg-gray-900'
@@ -167,7 +167,7 @@ export default function SpaceToolSettings({
                         {tool.label}
                       </span>
                       {tool.read ? (
-                        <span className="shrink-0 rounded bg-gray-100 px-1 text-[11px] text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+                        <span className="shrink-0 rounded-sm bg-gray-100 px-1 text-[11px] text-gray-600 dark:bg-gray-800 dark:text-gray-400">
                           reads
                         </span>
                       ) : null}

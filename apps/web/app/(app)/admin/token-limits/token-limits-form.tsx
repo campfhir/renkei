@@ -177,7 +177,7 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
             <p className="truncate text-sm font-medium">
               {person.name}
               {person.exempt && (
-                <span className="ml-2 rounded bg-green-100 px-1.5 py-0.5 text-xs font-normal text-green-800 dark:bg-green-900/40 dark:text-green-300">
+                <span className="ml-2 rounded-sm bg-green-100 px-1.5 py-0.5 text-xs font-normal text-green-800 dark:bg-green-900/40 dark:text-green-300">
                   Unlimited
                 </span>
               )}
@@ -235,7 +235,7 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
             {person.boosts.map((boost) => (
               <li
                 key={boost.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded bg-gray-50 px-2 py-1 text-xs dark:bg-gray-900"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-gray-50 px-2 py-1 text-xs dark:bg-gray-900"
               >
                 <span>
                   +{formatTokens(boost.tokens)} for the {boost.period}, until{' '}
@@ -259,7 +259,7 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
 
         {open && state.boost && (
           <form
-            className="flex flex-wrap items-end gap-2 rounded border border-gray-200 p-2 dark:border-gray-800"
+            className="flex flex-wrap items-end gap-2 rounded-sm border border-gray-200 p-2 dark:border-gray-800"
             onSubmit={(event) => {
               event.preventDefault();
               const request = boostRequest(state);

@@ -308,9 +308,9 @@ export default function AppNav({
           {...menuButtonAnchor}
           className="flex h-9 w-9 flex-col items-center justify-center gap-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-900"
         >
-          <span className="h-0.5 w-5 rounded bg-gray-700 dark:bg-gray-300" />
-          <span className="h-0.5 w-5 rounded bg-gray-700 dark:bg-gray-300" />
-          <span className="h-0.5 w-5 rounded bg-gray-700 dark:bg-gray-300" />
+          <span className="h-0.5 w-5 rounded-sm bg-gray-700 dark:bg-gray-300" />
+          <span className="h-0.5 w-5 rounded-sm bg-gray-700 dark:bg-gray-300" />
+          <span className="h-0.5 w-5 rounded-sm bg-gray-700 dark:bg-gray-300" />
         </button>
 
         {/* The mark leads home at any width; its name makes room for the search on a phone. */}

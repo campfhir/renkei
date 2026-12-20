@@ -244,7 +244,7 @@ export default function ToolsDialog({
                     <React.Fragment key={option.key}>
                       <label
                         title={isLocked ? 'Always on in a code space' : undefined}
-                        className={`flex items-center gap-2 rounded px-2 py-1.5 ${
+                        className={`flex items-center gap-2 rounded-sm px-2 py-1.5 ${
                           isLocked ? 'cursor-default' : 'hover:bg-gray-100 dark:hover:bg-gray-800'
                         }`}
                       >
@@ -276,7 +276,7 @@ export default function ToolsDialog({
                         option.instances?.map((instance) => (
                           <label
                             key={instance.key}
-                            className="flex items-center gap-2 rounded py-1 pl-8 pr-2 text-xs hover:bg-gray-100 dark:hover:bg-gray-800"
+                            className="flex items-center gap-2 rounded-sm py-1 pl-8 pr-2 text-xs hover:bg-gray-100 dark:hover:bg-gray-800"
                           >
                             <input
                               type="checkbox"
@@ -303,7 +303,7 @@ export default function ToolsDialog({
               {missingLocked.map((key) => (
                 <div
                   key={key}
-                  className="flex items-center gap-2 rounded px-2 py-1.5 text-gray-400"
+                  className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-gray-400"
                   title="Always on in a code space, but not linked yet"
                 >
                   <input

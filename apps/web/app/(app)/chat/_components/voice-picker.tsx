@@ -206,7 +206,7 @@ function Combobox<T>({
                         role="option"
                         aria-selected={key === selectedKey}
                         onMouseEnter={() => dispatch({ type: 'hover', index: thisIndex })}
-                        className={`flex items-center gap-1 rounded ${
+                        className={`flex items-center gap-1 rounded-sm ${
                           isActive ? 'bg-blue-600 text-white' : 'text-gray-800 dark:text-gray-200'
                         }`}
                       >
@@ -353,7 +353,7 @@ export function VoicePicker({
         ) : null}
         {voice.multilingual ? (
           <span
-            className={`rounded px-1 text-[0.65rem] ${
+            className={`rounded-sm px-1 text-[0.65rem] ${
               active ? 'bg-blue-500 text-white' : badgeToneClass('purple')
             }`}
           >

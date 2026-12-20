@@ -70,6 +70,9 @@ import {
   DEFAULT_ORG_CODE_THEMES,
   parseOrgCodeThemes,
   type OrgCodeThemes,
+  DEFAULT_ORG_APP_THEMES,
+  parseOrgAppThemes,
+  type OrgAppThemes,
 } from './prefs';
 
 export * from './prefs';
@@ -267,6 +270,43 @@ export async function setOrgCodeThemes(value: OrgCodeThemes): Promise<Result<voi
   );
   if (!written.ok) return written;
   orgCodeThemesCache = null;
+  return ok();
+}
+
+/** The org setting the organization's app themes are kept under (migration 254 seeds it). */
+const ORG_APP_THEMES_KEY = 'app_themes';
+
+let orgAppThemesCache: { value: OrgAppThemes; expiresAt: number } | null = null;
+
+/**
+ * The organization's app themes and which is its default (app-themes.ts).
+ * Kept here beside the code themes for the same reason: a person's pick
+ * is resolved against it and the two are read together. Cached as the
+ * organization's other configuration is. Never fails loudly: a setting
+ * that was never written, or a database that cannot answer, reads as no
+ * themes, and the app is drawn as its stylesheet draws it.
+ */
+export async function getOrgAppThemes(options: { fresh?: boolean } = {}): Promise<OrgAppThemes> {
+  const cached = orgAppThemesCache;
+  if (!options.fresh && cached && cached.expiresAt > Date.now()) return cached.value;
+  const stored = await wrapAsync(
+    () => getDataStore().settings.get(ORG_APP_THEMES_KEY),
+    'DB_ERROR' as const
+  );
+  if (!stored.ok) return DEFAULT_ORG_APP_THEMES;
+  const value = parseOrgAppThemes(stored.val);
+  orgAppThemesCache = { value, expiresAt: Date.now() + configCacheTtlMs(CACHE_TTL_MS) };
+  return value;
+}
+
+/** Replace the organization's app themes and default with what an administrator saved. */
+export async function setOrgAppThemes(value: OrgAppThemes): Promise<Result<void, 'DB_ERROR'>> {
+  const written = await wrapAsync(
+    () => getDataStore().settings.set(ORG_APP_THEMES_KEY, value),
+    'DB_ERROR' as const
+  );
+  if (!written.ok) return written;
+  orgAppThemesCache = null;
   return ok();
 }
 

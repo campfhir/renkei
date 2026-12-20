@@ -94,7 +94,7 @@ export default function ChatTitle({
           {tag ? (
             <span
               data-testid="chat-tag"
-              className="shrink-0 rounded bg-gray-200 px-1 text-[10px] font-medium uppercase text-gray-600 dark:bg-gray-800 dark:text-gray-400"
+              className="shrink-0 rounded-sm bg-gray-200 px-1 text-[10px] font-medium uppercase text-gray-600 dark:bg-gray-800 dark:text-gray-400"
             >
               {tag}
             </span>

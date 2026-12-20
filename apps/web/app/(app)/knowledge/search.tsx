@@ -63,7 +63,7 @@ function shortDate(raw: string): string {
 function Marked({ parts }: { parts: TextPart[] }): React.ReactNode {
   return parts.map((part, index) =>
     part.hit ? (
-      <mark key={index} className="rounded bg-yellow-200 px-0.5 dark:bg-yellow-500/40">
+      <mark key={index} className="rounded-sm bg-yellow-200 px-0.5 dark:bg-yellow-500/40">
         {part.text}
       </mark>
     ) : (

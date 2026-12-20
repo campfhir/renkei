@@ -25,7 +25,7 @@
 import type { ReactNode } from 'react';
 
 /** The grey a placeholder is drawn in, light and dark. */
-const BONE = 'animate-pulse motion-reduce:animate-none rounded bg-gray-200 dark:bg-gray-800';
+const BONE = 'animate-pulse motion-reduce:animate-none rounded-sm bg-gray-200 dark:bg-gray-800';
 
 /**
  * One grey block. Size and shape come from `className` (`h-4 w-32`,

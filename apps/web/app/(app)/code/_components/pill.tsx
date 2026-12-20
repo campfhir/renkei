@@ -21,7 +21,7 @@ export type PillTone = keyof typeof TONES;
 export default function Pill({ tone, children }: { tone: PillTone; children: ReactNode }) {
   return (
     <span
-      className={`rounded px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${TONES[tone]}`}
+      className={`rounded-sm px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${TONES[tone]}`}
     >
       {children}
     </span>

@@ -363,7 +363,7 @@ export default function CommitDialog({
 
 function Tag({ children }: { children: string }) {
   return (
-    <span className="shrink-0 rounded bg-gray-100 px-1.5 text-[10px] text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+    <span className="shrink-0 rounded-sm bg-gray-100 px-1.5 text-[10px] text-gray-600 dark:bg-gray-800 dark:text-gray-300">
       {children}
     </span>
   );

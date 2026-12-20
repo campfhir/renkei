@@ -175,7 +175,7 @@ function PathBar({ path, onNavigate }: { path: string; onNavigate: (path: string
           <span className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
             <button
               type="submit"
-              className="rounded px-1.5 py-0.5 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40"
+              className="rounded-sm px-1.5 py-0.5 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40"
             >
               Go
             </button>

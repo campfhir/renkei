@@ -390,7 +390,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
                   <label className="flex items-center gap-2.5 text-sm">
                     <input
                       type="checkbox"
-                      className="h-4 w-4 rounded border-gray-300"
+                      className="h-4 w-4 rounded-sm border-gray-300"
                       checked={form.chosen.includes(member.subject)}
                       onChange={() => dispatch({ type: 'sponsorToggled', subject: member.subject })}
                     />

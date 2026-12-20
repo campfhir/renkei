@@ -214,7 +214,7 @@ export default function ServerManager() {
                     sources={row.iconSources}
                   />
                   {row.name}
-                  <code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-normal dark:bg-gray-800">
+                  <code className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-xs font-normal dark:bg-gray-800">
                     {row.slug}__*
                   </code>
                   {rowBadges(row).map((badge) => (

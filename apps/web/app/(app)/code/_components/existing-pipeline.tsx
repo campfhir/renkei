@@ -144,7 +144,7 @@ export default function ExistingPipeline({
           <h2 id="existing-heading" className="text-sm font-semibold">
             The pipeline on <span className="font-mono">{branch}</span>
           </h2>
-          <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+          <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">
             Not built in Renkei
           </span>
           {canEdit && !draft && state.text !== null ? (

@@ -64,7 +64,7 @@ export default function LibrariesIndex({ libraries }: { libraries: LibraryListIt
       <div className="mx-auto max-w-3xl space-y-6 p-4">
         <p className="text-sm text-gray-600 dark:text-gray-400">
           A library holds prompts you reuse. Insert one from the composer with the sparkle button or
-          by typing <kbd className="rounded border px-1">/</kbd>. Share a library with the
+          by typing <kbd className="rounded-sm border px-1">/</kbd>. Share a library with the
           colleagues you choose.
         </p>
         <Group title="Mine" libraries={mine} empty="You have no libraries yet." />
@@ -140,7 +140,7 @@ function Group({
                   <span className="flex items-center gap-2">
                     <span className="truncate font-medium">{library.name}</span>
                     {library.scope === 'code' ? (
-                      <span className="shrink-0 rounded border border-gray-300 px-1 text-[10px] font-medium text-gray-600 dark:border-gray-700 dark:text-gray-400">
+                      <span className="shrink-0 rounded-sm border border-gray-300 px-1 text-[10px] font-medium text-gray-600 dark:border-gray-700 dark:text-gray-400">
                         code
                       </span>
                     ) : null}

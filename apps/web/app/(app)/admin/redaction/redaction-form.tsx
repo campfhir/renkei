@@ -246,13 +246,13 @@ export default function RedactionForm() {
         </p>
         <p className="mb-2 text-sm text-gray-600 dark:text-gray-400">
           Write the shape, not a regular expression:{' '}
-          <code className="rounded bg-gray-100 px-1 dark:bg-gray-900">#</code> a digit,{' '}
-          <code className="rounded bg-gray-100 px-1 dark:bg-gray-900">@</code> a letter,{' '}
-          <code className="rounded bg-gray-100 px-1 dark:bg-gray-900">*</code> either, and{' '}
-          <code className="rounded bg-gray-100 px-1 dark:bg-gray-900">{'{7}'}</code> or{' '}
-          <code className="rounded bg-gray-100 px-1 dark:bg-gray-900">{'{6,8}'}</code> to repeat the
-          one before it. Everything else matches itself. So{' '}
-          <code className="rounded bg-gray-100 px-1 dark:bg-gray-900">MR-#######</code> matches
+          <code className="rounded-sm bg-gray-100 px-1 dark:bg-gray-900">#</code> a digit,{' '}
+          <code className="rounded-sm bg-gray-100 px-1 dark:bg-gray-900">@</code> a letter,{' '}
+          <code className="rounded-sm bg-gray-100 px-1 dark:bg-gray-900">*</code> either, and{' '}
+          <code className="rounded-sm bg-gray-100 px-1 dark:bg-gray-900">{'{7}'}</code> or{' '}
+          <code className="rounded-sm bg-gray-100 px-1 dark:bg-gray-900">{'{6,8}'}</code> to repeat
+          the one before it. Everything else matches itself. So{' '}
+          <code className="rounded-sm bg-gray-100 px-1 dark:bg-gray-900">MR-#######</code> matches
           MR-4417732.
         </p>
         <p className="mb-2 text-sm text-gray-500">
@@ -275,7 +275,8 @@ export default function RedactionForm() {
             {genericFormats.length === 1 ? 'it' : 'they'} will also match anything else of that
             shape — invoice numbers, part numbers, a bare year-month like 2026-08. Include the
             literal part your record numbers carry, such as{' '}
-            <code className="rounded bg-gray-100 px-1 dark:bg-gray-900">MR-</code>, where you can.
+            <code className="rounded-sm bg-gray-100 px-1 dark:bg-gray-900">MR-</code>, where you
+            can.
           </p>
         )}
         <button

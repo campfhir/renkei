@@ -318,7 +318,7 @@ export default function ModelSelect({
         {current?.limitReached ? (
           <span
             title={current.limitReached}
-            className="shrink-0 rounded bg-red-100 px-1 text-[10px] font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300"
+            className="shrink-0 rounded-sm bg-red-100 px-1 text-[10px] font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300"
           >
             Limit reached
           </span>

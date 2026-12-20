@@ -145,17 +145,32 @@ describe('the theme a mockup is drawn in', () => {
   it('is the person’s for a mockup that says how it looks in the dark', async () => {
     const dark = await html({ source: themed }, 'dark');
     expect(dark).toContain("setAttribute('data-theme','dark')");
-    expect(dark).toContain('background:#0a0a0a');
+    expect(dark).toContain('background:var(--background,#0a0a0a)');
     expect(dark).toContain('<meta name="color-scheme" content="dark">');
     const light = await html({ source: themed }, 'light');
     expect(light).toContain("setAttribute('data-theme','light')");
-    expect(light).toContain('background:#fff');
+    expect(light).toContain('background:var(--background,#fff)');
+  });
+
+  it('carries the person’s app theme, when it follows the page’s theme', async () => {
+    const look = ':root{--color-blue-600:#0f766e;--app-font:Georgia, serif}';
+    const built = await buildMockupDocument(request({ source: themed }), 'dark', look);
+    expect(built.ok && built.html).toContain(`<style>${look}</style>`);
+  });
+
+  it('leaves a design made for a white page out of the app theme too', async () => {
+    const built = await buildMockupDocument(
+      request({ source: '<p class="text-gray-900">hi</p>' }),
+      'dark',
+      ':root{--color-blue-600:#0f766e}'
+    );
+    expect(built.ok && built.html).not.toContain('--color-blue-600:#0f766e');
   });
 
   it('stays light for one designed for a white page, whatever the page’s theme', async () => {
     const out = await html({ source: '<p class="text-gray-900">hi</p>' }, 'dark');
     expect(out).toContain("setAttribute('data-theme','light')");
-    expect(out).toContain('background:#fff');
+    expect(out).toContain('background:var(--background,#fff)');
   });
 
   it('makes dark: answer to that theme, not to the system’s setting', async () => {

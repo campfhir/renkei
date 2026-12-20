@@ -167,7 +167,7 @@ export default function ToolPermissionsForm({
                               <span className="font-medium">{tool.label}</span>
                               {tool.read ? (
                                 <span
-                                  className="ml-2 rounded bg-gray-100 px-1 text-[11px] text-gray-600 dark:bg-gray-800 dark:text-gray-400"
+                                  className="ml-2 rounded-sm bg-gray-100 px-1 text-[11px] text-gray-600 dark:bg-gray-800 dark:text-gray-400"
                                   title="Only reads: it never asks, but you can block it"
                                 >
                                   reads

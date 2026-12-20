@@ -273,7 +273,7 @@ export default function LibraryView({
                       disabled={busy}
                       onClick={() => void removePrompt(prompt.id)}
                       aria-label="Delete prompt"
-                      className="rounded p-1 text-gray-500 hover:text-red-600"
+                      className="rounded-sm p-1 text-gray-500 hover:text-red-600"
                     >
                       <Icon path={ICONS.trash} className="h-4 w-4" />
                     </button>

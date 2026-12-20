@@ -39,14 +39,47 @@
   --border: #e4e4e7;
   --muted: #6b7280;
   /* A scroll track's thumb while it's shown — see .sidebar-scroll below. */
-  --scrollbar-thumb: rgb(156 163 175 / 70%);
+  --scrollbar-thumb: color-mix(in oklab, var(--color-gray-400) 70%, transparent);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+}
+
+/*
+ * Not `inline`, unlike the two above: `font-mono` and `font-sans` read
+ * these variables where they are used, so an app theme that gives them
+ * other values (below) is what the classes draw.
+ */
+@theme {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+/*
+ * App themes. The look of the app is data: the organization's `app_themes`
+ * setting (@renkei/user-prefs' app-themes.ts), of which a person picks
+ * one. A theme is drawn by a <style> the layouts render
+ * (components/app-theme-style.tsx) that gives other values to the
+ * variables this stylesheet and Tailwind's utilities already read:
+ *
+ *   --color-gray-*    every surface, border and piece of text
+ *   --color-blue-*    the accent: buttons, links, focus, what is selected
+ *   --color-white, --color-black, --background, --foreground, --border, --muted
+ *   --font-sans, --font-mono, --app-font    the fonts
+ *   --app-scale, --spacing                  how large and how roomy
+ *   --radius-*                              how round a corner is
+ *
+ * So a rule here, or a class in a component, that wants a grey or the
+ * accent names those ramps and nothing else: a literal hex, or a second
+ * family of grey (slate, zinc, neutral, stone), would stay as it is under
+ * every theme. lib/app-theme-stragglers.test.ts holds the app to that.
+ * Red, amber and green say a state and the chart series were checked as a
+ * set, so no theme moves them.
+ */
+html {
+  font-size: calc(100% * var(--app-scale, 1));
 }
 
 @media (prefers-color-scheme: dark) {
@@ -55,7 +88,7 @@
     --foreground: #ededed;
     --border: #27272a;
     --muted: #9ca3af;
-    --scrollbar-thumb: rgb(113 113 122 / 70%);
+    --scrollbar-thumb: color-mix(in oklab, var(--color-gray-500) 70%, transparent);
   }
 }
 
@@ -64,13 +97,13 @@
   --foreground: #ededed;
   --border: #27272a;
   --muted: #9ca3af;
-  --scrollbar-thumb: rgb(113 113 122 / 70%);
+  --scrollbar-thumb: color-mix(in oklab, var(--color-gray-500) 70%, transparent);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--app-font, Arial, Helvetica, sans-serif);
 }
 
 /*
@@ -145,18 +178,18 @@ body {
 /* `dark:` Tailwind utilities elsewhere, which are `data-theme`-only.         */
 /* ------------------------------------------------------------------------- */
 :root {
-  --bl-surface: #ffffff;
-  --bl-surface-2: var(--color-slate-100);
-  --bl-border: var(--color-slate-200);
-  --bl-text: var(--color-slate-900);
-  --bl-muted: var(--color-slate-500);
-  --bl-hover: var(--color-slate-100);
-  --bl-input: #ffffff;
+  --bl-surface: var(--color-white);
+  --bl-surface-2: var(--color-gray-100);
+  --bl-border: var(--color-gray-200);
+  --bl-text: var(--color-gray-900);
+  --bl-muted: var(--color-gray-500);
+  --bl-hover: var(--color-gray-100);
+  --bl-input: var(--color-white);
   --bl-shadow: 0 10px 30px rgb(15 23 42 / 0.12);
-  --bl-chip-bg: color-mix(in oklab, var(--color-sky-500) 14%, white);
-  --bl-chip-border: var(--color-sky-400);
-  --bl-chip-text: var(--color-sky-700);
-  --bl-debug: var(--color-slate-600);
+  --bl-chip-bg: color-mix(in oklab, var(--color-blue-500) 14%, var(--color-white));
+  --bl-chip-border: var(--color-blue-400);
+  --bl-chip-text: var(--color-blue-700);
+  --bl-debug: var(--color-gray-600);
   --bl-info: var(--color-emerald-700);
   --bl-warn: var(--color-amber-700);
   --bl-error: var(--color-red-700);
@@ -164,18 +197,18 @@ body {
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bl-surface: var(--color-slate-900);
-    --bl-surface-2: var(--color-slate-800);
-    --bl-border: var(--color-slate-800);
-    --bl-text: var(--color-slate-100);
-    --bl-muted: var(--color-slate-400);
-    --bl-hover: color-mix(in oklab, var(--color-slate-800) 55%, transparent);
-    --bl-input: var(--color-slate-950);
+    --bl-surface: var(--color-gray-900);
+    --bl-surface-2: var(--color-gray-800);
+    --bl-border: var(--color-gray-800);
+    --bl-text: var(--color-gray-100);
+    --bl-muted: var(--color-gray-400);
+    --bl-hover: color-mix(in oklab, var(--color-gray-800) 55%, transparent);
+    --bl-input: var(--color-gray-950);
     --bl-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
-    --bl-chip-bg: color-mix(in oklab, var(--color-sky-500) 15%, transparent);
-    --bl-chip-border: var(--color-sky-500);
-    --bl-chip-text: var(--color-sky-200);
-    --bl-debug: var(--color-slate-300);
+    --bl-chip-bg: color-mix(in oklab, var(--color-blue-500) 15%, transparent);
+    --bl-chip-border: var(--color-blue-500);
+    --bl-chip-text: var(--color-blue-200);
+    --bl-debug: var(--color-gray-300);
     --bl-info: var(--color-emerald-300);
     --bl-warn: var(--color-amber-300);
     --bl-error: var(--color-red-300);
@@ -183,18 +216,18 @@ body {
 }
 
 :root[data-theme='dark'] {
-  --bl-surface: var(--color-slate-900);
-  --bl-surface-2: var(--color-slate-800);
-  --bl-border: var(--color-slate-800);
-  --bl-text: var(--color-slate-100);
-  --bl-muted: var(--color-slate-400);
-  --bl-hover: color-mix(in oklab, var(--color-slate-800) 55%, transparent);
-  --bl-input: var(--color-slate-950);
+  --bl-surface: var(--color-gray-900);
+  --bl-surface-2: var(--color-gray-800);
+  --bl-border: var(--color-gray-800);
+  --bl-text: var(--color-gray-100);
+  --bl-muted: var(--color-gray-400);
+  --bl-hover: color-mix(in oklab, var(--color-gray-800) 55%, transparent);
+  --bl-input: var(--color-gray-950);
   --bl-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
-  --bl-chip-bg: color-mix(in oklab, var(--color-sky-500) 15%, transparent);
-  --bl-chip-border: var(--color-sky-500);
-  --bl-chip-text: var(--color-sky-200);
-  --bl-debug: var(--color-slate-300);
+  --bl-chip-bg: color-mix(in oklab, var(--color-blue-500) 15%, transparent);
+  --bl-chip-border: var(--color-blue-500);
+  --bl-chip-text: var(--color-blue-200);
+  --bl-debug: var(--color-gray-300);
   --bl-info: var(--color-emerald-300);
   --bl-warn: var(--color-amber-300);
   --bl-error: var(--color-red-300);
@@ -256,7 +289,7 @@ body {
   padding: 0 0.25rem;
 }
 .log-search [data-log-filter-chip] button:not([data-log-filter-chip-edit]):hover {
-  background: color-mix(in oklab, var(--color-sky-500) 25%, transparent);
+  background: color-mix(in oklab, var(--color-blue-500) 25%, transparent);
 }
 
 .log-search [data-log-search-suggestions] {
@@ -362,12 +395,12 @@ body {
   transition: all 0.1s;
 }
 .log-levels button:hover {
-  border-color: var(--color-slate-400);
+  border-color: var(--color-gray-400);
   color: var(--bl-text);
 }
 .log-levels button[data-selected][data-level='debug' i] {
-  border-color: var(--color-slate-500);
-  background: color-mix(in oklab, var(--color-slate-500) 20%, transparent);
+  border-color: var(--color-gray-500);
+  background: color-mix(in oklab, var(--color-gray-500) 20%, transparent);
   color: var(--bl-text);
 }
 .log-levels button[data-selected][data-level='info' i] {
@@ -411,7 +444,7 @@ body {
   transition: all 0.1s;
 }
 .log-daterange [data-log-date-range-quick] button:hover {
-  border-color: var(--color-slate-400);
+  border-color: var(--color-gray-400);
   color: var(--bl-text);
 }
 .log-daterange [data-log-date-range-start],
@@ -474,7 +507,7 @@ body {
 }
 .log-table [data-level='debug' i],
 .log-cards [data-level='debug' i]:not([data-log-card]) {
-  background: color-mix(in oklab, var(--color-slate-500) 20%, transparent);
+  background: color-mix(in oklab, var(--color-gray-500) 20%, transparent);
   color: var(--bl-debug);
 }
 .log-table [data-level='info' i],
@@ -609,7 +642,7 @@ body {
   padding: 0.625rem 0.75rem;
 }
 .log-cards [data-log-card][data-level='debug' i] {
-  border-left-color: var(--color-slate-500);
+  border-left-color: var(--color-gray-500);
 }
 .log-cards [data-log-card][data-level='info' i] {
   border-left-color: var(--color-emerald-500);
@@ -1594,8 +1627,8 @@ input[type='number']::-webkit-inner-spin-button {
   max-width: 16rem;
   padding: 4px 8px;
   border-radius: 6px;
-  background: #111827;
-  color: #f9fafb;
+  background: var(--color-gray-900);
+  color: var(--color-gray-50);
   font-size: 11px;
   font-weight: 400;
   line-height: 1.35;
@@ -1613,14 +1646,14 @@ input[type='number']::-webkit-inner-spin-button {
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) [data-tip]:hover::after,
   :root:not([data-theme='light']) [data-tip]:focus-visible::after {
-    background: #e5e7eb;
-    color: #111827;
+    background: var(--color-gray-200);
+    color: var(--color-gray-900);
   }
 }
 :root[data-theme='dark'] [data-tip]:hover::after,
 :root[data-theme='dark'] [data-tip]:focus-visible::after {
-  background: #e5e7eb;
-  color: #111827;
+  background: var(--color-gray-200);
+  color: var(--color-gray-900);
 }
 @media (hover: none) {
   [data-tip]:hover::after {
