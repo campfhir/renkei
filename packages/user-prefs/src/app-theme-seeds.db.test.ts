@@ -28,12 +28,13 @@ describe('the seeded app themes', () => {
     expect(checked.value.default).toBe('renkei');
   });
 
-  it('are five fonts and four spacings, the defaults the app as it was', async () => {
+  it('are six fonts and four spacings, the defaults the app as it was', async () => {
     const checked = checkOrgAppThemes(await getDataStore().settings.get('app_themes'));
     if (!checked.ok) throw new Error(checked.error);
     expect(checked.value.fonts.map((font) => font.name)).toEqual([
       'Standard',
       'Geist',
+      'Inter',
       'System',
       'Humanist',
       'Serif',
@@ -52,7 +53,7 @@ describe('the seeded app themes', () => {
     const org = await getOrgAppThemes({ fresh: true });
     expect(org.themes).toHaveLength(7);
     expect(org.default).toBe('renkei');
-    expect(org.fonts).toHaveLength(5);
+    expect(org.fonts).toHaveLength(6);
     expect(org.densities).toHaveLength(4);
   });
 });

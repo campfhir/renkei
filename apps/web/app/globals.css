@@ -68,9 +68,8 @@
  *   --color-gray-*    every surface, border and piece of text
  *   --color-blue-*    the accent: buttons, links, focus, what is selected
  *   --color-white, --color-black, --background, --foreground, --border, --muted
- *   --radius-*                              the theme's corners
  *   --font-sans, --font-mono, --app-font    the font
- *   --app-scale, --spacing                  the spacing: how large, how roomy
+ *   --app-scale, --spacing, --radius-*      the spacing: how large, how roomy, how round
  *
  * So a rule here, or a class in a component, that wants a grey or the
  * accent names those ramps and nothing else: a literal hex, or a second

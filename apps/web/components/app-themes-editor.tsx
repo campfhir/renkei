@@ -4,9 +4,10 @@
  * The organization's app themes, on Settings › General: the three lists a
  * person picks from in Preferences › Appearance — colour themes, fonts and
  * spacings — and which of each is the default. A theme has an editing
- * panel: its greys and its accent on a light and a dark page, and how
- * round its corners. A font and a spacing are a row each, edited where
- * they stand. A new entry starts as a copy of one that exists. The theme
+ * panel: its greys and its accent on a light and a dark page; a new theme
+ * starts as a copy of one that exists. A font and a spacing are a few
+ * values each, so they come as a JSON file, as code themes do: a file
+ * adds to the list, or replaces the entry of the same name. The theme
  * being edited can be tried on this page before anything is saved
  * (lib/app-theme.ts); it is taken off again when the page is left.
  *
@@ -14,17 +15,12 @@
  * the call and draws.
  */
 
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   APP_SCHEMES,
-  DENSITY_SCALE,
-  DENSITY_SPACING,
-  RADIUS,
   RAMP_STOPS,
   themeColorHex,
-  type AppDensity,
-  type AppFont,
   type AppTheme,
   type OrgAppThemes,
 } from '@renkei/user-prefs/prefs';
@@ -42,21 +38,20 @@ import AppThemeSwatch from '@/components/app-theme-swatch';
 import { previewAppTheme } from '@/lib/app-theme';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import {
-  canAddDensity,
-  canAddFont,
   canCopy,
   canRemove,
   canSave,
   editedTheme,
-  densityProblems,
+  densityNumbers,
   firstProblem,
-  fontProblems,
+  fontWords,
   initThemesEditor,
   refusalWords,
   saveLabel,
   themeProblems,
   themesEditorReducer,
   themesRequest,
+  type ImportedList,
   type RampName,
   type SingleColor,
   type ThemesEditorAction,
@@ -94,44 +89,6 @@ function ColorField({
       onChange={(event) => onPick(event.target.value)}
       className="h-8 w-full min-w-0 cursor-pointer rounded-sm border border-gray-300 bg-transparent p-0.5 dark:border-gray-700"
     />
-  );
-}
-
-/** A number on a slider, with what it stands at beside its name. */
-function Slider({
-  label,
-  hint,
-  value,
-  range,
-  step,
-  onSet,
-}: {
-  label: string;
-  hint: string;
-  value: number;
-  range: { min: number; max: number };
-  step: number;
-  onSet: (value: number) => void;
-}) {
-  return (
-    <label className="block text-sm">
-      <span className="flex items-baseline justify-between gap-2">
-        <span className="font-medium">{label}</span>
-        <span className="text-xs text-gray-600 tabular-nums dark:text-gray-400">
-          {Math.round(value * 100)}%
-        </span>
-      </span>
-      <input
-        type="range"
-        className="mt-1 w-full"
-        min={range.min}
-        max={range.max}
-        step={step}
-        value={value}
-        onChange={(event) => onSet(Number(event.target.value))}
-      />
-      <span className="block text-xs text-gray-600 dark:text-gray-400">{hint}</span>
-    </label>
   );
 }
 
@@ -235,17 +192,6 @@ function ThemePanel({
         />
       </div>
 
-      <div className="mt-4 max-w-xs">
-        <Slider
-          label="Corners"
-          hint="0% is square."
-          value={theme.radius}
-          range={RADIUS}
-          step={0.25}
-          onSet={(radius) => dispatch({ type: 'radiusSet', id, radius })}
-        />
-      </div>
-
       {problems.length > 0 ? (
         <Notice tone="warning" className="mt-3">
           <p className="font-medium">This theme cannot be saved yet.</p>
@@ -260,148 +206,101 @@ function ThemePanel({
   );
 }
 
-/** The presses every font and spacing row ends in: make it the default, or delete it. */
-function RowActions({
-  name,
-  isDefault,
-  canDelete,
+/**
+ * A list that is filled from files: each entry with its name, what it
+ * holds in a line, and the presses to make it the default or delete it;
+ * then the press that imports a JSON file, and why the last was refused.
+ */
+function ImportedEntries({
+  heading,
+  hint,
+  fileLabel,
+  press,
+  entries,
+  named,
+  error,
+  testId,
+  onFile,
   onDefault,
   onDelete,
 }: {
-  name: string;
-  isDefault: boolean;
-  canDelete: boolean;
-  onDefault: () => void;
-  onDelete: () => void;
+  heading: string;
+  hint: string;
+  fileLabel: string;
+  press: string;
+  entries: { id: string; name: string; words: string }[];
+  /** The default entry's id. */
+  named: string;
+  error: string | null;
+  testId: string;
+  onFile: (file: File) => void;
+  onDefault: (id: string) => void;
+  onDelete: (id: string) => void;
 }) {
+  const file = useRef<HTMLInputElement>(null);
   return (
-    <div className="flex items-center gap-1 whitespace-nowrap">
-      {isDefault ? (
-        <Badge tone="blue">Default</Badge>
-      ) : (
-        <button type="button" onClick={onDefault} className={buttonClass('quiet', 'sm')}>
-          Set default
-        </button>
-      )}
-      <button
-        type="button"
-        disabled={!canDelete}
-        aria-label={`Delete ${name}`}
-        onClick={onDelete}
-        className={buttonClass('quiet', 'sm')}
+    <>
+      <h4 className="mt-6 text-sm font-semibold">{heading}</h4>
+      <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-400">{hint}</p>
+      <ul
+        className="mt-2 divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700"
+        data-testid={testId}
       >
-        Delete
-      </button>
-    </div>
-  );
-}
-
-const ROW = 'rounded-lg border border-gray-200 p-3 dark:border-gray-700';
-
-function FontRow({
-  state,
-  font,
-  dispatch,
-}: {
-  state: ThemesEditorState;
-  font: AppFont;
-  dispatch: (action: ThemesEditorAction) => void;
-}) {
-  const { id } = font;
-  const [problem] = fontProblems(state, font);
-  return (
-    <li className={ROW}>
-      <div className="flex items-center justify-between gap-2">
-        <Input
-          uiSize="sm"
-          aria-label="Font name"
-          className="max-w-48 min-w-0"
-          value={font.name}
-          onChange={(event) => dispatch({ type: 'fontRenamed', id, name: event.target.value })}
-        />
-        <RowActions
-          name={font.name}
-          isDefault={id === state.defaultFont}
-          canDelete={state.fonts.length > 1}
-          onDefault={() => dispatch({ type: 'fontDefaultSet', id })}
-          onDelete={() => dispatch({ type: 'fontRemoved', id })}
-        />
-      </div>
-      <div className="mt-2 grid gap-3 sm:grid-cols-2">
-        {(['sans', 'mono'] as const).map((kind) => (
-          <label key={kind} className="block text-xs text-gray-600 dark:text-gray-400">
-            <span className="mb-1 block">{kind === 'sans' ? 'For text' : 'For code'}</span>
-            {/* Typed freely and read as a list on every change: the field
-                keeps its own text, so a comma just typed stays where it is. */}
-            <Input
-              uiSize="sm"
-              aria-label={`${font.name}: ${kind === 'sans' ? 'fonts for text' : 'fonts for code'}`}
-              defaultValue={font[kind].join(', ')}
-              onChange={(event) =>
-                dispatch({ type: 'fontsTyped', id, font: kind, text: event.target.value })
-              }
-            />
-          </label>
+        {entries.map((entry) => (
+          <li key={entry.id} className="flex items-center justify-between gap-3 px-3 py-2">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{entry.name}</p>
+              <p className="truncate text-xs text-gray-600 dark:text-gray-400">{entry.words}</p>
+            </div>
+            <div className="flex items-center gap-1 whitespace-nowrap">
+              {entry.id === named ? (
+                <Badge tone="blue">Default</Badge>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onDefault(entry.id)}
+                  className={buttonClass('quiet', 'sm')}
+                >
+                  Set default<span className="sr-only"> {entry.name}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={entries.length <= 1}
+                aria-label={`Delete ${entry.name}`}
+                onClick={() => onDelete(entry.id)}
+                className={buttonClass('quiet', 'sm')}
+              >
+                Delete
+              </button>
+            </div>
+          </li>
         ))}
+      </ul>
+      <div className="mt-2">
+        <input
+          ref={file}
+          type="file"
+          accept=".json,application/json"
+          aria-label={fileLabel}
+          className="sr-only"
+          onChange={(event) => {
+            const chosen = event.target.files?.[0];
+            // The same file can be chosen again after a refusal.
+            event.target.value = '';
+            if (chosen) onFile(chosen);
+          }}
+        />
+        <Button variant="secondary" size="sm" onClick={() => file.current?.click()}>
+          {press}
+        </Button>
       </div>
-      {problem ? (
-        <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">{problem}</p>
+      {error ? (
+        <Notice tone="warning" className="mt-2" role="alert">
+          {error}
+        </Notice>
       ) : null}
-    </li>
-  );
-}
-
-function DensityRow({
-  state,
-  density,
-  dispatch,
-}: {
-  state: ThemesEditorState;
-  density: AppDensity;
-  dispatch: (action: ThemesEditorAction) => void;
-}) {
-  const { id } = density;
-  const [problem] = densityProblems(state, density);
-  return (
-    <li className={ROW}>
-      <div className="flex items-center justify-between gap-2">
-        <Input
-          uiSize="sm"
-          aria-label="Spacing name"
-          className="max-w-48 min-w-0"
-          value={density.name}
-          onChange={(event) => dispatch({ type: 'densityRenamed', id, name: event.target.value })}
-        />
-        <RowActions
-          name={density.name}
-          isDefault={id === state.defaultDensity}
-          canDelete={state.densities.length > 1}
-          onDefault={() => dispatch({ type: 'densityDefaultSet', id })}
-          onDelete={() => dispatch({ type: 'densityRemoved', id })}
-        />
-      </div>
-      <div className="mt-2 grid gap-4 sm:grid-cols-2">
-        <Slider
-          label="Size"
-          hint="Text and everything around it."
-          value={density.scale}
-          range={DENSITY_SCALE}
-          step={0.0125}
-          onSet={(scale) => dispatch({ type: 'scaleSet', id, scale })}
-        />
-        <Slider
-          label="Room"
-          hint="The space around things, beside the text."
-          value={density.spacing}
-          range={DENSITY_SPACING}
-          step={0.05}
-          onSet={(spacing) => dispatch({ type: 'spacingSet', id, spacing })}
-        />
-      </div>
-      {problem ? (
-        <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">{problem}</p>
-      ) : null}
-    </li>
+    </>
   );
 }
 
@@ -420,6 +319,16 @@ export default function AppThemesEditor({ init }: { init: OrgAppThemes }) {
     previewAppTheme(tried ? { theme: tried, font: null, density: null } : null);
   }, [tried]);
   useEffect(() => () => previewAppTheme(null), []);
+
+  async function importFile(list: ImportedList, chosen: File) {
+    try {
+      dispatch({ type: 'fileChosen', list, fileName: chosen.name, text: await chosen.text() });
+    } catch {
+      dispatch({ type: 'fileUnreadable', list, fileName: chosen.name });
+    }
+  }
+  const importError = (list: ImportedList): string | null =>
+    state.importError?.list === list ? state.importError.why : null;
 
   async function save() {
     dispatch({ type: 'sent' });
@@ -533,43 +442,36 @@ export default function AppThemesEditor({ init }: { init: OrgAppThemes }) {
         </>
       ) : null}
 
-      <div className="mt-6 flex items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold">Fonts</h4>
-        <button
-          type="button"
-          disabled={!canAddFont(state)}
-          onClick={() => dispatch({ type: 'fontAdded' })}
-          className={buttonClass('secondary', 'sm')}
-        >
-          Add a font
-        </button>
-      </div>
-      <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-400">
-        Font families in order of preference, commas between. Geist and Geist Mono ship with Renkei;
-        any other is the reader’s own, so end with sans-serif or monospace.
-      </p>
-      <ul className="mt-2 grid gap-3 md:grid-cols-2" data-testid="app-fonts">
-        {state.fonts.map((font) => (
-          <FontRow key={font.id} state={state} font={font} dispatch={dispatch} />
-        ))}
-      </ul>
+      <ImportedEntries
+        heading="Fonts"
+        hint="A font is a JSON file: a name, the families for words (sans) and for code (mono), in order of preference. Geist, Inter, Atkinson Hyperlegible, Source Serif 4 and Geist Mono ship with Renkei; any other family is the reader’s own. A file named as a font here replaces it."
+        fileLabel="Font file"
+        press="Import a font file"
+        entries={state.fonts.map((font) => ({ ...font, words: fontWords(font) }))}
+        named={state.defaultFont}
+        error={importError('fonts')}
+        testId="app-fonts"
+        onFile={(chosen) => void importFile('fonts', chosen)}
+        onDefault={(id) => dispatch({ type: 'fontDefaultSet', id })}
+        onDelete={(id) => dispatch({ type: 'fontRemoved', id })}
+      />
 
-      <div className="mt-6 flex items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold">Spacing</h4>
-        <button
-          type="button"
-          disabled={!canAddDensity(state)}
-          onClick={() => dispatch({ type: 'densityAdded' })}
-          className={buttonClass('secondary', 'sm')}
-        >
-          Add a spacing
-        </button>
-      </div>
-      <ul className="mt-2 grid gap-3 md:grid-cols-2" data-testid="app-densities">
-        {state.densities.map((density) => (
-          <DensityRow key={density.id} state={state} density={density} dispatch={dispatch} />
-        ))}
-      </ul>
+      <ImportedEntries
+        heading="Spacing"
+        hint="A spacing is a JSON file: a name, a scale (the size of everything), a spacing (the room around things) and a radius (how round corners are), each with 1 as the usual. A file named as a spacing here replaces it."
+        fileLabel="Spacing file"
+        press="Import a spacing file"
+        entries={state.densities.map((density) => ({
+          ...density,
+          words: densityNumbers(density),
+        }))}
+        named={state.defaultDensity}
+        error={importError('densities')}
+        testId="app-densities"
+        onFile={(chosen) => void importFile('densities', chosen)}
+        onDefault={(id) => dispatch({ type: 'densityDefaultSet', id })}
+        onDelete={(id) => dispatch({ type: 'densityRemoved', id })}
+      />
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button onClick={() => void save()} disabled={!canSave(state)}>

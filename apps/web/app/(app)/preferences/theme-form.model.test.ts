@@ -8,7 +8,6 @@ import {
 } from '@renkei/user-prefs/prefs';
 import {
   canSave,
-  defaultLook,
   densityWords,
   initThemeForm,
   lookToPreview,
@@ -35,7 +34,6 @@ const theme = (id: string, name: string): AppTheme => ({
   description: '',
   light: SCHEME,
   dark: SCHEME,
-  radius: 1,
 });
 const font = (id: string, name: string): AppFont => ({
   id,
@@ -43,11 +41,12 @@ const font = (id: string, name: string): AppFont => ({
   sans: [name, 'sans-serif'],
   mono: ['monospace'],
 });
-const density = (id: string, name: string, scale = 1, spacing = 1): AppDensity => ({
+const density = (id: string, name: string, scale = 1, spacing = 1, radius = 1): AppDensity => ({
   id,
   name,
   scale,
   spacing,
+  radius,
 });
 
 const ORG: OrgAppThemes = {
@@ -66,14 +65,13 @@ function run(prefs: Partial<ThemePrefs>, ...actions: ThemeFormAction[]): ThemeFo
   );
 }
 
-const pick = (id: string | null): ThemeFormAction => ({ type: 'themePicked', id });
+const pick = (id: string): ThemeFormAction => ({ type: 'themePicked', id });
 
 describe('Appearance', () => {
   it('someone who never picked follows the organization’s default, with nothing to save', () => {
     const state = run({});
     expect(state.prefs.appTheme).toBeNull();
     expect(shownLook(state).theme?.name).toBe('Slate');
-    expect(defaultLook(state).theme?.name).toBe('Slate');
     expect(lookToPreview(state)).toBeNull();
     expect(canSave(state)).toBe(false);
   });
@@ -101,12 +99,6 @@ describe('Appearance', () => {
     const state = run({}, pick('slate'));
     expect(lookToPreview(state)).toBeNull();
     expect(themeRequest(state)).toEqual({ theme: { appTheme: 'slate' } });
-  });
-
-  it('going back to the organization’s default sends null', () => {
-    const state = run({ appTheme: 'sand' }, pick(null));
-    expect(shownLook(state).theme?.name).toBe('Slate');
-    expect(themeRequest(state)).toEqual({ theme: { appTheme: null } });
   });
 
   it('a pick of a theme that is not in the list changes nothing', () => {
@@ -181,13 +173,15 @@ describe('Appearance', () => {
 
   it('someone who never picked a font or a spacing follows the organization’s', () => {
     const state = run({});
-    expect(defaultLook(state).font?.name).toBe('Arial');
+    expect(shownLook(state).font?.name).toBe('Arial');
     expect(shownLook(state).density?.name).toBe('Comfortable');
   });
 
-  it('a spacing says its text and its room under its name', () => {
+  it('a spacing says its text, its room and its corners under its name', () => {
     expect(densityWords(density('a', 'A'))).toBe('Regular text, regular room');
     expect(densityWords(density('b', 'B', 0.9375, 0.9))).toBe('Smaller text, less room');
-    expect(densityWords(density('c', 'C', 1.125, 1.1))).toBe('Larger text, more room');
+    expect(densityWords(density('c', 'C', 1.125, 1.1, 1.5))).toBe(
+      'Larger text, more room, rounder corners'
+    );
   });
 });

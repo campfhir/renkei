@@ -49,8 +49,8 @@ test('a person picks a theme, a font and a spacing, sees each at once, and keeps
   const fonts = main.getByRole('group', { name: 'Font' });
   const spacings = main.getByRole('group', { name: 'Spacing' });
 
-  // Nobody has picked for this person: the organization's default, Renkei.
-  await expect(themes.getByRole('radio', { name: /^Organization default/ })).toBeChecked();
+  // Nobody has picked for this person: the organization's default, Renkei, is ticked.
+  await expect(themes.getByRole('radio', { name: /^Renkei/ })).toBeChecked();
   await expect(page.locator('style#app-theme')).toHaveAttribute('data-app-theme', 'renkei');
   const before = await variable(page, '--color-blue-600');
   const fontBefore = await variable(page, '--app-font');
@@ -104,7 +104,7 @@ test('a person picks a theme, a font and a spacing, sees each at once, and keeps
   ).toBe(false);
 });
 
-const FONTS = ['standard', 'geist', 'system', 'humanist', 'serif'];
+const FONTS = ['standard', 'geist', 'inter', 'system', 'humanist', 'serif'];
 const SPACINGS = ['compact', 'comfortable', 'spacious', 'large'];
 const THEMES = ['renkei', 'slate', 'sand', 'evergreen', 'graphite', 'plum', 'high-contrast'];
 
@@ -192,13 +192,15 @@ test('every seeded theme, light and dark, across the app, and every font and spa
   }
 });
 
-test('an operator makes a theme from a copy, saves it, and takes it away again', async ({
+test('an operator makes a theme from a copy and a font from a file, saves them, and takes them away again', async ({
   page,
   person: _person,
 }, testInfo) => {
-  // The themes are the organization's: this one is this test's own, by
-  // name, and is deleted through the same screen before the test ends.
-  const mine = `Dusk ${testInfo.project.name}-${randomUUID().slice(0, 6)}`.slice(0, 40);
+  // The themes and fonts are the organization's: these are this test's
+  // own, by name, and are deleted through the same screen before the test ends.
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const mine = `Dusk ${tag}`.slice(0, 40);
+  const myFont = `Plex ${tag}`.slice(0, 40);
   const main = page.getByRole('main');
   const editor = main.getByRole('region', { name: 'App themes' });
   await page.goto('/admin/settings/general#app-themes');
@@ -212,7 +214,17 @@ test('an operator makes a theme from a copy, saves it, and takes it away again',
   const panel = editor.getByTestId('app-theme-panel');
   await expect(panel.getByLabel('Name')).toHaveValue('Slate copy');
   await panel.getByLabel('Name').fill(mine);
-  await panel.getByLabel('Corners').fill('2');
+  // A font is a JSON file, imported whole.
+  await editor.getByLabel('Font file').setInputFiles({
+    name: 'plex.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({ name: myFont, sans: ['IBM Plex Sans', 'sans-serif'], mono: ['monospace'] })
+    ),
+  });
+  await expect(
+    editor.getByTestId('app-fonts').getByRole('listitem').filter({ hasText: myFont })
+  ).toBeVisible();
   await reviewShot(editor, {
     path: path.join(import.meta.dirname, '..', 'test-results', 'screens', 'themes', 'editor.png'),
   });
@@ -222,16 +234,23 @@ test('an operator makes a theme from a copy, saves it, and takes it away again',
       response.request().method() === 'PUT' && response.url().endsWith('/api/admin/app-themes')
   );
   await editor.getByRole('button', { name: 'Save themes' }).click();
-  const kept: { themes: { name: string; radius: number }[]; default: string } = await (
-    await saved
-  ).json();
-  expect(kept.themes.find((theme) => theme.name === mine)?.radius).toBe(2);
+  const kept: {
+    themes: { name: string }[];
+    fonts: { name: string; sans: string[] }[];
+    default: string;
+  } = await (await saved).json();
+  expect(kept.themes.map((theme) => theme.name)).toContain(mine);
+  expect(kept.fonts.find((font) => font.name === myFont)?.sans).toEqual([
+    'IBM Plex Sans',
+    'sans-serif',
+  ]);
   expect(kept.default).toBe('renkei');
   await expect(editor.getByText('Saved.')).toBeVisible();
 
   // A person is offered it at once.
   await page.goto('/preferences/appearance');
   await expect(main.getByRole('radio', { name: new RegExp(`^${mine}`) })).toBeAttached();
+  await expect(main.getByRole('radio', { name: new RegExp(`^${myFont}`) })).toBeAttached();
 
   // And it goes the way it came.
   await page.goto('/admin/settings/general#app-themes');
@@ -241,7 +260,8 @@ test('an operator makes a theme from a copy, saves it, and takes it away again',
       response.request().method() === 'PUT' && response.url().endsWith('/api/admin/app-themes')
   );
   await editor.getByRole('button', { name: `Delete ${mine}` }).click();
+  await editor.getByRole('button', { name: `Delete ${myFont}` }).click();
   await editor.getByRole('button', { name: 'Save themes' }).click();
   expect((await gone).ok()).toBe(true);
-  await expect(editor.getByRole('listitem').filter({ hasText: mine })).toHaveCount(0);
+  await expect(editor.getByRole('listitem').filter({ hasText: tag })).toHaveCount(0);
 });

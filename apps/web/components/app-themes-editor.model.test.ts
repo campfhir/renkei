@@ -5,14 +5,13 @@ import {
   type OrgAppThemes,
 } from '@renkei/user-prefs/prefs';
 import {
-  canAddDensity,
   canCopy,
   canRemove,
   canSave,
   editedTheme,
-  familiesTyped,
+  densityNumbers,
   firstProblem,
-  fontProblems,
+  fontWords,
   initThemesEditor,
   isChanged,
   refusalWords,
@@ -64,7 +63,6 @@ const theme = (id: string, name: string): AppTheme => ({
   description: '',
   light: colors('#ffffff', '#171717'),
   dark: colors('#0a0a0a', '#ededed'),
-  radius: 1,
 });
 
 const ORG: OrgAppThemes = {
@@ -76,8 +74,8 @@ const ORG: OrgAppThemes = {
   ],
   defaultFont: 'standard',
   densities: [
-    { id: 'compact', name: 'Compact', scale: 0.9375, spacing: 0.9 },
-    { id: 'comfortable', name: 'Comfortable', scale: 1, spacing: 1 },
+    { id: 'compact', name: 'Compact', scale: 0.9375, spacing: 0.9, radius: 0.75 },
+    { id: 'comfortable', name: 'Comfortable', scale: 1, spacing: 1, radius: 1 },
   ],
   defaultDensity: 'comfortable',
 };
@@ -177,11 +175,6 @@ describe('the organization’s app themes editor', () => {
     expect(firstProblem(state)).toBeNull();
   });
 
-  it('corners stay within what a page survives', () => {
-    expect(run({ type: 'radiusSet', id: 'slate', radius: -1 }).themes[1]?.radius).toBe(0);
-    expect(run({ type: 'radiusSet', id: 'slate', radius: 9 }).themes[1]?.radius).toBe(2);
-  });
-
   it('a theme with no name, or a name another has, cannot be saved, and says why', () => {
     const unnamed = run({ type: 'renamed', id: 'slate', name: ' ' });
     expect(firstProblem(unnamed)?.why).toBe('Give the theme a name.');
@@ -201,35 +194,104 @@ describe('the organization’s app themes editor', () => {
     expect(canSave(state)).toBe(false);
   });
 
-  it('fonts are a list of their own: a font’s families are as typed, and no theme changes', () => {
-    expect(familiesTyped(' "Segoe UI", Inter,, sans-serif ')).toEqual([
-      'Segoe UI',
-      'Inter',
-      'sans-serif',
-    ]);
-    const state = run({ type: 'fontsTyped', id: 'geist', font: 'sans', text: 'Inter, Arial' });
-    expect(state.fonts[1]).toMatchObject({ sans: ['Inter', 'Arial'], mono: ['Geist Mono'] });
+  const fontFile = (text: string): ThemesEditorAction => ({
+    type: 'fileChosen',
+    list: 'fonts',
+    fileName: 'fonts.json',
+    text,
+  });
+  const spacingFile = (text: string): ThemesEditorAction => ({
+    type: 'fileChosen',
+    list: 'densities',
+    fileName: 'spacing.json',
+    text,
+  });
+
+  it('a font comes as a JSON file: it joins the list under an id made from its name', () => {
+    const state = run(
+      fontFile(
+        '{ "name": "IBM Plex", "sans": ["IBM Plex Sans", "sans-serif"], "mono": ["monospace"] }'
+      )
+    );
+    expect(state.fonts[2]).toEqual({
+      id: 'ibm-plex',
+      name: 'IBM Plex',
+      sans: ['IBM Plex Sans', 'sans-serif'],
+      mono: ['monospace'],
+    });
     expect(state.themes).toEqual(ORG.themes);
+    expect(state.importError).toBeNull();
     expect(canSave(state)).toBe(true);
   });
 
-  it('a new font or spacing starts as a copy of the default of its list', () => {
-    const state = run({ type: 'fontAdded' }, { type: 'densityAdded' });
-    expect(state.fonts[2]).toMatchObject({
-      id: 'standard-copy',
-      name: 'Standard copy',
-      sans: ['Arial', 'sans-serif'],
-    });
-    expect(state.densities[2]).toMatchObject({ id: 'comfortable-copy', scale: 1, spacing: 1 });
+  it('a file may hold several, and one named as a font already there takes its place', () => {
+    const state = run(
+      fontFile(
+        JSON.stringify([
+          { name: 'geist', sans: ['Geist', 'Arial'], mono: ['Geist Mono'] },
+          { name: 'Serif', sans: ['Georgia', 'serif'], mono: ['monospace'] },
+        ])
+      )
+    );
+    expect(state.fonts.map((font) => font.id)).toEqual(['standard', 'geist', 'serif']);
+    // The id stays, so everyone who picked Geist still has it picked.
+    expect(state.fonts[1]).toMatchObject({ id: 'geist', sans: ['Geist', 'Arial'] });
   });
 
-  it('spacings stop at the most an organization keeps', () => {
-    let state = run();
-    for (let count = 0; count < 20; count += 1) {
-      state = themesEditorReducer(state, { type: 'densityAdded' });
-    }
-    expect(state.densities).toHaveLength(8);
-    expect(canAddDensity(state)).toBe(false);
+  it('a spacing comes the same way: a size, the room and the corners', () => {
+    const state = run(spacingFile('{ "name": "Airy", "scale": 1, "spacing": 1.2, "radius": 2 }'));
+    expect(state.densities[2]).toEqual({
+      id: 'airy',
+      name: 'Airy',
+      scale: 1,
+      spacing: 1.2,
+      radius: 2,
+    });
+  });
+
+  it('a file that is not JSON, or not a font, is refused whole and says what a font is', () => {
+    const broken = run(fontFile('not json'));
+    expect(broken.fonts).toEqual(ORG.fonts);
+    expect(broken.importError).toMatchObject({
+      list: 'fonts',
+      why: expect.stringMatching(
+        /^fonts\.json: That file is not JSON this list can read: a font is/
+      ),
+    });
+
+    const half = run(
+      fontFile(
+        '[{ "name": "Fine", "sans": ["Arial"], "mono": ["monospace"] }, { "name": "Odd", "sans": ["url(x)"], "mono": [] }]'
+      )
+    );
+    expect(half.fonts).toEqual(ORG.fonts);
+    expect(half.importError?.why).toMatch(/^fonts\.json: “Odd” could not be read/);
+    expect(canSave(half)).toBe(false);
+  });
+
+  it('a spacing past what a page survives is refused', () => {
+    const state = run(spacingFile('{ "name": "Huge", "scale": 3, "spacing": 1, "radius": 1 }'));
+    expect(state.densities).toEqual(ORG.densities);
+    expect(state.importError?.list).toBe('densities');
+  });
+
+  it('a file that would overfill the list is refused, and the next good file clears the refusal', () => {
+    const many = Array.from({ length: 12 }, (_, index) => ({
+      name: `Font ${index}`,
+      sans: ['Arial'],
+      mono: ['monospace'],
+    }));
+    const full = run(fontFile(JSON.stringify(many)));
+    expect(full.fonts).toHaveLength(2);
+    expect(full.importError?.why).toBe('fonts.json: At most 12 here. Delete one first.');
+    const next = themesEditorReducer(full, fontFile(JSON.stringify(many[0])));
+    expect(next.importError).toBeNull();
+    expect(next.fonts).toHaveLength(3);
+  });
+
+  it('a file that cannot be opened says so', () => {
+    const state = run({ type: 'fileUnreadable', list: 'densities', fileName: 'x.json' });
+    expect(state.importError).toEqual({ list: 'densities', why: 'x.json could not be read.' });
   });
 
   it('deleting the default font hands the default on, and the last font stays', () => {
@@ -247,32 +309,11 @@ describe('the organization’s app themes editor', () => {
     expect(run({ type: 'fontDefaultSet', id: 'slate' }).defaultFont).toBe('standard');
   });
 
-  it('a spacing’s size and room stay within what a page survives', () => {
-    const state = run(
-      { type: 'scaleSet', id: 'compact', scale: 3 },
-      { type: 'spacingSet', id: 'compact', spacing: 0.1 }
+  it('a font and a spacing say what they hold in a line', () => {
+    expect(ORG.fonts[1] && fontWords(ORG.fonts[1])).toBe('Geist · Geist Mono');
+    expect(ORG.densities[0] && densityNumbers(ORG.densities[0])).toBe(
+      'Size 94% · Room 90% · Corners 75%'
     );
-    expect(state.densities[0]).toMatchObject({ scale: 1.25, spacing: 0.8 });
-  });
-
-  it('a font with no families, or a family that is not a name, cannot be saved, and says why', () => {
-    const fontless = run({ type: 'fontsTyped', id: 'geist', font: 'sans', text: ' , ' });
-    expect(firstProblem(fontless)).toEqual({
-      name: 'Geist',
-      why: 'Name at least one font for text and one for code.',
-    });
-    expect(canSave(fontless)).toBe(false);
-
-    const odd = run({ type: 'fontsTyped', id: 'geist', font: 'mono', text: 'url(x)' });
-    const geist = odd.fonts[1];
-    expect(geist && fontProblems(odd, geist)[0]).toMatch(/^A font name may use letters/);
-  });
-
-  it('a font or a spacing with a name another has cannot be saved', () => {
-    const font = run({ type: 'fontRenamed', id: 'geist', name: 'standard' });
-    expect(firstProblem(font)?.why).toBe('Another font is named Standard.');
-    const density = run({ type: 'densityRenamed', id: 'compact', name: '' });
-    expect(firstProblem(density)?.why).toBe('Give the spacing a name.');
   });
 
   it('Save sends the whole setting, names and descriptions trimmed', () => {

@@ -30,14 +30,14 @@ import AppThemeSwatch from '@/components/app-theme-swatch';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import { logFailedResponse } from '@/lib/client-logger';
 import { announcePreferencesChanged } from '@/lib/preferences-events';
-import { Badge, buttonClass, cardClass } from '@renkei/ui';
+import { buttonClass, cardClass } from '@renkei/ui';
 import {
   canSave,
-  defaultLook,
   densityWords,
   initThemeForm,
   lookToPreview,
   saveLabel,
+  shownLook,
   themeFormReducer,
   themeRequest,
 } from './theme-form.model';
@@ -63,7 +63,6 @@ function PlainOption({
   note,
   sample,
   checked,
-  isDefault,
   onPick,
 }: {
   group: string;
@@ -72,7 +71,6 @@ function PlainOption({
   /** A font list as CSS writes one, to set the name in; none for a spacing. */
   sample?: string;
   checked: boolean;
-  isDefault: boolean;
   onPick: () => void;
 }) {
   return (
@@ -83,7 +81,6 @@ function PlainOption({
         style={sample ? { fontFamily: sample } : undefined}
       >
         {name}
-        {isDefault ? <Badge tone="neutral">Default</Badge> : null}
       </span>
       <span
         className="mt-0.5 block text-xs text-gray-600 dark:text-gray-400"
@@ -101,14 +98,12 @@ function ThemeOption({
   name,
   note,
   checked,
-  isDefault,
   onPick,
 }: {
   theme: AppTheme;
   name: string;
   note: string;
   checked: boolean;
-  isDefault: boolean;
   onPick: () => void;
 }) {
   return (
@@ -125,10 +120,7 @@ function ThemeOption({
         <AppThemeSwatch theme={theme} scheme="dark" />
       </span>
       <span className="block border-t border-gray-200 px-3 py-2 dark:border-gray-700">
-        <span className="flex items-center gap-2 text-sm font-medium">
-          {name}
-          {isDefault ? <Badge tone="neutral">Default</Badge> : null}
-        </span>
+        <span className="flex items-center gap-2 text-sm font-medium">{name}</span>
         <span className="mt-0.5 block text-xs text-gray-600 dark:text-gray-400">{note}</span>
       </span>
     </label>
@@ -185,7 +177,9 @@ export default function ThemeForm({ initial, org }: { initial: ThemePrefs; org: 
   }
 
   const anchor = useCoachAnchor('prefs-appearance');
-  const { theme: orgDefault, font: defaultFont, density: defaultDensity } = defaultLook(state);
+  // What is ticked in each list is what the page is drawn in: the pick,
+  // or for someone who never picked, the organization's default.
+  const shown = shownLook(state);
   return (
     <section aria-labelledby="appearance-heading" {...anchor} className={cardClass()}>
       <h3 id="appearance-heading" className="font-semibold">
@@ -216,29 +210,20 @@ export default function ThemeForm({ initial, org }: { initial: ThemePrefs; org: 
         </div>
       </fieldset>
 
-      {orgDefault ? (
+      {shown.theme ? (
         <fieldset className="mt-4">
           <legend className="text-sm font-medium">Theme</legend>
           <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-400">
-            The colours and corners. Each is shown on a light page and on a dark one.
+            The colours. Each is shown on a light page and on a dark one.
           </p>
           <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <ThemeOption
-              theme={orgDefault}
-              name="Organization default"
-              note={`${orgDefault.name}, and whatever your organization changes it to.`}
-              checked={prefs.appTheme === null}
-              isDefault={false}
-              onPick={() => dispatch({ type: 'themePicked', id: null })}
-            />
             {org.themes.map((theme) => (
               <ThemeOption
                 key={theme.id}
                 theme={theme}
                 name={theme.name}
                 note={theme.description}
-                checked={prefs.appTheme === theme.id}
-                isDefault={theme.id === orgDefault.id}
+                checked={shown.theme?.id === theme.id}
                 onPick={() => dispatch({ type: 'themePicked', id: theme.id })}
               />
             ))}
@@ -246,18 +231,10 @@ export default function ThemeForm({ initial, org }: { initial: ThemePrefs; org: 
         </fieldset>
       ) : null}
 
-      {defaultFont ? (
+      {shown.font ? (
         <fieldset className="mt-4">
           <legend className="text-sm font-medium">Font</legend>
           <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            <PlainOption
-              group="app-font"
-              name="Organization default"
-              note={defaultFont.name}
-              checked={prefs.appFont === null}
-              isDefault={false}
-              onPick={() => dispatch({ type: 'fontPicked', id: null })}
-            />
             {org.fonts.map((font) => (
               <PlainOption
                 key={font.id}
@@ -265,8 +242,7 @@ export default function ThemeForm({ initial, org }: { initial: ThemePrefs; org: 
                 name={font.name}
                 note="The quick brown fox"
                 sample={fontFamilyCss(font.sans)}
-                checked={prefs.appFont === font.id}
-                isDefault={font.id === defaultFont.id}
+                checked={shown.font?.id === font.id}
                 onPick={() => dispatch({ type: 'fontPicked', id: font.id })}
               />
             ))}
@@ -274,26 +250,17 @@ export default function ThemeForm({ initial, org }: { initial: ThemePrefs; org: 
         </fieldset>
       ) : null}
 
-      {defaultDensity ? (
+      {shown.density ? (
         <fieldset className="mt-4">
           <legend className="text-sm font-medium">Spacing</legend>
           <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            <PlainOption
-              group="app-density"
-              name="Organization default"
-              note={defaultDensity.name}
-              checked={prefs.appDensity === null}
-              isDefault={false}
-              onPick={() => dispatch({ type: 'densityPicked', id: null })}
-            />
             {org.densities.map((density) => (
               <PlainOption
                 key={density.id}
                 group="app-density"
                 name={density.name}
                 note={densityWords(density)}
-                checked={prefs.appDensity === density.id}
-                isDefault={density.id === defaultDensity.id}
+                checked={shown.density?.id === density.id}
                 onPick={() => dispatch({ type: 'densityPicked', id: density.id })}
               />
             ))}

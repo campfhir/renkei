@@ -3,7 +3,8 @@
  * theme, the font, the spacing, and line numbers in code blocks, as picked
  * and as last saved. Theme, font and spacing are three picks from three
  * lists of the organization's, none of which moves another. What the form
- * decides — what is ticked when a person has not picked, what a pick
+ * decides — that someone who has not picked sees the organization's
+ * default ticked, what a pick
  * shows before it is saved, when Save is allowed, what it sends, and what
  * a failed save leaves on screen — is here, and tested in
  * theme-form.model.test.ts. What a theme, a font and a spacing are, and
@@ -45,10 +46,10 @@ export interface ThemeFormState {
 
 export type ThemeFormAction =
   | { type: 'modePicked'; mode: ThemeMode }
-  /** An entry's id, or null to follow the organization's default for that list. */
-  | { type: 'themePicked'; id: string | null }
-  | { type: 'fontPicked'; id: string | null }
-  | { type: 'densityPicked'; id: string | null }
+  /** An entry's id, from its own list. */
+  | { type: 'themePicked'; id: string }
+  | { type: 'fontPicked'; id: string }
+  | { type: 'densityPicked'; id: string }
   | { type: 'lineNumbersSet'; on: boolean }
   | { type: 'sent' }
   | { type: 'stored' }
@@ -84,9 +85,9 @@ function picked(
   state: ThemeFormState,
   field: keyof AppLookPicks,
   list: { id: string }[],
-  id: string | null
+  id: string
 ): ThemeFormState {
-  if (id !== null && known(list, id) === null) return state;
+  if (known(list, id) === null) return state;
   return { ...state, prefs: { ...state.prefs, [field]: id }, status: 'idle' };
 }
 
@@ -113,14 +114,14 @@ export function themeFormReducer(state: ThemeFormState, action: ThemeFormAction)
   }
 }
 
-/** What the page is drawn in right now: each pick, else the organization's default. */
+/**
+ * What the page is drawn in right now, and so what is ticked in each
+ * list: the pick, else the organization's default. Someone who never
+ * picked follows the default until they do, and it is not offered as a
+ * choice of its own.
+ */
 export function shownLook(state: ThemeFormState): AppLook {
   return resolveAppLook(state.org, state.prefs);
-}
-
-/** The organization's defaults, which "Organization default" follows in each list. */
-export function defaultLook(state: ThemeFormState): AppLook {
-  return resolveAppLook(state.org, null);
 }
 
 /**
@@ -165,11 +166,13 @@ export function themeRequest(state: ThemeFormState): { theme: Partial<ThemeFormP
   return { theme: themeChanges(state) };
 }
 
-/** A spacing in a few words under its name: its text against the usual, and its room. */
+/** A spacing in a few words under its name: its text, its room and its corners against the usual. */
 export function densityWords(density: AppDensity): string {
   const text =
     density.scale < 0.98 ? 'Smaller text' : density.scale > 1.02 ? 'Larger text' : 'Regular text';
   const room =
     density.spacing < 0.98 ? 'less room' : density.spacing > 1.02 ? 'more room' : 'regular room';
-  return `${text}, ${room}`;
+  const corners =
+    density.radius < 0.9 ? 'squarer corners' : density.radius > 1.1 ? 'rounder corners' : null;
+  return [text, room, corners].filter((part) => part !== null).join(', ');
 }

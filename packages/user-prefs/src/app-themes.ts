@@ -1,10 +1,10 @@
 /**
  * App themes: the look of the whole app as data, in three lists that are
  * picked apart from each other. A colour theme says, for a light page and
- * for a dark one, which greys and which accent the app is drawn in, and
- * how round its corners are. A font says which families words and code are
- * set in. A spacing says how large things are and how much room is around
- * them. The organization keeps the three lists, which its administrators
+ * for a dark one, which greys and which accent the app is drawn in. A
+ * font says which families words and code are set in. A spacing says how
+ * large things are, how much room is around them and how round their
+ * corners are. The organization keeps the three lists, which its administrators
  * edit (the `app_themes` setting, seeded by migration 254), and names a
  * default in each; a person picks one of each in Preferences › Appearance,
  * beside Auto/Light/Dark, which stays its own choice. Pure, like prefs.ts
@@ -46,7 +46,7 @@ export interface AppThemeColors {
   text: string;
 }
 
-/** A colour theme: the colours of both schemes and how round the corners are. */
+/** A colour theme: the colours of both schemes, and nothing else. */
 export interface AppTheme {
   /** Unique in the organization's list; what a person's pick names. */
   id: string;
@@ -54,8 +54,6 @@ export interface AppTheme {
   description: string;
   light: AppThemeColors;
   dark: AppThemeColors;
-  /** Corner roundness: 0 is square, 1 the app's usual corners, 2 twice as round. */
-  radius: number;
 }
 
 /** A font: the families words are set in, and the ones code is. */
@@ -67,7 +65,7 @@ export interface AppFont {
   mono: string[];
 }
 
-/** A spacing: how large things are and how much room is around them. */
+/** A spacing: how large things are, how much room is around them, how round their corners. */
 export interface AppDensity {
   id: string;
   name: string;
@@ -75,6 +73,8 @@ export interface AppDensity {
   scale: number;
   /** The room around things, beside the text: 1 is the app's usual spacing. */
   spacing: number;
+  /** Corner roundness: 0 is square, 1 the app's usual corners, 2 twice as round. */
+  radius: number;
 }
 
 /**
@@ -146,16 +146,20 @@ const GENERIC_FAMILIES = new Set([
 ]);
 
 /**
- * The fonts the app ships, by the name a theme calls them and the CSS
- * variable the root layout loads each under. Every other family is the
- * reader's own machine's, which is why a theme lists fallbacks.
+ * The fonts the app ships, by the name a font list calls them and the CSS
+ * variable the root layout loads each under (app/layout.tsx). Every other
+ * family is the reader's own machine's, which is why a list ends in
+ * fallbacks.
  */
 export const BUNDLED_FONTS: Record<string, string> = {
   geist: 'var(--font-geist-sans)',
   'geist mono': 'var(--font-geist-mono)',
+  inter: 'var(--font-inter)',
+  'atkinson hyperlegible': 'var(--font-atkinson)',
+  'source serif 4': 'var(--font-source-serif)',
 };
 
-/** Tailwind's corner sizes in rem, which a theme's `radius` multiplies. */
+/** Tailwind's corner sizes in rem, which a spacing's `radius` multiplies. */
 const RADIUS_REM: readonly (readonly [string, number])[] = [
   ['xs', 0.125],
   ['sm', 0.25],
@@ -354,8 +358,7 @@ export function parseAppTheme(value: unknown): AppTheme | null {
   if (!isObject(value)) return null;
   const named = parseIdAndName(value);
   const [light, dark] = [parseColors(value.light), parseColors(value.dark)];
-  const radius = numberWithin(value.radius, RADIUS);
-  if (!named || !light || !dark || radius === null) return null;
+  if (!named || !light || !dark) return null;
   const { description } = value;
   return {
     ...named,
@@ -363,7 +366,6 @@ export function parseAppTheme(value: unknown): AppTheme | null {
       typeof description === 'string' ? description.trim().slice(0, MAX_APP_THEME_DESCRIPTION) : '',
     light,
     dark,
-    radius,
   };
 }
 
@@ -381,7 +383,9 @@ export function parseAppDensity(value: unknown): AppDensity | null {
   const named = parseIdAndName(value);
   const scale = numberWithin(value.scale, DENSITY_SCALE);
   const spacing = numberWithin(value.spacing, DENSITY_SPACING);
-  return named && scale !== null && spacing !== null ? { ...named, scale, spacing } : null;
+  const radius = numberWithin(value.radius, RADIUS);
+  if (!named || scale === null || spacing === null || radius === null) return null;
+  return { ...named, scale, spacing, radius };
 }
 
 /** The pairs of colours the app sets text in, and the contrast each is held to. */
@@ -564,7 +568,7 @@ interface ListWords {
 const THEME_WORDS: ListWords = {
   one: 'theme',
   many: 'themes',
-  needs: 'an id, a name, light and dark colours and corners',
+  needs: 'an id, a name, and light and dark colours',
 };
 const FONT_WORDS: ListWords = {
   one: 'font',
@@ -574,7 +578,7 @@ const FONT_WORDS: ListWords = {
 const DENSITY_WORDS: ListWords = {
   one: 'spacing',
   many: 'spacings',
-  needs: `an id, a name, a size from ${DENSITY_SCALE.min} to ${DENSITY_SCALE.max} and a spacing from ${DENSITY_SPACING.min} to ${DENSITY_SPACING.max}`,
+  needs: `an id, a name, a scale from ${DENSITY_SCALE.min} to ${DENSITY_SCALE.max}, a spacing from ${DENSITY_SPACING.min} to ${DENSITY_SPACING.max} and a radius from ${RADIUS.min} to ${RADIUS.max}`,
 };
 
 /**
@@ -741,25 +745,24 @@ export function fontVariables(font: AppFont): [string, string][] {
   ];
 }
 
-/** A spacing as variables: the size of the root's text, and Tailwind's spacing unit. */
+/** A spacing as variables: the size of the root's text, Tailwind's spacing unit and its corner sizes. */
 export function densityVariables(density: AppDensity): [string, string][] {
   return [
     ['--app-scale', round(density.scale)],
     ['--spacing', `${round(0.25 * density.spacing)}rem`],
+    ...RADIUS_REM.map(([name, rem]): [string, string] => [
+      `--radius-${name}`,
+      `${round(rem * density.radius)}rem`,
+    ]),
   ];
-}
-
-/** A theme's corners as Tailwind's corner sizes. */
-export function radiusVariables(theme: AppTheme): [string, string][] {
-  return RADIUS_REM.map(([name, rem]) => [`--radius-${name}`, `${round(rem * theme.radius)}rem`]);
 }
 
 const block = (selector: string, variables: [string, string][]): string =>
   `${selector}{${variables.map(([name, value]) => `${name}:${value}`).join(';')}}`;
 
 /**
- * The stylesheet that draws a look: the font, the spacing and the theme's
- * corners whatever the scheme; the theme's light colours on a light page
+ * The stylesheet that draws a look: the font and the spacing whatever the
+ * scheme; the theme's light colours on a light page
  * and its dark on a dark one, chosen exactly as globals.css chooses its own
  * (`data-theme` on <html>, and the system's scheme where nothing has set
  * it). A part that is null sets nothing, and that part is drawn as the
@@ -772,7 +775,6 @@ export function appLookCss(look: AppLook): string {
   const always: [string, string][] = [
     ...(font ? fontVariables(font) : []),
     ...(density ? densityVariables(density) : []),
-    ...(theme ? radiusVariables(theme) : []),
   ];
   const rules: string[] = [];
   if (always.length > 0 || theme) {

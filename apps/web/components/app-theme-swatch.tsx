@@ -1,7 +1,6 @@
 /**
  * A small picture of an app theme on a light or a dark page: a card on the
- * page, a line of text and a quieter one, a button and a link in its accent,
- * with its corners. Drawn from the theme's own
+ * page, a line of text and a quieter one, a button and a link in its accent. Drawn from the theme's own
  * values, not from the page's, so a list of themes shows each as it would
  * look whichever one the page itself is in. Decoration: the theme's name
  * beside it is what a screen reader hears.
@@ -23,7 +22,7 @@ export default function AppThemeSwatch({
   // The stops a page really uses: grey 50 behind a white card on a light
   // page, black behind a grey 900 card on a dark one.
   const grey = (index: number): string => colors.neutral[index] ?? '';
-  const corner = `${0.375 * theme.radius}rem`;
+  const corner = 'var(--radius-md)';
   return (
     <div
       aria-hidden

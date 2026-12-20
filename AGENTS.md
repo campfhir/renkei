@@ -312,12 +312,14 @@ lists an administrator edits on Settings › General
 person picks one of each in Preferences › Appearance beside
 Auto/Light/Dark. A colour theme holds, for a light page and for a dark
 one, a ramp of greys and a ramp of accent (eleven stops each, 50 to 950),
-white, black and the page's own two colours; and for both, how round its
-corners are. A font holds the families words and code are set in. A
-spacing holds a size and the room around things. The three are picked
-apart: a theme carries no font and no spacing. A new theme, font or
-spacing is a new entry in its list: a later seed is a later migration,
-and no code names one.
+white, black and the page's own two colours. A font holds the families
+words and code are set in. A spacing holds a size, the room around things
+and how round corners are. The three are picked apart: a theme carries no
+font, no spacing and no corners. A theme is edited on that screen; a font
+and a spacing are a few values each and are imported as a JSON file, as a
+code theme is. A new theme, font or spacing is a new entry in its list: a
+later seed is a later migration, and no code names one. A font the app
+ships is loaded in `app/layout.tsx` and named in `BUNDLED_FONTS`.
 
 - **A look is drawn by a `<style>`** the layouts render
   (`components/app-theme-style.tsx`, from `appLookCss`) that gives other

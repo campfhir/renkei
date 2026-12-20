@@ -2,27 +2,27 @@
  * The organization's app themes editor (app-themes-editor.tsx, on
  * Settings › General): three lists — colour themes, fonts and spacings —
  * with the default of each, the theme being edited, and where a save
- * stands. What the screen decides — what a copy is called, what deleting
- * a default does, what building a ramp from one colour changes, which
- * entries cannot be saved and why, when Save is allowed and what it sends
- * — is here, and tested in app-themes-editor.model.test.ts. What a theme,
+ * stands. A theme is edited here, colour by colour; a font and a spacing
+ * are a few values each and come as a JSON file, imported whole. What the
+ * screen decides — what a copy is called, what deleting a default does,
+ * what building a ramp from one colour changes, what a file adds or
+ * replaces and which files are refused, which themes cannot be saved and
+ * why, when Save is allowed and what it sends — is here, and tested in app-themes-editor.model.test.ts. What a theme,
  * a font and a spacing are, and when a theme is hard to read, is
  * @renkei/user-prefs' app-themes.ts; the server checks a save
  * with the same code (app/api/admin/app-themes).
  */
 
-import { recordOrNull } from '@renkei/guards';
+import { isRecord, recordOrNull } from '@renkei/guards';
 import {
-  DENSITY_SCALE,
-  DENSITY_SPACING,
   MAX_APP_DENSITIES,
   MAX_APP_FONTS,
   MAX_APP_THEMES,
   MAX_APP_THEME_NAME,
-  RADIUS,
   appThemeProblems,
   buildRamp,
   isThemeColor,
+  parseAppDensity,
   parseAppFont,
   type AppDensity,
   type AppFont,
@@ -54,7 +54,12 @@ export interface ThemesEditorState {
   status: ThemesEditorStatus;
   /** The server's refusal, in its words; cleared by the next change. */
   problem: string | null;
+  /** Why the last file chosen was not imported, and for which list. */
+  importError: { list: ImportedList; why: string } | null;
 }
+
+/** The two lists that are filled from files. */
+export type ImportedList = 'fonts' | 'densities';
 
 export type ThemesEditorAction =
   | { type: 'opened'; id: string | null }
@@ -68,20 +73,13 @@ export type ThemesEditorAction =
   /** A whole ramp from one colour (`buildRamp`). */
   | { type: 'rampBuilt'; id: string; ramp: RampName; from: string }
   | { type: 'colorSet'; id: string; color: SingleColor; value: string }
-  | { type: 'radiusSet'; id: string; radius: number }
-  /** A new font, or a new spacing: a copy of the list's default to change. */
-  | { type: 'fontAdded' }
+  /** A JSON file of fonts, or of spacings, as read. */
+  | { type: 'fileChosen'; list: ImportedList; fileName: string; text: string }
+  | { type: 'fileUnreadable'; list: ImportedList; fileName: string }
   | { type: 'fontRemoved'; id: string }
   | { type: 'fontDefaultSet'; id: string }
-  | { type: 'fontRenamed'; id: string; name: string }
-  /** Font families as typed: a list with commas between. */
-  | { type: 'fontsTyped'; id: string; font: 'sans' | 'mono'; text: string }
-  | { type: 'densityAdded' }
   | { type: 'densityRemoved'; id: string }
   | { type: 'densityDefaultSet'; id: string }
-  | { type: 'densityRenamed'; id: string; name: string }
-  | { type: 'scaleSet'; id: string; scale: number }
-  | { type: 'spacingSet'; id: string; spacing: number }
   | { type: 'sent' }
   | { type: 'stored'; value: OrgAppThemes }
   | { type: 'failed'; problem: string };
@@ -116,6 +114,7 @@ export function initThemesEditor(org: OrgAppThemes): ThemesEditorState {
     scheme: 'light',
     status: 'idle',
     problem: null,
+    importError: null,
   };
 }
 
@@ -154,13 +153,6 @@ function copyOf<T extends Listed>(original: T, list: T[]): T {
   return { ...original, id, name };
 }
 
-/** The list with a copy of its default at the end; unchanged when it is full. */
-function withCopy<T extends Listed>(list: T[], named: string, most: number): T[] {
-  const original = list.find((entry) => entry.id === named) ?? list[0];
-  if (!original || list.length >= most) return list;
-  return [...list, copyOf(original, list)];
-}
-
 /**
  * The list without one entry, and its default after: deleting the default
  * hands it to the first entry left. Null when the entry is not there or is
@@ -176,15 +168,59 @@ function without<T extends Listed>(
   return { list: left, default: named === id ? (left[0]?.id ?? '') : named };
 }
 
-const within = (value: number, range: { min: number; max: number }): number =>
-  Math.min(range.max, Math.max(range.min, value));
+/** What a file of each list holds, said when one is refused. */
+const FILE_HOLDS: Record<ImportedList, string> = {
+  fonts:
+    'a font is { "name": "Inter", "sans": ["Inter", "sans-serif"], "mono": ["Geist Mono", "monospace"] }',
+  densities: 'a spacing is { "name": "Compact", "scale": 0.94, "spacing": 0.9, "radius": 0.75 }',
+};
 
-/** Font families from what was typed: split at commas, quotes and empty entries dropped. */
-export function familiesTyped(text: string): string[] {
-  return text
-    .split(',')
-    .map((family) => family.replace(/["']/g, '').trim().replace(/\s+/g, ' '))
-    .filter((family) => family !== '');
+/** The entries a file holds: one object, or a list of them. Null for anything else. */
+function fileEntries(text: string): unknown[] | null {
+  try {
+    const read: unknown = JSON.parse(text);
+    if (Array.isArray(read)) return read.length > 0 ? read : null;
+    return isRecord(read) ? [read] : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A list with a file's entries in it. An entry named as one already there
+ * takes its place and keeps its id, so a pick of it stays a pick: that is
+ * how a font or a spacing is changed. Any other is added at the end, under
+ * an id made from its name. A sentence instead, when the file is not what
+ * the list holds or would overfill it; then nothing of it is taken.
+ */
+function withFile<T extends Listed>(
+  list: T[],
+  text: string,
+  parse: (value: unknown) => T | null,
+  most: number,
+  holds: string
+): T[] | string {
+  const entries = fileEntries(text);
+  if (!entries) return `That file is not JSON this list can read: ${holds}.`;
+  let next = list;
+  for (const entry of entries) {
+    const name = isRecord(entry) && typeof entry.name === 'string' ? entry.name.trim() : '';
+    const twin = next.find((kept) => kept.name.toLowerCase() === name.toLowerCase());
+    const id =
+      twin?.id ??
+      unused(
+        slug(name),
+        next.map((kept) => kept.id),
+        '-'
+      );
+    const parsed = isRecord(entry) ? parse({ ...entry, id }) : null;
+    if (!parsed) {
+      return `${name ? `“${name}”` : 'An entry of that file'} could not be read: ${holds}.`;
+    }
+    next = twin ? next.map((kept) => (kept.id === twin.id ? parsed : kept)) : [...next, parsed];
+  }
+  if (next.length > most) return `At most ${most} here. Delete one first.`;
+  return next;
 }
 
 function changeTheme(
@@ -196,32 +232,6 @@ function changeTheme(
   return {
     ...state,
     themes: state.themes.map((theme) => (theme.id === id ? change(theme) : theme)),
-    status: 'idle',
-    problem: null,
-  };
-}
-
-function changeFont(
-  state: ThemesEditorState,
-  id: string,
-  change: (font: AppFont) => AppFont
-): ThemesEditorState {
-  return {
-    ...state,
-    fonts: state.fonts.map((font) => (font.id === id ? change(font) : font)),
-    status: 'idle',
-    problem: null,
-  };
-}
-
-function changeDensity(
-  state: ThemesEditorState,
-  id: string,
-  change: (density: AppDensity) => AppDensity
-): ThemesEditorState {
-  return {
-    ...state,
-    densities: state.densities.map((density) => (density.id === id ? change(density) : density)),
     status: 'idle',
     problem: null,
   };
@@ -302,17 +312,27 @@ export function themesEditorReducer(
         ...theme,
         [scheme]: { ...theme[scheme], [action.color]: action.value },
       }));
-    case 'radiusSet':
-      return changeTheme(state, action.id, (theme) => ({
-        ...theme,
-        radius: within(action.radius, RADIUS),
-      }));
-    case 'fontAdded':
+    case 'fileChosen': {
+      const { list } = action;
+      const read =
+        list === 'fonts'
+          ? withFile(state.fonts, action.text, parseAppFont, MAX_APP_FONTS, FILE_HOLDS.fonts)
+          : withFile(
+              state.densities,
+              action.text,
+              parseAppDensity,
+              MAX_APP_DENSITIES,
+              FILE_HOLDS.densities
+            );
+      if (typeof read === 'string') {
+        return { ...state, importError: { list, why: `${action.fileName}: ${read}` } };
+      }
+      return { ...state, [list]: read, importError: null, status: 'idle', problem: null };
+    }
+    case 'fileUnreadable':
       return {
         ...state,
-        fonts: withCopy(state.fonts, state.defaultFont, MAX_APP_FONTS),
-        status: 'idle',
-        problem: null,
+        importError: { list: action.list, why: `${action.fileName} could not be read.` },
       };
     case 'fontRemoved': {
       const left = without(state.fonts, state.defaultFont, action.id);
@@ -328,23 +348,6 @@ export function themesEditorReducer(
     case 'fontDefaultSet':
       if (!state.fonts.some((font) => font.id === action.id)) return state;
       return { ...state, defaultFont: action.id, status: 'idle', problem: null };
-    case 'fontRenamed':
-      return changeFont(state, action.id, (font) => ({
-        ...font,
-        name: action.name.slice(0, MAX_APP_THEME_NAME),
-      }));
-    case 'fontsTyped':
-      return changeFont(state, action.id, (font) => ({
-        ...font,
-        [action.font]: familiesTyped(action.text),
-      }));
-    case 'densityAdded':
-      return {
-        ...state,
-        densities: withCopy(state.densities, state.defaultDensity, MAX_APP_DENSITIES),
-        status: 'idle',
-        problem: null,
-      };
     case 'densityRemoved': {
       const left = without(state.densities, state.defaultDensity, action.id);
       if (!left) return state;
@@ -359,21 +362,6 @@ export function themesEditorReducer(
     case 'densityDefaultSet':
       if (!state.densities.some((density) => density.id === action.id)) return state;
       return { ...state, defaultDensity: action.id, status: 'idle', problem: null };
-    case 'densityRenamed':
-      return changeDensity(state, action.id, (density) => ({
-        ...density,
-        name: action.name.slice(0, MAX_APP_THEME_NAME),
-      }));
-    case 'scaleSet':
-      return changeDensity(state, action.id, (density) => ({
-        ...density,
-        scale: within(action.scale, DENSITY_SCALE),
-      }));
-    case 'spacingSet':
-      return changeDensity(state, action.id, (density) => ({
-        ...density,
-        spacing: within(action.spacing, DENSITY_SPACING),
-      }));
     case 'sent':
       return { ...state, status: 'saving', problem: null };
     case 'stored':
@@ -418,39 +406,14 @@ export function themeProblems(state: ThemesEditorState, theme: AppTheme): string
   return [...nameProblems(theme, state.themes, 'theme'), ...appThemeProblems(theme)];
 }
 
-/** What stops a font being saved: its name, then its lists of families. */
-export function fontProblems(state: ThemesEditorState, font: AppFont): string[] {
-  const problems = nameProblems(font, state.fonts, 'font');
-  if (font.sans.length === 0 || font.mono.length === 0) {
-    problems.push('Name at least one font for text and one for code.');
-  } else if (font.name.trim() && !parseAppFont(font)) {
-    problems.push(
-      'A font name may use letters, digits, spaces and hyphens, and a list has at most eight.'
-    );
-  }
-  return problems;
-}
-
-/** What stops a spacing being saved: only its name; its numbers are kept in range. */
-export function densityProblems(state: ThemesEditorState, density: AppDensity): string[] {
-  return nameProblems(density, state.densities, 'spacing');
-}
-
-/** The first entry that cannot be saved, and why; null when every one can. */
+/**
+ * The first theme that cannot be saved, and why; null when every one can.
+ * A font or a spacing was checked whole when its file was read.
+ */
 export function firstProblem(state: ThemesEditorState): { name: string; why: string } | null {
-  const found = (entry: Listed, problems: string[]): { name: string; why: string } | null =>
-    problems[0] ? { name: entry.name.trim(), why: problems[0] } : null;
   for (const theme of state.themes) {
-    const problem = found(theme, themeProblems(state, theme));
-    if (problem) return problem;
-  }
-  for (const font of state.fonts) {
-    const problem = found(font, fontProblems(state, font));
-    if (problem) return problem;
-  }
-  for (const density of state.densities) {
-    const problem = found(density, densityProblems(state, density));
-    if (problem) return problem;
+    const [why] = themeProblems(state, theme);
+    if (why) return { name: theme.name.trim(), why };
   }
   return null;
 }
@@ -464,9 +427,9 @@ export function themesRequest(state: ThemesEditorState): OrgAppThemes {
       description: theme.description.trim(),
     })),
     default: state.default,
-    fonts: state.fonts.map((font) => ({ ...font, name: font.name.trim() })),
+    fonts: state.fonts,
     defaultFont: state.defaultFont,
-    densities: state.densities.map((density) => ({ ...density, name: density.name.trim() })),
+    densities: state.densities,
     defaultDensity: state.defaultDensity,
   };
 }
@@ -491,12 +454,15 @@ export function canRemove(state: ThemesEditorState): boolean {
   return state.themes.length > 1;
 }
 
-export function canAddFont(state: ThemesEditorState): boolean {
-  return state.fonts.length < MAX_APP_FONTS;
+/** A font in a few words: the first of its families for words, and for code. */
+export function fontWords(font: AppFont): string {
+  return `${font.sans[0] ?? ''} · ${font.mono[0] ?? ''}`;
 }
 
-export function canAddDensity(state: ThemesEditorState): boolean {
-  return state.densities.length < MAX_APP_DENSITIES;
+/** A spacing in a few words: its three numbers as percentages of the usual. */
+export function densityNumbers(density: AppDensity): string {
+  const percent = (value: number): string => `${Math.round(value * 100)}%`;
+  return `Size ${percent(density.scale)} · Room ${percent(density.spacing)} · Corners ${percent(density.radius)}`;
 }
 
 /** The server's refusal words, or a plain "Could not save." */

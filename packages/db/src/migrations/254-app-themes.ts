@@ -5,10 +5,10 @@ import { Kysely, sql } from 'kysely';
  * fixed look in the stylesheet is now the `app_themes` setting: three
  * lists an administrator edits (@renkei/user-prefs' app-themes.ts), each
  * with the entry a person is shown until they pick their own. Colour
- * themes hold the greys and the accent for a light page and a dark one,
- * and the corners; fonts hold the families words and code are set in;
- * spacings hold how large things are and how much room is around them.
- * This seeds seven themes, five fonts and four spacings. The defaults
+ * themes hold the greys and the accent for a light page and a dark one;
+ * fonts hold the families words and code are set in; spacings hold how
+ * large things are, how much room is around them and how round their
+ * corners are. This seeds seven themes, six fonts and four spacings. The defaults
  * ("Renkei", "Standard", "Comfortable") are the app as it was drawn until
  * now, so nothing looks different on the day this runs. A deployment that
  * already has the setting keeps what it has.
@@ -88,7 +88,6 @@ const SEED = {
         page: '#0a0a0a',
         text: '#ededed',
       },
-      radius: 1,
     },
     {
       id: 'slate',
@@ -158,12 +157,11 @@ const SEED = {
         page: '#02040a',
         text: '#d8e3f6',
       },
-      radius: 1,
     },
     {
       id: 'sand',
       name: 'Sand',
-      description: 'Warm sand and paper with a deep teal accent and softer corners.',
+      description: 'Warm sand and paper with a deep teal accent.',
       light: {
         neutral: [
           '#fcf6ee',
@@ -228,7 +226,6 @@ const SEED = {
         page: '#060300',
         text: '#ece0cf',
       },
-      radius: 1.5,
     },
     {
       id: 'evergreen',
@@ -298,12 +295,11 @@ const SEED = {
         page: '#010502',
         text: '#d6e7da',
       },
-      radius: 1,
     },
     {
       id: 'graphite',
       name: 'Graphite',
-      description: 'Monochrome: neutral greys, a charcoal accent and squarer corners.',
+      description: 'Monochrome: neutral greys and a charcoal accent.',
       light: {
         neutral: [
           'oklch(98.5% 0 0)',
@@ -368,12 +364,11 @@ const SEED = {
         page: '#0a0a0a',
         text: '#ededed',
       },
-      radius: 0.5,
     },
     {
       id: 'plum',
       name: 'Plum',
-      description: 'Soft mauve greys with a violet accent and rounder corners.',
+      description: 'Soft mauve greys with a violet accent.',
       light: {
         neutral: [
           '#faf5fc',
@@ -438,7 +433,6 @@ const SEED = {
         page: '#060307',
         text: '#e9dded',
       },
-      radius: 1.25,
     },
     {
       id: 'high-contrast',
@@ -508,7 +502,6 @@ const SEED = {
         page: '#000000',
         text: '#ffffff',
       },
-      radius: 1,
     },
   ],
   default: 'renkei',
@@ -526,6 +519,12 @@ const SEED = {
       mono: ['Geist Mono', 'ui-monospace', 'Menlo', 'Consolas', 'monospace'],
     },
     {
+      id: 'inter',
+      name: 'Inter',
+      sans: ['Inter', 'system-ui', 'Segoe UI', 'Helvetica Neue', 'Arial', 'sans-serif'],
+      mono: ['Geist Mono', 'ui-monospace', 'Menlo', 'Consolas', 'monospace'],
+    },
+    {
       id: 'system',
       name: 'System',
       sans: ['system-ui', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
@@ -540,8 +539,8 @@ const SEED = {
     {
       id: 'serif',
       name: 'Serif',
-      sans: ['Georgia', 'Cambria', 'Times New Roman', 'serif'],
-      mono: ['ui-monospace', 'Menlo', 'Consolas', 'monospace'],
+      sans: ['Source Serif 4', 'Georgia', 'Cambria', 'Times New Roman', 'serif'],
+      mono: ['Geist Mono', 'ui-monospace', 'Menlo', 'Consolas', 'monospace'],
     },
   ],
   defaultFont: 'standard',
@@ -551,24 +550,28 @@ const SEED = {
       name: 'Compact',
       scale: 0.9375,
       spacing: 0.9,
+      radius: 0.75,
     },
     {
       id: 'comfortable',
       name: 'Comfortable',
       scale: 1,
       spacing: 1,
+      radius: 1,
     },
     {
       id: 'spacious',
       name: 'Spacious',
       scale: 1,
       spacing: 1.15,
+      radius: 1.5,
     },
     {
       id: 'large',
       name: 'Large',
       scale: 1.125,
       spacing: 1.1,
+      radius: 1,
     },
   ],
   defaultDensity: 'comfortable',

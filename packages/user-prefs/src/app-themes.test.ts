@@ -69,7 +69,6 @@ const theme = (over: Partial<AppTheme> = {}): AppTheme => ({
   description: 'Greys and a blue.',
   light: colors(),
   dark: colors({ page: '#0a0a0a', text: '#ededed' }),
-  radius: 1,
   ...over,
 });
 
@@ -86,6 +85,7 @@ const density = (over: Partial<AppDensity> = {}): AppDensity => ({
   name: 'Comfortable',
   scale: 1,
   spacing: 1,
+  radius: 1,
   ...over,
 });
 
@@ -156,10 +156,9 @@ describe('a theme as the app keeps it', () => {
     expect(parseAppTheme({ ...theme(), dark: undefined })).toBeNull();
   });
 
-  it('is not a theme with an id of capitals, no name, or corners past twice as round', () => {
+  it('is not a theme with an id of capitals or no name', () => {
     expect(parseAppTheme(theme({ id: 'Plain' }))).toBeNull();
     expect(parseAppTheme(theme({ name: ' ' }))).toBeNull();
-    expect(parseAppTheme(theme({ radius: 5 }))).toBeNull();
   });
 });
 
@@ -176,9 +175,10 @@ describe('a font and a spacing as the app keeps them', () => {
     expect(parseAppFont(font({ mono: [] }))).toBeNull();
   });
 
-  it('is not a spacing sized or spaced past what a page survives', () => {
+  it('is not a spacing sized, spaced or rounded past what a page survives', () => {
     expect(parseAppDensity(density({ scale: 2 }))).toBeNull();
     expect(parseAppDensity(density({ spacing: 0.2 }))).toBeNull();
+    expect(parseAppDensity(density({ radius: 5 }))).toBeNull();
   });
 });
 
@@ -331,13 +331,16 @@ describe('the stylesheet a look becomes', () => {
       'var(--font-geist-sans), "Segoe UI", Arial, sans-serif'
     );
     expect(fontFamilyCss(['Geist Mono', 'monospace'])).toBe('var(--font-geist-mono), monospace');
+    expect(fontFamilyCss(['Atkinson Hyperlegible', 'Source Serif 4', 'Inter'])).toBe(
+      'var(--font-atkinson), var(--font-source-serif), var(--font-inter)'
+    );
   });
 
   it('gives Tailwind’s greys, blues, spacing, corners and fonts the look’s values', () => {
     const css = appLookCss({
-      theme: theme({ radius: 0.5 }),
+      theme: theme(),
       font: font(),
-      density: density({ scale: 0.9375, spacing: 0.9 }),
+      density: density({ scale: 0.9375, spacing: 0.9, radius: 0.5 }),
     });
     expect(css).toContain(':root{--app-font:Arial, sans-serif;');
     expect(css).toContain('--font-mono:var(--font-geist-mono), monospace;');
