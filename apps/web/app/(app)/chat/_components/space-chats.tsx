@@ -131,7 +131,7 @@ export default function SpaceChats({
           {showPrBadge ? <ChatPrBadge chatId={chat.id} /> : null}
           {tokens > 0 ? (
             <span
-              className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400"
+              className="shrink-0 rounded-sm bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400"
               title={`${chatSpend!.inputTokens.toLocaleString('en-US')} in · ${chatSpend!.outputTokens.toLocaleString('en-US')} out`}
             >
               {formatTokens(tokens)} tokens

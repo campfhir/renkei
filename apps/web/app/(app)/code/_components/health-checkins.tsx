@@ -130,7 +130,7 @@ export default function HealthCheckins({
           <span className="text-xs font-semibold tracking-wide text-gray-500 uppercase">
             Health
           </span>
-          <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${TONE[line.tone]}`}>
+          <span className={`rounded-sm px-1.5 py-0.5 text-[11px] font-medium ${TONE[line.tone]}`}>
             {line.label}
           </span>
           <span className="text-xs text-gray-500">{line.detail}</span>
@@ -198,7 +198,7 @@ export default function HealthCheckins({
           <div className="flex flex-wrap items-center gap-2">
             <code
               aria-label="The token"
-              className="min-w-0 flex-1 rounded border border-gray-200 bg-white px-2 py-1.5 font-mono text-xs break-all dark:border-gray-700 dark:bg-gray-900"
+              className="min-w-0 flex-1 rounded-sm border border-gray-200 bg-white px-2 py-1.5 font-mono text-xs break-all dark:border-gray-700 dark:bg-gray-900"
             >
               {issued.token}
             </code>

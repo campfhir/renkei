@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getOrgSettings } from '@renkei/settings';
-import { getOrgCodeThemes } from '@renkei/user-prefs';
+import { getOrgAppThemes, getOrgCodeThemes } from '@renkei/user-prefs';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { listSizeRequests } from '@/lib/code/size-requests';
 import { observedIdpGroups } from '@/lib/identity';
@@ -10,6 +10,7 @@ import { getTenantOidcSummary } from '@/lib/tenant-operations';
 import { listHighRiskToolGroups } from '@/lib/chat/permission-catalog';
 import CoachTarget from '@/components/coach-marks/anchor';
 import CodeThemesEditor from '@/components/code-themes-editor';
+import AppThemesEditor from '@/components/app-themes-editor';
 import HighRiskForm from '../../../preferences/high-risk-form';
 import { SETTINGS_HREF, settingsGroup } from '../../admin-nav.model';
 import { editableSettings } from '../editable-settings';
@@ -75,6 +76,11 @@ export default async function SettingsGroupPage({
       ) : null}
       {group.id === 'sandbox' ? <SizeRequests requests={await listSizeRequests()} /> : null}
       {group.id === 'general' ? <Identity /> : null}
+      {group.id === 'general' ? (
+        <div id="app-themes" className="mt-4 scroll-mt-20">
+          <AppThemesEditor init={await getOrgAppThemes({ fresh: true })} />
+        </div>
+      ) : null}
       {group.id === 'general' ? (
         <div id="code-themes" className="mt-4 scroll-mt-20">
           <CodeThemesEditor init={{ owner: 'org', org: await getOrgCodeThemes({ fresh: true }) }} />

@@ -56,6 +56,18 @@ describe('the handshake', () => {
     ).toEqual([{ type: 'post', message: { id: 1, result: { hostContext: { theme: 'dark' } } } }]);
   });
 
+  it('hands the card the app theme’s colours as its own variables, when the page has them', () => {
+    const variables = { '--card-accent': '#0f766e', '--card-bg': '#fffefc' };
+    expect(hostEffects(rpc({ id: 1, method: 'ui/initialize' }), { ...CONTEXT, variables })).toEqual(
+      [
+        {
+          type: 'post',
+          message: { id: 1, result: { hostContext: { theme: 'light', styles: { variables } } } },
+        },
+      ]
+    );
+  });
+
   it('once the card says it is ready, hands it the call’s input and then its result', () => {
     expect(hostEffects(rpc({ method: 'ui/notifications/initialized' }), CONTEXT)).toEqual([
       { type: 'initialized' },

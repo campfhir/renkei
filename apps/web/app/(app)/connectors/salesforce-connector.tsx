@@ -56,7 +56,7 @@ export default function SalesforceConnector({
           <ConnectorIcon capabilityKey="salesforce" label="Salesforce" size={20} />
           {label}
           {sandbox && (
-            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
+            <span className="rounded-sm bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
               Sandbox
             </span>
           )}

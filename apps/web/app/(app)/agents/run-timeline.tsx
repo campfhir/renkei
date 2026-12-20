@@ -145,7 +145,7 @@ export function BatchBlock({ batch }: { batch: ActionBatchView }) {
               return (
                 <li
                   key={`${index}-${action.tool}`}
-                  className="rounded bg-white/70 p-1.5 dark:bg-gray-900/60"
+                  className="rounded-sm bg-white/70 p-1.5 dark:bg-gray-900/60"
                 >
                   <p>
                     <span className="mr-1 text-gray-400">{index + 1}.</span>
@@ -224,7 +224,7 @@ function TurnDetail({ turn, batches }: { turn: AttemptView; batches: ActionBatch
       typeof detail.compaction.through === 'number' ? (
         <div
           data-testid="turn-compaction"
-          className="rounded border border-dashed border-gray-300 p-2 dark:border-gray-700"
+          className="rounded-sm border border-dashed border-gray-300 p-2 dark:border-gray-700"
         >
           <p className="font-medium">{compactionHeading(detail.compaction.through)}</p>
           <ClampedText label="" text={detail.compaction.summary} />
@@ -242,12 +242,12 @@ function TurnDetail({ turn, batches }: { turn: AttemptView; batches: ActionBatch
             return (
               <li
                 key={index}
-                className={`rounded p-2 ${free ? 'bg-gray-50/60 opacity-70 dark:bg-gray-900/40' : 'bg-gray-50 dark:bg-gray-900'}`}
+                className={`rounded-sm p-2 ${free ? 'bg-gray-50/60 opacity-70 dark:bg-gray-900/40' : 'bg-gray-50 dark:bg-gray-900'}`}
               >
                 <p className="font-medium text-gray-800 dark:text-gray-200">
                   <span title={tool}>{friendlyToolName(tool, null)}</span>
                   {free ? (
-                    <span className="ml-1 rounded bg-gray-200 px-1 font-sans text-[0.65rem] text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                    <span className="ml-1 rounded-sm bg-gray-200 px-1 font-sans text-[0.65rem] text-gray-600 dark:bg-gray-700 dark:text-gray-300">
                       built-in
                     </span>
                   ) : null}

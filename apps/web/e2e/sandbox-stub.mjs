@@ -4139,6 +4139,13 @@ const SHAREPOINT_LIBRARY = new Map([
 
 /** The fields written to a library file, by its item id (file names are a test's own). */
 const SHAREPOINT_FIELDS = new Map();
+/**
+ * What was put in the library, by item id: the item as the library took
+ * it and its bytes, so a file can be read back (a file's details are
+ * written from the upload in hand, or from SharePoint by whichever
+ * request looks at the project first).
+ */
+const SHAREPOINT_FILES = new Map();
 
 function handleGraph(request, url, response) {
   const path = url.pathname.replace(/^\/graph\/v1\.0/, '');
@@ -4166,6 +4173,17 @@ function handleGraph(request, url, response) {
   if (fields && request.method === 'GET') {
     return json(response, 200, SHAREPOINT_FIELDS.get(fields[1]) ?? {});
   }
+  // A file put there before: its item, and its bytes inline.
+  const kept = /^\/drives\/drive-docs\/items\/([^:/]+?)(\/content)?$/.exec(library);
+  const file = kept ? SHAREPOINT_FILES.get(kept[1]) : undefined;
+  if (request.method === 'GET' && file) {
+    if (!kept[2]) return json(response, 200, file.item);
+    response.writeHead(200, {
+      'content-type': 'application/octet-stream',
+      'content-length': file.bytes.length,
+    });
+    return response.end(file.bytes);
+  }
   // A larger file, or one moved in the background, goes up in a session:
   // the address to send its pieces to is this stub's own.
   const session = /^\/drives\/drive-docs\/items\/([^:/]+):\/([^:/]+):\/createUploadSession$/.exec(
@@ -4180,17 +4198,20 @@ function handleGraph(request, url, response) {
   // A file put in a folder of the library: taken under its own name.
   const put = /^\/drives\/drive-docs\/items\/([^:/]+):\/([^:/]+):\/content$/.exec(library);
   if (request.method === 'PUT' && put) {
-    let size = 0;
-    request.on('data', (chunk) => (size += chunk.length));
-    request.on('end', () =>
-      json(response, 201, {
+    const chunks = [];
+    request.on('data', (chunk) => chunks.push(chunk));
+    request.on('end', () => {
+      const bytes = Buffer.concat(chunks);
+      const item = {
         id: `file-${put[2]}`,
         name: put[2],
-        size,
+        size: bytes.length,
         webUrl: `${SHAREPOINT_DOCS}/Projects/${encodeURIComponent(put[2])}`,
         file: {},
-      })
-    );
+      };
+      SHAREPOINT_FILES.set(item.id, { item, bytes });
+      json(response, 201, item);
+    });
     return;
   }
   return json(response, 404, {

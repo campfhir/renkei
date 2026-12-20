@@ -303,6 +303,55 @@ columns, sort, top N (`lib/chart-data/`, pure and tested);
 instance's channel counts. A new source is a tool that builds a table and
 returns `chartToolResult`, plus its name in that list.
 
+# App themes: the look is data, drawn through Tailwind's variables
+
+The look of the app is the organization's `app_themes` setting
+(`packages/user-prefs/src/app-themes.ts`, seeded by migration 254): three
+lists an administrator edits on Settings › General
+(`components/app-themes-editor.tsx`), each with a default, of which a
+person picks one of each in Preferences › Appearance beside
+Auto/Light/Dark. A colour theme holds, for a light page and for a dark
+one, a ramp of greys and a ramp of accent (eleven stops each, 50 to 950),
+white, black and the page's own two colours. A font holds the families
+words and code are set in. A spacing holds a size, the room around things
+and how round corners are. The three are picked apart: a theme carries no
+font, no spacing and no corners. A theme is edited on that screen; a font
+and a spacing are a few values each and are imported as a JSON file, as a
+code theme is. A new theme, font or spacing is a new entry in its list: a
+later seed is a later migration, and no code names one. A font the app
+ships is loaded in `app/layout.tsx` and named in `BUNDLED_FONTS`.
+
+- **A look is drawn by a `<style>`** the layouts render
+  (`components/app-theme-style.tsx`, from `appLookCss`) that gives other
+  values to variables the app already reads: `--color-gray-*`,
+  `--color-blue-*`, `--color-white`, `--color-black`, `--spacing`,
+  `--radius-*`, `--font-sans`, `--font-mono`, and the app's own
+  `--background`, `--foreground`, `--border`, `--muted`, `--app-font`,
+  `--app-scale` (`app/globals.css` lists them). The app layout draws the
+  person's picks; a page outside it (setup, the consent screen) the
+  organization's defaults.
+- **So a component styles with `gray-*` and `blue-*`**, `white`, `black`,
+  the spacing scale and `rounded-sm` and up. A second family of grey
+  (slate, zinc, neutral, stone), a literal hex and bare `rounded` stay as
+  they are under every theme: `lib/app-theme-stragglers.test.ts` fails
+  them. Red, amber and green say a state, purple, indigo, orange and teal
+  tell kinds apart, and the chart series were checked as a set: no theme
+  moves those. A file whose colours are someone else's (a vendor's logo)
+  is named in that test with the reason.
+- **A theme that is hard to read is refused when it is saved**
+  (`appThemeProblems`): the pairs the app sets text in are held to WCAG
+  AA. A new place where the app sets text on a pair no rule covers gets a
+  rule there.
+- **What is drawn in a frame is handed the theme**: a preview card gets
+  the page's values as its own `--card-*` variables at its handshake
+  (`cardThemeVariables`, `lib/app-theme.ts`), and a mockup or chart that
+  follows the page's theme gets the theme's stylesheet in its document
+  (`lib/mockups/document.ts`). A new framed surface does one of the two.
+- **A pick is shown before it is saved** by a second `<style>` after the
+  saved one (`previewAppTheme`), taken off when the form is left.
+- **Code themes are a different thing** (`code-themes.ts`): the colours
+  source code is drawn in, picked on their own.
+
 # The data store seam: pages read through `getDataStore()`
 
 `@renkei/db` exposes a data store (`packages/db/src/store/`): domain-shaped

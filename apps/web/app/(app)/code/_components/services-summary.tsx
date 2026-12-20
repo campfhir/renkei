@@ -52,7 +52,7 @@ export default function ServicesSummaryCard({
           <h2 className="text-sm font-semibold">Services</h2>
           {summary?.enabled ? (
             <span
-              className={`rounded px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+              className={`rounded-sm px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${
                 summary.running ? badgeToneClass('green') : badgeToneClass()
               }`}
             >

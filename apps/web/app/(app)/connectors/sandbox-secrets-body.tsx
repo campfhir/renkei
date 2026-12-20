@@ -229,7 +229,7 @@ export default function SandboxSecretsBody({ secrets: initialSecrets }: { secret
             the secret again after it locks.
           </p>
           <div className="mt-2 flex items-center gap-2">
-            <code className="select-all rounded bg-white px-2 py-1 font-mono text-sm dark:bg-gray-900">
+            <code className="select-all rounded-sm bg-white px-2 py-1 font-mono text-sm dark:bg-gray-900">
               {revealed.passphrase}
             </code>
             <button
@@ -424,7 +424,7 @@ export default function SandboxSecretsBody({ secrets: initialSecrets }: { secret
                 <span className="min-w-0 truncate text-sm font-medium">
                   <span className="font-mono">{secret.name}</span>
                   <span
-                    className={`ml-2 rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                    className={`ml-2 rounded-sm px-1.5 py-0.5 text-[11px] font-medium ${
                       unlocked ? badgeToneClass('green') : badgeToneClass()
                     }`}
                   >

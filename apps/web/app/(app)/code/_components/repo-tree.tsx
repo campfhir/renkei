@@ -433,7 +433,7 @@ const RepoTree = forwardRef<
             onClick={() => onDeletedClick(path)}
             style={indent}
             title={`${path} — deleted, not committed. See its diff.`}
-            className={`flex w-full items-center gap-1.5 rounded pr-2 text-left text-xs text-gray-400 hover:bg-gray-100 dark:text-gray-600 dark:hover:bg-gray-900 ${rowClass}`}
+            className={`flex w-full items-center gap-1.5 rounded-sm pr-2 text-left text-xs text-gray-400 hover:bg-gray-100 dark:text-gray-600 dark:hover:bg-gray-900 ${rowClass}`}
           >
             {body}
           </button>
@@ -486,7 +486,7 @@ const RepoTree = forwardRef<
             {...dropProps(entry.path)}
             {...dragProps(entry)}
             data-drop-target={isTarget ? 'true' : undefined}
-            className={`flex w-full items-center gap-0.5 rounded pr-1 hover:bg-gray-100 dark:hover:bg-gray-900 ${rowClass} ${dimmed} ${beingDragged} ${isTarget ? dropHighlight : ''}`}
+            className={`flex w-full items-center gap-0.5 rounded-sm pr-1 hover:bg-gray-100 dark:hover:bg-gray-900 ${rowClass} ${dimmed} ${beingDragged} ${isTarget ? dropHighlight : ''}`}
           >
             <button
               type="button"
@@ -559,7 +559,7 @@ const RepoTree = forwardRef<
           <div
             {...fileDrop}
             {...dragProps(entry)}
-            className={`flex w-full items-center gap-0.5 rounded pr-1 ${dimmed} ${beingDragged}`}
+            className={`flex w-full items-center gap-0.5 rounded-sm pr-1 ${dimmed} ${beingDragged}`}
           >
             <button
               type="button"
@@ -636,7 +636,7 @@ const RepoTree = forwardRef<
       data-drop-target={rootIsTarget ? 'true' : undefined}
       // The root takes drops anywhere in the tree's box, including the
       // empty space under the last row.
-      className={`min-h-16 rounded pb-4 ${rootIsTarget ? dropHighlight : ''}`}
+      className={`min-h-16 rounded-sm pb-4 ${rootIsTarget ? dropHighlight : ''}`}
     >
       <ul role="tree" aria-label="Files" className="font-mono">
         {renderDir('', 0)}

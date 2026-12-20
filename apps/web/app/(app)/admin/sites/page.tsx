@@ -125,7 +125,7 @@ export default async function SitesPage(): Promise<React.ReactNode> {
                   {[...site.products].map((product) => (
                     <span
                       key={product}
-                      className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"
+                      className="rounded-sm bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"
                     >
                       {product}
                     </span>

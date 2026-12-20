@@ -53,6 +53,7 @@ const STYLE = `
 html, body { background: var(--card-bg); color: var(--card-fg); }
 body {
   font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--card-font, system-ui, -apple-system, 'Segoe UI', sans-serif);
   padding: 16px;
 }
 .card { display: flex; flex-direction: column; gap: 10px; }
@@ -71,7 +72,7 @@ body {
 .field-value, .field input:not([type="checkbox"]), .field textarea, .field select {
   font: inherit; color: inherit; width: 100%;
   background: var(--card-field-bg);
-  border: 1px solid var(--card-border); border-radius: 6px;
+  border: 1px solid var(--card-border); border-radius: var(--card-radius, 6px);
   padding: 6px 9px;
 }
 .field-value { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -126,7 +127,7 @@ body {
 .status.ok { color: var(--card-ok); }
 button {
   font: inherit; font-weight: 600; cursor: pointer;
-  border-radius: 6px; padding: 7px 14px;
+  border-radius: var(--card-radius, 6px); padding: 7px 14px;
   border: 1px solid var(--card-border);
   background: var(--card-bg); color: var(--card-fg);
 }

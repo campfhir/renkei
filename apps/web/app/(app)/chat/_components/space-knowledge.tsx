@@ -235,7 +235,7 @@ function SpaceMemory({
                   disabled={busy}
                   onClick={() => void forget([entry.id])}
                   aria-label="Forget this note"
-                  className="rounded p-1 text-gray-400 hover:text-red-600"
+                  className="rounded-sm p-1 text-gray-400 hover:text-red-600"
                 >
                   <Icon path={ICONS.trash} className="h-4 w-4" />
                 </button>

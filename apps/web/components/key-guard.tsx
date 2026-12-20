@@ -301,7 +301,7 @@ export default function KeyGuard() {
         {ask ? (
           <p data-testid="key-unlock-code">
             On that device, open Renkei and approve the request showing the code{' '}
-            <code className="rounded bg-gray-100 px-2 py-0.5 font-mono text-base tracking-widest dark:bg-gray-800">
+            <code className="rounded-sm bg-gray-100 px-2 py-0.5 font-mono text-base tracking-widest dark:bg-gray-800">
               {ask.code}
             </code>
             . This page picks the key up by itself.
@@ -518,7 +518,7 @@ export default function KeyGuard() {
             <ul className="space-y-1">
               {banner.unknown.map((instance) => (
                 <li key={instance.id} data-testid="key-trust-fingerprint">
-                  <code className="rounded bg-gray-100 px-2 py-1 font-mono text-base tracking-widest dark:bg-gray-800">
+                  <code className="rounded-sm bg-gray-100 px-2 py-1 font-mono text-base tracking-widest dark:bg-gray-800">
                     {instance.fingerprint}
                   </code>
                 </li>

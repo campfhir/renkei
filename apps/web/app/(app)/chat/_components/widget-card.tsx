@@ -26,6 +26,7 @@
  * node (widget-card.model.test.ts); this component carries it out.
  */
 
+import { cardThemeVariables } from '@/lib/app-theme';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { chatClient } from '@/lib/chat/client';
 import type { WidgetModelContextOutcome } from '@/lib/chat/widget-tools';
@@ -166,7 +167,12 @@ export default function WidgetCard({
       if (!frame || event.source !== frame.contentWindow) return;
       const theme =
         document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-      hostEffects(event.data, { theme, toolInput, result }).forEach(run);
+      hostEffects(event.data, {
+        theme,
+        variables: cardThemeVariables(theme),
+        toolInput,
+        result,
+      }).forEach(run);
     };
     window.addEventListener('message', onMessage);
     setReady(true);

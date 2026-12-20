@@ -294,7 +294,7 @@ export default function ServicesPage({
                     {view.allowed.map((pattern) => (
                       <li
                         key={pattern}
-                        className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs dark:bg-gray-800"
+                        className="rounded-sm bg-gray-100 px-1.5 py-0.5 font-mono text-xs dark:bg-gray-800"
                       >
                         {pattern}
                       </li>
@@ -572,7 +572,7 @@ function Pill({ tone, children }: { tone: 'green' | 'blue' | 'red' | 'gray'; chi
   };
   return (
     <span
-      className={`rounded px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${tones[tone]}`}
+      className={`rounded-sm px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${tones[tone]}`}
     >
       {children}
     </span>

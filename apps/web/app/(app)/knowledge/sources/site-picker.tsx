@@ -141,7 +141,7 @@ export default function SitePicker({
             <button
               onClick={() => onPick(choice, site.id)}
               disabled={busy || !choice}
-              className="rounded bg-gray-900 px-2 py-1 text-xs text-white disabled:opacity-50 dark:bg-gray-100 dark:text-gray-900"
+              className="rounded-sm bg-gray-900 px-2 py-1 text-xs text-white disabled:opacity-50 dark:bg-gray-100 dark:text-gray-900"
             >
               Start indexing
             </button>

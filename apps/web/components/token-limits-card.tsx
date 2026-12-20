@@ -68,7 +68,7 @@ export default function TokenLimitsCard({ limits }: { limits: OwnTokenLimits }) 
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-medium text-gray-700 dark:text-gray-300">Your token limits</h2>
         {limits.exempt && (
-          <span className="rounded bg-green-100 px-1.5 py-0.5 text-xs text-green-800 dark:bg-green-900/40 dark:text-green-300">
+          <span className="rounded-sm bg-green-100 px-1.5 py-0.5 text-xs text-green-800 dark:bg-green-900/40 dark:text-green-300">
             Unlimited
           </span>
         )}
@@ -83,7 +83,7 @@ export default function TokenLimitsCard({ limits }: { limits: OwnTokenLimits }) 
           {limits.stopped && (
             <p
               role="status"
-              className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300"
+              className="mb-3 rounded-sm bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300"
             >
               You have reached a token limit. New chat turns and bots’ tasks wait until it resets;
               an operator can grant a boost.

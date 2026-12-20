@@ -715,7 +715,7 @@ export function SettingsForm({
               spellCheck={false}
               value={values.codePreviewHost}
               onChange={(event) => set('codePreviewHost', event.target.value)}
-              className="w-64 rounded border border-gray-300 bg-white px-2 py-1 text-base sm:text-sm dark:border-gray-700 dark:bg-gray-900"
+              className="w-64 rounded-sm border border-gray-300 bg-white px-2 py-1 text-base sm:text-sm dark:border-gray-700 dark:bg-gray-900"
             />
           </Row>
         </Section>

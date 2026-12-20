@@ -12,6 +12,7 @@
  * own place, not JSON, because the frame is what shows them.
  */
 
+import { appLookCss, getOrgAppThemes, getThemePrefs, resolveAppLook } from '@renkei/user-prefs';
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { resolveChatAccess } from '@/lib/chat/access';
@@ -70,7 +71,13 @@ export async function GET(
   // The frame says which theme its page is in; only a mockup that
   // follows the theme takes it up (lib/mockups/request.ts).
   const theme = request.nextUrl.searchParams.get('theme') === 'dark' ? 'dark' : 'light';
-  const built = await buildMockupDocument(parsed.request, theme);
+  // So with the person's look: their theme's greys, accent and corners, their font.
+  const [prefs, org] = await Promise.all([getThemePrefs(session.subject), getOrgAppThemes()]);
+  const built = await buildMockupDocument(
+    parsed.request,
+    theme,
+    appLookCss(resolveAppLook(org, prefs))
+  );
   if (!built.ok) return problem(422, built.message);
   // A call's input and result never change once stored, so a fetched
   // document is good for a while; the window only bounds how long a

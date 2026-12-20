@@ -165,7 +165,7 @@ export default function DeliverableScreen({
                     <label className="flex items-start gap-2.5">
                       <input
                         type="checkbox"
-                        className="mt-1 h-4 w-4 rounded border-gray-300 text-green-700"
+                        className="mt-1 h-4 w-4 rounded-sm border-gray-300 text-green-700"
                         checked={item.met}
                         disabled={!may.doneWhen || busy}
                         onChange={(event) =>

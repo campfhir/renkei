@@ -312,7 +312,7 @@ function ChatRow({
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="min-w-0 truncate">{chat.title ?? 'New chat'}</span>
             {chat.archived ? (
-              <span className="shrink-0 rounded bg-gray-200 px-1 text-[10px] font-medium uppercase text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+              <span className="shrink-0 rounded-sm bg-gray-200 px-1 text-[10px] font-medium uppercase text-gray-600 dark:bg-gray-800 dark:text-gray-400">
                 archived
               </span>
             ) : null}

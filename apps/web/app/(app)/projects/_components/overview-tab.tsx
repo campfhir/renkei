@@ -192,7 +192,7 @@ function MilestoneStop({
           ) : null}
         </span>
         <span
-          className={`h-0.5 flex-1 rounded ${milestone.doneOn ? 'bg-green-600' : 'bg-gray-200 dark:bg-gray-800'}`}
+          className={`h-0.5 flex-1 rounded-sm ${milestone.doneOn ? 'bg-green-600' : 'bg-gray-200 dark:bg-gray-800'}`}
         />
       </span>
       <span className="mt-2 block text-sm font-medium">{milestone.name}</span>

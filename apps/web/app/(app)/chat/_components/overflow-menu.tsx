@@ -151,7 +151,7 @@ export default function OverflowMenu({
         {...(anchored ? moreAnchor : null)}
         className={
           compact
-            ? 'flex items-center rounded p-0.5 text-gray-400 hover:bg-gray-200 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200'
+            ? 'flex items-center rounded-sm p-0.5 text-gray-400 hover:bg-gray-200 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200'
             : 'flex items-center rounded-md border border-gray-300 px-2 py-1 text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900'
         }
       >

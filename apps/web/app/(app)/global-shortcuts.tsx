@@ -66,7 +66,7 @@ export function Keys({ id, className = '' }: { id: ShortcutId; className?: strin
         <kbd
           key={key}
           aria-hidden="true"
-          className="rounded border border-gray-300 px-1 text-[11px] text-gray-500 dark:border-gray-700"
+          className="rounded-sm border border-gray-300 px-1 text-[11px] text-gray-500 dark:border-gray-700"
         >
           {key}
         </kbd>

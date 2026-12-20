@@ -173,7 +173,7 @@ export default function MemoryIndex({
                     disabled={busy}
                     onClick={() => startEdit(entry)}
                     aria-label="Edit this note"
-                    className="rounded p-1 text-gray-400 hover:text-blue-600 disabled:opacity-50"
+                    className="rounded-sm p-1 text-gray-400 hover:text-blue-600 disabled:opacity-50"
                   >
                     <Icon path={ICONS.pencil} className="h-4 w-4" />
                   </button>
@@ -182,7 +182,7 @@ export default function MemoryIndex({
                     disabled={busy}
                     onClick={() => void forget([entry.id])}
                     aria-label="Forget this note"
-                    className="rounded p-1 text-gray-400 hover:text-red-600 disabled:opacity-50"
+                    className="rounded-sm p-1 text-gray-400 hover:text-red-600 disabled:opacity-50"
                   >
                     <Icon path={ICONS.trash} className="h-4 w-4" />
                   </button>

@@ -309,7 +309,7 @@ function Answer({
           {block.description ? <p className="text-xs">{block.description}</p> : null}
           <details className="text-xs">
             <summary className="cursor-pointer text-gray-500">Commands</summary>
-            <pre className="mt-1 overflow-x-auto rounded bg-white p-2 font-mono text-[11px] leading-4 dark:bg-gray-950">
+            <pre className="mt-1 overflow-x-auto rounded-sm bg-white p-2 font-mono text-[11px] leading-4 dark:bg-gray-950">
               {block.definition.commands}
             </pre>
           </details>

@@ -212,7 +212,7 @@ export function OmniSearch({
           />
           <kbd
             aria-hidden="true"
-            className="hidden shrink-0 rounded border border-gray-300 px-1 text-[11px] text-gray-500 sm:block dark:border-gray-700"
+            className="hidden shrink-0 rounded-sm border border-gray-300 px-1 text-[11px] text-gray-500 sm:block dark:border-gray-700"
           >
             {formatShortcut('search', platform)}
           </kbd>

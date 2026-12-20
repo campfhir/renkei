@@ -211,7 +211,7 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
                 {group.rows.map((row) => (
                   <li
                     key={row.name}
-                    className="flex items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-gray-50 dark:hover:bg-gray-900"
+                    className="flex items-center gap-2 rounded-sm px-1.5 py-1 text-sm hover:bg-gray-50 dark:hover:bg-gray-900"
                   >
                     <span className="min-w-0 flex-1 truncate" title={row.name}>
                       {row.label}
@@ -321,7 +321,7 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
                       aria-selected={tool.selected}
                       aria-label={`${tool.label} (${tool.name})`}
                       onClick={() => dispatch({ type: 'picker-select', tool: tool.name })}
-                      className={`flex w-full cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-left ${
+                      className={`flex w-full cursor-pointer items-center gap-2 rounded-sm px-1.5 py-1 text-left ${
                         tool.selected
                           ? 'bg-blue-100 text-blue-900 ring-1 ring-blue-400 dark:bg-blue-950/60 dark:text-blue-100 dark:ring-blue-700'
                           : 'hover:bg-gray-50 dark:hover:bg-gray-900'
@@ -332,7 +332,7 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
                       </span>
                       {tool.read ? (
                         <span
-                          className="shrink-0 rounded bg-gray-100 px-1 text-[11px] text-gray-600 dark:bg-gray-800 dark:text-gray-400"
+                          className="shrink-0 rounded-sm bg-gray-100 px-1 text-[11px] text-gray-600 dark:bg-gray-800 dark:text-gray-400"
                           title="Only reads: it never asks, so blocking it here is the way to stop it"
                         >
                           reads

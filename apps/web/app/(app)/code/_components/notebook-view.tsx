@@ -67,7 +67,7 @@ const runButton =
   'flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-emerald-600 px-3 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50';
 const stopButton = `${buttonClass('dangerSolid', 'sm')} flex h-7 shrink-0 items-center gap-1.5`;
 const cellButton =
-  'flex h-6 w-6 items-center justify-center rounded text-gray-500 hover:bg-gray-200 hover:text-gray-800 disabled:opacity-40 dark:hover:bg-gray-700 dark:hover:text-gray-100';
+  'flex h-6 w-6 items-center justify-center rounded-sm text-gray-500 hover:bg-gray-200 hover:text-gray-800 disabled:opacity-40 dark:hover:bg-gray-700 dark:hover:text-gray-100';
 
 /** The text metrics the code box and the colouring under it must share to the pixel. */
 const codeText =
@@ -408,7 +408,7 @@ export default function NotebookView({
             <pre
               role={state.packages.succeeded ? 'status' : 'alert'}
               data-testid="notebook-install-log"
-              className={`max-h-40 overflow-auto whitespace-pre-wrap rounded border px-2 py-1 font-mono text-[11px] leading-4 ${
+              className={`max-h-40 overflow-auto whitespace-pre-wrap rounded-sm border px-2 py-1 font-mono text-[11px] leading-4 ${
                 state.packages.succeeded
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200'
                   : 'border-red-200 bg-red-50 text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200'
@@ -451,7 +451,7 @@ export default function NotebookView({
             type="button"
             onClick={() => dispatch({ type: 'noticeDismissed' })}
             aria-label="Dismiss"
-            className="shrink-0 rounded p-0.5 opacity-70 hover:opacity-100"
+            className="shrink-0 rounded-sm p-0.5 opacity-70 hover:opacity-100"
           >
             <Icon path={ICONS.close} className="h-3 w-3" />
           </button>
@@ -827,7 +827,7 @@ function Output({ output }: { output: NotebookOutput }) {
         <pre
           className={`${outputText} ${
             output.name === 'stderr'
-              ? 'rounded bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200'
+              ? 'rounded-sm bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200'
               : 'text-gray-800 dark:text-gray-200'
           }`}
         >
@@ -850,7 +850,7 @@ function Output({ output }: { output: NotebookOutput }) {
         <img
           src={output.src}
           alt="Cell output"
-          className="max-w-full rounded bg-white"
+          className="max-w-full rounded-sm bg-white"
           data-testid="cell-image"
         />
       );
@@ -858,7 +858,7 @@ function Output({ output }: { output: NotebookOutput }) {
       return (
         <pre
           role="alert"
-          className={`${outputText} rounded border border-red-200 bg-red-50 py-1.5 text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200`}
+          className={`${outputText} rounded-sm border border-red-200 bg-red-50 py-1.5 text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200`}
         >
           {output.traceback}
         </pre>

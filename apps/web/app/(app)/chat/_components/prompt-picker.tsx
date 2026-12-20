@@ -155,7 +155,7 @@ export default function PromptPicker({
               <h3 className="sticky top-0 z-10 flex items-center gap-2 bg-white px-2 pt-1.5 pb-2 text-xs font-semibold tracking-wide text-gray-500 uppercase dark:bg-gray-950">
                 <span className="min-w-0 truncate">{group.libraryName}</span>
                 {group.libraryScope === 'code' ? (
-                  <span className="rounded border border-gray-300 px-1 text-[10px] font-medium normal-case dark:border-gray-700">
+                  <span className="rounded-sm border border-gray-300 px-1 text-[10px] font-medium normal-case dark:border-gray-700">
                     code
                   </span>
                 ) : null}

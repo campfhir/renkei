@@ -380,7 +380,7 @@ export function AgentBuilder({
                 type="button"
                 aria-label="Close"
                 onClick={() => dispatch({ type: 'proseClosed' })}
-                className="rounded p-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                className="rounded-sm p-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
               >
                 ✕
               </button>

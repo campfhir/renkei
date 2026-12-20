@@ -80,7 +80,7 @@ export function SaveConfirmPanel({
             {apiKeys.map((minted) => (
               <code
                 key={minted.triggerId}
-                className="mt-1 block select-all break-all rounded bg-white px-2 py-1 text-xs dark:bg-gray-900"
+                className="mt-1 block select-all break-all rounded-sm bg-white px-2 py-1 text-xs dark:bg-gray-900"
               >
                 {minted.key}
               </code>

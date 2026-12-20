@@ -65,7 +65,7 @@ export function TypeBadge({
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded font-mono font-semibold tracking-wide ${large ? 'h-7 w-11 text-[11px]' : 'h-[22px] w-9 text-[10px]'} ${TONES[label] ?? PLAIN}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-sm font-mono font-semibold tracking-wide ${large ? 'h-7 w-11 text-[11px]' : 'h-[22px] w-9 text-[10px]'} ${TONES[label] ?? PLAIN}`}
     >
       {label.length > 4 ? label.slice(0, 4) : label}
     </span>

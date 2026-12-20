@@ -456,7 +456,7 @@ function ActiveHoursEditor({
                   aria-pressed={active}
                   aria-label={WEEKDAYS[weekday]}
                   onClick={() => toggleDay(day)}
-                  className={`rounded px-1.5 py-0.5 text-xs font-medium ${
+                  className={`rounded-sm px-1.5 py-0.5 text-xs font-medium ${
                     active ? 'bg-sky-600 text-white' : badgeToneClass()
                   }`}
                 >

@@ -55,6 +55,12 @@ export type HostEffect =
 export interface HostContext {
   /** The page's theme right now, handed to the card at its handshake. */
   theme: 'light' | 'dark';
+  /**
+   * The app theme's colours, font and corners as the card's own variables
+   * (lib/app-theme.ts's `cardThemeVariables`), so a card is drawn in the
+   * theme of the page it sits in. Left out, the card draws its fallbacks.
+   */
+  variables?: Record<string, string>;
   /** The arguments the tool was called with. */
   toolInput: unknown;
   /** The tool_result block the call finished with. */
@@ -171,7 +177,20 @@ export function hostEffects(message: unknown, context: HostContext): HostEffect[
   switch (rpc.method) {
     case 'ui/initialize':
       if (id === undefined) return [];
-      return [{ type: 'post', message: { id, result: { hostContext: { theme: context.theme } } } }];
+      return [
+        {
+          type: 'post',
+          message: {
+            id,
+            result: {
+              hostContext: {
+                theme: context.theme,
+                ...(context.variables ? { styles: { variables: context.variables } } : {}),
+              },
+            },
+          },
+        },
+      ];
     case 'ui/notifications/initialized':
       return [
         { type: 'initialized' },

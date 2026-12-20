@@ -40,7 +40,7 @@ export default function ChatPrBadge({ chatId }: { chatId: string }) {
   return (
     <span
       data-testid="chat-pr-badge"
-      className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${TONES[badge.tone]}`}
+      className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] font-medium ${TONES[badge.tone]}`}
       title={badge.title}
     >
       {badge.text}

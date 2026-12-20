@@ -198,7 +198,7 @@ export default function ToastStack() {
                   markRead(ids);
                   dismiss(entry.id);
                 }}
-                className="relative z-10 -m-2 shrink-0 rounded p-3 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800"
+                className="relative z-10 -m-2 shrink-0 rounded-sm p-3 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800"
               >
                 <Icon path={ICONS.close} className="h-3.5 w-3.5" />
               </button>

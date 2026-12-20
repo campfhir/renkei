@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-20',
+    entries: [
+      {
+        kind: 'added',
+        title: 'Themes, fonts and spacing: make Renkei look the way you like',
+        detail:
+          'Preferences › Appearance now offers a colour theme, a font and a spacing, each picked on its own beside Auto, Light and Dark. There are seven themes, among them Slate, Sand, Evergreen, Plum and a high-contrast one, six fonts and four spacings from compact to large. Nothing changes until you pick. Administrators manage the lists and their defaults on Settings › General, where a theme whose text would be hard to read is refused.',
+      },
+    ],
+  },
+  {
     date: '2026-12-19',
     entries: [
       {

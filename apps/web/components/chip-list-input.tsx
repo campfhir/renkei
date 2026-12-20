@@ -271,7 +271,7 @@ export default function ChipListInput({
               options?.map((option) => (
                 <li key={option.key}>
                   <label
-                    className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-900"
+                    className="flex cursor-pointer items-center gap-2 rounded-sm px-1 py-0.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-900"
                     title={option.hint ?? option.label}
                   >
                     <input

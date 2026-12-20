@@ -43,7 +43,7 @@ const secondary = buttonClass('secondary');
 const primary = buttonClass();
 const cell = 'border-b border-gray-100 px-1.5 py-1 align-top dark:border-gray-900';
 const removeButton =
-  'rounded px-1.5 py-1 text-xs text-gray-500 hover:bg-gray-100 hover:text-red-600 dark:hover:bg-gray-900';
+  'rounded-sm px-1.5 py-1 text-xs text-gray-500 hover:bg-gray-100 hover:text-red-600 dark:hover:bg-gray-900';
 
 export default function BlockEditor({
   blockId,
@@ -737,7 +737,7 @@ export default function BlockEditor({
           </div>
           {preview ? (
             <pre
-              className="overflow-x-auto bg-slate-900 p-3 font-mono text-xs leading-relaxed text-slate-100"
+              className="overflow-x-auto bg-gray-900 p-3 font-mono text-xs leading-relaxed text-gray-100"
               data-testid="block-preview"
             >
               {preview}

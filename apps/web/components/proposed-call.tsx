@@ -33,7 +33,7 @@ export default function ProposedCall({ call }: { call: ProposedCallView }): Reac
         <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
           {call.summary && <p className="min-w-0 break-words font-medium">{call.summary}</p>}
           {call.subtitle && (
-            <span className="shrink-0 rounded bg-gray-200 px-1.5 py-0.5 font-mono text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+            <span className="shrink-0 rounded-sm bg-gray-200 px-1.5 py-0.5 font-mono text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-300">
               {call.subtitle}
             </span>
           )}
