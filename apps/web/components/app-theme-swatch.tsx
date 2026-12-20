@@ -1,13 +1,13 @@
 /**
  * A small picture of an app theme on a light or a dark page: a card on the
- * page, a line of text and a quieter one in the theme's font, a button and
- * a link in its accent, with its corners. Drawn from the theme's own
+ * page, a line of text and a quieter one, a button and a link in its accent,
+ * with its corners. Drawn from the theme's own
  * values, not from the page's, so a list of themes shows each as it would
  * look whichever one the page itself is in. Decoration: the theme's name
  * beside it is what a screen reader hears.
  */
 
-import { fontFamilyCss, type AppScheme, type AppTheme } from '@renkei/user-prefs/prefs';
+import type { AppScheme, AppTheme } from '@renkei/user-prefs/prefs';
 
 export default function AppThemeSwatch({
   theme,
@@ -28,10 +28,7 @@ export default function AppThemeSwatch({
     <div
       aria-hidden
       className={`p-2 ${className}`}
-      style={{
-        background: light ? grey(0) : colors.black,
-        fontFamily: fontFamilyCss(theme.fonts.sans),
-      }}
+      style={{ background: light ? grey(0) : colors.black }}
     >
       <div
         className="border p-2"

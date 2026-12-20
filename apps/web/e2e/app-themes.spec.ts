@@ -1,7 +1,8 @@
 /**
- * App themes: a person picks one of the organization's themes on
- * Preferences › Appearance, sees the page change at once, saves it, and
- * finds the app drawn in it on the next load: the path end to end, a press
+ * App themes: a person picks one of the organization's colour themes on
+ * Preferences › Appearance, and apart from it a font and a spacing, sees
+ * the page change at once, saves them, and finds the app drawn in them on
+ * the next load: the path end to end, a press
  * in, the right request out, the answer drawn. That the list fits a phone
  * is here too.
  *
@@ -11,7 +12,8 @@
  * @renkei/user-prefs' app-themes.test.ts's.
  *
  * In a review run (`E2E_SCREENS`) the last test photographs a set of pages
- * in every seeded theme, light and dark, for looking at: a surface a theme
+ * in every seeded theme, light and dark, and a few in every font and
+ * spacing, for looking at: a surface a theme
  * does not reach shows there as the one thing that did not change.
  */
 
@@ -34,7 +36,7 @@ const variable = (page: Page, name: string) =>
     name
   );
 
-test('a person picks a theme, sees it at once, and keeps it @smoke', async ({
+test('a person picks a theme, a font and a spacing, sees each at once, and keeps them @smoke', async ({
   page,
   person: _person,
 }) => {
@@ -43,41 +45,68 @@ test('a person picks a theme, sees it at once, and keeps it @smoke', async ({
   await expect(main.getByRole('heading', { name: 'Appearance', level: 3 })).toBeVisible();
   await hydrated(page);
 
+  const themes = main.getByRole('group', { name: 'Theme' });
+  const fonts = main.getByRole('group', { name: 'Font' });
+  const spacings = main.getByRole('group', { name: 'Spacing' });
+
   // Nobody has picked for this person: the organization's default, Renkei.
-  await expect(main.getByRole('radio', { name: /^Organization default/ })).toBeChecked();
+  await expect(themes.getByRole('radio', { name: /^Organization default/ })).toBeChecked();
   await expect(page.locator('style#app-theme')).toHaveAttribute('data-app-theme', 'renkei');
   const before = await variable(page, '--color-blue-600');
+  const fontBefore = await variable(page, '--app-font');
 
-  // The pick is drawn before it is saved.
-  await main.locator('label').filter({ hasText: 'Cool blue-greys' }).click();
-  await expect(main.getByRole('radio', { name: /^Slate/ })).toBeChecked();
+  // The pick is drawn before it is saved, and moves the colours alone.
+  await themes.locator('label').filter({ hasText: 'Cool blue-greys' }).click();
+  await expect(themes.getByRole('radio', { name: /^Slate/ })).toBeChecked();
   await expect.poll(() => variable(page, '--color-blue-600')).not.toBe(before);
-  expect(await variable(page, '--app-font')).toContain('Geist');
+  expect(await variable(page, '--app-font')).toBe(fontBefore);
+  expect(await variable(page, '--app-scale')).toBe('1');
+
+  // A font and a spacing are picks of their own.
+  const slate = await variable(page, '--color-blue-600');
+  await fonts
+    .locator('label')
+    .filter({ hasText: /^Geist/ })
+    .click();
+  await expect.poll(() => variable(page, '--app-font')).toContain('Geist');
+  await spacings
+    .locator('label')
+    .filter({ hasText: /^Compact/ })
+    .click();
+  await expect.poll(() => variable(page, '--app-scale')).toBe('0.9375');
+  expect(await variable(page, '--color-blue-600')).toBe(slate);
 
   const saved = page.waitForRequest(
     (request) => request.method() === 'PATCH' && request.url().endsWith('/api/preferences')
   );
   await main.getByRole('button', { name: 'Save' }).click();
-  expect((await saved).postDataJSON()).toEqual({ theme: { appTheme: 'slate' } });
+  expect((await saved).postDataJSON()).toEqual({
+    theme: { appTheme: 'slate', appFont: 'geist', appDensity: 'compact' },
+  });
   await expect(main.getByText('Saved.')).toBeVisible();
 
-  // On the next load the server draws it: no preview, the same colours.
-  const picked = await variable(page, '--color-blue-600');
+  // On the next load the server draws all three: no preview, the same colours.
   await page.reload();
-  await expect(page.locator('style#app-theme')).toHaveAttribute('data-app-theme', 'slate');
+  const drawn = page.locator('style#app-theme');
+  await expect(drawn).toHaveAttribute('data-app-theme', 'slate');
+  await expect(drawn).toHaveAttribute('data-app-font', 'geist');
+  await expect(drawn).toHaveAttribute('data-app-density', 'compact');
   await expect(page.locator('style#app-theme-preview')).toHaveCount(0);
-  expect(await variable(page, '--color-blue-600')).toBe(picked);
-  await expect(main.getByRole('radio', { name: /^Slate/ })).toBeChecked();
+  expect(await variable(page, '--color-blue-600')).toBe(slate);
+  await expect(themes.getByRole('radio', { name: /^Slate/ })).toBeChecked();
+  await expect(fonts.getByRole('radio', { name: /^Geist/ })).toBeChecked();
 
   // The themes fit a phone: one column, nothing spilling out sideways.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(main.getByRole('radio', { name: /^High contrast/ })).toBeAttached();
+  await expect(themes.getByRole('radio', { name: /^High contrast/ })).toBeAttached();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
   ).toBe(false);
 });
 
-const THEMES = ['renkei', 'slate', 'stone', 'evergreen', 'graphite', 'plum', 'high-contrast'];
+const FONTS = ['standard', 'geist', 'system', 'humanist', 'serif'];
+const SPACINGS = ['compact', 'comfortable', 'spacious', 'large'];
+const THEMES = ['renkei', 'slate', 'sand', 'evergreen', 'graphite', 'plum', 'high-contrast'];
 
 /** Pages that between them show every kind of surface the app has. */
 const PAGES: readonly { name: string; path: string; shows?: string }[] = [
@@ -99,7 +128,7 @@ const PAGES: readonly { name: string; path: string; shows?: string }[] = [
   { name: 'admin-usage', path: '/admin/usage' },
 ];
 
-test('every seeded theme, light and dark, across the app', async ({
+test('every seeded theme, light and dark, across the app, and every font and spacing', async ({
   page,
   person: _person,
 }, testInfo) => {
@@ -118,32 +147,45 @@ test('every seeded theme, light and dark, across the app', async ({
       ...PAGES,
       { name: 'chat', path: `/chat/${chatId}`, shows: 'Summarise the open items' },
     ];
-    for (const theme of THEMES.filter((id) => !only || only.includes(id))) {
-      const patched = await page.request.patch('/api/preferences', {
-        data: { theme: { appTheme: theme, mode: 'auto' } },
+    const shot = async (entry: (typeof pages)[number], folder: string) => {
+      await page.goto(entry.path);
+      await hydrated(page);
+      if (entry.shows) await expect(page.getByText(entry.shows).first()).toBeVisible();
+      await settled(page);
+      await reviewShot(page, {
+        fullPage: entry.name === 'appearance',
+        path: path.join(
+          import.meta.dirname,
+          '..',
+          'test-results',
+          'screens',
+          'themes',
+          folder,
+          `${entry.name}.png`
+        ),
       });
+    };
+    const pick = async (theme: Record<string, string | null>) => {
+      const patched = await page.request.patch('/api/preferences', { data: { theme } });
       expect(patched.ok()).toBe(true);
+    };
+    for (const theme of THEMES.filter((id) => !only || only.includes(id))) {
+      await pick({ appTheme: theme, appFont: null, appDensity: null, mode: 'auto' });
       for (const scheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-        for (const entry of pages) {
-          await page.goto(entry.path);
-          await expect(page.locator('style#app-theme')).toHaveAttribute('data-app-theme', theme);
-          await hydrated(page);
-          if (entry.shows) await expect(page.getByText(entry.shows).first()).toBeVisible();
-          await settled(page);
-          await reviewShot(page, {
-            path: path.join(
-              import.meta.dirname,
-              '..',
-              'test-results',
-              'screens',
-              'themes',
-              `${theme}-${scheme}`,
-              `${entry.name}.png`
-            ),
-          });
-        }
+        for (const entry of pages) await shot(entry, `${theme}-${scheme}`);
       }
+    }
+    // A font and a spacing each on their own, under the default theme.
+    const few = pages.filter((entry) => ['appearance', 'chat', 'agents'].includes(entry.name));
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    for (const font of FONTS) {
+      await pick({ appTheme: null, appFont: font, appDensity: null });
+      for (const entry of few) await shot(entry, `font-${font}`);
+    }
+    for (const spacing of SPACINGS) {
+      await pick({ appTheme: null, appFont: null, appDensity: spacing });
+      for (const entry of few) await shot(entry, `spacing-${spacing}`);
     }
   } finally {
     await removeModel(page.request, modelId);

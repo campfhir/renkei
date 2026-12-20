@@ -1,11 +1,12 @@
 /**
- * The browser side of app themes: showing a theme before it is saved.
+ * The browser side of app themes: showing a look before it is saved.
  *
- * The theme a person has saved is drawn by the server, as a <style> the
- * layout renders (components/app-theme-style.tsx). A pick in the
- * Appearance form, or a theme an administrator is still editing, is shown
- * at once by a second <style> placed after it, which wins by coming
- * later. Clearing the preview leaves the saved theme as it was.
+ * The look a person has saved (a colour theme, a font and a spacing) is
+ * drawn by the server, as a <style> the layout renders
+ * (components/app-theme-style.tsx). A pick in the Appearance form, or an
+ * entry an administrator is still editing, is shown at once by a second
+ * <style> placed after it, which wins by coming later. Clearing the
+ * preview leaves the saved look as it was.
  *
  * And handing the theme on to what is drawn in a frame of its own: a
  * preview card has its own small stylesheet and its own variables
@@ -13,25 +14,30 @@
  * page's.
  */
 
-import { appThemeCss, type AppTheme } from '@renkei/user-prefs/prefs';
+import { appLookCss, type AppLook } from '@renkei/user-prefs/prefs';
 
-/** The <style> the server draws the saved theme with. */
+/** The <style> the server draws the saved look with. */
 export const APP_THEME_STYLE_ID = 'app-theme';
-/** The <style> a theme being tried is drawn with, after the saved one. */
+/** The <style> a look being tried is drawn with, after the saved one. */
 export const APP_THEME_PREVIEW_ID = 'app-theme-preview';
 
-/** Draw `theme` over the saved one, or with null go back to the saved one. */
-export function previewAppTheme(theme: AppTheme | null): void {
+/**
+ * Draw `look` over the saved one, or with null go back to the saved one.
+ * A part of the look that is null is left as the saved look draws it, so
+ * trying a font moves no colour.
+ */
+export function previewAppTheme(look: AppLook | null): void {
   const existing = document.getElementById(APP_THEME_PREVIEW_ID);
-  if (!theme) {
+  const css = look ? appLookCss(look) : '';
+  if (!css) {
     existing?.remove();
     return;
   }
   const style = existing ?? document.createElement('style');
   style.id = APP_THEME_PREVIEW_ID;
-  style.textContent = appThemeCss(theme);
+  style.textContent = css;
   // Appended even when it exists: the last <style> in the document wins,
-  // and the saved theme's is rendered again whenever the layout is.
+  // and the saved look's is rendered again whenever the layout is.
   document.body.appendChild(style);
 }
 

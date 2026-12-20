@@ -306,25 +306,28 @@ returns `chartToolResult`, plus its name in that list.
 # App themes: the look is data, drawn through Tailwind's variables
 
 The look of the app is the organization's `app_themes` setting
-(`packages/user-prefs/src/app-themes.ts`, seeded by migration 254): a list
-of themes an administrator edits on Settings › General
-(`components/app-themes-editor.tsx`), one of them the default, of which a
-person picks one in Preferences › Appearance beside Auto/Light/Dark. A
-theme holds, for a light page and for a dark one, a ramp of greys and a
-ramp of accent (eleven stops each, 50 to 950), white, black and the page's
-own two colours; and for both, its fonts, its density (size and spacing)
-and how round its corners are. A new theme is a new entry in that list: a
-later seed is a later migration, and no code names a theme.
+(`packages/user-prefs/src/app-themes.ts`, seeded by migration 254): three
+lists an administrator edits on Settings › General
+(`components/app-themes-editor.tsx`), each with a default, of which a
+person picks one of each in Preferences › Appearance beside
+Auto/Light/Dark. A colour theme holds, for a light page and for a dark
+one, a ramp of greys and a ramp of accent (eleven stops each, 50 to 950),
+white, black and the page's own two colours; and for both, how round its
+corners are. A font holds the families words and code are set in. A
+spacing holds a size and the room around things. The three are picked
+apart: a theme carries no font and no spacing. A new theme, font or
+spacing is a new entry in its list: a later seed is a later migration,
+and no code names one.
 
-- **A theme is drawn by a `<style>`** the layouts render
-  (`components/app-theme-style.tsx`, from `appThemeCss`) that gives other
+- **A look is drawn by a `<style>`** the layouts render
+  (`components/app-theme-style.tsx`, from `appLookCss`) that gives other
   values to variables the app already reads: `--color-gray-*`,
   `--color-blue-*`, `--color-white`, `--color-black`, `--spacing`,
   `--radius-*`, `--font-sans`, `--font-mono`, and the app's own
   `--background`, `--foreground`, `--border`, `--muted`, `--app-font`,
   `--app-scale` (`app/globals.css` lists them). The app layout draws the
-  person's theme; a page outside it (setup, the consent screen) the
-  organization's default.
+  person's picks; a page outside it (setup, the consent screen) the
+  organization's defaults.
 - **So a component styles with `gray-*` and `blue-*`**, `white`, `black`,
   the spacing scale and `rounded-sm` and up. A second family of grey
   (slate, zinc, neutral, stone), a literal hex and bare `rounded` stay as

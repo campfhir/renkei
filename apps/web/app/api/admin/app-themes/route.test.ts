@@ -1,6 +1,6 @@
 /**
- * The organization's app themes route, on a test database: the seven
- * themes the migration seeds, a save read back, a refused save leaving the
+ * The organization's app themes route, on a test database: the themes,
+ * fonts and spacings the migration seeds, a save read back, a refused save leaving the
  * setting as it was, and the theme a person with no pick is then shown.
  * The screen's rules are components/app-themes-editor.model.test.ts.
  */
@@ -51,12 +51,19 @@ describe('the organization’s app themes', () => {
     const org = await seeded();
     expect(org.themes).toHaveLength(7);
     expect(org.default).toBe('renkei');
+    expect(org.fonts.map((font) => font.id)).toContain(org.defaultFont);
+    expect(org.densities.map((density) => density.id)).toContain(org.defaultDensity);
   });
 
   it('a save is read back, recorded, and what a person with no pick is shown', async () => {
     const org = await seeded();
     const [renkei, slate] = org.themes;
-    const kept = { themes: [renkei, { ...slate, name: 'House style' }], default: 'slate' };
+    const kept = {
+      ...org,
+      themes: [renkei, { ...slate, name: 'House style' }],
+      default: 'slate',
+      defaultFont: 'geist',
+    };
     const saved = await PUT(request('PUT', kept));
     expect(saved.status).toBe(200);
     expect(await saved.json()).toEqual(kept);
@@ -68,7 +75,13 @@ describe('the organization’s app themes', () => {
       expect.objectContaining({
         action: 'settings.updated',
         targetLabel: 'app themes',
-        details: { changed: { themes: ['Renkei', 'House style'], default: 'slate' } },
+        details: {
+          changed: expect.objectContaining({
+            themes: ['Renkei', 'House style'],
+            default: 'slate',
+            defaultFont: 'geist',
+          }),
+        },
       })
     );
   });
@@ -82,7 +95,7 @@ describe('the organization’s app themes', () => {
       name: 'Faint',
       light: { ...renkei?.light, text: '#cccccc' },
     };
-    const refused = await PUT(request('PUT', { themes: [renkei, faint], default: 'renkei' }));
+    const refused = await PUT(request('PUT', { ...org, themes: [renkei, faint] }));
     expect(refused.status).toBe(400);
     expect(await refused.json()).toEqual({
       error:
@@ -94,7 +107,9 @@ describe('the organization’s app themes', () => {
 
   it('no themes, a default that is not one of them, or a body that is not JSON is refused', async () => {
     const org = await seeded();
-    expect((await PUT(request('PUT', { themes: [], default: null }))).status).toBe(400);
+    expect((await PUT(request('PUT', { ...org, themes: [], default: null }))).status).toBe(400);
+    expect((await PUT(request('PUT', { ...org, fonts: [] }))).status).toBe(400);
+    expect((await PUT(request('PUT', { ...org, defaultDensity: 'gone' }))).status).toBe(400);
     expect((await PUT(request('PUT', { ...org, default: 'gone' }))).status).toBe(400);
     expect((await PUT(request('PUT'))).status).toBe(400);
     expect((await getOrgAppThemes({ fresh: true })).default).toBe('renkei');

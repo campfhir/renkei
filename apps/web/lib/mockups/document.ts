@@ -437,7 +437,7 @@ function htmlDocument(request: MockupRequest, theme: MockupTheme, look: string):
  * The document, drawn for `theme` — which only a mockup that follows the
  * theme takes up; any other is on its white page whatever is asked. The
  * same holds for `appTheme`, the stylesheet of the person's app theme
- * (@renkei/user-prefs' `appThemeCss`): a chart, or a mockup built from the
+ * (@renkei/user-prefs' `appLookCss`): a chart, or a mockup built from the
  * app's own components, is drawn in the greys, accent, font and corners of
  * the page around it, and a design made for a white page is left as made.
  */

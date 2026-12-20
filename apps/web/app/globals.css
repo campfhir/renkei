@@ -59,17 +59,18 @@
 
 /*
  * App themes. The look of the app is data: the organization's `app_themes`
- * setting (@renkei/user-prefs' app-themes.ts), of which a person picks
- * one. A theme is drawn by a <style> the layouts render
+ * setting (@renkei/user-prefs' app-themes.ts): colour themes, fonts and
+ * spacings, of which a person picks one each. They are drawn by a <style>
+ * the layouts render
  * (components/app-theme-style.tsx) that gives other values to the
  * variables this stylesheet and Tailwind's utilities already read:
  *
  *   --color-gray-*    every surface, border and piece of text
  *   --color-blue-*    the accent: buttons, links, focus, what is selected
  *   --color-white, --color-black, --background, --foreground, --border, --muted
- *   --font-sans, --font-mono, --app-font    the fonts
- *   --app-scale, --spacing                  how large and how roomy
- *   --radius-*                              how round a corner is
+ *   --radius-*                              the theme's corners
+ *   --font-sans, --font-mono, --app-font    the font
+ *   --app-scale, --spacing                  the spacing: how large, how roomy
  *
  * So a rule here, or a class in a component, that wants a grey or the
  * accent names those ramps and nothing else: a literal hex, or a second

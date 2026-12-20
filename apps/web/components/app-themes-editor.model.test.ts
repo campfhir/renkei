@@ -1,11 +1,18 @@
-import { contrast, type AppTheme, type AppThemeColors } from '@renkei/user-prefs/prefs';
 import {
+  contrast,
+  type AppTheme,
+  type AppThemeColors,
+  type OrgAppThemes,
+} from '@renkei/user-prefs/prefs';
+import {
+  canAddDensity,
   canCopy,
   canRemove,
   canSave,
   editedTheme,
   familiesTyped,
   firstProblem,
+  fontProblems,
   initThemesEditor,
   isChanged,
   refusalWords,
@@ -57,12 +64,23 @@ const theme = (id: string, name: string): AppTheme => ({
   description: '',
   light: colors('#ffffff', '#171717'),
   dark: colors('#0a0a0a', '#ededed'),
-  fonts: { sans: ['Arial', 'sans-serif'], mono: ['monospace'] },
-  density: { scale: 1, spacing: 1 },
   radius: 1,
 });
 
-const ORG = { themes: [theme('renkei', 'Renkei'), theme('slate', 'Slate')], default: 'renkei' };
+const ORG: OrgAppThemes = {
+  themes: [theme('renkei', 'Renkei'), theme('slate', 'Slate')],
+  default: 'renkei',
+  fonts: [
+    { id: 'standard', name: 'Standard', sans: ['Arial', 'sans-serif'], mono: ['monospace'] },
+    { id: 'geist', name: 'Geist', sans: ['Geist', 'sans-serif'], mono: ['Geist Mono'] },
+  ],
+  defaultFont: 'standard',
+  densities: [
+    { id: 'compact', name: 'Compact', scale: 0.9375, spacing: 0.9 },
+    { id: 'comfortable', name: 'Comfortable', scale: 1, spacing: 1 },
+  ],
+  defaultDensity: 'comfortable',
+};
 
 function run(...actions: ThemesEditorAction[]): ThemesEditorState {
   return actions.reduce(themesEditorReducer, initThemesEditor(ORG));
@@ -159,39 +177,18 @@ describe('the organization’s app themes editor', () => {
     expect(firstProblem(state)).toBeNull();
   });
 
-  it('fonts are a list as typed: commas between, quotes and empty entries dropped', () => {
-    expect(familiesTyped(' "Segoe UI", Inter,, sans-serif ')).toEqual([
-      'Segoe UI',
-      'Inter',
-      'sans-serif',
-    ]);
-    const state = run({ type: 'fontsTyped', id: 'slate', font: 'sans', text: 'Inter, Arial' });
-    expect(state.themes[1]?.fonts).toEqual({ sans: ['Inter', 'Arial'], mono: ['monospace'] });
+  it('corners stay within what a page survives', () => {
+    expect(run({ type: 'radiusSet', id: 'slate', radius: -1 }).themes[1]?.radius).toBe(0);
+    expect(run({ type: 'radiusSet', id: 'slate', radius: 9 }).themes[1]?.radius).toBe(2);
   });
 
-  it('size, spacing and corners stay within what a page survives', () => {
-    const state = run(
-      { type: 'scaleSet', id: 'slate', scale: 3 },
-      { type: 'spacingSet', id: 'slate', spacing: 0.1 },
-      { type: 'radiusSet', id: 'slate', radius: -1 }
-    );
-    expect(state.themes[1]?.density).toEqual({ scale: 1.25, spacing: 0.8 });
-    expect(state.themes[1]?.radius).toBe(0);
-  });
-
-  it('a theme with no name, a name another has, or no font cannot be saved, and says why', () => {
+  it('a theme with no name, or a name another has, cannot be saved, and says why', () => {
     const unnamed = run({ type: 'renamed', id: 'slate', name: ' ' });
     expect(firstProblem(unnamed)?.why).toBe('Give the theme a name.');
     expect(canSave(unnamed)).toBe(false);
 
     const twin = run({ type: 'renamed', id: 'slate', name: 'renkei' });
     expect(firstProblem(twin)).toMatchObject({ why: 'Another theme is named Renkei.' });
-
-    const fontless = run({ type: 'fontsTyped', id: 'slate', font: 'sans', text: ' , ' });
-    expect(firstProblem(fontless)?.why).toBe('Name at least one font for text and one for code.');
-
-    const odd = run({ type: 'fontsTyped', id: 'slate', font: 'mono', text: 'url(x)' });
-    expect(firstProblem(odd)?.why).toMatch(/^A font name may use letters/);
   });
 
   it('a theme that is hard to read cannot be saved, and says which colours and by how much', () => {
@@ -200,8 +197,82 @@ describe('the organization’s app themes editor', () => {
     expect(slate && themeProblems(state, slate)).toEqual([
       'light: the page’s own text on the page has a contrast of 1.9; it needs 7.',
     ]);
-    expect(firstProblem(state)?.theme.name).toBe('Slate');
+    expect(firstProblem(state)?.name).toBe('Slate');
     expect(canSave(state)).toBe(false);
+  });
+
+  it('fonts are a list of their own: a font’s families are as typed, and no theme changes', () => {
+    expect(familiesTyped(' "Segoe UI", Inter,, sans-serif ')).toEqual([
+      'Segoe UI',
+      'Inter',
+      'sans-serif',
+    ]);
+    const state = run({ type: 'fontsTyped', id: 'geist', font: 'sans', text: 'Inter, Arial' });
+    expect(state.fonts[1]).toMatchObject({ sans: ['Inter', 'Arial'], mono: ['Geist Mono'] });
+    expect(state.themes).toEqual(ORG.themes);
+    expect(canSave(state)).toBe(true);
+  });
+
+  it('a new font or spacing starts as a copy of the default of its list', () => {
+    const state = run({ type: 'fontAdded' }, { type: 'densityAdded' });
+    expect(state.fonts[2]).toMatchObject({
+      id: 'standard-copy',
+      name: 'Standard copy',
+      sans: ['Arial', 'sans-serif'],
+    });
+    expect(state.densities[2]).toMatchObject({ id: 'comfortable-copy', scale: 1, spacing: 1 });
+  });
+
+  it('spacings stop at the most an organization keeps', () => {
+    let state = run();
+    for (let count = 0; count < 20; count += 1) {
+      state = themesEditorReducer(state, { type: 'densityAdded' });
+    }
+    expect(state.densities).toHaveLength(8);
+    expect(canAddDensity(state)).toBe(false);
+  });
+
+  it('deleting the default font hands the default on, and the last font stays', () => {
+    const one = run({ type: 'fontRemoved', id: 'standard' });
+    expect(one.defaultFont).toBe('geist');
+    expect(themesEditorReducer(one, { type: 'fontRemoved', id: 'geist' }).fonts).toHaveLength(1);
+  });
+
+  it('another font or spacing can be made the default of its list', () => {
+    const state = run(
+      { type: 'fontDefaultSet', id: 'geist' },
+      { type: 'densityDefaultSet', id: 'compact' }
+    );
+    expect(themesRequest(state)).toMatchObject({ defaultFont: 'geist', defaultDensity: 'compact' });
+    expect(run({ type: 'fontDefaultSet', id: 'slate' }).defaultFont).toBe('standard');
+  });
+
+  it('a spacing’s size and room stay within what a page survives', () => {
+    const state = run(
+      { type: 'scaleSet', id: 'compact', scale: 3 },
+      { type: 'spacingSet', id: 'compact', spacing: 0.1 }
+    );
+    expect(state.densities[0]).toMatchObject({ scale: 1.25, spacing: 0.8 });
+  });
+
+  it('a font with no families, or a family that is not a name, cannot be saved, and says why', () => {
+    const fontless = run({ type: 'fontsTyped', id: 'geist', font: 'sans', text: ' , ' });
+    expect(firstProblem(fontless)).toEqual({
+      name: 'Geist',
+      why: 'Name at least one font for text and one for code.',
+    });
+    expect(canSave(fontless)).toBe(false);
+
+    const odd = run({ type: 'fontsTyped', id: 'geist', font: 'mono', text: 'url(x)' });
+    const geist = odd.fonts[1];
+    expect(geist && fontProblems(odd, geist)[0]).toMatch(/^A font name may use letters/);
+  });
+
+  it('a font or a spacing with a name another has cannot be saved', () => {
+    const font = run({ type: 'fontRenamed', id: 'geist', name: 'standard' });
+    expect(firstProblem(font)?.why).toBe('Another font is named Standard.');
+    const density = run({ type: 'densityRenamed', id: 'compact', name: '' });
+    expect(firstProblem(density)?.why).toBe('Give the spacing a name.');
   });
 
   it('Save sends the whole setting, names and descriptions trimmed', () => {
@@ -213,6 +284,8 @@ describe('the organization’s app themes editor', () => {
     expect(sent.themes.map((entry) => entry.name)).toEqual(['Renkei', 'House style']);
     expect(sent.themes[1]?.description).toBe('Ours.');
     expect(sent.default).toBe('renkei');
+    expect(sent.fonts).toEqual(ORG.fonts);
+    expect(sent.densities).toEqual(ORG.densities);
   });
 
   it('while saving, Save is off; what the server kept becomes what is saved', () => {

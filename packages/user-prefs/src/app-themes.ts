@@ -1,25 +1,27 @@
 /**
- * App themes: the look of the whole app as data. A theme says, for a light
- * page and for a dark one, which greys and which accent the app is drawn
- * in, and for both which fonts, how roomy and how rounded. The
- * organization keeps a list its administrators edit (the `app_themes`
- * setting, seeded by migration 254) and names one as the default; a person
- * picks one of them in Preferences › Appearance, beside Auto/Light/Dark,
- * which stays its own choice. Pure, like prefs.ts and code-themes.ts: the
- * browser draws a preview from it, the server checks a save with it, and a
- * test needs no database.
+ * App themes: the look of the whole app as data, in three lists that are
+ * picked apart from each other. A colour theme says, for a light page and
+ * for a dark one, which greys and which accent the app is drawn in, and
+ * how round its corners are. A font says which families words and code are
+ * set in. A spacing says how large things are and how much room is around
+ * them. The organization keeps the three lists, which its administrators
+ * edit (the `app_themes` setting, seeded by migration 254), and names a
+ * default in each; a person picks one of each in Preferences › Appearance,
+ * beside Auto/Light/Dark, which stays its own choice. Pure, like prefs.ts
+ * and code-themes.ts: the browser draws a preview from it, the server
+ * checks a save with it, and a test needs no database.
  *
  * Nothing in the app names a theme's colours. The app is styled with
  * Tailwind's `gray` and `blue` ramps, `white` and `black`, its spacing
  * unit, its corner sizes and its font variables, and Tailwind compiles
- * every one of those to a CSS variable. A theme is drawn by giving those
- * variables other values (`appThemeCss`), so a new theme is a new entry in
- * the list and no code changes. Red, amber and green keep their meaning in
+ * every one of those to a CSS variable. A look is drawn by giving those
+ * variables other values (`appLookCss`), so a new theme, font or spacing
+ * is a new entry in its list and no code changes. Red, amber and green keep their meaning in
  * every theme, as do the chart series colours, which were checked for
  * colour-blind readers as a set: a theme does not carry them.
  *
  * A theme whose text could not be read is refused when it is saved
- * (`checkAppTheme`): the pairs of colours the app sets text in are held to
+ * (`appThemeProblems`): the pairs of colours the app sets text in are held to
  * WCAG AA.
  */
 
@@ -44,19 +46,7 @@ export interface AppThemeColors {
   text: string;
 }
 
-export interface AppThemeFonts {
-  /** Font families in order of preference, as a CSS `font-family` lists them. */
-  sans: string[];
-  mono: string[];
-}
-
-export interface AppThemeDensity {
-  /** The size of everything, text included: 1 is the browser's own text size. */
-  scale: number;
-  /** The room around things, beside the text: 1 is the app's usual spacing. */
-  spacing: number;
-}
-
+/** A colour theme: the colours of both schemes and how round the corners are. */
 export interface AppTheme {
   /** Unique in the organization's list; what a person's pick names. */
   id: string;
@@ -64,26 +54,73 @@ export interface AppTheme {
   description: string;
   light: AppThemeColors;
   dark: AppThemeColors;
-  fonts: AppThemeFonts;
-  density: AppThemeDensity;
   /** Corner roundness: 0 is square, 1 the app's usual corners, 2 twice as round. */
   radius: number;
 }
 
-/** The organization's themes and the one a person who has not picked is shown. */
-export interface OrgAppThemes {
-  themes: AppTheme[];
-  /** A theme's id; null, or a theme that is gone, draws the first of the list. */
-  default: string | null;
+/** A font: the families words are set in, and the ones code is. */
+export interface AppFont {
+  id: string;
+  name: string;
+  /** Font families in order of preference, as a CSS `font-family` lists them. */
+  sans: string[];
+  mono: string[];
+}
+
+/** A spacing: how large things are and how much room is around them. */
+export interface AppDensity {
+  id: string;
+  name: string;
+  /** The size of everything, text included: 1 is the browser's own text size. */
+  scale: number;
+  /** The room around things, beside the text: 1 is the app's usual spacing. */
+  spacing: number;
 }
 
 /**
- * What an organization has when the setting cannot be read: no themes, and
- * the app drawn as its stylesheet draws it.
+ * The organization's three lists and, in each, the one a person who has
+ * not picked is shown. A default is an entry's id; null, or an entry that
+ * is gone, means the first of its list.
  */
-export const DEFAULT_ORG_APP_THEMES: OrgAppThemes = { themes: [], default: null };
+export interface OrgAppThemes {
+  themes: AppTheme[];
+  default: string | null;
+  fonts: AppFont[];
+  defaultFont: string | null;
+  densities: AppDensity[];
+  defaultDensity: string | null;
+}
+
+/**
+ * What an organization has when the setting cannot be read: empty lists,
+ * and the app drawn as its stylesheet draws it.
+ */
+export const DEFAULT_ORG_APP_THEMES: OrgAppThemes = {
+  themes: [],
+  default: null,
+  fonts: [],
+  defaultFont: null,
+  densities: [],
+  defaultDensity: null,
+};
+
+/** What a person picked in each list: an entry's id, or null to follow the organization's default. */
+export interface AppLookPicks {
+  appTheme: string | null;
+  appFont: string | null;
+  appDensity: string | null;
+}
+
+/** What a person is shown. A part is null only when its list is empty. */
+export interface AppLook {
+  theme: AppTheme | null;
+  font: AppFont | null;
+  density: AppDensity | null;
+}
 
 export const MAX_APP_THEMES = 24;
+export const MAX_APP_FONTS = 12;
+export const MAX_APP_DENSITIES = 8;
 export const MAX_APP_THEME_NAME = 40;
 export const MAX_APP_THEME_DESCRIPTION = 160;
 export const MAX_FONT_FAMILIES = 8;
@@ -293,52 +330,58 @@ function parseFamilies(value: unknown): string[] | null {
   return families;
 }
 
-function parseFonts(value: unknown): AppThemeFonts | null {
-  if (!isObject(value)) return null;
-  const [sans, mono] = [parseFamilies(value.sans), parseFamilies(value.mono)];
-  return sans && mono ? { sans, mono } : null;
-}
-
 function numberWithin(value: unknown, range: { min: number; max: number }): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   return value >= range.min && value <= range.max ? value : null;
 }
 
-/**
- * A theme as stored, or null for anything that is not one. Shape only:
- * whether its text can be read is `checkAppTheme`'s question, asked when
- * a theme is saved.
- */
-export function parseAppTheme(value: unknown): AppTheme | null {
-  if (!isObject(value)) return null;
-  const { id, name, description } = value;
+/** The id and name every entry of the three lists has, or null. */
+function parseIdAndName(value: Record<string, unknown>): { id: string; name: string } | null {
+  const { id, name } = value;
   if (typeof id !== 'string' || !THEME_ID.test(id)) return null;
   if (typeof name !== 'string' || !name.trim() || name.trim().length > MAX_APP_THEME_NAME) {
     return null;
   }
-  const [light, dark, fonts] = [
-    parseColors(value.light),
-    parseColors(value.dark),
-    parseFonts(value.fonts),
-  ];
-  const density = isObject(value.density) ? value.density : {};
-  const scale = numberWithin(density.scale, DENSITY_SCALE);
-  const spacing = numberWithin(density.spacing, DENSITY_SPACING);
+  return { id, name: name.trim() };
+}
+
+/**
+ * A colour theme as stored, or null for anything that is not one. Shape
+ * only: whether its text can be read is `appThemeProblems`' question,
+ * asked when a theme is saved.
+ */
+export function parseAppTheme(value: unknown): AppTheme | null {
+  if (!isObject(value)) return null;
+  const named = parseIdAndName(value);
+  const [light, dark] = [parseColors(value.light), parseColors(value.dark)];
   const radius = numberWithin(value.radius, RADIUS);
-  if (!light || !dark || !fonts || scale === null || spacing === null || radius === null) {
-    return null;
-  }
+  if (!named || !light || !dark || radius === null) return null;
+  const { description } = value;
   return {
-    id,
-    name: name.trim(),
+    ...named,
     description:
       typeof description === 'string' ? description.trim().slice(0, MAX_APP_THEME_DESCRIPTION) : '',
     light,
     dark,
-    fonts,
-    density: { scale, spacing },
     radius,
   };
+}
+
+/** A font as stored, or null for anything that is not one. */
+export function parseAppFont(value: unknown): AppFont | null {
+  if (!isObject(value)) return null;
+  const named = parseIdAndName(value);
+  const [sans, mono] = [parseFamilies(value.sans), parseFamilies(value.mono)];
+  return named && sans && mono ? { ...named, sans, mono } : null;
+}
+
+/** A spacing as stored, or null for anything that is not one. */
+export function parseAppDensity(value: unknown): AppDensity | null {
+  if (!isObject(value)) return null;
+  const named = parseIdAndName(value);
+  const scale = numberWithin(value.scale, DENSITY_SCALE);
+  const spacing = numberWithin(value.spacing, DENSITY_SPACING);
+  return named && scale !== null && spacing !== null ? { ...named, scale, spacing } : null;
 }
 
 /** The pairs of colours the app sets text in, and the contrast each is held to. */
@@ -468,75 +511,183 @@ export function appThemeProblems(theme: AppTheme): string[] {
   return problems;
 }
 
-/** The organization's themes as stored. A theme that is not one is dropped; so is a second with an id. */
-export function parseOrgAppThemes(stored: unknown): OrgAppThemes {
-  if (!isObject(stored) || !Array.isArray(stored.themes)) return DEFAULT_ORG_APP_THEMES;
-  const themes: AppTheme[] = [];
-  for (const entry of stored.themes.slice(0, MAX_APP_THEMES)) {
-    const theme = parseAppTheme(entry);
-    if (theme && !themes.some((kept) => kept.id === theme.id)) themes.push(theme);
+interface Listed {
+  id: string;
+  name: string;
+}
+
+/** A stored list: what is not an entry is dropped, and so is a second with an id. */
+function parseList<T extends Listed>(
+  stored: unknown,
+  parse: (value: unknown) => T | null,
+  most: number
+): T[] {
+  const kept: T[] = [];
+  if (!Array.isArray(stored)) return kept;
+  for (const value of stored.slice(0, most)) {
+    const entry = parse(value);
+    if (entry && !kept.some((other) => other.id === entry.id)) kept.push(entry);
   }
-  const named = typeof stored.default === 'string' ? stored.default : null;
-  return { themes, default: themes.some((theme) => theme.id === named) ? named : null };
+  return kept;
+}
+
+/** A stored default: the id it names when that entry is in the list, else null. */
+function parseDefault(stored: unknown, list: Listed[]): string | null {
+  return typeof stored === 'string' && list.some((entry) => entry.id === stored) ? stored : null;
+}
+
+/** The organization's three lists as stored. */
+export function parseOrgAppThemes(stored: unknown): OrgAppThemes {
+  if (!isObject(stored)) return DEFAULT_ORG_APP_THEMES;
+  const themes = parseList(stored.themes, parseAppTheme, MAX_APP_THEMES);
+  const fonts = parseList(stored.fonts, parseAppFont, MAX_APP_FONTS);
+  const densities = parseList(stored.densities, parseAppDensity, MAX_APP_DENSITIES);
+  return {
+    themes,
+    default: parseDefault(stored.default, themes),
+    fonts,
+    defaultFont: parseDefault(stored.defaultFont, fonts),
+    densities,
+    defaultDensity: parseDefault(stored.defaultDensity, densities),
+  };
 }
 
 export type CheckedOrgAppThemes = { ok: true; value: OrgAppThemes } | { ok: false; error: string };
 
-/**
- * An administrator's save, checked whole before anything is written: every
- * theme well formed and legible, no two alike in id or name, at least one
- * theme, and the default one of them.
- */
-export function checkOrgAppThemes(body: unknown): CheckedOrgAppThemes {
-  if (!isObject(body) || !Array.isArray(body.themes)) {
-    return { ok: false, error: 'Expected { themes, default }.' };
-  }
-  if (body.themes.length === 0) return { ok: false, error: 'Keep at least one theme.' };
-  if (body.themes.length > MAX_APP_THEMES) {
-    return { ok: false, error: `At most ${MAX_APP_THEMES} themes.` };
-  }
-  const themes: AppTheme[] = [];
-  for (const entry of body.themes) {
-    const theme = parseAppTheme(entry);
-    if (!theme) {
-      const name = isObject(entry) && typeof entry.name === 'string' ? entry.name.trim() : '';
-      return {
-        ok: false,
-        error: `${name ? `“${name}”` : 'A theme'} is not a whole theme: it needs an id, a name, light and dark colours, fonts, density and corners.`,
-      };
-    }
-    if (themes.some((kept) => kept.id === theme.id)) {
-      return { ok: false, error: `Two themes have the id ${theme.id}.` };
-    }
-    if (themes.some((kept) => kept.name.toLowerCase() === theme.name.toLowerCase())) {
-      return { ok: false, error: `Two themes are named ${theme.name}.` };
-    }
-    const [problem] = appThemeProblems(theme);
-    if (problem) return { ok: false, error: `“${theme.name}” is hard to read. ${problem}` };
-    themes.push(theme);
-  }
-  const named = body.default;
-  if (typeof named !== 'string' || !themes.some((theme) => theme.id === named)) {
-    return { ok: false, error: 'The default must be one of the themes.' };
-  }
-  return { ok: true, value: { themes, default: named } };
+/** The words a refusal uses for each list. */
+interface ListWords {
+  one: string;
+  many: string;
+  needs: string;
 }
 
-/** A person's pick as stored: a theme's id, or null to follow the organization's default. */
+const THEME_WORDS: ListWords = {
+  one: 'theme',
+  many: 'themes',
+  needs: 'an id, a name, light and dark colours and corners',
+};
+const FONT_WORDS: ListWords = {
+  one: 'font',
+  many: 'fonts',
+  needs: 'an id, a name, and font families for words and for code',
+};
+const DENSITY_WORDS: ListWords = {
+  one: 'spacing',
+  many: 'spacings',
+  needs: `an id, a name, a size from ${DENSITY_SCALE.min} to ${DENSITY_SCALE.max} and a spacing from ${DENSITY_SPACING.min} to ${DENSITY_SPACING.max}`,
+};
+
+/**
+ * One list of a save: every entry well formed, no two alike in id or
+ * name, at least one entry, and the default one of them. The error is a
+ * sentence for the administrator.
+ */
+function checkList<T extends Listed>(
+  entries: unknown,
+  named: unknown,
+  parse: (value: unknown) => T | null,
+  most: number,
+  words: ListWords
+): { list: T[]; default: string } | string {
+  if (!Array.isArray(entries) || entries.length === 0) return `Keep at least one ${words.one}.`;
+  if (entries.length > most) return `At most ${most} ${words.many}.`;
+  const list: T[] = [];
+  for (const value of entries) {
+    const entry = parse(value);
+    if (!entry) {
+      const name = isObject(value) && typeof value.name === 'string' ? value.name.trim() : '';
+      return `${name ? `“${name}”` : `A ${words.one}`} is not a whole ${words.one}: it needs ${words.needs}.`;
+    }
+    if (list.some((kept) => kept.id === entry.id)) {
+      return `Two ${words.many} have the id ${entry.id}.`;
+    }
+    if (list.some((kept) => kept.name.toLowerCase() === entry.name.toLowerCase())) {
+      return `Two ${words.many} are named ${entry.name}.`;
+    }
+    list.push(entry);
+  }
+  if (typeof named !== 'string' || !list.some((entry) => entry.id === named)) {
+    return `The default ${words.one} must be one of the ${words.many}.`;
+  }
+  return { list, default: named };
+}
+
+/**
+ * An administrator's save, checked whole before anything is written: each
+ * of the three lists by `checkList`, and every colour theme legible.
+ */
+export function checkOrgAppThemes(body: unknown): CheckedOrgAppThemes {
+  if (!isObject(body)) {
+    return { ok: false, error: 'Expected { themes, fonts, densities } and a default for each.' };
+  }
+  const themes = checkList(body.themes, body.default, parseAppTheme, MAX_APP_THEMES, THEME_WORDS);
+  if (typeof themes === 'string') return { ok: false, error: themes };
+  for (const theme of themes.list) {
+    const [problem] = appThemeProblems(theme);
+    if (problem) return { ok: false, error: `“${theme.name}” is hard to read. ${problem}` };
+  }
+  const fonts = checkList(body.fonts, body.defaultFont, parseAppFont, MAX_APP_FONTS, FONT_WORDS);
+  if (typeof fonts === 'string') return { ok: false, error: fonts };
+  const densities = checkList(
+    body.densities,
+    body.defaultDensity,
+    parseAppDensity,
+    MAX_APP_DENSITIES,
+    DENSITY_WORDS
+  );
+  if (typeof densities === 'string') return { ok: false, error: densities };
+  return {
+    ok: true,
+    value: {
+      themes: themes.list,
+      default: themes.default,
+      fonts: fonts.list,
+      defaultFont: fonts.default,
+      densities: densities.list,
+      defaultDensity: densities.default,
+    },
+  };
+}
+
+/** A person's pick as stored: an entry's id, or null to follow the organization's default. */
 export function parseAppThemePick(value: unknown): string | null {
   return typeof value === 'string' && THEME_ID.test(value) ? value : null;
 }
 
+/** The entry a pick names, else the list's default, else its first; null for an empty list. */
+function resolve<T extends Listed>(list: T[], pick: string | null, named: string | null): T | null {
+  const byId = (id: string | null): T | undefined =>
+    id === null ? undefined : list.find((entry) => entry.id === id);
+  return byId(pick) ?? byId(named) ?? list[0] ?? null;
+}
+
 /**
- * The theme a person is shown: their pick, else the organization's
+ * The colour theme a person is shown: their pick, else the organization's
  * default, else the first of the list. A pick whose theme has since been
  * deleted follows the default. Null only when there are no themes at all,
  * and the app is drawn as its stylesheet draws it.
  */
 export function resolveAppTheme(org: OrgAppThemes, pick: string | null): AppTheme | null {
-  const byId = (id: string | null): AppTheme | undefined =>
-    id === null ? undefined : org.themes.find((theme) => theme.id === id);
-  return byId(pick) ?? byId(org.default) ?? org.themes[0] ?? null;
+  return resolve(org.themes, pick, org.default);
+}
+
+/** The font a person is shown, found as `resolveAppTheme` finds a theme. */
+export function resolveAppFont(org: OrgAppThemes, pick: string | null): AppFont | null {
+  return resolve(org.fonts, pick, org.defaultFont);
+}
+
+/** The spacing a person is shown, found as `resolveAppTheme` finds a theme. */
+export function resolveAppDensity(org: OrgAppThemes, pick: string | null): AppDensity | null {
+  return resolve(org.densities, pick, org.defaultDensity);
+}
+
+/** All three for a person's picks; `null` picks draw the organization's defaults. */
+export function resolveAppLook(org: OrgAppThemes, picks: AppLookPicks | null): AppLook {
+  return {
+    theme: resolveAppTheme(org, picks?.appTheme ?? null),
+    font: resolveAppFont(org, picks?.appFont ?? null),
+    density: resolveAppDensity(org, picks?.appDensity ?? null),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -579,38 +730,62 @@ export function schemeVariables(colors: AppThemeColors, scheme: AppScheme): [str
   return variables;
 }
 
-/** What a theme sets whatever the scheme: fonts, the size of things, the room around them, corners. */
-export function shapeVariables(theme: AppTheme): [string, string][] {
-  const round = (value: number): string => String(Number(value.toFixed(4)));
+const round = (value: number): string => String(Number(value.toFixed(4)));
+
+/** A font as variables: the app's own, and Tailwind's `font-sans` and `font-mono`. */
+export function fontVariables(font: AppFont): [string, string][] {
   return [
-    ['--app-font', fontFamilyCss(theme.fonts.sans)],
-    ['--font-sans', fontFamilyCss(theme.fonts.sans)],
-    ['--font-mono', fontFamilyCss(theme.fonts.mono)],
-    ['--app-scale', round(theme.density.scale)],
-    ['--spacing', `${round(0.25 * theme.density.spacing)}rem`],
-    ...RADIUS_REM.map(([name, rem]): [string, string] => [
-      `--radius-${name}`,
-      `${round(rem * theme.radius)}rem`,
-    ]),
+    ['--app-font', fontFamilyCss(font.sans)],
+    ['--font-sans', fontFamilyCss(font.sans)],
+    ['--font-mono', fontFamilyCss(font.mono)],
   ];
+}
+
+/** A spacing as variables: the size of the root's text, and Tailwind's spacing unit. */
+export function densityVariables(density: AppDensity): [string, string][] {
+  return [
+    ['--app-scale', round(density.scale)],
+    ['--spacing', `${round(0.25 * density.spacing)}rem`],
+  ];
+}
+
+/** A theme's corners as Tailwind's corner sizes. */
+export function radiusVariables(theme: AppTheme): [string, string][] {
+  return RADIUS_REM.map(([name, rem]) => [`--radius-${name}`, `${round(rem * theme.radius)}rem`]);
 }
 
 const block = (selector: string, variables: [string, string][]): string =>
   `${selector}{${variables.map(([name, value]) => `${name}:${value}`).join(';')}}`;
 
 /**
- * The stylesheet that draws a theme: its light colours on a light page,
- * its dark on a dark one, chosen exactly as globals.css chooses its own
+ * The stylesheet that draws a look: the font, the spacing and the theme's
+ * corners whatever the scheme; the theme's light colours on a light page
+ * and its dark on a dark one, chosen exactly as globals.css chooses its own
  * (`data-theme` on <html>, and the system's scheme where nothing has set
- * it). Every value was checked as a colour, a font name or a number when
- * the theme was read, so nothing here can close the rule it is written in.
+ * it). A part that is null sets nothing, and that part is drawn as the
+ * app's stylesheet draws it. Every value was checked as a colour, a font
+ * name or a number when it was read, so nothing here can close the rule it
+ * is written in.
  */
-export function appThemeCss(theme: AppTheme): string {
-  const light = schemeVariables(theme.light, 'light');
-  const dark = schemeVariables(theme.dark, 'dark');
-  return [
-    block(':root', [...shapeVariables(theme), ...light]),
-    `@media (prefers-color-scheme: dark){${block(":root:not([data-theme='light'])", dark)}}`,
-    block(":root[data-theme='dark']", dark),
-  ].join('\n');
+export function appLookCss(look: AppLook): string {
+  const { theme, font, density } = look;
+  const always: [string, string][] = [
+    ...(font ? fontVariables(font) : []),
+    ...(density ? densityVariables(density) : []),
+    ...(theme ? radiusVariables(theme) : []),
+  ];
+  const rules: string[] = [];
+  if (always.length > 0 || theme) {
+    rules.push(
+      block(':root', [...always, ...(theme ? schemeVariables(theme.light, 'light') : [])])
+    );
+  }
+  if (theme) {
+    const dark = schemeVariables(theme.dark, 'dark');
+    rules.push(
+      `@media (prefers-color-scheme: dark){${block(":root:not([data-theme='light'])", dark)}}`,
+      block(":root[data-theme='dark']", dark)
+    );
+  }
+  return rules.join('\n');
 }

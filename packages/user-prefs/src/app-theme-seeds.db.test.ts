@@ -1,7 +1,7 @@
 /**
- * The themes migration 254 seeds are themes a save would accept: a seed
- * that no longer read, or that failed the contrast check, would leave
- * every organization with a theme its editor refuses to save again.
+ * What migration 254 seeds is what a save would accept: a seed that no
+ * longer read, or a theme that failed the contrast check, would leave
+ * every organization with a list its editor refuses to save again.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -19,7 +19,7 @@ describe('the seeded app themes', () => {
     expect(checked.value.themes.map((theme) => theme.name)).toEqual([
       'Renkei',
       'Slate',
-      'Stone',
+      'Sand',
       'Evergreen',
       'Graphite',
       'Plum',
@@ -28,9 +28,31 @@ describe('the seeded app themes', () => {
     expect(checked.value.default).toBe('renkei');
   });
 
+  it('are five fonts and four spacings, the defaults the app as it was', async () => {
+    const checked = checkOrgAppThemes(await getDataStore().settings.get('app_themes'));
+    if (!checked.ok) throw new Error(checked.error);
+    expect(checked.value.fonts.map((font) => font.name)).toEqual([
+      'Standard',
+      'Geist',
+      'System',
+      'Humanist',
+      'Serif',
+    ]);
+    expect(checked.value.defaultFont).toBe('standard');
+    expect(checked.value.densities.map((density) => density.name)).toEqual([
+      'Compact',
+      'Comfortable',
+      'Spacious',
+      'Large',
+    ]);
+    expect(checked.value.defaultDensity).toBe('comfortable');
+  });
+
   it('are what the organization reads', async () => {
     const org = await getOrgAppThemes({ fresh: true });
     expect(org.themes).toHaveLength(7);
     expect(org.default).toBe('renkei');
+    expect(org.fonts).toHaveLength(5);
+    expect(org.densities).toHaveLength(4);
   });
 });

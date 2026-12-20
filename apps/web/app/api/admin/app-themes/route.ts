@@ -41,20 +41,32 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     );
     return NextResponse.json({ error: 'Could not save' }, { status: 500 });
   }
-  const names = checked.value.themes.map((theme) => theme.name);
-  logger.info('{actor} saved the organization’s app themes: {count} themes, default {default}', {
-    component: 'api/admin/app-themes',
-    ...who(session),
-    count: names.length,
-    themes: names,
-    default: checked.value.default,
-  });
+  const { value } = checked;
+  const changed = {
+    themes: value.themes.map((theme) => theme.name),
+    default: value.default,
+    fonts: value.fonts.map((font) => font.name),
+    defaultFont: value.defaultFont,
+    densities: value.densities.map((density) => density.name),
+    defaultDensity: value.defaultDensity,
+  };
+  logger.info(
+    '{actor} saved the organization’s app themes: {count} themes, {fontCount} fonts and {densityCount} spacings; defaults {default}, {defaultFont}, {defaultDensity}',
+    {
+      component: 'api/admin/app-themes',
+      ...who(session),
+      count: changed.themes.length,
+      fontCount: changed.fonts.length,
+      densityCount: changed.densities.length,
+      ...changed,
+    }
+  );
   recordAuditEvent({
     actorSubject: session.subject,
     action: 'settings.updated',
     targetKind: 'settings',
     targetLabel: 'app themes',
-    details: { changed: { themes: names, default: checked.value.default } },
+    details: { changed },
   });
-  return NextResponse.json(checked.value);
+  return NextResponse.json(value);
 }

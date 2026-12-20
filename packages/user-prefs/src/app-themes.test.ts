@@ -1,23 +1,29 @@
 /**
- * App themes as the app keeps and draws them: what is a theme, which
- * themes are refused for being hard to read, whose theme a person is
- * shown, and the stylesheet a theme becomes.
+ * App themes as the app keeps and draws them: what is a theme, a font and
+ * a spacing, which themes are refused for being hard to read, which of
+ * each a person is shown, and the stylesheet the three become.
  */
 
 import {
-  appThemeCss,
+  appLookCss,
   appThemeProblems,
   buildRamp,
   checkOrgAppThemes,
   contrast,
   fontFamilyCss,
+  parseAppDensity,
+  parseAppFont,
   parseAppTheme,
   parseAppThemePick,
   parseOrgAppThemes,
+  resolveAppLook,
   resolveAppTheme,
   themeColorHex,
+  type AppDensity,
+  type AppFont,
   type AppTheme,
   type AppThemeColors,
+  type OrgAppThemes,
 } from './app-themes';
 
 const GREYS = [
@@ -63,9 +69,33 @@ const theme = (over: Partial<AppTheme> = {}): AppTheme => ({
   description: 'Greys and a blue.',
   light: colors(),
   dark: colors({ page: '#0a0a0a', text: '#ededed' }),
-  fonts: { sans: ['Arial', 'sans-serif'], mono: ['Geist Mono', 'monospace'] },
-  density: { scale: 1, spacing: 1 },
   radius: 1,
+  ...over,
+});
+
+const font = (over: Partial<AppFont> = {}): AppFont => ({
+  id: 'standard',
+  name: 'Standard',
+  sans: ['Arial', 'sans-serif'],
+  mono: ['Geist Mono', 'monospace'],
+  ...over,
+});
+
+const density = (over: Partial<AppDensity> = {}): AppDensity => ({
+  id: 'comfortable',
+  name: 'Comfortable',
+  scale: 1,
+  spacing: 1,
+  ...over,
+});
+
+const org = (over: Partial<OrgAppThemes> = {}): OrgAppThemes => ({
+  themes: [theme(), theme({ id: 'other', name: 'Other' })],
+  default: 'other',
+  fonts: [font(), font({ id: 'geist', name: 'Geist', sans: ['Geist', 'sans-serif'] })],
+  defaultFont: 'standard',
+  densities: [density(), density({ id: 'compact', name: 'Compact', scale: 0.9375, spacing: 0.9 })],
+  defaultDensity: 'comfortable',
   ...over,
 });
 
@@ -126,18 +156,29 @@ describe('a theme as the app keeps it', () => {
     expect(parseAppTheme({ ...theme(), dark: undefined })).toBeNull();
   });
 
-  it('is not a theme with an id of capitals, no name, or a font that is not a name', () => {
+  it('is not a theme with an id of capitals, no name, or corners past twice as round', () => {
     expect(parseAppTheme(theme({ id: 'Plain' }))).toBeNull();
     expect(parseAppTheme(theme({ name: ' ' }))).toBeNull();
-    for (const family of ['Arial; color: red', 'url(evil)', 'a}b', '']) {
-      expect(parseAppTheme(theme({ fonts: { sans: [family], mono: ['monospace'] } }))).toBeNull();
-    }
+    expect(parseAppTheme(theme({ radius: 5 }))).toBeNull();
+  });
+});
+
+describe('a font and a spacing as the app keeps them', () => {
+  it('read back as they were written', () => {
+    expect(parseAppFont(font())).toEqual(font());
+    expect(parseAppDensity(density())).toEqual(density());
   });
 
-  it('is not a theme sized, spaced or rounded past what a page survives', () => {
-    expect(parseAppTheme(theme({ density: { scale: 2, spacing: 1 } }))).toBeNull();
-    expect(parseAppTheme(theme({ density: { scale: 1, spacing: 0.2 } }))).toBeNull();
-    expect(parseAppTheme(theme({ radius: 5 }))).toBeNull();
+  it('is not a font with a family that is not a name, or none for code', () => {
+    for (const family of ['Arial; color: red', 'url(evil)', 'a}b', '']) {
+      expect(parseAppFont(font({ sans: [family] }))).toBeNull();
+    }
+    expect(parseAppFont(font({ mono: [] }))).toBeNull();
+  });
+
+  it('is not a spacing sized or spaced past what a page survives', () => {
+    expect(parseAppDensity(density({ scale: 2 }))).toBeNull();
+    expect(parseAppDensity(density({ spacing: 0.2 }))).toBeNull();
   });
 });
 
@@ -172,79 +213,119 @@ describe('a theme that is hard to read', () => {
   });
 });
 
-describe('the organization’s themes', () => {
-  const two = { themes: [theme(), theme({ id: 'other', name: 'Other' })], default: 'other' };
-
-  it('are saved whole when every theme reads and the default is one of them', () => {
-    expect(checkOrgAppThemes(two)).toEqual({ ok: true, value: two });
+describe('the organization’s themes, fonts and spacings', () => {
+  it('are saved whole when every entry reads and each default is one of its list', () => {
+    expect(checkOrgAppThemes(org())).toEqual({ ok: true, value: org() });
   });
 
   it('are refused without a theme, with two alike, or with a default that is not theirs', () => {
-    expect(checkOrgAppThemes({ themes: [], default: null })).toEqual({
+    expect(checkOrgAppThemes(org({ themes: [] }))).toEqual({
       ok: false,
       error: 'Keep at least one theme.',
     });
-    expect(checkOrgAppThemes({ themes: [theme(), theme()], default: 'plain' })).toEqual({
+    expect(checkOrgAppThemes(org({ themes: [theme(), theme()], default: 'plain' }))).toEqual({
       ok: false,
       error: 'Two themes have the id plain.',
     });
     expect(
-      checkOrgAppThemes({ themes: [theme(), theme({ id: 'b', name: 'plain' })], default: 'b' })
+      checkOrgAppThemes(org({ themes: [theme(), theme({ id: 'b', name: 'plain' })], default: 'b' }))
     ).toEqual({ ok: false, error: 'Two themes are named plain.' });
-    expect(checkOrgAppThemes({ ...two, default: 'gone' })).toEqual({
+    expect(checkOrgAppThemes(org({ default: 'gone' }))).toEqual({
       ok: false,
-      error: 'The default must be one of the themes.',
+      error: 'The default theme must be one of the themes.',
     });
   });
 
   it('are refused, naming the theme, when one is hard to read or not whole', () => {
     const pale = theme({ light: colors({ text: '#bbbbbb' }) });
-    expect(checkOrgAppThemes({ themes: [pale], default: 'plain' })).toEqual({
+    expect(checkOrgAppThemes(org({ themes: [pale], default: 'plain' }))).toEqual({
       ok: false,
       error:
         '“Plain” is hard to read. light: the page’s own text on the page has a contrast of 1.9; it needs 7.',
     });
-    const broken = { ...theme(), fonts: null };
-    expect(checkOrgAppThemes({ themes: [broken], default: 'plain' })).toMatchObject({
+    const broken = { ...theme(), dark: null };
+    expect(checkOrgAppThemes({ ...org(), themes: [broken], default: 'plain' })).toMatchObject({
       ok: false,
       error: expect.stringContaining('“Plain” is not a whole theme'),
     });
   });
 
-  it('as stored drop what is not a theme and a default that is gone', () => {
-    expect(parseOrgAppThemes({ themes: [theme(), { id: 'x' }], default: 'x' })).toEqual({
-      themes: [theme()],
-      default: null,
+  it('are refused without a font or a spacing, or with a default that is not in its list', () => {
+    expect(checkOrgAppThemes(org({ fonts: [] }))).toEqual({
+      ok: false,
+      error: 'Keep at least one font.',
     });
-    expect(parseOrgAppThemes(null)).toEqual({ themes: [], default: null });
+    expect(checkOrgAppThemes(org({ defaultFont: 'gone' }))).toEqual({
+      ok: false,
+      error: 'The default font must be one of the fonts.',
+    });
+    expect(checkOrgAppThemes(org({ densities: [] }))).toEqual({
+      ok: false,
+      error: 'Keep at least one spacing.',
+    });
+    expect(checkOrgAppThemes(org({ densities: [density(), density()] }))).toEqual({
+      ok: false,
+      error: 'Two spacings have the id comfortable.',
+    });
+  });
+
+  it('as stored drop what is not an entry and a default that is gone', () => {
+    const read = parseOrgAppThemes({
+      ...org(),
+      themes: [theme(), { id: 'x' }],
+      default: 'x',
+      fonts: [font(), { id: 'y', name: 'Y' }],
+      defaultFont: 'y',
+    });
+    expect(read.themes).toEqual([theme()]);
+    expect(read.default).toBeNull();
+    expect(read.fonts).toEqual([font()]);
+    expect(read.defaultFont).toBeNull();
+    expect(read.defaultDensity).toBe('comfortable');
+    expect(parseOrgAppThemes(null).themes).toEqual([]);
   });
 });
 
-describe('the theme a person is shown', () => {
-  const org = { themes: [theme(), theme({ id: 'other', name: 'Other' })], default: 'other' };
-
+describe('what a person is shown', () => {
   it('is their pick', () => {
-    expect(resolveAppTheme(org, 'plain')?.id).toBe('plain');
+    expect(resolveAppTheme(org(), 'plain')?.id).toBe('plain');
   });
 
   it('is the organization’s default when they have not picked, or their pick is gone', () => {
-    expect(resolveAppTheme(org, null)?.id).toBe('other');
-    expect(resolveAppTheme(org, 'deleted')?.id).toBe('other');
+    expect(resolveAppTheme(org(), null)?.id).toBe('other');
+    expect(resolveAppTheme(org(), 'deleted')?.id).toBe('other');
   });
 
   it('is the first theme when the default is gone too, and none when there are no themes', () => {
-    expect(resolveAppTheme({ ...org, default: null }, null)?.id).toBe('plain');
-    expect(resolveAppTheme({ themes: [], default: null }, 'plain')).toBeNull();
+    expect(resolveAppTheme(org({ default: null }), null)?.id).toBe('plain');
+    expect(resolveAppTheme(org({ themes: [], default: null }), 'plain')).toBeNull();
   });
 
-  it('is picked by a theme’s id and nothing else', () => {
+  it('is a theme, a font and a spacing, each picked on its own', () => {
+    const look = resolveAppLook(org(), { appTheme: 'plain', appFont: 'geist', appDensity: null });
+    expect([look.theme?.id, look.font?.id, look.density?.id]).toEqual([
+      'plain',
+      'geist',
+      'comfortable',
+    ]);
+    const defaults = resolveAppLook(org(), null);
+    expect([defaults.theme?.id, defaults.font?.id, defaults.density?.id]).toEqual([
+      'other',
+      'standard',
+      'comfortable',
+    ]);
+  });
+
+  it('is picked by an entry’s id and nothing else', () => {
     expect(parseAppThemePick('high-contrast')).toBe('high-contrast');
     expect(parseAppThemePick('org:High Contrast')).toBeNull();
     expect(parseAppThemePick(7)).toBeNull();
   });
 });
 
-describe('the stylesheet a theme becomes', () => {
+describe('the stylesheet a look becomes', () => {
+  const look = { theme: theme(), font: font(), density: density() };
+
   it('lists fonts as CSS does: bundled by variable, keywords bare, spaced names quoted', () => {
     expect(fontFamilyCss(['Geist', 'Segoe UI', 'Arial', 'Sans-Serif'])).toBe(
       'var(--font-geist-sans), "Segoe UI", Arial, sans-serif'
@@ -252,8 +333,12 @@ describe('the stylesheet a theme becomes', () => {
     expect(fontFamilyCss(['Geist Mono', 'monospace'])).toBe('var(--font-geist-mono), monospace');
   });
 
-  it('gives Tailwind’s greys, blues, spacing, corners and fonts the theme’s values', () => {
-    const css = appThemeCss(theme({ density: { scale: 0.9375, spacing: 0.9 }, radius: 0.5 }));
+  it('gives Tailwind’s greys, blues, spacing, corners and fonts the look’s values', () => {
+    const css = appLookCss({
+      theme: theme({ radius: 0.5 }),
+      font: font(),
+      density: density({ scale: 0.9375, spacing: 0.9 }),
+    });
     expect(css).toContain(':root{--app-font:Arial, sans-serif;');
     expect(css).toContain('--font-mono:var(--font-geist-mono), monospace;');
     expect(css).toContain('--app-scale:0.9375;--spacing:0.225rem;');
@@ -264,7 +349,7 @@ describe('the stylesheet a theme becomes', () => {
   });
 
   it('draws the dark colours where the app draws dark: by data-theme, else by the system', () => {
-    const css = appThemeCss(theme());
+    const css = appLookCss(look);
     const [, system, chosen] = css.split('\n');
     expect(system).toMatch(
       /^@media \(prefers-color-scheme: dark\)\{:root:not\(\[data-theme='light'\]\)\{/
@@ -273,5 +358,12 @@ describe('the stylesheet a theme becomes', () => {
     for (const rule of [system, chosen]) {
       expect(rule).toContain('--background:#0a0a0a;--foreground:#ededed;--border:#1f2937;');
     }
+  });
+
+  it('sets only the parts it has: a font alone moves no colour, and nothing draws nothing', () => {
+    expect(appLookCss({ theme: null, font: font(), density: null })).toBe(
+      ':root{--app-font:Arial, sans-serif;--font-sans:Arial, sans-serif;--font-mono:var(--font-geist-mono), monospace}'
+    );
+    expect(appLookCss({ theme: null, font: null, density: null })).toBe('');
   });
 });

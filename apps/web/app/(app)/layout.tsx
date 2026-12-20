@@ -14,7 +14,7 @@ import {
   getOrgCodeThemes,
   getThemePrefs,
   pageCodeThemes,
-  resolveAppTheme,
+  resolveAppLook,
 } from '@renkei/user-prefs';
 import { getOrgSettings } from '@renkei/settings';
 import { chatSidebarActiveSince, loadChatSidebar } from '@/lib/chat/sidebar';
@@ -146,7 +146,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
       <CodeThemesProvider themes={pageCodeThemes(theme, orgCodeThemes)}>
         <CodeLineNumbersProvider value={theme.codeLineNumbers}>
           <ThemeScript />
-          <AppThemeStyle theme={resolveAppTheme(orgAppThemes, theme.appTheme)} />
+          <AppThemeStyle look={resolveAppLook(orgAppThemes, theme)} />
           <ThemeSync mode={theme.mode} />
           {/* A preference changed outside its own form (the chat's model, another
           tab): this shell is rendered again, which is what carries the new

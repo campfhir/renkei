@@ -557,6 +557,13 @@ export interface ThemePrefs {
    */
   appTheme: string | null;
   /**
+   * The font and the spacing this person picked, each from its own list
+   * of the organization's and each apart from the colour theme. Null
+   * follows the organization's default for that list.
+   */
+  appFont: string | null;
+  appDensity: string | null;
+  /**
    * Off by default: a fenced code block is already legible without a
    * gutter, and turning it on for everyone would print a column of digits
    * across every short snippet a reply happens to include. The gutter is
@@ -589,6 +596,8 @@ export interface ThemePrefs {
 export const DEFAULT_THEME_PREFS: ThemePrefs = {
   mode: 'auto',
   appTheme: null,
+  appFont: null,
+  appDensity: null,
   codeLineNumbers: false,
   codeThemes: [],
   lightCodeTheme: null,
@@ -606,6 +615,8 @@ export function parseThemePrefs(stored: unknown): ThemePrefs {
   return {
     mode,
     appTheme: parseAppThemePick(raw.appTheme),
+    appFont: parseAppThemePick(raw.appFont),
+    appDensity: parseAppThemePick(raw.appDensity),
     codeLineNumbers: boolOr(raw.codeLineNumbers, DEFAULT_THEME_PREFS.codeLineNumbers),
     codeThemes: parseCodeThemeList(raw.codeThemes),
     lightCodeTheme: parseCodeThemeRef(raw.lightCodeTheme),

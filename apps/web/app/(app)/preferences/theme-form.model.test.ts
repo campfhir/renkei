@@ -1,14 +1,21 @@
-import { DEFAULT_THEME_PREFS, type AppTheme, type ThemePrefs } from '@renkei/user-prefs/prefs';
+import {
+  DEFAULT_THEME_PREFS,
+  type AppDensity,
+  type AppFont,
+  type AppTheme,
+  type OrgAppThemes,
+  type ThemePrefs,
+} from '@renkei/user-prefs/prefs';
 import {
   canSave,
-  defaultTheme,
+  defaultLook,
+  densityWords,
   initThemeForm,
+  lookToPreview,
   saveLabel,
-  shownTheme,
+  shownLook,
   themeFormReducer,
   themeRequest,
-  themeToPreview,
-  themeTraits,
   type ThemeFormAction,
   type ThemeFormState,
 } from './theme-form.model';
@@ -28,14 +35,28 @@ const theme = (id: string, name: string): AppTheme => ({
   description: '',
   light: SCHEME,
   dark: SCHEME,
-  fonts: { sans: ['Arial'], mono: ['monospace'] },
-  density: { scale: 1, spacing: 1 },
   radius: 1,
 });
+const font = (id: string, name: string): AppFont => ({
+  id,
+  name,
+  sans: [name, 'sans-serif'],
+  mono: ['monospace'],
+});
+const density = (id: string, name: string, scale = 1, spacing = 1): AppDensity => ({
+  id,
+  name,
+  scale,
+  spacing,
+});
 
-const ORG = {
-  themes: [theme('renkei', 'Renkei'), theme('slate', 'Slate'), theme('stone', 'Stone')],
+const ORG: OrgAppThemes = {
+  themes: [theme('renkei', 'Renkei'), theme('slate', 'Slate'), theme('sand', 'Sand')],
   default: 'slate',
+  fonts: [font('standard', 'Arial'), font('geist', 'Geist')],
+  defaultFont: 'standard',
+  densities: [density('compact', 'Compact', 0.9375, 0.9), density('comfortable', 'Comfortable')],
+  defaultDensity: 'comfortable',
 };
 
 function run(prefs: Partial<ThemePrefs>, ...actions: ThemeFormAction[]): ThemeFormState {
@@ -51,26 +72,26 @@ describe('Appearance', () => {
   it('someone who never picked follows the organization’s default, with nothing to save', () => {
     const state = run({});
     expect(state.prefs.appTheme).toBeNull();
-    expect(shownTheme(state)?.name).toBe('Slate');
-    expect(defaultTheme(state)?.name).toBe('Slate');
-    expect(themeToPreview(state)).toBeNull();
+    expect(shownLook(state).theme?.name).toBe('Slate');
+    expect(defaultLook(state).theme?.name).toBe('Slate');
+    expect(lookToPreview(state)).toBeNull();
     expect(canSave(state)).toBe(false);
   });
 
   it('opens on the theme a person picked', () => {
-    expect(shownTheme(run({ appTheme: 'stone' }))?.name).toBe('Stone');
+    expect(shownLook(run({ appTheme: 'sand' })).theme?.name).toBe('Sand');
   });
 
   it('a pick is drawn at once, before it is saved, and turns Save on', () => {
-    const state = run({}, pick('stone'));
-    expect(themeToPreview(state)?.name).toBe('Stone');
+    const state = run({}, pick('sand'));
+    expect(lookToPreview(state)?.theme?.name).toBe('Sand');
     expect(canSave(state)).toBe(true);
-    expect(themeRequest(state)).toEqual({ theme: { appTheme: 'stone' } });
+    expect(themeRequest(state)).toEqual({ theme: { appTheme: 'sand' } });
   });
 
   it('picking the saved theme again leaves nothing to preview or save', () => {
-    const state = run({ appTheme: 'stone' }, pick('renkei'), pick('stone'));
-    expect(themeToPreview(state)).toBeNull();
+    const state = run({ appTheme: 'sand' }, pick('renkei'), pick('sand'));
+    expect(lookToPreview(state)).toBeNull();
     expect(canSave(state)).toBe(false);
   });
 
@@ -78,13 +99,13 @@ describe('Appearance', () => {
     // Following the default and naming Slate draw alike today; only the
     // first follows the organization when its default changes.
     const state = run({}, pick('slate'));
-    expect(themeToPreview(state)).toBeNull();
+    expect(lookToPreview(state)).toBeNull();
     expect(themeRequest(state)).toEqual({ theme: { appTheme: 'slate' } });
   });
 
   it('going back to the organization’s default sends null', () => {
-    const state = run({ appTheme: 'stone' }, pick(null));
-    expect(shownTheme(state)?.name).toBe('Slate');
+    const state = run({ appTheme: 'sand' }, pick(null));
+    expect(shownLook(state).theme?.name).toBe('Slate');
     expect(themeRequest(state)).toEqual({ theme: { appTheme: null } });
   });
 
@@ -95,7 +116,7 @@ describe('Appearance', () => {
   it('a saved pick whose theme was deleted reads as following the default', () => {
     const state = run({ appTheme: 'retired' });
     expect(state.prefs.appTheme).toBeNull();
-    expect(shownTheme(state)?.name).toBe('Slate');
+    expect(shownLook(state).theme?.name).toBe('Slate');
     expect(canSave(state)).toBe(false);
   });
 
@@ -109,7 +130,7 @@ describe('Appearance', () => {
   });
 
   it('while saving, Save is off and says so; once stored there is nothing left to save', () => {
-    const saving = run({}, pick('stone'), { type: 'sent' });
+    const saving = run({}, pick('sand'), { type: 'sent' });
     expect(canSave(saving)).toBe(false);
     expect(saveLabel(saving)).toBe('Saving…');
     const stored = themeFormReducer(saving, { type: 'stored' });
@@ -118,35 +139,55 @@ describe('Appearance', () => {
   });
 
   it('a saved pick stays drawn over the page until the server has drawn the page in it', () => {
-    const stored = run({}, pick('stone'), { type: 'sent' }, { type: 'stored' });
-    expect(themeToPreview(stored)?.name).toBe('Stone');
-    const drawn = themeFormReducer(stored, { type: 'drawn', pick: 'stone' });
-    expect(themeToPreview(drawn)).toBeNull();
+    const stored = run({}, pick('sand'), { type: 'sent' }, { type: 'stored' });
+    expect(lookToPreview(stored)?.theme?.name).toBe('Sand');
+    const drawn = themeFormReducer(stored, {
+      type: 'drawn',
+      picks: { appTheme: 'sand', appFont: null, appDensity: null },
+    });
+    expect(lookToPreview(drawn)).toBeNull();
   });
 
   it('a failed save keeps the pick on screen and can be tried again', () => {
-    const state = run({}, pick('stone'), { type: 'sent' }, { type: 'failed' });
+    const state = run({}, pick('sand'), { type: 'sent' }, { type: 'failed' });
     expect(state.status).toBe('failed');
-    expect(shownTheme(state)?.name).toBe('Stone');
+    expect(shownLook(state).theme?.name).toBe('Sand');
     expect(canSave(state)).toBe(true);
   });
 
   it('a change after a save clears "Saved."', () => {
-    const state = run({}, pick('stone'), { type: 'sent' }, { type: 'stored' }, pick('renkei'));
+    const state = run({}, pick('sand'), { type: 'sent' }, { type: 'stored' }, pick('renkei'));
     expect(state.status).toBe('idle');
   });
 
-  it('a theme says its font and how roomy it is under its name', () => {
-    expect(themeTraits(theme('a', 'A'))).toBe('Arial · Regular');
-    expect(
-      themeTraits({
-        ...theme('b', 'B'),
-        fonts: { sans: ['system-ui', 'Arial'], mono: ['monospace'] },
-        density: { scale: 0.9375, spacing: 0.9 },
-      })
-    ).toBe('System font · Compact');
-    expect(themeTraits({ ...theme('c', 'C'), density: { scale: 1.0625, spacing: 1.1 } })).toBe(
-      'Arial · Roomy'
-    );
+  it('a font is picked apart from the theme: it is drawn at once and no colour moves', () => {
+    const state = run({ appTheme: 'sand' }, { type: 'fontPicked', id: 'geist' });
+    expect(lookToPreview(state)?.font?.name).toBe('Geist');
+    expect(lookToPreview(state)?.theme?.name).toBe('Sand');
+    expect(themeRequest(state)).toEqual({ theme: { appFont: 'geist' } });
+  });
+
+  it('a spacing is picked apart from both, and Save sends it alone', () => {
+    const state = run({ appFont: 'geist' }, { type: 'densityPicked', id: 'compact' });
+    expect(shownLook(state).density?.name).toBe('Compact');
+    expect(shownLook(state).font?.name).toBe('Geist');
+    expect(themeRequest(state)).toEqual({ theme: { appDensity: 'compact' } });
+  });
+
+  it('a font or a spacing that is not in its list changes nothing', () => {
+    expect(run({}, { type: 'fontPicked', id: 'sand' })).toEqual(run({}));
+    expect(run({}, { type: 'densityPicked', id: 'geist' })).toEqual(run({}));
+  });
+
+  it('someone who never picked a font or a spacing follows the organization’s', () => {
+    const state = run({});
+    expect(defaultLook(state).font?.name).toBe('Arial');
+    expect(shownLook(state).density?.name).toBe('Comfortable');
+  });
+
+  it('a spacing says its text and its room under its name', () => {
+    expect(densityWords(density('a', 'A'))).toBe('Regular text, regular room');
+    expect(densityWords(density('b', 'B', 0.9375, 0.9))).toBe('Smaller text, less room');
+    expect(densityWords(density('c', 'C', 1.125, 1.1))).toBe('Larger text, more room');
   });
 });

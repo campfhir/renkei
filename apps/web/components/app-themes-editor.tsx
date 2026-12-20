@@ -1,11 +1,12 @@
 'use client';
 
 /**
- * The organization's app themes, on Settings › General: the list a person
- * picks from in Preferences › Appearance, which of them is the default,
- * and an editing panel for one theme — its greys and its accent on a
- * light and a dark page, its fonts, how large and roomy it is, how round
- * its corners. A new theme starts as a copy of one that exists. The theme
+ * The organization's app themes, on Settings › General: the three lists a
+ * person picks from in Preferences › Appearance — colour themes, fonts and
+ * spacings — and which of each is the default. A theme has an editing
+ * panel: its greys and its accent on a light and a dark page, and how
+ * round its corners. A font and a spacing are a row each, edited where
+ * they stand. A new entry starts as a copy of one that exists. The theme
  * being edited can be tried on this page before anything is saved
  * (lib/app-theme.ts); it is taken off again when the page is left.
  *
@@ -22,6 +23,8 @@ import {
   RADIUS,
   RAMP_STOPS,
   themeColorHex,
+  type AppDensity,
+  type AppFont,
   type AppTheme,
   type OrgAppThemes,
 } from '@renkei/user-prefs/prefs';
@@ -39,11 +42,15 @@ import AppThemeSwatch from '@/components/app-theme-swatch';
 import { previewAppTheme } from '@/lib/app-theme';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import {
+  canAddDensity,
+  canAddFont,
   canCopy,
   canRemove,
   canSave,
   editedTheme,
+  densityProblems,
   firstProblem,
+  fontProblems,
   initThemesEditor,
   refusalWords,
   saveLabel,
@@ -228,48 +235,7 @@ function ThemePanel({
         />
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        {(['sans', 'mono'] as const).map((font) => (
-          <label key={font} className="block text-sm">
-            <span className="mb-1 block font-medium">
-              {font === 'sans' ? 'Font for text' : 'Font for code'}
-            </span>
-            {/* Typed freely and read as a list on every change: the field
-                keeps its own text, so a comma just typed stays where it is. */}
-            <Input
-              key={`${id}-${font}`}
-              uiSize="sm"
-              defaultValue={theme.fonts[font].join(', ')}
-              onChange={(event) =>
-                dispatch({ type: 'fontsTyped', id, font, text: event.target.value })
-              }
-            />
-            <span className="mt-0.5 block text-xs text-gray-600 dark:text-gray-400">
-              {font === 'sans'
-                ? 'In order of preference, commas between. Geist ships with Renkei; any other is the reader’s own, so end with sans-serif.'
-                : 'Geist Mono ships with Renkei; end with monospace.'}
-            </span>
-          </label>
-        ))}
-      </div>
-
-      <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        <Slider
-          label="Size"
-          hint="Text and everything around it."
-          value={theme.density.scale}
-          range={DENSITY_SCALE}
-          step={0.0125}
-          onSet={(scale) => dispatch({ type: 'scaleSet', id, scale })}
-        />
-        <Slider
-          label="Spacing"
-          hint="The room around things, beside the text."
-          value={theme.density.spacing}
-          range={DENSITY_SPACING}
-          step={0.05}
-          onSet={(spacing) => dispatch({ type: 'spacingSet', id, spacing })}
-        />
+      <div className="mt-4 max-w-xs">
         <Slider
           label="Corners"
           hint="0% is square."
@@ -294,6 +260,151 @@ function ThemePanel({
   );
 }
 
+/** The presses every font and spacing row ends in: make it the default, or delete it. */
+function RowActions({
+  name,
+  isDefault,
+  canDelete,
+  onDefault,
+  onDelete,
+}: {
+  name: string;
+  isDefault: boolean;
+  canDelete: boolean;
+  onDefault: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-1 whitespace-nowrap">
+      {isDefault ? (
+        <Badge tone="blue">Default</Badge>
+      ) : (
+        <button type="button" onClick={onDefault} className={buttonClass('quiet', 'sm')}>
+          Set default
+        </button>
+      )}
+      <button
+        type="button"
+        disabled={!canDelete}
+        aria-label={`Delete ${name}`}
+        onClick={onDelete}
+        className={buttonClass('quiet', 'sm')}
+      >
+        Delete
+      </button>
+    </div>
+  );
+}
+
+const ROW = 'rounded-lg border border-gray-200 p-3 dark:border-gray-700';
+
+function FontRow({
+  state,
+  font,
+  dispatch,
+}: {
+  state: ThemesEditorState;
+  font: AppFont;
+  dispatch: (action: ThemesEditorAction) => void;
+}) {
+  const { id } = font;
+  const [problem] = fontProblems(state, font);
+  return (
+    <li className={ROW}>
+      <div className="flex items-center justify-between gap-2">
+        <Input
+          uiSize="sm"
+          aria-label="Font name"
+          className="max-w-48 min-w-0"
+          value={font.name}
+          onChange={(event) => dispatch({ type: 'fontRenamed', id, name: event.target.value })}
+        />
+        <RowActions
+          name={font.name}
+          isDefault={id === state.defaultFont}
+          canDelete={state.fonts.length > 1}
+          onDefault={() => dispatch({ type: 'fontDefaultSet', id })}
+          onDelete={() => dispatch({ type: 'fontRemoved', id })}
+        />
+      </div>
+      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+        {(['sans', 'mono'] as const).map((kind) => (
+          <label key={kind} className="block text-xs text-gray-600 dark:text-gray-400">
+            <span className="mb-1 block">{kind === 'sans' ? 'For text' : 'For code'}</span>
+            {/* Typed freely and read as a list on every change: the field
+                keeps its own text, so a comma just typed stays where it is. */}
+            <Input
+              uiSize="sm"
+              aria-label={`${font.name}: ${kind === 'sans' ? 'fonts for text' : 'fonts for code'}`}
+              defaultValue={font[kind].join(', ')}
+              onChange={(event) =>
+                dispatch({ type: 'fontsTyped', id, font: kind, text: event.target.value })
+              }
+            />
+          </label>
+        ))}
+      </div>
+      {problem ? (
+        <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">{problem}</p>
+      ) : null}
+    </li>
+  );
+}
+
+function DensityRow({
+  state,
+  density,
+  dispatch,
+}: {
+  state: ThemesEditorState;
+  density: AppDensity;
+  dispatch: (action: ThemesEditorAction) => void;
+}) {
+  const { id } = density;
+  const [problem] = densityProblems(state, density);
+  return (
+    <li className={ROW}>
+      <div className="flex items-center justify-between gap-2">
+        <Input
+          uiSize="sm"
+          aria-label="Spacing name"
+          className="max-w-48 min-w-0"
+          value={density.name}
+          onChange={(event) => dispatch({ type: 'densityRenamed', id, name: event.target.value })}
+        />
+        <RowActions
+          name={density.name}
+          isDefault={id === state.defaultDensity}
+          canDelete={state.densities.length > 1}
+          onDefault={() => dispatch({ type: 'densityDefaultSet', id })}
+          onDelete={() => dispatch({ type: 'densityRemoved', id })}
+        />
+      </div>
+      <div className="mt-2 grid gap-4 sm:grid-cols-2">
+        <Slider
+          label="Size"
+          hint="Text and everything around it."
+          value={density.scale}
+          range={DENSITY_SCALE}
+          step={0.0125}
+          onSet={(scale) => dispatch({ type: 'scaleSet', id, scale })}
+        />
+        <Slider
+          label="Room"
+          hint="The space around things, beside the text."
+          value={density.spacing}
+          range={DENSITY_SPACING}
+          step={0.05}
+          onSet={(spacing) => dispatch({ type: 'spacingSet', id, spacing })}
+        />
+      </div>
+      {problem ? (
+        <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">{problem}</p>
+      ) : null}
+    </li>
+  );
+}
+
 export default function AppThemesEditor({ init }: { init: OrgAppThemes }) {
   const [state, dispatch] = useReducer(themesEditorReducer, init, initThemesEditor);
   const router = useRouter();
@@ -305,7 +416,8 @@ export default function AppThemesEditor({ init }: { init: OrgAppThemes }) {
   const [trying, setTrying] = useState(false);
   const tried = trying ? editing : null;
   useEffect(() => {
-    previewAppTheme(tried);
+    // The theme alone: the font and the spacing stay the person's own.
+    previewAppTheme(tried ? { theme: tried, font: null, density: null } : null);
   }, [tried]);
   useEffect(() => () => previewAppTheme(null), []);
 
@@ -338,9 +450,11 @@ export default function AppThemesEditor({ init }: { init: OrgAppThemes }) {
         App themes
       </h3>
       <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
-        The looks a person picks from in Preferences › Appearance: colours, fonts, spacing and
-        corners. The default is what everyone who has not picked one is shown.
+        What a person picks from in Preferences › Appearance: a colour theme, a font and a spacing,
+        each on its own. The default of each is what everyone who has not picked is shown.
       </p>
+
+      <h4 className="mt-4 text-sm font-semibold">Colour themes</h4>
 
       <ul className="mt-3 grid gap-3 md:grid-cols-2">
         {state.themes.map((theme) => {
@@ -419,6 +533,44 @@ export default function AppThemesEditor({ init }: { init: OrgAppThemes }) {
         </>
       ) : null}
 
+      <div className="mt-6 flex items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold">Fonts</h4>
+        <button
+          type="button"
+          disabled={!canAddFont(state)}
+          onClick={() => dispatch({ type: 'fontAdded' })}
+          className={buttonClass('secondary', 'sm')}
+        >
+          Add a font
+        </button>
+      </div>
+      <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-400">
+        Font families in order of preference, commas between. Geist and Geist Mono ship with Renkei;
+        any other is the reader’s own, so end with sans-serif or monospace.
+      </p>
+      <ul className="mt-2 grid gap-3 md:grid-cols-2" data-testid="app-fonts">
+        {state.fonts.map((font) => (
+          <FontRow key={font.id} state={state} font={font} dispatch={dispatch} />
+        ))}
+      </ul>
+
+      <div className="mt-6 flex items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold">Spacing</h4>
+        <button
+          type="button"
+          disabled={!canAddDensity(state)}
+          onClick={() => dispatch({ type: 'densityAdded' })}
+          className={buttonClass('secondary', 'sm')}
+        >
+          Add a spacing
+        </button>
+      </div>
+      <ul className="mt-2 grid gap-3 md:grid-cols-2" data-testid="app-densities">
+        {state.densities.map((density) => (
+          <DensityRow key={density.id} state={state} density={density} dispatch={dispatch} />
+        ))}
+      </ul>
+
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button onClick={() => void save()} disabled={!canSave(state)}>
           {saveLabel(state)}
@@ -431,7 +583,7 @@ export default function AppThemesEditor({ init }: { init: OrgAppThemes }) {
         ) : null}
         {blocked && !state.problem ? (
           <span className="text-sm text-amber-700 dark:text-amber-400">
-            {blocked.theme.name ? `${blocked.theme.name}: ` : ''}
+            {blocked.name ? `${blocked.name}: ` : ''}
             {blocked.why}
           </span>
         ) : null}
