@@ -18,8 +18,8 @@
     "@renkei/guards": "workspace:*",
     "@renkei/settings": "workspace:*",
     "mermaid": "12.2.0",
-    "playwright-core": "1.64.1",
-    "tsx": "^4.23.15"
+    "playwright-core": "1.66.1",
+    "tsx": "^4.23.16"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",

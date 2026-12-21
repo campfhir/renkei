@@ -26,7 +26,7 @@
     "@renkei/settings": "workspace:*",
     "@renkei/user-keys": "workspace:*",
     "@renkei/worker-kit": "workspace:*",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
