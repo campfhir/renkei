@@ -114,13 +114,41 @@ export function starterOffers(items: readonly CatalogItem[]): StarterOffer[] {
   return offers;
 }
 
+/** A link to a connector that is not on the page: the words it carried, and the row it named. */
+export interface SoughtConnector {
+  /** What the person typed or asked for (`?find=`). */
+  find: string;
+  /** The row or suite the link named (`#connector-<row>`): "microsoft", "atlassian", "zoom". */
+  row: string;
+}
+
+/** Where such a link leads: a starter's card, or the list searched for it. */
+export type FoundOffer = { kind: 'starter'; id: string } | { kind: 'list'; query: string };
+
 /**
- * The starter a search result for a row leads to, when the row is not on
- * the page yet: the first one whose Connect would put it there. Null when
- * no starter does, and the list below is searched instead.
+ * Where a link to a connector that is not on the page leads. The row says
+ * which card was meant and the words which product on it: "sharepoint" on
+ * the Microsoft 365 card is SharePoint's starter, not Outlook's, and
+ * "teams" is searched for in the list. Words that name nothing on that
+ * card lead to its first offer; a row that holds no offer leaves the words
+ * to pick from everything. A product that is one of the three is shown as
+ * its starter, since the list under them leaves the starters out.
  */
-export function starterForRow(starters: readonly StarterOffer[], row: string): StarterOffer | null {
-  return starters.find((starter) => starter.row === row) ?? null;
+export function offerFound(items: readonly CatalogItem[], sought: SoughtConnector): FoundOffer {
+  const offers = items.filter(isOffer);
+  const onCard = offers.filter(
+    (item) => item.row === sought.row || item.entry.suite === sought.row
+  );
+  const pool = onCard.length > 0 ? onCard : offers;
+  const [named] = searchConnectors(
+    pool.map((item) => item.entry),
+    sought.find
+  );
+  const entry = named ?? onCard[0]?.entry;
+  if (!entry) return { kind: 'list', query: sought.find };
+  const starter = starterOffers(items).find((offer) => offer.add.includes(entry.capabilityKey));
+  if (starter) return { kind: 'starter', id: starter.id };
+  return { kind: 'list', query: named ? sought.find : entry.label };
 }
 
 /** Everything else on offer, in the catalog's order: not a starter's, not on the page. */

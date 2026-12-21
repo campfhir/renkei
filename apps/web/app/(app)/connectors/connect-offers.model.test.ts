@@ -12,8 +12,8 @@ import {
   initOffers,
   listedOffers,
   moreOffers,
+  offerFound,
   offersReducer,
-  starterForRow,
   starterOffers,
   type CatalogItem,
   type OffersAction,
@@ -97,14 +97,67 @@ describe('the three most people start with', () => {
   });
 });
 
-describe('a search result for a connector not on the page', () => {
+describe('a link to a connector not on the page', () => {
+  const TEAMS = item('teams', 'Teams', { row: 'microsoft', keywords: ['chat'] });
+  const all = [...EVERYTHING, TEAMS];
+
   it('leads to the starter that would connect it', () => {
-    expect(starterForRow(starterOffers(EVERYTHING), 'microsoft')?.id).toBe('outlook');
+    expect(offerFound(all, { find: 'outlook', row: 'microsoft' })).toEqual({
+      kind: 'starter',
+      id: 'outlook',
+    });
   });
 
-  it('leads to no starter when none would, so the list is searched', () => {
-    expect(starterForRow(starterOffers(EVERYTHING), 'zoom')).toBeNull();
-    expect(starterForRow(starterOffers([ZOOM]), 'microsoft')).toBeNull();
+  it('SharePoint on the Microsoft 365 card is its own starter, not Outlook’s', () => {
+    expect(offerFound(all, { find: 'sharepoint', row: 'microsoft' })).toEqual({
+      kind: 'starter',
+      id: 'sharepoint',
+    });
+  });
+
+  it('a product on that card that is no starter is searched for in the list', () => {
+    expect(offerFound(all, { find: 'teams', row: 'microsoft' })).toEqual({
+      kind: 'list',
+      query: 'teams',
+    });
+  });
+
+  it('Jira under the suite’s name is the Jira starter, which the list leaves out', () => {
+    const jira = { ...JIRA, entry: { ...JIRA.entry, suite: 'atlassian' as const } };
+    expect(offerFound([jira, ZOOM], { find: 'jira', row: 'atlassian' })).toEqual({
+      kind: 'starter',
+      id: 'jira',
+    });
+  });
+
+  it('words that name nothing on the card lead to its first offer', () => {
+    expect(offerFound(all, { find: 'connect calendar', row: 'microsoft' })).toEqual({
+      kind: 'starter',
+      id: 'outlook',
+    });
+    expect(offerFound(all, { find: 'video calls', row: 'zoom' })).toEqual({
+      kind: 'list',
+      query: 'Zoom',
+    });
+  });
+
+  it('a row with nothing to offer leaves the words to pick from everything', () => {
+    expect(offerFound([ZOOM, GITHUB], { find: 'meetings', row: 'microsoft' })).toEqual({
+      kind: 'list',
+      query: 'meetings',
+    });
+    expect(offerFound([ZOOM], { find: 'fax', row: 'microsoft' })).toEqual({
+      kind: 'list',
+      query: 'fax',
+    });
+  });
+
+  it('what is already on the page is not offered again', () => {
+    const connected = [{ ...OUTLOOK, connected: true }, SHAREPOINT, TEAMS];
+    expect(offerFound(connected, { find: 'outlook', row: 'microsoft' })).toEqual({
+      kind: 'starter',
+      id: 'sharepoint',
+    });
   });
 });
 

@@ -22,6 +22,7 @@ import {
   ensurePushSubscription,
 } from '@/lib/push-subscription';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { withFind } from '@/lib/app-places';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import { clientLogger } from '@/lib/client-logger';
 import {
@@ -225,7 +226,7 @@ function ChannelHints({ channels }: { channels: ChannelAvailability }): ReactNod
         <p key={channel.label} className="flex flex-wrap items-center gap-1.5">
           <span>{`${channel.label} isn’t connected with permission to send, so its boxes stay off.`}</span>
           <a
-            href={`/connectors#${channel.anchor}`}
+            href={withFind(`/connectors#connector-${channel.anchor}`, channel.label)}
             className="font-medium text-blue-600 hover:underline dark:text-blue-400"
           >
             {`Connect ${channel.label} →`}

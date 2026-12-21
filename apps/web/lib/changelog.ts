@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-21',
+    entries: [
+      {
+        kind: 'fixed',
+        title: 'A link to something you have not connected now shows where to connect it',
+        detail:
+          'A link to a connector from a chat, from the search bar or from Preferences › Notifications now opens Connectors on the right product even when you have never added it: SharePoint and Jira show their own Connect card, and anything else is found for you in the list. Before, such a link could open the top of the page, the Outlook card, or a search with nothing in it.',
+      },
+    ],
+  },
+  {
     date: '2026-12-20',
     entries: [
       {

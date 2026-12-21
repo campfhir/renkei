@@ -10,7 +10,7 @@
  * for operators only, the same rule the search applies.
  */
 
-import { matchPlaceEntries } from '@/lib/app-places';
+import { matchPlaceEntries, withFind } from '@/lib/app-places';
 import { errorResult, textResult, type LocalTool, type LocalToolContext } from '../local-tools';
 import { loadChatSidebar } from '../sidebar';
 import { listAccessibleLibraries } from '../prompts';
@@ -284,7 +284,9 @@ export function navigationTools(): LocalTool[] {
         const places: Destination[] = matchPlaceEntries(query.toLowerCase(), operator).map(
           (place) => ({
             label: place.title,
-            href: place.href,
+            // A connector this person has not added has no row to land on:
+            // the words let the page show what to connect instead.
+            href: place.section === 'Connectors' ? withFind(place.href, query) : place.href,
             detail: place.where,
             title: place.title.toLowerCase(),
             haystack: '',

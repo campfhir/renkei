@@ -14,6 +14,7 @@
  * icons, so this module draws nothing. Tested in omni-search.model.test.ts.
  */
 
+import { withFind } from '@/lib/app-places';
 import type { LibraryItem } from '@/lib/chat/artifact-library';
 import type { SpaceListItem } from '@/lib/chat/sidebar';
 import { CHAT_SEARCH_MIN_CHARS, normalizeQuery } from '@/lib/chat/search-text';
@@ -190,12 +191,7 @@ export function enterTarget(state: OmniState, flat: readonly Result[]): string |
   return flat[currentIndex(state, flat.length)]?.href ?? null;
 }
 
-/** The same address with the search's words added, so the page can use them. */
-export function withFind(href: string, query: string): string {
-  const [path, hash] = href.split('#');
-  const search = new URLSearchParams({ find: query }).toString();
-  return `${path}?${search}${hash ? `#${hash}` : ''}`;
-}
+export { withFind };
 
 export interface SectionInput {
   /** The normalized query (`queryText`). */

@@ -28,13 +28,13 @@ import {
   initOffers,
   listedOffers,
   moreOffers,
+  offerFound,
   offersReducer,
-  starterForRow,
   starterOffers,
   type CatalogItem,
 } from './connect-offers.model';
 
-/** The search the address carries, when a top-bar result led here for a connector not on the page. */
+/** The search the address carries, when a link led here for a connector not on the page. */
 function findInAddress(): { find: string; row: string } | null {
   const find = new URLSearchParams(window.location.search).get('find');
   const anchor = window.location.hash.slice(1);
@@ -52,20 +52,20 @@ export default function ConnectOffers({ items }: { items: CatalogItem[] }) {
   const offersAnchor = useCoachAnchor('connectors-add');
   const searchAnchor = useCoachAnchor('connectors-search');
 
-  // A top-bar result for a connector that is not on the page: its row is
-  // not there to scroll to. A starter that would connect it is shown;
-  // failing one, the list is searched for it and shown.
+  // A link to a connector that is not on the page (a top-bar result, a
+  // link a chat gave): its row is not there to scroll to. Its starter is
+  // shown; failing one, the list is searched for it and shown.
   useEffect(() => {
     if (sought.current) return;
     sought.current = true;
     const found = findInAddress();
     if (!found) return;
-    const starter = starterForRow(starterOffers(items), found.row);
-    if (starter) {
-      document.getElementById(`starter-${starter.id}`)?.scrollIntoView({ block: 'center' });
+    const offer = offerFound(items, found);
+    if (offer.kind === 'starter') {
+      document.getElementById(`starter-${offer.id}`)?.scrollIntoView({ block: 'center' });
       return;
     }
-    dispatch({ type: 'queryTyped', query: found.find });
+    dispatch({ type: 'queryTyped', query: offer.query });
     document.getElementById('connect-more')?.scrollIntoView({ block: 'start' });
   }, [items]);
 
