@@ -60,7 +60,7 @@ export const COACH_ANCHORS = [
   'builder-save',
 
   // An agent's own page and its runs.
-  /** Its job under its name, where the job is changed. */
+  /** What it does, under its name, where the bot is changed. */
   'agent-edit',
   /** The Team tab, where it is shared. */
   'agent-share',

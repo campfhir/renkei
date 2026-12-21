@@ -17,17 +17,20 @@
  *
  * What the bot is for goes too — its instructions, its description and
  * what it watches — so the panel can put the connectors its job calls
- * for above the rest (`suggestedConnectors`).
+ * for above the rest (`suggestedConnectors`), and offer to connect what
+ * it mentions that its owner has not connected (`suggestedToConnect`).
  */
 
+import { isOrganizationBot } from '@renkei/agents';
 import { DEFAULT_ORG_SETTINGS, getOrgSettings } from '@renkei/settings';
 import { getAgentWithOwner, type StoredAgent } from '@/lib/agents/store';
 import { listAvailableTools } from '@/lib/mcp-tools/tool-catalog';
+import { couldConnect } from '@/lib/connectors/could-connect';
 import { connectedInstances } from '@/lib/connectors/connected-instances';
 import { accountChoicesFor } from '@/lib/organization-accounts/connection';
 import AccountsPanel from './accounts-panel';
 import PermissionsPanel from './permissions-panel';
-import { offeredToBot, watchesOf, type BotJob } from './permissions.model';
+import { offeredToBot, suggestedToConnect, watchesOf, type BotJob } from './permissions.model';
 
 export default async function PermissionsTab({
   agent,
@@ -41,7 +44,7 @@ export default async function PermissionsTab({
   const owned = await getAgentWithOwner(agent.id);
   if (!owned) return null;
 
-  const [tools, settings, instances, accounts] = await Promise.all([
+  const [tools, settings, instances, accounts, offers] = await Promise.all([
     listAvailableTools(owned.ownerSubject),
     getOrgSettings(),
     // The servers and orgs the owner is connected to, and the
@@ -49,6 +52,11 @@ export default async function PermissionsTab({
     // connected themselves: the bot can be kept to some of a connector's.
     connectedInstances(owned.ownerSubject),
     accountChoicesFor(owned.ownerSubject),
+    // What the owner could connect and has not, for what the job mentions
+    // of it. An organization's bot has no person to connect anything.
+    canEdit && !isOrganizationBot(owned.ownerSubject)
+      ? couldConnect(owned.ownerSubject)
+      : Promise.resolve([]),
   ]);
   const org = settings.ok ? settings.val : DEFAULT_ORG_SETTINGS;
   const job: BotJob = {
@@ -63,6 +71,7 @@ export default async function PermissionsTab({
         agent={agent}
         catalog={offeredToBot(tools)}
         job={job}
+        toConnect={suggestedToConnect(job, offers)}
         lockedTools={org.lockedHighRiskTools}
         actApprovalPolicy={org.agentActStepsRequireApproval}
         canEdit={canEdit}

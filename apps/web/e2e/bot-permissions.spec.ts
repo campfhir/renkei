@@ -10,7 +10,7 @@
  * given showing up as a connector or as something lost.
  *
  * A new bot has no connectors, so the tab starts empty and says so. Which
- * connectors "Add a connector" offers depends on what this server has
+ * connectors "Give it access" offers depends on what this server has
  * connected; the spec takes the first one offered, whichever it is.
  *
  * Where the rules are (not pressed through here): which connectors a bot
@@ -40,13 +40,13 @@ test('a bot’s connectors: add one, save, remove it again', async ({
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: 'Has access to' })).toBeVisible();
   await expect(
-    main.getByText('This bot has access to nothing yet.', { exact: false })
+    main.getByText('This bot can’t reach anything yet.', { exact: false })
   ).toBeVisible();
   await hydrated(page);
 
   // Add the first connector on offer; it leaves the dialog's list.
-  await main.getByRole('button', { name: 'Add a connector' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add a connector' });
+  await main.getByRole('button', { name: 'Give it access' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Give it access' });
   const first = dialog.getByRole('listitem').first();
   const add = first.getByRole('button', { name: /^Add / });
   const label = ((await add.getAttribute('aria-label')) ?? '').replace(/^Add (.*): [^:]*$/, '$1');
@@ -77,7 +77,7 @@ test('a bot’s connectors: add one, save, remove it again', async ({
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   ).toBeLessThanOrEqual(0);
   await hydrated(page);
-  await main.getByRole('button', { name: 'Add a connector' }).click();
+  await main.getByRole('button', { name: 'Give it access' }).click();
   await expect(dialog).toBeVisible();
   expect(
     await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)
@@ -122,7 +122,7 @@ test('a bot’s connectors: add one, save, remove it again', async ({
   expect((await removed).status()).toBe(200);
   await page.reload();
   await expect(
-    main.getByText('This bot has access to nothing yet.', { exact: false })
+    main.getByText('This bot can’t reach anything yet.', { exact: false })
   ).toBeVisible();
 });
 

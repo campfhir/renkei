@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-21',
     entries: [
       {
+        kind: 'added',
+        title: 'A new bot says what is left to set up',
+        detail:
+          'Until a bot has done its first task, its page lists what still stands in its way: that it can’t reach anything yet, what its job mentions that you haven’t connected, and a prompt to try it. “What it may do” now also offers to connect what the job mentions, and comes back to the bot afterwards.',
+      },
+      {
+        kind: 'changed',
+        title: 'A bot is changed by saying what should be different',
+        detail:
+          "Under a bot's name, “What it does” is now a summary you only read, and “Change what it does” asks what should change. You see which parts of its instructions would change, with what was added and taken out, before anything is saved. Each part of the instructions also has its own Edit, saved exactly as typed.",
+      },
+      {
         kind: 'changed',
         title: 'Connecting something says it worked and takes you back',
         detail:

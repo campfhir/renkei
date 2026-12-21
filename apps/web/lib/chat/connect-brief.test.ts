@@ -1,4 +1,5 @@
-import { CONNECT_BRIEF_NAMED, connectBriefOf, unconnected } from './connect-brief';
+import { unconnected } from '@/lib/connectors/could-connect';
+import { CONNECT_BRIEF_NAMED, connectBriefOf } from './connect-brief';
 
 const entry = (capabilityKey: string, label: string) => ({
   capabilityKey,

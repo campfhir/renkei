@@ -2,7 +2,7 @@
 
 /**
  * The "What it may do" tab of a bot: what it has access to, and no more.
- * A bot starts with access to nothing; "Add a connector" opens the
+ * A bot starts with access to nothing; "Give it access" opens the
  * connectors its owner has and it lacks, the ones its job calls for
  * first, and "Remove" in a connector's dialog takes one away again. So the tab reads
  * as a short list ("Has access to: Jira, Outlook") however many
@@ -37,6 +37,7 @@
  * This file draws the grid, makes the one call and dispatches its answer.
  */
 
+import Link from 'next/link';
 import { useMemo, useReducer } from 'react';
 import {
   Badge,
@@ -54,7 +55,9 @@ import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';
 import type { StoredAgent } from '@/lib/agents/store';
 import { sendJsonFull } from '@/lib/fetch-json';
+import { withBack } from '@/lib/connectors/connect-return';
 import { useRefresh } from '@/lib/use-refresh';
+import { connectForBotHref } from './setup.model';
 import {
   LEVEL_LABEL,
   OTHER_CONNECTOR,
@@ -77,6 +80,7 @@ import {
   type AddableConnector,
   type BotJob,
   type CatalogTool,
+  type ConnectSuggestion,
   type ConnectorNode,
   type GroupLevel,
   type GroupNode,
@@ -421,7 +425,7 @@ function ExactDialog({
 
 /**
  * A connector the bot does not have, with the press that adds it: a
- * suggestion above the grid, or a row of "Add a connector". Under its
+ * suggestion above the grid, or a row of "Give it access". Under its
  * name is why the bot's job calls for it, or else what adding it turns on.
  */
 function AddRow({
@@ -453,7 +457,34 @@ function AddRow({
 }
 
 /**
- * "Add a connector": what the bot's owner has connected and the bot does
+ * Something the bot's job mentions that its owner has not connected: it
+ * cannot be added yet, so the press goes to where it is connected, and
+ * comes back to this tab after.
+ */
+function ConnectRow({ agentId, offer }: { agentId: string; offer: ConnectSuggestion }) {
+  return (
+    <li className={`flex min-w-0 items-center gap-3 px-3 py-2 ${insetClass()}`}>
+      <ConnectorMark connector={offer} />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 text-sm font-medium break-words">
+          {offer.label}
+          <Badge tone="neutral">Not connected yet</Badge>
+        </div>
+        <div className={`text-xs ${muted}`}>{offer.reason}</div>
+      </div>
+      <Link
+        href={connectForBotHref(agentId, offer.label)}
+        aria-label={`Connect ${offer.label}`}
+        className={buttonClass('secondary', 'sm')}
+      >
+        Connect
+      </Link>
+    </li>
+  );
+}
+
+/**
+ * "Give it access": what the bot's owner has connected and the bot does
  * not have, the ones its job calls for first. It stays open so several
  * can be added; one that is added leaves the list.
  */
@@ -468,7 +499,7 @@ function AddDialog({
 }) {
   const close = () => dispatch({ type: 'addClosed' });
   return (
-    <Modal title="Add a connector" size="lg" onClose={close}>
+    <Modal title="Give it access" size="lg" onClose={close}>
       <div className="@container space-y-3">
         <Input
           type="search"
@@ -510,6 +541,7 @@ export default function PermissionsPanel({
   agent,
   catalog,
   job,
+  toConnect,
   lockedTools,
   actApprovalPolicy,
   canEdit,
@@ -519,6 +551,8 @@ export default function PermissionsPanel({
   catalog: CatalogTool[];
   /** What the bot is for: what the suggestions above the grid are read from. */
   job: BotJob;
+  /** What its job mentions that its owner has not connected (`suggestedToConnect`). */
+  toConnect: ConnectSuggestion[];
   lockedTools: string[];
   actApprovalPolicy: ActApprovalPolicy;
   canEdit: boolean;
@@ -549,9 +583,13 @@ export default function PermissionsPanel({
     if (!canEdit)
       return 'This bot has access to nothing, so it cannot look anything up or change anything.';
     return addable.length > 0
-      ? 'This bot has access to nothing yet. Add a connector to let it look things up or do things for you.'
-      : 'Nothing is connected yet, so there is nothing to give this bot.';
+      ? 'This bot can’t reach anything yet. Give it access to let it look things up or do things for you.'
+      : 'Nothing of yours is connected yet, so there is nothing to give this bot.';
   }
+  // What its job mentions and nobody has connected: offered to who may
+  // change the bot, and not in the middle of a search.
+  const connectFirst = canEdit && !tree.searching ? toConnect : [];
+  const nothingConnected = canEdit && !tree.searching && nothingToShow && addable.length === 0;
 
   async function save() {
     const body = saveBody(state, agent);
@@ -590,25 +628,43 @@ export default function PermissionsPanel({
         </div>
         {canEdit ? (
           <Button aria-haspopup="dialog" onClick={() => dispatch({ type: 'addOpened' })}>
-            Add a connector
+            Give it access
           </Button>
         ) : null}
       </div>
 
-      {nothingToShow ? <p className={`${cardClass()} text-sm ${muted}`}>{nothingLine()}</p> : null}
+      {nothingToShow ? (
+        <p className={`${cardClass()} text-sm ${muted}`}>
+          {nothingLine()}
+          {nothingConnected ? (
+            <>
+              {' '}
+              <Link
+                href={withBack('/connectors', `/agents/${agent.id}?tab=may`)}
+                className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+              >
+                Connect something
+              </Link>
+            </>
+          ) : null}
+        </p>
+      ) : null}
 
-      {suggestions.length > 0 ? (
+      {suggestions.length > 0 || connectFirst.length > 0 ? (
         <section aria-labelledby="permissions-suggested" className={cardClass()}>
           <h3 id="permissions-suggested" className="text-sm font-semibold">
             Suggested for this bot
           </h3>
           <p className={`text-xs ${muted}`}>
             Its job calls for these and it does not have them. Adding one waits for Save like any
-            other change.
+            other change; one that is not connected yet is connected first.
           </p>
           <ul className="mt-3 grid grid-cols-1 gap-2 @xl:grid-cols-2">
             {suggestions.map((suggestion) => (
               <AddRow key={suggestion.key} connector={suggestion} dispatch={dispatch} />
+            ))}
+            {connectFirst.map((offer) => (
+              <ConnectRow key={offer.key} agentId={agent.id} offer={offer} />
             ))}
           </ul>
         </section>

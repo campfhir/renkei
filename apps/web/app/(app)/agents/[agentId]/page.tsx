@@ -35,7 +35,10 @@ import { who } from '@/lib/log-actor';
 import MemoryPanel from './memory-panel';
 import KnowledgePanel from './knowledge-panel';
 import InstructionsEditor from './instructions-editor';
-import JobEditor from './job-editor';
+import WhatItDoes from './what-it-does';
+import SetupCard from './setup-card';
+import { setupSteps } from './setup.model';
+import { offeredToBot, suggestedToConnect } from './permissions.model';
 import GuardrailsEditor from './guardrails-editor';
 import BotName from './bot-name';
 import BotUsage from './bot-usage';
@@ -65,6 +68,9 @@ import {
   type BotStatusTone,
 } from './bot-page.model';
 import { latestOptimization } from '@/lib/agents/optimization-store';
+import { withoutGiven } from '@/lib/agents/platform-tools';
+import { couldConnect } from '@/lib/connectors/could-connect';
+import { listAvailableTools } from '@/lib/mcp-tools/tool-catalog';
 import { badgeClass, buttonClass, cardClass } from '@renkei/ui';
 
 /** The statuses of a run that is a task (not "Nothing to do"), for reading the latest tasks alone. */
@@ -195,6 +201,26 @@ export default async function AgentOverviewPage({
   const reviewNotes = parseReviewNotes(agent.reviewNotes);
   const status = botStatus(agent.enabled, liveCounts);
   const message = messageButton(agentId, agent.enabled);
+  // What is left to set up, for its owner, until it has worked once. An
+  // organization's bot is given the organization's accounts by an admin,
+  // so nothing of a person's is offered to connect for it.
+  const settingUp = isOwner && recentRuns.length === 0;
+  const [givable, offers] =
+    settingUp && !organization
+      ? await Promise.all([
+          listAvailableTools(access.ownerSubject).then(offeredToBot),
+          couldConnect(access.ownerSubject),
+        ])
+      : [null, []];
+  const setup = setupSteps({
+    agentId,
+    // Renkei's own tools, which every bot is given, reach nothing of a person's.
+    tools: withoutGiven(agent.tools),
+    canGive: givable === null || givable.length > 0,
+    toConnect: suggestedToConnect(agent, offers),
+    hasWorked: !settingUp,
+    messageHref: message.href,
+  });
   // The owner picks from all their other bots; anyone else is only shown
   // the ones this bot already works with.
   const otherBots = ownerBots
@@ -437,8 +463,10 @@ export default async function AgentOverviewPage({
       </header>
 
       <CoachTarget name="agent-edit">
-        <JobEditor agent={agent} watchLines={watchLines} canEdit={isOwner} />
+        <WhatItDoes agent={agent} watchLines={watchLines} canEdit={isOwner} />
       </CoachTarget>
+
+      <SetupCard steps={setup} />
 
       <BotTabs
         panels={{

@@ -116,7 +116,7 @@ export interface PermissionsState {
   /** The kinds opened to their tools, by `GroupNode.key`. */
   openGroups: string[];
   search: string;
-  /** The "Add a connector" dialog is open. */
+  /** The "Give it access" dialog is open. */
   adding: boolean;
   /** What is typed in that dialog to find a connector by name. */
   addSearch: string;
@@ -136,7 +136,7 @@ export type PermissionsAction =
   /** "Be more exact" on a card: its kinds and tools open in a dialog. */
   | { type: 'exactOpened'; connector: string }
   | { type: 'exactClosed' }
-  /** "Add a connector": the ones the bot does not have open in a dialog. */
+  /** "Give it access": the ones the bot does not have open in a dialog. */
   | { type: 'addOpened' }
   | { type: 'addClosed' }
   | { type: 'addSearchChanged'; value: string }
@@ -560,7 +560,7 @@ export function botConnectors(tree: { connectors: ConnectorNode[] }): ConnectorN
   return tree.connectors.filter((connector) => connector.preset !== 'off');
 }
 
-/** A connector the bot does not have, as "Add a connector" offers it. */
+/** A connector the bot does not have, as "Give it access" offers it. */
 export interface AddableConnector {
   key: string;
   label: string;
@@ -572,7 +572,7 @@ export interface AddableConnector {
 }
 
 /**
- * What "Add a connector" lists: every connector the bot has nothing on
+ * What "Give it access" lists: every connector the bot has nothing on
  * from, narrowed by what is typed there (not by the tab's own search).
  * The ones its job calls for first, then the rest by name.
  */
@@ -801,6 +801,56 @@ function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
+/** The words a bot's owner wrote about it: its summary and its instructions. */
+function jobText(job: BotJob): string {
+  return `${job.description ?? ''}\n${job.instructions}`;
+}
+
+/**
+ * Why a bot's job calls for a connector, read off its words: they say the
+ * connector's name, or a word that means that connector alone. Null when
+ * they say neither.
+ */
+function jobMention(
+  text: string,
+  key: string,
+  label: string
+): { rank: number; reason: string } | null {
+  if (mentions(text, label)) return { rank: 1, reason: `Its job mentions ${label}` };
+  const word = (DISTINCT_WORDS.get(key) ?? []).find((entry) => mentions(text, entry));
+  return word ? { rank: 2, reason: `Its job mentions “${word}”` } : null;
+}
+
+/** Something the bot's owner could connect and has not, that its job calls for. */
+export interface ConnectSuggestion {
+  key: string;
+  label: string;
+  /** "Its job mentions Jira". */
+  reason: string;
+}
+
+/**
+ * What to offer to connect: of what the owner could connect and has not
+ * (`offers`), what the bot's job mentions, by name first and then by a
+ * word that means it alone, and no more than `MAX_SUGGESTIONS`. Nothing
+ * of these can be given to the bot until it is connected, so the offer
+ * is a way to the Connectors page, not a press that adds it.
+ */
+export function suggestedToConnect(
+  job: Pick<BotJob, 'description' | 'instructions'>,
+  offers: readonly { capabilityKey: string; label: string }[]
+): ConnectSuggestion[] {
+  const text = jobText({ ...job, watches: [] });
+  return offers
+    .flatMap((offer) => {
+      const why = jobMention(text, offer.capabilityKey, offer.label);
+      return why ? [{ why, key: offer.capabilityKey, label: offer.label }] : [];
+    })
+    .sort((left, right) => left.why.rank - right.why.rank || byText(left.label, right.label))
+    .slice(0, MAX_SUGGESTIONS)
+    .map(({ why, key, label }) => ({ key, label, reason: why.reason }));
+}
+
 /**
  * The connectors to offer above the grid: ones the bot cannot use at all
  * as it is stored, and that its job calls for. No model is asked; the
@@ -817,7 +867,7 @@ function lowerFirst(text: string): string {
  */
 export function suggestedConnectors(state: PermissionsState): Suggestion[] {
   const has = new Set(state.stored.tools);
-  const text = `${state.job.description ?? ''}\n${state.job.instructions}`;
+  const text = jobText(state.job);
   const found: { rank: number; suggestion: Suggestion }[] = [];
 
   for (const [key, tools] of toolsByConnector(state)) {
@@ -827,14 +877,9 @@ export function suggestedConnectors(state: PermissionsState): Suggestion[] {
     if (!first || first.preset === 'off') continue;
 
     const watch = state.job.watches.find((entry) => entry.connector === key);
-    const word = (DISTINCT_WORDS.get(key) ?? []).find((entry) => mentions(text, entry));
     const why = watch
       ? { rank: 0, reason: `It watches for when ${lowerFirst(watch.label)}` }
-      : mentions(text, label)
-        ? { rank: 1, reason: `Its job mentions ${label}` }
-        : word
-          ? { rank: 2, reason: `Its job mentions “${word}”` }
-          : null;
+      : jobMention(text, key, label);
     if (!why) continue;
 
     found.push({

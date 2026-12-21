@@ -3,11 +3,14 @@
  * and changed in place.
  *
  * Instructions are Markdown with a `## Heading` over each part (Goal,
- * Steps, …). The page shows each part under its heading, and Edit turns
- * each into a box to type in; the headings stay as they are, so the
- * shape the bot is written to keeps. Save puts the parts back together
- * and sends the bot with them (PUT /api/agents/{id}). Instructions with
- * no headings are one box.
+ * Approach, Rules, …). The page shows each part under its heading with an
+ * Edit of its own, which turns that part into a box with Save and Cancel
+ * under it; the headings stay as they are, so the shape the bot is
+ * written to keeps. Save stores exactly what was typed: the part goes
+ * back among the others as they are stored and the bot is sent with them
+ * (PUT /api/agents/{id}), with nothing to confirm. Several parts can be
+ * open at once, each saved by itself. Instructions with no headings are
+ * one part, and a bot with none yet has one to write in.
  *
  * Tested in instructions.model.test.ts.
  */
@@ -47,72 +50,101 @@ export function instructionsOf(sections: readonly Section[]): string {
 }
 
 export interface InstructionsState {
-  /** The parts as typed while editing; null while only reading. */
-  editing: Section[] | null;
-  saving: boolean;
-  /** Why the last save was refused, until the next change. */
-  error: string | null;
+  /** The parts open as boxes, by their place among the parts, each as typed. */
+  open: Record<number, string>;
+  /** The part whose save is on its way; null when none is. */
+  saving: number | null;
+  /** Why the last save was refused and of which part, until that part changes. */
+  error: { index: number; message: string } | null;
 }
 
 export type InstructionsAction =
-  | { type: 'editStarted'; instructions: string }
+  | { type: 'editStarted'; index: number; body: string }
   | { type: 'typed'; index: number; body: string }
-  | { type: 'cancelled' }
-  | { type: 'saveStarted' }
+  | { type: 'cancelled'; index: number }
+  | { type: 'saveStarted'; index: number }
   | { type: 'saved' }
   | { type: 'saveFailed'; message: string };
 
-export const INITIAL: InstructionsState = { editing: null, saving: false, error: null };
+export const INITIAL: InstructionsState = { open: {}, saving: null, error: null };
+
+/** The parts the page shows: the instructions' own, or one to write in when there are none. */
+export function partsOf(instructions: string): Section[] {
+  const sections = sectionsOf(instructions);
+  return sections.length > 0 ? sections : [{ heading: null, body: '' }];
+}
+
+function without(open: Record<number, string>, index: number): Record<number, string> {
+  return Object.fromEntries(Object.entries(open).filter(([key]) => Number(key) !== index));
+}
 
 export function reducer(state: InstructionsState, action: InstructionsAction): InstructionsState {
   switch (action.type) {
-    case 'editStarted': {
-      if (state.saving) return state;
-      const sections = sectionsOf(action.instructions);
-      // A bot with no instructions yet still gets a box to write some in.
-      return {
-        ...INITIAL,
-        editing: sections.length > 0 ? sections : [{ heading: null, body: '' }],
-      };
-    }
+    case 'editStarted':
+      return action.index in state.open
+        ? state
+        : { ...state, open: { ...state.open, [action.index]: action.body } };
     case 'typed':
-      if (!state.editing || state.saving) return state;
+      if (!(action.index in state.open) || state.saving === action.index) return state;
       return {
         ...state,
-        error: null,
-        editing: state.editing.map((section, index) =>
-          index === action.index ? { ...section, body: action.body } : section
-        ),
+        open: { ...state.open, [action.index]: action.body },
+        error: state.error?.index === action.index ? null : state.error,
       };
     case 'cancelled':
-      return state.saving ? state : INITIAL;
+      if (state.saving === action.index) return state;
+      return {
+        ...state,
+        open: without(state.open, action.index),
+        error: state.error?.index === action.index ? null : state.error,
+      };
     case 'saveStarted':
-      return state.editing && !state.saving ? { ...state, saving: true, error: null } : state;
+      // One save at a time: each replaces the whole bot.
+      return state.saving === null && action.index in state.open
+        ? { ...state, saving: action.index, error: null }
+        : state;
     case 'saved':
-      return INITIAL;
+      return state.saving === null
+        ? state
+        : { ...state, open: without(state.open, state.saving), saving: null };
     case 'saveFailed':
-      // The boxes stay as typed, so nothing written is lost.
-      return { ...state, saving: false, error: action.message };
+      // The box stays as typed, so nothing written is lost.
+      return state.saving === null
+        ? state
+        : { ...state, saving: null, error: { index: state.saving, message: action.message } };
   }
 }
 
-/** Save is there to press when the parts say something other than what is stored. */
-export function canSave(state: InstructionsState, stored: string): boolean {
-  if (!state.editing || state.saving) return false;
-  const typed = instructionsOf(state.editing);
-  return typed.length > 0 && typed !== instructionsOf(sectionsOf(stored));
+/** The stored instructions with one part's box in place of what is stored. */
+function withPart(stored: string, index: number, body: string): string {
+  return instructionsOf(
+    partsOf(stored).map((part, place) => (place === index ? { ...part, body } : part))
+  );
 }
 
-/** What Save sends: the bot as it stands with its instructions replaced, and its summary to be written again. */
-export function requestBody(agent: StoredAgent, state: InstructionsState): AgentSaveBody | null {
-  if (!state.editing) return null;
+/** A part's Save is there to press when its box says something other than what is stored. */
+export function canSave(state: InstructionsState, stored: string, index: number): boolean {
+  const typed = state.open[index];
+  if (typed === undefined || state.saving !== null) return false;
+  const next = withPart(stored, index, typed);
+  return next.length > 0 && next !== instructionsOf(sectionsOf(stored));
+}
+
+/** What a part's Save sends: the bot as it stands with that part replaced, and its summary to be written again. */
+export function requestBody(
+  agent: StoredAgent,
+  state: InstructionsState,
+  index: number
+): AgentSaveBody | null {
+  const typed = state.open[index];
+  if (typed === undefined) return null;
   return savePayloadOf(agent, {
-    instructions: instructionsOf(state.editing),
+    instructions: withPart(agent.instructions, index, typed),
     refreshDescription: true,
   });
 }
 
-/** The line under the boxes when a save was refused. */
-export function errorLine(state: InstructionsState): string | null {
-  return state.error ? `${state.error} Nothing was changed.` : null;
+/** The line under a part's box when its save was refused. */
+export function errorLine(state: InstructionsState, index: number): string | null {
+  return state.error?.index === index ? `${state.error.message} Nothing was changed.` : null;
 }

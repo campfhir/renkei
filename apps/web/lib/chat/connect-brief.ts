@@ -10,23 +10,13 @@
  * the Connectors page offers it in (connector-benefits.ts).
  */
 
-import type { ConnectorEntry } from '@/lib/connector-catalog';
 import { benefitOf } from '@/lib/connector-benefits';
-import { resolveAudienceAllows } from '@/lib/connectors/audience';
-import { resolveUserCatalog } from '@/lib/connectors/user-catalog';
+import { couldConnect, type ConnectOffer } from '@/lib/connectors/could-connect';
 
 /** How many are named; the rest are counted, and the Connectors page lists them. */
 export const CONNECT_BRIEF_NAMED = 12;
 
-type Offer = Pick<ConnectorEntry, 'capabilityKey' | 'label' | 'summary'>;
-
-/** What the person could connect: offered to them, and not connected. */
-export function unconnected<Entry extends Offer>(
-  offered: readonly Entry[],
-  connected: ReadonlySet<string>
-): Entry[] {
-  return offered.filter((entry) => !connected.has(entry.capabilityKey));
-}
+type Offer = ConnectOffer;
 
 /** The brief for those, or null when there is nothing left to connect. */
 export function connectBriefOf(offers: readonly Offer[]): string | null {
@@ -42,14 +32,7 @@ export function connectBriefOf(offers: readonly Offer[]): string | null {
   ].join('\n');
 }
 
-/** The brief for a person, from their catalog. One that cannot be read says nothing. */
+/** The brief for a person, from what they could connect. */
 export async function connectBriefFor(subject: string): Promise<string | null> {
-  try {
-    const catalog = await resolveUserCatalog(subject, {
-      audienceAllows: await resolveAudienceAllows(subject),
-    });
-    return connectBriefOf(unconnected(catalog.available, catalog.connected));
-  } catch {
-    return null;
-  }
+  return connectBriefOf(await couldConnect(subject));
 }

@@ -25,6 +25,7 @@ import {
   refusalLines,
   saveBody,
   suggestedConnectors,
+  suggestedToConnect,
   watchesOf,
   MAX_SUGGESTIONS,
   type BotJob,
@@ -889,7 +890,7 @@ describe('what the organization requires', () => {
 });
 
 describe('adding and taking off connectors', () => {
-  it('lists only the connectors the bot has; the others are offered under Add a connector', () => {
+  it('lists only the connectors the bot has; the others are offered under Give it access', () => {
     const state = start({ tools: ['jira_search'] });
     expect(botConnectors(permissionTree(state)).map((node) => node.label)).toEqual(['Jira']);
     expect(addableConnectors(state).map((entry) => entry.label)).toContain('Outlook');
@@ -1035,5 +1036,38 @@ describe('the ways a connector can be on', () => {
         ],
       }).map((entry) => entry.preset)
     ).toEqual(['read', 'ask']);
+  });
+});
+
+describe('what a bot’s job mentions that its owner has not connected', () => {
+  const OFFERS = [
+    { capabilityKey: 'jira', label: 'Jira' },
+    { capabilityKey: 'zoom', label: 'Zoom' },
+  ];
+  const job = (instructions: string, description: string | null = null) => ({
+    instructions,
+    description,
+  });
+
+  it('offers to connect one its instructions name', () => {
+    expect(suggestedToConnect(job('Check each invoice against its Jira request.'), OFFERS)).toEqual(
+      [{ key: 'jira', label: 'Jira', reason: 'Its job mentions Jira' }]
+    );
+  });
+
+  it('reads its summary too', () => {
+    expect(
+      suggestedToConnect(job('Be helpful.', 'Summarises Zoom calls.'), OFFERS).map(
+        (offer) => offer.key
+      )
+    ).toEqual(['zoom']);
+  });
+
+  it('offers nothing when the job mentions none of them', () => {
+    expect(suggestedToConnect(job('Sort the mail.'), OFFERS)).toEqual([]);
+  });
+
+  it('offers nothing there is nothing left to connect', () => {
+    expect(suggestedToConnect(job('Triage Jira.'), [])).toEqual([]);
   });
 });
