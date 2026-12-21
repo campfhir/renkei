@@ -119,7 +119,7 @@ RUN --mount=type=cache,id=renkei-pnpm-store,target=/pnpm-store,sharing=locked \
 # The renkei command (apps/cli, Go), built for every platform it is offered
 # for. The web image hands these out from its Connectors page
 # (apps/web/lib/cli/downloads.ts); nothing of Go is in the runtime image.
-FROM golang:1.27.5-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS cli
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS cli
 ARG APP_VERSION
 WORKDIR /src
 COPY apps/cli ./
