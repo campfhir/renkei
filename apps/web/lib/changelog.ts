@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: 'A chat tells you what to connect when it cannot see something',
+        detail:
+          "Ask a chat for your calendar, your tickets or anything else you have not connected, and it now says it cannot see that yet and gives you a link straight to where you connect it. Before, it could only say it had no way to tell, or send you to the chat's tools button, which lists only what is already connected.",
+      },
+      {
+        kind: 'changed',
         title: 'Home tells you when there is nothing connected for a briefing to read',
         detail:
           'With none of your mail, calendar or work connected, Home now says so and offers Connect something, which opens Connectors, where it used to say a first briefing was on its way or that nothing needed you. Once something a briefing reads is connected, Home is as before.',

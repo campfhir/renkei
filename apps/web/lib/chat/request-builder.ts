@@ -149,6 +149,12 @@ export interface SystemPromptInput {
   /** What a chat about a project is told of it (lib/projects/asking.ts). */
   projectBrief?: string | null;
   /**
+   * What this person could connect and has not (connect-brief.ts), so a
+   * request that needs it is answered with where to connect it. Null when
+   * there is nothing left to connect, or the link tool is not offered.
+   */
+  connectBrief?: string | null;
+  /**
    * The person's IANA zone as their browser reported it (time-zone.ts);
    * null when it did not say. Named so the model reads "today" and "now"
    * in the person's day, not UTC's, and passes it to resolve_date.
@@ -578,6 +584,10 @@ export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
   }
   if (input.hasPlatformTools) {
     platform(PLATFORM_BRIEF);
+  }
+  // Beside the brief that names renkei_link, which it leans on.
+  if (input.hasPlatformTools && input.connectBrief) {
+    changing('platform', input.connectBrief);
   }
   if (input.hasDiscoverableTools) {
     platform(DISCOVERY_BRIEF);
