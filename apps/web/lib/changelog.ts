@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: 'Connecting something says it worked and takes you back',
+        detail:
+          'After you sign in to Outlook, Jira or anything else, Renkei now says it is connected and returns you to where you started: Home, or the chat that gave you the link. Connecting something your briefing reads has a new briefing written straight away, without waiting for its next time.',
+      },
+      {
+        kind: 'changed',
         title: 'A chat tells you what to connect when it cannot see something',
         detail:
           "Ask a chat for your calendar, your tickets or anything else you have not connected, and it now says it cannot see that yet and gives you a link straight to where you connect it. Before, it could only say it had no way to tell, or send you to the chat's tools button, which lists only what is already connected.",

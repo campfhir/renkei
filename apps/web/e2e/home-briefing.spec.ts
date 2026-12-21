@@ -20,6 +20,7 @@ import { LLM_STUB_REPLY } from './constants';
 import { hydrated } from './support/settle';
 import { SCREENS, reviewShot } from './support/screens';
 import { addStubModel, removeModel } from './support/stub-model';
+import { registerConnector } from './support/connectors';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -236,8 +237,39 @@ test('with nothing connected Home points at Connectors, and the way there works'
   }
 
   await main.getByRole('link', { name: 'Connect something' }).click();
-  await expect(page).toHaveURL(/\/connectors$/);
+  // Connectors is told where to bring them back to.
+  await expect(page).toHaveURL(/\/connectors\?back=%2F$/);
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+test('connecting from Home comes back to Home, told it worked', async ({
+  page,
+  person: _person,
+}) => {
+  await registerConnector(
+    page.request,
+    'microsoft',
+    {
+      clientId: 'e2e-microsoft-client',
+      clientSecret: 'e2e-microsoft-secret',
+      directoryTenantId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+    },
+    ['directoryTenantId']
+  );
+  await page.goto('/');
+  await hydrated(page);
+  // A fresh person, with Outlook on offer and nothing connected.
+  await page.getByRole('main').getByRole('link', { name: 'Connect something' }).click();
+  await expect(page).toHaveURL(/\/connectors\?back=%2F$/);
+  await hydrated(page);
+  await page.getByRole('main').getByRole('button', { name: 'Connect Outlook' }).click();
+
+  // The fake consent answers at once; the callback goes back to Home.
+  await page.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
+  await expect(page.getByText('Microsoft 365 is connected.')).toBeVisible();
+  // Said once: the note is off the address, and Home no longer points at Connectors.
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('main').getByText('Connect your mail and calendar')).toHaveCount(0);
 });
 
 test('a briefing read with nothing of the person’s own says what connecting would add', async ({

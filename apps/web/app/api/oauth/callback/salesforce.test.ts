@@ -130,7 +130,10 @@ describe('GET /api/oauth/callback — Salesforce', () => {
     const response = await GET(callback());
 
     expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe('https://renkei.example/connectors');
+    // Back on Connectors, nobody having sent them from elsewhere, told what was connected.
+    expect(response.headers.get('location')).toBe(
+      'https://renkei.example/connectors?connected=salesforce'
+    );
     expect(exchange).toHaveBeenCalledWith({
       provider: 'salesforce',
       org: 'uat',

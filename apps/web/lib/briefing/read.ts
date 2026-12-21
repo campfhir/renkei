@@ -193,6 +193,20 @@ export async function refreshBriefing(
 }
 
 /**
+ * A briefing for someone who has just connected something a briefing
+ * reads. The hour a hand refresh must wait does not hold it back: that
+ * rule is against leaning on the button, and the briefing they have could
+ * not have read what they connected. Nothing is queued with the briefing
+ * off.
+ */
+export async function briefingAfterConnect(subject: string): Promise<RefreshOutcome> {
+  const prefs = await getBriefingPrefs(subject, { fresh: true });
+  if (!prefs.enabled || !(await briefingsAllowed())) return 'off';
+  const enqueued = await agentJobsQueue().producer.enqueue(briefingJob(subject));
+  return enqueued.ok ? 'queued' : 'unavailable';
+}
+
+/**
  * What a message sent from Home carries for the model beside the person's
  * words: the briefing they were looking at, so "draft my reply to her" has
  * something to stand on. It rides as an `<attachment>` block, as a file's

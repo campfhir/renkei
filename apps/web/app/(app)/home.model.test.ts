@@ -1,4 +1,5 @@
 import {
+  CONNECT_HREF,
   canRefresh,
   canSend,
   dayShown,
@@ -89,6 +90,32 @@ describe('which face Home shows', () => {
     expect(homeFace(after({ type: 'read', briefing: briefing({ document: EMPTY }) }))).toBe(
       'quiet'
     );
+  });
+});
+
+describe('back from connecting something a briefing reads', () => {
+  it('says one is being written and keeps reading until it is in', () => {
+    const none = briefing({ document: null, generatedAt: null });
+    const state = after({ type: 'connected' }, { type: 'read', briefing: none });
+    expect(isUpdating(state)).toBe(true);
+    expect(shouldPoll(state)).toBe(true);
+    expect(centredLine(state)).toBe('Your first briefing is being written.');
+    const written = after(
+      { type: 'connected' },
+      { type: 'read', briefing: none },
+      { type: 'read', briefing: briefing() }
+    );
+    expect(isUpdating(written)).toBe(false);
+  });
+
+  it('waits for nothing with the briefing off: none was queued', () => {
+    const off = briefing({ enabled: false, document: null, generatedAt: null });
+    const state = after({ type: 'connected' }, { type: 'read', briefing: off });
+    expect(shouldPoll(state)).toBe(false);
+  });
+
+  it('the way to Connectors names Home as where to come back to', () => {
+    expect(CONNECT_HREF).toBe('/connectors?back=%2F');
   });
 });
 

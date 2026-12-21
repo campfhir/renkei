@@ -11,6 +11,7 @@
  */
 
 import { matchPlaceEntries, withFind } from '@/lib/app-places';
+import { withBack } from '@/lib/connectors/connect-return';
 import { errorResult, textResult, type LocalTool, type LocalToolContext } from '../local-tools';
 import { loadChatSidebar } from '../sidebar';
 import { listAccessibleLibraries } from '../prompts';
@@ -286,7 +287,11 @@ export function navigationTools(): LocalTool[] {
             label: place.title,
             // A connector this person has not added has no row to land on:
             // the words let the page show what to connect instead.
-            href: place.section === 'Connectors' ? withFind(place.href, query) : place.href,
+            // Once it is connected they are brought back to this chat.
+            href:
+              place.section === 'Connectors'
+                ? withBack(withFind(place.href, query), `/chat/${context.chatId}`)
+                : place.href,
             detail: place.where,
             title: place.title.toLowerCase(),
             haystack: '',

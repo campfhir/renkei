@@ -26,7 +26,9 @@ import React, { useCallback, useEffect, useReducer, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, IconButton, Notice, buttonClass, cardClass, chipClass } from '@renkei/ui';
+import { CONNECTOR_SUMMARIES } from '@renkei/briefing';
 import CoachTarget from '@/components/coach-marks/anchor';
+import { connectedArrival } from '@/components/connected-notice';
 import { Icon, ICONS } from '@/components/icons';
 import { Skeleton, SkeletonText } from '@/components/skeleton';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
@@ -252,6 +254,9 @@ export default function HomeBriefing({
 
   useEffect(() => {
     zone.current = browserZone();
+    // Back from connecting something a briefing reads: one is on its way.
+    const connected = connectedArrival();
+    if (connected !== null && connected in CONNECTOR_SUMMARIES) dispatch({ type: 'connected' });
     void read();
   }, [read]);
 

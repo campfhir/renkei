@@ -22,6 +22,7 @@ import { listCoachMarkProgress } from '@/lib/coach-marks/store';
 import CoachMarkProvider from '@/components/coach-marks/provider';
 import { NotificationCenter } from '@/components/notification-center';
 import NotificationCorner from '@/components/notification-corner';
+import ConnectedNotice from '@/components/connected-notice';
 import DesktopNotifications from '@/components/desktop-notifications';
 import KeyGuard from '@/components/key-guard';
 import ClientErrorReporter from '@/components/client-error-reporter';
@@ -189,6 +190,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
                     </AppNav>
                   </AssistantDockProvider>
                 </CoachMarkProvider>
+                <ConnectedNotice />
                 <NotificationCorner
                   corner={prefs?.toastCorner ?? 'bottom-right'}
                   toastsEnabled={prefs?.toastsEnabled ?? false}

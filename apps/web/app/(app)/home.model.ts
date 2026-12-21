@@ -12,6 +12,7 @@
  */
 
 import { recordOrNull } from '@renkei/guards';
+import { withBack } from '@/lib/connectors/connect-return';
 
 export interface HomeItem {
   title: string;
@@ -82,6 +83,8 @@ export type HomeAction =
   | { type: 'sendStarted' }
   | { type: 'sendFailed'; problem: string }
   | { type: 'refreshAsked' }
+  /** The person is back from connecting something a briefing reads: one was queued for them. */
+  | { type: 'connected' }
   | { type: 'refreshFailed'; problem: string };
 
 export const initHome: HomeState = {
@@ -104,6 +107,8 @@ export function homeReducer(state: HomeState, action: HomeAction): HomeState {
         // Once the server says one is being written, or a newer one is in, the ask is answered.
         asked:
           state.asked &&
+          // With the briefing off, none was queued and none will show.
+          action.briefing.enabled &&
           !action.briefing.updating &&
           action.briefing.generatedAt === (state.briefing?.generatedAt ?? null) &&
           action.briefing.problem === (state.briefing?.problem ?? null),
@@ -125,6 +130,7 @@ export function homeReducer(state: HomeState, action: HomeAction): HomeState {
       // The briefing comes back and the words are still in the box.
       return { ...state, leaving: false, problem: action.problem };
     case 'refreshAsked':
+    case 'connected':
       return { ...state, asked: true, problem: null };
     case 'refreshFailed':
       return { ...state, asked: false, problem: action.problem };
@@ -222,8 +228,8 @@ export function centredLine(state: HomeState): string | null {
   return null;
 }
 
-/** Where Home sends a person to connect something. */
-export const CONNECT_HREF = '/connectors';
+/** Where Home sends a person to connect something: Connectors, which brings them back here. */
+export const CONNECT_HREF = withBack('/connectors', '/');
 
 /**
  * What Home says over a briefing written with nothing of the person's own
