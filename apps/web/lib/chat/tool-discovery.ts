@@ -132,8 +132,10 @@ function summarizeInputSchema(schema: Record<string, unknown>): string {
 
 /** What find_tools says when the chat has no connectors beyond its core tools. */
 const NOTHING_TO_FIND =
-  'No connectors beyond the tools already offered are enabled on this chat. The person can turn ' +
-  "more on from the chat's tools button.";
+  'No connectors beyond the tools already offered are enabled on this chat. Something the person ' +
+  "has connected is turned on from the chat's tools button; for something they have not " +
+  'connected, call renkei_link with its name and hand over the link, which opens where they ' +
+  'connect it.';
 
 /** What find_tools says when the tool service did not answer this turn. */
 const UNAVAILABLE =

@@ -46,6 +46,35 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-21',
+    entries: [
+      {
+        kind: 'changed',
+        title: 'Connecting something says it worked and takes you back',
+        detail:
+          'After you sign in to Outlook, Jira or anything else, Renkei now says it is connected and returns you to where you started: Home, or the chat that gave you the link. Connecting something your briefing reads has a new briefing written straight away, without waiting for its next time.',
+      },
+      {
+        kind: 'changed',
+        title: 'A chat tells you what to connect when it cannot see something',
+        detail:
+          "Ask a chat for your calendar, your tickets or anything else you have not connected, and it now says it cannot see that yet and gives you a link straight to where you connect it. Before, it could only say it had no way to tell, or send you to the chat's tools button, which lists only what is already connected.",
+      },
+      {
+        kind: 'changed',
+        title: 'Home tells you when there is nothing connected for a briefing to read',
+        detail:
+          'With none of your mail, calendar or work connected, Home now says so and offers Connect something, which opens Connectors, where it used to say a first briefing was on its way or that nothing needed you. Once something a briefing reads is connected, Home is as before.',
+      },
+      {
+        kind: 'fixed',
+        title: 'A link to something you have not connected now shows where to connect it',
+        detail:
+          'A link to a connector from a chat, from the search bar or from Preferences › Notifications now opens Connectors on the right product even when you have never added it: SharePoint and Jira show their own Connect card, and anything else is found for you in the list. Before, such a link could open the top of the page, the Outlook card, or a search with nothing in it.',
+      },
+    ],
+  },
+  {
     date: '2026-12-20',
     entries: [
       {

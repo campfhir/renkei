@@ -97,6 +97,8 @@ describe('GET /api/briefing', () => {
       refreshAt: null,
       updating: false,
       problem: null,
+      // Nothing is on offer to connect until the organization sets something up.
+      connect: false,
     });
   });
 
@@ -148,6 +150,7 @@ describe('GET /api/briefing', () => {
       refreshAt: null,
       updating: false,
       problem: null,
+      connect: false,
     });
   });
 

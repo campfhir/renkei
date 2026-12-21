@@ -214,7 +214,11 @@ describe('renkei_link', () => {
 
   it('leads to the Fabric connector card, which has no page of its own', async () => {
     const found = await call('renkei_link', { to: 'lakehouse' });
-    expect(found.text).toContain(`${ORIGIN}/connectors#connector-fabric`);
+    // With the words asked for, so the page can offer it to someone who has not added it.
+    // And with this chat to come back to once it is connected.
+    expect(found.text).toMatch(
+      /\/connectors\?find=lakehouse&back=%2Fchat%2F[^#)]+#connector-fabric\)/
+    );
     expect(found.text).not.toContain(`${ORIGIN}/fabric)`);
     const listed = await call('renkei_link', {});
     expect(listed.text).not.toContain(`${ORIGIN}/fabric)`);

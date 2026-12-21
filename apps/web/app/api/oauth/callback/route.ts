@@ -66,6 +66,7 @@ import {
   type GrantOpError,
 } from '@renkei/delegate-client';
 import { getServer, serverIdOfOrgPending, serverIdOfProvider } from '@renkei/connector-mcp';
+import { connectedRedirect } from '@/lib/connectors/connected-redirect';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { refreshToolList } from '@/lib/mcp-servers/remote';
 import { ensureWatching } from '@/lib/mcp-servers/watch';
@@ -740,14 +741,8 @@ async function handleCallback(
       targetLabel: 'atlassian',
     });
     invalidateToolCatalogCache(pendingSignIn.subject);
-    // Back to the connectors page, which shows the fresh connection status.
-    const connectorsUrl = new URL(`/connectors`, appOriginResult.val);
-    logger.debug('{actor}: redirecting to {url} after the Jira connect', {
-      component: 'auth/oauth',
-      ...actor,
-      url: connectorsUrl.toString(),
-    });
-    return NextResponse.redirect(connectorsUrl);
+    // Back to where they started, or the connectors page, told it worked.
+    return connectedRedirect(request, appOriginResult.val, pendingSignIn.subject, 'jira');
   } catch (err) {
     logger.error(
       'the {connector} connect{startedByPhrase} failed with an unexpected error; nothing was stored and the person saw "Authentication failed": {error}',
@@ -987,7 +982,7 @@ async function handleAtlassianJsmCallback(
     targetLabel: ATLASSIAN_JSM,
   });
   invalidateToolCatalogCache(subject);
-  return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+  return connectedRedirect(request, originResult.val, subject, 'jsm');
 }
 
 /**
@@ -1486,7 +1481,7 @@ async function handleAtlassianConfluenceCallback(
     targetLabel: ATLASSIAN_CONFLUENCE,
   });
   invalidateToolCatalogCache(subject);
-  return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+  return connectedRedirect(request, originResult.val, subject, 'atlassian-confluence');
 }
 
 /**
@@ -1595,7 +1590,7 @@ async function handleAtlassianAdminCallback(
     targetLabel: ATLASSIAN_ADMIN,
   });
   invalidateToolCatalogCache(subject);
-  return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+  return connectedRedirect(request, originResult.val, subject, 'jira-admin');
 }
 
 /**
@@ -1691,7 +1686,7 @@ async function handleAtlassianBitbucketCallback(
     targetLabel: ATLASSIAN_BITBUCKET,
   });
   invalidateToolCatalogCache(subject);
-  return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+  return connectedRedirect(request, originResult.val, subject, 'atlassian-bitbucket');
 }
 
 /* -------------------------------- WebEx -------------------------------- */
@@ -1804,7 +1799,7 @@ async function handleWebexUserCallback(
     targetLabel: WEBEX_USER,
   });
   invalidateToolCatalogCache(subject);
-  return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+  return connectedRedirect(request, originResult.val, subject, 'webex');
 }
 
 /* -------------------------------- GitHub -------------------------------- */
@@ -1901,7 +1896,7 @@ async function handleGitHubCallback(
     targetLabel: GITHUB,
   });
   invalidateToolCatalogCache(subject);
-  return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+  return connectedRedirect(request, originResult.val, subject, 'github');
 }
 
 /* ------------------------------- Microsoft ------------------------------- */
@@ -2034,7 +2029,7 @@ async function handleMicrosoftCallback(
     targetLabel: MICROSOFT,
   });
   invalidateToolCatalogCache(subject);
-  return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+  return connectedRedirect(request, originResult.val, subject, 'microsoft');
 }
 
 /** What a Microsoft authorization code becomes, for either Entra app registration. */
@@ -2192,7 +2187,7 @@ async function handleEntraDeveloperCallback(
     targetLabel: ENTRA_DEVELOPER,
   });
   invalidateToolCatalogCache(subject);
-  return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+  return connectedRedirect(request, originResult.val, subject, 'entra-developer');
 }
 
 /** An Entra app registration whose token is for one API that is not Graph. */
@@ -2289,7 +2284,7 @@ async function handleEntraResourceCallback(
     targetLabel: provider,
   });
   invalidateToolCatalogCache(subject);
-  return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+  return connectedRedirect(request, originResult.val, subject, provider);
 }
 
 /* ------------------------------ Salesforce ------------------------------ */
@@ -2462,7 +2457,7 @@ async function handleSalesforceCallback(
     targetLabel: `${kind.provider}:${connector.key}`,
   });
   invalidateToolCatalogCache(subject);
-  return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+  return connectedRedirect(request, originResult.val, subject, kind.provider);
 }
 
 /* --------------------------------- Zoom --------------------------------- */
@@ -2611,7 +2606,7 @@ async function handleZoomCallback(
     targetLabel: ZOOM,
   });
   invalidateToolCatalogCache(subject);
-  return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+  return connectedRedirect(request, originResult.val, subject, 'zoom');
 }
 
 /* -------------------------------- OnBase -------------------------------- */
@@ -2709,7 +2704,7 @@ async function handleMcpServerCallback(
     targetLabel: `mcp-${server.val.slug}`,
   });
   invalidateToolCatalogCache(subject);
-  return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+  return connectedRedirect(request, originResult.val, subject, `mcp-${server.val.slug}`);
 }
 
 /**
@@ -2947,5 +2942,5 @@ async function handleOnBaseCallback(
     targetLabel: spec.grantProvider,
   });
   invalidateToolCatalogCache(subject);
-  return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+  return connectedRedirect(request, originResult.val, subject, spec.grantProvider);
 }

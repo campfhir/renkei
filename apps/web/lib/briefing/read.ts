@@ -10,6 +10,7 @@
 import { getDataStore } from '@renkei/db';
 import type { LlmContentBlock } from '@renkei/agent-llm';
 import {
+  CONNECTOR_SUMMARIES,
   briefingAsText,
   briefingJob,
   isQuietBriefing,
@@ -20,6 +21,8 @@ import { delegateClient } from '@renkei/delegate-client';
 import { agentJobsQueue } from '@renkei/queue';
 import { getOrgSettings } from '@renkei/settings';
 import { getBriefingPrefs } from '@renkei/user-prefs';
+import { resolveAudienceAllows } from '@/lib/connectors/audience';
+import { resolveUserCatalog } from '@/lib/connectors/user-catalog';
 
 /** How long a briefing "being written" is believed: past it the writer is taken for dead. */
 const WRITING_MINUTES = 20;
@@ -68,6 +71,41 @@ export interface BriefingView {
    * (their key is not delegated; signing in again renews it) or 'failed'.
    */
   problem: 'needs-sign-in' | 'failed' | null;
+  /**
+   * Nothing of the person's own that a briefing reads is connected, and
+   * their organization offers something that is: Home points them at
+   * Connectors (`connectFirst`).
+   */
+  connect: boolean;
+}
+
+/**
+ * Whether Home should point a person at Connectors: none of what they
+ * have connected is something a briefing reads, and something they could
+ * connect is. `offered` is what the organization lets this person connect,
+ * so what Renkei reads for everyone (its own knowledge) does not count as
+ * theirs, and a person offered nothing a briefing reads is not sent to a
+ * page with nothing on it. Somebody who connected their mail and then left
+ * it out of their briefing chose that, and is not asked again.
+ */
+export function connectFirst(offered: readonly string[], connected: ReadonlySet<string>): boolean {
+  const read = offered.filter((key) => key in CONNECTOR_SUMMARIES);
+  return read.length > 0 && !read.some((key) => connected.has(key));
+}
+
+/** `connectFirst` for a person, from their catalog. A catalog that cannot be read points nowhere. */
+async function shouldConnectFirst(subject: string): Promise<boolean> {
+  try {
+    const catalog = await resolveUserCatalog(subject, {
+      audienceAllows: await resolveAudienceAllows(subject),
+    });
+    return connectFirst(
+      catalog.available.map((entry) => entry.capabilityKey),
+      catalog.connected
+    );
+  } catch {
+    return false;
+  }
 }
 
 function parsed(text: string): unknown {
@@ -102,9 +140,13 @@ export async function readBriefing(subject: string, now: Date = new Date()): Pro
       refreshAt: null,
       updating: false,
       problem: null,
+      connect: false,
     };
   }
-  const row = await getDataStore().briefings.get(subject);
+  const [row, connect] = await Promise.all([
+    getDataStore().briefings.get(subject),
+    shouldConnectFirst(subject),
+  ]);
   let document: BriefingDocument | null = null;
   if (row?.content) {
     const opened = await delegateClient().openForSubject(subject, [row.content]);
@@ -126,6 +168,7 @@ export async function readBriefing(subject: string, now: Date = new Date()): Pro
       : row.lastError === 'needs-sign-in'
         ? 'needs-sign-in'
         : 'failed',
+    connect,
   };
 }
 
@@ -145,6 +188,20 @@ export async function refreshBriefing(
   if (!prefs.enabled || !(await briefingsAllowed())) return 'off';
   const row = await getDataStore().briefings.get(subject);
   if (refreshAllowedAt(row?.generatedAt ?? null, now)) return 'too-soon';
+  const enqueued = await agentJobsQueue().producer.enqueue(briefingJob(subject));
+  return enqueued.ok ? 'queued' : 'unavailable';
+}
+
+/**
+ * A briefing for someone who has just connected something a briefing
+ * reads. The hour a hand refresh must wait does not hold it back: that
+ * rule is against leaning on the button, and the briefing they have could
+ * not have read what they connected. Nothing is queued with the briefing
+ * off.
+ */
+export async function briefingAfterConnect(subject: string): Promise<RefreshOutcome> {
+  const prefs = await getBriefingPrefs(subject, { fresh: true });
+  if (!prefs.enabled || !(await briefingsAllowed())) return 'off';
   const enqueued = await agentJobsQueue().producer.enqueue(briefingJob(subject));
   return enqueued.ok ? 'queued' : 'unavailable';
 }

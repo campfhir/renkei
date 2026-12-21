@@ -115,6 +115,7 @@ import { createLocalToolSet, type LocalTool } from './local-tools';
 import { findToolsTool, recallDiscoveredTools } from './tool-discovery';
 import { PLATFORM_CONNECTOR, PLATFORM_LABEL } from './platform-tools';
 import { LINK_TOOL } from './platform-tools/navigation';
+import { connectBriefFor } from './connect-brief';
 import { openTurnChannel, type TurnChannel } from './turn-events';
 import { createTurnStore } from './turn-store';
 import {
@@ -1296,6 +1297,11 @@ async function turnPrompt(
   // The hours the person's day runs (Preferences › Briefing), for a time
   // the model proposes: the defaults when they cannot be read.
   const briefingPrefs = await getBriefingPrefs(input.session.subject);
+  // What they could connect, for a request that needs something they have
+  // not: only where the link tool is there to hand the way over.
+  const connectBrief = localTools.has(LINK_TOOL)
+    ? await connectBriefFor(input.session.subject)
+    : null;
   const sectionsWith = (summary: string | null) =>
     buildSystemSections({
       personName: person?.displayName ?? person?.email ?? null,
@@ -1332,6 +1338,7 @@ async function turnPrompt(
       pythonAllowed,
       autoMode: setting.auto,
       agentsBrief,
+      connectBrief,
       timeZone: input.timeZone ?? null,
       workday: { from: briefingPrefs.activeFrom, to: briefingPrefs.activeTo },
       now: new Date(),

@@ -1,0 +1,65 @@
+import {
+  connectedPath,
+  connectedWords,
+  returnCookie,
+  returnPath,
+  withBack,
+  withoutConnected,
+} from './connect-return';
+
+describe('where a person goes back to after connecting', () => {
+  it('is the page that sent them, when it is one of the app’s', () => {
+    expect(returnPath('/')).toBe('/');
+    expect(returnPath('/chat/abc?x=1')).toBe('/chat/abc?x=1');
+  });
+
+  it('is Connectors for anything that is not', () => {
+    for (const value of [
+      null,
+      '',
+      'https://evil.example/',
+      '//evil.example/',
+      '/\\evil.example',
+      'javascript:alert(1)',
+      '/api/test/session',
+      `/${'a'.repeat(600)}`,
+    ]) {
+      expect(returnPath(value)).toBe('/connectors');
+    }
+  });
+
+  it('says what was connected on the way back', () => {
+    expect(connectedPath('/', 'microsoft')).toBe('/?connected=microsoft');
+    expect(connectedPath('/chat/abc?x=1', 'jira')).toBe('/chat/abc?x=1&connected=jira');
+    expect(connectedPath(undefined, 'zoom')).toBe('/connectors?connected=zoom');
+    expect(connectedPath('https://evil.example/', 'zoom')).toBe('/connectors?connected=zoom');
+  });
+
+  it('and the note comes off the address once it has been said', () => {
+    expect(withoutConnected('/?connected=microsoft')).toBe('/');
+    expect(withoutConnected('/chat/abc?x=1&connected=jira#end')).toBe('/chat/abc?x=1#end');
+  });
+});
+
+describe('a link to Connectors that comes back', () => {
+  it('names the page it is on, and keeps the connector it points at', () => {
+    expect(withBack('/connectors', '/')).toBe('/connectors?back=%2F');
+    expect(withBack('/connectors?find=zoom#connector-zoom', '/chat/abc')).toBe(
+      '/connectors?find=zoom&back=%2Fchat%2Fabc#connector-zoom'
+    );
+  });
+
+  it('is kept for ten minutes, as a path of the app only', () => {
+    expect(returnCookie('/chat/abc')).toBe(
+      'renkei_connect_return=%2Fchat%2Fabc; Path=/; Max-Age=600; SameSite=Lax'
+    );
+    expect(returnCookie('//evil.example')).toContain('=%2Fconnectors;');
+  });
+});
+
+describe('what the person is told', () => {
+  it('names what was connected, or says so plainly when it has no name here', () => {
+    expect(connectedWords('Outlook')).toBe('Outlook is connected.');
+    expect(connectedWords(null)).toBe('It is connected.');
+  });
+});

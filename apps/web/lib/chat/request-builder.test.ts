@@ -643,6 +643,28 @@ describe('buildSystemPrompt with search_knowledge', () => {
     expect(buildSystemPrompt({ ...base, hasKnowledge: false })).not.toMatch(/renkei_/);
   });
 
+  it('says what the person could connect only where the link tool is there to hand the way over', () => {
+    const connectBrief = 'What this person could connect to Renkei and has not: Outlook.';
+    const told = buildSystemPrompt({
+      ...base,
+      hasKnowledge: false,
+      hasPlatformTools: true,
+      connectBrief,
+    });
+    expect(told).toContain(connectBrief);
+    expect(buildSystemPrompt({ ...base, hasKnowledge: false, connectBrief })).not.toContain(
+      connectBrief
+    );
+    expect(
+      buildSystemPrompt({
+        ...base,
+        hasKnowledge: false,
+        hasPlatformTools: true,
+        connectBrief: null,
+      })
+    ).not.toMatch(/could connect/);
+  });
+
   it('says it runs behind live systems and is not the automatic first move, more insistently once other connectors are reachable', () => {
     const alone = buildSystemPrompt({ ...base, hasKnowledge: true, hasDiscoverableTools: false });
     expect(alone).toMatch(/runs behind the live systems it indexes/);

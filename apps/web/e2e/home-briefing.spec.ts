@@ -18,7 +18,9 @@ import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
 import { LLM_STUB_REPLY } from './constants';
 import { hydrated } from './support/settle';
+import { SCREENS, reviewShot } from './support/screens';
 import { addStubModel, removeModel } from './support/stub-model';
+import { registerConnector } from './support/connectors';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -58,7 +60,11 @@ const BRIEFING = {
   refreshAt: null,
   updating: false,
   problem: null,
+  connect: false,
 };
+
+/** Before a first briefing. What is connected, and what could be, is org-wide state: answered here. */
+const NONE_YET = { ...BRIEFING, document: null, generatedAt: null };
 
 test('a message from Home opens a chat with the briefing behind it @smoke', async ({
   page,
@@ -182,6 +188,9 @@ test('before a first briefing Home says one is on its way, and fits a phone', as
   page,
   person: _person,
 }) => {
+  await page.route('**/api/briefing', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: NONE_YET }) : route.fallback()
+  );
   await page.goto('/');
   const main = page.getByRole('main');
   await expect(main.getByText('Your first briefing is on its way.')).toBeVisible();
@@ -197,6 +206,91 @@ test('before a first briefing Home says one is on its way, and fits a phone', as
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('with nothing connected Home points at Connectors, and the way there works', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  await page.route('**/api/briefing', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { ...NONE_YET, connect: true } })
+      : route.fallback()
+  );
+  await page.goto('/');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  await expect(
+    main.getByText('Connect your mail and calendar and your first briefing is written for you.')
+  ).toBeVisible();
+  // Not a briefing on its way, and nothing to write by hand.
+  await expect(main.getByText('Your first briefing is on its way.')).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Write it now' })).toHaveCount(0);
+  await expect(main.getByRole('textbox', { name: 'Message' })).toBeVisible();
+  await reviewShot(page, { path: `test-results/home-connect-${testInfo.project.name}.png` });
+  if (SCREENS) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await reviewShot(page, {
+      path: `test-results/home-connect-phone-${testInfo.project.name}.png`,
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+
+  await main.getByRole('link', { name: 'Connect something' }).click();
+  // Connectors is told where to bring them back to.
+  await expect(page).toHaveURL(/\/connectors\?back=%2F$/);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+test('connecting from Home comes back to Home, told it worked', async ({
+  page,
+  person: _person,
+}) => {
+  await registerConnector(
+    page.request,
+    'microsoft',
+    {
+      clientId: 'e2e-microsoft-client',
+      clientSecret: 'e2e-microsoft-secret',
+      directoryTenantId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+    },
+    ['directoryTenantId']
+  );
+  await page.goto('/');
+  await hydrated(page);
+  // A fresh person, with Outlook on offer and nothing connected.
+  await page.getByRole('main').getByRole('link', { name: 'Connect something' }).click();
+  await expect(page).toHaveURL(/\/connectors\?back=%2F$/);
+  await hydrated(page);
+  await page.getByRole('main').getByRole('button', { name: 'Connect Outlook' }).click();
+
+  // The fake consent answers at once; the callback goes back to Home.
+  await page.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
+  await expect(page.getByText('Microsoft 365 is connected.')).toBeVisible();
+  // Said once: the note is off the address, and Home no longer points at Connectors.
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('main').getByText('Connect your mail and calendar')).toHaveCount(0);
+});
+
+test('a briefing read with nothing of the person’s own says what connecting would add', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  await page.route('**/api/briefing', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { ...BRIEFING, connect: true } })
+      : route.fallback()
+  );
+  await page.goto('/');
+  const main = page.getByRole('main');
+  await expect(
+    main.getByText('Connect your mail and calendar and your briefing can include them.')
+  ).toBeVisible();
+  await expect(
+    main.getByRole('heading', { name: 'Reply to Grace about the budget' })
+  ).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Connect something' })).toBeVisible();
+  await reviewShot(page, { path: `test-results/home-connect-note-${testInfo.project.name}.png` });
 });
 
 test('with the briefing turned off Home is the chat box', async ({ page, person: _person }) => {

@@ -208,6 +208,17 @@ const CONNECTOR_PLACES: AppPlaceEntry[] = CONNECTOR_CARDS.map((entry) => ({
   operatorOnly: false,
 }));
 
+/**
+ * A connector's address with the words that led to it, so the Connectors
+ * page can show what to connect when its row is not on the page yet
+ * (connect-offers.model.ts's `offerFound`).
+ */
+export function withFind(href: string, query: string): string {
+  const [path, hash] = href.split('#');
+  const search = new URLSearchParams({ find: query }).toString();
+  return `${path}?${search}${hash ? `#${hash}` : ''}`;
+}
+
 /** The page of Settings a heading is on: its group's, or Settings itself. */
 function settingsPageOf(heading: string): string {
   const group = settingsGroupOf(heading);
