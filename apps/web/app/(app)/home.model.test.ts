@@ -19,6 +19,7 @@ import {
   type HomeDocument,
   centredLine,
   composerPlace,
+  connectLine,
   refreshOffered,
   suggestionsShown,
   waitingOnHome,
@@ -48,6 +49,7 @@ const briefing = (over: Partial<HomeBriefing> = {}): HomeBriefing => ({
   refreshAt: null,
   updating: false,
   problem: null,
+  connect: false,
   ...over,
 });
 
@@ -87,6 +89,48 @@ describe('which face Home shows', () => {
     expect(homeFace(after({ type: 'read', briefing: briefing({ document: EMPTY }) }))).toBe(
       'quiet'
     );
+  });
+});
+
+describe('a person with nothing connected for a briefing to read', () => {
+  const none = briefing({ document: null, generatedAt: null, connect: true });
+  const empty = briefing({ document: EMPTY, connect: true });
+
+  it('is pointed at connecting something, not told a briefing is on its way or the day is quiet', () => {
+    for (const read of [none, empty]) {
+      const state = after({ type: 'read', briefing: read });
+      expect(homeFace(state)).toBe('connect');
+      expect(centredLine(state)).toBe(
+        'Connect your mail and calendar and your first briefing is written for you.'
+      );
+      expect(composerPlace(state)).toBe('centre');
+    }
+  });
+
+  it('says the same while one is being written from what the organization knows', () => {
+    const state = after({ type: 'read', briefing: { ...none, updating: true } });
+    expect(centredLine(state)).toContain('Connect your mail and calendar');
+  });
+
+  it('can still ask anything, and sends no briefing with it', () => {
+    const state = after({ type: 'read', briefing: none }, { type: 'typed', text: 'hello' });
+    expect(canSend(state)).toBe(true);
+    expect(sendRequest(state, ZONE)).toEqual({ text: 'hello', briefing: false, timeZone: ZONE });
+  });
+
+  it('a briefing that has something in it is shown, with what connecting would add over it', () => {
+    const state = after({ type: 'read', briefing: briefing({ connect: true }) });
+    expect(homeFace(state)).toBe('briefing');
+    expect(connectLine(state)).toBe(
+      'Connect your mail and calendar and your briefing can include them.'
+    );
+  });
+
+  it('nothing is said of connecting once something of theirs is connected, or with the briefing off', () => {
+    expect(connectLine(after({ type: 'read', briefing: briefing() }))).toBeNull();
+    const off = briefing({ enabled: false, document: null, connect: false });
+    expect(homeFace(after({ type: 'read', briefing: off }))).toBe('chat');
+    expect(centredLine(after({ type: 'read', briefing: off }))).toBeNull();
   });
 });
 

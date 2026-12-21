@@ -7,7 +7,8 @@
  * briefing away while the chat opens — and tested in home.model.test.ts.
  *
  * Nothing here names a connector or a tool: Home says what needs the
- * person, not where it was found.
+ * person, not where it was found. The one exception is a person with
+ * nothing connected for a briefing to read, who is pointed at Connectors.
  */
 
 import { recordOrNull } from '@renkei/guards';
@@ -48,6 +49,8 @@ export interface HomeBriefing {
   refreshAt: string | null;
   updating: boolean;
   problem: 'needs-sign-in' | 'failed' | null;
+  /** Nothing of theirs that a briefing reads is connected, and something could be. */
+  connect: boolean;
 }
 
 export interface HomeState {
@@ -143,18 +146,23 @@ function isQuiet(written: HomeDocument): boolean {
  * Which face Home shows:
  *  - 'loading': the briefing has not been read yet;
  *  - 'chat': the chat box alone (briefing turned off, or it could not be read);
+ *  - 'connect': on, with nothing to show and nothing of theirs connected
+ *    for one to read: not a first one on its way or a quiet day, but
+ *    somewhere to go;
  *  - 'first': on, and none written yet;
  *  - 'quiet': the latest one has nothing in it;
  *  - 'briefing': the latest one.
  */
-export type HomeFace = 'loading' | 'chat' | 'first' | 'quiet' | 'briefing';
+export type HomeFace = 'loading' | 'chat' | 'connect' | 'first' | 'quiet' | 'briefing';
 
 export function homeFace(state: HomeState): HomeFace {
   if (state.unread) return 'chat';
   if (!state.briefing) return 'loading';
   if (!state.briefing.enabled) return 'chat';
-  if (!state.briefing.document) return 'first';
-  return isQuiet(state.briefing.document) ? 'quiet' : 'briefing';
+  const written = state.briefing.document;
+  if (written && !isQuiet(written)) return 'briefing';
+  if (state.briefing.connect) return 'connect';
+  return written ? 'quiet' : 'first';
 }
 
 /**
@@ -208,7 +216,24 @@ export function centredLine(state: HomeState): string | null {
       : 'Your first briefing is on its way.';
   }
   if (face === 'quiet') return 'Nothing needs you right now.';
+  if (face === 'connect') {
+    return 'Connect your mail and calendar and your first briefing is written for you.';
+  }
   return null;
+}
+
+/** Where Home sends a person to connect something. */
+export const CONNECT_HREF = '/connectors';
+
+/**
+ * What Home says over a briefing written with nothing of the person's own
+ * in it (what the organization knows had something for them): what
+ * connecting would add. Null when something of theirs is connected, and on
+ * every other face, where `centredLine` says it or there is nothing to say.
+ */
+export function connectLine(state: HomeState): string | null {
+  if (homeFace(state) !== 'briefing' || !state.briefing?.connect) return null;
+  return 'Connect your mail and calendar and your briefing can include them.';
 }
 
 /** One is being written, as far as the page knows: the server says so, or the person just asked. */

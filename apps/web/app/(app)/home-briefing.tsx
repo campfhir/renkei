@@ -12,7 +12,9 @@
  * The chat box starts a chat. Sending pushes the briefing away, makes a
  * chat, sends the message with the briefing for the model to read, and
  * opens the chat's own page, where the reply is already on its way: from
- * there on it is an ordinary chat. With no briefing to show (turned off,
+ * there on it is an ordinary chat. A person with nothing connected for a
+ * briefing to read is told so, with a way to Connectors: the one place
+ * Home names what it reads from. With no briefing to show (turned off,
  * none written yet, or nothing in the latest), the chat box is all of
  * Home and sits in the middle of the page; a send takes it to the bottom
  * on its way to the chat.
@@ -37,6 +39,8 @@ import {
   canSend,
   dayShown,
   centredLine,
+  connectLine,
+  CONNECT_HREF,
   composerPlace,
   suggestionsShown,
   figureShare,
@@ -300,6 +304,7 @@ export default function HomeBriefing({
   const suggestions = suggestionsShown(state);
   const ready = waitingOnHome(waiting);
   const line = centredLine(state);
+  const connect = connectLine(state);
 
   const warning = said ? (
     <Notice tone="warning" className="flex flex-wrap items-center justify-between gap-2 text-left">
@@ -350,6 +355,13 @@ export default function HomeBriefing({
                 ) : null}
               </p>
             ) : null}
+            {face === 'connect' ? (
+              <p>
+                <Link href={CONNECT_HREF} className={buttonClass('primary', 'lg')}>
+                  Connect something
+                </Link>
+              </p>
+            ) : null}
             {warning}
             {ready ? (
               <p>
@@ -391,6 +403,14 @@ export default function HomeBriefing({
               )}
             </div>
             {warning}
+            {connect ? (
+              <Notice className="flex flex-wrap items-center justify-between gap-2">
+                <span>{connect}</span>
+                <Link href={CONNECT_HREF} className="font-medium underline">
+                  Connect something
+                </Link>
+              </Notice>
+            ) : null}
             {face === 'briefing' && written ? (
               <Briefing
                 briefing={written}

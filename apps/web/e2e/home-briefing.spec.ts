@@ -58,7 +58,11 @@ const BRIEFING = {
   refreshAt: null,
   updating: false,
   problem: null,
+  connect: false,
 };
+
+/** Before a first briefing. What is connected, and what could be, is org-wide state: answered here. */
+const NONE_YET = { ...BRIEFING, document: null, generatedAt: null };
 
 test('a message from Home opens a chat with the briefing behind it @smoke', async ({
   page,
@@ -182,6 +186,9 @@ test('before a first briefing Home says one is on its way, and fits a phone', as
   page,
   person: _person,
 }) => {
+  await page.route('**/api/briefing', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: NONE_YET }) : route.fallback()
+  );
   await page.goto('/');
   const main = page.getByRole('main');
   await expect(main.getByText('Your first briefing is on its way.')).toBeVisible();
@@ -197,6 +204,31 @@ test('before a first briefing Home says one is on its way, and fits a phone', as
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('with nothing connected Home points at Connectors, and the way there works', async ({
+  page,
+  person: _person,
+}) => {
+  await page.route('**/api/briefing', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { ...NONE_YET, connect: true } })
+      : route.fallback()
+  );
+  await page.goto('/');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  await expect(
+    main.getByText('Connect your mail and calendar and your first briefing is written for you.')
+  ).toBeVisible();
+  // Not a briefing on its way, and nothing to write by hand.
+  await expect(main.getByText('Your first briefing is on its way.')).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Write it now' })).toHaveCount(0);
+  await expect(main.getByRole('textbox', { name: 'Message' })).toBeVisible();
+
+  await main.getByRole('link', { name: 'Connect something' }).click();
+  await expect(page).toHaveURL(/\/connectors$/);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
 });
 
 test('with the briefing turned off Home is the chat box', async ({ page, person: _person }) => {

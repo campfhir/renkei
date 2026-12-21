@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-21',
     entries: [
       {
+        kind: 'changed',
+        title: 'Home tells you when there is nothing connected for a briefing to read',
+        detail:
+          'With none of your mail, calendar or work connected, Home now says so and offers Connect something, which opens Connectors, where it used to say a first briefing was on its way or that nothing needed you. Once something a briefing reads is connected, Home is as before.',
+      },
+      {
         kind: 'fixed',
         title: 'A link to something you have not connected now shows where to connect it',
         detail:

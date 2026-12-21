@@ -7,7 +7,12 @@ import { field, send, type CrawlPage } from './types';
  */
 
 export const generalPages: CrawlPage[] = [
-  { path: '/', expectText: 'Your first briefing is on its way.' },
+  // Which of the two depends on what the organization offers to connect,
+  // which other specs register: either is Home having read the briefing.
+  {
+    path: '/',
+    expectText: /Your first briefing is on its way\.|Connect your mail and calendar/,
+  },
   // The old address redirects to the feed, query string and all.
   { path: '/home?archived=1', expectText: 'The full history, archived cards included.' },
   { path: '/knowledge', expectText: 'Semantic search over what Renkei has indexed' },
