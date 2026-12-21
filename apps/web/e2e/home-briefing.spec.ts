@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
 import { LLM_STUB_REPLY } from './constants';
 import { hydrated } from './support/settle';
+import { SCREENS, reviewShot } from './support/screens';
 import { addStubModel, removeModel } from './support/stub-model';
 
 // Adding a model to the roster is an operator's.
@@ -209,7 +210,7 @@ test('before a first briefing Home says one is on its way, and fits a phone', as
 test('with nothing connected Home points at Connectors, and the way there works', async ({
   page,
   person: _person,
-}) => {
+}, testInfo) => {
   await page.route('**/api/briefing', (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({ json: { ...NONE_YET, connect: true } })
@@ -225,10 +226,39 @@ test('with nothing connected Home points at Connectors, and the way there works'
   await expect(main.getByText('Your first briefing is on its way.')).toHaveCount(0);
   await expect(main.getByRole('button', { name: 'Write it now' })).toHaveCount(0);
   await expect(main.getByRole('textbox', { name: 'Message' })).toBeVisible();
+  await reviewShot(page, { path: `test-results/home-connect-${testInfo.project.name}.png` });
+  if (SCREENS) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await reviewShot(page, {
+      path: `test-results/home-connect-phone-${testInfo.project.name}.png`,
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
 
   await main.getByRole('link', { name: 'Connect something' }).click();
   await expect(page).toHaveURL(/\/connectors$/);
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+test('a briefing read with nothing of the person’s own says what connecting would add', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  await page.route('**/api/briefing', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { ...BRIEFING, connect: true } })
+      : route.fallback()
+  );
+  await page.goto('/');
+  const main = page.getByRole('main');
+  await expect(
+    main.getByText('Connect your mail and calendar and your briefing can include them.')
+  ).toBeVisible();
+  await expect(
+    main.getByRole('heading', { name: 'Reply to Grace about the budget' })
+  ).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Connect something' })).toBeVisible();
+  await reviewShot(page, { path: `test-results/home-connect-note-${testInfo.project.name}.png` });
 });
 
 test('with the briefing turned off Home is the chat box', async ({ page, person: _person }) => {
