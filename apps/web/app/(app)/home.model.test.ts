@@ -14,6 +14,8 @@ import {
   sendRequest,
   shouldPoll,
   updatedLine,
+  writtenZone,
+  zoneLine,
   zoneToSave,
   type HomeAction,
   type HomeBriefing,
@@ -34,6 +36,7 @@ const EMPTY: HomeDocument = {
   figures: [],
   goodToKnow: [],
   prompts: [],
+  timeZone: null,
 };
 const FULL: HomeDocument = {
   ...EMPTY,
@@ -46,6 +49,7 @@ const briefing = (over: Partial<HomeBriefing> = {}): HomeBriefing => ({
   generatedAt: '2026-12-09T12:30:00.000Z',
   nextAt: '2026-12-09T18:00:00.000Z',
   timeZone: 'America/New_York',
+  followsBrowser: true,
   activeHours: { from: 480, to: 1200 },
   refreshAt: null,
   updating: false,
@@ -393,17 +397,43 @@ describe('the lines around the briefing', () => {
 });
 
 describe('the person’s time zone', () => {
-  it('is saved once, from the browser, when the briefing has none', () => {
+  it('is saved from the browser when the briefing has none', () => {
     const none = after({ type: 'read', briefing: briefing({ timeZone: null }) });
     expect(zoneToSave(none, 'Europe/Paris')).toBe('Europe/Paris');
     expect(zoneToSave(none, null)).toBeNull();
   });
 
-  it('is left alone when one is saved, or the briefing is off', () => {
-    expect(zoneToSave(after({ type: 'read', briefing: briefing() }), 'Europe/Paris')).toBeNull();
+  it('is saved again when the person has travelled', () => {
+    const home = after({ type: 'read', briefing: briefing() });
+    expect(zoneToSave(home, 'Europe/Paris')).toBe('Europe/Paris');
+    expect(zoneToSave(home, ZONE)).toBeNull();
+  });
+
+  it('is left alone when they chose one, or the briefing is off', () => {
+    const chose = after({ type: 'read', briefing: briefing({ followsBrowser: false }) });
+    expect(zoneToSave(chose, 'Europe/Paris')).toBeNull();
     const off = after({ type: 'read', briefing: briefing({ enabled: false, timeZone: null }) });
     expect(zoneToSave(off, 'Europe/Paris')).toBeNull();
     expect(zoneToSave(initHome, 'Europe/Paris')).toBeNull();
+  });
+});
+
+describe('a briefing written in another zone', () => {
+  const written = briefing({ document: { ...FULL, timeZone: 'America/New_York' } });
+
+  it('keeps its own clock, and says so', () => {
+    expect(writtenZone(written, 'Europe/Paris')).toBe('America/New_York');
+    expect(zoneLine(written, 'Europe/Paris')).toBe('Times in this briefing are New York time.');
+  });
+
+  it('says nothing while the clocks agree, under either name', () => {
+    expect(zoneLine(written, 'America/New_York')).toBeNull();
+    expect(zoneLine(written, 'America/Toronto')).toBeNull();
+  });
+
+  it('is taken to be in the zone shown when it was written before its zone was kept', () => {
+    expect(writtenZone(briefing(), 'Europe/Paris')).toBe('Europe/Paris');
+    expect(zoneLine(briefing(), 'Europe/Paris')).toBeNull();
   });
 });
 

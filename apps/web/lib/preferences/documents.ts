@@ -6,8 +6,8 @@
  * checks as one made on the Preferences page.
  *
  * `notifications`, `theme`, `voice`, `image`, `chatModel`, `codeModel`,
- * `coachMarks`, `chatArchive`, `codeWatch` and `briefing` are independent
- * documents. A patch changes some fields of any —
+ * `coachMarks`, `chatArchive`, `codeWatch`, `briefing` and `account` are
+ * independent documents. A patch changes some fields of any —
  * `{ theme: { mode: 'dark' } }` changes the mode and nothing else — merged
  * into what is stored in one atomic write per document. Every patch is read
  * and checked before anything is written, so a refused field leaves every
@@ -19,6 +19,7 @@ import { nextBriefingAt } from '@renkei/briefing/schedule';
 import { getDataStore } from '@renkei/db';
 import { getOrgSettings } from '@renkei/settings';
 import {
+  getAccountPrefs,
   getBriefingPrefs,
   getChatArchivePrefs,
   getChatModelPrefs,
@@ -29,6 +30,8 @@ import {
   getNotificationPrefs,
   getThemePrefs,
   getVoicePrefs,
+  getZonedBriefingPrefs,
+  parseAccountPatch,
   parseBriefingPatch,
   parseChatArchivePatch,
   parseChatModelPatch,
@@ -39,6 +42,7 @@ import {
   parseNotificationPatch,
   parseThemePatch,
   parseVoicePatch,
+  patchAccountPrefs,
   patchBriefingPrefs,
   patchChatArchivePrefs,
   patchChatModelPrefs,
@@ -49,7 +53,6 @@ import {
   patchNotificationPrefs,
   patchThemePrefs,
   patchVoicePrefs,
-  type BriefingPrefs,
   type PrefsPatch,
 } from '@renkei/user-prefs';
 import { isRecord } from '@renkei/guards';
@@ -66,6 +69,7 @@ export async function readAllPreferences(subject: string) {
     chatArchive,
     codeWatch,
     briefing,
+    account,
   ] = await Promise.all([
     getNotificationPrefs(subject, { fresh: true }),
     getThemePrefs(subject, { fresh: true }),
@@ -77,6 +81,7 @@ export async function readAllPreferences(subject: string) {
     getChatArchivePrefs(subject, { fresh: true }),
     getCodeWatchPrefs(subject, { fresh: true }),
     getBriefingPrefs(subject, { fresh: true }),
+    getAccountPrefs(subject, { fresh: true }),
   ]);
   return {
     notifications,
@@ -89,6 +94,7 @@ export async function readAllPreferences(subject: string) {
     chatArchive,
     codeWatch,
     briefing,
+    account,
   };
 }
 
@@ -124,6 +130,7 @@ const DOCUMENTS: Record<string, (raw: unknown) => Prepared> = {
   chatArchive: document(parseChatArchivePatch, patchChatArchivePrefs),
   codeWatch: document(parseCodeWatchPatch, patchCodeWatchPrefs),
   briefing: document(parseBriefingPatch, patchBriefingPrefs),
+  account: document(parseAccountPatch, patchAccountPrefs),
 };
 
 /** The documents a patch may name, in the order they are listed everywhere. */
@@ -188,7 +195,7 @@ export async function patchPreferences(
     }
   }
   const preferences = await readAllPreferences(subject);
-  if (names.includes('briefing')) await rescheduleBriefing(subject, preferences.briefing);
+  if (names.includes('briefing') || names.includes('account')) await rescheduleBriefing(subject);
   return { ok: true, changed: names, preferences };
 }
 
@@ -198,7 +205,8 @@ export async function patchPreferences(
  * worked out. Best effort: the preference is saved either way, and the
  * sweep works the time out afresh after the next briefing.
  */
-async function rescheduleBriefing(subject: string, prefs: BriefingPrefs): Promise<void> {
+async function rescheduleBriefing(subject: string): Promise<void> {
+  const prefs = await getZonedBriefingPrefs(subject, { fresh: true });
   const org = await getOrgSettings();
   if (!org.ok) return;
   await wrapAsync(

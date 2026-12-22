@@ -67,7 +67,7 @@ import { delegateClient } from '@renkei/delegate-client';
 import { isRecord } from '@renkei/guards';
 import { getOrgSettings, type BriefingConnectorRule } from '@renkei/settings';
 import { connectorKeyForTool } from '@renkei/tool-outcomes';
-import { getBriefingPrefs, getChatModelPrefs } from '@renkei/user-prefs';
+import { getBriefingPrefs, getChatModelPrefs, getZonedBriefingPrefs } from '@renkei/user-prefs';
 import { AgentMcpClient, type McpClient, type McpToolInfo, type McpToolResult } from './mcp-client';
 import { mintRunToken, revokeRunToken } from './token';
 import { logger } from './logger';
@@ -392,7 +392,9 @@ export function createBriefingHandler(deps: BriefingDeps) {
         now: new Date(now()).toISOString(),
         timeZone: input.timeZone,
       }),
-      messages: [{ role: 'user', content: [{ type: 'text', text: mergeTask(input.notes) }] }],
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: mergeTask(input.notes, input.timeZone) }] },
+      ],
       tools: [WRITE_BRIEFING_DEF],
       toolChoice: { name: WRITE_BRIEFING_TOOL },
       maxTokens: llm.maxOutputTokens,
@@ -445,7 +447,7 @@ export function createBriefingHandler(deps: BriefingDeps) {
   async function write(subject: string): Promise<BriefingFailure | 'written'> {
     const briefings = store().briefings;
     const who = await actorAttrs(subject);
-    const prefs = await getBriefingPrefs(subject, { fresh: true });
+    const prefs = await getZonedBriefingPrefs(subject, { fresh: true });
 
     const settings = await getOrgSettings();
     if (!settings.ok) throw new TransientFailure('organization settings unavailable');
@@ -568,7 +570,8 @@ export function createBriefingHandler(deps: BriefingDeps) {
       if (!document) return 'unreadable';
 
       await briefings.save(subject, {
-        content: await seal(subject, JSON.stringify(document)),
+        // Its times are words in this zone, whatever zone it is later read in.
+        content: await seal(subject, JSON.stringify({ ...document, timeZone })),
         generatedAt: startedAt,
       });
       logger.info('{actor} has a new briefing, read from {sources} of their connectors', {

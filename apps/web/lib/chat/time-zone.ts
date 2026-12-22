@@ -6,6 +6,7 @@
  */
 
 import { isValidTimezone } from '@renkei/agents';
+import { getAccountPrefs } from '@renkei/user-prefs';
 
 /** The longest IANA zone name is ~32 characters; this leaves headroom. */
 const MAX_LENGTH = 64;
@@ -15,4 +16,9 @@ export function timeZoneOf(value: unknown): string | null {
   const zone = value.trim();
   if (!zone || zone.length > MAX_LENGTH || !isValidTimezone(zone)) return null;
   return zone;
+}
+
+/** The zone a turn goes by: the one the person chose in Preferences, else what their browser said. */
+export async function turnTimeZone(subject: string, fromBrowser: unknown): Promise<string | null> {
+  return (await getAccountPrefs(subject, { fresh: true })).timeZone ?? timeZoneOf(fromBrowser);
 }

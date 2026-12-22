@@ -47,6 +47,8 @@ import {
 import { isRecord } from '@renkei/guards';
 import { actMeta } from '@renkei/tool-outcomes';
 import type { AuthedFetch } from '@renkei/delegate-client';
+import { isTimeZone, zonedTime } from '@renkei/settings/zone-time';
+import { getPersonTimeZone } from '@renkei/user-prefs';
 import { logger, secure } from '@/lib/logger';
 import { withScopeGate } from '../capability-gate';
 import { callerFields, withPresentationHint, type MCPToolContext } from '../common';
@@ -879,12 +881,50 @@ function sentMailMeta(sent: { webLink: string; subject: string }): Record<string
   });
 }
 
-function eventLine(event: Record<string, unknown>): string {
+const CALENDAR_ZONE_HINT =
+  'IANA time zone the times are given in, e.g. America/Chicago (default: the person\u2019s own when known, else UTC)';
+
+/** Graph answers with the event's times in `timezone`, beside the text bodies graphGet asks for. */
+const timesIn = (timezone: string): Record<string, string> => ({
+  Prefer: `outlook.body-content-type="text", outlook.timezone="${timezone}"`,
+});
+
+/**
+ * The zone a calendar read answers in: the one asked for, else the
+ * person's own, else UTC. Null for a name that is no zone.
+ */
+async function calendarZone(context: MCPToolContext, asked: string): Promise<string | null> {
+  if (asked) return isTimeZone(asked) ? asked : null;
+  return (context.subject ? await getPersonTimeZone(context.subject) : null) ?? 'UTC';
+}
+
+/**
+ * A window's end as an instant. Graph reads a time with no offset as UTC;
+ * here it is a wall clock in `timezone`, as the answer's times are.
+ */
+function windowInstant(value: string, timezone: string): string {
+  const wall = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?)?$/.exec(value);
+  if (!wall) return value;
+  const [year, month, day, hour, minute] = wall.slice(1).map((part) => Number(part ?? 0));
+  return zonedTime(timezone, year, month, day, hour, minute).toISOString();
+}
+
+/** When an event is, with the zone said: a bare time reads as whatever zone the reader assumes. */
+function eventWhen(event: Record<string, unknown>): string {
   const start = rec(event.start);
   const end = rec(event.end);
+  if (event.isAllDay === true) {
+    // Whole days have no clock to convert, and end at the midnight after the last.
+    return `all day, from ${str(start.dateTime).slice(0, 10)} until ${str(end.dateTime).slice(0, 10)} (that day not included)`;
+  }
+  const zone = str(start.timeZone);
+  return `${str(start.dateTime)} → ${str(end.dateTime)}${zone ? ` (${zone})` : ''}`;
+}
+
+function eventLine(event: Record<string, unknown>): string {
   const organizer = rec(rec(event.organizer).emailAddress);
   return (
-    `${str(event.subject) || '(no subject)'} — ${str(start.dateTime)} → ${str(end.dateTime)}` +
+    `${str(event.subject) || '(no subject)'} — ${eventWhen(event)}` +
     ` — organizer: ${str(organizer.name) || str(organizer.address) || '(unknown)'}` +
     (str(rec(event.location).displayName) ? ` — ${str(rec(event.location).displayName)}` : '') +
     ` — id: ${str(event.id)}` +
@@ -1834,23 +1874,39 @@ export async function registerOutlookTools(
         'especially across more than a few days.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({
-        from: z.string().describe('ISO start of the window (default: 7 days ago)').optional(),
-        to: z.string().describe('ISO end of the window (default: 30 days ahead)').optional(),
+        from: z
+          .string()
+          .describe(
+            'ISO start of the window, in timezone unless it says otherwise (default: 7 days ago)'
+          )
+          .optional(),
+        to: z
+          .string()
+          .describe('ISO end of the window, likewise (default: 30 days ahead)')
+          .optional(),
+        timezone: z.string().describe(CALENDAR_ZONE_HINT).optional(),
         max: z.number().int().min(1).max(100).describe('How many (default 25)').optional(),
       }),
     },
     async (args: Record<string, any>) => {
       const access = await auth.resolve();
       if (typeof access === 'string') return errText(access);
-      const from = str(args.from) || new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
-      const to = str(args.to) || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
+      const timezone = await calendarZone(context, str(args.timezone));
+      if (!timezone) return errText(`"${str(args.timezone)}" is not a time zone name.`);
+      const from =
+        windowInstant(str(args.from), timezone) ||
+        new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+      const to =
+        windowInstant(str(args.to), timezone) ||
+        new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
       const max = typeof args.max === 'number' ? args.max : 25;
       const result = await graphGet(
         context,
         access.auth,
         `/me/calendarView?startDateTime=${encodeURIComponent(from)}&endDateTime=${encodeURIComponent(to)}` +
           `&$top=${max}&$orderby=start/dateTime` +
-          `&$select=id,subject,start,end,organizer,location,type,seriesMasterId`
+          `&$select=id,subject,start,end,isAllDay,organizer,location,type,seriesMasterId`,
+        timesIn(timezone)
       );
       if (!result.ok) return errText(result.error);
       const lines = values(result.body).map(eventLine);
@@ -1875,6 +1931,7 @@ export async function registerOutlookTools(
       annotations: { readOnlyHint: true },
       inputSchema: z.object({
         eventId: z.string().min(1).describe('Event id from outlook_list_events'),
+        timezone: z.string().describe(CALENDAR_ZONE_HINT).optional(),
       }),
     },
     async (args: Record<string, any>) => {
@@ -1882,11 +1939,14 @@ export async function registerOutlookTools(
       if (typeof access === 'string') return errText(access);
       const eventId = str(args.eventId);
       if (!eventId) return errText('eventId is required');
+      const timezone = await calendarZone(context, str(args.timezone));
+      if (!timezone) return errText(`"${str(args.timezone)}" is not a time zone name.`);
       const result = await graphGet(
         context,
         access.auth,
         `/me/events/${encodeURIComponent(eventId)}` +
-          `?$select=id,subject,start,end,organizer,location,attendees,body,webLink,type,seriesMasterId,recurrence`
+          `?$select=id,subject,start,end,isAllDay,organizer,location,attendees,body,webLink,type,seriesMasterId,recurrence`,
+        timesIn(timezone)
       );
       if (!result.ok) return errText(result.error);
       const event = result.body;

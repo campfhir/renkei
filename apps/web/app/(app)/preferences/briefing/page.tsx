@@ -2,7 +2,7 @@ import React from 'react';
 import { redirect } from 'next/navigation';
 import { summaryFor } from '@renkei/briefing';
 import { getOrgSettings } from '@renkei/settings';
-import { getBriefingPrefs } from '@renkei/user-prefs';
+import { getZonedBriefingPrefs } from '@renkei/user-prefs';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { listChatConnectors } from '@/lib/chat/tool-surface';
@@ -15,7 +15,7 @@ export default async function BriefingPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/preferences/briefing`));
   const [prefs, connectors, settings] = await Promise.all([
-    getBriefingPrefs(session.subject, { fresh: true }),
+    getZonedBriefingPrefs(session.subject, { fresh: true }),
     listChatConnectors(session.subject).catch(() => []),
     getOrgSettings(),
   ]);
@@ -36,6 +36,7 @@ export default async function BriefingPage(): Promise<React.ReactNode> {
       <BriefingForm
         initial={prefs}
         sources={sources}
+        timeZone={prefs.timeZone ?? (settings.ok ? settings.val.tokenLimitTimeZone : 'UTC')}
         offForEveryone={settings.ok && !settings.val.briefingEnabled}
       />
     </PreferencesSectionBody>

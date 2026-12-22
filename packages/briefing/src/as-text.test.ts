@@ -33,6 +33,16 @@ describe('briefingAsText', () => {
     );
   });
 
+  it('says which zone its times are in, when it knows', () => {
+    const text = briefingAsText({
+      ...EMPTY_BRIEFING,
+      goodToKnow: [{ title: 'Stand-up moved to 10:00', detail: null, url: null }],
+      timeZone: 'America/New_York',
+    });
+    expect(text).toMatch(/^Times and days in it are in America\/New_York\.\n\n/);
+    expect(briefingAsText({ ...EMPTY_BRIEFING, timeZone: 'America/New_York' })).toBe('');
+  });
+
   it('is empty for a briefing with nothing in it', () => {
     expect(briefingAsText(EMPTY_BRIEFING)).toBe('');
   });

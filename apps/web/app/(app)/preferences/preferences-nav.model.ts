@@ -24,6 +24,7 @@ export type PreferencesSectionId =
   | 'code'
   | 'notifications'
   | 'profile'
+  | 'time-zone'
   | 'security'
   | 'data';
 
@@ -40,6 +41,7 @@ export type PreferencesIcon =
   | 'bell'
   | 'lock'
   | 'person'
+  | 'clock'
   | 'download';
 
 export interface PreferencesSection {
@@ -104,6 +106,7 @@ export const PREFERENCES_GROUPS: readonly PreferencesGroup[] = [
     label: 'Account',
     sections: [
       { id: 'profile', label: 'Profile', icon: 'person', blurb: 'Your photo and name' },
+      { id: 'time-zone', label: 'Time zone', icon: 'clock', blurb: 'The clock Renkei goes by' },
       { id: 'security', label: 'Security', icon: 'lock', blurb: 'Your encryption key' },
       { id: 'data', label: 'Your data', icon: 'download', blurb: 'Export or import' },
     ],
@@ -163,6 +166,8 @@ export interface SectionState {
   codeChanges: number;
   /** The briefing's line, as briefing-form.model.ts words it. */
   briefing: string;
+  /** The time zone's line, as time-zone-form.model.ts words it. */
+  timeZone: string;
 }
 
 /** One line per section for the overview; a section with no state to say gets its blurb. */
@@ -178,6 +183,7 @@ export function sectionSummaries(state: SectionState): Record<PreferencesSection
     models: blurb('models'),
     notifications: blurb('notifications'),
     profile: blurb('profile'),
+    'time-zone': state.timeZone,
     security: blurb('security'),
     data: blurb('data'),
     appearance: `${theme}${state.theme.codeLineNumbers ? ' · line numbers on' : ''}`,

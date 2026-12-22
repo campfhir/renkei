@@ -15,7 +15,7 @@ import { useTestDataStore } from '@renkei/db/testing';
 import { err, ok } from '@campfhir/safe-functions/helpers';
 import type { LlmRequest, LlmResponse, ResolvedLlm } from '@renkei/agent-llm';
 import { NOTHING_NEW, WRITE_BRIEFING_TOOL, parseBriefingDocument } from '@renkei/briefing';
-import { patchBriefingPrefs } from '@renkei/user-prefs';
+import { patchAccountPrefs, patchBriefingPrefs } from '@renkei/user-prefs';
 import { createBriefingHandler, sourcesOf } from './briefing';
 import type { McpClient } from './mcp-client';
 
@@ -236,6 +236,19 @@ describe('briefing job', () => {
     const notes = merge?.messages[0].content.flatMap((b) => (b.type === 'text' ? [b.text] : []));
     expect(notes?.join('')).toContain('<note about="work items"');
     expect(notes?.join('')).toContain('<note about="mail and calendar"');
+  });
+
+  it('tells every run the person’s own day, and keeps the zone it was written in', async () => {
+    const subject = await person();
+    await patchBriefingPrefs(subject, { timeZone: 'America/New_York' });
+    await patchAccountPrefs(subject, { timeZone: 'Asia/Tokyo' });
+    const { handle, requests } = harness(reads);
+    await handle({ payload: { subject } });
+
+    for (const request of requests) {
+      expect(JSON.stringify(request.system)).toContain('their time zone is Asia/Tokyo');
+    }
+    expect((await briefingOf(subject)).document?.timeZone).toBe('Asia/Tokyo');
   });
 
   it('puts the spend on the ledger as briefing, off the person’s limits', async () => {

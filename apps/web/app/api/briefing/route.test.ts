@@ -93,6 +93,7 @@ describe('GET /api/briefing', () => {
       generatedAt: null,
       nextAt: null,
       timeZone: null,
+      followsBrowser: true,
       activeHours: { from: 480, to: 1200 },
       refreshAt: null,
       updating: false,
@@ -146,6 +147,7 @@ describe('GET /api/briefing', () => {
       generatedAt: null,
       nextAt: null,
       timeZone: null,
+      followsBrowser: true,
       activeHours: { from: 480, to: 1200 },
       refreshAt: null,
       updating: false,
@@ -239,6 +241,19 @@ describe('PATCH /api/preferences — briefing', () => {
 
     await patch({ briefing: { enabled: true } });
     expect((await getDataStore().briefings.get(subject))?.nextRunAt).toBeInstanceOf(Date);
+  });
+
+  it('a time zone the person chooses moves the next briefing to its clock', async () => {
+    await patch({ briefing: { morningAt: 360, afternoonAt: 360, timeZone: 'UTC' } });
+    const response = await patch({ account: { timeZone: 'Asia/Tokyo' } });
+    expect(response.status).toBe(200);
+
+    // 06:00 in Tokyo, which keeps no daylight saving.
+    const next = (await getDataStore().briefings.get(subject))?.nextRunAt;
+    expect(next?.getUTCHours()).toBe(21);
+    // The browser's report does not go before the choice.
+    await patch({ briefing: { timeZone: 'America/New_York' } });
+    expect(await read()).toMatchObject({ timeZone: 'Asia/Tokyo', followsBrowser: false });
   });
 
   it('refuses a time zone nobody has', async () => {

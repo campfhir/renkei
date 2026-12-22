@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getOrgSettings } from '@renkei/settings';
 import {
+  getAccountPrefs,
   getBriefingPrefs,
   getChatArchivePrefs,
   getHighRiskPrefs,
@@ -16,6 +17,7 @@ import { Icon, ICONS } from '@/components/icons';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { PREFERENCES_GROUPS, sectionHref, sectionSummaries } from './preferences-nav.model';
 import { briefingSummary } from './briefing-form.model';
+import { timeZoneSummary } from './time-zone-form.model';
 import { cardClass } from '@renkei/ui';
 
 /**
@@ -28,15 +30,17 @@ export default async function PreferencesPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/preferences`));
 
-  const [theme, archive, permissions, agents, codeHighRisk, org, briefing] = await Promise.all([
-    getThemePrefs(session.subject, { fresh: true }),
-    getChatArchivePrefs(session.subject, { fresh: true }),
-    getChatToolPermissionPrefs(session.subject, { fresh: true }),
-    listAgents(session.subject).catch(() => []),
-    getHighRiskPrefs(session.subject, 'code', { fresh: true }),
-    getOrgSettings(),
-    getBriefingPrefs(session.subject, { fresh: true }),
-  ]);
+  const [theme, archive, permissions, agents, codeHighRisk, org, briefing, account] =
+    await Promise.all([
+      getThemePrefs(session.subject, { fresh: true }),
+      getChatArchivePrefs(session.subject, { fresh: true }),
+      getChatToolPermissionPrefs(session.subject, { fresh: true }),
+      listAgents(session.subject).catch(() => []),
+      getHighRiskPrefs(session.subject, 'code', { fresh: true }),
+      getOrgSettings(),
+      getBriefingPrefs(session.subject, { fresh: true }),
+      getAccountPrefs(session.subject, { fresh: true }),
+    ]);
   const locked = new Set(org.ok ? org.val.lockedHighRiskTools : []);
   const summaries = sectionSummaries({
     theme,
@@ -49,6 +53,7 @@ export default async function PreferencesPage(): Promise<React.ReactNode> {
       .length,
     codeChanges: codeHighRisk.marked.length + codeHighRisk.unmarked.length,
     briefing: briefingSummary(briefing),
+    timeZone: timeZoneSummary(account.timeZone),
   });
 
   return (

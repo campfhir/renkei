@@ -52,10 +52,12 @@ const BRIEFING = {
     figures: [{ label: 'New email', total: 12, part: 3, partLabel: 'want a reply' }],
     goodToKnow: [{ title: 'Two work items moved to done', detail: null, url: null }],
     prompts: ['Draft my reply to Grace'],
+    timeZone: 'UTC',
   },
   generatedAt: new Date().toISOString(),
   nextAt: null,
   timeZone: 'UTC',
+  followsBrowser: true,
   activeHours: { from: 480, to: 1200 },
   refreshAt: null,
   updating: false,
@@ -326,4 +328,42 @@ test('Preferences › Briefing saves the times and what it reads', async ({
 
   await page.reload();
   await expect(page.getByRole('main').getByLabel('First')).toHaveValue('06:15');
+});
+
+test('a time zone chosen in Preferences is the one Home goes by', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  await page.goto('/preferences/time-zone');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  await main.getByLabel('Time zone', { exact: true }).selectOption('Asia/Tokyo');
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' && response.url().endsWith('/api/preferences')
+  );
+  await main.getByRole('button', { name: 'Save' }).click();
+  expect((await saved).request().postDataJSON()).toEqual({ account: { timeZone: 'Asia/Tokyo' } });
+  await expect(main.getByText('Saved.')).toBeVisible();
+  await reviewShot(page, { path: `test-results/time-zone-${testInfo.project.name}.png` });
+
+  // The browser is in UTC; Home reads the choice and leaves it alone.
+  const read = page.waitForResponse(
+    (response) => response.request().method() === 'GET' && response.url().endsWith('/api/briefing')
+  );
+  await page.goto('/');
+  expect(await (await read).json()).toMatchObject({
+    timeZone: 'Asia/Tokyo',
+    followsBrowser: false,
+  });
+
+  await page.goto('/preferences/briefing');
+  await expect(page.getByRole('main').getByText('Times are in Asia/Tokyo.')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/preferences/time-zone');
+  await expect(page.getByLabel('Time zone', { exact: true })).toHaveValue('Asia/Tokyo');
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
 });

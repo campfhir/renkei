@@ -35,6 +35,8 @@ export interface HomeDocument {
   figures: { label: string; total: number; part: number | null; partLabel: string | null }[];
   goodToKnow: HomeItem[];
   prompts: string[];
+  /** The zone its times are told in; null on one from before that was kept. */
+  timeZone: string | null;
 }
 
 /** GET /api/briefing's answer (lib/briefing/read.ts's BriefingView). */
@@ -44,6 +46,8 @@ export interface HomeBriefing {
   generatedAt: string | null;
   nextAt: string | null;
   timeZone: string | null;
+  /** They chose no zone of their own: `timeZone` is what a browser of theirs last said. */
+  followsBrowser: boolean;
   /** The person's working day, as minutes after midnight: the hours "Your day" is drawn over. */
   activeHours: { from: number; to: number };
   /** When a fresh one may next be asked for by hand; null when it may be asked for now. */
@@ -300,12 +304,37 @@ export function sendRequest(
 }
 
 /**
- * The zone to save for the person, when their briefing has none yet and
- * the browser knows one: their two times then mean their own clock.
+ * The zone to save for the person, when the browser knows one and it is
+ * not the one saved: their two times then mean the clock where they are,
+ * also after they travel. A zone they chose themselves is left alone.
  */
 export function zoneToSave(state: HomeState, browserZone: string | null): string | null {
   if (!state.briefing || !state.briefing.enabled) return null;
-  return state.briefing.timeZone === null && browserZone ? browserZone : null;
+  if (!state.briefing.followsBrowser || browserZone === state.briefing.timeZone) return null;
+  return browserZone;
+}
+
+/** The zone the briefing's own words are in: the one it was written in, else the one shown. */
+export function writtenZone(briefing: HomeBriefing | null, shownZone: string): string {
+  return briefing?.document?.timeZone ?? shownZone;
+}
+
+/**
+ * What says the briefing's times are not the clock the person now goes by,
+ * after they travelled or chose another zone; the next briefing is in the
+ * new one. Null when the two clocks agree, whatever the zones are called.
+ */
+export function zoneLine(briefing: HomeBriefing | null, shownZone: string): string | null {
+  if (!briefing?.generatedAt) return null;
+  const written = writtenZone(briefing, shownZone);
+  const at = new Date(briefing.generatedAt);
+  const wall = (timeZone: string) =>
+    new Intl.DateTimeFormat('en-US', { dateStyle: 'short', timeStyle: 'short', timeZone }).format(
+      at
+    );
+  if (wall(written) === wall(shownZone)) return null;
+  const place = (written.split('/').pop() ?? written).replaceAll('_', ' ');
+  return `Times in this briefing are ${place} time.`;
 }
 
 /** "Your Wednesday, Ada": the day in the person's zone, and their first name when known. */

@@ -443,7 +443,7 @@ export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
     : null;
   if (input.timeZone && local?.ok) {
     who.push(
-      `The person's timezone is ${input.timeZone} (from their browser): for them it is ${local.value.local}, also rounded down to the hour. Read "today", "tomorrow", "this morning" and the like in that zone unless they name another.`
+      `The person's timezone is ${input.timeZone}: for them it is ${local.value.local}, also rounded down to the hour. Read "today", "tomorrow", "this morning" and the like in that zone unless they name another.`
     );
     if (input.workday) {
       who.push(

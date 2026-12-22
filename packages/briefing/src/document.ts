@@ -12,6 +12,7 @@
  */
 
 import { isRecord, isString } from '@renkei/guards';
+import { isTimeZone } from '@renkei/settings/zone-time';
 
 /** One thing in a list: what it is, and a line of when or why. */
 export interface BriefingItem {
@@ -60,6 +61,11 @@ export interface BriefingDocument {
   goodToKnow: BriefingItem[];
   /** Things the person might ask next, in their own voice. */
   prompts: string[];
+  /**
+   * The zone every time and day in it is told in, set by the writer and
+   * never the model. Null on a briefing from before it was kept.
+   */
+  timeZone: string | null;
 }
 
 export const BRIEFING_LIMITS = {
@@ -81,6 +87,7 @@ export const EMPTY_BRIEFING: BriefingDocument = {
   figures: [],
   goodToKnow: [],
   prompts: [],
+  timeZone: null,
 };
 
 /** Trimmed, on one line, cut at `max` with an ellipsis; null when nothing is left. */
@@ -172,6 +179,7 @@ export function parseBriefingDocument(value: unknown): BriefingDocument | null {
     figures: listOf(value.figures, limits.figures, figure),
     goodToKnow: listOf(value.goodToKnow, limits.goodToKnow, item),
     prompts: listOf(value.prompts, limits.prompts, (entry) => text(entry, limits.promptChars)),
+    timeZone: isTimeZone(value.timeZone) ? value.timeZone : null,
   };
 }
 

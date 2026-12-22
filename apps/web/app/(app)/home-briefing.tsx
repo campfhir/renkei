@@ -56,6 +56,8 @@ import {
   shouldPoll,
   updatedLine,
   waitingOnHome,
+  writtenZone,
+  zoneLine,
   zoneToSave,
   type HomeBriefing,
   type HomeDocument,
@@ -268,13 +270,16 @@ export default function HomeBriefing({
     return () => clearInterval(timer);
   }, [polling, read]);
 
-  // A first visit tells the briefing where the person is, so "07:30" is their 07:30.
+  // Home tells the briefing where the person is, so "07:30" is their 07:30, and
+  // reads again: the next one is then due by the new clock.
   const toSave = zoneToSave(state, zone.current);
   useEffect(() => {
     if (!toSave || zoneSaved.current) return;
     zoneSaved.current = true;
-    void sendJsonFull('/api/preferences', 'PATCH', { briefing: { timeZone: toSave } });
-  }, [toSave]);
+    void sendJsonFull('/api/preferences', 'PATCH', { briefing: { timeZone: toSave } }).then(
+      ({ error }) => (error ? undefined : read())
+    );
+  }, [toSave, read]);
 
   async function refresh() {
     dispatch({ type: 'refreshAsked' });
@@ -303,6 +308,8 @@ export default function HomeBriefing({
   const face = homeFace(state);
   const now = new Date();
   const shownZone = state.briefing?.timeZone ?? zone.current ?? 'UTC';
+  const inZone = writtenZone(state.briefing, shownZone);
+  const elsewhere = zoneLine(state.briefing, shownZone);
   const said = notice(state);
   const written = state.briefing?.document ?? null;
   const centred = composerPlace(state) === 'centre';
@@ -416,13 +423,16 @@ export default function HomeBriefing({
                 </Link>
               </Notice>
             ) : null}
+            {face === 'briefing' && elsewhere ? (
+              <p className="text-sm text-gray-600 dark:text-gray-400">{elsewhere}</p>
+            ) : null}
             {face === 'briefing' && written ? (
               <Briefing
                 briefing={written}
                 ready={ready ? <ReadyForOk count={waiting.length} ready={ready} /> : null}
                 activeHours={state.briefing?.activeHours ?? { from: 480, to: 1200 }}
-                timeZone={shownZone}
-                showDay={dayShown(state.briefing, now, shownZone)}
+                timeZone={inZone}
+                showDay={dayShown(state.briefing, now, inZone)}
               />
             ) : null}
           </div>

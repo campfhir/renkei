@@ -22,7 +22,7 @@ import { briefingJob } from '@renkei/briefing';
 import { nextBriefingAt } from '@renkei/briefing/schedule';
 import type { QueueProducer } from '@renkei/queue';
 import { getOrgSettings } from '@renkei/settings';
-import { getBriefingPrefs } from '@renkei/user-prefs';
+import { getZonedBriefingPrefs } from '@renkei/user-prefs';
 import { logger } from './logger';
 
 export const BRIEFING_SWEEP_MS = 5 * 60_000;
@@ -48,13 +48,13 @@ export function createBriefingSweep(producer: QueueProducer, clock: () => number
     const now = new Date(clock());
 
     for (const subject of await briefings.listUnenrolled(ENROLL_AT_ONCE)) {
-      const prefs = await getBriefingPrefs(subject, { fresh: true });
+      const prefs = await getZonedBriefingPrefs(subject, { fresh: true });
       await briefings.enroll(subject, nextBriefingAt(prefs, now, zone));
     }
 
     const since = new Date(now.getTime() - ACTIVE_DAYS * 24 * 60 * 60_000);
     for (const due of await briefings.listDue(now, DUE_AT_ONCE)) {
-      const prefs = await getBriefingPrefs(due.subject, { fresh: true });
+      const prefs = await getZonedBriefingPrefs(due.subject, { fresh: true });
       // The optimistic lock: one replica moves the row on, the rest lose.
       const moved = await briefings.advance(
         due.subject,

@@ -48,6 +48,10 @@ import {
   DEFAULT_CODE_WATCH_PREFS,
   parseCodeWatchPrefs,
   type CodeWatchPrefs,
+  ACCOUNT_KEY,
+  DEFAULT_ACCOUNT_PREFS,
+  parseAccountPrefs,
+  type AccountPrefs,
   BRIEFING_KEY,
   DEFAULT_BRIEFING_PREFS,
   parseBriefingPrefs,
@@ -579,6 +583,61 @@ export async function patchBriefingPrefs(
   patch: Partial<BriefingPrefs>
 ): Promise<Result<void, 'DB_ERROR'>> {
   return mergePrefs(subject, BRIEFING_KEY, patch, briefingCache);
+}
+
+const accountCache = new Map<string, { value: AccountPrefs; expiresAt: number }>();
+
+/**
+ * What the person chose about themselves: their time zone. Same cache and
+ * `fresh` discipline as the others. Never fails loudly: a database problem
+ * reads as the defaults.
+ */
+export async function getAccountPrefs(
+  subject: string,
+  options: { fresh?: boolean } = {}
+): Promise<AccountPrefs> {
+  const key = cacheKey(subject);
+  const cached = accountCache.get(key);
+  if (!options.fresh && cached && cached.expiresAt > Date.now()) return cached.value;
+
+  const rowResult = await wrapAsync(
+    () => getDataStore().userPreferences.get(subject, ACCOUNT_KEY),
+    'DB_ERROR' as const
+  );
+  if (!rowResult.ok) return DEFAULT_ACCOUNT_PREFS;
+
+  const value = parseAccountPrefs(rowResult.val);
+  accountCache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+  return value;
+}
+
+/** Change some of this person's account preference: the fields given, nothing else (see mergePrefs). */
+export async function patchAccountPrefs(
+  subject: string,
+  patch: Partial<AccountPrefs>
+): Promise<Result<void, 'DB_ERROR'>> {
+  return mergePrefs(subject, ACCOUNT_KEY, patch, accountCache);
+}
+
+/**
+ * The person's briefing preferences with `timeZone` the zone they are to be
+ * read in: the one they chose, else the one their browser last said. What
+ * schedules, writes or shows a briefing reads these.
+ */
+export async function getZonedBriefingPrefs(
+  subject: string,
+  options: { fresh?: boolean } = {}
+): Promise<BriefingPrefs> {
+  const [prefs, account] = await Promise.all([
+    getBriefingPrefs(subject, options),
+    getAccountPrefs(subject, options),
+  ]);
+  return { ...prefs, timeZone: account.timeZone ?? prefs.timeZone };
+}
+
+/** The person's time zone where no browser is there to ask; null when it is not known. */
+export async function getPersonTimeZone(subject: string): Promise<string | null> {
+  return (await getZonedBriefingPrefs(subject)).timeZone;
 }
 
 const codeWatchCache = new Map<string, { value: CodeWatchPrefs; expiresAt: number }>();

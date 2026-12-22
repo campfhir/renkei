@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-22',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Your briefing knows what day it is where you are',
+        detail:
+          "Late in the day, a briefing could call something from this afternoon yesterday's, because it was told the date in UTC. It now goes by your own calendar, and your meetings are read in your time zone.",
+      },
+      {
+        kind: 'added',
+        title: 'Choose your time zone',
+        detail:
+          'Preferences › Time zone, under Account, sets the clock your briefing and your chats go by. Left alone, it follows your browser, and now moves with you when you travel.',
+      },
+      {
         kind: 'changed',
         title:
           'Everyone working on a repository sees the same environments, pipelines and deployments',

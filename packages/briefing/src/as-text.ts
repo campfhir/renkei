@@ -17,7 +17,7 @@ function section(heading: string, lines: string[]): string[] {
 
 export function briefingAsText(briefing: BriefingDocument): string {
   const { lead } = briefing;
-  return [
+  const sections = [
     ...(lead
       ? [`The one thing to do first: ${lead.title}. ${lead.why}${lead.url ? ` ${lead.url}` : ''}`]
       : []),
@@ -41,5 +41,10 @@ export function briefingAsText(briefing: BriefingDocument): string {
       )
     ),
     ...section('Good to know', briefing.goodToKnow.map(itemLine)),
-  ].join('\n\n');
+  ];
+  // Said only of something: an empty briefing has no times to place.
+  if (sections.length > 0 && briefing.timeZone) {
+    sections.unshift(`Times and days in it are in ${briefing.timeZone}.`);
+  }
+  return sections.join('\n\n');
 }

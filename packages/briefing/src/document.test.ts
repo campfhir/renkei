@@ -33,6 +33,7 @@ describe('parseBriefingDocument', () => {
       figures: [{ label: 'New email', total: 12, part: 3, partLabel: 'want a reply' }],
       goodToKnow: [{ title: 'The budget template arrived', detail: null, url: null }],
       prompts: ['Draft a reply to Priya'],
+      timeZone: 'America/New_York',
     };
     expect(parseBriefingDocument(written)).toEqual(written);
   });

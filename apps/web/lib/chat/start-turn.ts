@@ -258,7 +258,7 @@ export interface StartTurnInput {
   llmModelId?: string | null;
   /** The message came from a voice conversation; the reply is written to be heard. */
   voice?: boolean;
-  /** The person's IANA zone, from their browser (time-zone.ts); null when it did not say. */
+  /** The person's IANA zone: their choice, else their browser's (time-zone.ts); null when neither says. */
   timeZone?: string | null;
   /**
    * Where the person reached the app, from the request that sent the

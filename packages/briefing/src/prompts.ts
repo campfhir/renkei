@@ -13,6 +13,7 @@
  */
 
 import type { BriefingConnectorRule } from '@renkei/settings';
+import { zonedParts, zonedTime } from '@renkei/settings/zone-time';
 
 /** One connector's summary: what the person would call what it holds, and what its digest looks for. */
 export interface ConnectorSummary {
@@ -126,6 +127,40 @@ export const CONNECTOR_SUMMARIES: Readonly<Record<string, ConnectorSummary>> = {
   },
 };
 
+/** An instant as the person's own clock and calendar show it: "Monday 21 December 2026, 16:50". */
+export function momentIn(instant: string, timeZone: string): string {
+  const at = new Date(instant);
+  const day = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+    .format(at)
+    .replace(',', '');
+  const { hour, minute } = zonedParts(at, timeZone);
+  const two = (value: number) => String(value).padStart(2, '0');
+  return `${day}, ${two(hour)}:${two(minute)}`;
+}
+
+/** The instants the person's today starts and ends at, for a tool that is asked by instant. */
+function todayOf(now: string, timeZone: string): { from: string; to: string } {
+  const { year, month, day } = zonedParts(new Date(now), timeZone);
+  return {
+    from: zonedTime(timeZone, year, month, day).toISOString(),
+    to: zonedTime(timeZone, year, month, day + 1).toISOString(),
+  };
+}
+
+/**
+ * What both runs are told about days. The model is never left to work the
+ * date out from a UTC instant: late in an American afternoon UTC is already
+ * tomorrow, and this afternoon's message would read as yesterday's.
+ */
+const DAYS_ARE_THEIRS =
+  '"Today", "yesterday" and "tomorrow" are always days of their calendar, never of UTC.';
+
 /** What a digest run needs to know about the person and the moment. */
 export interface DigestFrame {
   /** How the person is named: "Ada Lovelace". */
@@ -153,9 +188,12 @@ export const DIGEST_CHARS = 4_000;
 export const NOTHING_NEW = 'Nothing new.';
 
 export function digestSystemPrompt(frame: DigestFrame): string {
+  const { now, since, timeZone } = frame;
+  const today = todayOf(now, timeZone);
   return [
     `You are preparing one part of a briefing for ${frame.person}: what their ${frame.label} has for them. Another step puts the parts together; yours is to read and report.`,
-    `It is ${frame.now} (their time zone is ${frame.timeZone}; their working day runs ${frame.workdayFrom} to ${frame.workdayTo}). Their last briefing covered everything up to ${frame.since}, so "new" means since then.`,
+    `For them it is ${momentIn(now, timeZone)}; their time zone is ${timeZone} and their working day runs ${frame.workdayFrom} to ${frame.workdayTo}. Their today runs from ${today.from} to ${today.to}. Their last briefing covered everything up to ${momentIn(since, timeZone)} (${since}), so "new" means since then.`,
+    `${DAYS_ARE_THEIRS} Tools often answer in UTC (a time ending in Z, or marked UTC): convert it to ${timeZone} first, then say which day it was. Where a tool takes a time zone, give it ${timeZone}.`,
     `What to look for: ${frame.lookFor}`,
     `You have read-only tools and at most ${frame.toolCalls} calls. Ask for what you need narrowly (a date range, unread only, assigned to them) instead of listing everything.`,
     [
@@ -186,7 +224,8 @@ export function mergeSystemPrompt(frame: {
   timeZone: string;
 }): string {
   return [
-    `You are writing the briefing ${frame.person} reads when they open their home page. It is ${frame.now}; their time zone is ${frame.timeZone}.`,
+    `You are writing the briefing ${frame.person} reads when they open their home page. For them it is ${momentIn(frame.now, frame.timeZone)}; their time zone is ${frame.timeZone}.`,
+    `${DAYS_ARE_THEIRS} The times in the notes are already in their time zone: keep them as they are.`,
     'You are given notes, one per source, each already a report of what that source has for them. Put them together into ONE briefing sorted by what matters to them, and hand it over by calling write_briefing exactly once.',
     [
       'How to write it:',
@@ -207,11 +246,11 @@ export function mergeSystemPrompt(frame: {
  * about what tools returned, so it cannot be trusted to hold no closing
  * tag of its own: one is defused, and the note still ends where it ends.
  */
-export function mergeTask(notes: readonly DigestNote[]): string {
+export function mergeTask(notes: readonly DigestNote[], timeZone: string): string {
   return notes
     .map(
       (note) =>
-        `<note about="${note.label}" read="${note.generatedAt}">\n${note.report.replace(/<\/(\s*note)/gi, '<\\/$1')}\n</note>`
+        `<note about="${note.label}" read="${momentIn(note.generatedAt, timeZone)}">\n${note.report.replace(/<\/(\s*note)/gi, '<\\/$1')}\n</note>`
     )
     .join('\n\n');
 }

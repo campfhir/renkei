@@ -20,7 +20,7 @@ import {
 import { delegateClient } from '@renkei/delegate-client';
 import { agentJobsQueue } from '@renkei/queue';
 import { getOrgSettings } from '@renkei/settings';
-import { getBriefingPrefs } from '@renkei/user-prefs';
+import { getAccountPrefs, getBriefingPrefs } from '@renkei/user-prefs';
 import { resolveAudienceAllows } from '@/lib/connectors/audience';
 import { resolveUserCatalog } from '@/lib/connectors/user-catalog';
 
@@ -56,10 +56,12 @@ export interface BriefingView {
   /** When the next one is due; null when none is scheduled yet. */
   nextAt: string | null;
   /**
-   * The zone their times are read in; null until a browser of theirs has
-   * said where they are (Home saves it on a first visit).
+   * The zone their times are read in: the one they chose, else the one a
+   * browser of theirs last said (Home saves it); null before either.
    */
   timeZone: string | null;
+  /** They chose no zone, so Home keeps `timeZone` at what their browser says. */
+  followsBrowser: boolean;
   /** The hours they are at work, as minutes after midnight: the stretch Home draws their day in. */
   activeHours: { from: number; to: number };
   /** When a fresh one may next be asked for by hand; null when it may be asked for now. */
@@ -127,7 +129,12 @@ export async function briefingsAllowed(): Promise<boolean> {
 }
 
 export async function readBriefing(subject: string, now: Date = new Date()): Promise<BriefingView> {
-  const prefs = await getBriefingPrefs(subject, { fresh: true });
+  const [prefs, account] = await Promise.all([
+    getBriefingPrefs(subject, { fresh: true }),
+    getAccountPrefs(subject, { fresh: true }),
+  ]);
+  const timeZone = account.timeZone ?? prefs.timeZone;
+  const followsBrowser = account.timeZone === null;
   // Off for them, or for everyone: Home is the chat box either way.
   if (!prefs.enabled || !(await briefingsAllowed())) {
     return {
@@ -135,7 +142,8 @@ export async function readBriefing(subject: string, now: Date = new Date()): Pro
       document: null,
       generatedAt: null,
       nextAt: null,
-      timeZone: prefs.timeZone,
+      timeZone,
+      followsBrowser,
       activeHours: { from: prefs.activeFrom, to: prefs.activeTo },
       refreshAt: null,
       updating: false,
@@ -159,7 +167,8 @@ export async function readBriefing(subject: string, now: Date = new Date()): Pro
     document,
     generatedAt: document && row?.generatedAt ? row.generatedAt.toISOString() : null,
     nextAt: row?.nextRunAt ? row.nextRunAt.toISOString() : null,
-    timeZone: prefs.timeZone,
+    timeZone,
+    followsBrowser,
     activeHours: { from: prefs.activeFrom, to: prefs.activeTo },
     refreshAt: refreshAllowedAt(row?.generatedAt ?? null, now)?.toISOString() ?? null,
     updating: writingSince !== null && now.getTime() - writingSince < WRITING_MINUTES * 60_000,

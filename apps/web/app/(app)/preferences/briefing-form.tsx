@@ -7,6 +7,7 @@
  * decides is briefing-form.model.ts.
  */
 
+import Link from 'next/link';
 import { useReducer } from 'react';
 import type { BriefingPrefs } from '@renkei/user-prefs/prefs';
 import { reportFetchFailure } from '@/lib/fetch-json';
@@ -19,6 +20,7 @@ import {
   refusalWords,
   saveLabel,
 } from './briefing-form.model';
+import { zoneName } from './time-zone-form.model';
 import { Notice, buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 /** A connector the briefing can read: its key, its name, and what it holds. */
@@ -39,11 +41,14 @@ const TIME_PAIR = 'mt-2 grid max-w-sm grid-cols-2 gap-6';
 export default function BriefingForm({
   initial,
   sources,
+  timeZone,
   offForEveryone = false,
 }: {
   initial: BriefingPrefs;
   /** The person's connectors that offer a summary. */
   sources: BriefingSourceOption[];
+  /** The zone the times are read in; it is chosen on its own page. */
+  timeZone: string;
   /** The organization has turned briefings off: what is chosen here waits until it turns them on. */
   offForEveryone?: boolean;
 }) {
@@ -110,6 +115,12 @@ export default function BriefingForm({
 
       <fieldset disabled={!on} className={on ? 'mt-4' : 'mt-4 opacity-60'}>
         <legend className="text-sm font-medium">When</legend>
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          Times are in {zoneName(timeZone)}.{' '}
+          <Link href="/preferences/time-zone" className="underline">
+            Change your time zone
+          </Link>
+        </p>
         <div className={TIME_PAIR}>
           <label className="block min-w-0 text-sm" htmlFor="briefing-morning">
             First
