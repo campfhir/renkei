@@ -106,7 +106,8 @@ import {
   type LostSend,
 } from './chat-thread.model';
 import MessageList from './message-list';
-import type { JumpOffer } from './message-list.model';
+import type { BackgroundAgentView } from '@/lib/chat/background-view';
+import { subagentsShown, type JumpOffer } from './message-list.model';
 import ModelSelect from './model-select';
 import ToolsDialog from './tools-dialog';
 import ShareModal from './share-modal';
@@ -1345,6 +1346,15 @@ export default function ChatThread({
   // chat may delegate (code_delegate over a checkout, chat_delegate over
   // the chat's reading tools).
   const [subagent, setSubagent] = useState<string | null>(null);
+  // The background ones as the indicator last read them: they work on
+  // after the reply, and its stream, that started them are over.
+  const [backgroundAgents, setBackgroundAgents] = useState<BackgroundAgentView[]>(
+    initialChat.background?.agents ?? []
+  );
+  const subagents = useMemo(
+    () => subagentsShown(state.subagents, backgroundAgents),
+    [state.subagents, backgroundAgents]
+  );
   // The branch under the title: the page's word until the first look at
   // the checkout, then whatever the last look said.
   // BranchPickerModal (the overflow menu's mobile picker) unmounts on a
@@ -1755,7 +1765,7 @@ export default function ChatThread({
                     : null
                 }
                 code={codeActions}
-                subagents={state.subagents}
+                subagents={subagents}
                 artifacts={state.artifacts}
                 overlay={backgroundShown ? threadOverlay : null}
                 onShowSubagent={setSubagent}
@@ -1844,6 +1854,7 @@ export default function ChatThread({
                   onShown={setBackgroundShown}
                   onUnwatched={followStoppedWatch}
                   onWatching={setWatching}
+                  onAgents={setBackgroundAgents}
                 />
               </div>
 

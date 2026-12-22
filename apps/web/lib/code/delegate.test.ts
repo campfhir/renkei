@@ -121,7 +121,9 @@ describe('code_delegate', () => {
         return 'run-1';
       }),
       progress: jest.fn(async (runId, state) => {
-        calls.push(`progress:${runId}:${state.steps}:${state.toolCalls}:${state.lastTool}`);
+        calls.push(
+          `progress:${runId}:${state.steps}:${state.toolCalls}:${state.lastTool}:${state.transcript?.length}`
+        );
       }),
       finish: jest.fn(async (runId, outcome) => {
         calls.push(
@@ -143,8 +145,10 @@ describe('code_delegate', () => {
     expect(calls).toEqual([
       // The run records the model it ran on — the turn's own, nothing picked.
       'start:d1:true:5:claude-x',
-      'progress:run-1:1:1:code_read_file',
-      'progress:run-1:2:1:null',
+      // Followed as it goes: the reply with its call, then the call's result.
+      'progress:run-1:1:1:code_read_file:2',
+      'progress:run-1:1:1:code_read_file:3',
+      'progress:run-1:2:1:null:4',
       // user task, assistant, results, assistant
       'finish:run-1:completed:2:4',
     ]);

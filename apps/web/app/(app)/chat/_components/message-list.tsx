@@ -59,6 +59,8 @@ import type { WidgetModelContextOutcome } from '@/lib/chat/widget-tools';
 import { diffTotals, parseUnifiedDiff, splitDiffResult } from '@/lib/code/diff';
 import { formatDurationMs } from '@/lib/duration';
 import { useElapsedMs } from './use-elapsed';
+import { useSubagentRun } from './use-subagent-run';
+import { cardTurns, turnsOf, type TranscriptTurn } from './subagent-modal.model';
 import { parseNote } from '@/lib/code/note-text';
 import type { MilestoneState } from '@/lib/code/milestones';
 import {
@@ -78,12 +80,14 @@ import {
   isAtBottom,
   jumpAnchor,
   jumpOffer,
+  laterProgress,
   listenState,
   milestoneCardView,
   openCallsOfLatestRow,
   permissionButtons,
   permissionCardReducer,
   permissionCardText,
+  progressOf,
   type PermissionGlyph,
   replyCopies,
   replyEndNote,
@@ -216,7 +220,7 @@ export default function MessageList({
   permission?: PermissionPrompt | null;
   /** In a code space's chat: what a milestone card can open. */
   code?: CodeActions | null;
-  /** Sub-agents' live state by delegating call, from the stream (stream-events.ts). */
+  /** Sub-agents' live state by delegating call (subagentsShown, message-list.model.ts). */
   subagents?: Record<string, SubagentProgress>;
   /** Open a sub-agent's run — progress, report, transcript — by its delegating call. */
   onShowSubagent?: ((toolUseId: string) => void) | null;
@@ -697,6 +701,7 @@ function Reply({
             return (
               <SubagentCard
                 key={step.block.id}
+                chatId={chatId}
                 step={step}
                 state={stateOf(step, tail)}
                 progress={subagents[step.block.id] ?? null}
@@ -1027,6 +1032,48 @@ export function StepList({
 }
 
 /**
+ * A sub-agent's transcript, a box per model call with its prose and its
+ * steps. While the run is `running`, a call with no result yet is the one
+ * it is on. `earlier` calls are left out before these.
+ */
+export function TranscriptTurns({
+  turns,
+  earlier = 0,
+  running,
+}: {
+  turns: TranscriptTurn[];
+  earlier?: number;
+  running: boolean;
+}) {
+  return (
+    <ol className="space-y-3">
+      {turns.map((turn, index) => (
+        <li
+          key={earlier + index}
+          data-subagent-turn
+          className="rounded-md border border-gray-200 px-3 py-2 dark:border-gray-800"
+        >
+          <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
+            Model call {earlier + index + 1}
+            {turn.durationMs !== null ? (
+              <span className="ml-1 font-normal normal-case" data-model-call-duration>
+                · {formatDurationMs(turn.durationMs)}
+              </span>
+            ) : null}
+          </p>
+          {turn.text ? <Markdown text={turn.text} /> : null}
+          {turn.steps.length > 0 ? (
+            <div className={turn.text ? 'mt-2' : ''}>
+              <StepList steps={turn.steps} isPending={(step) => running && !step.result} />
+            </div>
+          ) : null}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
  * A qualifier on a card's folded line (a model, a branch): it shrinks to
  * nothing before the sentence beside it loses a letter.
  */
@@ -1034,24 +1081,35 @@ const GIVES_WAY = 'min-w-0 shrink-[99] truncate';
 
 /**
  * A sub-agent's card: the task it was given, how far it is while it
- * works (from the stream: model calls, tool calls, what it last reached
- * for), and its report once it is back — the one thing the chat's own
- * context ever holds of it. The transcript behind the report opens from
- * here (subagent-modal.tsx); it is kept, not thrown away, but never
+ * works (model calls, tool calls, what it last reached for), and its
+ * report once it is back — the one thing the chat's own context ever
+ * holds of it. Open, it follows the run: its latest steps as it takes
+ * them. The whole transcript opens from here (subagent-modal.tsx); it is kept, not thrown away, but never
  * fed back to the model.
  */
 function SubagentCard({
+  chatId,
   step,
   state,
-  progress,
+  progress: told,
   onShow,
 }: {
+  chatId: string;
   step: Extract<WorkStep, { kind: 'call' }>;
   state: MilestoneState;
   progress: SubagentProgress | null;
   /** Open the run's transcript; absent where the thread cannot show one. */
   onShow: ((toolUseId: string) => void) | null;
 }) {
+  const [open, setOpen] = useState(false);
+  const { run, queued } = useSubagentRun({
+    chatId,
+    toolUseId: step.block.id,
+    notStarted: state === 'pending',
+    // A call still waiting for permission has no run to read.
+    enabled: open && onShow !== null && state !== 'waiting',
+  }).state;
+  const progress = laterProgress(told, run ? progressOf(run) : null);
   // How long it has been (or was) at work: ticks while it runs, and keeps
   // its total once it ends.
   const elapsedMs = useElapsedMs(
@@ -1061,9 +1119,21 @@ function SubagentCard({
   );
   const elapsed = elapsedMs === null ? null : formatDurationMs(elapsedMs);
   const view = subagentCardView(step, state, progress, elapsed);
+  const reported = view.resultLabel === 'Report' && step.result !== null;
+  const latest = useMemo(
+    () => cardTurns(run ? turnsOf(run.transcript) : [], reported),
+    [run, reported]
+  );
   const { task, instructions, readOnly, model, sentence, live, inline } = view;
   return (
-    <details className={`chat-fold ${state === 'failed' ? 'chat-fold-error' : ''}`} data-subagent>
+    <details
+      className={`chat-fold ${state === 'failed' ? 'chat-fold-error' : ''}`}
+      data-subagent
+      onToggle={(event) => {
+        // A step's own fold inside this one toggles too.
+        if (event.target === event.currentTarget) setOpen(event.currentTarget.open);
+      }}
+    >
       <summary>
         <Icon
           path={ICONS.subagent}
@@ -1089,13 +1159,15 @@ function SubagentCard({
         {task ? (
           <div>
             <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Task</p>
-            <p className="break-words">{task}</p>
+            <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words">{task}</p>
           </div>
         ) : null}
         {instructions ? (
           <div>
             <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Instructions</p>
-            <p className="break-words">{instructions}</p>
+            <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words">
+              {instructions}
+            </p>
           </div>
         ) : null}
         {live ? (
@@ -1115,10 +1187,30 @@ function SubagentCard({
             Ran for <span data-subagent-elapsed>{elapsed}</span>
           </p>
         ) : null}
+        {latest.turns.length > 0 ? (
+          <div>
+            <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
+              {latest.earlier > 0
+                ? `Latest steps · ${latest.earlier} earlier model calls`
+                : 'Steps'}
+            </p>
+            <TranscriptTurns
+              turns={latest.turns}
+              earlier={latest.earlier}
+              running={run?.status === 'running'}
+            />
+          </div>
+        ) : queued || run?.status === 'running' ? (
+          <p className="text-gray-500 dark:text-gray-400">
+            {queued
+              ? 'Waiting to start: it runs after the call before it.'
+              : 'No steps yet: its first model call is still being answered.'}
+          </p>
+        ) : null}
         {step.result ? (
           <div>
             <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
-              {step.result.isError ? 'Error' : 'Report'}
+              {view.resultLabel}
             </p>
             <CodePane text={step.result.content} />
           </div>

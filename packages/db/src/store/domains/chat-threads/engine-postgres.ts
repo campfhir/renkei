@@ -486,6 +486,7 @@ export function postgresChatTurnEngine(db: () => Kysely<DB>): ChatTurnEngineStor
           last_tool: state.lastTool,
           input_tokens: sql<number>`input_tokens + ${state.inputTokens}`,
           output_tokens: sql<number>`output_tokens + ${state.outputTokens}`,
+          ...(state.transcript === undefined ? {} : { transcript: state.transcript }),
           updated_at: sql<Date>`NOW()`,
         })
         .where('id', '=', runId)
@@ -578,18 +579,27 @@ export function postgresChatTurnEngine(db: () => Kysely<DB>): ChatTurnEngineStor
         .executeTakeFirst();
       return row ? subagentRunFromRow({ ...row, model_label: row.model_label ?? null }) : null;
     },
-    async listBackgroundSubagentRuns(chatId, failedSince) {
+    async listBackgroundSubagentRuns(chatId, endedSince) {
       const rows = await db()
         .selectFrom('chat_subagent_runs')
-        .selectAll()
+        // Never the transcript: this is asked every few seconds.
+        .select([
+          'tool_use_id',
+          'task_id',
+          'status',
+          'task',
+          'read_only',
+          'steps',
+          'max_steps',
+          'tool_calls',
+          'last_tool',
+          'error',
+          'started_at',
+          'finished_at',
+        ])
         .where('chat_id', '=', chatId)
         .where('background', '=', true)
-        .where((eb) =>
-          eb.or([
-            eb('status', '=', 'running'),
-            eb.and([eb('status', '=', 'failed'), eb('finished_at', '>=', failedSince)]),
-          ])
-        )
+        .where((eb) => eb.or([eb('status', '=', 'running'), eb('finished_at', '>=', endedSince)]))
         .orderBy('started_at')
         .orderBy('tool_use_id')
         .execute();

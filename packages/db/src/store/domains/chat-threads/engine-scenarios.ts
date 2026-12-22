@@ -743,7 +743,7 @@ export const chatTurnEngineScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'chatThreads.progressSubagentRun',
-    name: 'counters set, tokens added, a finished run left alone',
+    name: 'counters set, tokens added, the transcript kept until a newer one; a finished run left alone',
     fixture,
     run: async (store) => {
       const state = {
@@ -753,11 +753,24 @@ export const chatTurnEngineScenarios: Scenario<DataStore>[] = [
         inputTokens: 10,
         outputTokens: 1,
       };
+      await store.chatThreads.progressSubagentRun(RUN.live, {
+        ...state,
+        transcript: 'sealed-so-far',
+      });
       await store.chatThreads.progressSubagentRun(RUN.live, state);
-      await store.chatThreads.progressSubagentRun(RUN.done, state);
+      await store.chatThreads.progressSubagentRun(RUN.done, { ...state, transcript: 'too-late' });
       const pick = async (call: string) => {
         const run = await store.chatThreads.getSubagentRunByCall(CHAT.annA, call);
-        return run && [run.steps, run.toolCalls, run.lastTool, run.inputTokens, run.outputTokens];
+        return (
+          run && [
+            run.steps,
+            run.toolCalls,
+            run.lastTool,
+            run.inputTokens,
+            run.outputTokens,
+            run.transcript,
+          ]
+        );
       };
       return [await pick('tu-sub'), await pick('tu-old')];
     },
@@ -858,7 +871,7 @@ export const chatTurnEngineScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'chatThreads.listBackgroundSubagentRuns',
-    name: 'background runs still running or lately failed, oldest first; per chat',
+    name: 'background runs still running or lately ended, oldest first; per chat',
     fixture: {
       ...fixture,
       chat_subagent_runs: [

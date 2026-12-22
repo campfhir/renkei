@@ -249,7 +249,11 @@ export interface ChatTurnEngineStore {
   ): Promise<{ id: string; chatId: string; content: string }[]>;
   /** A sub-agent run for this call, starting over the row a retry of the same call had; its id. */
   startSubagentRun(run: ChatSubagentRunStart): Promise<string>;
-  /** A running run's counters; tokens are added to what it spent so far. */
+  /**
+   * A running run's counters; tokens are added to what it spent so far.
+   * With a transcript (sealed), what it did so far too; without, the one
+   * it has stays.
+   */
   progressSubagentRun(
     runId: string,
     state: {
@@ -258,6 +262,7 @@ export interface ChatTurnEngineStore {
       lastTool: string | null;
       inputTokens: number;
       outputTokens: number;
+      transcript?: string;
     }
   ): Promise<void>;
   /** The run's end; transcript and report sealed. */
@@ -297,8 +302,8 @@ export interface ChatTurnEngineStore {
   getSubagentRunByCall(chatId: string, toolUseId: string): Promise<ChatSubagentRunRecord | null>;
   /**
    * The chat's background runs worth showing: those still running, and
-   * those that failed at or after `failedSince`. Oldest first by start,
-   * ties by tool_use id.
+   * those that ended, however they did, at or after `endedSince`. Oldest
+   * first by start, ties by tool_use id.
    */
-  listBackgroundSubagentRuns(chatId: string, failedSince: Date): Promise<ChatBackgroundRunRecord[]>;
+  listBackgroundSubagentRuns(chatId: string, endedSince: Date): Promise<ChatBackgroundRunRecord[]>;
 }

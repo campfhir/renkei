@@ -7,8 +7,7 @@
  * own transcript — every model reply, every tool call and result — is
  * kept HERE instead, sealed like a chat's messages, keyed by the
  * tool_use id of the delegating call: a person opens the call in the
- * thread and sees the steps; a run still going is followed by its
- * counters. Nothing here is ever read back into a model's context.
+ * thread and sees the steps, those of a run still going as it takes them. Nothing here is ever read back into a model's context.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -55,6 +54,15 @@ export interface SubagentRunView {
   finishedAt: string | null;
 }
 
+export interface SubagentRunProgress {
+  steps: number;
+  toolCalls: number;
+  lastTool: string | null;
+  /** Spent since the last time it was told. */
+  usage: LlmUsage;
+  transcript?: LlmMessage[];
+}
+
 /**
  * What the delegate loop tells while it runs, and the turn store wires
  * to the table and the stream (start-turn.ts). Absent from a context,
@@ -75,11 +83,12 @@ export interface SubagentRecorder {
     /** Its call answered at once and left it working: it shows in the chat's background activity. */
     background?: boolean;
   }): Promise<string | null>;
-  /** After each model call: how far it is and what it last reached for. */
-  progress(
-    runId: string,
-    state: { steps: number; toolCalls: number; lastTool: string | null; usage: LlmUsage }
-  ): Promise<void>;
+  /**
+   * After each model call and each tool result: how far it is, what it
+   * last reached for, and its transcript so far, for a person following
+   * it. Without a transcript (a heartbeat) the one kept stays.
+   */
+  progress(runId: string, state: SubagentRunProgress): Promise<void>;
   /**
    * Whether the run was stopped from outside since it started — the
    * person's Stop on it (subagent-stops.ts), or its turn ending — and
@@ -100,7 +109,7 @@ export interface SubagentRecorder {
   ): Promise<void>;
 }
 
-function statusOf(value: string): SubagentRunStatus {
+export function subagentStatusOf(value: string): SubagentRunStatus {
   return value === 'completed' || value === 'failed' || value === 'interrupted' ? value : 'running';
 }
 
@@ -174,14 +183,17 @@ export async function createSubagentRun(input: {
 
 export async function progressSubagentRun(
   runId: string,
-  state: { steps: number; toolCalls: number; lastTool: string | null; usage: LlmUsage }
+  state: SubagentRunProgress,
+  cipher: ContentCipher
 ): Promise<void> {
+  const transcript = state.transcript ? sealTranscript(state.transcript, cipher) : null;
   await getDataStore().chatThreads.progressSubagentRun(runId, {
     steps: state.steps,
     toolCalls: state.toolCalls,
     lastTool: state.lastTool,
     inputTokens: state.usage.inputTokens,
     outputTokens: state.usage.outputTokens,
+    ...(transcript === null ? {} : { transcript }),
   });
 }
 
@@ -229,7 +241,7 @@ export async function getSubagentRunByCall(
     id: row.id,
     toolUseId: row.toolUseId,
     turnId: row.turnId,
-    status: statusOf(row.status),
+    status: subagentStatusOf(row.status),
     task: openText(row.task, cipher),
     instructions: row.instructions ? openText(row.instructions, cipher) : null,
     readOnly: row.readOnly,
@@ -298,7 +310,7 @@ export function createSubagentRecorder(
       return id;
     },
     async progress(runId, state) {
-      await quietly('progress', () => progressSubagentRun(runId, state));
+      await quietly('progress', () => progressSubagentRun(runId, state, scope.cipher));
       const run = known.get(runId);
       if (run) {
         emit({

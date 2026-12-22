@@ -4,7 +4,8 @@
  * model of the org's, each on a scripted stand-in model
  * (e2e/support/stub-model.ts) — and drawn on the real server: its card
  * unfolds to the report, and its transcript opens from the card with the
- * run as the server kept it. Also a viewport pass at phone width.
+ * run as the server kept it. Also a viewport pass at phone width. And one
+ * working in the background, followed step by step from its open card.
  *
  * What the card says — read-only for a chat sub-agent, "on <model>",
  * "Sub-agent reported", the report's first line, the transcript button's
@@ -15,8 +16,9 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { addStubModel, toolStep, removeModel, scripted } from './support/stub-model';
+import { addStubModel, releaseStub, removeModel, scripted, toolStep } from './support/stub-model';
 import { createChat, send } from './support/chat';
+import { hydrated } from './support/settle';
 import { reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
@@ -97,7 +99,7 @@ test.describe('ordinary chat helper bot', () => {
 
       // ── Its transcript opens from here, without a code space ──
       await subagent.getByRole('button', { name: 'View transcript' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Sub-agent' });
+      const dialog = page.getByRole('dialog', { name: 'Helper bot' });
       // (The run is read on open: a cold route can take a moment.)
       await expect(dialog.getByText(/2 of \d+ model calls/)).toBeVisible({ timeout: 15_000 });
       await expect(dialog.locator('[data-subagent-model]')).toHaveText(`on ${fastModelLabel}`);
@@ -117,6 +119,69 @@ test.describe('ordinary chat helper bot', () => {
     } finally {
       await removeModel(page.request, mainModel);
       await removeModel(page.request, fastModel);
+    }
+  });
+
+  test('a helper bot in the background is followed from its card after the reply that sent it is over', async ({
+    page,
+    request,
+    person: _person,
+  }, testInfo) => {
+    const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+    const hold = `follow-${tag}`;
+    const model = await addStubModel(page.request, `${tag}-main`);
+    const search = { name: 'jira_search_issues', input: { jql: 'project = OPS' } };
+    // It takes one step, waits on the test, takes another, and reports.
+    const task = scripted(TASK, [
+      { text: 'Searching the closed sprint.', tools: [search] },
+      { text: 'Looking at the next one.', tools: [search], until: hold },
+      { text: REPORT },
+    ]);
+    const question = scripted(QUESTION, [
+      toolStep('chat_task_create', { title: 'Read the sprint' }),
+      toolStep('chat_delegate', { task, task_id: 1, background: true }),
+      { text: 'A helper bot is on it.' },
+    ]);
+    try {
+      const chatId = await createChat(page.request, {
+        llmModelId: model,
+        title: `Followed in the background ${tag}`,
+      });
+      // The reply is over before the page opens: no stream tells of the run.
+      await send(page.request, chatId, question, model);
+      await page.goto(`/chat/${chatId}`);
+      await hydrated(page);
+      const card = page.getByRole('main').locator('details[data-subagent]');
+      await expect(card).toContainText('Helper bot working in the background');
+      await expect(card.locator('> summary')).toContainText('step 1 of');
+
+      // ── Open, it lists the step taken so far, with its call ──
+      await card.locator('> summary').click();
+      const turns = card.locator('[data-subagent-turn]');
+      await expect(turns).toHaveCount(1);
+      await expect(turns.first()).toContainText('Searching the closed sprint.');
+      await expect(turns.first().locator('details')).toHaveCount(1);
+      await expectNoHorizontalOverflow(page);
+      await reviewShot(page, {
+        path: path.join(
+          import.meta.dirname,
+          '..',
+          'test-results',
+          'screens',
+          testInfo.project.name,
+          'chat-subagent-following.png'
+        ),
+        fullPage: false,
+      });
+
+      // ── The next steps arrive in the open card, and then how it ended ──
+      await releaseStub(request, hold);
+      await expect(card.getByText('Looking at the next one.')).toBeVisible();
+      await expect(card.getByText('Two issues: OPS-41', { exact: false })).toBeVisible();
+      await expect(card).toContainText('Background helper bot finished');
+    } finally {
+      await releaseStub(request, hold);
+      await removeModel(page.request, model);
     }
   });
 });

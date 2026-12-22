@@ -111,7 +111,7 @@ test('a code chat’s helper bot transcript names the model that answered', asyn
     //    label with the provider and model name behind it, the counts, and
     //    the sub-agent's own steps ──
     await subagent.getByRole('button', { name: 'View transcript' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Sub-agent' });
+    const dialog = page.getByRole('dialog', { name: 'Helper bot' });
     // Two model calls: the grep, then the report.
     await expect(dialog).toContainText(/2 of \d+ model calls · 1 tool call/);
     // How long it ran: its start to its finish, the run being over.
@@ -191,7 +191,7 @@ test('a helper bot still working is stopped from its modal, and the reply carrie
     const subagent = main.locator('details[data-subagent]');
     await subagent.locator('> summary').click();
     await subagent.getByRole('button', { name: 'Follow the helper bot' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Sub-agent' });
+    const dialog = page.getByRole('dialog', { name: 'Helper bot' });
     await expect(dialog).toContainText('working');
     const stop = dialog.getByRole('button', { name: 'Stop helper bot' });
     await expect(stop).toBeVisible();

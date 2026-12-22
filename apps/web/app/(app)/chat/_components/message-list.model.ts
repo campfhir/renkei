@@ -15,7 +15,9 @@
  */
 
 import { friendlyToolName } from '@/lib/tool-name';
+import type { BackgroundAgentView } from '@/lib/chat/background-view';
 import type { CompactionProgress, SubagentProgress } from '@/lib/chat/stream-events';
+import type { SubagentRunView } from '@/lib/chat/subagent-runs';
 import type { Segment, ToolResult, WorkStep } from '@/lib/chat/segment';
 import { contextCopyText, promptText, replyCalls, replyCopyText } from '@/lib/chat/copy-text';
 import { IMAGE_TOOL } from '@/lib/chat/image-size';
@@ -665,6 +667,52 @@ function firstLine(text: string): string {
   return text.split('\n').find((line) => line.trim()) ?? '';
 }
 
+/** How far a run is, as its row in the database says: read for a card opened, or by the background indicator. */
+export function progressOf(run: SubagentRunView | BackgroundAgentView): SubagentProgress {
+  return {
+    toolUseId: run.toolUseId,
+    status: run.status,
+    steps: run.steps,
+    maxSteps: run.maxSteps,
+    toolCalls: run.toolCalls,
+    lastTool: run.lastTool,
+    startedAt: Date.parse(run.startedAt),
+    finishedAt: run.finishedAt ? Date.parse(run.finishedAt) : null,
+  };
+}
+
+/**
+ * The later of two accounts of one run. The reply's stream and the run's
+ * row each lag the other at times: an end is later than any work, and of
+ * two still at work the one further along is.
+ */
+export function laterProgress(
+  a: SubagentProgress | null,
+  b: SubagentProgress | null
+): SubagentProgress | null {
+  if (!a || !b) return a ?? b;
+  if (a.status !== 'running') return a;
+  if (b.status !== 'running') return b;
+  return a.steps > b.steps ? a : b;
+}
+
+/**
+ * Each sub-agent's state for its card: what the reply's stream told, and
+ * for one working in the background — whose reply, and with it the
+ * stream, may be long over — what the background indicator last read.
+ */
+export function subagentsShown(
+  streamed: Record<string, SubagentProgress>,
+  background: readonly BackgroundAgentView[]
+): Record<string, SubagentProgress> {
+  const shown = { ...streamed };
+  for (const agent of background) {
+    const later = laterProgress(streamed[agent.toolUseId] ?? null, progressOf(agent));
+    if (later) shown[agent.toolUseId] = later;
+  }
+  return shown;
+}
+
 export interface SubagentCardView {
   task: string;
   instructions: string;
@@ -684,6 +732,8 @@ export interface SubagentCardView {
   liveCounts: string | null;
   /** What it last reached for, while it works. */
   lastTool: string | null;
+  /** What the call's answer is headed: a background one's only says it was sent off. */
+  resultLabel: string;
   transcriptLabel: string;
 }
 
@@ -758,7 +808,8 @@ export function subagentCardView(
   const background = record.background === true;
   const taskRef = taskRefOf(record.task_id);
   // A background sub-agent's call answers as it starts (chat-delegate.ts):
-  // the card knows how it is doing only from the stream, while there is one.
+  // how it is doing since comes from the stream and the background
+  // indicator (subagentsShown).
   const backgroundSentence =
     progress?.status === 'running'
       ? 'Helper bot working in the background'
@@ -822,11 +873,9 @@ export function subagentCardView(
       ? `${live.steps} of ${live.maxSteps} model call${plural(live.maxSteps)} · ${live.toolCalls} tool call${plural(live.toolCalls)}`
       : null,
     lastTool: live?.lastTool ? toolDoing(live.lastTool) : null,
-    transcriptLabel: running
-      ? bot
-        ? `Follow ${bot}`
-        : 'Follow the helper bot'
-      : 'View transcript',
+    resultLabel: step.result?.isError ? 'Error' : background ? 'Sent off' : 'Report',
+    transcriptLabel:
+      running || live ? (bot ? `Follow ${bot}` : 'Follow the helper bot') : 'View transcript',
   };
 }
 

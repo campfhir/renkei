@@ -552,7 +552,10 @@ describe('a helper bot on a task', () => {
     });
     release(done('Nothing alarming.'));
     await eventually(() => finished);
-    expect((await chatBackground(chatId, cipher)).agents).toEqual([]);
+    // Told of a while longer, so its card in the thread can say how it ended.
+    expect((await chatBackground(chatId, cipher)).agents).toMatchObject([
+      { toolUseId: 'd-bg', status: 'completed', finishedAt: expect.any(String) },
+    ]);
   });
 
   it('a background helper bot needs a task, and a finished task is not handed out again', async () => {

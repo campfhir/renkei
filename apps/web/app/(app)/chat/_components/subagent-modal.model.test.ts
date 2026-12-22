@@ -6,13 +6,16 @@
 import type { SubagentRunView } from '@/lib/chat/subagent-runs';
 import {
   canStop,
+  cardTurns,
   initialSubagentModal,
   keepsAsking,
   showsStop,
   statusWord,
   stopLabel,
   subagentModalReducer,
+  turnsOf,
   type SubagentModalAction,
+  type TranscriptTurn,
 } from './subagent-modal.model';
 
 const run = (status: SubagentRunView['status']): SubagentRunView => ({
@@ -111,5 +114,50 @@ describe('the helper bot modal', () => {
     expect(refused.stopError).toBe('No such chat');
     expect(canStop(refused, true)).toBe(true);
     expect(after({ type: 'stopPressed' }).stop).toBe('idle');
+  });
+});
+
+describe('the helper bot’s transcript', () => {
+  const transcript: SubagentRunView['transcript'] = [
+    { role: 'user', blocks: [{ type: 'text', text: 'Build the parser' }] },
+    {
+      role: 'assistant',
+      durationMs: 1200,
+      blocks: [
+        { type: 'text', text: 'Reading first.' },
+        { type: 'tool_use', id: 'u1', name: 'code_read_file', input: { path: 'a.ts' } },
+        { type: 'tool_use', id: 'u2', name: 'code_run', input: { command: 'ls' } },
+      ],
+    },
+    {
+      role: 'user',
+      blocks: [{ type: 'tool_result', toolUseId: 'u1', content: 'contents', isError: false }],
+    },
+  ];
+
+  it('reads as one turn a model call, each tool call with its result, the one under way without', () => {
+    const [turn, ...rest] = turnsOf(transcript);
+    expect(rest).toEqual([]);
+    expect(turn).toMatchObject({ text: 'Reading first.', durationMs: 1200 });
+    expect(turn?.steps).toMatchObject([
+      { kind: 'call', block: { id: 'u1' }, result: { content: 'contents' } },
+      { kind: 'call', block: { id: 'u2' }, result: null },
+    ]);
+  });
+
+  const said = (text: string): TranscriptTurn => ({ text, steps: [], durationMs: null });
+  const did = (text: string): TranscriptTurn => ({ ...said(text), steps: [{ kind: 'redacted' }] });
+
+  it('a card lists the latest calls and says how many came before', () => {
+    const turns = ['1', '2', '3', '4', '5', '6', '7'].map(did);
+    const listed = cardTurns(turns, false);
+    expect(listed.earlier).toBe(2);
+    expect(listed.turns.map((turn) => turn.text)).toEqual(['3', '4', '5', '6', '7']);
+  });
+
+  it('a card that shows the report does not list the call that only said it', () => {
+    const turns = [did('Looking.'), said('Two issues.')];
+    expect(cardTurns(turns, true)).toEqual({ earlier: 0, turns: [turns[0]] });
+    expect(cardTurns(turns, false).turns).toEqual(turns);
   });
 });

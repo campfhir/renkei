@@ -50,6 +50,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'fixed',
+        title: 'Follow a helper bot as it works',
+        detail:
+          "Open a helper bot's card in the chat and its latest steps are listed as it takes them, each tool call with its result. The full transcript fills in as it goes too, instead of only at the end. A helper bot working in the background no longer has its card stuck on an early step after the reply that started it is over.",
+      },
+      {
+        kind: 'added',
+        title: 'The files beside a code chat keep up by themselves',
+        detail:
+          'The file tree and the file you have open now follow the checkout as it changes, whether a chat writes a file, a command deletes one or the branch is switched, with no refresh. What changed flashes for a moment: green for added, amber for changed, red for deleted. Turn the flashing off under Preferences › Code spaces.',
+      },
+      {
+        kind: 'fixed',
         title: 'Your tool permissions show what you chose',
         detail:
           "Preferences › Tool permissions could open with a tool's saved choice looking blank. It now always shows the answer you saved.",

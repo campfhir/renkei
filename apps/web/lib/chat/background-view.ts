@@ -1,7 +1,7 @@
 /**
  * What a chat has going on behind it, as the indicator above the message
  * box reads it (background-activity.model.ts): the sub-agents working in
- * the background, the ones that lately failed, the sleep the chat is in,
+ * the background, the ones that lately ended, the sleep the chat is in,
  * if any, and the pull requests it is watching. Types only — the server fills them (background.ts) and the
  * page's model decides what to show.
  */
@@ -14,7 +14,7 @@ export interface BackgroundAgentView {
   taskNumber: number | null;
   /** The task's title, or the first line of what it was asked when it has no task. */
   title: string;
-  status: 'running' | 'failed';
+  status: 'running' | 'completed' | 'failed' | 'interrupted';
   readOnly: boolean;
   steps: number;
   maxSteps: number;

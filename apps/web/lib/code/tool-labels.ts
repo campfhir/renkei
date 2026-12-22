@@ -95,8 +95,8 @@ const LABELS: Record<string, CodeToolLabel> = {
   code_pr_merge: { label: 'Merge pull request' },
   code_salesforce_pull: { label: 'Pull from Salesforce' },
   code_salesforce_setup_pipeline: { label: 'Set up Salesforce deployment' },
-  code_delegate: { label: 'Sub-agent' },
-  chat_delegate: { label: 'Sub-agent' },
+  code_delegate: { label: 'Helper bot' },
+  chat_delegate: { label: 'Helper bot' },
   chat_list_bots: {
     label: 'Look for a bot',
     pending: 'Looking for a bot that could help',
