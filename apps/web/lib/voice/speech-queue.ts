@@ -111,9 +111,7 @@ export class SpeechQueue {
   private holders = 0;
   private sinkId: string | null = null;
 
-  constructor(
-    private readonly onError: (message: string) => void
-  ) {}
+  constructor(private readonly onError: (message: string) => void) {}
 
   configure(settings: Settings): void {
     this.settings = settings;
@@ -446,13 +444,15 @@ export class SpeechQueue {
         const generation = this.generation;
         const next = this.queue[0];
         const piece = await next.audio;
-        if (generation !== this.generation) return;
+        // Stopped meanwhile: on to whatever a new stream has queued since.
+        // Its own pump() found this one running and left it the work.
+        if (generation !== this.generation) continue;
         if (piece?.kind === 'streamed') {
           // Kept at the head of the queue while it arrives: a piece
           // enqueued meanwhile sees something ahead of it and is fetched
           // whole, and the state never reads as nothing left.
           await this.scheduleStreamed(piece.stream, generation);
-          if (generation !== this.generation) return;
+          if (generation !== this.generation) continue;
         } else if (piece) {
           this.schedule(piece);
         }

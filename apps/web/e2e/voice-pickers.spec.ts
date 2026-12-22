@@ -13,13 +13,14 @@
  * a voice of another language brings its language along. What stays here
  * is only a browser's: the lists drawn on the real page, a sample really
  * playing (its row's Stop), and Escape closing the picker but not the
- * speaker menu it sits in.
+ * speaker menu it sits in. And a list as long as the vendor's own: drawn a
+ * page at a time as it is scrolled, an HD voice in it heard and kept.
  */
 
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
 import { removeModel } from './support/stub-model';
-import { CHAT_TITLE, mockVendor, shot, stageVoice, type VoiceChat } from './support/voice';
+import { CHAT_TITLE, VOICES, mockVendor, shot, stageVoice, type VoiceChat } from './support/voice';
 
 test.use({
   // The speech service and the chat's model are an operator's to stage.
@@ -78,6 +79,54 @@ test('preferences: the language and voice pickers', async ({ page }, testInfo) =
   await shot(page, testInfo, 'pickers-07-preferences-languages-search-deutsch', false);
   await page.keyboard.press('Escape');
   await expect(languages).toHaveCount(0);
+});
+
+test('preferences: a list of a thousand voices, and an HD voice from it', async ({ page }) => {
+  await mockVendor(page);
+  const many = Array.from({ length: 1_000 }, (_, index) => ({
+    id: `en-GB-Voice${1_000 + index}:DragonHDLatestNeural`,
+    name: `Voice ${1_000 + index}`,
+    locale: 'en-GB',
+    gender: 'male',
+    description: null,
+    multilingual: true,
+  }));
+  await page.route(/\/api\/voice$/, (route) =>
+    route.fulfill({
+      json: {
+        configured: true,
+        defaults: { voice: 'en-US-AvaMultilingualNeural', locale: 'en-US' },
+        prefs: null,
+        voices: [...VOICES, ...many],
+      },
+    })
+  );
+  await page.goto(`/preferences/voice`);
+  const section = page.getByRole('region', { name: 'Voice' });
+  const picker = section.getByRole('combobox', { name: 'Voice' });
+  await expect(picker).toContainText('Sonia');
+  await picker.click();
+  const list = page.getByRole('listbox', { name: 'Voice' });
+  const rows = list.getByRole('option');
+  await expect(rows.first()).toBeVisible();
+  const drawn = await rows.count();
+  expect(drawn).toBeLessThan(200);
+  await list.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+  await expect.poll(() => rows.count()).toBeGreaterThan(drawn);
+
+  // The sample is asked for in that voice, by its whole id.
+  const hd = many[500];
+  await page.getByRole('searchbox', { name: 'Search voice' }).fill(hd.name);
+  const asked = page.waitForRequest(/\/api\/voice\/speech$/);
+  await list.getByRole('button', { name: `Hear ${hd.name}` }).click();
+  expect((await asked).postDataJSON()).toMatchObject({ voice: hd.id });
+
+  // And chosen, it is what is saved.
+  await list.getByText(hd.name).click();
+  await section.getByRole('button', { name: 'Save' }).click();
+  await expect(section.getByText('Saved.')).toBeVisible();
+  const kept = await page.request.get('/api/preferences');
+  expect(JSON.stringify(await kept.json())).toContain(hd.id);
 });
 
 test('chat: the pickers in the speaker menu', async ({ page }, testInfo) => {

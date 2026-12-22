@@ -153,6 +153,14 @@ describe('buildSsml', () => {
     );
   });
 
+  it('names an HD voice as it is, without the prosody it does not support', () => {
+    const ssml = buildSsml(
+      { text: 'hi', voice: 'en-US-Adam:DragonHDLatestNeural', rate: 1.2, locale: 'en-US' },
+      'fallback'
+    );
+    expect(ssml).toContain('<voice name="en-US-Adam:DragonHDLatestNeural">hi</voice>');
+  });
+
   it("uses the org's default voice when the request names none", () => {
     const ssml = buildSsml({ text: 'hi', voice: null, rate: 1, locale: 'en-US' }, 'en-US-Fallback');
     expect(ssml).toContain('<voice name="en-US-Fallback">');

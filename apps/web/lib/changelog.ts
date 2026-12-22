@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-22',
     entries: [
       {
+        kind: 'fixed',
+        title: 'The voice list opens at once',
+        detail:
+          "In Preferences and in the chat's voice menu, the list of voices no longer freezes the page as it opens, is searched, or the pointer moves over it, and the voices are not loaded again each time the menu opens.",
+      },
+      {
+        kind: 'fixed',
+        title: "A voice's sample is that voice, HD voices included",
+        detail:
+          "Pressing play on a Dragon HD voice read the sample in the organization's default voice, and choosing one was not kept. Each now speaks as itself, in the sample, in replies and once saved. HD voices speak at their own pace: the speech service does not let their speed be changed. Pressing play on one voice while another was still loading no longer leaves the second silent.",
+      },
+      {
         kind: 'added',
         title: 'A chat watching a pull request now watches the pipeline its merge starts',
         detail:

@@ -2,8 +2,8 @@
  * The voice settings' two searchable pickers (voice-picker.tsx) and the
  * rules of choosing in them, shared by the composer's speaker menu
  * (voice-menu.tsx) and the Preferences page (preferences/voice-form.tsx),
- * with no DOM or React: the combobox's open/search/active row, what a
- * search leaves in each group, the voice list's rows (the org default
+ * with no DOM or React: the combobox's open/search/active row, how many
+ * rows are drawn so far, what a search leaves in each group, the voice list's rows (the org default
  * first, then the chosen language's voices), what the closed picker
  * shows, and what choosing a language or a voice does to the other.
  * The grouping and matching themselves are lib/voice/catalog.ts's.
@@ -28,9 +28,28 @@ export interface ComboboxState {
   query: string;
   /** The highlighted row, by its place among the rows shown. */
   active: number;
+  /**
+   * How many rows are drawn, from the top. The vendor offers over a
+   * thousand voices; drawing them all held the page still when the list
+   * opened, so it draws a page and more as the person nears the end.
+   */
+  drawn: number;
 }
 
-export const initialCombobox: ComboboxState = { open: false, query: '', active: 0 };
+/** Rows drawn at a time: several times what the list shows at once. */
+export const ROWS_PAGE = 60;
+
+export const initialCombobox: ComboboxState = {
+  open: false,
+  query: '',
+  active: 0,
+  drawn: ROWS_PAGE,
+};
+
+/** Enough rows that `active` is drawn, with a page after it to scroll into. */
+function drawnFor(active: number, drawn: number): number {
+  return active < drawn ? drawn : active + ROWS_PAGE;
+}
 
 export type ComboboxAction =
   /** Opened: the search is empty and the current choice is the active row. */
@@ -41,22 +60,44 @@ export type ComboboxAction =
   /** An arrow key, over the `count` rows shown: wraps at either end. */
   | { type: 'move'; by: 1 | -1; count: number }
   /** The pointer is over row `index`. */
-  | { type: 'hover'; index: number };
+  | { type: 'hover'; index: number }
+  /** The list was scrolled near the last row drawn. */
+  | { type: 'near-end' };
 
 export function comboboxReducer(state: ComboboxState, action: ComboboxAction): ComboboxState {
   switch (action.type) {
-    case 'open':
-      return { open: true, query: '', active: Math.max(action.selectedIndex, 0) };
+    case 'open': {
+      const active = Math.max(action.selectedIndex, 0);
+      return { open: true, query: '', active, drawn: drawnFor(active, ROWS_PAGE) };
+    }
     case 'close':
       return state.open ? { ...state, open: false } : state;
     case 'search':
-      return { ...state, query: action.query, active: 0 };
-    case 'move':
+      return { ...state, query: action.query, active: 0, drawn: ROWS_PAGE };
+    case 'move': {
       if (action.count === 0) return state;
-      return { ...state, active: (state.active + action.by + action.count) % action.count };
+      const active = (state.active + action.by + action.count) % action.count;
+      return { ...state, active, drawn: drawnFor(active, state.drawn) };
+    }
     case 'hover':
-      return { ...state, active: action.index };
+      return state.active === action.index ? state : { ...state, active: action.index };
+    case 'near-end':
+      return { ...state, drawn: state.drawn + ROWS_PAGE };
   }
+}
+
+/** The first `drawn` rows, in their groups; a group none of them is in goes. */
+export function drawnGroups<T>(groups: Group<T>[], drawn: number): Group<T>[] {
+  const result: Group<T>[] = [];
+  let left = drawn;
+  for (const group of groups) {
+    if (left <= 0) break;
+    result.push(
+      group.items.length <= left ? group : { ...group, items: group.items.slice(0, left) }
+    );
+    left -= group.items.length;
+  }
+  return result;
 }
 
 /** The groups a search leaves, each with only its matching items; empty groups go. */

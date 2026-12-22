@@ -11,7 +11,7 @@
  * never sees a speaker at all.
  *
  * Voices come from the vendor the first time the menu opens (cached by the
- * server for an hour). Language and voice are searchable pickers
+ * server for an hour, and by the tab: lib/voice/use-voice-catalog.ts). Language and voice are searchable pickers
  * (voice-picker.tsx), grouped by language and region with this person's
  * language first, and any voice can be heard saying a sentence in its
  * language before it is chosen. Every change here is saved as this
@@ -25,10 +25,10 @@ import { Icon, ICONS } from '@/components/icons';
 import { LoadingLine } from '@/components/skeleton';
 import { useDismiss } from '@/lib/use-dismiss';
 import { localeLabel, previewLocale } from '@/lib/voice/catalog';
-import { voiceClient } from '@/lib/voice/client';
 import { listAudioDevices, type AudioDevice } from '@/lib/voice/device-settings';
 import { SpeechQueue, type SpeechQueueState } from '@/lib/voice/speech-queue';
 import type { LevelSource } from '@/lib/voice/levels';
+import { useVoiceCatalog } from '@/lib/voice/use-voice-catalog';
 import { useVoicePreview } from '@/lib/voice/use-voice-preview';
 import { LanguagePicker, VoicePicker } from './voice-picker';
 import { VoiceWaveIcon } from './voice-wave';
@@ -40,7 +40,6 @@ import {
   speakerTitle,
 } from './voice-menu.model';
 import {
-  catalogFrom,
   chooseLocale as choosingLocale,
   chooseVoice as choosingVoice,
   effectiveLocale,
@@ -94,8 +93,7 @@ export default function VoiceMenu({
 }) {
   const [menuOpen, setOpen] = useState(false);
   const open = menuOpen || Boolean(embedded);
-  const [voices, setVoices] = useState<VoiceInfo[] | null>(null);
-  const [voicesError, setVoicesError] = useState<string | null>(null);
+  const { voices, error: voicesError } = useVoiceCatalog(open);
   const [devices, setDevices] = useState<{
     microphones: AudioDevice[];
     outputs: AudioDevice[];
@@ -119,15 +117,6 @@ export default function VoiceMenu({
     };
   }, [open]);
   const canChooseOutput = SpeechQueue.canChooseOutput();
-
-  useEffect(() => {
-    if (!open || voices !== null) return;
-    void voiceClient.status().then((result) => {
-      const catalog = catalogFrom(result);
-      setVoices(catalog.voices);
-      setVoicesError(catalog.error);
-    });
-  }, [open, voices]);
 
   const locale = effectiveLocale(prefs, defaults);
   const locales = useMemo(() => localesOnOffer(voices, prefs, defaults), [voices, prefs, defaults]);

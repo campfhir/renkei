@@ -16,7 +16,9 @@ import {
   catalogFrom,
   chooseLocale,
   chooseVoice,
+  ROWS_PAGE,
   comboboxReducer,
+  drawnGroups,
   effectiveLocale,
   flatItems,
   initialCombobox,
@@ -264,6 +266,7 @@ describe('the combobox', () => {
       open: true,
       query: '',
       active: 2,
+      drawn: ROWS_PAGE,
     });
   });
 
@@ -297,6 +300,45 @@ describe('the combobox', () => {
     expect(open.active).toBe(1);
     expect(comboboxReducer(open, { type: 'close' }).open).toBe(false);
     expect(comboboxReducer(initialCombobox, { type: 'close' })).toBe(initialCombobox);
+  });
+});
+
+describe('a list of over a thousand voices', () => {
+  const run = (actions: ComboboxAction[]) => actions.reduce(comboboxReducer, initialCombobox);
+
+  it('opens with a page of rows, and draws another as its end is neared', () => {
+    const open = run([{ type: 'open', selectedIndex: 0 }]);
+    expect(open.drawn).toBe(ROWS_PAGE);
+    expect(comboboxReducer(open, { type: 'near-end' }).drawn).toBe(2 * ROWS_PAGE);
+  });
+
+  it('always draws the highlighted row: a choice far down, or an arrow up to the last', () => {
+    expect(run([{ type: 'open', selectedIndex: 900 }]).drawn).toBeGreaterThan(900);
+    const last = run([
+      { type: 'open', selectedIndex: 0 },
+      { type: 'move', by: -1, count: 1300 },
+    ]);
+    expect(last.active).toBe(1299);
+    expect(last.drawn).toBeGreaterThan(1299);
+  });
+
+  it('a search starts from one page again', () => {
+    const searched = run([
+      { type: 'open', selectedIndex: 900 },
+      { type: 'search', query: 'warm' },
+    ]);
+    expect(searched.drawn).toBe(ROWS_PAGE);
+  });
+
+  it('cuts the last group drawn and leaves out those after it', () => {
+    const groups: Group<string>[] = [
+      { key: 'a', label: 'A', items: ['a1', 'a2'] },
+      { key: 'b', label: 'B', items: ['b1', 'b2'] },
+      { key: 'c', label: 'C', items: ['c1'] },
+    ];
+    expect(flatItems(drawnGroups(groups, 3))).toEqual(['a1', 'a2', 'b1']);
+    expect(drawnGroups(groups, 2).map((group) => group.key)).toEqual(['a']);
+    expect(drawnGroups(groups, 9)).toEqual(groups);
   });
 });
 
