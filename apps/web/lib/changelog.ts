@@ -144,6 +144,12 @@ export const CHANGELOG: ChangelogRelease[] = [
       },
       {
         kind: 'fixed',
+        title: 'Importing a bot works again',
+        detail:
+          'Bots → Import refused every document, including one just copied with “Copy as Markdown”, saying instructions were required. An import now brings the bot back with its instructions, tools and watches, switched off for you to review.',
+      },
+      {
+        kind: 'fixed',
         title: 'Long choices fit a phone in settings',
         detail:
           'A select sized to its words, like who must accept bot changes in Organization settings, no longer runs off the side of a phone; its words are cut short instead.',
