@@ -1,6 +1,7 @@
 /**
- * A code space's environments, on the server: the list as the space
- * keeps it (environment-rules.ts holds the rules), saving it against the
+ * A code space's environments, on the server: the list its repository
+ * keeps, the same for every space on it (repository.ts;
+ * environment-rules.ts holds the rules), saving it against the
  * branches the repository's host lists, and the Environments page's data —
  * each environment with its branches, what the builder keeps for each
  * branch, and what the pipelines' deploy steps last reported there
@@ -11,6 +12,8 @@ import { getDataStore, type CiDeploymentRecord, type CiHealthRecord } from '@ren
 import type { Host } from '@renkei/ci-blocks';
 import { bitbucketHostAdapter } from '@/lib/code/repo-host-bitbucket';
 import { githubHostAdapter } from '@/lib/code/repo-host-github';
+import { getSpaceRow } from '@/lib/chat/spaces';
+import { repositoryFor, repositoryOfSpace } from './repository';
 import { settleHealth } from './deployment-changes';
 import { healthView } from './health';
 import type { HealthView } from './health-rules';
@@ -29,7 +32,8 @@ export interface Caller {
 interface RepoSpace {
   id: string;
   name: string;
-  repo: { fullName: string; branch: string };
+  ownerSubject: string;
+  repo: { provider: string; fullName: string; branch: string };
 }
 
 export interface DeploymentView {
@@ -70,6 +74,11 @@ export interface EnvironmentView {
 export interface EnvironmentsPage {
   host: Host;
   space: { name: string; repo: string };
+  /**
+   * Other code spaces on this repository: they show these environments,
+   * pipelines and deployments too, and a change here is a change there.
+   */
+  otherSpaces: number;
   canEdit: boolean;
   environments: EnvironmentView[];
   /** The repository's branches as its host lists them; null when it could not. */
@@ -104,12 +113,25 @@ function healthOf(records: CiHealthRecord[], environment: string): HealthView | 
   return found ? healthView(found) : null;
 }
 
-/** The space's environments, as the rules hold them; a space that saved none has its production one. */
-export async function spaceEnvironments(spaceId: string): Promise<SpaceEnvironment[]> {
-  const records = await getDataStore().ciEnvironments.list(spaceId);
+/**
+ * A repository's environments, as the rules hold them; one that saved
+ * none — and a space that may not show its repository's, `null` — has its
+ * production one.
+ */
+export async function repositoryEnvironments(
+  repositoryId: string | null
+): Promise<SpaceEnvironment[]> {
+  const records = repositoryId ? await getDataStore().ciEnvironments.list(repositoryId) : [];
   return normalizeEnvironments(
     records.map((r) => ({ name: r.name, production: r.production, branches: r.branches }))
   );
+}
+
+/** The environments of the space's repository, as the space may show them. */
+export async function spaceEnvironments(spaceId: string): Promise<SpaceEnvironment[]> {
+  const space = await getSpaceRow(spaceId);
+  const repository = space ? await repositoryOfSpace(space) : null;
+  return repositoryEnvironments(repository?.id ?? null);
 }
 
 export async function remoteBranches(
@@ -129,12 +151,14 @@ export async function environmentsPage(
   canEdit: boolean
 ): Promise<EnvironmentsPage> {
   const store = getDataStore();
-  const [environments, pipelines, deployments, remote, health] = await Promise.all([
-    spaceEnvironments(space.id),
-    store.ciPipelines.listForSpace(space.id),
-    store.ciDeployments.recent([space.id], HISTORY),
+  const repository = await repositoryOfSpace(space);
+  const [environments, pipelines, deployments, remote, health, onRepository] = await Promise.all([
+    repositoryEnvironments(repository?.id ?? null),
+    repository ? store.ciPipelines.listForRepository(repository.id) : [],
+    repository ? store.ciDeployments.recent([repository.id], HISTORY) : [],
     remoteBranches(host, caller, space.repo.fullName),
-    store.ciHealth.listForSpace(space.id),
+    repository ? store.ciHealth.listForRepository(repository.id) : [],
+    store.spaces.listByRepository(space.repo.provider, space.repo.fullName),
   ]);
   const listed = remote.ok ? new Set(remote.branches) : null;
   // An application that went quiet is noticed by the worker's sweep; a
@@ -144,6 +168,7 @@ export async function environmentsPage(
   return {
     host,
     space: { name: space.name, repo: space.repo.fullName },
+    otherSpaces: onRepository.filter((other) => other.id !== space.id).length,
     canEdit,
     environments: environments.map((environment) => {
       const here = deployments.filter(
@@ -183,7 +208,7 @@ export type SaveOutcome =
   | { ok: false; problems: string[] };
 
 /**
- * Save the space's list, when the rules hold for it: a branch newly
+ * Save the repository's list, when the rules hold for it: a branch newly
  * assigned must be one the host lists (one assigned before is kept even
  * when it has since gone, so a deleted branch can still be taken off).
  */
@@ -193,7 +218,8 @@ export async function saveEnvironments(
   space: RepoSpace,
   list: SpaceEnvironment[]
 ): Promise<SaveOutcome> {
-  const before = await spaceEnvironments(space.id);
+  const repository = await repositoryFor(host, space.repo.fullName);
+  const before = await repositoryEnvironments(repository.id);
   const assignedBefore = assignedBranches(before);
   const fresh = assignedBranches(list).some((branch) => !assignedBefore.includes(branch));
   // The host is asked only when a branch is being assigned.
@@ -211,7 +237,7 @@ export async function saveEnvironments(
     assignedBefore,
   });
   if (problems.length > 0) return { ok: false, problems };
-  await getDataStore().ciEnvironments.replace(space.id, list, caller.subject);
+  await getDataStore().ciEnvironments.replace(repository.id, list, caller.subject);
   return { ok: true, environments: list, before };
 }
 

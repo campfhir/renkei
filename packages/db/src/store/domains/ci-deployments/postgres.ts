@@ -10,7 +10,7 @@ export function postgresCiDeployments(db: () => Kysely<DB>): CiDeploymentStore {
       const row = await db()
         .insertInto('ci_deployments')
         .values({
-          space_id: report.spaceId,
+          repository_id: report.repositoryId,
           environment: report.environment,
           status: report.status,
           commit_sha: report.commitSha,
@@ -24,7 +24,7 @@ export function postgresCiDeployments(db: () => Kysely<DB>): CiDeploymentStore {
           finished_at: finished,
         })
         .onConflict((oc) =>
-          oc.columns(['space_id', 'environment', 'run_id']).doUpdateSet(
+          oc.columns(['repository_id', 'environment', 'run_id']).doUpdateSet(
             report.status === 'started'
               ? // A late start keeps an outcome already in.
                 { updated_at: sql`NOW()` }
@@ -42,26 +42,26 @@ export function postgresCiDeployments(db: () => Kysely<DB>): CiDeploymentStore {
         .executeTakeFirstOrThrow();
       return row.id;
     },
-    async latest(spaceIds) {
-      if (spaceIds.length === 0) return [];
+    async latest(repositoryIds) {
+      if (repositoryIds.length === 0) return [];
       const rows = await db()
         .selectFrom('ci_deployments')
         .selectAll()
-        .distinctOn(['space_id', 'environment'])
-        .where('space_id', 'in', spaceIds)
-        .orderBy('space_id')
+        .distinctOn(['repository_id', 'environment'])
+        .where('repository_id', 'in', repositoryIds)
+        .orderBy('repository_id')
         .orderBy('environment')
         .orderBy('started_at', 'desc')
         .orderBy('id', 'desc')
         .execute();
       return rows.map(ciDeploymentFromRow);
     },
-    async recent(spaceIds, limit) {
-      if (spaceIds.length === 0) return [];
+    async recent(repositoryIds, limit) {
+      if (repositoryIds.length === 0) return [];
       const rows = await db()
         .selectFrom('ci_deployments')
         .selectAll()
-        .where('space_id', 'in', spaceIds)
+        .where('repository_id', 'in', repositoryIds)
         .orderBy('started_at', 'desc')
         .orderBy('id', 'desc')
         .limit(limit)

@@ -25,7 +25,7 @@
  * branch through that work's pull request (builtPipelineFile).
  */
 
-import { getDataStore } from '@renkei/db';
+import { getDataStore, type CiPipelineRecord } from '@renkei/db';
 import {
   HOST_LABEL,
   PIPELINE_FILE,
@@ -43,7 +43,6 @@ import {
   type PipelineSpec,
   type ReportTo,
 } from '@renkei/ci-blocks';
-import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 import type { SpaceRow } from '@/lib/chat/spaces';
 import { bitbucketAuthOf, listSource as listBitbucketSource } from '@/lib/code/bitbucket-browse';
 import {
@@ -66,6 +65,7 @@ import { githubHostAdapter } from '@/lib/code/repo-host-github';
 import { bbJson, describeBitbucketFailure } from '@/lib/mcp-tools/bitbucket/client';
 import { ghJson, rec, str } from '@/lib/mcp-tools/github/client';
 import { bareUuid } from './oidc';
+import { hostOf, repositoryFor, repositoryOfSpace } from './repository';
 import { listTargets, targetsPage } from './targets';
 
 export type CodeRepoSpace = SpaceRow & { repo: NonNullable<SpaceRow['repo']> };
@@ -139,8 +139,25 @@ export function specForBranch(
   return { ...spec, environments: [only] };
 }
 
-export function hostOf(provider: string): Host | null {
-  return provider === GITHUB ? 'github' : provider === ATLASSIAN_BITBUCKET ? 'bitbucket' : null;
+export { hostOf };
+
+/**
+ * What the builder keeps for a branch of the space's repository — the
+ * same for every space on it; null when it keeps none, or the space may
+ * not show the repository's (repository.ts).
+ */
+export async function savedPipeline(
+  space: CodeRepoSpace,
+  branch: string
+): Promise<CiPipelineRecord | null> {
+  const repository = await repositoryOfSpace(space);
+  return repository ? getDataStore().ciPipelines.get(repository.id, branch) : null;
+}
+
+/** The repository a write is for: its routes and tools have opened it (repository.ts). */
+async function repositoryIdOf(space: CodeRepoSpace): Promise<string> {
+  const host = hostOf(space.repo.provider) ?? 'bitbucket';
+  return (await repositoryFor(host, space.repo.fullName)).id;
 }
 
 // ——— blocks and targets ———
@@ -322,7 +339,7 @@ export async function builderPage(
 ): Promise<BuilderPage> {
   const host = hostOf(space.repo.provider) ?? 'bitbucket';
   const { branch } = space.repo;
-  const saved = await getDataStore().ciPipelines.get(space.id, branch);
+  const saved = await savedPipeline(space, branch);
   const read = saved && saved.host === host ? readPipelineSpec(saved.spec) : null;
   const savedSpec = read?.ok ? read.value : null;
   const [blocks, targets, hostRead] = await Promise.all([
@@ -364,16 +381,14 @@ export async function savePipeline(
   subject: string
 ): Promise<void> {
   const host = hostOf(space.repo.provider) ?? 'bitbucket';
-  await getDataStore().ciPipelines.save(space.id, space.repo.branch, {
+  // GitHub's tokens name the repository as owner/name, which the
+  // repository's record already holds; Bitbucket's by a UUID only
+  // Bitbucket knows, read when the pull request opens (openBitbucket).
+  await getDataStore().ciPipelines.save(await repositoryIdOf(space), space.repo.branch, {
     host,
     spec,
     updatedBy: subject,
   });
-  // GitHub's tokens name the repository as owner/name; Bitbucket's by a UUID
-  // only Bitbucket knows, read when the pull request opens (openBitbucket).
-  if (host === 'github') {
-    await getDataStore().ciPipelines.setRepoKey(space.id, space.repo.fullName.toLowerCase());
-  }
 }
 
 // ——— the pull request ———
@@ -435,7 +450,9 @@ async function rememberBitbucketRepo(caller: Caller, space: CodeRepoSpace): Prom
   if (!base) return;
   const repository = await bbJson(bitbucketAuthOf(caller), ['repository'], base);
   const uuid = repository.ok ? str(repository.body.uuid) : '';
-  if (uuid) await getDataStore().ciPipelines.setRepoKey(space.id, bareUuid(uuid));
+  if (uuid) {
+    await getDataStore().ciRepositories.setRepoKey(await repositoryIdOf(space), bareUuid(uuid));
+  }
 }
 
 async function openBitbucket(write: HostWrite): Promise<OpenOutcome> {
@@ -596,7 +613,7 @@ export async function builtPipelineFile(caller: Caller, space: CodeRepoSpace): P
   const host = hostOf(space.repo.provider);
   if (!host) return { ok: false, error: 'The repository is on neither host.' };
   const branch = space.repo.branch;
-  const saved = await getDataStore().ciPipelines.get(space.id, branch);
+  const saved = await savedPipeline(space, branch);
   if (!saved) {
     return { ok: false, error: `The builder has no pipeline saved for ${branch} yet.` };
   }
@@ -617,9 +634,8 @@ export async function markPipelineWritten(
   space: CodeRepoSpace,
   text: string
 ): Promise<void> {
-  const store = getDataStore().ciPipelines;
-  const saved = await store.get(space.id, space.repo.branch);
-  await store.markWritten(space.id, space.repo.branch, {
+  const saved = await savedPipeline(space, space.repo.branch);
+  await getDataStore().ciPipelines.markWritten(await repositoryIdOf(space), space.repo.branch, {
     text,
     pullRequestUrl: saved?.pullRequestUrl ?? null,
   });
@@ -650,7 +666,7 @@ export async function openPipelinePullRequest(
     };
   }
   await savePipeline(space, spec, caller.subject);
-  const saved = await getDataStore().ciPipelines.get(space.id, base);
+  const saved = await savedPipeline(space, base);
   const read = await readHost(host, caller, space, saved?.writtenText ?? null);
   const baseSha = read.branches.find((b) => b.name === base)?.headSha ?? '';
   if (!baseSha) {
@@ -677,7 +693,7 @@ export async function openPipelinePullRequest(
   };
   const outcome = host === 'github' ? await openGithub(write) : await openBitbucket(write);
   if (outcome.ok) {
-    await getDataStore().ciPipelines.markWritten(space.id, base, {
+    await getDataStore().ciPipelines.markWritten(await repositoryIdOf(space), base, {
       text: outcome.text,
       pullRequestUrl: outcome.url,
     });

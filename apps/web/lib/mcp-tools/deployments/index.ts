@@ -87,7 +87,7 @@ export function registerDeploymentsTools(server: McpServer, context: MCPToolCont
       if (!context.subject) return errText(NO_SUBJECT);
       const [space] = await codeSpacesOf(context.subject, spaceId);
       if (!space) return errText(NOT_YOURS);
-      const rows = await deploymentHistory(space.id, environment ?? null, limit ?? 20);
+      const rows = await deploymentHistory(space, environment ?? null, limit ?? 20);
       if (rows.length === 0) {
         return textResult(
           `No deployment of "${space.name}"${environment ? ` to ${environment}` : ''} has been reported.`

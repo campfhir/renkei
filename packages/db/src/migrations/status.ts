@@ -278,6 +278,7 @@ export const EXPECTED_MIGRATIONS = [
   '252-llm-call-breakdown',
   '253-llm-call-chat',
   '254-app-themes',
+  '255-ci-repositories',
 ];
 
 export interface MigrationStatus {

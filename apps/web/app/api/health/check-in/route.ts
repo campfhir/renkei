@@ -8,7 +8,7 @@
 
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { getSpaceRow } from '@/lib/chat/spaces';
+import { getDataStore } from '@renkei/db';
 import { recordCheckIn } from '@/lib/ci/health';
 import { DEFAULT_INTERVAL_SECONDS } from '@/lib/ci/health-rules';
 import { logger } from '@/lib/logger';
@@ -49,18 +49,15 @@ export async function POST(request: NextRequest): Promise<Response> {
   const { record } = outcome;
   // The first check-in, and any that is not plain good news, is worth a line; a steady heartbeat is not.
   if (record.checkins === 1 || (record.status !== 'healthy' && record.status !== 'starting')) {
-    const space = await getSpaceRow(record.spaceId);
-    logger.info(
-      'The application of the space "{space}" checked in from {environment} as {status}',
-      {
-        component: 'api/health/check-in',
-        spaceId: record.spaceId,
-        space: space?.name ?? record.spaceId,
-        environment: record.environment,
-        status: record.status,
-        checkins: record.checkins,
-      }
-    );
+    const repository = await getDataStore().ciRepositories.get(record.repositoryId);
+    logger.info('The application of {repository} checked in from {environment} as {status}', {
+      component: 'api/health/check-in',
+      repositoryId: record.repositoryId,
+      repository: repository?.fullName ?? record.repositoryId,
+      environment: record.environment,
+      status: record.status,
+      checkins: record.checkins,
+    });
   }
   return NextResponse.json({
     recorded: true,

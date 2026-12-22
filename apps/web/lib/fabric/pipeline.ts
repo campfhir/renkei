@@ -32,6 +32,7 @@ import {
   openPipelinePullRequest,
   specForBranch,
   type OpenOutcome,
+  savedPipeline,
 } from '@/lib/ci/pipeline-builder';
 import type { Caller, RepoSpace } from './repo';
 
@@ -207,7 +208,7 @@ export async function planFabricPipelines(
       list = withBranch(list, found.name, branch);
       changes.push(`${branch} is assigned to ${found.name}: merges to it deploy ${found.name}.`);
     }
-    const saved = await getDataStore().ciPipelines.get(repo.space.id, branch);
+    const saved = await savedPipeline(repo.space, branch);
     const read = saved ? readPipelineSpec(saved.spec) : null;
     const current = specForBranch(
       read?.ok ? read.value : { checks: [], environments: [] },

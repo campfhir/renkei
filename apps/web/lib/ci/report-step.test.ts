@@ -1,7 +1,7 @@
 /**
  * The report step for a pipeline written by hand, on a database of the
  * test's own: taking it records how the host's tokens name the space's
- * repository — which is how a report then finds the space — and answers
+ * repository — which is how a report then finds the repository — and answers
  * the YAML to copy; when that name cannot be learned, or Renkei does not
  * know its own address, nothing is recorded and no step is handed out.
  */
@@ -40,6 +40,10 @@ async function space(provider: string, fullName: string): Promise<CodeRepoSpace>
   return { ...row, repo: row.repo };
 }
 
+/** The repositories a host's tokens name so, by the name Renkei keeps them under. */
+const keyed = async (host: string, repoKey: string) =>
+  (await getDataStore().ciRepositories.findByRepoKey(host, repoKey)).map((r) => r.fullName);
+
 useTestDataStore();
 
 beforeEach(() => {
@@ -52,9 +56,7 @@ describe('on GitHub', () => {
     const outcome = await reportStep(caller, 'github', repo, 'dev');
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
-    expect(await getDataStore().ciRepoKeys.spacesFor('github', 'acme/billing-api')).toEqual([
-      repo.id,
-    ]);
+    expect(await keyed('github', 'acme/billing-api')).toEqual(['acme/billing-api']);
     expect(outcome.step.environment).toBe('dev');
     expect(outcome.step.snippet).toContain('environment: dev');
     expect(outcome.step.snippet).toContain('id-token: write');
@@ -69,7 +71,7 @@ describe('on GitHub', () => {
     const repo = await space(GITHUB, 'acme/billing');
     await reportStep(caller, 'github', repo, 'dev');
     await reportStep(caller, 'github', repo, 'production');
-    expect(await getDataStore().ciRepoKeys.spacesFor('github', 'acme/billing')).toEqual([repo.id]);
+    expect(await keyed('github', 'acme/billing')).toEqual(['acme/billing']);
   });
 });
 
@@ -85,9 +87,7 @@ describe('on Bitbucket', () => {
       ['repository'],
       '/repositories/acme/billing'
     );
-    expect(await getDataStore().ciRepoKeys.spacesFor('bitbucket', UUID.toLowerCase())).toEqual([
-      repo.id,
-    ]);
+    expect(await keyed('bitbucket', UUID.toLowerCase())).toEqual(['acme/billing']);
     expect(outcome.step.snippet).toContain('deployment: production');
     expect(outcome.step.snippet).toContain('oidc: true');
     expect(outcome.step.where).toContain('bitbucket-pipelines.yml');
@@ -108,7 +108,7 @@ describe('on Bitbucket', () => {
       ok: false,
       status: 502,
     });
-    expect(await getDataStore().ciRepoKeys.spacesFor('bitbucket', UUID.toLowerCase())).toEqual([]);
+    expect(await keyed('bitbucket', UUID.toLowerCase())).toEqual([]);
   });
 });
 
@@ -118,6 +118,6 @@ describe('a Renkei that does not know its own address', () => {
     const outcome = await reportStep({ subject: 'auth0|ada', origin: '' }, 'github', repo, 'dev');
     expect(outcome).toMatchObject({ ok: false, status: 409 });
     expect(!outcome.ok && outcome.error).toContain('does not know its own address');
-    expect(await getDataStore().ciRepoKeys.spacesFor('github', 'acme/billing')).toEqual([]);
+    expect(await keyed('github', 'acme/billing')).toEqual([]);
   });
 });

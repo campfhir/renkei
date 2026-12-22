@@ -15,7 +15,7 @@ import {
 
 const deployed = (over: Partial<DeploymentChange> = {}): DeploymentChange => ({
   kind: 'deployment',
-  spaceId: 'p1',
+  repositoryId: 'r1',
   environment: 'production',
   status: 'failed',
   deploymentId: 'd1',
@@ -29,7 +29,7 @@ const deployed = (over: Partial<DeploymentChange> = {}): DeploymentChange => ({
 
 const health = (over: Partial<HealthChanged> = {}): HealthChanged => ({
   kind: 'health',
-  spaceId: 'p1',
+  repositoryId: 'r1',
   environment: 'production',
   state: 'error',
   previous: 'healthy',
@@ -47,7 +47,7 @@ describe('a change on the queue', () => {
   });
 
   it('is refused when it names no space, or a status or state nobody knows', () => {
-    expect(readChange({ ...deployed(), spaceId: '' })).toBeNull();
+    expect(readChange({ ...deployed(), repositoryId: '' })).toBeNull();
     expect(readChange({ ...deployed(), status: 'exploded' })).toBeNull();
     expect(readChange({ ...health(), state: 'waiting' })).toBeNull();
     expect(readChange('health')).toBeNull();
@@ -61,7 +61,7 @@ describe('a change on the queue', () => {
   it('has one name however often it is delivered', () => {
     expect(changeId(deployed())).toBe('deployment:d1:failed');
     expect(changeId(deployed({ status: 'started' }))).not.toBe(changeId(deployed()));
-    expect(changeId(health())).toBe('health:p1:production:error:2026-11-24T10:00:00.000Z');
+    expect(changeId(health())).toBe('health:r1:production:error:2026-11-24T10:00:00.000Z');
   });
 });
 
@@ -135,15 +135,15 @@ describe('how a change reads', () => {
     );
   });
 
-  it('opens on the environment, on the space’s page', () => {
-    expect(changePath(health({ environment: 'test lab' }))).toBe(
+  it('opens on the environment, on the person’s own space on the repository', () => {
+    expect(changePath(health({ environment: 'test lab' }), 'p1')).toBe(
       '/code/p1?tab=environments&env=test%20lab'
     );
   });
 });
 
 describe('what a woken bot is handed', () => {
-  const space = { name: 'Shop', repository: 'acme/shop' };
+  const space = { id: 'p1', name: 'Shop', repository: 'acme/shop' };
 
   it('a deployment: where, what came of it and the commit, all as text', () => {
     expect(changeVariables(deployed(), space)).toEqual({

@@ -36,16 +36,16 @@ export async function raiseChange(change: DeploymentsChange): Promise<boolean> {
       source: DEPLOYMENTS_SOURCE,
       type: changeType(change),
       payload: { ...change },
-      orderingKey: `deployments/${change.spaceId}/${change.environment}`,
+      orderingKey: `deployments/${change.repositoryId}/${change.environment}`,
     });
     if (enqueued.ok) return true;
     throw new Error(enqueued.err.message ?? 'the queue refused it');
   } catch (error) {
     logger.error(
-      'a change to {environment} of space {spaceId} ({change}) could not be queued: {error}; nobody was notified and no agent was woken',
+      'a change to {environment} of repository {repositoryId} ({change}) could not be queued: {error}; nobody was notified and no agent was woken',
       {
         component: COMPONENT,
-        spaceId: change.spaceId,
+        repositoryId: change.repositoryId,
         environment: change.environment,
         change: changeId(change),
         error: error instanceof Error ? error.message : String(error),
@@ -77,7 +77,7 @@ export async function settleHealth(
   if (!found) return null;
   try {
     const moved = await getDataStore().ciHealth.announce(
-      record.spaceId,
+      record.repositoryId,
       record.environment,
       found.from,
       found.to
@@ -89,7 +89,7 @@ export async function settleHealth(
   }
   const change: HealthChanged = {
     kind: 'health',
-    spaceId: record.spaceId,
+    repositoryId: record.repositoryId,
     environment: record.environment,
     state: found.to,
     previous: found.from,

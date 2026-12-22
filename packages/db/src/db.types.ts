@@ -736,9 +736,9 @@ export interface CiDeployments {
   environment: string;
   finished_at: Timestamp | null;
   id: Generated<string>;
+  repository_id: string;
   run_id: string;
   run_url: string | null;
-  space_id: string;
   started_at: Timestamp;
   status: string;
   target: string | null;
@@ -751,7 +751,7 @@ export interface CiEnvironments {
   name: string;
   position: number;
   production: Generated<boolean>;
-  space_id: string;
+  repository_id: string;
   updated_at: Generated<Timestamp>;
   updated_by: string;
 }
@@ -765,8 +765,8 @@ export interface CiHealthCheckins {
   issued_by: string;
   message: string | null;
   received_at: Timestamp | null;
+  repository_id: string;
   sent_at: Timestamp | null;
-  space_id: string;
   status: string | null;
   token_hash: string;
   token_hint: string;
@@ -778,8 +778,7 @@ export interface CiPipelines {
   created_at: Generated<Timestamp>;
   host: string;
   pull_request_url: string | null;
-  repo_key: string | null;
-  space_id: string;
+  repository_id: string;
   spec: Json;
   updated_at: Generated<Timestamp>;
   updated_by: string;
@@ -787,12 +786,19 @@ export interface CiPipelines {
   written_text: string | null;
 }
 
-export interface CiRepoKeys {
+export interface CiRepositories {
   created_at: Generated<Timestamp>;
+  full_name: string;
   host: string;
-  repo_key: string;
-  space_id: string;
+  id: Generated<string>;
+  repo_key: string | null;
   updated_at: Generated<Timestamp>;
+}
+
+export interface CiRepositoryReaders {
+  checked_at: Timestamp;
+  repository_id: string;
+  subject: string;
 }
 
 export interface CiTargets {
@@ -2353,7 +2359,8 @@ export interface DB {
   ci_environments: CiEnvironments;
   ci_health_checkins: CiHealthCheckins;
   ci_pipelines: CiPipelines;
-  ci_repo_keys: CiRepoKeys;
+  ci_repositories: CiRepositories;
+  ci_repository_readers: CiRepositoryReaders;
   ci_targets: CiTargets;
   cli_sign_ins: CliSignIns;
   coach_mark_progress: CoachMarkProgress;

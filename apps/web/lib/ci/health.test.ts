@@ -17,27 +17,26 @@ import {
   recordCheckIn,
   revokeHealthToken,
 } from './health';
+import { seenRepository } from './repository-fixture';
 
-const SPACE = '00000000-0000-4000-8000-000000000h01'.replace('h', 'a');
+let REPOSITORY = '';
 const ISSUED = new Date('2026-11-24T09:00:00Z');
 const NOW = new Date('2026-11-24T10:00:00Z');
 
-const db = useTestDataStore();
+useTestDataStore();
 
-// A space's check-ins belong to its row, which the database requires.
-beforeEach(() =>
-  db.seed({
-    spaces: [{ id: SPACE, owner_subject: 'auth0|ada', name: 'Billing', kind: 'code' }],
-  })
-);
+// An environment's check-ins belong to its repository's row, which the database requires.
+beforeEach(async () => {
+  REPOSITORY = (await seenRepository('github', 'acme/billing', 'auth0|ada')).id;
+});
 
-const listed = () => getDataStore().ciHealth.listForSpace(SPACE);
+const listed = () => getDataStore().ciHealth.listForRepository(REPOSITORY);
 const send = (token: string | null, body: unknown, now = NOW) =>
   recordCheckIn({ authorization: token === null ? null : `Bearer ${token}`, body, now });
 
 describe('an environment’s token', () => {
   it('is answered once, and kept only as its hash', async () => {
-    const { token, hint } = await issueHealthToken(SPACE, 'production', 'auth0|ada', ISSUED);
+    const { token, hint } = await issueHealthToken(REPOSITORY, 'production', 'auth0|ada', ISSUED);
     expect(token).toMatch(/^rkh_[A-Za-z0-9_-]{40,}$/);
     expect(hint).toBe(token.slice(-4));
     expect(hashToken(token)).toBe(createHash('sha256').update(token).digest('hex'));
@@ -53,15 +52,15 @@ describe('an environment’s token', () => {
   });
 
   it('is a different one each time', async () => {
-    const one = await issueHealthToken(SPACE, 'production', 'auth0|ada', ISSUED);
-    const two = await issueHealthToken(SPACE, 'dev', 'auth0|ada', ISSUED);
+    const one = await issueHealthToken(REPOSITORY, 'production', 'auth0|ada', ISSUED);
+    const two = await issueHealthToken(REPOSITORY, 'dev', 'auth0|ada', ISSUED);
     expect(one.token).not.toBe(two.token);
   });
 });
 
 describe('a check-in', () => {
   it('is recorded for the environment its token names', async () => {
-    const { token } = await issueHealthToken(SPACE, 'production', 'auth0|ada', ISSUED);
+    const { token } = await issueHealthToken(REPOSITORY, 'production', 'auth0|ada', ISSUED);
     const outcome = await send(token, {
       status: 'degraded',
       message: 'queue depth 40',
@@ -70,7 +69,7 @@ describe('a check-in', () => {
       nextCheckInSeconds: 300,
     });
     expect(outcome.ok && outcome.record).toMatchObject({
-      spaceId: SPACE,
+      repositoryId: REPOSITORY,
       environment: 'production',
       status: 'degraded',
       message: 'queue depth 40',
@@ -101,7 +100,7 @@ describe('a check-in', () => {
   });
 
   it('with a token Renkei never issued is refused', async () => {
-    await issueHealthToken(SPACE, 'production', 'auth0|ada', ISSUED);
+    await issueHealthToken(REPOSITORY, 'production', 'auth0|ada', ISSUED);
     expect(await send('rkh_made-up-by-someone-else', { status: 'healthy' })).toEqual({
       ok: false,
       status: 401,
@@ -111,7 +110,7 @@ describe('a check-in', () => {
   });
 
   it('that does not say how it is is refused, and nothing is recorded', async () => {
-    const { token } = await issueHealthToken(SPACE, 'production', 'auth0|ada', ISSUED);
+    const { token } = await issueHealthToken(REPOSITORY, 'production', 'auth0|ada', ISSUED);
     const outcome = await send(token, { status: 'fine' });
     expect(outcome).toMatchObject({ ok: false, status: 400 });
     expect((await listed())[0]?.status).toBeNull();
@@ -120,9 +119,9 @@ describe('a check-in', () => {
 
 describe('replacing and taking away', () => {
   it('a new token stops the old one at once, and keeps the last check-in', async () => {
-    const old = await issueHealthToken(SPACE, 'production', 'auth0|ada', ISSUED);
+    const old = await issueHealthToken(REPOSITORY, 'production', 'auth0|ada', ISSUED);
     await send(old.token, { status: 'healthy', version: '1.0.0' });
-    const fresh = await issueHealthToken(SPACE, 'production', 'auth0|bob', NOW);
+    const fresh = await issueHealthToken(REPOSITORY, 'production', 'auth0|bob', NOW);
     expect(await send(old.token, { status: 'error' })).toMatchObject({ ok: false, status: 401 });
     const [record] = await listed();
     expect(record).toMatchObject({
@@ -136,10 +135,10 @@ describe('replacing and taking away', () => {
   });
 
   it('a token taken away stops checking in, and its health is gone', async () => {
-    const { token } = await issueHealthToken(SPACE, 'dev', 'auth0|ada', ISSUED);
+    const { token } = await issueHealthToken(REPOSITORY, 'dev', 'auth0|ada', ISSUED);
     await send(token, { status: 'healthy' });
-    expect(await revokeHealthToken(SPACE, 'dev')).toBe(true);
-    expect(await revokeHealthToken(SPACE, 'dev')).toBe(false);
+    expect(await revokeHealthToken(REPOSITORY, 'dev')).toBe(true);
+    expect(await revokeHealthToken(REPOSITORY, 'dev')).toBe(false);
     expect(await listed()).toEqual([]);
     expect(await send(token, { status: 'healthy' })).toMatchObject({ ok: false, status: 401 });
   });
@@ -147,7 +146,7 @@ describe('replacing and taking away', () => {
 
 describe('what the page is given', () => {
   it('is the last check-in with its times as text, and the token’s last characters', async () => {
-    const { token, hint } = await issueHealthToken(SPACE, 'production', 'auth0|ada', ISSUED);
+    const { token, hint } = await issueHealthToken(REPOSITORY, 'production', 'auth0|ada', ISSUED);
     await send(token, { status: 'healthy', sentAt: '2026-11-24T09:59:58Z' });
     const [record] = await listed();
     expect(healthView(record!)).toEqual({

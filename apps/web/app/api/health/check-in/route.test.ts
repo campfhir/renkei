@@ -13,26 +13,22 @@ jest.mock('@/lib/logger', () => ({
 import { NextRequest } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
+import { seenRepository } from '@/lib/ci/repository-fixture';
 import { issueHealthToken } from '@/lib/ci/health';
 import { POST } from './route';
 
 const { logger } = jest.requireMock<{ logger: Record<string, jest.Mock> }>('@/lib/logger');
 
-let spaceId: string;
+let repositoryId: string;
 let token: string;
 
 useTestDataStore();
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  spaceId = await getDataStore().spaces.create({
-    ownerSubject: 'owner@example.com',
-    name: 'Billing',
-    description: null,
-    toolConfig: null,
-    repo: { provider: 'github', fullName: 'acme/billing', branch: 'main' },
-  });
-  token = (await issueHealthToken(spaceId, 'production', 'owner@example.com', new Date())).token;
+  repositoryId = (await seenRepository('github', 'acme/billing', 'owner@example.com')).id;
+  token = (await issueHealthToken(repositoryId, 'production', 'owner@example.com', new Date()))
+    .token;
 });
 
 function checkIn(body: string | object, bearer: string | null = token) {
@@ -55,7 +51,7 @@ describe('POST /api/health/check-in', () => {
       status: 'healthy',
       nextCheckInSeconds: 3600,
     });
-    const [record] = await getDataStore().ciHealth.listForSpace(spaceId);
+    const [record] = await getDataStore().ciHealth.listForRepository(repositoryId);
     expect(record).toMatchObject({ status: 'healthy', checkins: 1 });
   });
 
@@ -68,7 +64,7 @@ describe('POST /api/health/check-in', () => {
     expect((await checkIn({ status: 'healthy' }, null)).status).toBe(401);
     expect((await checkIn({ status: 'healthy' }, 'rkh_someone-elses')).status).toBe(401);
     expect((await checkIn({ status: 'healthy' }, 'not-a-token')).status).toBe(401);
-    expect((await getDataStore().ciHealth.listForSpace(spaceId))[0]?.checkins).toBe(0);
+    expect((await getDataStore().ciHealth.listForRepository(repositoryId))[0]?.checkins).toBe(0);
   });
 
   it('a body that is not JSON, or does not say how it is, is refused', async () => {
@@ -84,7 +80,7 @@ describe('POST /api/health/check-in', () => {
   it('a body far larger than a check-in is refused before it is read', async () => {
     const response = await checkIn({ status: 'healthy', message: 'x'.repeat(9000) });
     expect(response.status).toBe(413);
-    expect((await getDataStore().ciHealth.listForSpace(spaceId))[0]?.checkins).toBe(0);
+    expect((await getDataStore().ciHealth.listForRepository(repositoryId))[0]?.checkins).toBe(0);
   });
 
   it('never writes the token to a log, taken or refused', async () => {

@@ -7,13 +7,16 @@
  *
  * Nothing here calls a code host, and nothing here is secret: no variable,
  * no token (not even its hint), no pipeline text. A space is the
- * person's when they own it or it is shared with them.
+ * person's when they own it or it is shared with them; what it shows is
+ * its repository's, the same for every space on it, once the space's
+ * owner was seen to read the repository (repository.ts).
  */
 
 import { getDataStore, type CiDeploymentRecord } from '@renkei/db';
 import { listAccessibleSpaceIds } from '@/lib/chat/access';
 import { listSpacesById, type SpaceRow } from '@/lib/chat/spaces';
-import { spaceEnvironments } from './environments';
+import { repositoryEnvironments } from './environments';
+import { repositoryOfSpace } from './repository';
 import { healthView } from './health';
 import { readHealth, spanLabel, type HealthState } from './health-rules';
 
@@ -77,10 +80,11 @@ const HISTORY = 50;
 
 export async function spaceStatus(space: SpaceRow, now: Date): Promise<SpaceStatus> {
   const store = getDataStore();
+  const repository = await repositoryOfSpace(space);
   const [environments, deployments, health] = await Promise.all([
-    spaceEnvironments(space.id),
-    store.ciDeployments.recent([space.id], HISTORY),
-    store.ciHealth.listForSpace(space.id),
+    repositoryEnvironments(repository?.id ?? null),
+    repository ? store.ciDeployments.recent([repository.id], HISTORY) : [],
+    repository ? store.ciHealth.listForRepository(repository.id) : [],
   ]);
   return {
     id: space.id,
@@ -116,13 +120,18 @@ export async function spaceStatus(space: SpaceRow, now: Date): Promise<SpaceStat
   };
 }
 
-/** One space's deployments as pipelines reported them, newest first. */
+/** The deployments the pipelines of a space's repository reported, newest first. */
 export async function deploymentHistory(
-  spaceId: string,
+  space: SpaceRow,
   environment: string | null,
   limit: number
 ): Promise<(DeploymentLine & { environment: string })[]> {
-  const rows = await getDataStore().ciDeployments.recent([spaceId], environment ? 200 : limit);
+  const repository = await repositoryOfSpace(space);
+  if (!repository) return [];
+  const rows = await getDataStore().ciDeployments.recent(
+    [repository.id],
+    environment ? 200 : limit
+  );
   return rows
     .filter((d) => !environment || d.environment.toLowerCase() === environment.toLowerCase())
     .slice(0, limit)

@@ -18,6 +18,8 @@ jest.mock('./github-browse', () => ({ githubAuthOf: jest.fn(() => 'github-auth')
 jest.mock('./bitbucket-browse', () => ({ bitbucketAuthOf: jest.fn(() => 'bitbucket-auth') }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@/lib/log-actor', () => ({ whoIs: jest.fn(async () => ({})) }));
+// The space's owner was seen to read its repository (lib/ci/repository.test.ts says when not).
+jest.mock('@/lib/ci/repository', () => ({ repositoryRefusal: jest.fn(async () => null) }));
 jest.mock('@/lib/ci/environments', () => ({
   spaceEnvironments: jest.fn(async () => [
     { name: 'production', production: true, branches: ['main'] },
@@ -35,6 +37,7 @@ const mocks = {
     './host-variables'
   ),
   audit: jest.requireMock<{ recordAuditEvent: jest.Mock }>('@/lib/audit-events'),
+  repository: jest.requireMock<{ repositoryRefusal: jest.Mock }>('@/lib/ci/repository'),
 };
 
 const save = (extra: Partial<Parameters<typeof saveSecretsFromCard>[0]> = {}) =>
@@ -112,5 +115,11 @@ describe('saveSecretsFromCard', () => {
     });
     const saved = await save();
     expect(saved).toMatchObject({ ok: true, saved: [], text: expect.stringContaining('Refused') });
+  });
+
+  it('saves nothing for a repository the person was not seen to read', async () => {
+    mocks.repository.repositoryRefusal.mockResolvedValueOnce('GitHub did not show you acme/site.');
+    expect(await save()).toEqual({ ok: false, error: 'GitHub did not show you acme/site.' });
+    expect(mocks.host.applyGithubVariables).not.toHaveBeenCalled();
   });
 });

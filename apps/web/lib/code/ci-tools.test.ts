@@ -15,6 +15,7 @@ jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
+import { seenRepository } from '@/lib/ci/repository-fixture';
 import { resourceCipher } from '@/lib/chat/content-crypto';
 import { errorResult, type LocalToolContext } from '@/lib/chat/local-tools';
 import { ROLE_OPERATOR } from '@/lib/access';
@@ -26,6 +27,7 @@ const spaces = jest.requireMock<{ getSpaceRow: jest.Mock }>('@/lib/chat/spaces')
 const environments = jest.requireMock<{ spaceEnvironments: jest.Mock }>('@/lib/ci/environments');
 
 let SPACE = '';
+let REPOSITORY = '';
 const context = (extra: Partial<LocalToolContext> = {}): LocalToolContext => ({
   subject: 'ann',
   roles: [],
@@ -85,8 +87,11 @@ beforeEach(async () => {
     toolConfig: null,
     repo: { provider: 'github', fullName: 'acme/site', branch: 'main' },
   });
+  // Ann was seen to read the repository, so her space shows what it keeps.
+  REPOSITORY = (await seenRepository('github', 'acme/site', 'ann')).id;
   spaces.getSpaceRow.mockResolvedValue({
     id: SPACE,
+    ownerSubject: 'ann',
     name: 'Site',
     kind: 'code',
     repo: { provider: 'github', fullName: 'acme/site', branch: 'main' },
@@ -136,7 +141,7 @@ describe('code_pipeline_propose', () => {
     expect(result.isError).toBe(false);
     expect(text(result)).toContain('It reads these secrets: NPM_TOKEN.');
     expect(text(result)).toContain('https://r.example/code/');
-    const saved = await getDataStore().ciPipelines.get(SPACE, 'main');
+    const saved = await getDataStore().ciPipelines.get(REPOSITORY, 'main');
     expect(saved?.spec).toMatchObject({
       checks: [{ block: 'unit-test', version: 1 }],
       environments: [{ name: 'production', branch: 'main', steps: [{ block: 'npm-publish' }] }],
@@ -155,7 +160,7 @@ describe('code_pipeline_propose', () => {
     expect(result.isError).toBe(true);
     expect(text(result)).toContain('nothing deploys on a pull request');
     expect(text(result)).toContain('there is no block ghost');
-    expect(await getDataStore().ciPipelines.get(SPACE, 'main')).toBeNull();
+    expect(await getDataStore().ciPipelines.get(REPOSITORY, 'main')).toBeNull();
   });
 
   it('says how its host takes several deploy steps for one branch', () => {
@@ -202,18 +207,18 @@ describe('code_pipeline_write', () => {
     expect(file).toContain('npm publish');
     // The deploy step reports to this Renkei, as the page's pull request has it.
     expect(file).toContain('https://r.example/api/deployments/report');
-    const saved = await getDataStore().ciPipelines.get(SPACE, 'main');
+    const saved = await getDataStore().ciPipelines.get(REPOSITORY, 'main');
     expect(saved?.writtenText).toBe(file);
   });
 
   it('keeps the pull request the page opened for the branch', async () => {
     await propose();
-    await getDataStore().ciPipelines.markWritten(SPACE, 'main', {
+    await getDataStore().ciPipelines.markWritten(REPOSITORY, 'main', {
       text: 'old',
       pullRequestUrl: 'https://github.com/acme/site/pull/6',
     });
     await tool('code_pipeline_write').execute({ branch: 'main' }, context());
-    const saved = await getDataStore().ciPipelines.get(SPACE, 'main');
+    const saved = await getDataStore().ciPipelines.get(REPOSITORY, 'main');
     expect(saved?.pullRequestUrl).toBe('https://github.com/acme/site/pull/6');
     expect(saved?.writtenText).not.toBe('old');
   });
@@ -226,7 +231,7 @@ describe('code_pipeline_write', () => {
   });
 
   it('writes nothing when the file cannot be written yet, and says why', async () => {
-    await getDataStore().ciPipelines.save(SPACE, 'main', {
+    await getDataStore().ciPipelines.save(REPOSITORY, 'main', {
       host: 'github',
       spec: {
         checks: [{ block: 'ghost', version: 1, inputs: {} }],
@@ -238,7 +243,7 @@ describe('code_pipeline_write', () => {
     expect(result.isError).toBe(true);
     expect(text(result)).toContain('no block ghost v1');
     expect(writeFile).not.toHaveBeenCalled();
-    expect((await getDataStore().ciPipelines.get(SPACE, 'main'))?.writtenText).toBeNull();
+    expect((await getDataStore().ciPipelines.get(REPOSITORY, 'main'))?.writtenText).toBeNull();
   });
 
   it('records nothing when the checkout refuses the write', async () => {
@@ -249,7 +254,7 @@ describe('code_pipeline_write', () => {
     });
     const result = await tool('code_pipeline_write').execute({ branch: 'main' }, context());
     expect(text(result)).toBe('The sandbox is away.');
-    expect((await getDataStore().ciPipelines.get(SPACE, 'main'))?.writtenText).toBeNull();
+    expect((await getDataStore().ciPipelines.get(REPOSITORY, 'main'))?.writtenText).toBeNull();
   });
 
   it('is not offered where there is no checkout to write to', () => {

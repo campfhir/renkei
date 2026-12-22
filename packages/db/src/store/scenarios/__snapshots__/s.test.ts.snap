@@ -4027,6 +4027,25 @@ exports[`scenarios: s spaces.listByIds: by update or by name; unknown ids left o
 ]
 `;
 
+exports[`scenarios: s spaces.listByRepository: every space on the repository whatever the name’s case, oldest first; another host’s is not it 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000152",
+    "00000000-0000-4000-8000-000000000151",
+    "00000000-0000-4000-8000-000000000153",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000152",
+    "00000000-0000-4000-8000-000000000151",
+    "00000000-0000-4000-8000-000000000153",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000154",
+  ],
+  [],
+]
+`;
+
 exports[`scenarios: s spaces.listMemory: newest first, ties by id, bounded 1`] = `
 [
   [

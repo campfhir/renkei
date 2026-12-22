@@ -28,6 +28,7 @@ jest.mock('@/lib/code/host-variables', () => ({
 import { NextRequest } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
+import { seenRepository } from '@/lib/ci/repository-fixture';
 import { grantResourceAccess } from '@/lib/chat/access';
 import { PUT } from './route';
 
@@ -50,6 +51,8 @@ const SECRET = 'tok-never-written-down-9f2c';
 
 useTestDataStore();
 
+let repositoryId = '';
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockGetSession.mockResolvedValue({ subject: OWNER, roles: ['renkei-user'] });
@@ -63,7 +66,11 @@ beforeEach(() => {
   applyBitbucketVariables.mockResolvedValue(applied);
 });
 
-function space(provider: 'github' | 'atlassian-bitbucket' = 'github'): Promise<string> {
+/** A code space whose owner was seen to read its repository. */
+async function space(provider: 'github' | 'atlassian-bitbucket' = 'github'): Promise<string> {
+  repositoryId = (
+    await seenRepository(provider === 'github' ? 'github' : 'bitbucket', 'acme/billing', OWNER)
+  ).id;
   return getDataStore().spaces.create({
     ownerSubject: OWNER,
     name: 'Billing',
@@ -111,7 +118,7 @@ describe('PUT /api/code/spaces/:id/variables', () => {
   it('an environment’s set is one of the space’s own environments, named as the space spells it', async () => {
     const spaceId = await space();
     await getDataStore().ciEnvironments.replace(
-      spaceId,
+      repositoryId,
       [
         { name: 'Production', production: true, branches: ['main'] },
         { name: 'dev', production: false, branches: ['develop'] },

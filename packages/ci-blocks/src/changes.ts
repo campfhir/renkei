@@ -7,8 +7,9 @@
  * wakes agents share one shape and one wording. Tested in changes.test.ts.
  *
  * A change rides the events queue as `deployments/deployment.changed` or
- * `deployments/health.changed`. It names the space and the environment
- * and says what happened; it never carries a variable, a token or a body.
+ * `deployments/health.changed`. It names the repository (Renkei's id for
+ * it) and the environment and says what happened — the people of every
+ * code space on the repository hear of it, each about their own space; it never carries a variable, a token or a body.
  */
 
 import { isRecord, isString } from '@renkei/guards';
@@ -24,7 +25,7 @@ export type DeploymentStatus = (typeof DEPLOYMENT_STATUSES)[number];
 
 export interface DeploymentChange {
   kind: 'deployment';
-  spaceId: string;
+  repositoryId: string;
   environment: string;
   status: DeploymentStatus;
   /** The deployment's row, which one run keeps through its statuses. */
@@ -39,7 +40,7 @@ export interface DeploymentChange {
 
 export interface HealthChanged {
   kind: 'health';
-  spaceId: string;
+  repositoryId: string;
   environment: string;
   state: HealthState;
   /** The state before, as last announced; null for a first check-in. */
@@ -64,10 +65,10 @@ const text = (value: unknown): string | null => (isString(value) && value ? valu
 /** A change as it came off the queue; null when it is not one. */
 export function readChange(payload: unknown): DeploymentsChange | null {
   if (!isRecord(payload)) return null;
-  const spaceId = text(payload.spaceId);
+  const repositoryId = text(payload.repositoryId);
   const environment = text(payload.environment);
   const at = text(payload.at);
-  if (!spaceId || !environment || !at) return null;
+  if (!repositoryId || !environment || !at) return null;
   if (payload.kind === 'deployment') {
     const status = DEPLOYMENT_STATUSES.find((s) => s === payload.status);
     const deploymentId = text(payload.deploymentId);
@@ -75,7 +76,7 @@ export function readChange(payload: unknown): DeploymentsChange | null {
     if (!status || !deploymentId || !commit) return null;
     return {
       kind: 'deployment',
-      spaceId,
+      repositoryId,
       environment,
       status,
       deploymentId,
@@ -91,7 +92,7 @@ export function readChange(payload: unknown): DeploymentsChange | null {
     if (!state) return null;
     return {
       kind: 'health',
-      spaceId,
+      repositoryId,
       environment,
       state,
       previous: text(payload.previous),
@@ -112,7 +113,7 @@ export function readChange(payload: unknown): DeploymentsChange | null {
 export function changeId(change: DeploymentsChange): string {
   return change.kind === 'deployment'
     ? `deployment:${change.deploymentId}:${change.status}`
-    : `health:${change.spaceId}:${change.environment}:${change.state}:${change.at}`;
+    : `health:${change.repositoryId}:${change.environment}:${change.state}:${change.at}`;
 }
 
 /** The settings a person has for these, in Preferences (`NotificationPrefs`). */
@@ -206,23 +207,24 @@ export function changeDetail(change: DeploymentsChange): string {
   }
 }
 
-/** Where the change is looked at: the environment, on its space's Environments tab. */
-export function changePath(change: DeploymentsChange): string {
-  return `/code/${change.spaceId}?tab=environments&env=${encodeURIComponent(change.environment)}`;
+/** Where a person looks at the change: the environment, on their space's Environments tab. */
+export function changePath(change: DeploymentsChange, spaceId: string): string {
+  return `/code/${spaceId}?tab=environments&env=${encodeURIComponent(change.environment)}`;
 }
 
 /**
  * What an agent woken by the change is handed, as `trigger.*`. The keys
  * are the trigger catalog's (packages/agents), which a test there holds
- * to this list.
+ * to this list. The space is the one the agent's owner has on the
+ * repository.
  */
 export function changeVariables(
   change: DeploymentsChange,
-  space: { name: string; repository: string | null }
+  space: { id: string; name: string; repository: string | null }
 ): Record<string, string> {
   const shared = {
     changeId: changeId(change),
-    spaceId: change.spaceId,
+    spaceId: space.id,
     space: space.name,
     repository: space.repository ?? '',
     environment: change.environment,

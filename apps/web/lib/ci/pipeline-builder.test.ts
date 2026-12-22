@@ -22,6 +22,7 @@ jest.mock('./runners', () => ({ readBitbucketRunners: jest.fn(), readGithubRunne
 import { randomBytes } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
+import { seenRepository } from './repository-fixture';
 import { invalidateConnectorConfigCache } from '@renkei/connector-config';
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 import { readPipelineSpec, type PipelineSpec } from '@renkei/ci-blocks';
@@ -130,6 +131,9 @@ beforeAll(() => {
 
 const db = useTestDataStore();
 
+/** The GitHub space's repository, which its owner was seen to read. */
+let repositoryId = '';
+
 beforeEach(async () => {
   jest.clearAllMocks();
   invalidateConnectorConfigCache();
@@ -149,6 +153,7 @@ beforeEach(async () => {
       },
     ],
   });
+  repositoryId = (await seenRepository('github', repo.fullName, ownerSubject)).id;
   await publish('go-test-build', 'Go: vet, test, build', 'build', goBuild);
   await publish('deploy-systemd', 'Deploy with systemd', 'deploy', systemd);
   await getDataStore().ciTargets.create({
@@ -259,9 +264,9 @@ describe('on GitHub', () => {
     expect(main.spec).toEqual(spec);
     const develop = await builderPage(caller, onBranch(space(GITHUB), 'develop'), 'dev');
     expect(develop.suggested).toBe(true);
-    expect(await getDataStore().ciPipelines.get(space(GITHUB).id, 'develop')).toBeNull();
+    expect(await getDataStore().ciPipelines.get(repositoryId, 'develop')).toBeNull();
     expect(
-      (await getDataStore().ciPipelines.listForSpace(space(GITHUB).id)).map((p) => p.branch)
+      (await getDataStore().ciPipelines.listForRepository(repositoryId)).map((p) => p.branch)
     ).toEqual(['main']);
   });
 
@@ -286,10 +291,10 @@ describe('on GitHub', () => {
       github.calls.find((c) => c.method === 'POST' && c.path.endsWith('/pulls'))?.json
     ).toMatchObject({ base: 'develop' });
     // Written for develop; main has no pipeline here.
-    const saved = await getDataStore().ciPipelines.get(space(GITHUB).id, 'develop');
+    const saved = await getDataStore().ciPipelines.get(repositoryId, 'develop');
     expect(saved?.pullRequestUrl).toBe('https://github.com/acme/sync-worker/pull/7');
     expect(saved?.writtenText).toContain('dev-deploy-systemd:');
-    expect(await getDataStore().ciPipelines.get(space(GITHUB).id, 'main')).toBeNull();
+    expect(await getDataStore().ciPipelines.get(repositoryId, 'main')).toBeNull();
   });
 
   it('a branch the host does not list has nothing to open the pull request against', async () => {
@@ -334,7 +339,7 @@ describe('on GitHub', () => {
       head: 'renkei/pipeline',
       base: 'main',
     });
-    const saved = await getDataStore().ciPipelines.get(space(GITHUB).id, 'main');
+    const saved = await getDataStore().ciPipelines.get(repositoryId, 'main');
     expect(saved?.pullRequestUrl).toBe('https://github.com/acme/sync-worker/pull/7');
     expect(saved?.writtenText).toContain('production-deploy-systemd:');
     expect(saved?.writtenText).toContain('https://renkei.example/api/deployments/report');
@@ -384,7 +389,7 @@ describe('on GitHub', () => {
       ],
     });
     expect(github.calls).toEqual([]);
-    expect(await getDataStore().ciPipelines.get(space(GITHUB).id, 'main')).toBeNull();
+    expect(await getDataStore().ciPipelines.get(repositoryId, 'main')).toBeNull();
   });
 });
 

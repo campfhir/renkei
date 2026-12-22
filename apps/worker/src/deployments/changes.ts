@@ -7,7 +7,10 @@
  * something new (lib/ci/health.ts); the sweep beside this file enqueues
  * one when an application goes quiet. This handler takes each off the
  * events queue (`deployments/deployment.changed`, `…/health.changed`) and,
- * for the code space's owner and everyone it is shared with:
+ * for the people of every code space on the repository — each space's
+ * owner and everyone it is shared with, where the owner was seen to read
+ * the repository on its host (apps/web/lib/ci/repository.ts) — each once,
+ * about their own space:
  *
  *   - leaves them alone unless they have a Bitbucket or GitHub connection —
  *     deployments are part of working on a repository, and someone who
@@ -27,7 +30,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { getDataStore } from '@renkei/db';
+import { getDataStore, type CiRepositoryRecord } from '@renkei/db';
+import { isString, recordOrNull } from '@renkei/guards';
 import { loadKeyring } from '@renkei/crypto';
 import { sendPush } from '@renkei/notifications';
 import { getNotificationPrefs } from '@renkei/user-prefs';
@@ -68,10 +72,43 @@ export async function hasCodeHost(subject: string): Promise<boolean> {
   return false;
 }
 
-/** The space's owner and everyone it is shared with, each once, the owner first. */
-export async function peopleOf(spaceId: string, ownerSubject: string): Promise<string[]> {
-  const shared = await getDataStore().resourceGrants.activeGrantees('space', spaceId);
-  return [...new Set([ownerSubject, ...shared])];
+export interface Told {
+  subject: string;
+  /** The space they have on the repository: their own, else the first shared with them. */
+  space: { id: string; name: string };
+}
+
+/**
+ * Everyone a change to the repository is for, each once: the owners of
+ * the code spaces on it who were seen to read it, then the people those
+ * spaces are shared with. A person with a space of their own hears of
+ * that one, whatever else is shared with them.
+ */
+export async function peopleOf(repository: CiRepositoryRecord): Promise<Told[]> {
+  const store = getDataStore();
+  const provider = repository.host === 'github' ? GITHUB : ATLASSIAN_BITBUCKET;
+  const spaces = await store.spaces.listByRepository(provider, repository.fullName);
+  const seen = new Set(
+    await store.ciRepositories.readersAmong(repository.id, [
+      ...new Set(spaces.map((space) => space.ownerSubject)),
+    ])
+  );
+  const shown = spaces.filter((space) => seen.has(space.ownerSubject));
+  const told = new Map<string, Told>();
+  for (const space of shown) {
+    if (!told.has(space.ownerSubject)) {
+      told.set(space.ownerSubject, { subject: space.ownerSubject, space });
+    }
+  }
+  for (const space of shown) {
+    for (const subject of await store.resourceGrants.activeGrantees('space', space.id)) {
+      if (!told.has(subject)) told.set(subject, { subject, space });
+    }
+  }
+  return [...told.values()].map(({ subject, space }) => ({
+    subject,
+    space: { id: space.id, name: space.name },
+  }));
 }
 
 async function notify(
@@ -86,7 +123,7 @@ async function notify(
   const person = await whoIs(subject);
   const headline = changeHeadline(change, space.name);
   const detail = changeDetail(change);
-  const path = changePath(change);
+  const path = changePath(change, space.id);
   const said = {
     component: COMPONENT,
     ...person,
@@ -179,16 +216,11 @@ export interface Announced {
 
 /** Tell everyone the change is for, and wake their agents. Never throws for one person's sake. */
 export async function announceChange(change: DeploymentsChange): Promise<Announced | null> {
-  const store = getDataStore();
-  const space = await store.spaces.get(change.spaceId);
-  // The space went between the change and now: nobody is left to tell.
-  if (!space) return null;
-  const variables = changeVariables(change, {
-    name: space.name,
-    repository: space.repoFullName,
-  });
+  const repository = await getDataStore().ciRepositories.get(change.repositoryId);
+  // The repository went between the change and now: nobody is left to tell.
+  if (!repository) return null;
   const result: Announced = { people: 0, notified: 0, runs: 0 };
-  for (const subject of await peopleOf(space.id, space.ownerSubject)) {
+  for (const { subject, space } of await peopleOf(repository)) {
     try {
       if (!(await hasCodeHost(subject))) continue;
       result.people += 1;
@@ -200,7 +232,7 @@ export async function announceChange(change: DeploymentsChange): Promise<Announc
           source: DEPLOYMENTS_SOURCE,
           type: changeType(change),
           ownerSubject: subject,
-          payload: variables,
+          payload: changeVariables(change, { ...space, repository: repository.fullName }),
         },
         { log: (message, meta) => logger.debug(message, { ...meta, ...person }) }
       );
@@ -213,6 +245,7 @@ export async function announceChange(change: DeploymentsChange): Promise<Announc
           ...(await whoIs(subject)),
           spaceId: space.id,
           space: space.name,
+          repository: repository.fullName,
           environment: change.environment,
           change: changeId(change),
           error: error instanceof Error ? error.message : String(error),
@@ -221,12 +254,11 @@ export async function announceChange(change: DeploymentsChange): Promise<Announc
     }
   }
   logger.info(
-    '{environment} of "{space}" changed ({change}): {notified} of {people} people with a code host connection were notified, and {runs} agent run(s) started',
+    '{environment} of {repository} changed ({change}): {notified} of the {people} people with a code space on it and a code host connection were notified, and {runs} agent run(s) started',
     {
       component: COMPONENT,
-      ...(await whoIs(space.ownerSubject)),
-      spaceId: space.id,
-      space: space.name,
+      repositoryId: repository.id,
+      repository: repository.fullName,
       environment: change.environment,
       change: changeId(change),
       ...result,
@@ -235,9 +267,22 @@ export async function announceChange(change: DeploymentsChange): Promise<Announc
   return result;
 }
 
+/** A change in the shape from before migration 255: it names a space where a repository goes. */
+function fromBeforeRepositories(payload: unknown): boolean {
+  const record = recordOrNull(payload);
+  return isString(record?.spaceId) && record?.repositoryId === undefined;
+}
+
 export function createDeploymentsChangeHandler(): EventHandler {
   return async (event) => {
     const change = readChange(event.payload);
+    if (!change && fromBeforeRepositories(event.payload)) {
+      logger.warn(
+        'A deployment or health change queued before records were kept by repository names a code space, not a repository; nobody was told of it',
+        { eventId: event.id, eventType: event.type }
+      );
+      return 'skipped';
+    }
     if (!change) throw new Error('deployments change payload is not a deployment or health change');
     return (await announceChange(change)) ? undefined : 'skipped';
   };

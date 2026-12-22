@@ -13,25 +13,39 @@ jest.mock('./deployment-changes', () => ({
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { codeSpacesOf, deploymentHistory, spaceStatus, statusText } from './deployment-status';
+import { getSpaceRow, type SpaceRow } from '@/lib/chat/spaces';
 import { issueHealthToken, recordCheckIn } from './health';
+import { repositoryFor } from './repository';
+import { seenRepository } from './repository-fixture';
 
 const ADA = 'auth0|ada';
 const BOB = 'auth0|bob';
 const AT = Date.parse('2026-11-24T10:00:00Z');
 const MINUTE = 60_000;
 
+/** A code space whose owner was seen to read its repository, so it shows what the repository keeps. */
 async function codeSpace(owner: string, name: string): Promise<string> {
+  const fullName = `acme/${name.toLowerCase()}`;
+  await seenRepository('bitbucket', fullName, owner);
   return getDataStore().spaces.create({
     ownerSubject: owner,
     name,
     description: null,
     toolConfig: null,
-    repo: {
-      provider: 'atlassian-bitbucket',
-      fullName: `acme/${name.toLowerCase()}`,
-      branch: 'main',
-    },
+    repo: { provider: 'atlassian-bitbucket', fullName, branch: 'main' },
   });
+}
+
+async function spaceOf(spaceId: string): Promise<SpaceRow> {
+  const space = await getSpaceRow(spaceId);
+  if (!space) throw new Error('no such space');
+  return space;
+}
+
+/** The id of the repository a space made by codeSpace is on. */
+async function repositoryOf(spaceId: string): Promise<string> {
+  const space = await spaceOf(spaceId);
+  return (await repositoryFor('bitbucket', space.repo?.fullName ?? '')).id;
 }
 
 async function deployed(
@@ -41,7 +55,7 @@ async function deployed(
   at: number
 ) {
   await getDataStore().ciDeployments.record({
-    spaceId,
+    repositoryId: await repositoryOf(spaceId),
     environment: 'production',
     status,
     commitSha: `${run}c1d9e7af0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5`.slice(0, 40),
@@ -93,7 +107,12 @@ describe('how a space stands', () => {
     if (!space) throw new Error('no space');
     await deployed(id, 'succeeded', '7', AT - 60 * MINUTE);
     await deployed(id, 'failed', '8', AT - 10 * MINUTE);
-    const { token } = await issueHealthToken(id, 'production', ADA, new Date(AT - 30 * MINUTE));
+    const { token } = await issueHealthToken(
+      await repositoryOf(id),
+      'production',
+      ADA,
+      new Date(AT - 30 * MINUTE)
+    );
     await recordCheckIn({
       authorization: `Bearer ${token}`,
       body: {
@@ -130,7 +149,12 @@ describe('how a space stands', () => {
     const id = await codeSpace(ADA, 'Shop');
     const [space] = await codeSpacesOf(ADA, id);
     if (!space) throw new Error('no space');
-    const { token } = await issueHealthToken(id, 'production', ADA, new Date(AT - MINUTE));
+    const { token } = await issueHealthToken(
+      await repositoryOf(id),
+      'production',
+      ADA,
+      new Date(AT - MINUTE)
+    );
     await recordCheckIn({
       authorization: `Bearer ${token}`,
       body: { status: 'healthy', nextCheckInSeconds: 60 },
@@ -159,11 +183,52 @@ describe('a space’s history', () => {
     const id = await codeSpace(ADA, 'Shop');
     await deployed(id, 'succeeded', '7', AT - 60 * MINUTE);
     await deployed(id, 'failed', '8', AT - 10 * MINUTE);
-    expect((await deploymentHistory(id, null, 10)).map((d) => d.status)).toEqual([
+    expect((await deploymentHistory(await spaceOf(id), null, 10)).map((d) => d.status)).toEqual([
       'failed',
       'succeeded',
     ]);
-    expect(await deploymentHistory(id, 'PRODUCTION', 1)).toHaveLength(1);
-    expect(await deploymentHistory(id, 'staging', 10)).toEqual([]);
+    expect(await deploymentHistory(await spaceOf(id), 'PRODUCTION', 1)).toHaveLength(1);
+    expect(await deploymentHistory(await spaceOf(id), 'staging', 10)).toEqual([]);
+  });
+});
+
+describe('two people on one repository', () => {
+  async function onShop(owner: string, name: string): Promise<SpaceRow> {
+    const id = await getDataStore().spaces.create({
+      ownerSubject: owner,
+      name,
+      description: null,
+      toolConfig: null,
+      repo: { provider: 'atlassian-bitbucket', fullName: 'acme/shop', branch: 'main' },
+    });
+    return spaceOf(id);
+  }
+
+  it('each sees the deployments in their own space, once seen to read the repository', async () => {
+    const adas = await onShop(ADA, 'Ada’s shop');
+    const bobs = await onShop(BOB, 'Bob’s shop');
+    const repository = await seenRepository('bitbucket', 'acme/shop', ADA);
+    await getDataStore().ciDeployments.record({
+      repositoryId: repository.id,
+      environment: 'production',
+      status: 'succeeded',
+      commitSha: 'abc1234',
+      branch: 'main',
+      target: null,
+      runId: 'bitbucket:7',
+      runUrl: null,
+      detail: null,
+      actor: null,
+      at: new Date(AT),
+    });
+    expect(await deploymentHistory(adas, null, 10)).toHaveLength(1);
+    // Bob only typed the repository's name: nothing of it shows in his space.
+    expect(await deploymentHistory(bobs, null, 10)).toEqual([]);
+    expect((await spaceStatus(bobs, new Date(AT))).environments[0]?.latest).toBeNull();
+    await seenRepository('bitbucket', 'acme/shop', BOB);
+    expect(await deploymentHistory(bobs, null, 10)).toHaveLength(1);
+    expect((await spaceStatus(bobs, new Date(AT))).environments[0]?.latest?.status).toBe(
+      'succeeded'
+    );
   });
 });

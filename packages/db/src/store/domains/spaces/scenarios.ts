@@ -1,6 +1,6 @@
 import type { Scenario } from '../../domain';
 import type { DataStore } from '../../types';
-import { ANN, BOB, CHAT, SPACE, at, chatWorld, uid } from '../chats/fixtures';
+import { ANN, BOB, CHAT, SPACE, at, chatWorld, spaceRow, uid } from '../chats/fixtures';
 
 function memo(n: number, spaceId: string, minute: number, kind = 'entry') {
   return {
@@ -26,6 +26,12 @@ const fixture = {
   ],
 };
 const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
+const beta = {
+  kind: 'code',
+  repo_provider: 'github',
+  repo_full_name: 'acme/beta',
+  repo_branch: 'main',
+};
 
 export const spaceScenarios: Scenario<DataStore>[] = [
   {
@@ -45,6 +51,38 @@ export const spaceScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       ids(await store.spaces.listOwned(ANN)),
       ids(await store.spaces.listOwned('nobody')),
+    ],
+  },
+  {
+    method: 'spaces.listByRepository',
+    name: 'every space on the repository whatever the name’s case, oldest first; another host’s is not it',
+    fixture: {
+      spaces: [
+        spaceRow({ id: uid(151), owner_subject: BOB, name: 'bob’s', created_at: at(5), ...beta }),
+        spaceRow({ id: uid(152), owner_subject: ANN, name: 'ann’s', created_at: at(2), ...beta }),
+        spaceRow({
+          id: uid(153),
+          owner_subject: ANN,
+          name: 'typed in capitals',
+          created_at: at(5),
+          ...beta,
+          repo_full_name: 'Acme/Beta',
+        }),
+        spaceRow({
+          id: uid(154),
+          owner_subject: ANN,
+          name: 'on bitbucket',
+          ...beta,
+          repo_provider: 'atlassian-bitbucket',
+        }),
+        spaceRow({ id: uid(155), owner_subject: ANN, name: 'a chat space' }),
+      ],
+    },
+    run: async (store) => [
+      ids(await store.spaces.listByRepository('github', 'acme/beta')),
+      ids(await store.spaces.listByRepository('github', 'ACME/beta')),
+      ids(await store.spaces.listByRepository('atlassian-bitbucket', 'acme/beta')),
+      await store.spaces.listByRepository('github', 'acme/elsewhere'),
     ],
   },
   {

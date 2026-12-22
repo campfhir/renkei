@@ -1,16 +1,14 @@
 import type { Scenario } from '../../domain';
 import type { DataStore } from '../../types';
-import { ANN, SPACE, at, spaceRow } from '../chats/fixtures';
+import { at } from '../chats/fixtures';
+import { REPO, repositories } from '../ci-repositories/fixtures';
 import type { CiEnvironmentRecord } from './types';
 
 const fixture = {
-  spaces: [
-    spaceRow({ id: SPACE.annCode, owner_subject: ANN, name: 'sync-worker', kind: 'code' }),
-    spaceRow({ id: SPACE.annChat, owner_subject: ANN, name: 'notes', kind: 'code' }),
-  ],
+  ci_repositories: repositories,
   ci_environments: [
     {
-      space_id: SPACE.annCode,
+      repository_id: REPO.portal,
       position: 1,
       name: 'dev',
       production: false,
@@ -20,7 +18,7 @@ const fixture = {
       updated_at: at(20),
     },
     {
-      space_id: SPACE.annCode,
+      repository_id: REPO.portal,
       position: 0,
       name: 'production',
       production: true,
@@ -33,7 +31,7 @@ const fixture = {
 };
 /** A row without the instant the database picks on a write. */
 const kept = (record: CiEnvironmentRecord) => ({
-  spaceId: record.spaceId,
+  repositoryId: record.repositoryId,
   name: record.name,
   production: record.production,
   branches: record.branches,
@@ -43,11 +41,11 @@ const kept = (record: CiEnvironmentRecord) => ({
 export const ciEnvironmentScenarios: Scenario<DataStore>[] = [
   {
     method: 'ciEnvironments.list',
-    name: 'a space’s environments in their order, and none for another',
+    name: 'a repository’s environments in their order, and none for another',
     fixture,
     run: async (store) => [
-      await store.ciEnvironments.list(SPACE.annCode),
-      await store.ciEnvironments.list(SPACE.annChat),
+      await store.ciEnvironments.list(REPO.portal),
+      await store.ciEnvironments.list(REPO.intake),
     ],
   },
   {
@@ -56,7 +54,7 @@ export const ciEnvironmentScenarios: Scenario<DataStore>[] = [
     fixture,
     run: async (store) => {
       await store.ciEnvironments.replace(
-        SPACE.annCode,
+        REPO.portal,
         [
           { name: 'staging', production: false, branches: [] },
           { name: 'live', production: true, branches: ['release'] },
@@ -64,14 +62,14 @@ export const ciEnvironmentScenarios: Scenario<DataStore>[] = [
         'bob'
       );
       await store.ciEnvironments.replace(
-        SPACE.annChat,
+        REPO.intake,
         [{ name: 'production', production: true, branches: ['main'] }],
         'ann'
       );
-      const replaced = (await store.ciEnvironments.list(SPACE.annCode)).map(kept);
-      const added = (await store.ciEnvironments.list(SPACE.annChat)).map(kept);
-      await store.ciEnvironments.replace(SPACE.annChat, [], 'ann');
-      return [replaced, added, await store.ciEnvironments.list(SPACE.annChat)];
+      const replaced = (await store.ciEnvironments.list(REPO.portal)).map(kept);
+      const added = (await store.ciEnvironments.list(REPO.intake)).map(kept);
+      await store.ciEnvironments.replace(REPO.intake, [], 'ann');
+      return [replaced, added, await store.ciEnvironments.list(REPO.intake)];
     },
   },
 ];

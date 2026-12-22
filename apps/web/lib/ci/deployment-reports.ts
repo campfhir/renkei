@@ -2,16 +2,15 @@
  * A deployment report from a pipeline's deploy step (POST
  * /api/deployments/report; the step's command is @renkei/ci-blocks'
  * report.ts): the host's token says which repository is reporting
- * (oidc.ts), the code space whose builder wrote that repository's
- * pipeline is found by it, and the body says which environment, commit and
- * target, and how it went. What the token says wins over the body where
+ * (oidc.ts), the report is recorded for that repository — every code
+ * space on it shows it (repository.ts) — and the body says which
+ * environment, commit and target, and how it went. What the token says wins over the body where
  * both say it (GitHub's commit, branch and run).
  */
 
 import { getDataStore, type CiDeploymentStatus } from '@renkei/db';
 import { isRecord } from '@renkei/guards';
-import { getSpaceRow } from '@/lib/chat/spaces';
-import { spaceEnvironments } from './environments';
+import { repositoryEnvironments } from './environments';
 import { reportTo } from './pipeline-builder';
 import { verifyPipelineToken, type KeysFor, type PipelineIdentity } from './oidc';
 import { raiseChange } from './deployment-changes';
@@ -74,8 +73,7 @@ function runUrl(identity: PipelineIdentity, fullName: string, run: string | null
 export type ReportOutcome =
   | {
       ok: true;
-      spaceId: string;
-      space: string;
+      repositoryId: string;
       repository: string;
       host: PipelineIdentity['host'];
       environment: string;
@@ -107,46 +105,34 @@ export async function recordDeploymentReport(input: {
   if (!read.ok) return { ok: false, status: 400, error: read.error };
   const body = read.body;
 
-  // The spaces this repository reports for: those whose builder wrote a
-  // pipeline for it (the written ones first), then those a person took the
-  // report step for, for a pipeline written by hand (report-step.ts).
+  // The repository the token names. A renamed one can be kept under both
+  // of its names: among them, the first that has the environment reported;
+  // else the first, to say so.
   const store = getDataStore();
-  const pipelines = await store.ciPipelines.findByRepoKey(identity.host, identity.repoKey);
-  const candidates = [
-    ...new Set([
-      ...pipelines.filter((p) => p.writtenText !== null).map((p) => p.spaceId),
-      ...pipelines.map((p) => p.spaceId),
-      ...(await store.ciRepoKeys.spacesFor(identity.host, identity.repoKey)),
-    ]),
-  ];
-  // Among them, the first that has the environment reported; else the first, to say so.
-  let space: Awaited<ReturnType<typeof getSpaceRow>> = null;
+  const candidates = await store.ciRepositories.findByRepoKey(identity.host, identity.repoKey);
+  let repository = candidates[0];
   let known: { name: string } | undefined;
-  for (const spaceId of candidates) {
-    const row = await getSpaceRow(spaceId);
-    if (!row?.repo) continue;
-    const environment = (await spaceEnvironments(row.id)).find(
+  for (const candidate of candidates) {
+    known = (await repositoryEnvironments(candidate.id)).find(
       (e) => e.name.toLowerCase() === body.environment.toLowerCase()
     );
-    if (environment || !space) {
-      space = row;
-      known = environment;
-    }
-    if (environment) break;
+    if (!known) continue;
+    repository = candidate;
+    break;
   }
-  if (!space?.repo) {
+  if (!repository) {
     return {
       ok: false,
       status: 404,
       error:
-        'No code space in Renkei reports for this repository: build its pipeline in Renkei, or take the report step from the space’s Pipeline tab.',
+        'Renkei keeps nothing for this repository: build its pipeline in Renkei, or take the report step from a code space’s Pipeline tab.',
     };
   }
   if (!known) {
     return {
       ok: false,
       status: 400,
-      error: `The space Renkei keeps for ${space.repo.fullName} has no environment ${body.environment}.`,
+      error: `${repository.fullName} has no environment ${body.environment} in Renkei.`,
     };
   }
   const run = identity.host === 'github' ? (identity.run ?? body.run) : body.run;
@@ -154,11 +140,11 @@ export async function recordDeploymentReport(input: {
   const runId = `${identity.host}:${run ?? `at-${input.now.getTime()}`}`;
   // What this run last reported for the environment: the same status said
   // again (a step retried its report) is not a change.
-  const before = (await store.ciDeployments.latest([space.id])).find(
+  const before = (await store.ciDeployments.latest([repository.id])).find(
     (d) => d.environment === known.name && d.runId === runId
   );
   const deploymentId = await store.ciDeployments.record({
-    spaceId: space.id,
+    repositoryId: repository.id,
     environment: known.name,
     status: body.status,
     commitSha: commit.toLowerCase(),
@@ -166,7 +152,7 @@ export async function recordDeploymentReport(input: {
     target: body.target,
     // Without a run, each report is its own row, at its own instant.
     runId,
-    runUrl: runUrl(identity, space.repo.fullName, run),
+    runUrl: runUrl(identity, repository.fullName, run),
     detail: body.detail,
     actor: identity.host === 'github' ? identity.actor : null,
     at: input.now,
@@ -176,22 +162,21 @@ export async function recordDeploymentReport(input: {
   if (before?.status !== body.status && !undone) {
     await raiseChange({
       kind: 'deployment',
-      spaceId: space.id,
+      repositoryId: repository.id,
       environment: known.name,
       status: body.status,
       deploymentId,
       commit: commit.toLowerCase(),
       branch: identity.branch ?? body.branch,
-      runUrl: runUrl(identity, space.repo.fullName, run),
+      runUrl: runUrl(identity, repository.fullName, run),
       detail: body.detail,
       at: input.now.toISOString(),
     });
   }
   return {
     ok: true,
-    spaceId: space.id,
-    space: space.name,
-    repository: space.repo.fullName,
+    repositoryId: repository.id,
+    repository: repository.fullName,
     host: identity.host,
     environment: known.name,
     status: body.status,

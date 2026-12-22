@@ -5,10 +5,10 @@
  * (@renkei/ci-blocks report.ts writes both).
  *
  * A report carries no secret — the host signs a token for the step — so
- * all Renkei needs is to know which space a repository's reports are
- * for. Taking the step records that: how the host's tokens name the
- * repository (GitHub's `owner/name`; Bitbucket's repository UUID, read
- * with the person's own grant), kept for the space.
+ * all Renkei needs is to know which repository a report is from. Taking
+ * the step records that: how the host's tokens name the repository
+ * (GitHub's `owner/name`, which its record holds from the start;
+ * Bitbucket's repository UUID, read with the person's own grant).
  */
 
 import { getDataStore } from '@renkei/db';
@@ -19,6 +19,7 @@ import { bbJson } from '@/lib/mcp-tools/bitbucket/client';
 import { str } from '@/lib/mcp-tools/github/client';
 import { bareUuid } from './oidc';
 import { reportTo, type CodeRepoSpace } from './pipeline-builder';
+import { repositoryFor } from './repository';
 
 export interface ReportStep {
   /** YAML to copy into the pipeline file. */
@@ -46,10 +47,7 @@ export async function reportStep(
         'Renkei does not know its own address here, so a pipeline has nowhere to report to; an operator sets the site’s address.',
     };
   }
-  let repoKey: string;
-  if (host === 'github') {
-    repoKey = space.repo.fullName.toLowerCase();
-  } else {
+  if (host === 'bitbucket') {
     const base = repoBase(space.repo.fullName);
     if (!base) return { ok: false, status: 400, error: 'The repository name is not usable.' };
     const repository = await bbJson(bitbucketAuthOf(caller), ['repository'], base);
@@ -61,9 +59,11 @@ export async function reportStep(
         error: `Bitbucket did not say how its tokens name this repository${repository.ok ? '' : `: ${repository.error}`}; the report step was not prepared.`,
       };
     }
-    repoKey = bareUuid(uuid);
+    const kept = await repositoryFor(host, space.repo.fullName);
+    await getDataStore().ciRepositories.setRepoKey(kept.id, bareUuid(uuid));
+  } else {
+    await repositoryFor(host, space.repo.fullName);
   }
-  await getDataStore().ciRepoKeys.set(space.id, host, repoKey);
   return {
     ok: true,
     step: {

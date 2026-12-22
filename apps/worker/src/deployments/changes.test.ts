@@ -78,16 +78,29 @@ async function connect(subject: string, provider: string): Promise<void> {
   });
 }
 
-/** A code space of the owner's, shared with two people, one of whom has no code host. */
-async function space(): Promise<string> {
+/** A code space on acme/shop, whose owner was seen to read the repository unless said otherwise. */
+async function spaceOf(ownerSubject: string, name: string, seen = true): Promise<string> {
   const store = getDataStore();
   const id = await store.spaces.create({
-    ownerSubject: OWNER,
-    name: 'Shop',
+    ownerSubject,
+    name,
     description: null,
     toolConfig: null,
-    repo: { provider: 'atlassian-bitbucket', fullName: 'acme/shop', branch: 'main' },
+    // Each as its owner typed it: one repository all the same.
+    repo: { provider: 'atlassian-bitbucket', fullName: `Acme/${name}`, branch: 'main' },
   });
+  const repository = await store.ciRepositories.ensure('bitbucket', `acme/${name.toLowerCase()}`);
+  if (seen) await store.ciRepositories.markReader(repository.id, ownerSubject, new Date(AT));
+  return id;
+}
+
+/**
+ * A code space of the owner's, shared with two people, one of whom has no
+ * code host: the space's id, and its repository's, which a change names.
+ */
+async function space(): Promise<{ id: string; repo: string }> {
+  const store = getDataStore();
+  const id = await spaceOf(OWNER, 'Shop');
   for (const granteeSubject of [SHARED, NO_HOST]) {
     await store.resourceGrants.upsert({
       resourceKind: 'space',
@@ -100,12 +113,14 @@ async function space(): Promise<string> {
   }
   await connect(OWNER, 'atlassian-bitbucket');
   await connect(SHARED, 'github');
-  return id;
+  const repository = await store.ciRepositories.find('bitbucket', 'acme/shop');
+  if (!repository) throw new Error('no repository');
+  return { id, repo: repository.id };
 }
 
-const failedDeploy = (spaceId: string): DeploymentChange => ({
+const failedDeploy = (repositoryId: string): DeploymentChange => ({
   kind: 'deployment',
-  spaceId,
+  repositoryId,
   environment: 'production',
   status: 'failed',
   deploymentId: 'd1',
@@ -117,12 +132,12 @@ const failedDeploy = (spaceId: string): DeploymentChange => ({
 });
 
 const healthTo = (
-  spaceId: string,
+  repositoryId: string,
   state: HealthChanged['state'],
   previous: string | null = 'healthy'
 ): HealthChanged => ({
   kind: 'health',
-  spaceId,
+  repositoryId,
   environment: 'production',
   state,
   previous,
@@ -152,8 +167,8 @@ beforeEach(() => {
 
 describe('who is told', () => {
   it('the owner and the people it is shared with — those with a code host connection', async () => {
-    const id = await space();
-    expect(await announceChange(failedDeploy(id))).toEqual({ people: 2, notified: 2, runs: 0 });
+    const { id, repo } = await space();
+    expect(await announceChange(failedDeploy(repo))).toEqual({ people: 2, notified: 2, runs: 0 });
     expect(await rowsOf(OWNER)).toEqual([
       {
         kind: 'deployment_failed',
@@ -167,15 +182,61 @@ describe('who is told', () => {
     expect(sendPush).toHaveBeenCalledTimes(2);
   });
 
-  it('nobody, when the space has gone', async () => {
+  it('everyone with a code space of their own on the repository, each once, about their own space', async () => {
+    const { id, repo } = await space();
+    const GRACE = 'auth0|grace';
+    const hers = await spaceOf(GRACE, 'shop');
+    await connect(GRACE, 'atlassian-bitbucket');
+    // Hers is shared with the first owner too, who still hears of their own.
+    await getDataStore().resourceGrants.upsert({
+      resourceKind: 'space',
+      resourceId: hers,
+      ownerSubject: GRACE,
+      granteeSubject: OWNER,
+      role: 'viewer',
+      expiresAt: null,
+    });
+    expect(await announceChange(failedDeploy(repo))).toEqual({ people: 3, notified: 3, runs: 0 });
+    expect(await rowsOf(OWNER)).toEqual([
+      expect.objectContaining({ refUrl: `/code/${id}?tab=environments&env=production` }),
+    ]);
+    expect(await rowsOf(GRACE)).toEqual([
+      {
+        kind: 'deployment_failed',
+        headline: 'Deploying production of “shop” failed',
+        refUrl: `/code/${hers}?tab=environments&env=production`,
+      },
+    ]);
+  });
+
+  it('not someone who only named the repository: their space shows nothing of it, and neither do its people', async () => {
+    const { repo } = await space();
+    const MALLORY = 'auth0|mallory';
+    const theirs = await spaceOf(MALLORY, 'SHOP', false);
+    await connect(MALLORY, 'atlassian-bitbucket');
+    await getDataStore().resourceGrants.upsert({
+      resourceKind: 'space',
+      resourceId: theirs,
+      ownerSubject: MALLORY,
+      granteeSubject: 'auth0|friend',
+      role: 'viewer',
+      expiresAt: null,
+    });
+    await connect('auth0|friend', 'github');
+    expect(await announceChange(failedDeploy(repo))).toEqual({ people: 2, notified: 2, runs: 0 });
+    expect(await rowsOf(MALLORY)).toEqual([]);
+    expect(await rowsOf('auth0|friend')).toEqual([]);
+  });
+
+  it('nobody, when Renkei keeps nothing for the repository', async () => {
     expect(await announceChange(failedDeploy(randomUUID()))).toBeNull();
   });
 });
 
 describe('which changes notify, unless a person says otherwise', () => {
   const kindsFor = async (change: (id: string) => DeploymentsChange) => {
-    const id = await space();
-    await announceChange(change(id));
+    const { repo } = await space();
+    await announceChange(change(repo));
     return (await rowsOf(OWNER)).map((row) => row.kind);
   };
 
@@ -202,17 +263,17 @@ describe('which changes notify, unless a person says otherwise', () => {
 
 describe('a person’s own settings', () => {
   it('switching failures off leaves that person alone, and nobody else', async () => {
-    const id = await space();
+    const { repo } = await space();
     prefs[OWNER] = { deploymentFailed: { app: false, email: false, webex: false } };
-    await announceChange(failedDeploy(id));
+    await announceChange(failedDeploy(repo));
     expect(await rowsOf(OWNER)).toEqual([]);
     expect(await rowsOf(SHARED)).toHaveLength(1);
   });
 
   it('switching a quiet one on tells them', async () => {
-    const id = await space();
+    const { repo } = await space();
     prefs[SHARED] = { appLate: { app: true, email: false, webex: false } };
-    await announceChange(healthTo(id, 'late'));
+    await announceChange(healthTo(repo, 'late'));
     expect(await rowsOf(OWNER)).toEqual([]);
     expect(await rowsOf(SHARED)).toEqual([
       expect.objectContaining({
@@ -223,9 +284,9 @@ describe('a person’s own settings', () => {
   });
 
   it('Outlook and WebEx carry it when asked, with the link to the environment', async () => {
-    const id = await space();
+    const { id, repo } = await space();
     prefs[OWNER] = { appFailed: { app: false, email: true, webex: true } };
-    await announceChange(healthTo(id, 'failed'));
+    await announceChange(healthTo(repo, 'failed'));
     expect(await rowsOf(OWNER)).toEqual([]);
     expect(deliverToOwnerChannels).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -241,24 +302,24 @@ describe('a person’s own settings', () => {
 
 describe('their bots', () => {
   it('are offered every change — even one that notifies nobody — each person’s own', async () => {
-    const id = await space();
+    const { id, repo } = await space();
     fanOutAgentEvents.mockResolvedValueOnce({ started: ['run-1'], filtered: 0 });
-    const change: DeploymentChange = { ...failedDeploy(id), status: 'started' };
+    const change: DeploymentChange = { ...failedDeploy(repo), status: 'started' };
     expect(await announceChange(change)).toEqual({ people: 2, notified: 0, runs: 1 });
     expect(fanOutAgentEvents.mock.calls.map(([, event]) => event)).toEqual(
       [OWNER, SHARED].map((ownerSubject) => ({
         source: 'deployments',
         type: 'deployment.changed',
         ownerSubject,
-        payload: changeVariables(change, { name: 'Shop', repository: 'acme/shop' }),
+        payload: changeVariables(change, { id, name: 'Shop', repository: 'acme/shop' }),
       }))
     );
   });
 
   it('one person who cannot be reached does not cost the others', async () => {
-    const id = await space();
+    const { repo } = await space();
     fanOutAgentEvents.mockRejectedValueOnce(new Error('queue down'));
-    await announceChange(healthTo(id, 'error'));
+    await announceChange(healthTo(repo, 'error'));
     expect(fanOutAgentEvents).toHaveBeenCalledTimes(2);
     expect(await rowsOf(SHARED)).toHaveLength(1);
   });
@@ -268,7 +329,7 @@ describe('their bots', () => {
       (TRIGGER_EVENT_CATALOG.find((event) => event.id === id)?.provides ?? [])
         .map((entry) => entry.name.replace(/^trigger\./, ''))
         .sort();
-    const space = { name: 'Shop', repository: 'acme/shop' };
+    const space = { id: 'p1', name: 'Shop', repository: 'acme/shop' };
     expect(Object.keys(changeVariables(failedDeploy('p'), space)).sort()).toEqual(
       provided('deployments/deployment.changed')
     );
@@ -288,15 +349,22 @@ describe('off the queue', () => {
   });
 
   it('a change is announced', async () => {
-    const id = await space();
-    await createDeploymentsChangeHandler()(event({ ...healthTo(id, 'failed') }));
+    const { repo } = await space();
+    await createDeploymentsChangeHandler()(event({ ...healthTo(repo, 'failed') }));
     expect((await rowsOf(OWNER)).map((row) => row.kind)).toEqual(['app_failed']);
   });
 
-  it('a change for a space that has gone is skipped, not retried', async () => {
+  it('a change for a repository that has gone is skipped, not retried', async () => {
     expect(
       await createDeploymentsChangeHandler()(event({ ...healthTo(randomUUID(), 'failed') }))
     ).toBe('skipped');
+  });
+
+  it('a change queued before records were kept by repository is skipped: it names a space', async () => {
+    const { id, repo } = await space();
+    const { repositoryId: _gone, ...old } = healthTo(repo, 'failed');
+    expect(await createDeploymentsChangeHandler()(event({ ...old, spaceId: id }))).toBe('skipped');
+    expect(await rowsOf(OWNER)).toEqual([]);
   });
 
   it('something that is not a change fails, to be looked at', async () => {

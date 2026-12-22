@@ -17,6 +17,7 @@ jest.mock('@/lib/get-origin', () => ({ getOrigin: jest.fn() }));
 import { NextRequest } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
+import { seenRepository } from '@/lib/ci/repository-fixture';
 import { grantResourceAccess } from '@/lib/chat/access';
 import { recordCheckIn } from '@/lib/ci/health';
 import { DELETE, POST } from './route';
@@ -36,6 +37,8 @@ let spaceId: string;
 
 useTestDataStore();
 
+let repositoryId = '';
+
 beforeEach(async () => {
   jest.clearAllMocks();
   mockGetSession.mockResolvedValue({ subject: OWNER, roles: ['renkei-user'] });
@@ -47,8 +50,9 @@ beforeEach(async () => {
     toolConfig: null,
     repo: { provider: 'github', fullName: 'acme/billing', branch: 'main' },
   });
+  repositoryId = (await seenRepository('github', 'acme/billing', OWNER)).id;
   await getDataStore().ciEnvironments.replace(
-    spaceId,
+    repositoryId,
     [
       { name: 'Production', production: true, branches: ['main'] },
       { name: 'dev', production: false, branches: ['develop'] },
@@ -92,7 +96,7 @@ describe('POST /api/code/spaces/:id/health-token', () => {
   it('names the environment as the space spells it, whatever case was sent', async () => {
     const answered = await (await issue('production')).json();
     expect(answered.environment).toBe('Production');
-    expect((await getDataStore().ciHealth.listForSpace(spaceId))[0]?.environment).toBe(
+    expect((await getDataStore().ciHealth.listForRepository(repositoryId))[0]?.environment).toBe(
       'Production'
     );
   });
@@ -101,7 +105,7 @@ describe('POST /api/code/spaces/:id/health-token', () => {
     expect((await issue('qa')).status).toBe(400);
     expect((await issue('')).status).toBe(400);
     expect((await issue(undefined)).status).toBe(400);
-    expect(await getDataStore().ciHealth.listForSpace(spaceId)).toEqual([]);
+    expect(await getDataStore().ciHealth.listForRepository(repositoryId)).toEqual([]);
   });
 
   it('the audit log says a token was issued, by its last characters, never the token', async () => {
@@ -122,14 +126,14 @@ describe('POST /api/code/spaces/:id/health-token', () => {
     });
     mockGetSession.mockResolvedValue({ subject: VIEWER, roles: ['renkei-user'] });
     expect((await issue('dev')).status).toBe(403);
-    expect(await getDataStore().ciHealth.listForSpace(spaceId)).toEqual([]);
+    expect(await getDataStore().ciHealth.listForRepository(repositoryId)).toEqual([]);
   });
 
   it('when Renkei does not know its own address there is nowhere to check in, and no token', async () => {
     getOrigin.mockResolvedValue({ ok: false, err: 'CONFIG_ERROR' });
     const response = await issue('dev');
     expect(response.status).toBe(409);
-    expect(await getDataStore().ciHealth.listForSpace(spaceId)).toEqual([]);
+    expect(await getDataStore().ciHealth.listForRepository(repositoryId)).toEqual([]);
   });
 });
 
@@ -165,6 +169,6 @@ describe('DELETE /api/code/spaces/:id/health-token', () => {
     });
     mockGetSession.mockResolvedValue({ subject: VIEWER, roles: ['renkei-user'] });
     expect((await revoke('dev')).status).toBe(403);
-    expect(await getDataStore().ciHealth.listForSpace(spaceId)).toHaveLength(1);
+    expect(await getDataStore().ciHealth.listForRepository(repositoryId)).toHaveLength(1);
   });
 });

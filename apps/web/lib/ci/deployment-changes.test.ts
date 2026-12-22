@@ -18,8 +18,9 @@ import { useTestDataStore } from '@renkei/db/testing';
 import { asRecord } from '@renkei/guards';
 import { raiseChange, settleHealth } from './deployment-changes';
 import { issueHealthToken, recordCheckIn } from './health';
+import { seenRepository } from './repository-fixture';
 
-const SPACE = '00000000-0000-4000-8000-0000000000c1';
+let REPOSITORY = '';
 const AT = Date.parse('2026-11-24T10:00:00Z');
 const MINUTE = 60_000;
 
@@ -36,21 +37,19 @@ const queued = () =>
     return [payload.previous, payload.state];
   });
 const record = async () => {
-  const [found] = await getDataStore().ciHealth.listForSpace(SPACE);
+  const [found] = await getDataStore().ciHealth.listForRepository(REPOSITORY);
   if (!found) throw new Error('no check-ins row');
   return found;
 };
 
-const db = useTestDataStore();
+useTestDataStore();
 
 beforeEach(async () => {
-  // A space's check-ins belong to its row, which the database requires.
-  await db.seed({
-    spaces: [{ id: SPACE, owner_subject: 'auth0|ada', name: 'Billing', kind: 'code' }],
-  });
+  REPOSITORY = (await seenRepository('github', 'acme/billing', 'auth0|ada')).id;
   enqueue.mockReset();
   enqueue.mockResolvedValue({ ok: true, val: 'id' });
-  token = (await issueHealthToken(SPACE, 'production', 'auth0|ada', new Date(AT - MINUTE))).token;
+  token = (await issueHealthToken(REPOSITORY, 'production', 'auth0|ada', new Date(AT - MINUTE)))
+    .token;
 });
 
 describe('a check-in', () => {
@@ -77,10 +76,10 @@ describe('a check-in', () => {
     expect(enqueue).toHaveBeenCalledWith({
       source: 'deployments',
       type: 'health.changed',
-      orderingKey: `deployments/${SPACE}/production`,
+      orderingKey: `deployments/${REPOSITORY}/production`,
       payload: {
         kind: 'health',
-        spaceId: SPACE,
+        repositoryId: REPOSITORY,
         environment: 'production',
         state: 'degraded',
         previous: null,
@@ -147,7 +146,7 @@ describe('raising', () => {
   it('answers whether the change was queued, and never throws', async () => {
     const change = {
       kind: 'deployment' as const,
-      spaceId: SPACE,
+      repositoryId: REPOSITORY,
       environment: 'production',
       status: 'failed' as const,
       deploymentId: 'd1',

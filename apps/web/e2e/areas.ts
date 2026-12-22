@@ -72,6 +72,7 @@ const NAMED: Record<Named, readonly string[]> = {
     'pipeline-secrets-card',
     'pipeline-set-variable',
     'pr-watch',
+    'shared-repository',
     'space-instructions',
     'space-pulls-commits',
     'space-tabs',
