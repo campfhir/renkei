@@ -335,6 +335,12 @@ function Briefing({
   );
   const toKnow = (
     <div className={`min-w-0 space-y-5 ${place.toKnow}`}>
+      <ItemList
+        heading="Good to know"
+        items={briefing.goodToKnow}
+        state={state}
+        presses={presses}
+      />
       {briefing.figures.map((figure) => (
         <section key={figure.label} aria-label={figure.label} className={cardClass()}>
           <p className="text-sm font-semibold text-gray-600 dark:text-gray-400">{figure.label}</p>
@@ -357,12 +363,6 @@ function Briefing({
           ) : null}
         </section>
       ))}
-      <ItemList
-        heading="Good to know"
-        items={briefing.goodToKnow}
-        state={state}
-        presses={presses}
-      />
     </div>
   );
   return (

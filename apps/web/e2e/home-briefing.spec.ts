@@ -211,6 +211,7 @@ test('on a desktop the calendar stands alone on the right, and Home fills the pa
   const known = await boxOf('Good to know');
   expect(known.x).toBe(waiting.x);
   expect(known.y).toBeGreaterThan(waiting.y);
+  expect((await boxOf('New email')).y).toBeGreaterThan(known.y);
   expect((await boxOf('Your day')).x).toBeGreaterThan(known.x + known.width);
   await picture('two');
 
