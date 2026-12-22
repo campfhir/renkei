@@ -361,12 +361,27 @@ export async function sandboxEndpoints(now: number = Date.now()): Promise<Sandbo
 }
 
 /**
+ * Where a scope's calls go, only if its sandbox is already up: null when
+ * it is suspended or was never made. For something that follows a
+ * sandbox (the files watch) and must neither wake it nor count as its
+ * use, which asking the orchestrator to `ensure` it does.
+ */
+export async function awakeSandboxEndpoint(subject: string): Promise<SandboxEndpoint | null> {
+  const orchestrator = sandboxOrchestratorConfig();
+  if (!orchestrator) return sandboxEndpointFor(subject);
+  return (await runningSandboxes(orchestrator, subject))[0] ?? null;
+}
+
+/**
  * Every sandbox that is running now, as the orchestrator lists them. A
  * suspended sandbox is not asked (and not woken): what only it could
  * answer — whose share link a token is — goes unanswered until a call
- * made for its scope resumes it.
+ * made for its scope resumes it. With a route key, that scope's alone.
  */
-async function runningSandboxes(orchestrator: SandboxEndpoint): Promise<SandboxEndpoint[]> {
+async function runningSandboxes(
+  orchestrator: SandboxEndpoint,
+  routeKey?: string
+): Promise<SandboxEndpoint[]> {
   try {
     const response = await fetch(`${orchestrator.url}/v1/list`, {
       method: 'POST',
@@ -385,6 +400,7 @@ async function runningSandboxes(orchestrator: SandboxEndpoint): Promise<SandboxE
       if (!isRecord(entry) || typeof entry.url !== 'string' || typeof entry.key !== 'string') {
         continue;
       }
+      if (routeKey !== undefined && entry.routeKey !== routeKey) continue;
       const headers = headersOf(entry.headers);
       out.push({
         url: withoutTrailingSlashes(entry.url),

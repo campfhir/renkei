@@ -1281,6 +1281,43 @@ describe('notebook kernels over the wire', () => {
   });
 });
 
+describe('watching a checkout', () => {
+  const watch = (body: unknown, signal?: AbortSignal) =>
+    fetch(`${enabledBase}/v1/workspaces/watch`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
+
+  it('streams what changes, with a secret’s value masked out of a path', async () => {
+    const dir = workspaceDir(STORAGE_KEY);
+    execFileSync('git', ['init', '-q'], { cwd: dir });
+    const controller = new AbortController();
+    const response = await watch({ ...TARGET, id: 'ws-1' }, controller.signal);
+    expect(response.headers.get('content-type')).toBe('text/event-stream');
+    const reader = response.body!.getReader();
+    let text = '';
+    const read = async (what: string) => {
+      while (!text.includes(what)) {
+        text += Buffer.from((await reader.read()).value ?? []).toString('utf8');
+      }
+    };
+    await read('"ready"');
+    await writeFile(join(dir, 'tok-abc123.txt'), 'x');
+    await read('"changed"');
+    controller.abort();
+    expect(text).toContain('"added":["');
+    expect(text).not.toContain('tok-abc123');
+    await rm(join(dir, 'tok-abc123.txt'));
+    await rm(join(dir, '.git'), { recursive: true });
+  });
+
+  it('another caller’s checkout is none at all', async () => {
+    expect((await watch({ subject: 'mallory', id: 'ws-1' })).status).toBe(404);
+  });
+});
+
 describe('a notebook kernel that cannot be started', () => {
   const { spawn: spawnChild } =
     jest.requireActual<typeof import('node:child_process')>('node:child_process');

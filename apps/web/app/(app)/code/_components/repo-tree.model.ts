@@ -60,6 +60,8 @@ export type TreeAction =
   | { type: 'failed'; error: string }
   /** The create or rename went through; a new file's folder opens to show it. */
   | { type: 'done'; folder: string }
+  /** The checkout moved: what a closed folder held is read when it is next opened. */
+  | { type: 'closedForgotten' }
   | { type: 'moveStarted' }
   | { type: 'moveFailed'; path: string; error: string };
 
@@ -144,6 +146,13 @@ export function treeReducer(state: TreeState, action: TreeAction): TreeState {
       );
       return opened;
     }
+    case 'closedForgotten':
+      return {
+        ...state,
+        listings: Object.fromEntries(
+          Object.entries(state.listings).filter(([path]) => path === '' || state.open[path])
+        ),
+      };
     case 'moveStarted':
       return { ...state, moveError: null };
     case 'moveFailed':
@@ -263,6 +272,34 @@ export function ghostsFor(
     if (mark === 'D' && folderOf(path) === folder) result.push(path);
   }
   return result.sort((a, b) => a.localeCompare(b));
+}
+
+/** A folder's row as drawn: an entry, or one already gone whose flash is not over yet. */
+export interface Row extends Entry {
+  leaving?: boolean;
+}
+
+/**
+ * A folder's rows, with a row kept in its place for each file (or folder)
+ * just deleted from it while its flash lasts: one that vanished at once
+ * could not be seen to go.
+ */
+export function rowsOf(
+  entries: readonly Entry[],
+  folder: string,
+  flashes: ReadonlyMap<string, 'added' | 'changed' | 'deleted'>
+): Row[] {
+  const there = new Set(entries.map((entry) => entry.path));
+  const leaving: Row[] = [];
+  for (const [path, kind] of flashes) {
+    if (kind !== 'deleted' || folderOf(path) !== folder || there.has(path)) continue;
+    // A folder flashes only for what is in it, so one with a path under it is a folder.
+    const isFolder = [...flashes.keys()].some((other) => other.startsWith(`${path}/`));
+    leaving.push({ path, kind: isFolder ? 'dir' : 'file', sizeBytes: null, leaving: true });
+  }
+  if (leaving.length === 0) return [...entries];
+  const rank = (row: Row) => (row.kind === 'dir' ? 0 : 1);
+  return [...entries, ...leaving].sort((a, b) => rank(a) - rank(b) || a.path.localeCompare(b.path));
 }
 
 export function markTitle(mark: FileMark): string {

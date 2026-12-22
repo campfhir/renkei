@@ -7,6 +7,7 @@ import { loadChatAsks } from '@/lib/chat/agent-asks';
 import { listChatModelsFor } from '@/lib/chat/models';
 import { tenantBlobStoreConfigured } from '@renkei/blob-store';
 import { getOrgSettings } from '@renkei/settings';
+import { getCodeEditorPrefs } from '@renkei/user-prefs';
 import { loadVoiceAvailability } from '@/lib/voice/availability';
 import ChatThread from '../_components/chat-thread';
 import { AgentAsksProvider } from '../_components/agent-asks-context';
@@ -31,7 +32,7 @@ export default async function ChatPage({
 
   const access = await resolveChatAccess(session.subject, chatId);
   if (!access) notFound();
-  const [view, models, uploadsEnabled, voice, orgSettings] = await Promise.all([
+  const [view, models, uploadsEnabled, voice, orgSettings, codeEditor] = await Promise.all([
     loadChatView(access, session.subject),
     listChatModelsFor(session.subject),
     tenantBlobStoreConfigured(),
@@ -39,6 +40,7 @@ export default async function ChatPage({
     // nothing about voice at all.
     loadVoiceAvailability(session.subject),
     getOrgSettings(),
+    getCodeEditorPrefs(session.subject, { fresh: true }),
   ]);
   // The bots the thread asked, read now so an answered one is drawn
   // with its answer rather than fetched by its card after the page shows.
@@ -54,6 +56,7 @@ export default async function ChatPage({
         uploadsEnabled={uploadsEnabled}
         massUploadThreshold={orgSettings.ok ? orgSettings.val.massUploadThreshold : 10}
         voice={voice}
+        flashChanges={codeEditor.flashChanges}
         addressAgentId={typeof agent === 'string' && agent ? agent : null}
       />
     </AgentAsksProvider>

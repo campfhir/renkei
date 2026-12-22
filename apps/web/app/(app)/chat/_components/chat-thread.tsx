@@ -158,6 +158,8 @@ interface ThreadProps {
   massUploadThreshold: number;
   /** The org has a voice service, and how this person has it set; null shows nothing about voice. */
   voice: VoiceAvailability | null;
+  /** Files that change in a code chat's checkout flash in its pane (Preferences › Code spaces). */
+  flashChanges: boolean;
   /** Address the first message to this agent (an agent's "Ask in a chat", `?agent=`). */
   addressAgentId?: string | null;
 }
@@ -224,6 +226,7 @@ export default function ChatThread({
   uploadsEnabled,
   massUploadThreshold,
   voice,
+  flashChanges,
   addressAgentId = null,
 }: ThreadProps) {
   const router = useRouter();
@@ -558,7 +561,8 @@ export default function ChatThread({
   }, []);
   const paneVisible =
     paneSpaceId !== null && (paneMode === 'split' ? paneOpen : paneTab === 'code');
-  // Bumped when a turn ends: the checkout changed, so the pane reads again.
+  // Bumped when a turn ends or the branch is switched: the pane reads again,
+  // whatever its watch on the checkout heard (use-checkout-watch.ts).
   const [checkoutVersion, setCheckoutVersion] = useState(0);
   const bumpCheckout = useCallback(() => setCheckoutVersion((version) => version + 1), []);
   // What the person did from the pane, for the transcript — held while a
@@ -588,6 +592,8 @@ export default function ChatThread({
     chatId: chat.id,
     enabled: paneVisible,
     refreshKey: checkoutVersion,
+    running: activeTurnId !== null,
+    flashChanges,
     onNote: (note) => void postNote(note),
   });
   const chatPaths = useMemo(() => chatWrittenPaths(state.messages), [state.messages]);
@@ -2133,7 +2139,10 @@ export default function ChatThread({
             chatId={chat.id}
             branch={branch}
             onClose={() => sendDispatch({ type: 'dialogClosed' })}
-            onSwitched={setBranchOverride}
+            onSwitched={(name) => {
+              setBranchOverride(name);
+              bumpCheckout();
+            }}
           />
         ) : null}
       </div>

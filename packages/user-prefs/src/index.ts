@@ -48,6 +48,10 @@ import {
   DEFAULT_CODE_WATCH_PREFS,
   parseCodeWatchPrefs,
   type CodeWatchPrefs,
+  CODE_EDITOR_KEY,
+  DEFAULT_CODE_EDITOR_PREFS,
+  parseCodeEditorPrefs,
+  type CodeEditorPrefs,
   ACCOUNT_KEY,
   DEFAULT_ACCOUNT_PREFS,
   parseAccountPrefs,
@@ -678,6 +682,36 @@ export async function patchCodeWatchPrefs(
   patch: Partial<CodeWatchPrefs>
 ): Promise<Result<void, 'DB_ERROR'>> {
   return mergePrefs(subject, CODE_WATCH_KEY, patch, codeWatchCache);
+}
+
+const codeEditorCache = new Map<string, { value: CodeEditorPrefs; expiresAt: number }>();
+
+/** How the code pane behaves for this person. Same cache, `fresh` and fallback as the others. */
+export async function getCodeEditorPrefs(
+  subject: string,
+  options: { fresh?: boolean } = {}
+): Promise<CodeEditorPrefs> {
+  const key = cacheKey(subject);
+  const cached = codeEditorCache.get(key);
+  if (!options.fresh && cached && cached.expiresAt > Date.now()) return cached.value;
+
+  const rowResult = await wrapAsync(
+    () => getDataStore().userPreferences.get(subject, CODE_EDITOR_KEY),
+    'DB_ERROR' as const
+  );
+  if (!rowResult.ok) return DEFAULT_CODE_EDITOR_PREFS;
+
+  const value = parseCodeEditorPrefs(rowResult.val);
+  codeEditorCache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+  return value;
+}
+
+/** Change some of this person's code pane preference: the fields given, nothing else (see mergePrefs). */
+export async function patchCodeEditorPrefs(
+  subject: string,
+  patch: Partial<CodeEditorPrefs>
+): Promise<Result<void, 'DB_ERROR'>> {
+  return mergePrefs(subject, CODE_EDITOR_KEY, patch, codeEditorCache);
 }
 
 const highRiskCache = new Map<string, { value: HighRiskPrefs; expiresAt: number }>();

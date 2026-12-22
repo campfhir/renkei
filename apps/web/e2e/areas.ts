@@ -61,6 +61,7 @@ const NAMED: Record<Named, readonly string[]> = {
     'code-services-page',
     'code-subagent',
     'code-themes',
+    'code-live-files',
     'code-uploads',
     'deployment-notifications',
     'environments',

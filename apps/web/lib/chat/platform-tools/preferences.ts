@@ -313,6 +313,16 @@ export function preferenceTools(): LocalTool[] {
                 },
               },
             },
+            codeEditor: {
+              type: 'object',
+              description: 'The code pane beside a code chat.',
+              properties: {
+                flashChanges: {
+                  type: 'boolean',
+                  description: 'Files flash for a moment when they change in the checkout.',
+                },
+              },
+            },
             notifications: {
               type: 'object',
               description:

@@ -11,9 +11,12 @@
  *
  * The code pane is its only caller: `onOpen` makes every file a button,
  * `selected` marks the one open, `marks` puts an M, A or D beside files
- * the working tree has changed, and a change of `refreshKey` (a turn
- * ended) reads every open folder again, since that is when the checkout
- * changes. A file the working tree no longer has (`marks` says D) does
+ * the working tree has changed. The tree follows the checkout:
+ * `onCheckout` says what just changed there and the folders concerned are
+ * read again in place, `flashes` colours the rows it happened to for a
+ * moment (a closed folder for what is inside it), and a change of
+ * `refreshKey` (a turn ended) reads every open folder again for whatever
+ * was not heard. A file the working tree no longer has (`marks` says D) does
  * not vanish from the tree — a live directory listing can only show
  * what is still on disk — it is drawn in as a struck-through "ghost" row
  * alongside whatever the listing did return, so a folder with a lot of
@@ -69,6 +72,12 @@ import { DialogFooter } from '../../chat/_components/chat-nav';
 import OverflowMenu from '../../chat/_components/overflow-menu';
 import { checkoutSender } from './add-files-modal';
 import {
+  foldersToRead,
+  readsEverything,
+  type CheckoutEvent,
+  type FlashKind,
+} from './checkout-watch.model';
+import {
   canDownload as canDownloadIn,
   canMoveInto,
   canWrite as canWriteIn,
@@ -83,6 +92,7 @@ import {
   nameOf,
   rowIgnored,
   rowMenu,
+  rowsOf,
   sizeLabel,
   submission,
   toggleReads,
@@ -90,6 +100,7 @@ import {
   type Entry,
   type FileMark,
   type MenuAction,
+  type Row,
   type Source,
 } from './repo-tree.model';
 import { fieldClass } from '@renkei/ui';
@@ -102,6 +113,8 @@ export interface RepoTreeHandle {
    * header button triggers this rather than rendering a button here. */
   newFile: () => void;
 }
+
+const NO_FLASHES: ReadonlyMap<string, FlashKind> = new Map();
 
 /** The drag's own data type: a path inside this tree. */
 const TREE_PATH_TYPE = 'application/x-renkei-tree-path';
@@ -132,6 +145,10 @@ const RepoTree = forwardRef<
     marks?: ReadonlyMap<string, FileMark>;
     /** Read every open folder again when this changes. */
     refreshKey?: number;
+    /** Rows to flash, by path: files, and the folders above them. */
+    flashes?: ReadonlyMap<string, FlashKind>;
+    /** Hear what changes in the checkout, as it does. */
+    onCheckout?: (listener: (event: CheckoutEvent) => void) => () => void;
     /** Taller rows for a finger. */
     touch?: boolean;
     /** New file / rename / delete / drops, once there is a checkout to edit. */
@@ -157,6 +174,8 @@ const RepoTree = forwardRef<
     selected = null,
     marks,
     refreshKey = 0,
+    flashes = NO_FLASHES,
+    onCheckout,
     touch = false,
     canEdit = false,
     onRenamed,
@@ -178,16 +197,23 @@ const RepoTree = forwardRef<
   const [dragging, setDragging] = useState<{ path: string; kind: Entry['kind'] } | null>(null);
   const openRef = useRef(open);
   openRef.current = open;
+  const listingsRef = useRef(listings);
+  listingsRef.current = listings;
+  /** The latest read of each folder: an answer a later one has overtaken is dropped. */
+  const reads = useRef(new Map<string, number>());
 
   const load = useCallback(
     async (path: string, quiet = false) => {
       if (!quiet) dispatch({ type: 'loading', path });
+      const turn = (reads.current.get(path) ?? 0) + 1;
+      reads.current.set(path, turn);
       const result = await getJson<{
         path: string;
         entries: Entry[];
         source: Source;
         branch: string;
       }>(`${base}?path=${encodeURIComponent(path)}`);
+      if (reads.current.get(path) !== turn) return;
       if (result.data) {
         dispatch({
           type: 'listed',
@@ -210,19 +236,40 @@ const RepoTree = forwardRef<
     void load('');
   }, [load]);
 
-  // A turn ended: the folders on screen may have new files. Read them
-  // again in place, without a loading flash.
+  /** Every folder on screen, read again in place without a loading line. */
+  const readAgain = useCallback(() => {
+    dispatch({ type: 'closedForgotten' });
+    void load('', true);
+    for (const [path, expanded] of Object.entries(openRef.current)) {
+      if (expanded) void load(path, true);
+    }
+  }, [load]);
+
+  // The checkout changed: the folders it happened in, or all of them.
+  useEffect(
+    () =>
+      onCheckout?.((event) => {
+        if (event.type === 'unwatched') return;
+        if (event.type === 'ready' || readsEverything(event.changes)) {
+          readAgain();
+          return;
+        }
+        for (const path of foldersToRead(Object.keys(listingsRef.current), event.changes)) {
+          void load(path, true);
+        }
+      }),
+    [onCheckout, load, readAgain]
+  );
+
+  // A turn ended: the folders on screen may have new files.
   const firstRefresh = useRef(true);
   useEffect(() => {
     if (firstRefresh.current) {
       firstRefresh.current = false;
       return;
     }
-    void load('', true);
-    for (const [path, expanded] of Object.entries(openRef.current)) {
-      if (expanded) void load(path, true);
-    }
-  }, [refreshKey, load]);
+    readAgain();
+  }, [refreshKey, readAgain]);
 
   const toggle = (path: string) => {
     const reads = toggleReads(state, path);
@@ -452,7 +499,7 @@ const RepoTree = forwardRef<
     );
   };
 
-  const renderEntry = (entry: Entry, depth: number, inheritedIgnored: boolean) => {
+  const renderEntry = (entry: Row, depth: number, inheritedIgnored: boolean) => {
     const name = nameOf(entry.path);
     const indent = { paddingLeft: `${depth * 12 + 4}px` };
     // A directory's own listing only reports its own children's ignored
@@ -463,10 +510,15 @@ const RepoTree = forwardRef<
     const ignored = rowIgnored(inheritedIgnored, entry);
     const dimmed = ignored ? 'opacity-50' : '';
     const beingDragged = dragging?.path === entry.path ? 'opacity-40' : '';
+    // Gone already, and in its place only until its flash is over.
+    const leaving = entry.leaving === true;
+    const gone = leaving ? 'text-gray-400 line-through dark:text-gray-600' : '';
 
     if (entry.kind === 'dir') {
       const expanded = open[entry.path] === true;
       const isTarget = dropTarget === entry.path;
+      // Open, its own rows flash; closed (or gone), it flashes for them.
+      const flash = expanded && !leaving ? undefined : flashes.get(entry.path);
       const dirActions = rowMenu('dir', {
         write: canWrite,
         download: canDownload,
@@ -483,13 +535,15 @@ const RepoTree = forwardRef<
       return (
         <li key={entry.path}>
           <div
-            {...dropProps(entry.path)}
-            {...dragProps(entry)}
+            {...(leaving ? {} : dropProps(entry.path))}
+            {...(leaving ? {} : dragProps(entry))}
             data-drop-target={isTarget ? 'true' : undefined}
-            className={`flex w-full items-center gap-0.5 rounded-sm pr-1 hover:bg-gray-100 dark:hover:bg-gray-900 ${rowClass} ${dimmed} ${beingDragged} ${isTarget ? dropHighlight : ''}`}
+            data-flash={flash}
+            className={`flash-row flex w-full items-center gap-0.5 rounded-sm pr-1 hover:bg-gray-100 dark:hover:bg-gray-900 ${rowClass} ${dimmed} ${beingDragged} ${gone} ${isTarget ? dropHighlight : ''}`}
           >
             <button
               type="button"
+              disabled={leaving}
               onClick={() => toggle(entry.path)}
               aria-expanded={expanded}
               style={indent}
@@ -502,15 +556,16 @@ const RepoTree = forwardRef<
               <Icon path={ICONS.folder} className="h-3.5 w-3.5 shrink-0 text-amber-500" />
               <span className="truncate">{name}</span>
             </button>
-            {menu}
+            {leaving ? null : menu}
           </div>
-          {expanded ? <ul>{renderDir(entry.path, depth + 1, ignored)}</ul> : null}
+          {expanded && !leaving ? <ul>{renderDir(entry.path, depth + 1, ignored)}</ul> : null}
         </li>
       );
     }
 
     const mark = marks?.get(entry.path) ?? null;
     const isSelected = selected === entry.path;
+    const flash = flashes.get(entry.path);
     const body = (
       <>
         <span className="inline-block h-3 w-3 shrink-0" />
@@ -557,25 +612,29 @@ const RepoTree = forwardRef<
       return (
         <li key={entry.path}>
           <div
-            {...fileDrop}
-            {...dragProps(entry)}
-            className={`flex w-full items-center gap-0.5 rounded-sm pr-1 ${dimmed} ${beingDragged}`}
+            {...(leaving ? {} : fileDrop)}
+            {...(leaving ? {} : dragProps(entry))}
+            data-flash={flash}
+            className={`flash-row flex w-full items-center gap-0.5 rounded-sm pr-1 ${dimmed} ${beingDragged} ${gone}`}
           >
             <button
               type="button"
+              disabled={leaving}
               onClick={() => onOpen(entry.path)}
               aria-current={isSelected ? 'true' : undefined}
               style={indent}
               title={entry.path}
               className={`flex min-w-0 flex-1 items-center gap-1.5 text-left text-xs ${rowClass} ${
-                isSelected
-                  ? 'bg-blue-50 text-gray-900 dark:bg-blue-950/40 dark:text-gray-100'
-                  : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-900'
+                leaving
+                  ? ''
+                  : isSelected
+                    ? 'bg-blue-50 text-gray-900 dark:bg-blue-950/40 dark:text-gray-100'
+                    : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-900'
               }`}
             >
               {body}
             </button>
-            {menu}
+            {leaving ? null : menu}
           </div>
         </li>
       );
@@ -585,7 +644,8 @@ const RepoTree = forwardRef<
         key={entry.path}
         {...fileDrop}
         {...dragProps(entry)}
-        className={`flex items-center gap-0.5 pr-1 text-xs text-gray-700 dark:text-gray-300 ${dimmed} ${beingDragged}`}
+        data-flash={flash}
+        className={`flash-row flex items-center gap-0.5 pr-1 text-xs text-gray-700 dark:text-gray-300 ${dimmed} ${beingDragged}`}
       >
         <span
           style={indent}
@@ -601,7 +661,8 @@ const RepoTree = forwardRef<
 
   const renderDir = (path: string, depth: number, inheritedIgnored = false) => {
     const listing = listings[path];
-    const ghosts = ghostsFor(marks, path);
+    // One whose flash is not over is still its own row.
+    const ghosts = ghostsFor(marks, path).filter((ghost) => !flashes.has(ghost));
     if (!listing || listing.state === 'loading') {
       return (
         <li className="py-1 pl-2">
@@ -617,12 +678,13 @@ const RepoTree = forwardRef<
         </>
       );
     }
-    if (listing.entries.length === 0 && ghosts.length === 0) {
+    const rows = rowsOf(listing.entries, path, flashes);
+    if (rows.length === 0 && ghosts.length === 0) {
       return <li className="py-1 pl-2 text-xs text-gray-400">Empty.</li>;
     }
     return (
       <>
-        {listing.entries.map((entry) => renderEntry(entry, depth, inheritedIgnored))}
+        {rows.map((entry) => renderEntry(entry, depth, inheritedIgnored))}
         {ghosts.map((path) => renderGhost(path, depth))}
       </>
     );

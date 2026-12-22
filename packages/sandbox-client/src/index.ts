@@ -25,6 +25,7 @@
 import { getOrgSettings } from '@renkei/settings';
 import { isRecord } from '@renkei/guards';
 import {
+  awakeSandboxEndpoint,
   forgetSandboxEndpoint,
   sandboxConfig,
   sandboxAuthHeaders,
@@ -3206,6 +3207,41 @@ export async function sbLspEvents(
   let response: Response;
   try {
     response = await fetch(`${cfg.url}/v1/workspaces/lsp/events`, {
+      method: 'POST',
+      headers: { ...sandboxAuthHeaders(cfg), 'content-type': 'application/json' },
+      body: wireBody({ ...target, ...input }),
+      signal,
+    });
+  } catch (error) {
+    return unreachable(error instanceof Error ? error.message : String(error));
+  }
+  if (!response.ok) return opFailure(response);
+  if (!response.body) return unreachable('The sandbox service answered without a stream.');
+  return { ok: true, val: response.body };
+}
+
+/**
+ * What changes in a checkout, as the worker's own text/event-stream
+ * (files-watch.ts there), until `signal` ends it. Goes only to a sandbox
+ * that is up: following one neither wakes it nor keeps it awake, so an
+ * `op` of type `asleep` is an ordinary answer.
+ */
+export async function sbWorkspaceWatch(
+  target: SandboxTarget,
+  input: { id: string },
+  signal: AbortSignal
+): Promise<ClientResult<ReadableStream<Uint8Array>>> {
+  if (!sandboxConfig()) return { ok: false, err: { kind: 'unconfigured' } };
+  const cfg = await awakeSandboxEndpoint(await routeOf(target));
+  if (!cfg) {
+    return {
+      ok: false,
+      err: { kind: 'op', type: 'asleep', message: 'The sandbox is not running.', status: 409 },
+    };
+  }
+  let response: Response;
+  try {
+    response = await fetch(`${cfg.url}/v1/workspaces/watch`, {
       method: 'POST',
       headers: { ...sandboxAuthHeaders(cfg), 'content-type': 'application/json' },
       body: wireBody({ ...target, ...input }),

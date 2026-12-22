@@ -6,6 +6,7 @@
 import { isRecord } from '@renkei/guards';
 import { useTestDataStore } from '@renkei/db/testing';
 import {
+  awakeSandboxEndpoint,
   exposeSandboxPort,
   forgetSandboxEndpoint,
   resetSandboxRoutingForTests,
@@ -185,6 +186,23 @@ describe('with an orchestrator', () => {
       { url: 'http://c:8092', key: 'kc' },
     ]);
     expect(asked[0]?.url).toBe(`${ORCHESTRATOR}/v1/list`);
+  });
+
+  it('a sandbox only followed is looked up, never made or woken', async () => {
+    answer = () =>
+      json({
+        sandboxes: [
+          { routeKey: 'code-space:p1', state: 'running', url: 'http://p1:8092', key: 'k1' },
+          { routeKey: 'code-space:p2', state: 'suspended' },
+        ],
+      });
+    expect(await awakeSandboxEndpoint('code-space:p1')).toEqual({
+      url: 'http://p1:8092',
+      key: 'k1',
+    });
+    expect(await awakeSandboxEndpoint('code-space:p2')).toBeNull();
+    expect(await awakeSandboxEndpoint('code-space:p3')).toBeNull();
+    expect(asked.map((request) => request.url)).toEqual(Array(3).fill(`${ORCHESTRATOR}/v1/list`));
   });
 
   it('a call in a code space’s scratch space is served by the space’s sandbox; a bot’s by the bot’s', async () => {
