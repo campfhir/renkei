@@ -32,6 +32,7 @@ const SHELL_DOCUMENTS: ReadonlySet<string> = new Set([
   'chatModel',
   'codeModel',
   'codeWatch',
+  'codeEditor',
   'account',
   'defaultTools',
 ]);

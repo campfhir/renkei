@@ -248,9 +248,34 @@ banner: _The assistant changed this file while you were editing it_, with
 mine** (save again without the header — an explicit overwrite, never the
 default). The same banner appears without a save attempt when a turn ends
 and the diff stat says a file with unsaved edits was among the ones the
-turn changed; a file open without unsaved edits is simply reloaded when
-the turn ends, since that is when the checkout changes (the Changes badge
-already refreshes on that signal).
+turn changed; a file open without unsaved edits is simply reloaded. Both
+happen as the checkout changes (below), and once more when a turn ends.
+
+**Following the checkout.** While the pane is on screen it holds one
+event stream, `GET …/files/watch`, relayed from the sandbox worker
+(`files-watch.ts` there). The worker has an inotify watch on each folder of
+the checkout that is not gitignored, shared by everyone looking at it, and
+says what was added, changed and deleted once the disk has been quiet for
+300 ms (or busy for a second), and that HEAD moved. The tree lists again
+only the folders concerned, the pane only the files named; a commit or a
+branch switch reads everything on screen again, in place.
+
+- Following never wakes a sleeping sandbox or keeps one awake: the web app
+  looks up where the sandbox is without asking for it to be started, and
+  answers 204 when there is nothing to follow. The pane asks again while a
+  reply is being written, and after it has read the checkout for a reason
+  of its own.
+- A checkout past 50,000 files or 8,000 folders, or a worker out of
+  inotify watches, is not followed; nor are writes made on another host
+  sharing the volume. The turn-end read covers those.
+- What changed flashes for three seconds, two pulses: green for added,
+  amber for changed, red for deleted, a closed folder for what is inside it
+  (amber for a mixture), and the editor's border for the file it shows. A
+  save made in the pane does not. `Preferences › Code spaces › Flash changed
+files` turns the flashing off, not the following
+  (`checkout-watch.model.ts`).
+- A local code space's CLI says only that its folder changed, not what, so
+  its files are read again and do not flash.
 
 **What the chat knows (artboard 2, chat pane).** A save or a commit from the
 editor appends a small **note row** to the chat's transcript — user-role,

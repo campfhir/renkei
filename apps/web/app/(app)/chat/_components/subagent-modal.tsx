@@ -1,80 +1,22 @@
 'use client';
 
 /**
- * A sub-agent's run, opened from its card in the thread: the task it was
- * given and the instructions it worked under, how far it got, its report,
- * and its whole transcript — every model reply and every tool call with
- * its result, listed the way the thread lists the chat's own work. This
+ * A sub-agent's run, opened from its card in the thread: how far it got,
+ * and the whole of it as a chat (subagent-chat.tsx) — the task, every
+ * model reply and every tool call with its result, and its report. This
  * is the conversation the chat never carried (lib/chat/subagent-runs.ts):
  * kept for a person to read, never fed back to a model. While the run
  * is still going the page asks again every few seconds.
  */
 
-import { useEffect, useMemo, useReducer, useRef } from 'react';
 import Modal from '@/components/modal';
 import { LoadingLine } from '@/components/skeleton';
-import { chatClient } from '@/lib/chat/client';
-import type { SubagentRunView } from '@/lib/chat/subagent-runs';
-import type { ChatBlock } from '@/lib/chat/views';
 import { formatDurationMs } from '@/lib/duration';
-import Markdown from './markdown';
 import { useElapsedMs } from './use-elapsed';
-import { StepList, type WorkStep } from './message-list';
-import {
-  canStop,
-  initialSubagentModal,
-  keepsAsking,
-  showsStop,
-  statusWord,
-  stopLabel,
-  subagentModalReducer,
-} from './subagent-modal.model';
+import { useSubagentRun } from './use-subagent-run';
+import SubagentChat from './subagent-chat';
+import { canStop, showsStop, statusWord, stopLabel } from './subagent-modal.model';
 import { badgeToneClass, buttonClass } from '@renkei/ui';
-
-const POLL_MS = 3_000;
-
-interface TranscriptTurn {
-  text: string;
-  steps: WorkStep[];
-  /** How long this model call took, when the run kept it. */
-  durationMs: number | null;
-}
-
-/** The transcript as the thread renders work: per model reply, its prose and its steps. */
-function turnsOf(transcript: SubagentRunView['transcript']): TranscriptTurn[] {
-  const results = new Map<string, Extract<ChatBlock, { type: 'tool_result' }>>();
-  for (const message of transcript) {
-    for (const block of message.blocks) {
-      if (block.type === 'tool_result') results.set(block.toolUseId, block);
-    }
-  }
-  const out: TranscriptTurn[] = [];
-  for (const message of transcript) {
-    if (message.role !== 'assistant') continue;
-    const steps: WorkStep[] = [];
-    const texts: string[] = [];
-    for (const block of message.blocks) {
-      switch (block.type) {
-        case 'text':
-          if (block.text.trim()) texts.push(block.text);
-          break;
-        case 'thinking':
-          if (block.thinking.trim()) steps.push({ kind: 'thinking', text: block.thinking });
-          break;
-        case 'redacted_thinking':
-          steps.push({ kind: 'redacted' });
-          break;
-        case 'tool_use':
-          steps.push({ kind: 'call', block, result: results.get(block.id) ?? null });
-          break;
-        default:
-          break;
-      }
-    }
-    out.push({ text: texts.join('\n\n'), steps, durationMs: message.durationMs ?? null });
-  }
-  return out;
-}
 
 export default function SubagentModal({
   chatId,
@@ -96,51 +38,9 @@ export default function SubagentModal({
   isOwner?: boolean;
   onClose: () => void;
 }) {
-  const [state, dispatch] = useReducer(subagentModalReducer, initialSubagentModal);
+  const { state, stop } = useSubagentRun({ chatId, toolUseId, notStarted, isOwner });
   const { run, error, queued } = state;
-  const notStartedRef = useRef(notStarted);
-  notStartedRef.current = notStarted;
-  const asking = keepsAsking(state);
-  // Which read this is: the first, then one more each time a poll comes due.
-  const [tick, nextTick] = useReducer((count: number) => count + 1, 0);
 
-  useEffect(() => {
-    let cancelled = false;
-    void chatClient.getSubagentRun(chatId, toolUseId).then((result) => {
-      if (cancelled) return;
-      if (result.data) dispatch({ type: 'loaded', run: result.data.run });
-      else {
-        dispatch({
-          type: 'loadFailed',
-          message: result.error,
-          notStarted: notStartedRef.current,
-        });
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [chatId, toolUseId, tick]);
-
-  useEffect(() => {
-    if (!asking) return;
-    const timer = setTimeout(nextTick, POLL_MS);
-    return () => clearTimeout(timer);
-    // Re-armed by each read it starts, for as long as there is something to follow.
-  }, [asking, tick]);
-
-  const stop = async () => {
-    if (!canStop(state, isOwner)) return;
-    dispatch({ type: 'stopPressed' });
-    const result = await chatClient.stopSubagentRun(chatId, toolUseId);
-    if (result.error) dispatch({ type: 'stopRefused', message: result.error });
-    else {
-      dispatch({ type: 'stopAsked' });
-      nextTick();
-    }
-  };
-
-  const turns = useMemo(() => (run ? turnsOf(run.transcript) : []), [run]);
   // Counted from the run's own start to its finish, or to now while it works.
   const elapsedMs = useElapsedMs(
     run ? Date.parse(run.startedAt) : null,
@@ -149,7 +49,7 @@ export default function SubagentModal({
   );
 
   return (
-    <Modal title="Sub-agent" onClose={onClose} size="wide">
+    <Modal title="Helper bot" onClose={onClose} size="wide">
       {error ? (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
           {error}
@@ -159,7 +59,7 @@ export default function SubagentModal({
       ) : !run ? (
         <LoadingLine label="Reading the helper bot’s run…" />
       ) : (
-        <div className="max-h-[75vh] space-y-4 overflow-y-auto text-sm">
+        <div className="flex max-h-[75vh] flex-col gap-3 text-sm">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
             <span
               className={`rounded-full px-1.5 py-0.5 font-medium ${
@@ -211,62 +111,7 @@ export default function SubagentModal({
               The helper bot was not stopped: {state.stopError}
             </p>
           ) : null}
-          <section>
-            <h3 className="mb-1 text-xs font-semibold uppercase text-gray-400">Task</h3>
-            <p className="whitespace-pre-wrap break-words">{run.task}</p>
-          </section>
-          {run.instructions ? (
-            <details className="chat-fold">
-              <summary>Instructions from the orchestrator</summary>
-              <p className="whitespace-pre-wrap break-words">{run.instructions}</p>
-            </details>
-          ) : null}
-          {run.report ? (
-            <section>
-              <h3 className="mb-1 text-xs font-semibold uppercase text-gray-400">
-                Report — what the chat received
-              </h3>
-              <div className="rounded-md border border-gray-200 px-3 py-2 dark:border-gray-800">
-                <Markdown text={run.report} />
-              </div>
-            </section>
-          ) : null}
-          <section>
-            <h3 className="mb-1 text-xs font-semibold uppercase text-gray-400">
-              Transcript — never part of the chat’s context
-            </h3>
-            {turns.length === 0 ? (
-              <p className="text-xs text-gray-500">
-                {run.status === 'running'
-                  ? 'The transcript is kept when the helper bot finishes; until then, the counts above are live.'
-                  : 'No transcript was kept for this run.'}
-              </p>
-            ) : (
-              <ol className="space-y-3">
-                {turns.map((turn, index) => (
-                  <li
-                    key={index}
-                    className="rounded-md border border-gray-200 px-3 py-2 dark:border-gray-800"
-                  >
-                    <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
-                      Model call {index + 1}
-                      {turn.durationMs !== null ? (
-                        <span className="ml-1 font-normal normal-case" data-model-call-duration>
-                          · {formatDurationMs(turn.durationMs)}
-                        </span>
-                      ) : null}
-                    </p>
-                    {turn.text ? <Markdown text={turn.text} /> : null}
-                    {turn.steps.length > 0 ? (
-                      <div className={turn.text ? 'mt-2' : ''}>
-                        <StepList steps={turn.steps} />
-                      </div>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
+          <SubagentChat run={run} />
         </div>
       )}
     </Modal>

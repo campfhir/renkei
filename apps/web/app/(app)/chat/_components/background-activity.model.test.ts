@@ -79,6 +79,15 @@ const loaded = (patch: Partial<ChatBackgroundView> = {}): BackgroundAction => ({
 });
 
 describe('the background activity indicator', () => {
+  it('a helper bot that finished or was stopped is told of, for its card, and shows nothing here', () => {
+    const state = initBackground(
+      view({ agents: [agent('a', { status: 'completed' }), agent('b', { status: 'interrupted' })] })
+    );
+    expect(pillView(state, NOW)).toBeNull();
+    expect(panelAgents(state)).toEqual([]);
+    expect(shouldPoll(state)).toBe(false);
+  });
+
   it('is not drawn when nothing is going on behind the chat', () => {
     const state = run([loaded()]);
     expect(hasActivity(state)).toBe(false);

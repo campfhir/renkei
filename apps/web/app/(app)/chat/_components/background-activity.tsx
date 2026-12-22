@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { Button, IconButton, chipClass, menuClass, useMenu } from '@renkei/ui';
 import { Icon, ICONS } from '@/components/icons';
-import type { ChatBackgroundView } from '@/lib/chat/background-view';
+import type { BackgroundAgentView, ChatBackgroundView } from '@/lib/chat/background-view';
 import { chatClient } from '@/lib/chat/client';
 import {
   BACKGROUND_POLL_MS,
@@ -61,6 +61,7 @@ export function BackgroundActivity({
   onShown,
   onUnwatched,
   onWatching,
+  onAgents,
 }: {
   chatId: string;
   /** What the server found behind the chat as the page rendered: nothing is asked on opening. */
@@ -83,6 +84,8 @@ export function BackgroundActivity({
   onUnwatched: () => void;
   /** Told whether the chat watches a pull request: the thread then looks for the turn one wakes. */
   onWatching: (watching: boolean) => void;
+  /** Told how the chat's background sub-agents are doing at each read, for their cards in the thread. */
+  onAgents: (agents: BackgroundAgentView[]) => void;
 }) {
   const [state, dispatch] = useReducer(backgroundReducer, initial, initBackground);
   const [now, setNow] = useState(() => Date.now());
@@ -160,6 +163,8 @@ export function BackgroundActivity({
         ? { type: 'actionFailed', message: result.error }
         : { type: 'stopped', toolUseId }
     );
+    // How it ended, for its card: nothing else may be left to ask for.
+    if (!result.error) void load();
   };
   const wake = async () => {
     dispatch({ type: 'wakePressed' });
@@ -181,6 +186,9 @@ export function BackgroundActivity({
   useEffect(() => {
     onShown(shown);
   }, [shown, onShown]);
+  useEffect(() => {
+    onAgents(state.agents);
+  }, [state.agents, onAgents]);
   const watching = state.watches.length > 0;
   useEffect(() => {
     onWatching(watching);

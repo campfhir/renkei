@@ -106,7 +106,8 @@ import {
   type LostSend,
 } from './chat-thread.model';
 import MessageList from './message-list';
-import type { JumpOffer } from './message-list.model';
+import type { BackgroundAgentView } from '@/lib/chat/background-view';
+import { subagentsShown, type JumpOffer } from './message-list.model';
 import ModelSelect from './model-select';
 import ToolsDialog from './tools-dialog';
 import ShareModal from './share-modal';
@@ -158,6 +159,8 @@ interface ThreadProps {
   massUploadThreshold: number;
   /** The org has a voice service, and how this person has it set; null shows nothing about voice. */
   voice: VoiceAvailability | null;
+  /** Files that change in a code chat's checkout flash in its pane (Preferences › Code spaces). */
+  flashChanges: boolean;
   /** Address the first message to this agent (an agent's "Ask in a chat", `?agent=`). */
   addressAgentId?: string | null;
 }
@@ -224,6 +227,7 @@ export default function ChatThread({
   uploadsEnabled,
   massUploadThreshold,
   voice,
+  flashChanges,
   addressAgentId = null,
 }: ThreadProps) {
   const router = useRouter();
@@ -558,7 +562,8 @@ export default function ChatThread({
   }, []);
   const paneVisible =
     paneSpaceId !== null && (paneMode === 'split' ? paneOpen : paneTab === 'code');
-  // Bumped when a turn ends: the checkout changed, so the pane reads again.
+  // Bumped when a turn ends or the branch is switched: the pane reads again,
+  // whatever its watch on the checkout heard (use-checkout-watch.ts).
   const [checkoutVersion, setCheckoutVersion] = useState(0);
   const bumpCheckout = useCallback(() => setCheckoutVersion((version) => version + 1), []);
   // What the person did from the pane, for the transcript — held while a
@@ -588,6 +593,8 @@ export default function ChatThread({
     chatId: chat.id,
     enabled: paneVisible,
     refreshKey: checkoutVersion,
+    running: activeTurnId !== null,
+    flashChanges,
     onNote: (note) => void postNote(note),
   });
   const chatPaths = useMemo(() => chatWrittenPaths(state.messages), [state.messages]);
@@ -1339,6 +1346,15 @@ export default function ChatThread({
   // chat may delegate (code_delegate over a checkout, chat_delegate over
   // the chat's reading tools).
   const [subagent, setSubagent] = useState<string | null>(null);
+  // The background ones as the indicator last read them: they work on
+  // after the reply, and its stream, that started them are over.
+  const [backgroundAgents, setBackgroundAgents] = useState<BackgroundAgentView[]>(
+    initialChat.background?.agents ?? []
+  );
+  const subagents = useMemo(
+    () => subagentsShown(state.subagents, backgroundAgents),
+    [state.subagents, backgroundAgents]
+  );
   // The branch under the title: the page's word until the first look at
   // the checkout, then whatever the last look said.
   // BranchPickerModal (the overflow menu's mobile picker) unmounts on a
@@ -1749,7 +1765,7 @@ export default function ChatThread({
                     : null
                 }
                 code={codeActions}
-                subagents={state.subagents}
+                subagents={subagents}
                 artifacts={state.artifacts}
                 overlay={backgroundShown ? threadOverlay : null}
                 onShowSubagent={setSubagent}
@@ -1838,6 +1854,7 @@ export default function ChatThread({
                   onShown={setBackgroundShown}
                   onUnwatched={followStoppedWatch}
                   onWatching={setWatching}
+                  onAgents={setBackgroundAgents}
                 />
               </div>
 
@@ -2133,7 +2150,10 @@ export default function ChatThread({
             chatId={chat.id}
             branch={branch}
             onClose={() => sendDispatch({ type: 'dialogClosed' })}
-            onSwitched={setBranchOverride}
+            onSwitched={(name) => {
+              setBranchOverride(name);
+              bumpCheckout();
+            }}
           />
         ) : null}
       </div>

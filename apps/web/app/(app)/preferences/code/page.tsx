@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getOrgSettings } from '@renkei/settings';
 import {
   getChatModelPrefs,
+  getCodeEditorPrefs,
   getCodeModelPrefs,
   getCodeWatchPrefs,
   getHighRiskPrefs,
@@ -18,6 +19,7 @@ import { listHighRiskToolGroups } from '@/lib/chat/permission-catalog';
 import { listChatModels } from '@/lib/chat/models';
 import CodeThemesEditor from '@/components/code-themes-editor';
 import { PreferencesSectionBody } from '../section-body';
+import CodeEditorForm from '../code-editor-form';
 import CodeModelForm from '../code-model-form';
 import CodeWatchForm from '../code-watch-form';
 import DefaultToolsForm from '../default-tools-form';
@@ -26,7 +28,8 @@ import { chatToolOptions } from '../tool-options';
 
 /**
  * Preferences › Code spaces: the model and tools a code chat starts with,
- * what it does about the pull requests it opens, what Auto mode still asks
+ * what it does about the pull requests it opens, whether changed files flash in
+ * the code pane, what Auto mode still asks
  * about, and, under Appearance, the themes code is
  * drawn in.
  */
@@ -45,6 +48,7 @@ export default async function CodePreferencesPage(): Promise<React.ReactNode> {
     theme,
     orgCodeThemes,
     codeWatch,
+    codeEditor,
   ] = await Promise.all([
     listChatConnectors(session.subject),
     getDefaultChatTools(session.subject, { fresh: true, kind: 'code' }),
@@ -58,6 +62,7 @@ export default async function CodePreferencesPage(): Promise<React.ReactNode> {
     getThemePrefs(session.subject, { fresh: true }),
     getOrgCodeThemes({ fresh: true }),
     getCodeWatchPrefs(session.subject, { fresh: true }),
+    getCodeEditorPrefs(session.subject, { fresh: true }),
   ]);
   return (
     <PreferencesSectionBody
@@ -79,6 +84,7 @@ export default async function CodePreferencesPage(): Promise<React.ReactNode> {
         locked={lockedConnectors('code')}
       />
       <CodeWatchForm initial={codeWatch} />
+      <CodeEditorForm initial={codeEditor} />
       <HighRiskForm
         kind="code"
         groups={groups}

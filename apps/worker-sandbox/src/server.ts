@@ -1263,6 +1263,7 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
     // Language servers and previews are this process's children; none outlives it.
     void workspaces.lsp.closeAll();
     workspaces.kernels.closeAll();
+    workspaces.watches.closeAll();
     void previewManager.stopAll();
   });
 

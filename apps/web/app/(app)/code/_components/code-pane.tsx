@@ -341,6 +341,8 @@ export default function CodePane({
         selected={pane.active}
         marks={marks}
         refreshKey={refreshKey}
+        flashes={pane.flashes}
+        onCheckout={pane.onCheckout}
         touch={touch}
         canEdit={canEdit}
         onRenamed={renamedOpen}
@@ -377,6 +379,9 @@ export default function CodePane({
       </p>
     </div>
   );
+
+  /** The open file just changed in the checkout: the editor's border says so. */
+  const editorFlash = active ? pane.flashes.get(active.path) : undefined;
 
   const modals = (
     <>
@@ -474,7 +479,9 @@ export default function CodePane({
             </>
           ) : null}
         </div>
-        <div className="min-h-0 flex-1">{editor}</div>
+        <div data-flash={editorFlash} className="flash-border min-h-0 flex-1">
+          {editor}
+        </div>
         {active.state === 'ready' && active.editable && canEdit ? (
           <div className="flex gap-2 border-t border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-800 dark:bg-gray-900">
             {saveButtons}
@@ -679,7 +686,13 @@ export default function CodePane({
           </>
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1">{editor}</div>
+          <div
+            data-testid="pane-editor"
+            data-flash={editorFlash}
+            className="flash-border min-h-0 flex-1"
+          >
+            {editor}
+          </div>
           <div className="flex h-7 shrink-0 items-center gap-4 border-t border-gray-200 bg-gray-50 px-3 text-[11px] text-gray-500 dark:border-gray-800 dark:bg-gray-900">
             {active ? (
               <>

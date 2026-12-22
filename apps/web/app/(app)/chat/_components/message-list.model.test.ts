@@ -9,6 +9,7 @@
  * lib/chat/segment.test.ts's.
  */
 
+import type { BackgroundAgentView } from '@/lib/chat/background-view';
 import type { SubagentProgress } from '@/lib/chat/stream-events';
 import { segment, type Segment, type ToolResult } from '@/lib/chat/segment';
 import type { AttachmentView, ChatBlock, ChatMessageView, TurnView } from '@/lib/chat/views';
@@ -41,7 +42,9 @@ import {
   resultRowsById,
   resultsById,
   showsReplyActions,
+  progressOf,
   subagentCardView,
+  subagentsShown,
   toolIconFor,
   toolLabel,
   turnErrorLine,
@@ -790,6 +793,61 @@ describe('the helper bot card', () => {
         null
       )
     ).toMatchObject({ taskRef: null, inline: 'Go' });
+  });
+
+  it('a background helper bot goes on being followed after the reply that sent it is over', () => {
+    const agent = (patch: Partial<BackgroundAgentView>): BackgroundAgentView => ({
+      toolUseId: 'd1',
+      taskId: null,
+      taskNumber: null,
+      title: 'List what merged',
+      status: 'running',
+      readOnly: true,
+      steps: 37,
+      maxSteps: 400,
+      toolCalls: 50,
+      lastTool: 'code_run',
+      error: null,
+      startedAt: '2026-12-22T10:00:00.000Z',
+      finishedAt: null,
+      ...patch,
+    });
+    const streamed = { ...progressOf(agent({ steps: 2 })) };
+    // The stream stopped at step 2; the indicator read step 37.
+    expect(subagentsShown({ d1: streamed }, [agent({})]).d1).toMatchObject({ steps: 37 });
+    // Opened anew, the page has no stream at all.
+    expect(subagentsShown({}, [agent({})]).d1).toMatchObject({ steps: 37, status: 'running' });
+    // The stream is ahead of the last read while the reply goes on.
+    expect(subagentsShown({ d1: { ...streamed, steps: 38 } }, [agent({})]).d1?.steps).toBe(38);
+    // An end is the last word, whichever told it.
+    const ended = agent({ status: 'completed', finishedAt: '2026-12-22T10:05:00.000Z' });
+    expect(subagentsShown({ d1: { ...streamed, steps: 99 } }, [ended]).d1?.status).toBe(
+      'completed'
+    );
+    expect(subagentsShown({ d1: progressOf(ended) }, [agent({})]).d1?.status).toBe('completed');
+    // One the indicator does not know is left as the stream has it.
+    expect(subagentsShown({ d1: streamed }, [])).toEqual({ d1: streamed });
+  });
+
+  it('a background helper bot’s answer is that it was sent off; it can be followed while it works', () => {
+    const step = delegate({ task: 'Go', background: true }, { content: 'Started.' });
+    const working: SubagentProgress = {
+      toolUseId: 'd1',
+      status: 'running',
+      steps: 1,
+      maxSteps: 9,
+      toolCalls: 0,
+      lastTool: null,
+      startedAt: 0,
+      finishedAt: null,
+    };
+    expect(subagentCardView(step, 'done', working, null)).toMatchObject({
+      resultLabel: 'Sent off',
+      transcriptLabel: 'Follow the helper bot',
+    });
+    expect(
+      subagentCardView(delegate({ task: 'Go' }, { content: 'Found it.' }), 'done', null, null)
+    ).toMatchObject({ resultLabel: 'Report', transcriptLabel: 'View transcript' });
   });
 
   it('a code chat’s helper bot is read-only only when its task says so', () => {

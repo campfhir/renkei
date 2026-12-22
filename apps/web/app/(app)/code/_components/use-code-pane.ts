@@ -13,15 +13,18 @@
  * `If-Match`, so a file the chat's turn rewrote underneath is never
  * overwritten unasked: the save is refused and the file is marked in
  * conflict, with the checkout's text kept for Compare, Reload theirs and
- * Keep mine. A turn ending (`refreshKey`) reads every open file again:
- * a clean one simply follows the checkout, a dirty one that moved is
- * marked the same way.
+ * Keep mine. The pane follows the checkout as it changes
+ * (use-checkout-watch.ts), and a turn ending (`refreshKey`) reads every
+ * open file again whatever the watch heard: a clean one simply follows
+ * the checkout, a dirty one that moved is marked the same way.
  */
 
 import { codeSpaceUrl } from '@/lib/code/urls';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getJson, reportFetchFailure } from '@/lib/fetch-json';
 import type { ChatNote } from '@/lib/code/note-text';
+import { openFilesToRead, type CheckoutEvent, type FlashKind } from './checkout-watch.model';
+import { useCheckoutWatch } from './use-checkout-watch';
 import { useLanguageServers, type LanguageServersHandle } from './use-language-servers';
 
 export interface CodePaneFile {
@@ -102,6 +105,10 @@ export interface CodePaneHandle {
   reloadTheirs: (path: string) => void;
   /** Read the changed files and every open file again. */
   refresh: () => void;
+  /** What is flashing because it just changed in the checkout: files, and the folders above them. */
+  flashes: ReadonlyMap<string, FlashKind>;
+  /** Hear what changes in the checkout, as it does; answers how to stop. */
+  onCheckout: (listener: (event: CheckoutEvent) => void) => () => void;
   /** The language servers behind the editor (use-language-servers.ts). */
   lsp: LanguageServersHandle;
 }
@@ -150,6 +157,8 @@ export function useCodePane({
   local = false,
   enabled,
   refreshKey,
+  running,
+  flashChanges,
   onNote,
 }: {
   spaceId: string | null;
@@ -160,6 +169,10 @@ export function useCodePane({
   enabled: boolean;
   /** Bumped when a turn ends: the checkout changed. */
   refreshKey: number;
+  /** A reply is being written: a checkout may be made, or its sandbox woken, at any moment. */
+  running: boolean;
+  /** Files that change in the checkout flash (Preferences › Code spaces). */
+  flashChanges: boolean;
   /** Tell the chat what was done to the checkout (a note row). */
   onNote: (note: ChatNote) => void;
 }): CodePaneHandle {
@@ -202,13 +215,22 @@ export function useCodePane({
     });
   }, []);
 
+  /** The latest read of each file: an answer that a later one has overtaken is dropped. */
+  const reads = useRef(new Map<string, number>());
   /** Read a file from the checkout; `follow` decides what to do with a dirty one. */
   const read = useCallback(
     async (path: string, follow: boolean) => {
+      const turn = (reads.current.get(path) ?? 0) + 1;
+      reads.current.set(path, turn);
       const result = await getJson<FilePayload>(`${base}/files?path=${encodeURIComponent(path)}`);
+      if (reads.current.get(path) !== turn) return;
       setFiles((current) => {
         const file = current[path];
         if (!file) return current;
+        const dirty = file.state === 'ready' && file.text !== file.savedText;
+        // A save on its way settles what the file is itself, and unsaved
+        // edits are never put away for a file that could not be read.
+        if (follow && (file.saving || (dirty && !result.data))) return current;
         if (!result.data) {
           return {
             ...current,
@@ -216,7 +238,6 @@ export function useCodePane({
           };
         }
         const payload = result.data;
-        const dirty = file.state === 'ready' && file.text !== file.savedText;
         if (follow && dirty) {
           // Unsaved edits stay; a changed checkout is a conflict to resolve.
           if (payload.etag === file.etag) return current;
@@ -247,10 +268,15 @@ export function useCodePane({
     [base]
   );
 
+  const changedReads = useRef(0);
+  /** Looks at the checkout that answered: a sleeping sandbox is awake after one. */
+  const [looks, setLooks] = useState(0);
   const refreshChanged = useCallback(async () => {
     if (!spaceId) return;
+    const turn = ++changedReads.current;
     const result = await getJson<StatPayload>(`${base}/diff?context=0&stat=1`);
-    if (!result.data) return;
+    if (!result.data || turn !== changedReads.current) return;
+    setLooks((count) => count + 1);
     setAvailable(result.data.available);
     setGit(result.data.git !== false);
     setBranch(result.data.branch || null);
@@ -260,6 +286,38 @@ export function useCodePane({
   useEffect(() => {
     if (enabled && spaceId) void refreshChanged();
   }, [enabled, spaceId, refreshChanged]);
+
+  const listeners = useRef(new Set<(event: CheckoutEvent) => void>());
+  const onCheckout = useCallback((listener: (event: CheckoutEvent) => void) => {
+    listeners.current.add(listener);
+    return () => {
+      listeners.current.delete(listener);
+    };
+  }, []);
+  const watch = useCheckoutWatch({
+    // A local folder has a watch of its own (chat-thread.tsx).
+    url: enabled && spaceId && !local && (available || running) ? `${base}/files/watch` : null,
+    running,
+    askKey: looks,
+    flash: flashChanges,
+    onEvent: (event) => {
+      for (const listener of listeners.current) listener(event);
+      if (event.type === 'unwatched') return;
+      void refreshChanged();
+      const open = Object.keys(filesRef.current);
+      const again = event.type === 'ready' ? open : openFilesToRead(open, event.changes);
+      for (const path of again) {
+        const file = filesRef.current[path];
+        const gone = event.type === 'changed' && event.changes.deleted.includes(path);
+        if (gone && file?.state === 'ready' && file.text !== file.savedText) {
+          // Deleted under unsaved edits: they stay, with the choice of which to keep.
+          patch(path, (current) => ({ ...current, conflict: { etag: '', text: null } }));
+        } else {
+          void read(path, true);
+        }
+      }
+    },
+  });
 
   const openTab = useCallback(
     (path: string) => {
@@ -339,12 +397,14 @@ export function useCodePane({
     [patch]
   );
 
+  const { saveSent, saveEnded } = watch;
   const save = useCallback(
     async (path: string, options: { force?: boolean } = {}): Promise<boolean> => {
       const file = filesRef.current[path];
       if (!file || file.state !== 'ready' || !file.editable || file.saving) return false;
       const text = file.text;
       patch(path, (current) => ({ ...current, saving: true }));
+      saveSent(path);
       const headers: Record<string, string> = {
         'content-type': 'text/plain; charset=utf-8',
         'x-code-editor': 'save',
@@ -359,6 +419,7 @@ export function useCodePane({
         return null;
       });
       const body = response ? await response.json().catch(() => null) : null;
+      saveEnded(path, response?.ok === true);
       if (response?.status === 409 && body?.code === 'conflict') {
         patch(path, (current) => ({
           ...current,
@@ -401,7 +462,7 @@ export function useCodePane({
       void refreshChanged();
       return true;
     },
-    [base, lsp, onNote, patch, refreshChanged]
+    [base, lsp, onNote, patch, refreshChanged, saveSent, saveEnded]
   );
 
   const dirtyPaths = useMemo(
@@ -495,6 +556,8 @@ export function useCodePane({
     discard,
     reloadTheirs,
     refresh,
+    flashes: watch.flashes,
+    onCheckout,
     lsp,
   };
 }

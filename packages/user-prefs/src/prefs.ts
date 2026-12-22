@@ -876,6 +876,25 @@ export function parseCodeWatchPrefs(stored: unknown): CodeWatchPrefs {
   };
 }
 
+/** How the code pane behaves for a person. */
+export const CODE_EDITOR_KEY = 'code_editor';
+
+export interface CodeEditorPrefs {
+  /** Files that change in the checkout flash in the tree, and the open one's border does. */
+  flashChanges: boolean;
+}
+
+export const DEFAULT_CODE_EDITOR_PREFS: CodeEditorPrefs = { flashChanges: true };
+
+/** Survives whatever jsonb hands back; anything unrecognisable is the default. */
+export function parseCodeEditorPrefs(stored: unknown): CodeEditorPrefs {
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
+    return DEFAULT_CODE_EDITOR_PREFS;
+  }
+  const raw: Record<string, unknown> = { ...stored };
+  return { flashChanges: boolOr(raw.flashChanges, DEFAULT_CODE_EDITOR_PREFS.flashChanges) };
+}
+
 /**
  * Whether a person's chats are archived on their own once they have sat
  * untouched for a while. Off (null) by default: archiving hides a chat from
@@ -1161,6 +1180,16 @@ export function parseCodeWatchPatch(raw: unknown): PrefsPatch<CodeWatchPrefs> {
     DEFAULT_CODE_WATCH_PREFS,
     parseCodeWatchPrefs,
     'pull request watching preference'
+  );
+}
+
+/** Some code pane preferences (see parsePrefsPatch). */
+export function parseCodeEditorPatch(raw: unknown): PrefsPatch<CodeEditorPrefs> {
+  return parsePrefsPatch(
+    raw,
+    DEFAULT_CODE_EDITOR_PREFS,
+    parseCodeEditorPrefs,
+    'code pane preference'
   );
 }
 

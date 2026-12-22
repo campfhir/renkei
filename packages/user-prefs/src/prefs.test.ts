@@ -16,6 +16,8 @@ import {
   parseImagePatch,
   parseCoachMarkPatch,
   parseChatArchivePatch,
+  parseCodeEditorPatch,
+  parseCodeEditorPrefs,
   parseCodeWatchPatch,
   parseCodeWatchPrefs,
   DEFAULT_CODE_WATCH_PREFS,
@@ -555,6 +557,22 @@ describe('parseCodeWatchPrefs', () => {
       patch: { fixFailures: true },
     });
     expect(parseCodeWatchPatch({ nonsense: true }).ok).toBe(false);
+  });
+});
+
+describe('parseCodeEditorPrefs', () => {
+  it('files flash until somebody turns it off, and only a boolean counts', () => {
+    expect(parseCodeEditorPrefs(undefined)).toEqual({ flashChanges: true });
+    expect(parseCodeEditorPrefs({ flashChanges: 'no' })).toEqual({ flashChanges: true });
+    expect(parseCodeEditorPrefs({ flashChanges: false })).toEqual({ flashChanges: false });
+  });
+
+  it('a patch names a field it has', () => {
+    expect(parseCodeEditorPatch({ flashChanges: false })).toEqual({
+      ok: true,
+      patch: { flashChanges: false },
+    });
+    expect(parseCodeEditorPatch({ nonsense: true }).ok).toBe(false);
   });
 });
 

@@ -19,7 +19,8 @@
  * instance's own. A request's beginning is written before it is handled
  * (synchronously: a request that kills the process at once must already
  * be on disk); its end is written when convenient. Messages to a
- * language server are too many to note and are left out.
+ * language server are too many to note and are left out, as is following
+ * a checkout, which is under way whenever somebody looks at one.
  */
 
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -38,8 +39,8 @@ export interface InflightEntry {
   at: string;
 }
 
-/** Verbs noted nowhere: one per keystroke, and never the cause. */
-const UNNOTED = new Set(['workspaces/lsp/send']);
+/** Verbs noted nowhere: one per keystroke, one open for as long as a pane is, and neither ever the cause. */
+const UNNOTED = new Set(['workspaces/lsp/send', 'workspaces/watch']);
 const DETAIL_MAX = 200;
 
 /** The part of a request worth having when it turns out to be the last one. */

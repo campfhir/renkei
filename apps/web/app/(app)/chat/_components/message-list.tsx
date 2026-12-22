@@ -59,6 +59,9 @@ import type { WidgetModelContextOutcome } from '@/lib/chat/widget-tools';
 import { diffTotals, parseUnifiedDiff, splitDiffResult } from '@/lib/code/diff';
 import { formatDurationMs } from '@/lib/duration';
 import { useElapsedMs } from './use-elapsed';
+import { usePageSize } from './use-page-size';
+import { useSubagentRun } from './use-subagent-run';
+import { latestFirst, toolCallsOf, turnsOf } from './subagent-modal.model';
 import { parseNote } from '@/lib/code/note-text';
 import type { MilestoneState } from '@/lib/code/milestones';
 import {
@@ -78,12 +81,14 @@ import {
   isAtBottom,
   jumpAnchor,
   jumpOffer,
+  laterProgress,
   listenState,
   milestoneCardView,
   openCallsOfLatestRow,
   permissionButtons,
   permissionCardReducer,
   permissionCardText,
+  progressOf,
   type PermissionGlyph,
   replyCopies,
   replyEndNote,
@@ -216,7 +221,7 @@ export default function MessageList({
   permission?: PermissionPrompt | null;
   /** In a code space's chat: what a milestone card can open. */
   code?: CodeActions | null;
-  /** Sub-agents' live state by delegating call, from the stream (stream-events.ts). */
+  /** Sub-agents' live state by delegating call (subagentsShown, message-list.model.ts). */
   subagents?: Record<string, SubagentProgress>;
   /** Open a sub-agent's run — progress, report, transcript — by its delegating call. */
   onShowSubagent?: ((toolUseId: string) => void) | null;
@@ -697,6 +702,7 @@ function Reply({
             return (
               <SubagentCard
                 key={step.block.id}
+                chatId={chatId}
                 step={step}
                 state={stateOf(step, tail)}
                 progress={subagents[step.block.id] ?? null}
@@ -958,7 +964,9 @@ export function StepList({
                 : null;
             const counts = split?.diff ? diffTotals(parseUnifiedDiff(split.diff)) : null;
             return (
-              <li key={index}>
+              // Under its own id: in a list with the latest on top, one a
+              // person unfolded stays unfolded as others arrive above it.
+              <li key={step.block.id}>
                 <details className={`chat-fold ${step.result?.isError ? 'chat-fold-error' : ''}`}>
                   <summary>
                     <Icon path={ICONS[toolIconFor(step.block.name)]} className="h-3.5 w-3.5" />
@@ -1027,6 +1035,47 @@ export function StepList({
 }
 
 /**
+ * A sub-agent's tool calls as its card lists them: a line each, the
+ * latest on top, a page at a time (latestFirst).
+ */
+function SubagentToolCalls({
+  calls,
+  running,
+}: {
+  calls: ReturnType<typeof toolCallsOf>;
+  running: boolean;
+}) {
+  const [top, setTop] = useState<number | null>(null);
+  const { shown, range, newer, older } = latestFirst(calls, top, usePageSize());
+  return (
+    <div className="space-y-2" data-subagent-calls>
+      <StepList steps={shown} isPending={(step) => running && !step.result} />
+      {range ? (
+        <nav aria-label="Tool calls" className="flex items-center gap-2 text-xs">
+          <button
+            type="button"
+            className={buttonClass('secondary', 'sm')}
+            disabled={newer === undefined}
+            onClick={() => newer !== undefined && setTop(newer)}
+          >
+            ← Newer
+          </button>
+          <button
+            type="button"
+            className={buttonClass('secondary', 'sm')}
+            disabled={older === undefined}
+            onClick={() => older !== undefined && setTop(older)}
+          >
+            Older →
+          </button>
+          <span className="text-gray-500 dark:text-gray-400">Tool calls {range}</span>
+        </nav>
+      ) : null}
+    </div>
+  );
+}
+
+/**
  * A qualifier on a card's folded line (a model, a branch): it shrinks to
  * nothing before the sentence beside it loses a letter.
  */
@@ -1034,24 +1083,35 @@ const GIVES_WAY = 'min-w-0 shrink-[99] truncate';
 
 /**
  * A sub-agent's card: the task it was given, how far it is while it
- * works (from the stream: model calls, tool calls, what it last reached
- * for), and its report once it is back — the one thing the chat's own
- * context ever holds of it. The transcript behind the report opens from
- * here (subagent-modal.tsx); it is kept, not thrown away, but never
- * fed back to the model.
+ * works (model calls, tool calls, what it last reached for), and its
+ * report once it is back — the one thing the chat's own context ever
+ * holds of it. Open, it follows the run: its latest tool calls as it
+ * makes them. The whole transcript opens from here (subagent-modal.tsx);
+ * it is kept, not thrown away, but never fed back to the model.
  */
 function SubagentCard({
+  chatId,
   step,
   state,
-  progress,
+  progress: told,
   onShow,
 }: {
+  chatId: string;
   step: Extract<WorkStep, { kind: 'call' }>;
   state: MilestoneState;
   progress: SubagentProgress | null;
   /** Open the run's transcript; absent where the thread cannot show one. */
   onShow: ((toolUseId: string) => void) | null;
 }) {
+  const [open, setOpen] = useState(false);
+  const { run, queued } = useSubagentRun({
+    chatId,
+    toolUseId: step.block.id,
+    notStarted: state === 'pending',
+    // A call still waiting for permission has no run to read.
+    enabled: open && onShow !== null && state !== 'waiting',
+  }).state;
+  const progress = laterProgress(told, run ? progressOf(run) : null);
   // How long it has been (or was) at work: ticks while it runs, and keeps
   // its total once it ends.
   const elapsedMs = useElapsedMs(
@@ -1061,9 +1121,17 @@ function SubagentCard({
   );
   const elapsed = elapsedMs === null ? null : formatDurationMs(elapsedMs);
   const view = subagentCardView(step, state, progress, elapsed);
+  const calls = useMemo(() => toolCallsOf(run ? turnsOf(run.transcript) : []), [run]);
   const { task, instructions, readOnly, model, sentence, live, inline } = view;
   return (
-    <details className={`chat-fold ${state === 'failed' ? 'chat-fold-error' : ''}`} data-subagent>
+    <details
+      className={`chat-fold ${state === 'failed' ? 'chat-fold-error' : ''}`}
+      data-subagent
+      onToggle={(event) => {
+        // A step's own fold inside this one toggles too.
+        if (event.target === event.currentTarget) setOpen(event.currentTarget.open);
+      }}
+    >
       <summary>
         <Icon
           path={ICONS.subagent}
@@ -1089,13 +1157,15 @@ function SubagentCard({
         {task ? (
           <div>
             <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Task</p>
-            <p className="break-words">{task}</p>
+            <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words">{task}</p>
           </div>
         ) : null}
         {instructions ? (
           <div>
             <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Instructions</p>
-            <p className="break-words">{instructions}</p>
+            <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words">
+              {instructions}
+            </p>
           </div>
         ) : null}
         {live ? (
@@ -1115,12 +1185,30 @@ function SubagentCard({
             Ran for <span data-subagent-elapsed>{elapsed}</span>
           </p>
         ) : null}
+        {calls.length > 0 ? (
+          <div>
+            <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
+              Tool calls, latest first
+            </p>
+            <SubagentToolCalls calls={calls} running={run?.status === 'running'} />
+          </div>
+        ) : queued || run?.status === 'running' ? (
+          <p className="text-gray-500 dark:text-gray-400">
+            {queued ? 'Waiting to start: it runs after the call before it.' : 'No tool calls yet.'}
+          </p>
+        ) : null}
         {step.result ? (
           <div>
             <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
-              {step.result.isError ? 'Error' : 'Report'}
+              {view.resultLabel}
             </p>
             <CodePane text={step.result.content} />
+          </div>
+        ) : null}
+        {view.resultLabel === 'Sent off' && run?.report ? (
+          <div>
+            <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Report</p>
+            <CodePane text={run.report} />
           </div>
         ) : null}
         {onShow ? (

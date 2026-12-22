@@ -72,6 +72,10 @@ overrides:
   # katex 0.16 under mermaid (prototype-pollution bypass fixed in 0.18.2):
   # mermaid calls renderToString, unchanged.
   'katex@<0.18.2': '0.18.2'
+  # es-toolkit under mermaid (GHSA-mc5p-3gj7-h877, code injection through
+  # compat's `template`, which mermaid never calls): a release of the same
+  # major, inside mermaid's own range.
+  'es-toolkit@<1.53.1': '1.53.1'
   # image-size 1.2 under pptxgenjs: declared but never called (the sizing
   # helper that used it is commented out in pptxgenjs 4.0.1), so the lift
   # to 2.x changes nothing at run time and retires the audit baseline.

@@ -6,7 +6,7 @@
  * checks as one made on the Preferences page.
  *
  * `notifications`, `theme`, `voice`, `image`, `chatModel`, `codeModel`,
- * `coachMarks`, `chatArchive`, `codeWatch`, `briefing` and `account` are
+ * `coachMarks`, `chatArchive`, `codeWatch`, `codeEditor`, `briefing` and `account` are
  * independent documents. A patch changes some fields of any —
  * `{ theme: { mode: 'dark' } }` changes the mode and nothing else — merged
  * into what is stored in one atomic write per document. Every patch is read
@@ -26,6 +26,7 @@ import {
   getChatArchivePrefs,
   getChatModelPrefs,
   getCoachMarkPrefs,
+  getCodeEditorPrefs,
   getCodeModelPrefs,
   getCodeWatchPrefs,
   getImagePrefs,
@@ -38,6 +39,7 @@ import {
   parseChatArchivePatch,
   parseChatModelPatch,
   parseCoachMarkPatch,
+  parseCodeEditorPatch,
   parseCodeModelPatch,
   parseCodeWatchPatch,
   parseImagePatch,
@@ -49,6 +51,7 @@ import {
   patchChatArchivePrefs,
   patchChatModelPrefs,
   patchCoachMarkPrefs,
+  patchCodeEditorPrefs,
   patchCodeModelPrefs,
   patchCodeWatchPrefs,
   patchImagePrefs,
@@ -70,6 +73,7 @@ export async function readAllPreferences(subject: string) {
     coachMarks,
     chatArchive,
     codeWatch,
+    codeEditor,
     briefing,
     account,
   ] = await Promise.all([
@@ -82,6 +86,7 @@ export async function readAllPreferences(subject: string) {
     getCoachMarkPrefs(subject, { fresh: true }),
     getChatArchivePrefs(subject, { fresh: true }),
     getCodeWatchPrefs(subject, { fresh: true }),
+    getCodeEditorPrefs(subject, { fresh: true }),
     getBriefingPrefs(subject, { fresh: true }),
     getAccountPrefs(subject, { fresh: true }),
   ]);
@@ -95,6 +100,7 @@ export async function readAllPreferences(subject: string) {
     coachMarks,
     chatArchive,
     codeWatch,
+    codeEditor,
     briefing,
     account,
   };
@@ -131,6 +137,7 @@ const DOCUMENTS: Record<string, (raw: unknown) => Prepared> = {
   coachMarks: document(parseCoachMarkPatch, patchCoachMarkPrefs),
   chatArchive: document(parseChatArchivePatch, patchChatArchivePrefs),
   codeWatch: document(parseCodeWatchPatch, patchCodeWatchPrefs),
+  codeEditor: document(parseCodeEditorPatch, patchCodeEditorPrefs),
   briefing: document(parseBriefingPatch, patchBriefingPrefs),
   account: document(parseAccountPatch, patchAccountPrefs),
 };

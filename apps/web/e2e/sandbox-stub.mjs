@@ -142,6 +142,7 @@ function landUpload(workspace, path, bytes) {
     if (!workspace.extraEntries.has(dir)) workspace.extraEntries.set(dir, []);
     workspace.extraEntries.get(dir).push({ path, kind: 'file', sizeBytes: bytes.byteLength });
   }
+  filesChanged(workspace, created ? { added: [path] } : { changed: [path] });
   return created;
 }
 
@@ -941,7 +942,47 @@ function handleLsp(op, body, response) {
   }
 }
 
+/**
+ * The files watch, stood in for: every stream open on a workspace hears
+ * what the stub's own write, rm and mv do to it, as the worker's reads it
+ * off the disk (apps/worker-sandbox files-watch.ts), and `git-discard` as
+ * HEAD having moved.
+ */
+const fileWatchers = new Map();
+
+function handleWatch(body, response) {
+  const workspace = scopeOf(body).workspaces.get(body.id ?? '');
+  if (!workspace) return error(response, 404, 'not_found', 'No such workspace — see the list.');
+  if (workspace.status !== 'ready') return error(response, 409, 'not_ready');
+  response.writeHead(200, {
+    'content-type': 'text/event-stream',
+    'cache-control': 'no-cache, no-transform',
+    connection: 'keep-alive',
+  });
+  response.write('data: {"type":"ready"}\n\n');
+  const watchers = fileWatchers.get(workspace.id) ?? new Set();
+  fileWatchers.set(workspace.id, watchers);
+  watchers.add(response);
+  response.on('close', () => watchers.delete(response));
+}
+
+function filesChanged(workspace, changes) {
+  const event = {
+    type: 'changed',
+    added: [],
+    changed: [],
+    deleted: [],
+    folders: [],
+    head: false,
+    more: false,
+    ...changes,
+  };
+  for (const watcher of fileWatchers.get(workspace.id) ?? [])
+    watcher.write(`data: ${JSON.stringify(event)}\n\n`);
+}
+
 function handleWorkspaces(op, body, response) {
+  if (op === 'watch') return handleWatch(body, response);
   if (op.startsWith('lsp/')) return handleLsp(op.slice('lsp/'.length), body, response);
   if (op.startsWith('kernel/')) return handleKernel(op.slice('kernel/'.length), body, response);
   const scope = scopeOf(body);
@@ -1093,6 +1134,7 @@ function handleWorkspaces(op, body, response) {
       workspace.removed = workspace.removed ?? new Set();
       workspace.removed.add(path);
       workspace.files.delete(path);
+      filesChanged(workspace, { deleted: [path] });
       return json(response, 200, { path, deleted: true });
     }
     case 'mv': {
@@ -1118,6 +1160,7 @@ function handleWorkspaces(op, body, response) {
       } else if (FILES[from] !== undefined) {
         workspace.files.set(to, Buffer.from(FILES[from], 'utf8'));
       }
+      filesChanged(workspace, { added: [to], deleted: [from] });
       return json(response, 200, { from, to });
     }
     case 'git-discard': {
@@ -1126,6 +1169,7 @@ function handleWorkspaces(op, body, response) {
       workspace.removed = new Set();
       workspace.extraEntries = new Map();
       workspace.files = new Map();
+      filesChanged(workspace, { head: true });
       return json(response, 200, { branch: workspace.branch });
     }
     case 'git-diff': {
@@ -1187,6 +1231,7 @@ function handleWorkspaces(op, body, response) {
         if (!workspace.extraEntries.has(dir)) workspace.extraEntries.set(dir, []);
         workspace.extraEntries.get(dir).push({ path, kind: 'file', sizeBytes: bytes.byteLength });
       }
+      filesChanged(workspace, created ? { added: [path] } : { changed: [path] });
       return json(response, 200, { path, created, sizeBytes: bytes.byteLength });
     }
     case 'mkdir': {

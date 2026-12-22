@@ -1486,6 +1486,54 @@ input[type='number']::-webkit-inner-spin-button {
   }
 }
 
+/*
+ * A file that just changed in the checkout (code pane): its row in the
+ * tree, or the border of the editor showing it, pulses twice in the
+ * colour of what happened. How long `data-flash` stays is
+ * checkout-watch.model.ts's; both pulses fit in it.
+ */
+.flash-row,
+.flash-border {
+  position: relative;
+}
+[data-flash]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  animation: checkout-flash 1.5s ease-in-out 2;
+}
+[data-flash='added'] {
+  --flash: var(--color-green-500);
+}
+[data-flash='changed'] {
+  --flash: var(--color-amber-500);
+}
+[data-flash='deleted'] {
+  --flash: var(--color-red-500);
+}
+.flash-row::after {
+  background: color-mix(in srgb, var(--flash) 35%, transparent);
+}
+.flash-border::after {
+  box-shadow: inset 0 0 0 2px var(--flash);
+}
+@keyframes checkout-flash {
+  50% {
+    opacity: 1;
+  }
+}
+/* Less motion asked for: a still tint for as long, rather than a pulse. */
+@media (prefers-reduced-motion: reduce) {
+  [data-flash]::after {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
 /* The compaction card's progress bar before the first batch reports in. */
 .chat-compact-indeterminate {
   animation: chat-compact-slide 1.4s ease-in-out infinite;

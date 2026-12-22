@@ -44,7 +44,23 @@ export function subagentRunFromRow(
   };
 }
 
-export function backgroundRunFromRow(row: Selectable<ChatSubagentRuns>): ChatBackgroundRunRecord {
+export function backgroundRunFromRow(
+  row: Pick<
+    Selectable<ChatSubagentRuns>,
+    | 'tool_use_id'
+    | 'task_id'
+    | 'status'
+    | 'task'
+    | 'read_only'
+    | 'steps'
+    | 'max_steps'
+    | 'tool_calls'
+    | 'last_tool'
+    | 'error'
+    | 'started_at'
+    | 'finished_at'
+  >
+): ChatBackgroundRunRecord {
   return {
     toolUseId: row.tool_use_id,
     taskId: row.task_id,

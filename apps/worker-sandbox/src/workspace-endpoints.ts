@@ -117,6 +117,7 @@ import {
   KernelSessions,
 } from './kernel-sessions';
 import { createGitVerbs, operationState } from './git-verbs';
+import { FilesWatches, type FilesWatchEvent } from './files-watch';
 import type { PreviewManager } from './previews';
 import { actorAttrs } from '@renkei/db';
 import { logger } from './logger';
@@ -256,6 +257,7 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
 
   const lsp = deps.lsp ?? new LspSessions();
   const kernels = deps.kernels ?? new KernelSessions();
+  const watches = new FilesWatches();
 
   /** The checkout size limit for this caller: the org's, or their approved larger one. */
   async function limitFor(workspace: store.WorkspaceTarget): Promise<number> {
@@ -1893,6 +1895,53 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     sendJson(response, 200, { ok: true });
   }
 
+  // ─── Files watch ───────────────────────────────────────────────────────
+
+  /**
+   * `watch`: what changes in the checkout, as a text/event-stream held
+   * open (files-watch.ts). Not counted as use: a page left open does not
+   * keep a checkout alive.
+   */
+  async function watchFiles(
+    workspace: store.StoredWorkspace,
+    env: OpenedEnv,
+    response: ServerResponse
+  ): Promise<void> {
+    response.writeHead(200, {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache, no-transform',
+      connection: 'keep-alive',
+    });
+    response.write(': open\n\n');
+    const scrubbed = (event: FilesWatchEvent): FilesWatchEvent => {
+      if (event.type !== 'changed') return event;
+      const paths = (list: string[]) => list.map((path) => scrubEnv(path, env));
+      return {
+        ...event,
+        added: paths(event.added),
+        changed: paths(event.changed),
+        deleted: paths(event.deleted),
+        folders: paths(event.folders),
+      };
+    };
+    const detach = watches.subscribe(
+      workspaceDir(workspace.storageKey),
+      (args) => runGit(runInputFor(workspace, EMPTY_ENV, 30_000), args),
+      (event) => {
+        response.write(`data: ${JSON.stringify(scrubbed(event))}\n\n`);
+        if (event.type === 'unwatched') response.end();
+      }
+    );
+    const ping = setInterval(() => response.write(': ping\n\n'), SSE_PING_MS);
+    const end = () => {
+      clearInterval(ping);
+      detach();
+    };
+    response.on('close', end);
+    // Hung up while the workspace was being looked up: 'close' has been and gone.
+    if (response.destroyed) end();
+  }
+
   // ─── Language servers ──────────────────────────────────────────────────
 
   /**
@@ -2143,10 +2192,11 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
         break;
     }
     const verb = verbs[op];
-    if (!verb) return sendError(response, 404, 'unknown_operation');
+    if (!verb && op !== 'watch') return sendError(response, 404, 'unknown_operation');
     const workspace = await loadReady(target, body, response);
     if (!workspace) return;
     const env = envSecretsEnabled() ? await openCallerEnv(target) : EMPTY_ENV;
+    if (!verb) return watchFiles(workspace, env, response);
     try {
       await verb(workspace, env, body, response);
     } catch (error) {
@@ -2215,6 +2265,7 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     sweep,
     lsp,
     kernels,
+    watches,
     loadReady,
     openEnv,
   };

@@ -20,6 +20,7 @@ import {
   moveRequest,
   rowIgnored,
   rowMenu,
+  rowsOf,
   sizeLabel,
   submission,
   toggleReads,
@@ -293,6 +294,56 @@ describe('dimming and ghosts', () => {
     expect(sizeLabel(0)).toBe('0 B');
     expect(sizeLabel(1500)).toBe('1 KB');
     expect(sizeLabel(3_500_000)).toBe('3.3 MB');
+  });
+});
+
+describe('a file that is going', () => {
+  it('keeps its row, in its place, while its flash lasts', () => {
+    const entries = [file('src/a.ts'), file('src/c.ts')];
+    const flashes = new Map([
+      ['src/b.ts', 'deleted' as const],
+      ['src', 'deleted' as const],
+    ]);
+    expect(rowsOf(entries, 'src', flashes)).toEqual([
+      entries[0],
+      { path: 'src/b.ts', kind: 'file', sizeBytes: null, leaving: true },
+      entries[1],
+    ]);
+    expect(rowsOf(entries, 'src', new Map())).toEqual(entries);
+  });
+
+  it('a folder deleted with what was in it goes as a folder', () => {
+    const flashes = new Map([
+      ['lib/x.ts', 'deleted' as const],
+      ['lib', 'deleted' as const],
+    ]);
+    expect(rowsOf([file('README.md')], '', flashes)[0]).toMatchObject({
+      path: 'lib',
+      kind: 'dir',
+      leaving: true,
+    });
+  });
+
+  it('a file still listed is not drawn twice, and one only changed is not going', () => {
+    const entries = [file('a')];
+    expect(rowsOf(entries, '', new Map([['a', 'deleted' as const]]))).toEqual(entries);
+    expect(rowsOf(entries, '', new Map([['b', 'changed' as const]]))).toEqual(entries);
+  });
+});
+
+describe('the checkout moved', () => {
+  it('what closed folders held is forgotten, so opening one reads it as it is now', () => {
+    const state = run(
+      [
+        { type: 'listed', path: 'src', entries: [file('src/a.ts')], source: 'checkout' },
+        { type: 'listed', path: 'docs', entries: [], source: 'checkout' },
+        { type: 'toggled', path: 'src' },
+        { type: 'closedForgotten' },
+      ],
+      checkout
+    );
+    expect(Object.keys(state.listings).sort()).toEqual(['', 'src']);
+    expect(toggleReads(state, 'docs')).toBe(true);
   });
 });
 

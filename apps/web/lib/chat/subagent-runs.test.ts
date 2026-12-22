@@ -12,7 +12,7 @@ jest.mock('./content-crypto', () => ({
 
 import { registerDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
-import { createSubagentRecorder, parseTranscript } from './subagent-runs';
+import { createSubagentRecorder, getSubagentRunByCall, parseTranscript } from './subagent-runs';
 import { resourceCipher } from './content-crypto';
 
 /** A chat key for the fixtures: the ciphers under test only care that one is there. */
@@ -150,5 +150,53 @@ describe('createSubagentRecorder', () => {
     expect(events[2]?.finishedAt).toBeGreaterThanOrEqual(events[0]?.startedAt ?? 0);
     // The failed writes were logged, never thrown into the sub-agent's loop.
     expect(logged.length).toBe(2);
+  });
+
+  it('keeps what a working run did so far, for whoever follows it; a heartbeat leaves it', async () => {
+    const chatId = await db.store.chats.create({
+      ownerSubject: 'ann',
+      spaceId: null,
+      llmModelId: null,
+      toolConfig: null,
+      thinkingEnabled: false,
+      autoMode: false,
+    });
+    const turnId = await db.store.chatThreads.createTurn({
+      chatId,
+      kind: 'chat',
+      llmModelId: null,
+      thinkingBudget: null,
+      runner: null,
+    });
+    const recorder = createSubagentRecorder({ chatId, turnId, cipher: testCipher }, () => {});
+    const runId = await recorder.start({
+      toolUseId: 'd1',
+      task: 'do it',
+      instructions: null,
+      readOnly: false,
+      maxSteps: 40,
+      model: null,
+    });
+    const state = {
+      steps: 1,
+      toolCalls: 1,
+      lastTool: 'code_run',
+      usage: { inputTokens: 0, outputTokens: 0 },
+    };
+    await recorder.progress(runId ?? '', {
+      ...state,
+      transcript: [
+        { role: 'user', content: [{ type: 'text', text: 'do it' }] },
+        {
+          role: 'assistant',
+          content: [{ type: 'tool_use', id: 'u1', name: 'code_run', input: { command: 'ls' } }],
+        },
+      ],
+    });
+    await recorder.progress(runId ?? '', state);
+    const run = await getSubagentRunByCall(chatId, 'd1', testCipher);
+    expect(run?.status).toBe('running');
+    expect(run?.transcript.map((message) => message.role)).toEqual(['user', 'assistant']);
+    expect(run?.transcript[1]?.blocks[0]).toMatchObject({ type: 'tool_use', name: 'code_run' });
   });
 });

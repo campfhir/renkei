@@ -499,6 +499,7 @@ async function subagentLoop(
           toolCalls: calls.length,
           lastTool: null,
           usage: reply.usage,
+          transcript: messages,
         });
       }
       return close('completed', report('done', lastText, calls, step), null, step);
@@ -511,6 +512,7 @@ async function subagentLoop(
         toolCalls: calls.length,
         lastTool: uses[uses.length - 1]?.name ?? null,
         usage: reply.usage,
+        transcript: messages,
       });
     }
     const results: LlmContentBlock[] = [];
@@ -537,6 +539,16 @@ async function subagentLoop(
         ...(outcome.isError ? { isError: true } : {}),
         durationMs: Date.now() - toolStartedAt,
       });
+      // Each result as it lands, so whoever follows the run sees it.
+      if (recorder && runId) {
+        await recorder.progress(runId, {
+          steps: step,
+          toolCalls: calls.length,
+          lastTool: uses[uses.length - 1]?.name ?? null,
+          usage: { inputTokens: 0, outputTokens: 0 },
+          transcript: [...messages, { role: 'user', content: results }],
+        });
+      }
     }
     if (step === run.maxSteps - 1 || Date.now() + WRAP_UP_HEADROOM_MS > deadline) {
       wrapUp = true;

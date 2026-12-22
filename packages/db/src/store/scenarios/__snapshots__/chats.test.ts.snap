@@ -1850,9 +1850,45 @@ exports[`scenarios: chats chatThreads.latestSummary: newest only 1`] = `
 ]
 `;
 
-exports[`scenarios: chats chatThreads.listBackgroundSubagentRuns: background runs still running or lately failed, oldest first; per chat 1`] = `
+exports[`scenarios: chats chatThreads.listBackgroundSubagentRuns: background runs still running or lately ended, oldest first; per chat 1`] = `
 [
   [
+    {
+      "error": null,
+      "finishedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "lastTool": "code_read_file",
+      "maxSteps": 8,
+      "readOnly": false,
+      "startedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "status": "completed",
+      "steps": 3,
+      "task": "sealed-tu-bg-done",
+      "taskId": "00000000-0000-4000-8000-000000001854",
+      "toolCalls": 5,
+      "toolUseId": "tu-bg-done",
+    },
+    {
+      "error": null,
+      "finishedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "lastTool": "code_read_file",
+      "maxSteps": 8,
+      "readOnly": false,
+      "startedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "status": "interrupted",
+      "steps": 3,
+      "task": "sealed-tu-bg-stopped",
+      "taskId": "00000000-0000-4000-8000-000000001855",
+      "toolCalls": 5,
+      "toolUseId": "tu-bg-stopped",
+    },
     {
       "error": "model unavailable",
       "finishedAt": {
@@ -1905,7 +1941,9 @@ exports[`scenarios: chats chatThreads.listBackgroundSubagentRuns: background run
     },
   ],
   [
+    "tu-bg-done",
     "tu-bg-failed-old",
+    "tu-bg-stopped",
     "tu-bg-failed",
     "tu-bg-a",
     "tu-bg-b",
@@ -2146,14 +2184,15 @@ exports[`scenarios: chats chatThreads.openTurn: turn, messages at the next seqs 
 ]
 `;
 
-exports[`scenarios: chats chatThreads.progressSubagentRun: counters set, tokens added, a finished run left alone 1`] = `
+exports[`scenarios: chats chatThreads.progressSubagentRun: counters set, tokens added, the transcript kept until a newer one; a finished run left alone 1`] = `
 [
   [
     3,
     2,
     "code_read",
-    15,
-    7,
+    25,
+    8,
+    "sealed-so-far",
   ],
   [
     0,
@@ -2161,6 +2200,7 @@ exports[`scenarios: chats chatThreads.progressSubagentRun: counters set, tokens 
     null,
     0,
     0,
+    null,
   ],
 ]
 `;
