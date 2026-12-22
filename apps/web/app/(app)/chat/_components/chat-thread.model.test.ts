@@ -34,6 +34,7 @@ import {
   resentPrompt,
   submitRoute,
   threadSendReducer,
+  briefingStage,
   turnRequest,
   wakeFound,
   type ThreadSendAction,
@@ -92,6 +93,13 @@ describe('what a Send asks for', () => {
       turnRequest({ ...message('@Triage look at INC-42'), agentId: 'agent-1' }, null)
     ).toMatchObject({ text: '@Triage look at INC-42', agentId: 'agent-1' });
     expect(turnRequest(message('Hi'), null)).not.toHaveProperty('agentId');
+  });
+
+  it('the first message of a chat opened from the briefing takes the briefing along', () => {
+    expect(turnRequest(message('What does Grace need?'), null, true)).toMatchObject({
+      briefing: true,
+    });
+    expect(turnRequest(message('And then?'), null, false)).not.toHaveProperty('briefing');
   });
 
   it('/compact runs a compaction pass rather than going to the model as words', () => {
@@ -456,5 +464,21 @@ describe('a model at a token limit', () => {
     expect(modelPickable({ limitReached: 'Weekly limit for this model reached' })).toBe(false);
     expect(modelPickable({ limitReached: null })).toBe(true);
     expect(modelPickable({})).toBe(true);
+  });
+});
+
+describe('a conversation that opens with the briefing', () => {
+  const opened = { opened: true, words: 'Good morning.', sounding: false, messages: 0 };
+
+  it('gets the words, reads them, then waits to be asked', () => {
+    expect(briefingStage({ ...opened, words: null })).toBe('getting');
+    expect(briefingStage({ ...opened, sounding: true })).toBe('reading');
+    expect(briefingStage(opened)).toBe('read');
+    expect(briefingStage({ ...opened, words: 'failed' })).toBe('failed');
+  });
+
+  it('is an ordinary conversation once something is asked, as any other chat is', () => {
+    expect(briefingStage({ ...opened, messages: 1 })).toBeNull();
+    expect(briefingStage({ ...opened, opened: false })).toBeNull();
   });
 });

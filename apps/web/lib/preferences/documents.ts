@@ -15,8 +15,10 @@
  */
 
 import { wrapAsync } from '@campfhir/safe-functions/helpers';
+import { briefingRedraftJob } from '@renkei/briefing';
 import { nextBriefingAt } from '@renkei/briefing/schedule';
 import { getDataStore } from '@renkei/db';
+import { agentJobsQueue } from '@renkei/queue';
 import { getOrgSettings } from '@renkei/settings';
 import {
   getAccountPrefs,
@@ -196,6 +198,8 @@ export async function patchPreferences(
   }
   const preferences = await readAllPreferences(subject);
   if (names.includes('briefing') || names.includes('account')) await rescheduleBriefing(subject);
+  const briefing = patches.find((entry) => entry.name === 'briefing')?.patch;
+  if (briefing && Reflect.get(briefing, 'readAloud') === true) await askForScript(subject);
   return { ok: true, changed: names, preferences };
 }
 
@@ -217,4 +221,13 @@ async function rescheduleBriefing(subject: string): Promise<void> {
       ),
     'DB_ERROR' as const
   );
+}
+
+/**
+ * They now have their briefing read to them, and the one on Home was
+ * written without a script: a redraft writes it one. Best effort: the next
+ * full briefing comes with one anyway.
+ */
+async function askForScript(subject: string): Promise<void> {
+  await agentJobsQueue().producer.enqueue(briefingRedraftJob(subject));
 }

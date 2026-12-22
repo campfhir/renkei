@@ -17,6 +17,7 @@ import {
   briefingRedraftJob,
   doneSince,
   isQuietBriefing,
+  knowsWhatIsDone,
   parseBriefingDocument,
   parseDoneItem,
   withoutDone,
@@ -29,6 +30,7 @@ import { getOrgSettings } from '@renkei/settings';
 import { getAccountPrefs, getBriefingPrefs } from '@renkei/user-prefs';
 import { resolveAudienceAllows } from '@/lib/connectors/audience';
 import { resolveUserCatalog } from '@/lib/connectors/user-catalog';
+import { resolveVoiceConfig } from '@/lib/voice/config';
 
 /** How long a briefing "being written" is believed: past it the writer is taken for dead. */
 const WRITING_MINUTES = 20;
@@ -92,6 +94,12 @@ export interface BriefingView {
    * Connectors (`connectFirst`).
    */
   connect: boolean;
+  /**
+   * Whether it can be read to them: 'off' when they did not ask for that,
+   * the organization has no voice service, or there is nothing to read;
+   * 'writing' until the script says what the briefing now does.
+   */
+  readAloud: 'off' | 'writing' | 'ready';
 }
 
 /**
@@ -164,6 +172,7 @@ export async function readBriefing(subject: string, now: Date = new Date()): Pro
       updating: false,
       problem: null,
       connect: false,
+      readAloud: 'off',
     };
   }
   const [row, connect, done] = await Promise.all([
@@ -196,7 +205,17 @@ export async function readBriefing(subject: string, now: Date = new Date()): Pro
         ? 'needs-sign-in'
         : 'failed',
     connect,
+    readAloud: prefs.readAloud ? await scriptState(document, done) : 'off',
   };
+}
+
+/** Whether the script is there to play, and says nothing they have since marked done. */
+async function scriptState(
+  document: BriefingDocument | null,
+  done: { id: string }[]
+): Promise<BriefingView['readAloud']> {
+  if (!document || isQuietBriefing(document) || !(await resolveVoiceConfig())) return 'off';
+  return document.spoken !== null && knowsWhatIsDone(document, done) ? 'ready' : 'writing';
 }
 
 /** What the person marked done lately, opened. What will not open is left out. */
@@ -309,7 +328,7 @@ export async function briefingPromptBlocks(subject: string): Promise<LlmContentB
     {
       type: 'text',
       // The opening tag is what the thread knows a briefing by
-      // (lib/chat/copy-text.ts's `carriesBriefing`): it shows the person
+      // (lib/chat/copy-text.ts's `briefingCarried`): it shows the person
       // a mark that their message took this with it.
       text:
         `<attachment name="Home briefing" kind="briefing" written="${view.generatedAt ?? ''}">\n` +

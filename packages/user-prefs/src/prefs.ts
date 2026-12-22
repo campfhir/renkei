@@ -1007,6 +1007,8 @@ export interface BriefingPrefs {
    * the ones included, so a connector added later is in without asking.
    */
   excludedConnectors: string[];
+  /** Read to them when they ask: a script is written with each briefing, and Home offers to play it. */
+  readAloud: boolean;
 }
 
 export const DEFAULT_BRIEFING_PREFS: BriefingPrefs = {
@@ -1018,6 +1020,7 @@ export const DEFAULT_BRIEFING_PREFS: BriefingPrefs = {
   activeTo: 20 * 60,
   timeZone: null,
   excludedConnectors: [],
+  readAloud: false,
 };
 
 /** A time of day a person can choose: a whole minute, midnight to 23:59. */
@@ -1070,6 +1073,7 @@ export function parseBriefingPrefs(stored: unknown): BriefingPrefs {
         }),
     timeZone: isZoneName(raw.timeZone) ? raw.timeZone : null,
     excludedConnectors: [...new Set(excluded)].sort(),
+    readAloud: boolOr(raw.readAloud, DEFAULT_BRIEFING_PREFS.readAloud),
   };
 }
 

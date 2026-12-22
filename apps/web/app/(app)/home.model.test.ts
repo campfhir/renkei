@@ -10,6 +10,7 @@ import {
   greeting,
   homeFace,
   homeReducer,
+  readAloudOffer,
   initHome,
   isUpdating,
   notice,
@@ -66,6 +67,7 @@ const briefing = (over: Partial<HomeBriefing> = {}): HomeBriefing => ({
   updating: false,
   problem: null,
   connect: false,
+  readAloud: 'off',
   ...over,
 });
 
@@ -650,5 +652,59 @@ describe('following up on something', () => {
     expect(after({ type: 'typed', text: 'Tell Sam I am late.' }, first).draft).toBe(
       'Tell Sam I am late.\nAbout “Review the notes”: Summarize them'
     );
+  });
+});
+
+describe('hearing the briefing', () => {
+  const ready: HomeAction = { type: 'read', briefing: briefing({ readAloud: 'ready' }) };
+  const writing: HomeAction = { type: 'read', briefing: briefing({ readAloud: 'writing' }) };
+
+  it('is offered to someone who has theirs read aloud, and nobody else', () => {
+    expect(readAloudOffer(after(ready))).toEqual({ ready: true });
+    expect(readAloudOffer(after({ type: 'read', briefing: briefing() }))).toBeNull();
+    const quiet = briefing({ document: EMPTY, readAloud: 'ready' });
+    expect(readAloudOffer(after({ type: 'read', briefing: quiet }))).toBeNull();
+  });
+
+  it('waits for a script being written, reading again until it is there', () => {
+    expect(readAloudOffer(after(writing))).toEqual({ ready: false });
+    expect(after(writing).redrafting).toBe(true);
+    expect(after(writing, ready).redrafting).toBe(false);
+    expect(readAloudOffer(after(writing, ready))).toEqual({ ready: true });
+  });
+
+  it('a script that never comes is not waited on for good', () => {
+    expect(after(writing, { type: 'redraftOverdue' }, writing).redrafting).toBe(false);
+  });
+
+  it('is not played while it still says something just marked done', () => {
+    const marked = after(ready, {
+      type: 'doneMarked',
+      item: { title: 'Reply', detail: null },
+      at: '2026-12-09T13:00:00.000Z',
+    });
+    expect(readAloudOffer(marked)).toEqual({ ready: false });
+  });
+
+  it('goes from getting ready to playing, held, and over', () => {
+    const says = (...states: ('idle' | 'loading' | 'speaking' | 'paused')[]) =>
+      after(
+        ready,
+        { type: 'listenAsked' },
+        ...states.map((state): HomeAction => ({ type: 'speaker', state }))
+      ).listening;
+    expect(says()).toBe('getting');
+    expect(says('loading')).toBe('getting');
+    expect(says('loading', 'speaking')).toBe('playing');
+    // The gap before the next sentence is not "getting ready" again.
+    expect(says('loading', 'speaking', 'loading')).toBe('playing');
+    expect(says('speaking', 'paused')).toBe('paused');
+    expect(says('speaking', 'idle')).toBe('idle');
+  });
+
+  it('that fails says why and can be tried again', () => {
+    const state = after(ready, { type: 'listenAsked' }, { type: 'listenFailed', problem: 'No.' });
+    expect(state).toMatchObject({ listening: 'idle', problem: 'No.' });
+    expect(after(ready, { type: 'listenAsked' }).problem).toBeNull();
   });
 });

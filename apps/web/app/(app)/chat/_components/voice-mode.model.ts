@@ -339,15 +339,51 @@ export function phaseOf(
   return 'listening';
 }
 
+/**
+ * Where a conversation that opens with the person's briefing has got to:
+ * its words on their way, being read, read (or cut short), or not to be
+ * had. Null in any other conversation, and once something has been asked.
+ */
+export type BriefingStage = 'getting' | 'reading' | 'read' | 'failed';
+
+/**
+ * The phase the wave is drawn in. The briefing is read whether or not the
+ * microphone is open yet, or can be: the wave follows the voice.
+ */
+export function shownPhase(
+  phase: Phase,
+  briefing: BriefingStage | null,
+  queueState: SpeechQueueState
+): Phase {
+  if (phase === 'recording') return phase;
+  if (briefing === 'getting') return 'thinking';
+  return briefing === 'reading' && queueState === 'speaking' ? 'speaking' : phase;
+}
+
+/** The line under the wave while the briefing is being got or read. */
+function briefingLabel(phase: Phase, muted: boolean, context: ScreenContext): string {
+  if (context.briefing === 'getting') return 'Getting your briefing…';
+  const reading = 'Reading your briefing';
+  if (phase === 'starting' || phase === 'error' || muted) return reading;
+  if (context.pushToTalk) return `${reading} — press Talk to ask`;
+  return context.echoCancellation ? `${reading} — talk to interrupt` : reading;
+}
+
 export interface ScreenContext {
   pushToTalk: boolean;
   echoCancellation: boolean;
   /** An ask is open. */
   asking: boolean;
+  briefing?: BriefingStage | null;
 }
 
 /** The line under the wave. */
 export function labelOf(phase: Phase, state: VoiceModeState, context: ScreenContext): string {
+  const { briefing } = context;
+  const heard = phase === 'recording' || phase === 'transcribing' || state.opening;
+  if ((briefing === 'getting' || briefing === 'reading') && !heard) {
+    return briefingLabel(phase, state.muted, context);
+  }
   if (phase === 'starting') return 'Opening the microphone…';
   if (phase === 'error') return 'Voice mode could not start';
   if (context.asking) return 'Permission needed — say allow, always allow, or deny';
@@ -408,8 +444,17 @@ export function hintOf(input: {
   transcript: string | null;
   spokenReply: string;
   pushToTalk: boolean;
+  briefing?: BriefingStage | null;
 }): string | null {
   if (input.transcript || input.spokenReply || input.phase !== 'listening') return null;
+  if (input.briefing === 'failed') {
+    return 'Your briefing could not be read to you just now. You can still ask about it.';
+  }
+  if (input.briefing === 'read') {
+    return input.pushToTalk
+      ? 'Press Talk and ask about anything in your briefing.'
+      : 'Ask about anything in your briefing.';
+  }
   return input.pushToTalk
     ? 'Press Talk, say what you want, then press Done. Ten seconds of silence ends it too. Press Talk over a reply to interrupt it; while the reply is still being worked out, a take waits its turn.'
     : 'Say something. Pause when you are done, and the reply is read to you. A few words over it interrupt it; while it is still being worked out, what you say waits its turn.';

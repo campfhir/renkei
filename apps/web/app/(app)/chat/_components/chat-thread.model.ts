@@ -15,6 +15,7 @@ import { isRecord, isString, recordOrNull } from '@renkei/guards';
 import type { ChatMessageView, ChatView, ModelOption, QueuedSend } from '@/lib/chat/views';
 import { resumeCodeOf } from '@/lib/code/local/resume-code';
 import type { ComposerSubmit, QueuedComposerItem } from './composer.model';
+import type { BriefingStage } from './voice-mode.model';
 
 export type ManageDialog = 'rename' | 'delete' | 'branch';
 
@@ -344,13 +345,16 @@ export function sendIdFor(lost: LostSend | null, request: string, fresh: string)
 
 export function turnRequest(
   input: ComposerSubmit,
-  modelId: string | null
+  modelId: string | null,
+  /** The chat was opened from the briefing and this is its first message: the briefing goes along. */
+  briefing = false
 ): {
   text: string;
   attachmentIds: string[];
   llmModelId: string | null;
   voice?: true;
   agentId?: string;
+  briefing?: true;
 } {
   return {
     text: input.text,
@@ -359,7 +363,26 @@ export function turnRequest(
     ...(input.voice ? { voice: true as const } : {}),
     // Addressed to an agent from the composer (agent-mention.model.ts).
     ...(input.agentId ? { agentId: input.agentId } : {}),
+    ...(briefing ? { briefing: true as const } : {}),
   };
+}
+
+/**
+ * Where the reading of the briefing a conversation opens with has got to.
+ * Null in a chat not opened from one, and once something has been asked.
+ */
+export function briefingStage(input: {
+  opened: boolean;
+  /** The words, once they are here; 'failed' when they could not be had. */
+  words: string | 'failed' | null;
+  /** The speaker is reading them. */
+  sounding: boolean;
+  messages: number;
+}): BriefingStage | null {
+  if (!input.opened || input.messages > 0) return null;
+  if (input.words === 'failed') return 'failed';
+  if (input.words === null) return 'getting';
+  return input.sounding ? 'reading' : 'read';
 }
 
 /** What a resend asks for: the edited text and new files, or (null) the prompt as it was. */

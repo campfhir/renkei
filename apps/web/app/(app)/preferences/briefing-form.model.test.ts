@@ -20,6 +20,7 @@ const PREFS = {
   activeFrom: 480,
   activeTo: 1200,
   excludedConnectors: [],
+  readAloud: false,
 };
 
 const after = (...actions: BriefingFormAction[]) =>
@@ -47,6 +48,13 @@ describe('the briefing preferences form', () => {
     ).toBe(false);
   });
 
+  it('having it read aloud is off until asked for, and is saved with the rest', () => {
+    expect(after().fields.readAloud).toBe(false);
+    const asked = after({ type: 'readAloudSet', on: true });
+    expect(canSave(asked)).toBe(true);
+    expect(briefingRequest(asked.fields)).toMatchObject({ briefing: { readAloud: true } });
+  });
+
   it('sends the times as minutes after midnight, with everything else as it stands', () => {
     const state = after(
       { type: 'timeTyped', which: 'afternoon', value: '16:15' },
@@ -61,6 +69,7 @@ describe('the briefing preferences form', () => {
         activeFrom: 480,
         activeTo: 1200,
         excludedConnectors: [],
+        readAloud: false,
       },
     });
   });

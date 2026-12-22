@@ -14,6 +14,7 @@
 import { recordOrNull } from '@renkei/guards';
 import { zoneElsewhere } from '@renkei/settings/zone-time';
 import { withBack } from '@/lib/connectors/connect-return';
+import type { SpeechQueueState } from '@/lib/voice/speech-queue';
 
 export interface HomeItem {
   title: string;
@@ -73,7 +74,12 @@ export interface HomeBriefing {
   problem: 'needs-sign-in' | 'failed' | null;
   /** Nothing of theirs that a briefing reads is connected, and something could be. */
   connect: boolean;
+  /** Whether it can be read to them; 'writing' until its script says what it now does. */
+  readAloud: 'off' | 'writing' | 'ready';
 }
+
+/** The briefing being read on the page: asked for, sounding, held, or not. */
+export type HomeListening = 'idle' | 'getting' | 'playing' | 'paused';
 
 export interface HomeState {
   /** Null until the briefing has been read. */
@@ -94,6 +100,9 @@ export interface HomeState {
   asked: boolean;
   /** Something was marked done or put back, and the briefing without it has not shown yet. */
   redrafting: boolean;
+  /** Home stopped waiting on a redraft: it does not start waiting again by itself. */
+  overdue: boolean;
+  listening: HomeListening;
 }
 
 /** What tells one item from another: the words it is written in. */
@@ -119,6 +128,11 @@ export type HomeAction =
   | { type: 'putBackFailed'; done: HomeDone; problem: string }
   /** The redraft is taking longer than is worth waiting on: it shows when Home is next read. */
   | { type: 'redraftOverdue' }
+  /** Listen pressed: the words are on their way. */
+  | { type: 'listenAsked' }
+  /** What the speaker is doing now. */
+  | { type: 'speaker'; state: SpeechQueueState }
+  | { type: 'listenFailed'; problem: string }
   /** The person pressed into the chat box, or left it for the rest of the page. */
   | { type: 'boxEntered' }
   | { type: 'boxLeft' }
@@ -139,6 +153,8 @@ export const initHome: HomeState = {
   problem: null,
   asked: false,
   redrafting: false,
+  overdue: false,
+  listening: 'idle',
 };
 
 const sameWords = (a: ItemWords, b: ItemWords) => a.title === b.title && a.detail === b.detail;
@@ -153,6 +169,7 @@ function withDone(state: HomeState, change: (done: HomeDone[]) => HomeDone[]): H
 function isRedrafted(briefing: HomeBriefing): boolean {
   const known = briefing.document?.doneIds ?? [];
   return (
+    briefing.readAloud !== 'writing' &&
     known.length === briefing.done.length &&
     briefing.done.every((entry) => entry.id !== null && known.includes(entry.id))
   );
@@ -174,7 +191,10 @@ export function homeReducer(state: HomeState, action: HomeAction): HomeState {
         ...state,
         briefing,
         unread: false,
-        redrafting: state.redrafting && !isRedrafted(briefing),
+        // A script being written is waited on too, so Listen comes on by itself.
+        redrafting:
+          (state.redrafting || (briefing.readAloud === 'writing' && !state.overdue)) &&
+          !isRedrafted(briefing),
         // Once the server says one is being written, or a newer one is in, the ask is answered.
         asked:
           state.asked &&
@@ -206,7 +226,7 @@ export function homeReducer(state: HomeState, action: HomeAction): HomeState {
         ...done,
       ]);
     case 'doneSaved':
-      return withDone({ ...state, redrafting: true }, (done) =>
+      return withDone({ ...state, redrafting: true, overdue: false }, (done) =>
         done.map((entry) => (sameWords(entry, action.item) ? { ...entry, id: action.id } : entry))
       );
     case 'doneFailed':
@@ -214,7 +234,7 @@ export function homeReducer(state: HomeState, action: HomeAction): HomeState {
         done.filter((entry) => entry.id !== null || !sameWords(entry, action.item))
       );
     case 'putBack':
-      return withDone({ ...state, redrafting: true, problem: null }, (done) =>
+      return withDone({ ...state, redrafting: true, overdue: false, problem: null }, (done) =>
         done.filter((entry) => entry.id !== action.id)
       );
     case 'putBackFailed':
@@ -223,7 +243,13 @@ export function homeReducer(state: HomeState, action: HomeAction): HomeState {
         ...done,
       ]);
     case 'redraftOverdue':
-      return { ...state, redrafting: false };
+      return { ...state, redrafting: false, overdue: true };
+    case 'listenAsked':
+      return { ...state, listening: 'getting', problem: null };
+    case 'speaker':
+      return { ...state, listening: listeningTo(action.state, state.listening) };
+    case 'listenFailed':
+      return { ...state, listening: 'idle', problem: action.problem };
     case 'boxEntered':
       return { ...state, composing: true };
     case 'boxLeft':
@@ -239,6 +265,31 @@ export function homeReducer(state: HomeState, action: HomeAction): HomeState {
     case 'refreshFailed':
       return { ...state, asked: false, problem: action.problem };
   }
+}
+
+/** What the buttons say of the speaker. Between two sentences it is still playing. */
+function listeningTo(speaker: SpeechQueueState, before: HomeListening): HomeListening {
+  switch (speaker) {
+    case 'speaking':
+      return 'playing';
+    case 'paused':
+      return 'paused';
+    case 'loading':
+      return before === 'playing' ? 'playing' : 'getting';
+    case 'idle':
+      return 'idle';
+  }
+}
+
+/**
+ * What Home offers of the briefing for the ear: nothing (null) where they
+ * do not have it read aloud, else whether it can be played now. Something
+ * just marked done is still in the script until the redraft is in.
+ */
+export function readAloudOffer(state: HomeState): { ready: boolean } | null {
+  const briefing = state.briefing;
+  if (!briefing || homeFace(state) !== 'briefing' || briefing.readAloud === 'off') return null;
+  return { ready: isRedrafted(briefing) && !state.leaving };
 }
 
 function isQuiet(written: HomeDocument): boolean {

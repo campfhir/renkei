@@ -20,6 +20,8 @@ export interface BriefingFields {
   dayTo: string;
   /** Connectors the briefing leaves out, by key. */
   excluded: string[];
+  /** Offer to read it to them on Home. */
+  readAloud: boolean;
 }
 
 export type BriefingFormStatus = 'idle' | 'saving' | 'saved' | 'failed';
@@ -36,6 +38,7 @@ export type BriefingFormAction =
   | { type: 'enabledSet'; on: boolean }
   | { type: 'timeTyped'; which: 'morning' | 'afternoon' | 'dayFrom' | 'dayTo'; value: string }
   | { type: 'weekdaysOnlySet'; on: boolean }
+  | { type: 'readAloudSet'; on: boolean }
   /** A connector's box ticked (read it) or cleared (leave it out). */
   | { type: 'connectorSet'; key: string; included: boolean }
   | { type: 'sent' }
@@ -63,6 +66,7 @@ export function initBriefingForm(prefs: {
   activeFrom: number;
   activeTo: number;
   excludedConnectors: string[];
+  readAloud: boolean;
 }): BriefingFormState {
   const fields: BriefingFields = {
     enabled: prefs.enabled,
@@ -72,6 +76,7 @@ export function initBriefingForm(prefs: {
     dayFrom: timeOf(prefs.activeFrom),
     dayTo: timeOf(prefs.activeTo),
     excluded: [...prefs.excludedConnectors].sort(),
+    readAloud: prefs.readAloud,
   };
   return { fields, saved: fields, status: 'idle', problem: null };
 }
@@ -91,6 +96,8 @@ export function briefingFormReducer(
       return edited(state, { [action.which]: action.value });
     case 'weekdaysOnlySet':
       return edited(state, { weekdaysOnly: action.on });
+    case 'readAloudSet':
+      return edited(state, { readAloud: action.on });
     case 'connectorSet': {
       const others = state.fields.excluded.filter((key) => key !== action.key);
       return edited(state, {
@@ -112,6 +119,7 @@ function same(a: BriefingFields, b: BriefingFields): boolean {
     a.morning === b.morning &&
     a.afternoon === b.afternoon &&
     a.weekdaysOnly === b.weekdaysOnly &&
+    a.readAloud === b.readAloud &&
     a.dayFrom === b.dayFrom &&
     a.dayTo === b.dayTo &&
     a.excluded.join('\n') === b.excluded.join('\n')
@@ -140,6 +148,7 @@ export interface BriefingRequest {
     activeFrom: number;
     activeTo: number;
     excludedConnectors: string[];
+    readAloud: boolean;
   };
 }
 
@@ -165,6 +174,7 @@ export function briefingRequest(fields: BriefingFields): BriefingRequest | { err
       activeFrom,
       activeTo,
       excludedConnectors: fields.excluded,
+      readAloud: fields.readAloud,
     },
   };
 }

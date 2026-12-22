@@ -23,5 +23,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     });
     return NextResponse.json({ error: 'The briefing could not be read' }, { status: 500 });
   }
-  return NextResponse.json(briefing.val);
+  const { document, ...state } = briefing.val;
+  if (!document) return NextResponse.json({ ...state, document });
+  // The script is for a voice (./read-aloud), and no part of the page.
+  const { spoken: _spoken, ...drawn } = document;
+  return NextResponse.json({ ...state, document: drawn });
 }

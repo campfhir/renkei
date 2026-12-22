@@ -43,6 +43,7 @@ export default function BriefingForm({
   sources,
   timeZone,
   offForEveryone = false,
+  voiceOffered,
 }: {
   initial: BriefingPrefs;
   /** The person's connectors that offer a summary. */
@@ -51,6 +52,8 @@ export default function BriefingForm({
   timeZone: string;
   /** The organization has turned briefings off: what is chosen here waits until it turns them on. */
   offForEveryone?: boolean;
+  /** The organization has a voice service, so it can be read aloud. */
+  voiceOffered: boolean;
 }) {
   const [state, dispatch] = useReducer(briefingFormReducer, initial, initBriefingForm);
   const { fields } = state;
@@ -188,6 +191,32 @@ export default function BriefingForm({
           </label>
         </div>
       </fieldset>
+
+      {voiceOffered ? (
+        <fieldset disabled={!on} className={on ? 'mt-4' : 'mt-4 opacity-60'}>
+          <legend className="text-sm font-medium">Hear it</legend>
+          <label className="mt-2 flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={fields.readAloud}
+              onChange={(event) => dispatch({ type: 'readAloudSet', on: event.target.checked })}
+            />
+            <span>
+              Read my briefing aloud
+              <span className="block text-xs text-gray-500 dark:text-gray-400">
+                Home gets a button to play it, and one to talk it through: it is read to you, then
+                you ask about it out loud. Nothing plays until you press one. It uses the voice you
+                chose under{' '}
+                <Link href="/preferences/voice" className="underline">
+                  Voice
+                </Link>
+                .
+              </span>
+            </span>
+          </label>
+        </fieldset>
+      ) : null}
 
       {sources.length > 0 ? (
         <fieldset disabled={!on} className={on ? 'mt-4' : 'mt-4 opacity-60'}>

@@ -59,14 +59,17 @@ import {
   EMPTY_BRIEFING,
   NOTHING_NEW,
   WRITE_BRIEFING_DEF,
+  WRITE_SPOKEN_BRIEFING_DEF,
   WRITE_BRIEFING_TOOL,
   digestSystemPrompt,
   doneSince,
   knowsWhatIsDone,
   mergeSystemPrompt,
   mergeTask,
+  needsScript,
   parseBriefingDocument,
   parseDoneItem,
+  plainScript,
   type BriefingDocument,
   type ConnectorSummary,
   type DigestNote,
@@ -286,6 +289,8 @@ function briefingParts(deps: Pick<BriefingDeps, 'resolveLlm' | 'now'>) {
     timeZone: string;
     seenTimeZone: string | null;
     done: DoneEntry[];
+    /** They have it read to them: the script is written too. */
+    spoken: boolean;
     /** The briefing as it stands, for a redraft: what is not done keeps its words. */
     standing?: BriefingDocument;
   }): Promise<BriefingDocument | null> {
@@ -301,9 +306,10 @@ function briefingParts(deps: Pick<BriefingDeps, 'resolveLlm' | 'now'>) {
         now: new Date(now()).toISOString(),
         timeZone: input.timeZone,
         seenTimeZone: input.seenTimeZone,
+        spoken: input.spoken,
       }),
       messages: [{ role: 'user', content: [{ type: 'text', text: task }] }],
-      tools: [WRITE_BRIEFING_DEF],
+      tools: [input.spoken ? WRITE_SPOKEN_BRIEFING_DEF : WRITE_BRIEFING_DEF],
       toolChoice: { name: WRITE_BRIEFING_TOOL },
       maxTokens: llm.maxOutputTokens,
       ...(llm.temperature !== undefined ? { temperature: llm.temperature } : {}),
@@ -333,9 +339,25 @@ function briefingParts(deps: Pick<BriefingDeps, 'resolveLlm' | 'now'>) {
   return { store, now, keyDelegated, briefingLlm, whatIsDone, recordUsage, merge, seal };
 }
 
-/** A briefing as it is stored: with the zone its times are in and what it was written knowing. */
-function storedDocument(document: BriefingDocument, timeZone: string, done: DoneEntry[]): string {
-  return JSON.stringify({ ...document, timeZone, doneIds: done.map((entry) => entry.id) });
+/**
+ * A briefing as it is stored: with the zone its times are in, what it was
+ * written knowing, and its script when they have it read to them.
+ */
+function storedDocument(
+  document: BriefingDocument,
+  written: { timeZone: string; done: DoneEntry[]; spoken: boolean }
+): string {
+  return JSON.stringify({
+    ...document,
+    timeZone: written.timeZone,
+    doneIds: written.done.map((entry) => entry.id),
+    // A model that left the script out does not leave them with nothing to hear.
+    spoken: needsScript(document, written.spoken)
+      ? plainScript(document)
+      : written.spoken
+        ? document.spoken
+        : null,
+  });
 }
 
 export function createBriefingHandler(deps: BriefingDeps) {
@@ -639,12 +661,16 @@ export function createBriefingHandler(deps: BriefingDeps) {
               timeZone,
               seenTimeZone: prefs.seenTimeZone,
               done,
+              spoken: prefs.readAloud,
             });
       if (!document) return 'unreadable';
 
       await briefings.save(subject, {
         // Its times are words in this zone, whatever zone it is later read in.
-        content: await seal(subject, storedDocument(document, timeZone, done)),
+        content: await seal(
+          subject,
+          storedDocument(document, { timeZone, done, spoken: prefs.readAloud })
+        ),
         generatedAt: startedAt,
       });
       logger.info('{actor} has a new briefing, read from {sources} of their connectors', {
@@ -726,7 +752,7 @@ async function standingNotes(
 
 /**
  * The redraft job: the person's briefing without what they marked done,
- * or with what they put back. Nothing to do is the usual end of a second
+ * with what they put back, or with a script once they have it read aloud. Nothing to do is the usual end of a second
  * press: the first job already knew of it.
  */
 export function createBriefingRedraftHandler(deps: Pick<BriefingDeps, 'resolveLlm' | 'now'> = {}) {
@@ -747,7 +773,9 @@ export function createBriefingRedraftHandler(deps: Pick<BriefingDeps, 'resolveLl
     const standing = parseBriefingDocument(parsed(opened.val[0]));
     if (!standing) return 'unreadable';
     const done = await whatIsDone(subject);
-    if (knowsWhatIsDone(standing, done)) return 'nothing-to-do';
+    if (knowsWhatIsDone(standing, done) && !needsScript(standing, prefs.readAloud)) {
+      return 'nothing-to-do';
+    }
 
     const notes = await standingNotes(
       subject,
@@ -769,13 +797,14 @@ export function createBriefingRedraftHandler(deps: Pick<BriefingDeps, 'resolveLl
       timeZone,
       seenTimeZone: prefs.seenTimeZone,
       done,
+      spoken: prefs.readAloud,
       standing,
     });
     if (!document) return 'unreadable';
     await store().briefings.redraft(
       subject,
       row.generatedAt,
-      await seal(subject, storedDocument(document, timeZone, done))
+      await seal(subject, storedDocument(document, { timeZone, done, spoken: prefs.readAloud }))
     );
     logger.info("{actor}'s briefing was put together again with {done} things marked done", {
       component: 'worker-agents/briefing',

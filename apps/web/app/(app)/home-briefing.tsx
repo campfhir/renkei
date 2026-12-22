@@ -28,12 +28,15 @@ import { useRouter } from 'next/navigation';
 import { Button, IconButton, Notice, buttonClass, cardClass, chipClass } from '@renkei/ui';
 import { CONNECTOR_SUMMARIES } from '@renkei/briefing';
 import ItemActions from './home-item-actions';
+import HomeListen from './home-listen';
+import { useBriefingVoice } from './use-briefing-voice';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { connectedArrival } from '@/components/connected-notice';
 import { Icon, ICONS } from '@/components/icons';
 import { Skeleton, SkeletonText } from '@/components/skeleton';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import { signInUrl } from '@/lib/sign-in-url';
+import type { VoiceAvailability } from '@/lib/voice/availability';
 import { readyLine } from '@/lib/notifications/needs-you';
 import DayBlocks from './day-blocks';
 import {
@@ -56,6 +59,7 @@ import {
   initHome,
   isUpdating,
   notice,
+  readAloudOffer,
   sendRequest,
   shouldPoll,
   updatedLine,
@@ -326,17 +330,25 @@ function Briefing({
 export default function HomeBriefing({
   name,
   waiting,
+  voice,
 }: {
   /** How the person is named, for the greeting. */
   name: string | null;
   /** The cards waiting on the person's OK, by title, newest first: Home says so and links to them. */
   waiting: string[];
+  /** How the person has voice set up; null where the organization has none. */
+  voice: VoiceAvailability | null;
 }) {
   const router = useRouter();
   const [state, dispatch] = useReducer(homeReducer, initHome);
   const zone = useRef<string | null>(null);
   const zoneSaved = useRef(false);
   const box = useRef<HTMLTextAreaElement | null>(null);
+
+  const speaker = useBriefingVoice(voice, {
+    state: (speaking) => dispatch({ type: 'speaker', state: speaking }),
+    failed: (problem) => dispatch({ type: 'listenFailed', problem }),
+  });
 
   const read = useCallback(async () => {
     const { data } = await getJson<HomeBriefing>('/api/briefing');
@@ -412,9 +424,26 @@ export default function HomeBriefing({
     else void read();
   }
 
+  /** Into a voice conversation that reads the briefing, then listens. */
+  async function talk() {
+    const handOver = speaker.talk();
+    dispatch({ type: 'sendStarted' });
+    const chat = await sendJsonFull<{ chatId: string }>('/api/chat/chats', 'POST', {});
+    if (!chat.data?.chatId) {
+      dispatch({
+        type: 'sendFailed',
+        problem: chat.error ?? 'The conversation could not be started.',
+      });
+      return;
+    }
+    handOver(chat.data.chatId);
+    router.push(`/chat/${chat.data.chatId}`);
+  }
+
   async function send() {
     if (!canSend(state)) return;
     const request = sendRequest(state, zone.current);
+    speaker.stop();
     dispatch({ type: 'sendStarted' });
     const chat = await sendJsonFull<{ chatId: string }>('/api/chat/chats', 'POST', {});
     if (!chat.data?.chatId) {
@@ -442,6 +471,7 @@ export default function HomeBriefing({
   const ready = waitingOnHome(waiting);
   const line = centredLine(state);
   const connect = connectLine(state);
+  const aloud = voice ? readAloudOffer(state) : null;
 
   const warning = said ? (
     <Notice tone="warning" className="flex flex-wrap items-center justify-between gap-2 text-left">
@@ -539,6 +569,20 @@ export default function HomeBriefing({
                 </div>
               )}
             </div>
+            {aloud ? (
+              <HomeListen
+                ready={aloud.ready}
+                listening={state.listening}
+                onListen={() => {
+                  dispatch({ type: 'listenAsked' });
+                  void speaker.listen();
+                }}
+                onPause={speaker.pause}
+                onResume={speaker.resume}
+                onStop={speaker.stop}
+                onTalk={() => void talk()}
+              />
+            ) : null}
             {warning}
             {connect ? (
               <Notice className="flex flex-wrap items-center justify-between gap-2">

@@ -404,6 +404,16 @@ describe('briefing job', () => {
     expect(second.models).toEqual([modelId]);
   });
 
+  it('always comes with something to read to someone who has it read aloud', async () => {
+    const subject = await person();
+    await patchBriefingPrefs(subject, { readAloud: true });
+    // This model leaves the script out.
+    await harness(reads).handle({ payload: { subject } });
+    expect((await briefingOf(subject)).document?.spoken).toContain(
+      'Reply to Grace about the budget.'
+    );
+  });
+
   it('says where a person away from the zone they keep is, and what time it is there', async () => {
     const subject = await person();
     await patchAccountPrefs(subject, { timeZone: 'America/Los_Angeles' });
@@ -463,6 +473,22 @@ describe('briefing job', () => {
       await untouched.redraft({ payload: { subject } });
       await untouched.redraft({ payload: { subject } });
       expect(untouched.requests).toHaveLength(1);
+    });
+
+    it('writes a script for someone who now has their briefing read aloud', async () => {
+      const subject = await person();
+      await harness(reads).handle({ payload: { subject } });
+      expect((await briefingOf(subject)).document?.spoken).toBeNull();
+
+      await patchBriefingPrefs(subject, { readAloud: true });
+      const { redraft, requests } = harness(() =>
+        calls(WRITE_BRIEFING_TOOL, { ...DOCUMENT, spoken: 'Start with Grace.' })
+      );
+      await redraft({ payload: { subject } });
+      await redraft({ payload: { subject } });
+      expect(requests).toHaveLength(1);
+      expect(JSON.stringify(requests[0].tools)).toContain('"spoken"');
+      expect((await briefingOf(subject)).document?.spoken).toBe('Start with Grace.');
     });
 
     it('is on the ledger as briefing, off the person’s limits', async () => {

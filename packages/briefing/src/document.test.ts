@@ -45,6 +45,7 @@ describe('parseBriefingDocument', () => {
       prompts: ['Draft a reply to Priya'],
       timeZone: 'America/New_York',
       doneIds: ['done-1'],
+      spoken: 'Start with Grace, who has asked twice.',
     };
     expect(parseBriefingDocument(written)).toEqual(written);
   });

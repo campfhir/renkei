@@ -79,6 +79,7 @@ const BRIEFING = {
   updating: false,
   problem: null,
   connect: false,
+  readAloud: 'off',
 };
 
 /** Before a first briefing. What is connected, and what could be, is org-wide state: answered here. */

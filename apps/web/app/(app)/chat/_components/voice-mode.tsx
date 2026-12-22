@@ -81,12 +81,14 @@ import {
   recorderMuted,
   replyExcerpt,
   routeUtterance,
+  shownPhase,
   stillWorkingDue,
   takePress,
   talkEnabled,
   toneOf,
   voiceModeReducer,
   workingLine,
+  type BriefingStage,
   type VoiceActivity,
 } from './voice-mode.model';
 import { buttonClass, iconButtonClass } from '@renkei/ui';
@@ -127,6 +129,7 @@ export default function VoiceMode({
   queue,
   queueState,
   running,
+  briefing,
   replyText,
   accent,
   userAccent,
@@ -166,7 +169,12 @@ export default function VoiceMode({
   queueState: SpeechQueueState;
   /** A turn is in flight (a reply is being written). */
   running: boolean;
-  /** The latest reply's Markdown, for the transcript panel. */
+  /** The conversation opens with the person's briefing: where that has got to. */
+  briefing: BriefingStage | null;
+  /**
+   * The latest reply's Markdown, for the transcript panel; the briefing's
+   * words while they are read, to know them from the person's.
+   */
   replyText: string;
   /** Tool calls running right now, oldest first; announced as they start. */
   activity: VoiceActivity[];
@@ -186,7 +194,8 @@ export default function VoiceMode({
   onCorrect: (ticket: VoiceSendTicket, text: string) => void;
   /** Stop the reply: silence the voice and cancel the turn. */
   onInterrupt: () => void;
-  onClose: () => void;
+  /** Left for the page before it, or closed to type in the chat. */
+  onClose: (how: 'leave' | 'type') => void;
 }) {
   const [state, dispatch] = useReducer(voiceModeReducer, initialVoiceMode);
   const phase = phaseOf(state, { queueState, running });
@@ -485,11 +494,14 @@ export default function VoiceMode({
     recorder.current?.setMuted(muteRecorder);
   }, [muteRecorder]);
 
-  const close = useCallback(() => {
-    recorder.current?.stop();
-    queue.stop();
-    onClose();
-  }, [queue, onClose]);
+  const close = useCallback(
+    (how: 'leave' | 'type') => {
+      recorder.current?.stop();
+      queue.stop();
+      onClose(how);
+    },
+    [queue, onClose]
+  );
 
   /** Push-to-talk's Talk/Done (voice-mode.model.ts's takePress). */
   const opening = state.opening;
@@ -525,7 +537,7 @@ export default function VoiceMode({
           event.target instanceof Element &&
           event.target.closest('button, input, select, textarea, a') !== null,
       });
-      if (action === 'close') close();
+      if (action === 'close') close('leave');
       if (action === 'take') {
         event.preventDefault();
         toggleTake();
@@ -537,8 +549,8 @@ export default function VoiceMode({
 
   const { muted, recording, deciding, decisionError, error, transcript, heard } = state;
   const asking = permission !== null;
-  const label = labelOf(phase, state, { pushToTalk, echoCancellation, asking });
-  const tone: WaveTone = toneOf(phase, muted, pushToTalk);
+  const label = labelOf(phase, state, { pushToTalk, echoCancellation, asking, briefing });
+  const tone: WaveTone = toneOf(shownPhase(phase, briefing, queueState), muted, pushToTalk);
   // Whose sound the wave follows: the speaker's, the microphone's, or none.
   const waveLevels = tone === 'speaking' ? queue : tone === 'listening' ? micLevels.current : null;
   const working = workingLine({
@@ -550,7 +562,7 @@ export default function VoiceMode({
   });
   // What waits behind this reply, said once so the person knows they were heard.
   const queuedNote = queuedLine(queued, busy);
-  const hint = hintOf({ phase, transcript, spokenReply, pushToTalk });
+  const hint = hintOf({ phase, transcript, spokenReply, pushToTalk, briefing });
 
   return (
     <div
@@ -566,7 +578,7 @@ export default function VoiceMode({
         </span>
         <button
           type="button"
-          onClick={close}
+          onClick={() => close('leave')}
           aria-label="Leave voice mode"
           className={iconButtonClass()}
         >
@@ -671,7 +683,8 @@ export default function VoiceMode({
               ) : null}
             </div>
           ) : null}
-          {spokenReply ? (
+          {/* The briefing is heard, not shown. */}
+          {spokenReply && !briefing ? (
             <p className="max-h-40 overflow-y-auto rounded-2xl rounded-bl-sm bg-gray-100 px-4 py-2 text-gray-800 dark:bg-gray-900 dark:text-gray-200">
               {replyExcerpt(spokenReply)}
             </p>
@@ -720,13 +733,16 @@ export default function VoiceMode({
             onClick={onInterrupt}
             className="flex items-center gap-2 rounded-full bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-300"
           >
-            <Icon path={ICONS.stop} className="h-4 w-4" />
-            Stop
+            <Icon
+              path={briefing === 'reading' ? ICONS.microphone : ICONS.stop}
+              className="h-4 w-4"
+            />
+            {briefing === 'reading' ? 'Ask now' : 'Stop'}
           </button>
         ) : null}
         <button
           type="button"
-          onClick={close}
+          onClick={() => close('type')}
           className="rounded-full border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
         >
           Type instead

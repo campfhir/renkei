@@ -75,6 +75,11 @@ export interface BriefingDocument {
    * a redraft.
    */
   doneIds: string[];
+  /**
+   * The briefing as a voice reads it (spoken.ts), never drawn. Null for
+   * someone who does not have theirs read aloud.
+   */
+  spoken: string | null;
 }
 
 export const BRIEFING_LIMITS = {
@@ -87,6 +92,7 @@ export const BRIEFING_LIMITS = {
   prompts: 3,
   promptChars: 80,
   actions: 3,
+  spokenChars: 2_600,
 } as const;
 
 export const EMPTY_BRIEFING: BriefingDocument = {
@@ -99,6 +105,7 @@ export const EMPTY_BRIEFING: BriefingDocument = {
   prompts: [],
   timeZone: null,
   doneIds: [],
+  spoken: null,
 };
 
 /** Trimmed, on one line, cut at `max` with an ellipsis; null when nothing is left. */
@@ -205,6 +212,7 @@ export function parseBriefingDocument(value: unknown): BriefingDocument | null {
     prompts: listOf(value.prompts, limits.prompts, (entry) => text(entry, limits.promptChars)),
     timeZone: isTimeZone(value.timeZone) ? value.timeZone : null,
     doneIds: Array.isArray(value.doneIds) ? value.doneIds.filter(isString) : [],
+    spoken: text(value.spoken, limits.spokenChars),
   };
 }
 
@@ -318,5 +326,21 @@ export const WRITE_BRIEFING_DEF = {
       },
     },
     required: ['waitingOnYou', 'waitingOnOthers', 'goodToKnow', 'prompts'],
+  },
+};
+
+/** The same tool for someone who has their briefing read to them: it asks for the script too. */
+export const WRITE_SPOKEN_BRIEFING_DEF = {
+  ...WRITE_BRIEFING_DEF,
+  inputSchema: {
+    ...WRITE_BRIEFING_DEF.inputSchema,
+    properties: {
+      ...WRITE_BRIEFING_DEF.inputSchema.properties,
+      spoken: {
+        type: 'string',
+        description: 'The briefing as it is read aloud: 120 to 180 words, about a minute.',
+      },
+    },
+    required: [...WRITE_BRIEFING_DEF.inputSchema.required, 'spoken'],
   },
 };

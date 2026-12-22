@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-22',
     entries: [
       {
+        kind: 'added',
+        title: 'Hear your briefing',
+        detail:
+          'Turn on Read my briefing aloud under Preferences › Briefing, and Home can play it to you in your own voice settings. Talk it through reads it in a voice conversation, then listens, so you can ask about it out loud straight away. Nothing plays until you press a button.',
+      },
+      {
         kind: 'fixed',
         title: 'The right time when you are travelling',
         detail:

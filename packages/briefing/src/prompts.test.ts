@@ -69,9 +69,12 @@ describe('the day it is, as the model is told it', () => {
       now,
       timeZone,
       seenTimeZone: timeZone,
+      spoken: false,
     });
     expect(prompt).toContain('For them it is Monday 21 December 2026, 16:50');
     expect(prompt).not.toContain(now);
+    // A script is asked for only of someone who has it read to them.
+    expect(prompt).not.toContain('`spoken`');
     expect(
       mergeTask([{ label: 'spaces and meetings', report: 'A.', generatedAt: now }], timeZone)
     ).toContain('read="Monday 21 December 2026, 16:50"');
@@ -81,7 +84,13 @@ describe('the day it is, as the model is told it', () => {
 describe('someone away from the zone they keep', () => {
   const now = '2026-12-22T00:50:00.000Z';
   const told = (seenTimeZone: string | null) =>
-    mergeSystemPrompt({ person: 'Ada', now, timeZone: 'America/Los_Angeles', seenTimeZone });
+    mergeSystemPrompt({
+      person: 'Ada',
+      now,
+      timeZone: 'America/Los_Angeles',
+      seenTimeZone,
+      spoken: true,
+    });
 
   it('is said to be there, with the time it is there', () => {
     expect(told('Asia/Tokyo')).toContain(

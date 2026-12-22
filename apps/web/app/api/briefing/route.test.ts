@@ -37,6 +37,24 @@ jest.mock('@renkei/queue', () => ({
   }),
 }));
 
+const complete = jest.fn();
+jest.mock('@renkei/agent-llm', () => ({
+  ...jest.requireActual('@renkei/agent-llm'),
+  resolveAgentLlm: async () => ({
+    ok: true,
+    val: {
+      provider: { complete },
+      modelConfigId: null,
+      providerName: 'anthropic',
+      model: 'stub-model',
+      maxOutputTokens: 512,
+    },
+  }),
+}));
+
+let voiceService: object | null = null;
+jest.mock('@/lib/voice/config', () => ({ resolveVoiceConfig: async () => voiceService }));
+
 import { NextRequest } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
@@ -45,6 +63,7 @@ import { GET } from './route';
 import { POST } from './refresh/route';
 import { POST as MARK_DONE } from './done/route';
 import { DELETE as PUT_BACK } from './done/[doneId]/route';
+import { POST as READ_ALOUD } from './read-aloud/route';
 import { PATCH } from '../preferences/route';
 
 const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
@@ -65,6 +84,7 @@ useTestDataStore();
 beforeEach(() => {
   jest.clearAllMocks();
   enqueued.length = 0;
+  voiceService = null;
   invalidateSettingsCache();
   // A fresh person each test: the preference reader caches per subject.
   count += 1;
@@ -108,6 +128,7 @@ describe('GET /api/briefing', () => {
       problem: null,
       // Nothing is on offer to connect until the organization sets something up.
       connect: false,
+      readAloud: 'off',
     });
   });
 
@@ -163,6 +184,7 @@ describe('GET /api/briefing', () => {
       updating: false,
       problem: null,
       connect: false,
+      readAloud: 'off',
     });
   });
 
@@ -323,5 +345,85 @@ describe('PATCH /api/preferences — briefing', () => {
   it('refuses a time zone nobody has', async () => {
     const response = await patch({ briefing: { timeZone: 'Mars/Olympus' } });
     expect(response.status).toBe(400);
+  });
+});
+
+describe('having it read aloud', () => {
+  const SCRIPT = 'Start with Grace, who has asked twice.';
+  const written = async (document: object) => {
+    await getDataStore().briefings.schedule(subject, null);
+    await getDataStore().briefings.save(subject, {
+      content: seal(document),
+      generatedAt: new Date(),
+    });
+  };
+  const readAloud = () =>
+    READ_ALOUD(new NextRequest('http://test.local/api/briefing/read-aloud', { method: 'POST' }));
+
+  beforeEach(async () => {
+    voiceService = { provider: 'azure-speech' };
+    await getDataStore().identities.upsert({
+      subject,
+      email: subject,
+      displayName: 'Ada Lovelace',
+      idpGroups: [],
+    });
+  });
+
+  it('turned on asks for a script; Home says it is being written, then that it is there', async () => {
+    await written(DOCUMENT);
+    expect((await read()).readAloud).toBe('off');
+    expect((await patch({ briefing: { readAloud: true } })).status).toBe(200);
+    expect(enqueued).toMatchObject([{ type: 'briefing-redraft' }]);
+    expect((await read()).readAloud).toBe('writing');
+    expect((await readAloud()).status).toBe(409);
+
+    await written({ ...DOCUMENT, spoken: SCRIPT });
+    const body = await read();
+    expect(body.readAloud).toBe('ready');
+    // The script is a voice's: the page is not sent it.
+    expect(JSON.stringify(body)).not.toContain(SCRIPT);
+  });
+
+  it('is not offered where the organization has no voice service', async () => {
+    voiceService = null;
+    await patch({ briefing: { readAloud: true } });
+    await written({ ...DOCUMENT, spoken: SCRIPT });
+    expect((await read()).readAloud).toBe('off');
+  });
+
+  it('is a greeting the model writes from the briefing, then the script', async () => {
+    await patch({ briefing: { readAloud: true } });
+    await written({ ...DOCUMENT, spoken: SCRIPT });
+    complete.mockResolvedValue({
+      ok: true,
+      val: {
+        content: [{ type: 'text', text: 'Good morning, Ada. One thing matters today.' }],
+        usage: { inputTokens: 200, outputTokens: 12 },
+        stopReason: 'end_turn',
+      },
+    });
+    expect(await (await readAloud()).json()).toEqual({
+      greeting: 'Good morning, Ada. One thing matters today.',
+      script: SCRIPT,
+    });
+    expect(JSON.stringify(complete.mock.calls[0][0].messages)).toContain(
+      'Reply to Grace about the budget'
+    );
+    // Its tokens are the organization's, never the person's.
+    expect(
+      await getDataStore().tokenLimits.spentSince(subject, new Date(Date.now() - 60_000))
+    ).toEqual([]);
+  });
+
+  it('is read with a plain greeting when the model has none', async () => {
+    await patch({ briefing: { readAloud: true } });
+    await written({ ...DOCUMENT, spoken: SCRIPT });
+    complete.mockResolvedValue({ ok: false, err: { type: 'timeout' } });
+    const body = await (await readAloud()).json();
+    expect(body.greeting).toMatch(
+      /^Good (morning|afternoon|evening), Ada\. Here is your briefing\.$/
+    );
+    expect(body.script).toBe(SCRIPT);
   });
 });

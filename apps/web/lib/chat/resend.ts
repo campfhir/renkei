@@ -21,8 +21,10 @@ import { resolveTenantBlobStore } from '@renkei/blob-store';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { isUuid } from '@/lib/uuid';
+import type { LlmContentBlock } from '@renkei/agent-llm';
 import { resolveChatAccess } from './access';
 import { openBlocks, type ContentCipher } from './content-crypto';
+import { isCarriedBriefing } from './copy-text';
 import { getActiveTurn } from './turns';
 import { checkTokenLimit, tokenLimitMessage } from '@renkei/settings';
 import { startChatTurn, startedForSend, type StartTurnError, type StartedTurn } from './start-turn';
@@ -71,29 +73,42 @@ export function promptTextOf(content: string, cipher: ContentCipher): string {
   return rawPromptText(content, cipher).trim();
 }
 
+/** The rows a prompt was stored as: a large paste is split across several of one turn. */
+async function promptRows(
+  chatId: string,
+  prompt: { turnId: string | null; content: string }
+): Promise<{ content: string }[]> {
+  if (!prompt.turnId) return [prompt];
+  const rows = (await getDataStore().chatThreads.listTurnMessages(prompt.turnId)).filter(
+    (row) => row.chatId === chatId && row.role === 'user' && row.kind === 'prompt'
+  );
+  return rows.length > 0 ? rows : [prompt];
+}
+
 /**
  * A resend-as-is has to see the WHOLE original paste, not just the row the
  * person clicked: start-turn.ts's chunkedUserBlocks splits a large paste
  * across several `prompt` rows sharing one turn_id, in seq order, and their
  * chunks concatenate back to the original text exactly (no separator, and
  * untrimmed here so a chunk boundary mid-whitespace survives) — trimmed
- * only once, at the end, matching a single-row prompt's own trim. A row
- * with no turn (an older chat) falls back to its own text.
+ * only once, at the end, matching a single-row prompt's own trim.
  */
-async function originalPromptText(
-  chatId: string,
-  prompt: { turnId: string | null; content: string },
-  cipher: ContentCipher
-): Promise<string> {
-  if (!prompt.turnId) return promptTextOf(prompt.content, cipher);
-  const rows = (await getDataStore().chatThreads.listTurnMessages(prompt.turnId)).filter(
-    (row) => row.chatId === chatId && row.role === 'user' && row.kind === 'prompt'
-  );
-  if (rows.length === 0) return promptTextOf(prompt.content, cipher);
+function originalPromptText(rows: { content: string }[], cipher: ContentCipher): string {
   return rows
     .map((row) => rawPromptText(row.content, cipher))
     .join('')
     .trim();
+}
+
+/**
+ * The briefing that went with the prompt, if one did: it goes with the
+ * resend too, so "that budget thing" still has something to stand on. A
+ * file's excerpt is not kept here, since it is made again from the file.
+ */
+function carriedBriefing(rows: { content: string }[], cipher: ContentCipher): LlmContentBlock[] {
+  return rows
+    .flatMap((row) => openBlocks(row.content, cipher))
+    .filter((block) => block.type === 'text' && isCarriedBriefing(block.text));
 }
 
 export async function resendFromMessage(input: ResendInput): Promise<Result<Resent, ResendError>> {
@@ -112,10 +127,9 @@ export async function resendFromMessage(input: ResendInput): Promise<Result<Rese
   if (!prompt) return err('NOT_FOUND' as const);
   if (prompt.kind !== 'prompt') return err('NOT_PROMPT' as const);
 
-  const text =
-    input.text !== null
-      ? input.text
-      : await originalPromptText(access.chat.id, prompt, access.cipher);
+  const rows = await promptRows(access.chat.id, prompt);
+  const text = input.text !== null ? input.text : originalPromptText(rows, access.cipher);
+  const extraBlocks = carriedBriefing(rows, access.cipher);
   const ownUploads = (
     await store.artifacts.listByChat(access.chat.id, { origin: 'upload' })
   ).filter((row) => row.messageId === prompt.id);
@@ -161,6 +175,7 @@ export async function resendFromMessage(input: ResendInput): Promise<Result<Rese
     session: input.session,
     chatId: access.chat.id,
     text,
+    extraBlocks,
     attachmentIds,
     llmModelId: input.llmModelId ?? null,
     voice: input.voice === true,
