@@ -115,6 +115,8 @@ export function statusWord(run: Pick<SubagentRunView, 'status'>): string {
 
 // ── The transcript ──────────────────────────────────────────────────────
 
+type ToolCallStep = Extract<WorkStep, { kind: 'call' }>;
+
 export interface TranscriptTurn {
   text: string;
   steps: WorkStep[];
@@ -158,24 +160,33 @@ export function turnsOf(transcript: SubagentRunView['transcript']): TranscriptTu
   return out;
 }
 
-/**
- * What a card lists: every call, but for one that did nothing but say the
- * report, when the card shows the report itself (`reported`).
- */
-export function cardTurns(
-  turns: readonly TranscriptTurn[],
-  reported: boolean
-): readonly TranscriptTurn[] {
-  return reported && turns.at(-1)?.steps.length === 0 ? turns.slice(0, -1) : turns;
+/** The tool calls of a run, in order: what its card in the thread lists. */
+export function toolCallsOf(turns: readonly TranscriptTurn[]): ToolCallStep[] {
+  return turns.flatMap((turn) =>
+    turn.steps.filter((step): step is ToolCallStep => step.kind === 'call')
+  );
 }
 
-/** How many model calls a page of a transcript shows. */
-export const TURNS_A_PAGE = 5;
+/**
+ * How much of the window each list may take, and how tall one of its
+ * rows is, folded: a tool call's line in the card, a model call's box in
+ * the modal.
+ */
+const ROOM = {
+  card: { share: 0.3, row: 40 },
+  modal: { share: 0.6, row: 125 },
+};
 
-export interface TurnPage {
-  /** Newest first, each under its own number (the run's first call is 1). */
-  turns: { number: number; turn: TranscriptTurn }[];
-  /** "Model calls 7–3 of 12"; null when one page holds them all. */
+/** How many a page shows: what fits a window this tall, within reason. */
+export function pageSize(where: keyof typeof ROOM, windowHeight: number): number {
+  const { share, row } = ROOM[where];
+  return Math.min(10, Math.max(3, Math.floor((windowHeight * share) / row)));
+}
+
+export interface LatestFirst<T> {
+  /** Newest first, each under its own number (the run's first is 1). */
+  shown: { number: number; item: T }[];
+  /** "12–8 of 14"; null when all of them are shown. */
   range: string | null;
   /** The `top` a press on Newer or Older asks for; undefined where there is none. */
   newer: number | null | undefined;
@@ -183,22 +194,26 @@ export interface TurnPage {
 }
 
 /**
- * A page of a transcript, newest first. `top` is the number of the call at
- * its head; null is the latest page, which goes on following the run. A
- * page further back is held by its top call, so what a person is reading
- * stays put while new calls arrive.
+ * A page of a run's calls, `size` of them, newest first. `top` is the
+ * number of the one at its head; null is the latest page, which goes on
+ * following the run. A page further back is held by its top, so what a
+ * person is reading stays put while new calls arrive.
  */
-export function turnPage(turns: readonly TranscriptTurn[], top: number | null): TurnPage {
-  const total = turns.length;
+export function latestFirst<T>(
+  items: readonly T[],
+  top: number | null,
+  size: number
+): LatestFirst<T> {
+  const total = items.length;
   const head = Math.min(top ?? total, total);
-  const foot = Math.max(0, head - TURNS_A_PAGE);
-  const next = head + TURNS_A_PAGE;
+  const foot = Math.max(0, head - size);
+  const next = head + size;
   return {
-    turns: turns
+    shown: items
       .slice(foot, head)
-      .map((turn, index) => ({ number: foot + index + 1, turn }))
+      .map((item, index) => ({ number: foot + index + 1, item }))
       .reverse(),
-    range: total > TURNS_A_PAGE ? `Model calls ${head}–${foot + 1} of ${total}` : null,
+    range: total > size ? `${head}–${foot + 1} of ${total}` : null,
     newer: head === total ? undefined : next >= total ? null : next,
     older: foot > 0 ? foot : undefined,
   };

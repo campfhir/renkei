@@ -6,18 +6,18 @@
 import type { SubagentRunView } from '@/lib/chat/subagent-runs';
 import {
   canStop,
-  cardTurns,
   initialSubagentModal,
   keepsAsking,
+  latestFirst,
+  pageSize,
   showsStop,
   statusWord,
   stopLabel,
   subagentModalReducer,
-  turnPage,
+  toolCallsOf,
   turnsOf,
+  type LatestFirst,
   type SubagentModalAction,
-  type TranscriptTurn,
-  type TurnPage,
 } from './subagent-modal.model';
 
 const run = (status: SubagentRunView['status']): SubagentRunView => ({
@@ -147,31 +147,44 @@ describe('the helper bot’s transcript', () => {
     ]);
   });
 
-  const said = (text: string): TranscriptTurn => ({ text, steps: [], durationMs: null });
-  const did = (text: string): TranscriptTurn => ({ ...said(text), steps: [{ kind: 'redacted' }] });
+  it('a card lists the tool calls alone, across the model calls that made them', () => {
+    const turns = turnsOf([
+      ...transcript,
+      {
+        role: 'assistant',
+        blocks: [{ type: 'tool_use', id: 'u3', name: 'code_run', input: { command: 'pwd' } }],
+      },
+      { role: 'assistant', blocks: [{ type: 'text', text: 'Done.' }] },
+    ]);
+    expect(toolCallsOf(turns).map((step) => step.block.id)).toEqual(['u1', 'u2', 'u3']);
+  });
+});
 
-  const numbers = (page: TurnPage) => page.turns.map((shown) => shown.number);
-  const calls = (count: number) => Array.from({ length: count }, (_, i) => did(`call ${i + 1}`));
+describe('a helper bot’s calls, latest first', () => {
+  const calls = (count: number) => Array.from({ length: count }, (_, i) => `call ${i + 1}`);
+  const numbers = (page: LatestFirst<string>) => page.shown.map((shown) => shown.number);
 
-  it('a card that shows the report does not list the call that only said it', () => {
-    const turns = [did('Looking.'), said('Two issues.')];
-    expect(cardTurns(turns, true)).toEqual([turns[0]]);
-    expect(cardTurns(turns, false)).toEqual(turns);
+  it('a page is what fits the window: more on a tall one, never fewer than three', () => {
+    expect(pageSize('card', 900)).toBe(6);
+    expect(pageSize('card', 700)).toBe(5);
+    expect(pageSize('card', 320)).toBe(3);
+    expect(pageSize('card', 3000)).toBe(10);
+    // A model call's box is taller than a tool call's line.
+    expect(pageSize('modal', 900)).toBe(4);
   });
 
-  it('opens on the latest calls, newest on top, each under its own number', () => {
-    const page = turnPage(calls(12), null);
+  it('opens on the latest page, newest on top, each under its own number', () => {
+    const page = latestFirst(calls(12), null, 5);
     expect(numbers(page)).toEqual([12, 11, 10, 9, 8]);
-    expect(page.turns[0]?.turn.text).toBe('call 12');
-    expect(page.range).toBe('Model calls 12–8 of 12');
+    expect(page.shown[0]?.item).toBe('call 12');
+    expect(page.range).toBe('12–8 of 12');
     expect(page.newer).toBeUndefined();
   });
 
-  it('Older walks back to the first call and Newer returns to the latest', () => {
-    const turns = calls(12);
-    const second = turnPage(turns, turnPage(turns, null).older ?? null);
+  it('Older turns a page at a time to the first call, and Newer turns back', () => {
+    const second = latestFirst(calls(12), latestFirst(calls(12), null, 5).older ?? null, 5);
     expect(numbers(second)).toEqual([7, 6, 5, 4, 3]);
-    const last = turnPage(turns, second.older ?? null);
+    const last = latestFirst(calls(12), second.older ?? null, 5);
     expect(numbers(last)).toEqual([2, 1]);
     expect(last.older).toBeUndefined();
     expect(last.newer).toBe(7);
@@ -180,18 +193,16 @@ describe('the helper bot’s transcript', () => {
   });
 
   it('new calls join the latest page; a page further back stays as it was', () => {
-    expect(numbers(turnPage(calls(13), null))[0]).toBe(13);
-    expect(numbers(turnPage(calls(13), 7))).toEqual([7, 6, 5, 4, 3]);
-    // One more page now lies between.
-    expect(turnPage(calls(13), 7).newer).toBe(12);
+    expect(numbers(latestFirst(calls(13), null, 5))[0]).toBe(13);
+    expect(numbers(latestFirst(calls(13), 7, 5))).toEqual([7, 6, 5, 4, 3]);
   });
 
-  it('a run one page holds has no pages to turn, nor has an empty one', () => {
-    expect(turnPage(calls(5), null)).toMatchObject({
+  it('what one page holds has nothing to turn, nor has an empty list', () => {
+    expect(latestFirst(calls(5), null, 5)).toMatchObject({
       range: null,
       newer: undefined,
       older: undefined,
     });
-    expect(turnPage([], null).turns).toEqual([]);
+    expect(latestFirst([], null, 5).shown).toEqual([]);
   });
 });

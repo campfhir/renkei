@@ -52,7 +52,7 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: 'fixed',
         title: 'Follow a helper bot as it works',
         detail:
-          "Open a helper bot's card in the chat and its steps are listed as it takes them, the latest on top and a page at a time, each tool call with its result. The full transcript fills in as it goes too, instead of only at the end. A helper bot working in the background no longer has its card stuck on an early step after the reply that started it is over.",
+          "Open a helper bot's card in the chat and its tool calls are listed as it makes them, the latest on top, with buttons to page back through the earlier ones. The full transcript fills in as it goes too, instead of only at the end. A helper bot working in the background no longer has its card stuck on an early step after the reply that started it is over.",
       },
       {
         kind: 'added',

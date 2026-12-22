@@ -19,7 +19,7 @@ import { test, expect } from './fixtures';
 import { addStubModel, releaseStub, removeModel, scripted, toolStep } from './support/stub-model';
 import { createChat, send } from './support/chat';
 import { hydrated } from './support/settle';
-import { reviewShot } from './support/screens';
+import { reviewShot, SCREENS } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -131,11 +131,11 @@ test.describe('ordinary chat helper bot', () => {
     const hold = `follow-${tag}`;
     const model = await addStubModel(page.request, `${tag}-main`);
     const search = { name: 'jira_search_issues', input: { jql: 'project = OPS' } };
-    // It takes one step, waits on the test, takes five more, and reports.
+    // It takes one step, waits on the test, takes eight more, and reports.
     const task = scripted(TASK, [
       { text: 'Searching the closed sprint.', tools: [search] },
       { text: 'Looking at the next one.', tools: [search], until: hold },
-      ...['OPS-41', 'OPS-42', 'OPS-43', 'OPS-44'].map((key) => ({
+      ...['OPS-41', 'OPS-42', 'OPS-43', 'OPS-44', 'OPS-45', 'OPS-46', 'OPS-47'].map((key) => ({
         text: `Reading ${key}.`,
         tools: [{ name: 'jira_search_issues', input: { jql: `key = ${key}` } }],
       })),
@@ -151,6 +151,18 @@ test.describe('ordinary chat helper bot', () => {
         llmModelId: model,
         title: `Followed in the background ${tag}`,
       });
+      const shot = (name: string) =>
+        reviewShot(page, {
+          path: path.join(
+            import.meta.dirname,
+            '..',
+            'test-results',
+            'screens',
+            testInfo.project.name,
+            name
+          ),
+          fullPage: false,
+        });
       // The reply is over before the page opens: no stream tells of the run.
       await send(page.request, chatId, question, model);
       await page.goto(`/chat/${chatId}`);
@@ -161,48 +173,39 @@ test.describe('ordinary chat helper bot', () => {
 
       // ── Open, it lists the step taken so far, with its call ──
       await card.locator('> summary').click();
-      const turns = card.locator('[data-subagent-turn]');
-      await expect(turns).toHaveCount(1);
-      await expect(turns.first()).toContainText('Searching the closed sprint.');
-      await expect(turns.first().locator('details')).toHaveCount(1);
+      const calls = card.locator('[data-subagent-calls] details');
+      await expect(calls).toHaveCount(1);
+      await expect(calls.first()).toContainText('project = OPS');
       await expectNoHorizontalOverflow(page);
-      await reviewShot(page, {
-        path: path.join(
-          import.meta.dirname,
-          '..',
-          'test-results',
-          'screens',
-          testInfo.project.name,
-          'chat-subagent-following.png'
-        ),
-        fullPage: false,
-      });
+      await shot('chat-subagent-following.png');
 
-      // ── The next steps arrive in the open card, and then how it ended ──
+      // ── The next calls arrive in the open card, and then its report ──
       await releaseStub(request, hold);
-      await expect(turns.first()).toContainText('Two issues: OPS-41');
+      await expect(card.getByText('Two issues: OPS-41', { exact: false })).toBeVisible();
       await expect(card).toContainText('Background helper bot finished');
 
-      // ── Latest on top, a page at a time ──
-      await expect(card.getByText('Model calls 7–3 of 7')).toBeVisible();
-      await expect(turns).toHaveCount(5);
-      await reviewShot(page, {
-        path: path.join(
-          import.meta.dirname,
-          '..',
-          'test-results',
-          'screens',
-          testInfo.project.name,
-          'chat-subagent-pages.png'
-        ),
-        fullPage: false,
-      });
-      await card.getByRole('button', { name: 'Older' }).click();
-      await expect(turns).toHaveCount(2);
-      await expect(turns.first()).toContainText('Looking at the next one.');
-      await expect(turns.last()).toContainText('Searching the closed sprint.');
-      await card.getByRole('button', { name: 'Newer' }).click();
-      await expect(turns.first()).toContainText('Two issues: OPS-41');
+      // ── The latest on top, as many as fit; Older turns the page ──
+      const range = card.getByRole('navigation', { name: 'Tool calls' });
+      await expect(range).toContainText('Tool calls 9–4 of 9');
+      await expect(calls).toHaveCount(6);
+      await expect(calls.first()).toContainText('OPS-47');
+      if (SCREENS) await range.evaluate((nav) => nav.scrollIntoView({ block: 'center' }));
+      await shot('chat-subagent-calls.png');
+      await range.getByRole('button', { name: 'Older' }).click();
+      await expect(range).toContainText('Tool calls 3–1 of 9');
+      await expect(calls.first()).toContainText('OPS-41');
+      await shot('chat-subagent-calls-older.png');
+      await range.getByRole('button', { name: 'Newer' }).click();
+      await expect(calls.first()).toContainText('OPS-47');
+
+      // ── The modal turns its model calls the same way ──
+      await card.getByRole('button', { name: 'View transcript' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Helper bot' });
+      const pages = dialog.getByRole('navigation', { name: 'Model calls' });
+      await expect(pages).toContainText('Model calls 10–7 of 10');
+      await expect(dialog.locator('[data-subagent-turn]').first()).toContainText('Two issues');
+      if (SCREENS) await pages.evaluate((nav) => nav.scrollIntoView({ block: 'center' }));
+      await shot('chat-subagent-modal-pages.png');
     } finally {
       await releaseStub(request, hold);
       await removeModel(page.request, model);

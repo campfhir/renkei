@@ -59,8 +59,15 @@ import type { WidgetModelContextOutcome } from '@/lib/chat/widget-tools';
 import { diffTotals, parseUnifiedDiff, splitDiffResult } from '@/lib/code/diff';
 import { formatDurationMs } from '@/lib/duration';
 import { useElapsedMs } from './use-elapsed';
+import { usePageSize } from './use-page-size';
 import { useSubagentRun } from './use-subagent-run';
-import { cardTurns, turnPage, turnsOf, type TranscriptTurn } from './subagent-modal.model';
+import {
+  latestFirst,
+  toolCallsOf,
+  turnsOf,
+  type LatestFirst,
+  type TranscriptTurn,
+} from './subagent-modal.model';
 import { parseNote } from '@/lib/code/note-text';
 import type { MilestoneState } from '@/lib/code/milestones';
 import {
@@ -963,7 +970,9 @@ export function StepList({
                 : null;
             const counts = split?.diff ? diffTotals(parseUnifiedDiff(split.diff)) : null;
             return (
-              <li key={index}>
+              // Under its own id: in a list with the latest on top, one a
+              // person unfolded stays unfolded as others arrive above it.
+              <li key={step.block.id}>
                 <details className={`chat-fold ${step.result?.isError ? 'chat-fold-error' : ''}`}>
                   <summary>
                     <Icon path={ICONS[toolIconFor(step.block.name)]} className="h-3.5 w-3.5" />
@@ -1031,10 +1040,68 @@ export function StepList({
   );
 }
 
+/** Older and Newer under a list that latestFirst cuts, when it does not show everything. */
+function LatestFirstPager({
+  what,
+  page,
+  onTop,
+}: {
+  what: string;
+  page: LatestFirst<unknown>;
+  onTop: (top: number | null) => void;
+}) {
+  const { range, newer, older } = page;
+  if (!range) return null;
+  return (
+    <nav aria-label={what} className="flex items-center gap-2 text-xs">
+      <button
+        type="button"
+        className={buttonClass('secondary', 'sm')}
+        disabled={newer === undefined}
+        onClick={() => newer !== undefined && onTop(newer)}
+      >
+        ← Newer
+      </button>
+      <button
+        type="button"
+        className={buttonClass('secondary', 'sm')}
+        disabled={older === undefined}
+        onClick={() => older !== undefined && onTop(older)}
+      >
+        Older →
+      </button>
+      <span className="text-gray-500 dark:text-gray-400">
+        {what} {range}
+      </span>
+    </nav>
+  );
+}
+
+/** A sub-agent's tool calls as its card lists them: a line each, the latest on top. */
+function SubagentToolCalls({
+  calls,
+  running,
+}: {
+  calls: ReturnType<typeof toolCallsOf>;
+  running: boolean;
+}) {
+  const [top, setTop] = useState<number | null>(null);
+  const page = latestFirst(calls, top, usePageSize('card'));
+  return (
+    <div className="space-y-2" data-subagent-calls>
+      <StepList
+        steps={page.shown.map((shown) => shown.item)}
+        isPending={(step) => running && !step.result}
+      />
+      <LatestFirstPager what="Tool calls" page={page} onTop={setTop} />
+    </div>
+  );
+}
+
 /**
  * A sub-agent's transcript, a box per model call with its prose and its
- * steps, the latest call on top and a page at a time (turnPage). While the
- * run is `running`, a call with no result yet is the one it is on.
+ * steps, the latest call on top. While the run is `running`, a call with
+ * no result yet is the one it is on.
  */
 export function TranscriptTurns({
   turns,
@@ -1044,34 +1111,11 @@ export function TranscriptTurns({
   running: boolean;
 }) {
   const [top, setTop] = useState<number | null>(null);
-  const page = turnPage(turns, top);
-  const { newer, older } = page;
+  const page = latestFirst(turns, top, usePageSize('modal'));
   return (
     <div className="space-y-2">
-      {page.range ? (
-        // Above the calls, so it stays under the pointer as pages differ in height.
-        <nav aria-label="Transcript pages" className="flex items-center gap-2 text-xs">
-          <span className="mr-auto text-gray-500 dark:text-gray-400">{page.range}</span>
-          <button
-            type="button"
-            className={buttonClass('secondary', 'sm')}
-            disabled={newer === undefined}
-            onClick={() => newer !== undefined && setTop(newer)}
-          >
-            ← Newer
-          </button>
-          <button
-            type="button"
-            className={buttonClass('secondary', 'sm')}
-            disabled={older === undefined}
-            onClick={() => older !== undefined && setTop(older)}
-          >
-            Older →
-          </button>
-        </nav>
-      ) : null}
       <ol className="space-y-3">
-        {page.turns.map(({ number, turn }) => (
+        {page.shown.map(({ number, item: turn }) => (
           <li
             key={number}
             data-subagent-turn
@@ -1094,6 +1138,7 @@ export function TranscriptTurns({
           </li>
         ))}
       </ol>
+      <LatestFirstPager what="Model calls" page={page} onTop={setTop} />
     </div>
   );
 }
@@ -1144,11 +1189,7 @@ function SubagentCard({
   );
   const elapsed = elapsedMs === null ? null : formatDurationMs(elapsedMs);
   const view = subagentCardView(step, state, progress, elapsed);
-  const reported = view.resultLabel === 'Report' && step.result !== null;
-  const turns = useMemo(
-    () => cardTurns(run ? turnsOf(run.transcript) : [], reported),
-    [run, reported]
-  );
+  const calls = useMemo(() => toolCallsOf(run ? turnsOf(run.transcript) : []), [run]);
   const { task, instructions, readOnly, model, sentence, live, inline } = view;
   return (
     <details
@@ -1212,18 +1253,16 @@ function SubagentCard({
             Ran for <span data-subagent-elapsed>{elapsed}</span>
           </p>
         ) : null}
-        {turns.length > 0 ? (
+        {calls.length > 0 ? (
           <div>
             <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
-              Steps, latest first
+              Tool calls, latest first
             </p>
-            <TranscriptTurns turns={turns} running={run?.status === 'running'} />
+            <SubagentToolCalls calls={calls} running={run?.status === 'running'} />
           </div>
         ) : queued || run?.status === 'running' ? (
           <p className="text-gray-500 dark:text-gray-400">
-            {queued
-              ? 'Waiting to start: it runs after the call before it.'
-              : 'No steps yet: its first model call is still being answered.'}
+            {queued ? 'Waiting to start: it runs after the call before it.' : 'No tool calls yet.'}
           </p>
         ) : null}
         {step.result ? (
@@ -1232,6 +1271,12 @@ function SubagentCard({
               {view.resultLabel}
             </p>
             <CodePane text={step.result.content} />
+          </div>
+        ) : null}
+        {view.resultLabel === 'Sent off' && run?.report ? (
+          <div>
+            <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Report</p>
+            <CodePane text={run.report} />
           </div>
         ) : null}
         {onShow ? (
