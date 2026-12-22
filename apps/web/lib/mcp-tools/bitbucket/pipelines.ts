@@ -60,6 +60,44 @@ function pipelineLine(pipeline: Record<string, unknown>): string {
   );
 }
 
+/**
+ * What starts a pull request's pipeline again, from an earlier run's target:
+ * on the commits that run had, or on the ones the pull request has now
+ * (`now`, the pull request as Bitbucket sends it). Null when a piece is missing.
+ */
+function pullRequestTarget(
+  earlier: Record<string, unknown>,
+  now: Record<string, unknown> | null
+): Record<string, unknown> | null {
+  const id = pullRequestIdOf(earlier);
+  const sourceNow = rec(now?.source);
+  const destinationNow = rec(now?.destination);
+  const source = now ? str(rec(sourceNow.branch).name) : str(earlier.source);
+  const destination = now ? str(rec(destinationNow.branch).name) : str(earlier.destination);
+  const commit = str(rec(now ? sourceNow.commit : earlier.commit).hash);
+  const destinationCommit = str(rec(now ? destinationNow.commit : earlier.destination_commit).hash);
+  if (!id || !source || !destination || !commit || !destinationCommit) return null;
+  const selector = rec(earlier.selector);
+  return {
+    type: 'pipeline_pullrequest_target',
+    source,
+    destination,
+    destination_commit: { hash: destinationCommit },
+    commit: { hash: commit },
+    pullrequest: { id },
+    selector: {
+      type: str(selector.type) || 'pull-requests',
+      pattern: str(selector.pattern) || '**',
+    },
+  };
+}
+
+/** The pull request a run's target names, as the string Bitbucket takes back; empty for none. */
+function pullRequestIdOf(target: Record<string, unknown>): string {
+  const id = rec(target.pullrequest).id;
+  return num(id) || str(id);
+}
+
 export async function registerPipelineTools(
   server: McpServer,
   context: MCPToolContext,
@@ -317,10 +355,11 @@ export async function registerPipelineTools(
     {
       title: 'Bitbucket · Act — Re-run a pipeline',
       description:
-        'Start a new run of an earlier pipeline: the same ref, the same commit and the same ' +
-        'custom pipeline (if it had one). Bitbucket has no re-run call of its own, so this ' +
-        'reads the earlier run and starts a fresh one from its target. Set latest to run the ' +
-        'ref’s newest commit instead. A run spends build minutes and can deploy.',
+        'Start a new run of an earlier pipeline: the same branch, tag or pull request, the ' +
+        'same commit and the same custom pipeline (if it had one). This is how to run a pull ' +
+        'request’s checks again without a new commit. Bitbucket has no re-run call of its own, ' +
+        'so this reads the earlier run and starts a fresh one from its target. Set latest to ' +
+        'run the newest commit instead. A run spends build minutes and can deploy.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         workspace: workspaceArg,
@@ -331,7 +370,10 @@ export async function registerPipelineTools(
           .describe('The run to repeat, from bitbucket_list_pipelines'),
         latest: z
           .boolean()
-          .describe('Run the ref’s newest commit instead of the earlier run’s (default false)')
+          .describe(
+            'Run the newest commit of the branch, tag or pull request instead of the earlier ' +
+              'run’s (default false)'
+          )
           .optional(),
       }),
     },
@@ -347,22 +389,50 @@ export async function registerPipelineTools(
       const old = rec(earlier.body.target);
       const refName = str(old.ref_name);
       const hash = str(rec(old.commit).hash);
-      if (str(old.type) === 'pipeline_pullrequest_target' || (!refName && !hash)) {
-        return errText(
-          'This run was not started on a branch or tag (a pull request run, for one), so it ' +
-            'cannot be repeated here. Start a new run with bitbucket_trigger_pipeline.'
-        );
+      let target: Record<string, unknown>;
+      let ranOn: string;
+      if (str(old.type) === 'pipeline_pullrequest_target') {
+        const id = pullRequestIdOf(old);
+        let now: Record<string, unknown> | null = null;
+        if (args.latest === true && id) {
+          const pullRequest = await bbJson(
+            auth,
+            bitbucketScopeFor('bitbucket_get_pull_request'),
+            `${repoPath(workspace, repoSlug)}/pullrequests/${encodeURIComponent(id)}`
+          );
+          if (!pullRequest.ok) return errText(pullRequest.error);
+          now = pullRequest.body;
+        }
+        const again = pullRequestTarget(old, now);
+        if (!again) {
+          return errText(
+            'Bitbucket did not say which pull request, branches and commits this run was for, ' +
+              'so it cannot be repeated here; no run was started. It can be re-run from its ' +
+              'page in Bitbucket.'
+          );
+        }
+        target = again;
+        ranOn = `pull request #${id} at ${str(rec(again.commit).hash).slice(0, 12)}`;
+      } else {
+        if (!refName && !hash) {
+          return errText(
+            'Bitbucket did not say which branch, tag or commit this run was for, so it cannot ' +
+              'be repeated here; no run was started. Start a new run with ' +
+              'bitbucket_trigger_pipeline.'
+          );
+        }
+        const pinned = args.latest !== true && hash;
+        const selector = rec(old.selector);
+        target = {
+          type: pinned ? 'pipeline_commit_target' : 'pipeline_ref_target',
+          ...(pinned ? { commit: { type: 'commit', hash } } : {}),
+          ...(refName ? { ref_type: str(old.ref_type) || 'branch', ref_name: refName } : {}),
+          ...(str(selector.pattern)
+            ? { selector: { type: str(selector.type) || 'custom', pattern: str(selector.pattern) } }
+            : {}),
+        };
+        ranOn = `${refName || hash.slice(0, 12)}${pinned ? ` at ${hash.slice(0, 12)}` : ''}`;
       }
-      const pinned = args.latest !== true && hash;
-      const selector = rec(old.selector);
-      const target: Record<string, unknown> = {
-        type: pinned ? 'pipeline_commit_target' : 'pipeline_ref_target',
-        ...(pinned ? { commit: { type: 'commit', hash } } : {}),
-        ...(refName ? { ref_type: str(old.ref_type) || 'branch', ref_name: refName } : {}),
-        ...(str(selector.pattern)
-          ? { selector: { type: str(selector.type) || 'custom', pattern: str(selector.pattern) } }
-          : {}),
-      };
       const result = await bbJson(
         auth,
         bitbucketScopeFor('bitbucket_rerun_pipeline'),
@@ -378,7 +448,7 @@ export async function registerPipelineTools(
             type: 'text' as const,
             text:
               `Re-ran run #${num(earlier.body.build_number)} as #${buildNumber}` +
-              ` on ${refName || hash.slice(0, 12)}${pinned ? ` at ${hash.slice(0, 12)}` : ''}` +
+              ` on ${ranOn}` +
               ` (uuid ${str(result.body.uuid)}).\n\n[Open in Bitbucket](${url})`,
           },
         ],

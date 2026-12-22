@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'fixed',
+        title: "Re-run a Bitbucket pull request's checks from a chat",
+        detail:
+          "Ask a chat to run a Bitbucket pull request's pipeline again and it now can, on the same commit or the newest one. Before, it could only re-run a branch or a tag, so a pull request's checks needed a new commit to start again.",
+      },
+      {
+        kind: 'fixed',
         title: 'Follow a helper bot as it works',
         detail:
           "Open a helper bot's card in the chat and its tool calls are listed as it makes them, the latest on top, with buttons to page back through the earlier ones. The full transcript now reads as a chat, and follows the helper bot as it works instead of appearing only at the end. A helper bot working in the background no longer has its card stuck on an early step after the reply that started it is over.",

@@ -827,8 +827,24 @@ describe('pipelines', () => {
     });
   });
 
-  it('refuses to re-run a pull request run, and starts nothing', async () => {
-    routes = [{ match: '/pipelines/', body: { target: { type: 'pipeline_pullrequest_target' } } }];
+  const pullRequestRun = {
+    build_number: 7,
+    target: {
+      type: 'pipeline_pullrequest_target',
+      source: 'fix-descriptions',
+      destination: 'sandbox',
+      commit: { type: 'commit', hash: 'f948103aaaaaaaa' },
+      destination_commit: { hash: '6d2573fbbbbbbbb' },
+      pullrequest: { id: 4, title: 'Shorten the descriptions' },
+      selector: { type: 'pull-requests', pattern: '**' },
+    },
+  };
+
+  it('re-runs a pull request’s run as the pull request, on the commits it had', async () => {
+    routes = [
+      { match: '/pipelines/', body: pullRequestRun },
+      { match: '/pipelines', method: 'POST', body: { build_number: 8, uuid: '{p-5}' } },
+    ];
     const tools = await toolsOf();
     const result = await tools.get('bitbucket_rerun_pipeline')!({
       workspace: 'acme',
@@ -836,7 +852,79 @@ describe('pipelines', () => {
       pipelineUuid: 'p-1',
     });
 
+    expect(result.isError).not.toBe(true);
+    const post = requests.find((request) => request.method === 'POST');
+    expect(post?.json).toEqual({
+      target: {
+        type: 'pipeline_pullrequest_target',
+        source: 'fix-descriptions',
+        destination: 'sandbox',
+        destination_commit: { hash: '6d2573fbbbbbbbb' },
+        commit: { hash: 'f948103aaaaaaaa' },
+        pullrequest: { id: '4' },
+        selector: { type: 'pull-requests', pattern: '**' },
+      },
+    });
+    expect(result.content[0]?.text).toContain('#8 on pull request #4 at f948103aaaaa');
+  });
+
+  it('re-runs a pull request on its commits of now when asked for the latest', async () => {
+    routes = [
+      { match: '/pipelines/', body: pullRequestRun },
+      {
+        match: '/pullrequests/4',
+        body: {
+          id: 4,
+          source: { branch: { name: 'fix-descriptions' }, commit: { hash: '39c89e8' } },
+          destination: { branch: { name: 'main' }, commit: { hash: 'aaa1111' } },
+        },
+      },
+      { match: '/pipelines', method: 'POST', body: { build_number: 9, uuid: '{p-6}' } },
+    ];
+    const tools = await toolsOf();
+    await tools.get('bitbucket_rerun_pipeline')!({
+      workspace: 'acme',
+      repoSlug: 'api',
+      pipelineUuid: 'p-1',
+      latest: true,
+    });
+
+    const post = requests.find((request) => request.method === 'POST');
+    expect(post?.json).toMatchObject({
+      target: {
+        source: 'fix-descriptions',
+        destination: 'main',
+        commit: { hash: '39c89e8' },
+        destination_commit: { hash: 'aaa1111' },
+      },
+    });
+  });
+
+  it('starts nothing when the pull request cannot be read for its latest commit', async () => {
+    routes = [{ match: '/pipelines/', body: pullRequestRun }];
+    const tools = await toolsOf();
+    const result = await tools.get('bitbucket_rerun_pipeline')!({
+      workspace: 'acme',
+      repoSlug: 'api',
+      pipelineUuid: 'p-1',
+      latest: true,
+    });
+
     expect(result.isError).toBe(true);
+    expect(requests.some((request) => request.method === 'POST')).toBe(false);
+  });
+
+  it('starts nothing when the run does not say what it ran on', async () => {
+    const tools = await toolsOf();
+    for (const target of [{ type: 'pipeline_pullrequest_target' }, {}]) {
+      routes = [{ match: '/pipelines/', body: { target } }];
+      const result = await tools.get('bitbucket_rerun_pipeline')!({
+        workspace: 'acme',
+        repoSlug: 'api',
+        pipelineUuid: 'p-1',
+      });
+      expect(result.isError).toBe(true);
+    }
     expect(requests.some((request) => request.method === 'POST')).toBe(false);
   });
 
