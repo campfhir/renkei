@@ -60,7 +60,7 @@ import { diffTotals, parseUnifiedDiff, splitDiffResult } from '@/lib/code/diff';
 import { formatDurationMs } from '@/lib/duration';
 import { useElapsedMs } from './use-elapsed';
 import { useSubagentRun } from './use-subagent-run';
-import { cardTurns, turnsOf, type TranscriptTurn } from './subagent-modal.model';
+import { cardTurns, turnPage, turnsOf, type TranscriptTurn } from './subagent-modal.model';
 import { parseNote } from '@/lib/code/note-text';
 import type { MilestoneState } from '@/lib/code/milestones';
 import {
@@ -1033,43 +1033,68 @@ export function StepList({
 
 /**
  * A sub-agent's transcript, a box per model call with its prose and its
- * steps. While the run is `running`, a call with no result yet is the one
- * it is on. `earlier` calls are left out before these.
+ * steps, the latest call on top and a page at a time (turnPage). While the
+ * run is `running`, a call with no result yet is the one it is on.
  */
 export function TranscriptTurns({
   turns,
-  earlier = 0,
   running,
 }: {
-  turns: TranscriptTurn[];
-  earlier?: number;
+  turns: readonly TranscriptTurn[];
   running: boolean;
 }) {
+  const [top, setTop] = useState<number | null>(null);
+  const page = turnPage(turns, top);
+  const { newer, older } = page;
   return (
-    <ol className="space-y-3">
-      {turns.map((turn, index) => (
-        <li
-          key={earlier + index}
-          data-subagent-turn
-          className="rounded-md border border-gray-200 px-3 py-2 dark:border-gray-800"
-        >
-          <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
-            Model call {earlier + index + 1}
-            {turn.durationMs !== null ? (
-              <span className="ml-1 font-normal normal-case" data-model-call-duration>
-                · {formatDurationMs(turn.durationMs)}
-              </span>
+    <div className="space-y-2">
+      {page.range ? (
+        // Above the calls, so it stays under the pointer as pages differ in height.
+        <nav aria-label="Transcript pages" className="flex items-center gap-2 text-xs">
+          <span className="mr-auto text-gray-500 dark:text-gray-400">{page.range}</span>
+          <button
+            type="button"
+            className={buttonClass('secondary', 'sm')}
+            disabled={newer === undefined}
+            onClick={() => newer !== undefined && setTop(newer)}
+          >
+            ← Newer
+          </button>
+          <button
+            type="button"
+            className={buttonClass('secondary', 'sm')}
+            disabled={older === undefined}
+            onClick={() => older !== undefined && setTop(older)}
+          >
+            Older →
+          </button>
+        </nav>
+      ) : null}
+      <ol className="space-y-3">
+        {page.turns.map(({ number, turn }) => (
+          <li
+            key={number}
+            data-subagent-turn
+            className="rounded-md border border-gray-200 px-3 py-2 dark:border-gray-800"
+          >
+            <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
+              Model call {number}
+              {turn.durationMs !== null ? (
+                <span className="ml-1 font-normal normal-case" data-model-call-duration>
+                  · {formatDurationMs(turn.durationMs)}
+                </span>
+              ) : null}
+            </p>
+            {turn.text ? <Markdown text={turn.text} /> : null}
+            {turn.steps.length > 0 ? (
+              <div className={turn.text ? 'mt-2' : ''}>
+                <StepList steps={turn.steps} isPending={(step) => running && !step.result} />
+              </div>
             ) : null}
-          </p>
-          {turn.text ? <Markdown text={turn.text} /> : null}
-          {turn.steps.length > 0 ? (
-            <div className={turn.text ? 'mt-2' : ''}>
-              <StepList steps={turn.steps} isPending={(step) => running && !step.result} />
-            </div>
-          ) : null}
-        </li>
-      ))}
-    </ol>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -1120,7 +1145,7 @@ function SubagentCard({
   const elapsed = elapsedMs === null ? null : formatDurationMs(elapsedMs);
   const view = subagentCardView(step, state, progress, elapsed);
   const reported = view.resultLabel === 'Report' && step.result !== null;
-  const latest = useMemo(
+  const turns = useMemo(
     () => cardTurns(run ? turnsOf(run.transcript) : [], reported),
     [run, reported]
   );
@@ -1187,18 +1212,12 @@ function SubagentCard({
             Ran for <span data-subagent-elapsed>{elapsed}</span>
           </p>
         ) : null}
-        {latest.turns.length > 0 ? (
+        {turns.length > 0 ? (
           <div>
             <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
-              {latest.earlier > 0
-                ? `Latest steps · ${latest.earlier} earlier model calls`
-                : 'Steps'}
+              Steps, latest first
             </p>
-            <TranscriptTurns
-              turns={latest.turns}
-              earlier={latest.earlier}
-              running={run?.status === 'running'}
-            />
+            <TranscriptTurns turns={turns} running={run?.status === 'running'} />
           </div>
         ) : queued || run?.status === 'running' ? (
           <p className="text-gray-500 dark:text-gray-400">

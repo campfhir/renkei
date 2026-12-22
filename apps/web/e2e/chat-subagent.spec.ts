@@ -131,10 +131,14 @@ test.describe('ordinary chat helper bot', () => {
     const hold = `follow-${tag}`;
     const model = await addStubModel(page.request, `${tag}-main`);
     const search = { name: 'jira_search_issues', input: { jql: 'project = OPS' } };
-    // It takes one step, waits on the test, takes another, and reports.
+    // It takes one step, waits on the test, takes five more, and reports.
     const task = scripted(TASK, [
       { text: 'Searching the closed sprint.', tools: [search] },
       { text: 'Looking at the next one.', tools: [search], until: hold },
+      ...['OPS-41', 'OPS-42', 'OPS-43', 'OPS-44'].map((key) => ({
+        text: `Reading ${key}.`,
+        tools: [{ name: 'jira_search_issues', input: { jql: `key = ${key}` } }],
+      })),
       { text: REPORT },
     ]);
     const question = scripted(QUESTION, [
@@ -176,9 +180,29 @@ test.describe('ordinary chat helper bot', () => {
 
       // ── The next steps arrive in the open card, and then how it ended ──
       await releaseStub(request, hold);
-      await expect(card.getByText('Looking at the next one.')).toBeVisible();
-      await expect(card.getByText('Two issues: OPS-41', { exact: false })).toBeVisible();
+      await expect(turns.first()).toContainText('Two issues: OPS-41');
       await expect(card).toContainText('Background helper bot finished');
+
+      // ── Latest on top, a page at a time ──
+      await expect(card.getByText('Model calls 7–3 of 7')).toBeVisible();
+      await expect(turns).toHaveCount(5);
+      await reviewShot(page, {
+        path: path.join(
+          import.meta.dirname,
+          '..',
+          'test-results',
+          'screens',
+          testInfo.project.name,
+          'chat-subagent-pages.png'
+        ),
+        fullPage: false,
+      });
+      await card.getByRole('button', { name: 'Older' }).click();
+      await expect(turns).toHaveCount(2);
+      await expect(turns.first()).toContainText('Looking at the next one.');
+      await expect(turns.last()).toContainText('Searching the closed sprint.');
+      await card.getByRole('button', { name: 'Newer' }).click();
+      await expect(turns.first()).toContainText('Two issues: OPS-41');
     } finally {
       await releaseStub(request, hold);
       await removeModel(page.request, model);

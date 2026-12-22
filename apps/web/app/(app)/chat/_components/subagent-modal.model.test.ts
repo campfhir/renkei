@@ -13,9 +13,11 @@ import {
   statusWord,
   stopLabel,
   subagentModalReducer,
+  turnPage,
   turnsOf,
   type SubagentModalAction,
   type TranscriptTurn,
+  type TurnPage,
 } from './subagent-modal.model';
 
 const run = (status: SubagentRunView['status']): SubagentRunView => ({
@@ -148,16 +150,48 @@ describe('the helper bot’s transcript', () => {
   const said = (text: string): TranscriptTurn => ({ text, steps: [], durationMs: null });
   const did = (text: string): TranscriptTurn => ({ ...said(text), steps: [{ kind: 'redacted' }] });
 
-  it('a card lists the latest calls and says how many came before', () => {
-    const turns = ['1', '2', '3', '4', '5', '6', '7'].map(did);
-    const listed = cardTurns(turns, false);
-    expect(listed.earlier).toBe(2);
-    expect(listed.turns.map((turn) => turn.text)).toEqual(['3', '4', '5', '6', '7']);
-  });
+  const numbers = (page: TurnPage) => page.turns.map((shown) => shown.number);
+  const calls = (count: number) => Array.from({ length: count }, (_, i) => did(`call ${i + 1}`));
 
   it('a card that shows the report does not list the call that only said it', () => {
     const turns = [did('Looking.'), said('Two issues.')];
-    expect(cardTurns(turns, true)).toEqual({ earlier: 0, turns: [turns[0]] });
-    expect(cardTurns(turns, false).turns).toEqual(turns);
+    expect(cardTurns(turns, true)).toEqual([turns[0]]);
+    expect(cardTurns(turns, false)).toEqual(turns);
+  });
+
+  it('opens on the latest calls, newest on top, each under its own number', () => {
+    const page = turnPage(calls(12), null);
+    expect(numbers(page)).toEqual([12, 11, 10, 9, 8]);
+    expect(page.turns[0]?.turn.text).toBe('call 12');
+    expect(page.range).toBe('Model calls 12–8 of 12');
+    expect(page.newer).toBeUndefined();
+  });
+
+  it('Older walks back to the first call and Newer returns to the latest', () => {
+    const turns = calls(12);
+    const second = turnPage(turns, turnPage(turns, null).older ?? null);
+    expect(numbers(second)).toEqual([7, 6, 5, 4, 3]);
+    const last = turnPage(turns, second.older ?? null);
+    expect(numbers(last)).toEqual([2, 1]);
+    expect(last.older).toBeUndefined();
+    expect(last.newer).toBe(7);
+    // Back on the latest page, it follows the run again.
+    expect(second.newer).toBeNull();
+  });
+
+  it('new calls join the latest page; a page further back stays as it was', () => {
+    expect(numbers(turnPage(calls(13), null))[0]).toBe(13);
+    expect(numbers(turnPage(calls(13), 7))).toEqual([7, 6, 5, 4, 3]);
+    // One more page now lies between.
+    expect(turnPage(calls(13), 7).newer).toBe(12);
+  });
+
+  it('a run one page holds has no pages to turn, nor has an empty one', () => {
+    expect(turnPage(calls(5), null)).toMatchObject({
+      range: null,
+      newer: undefined,
+      older: undefined,
+    });
+    expect(turnPage([], null).turns).toEqual([]);
   });
 });
