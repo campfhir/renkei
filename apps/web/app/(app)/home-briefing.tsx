@@ -27,6 +27,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, IconButton, Notice, buttonClass, cardClass, chipClass } from '@renkei/ui';
 import { CONNECTOR_SUMMARIES } from '@renkei/briefing';
+import ItemActions from './home-item-actions';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { connectedArrival } from '@/components/connected-notice';
 import { Icon, ICONS } from '@/components/icons';
@@ -36,7 +37,10 @@ import { signInUrl } from '@/lib/sign-in-url';
 import { readyLine } from '@/lib/notifications/needs-you';
 import DayBlocks from './day-blocks';
 import {
+  awayLine,
   canRefresh,
+  doneOf,
+  finished,
   refreshOffered,
   canSend,
   dayShown,
@@ -61,11 +65,16 @@ import {
   zoneToSave,
   type HomeBriefing,
   type HomeDocument,
+  type HomeDone,
   type HomeItem,
+  type HomeState,
+  type ItemWords,
 } from './home.model';
 
 /** How often Home reads again while a briefing is being written. */
 const POLL_MS = 4_000;
+/** How long Home waits on a redraft: it is one model call. */
+const REDRAFT_MS = 120_000;
 
 function browserZone(): string | null {
   try {
@@ -90,7 +99,24 @@ function ItemTitle({ item }: { item: HomeItem }) {
   );
 }
 
-function ItemList({ heading, items }: { heading: string; items: HomeItem[] }) {
+/** What a press on an item does. */
+interface ItemPresses {
+  onDone: (item: ItemWords) => void;
+  onPutBack: (done: HomeDone) => void;
+  onFollowUp: (title: string, ask: string | null) => void;
+}
+
+function ItemList({
+  heading,
+  items,
+  state,
+  presses,
+}: {
+  heading: string;
+  items: HomeItem[];
+  state: HomeState;
+  presses: ItemPresses;
+}) {
   if (items.length === 0) return null;
   const id = `home-${heading.toLowerCase().replace(/\s+/g, '-')}`;
   return (
@@ -100,15 +126,48 @@ function ItemList({ heading, items }: { heading: string; items: HomeItem[] }) {
       </h2>
       <ul className="mt-3 space-y-3">
         {items.map((item) => (
-          <li key={`${item.title}|${item.detail ?? ''}`}>
-            <ItemTitle item={item} />
-            {item.detail ? (
-              <span className="block text-sm text-gray-600 dark:text-gray-400">{item.detail}</span>
-            ) : null}
+          <li key={`${item.title}|${item.detail ?? ''}`} className="flex items-start gap-3">
+            <div
+              className={`min-w-0 flex-1 ${doneOf(state, item) ? 'line-through opacity-60' : ''}`}
+            >
+              <ItemTitle item={item} />
+              {item.detail ? (
+                <span className="block text-sm text-gray-600 dark:text-gray-400">
+                  {item.detail}
+                </span>
+              ) : null}
+            </div>
+            <ItemActions item={item} done={doneOf(state, item)} {...presses} />
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+/** What was marked done on this briefing and has left it: out of the way, and there to put back. */
+function Finished({ done, onPutBack }: { done: HomeDone[]; onPutBack: ItemPresses['onPutBack'] }) {
+  if (done.length === 0) return null;
+  return (
+    <details className="px-1 text-sm text-gray-600 dark:text-gray-400">
+      <summary className="cursor-pointer">Done ({done.length})</summary>
+      <ul className="mt-2 space-y-1">
+        {done.map((entry) => (
+          <li key={entry.id ?? entry.title} className="flex items-center justify-between gap-3">
+            <span className="min-w-0 break-words line-through">{entry.title}</span>
+            <Button
+              variant="quiet"
+              size="sm"
+              disabled={entry.id === null}
+              aria-label={`Put back “${entry.title}”`}
+              onClick={() => onPutBack(entry)}
+            >
+              Put back
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -158,8 +217,12 @@ function Briefing({
   activeHours,
   timeZone,
   showDay,
+  state,
+  presses,
 }: {
   briefing: HomeDocument;
+  state: HomeState;
+  presses: ItemPresses;
   /** The day is only drawn when the briefing was written today. */
   showDay: boolean;
   /** What is waiting on the person's OK, drawn under the lead. */
@@ -168,6 +231,8 @@ function Briefing({
   timeZone: string;
 }) {
   const { lead } = briefing;
+  const leadWords = lead ? { ...lead, detail: lead.why } : null;
+  const leadDone = leadWords ? doneOf(state, leadWords) : null;
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-5">
@@ -179,28 +244,46 @@ function Briefing({
             <p className="text-xs font-semibold tracking-widest text-blue-200 uppercase">
               The one thing
             </p>
-            <h2
-              id="home-lead"
-              className="mt-3 text-2xl leading-tight font-bold tracking-tight sm:text-3xl"
-            >
-              {lead.title}
-            </h2>
-            <p className="mt-3 text-base leading-relaxed text-blue-100">{lead.why}</p>
-            {lead.url ? (
-              <a
-                href={lead.url}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-5 inline-flex min-h-11 items-center rounded-lg bg-white px-4 text-sm font-semibold text-blue-950 hover:bg-blue-50"
+            <div className={leadDone ? 'line-through opacity-60' : ''}>
+              <h2
+                id="home-lead"
+                className="mt-3 text-2xl leading-tight font-bold tracking-tight sm:text-3xl"
               >
-                Open it
-              </a>
-            ) : null}
+                {lead.title}
+              </h2>
+              <p className="mt-3 text-base leading-relaxed text-blue-100">{lead.why}</p>
+            </div>
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              {lead.url ? (
+                <a
+                  href={lead.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-11 items-center rounded-lg bg-white px-4 text-sm font-semibold text-blue-950 hover:bg-blue-50"
+                >
+                  Open it
+                </a>
+              ) : null}
+              {leadWords ? (
+                <ItemActions item={leadWords} done={leadDone} prominent {...presses} />
+              ) : null}
+            </div>
           </section>
         ) : null}
         {ready}
-        <ItemList heading="Waiting on you" items={briefing.waitingOnYou} />
-        <ItemList heading="You are waiting on" items={briefing.waitingOnOthers} />
+        <ItemList
+          heading="Waiting on you"
+          items={briefing.waitingOnYou}
+          state={state}
+          presses={presses}
+        />
+        <ItemList
+          heading="You are waiting on"
+          items={briefing.waitingOnOthers}
+          state={state}
+          presses={presses}
+        />
+        <Finished done={finished(state)} onPutBack={presses.onPutBack} />
       </div>
 
       <div className="min-w-0 space-y-5">
@@ -229,7 +312,12 @@ function Briefing({
             ) : null}
           </section>
         ))}
-        <ItemList heading="Good to know" items={briefing.goodToKnow} />
+        <ItemList
+          heading="Good to know"
+          items={briefing.goodToKnow}
+          state={state}
+          presses={presses}
+        />
       </div>
     </div>
   );
@@ -248,6 +336,7 @@ export default function HomeBriefing({
   const [state, dispatch] = useReducer(homeReducer, initHome);
   const zone = useRef<string | null>(null);
   const zoneSaved = useRef(false);
+  const box = useRef<HTMLTextAreaElement | null>(null);
 
   const read = useCallback(async () => {
     const { data } = await getJson<HomeBriefing>('/api/briefing');
@@ -270,6 +359,20 @@ export default function HomeBriefing({
     return () => clearInterval(timer);
   }, [polling, read]);
 
+  useEffect(() => {
+    if (!state.redrafting) return;
+    const timer = setTimeout(() => dispatch({ type: 'redraftOverdue' }), REDRAFT_MS);
+    return () => clearTimeout(timer);
+  }, [state.redrafting]);
+
+  // Words put in the box are for the person to finish: the caret goes after them.
+  const { draft, prefilled } = state;
+  useEffect(() => {
+    if (prefilled === null || draft !== prefilled || !box.current) return;
+    box.current.focus();
+    box.current.setSelectionRange(draft.length, draft.length);
+  }, [draft, prefilled]);
+
   // Home tells the briefing where the person is, so "07:30" is their 07:30, and
   // reads again: the next one is then due by the new clock.
   const toSave = zoneToSave(state, zone.current);
@@ -280,6 +383,27 @@ export default function HomeBriefing({
       ({ error }) => (error ? undefined : read())
     );
   }, [toSave, read]);
+
+  async function markDone({ title, detail }: ItemWords) {
+    const item = { title, detail };
+    dispatch({ type: 'doneMarked', item, at: new Date().toISOString() });
+    const { data, error } = await sendJsonFull<{ id: string }>('/api/briefing/done', 'POST', item);
+    if (data?.id && !error) dispatch({ type: 'doneSaved', item, id: data.id });
+    else dispatch({ type: 'doneFailed', item, problem: error ?? 'That could not be marked done.' });
+  }
+
+  async function putBack(done: HomeDone) {
+    if (!done.id) return;
+    dispatch({ type: 'putBack', id: done.id });
+    const { error, status } = await sendJsonFull(`/api/briefing/done/${done.id}`, 'DELETE');
+    // Already put back, in another window: that is what was asked for.
+    if (error && status !== 404) dispatch({ type: 'putBackFailed', done, problem: error });
+  }
+
+  function followUp(title: string, ask: string | null) {
+    dispatch({ type: 'followedUp', title, ask });
+    box.current?.focus();
+  }
 
   async function refresh() {
     dispatch({ type: 'refreshAsked' });
@@ -309,7 +433,8 @@ export default function HomeBriefing({
   const now = new Date();
   const shownZone = state.briefing?.timeZone ?? zone.current ?? 'UTC';
   const inZone = writtenZone(state.briefing, shownZone);
-  const elsewhere = zoneLine(state.briefing, shownZone);
+  const away = awayLine(state.briefing, zone.current, now);
+  const elsewhere = away ?? zoneLine(state.briefing, shownZone);
   const said = notice(state);
   const written = state.briefing?.document ?? null;
   const centred = composerPlace(state) === 'centre';
@@ -424,11 +549,24 @@ export default function HomeBriefing({
               </Notice>
             ) : null}
             {face === 'briefing' && elsewhere ? (
-              <p className="text-sm text-gray-600 dark:text-gray-400">{elsewhere}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                {elsewhere}{' '}
+                {away ? (
+                  <Link href="/preferences/time-zone" className="font-medium underline">
+                    Change time zone
+                  </Link>
+                ) : null}
+              </p>
             ) : null}
             {face === 'briefing' && written ? (
               <Briefing
                 briefing={written}
+                state={state}
+                presses={{
+                  onDone: (item) => void markDone(item),
+                  onPutBack: (done) => void putBack(done),
+                  onFollowUp: followUp,
+                }}
                 ready={ready ? <ReadyForOk count={waiting.length} ready={ready} /> : null}
                 activeHours={state.briefing?.activeHours ?? { from: 480, to: 1200 }}
                 timeZone={inZone}
@@ -494,6 +632,7 @@ export default function HomeBriefing({
               Message
             </label>
             <textarea
+              ref={box}
               id="home-message"
               rows={1}
               value={state.draft}
@@ -508,7 +647,7 @@ export default function HomeBriefing({
                   void send();
                 }
               }}
-              className="max-h-40 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-gray-500"
+              className="field-sizing-content max-h-40 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-gray-500"
             />
             <IconButton label="Send" type="submit" disabled={!canSend(state)}>
               <Icon path={ICONS.send} className="h-5 w-5" />

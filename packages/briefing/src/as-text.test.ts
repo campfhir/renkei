@@ -9,12 +9,14 @@ describe('briefingAsText', () => {
         title: 'Reply to Grace about the budget',
         why: 'She needs it before noon.',
         url: null,
+        actions: [],
       },
       waitingOnYou: [
         {
           title: 'Review the release notes',
           detail: 'Asked yesterday',
           url: 'https://example.com/n',
+          actions: [],
         },
       ],
       day: [
@@ -36,7 +38,7 @@ describe('briefingAsText', () => {
   it('says which zone its times are in, when it knows', () => {
     const text = briefingAsText({
       ...EMPTY_BRIEFING,
-      goodToKnow: [{ title: 'Stand-up moved to 10:00', detail: null, url: null }],
+      goodToKnow: [{ title: 'Stand-up moved to 10:00', detail: null, url: null, actions: [] }],
       timeZone: 'America/New_York',
     });
     expect(text).toMatch(/^Times and days in it are in America\/New_York\.\n\n/);

@@ -10,6 +10,10 @@ jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 const SEAL = 'uenc1:test:';
 jest.mock('@renkei/delegate-client', () => ({
   delegateClient: () => ({
+    sealForSubject: async (_subject: string, values: string[]) => ({
+      ok: true,
+      val: values.map((value) => SEAL + Buffer.from(value).toString('base64')),
+    }),
     openForSubject: async (_subject: string, stored: string[]) => ({
       ok: true,
       val: stored.map((value) =>
@@ -39,6 +43,8 @@ import { useTestDataStore } from '@renkei/db/testing';
 import { invalidateSettingsCache, setOrgSettings } from '@renkei/settings';
 import { GET } from './route';
 import { POST } from './refresh/route';
+import { POST as MARK_DONE } from './done/route';
+import { DELETE as PUT_BACK } from './done/[doneId]/route';
 import { PATCH } from '../preferences/route';
 
 const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
@@ -94,6 +100,8 @@ describe('GET /api/briefing', () => {
       nextAt: null,
       timeZone: null,
       followsBrowser: true,
+      seenTimeZone: null,
+      done: [],
       activeHours: { from: 480, to: 1200 },
       refreshAt: null,
       updating: false,
@@ -148,6 +156,8 @@ describe('GET /api/briefing', () => {
       nextAt: null,
       timeZone: null,
       followsBrowser: true,
+      seenTimeZone: null,
+      done: [],
       activeHours: { from: 480, to: 1200 },
       refreshAt: null,
       updating: false,
@@ -218,6 +228,60 @@ describe('POST /api/briefing/refresh', () => {
     await patch({ briefing: { enabled: false } });
     const response = await refresh();
     expect(response.status).toBe(409);
+    expect(enqueued).toEqual([]);
+  });
+});
+
+describe('marking something on the briefing done', () => {
+  const ITEM = { title: 'Reply to Grace about the budget', detail: 'She needs it before noon.' };
+  const mark = (body: unknown) =>
+    MARK_DONE(
+      new NextRequest('http://test.local/api/briefing/done', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      })
+    );
+  const putBack = (doneId: string) =>
+    PUT_BACK(
+      new NextRequest(`http://test.local/api/briefing/done/${doneId}`, { method: 'DELETE' }),
+      {
+        params: Promise.resolve({ doneId }),
+      }
+    );
+
+  it('is kept sealed, shown as done, and asks for a redraft rather than a new briefing', async () => {
+    const response = await mark(ITEM);
+    expect(response.status).toBe(201);
+    const { id } = await response.json();
+
+    const [row] = await getDataStore().briefings.listDone(subject, new Date(0));
+    expect(row.content.startsWith(SEAL)).toBe(true);
+    expect((await read()).done).toMatchObject([{ id, ...ITEM }]);
+    expect(enqueued).toMatchObject([
+      { type: 'briefing-redraft', orderingKey: `briefing:${subject}`, coalesce: true },
+    ]);
+  });
+
+  it('is done once however often it is pressed', async () => {
+    const first = await (await mark(ITEM)).json();
+    const second = await (await mark(ITEM)).json();
+    expect(second.id).toBe(first.id);
+    expect((await read()).done).toHaveLength(1);
+  });
+
+  it('can be put back, by the person who did it alone', async () => {
+    const { id } = await (await mark(ITEM)).json();
+    mockGetSession.mockResolvedValue({ subject: 'somebody-else@example.com', roles: [] });
+    expect((await putBack(id)).status).toBe(404);
+    mockGetSession.mockResolvedValue({ subject, roles: [] });
+    expect((await putBack(id)).status).toBe(200);
+    expect((await read()).done).toEqual([]);
+    expect(enqueued).toHaveLength(2);
+    expect((await putBack('not-an-id')).status).toBe(404);
+  });
+
+  it('needs something to be done', async () => {
+    expect((await mark({ detail: 'x' })).status).toBe(400);
     expect(enqueued).toEqual([]);
   });
 });

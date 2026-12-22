@@ -152,7 +152,8 @@ import {
   writeNotificationRow,
   type Notifier,
 } from './notifications';
-import { getNotificationPrefs } from '@renkei/user-prefs';
+import { getNotificationPrefs, getZonedBriefingPrefs } from '@renkei/user-prefs';
+import { zoneElsewhere, zonedParts } from '@renkei/settings/zone-time';
 import { delegateClient } from '@renkei/delegate-client';
 import type { QueueProducer } from '@renkei/queue';
 import type { McpClient, McpToolInfo, McpToolResult } from './mcp-client';
@@ -889,7 +890,8 @@ export function createAgentRunHandler(deps: EngineDeps) {
         agentTools.filter((tool) => tool.kind === 'read').map((tool) => [tool.name, tool])
       );
 
-      const vars = await baseVariables(run);
+      const zones = await zonesOf(run);
+      const vars = await baseVariables(run, zones.timeZone);
       const notifier = await notifierFor({
         subject: deciderOf(run),
         agentId: run.agentId,
@@ -978,6 +980,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         team,
         notifier,
         vars,
+        zones,
       });
       await loop.execute();
     } finally {
@@ -1020,6 +1023,13 @@ export function createAgentRunHandler(deps: EngineDeps) {
     team: RunTeam;
     notifier: Notifier;
     vars: Record<string, string>;
+    zones: RunZones;
+  }
+
+  /** The clock a run goes by, and where the person's browser last was. */
+  interface RunZones {
+    timeZone: string;
+    seenTimeZone: string | null;
   }
 
   /**
@@ -1243,14 +1253,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
 
     private openingText(): string {
       const { vars, missing } = this.input;
-      const facts: Record<string, string> = {};
-      for (const builtin of BUILTIN_VARIABLES) {
-        if (vars[builtin.name]) facts[builtin.name] = vars[builtin.name];
-      }
-      facts.now = new Date(now()).toISOString();
-      // Named outright: a model works the weekday out from a date wrongly
-      // often enough to matter ("next Monday" is then off by a day).
-      facts.weekday = `${weekdayOf(new Date(now()))} (UTC)`;
+      const facts = this.facts();
       const triggerValues = Object.fromEntries(
         Object.entries(vars).filter(([name]) => name.startsWith('trigger.'))
       );
@@ -2001,14 +2004,33 @@ export function createAgentRunHandler(deps: EngineDeps) {
       if (failed && failed.status === 'rejected') throw failed.reason;
     }
 
-    /** The facts a sub-agent is told, the same the parent's opening states. */
-    private subAgentFacts(): Record<string, string> {
+    /**
+     * What the platform tells a run, and each of its sub-agents, of the
+     * person and the moment. The time is said in the person's zone beside
+     * the instant: late in an American day UTC is already tomorrow.
+     */
+    private facts(): Record<string, string> {
       const facts: Record<string, string> = {};
       for (const builtin of BUILTIN_VARIABLES) {
         if (this.input.vars[builtin.name]) facts[builtin.name] = this.input.vars[builtin.name];
       }
-      facts.now = new Date(now()).toISOString();
-      facts.weekday = `${weekdayOf(new Date(now()))} (UTC)`;
+      const at = new Date(now());
+      const { timeZone, seenTimeZone } = this.input.zones;
+      const clockIn = (zone: string) => {
+        const wall = resolveTime({ timezone: zone }, at);
+        return wall.ok ? wall.value.local : at.toISOString();
+      };
+      facts.now = at.toISOString();
+      facts['local time'] =
+        `${clockIn(timeZone)}. Read "today", "tomorrow" and the like in ${timeZone}, and give times in it`;
+      // Named outright: a model works the weekday out from a date wrongly
+      // often enough to matter ("next Monday" is then off by a day).
+      facts.weekday = `${weekdayOf(at, timeZone)} (${timeZone})`;
+      const away = zoneElsewhere(timeZone, seenTimeZone, at);
+      if (away) {
+        facts['where they are now'] =
+          `${away}, where it is ${clockIn(away)}. They keep ${timeZone} time; name the zone of any time you give them`;
+      }
       return facts;
     }
 
@@ -2053,7 +2075,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         }),
       ];
       const allowed = new Set(names);
-      const system = subAgentSystemPrompt({ toolCalls: cap, facts: this.subAgentFacts() });
+      const system = subAgentSystemPrompt({ toolCalls: cap, facts: this.facts() });
       const messages: LlmMessage[] = [
         { role: 'user', content: [{ type: 'text', text: spawn.task }] },
       ];
@@ -2925,9 +2947,23 @@ export function createAgentRunHandler(deps: EngineDeps) {
     return isExternallyTriggered(kind);
   }
 
+  /**
+   * The zone of the person a run works for: the one they chose, else their
+   * browser's. The organization's stands in where neither is known, and
+   * for its own bot on a schedule.
+   */
+  async function zonesOf(run: RunRow): Promise<RunZones> {
+    const { timeZone, seenTimeZone } = await getZonedBriefingPrefs(deciderOf(run));
+    if (timeZone) return { timeZone, seenTimeZone };
+    const settings = await getOrgSettings();
+    return { timeZone: settings.ok ? settings.val.tokenLimitTimeZone : 'UTC', seenTimeZone: null };
+  }
+
   /** Builtins + trigger.* from initial_state. */
-  async function baseVariables(run: RunRow): Promise<Record<string, string>> {
-    const vars: Record<string, string> = { today: new Date(now()).toISOString().slice(0, 10) };
+  async function baseVariables(run: RunRow, timeZone: string): Promise<Record<string, string>> {
+    const day = zonedParts(new Date(now()), timeZone);
+    const two = (value: number) => String(value).padStart(2, '0');
+    const vars: Record<string, string> = { today: `${day.year}-${two(day.month)}-${two(day.day)}` };
     // Whose bot it is; for the organization's, the person it is working
     // for, and nobody on a schedule.
     const identity = await store().identities.get(deciderOf(run));

@@ -16,6 +16,7 @@
  *    was, never making a call twice.
  */
 
+import { patchAccountPrefs, patchBriefingPrefs } from '@renkei/user-prefs';
 import { randomUUID } from 'node:crypto';
 import { closeDataStore, getDataStore, type Json } from '@renkei/db';
 import { ok } from '@campfhir/safe-functions/helpers';
@@ -371,6 +372,32 @@ maybe('bot run engine', () => {
     });
     expect(claimed).toBe(true);
   };
+
+  it('is told the day and time where the person is, not UTC’s', async () => {
+    await patchAccountPrefs(subject, { timeZone: 'America/Los_Angeles' });
+    await patchBriefingPrefs(subject, { timeZone: 'Asia/Tokyo' });
+    try {
+      const { runId } = await seedRun();
+      const llm = stubLlm(() => finish('done', {}));
+      const h = harness(llm);
+      // Monday, ten to five in Los Angeles; in UTC it is already Tuesday.
+      h.clock.now = Date.parse('2026-12-22T00:50:00.000Z');
+      await h.handler({ payload: { runId } });
+
+      const [opening] = llm.requests[0].messages[0].content;
+      const told = opening.type === 'text' ? opening.text : '';
+      expect(told).toContain('- today: 2026-12-21');
+      expect(told).toContain('- weekday: Monday (America/Los_Angeles)');
+      expect(told).toContain('- local time: Monday 2026-12-21 16:50');
+      // Away from the zone they keep: the time where they are is said too.
+      expect(told).toContain(
+        '- where they are now: Asia/Tokyo, where it is Tuesday 2026-12-22 09:50'
+      );
+    } finally {
+      await patchAccountPrefs(subject, { timeZone: null });
+      await patchBriefingPrefs(subject, { timeZone: null });
+    }
+  });
 
   it('reads, retries after a failed call, and finishes — every turn a sealed row', async () => {
     const { runId } = await seedRun();

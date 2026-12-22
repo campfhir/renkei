@@ -1,6 +1,6 @@
 /**
  * The organization's say over Home briefings: whether anyone gets one,
- * and per connector, whether briefings may read it and what its digest is
+ * the model they are written with (`modelId`, null for the default), and per connector, whether briefings may read it and what its digest is
  * told to look for. Read and written here for the admin Briefings page.
  *
  * A PUT carries only what changed. Connectors are patched one by one
@@ -22,6 +22,7 @@ import {
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { readBriefingAdminView } from '@/lib/briefing/admin';
+import { listChatModels } from '@/lib/chat/models';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
@@ -69,6 +70,23 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     if (body.enabled !== current.val.briefingEnabled) {
       updates.briefingEnabled = body.enabled;
       changed.enabled = { from: current.val.briefingEnabled, to: body.enabled };
+    }
+  }
+
+  if ('modelId' in body) {
+    if (body.modelId !== null && typeof body.modelId !== 'string') {
+      return NextResponse.json(
+        { error: 'modelId is a model, or null for the default' },
+        { status: 400 }
+      );
+    }
+    const modelId = body.modelId ?? '';
+    if (modelId && !(await listChatModels()).some((model) => model.id === modelId)) {
+      return NextResponse.json({ error: 'There is no such chat model' }, { status: 404 });
+    }
+    if (modelId !== current.val.briefingModelId) {
+      updates.briefingModelId = modelId;
+      changed.modelId = { from: current.val.briefingModelId || null, to: modelId || null };
     }
   }
 

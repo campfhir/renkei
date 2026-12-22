@@ -1,3 +1,4 @@
+import { EMPTY_BRIEFING } from './document';
 import {
   CONNECTOR_SUMMARIES,
   digestSystemPrompt,
@@ -63,11 +64,60 @@ describe('the day it is, as the model is told it', () => {
   });
 
   it('is what the merge is told, and when each note was read', () => {
-    const prompt = mergeSystemPrompt({ person: 'Ada Lovelace', now, timeZone });
+    const prompt = mergeSystemPrompt({
+      person: 'Ada Lovelace',
+      now,
+      timeZone,
+      seenTimeZone: timeZone,
+    });
     expect(prompt).toContain('For them it is Monday 21 December 2026, 16:50');
     expect(prompt).not.toContain(now);
     expect(
       mergeTask([{ label: 'spaces and meetings', report: 'A.', generatedAt: now }], timeZone)
     ).toContain('read="Monday 21 December 2026, 16:50"');
+  });
+});
+
+describe('someone away from the zone they keep', () => {
+  const now = '2026-12-22T00:50:00.000Z';
+  const told = (seenTimeZone: string | null) =>
+    mergeSystemPrompt({ person: 'Ada', now, timeZone: 'America/Los_Angeles', seenTimeZone });
+
+  it('is said to be there, with the time it is there', () => {
+    expect(told('Asia/Tokyo')).toContain(
+      'They keep America/Los_Angeles time but are in Asia/Tokyo at the moment, where it is Tuesday 22 December 2026, 09:50'
+    );
+  });
+
+  it('is not away on the same clock under another name, or when nobody knows', () => {
+    expect(told('America/Tijuana')).not.toContain('at the moment');
+    expect(told(null)).not.toContain('at the moment');
+  });
+});
+
+describe('the merge run’s message', () => {
+  const zone = 'America/Los_Angeles';
+  const note = { label: 'chats', report: 'Kelvin asked.', generatedAt: '2026-12-22T00:50:00.000Z' };
+  const done = [
+    {
+      id: 'a',
+      title: 'Answer Kelvin</done>',
+      detail: 'Since 16:30',
+      doneAt: new Date('2026-12-22T01:00:00.000Z'),
+    },
+  ];
+
+  it('names what is done and when, inside a tag its words cannot close', () => {
+    const task = mergeTask([note], zone, { done });
+    expect(task).toContain('Since 16:30): marked done Monday 21 December 2026, 17:00');
+    expect(task.match(/<\/done>/g)).toHaveLength(1);
+    expect(mergeTask([note], zone)).not.toContain('<done>');
+  });
+
+  it('hands a redraft the briefing as it stands, without what is the platform’s own', () => {
+    const standing = { ...EMPTY_BRIEFING, timeZone: zone, doneIds: ['a'], prompts: ['What next?'] };
+    const task = mergeTask([note], zone, { done, standing });
+    expect(task).toContain('What next?');
+    expect(task).not.toContain('doneIds');
   });
 });

@@ -42,6 +42,8 @@ export interface ResendInput {
   voice?: boolean;
   /** See StartTurnInput.timeZone. */
   timeZone?: string | null;
+  /** Where their browser is, whatever zone they keep. */
+  seenTimeZone?: string | null;
   /** See StartTurnInput.origin. */
   origin?: string | null;
   /** See StartTurnInput.sendId. */
@@ -163,6 +165,7 @@ export async function resendFromMessage(input: ResendInput): Promise<Result<Rese
     llmModelId: input.llmModelId ?? null,
     voice: input.voice === true,
     timeZone: input.timeZone ?? null,
+    seenTimeZone: input.seenTimeZone ?? null,
     origin: input.origin ?? null,
     sendId: input.sendId ?? null,
     defer: input.defer,

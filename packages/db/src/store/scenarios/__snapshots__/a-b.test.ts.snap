@@ -4001,6 +4001,27 @@ exports[`scenarios: a-b batchJobs.setItemOutcome: overwrites status, result and 
 ]
 `;
 
+exports[`scenarios: a-b briefings.addDone: one more marked done 1`] = `
+[
+  {
+    "content": "uenc1:done-4",
+    "doneAt": {
+      "$date": "2026-01-01T00:12:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000004",
+    "subject": "bob",
+  },
+  {
+    "content": "uenc1:done-3",
+    "doneAt": {
+      "$date": "2026-01-01T00:11:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000003",
+    "subject": "bob",
+  },
+]
+`;
+
 exports[`scenarios: a-b briefings.advance: only the sweep that saw it still due moves it on 1`] = `
 {
   "first": true,
@@ -4054,6 +4075,60 @@ exports[`scenarios: a-b briefings.deleteDigestsExcept: only the named connectors
   ],
   "bob": [],
   "some": 2,
+}
+`;
+
+exports[`scenarios: a-b briefings.deleteDone: takes back one's own, never somebody else's 1`] = `
+{
+  "again": false,
+  "ann": [
+    {
+      "content": "uenc1:done-2",
+      "doneAt": {
+        "$date": "2026-01-01T00:08:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000002",
+      "subject": "ann",
+    },
+  ],
+  "bob": [
+    {
+      "content": "uenc1:done-3",
+      "doneAt": {
+        "$date": "2026-01-01T00:11:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "subject": "bob",
+    },
+  ],
+  "others": false,
+  "own": true,
+}
+`;
+
+exports[`scenarios: a-b briefings.deleteDoneBefore: the old ones go, for that person alone 1`] = `
+{
+  "ann": [
+    {
+      "content": "uenc1:done-2",
+      "doneAt": {
+        "$date": "2026-01-01T00:08:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000002",
+      "subject": "ann",
+    },
+  ],
+  "bob": [
+    {
+      "content": "uenc1:done-3",
+      "doneAt": {
+        "$date": "2026-01-01T00:11:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "subject": "bob",
+    },
+  ],
+  "gone": 1,
 }
 `;
 
@@ -4162,6 +4237,40 @@ exports[`scenarios: a-b briefings.listDigests: one person's digests, by connecto
 ]
 `;
 
+exports[`scenarios: a-b briefings.listDone: one person's, the latest first, from a time on 1`] = `
+[
+  [
+    {
+      "content": "uenc1:done-2",
+      "doneAt": {
+        "$date": "2026-01-01T00:08:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000002",
+      "subject": "ann",
+    },
+    {
+      "content": "uenc1:done-1",
+      "doneAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000001",
+      "subject": "ann",
+    },
+  ],
+  [
+    {
+      "content": "uenc1:done-2",
+      "doneAt": {
+        "$date": "2026-01-01T00:08:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000002",
+      "subject": "ann",
+    },
+  ],
+  [],
+]
+`;
+
 exports[`scenarios: a-b briefings.listDue: what is due, longest overdue first; turned off is never due 1`] = `
 [
   [],
@@ -4208,6 +4317,45 @@ exports[`scenarios: a-b briefings.listUnenrolled: the people with no row yet, by
     "dan",
   ],
 ]
+`;
+
+exports[`scenarios: a-b briefings.redraft: other words for the same briefing keep when it was written; a newer one is left alone 1`] = `
+{
+  "ann": true,
+  "bob": false,
+  "rows": [
+    {
+      "content": "uenc1:reworded",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "generatedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "lastError": "the model was unavailable",
+      "nextRunAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "runningSince": null,
+      "subject": "ann",
+    },
+    {
+      "content": "uenc1:briefing-bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "generatedAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "lastError": null,
+      "nextRunAt": {
+        "$date": "2026-01-01T00:40:00.000Z",
+      },
+      "runningSince": null,
+      "subject": "bob",
+    },
+  ],
+}
 `;
 
 exports[`scenarios: a-b briefings.save: the new briefing replaces the old and clears what was in hand or wrong 1`] = `

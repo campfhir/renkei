@@ -14,12 +14,45 @@
  * briefings or a connector off.
  */
 
+import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
+import { SCREENS, reviewShot } from './support/screens';
 import { hydrated } from './support/settle';
+import { addStubModel, removeModel } from './support/stub-model';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const WORDS = 'Pages changed in the spaces they follow, one line each.';
+
+test('an operator picks the model briefings are written with', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const modelId = await addStubModel(page.request, tag);
+  try {
+    await page.goto('/admin/briefing');
+    await hydrated(page);
+    const main = page.getByRole('main');
+    const picker = main.getByLabel('Model for briefings');
+    await picker.selectOption(modelId);
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/admin/briefing') && response.request().method() === 'PUT'
+    );
+    await main.getByRole('button', { name: 'Save' }).click();
+    expect((await saved).request().postDataJSON()).toEqual({ modelId });
+    await expect(main.getByText('Saved.')).toBeVisible();
+    if (SCREENS) await main.getByRole('heading', { level: 1 }).scrollIntoViewIfNeeded();
+    await reviewShot(page, { path: `test-results/admin-briefing-${testInfo.project.name}.png` });
+
+    await page.reload();
+    await expect(page.getByRole('main').getByLabel('Model for briefings')).toHaveValue(modelId);
+  } finally {
+    await page.request.put('/api/admin/briefing', { data: { modelId: null } });
+    await removeModel(page.request, modelId);
+  }
+});
 
 test('an operator rewrites what a connector is read for, and puts it back', async ({
   page,

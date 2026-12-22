@@ -50,6 +50,30 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'fixed',
+        title: 'The right time when you are travelling',
+        detail:
+          'If you chose a time zone in Preferences and are somewhere else, Home says whose times it shows and what time it is where you are, and chats, briefings and bots are told both. Bots now go by your day and time zone too, where they went by UTC.',
+      },
+      {
+        kind: 'added',
+        title: 'A model of its own for briefings',
+        detail:
+          "Admin › Briefings picks the model everyone's briefings are written with. Without one they use the organization's default, and no longer the model a person picked for their chats. The usage counts for the organization and not against anyone's limit.",
+      },
+      {
+        kind: 'added',
+        title: 'Follow up from your briefing',
+        detail:
+          'Each item on Home has a Follow up button with a few things your assistant could do about it, such as drafting a reply. The one you pick goes into the message box for you to change and send.',
+      },
+      {
+        kind: 'added',
+        title: 'Mark things done on your briefing',
+        detail:
+          'Each item on Home has a Done button. It is crossed off at once and your briefing is put together again without it in a few moments, from what was already read. Done by mistake? Undo it, or put it back from the Done list. It stays off later briefings unless something new happens on it.',
+      },
+      {
+        kind: 'fixed',
         title: 'Your briefing knows what day it is where you are',
         detail:
           "Late in the day, a briefing could call something from this afternoon yesterday's, because it was told the date in UTC. It now goes by your own calendar, and your meetings are read in your time zone.",

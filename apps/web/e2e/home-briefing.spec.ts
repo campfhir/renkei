@@ -25,6 +25,9 @@ import { registerConnector } from './support/connectors';
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
+const NO_IDS: string[] = [];
+const NOTHING_DONE: { id: string; title: string; detail: string | null; doneAt: string }[] = [];
+
 const BRIEFING = {
   enabled: true,
   document: {
@@ -32,9 +35,19 @@ const BRIEFING = {
       title: 'Reply to Grace about the budget',
       why: 'She asked twice and needs it before noon.',
       url: null,
+      actions: ['Draft a reply to Grace', 'Find a time to talk it through with Grace'],
     },
-    waitingOnYou: [{ title: 'Review the release notes', detail: 'Asked yesterday', url: null }],
-    waitingOnOthers: [{ title: 'Signed contract from Legal', detail: '3 days now', url: null }],
+    waitingOnYou: [
+      {
+        title: 'Review the release notes',
+        detail: 'Asked yesterday',
+        url: null,
+        actions: ['Summarize the release notes', 'Draft a note asking for one more day'],
+      },
+    ],
+    waitingOnOthers: [
+      { title: 'Signed contract from Legal', detail: '3 days now', url: null, actions: [] },
+    ],
     day: [
       { start: '00:00', title: 'Company offsite', minutes: null, allDay: true },
       { start: '09:00', title: 'Stand-up', minutes: 15, allDay: false },
@@ -50,14 +63,17 @@ const BRIEFING = {
       { start: '15:00', title: 'One to one with Grace', minutes: 60, allDay: false },
     ],
     figures: [{ label: 'New email', total: 12, part: 3, partLabel: 'want a reply' }],
-    goodToKnow: [{ title: 'Two work items moved to done', detail: null, url: null }],
+    goodToKnow: [{ title: 'Two work items moved to done', detail: null, url: null, actions: [] }],
     prompts: ['Draft my reply to Grace'],
     timeZone: 'UTC',
+    doneIds: NO_IDS,
   },
   generatedAt: new Date().toISOString(),
   nextAt: null,
   timeZone: 'UTC',
   followsBrowser: true,
+  seenTimeZone: 'UTC',
+  done: NOTHING_DONE,
   activeHours: { from: 480, to: 1200 },
   refreshAt: null,
   updating: false,
@@ -366,4 +382,126 @@ test('a time zone chosen in Preferences is the one Home goes by', async ({
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('something done is crossed off, leaves with the redraft, and can be put back', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  // The page's own calls reach the real route; what the worker would write is answered here.
+  let briefing = BRIEFING;
+  await page.route('**/api/briefing', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: briefing }) : route.fallback()
+  );
+  await page.goto('/');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  const lead = { title: BRIEFING.document.lead.title, detail: BRIEFING.document.lead.why };
+
+  const saving = page.waitForResponse((response) => response.url().endsWith('/api/briefing/done'));
+  await main.getByRole('button', { name: `Mark “${lead.title}” done` }).click();
+  const saved = await saving;
+  expect(saved.status()).toBe(201);
+  expect(saved.request().postDataJSON()).toEqual(lead);
+  await expect(main.getByRole('button', { name: `Undo done: “${lead.title}”` })).toBeEnabled();
+  await reviewShot(page, { path: `test-results/home-done-${testInfo.project.name}.png` });
+
+  const { id } = await saved.json();
+  const entry = { id, ...lead, doneAt: new Date().toISOString() };
+  briefing = {
+    ...BRIEFING,
+    document: {
+      ...BRIEFING.document,
+      lead: {
+        title: 'Review the release notes',
+        why: 'They were asked for yesterday.',
+        url: null,
+        actions: [],
+      },
+      waitingOnYou: [],
+      doneIds: [id],
+    },
+    done: [entry],
+  };
+  await expect(main.getByRole('heading', { name: 'Review the release notes' })).toBeVisible();
+  await main.getByText('Done (1)').click();
+  await reviewShot(page, { path: `test-results/home-redrafted-${testInfo.project.name}.png` });
+
+  const back = page.waitForResponse((response) => response.url().endsWith(`/done/${id}`));
+  await main.getByRole('button', { name: `Put back “${lead.title}”` }).click();
+  expect((await back).status()).toBe(200);
+  await expect(main.getByText('Done (1)')).toHaveCount(0);
+});
+
+test('following up puts an action in the chat box to be finished, on a phone too', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  await page.route('**/api/briefing', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: BRIEFING }) : route.fallback()
+  );
+  await page.goto('/');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  const box = main.getByRole('textbox', { name: 'Message' });
+  const followUp = main.getByRole('button', { name: 'Follow up on “Review the release notes”' });
+
+  await followUp.click();
+  await reviewShot(page, { path: `test-results/home-follow-up-${testInfo.project.name}.png` });
+  await main.getByRole('menuitem', { name: 'Summarize the release notes' }).click();
+  await expect(box).toHaveValue('About “Review the release notes”: Summarize the release notes');
+  await expect(box).toBeFocused();
+  await reviewShot(page, { path: `test-results/home-followed-up-${testInfo.project.name}.png` });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await followUp.click();
+  const menu = main.getByRole('menu');
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await reviewShot(page, {
+    path: `test-results/home-follow-up-phone-${testInfo.project.name}.png`,
+  });
+  await main.getByRole('menuitem', { name: 'Something else…' }).click();
+  await expect(box).toHaveValue('About “Review the release notes”: ');
+  // Nothing is asked for yet; what they add is said after it.
+  await expect(main.getByRole('button', { name: 'Send' })).toBeDisabled();
+  await page.keyboard.type('ask Sam to do it');
+  await expect(box).toHaveValue('About “Review the release notes”: ask Sam to do it');
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test.describe('in Tokyo, keeping Los Angeles time', () => {
+  test.use({ timezoneId: 'Asia/Tokyo' });
+
+  test('Home says whose times it shows and what time it is where they are', async ({
+    page,
+    person: _person,
+  }, testInfo) => {
+    await page.route('**/api/briefing', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: {
+              ...BRIEFING,
+              document: { ...BRIEFING.document, timeZone: 'America/Los_Angeles' },
+              timeZone: 'America/Los_Angeles',
+              followsBrowser: false,
+            },
+          })
+        : route.fallback()
+    );
+    // Where they are is saved, for what runs while no browser is open.
+    const seen = page.waitForRequest(
+      (request) => request.method() === 'PATCH' && request.url().endsWith('/api/preferences')
+    );
+    await page.goto('/');
+    expect((await seen).postDataJSON()).toEqual({ briefing: { timeZone: 'Asia/Tokyo' } });
+    const main = page.getByRole('main');
+    await expect(
+      main.getByText(/^Times here are Los Angeles time\. Where you are it is/)
+    ).toBeVisible();
+    await expect(main.getByRole('link', { name: 'Change time zone' })).toBeVisible();
+    await reviewShot(page, { path: `test-results/home-away-${testInfo.project.name}.png` });
+  });
 });

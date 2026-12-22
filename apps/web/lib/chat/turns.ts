@@ -66,6 +66,8 @@ export interface TurnRunnerContext {
   roles: string[];
   voice: boolean;
   timeZone?: string | null;
+  /** Where their browser was when they sent it, whatever zone they keep. */
+  seenTimeZone?: string | null;
   /** Where the person reached the app when they sent it (lib/get-origin.ts), for links a tool hands back. */
   origin?: string | null;
   /** The agent the person addressed the message to (agent-asks.ts), when they did. */
@@ -80,6 +82,7 @@ export function parseTurnRunnerContext(raw: unknown): TurnRunnerContext | null {
     roles: record.roles.filter((role): role is string => typeof role === 'string'),
     voice: record.voice === true,
     timeZone: typeof record.timeZone === 'string' ? record.timeZone : null,
+    seenTimeZone: typeof record.seenTimeZone === 'string' ? record.seenTimeZone : null,
     origin: typeof record.origin === 'string' ? record.origin : null,
     addressedAgentId: typeof record.addressedAgentId === 'string' ? record.addressedAgentId : null,
   };

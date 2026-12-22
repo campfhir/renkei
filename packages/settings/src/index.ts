@@ -457,6 +457,8 @@ export interface OrgSettings {
    * and Home is the chat box, whatever a person's own preference says.
    */
   briefingEnabled: boolean;
+  /** The model briefings are read and written with, by roster id; '' is the organization's default. */
+  briefingModelId: string;
   /**
    * What the organization decided about a connector's part in briefings,
    * by connector key: whether it is read at all, and what to look for in
@@ -592,6 +594,7 @@ export const DEFAULT_ORG_SETTINGS: OrgSettings = {
   tokenLimitTimeZone: 'UTC',
   modelTokenLimits: {},
   briefingEnabled: true,
+  briefingModelId: '',
   briefingConnectors: {},
 };
 
@@ -814,6 +817,7 @@ export async function getOrgSettings(): Promise<Result<OrgSettings, 'DB_ERROR'>>
       : d.tokenLimitTimeZone,
     modelTokenLimits: coerceModelTokenLimits(stored.get('model_token_limits'), d.modelTokenLimits),
     briefingEnabled: Boolean(coerce(stored.get('briefing_enabled'), d.briefingEnabled)),
+    briefingModelId: coerceString(stored.get('briefing_model_id'), d.briefingModelId),
     briefingConnectors: coerceBriefingConnectors(
       stored.get('briefing_connectors'),
       d.briefingConnectors
@@ -931,6 +935,7 @@ export async function setOrgSettings(
     ['token_limit_time_zone', updates.tokenLimitTimeZone],
     ['model_token_limits', updates.modelTokenLimits],
     ['briefing_enabled', updates.briefingEnabled],
+    ['briefing_model_id', updates.briefingModelId],
     ['briefing_connectors', updates.briefingConnectors],
   ];
 

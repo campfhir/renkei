@@ -622,17 +622,22 @@ export async function patchAccountPrefs(
 /**
  * The person's briefing preferences with `timeZone` the zone they are to be
  * read in: the one they chose, else the one their browser last said. What
- * schedules, writes or shows a briefing reads these.
+ * schedules, writes or shows a briefing reads these. `seenTimeZone` is what
+ * their browser last said, whatever they chose: where they are now.
  */
 export async function getZonedBriefingPrefs(
   subject: string,
   options: { fresh?: boolean } = {}
-): Promise<BriefingPrefs> {
+): Promise<BriefingPrefs & { seenTimeZone: string | null }> {
   const [prefs, account] = await Promise.all([
     getBriefingPrefs(subject, options),
     getAccountPrefs(subject, options),
   ]);
-  return { ...prefs, timeZone: account.timeZone ?? prefs.timeZone };
+  return {
+    ...prefs,
+    timeZone: account.timeZone ?? prefs.timeZone,
+    seenTimeZone: prefs.timeZone,
+  };
 }
 
 /** The person's time zone where no browser is there to ask; null when it is not known. */

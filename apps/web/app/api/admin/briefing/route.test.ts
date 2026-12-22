@@ -7,6 +7,7 @@ jest.mock('@/lib/access', () => ({
   checkAccess: jest.fn(),
   ROLE_OPERATOR: 'renkei-operator',
 }));
+jest.mock('@/lib/chat/models', () => ({ listChatModels: jest.fn(async () => []) }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
@@ -20,6 +21,10 @@ const { checkAccess: mockCheckAccess } = jest.requireMock<{ checkAccess: jest.Mo
 );
 const { recordAuditEvent: mockAudit } = jest.requireMock<{ recordAuditEvent: jest.Mock }>(
   '@/lib/audit-events'
+);
+
+const { listChatModels: mockModels } = jest.requireMock<{ listChatModels: jest.Mock }>(
+  '@/lib/chat/models'
 );
 
 useTestDataStore();
@@ -119,5 +124,29 @@ describe('PUT /api/admin/briefing', () => {
     const response = await put({ enabled: true, connectors: { jira: { allowed: true } } });
     expect(response.status).toBe(200);
     expect(mockAudit).not.toHaveBeenCalled();
+  });
+});
+
+describe('the model briefings are written with', () => {
+  it('refuses one the organization does not have, and saves nothing', async () => {
+    const response = await put({ modelId: '00000000-0000-4000-8000-00000000dead' });
+    expect(response.status).toBe(404);
+    expect((await stored()).briefingModelId).toBe('');
+    expect((await put({ modelId: 7 })).status).toBe(400);
+  });
+
+  it('is one of the organization’s models, or none for its default', async () => {
+    mockModels.mockResolvedValue([{ id: 'm-smart', label: 'Smart', isDefault: false }]);
+    const view = await (await put({ modelId: 'm-smart' })).json();
+    expect(view.modelId).toBe('m-smart');
+    expect((await stored()).briefingModelId).toBe('m-smart');
+    expect(mockAudit).toHaveBeenCalledTimes(1);
+
+    // Removed from the roster, it reads as the default, which is what is used.
+    mockModels.mockResolvedValue([]);
+    expect((await (await GET()).json()).modelId).toBeNull();
+
+    await put({ modelId: null });
+    expect((await stored()).briefingModelId).toBe('');
   });
 });

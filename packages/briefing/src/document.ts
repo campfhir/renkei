@@ -20,6 +20,8 @@ export interface BriefingItem {
   detail: string | null;
   /** Where it lives, when a tool gave a link. */
   url: string | null;
+  /** What their assistant could do about it, in their own voice: "Draft a reply to Grace". */
+  actions: string[];
 }
 
 /** The single most important thing for the person to do today. */
@@ -27,6 +29,7 @@ export interface BriefingLead {
   title: string;
   why: string;
   url: string | null;
+  actions: string[];
 }
 
 /** One meeting of the day, in the person's own time. */
@@ -66,6 +69,12 @@ export interface BriefingDocument {
    * never the model. Null on a briefing from before it was kept.
    */
   timeZone: string | null;
+  /**
+   * The things marked done that it was written knowing (done.ts), by id,
+   * set by the writer. Where they are not the ones now marked, it is due
+   * a redraft.
+   */
+  doneIds: string[];
 }
 
 export const BRIEFING_LIMITS = {
@@ -77,6 +86,7 @@ export const BRIEFING_LIMITS = {
   figures: 2,
   prompts: 3,
   promptChars: 80,
+  actions: 3,
 } as const;
 
 export const EMPTY_BRIEFING: BriefingDocument = {
@@ -88,6 +98,7 @@ export const EMPTY_BRIEFING: BriefingDocument = {
   goodToKnow: [],
   prompts: [],
   timeZone: null,
+  doneIds: [],
 };
 
 /** Trimmed, on one line, cut at `max` with an ellipsis; null when nothing is left. */
@@ -114,18 +125,31 @@ function listOf<T>(value: unknown, max: number, read: (entry: unknown) => T | nu
   return value.flatMap((entry) => read(entry) ?? []).slice(0, max);
 }
 
+function actions(value: unknown): string[] {
+  return listOf(value, BRIEFING_LIMITS.actions, (entry) =>
+    text(entry, BRIEFING_LIMITS.promptChars)
+  );
+}
+
 function item(value: unknown): BriefingItem | null {
   if (!isRecord(value)) return null;
   const title = text(value.title, BRIEFING_LIMITS.titleChars);
   if (!title) return null;
-  return { title, detail: text(value.detail, BRIEFING_LIMITS.detailChars), url: link(value.url) };
+  return {
+    title,
+    detail: text(value.detail, BRIEFING_LIMITS.detailChars),
+    url: link(value.url),
+    actions: actions(value.actions),
+  };
 }
 
 function lead(value: unknown): BriefingLead | null {
   if (!isRecord(value)) return null;
   const title = text(value.title, BRIEFING_LIMITS.titleChars);
   const why = text(value.why, BRIEFING_LIMITS.detailChars);
-  return title && why ? { title, why, url: link(value.url) } : null;
+  return title && why
+    ? { title, why, url: link(value.url), actions: actions(value.actions) }
+    : null;
 }
 
 const START = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -180,6 +204,7 @@ export function parseBriefingDocument(value: unknown): BriefingDocument | null {
     goodToKnow: listOf(value.goodToKnow, limits.goodToKnow, item),
     prompts: listOf(value.prompts, limits.prompts, (entry) => text(entry, limits.promptChars)),
     timeZone: isTimeZone(value.timeZone) ? value.timeZone : null,
+    doneIds: Array.isArray(value.doneIds) ? value.doneIds.filter(isString) : [],
   };
 }
 
@@ -195,12 +220,19 @@ export function isQuietBriefing(briefing: BriefingDocument): boolean {
   );
 }
 
+const ACTIONS_SCHEMA = {
+  type: 'array',
+  description: `Up to ${BRIEFING_LIMITS.actions} different things their assistant could do about it, most useful first, each as they would ask for it ("Draft a reply to Priya saying yes"). Leave out what they can only do themselves.`,
+  items: { type: 'string' },
+};
+
 const ITEM_SCHEMA = {
   type: 'object',
   properties: {
     title: { type: 'string', description: 'What it is, in a few plain words.' },
     detail: { type: 'string', description: 'One line: by when, since when, or why it matters.' },
     url: { type: 'string', description: 'A link to it, only if the notes gave one.' },
+    actions: ACTIONS_SCHEMA,
   },
   required: ['title'],
 };
@@ -222,6 +254,7 @@ export const WRITE_BRIEFING_DEF = {
           title: { type: 'string', description: 'What to do, as a short instruction.' },
           why: { type: 'string', description: 'One or two sentences on why it comes first.' },
           url: { type: 'string', description: 'A link to it, only if the notes gave one.' },
+          actions: ACTIONS_SCHEMA,
         },
         required: ['title', 'why'],
       },

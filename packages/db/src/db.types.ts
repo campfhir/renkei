@@ -494,6 +494,13 @@ export interface BriefingDigests {
   subject: string;
 }
 
+export interface BriefingDone {
+  content: string;
+  done_at: Timestamp;
+  id: string;
+  subject: string;
+}
+
 export interface Briefings {
   content: string | null;
   created_at: Generated<Timestamp>;
@@ -2337,6 +2344,7 @@ export interface DB {
   batch_jobs: BatchJobs;
   batch_processed_files: BatchProcessedFiles;
   briefing_digests: BriefingDigests;
+  briefing_done: BriefingDone;
   briefings: Briefings;
   chat_agent_asks: ChatAgentAsks;
   chat_drafts: ChatDrafts;
