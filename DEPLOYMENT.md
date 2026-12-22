@@ -1353,6 +1353,21 @@ add a workspace webhook. The deployment's public address must be reachable
 from Bitbucket. The secret Bitbucket signs with is made at registration
 and stored on the Bitbucket connector; nothing is typed.
 
+### GitHub pull request webhooks
+
+Chats watching a GitHub pull request hear about it through the GitHub
+App's one webhook (`/api/webhooks/github/<tenant id>`, signed with the
+Webhook secret set on the GitHub connector). The App's registration must
+subscribe to three events: **Workflow runs**, **Pull request reviews** and
+**Pull requests**. The third is how a merge made on GitHub itself is
+heard, so that a chat watching the pull request's pipeline goes on to the
+pipeline the merge starts on the branch it went into. After upgrading, add
+**Pull requests** to the App's subscribed events (its Permissions & events
+page; the Pull requests permission it already has covers it). Until then a
+merge made from the chat or by the watch's own merge-when-green is still
+followed; one made on GitHub is noticed only when the chat next reads the
+pull request's status.
+
 ## Sessions, tokens and revocation
 
 - Browser sessions end after 30 days, or after the org's **Browser session

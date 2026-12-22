@@ -1870,6 +1870,8 @@ export interface PrSubscriptions {
   expires_at: Generated<Timestamp>;
   id: Generated<string>;
   instruction_sealed: string | null;
+  merge_branch: string | null;
+  merge_commit: string | null;
   pr_number: number;
   provider: string;
   repo_full_name: string;

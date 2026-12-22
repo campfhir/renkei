@@ -93,14 +93,15 @@ describe('a local code space’s machine', () => {
     const call = await nextCall(machine.id);
     expect(call).toMatchObject({ chatId, tool: 'code_read_file', input: { path: 'README.md' } });
     // In flight, the row holds ciphertext, not the file's text. It is read
-    // the moment the answer wakes the call, before the waiting turn can:
-    // read after the answer returns, the turn may already have taken the
-    // row and deleted it.
-    let inFlight: Promise<string | null | undefined> | null = null;
-    const stopListening = onWake(call.id, () => {
-      inFlight ??= getDataStore()
-        .codeMachines.getCall(call.id)
-        .then((row) => row?.result);
+    // as the waiting turn takes it, just before the turn deletes it: read
+    // at any other moment, the turn — woken by the answer, or by its own
+    // poll — may already have taken the row and deleted it.
+    const calls = getDataStore().codeMachines;
+    const deleteCall = calls.deleteCall.bind(calls);
+    let stored: string | null | undefined;
+    jest.spyOn(calls, 'deleteCall').mockImplementation(async (id) => {
+      stored = (await calls.getCall(id))?.result;
+      return deleteCall(id);
     });
     const answered = await answerMachineCall({
       machine,
@@ -109,13 +110,11 @@ describe('a local code space’s machine', () => {
       text: 'README.md — lines 1-1 of 1\n1\thello',
       isError: false,
     });
-    stopListening();
     expect(answered).toBe(true);
-    const stored = await inFlight;
-    expect(stored).toEqual(expect.any(String));
-    expect(stored).not.toContain('hello');
 
     const result = await asked;
+    expect(stored).toEqual(expect.any(String));
+    expect(stored).not.toContain('hello');
     expect(result.isError).toBe(false);
     expect(text(result)).toContain('hello');
     // Read, the call is gone: the transcript keeps it from here.

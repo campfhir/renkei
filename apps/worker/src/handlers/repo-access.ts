@@ -44,14 +44,10 @@ async function resolveSubjectAccess(
   return { auth: grantFetch({ provider, accountId: grant.accountId }), login };
 }
 
-export function resolveGitHubSubjectAccess(
-  subject: string
-): Promise<RepoSubjectAccess | null> {
+export function resolveGitHubSubjectAccess(subject: string): Promise<RepoSubjectAccess | null> {
   return resolveSubjectAccess(subject, GITHUB);
 }
 
-export function resolveBitbucketSubjectAccess(
-  subject: string
-): Promise<RepoSubjectAccess | null> {
+export function resolveBitbucketSubjectAccess(subject: string): Promise<RepoSubjectAccess | null> {
   return resolveSubjectAccess(subject, ATLASSIAN_BITBUCKET);
 }

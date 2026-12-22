@@ -10,15 +10,22 @@
  * behind that turn and goes out when it ends. Then the setting behind the automatic watch: Preferences › Code spaces saves
  * "Fix a failing pipeline" and shows it again after a reload.
  *
+ * And past the merge: a chat asked to watch the pipeline of a pull
+ * request that is already merged is not refused and does not sleep — the
+ * watch is of the pipeline the merge started, and its row says which
+ * branch that runs on.
+ *
  * Bitbucket is the sandbox stub's (`acme/pipeline-demo-watched-*` starts
- * with pull request #1 open and its pipeline running).
+ * with pull request #1 open and its pipeline running;
+ * `acme/pipeline-demo-watched-merged-*` with it merged into main).
  *
  * The rules — what the pill counts, what a row says, one press at a
  * time, a refused stop — are background-activity.model.test.ts's; which
  * box can be changed and what Save sends, code-watch-form.model.test.ts's;
  * what a refused Send becomes and when the page looks for a woken turn,
- * chat-thread.model.test.ts's; when a watch is refused, ends or runs out, lib/code/pr-tools.test.ts's
- * and pr-expiry.test.ts's.
+ * chat-thread.model.test.ts's; when a watch is refused, ends, runs out or goes on past a merge,
+ * lib/code/pr-tools.test.ts's and pr-expiry.test.ts's; what the merge's pipeline wakes the chat
+ * with, the worker's handlers/pr-pipeline-events.test.ts's and pr-wake-note.test.ts's.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -182,6 +189,63 @@ test('a chat watching a pull request says so above the message box, and Stop wat
     await expect(fix).toBeChecked();
   } finally {
     await releaseStub(page.request, hold).catch(() => {});
+    await removeModel(page.request, model);
+  }
+});
+
+test('a chat asked to watch a merged pull request watches the pipeline its merge started', async ({
+  page,
+  request,
+  person: _person,
+}, testInfo) => {
+  // A checkout is cloned by the chat's first turn, whatever serves the page.
+  test.setTimeout(180_000);
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const model = await setUpCode(page, request, tag);
+  try {
+    const spaceId = await createCodeSpace(page.request, {
+      name: `Merged ${tag}`,
+      repository: `acme/pipeline-demo-watched-merged-${tag}`,
+      branch: 'main',
+    });
+    const chatId = await createChat(page.request, {
+      spaceId,
+      title: `After the merge ${tag}`,
+      llmModelId: model,
+    });
+    await askAndWait(page.request, chatId, {
+      text: scripted('It is merged. Watch the deploy.', [
+        toolStep('code_pr_subscribe', { number: 1, watch: ['pipelines'] }),
+      ]),
+      llmModelId: model,
+    });
+    // The tool took it: a merged pull request is not "nothing more to watch".
+    const asked = await settled(page.request, chatId);
+    expect(JSON.stringify(asked.messages)).toContain('which is merged into main');
+
+    const main = page.getByRole('main');
+    await page.goto(`/chat/${chatId}`);
+    await hydrated(page);
+    const pill = main.locator('[data-background-pill]').filter({ visible: true });
+    await expect(pill.locator('[data-background-watches]')).toHaveText('1');
+    // A watch, not a sleep.
+    await expect(pill).toHaveAccessibleName(/watching 1 pull request/);
+    await expect(pill).not.toHaveAccessibleName(/sleep/i);
+    await pill.click();
+    const row = main.locator('[data-background-watch="1"]');
+    await expect(row).toContainText('PR #1');
+    await expect(row).toContainText('merged · pipeline on main');
+    await reviewShot(page, {
+      path: path.join(
+        import.meta.dirname,
+        '..',
+        'test-results',
+        'screens',
+        testInfo.project.name,
+        'pr-watch-after-merge.png'
+      ),
+    });
+  } finally {
     await removeModel(page.request, model);
   }
 });

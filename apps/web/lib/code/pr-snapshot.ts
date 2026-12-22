@@ -103,6 +103,7 @@ async function readGitHub(context: PrHostContext, number: number): Promise<Read>
       sourceBranch: str(rec(pr.head).ref),
       destinationBranch: str(rec(pr.base).ref),
       headSha,
+      mergeCommit: pr.merged === true ? str(pr.merge_commit_sha) : '',
       mergeable: typeof pr.mergeable === 'boolean' ? pr.mergeable : null,
       checks,
       reviews: reviews.ok
@@ -140,6 +141,7 @@ async function readBitbucket(context: PrHostContext, number: number): Promise<Re
       sourceBranch: str(rec(rec(pr.source).branch).name),
       destinationBranch: str(rec(rec(pr.destination).branch).name),
       headSha: str(rec(rec(pr.source).commit).hash),
+      mergeCommit: state === 'MERGED' ? str(rec(pr.merge_commit).hash) : '',
       // Bitbucket says nothing about conflicts here; its merge call will.
       mergeable: null,
       checks: statuses.ok

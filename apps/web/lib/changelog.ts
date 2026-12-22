@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-22',
     entries: [
       {
+        kind: 'added',
+        title: 'A chat watching a pull request now watches the pipeline its merge starts',
+        detail:
+          'Ask a code chat to merge a pull request and watch the pipeline, and it no longer sleeps and looks again later. The watch carries on to the pipeline the merge starts on the branch it went into, on GitHub and Bitbucket, whether the chat merged it, the watch merged it on green, or someone merged it on the host; the chat is woken with how that pipeline ended, and the row above the message box says what it is waiting for. A pipeline that is run again, by the chat or on the host, is heard as a new outcome too, and on Bitbucket a re-run that passes is no longer read as the failure it repeats. If no pipeline starts within an hour of the merge, the watch ends on its own. On GitHub, hearing a merge made on github.com needs the App to subscribe to Pull requests events.',
+      },
+      {
         kind: 'changed',
         title:
           'Everyone working on a repository sees the same environments, pipelines and deployments',

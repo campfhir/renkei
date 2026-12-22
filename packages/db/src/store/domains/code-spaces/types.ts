@@ -52,6 +52,10 @@ export interface PrSubscriptionRecord {
   status: string;
   /** When the watch ends on its own if nothing more arrives. */
   expiresAt: Date;
+  /** The commit the merge made, once the pull request merged and the watch followed it; null before. */
+  mergeCommit: string | null;
+  /** The branch that commit is on: the one the pull request went into. */
+  mergeBranch: string | null;
 }
 
 /**
@@ -60,6 +64,20 @@ export interface PrSubscriptionRecord {
  * purpose — a pipeline can run for hours and a review can take days.
  */
 export const PR_WATCH_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * How long a watch that followed its pull request's merge waits for the
+ * merge's pipeline: from the merge for one to start, and from one ending
+ * for another to follow it (a deploy after a build). Short on purpose — a
+ * branch with no pipeline starts none, and the watch is then over.
+ */
+export const PR_MERGE_WATCH_WINDOW_MS = 60 * 60 * 1000;
+
+/** Where a merge landed: the commit it made and the branch that commit is on. */
+export interface PrMerge {
+  commit: string;
+  branch: string;
+}
 
 /** How a subscription ended on its own: its pull request merged or closed, or the window ran out. */
 export type PrSubscriptionEnding = 'resolved' | 'expired';
@@ -77,6 +95,8 @@ export interface ChatPrSubscriptionRecord {
   expiresAt: Date;
   /** The pull request's source branch; null on a watch from before it was kept. */
   sourceBranch: string | null;
+  /** The branch the pull request merged into, once the watch followed the merge; null before. */
+  mergeBranch: string | null;
 }
 
 /** An active subscription past its window, with what ending it needs. */
@@ -101,11 +121,12 @@ export const PR_MAX_FAILURE_WAKES = 3;
 export type PrEventKind = 'pipeline' | 'review';
 
 /**
- * What a subscription's record holds: what arrived; 'closed' — the pull
- * request merged or declined on its host; or 'stopped' — the person
- * ending the watch themselves, recorded so the chat is told.
+ * What a subscription's record holds: what arrived; 'merge_pipeline' —
+ * the pipeline the merge started on the branch it went into; 'closed' —
+ * the pull request merged or declined on its host; or 'stopped' — the
+ * person ending the watch themselves, recorded so the chat is told.
  */
-export type PrRecordKind = PrEventKind | 'closed' | 'stopped';
+export type PrRecordKind = PrEventKind | 'merge_pipeline' | 'closed' | 'stopped';
 
 /** Whether an event is to wake its chat, and how that went. */
 export type PrWakeState = 'pending' | 'woken' | 'skipped';
@@ -201,6 +222,8 @@ export interface CodeSpaceStore {
       instructionSealed: string | null;
       expiresAt: Date;
       sourceBranch: string | null;
+      /** A pull request already merged: the watch starts on the merge's pipeline. Absent: it is open. */
+      merge?: PrMerge;
     }
   ): Promise<void>;
   /** Cancel the subscriber's subscription to one pull request, if any. */
@@ -214,15 +237,34 @@ export interface CodeSpaceStore {
   /** Push an active subscription's end out to `expiresAt`; one already ending later is left alone. */
   extendPrSubscription(id: string, expiresAt: Date): Promise<void>;
   /**
+   * The pull request merged: an active subscription now watches the
+   * merge's pipeline, and ends at `expiresAt` (sooner than it would have,
+   * as a rule). False when it was no longer active.
+   */
+  followPrMerge(id: string, merge: PrMerge, expiresAt: Date): Promise<boolean>;
+  /** Set when an active subscription ends on its own, sooner or later than it would have. */
+  setPrSubscriptionExpiry(id: string, expiresAt: Date): Promise<void>;
+  /**
    * The active subscriptions on a repository watching its pipelines or its
    * reviews — one pull request's when `prNumber` is given — by pull
-   * request then id.
+   * request then id. One that followed its merge no longer watches the
+   * pull request's pipeline (listMergeWatches), and still hears reviews.
    */
   listWatchingSubscriptions(
     provider: string,
     repoFullName: string,
     watching: PrEventKind,
     prNumber?: number
+  ): Promise<PrPipelineSubscriptionRecord[]>;
+  /**
+   * The active subscriptions on a repository that followed a merge and
+   * watch its pipeline — that one commit's when `commit` is given — by
+   * pull request then id.
+   */
+  listMergeWatches(
+    provider: string,
+    repoFullName: string,
+    commit?: string
   ): Promise<PrPipelineSubscriptionRecord[]>;
   /** Whether this provider run (or review) was already recorded for the subscription (a redelivery). */
   hasPrPipelineEvent(subscriptionId: string, providerRunId: string): Promise<boolean>;
@@ -248,6 +290,10 @@ export interface PrPipelineSubscriptionRecord {
   autoMerge: boolean;
   repoFullName: string;
   prNumber: number;
+  watchPipelines: boolean;
+  /** Set once the watch followed its pull request's merge. */
+  mergeCommit: string | null;
+  mergeBranch: string | null;
 }
 
 export interface PrPipelineEventInput {

@@ -11,6 +11,7 @@ const green: PrSnapshot = {
   sourceBranch: 'fix',
   destinationBranch: 'main',
   headSha: 'abc',
+  mergeCommit: '',
   mergeable: true,
   checks: [
     { name: 'CI', state: 'success' },

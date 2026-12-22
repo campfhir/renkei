@@ -196,6 +196,7 @@ describe('watched pull requests', () => {
         pipelines: true,
         reviews: false,
         mergeWhenGreen: false,
+        mergedInto: null,
       }),
     ]);
   });
