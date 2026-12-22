@@ -123,9 +123,9 @@ test('a code chat’s helper bot transcript names the model that answered', asyn
     // The grep is the sub-agent's own step (the stub worker answers no grep,
     // so the step reads failed — which step it was is what is shown here).
     await expect(dialog.getByText(/Search code/).first()).toBeVisible();
-    // Where its time went: each model call's own duration on its heading,
+    // Where its time went: each model call's own duration beside it,
     // and the tool call's on its line.
-    await expect(dialog.locator('[data-model-call-duration]').first()).toHaveText(/^· /);
+    await expect(dialog.locator('[data-model-call-duration]').first()).toHaveText(/s$/);
     await expect(dialog.locator('[data-call-duration]')).toHaveText(/s$/);
     await shot('code-chat-subagent-transcript.png');
     await dialog.getByRole('button', { name: 'Close' }).click();

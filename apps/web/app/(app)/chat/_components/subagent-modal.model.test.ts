@@ -3,13 +3,16 @@
  * followed while it works, and Stop on one still working.
  */
 
+import type { WorkStep } from '@/lib/chat/segment';
 import type { SubagentRunView } from '@/lib/chat/subagent-runs';
 import {
   canStop,
+  chatEnd,
   initialSubagentModal,
   keepsAsking,
   latestFirst,
   pageSize,
+  sameTurn,
   showsStop,
   statusWord,
   stopLabel,
@@ -18,6 +21,7 @@ import {
   turnsOf,
   type LatestFirst,
   type SubagentModalAction,
+  type TranscriptTurn,
 } from './subagent-modal.model';
 
 const run = (status: SubagentRunView['status']): SubagentRunView => ({
@@ -160,23 +164,55 @@ describe('the helper bot’s transcript', () => {
   });
 });
 
-describe('a helper bot’s calls, latest first', () => {
-  const calls = (count: number) => Array.from({ length: count }, (_, i) => `call ${i + 1}`);
-  const numbers = (page: LatestFirst<string>) => page.shown.map((shown) => shown.number);
-
-  it('a page is what fits the window: more on a tall one, never fewer than three', () => {
-    expect(pageSize('card', 900)).toBe(6);
-    expect(pageSize('card', 700)).toBe(5);
-    expect(pageSize('card', 320)).toBe(3);
-    expect(pageSize('card', 3000)).toBe(10);
-    // A model call's box is taller than a tool call's line.
-    expect(pageSize('modal', 900)).toBe(4);
+describe('the run as a chat', () => {
+  const call = (id: string, answered: boolean): WorkStep => ({
+    kind: 'call',
+    block: { type: 'tool_use', id, name: 'code_run', input: {} },
+    result: answered ? { type: 'tool_result', toolUseId: id, content: 'ok' } : null,
+  });
+  const turn = (text: string, ...steps: WorkStep[]): TranscriptTurn => ({
+    text,
+    steps,
+    durationMs: 10,
   });
 
-  it('opens on the latest page, newest on top, each under its own number', () => {
+  it('says the bot is thinking while it works on no tool call', () => {
+    expect(chatEnd([], true).thinking).toBe(true);
+    expect(chatEnd([turn('Looking.', call('a', false))], true).thinking).toBe(false);
+    expect(chatEnd([turn('Looking.', call('a', true))], true).thinking).toBe(true);
+    expect(chatEnd([turn('Looking.', call('a', true))], false).thinking).toBe(false);
+  });
+
+  it('a run that ended on its reply has said its report; one cut off on a call has not', () => {
+    expect(chatEnd([turn('Two issues.')], false).replied).toBe(true);
+    expect(chatEnd([turn('Looking.', call('a', false))], false).replied).toBe(false);
+    expect(chatEnd([], false).replied).toBe(false);
+  });
+
+  it('a turn is drawn again only when a call of it was answered or it grew', () => {
+    const before = turn('Looking.', call('a', true), call('b', false));
+    expect(sameTurn(before, turn('Looking.', call('a', true), call('b', false)))).toBe(true);
+    expect(sameTurn(before, turn('Looking.', call('a', true), call('b', true)))).toBe(false);
+    expect(sameTurn(before, turn('Looking.', call('a', true)))).toBe(false);
+    expect(sameTurn(before, turn('Found.', call('a', true), call('b', false)))).toBe(false);
+  });
+});
+
+describe('a helper bot’s calls, latest first', () => {
+  const calls = (count: number) => Array.from({ length: count }, (_, i) => `call ${i + 1}`);
+  const numbers = (page: LatestFirst<string>) =>
+    page.shown.map((call) => Number(call.replace('call ', '')));
+
+  it('a page is what fits the window: more on a tall one, never fewer than three', () => {
+    expect(pageSize(900)).toBe(6);
+    expect(pageSize(700)).toBe(5);
+    expect(pageSize(320)).toBe(3);
+    expect(pageSize(3000)).toBe(10);
+  });
+
+  it('opens on the latest page, newest on top', () => {
     const page = latestFirst(calls(12), null, 5);
     expect(numbers(page)).toEqual([12, 11, 10, 9, 8]);
-    expect(page.shown[0]?.item).toBe('call 12');
     expect(page.range).toBe('12–8 of 12');
     expect(page.newer).toBeUndefined();
   });

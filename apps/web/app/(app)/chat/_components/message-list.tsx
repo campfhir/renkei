@@ -61,13 +61,7 @@ import { formatDurationMs } from '@/lib/duration';
 import { useElapsedMs } from './use-elapsed';
 import { usePageSize } from './use-page-size';
 import { useSubagentRun } from './use-subagent-run';
-import {
-  latestFirst,
-  toolCallsOf,
-  turnsOf,
-  type LatestFirst,
-  type TranscriptTurn,
-} from './subagent-modal.model';
+import { latestFirst, toolCallsOf, turnsOf } from './subagent-modal.model';
 import { parseNote } from '@/lib/code/note-text';
 import type { MilestoneState } from '@/lib/code/milestones';
 import {
@@ -1040,44 +1034,10 @@ export function StepList({
   );
 }
 
-/** Older and Newer under a list that latestFirst cuts, when it does not show everything. */
-function LatestFirstPager({
-  what,
-  page,
-  onTop,
-}: {
-  what: string;
-  page: LatestFirst<unknown>;
-  onTop: (top: number | null) => void;
-}) {
-  const { range, newer, older } = page;
-  if (!range) return null;
-  return (
-    <nav aria-label={what} className="flex items-center gap-2 text-xs">
-      <button
-        type="button"
-        className={buttonClass('secondary', 'sm')}
-        disabled={newer === undefined}
-        onClick={() => newer !== undefined && onTop(newer)}
-      >
-        ← Newer
-      </button>
-      <button
-        type="button"
-        className={buttonClass('secondary', 'sm')}
-        disabled={older === undefined}
-        onClick={() => older !== undefined && onTop(older)}
-      >
-        Older →
-      </button>
-      <span className="text-gray-500 dark:text-gray-400">
-        {what} {range}
-      </span>
-    </nav>
-  );
-}
-
-/** A sub-agent's tool calls as its card lists them: a line each, the latest on top. */
+/**
+ * A sub-agent's tool calls as its card lists them: a line each, the
+ * latest on top, a page at a time (latestFirst).
+ */
 function SubagentToolCalls({
   calls,
   running,
@@ -1086,59 +1046,31 @@ function SubagentToolCalls({
   running: boolean;
 }) {
   const [top, setTop] = useState<number | null>(null);
-  const page = latestFirst(calls, top, usePageSize('card'));
+  const { shown, range, newer, older } = latestFirst(calls, top, usePageSize());
   return (
     <div className="space-y-2" data-subagent-calls>
-      <StepList
-        steps={page.shown.map((shown) => shown.item)}
-        isPending={(step) => running && !step.result}
-      />
-      <LatestFirstPager what="Tool calls" page={page} onTop={setTop} />
-    </div>
-  );
-}
-
-/**
- * A sub-agent's transcript, a box per model call with its prose and its
- * steps, the latest call on top. While the run is `running`, a call with
- * no result yet is the one it is on.
- */
-export function TranscriptTurns({
-  turns,
-  running,
-}: {
-  turns: readonly TranscriptTurn[];
-  running: boolean;
-}) {
-  const [top, setTop] = useState<number | null>(null);
-  const page = latestFirst(turns, top, usePageSize('modal'));
-  return (
-    <div className="space-y-2">
-      <ol className="space-y-3">
-        {page.shown.map(({ number, item: turn }) => (
-          <li
-            key={number}
-            data-subagent-turn
-            className="rounded-md border border-gray-200 px-3 py-2 dark:border-gray-800"
+      <StepList steps={shown} isPending={(step) => running && !step.result} />
+      {range ? (
+        <nav aria-label="Tool calls" className="flex items-center gap-2 text-xs">
+          <button
+            type="button"
+            className={buttonClass('secondary', 'sm')}
+            disabled={newer === undefined}
+            onClick={() => newer !== undefined && setTop(newer)}
           >
-            <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
-              Model call {number}
-              {turn.durationMs !== null ? (
-                <span className="ml-1 font-normal normal-case" data-model-call-duration>
-                  · {formatDurationMs(turn.durationMs)}
-                </span>
-              ) : null}
-            </p>
-            {turn.text ? <Markdown text={turn.text} /> : null}
-            {turn.steps.length > 0 ? (
-              <div className={turn.text ? 'mt-2' : ''}>
-                <StepList steps={turn.steps} isPending={(step) => running && !step.result} />
-              </div>
-            ) : null}
-          </li>
-        ))}
-      </ol>
-      <LatestFirstPager what="Model calls" page={page} onTop={setTop} />
+            ← Newer
+          </button>
+          <button
+            type="button"
+            className={buttonClass('secondary', 'sm')}
+            disabled={older === undefined}
+            onClick={() => older !== undefined && setTop(older)}
+          >
+            Older →
+          </button>
+          <span className="text-gray-500 dark:text-gray-400">Tool calls {range}</span>
+        </nav>
+      ) : null}
     </div>
   );
 }
@@ -1153,9 +1085,9 @@ const GIVES_WAY = 'min-w-0 shrink-[99] truncate';
  * A sub-agent's card: the task it was given, how far it is while it
  * works (model calls, tool calls, what it last reached for), and its
  * report once it is back — the one thing the chat's own context ever
- * holds of it. Open, it follows the run: its latest steps as it takes
- * them. The whole transcript opens from here (subagent-modal.tsx); it is kept, not thrown away, but never
- * fed back to the model.
+ * holds of it. Open, it follows the run: its latest tool calls as it
+ * makes them. The whole transcript opens from here (subagent-modal.tsx);
+ * it is kept, not thrown away, but never fed back to the model.
  */
 function SubagentCard({
   chatId,

@@ -8,11 +8,11 @@ function onResize(changed: () => void): () => void {
   return () => window.removeEventListener('resize', changed);
 }
 
-/** How many of a helper bot's calls a page shows in this window (pageSize), as it is resized too. */
-export function usePageSize(where: Parameters<typeof pageSize>[0]): number {
+/** How many tool calls a page of a helper bot's card shows in this window, as it is resized too. */
+export function usePageSize(): number {
   return useSyncExternalStore(
     onResize,
-    () => pageSize(where, window.innerHeight),
-    () => pageSize(where, 0)
+    () => pageSize(window.innerHeight),
+    () => pageSize(0)
   );
 }

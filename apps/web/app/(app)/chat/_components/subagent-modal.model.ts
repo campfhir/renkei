@@ -160,6 +160,39 @@ export function turnsOf(transcript: SubagentRunView['transcript']): TranscriptTu
   return out;
 }
 
+/**
+ * Whether a turn reads the same as it did at the last look, so it need
+ * not be drawn again: the run is read anew every few seconds, and only
+ * its latest turn and the calls still without a result change.
+ */
+export function sameTurn(a: TranscriptTurn, b: TranscriptTurn): boolean {
+  return (
+    a.text === b.text &&
+    a.durationMs === b.durationMs &&
+    a.steps.length === b.steps.length &&
+    toolCallsOf([a]).every(
+      (call, index) => (call.result === null) === (toolCallsOf([b])[index]?.result === null)
+    )
+  );
+}
+
+/**
+ * How the conversation ends. `thinking`: the bot is at work and on no
+ * tool call, so its next words are awaited. `replied`: its last word was
+ * its reply, so the report it sent the chat only repeats it.
+ */
+export function chatEnd(
+  turns: readonly TranscriptTurn[],
+  running: boolean
+): { thinking: boolean; replied: boolean } {
+  const last = turns.at(-1);
+  const calls = last ? toolCallsOf([last]) : [];
+  return {
+    thinking: running && calls.every((call) => call.result !== null),
+    replied: !running && last !== undefined && last.text !== '' && calls.length === 0,
+  };
+}
+
 /** The tool calls of a run, in order: what its card in the thread lists. */
 export function toolCallsOf(turns: readonly TranscriptTurn[]): ToolCallStep[] {
   return turns.flatMap((turn) =>
@@ -167,25 +200,18 @@ export function toolCallsOf(turns: readonly TranscriptTurn[]): ToolCallStep[] {
   );
 }
 
-/**
- * How much of the window each list may take, and how tall one of its
- * rows is, folded: a tool call's line in the card, a model call's box in
- * the modal.
- */
-const ROOM = {
-  card: { share: 0.3, row: 40 },
-  modal: { share: 0.6, row: 125 },
-};
+/** How much of the window a card's tool calls may take, and how tall a folded one's line is. */
+const CARD_SHARE = 0.3;
+const CALL_LINE_PX = 40;
 
-/** How many a page shows: what fits a window this tall, within reason. */
-export function pageSize(where: keyof typeof ROOM, windowHeight: number): number {
-  const { share, row } = ROOM[where];
-  return Math.min(10, Math.max(3, Math.floor((windowHeight * share) / row)));
+/** How many tool calls a page of a card shows: what fits a window this tall, within reason. */
+export function pageSize(windowHeight: number): number {
+  return Math.min(10, Math.max(3, Math.floor((windowHeight * CARD_SHARE) / CALL_LINE_PX)));
 }
 
 export interface LatestFirst<T> {
-  /** Newest first, each under its own number (the run's first is 1). */
-  shown: { number: number; item: T }[];
+  /** Newest first. */
+  shown: T[];
   /** "12–8 of 14"; null when all of them are shown. */
   range: string | null;
   /** The `top` a press on Newer or Older asks for; undefined where there is none. */
@@ -209,10 +235,7 @@ export function latestFirst<T>(
   const foot = Math.max(0, head - size);
   const next = head + size;
   return {
-    shown: items
-      .slice(foot, head)
-      .map((item, index) => ({ number: foot + index + 1, item }))
-      .reverse(),
+    shown: items.slice(foot, head).reverse(),
     range: total > size ? `${head}–${foot + 1} of ${total}` : null,
     newer: head === total ? undefined : next >= total ? null : next,
     older: foot > 0 ? foot : undefined,

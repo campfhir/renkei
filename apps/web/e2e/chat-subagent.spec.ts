@@ -198,14 +198,22 @@ test.describe('ordinary chat helper bot', () => {
       await range.getByRole('button', { name: 'Newer' }).click();
       await expect(calls.first()).toContainText('OPS-47');
 
-      // ── The modal turns its model calls the same way ──
+      // ── The modal reads as a chat: the task first, the reply at the foot ──
       await card.getByRole('button', { name: 'View transcript' }).click();
       const dialog = page.getByRole('dialog', { name: 'Helper bot' });
-      const pages = dialog.getByRole('navigation', { name: 'Model calls' });
-      await expect(pages).toContainText('Model calls 10–7 of 10');
-      await expect(dialog.locator('[data-subagent-turn]').first()).toContainText('Two issues');
-      if (SCREENS) await pages.evaluate((nav) => nav.scrollIntoView({ block: 'center' }));
-      await shot('chat-subagent-modal-pages.png');
+      const said = dialog.locator('[data-subagent-turn]');
+      await expect(said).toHaveCount(10);
+      await expect(said.first()).toContainText('Searching the closed sprint.');
+      await expect(said.last()).toContainText('Two issues: OPS-41');
+      await expect(said.last()).toBeInViewport();
+      await expect(said.first()).not.toBeInViewport();
+      await shot('chat-subagent-modal-chat.png');
+
+      // ── Scrolled up, it offers the way back ──
+      await dialog.locator('[data-subagent-chat]').evaluate((chat) => (chat.scrollTop = 0));
+      await expect(dialog.getByText(TASK)).toBeInViewport();
+      await dialog.getByRole('button', { name: 'Jump to latest' }).click();
+      await expect(said.last()).toBeInViewport();
     } finally {
       await releaseStub(request, hold);
       await removeModel(page.request, model);
