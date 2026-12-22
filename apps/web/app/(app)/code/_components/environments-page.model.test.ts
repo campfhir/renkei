@@ -28,6 +28,7 @@ import {
   type EnvironmentsData,
   type PageAction,
   type PageState,
+  sharedNote,
 } from './environments-page.model';
 
 const NOW = Date.parse('2026-11-24T12:00:00Z');
@@ -53,6 +54,7 @@ const devRun = deployment({});
 const DATA: EnvironmentsData = {
   host: 'bitbucket',
   space: { name: 'Billing', repo: 'acme/app' },
+  otherSpaces: 0,
   canEdit: true,
   environments: [
     {
@@ -373,6 +375,24 @@ describe('a change on its way', () => {
       error: 'Connect Bitbucket first.',
     });
     expect(failed.loadError).toBe('Connect Bitbucket first.');
+  });
+});
+
+describe('whose these are', () => {
+  const shared = (otherSpaces: number) =>
+    pageReducer(page(), { type: 'loaded', data: { ...DATA, otherSpaces } });
+
+  it('a repository only this space is on says nothing', () => {
+    expect(sharedNote(shared(0))).toBeNull();
+    expect(
+      sharedNote(initialPage({ environment: null, branch: null, tab: 'pipeline' }))
+    ).toBeNull();
+  });
+
+  it('other spaces on the repository are said, with what a change here means for them', () => {
+    expect(sharedNote(shared(1))).toMatch(/^One other code space is on /);
+    expect(sharedNote(shared(3))).toMatch(/^3 other code spaces are on /);
+    expect(sharedNote(shared(3))).toContain('a change made here is made for them too');
   });
 });
 

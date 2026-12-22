@@ -51,7 +51,7 @@ import { ciDeploymentScenarios } from './ci-deployments/scenarios';
 import { ciEnvironmentScenarios } from './ci-environments/scenarios';
 import { ciHealthScenarios } from './ci-health-checkins/scenarios';
 import { ciPipelineScenarios } from './ci-pipelines/scenarios';
-import { ciRepoKeyScenarios } from './ci-repo-keys/scenarios';
+import { ciRepositoryScenarios } from './ci-repositories/scenarios';
 import { ciTargetScenarios } from './ci-targets/scenarios';
 import { chatModelScenarios } from './chat-models/scenarios';
 import { actionableItemScenarios } from './actionable-items/scenarios';
@@ -160,7 +160,7 @@ export const SCENARIOS: Scenario<DataStore>[] = [
   ...ciEnvironmentScenarios,
   ...ciHealthScenarios,
   ...ciPipelineScenarios,
-  ...ciRepoKeyScenarios,
+  ...ciRepositoryScenarios,
   ...ciTargetScenarios,
   ...chatModelScenarios,
   ...actionableItemScenarios,

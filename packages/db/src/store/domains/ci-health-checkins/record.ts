@@ -6,7 +6,7 @@ const date = (value: Date | string | null) => (value === null ? null : new Date(
 
 export function ciHealthFromRow(row: Selectable<CiHealthCheckins>): CiHealthRecord {
   return {
-    spaceId: row.space_id,
+    repositoryId: row.repository_id,
     environment: row.environment,
     tokenHint: row.token_hint,
     issuedBy: row.issued_by,

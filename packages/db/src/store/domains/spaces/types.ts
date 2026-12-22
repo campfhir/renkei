@@ -81,6 +81,11 @@ export interface SpaceStore {
   /** An owner's spaces, most recently updated first (ties by id). */
   listOwned(ownerSubject: string): Promise<SpaceRecord[]>;
   /**
+   * The code spaces on a repository — the provider as spaces store it, the
+   * name whatever its case — oldest first (ties by id).
+   */
+  listByRepository(provider: string, fullName: string): Promise<SpaceRecord[]>;
+  /**
    * These spaces (unknown ids left out): most recently updated first,
    * or with `orderBy: 'name'` by name ascending — each with id as the
    * tie-breaker.

@@ -72,6 +72,7 @@ jest.mock('@/lib/fabric/pipeline', () => ({
 import type { McpServer } from '@modelcontextprotocol/server';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
+import { seenRepository } from '@/lib/ci/repository-fixture';
 import type { MCPToolContext } from '../common';
 import { registerFabricTools } from './index';
 import type { FabricAuth } from './fabric-auth';
@@ -452,7 +453,7 @@ describe('changes are pull requests', () => {
 
   it('workspaces go through the pipeline: an environment’s workspace and capacity become its deploy step', async () => {
     // The space's environments: dev deploys from develop; production has no branch yet.
-    // They belong to the space's row, which the database requires.
+    // They belong to the space's repository, which its owner was seen to read.
     await db.seed({
       spaces: [
         {
@@ -460,11 +461,14 @@ describe('changes are pull requests', () => {
           owner_subject: 'ann',
           name: 'Fabric',
           kind: 'code',
+          repo_provider: 'github',
+          repo_full_name: 'acme/sales',
+          repo_branch: 'main',
         },
       ],
     });
     await getDataStore().ciEnvironments.replace(
-      '99999999-9999-4999-8999-999999999999',
+      (await seenRepository('github', 'acme/sales', 'ann')).id,
       [
         { name: 'production', production: true, branches: [] },
         { name: 'dev', production: false, branches: ['develop'] },

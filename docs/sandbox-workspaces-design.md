@@ -304,8 +304,30 @@ space's pipelines hang from its branches, on its **Environments** page
 (`/code/[spaceId]/environments`,
 `apps/web/app/(app)/code/_components/environments-page.tsx`):
 
-- **Environments.** The space names the environments it deploys to —
-  production, and whatever else it calls them — and assigns each the
+What that page shows belongs to the **repository**, not to the space
+(`ci_repositories`, migration 255; `apps/web/lib/ci/repository.ts`). The
+pipeline file is in the repository and deploys what the repository holds,
+so two people with a code space each on one repository see one list of
+environments, one pipeline per branch, one deployment history and one
+health token per environment, and a change either makes is the other's
+too; the page says when other spaces are on the repository. The space
+itself — its checkout, chats, instructions, memory and `.env` — stays its
+owner's unless they share it.
+
+A space only names its repository, and anyone can type a name. So a
+space shows what its repository keeps once its **owner was seen to read
+the repository on its host** with their own connection
+(`ci_repository_readers`): asked when the space is made, and again when
+the owner opens the page or a chat tool reaches for the pipeline and the
+last sighting is a day old. A host that cannot be asked does not turn
+away an owner seen within the week; one refused for longer is forgotten.
+People a space is shared with see it on the owner's standing, as they see
+the rest of the space. A deployment or health change notifies the people
+of every such space on the repository, each once, about their own space
+(`apps/worker/src/deployments/changes.ts`).
+
+- **Environments.** The repository's environments are named here —
+  production, and whatever else it calls them — and each is assigned the
   branches of the repository that deploy it. Exactly one is the
   production environment and it holds one branch (assigning another
   replaces it); any other holds as many as it likes; a branch sits in one
@@ -317,7 +339,7 @@ space's pipelines hang from its branches, on its **Environments** page
   shows that branch's pipeline: built from the organization's building
   blocks, by hand or with the assistant, as the pull-request checks and
   the steps that deploy the environment the branch is assigned to. One
-  pipeline per space and branch (`ci_pipelines`); its pull request goes
+  pipeline per repository and branch (`ci_pipelines`); its pull request goes
   against that branch, and the assistant reads the repository at it.
 - **A pipeline written elsewhere.** A branch that already has a pipeline
   the builder did not write — a `bitbucket-pipelines.yml` or GitHub
@@ -330,8 +352,8 @@ space's pipelines hang from its branches, on its **Environments** page
   Bitbucket its pull request replaces it, on GitHub it adds a workflow
   beside the others. "Get the report step" gives the few lines that let a
   hand-written pipeline say what it deployed, and records how the host's
-  tokens name the repository (`ci_repo_keys`, migration 192), which is how
-  such a report finds its space.
+  tokens name the repository (`ci_repositories.repo_key`), which is how
+  such a report finds the repository it is recorded for.
 - **A branch's Runs.** The host's recent runs of that branch (state, who,
   when, how long — each opening on the host, where the steps and logs
   are), whether the host runs pipelines for the repository at all, and

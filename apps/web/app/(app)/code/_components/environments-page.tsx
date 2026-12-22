@@ -49,6 +49,7 @@ import {
   removeRequest,
   addressWith,
   selectionQuery,
+  sharedNote,
   unassignQuestion,
   unassignRequest,
   type EnvironmentsData,
@@ -64,7 +65,7 @@ import {
 } from './pipeline-parts';
 import PipelinesPage from './pipelines-page';
 import VariablesEditor, { type VariableAsk } from './variables-editor';
-import { buttonClass } from '@renkei/ui';
+import { Notice, buttonClass } from '@renkei/ui';
 
 const HOST = { bitbucket: 'Bitbucket', github: 'GitHub' } as const;
 
@@ -155,6 +156,8 @@ export default function EnvironmentsPage({
     void save(assignRequest(state, state.picked), { branch: state.picked });
   };
 
+  const shared = sharedNote(state);
+
   return (
     <div className="space-y-4">
       <p className="text-xs text-gray-500">
@@ -162,6 +165,7 @@ export default function EnvironmentsPage({
         to see its pipeline, runs and variables. Renkei never deploys: a merge to the branch starts{' '}
         {HOST[host]}’s pipeline, which does.
       </p>
+      {shared ? <Notice>{shared}</Notice> : null}
       {state.loadError ? (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
           {state.loadError}

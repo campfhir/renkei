@@ -1,6 +1,7 @@
 import type { Scenario } from '../../domain';
 import type { DataStore } from '../../types';
-import { ANN, SPACE, at, spaceRow, uid } from '../chats/fixtures';
+import { at, uid } from '../chats/fixtures';
+import { REPO, repositories } from '../ci-repositories/fixtures';
 import type { CiDeploymentRecord, CiDeploymentReport } from './types';
 
 const row = (
@@ -11,7 +12,7 @@ const row = (
   status = 'succeeded'
 ) => ({
   id: uid(1700 + n),
-  space_id: space,
+  repository_id: space,
   environment,
   status,
   commit_sha: `c0ffee${n}`,
@@ -28,20 +29,17 @@ const row = (
 });
 
 const fixture = {
-  spaces: [
-    spaceRow({ id: SPACE.annCode, owner_subject: ANN, name: 'portal', kind: 'code' }),
-    spaceRow({ id: SPACE.annChat, owner_subject: ANN, name: 'intake', kind: 'code' }),
-  ],
+  ci_repositories: repositories,
   ci_deployments: [
-    row(1, SPACE.annCode, 'dev', 10),
-    row(2, SPACE.annCode, 'dev', 30, 'failed'),
-    row(3, SPACE.annCode, 'production', 20),
-    row(4, SPACE.annChat, 'dev', 40, 'started'),
+    row(1, REPO.portal, 'dev', 10),
+    row(2, REPO.portal, 'dev', 30, 'failed'),
+    row(3, REPO.portal, 'production', 20),
+    row(4, REPO.intake, 'dev', 40, 'started'),
   ],
 };
 
 const report = (overrides: Partial<CiDeploymentReport>): CiDeploymentReport => ({
-  spaceId: SPACE.annChat,
+  repositoryId: REPO.intake,
   environment: 'production',
   status: 'started',
   commitSha: 'abc1234',
@@ -68,17 +66,17 @@ export const ciDeploymentScenarios: Scenario<DataStore>[] = [
       );
       const late = await store.ciDeployments.record(report({ at: at(53) }));
       await store.ciDeployments.record(report({ runId: 'github:2232.1', at: at(60) }));
-      const rows = await store.ciDeployments.recent([SPACE.annChat], 10);
+      const rows = await store.ciDeployments.recent([REPO.intake], 10);
       return { sameRow: first === ended && ended === late, rows: rows.map(kept) };
     },
   },
   {
     method: 'ciDeployments.latest',
-    name: 'each space’s newest of each environment',
+    name: 'each repository’s newest of each environment',
     fixture,
     run: async (store) => [
-      (await store.ciDeployments.latest([SPACE.annCode, SPACE.annChat])).map((r) => [
-        r.spaceId,
+      (await store.ciDeployments.latest([REPO.portal, REPO.intake])).map((r) => [
+        r.repositoryId,
         r.environment,
         r.runId,
         r.status,
@@ -88,11 +86,11 @@ export const ciDeploymentScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'ciDeployments.recent',
-    name: 'newest first, limited, only the spaces asked for',
+    name: 'newest first, limited, only the repositories asked for',
     fixture,
     run: async (store) => [
-      (await store.ciDeployments.recent([SPACE.annCode, SPACE.annChat], 3)).map((r) => r.runId),
-      (await store.ciDeployments.recent([SPACE.annCode], 10)).map((r) => r.runId),
+      (await store.ciDeployments.recent([REPO.portal, REPO.intake], 3)).map((r) => r.runId),
+      (await store.ciDeployments.recent([REPO.portal], 10)).map((r) => r.runId),
       await store.ciDeployments.recent([], 5),
     ],
   },

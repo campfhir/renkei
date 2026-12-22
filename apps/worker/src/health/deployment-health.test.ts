@@ -16,7 +16,7 @@ import { asRecord } from '@renkei/guards';
 import { createDeploymentHealthSweep } from './deployment-health';
 
 /** The code space the environments belong to, made for each test. */
-let SPACE: string;
+let REPOSITORY: string;
 const AT = Date.parse('2026-11-24T10:00:00Z');
 const MINUTE = 60_000;
 
@@ -24,7 +24,7 @@ const MINUTE = 60_000;
 async function checkedIn(status: string, environment = 'production'): Promise<void> {
   const store = getDataStore().ciHealth;
   const hash = `hash-${environment}`;
-  await store.issueToken(SPACE, environment, {
+  await store.issueToken(REPOSITORY, environment, {
     hash,
     hint: 'abcd',
     issuedBy: 'auth0|owner',
@@ -39,7 +39,7 @@ async function checkedIn(status: string, environment = 'production'): Promise<vo
     intervalSeconds: 60,
   });
   // What the check-in itself announced (the web app does this as it arrives).
-  await store.announce(SPACE, environment, null, status);
+  await store.announce(REPOSITORY, environment, null, status);
 }
 
 const sweepAt = (ms: number) => createDeploymentHealthSweep(() => new Date(AT + ms))();
@@ -58,13 +58,7 @@ useTestDataStore();
 
 beforeEach(async () => {
   enqueue.mockClear();
-  SPACE = await getDataStore().spaces.create({
-    ownerSubject: 'auth0|owner',
-    name: 'Shop',
-    description: null,
-    toolConfig: null,
-    repo: { provider: 'atlassian-bitbucket', fullName: 'acme/shop', branch: 'main' },
-  });
+  REPOSITORY = (await getDataStore().ciRepositories.ensure('github', 'acme/billing')).id;
 });
 
 it('says nothing while check-ins arrive on time', async () => {
@@ -104,10 +98,10 @@ it('carries what the application last said, and names the environment on the que
   expect(enqueue).toHaveBeenCalledWith({
     source: 'deployments',
     type: 'health.changed',
-    orderingKey: `deployments/${SPACE}/staging`,
+    orderingKey: `deployments/${REPOSITORY}/staging`,
     payload: {
       kind: 'health',
-      spaceId: SPACE,
+      repositoryId: REPOSITORY,
       environment: 'staging',
       state: 'late',
       previous: 'healthy',
@@ -120,7 +114,7 @@ it('carries what the application last said, and names the environment on the que
 });
 
 it('leaves an environment that never checked in alone', async () => {
-  await getDataStore().ciHealth.issueToken(SPACE, 'production', {
+  await getDataStore().ciHealth.issueToken(REPOSITORY, 'production', {
     hash: 'h',
     hint: 'abcd',
     issuedBy: 'auth0|owner',

@@ -58,6 +58,8 @@ export interface EnvironmentView {
 export interface EnvironmentsData {
   host: 'bitbucket' | 'github';
   space: { name: string; repo: string };
+  /** Other code spaces on the repository, which show the same; absent from an older server. */
+  otherSpaces?: number;
   canEdit: boolean;
   environments: EnvironmentView[];
   remoteBranches: string[] | null;
@@ -420,6 +422,19 @@ export function removeRequest(state: PageState): SaveRequest | null {
   const environment = currentEnvironment(state);
   if (!environment || environment.production) return null;
   return { environments: withoutEnvironment(listOf(state), environment.name) };
+}
+
+// ——— whose these are ———
+
+/**
+ * Said when other code spaces are on the repository: what is here is the
+ * repository's, so they show it too and a change here is one there.
+ */
+export function sharedNote(state: PageState): string | null {
+  const others = state.data?.otherSpaces ?? 0;
+  if (others === 0) return null;
+  const spaces = others === 1 ? 'One other code space is' : `${others} other code spaces are`;
+  return `${spaces} on ${state.data?.space.repo}. Environments, pipelines, deployments and health belong to the repository, so they show the same there, and a change made here is made for them too.`;
 }
 
 // ——— what its pipelines last reported ———

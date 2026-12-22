@@ -425,33 +425,33 @@ exports[`scenarios: c-other ciBlocks.saveDraft: replaces the draft and the name;
 ]
 `;
 
-exports[`scenarios: c-other ciDeployments.latest: each space’s newest of each environment 1`] = `
+exports[`scenarios: c-other ciDeployments.latest: each repository’s newest of each environment 1`] = `
 [
   [
     [
-      "00000000-0000-4000-8000-000000000101",
-      "dev",
-      "bitbucket:4",
-      "started",
-    ],
-    [
-      "00000000-0000-4000-8000-000000000102",
+      "00000000-0000-4000-8000-000000001601",
       "dev",
       "bitbucket:2",
       "failed",
     ],
     [
-      "00000000-0000-4000-8000-000000000102",
+      "00000000-0000-4000-8000-000000001601",
       "production",
       "bitbucket:3",
       "succeeded",
+    ],
+    [
+      "00000000-0000-4000-8000-000000001602",
+      "dev",
+      "bitbucket:4",
+      "started",
     ],
   ],
   [],
 ]
 `;
 
-exports[`scenarios: c-other ciDeployments.recent: newest first, limited, only the spaces asked for 1`] = `
+exports[`scenarios: c-other ciDeployments.recent: newest first, limited, only the repositories asked for 1`] = `
 [
   [
     "bitbucket:4",
@@ -478,9 +478,9 @@ exports[`scenarios: c-other ciDeployments.record: a start, then its end; a late 
       "environment": "production",
       "finishedAt": null,
       "id": true,
+      "repositoryId": "00000000-0000-4000-8000-000000001602",
       "runId": "github:2232.1",
       "runUrl": "https://github.com/acme/intake/actions/runs/2231",
-      "spaceId": "00000000-0000-4000-8000-000000000101",
       "startedAt": {
         "$date": "2026-01-01T01:00:00.000Z",
       },
@@ -497,9 +497,9 @@ exports[`scenarios: c-other ciDeployments.record: a start, then its end; a late 
         "$date": "2026-01-01T00:52:00.000Z",
       },
       "id": true,
+      "repositoryId": "00000000-0000-4000-8000-000000001602",
       "runId": "github:2231.1",
       "runUrl": "https://github.com/acme/intake/actions/runs/2231",
-      "spaceId": "00000000-0000-4000-8000-000000000101",
       "startedAt": {
         "$date": "2026-01-01T00:50:00.000Z",
       },
@@ -514,9 +514,9 @@ exports[`scenarios: c-other ciDeployments.record: a start, then its end; a late 
       "environment": "dev",
       "finishedAt": null,
       "id": true,
+      "repositoryId": "00000000-0000-4000-8000-000000001602",
       "runId": "bitbucket:4",
       "runUrl": "https://bitbucket.org/acme/portal/pipelines/results/4",
-      "spaceId": "00000000-0000-4000-8000-000000000101",
       "startedAt": {
         "$date": "2026-01-01T00:40:00.000Z",
       },
@@ -528,7 +528,7 @@ exports[`scenarios: c-other ciDeployments.record: a start, then its end; a late 
 }
 `;
 
-exports[`scenarios: c-other ciEnvironments.list: a space’s environments in their order, and none for another 1`] = `
+exports[`scenarios: c-other ciEnvironments.list: a repository’s environments in their order, and none for another 1`] = `
 [
   [
     {
@@ -537,7 +537,7 @@ exports[`scenarios: c-other ciEnvironments.list: a space’s environments in the
       ],
       "name": "production",
       "production": true,
-      "spaceId": "00000000-0000-4000-8000-000000000102",
+      "repositoryId": "00000000-0000-4000-8000-000000001601",
       "updatedAt": {
         "$date": "2026-01-01T00:20:00.000Z",
       },
@@ -550,7 +550,7 @@ exports[`scenarios: c-other ciEnvironments.list: a space’s environments in the
       ],
       "name": "dev",
       "production": false,
-      "spaceId": "00000000-0000-4000-8000-000000000102",
+      "repositoryId": "00000000-0000-4000-8000-000000001601",
       "updatedAt": {
         "$date": "2026-01-01T00:20:00.000Z",
       },
@@ -568,7 +568,7 @@ exports[`scenarios: c-other ciEnvironments.replace: the whole list is replaced, 
       "branches": [],
       "name": "staging",
       "production": false,
-      "spaceId": "00000000-0000-4000-8000-000000000102",
+      "repositoryId": "00000000-0000-4000-8000-000000001601",
       "updatedBy": "bob",
     },
     {
@@ -577,7 +577,7 @@ exports[`scenarios: c-other ciEnvironments.replace: the whole list is replaced, 
       ],
       "name": "live",
       "production": true,
-      "spaceId": "00000000-0000-4000-8000-000000000102",
+      "repositoryId": "00000000-0000-4000-8000-000000001601",
       "updatedBy": "bob",
     },
   ],
@@ -588,7 +588,7 @@ exports[`scenarios: c-other ciEnvironments.replace: the whole list is replaced, 
       ],
       "name": "production",
       "production": true,
-      "spaceId": "00000000-0000-4000-8000-000000000101",
+      "repositoryId": "00000000-0000-4000-8000-000000001602",
       "updatedBy": "ann",
     },
   ],
@@ -631,10 +631,10 @@ exports[`scenarios: c-other ciHealth.checkIn: records what the token’s applica
     "receivedAt": {
       "$date": "2026-01-01T01:01:00.000Z",
     },
+    "repositoryId": "00000000-0000-4000-8000-000000001601",
     "sentAt": {
       "$date": "2026-01-01T01:00:00.000Z",
     },
-    "spaceId": "00000000-0000-4000-8000-000000000102",
     "status": "starting",
     "tokenHint": "q1w2",
     "version": "2.0.0",
@@ -652,10 +652,10 @@ exports[`scenarios: c-other ciHealth.checkIn: records what the token’s applica
     "receivedAt": {
       "$date": "2026-01-01T01:02:00.000Z",
     },
+    "repositoryId": "00000000-0000-4000-8000-000000001601",
     "sentAt": {
       "$date": "2026-01-01T01:02:00.000Z",
     },
-    "spaceId": "00000000-0000-4000-8000-000000000102",
     "status": "error",
     "tokenHint": "x9k2",
     "version": null,
@@ -675,10 +675,10 @@ exports[`scenarios: c-other ciHealth.checkIn: records what the token’s applica
       "receivedAt": {
         "$date": "2026-01-01T01:01:00.000Z",
       },
+      "repositoryId": "00000000-0000-4000-8000-000000001601",
       "sentAt": {
         "$date": "2026-01-01T01:00:00.000Z",
       },
-      "spaceId": "00000000-0000-4000-8000-000000000102",
       "status": "starting",
       "tokenHint": "q1w2",
       "version": "2.0.0",
@@ -696,10 +696,10 @@ exports[`scenarios: c-other ciHealth.checkIn: records what the token’s applica
       "receivedAt": {
         "$date": "2026-01-01T01:02:00.000Z",
       },
+      "repositoryId": "00000000-0000-4000-8000-000000001601",
       "sentAt": {
         "$date": "2026-01-01T01:02:00.000Z",
       },
-      "spaceId": "00000000-0000-4000-8000-000000000102",
       "status": "error",
       "tokenHint": "x9k2",
       "version": null,
@@ -722,8 +722,8 @@ exports[`scenarios: c-other ciHealth.issueToken: a first token, and one in place
       "issuedBy": "bob",
       "message": null,
       "receivedAt": null,
+      "repositoryId": "00000000-0000-4000-8000-000000001602",
       "sentAt": null,
-      "spaceId": "00000000-0000-4000-8000-000000000101",
       "status": null,
       "tokenHint": "new1",
       "version": null,
@@ -741,8 +741,8 @@ exports[`scenarios: c-other ciHealth.issueToken: a first token, and one in place
       "issuedBy": "ann",
       "message": null,
       "receivedAt": null,
+      "repositoryId": "00000000-0000-4000-8000-000000001601",
       "sentAt": null,
-      "spaceId": "00000000-0000-4000-8000-000000000102",
       "status": null,
       "tokenHint": "q1w2",
       "version": null,
@@ -760,10 +760,10 @@ exports[`scenarios: c-other ciHealth.issueToken: a first token, and one in place
       "receivedAt": {
         "$date": "2026-01-01T00:21:00.000Z",
       },
+      "repositoryId": "00000000-0000-4000-8000-000000001601",
       "sentAt": {
         "$date": "2026-01-01T00:20:00.000Z",
       },
-      "spaceId": "00000000-0000-4000-8000-000000000102",
       "status": "healthy",
       "tokenHint": "new2",
       "version": "1.4.2",
@@ -788,10 +788,10 @@ exports[`scenarios: c-other ciHealth.listCheckedIn: every environment that has c
     "receivedAt": {
       "$date": "2026-01-01T00:21:00.000Z",
     },
+    "repositoryId": "00000000-0000-4000-8000-000000001601",
     "sentAt": {
       "$date": "2026-01-01T00:20:00.000Z",
     },
-    "spaceId": "00000000-0000-4000-8000-000000000102",
     "status": "healthy",
     "tokenHint": "x9k2",
     "version": "1.4.2",
@@ -799,7 +799,7 @@ exports[`scenarios: c-other ciHealth.listCheckedIn: every environment that has c
 ]
 `;
 
-exports[`scenarios: c-other ciHealth.listForSpace: a space’s environments with a token, by environment, and none for another 1`] = `
+exports[`scenarios: c-other ciHealth.listForRepository: a repository’s environments with a token, by environment, and none for another 1`] = `
 [
   [
     {
@@ -813,8 +813,8 @@ exports[`scenarios: c-other ciHealth.listForSpace: a space’s environments with
       "issuedBy": "ann",
       "message": null,
       "receivedAt": null,
+      "repositoryId": "00000000-0000-4000-8000-000000001601",
       "sentAt": null,
-      "spaceId": "00000000-0000-4000-8000-000000000102",
       "status": null,
       "tokenHint": "q1w2",
       "version": null,
@@ -832,10 +832,10 @@ exports[`scenarios: c-other ciHealth.listForSpace: a space’s environments with
       "receivedAt": {
         "$date": "2026-01-01T00:21:00.000Z",
       },
+      "repositoryId": "00000000-0000-4000-8000-000000001601",
       "sentAt": {
         "$date": "2026-01-01T00:20:00.000Z",
       },
-      "spaceId": "00000000-0000-4000-8000-000000000102",
       "status": "healthy",
       "tokenHint": "x9k2",
       "version": "1.4.2",
@@ -861,8 +861,8 @@ exports[`scenarios: c-other ciHealth.revoke: takes the token and its check-in aw
       "issuedBy": "ann",
       "message": null,
       "receivedAt": null,
+      "repositoryId": "00000000-0000-4000-8000-000000001601",
       "sentAt": null,
-      "spaceId": "00000000-0000-4000-8000-000000000102",
       "status": null,
       "tokenHint": "q1w2",
       "version": null,
@@ -871,24 +871,7 @@ exports[`scenarios: c-other ciHealth.revoke: takes the token and its check-in aw
 ]
 `;
 
-exports[`scenarios: c-other ciPipelines.findByRepoKey: by host and repository, the last saved first 1`] = `
-[
-  [
-    [
-      "00000000-0000-4000-8000-000000000102",
-      "develop",
-    ],
-    [
-      "00000000-0000-4000-8000-000000000102",
-      "main",
-    ],
-  ],
-  [],
-  [],
-]
-`;
-
-exports[`scenarios: c-other ciPipelines.get: a branch’s, and none for another branch or space 1`] = `
+exports[`scenarios: c-other ciPipelines.get: a branch’s, and none for another branch or repository 1`] = `
 [
   {
     "branch": "main",
@@ -897,8 +880,7 @@ exports[`scenarios: c-other ciPipelines.get: a branch’s, and none for another 
     },
     "host": "github",
     "pullRequestUrl": "https://github.com/acme/sync-worker/pull/7",
-    "repoKey": "acme/sync-worker",
-    "spaceId": "00000000-0000-4000-8000-000000000102",
+    "repositoryId": "00000000-0000-4000-8000-000000001601",
     "spec": {
       "checks": [
         {
@@ -931,14 +913,13 @@ name: Pipeline
 ]
 `;
 
-exports[`scenarios: c-other ciPipelines.listForSpace: a space’s pipelines, by branch 1`] = `
+exports[`scenarios: c-other ciPipelines.listForRepository: a repository’s pipelines, by branch 1`] = `
 [
   [
     {
       "branch": "develop",
       "host": "github",
       "pullRequestUrl": null,
-      "repoKey": "acme/sync-worker",
       "spec": {
         "checks": [],
         "environments": [
@@ -956,7 +937,6 @@ exports[`scenarios: c-other ciPipelines.listForSpace: a space’s pipelines, by 
       "branch": "main",
       "host": "github",
       "pullRequestUrl": "https://github.com/acme/sync-worker/pull/7",
-      "repoKey": "acme/sync-worker",
       "spec": {
         "checks": [
           {
@@ -984,7 +964,6 @@ name: Pipeline
       "branch": "main",
       "host": "bitbucket",
       "pullRequestUrl": null,
-      "repoKey": null,
       "spec": {
         "checks": [
           {
@@ -1018,7 +997,6 @@ exports[`scenarios: c-other ciPipelines.markWritten: records the file on its bra
       "branch": "develop",
       "host": "github",
       "pullRequestUrl": null,
-      "repoKey": "acme/sync-worker",
       "spec": {
         "checks": [],
         "environments": [
@@ -1036,7 +1014,6 @@ exports[`scenarios: c-other ciPipelines.markWritten: records the file on its bra
       "branch": "main",
       "host": "github",
       "pullRequestUrl": "https://github.com/acme/sync-worker/pull/8",
-      "repoKey": "acme/sync-worker",
       "spec": {
         "checks": [
           {
@@ -1068,7 +1045,6 @@ exports[`scenarios: c-other ciPipelines.save: a new one, and a replaced spec tha
     "branch": "main",
     "host": "bitbucket",
     "pullRequestUrl": null,
-    "repoKey": null,
     "spec": {
       "checks": [
         {
@@ -1093,7 +1069,6 @@ exports[`scenarios: c-other ciPipelines.save: a new one, and a replaced spec tha
       "branch": "develop",
       "host": "github",
       "pullRequestUrl": null,
-      "repoKey": "acme/sync-worker",
       "spec": {
         "checks": [],
         "environments": [
@@ -1111,7 +1086,6 @@ exports[`scenarios: c-other ciPipelines.save: a new one, and a replaced spec tha
       "branch": "main",
       "host": "github",
       "pullRequestUrl": "https://github.com/acme/sync-worker/pull/7",
-      "repoKey": "acme/sync-worker",
       "spec": {
         "checks": [],
         "environments": [],
@@ -1125,39 +1099,106 @@ name: Pipeline
 ]
 `;
 
-exports[`scenarios: c-other ciPipelines.setRepoKey: records the repository on each of the space’s pipelines, and refuses a space with none 1`] = `
+exports[`scenarios: c-other ciRepositories.dropReader: forgets one person of one repository, and says when they were not recorded 1`] = `
 [
   true,
   false,
   [
-    "8f2c1a9e-0000-4000-8000-00000000abcd",
-    "8f2c1a9e-0000-4000-8000-00000000abcd",
+    "bob",
   ],
 ]
 `;
 
-exports[`scenarios: c-other ciRepoKeys.set: records a space’s key, and replaces the one it had 1`] = `
+exports[`scenarios: c-other ciRepositories.ensure: the one there is, and a new one made once 1`] = `
 [
-  [
-    "00000000-0000-4000-8000-000000000103",
-  ],
-  [
-    "00000000-0000-4000-8000-000000000102",
-  ],
-  [
-    "00000000-0000-4000-8000-000000000101",
-  ],
+  true,
+  {
+    "fullName": "acme/billing",
+    "host": "bitbucket",
+    "repoKey": null,
+  },
+  true,
 ]
 `;
 
-exports[`scenarios: c-other ciRepoKeys.spacesFor: the spaces of a host’s repository, the last recorded first, and none for another 1`] = `
+exports[`scenarios: c-other ciRepositories.find: by host and name: the same name on another host is another repository 1`] = `
+[
+  "00000000-0000-4000-8000-000000001601",
+  "00000000-0000-4000-8000-000000001605",
+  null,
+]
+`;
+
+exports[`scenarios: c-other ciRepositories.findByRepoKey: the repositories a host’s tokens name so, the last changed first, and none on another host 1`] = `
 [
   [
-    "00000000-0000-4000-8000-000000000101",
-    "00000000-0000-4000-8000-000000000102",
+    "acme/gateway",
+    "acme/portal",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: c-other ciRepositories.get: by id, and none for an unknown one 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "fullName": "acme/portal",
+    "host": "github",
+    "id": "00000000-0000-4000-8000-000000001601",
+    "repoKey": "acme/portal",
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: c-other ciRepositories.markReader: a first sighting, and a later one in place of the earlier 1`] = `
+[
+  {
+    "$date": "2026-01-01T00:50:00.000Z",
+  },
+  {
+    "$date": "2026-01-01T01:00:00.000Z",
+  },
+]
+`;
+
+exports[`scenarios: c-other ciRepositories.readerCheckedAt: when a person was last seen to read it, and never for another repository 1`] = `
+[
+  {
+    "$date": "2026-01-01T00:20:00.000Z",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: c-other ciRepositories.readersAmong: which of the people asked about read it, by subject 1`] = `
+[
+  [
+    "ann",
+    "bob",
   ],
   [],
   [],
+]
+`;
+
+exports[`scenarios: c-other ciRepositories.setRepoKey: records how the host names it, in place of what was recorded, and refuses an unknown one 1`] = `
+[
+  true,
+  false,
+  [
+    {
+      "fullName": "acme/portal",
+      "host": "bitbucket",
+      "repoKey": "8f2c1a9e-0000-4000-8000-00000000abcd",
+    },
+  ],
 ]
 `;
 

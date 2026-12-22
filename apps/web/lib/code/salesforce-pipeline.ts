@@ -33,7 +33,7 @@ import {
   type SpaceEnvironment,
 } from '@/lib/ci/environment-rules';
 import { spaceEnvironments } from '@/lib/ci/environments';
-import { specForBranch } from '@/lib/ci/pipeline-builder';
+import { savedPipeline, specForBranch } from '@/lib/ci/pipeline-builder';
 import { errorResult, textResult, type LocalTool } from '@/lib/chat/local-tools';
 import { inputProblem, writeFabricPipelines } from '@/lib/fabric/pipeline';
 import { resolveRepoSpace, type RepoSpace } from '@/lib/fabric/repo';
@@ -230,7 +230,7 @@ export async function planSalesforcePipelines(
       list = withBranch(list, found.name, branch);
       changes.push(`${branch} is assigned to ${found.name}: merges to it deploy ${found.name}.`);
     }
-    const saved = await getDataStore().ciPipelines.get(repo.space.id, branch);
+    const saved = await savedPipeline(repo.space, branch);
     const read = saved ? readPipelineSpec(saved.spec) : null;
     const current = specForBranch(
       read?.ok ? read.value : { checks: [], environments: [] },

@@ -32,6 +32,7 @@ import { recordAuditEvent } from '@/lib/audit-events';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { spaceEnvironments } from '@/lib/ci/environments';
+import { repositoryRefusal } from '@/lib/ci/repository';
 import { environmentOfBranch } from '@/lib/ci/environment-rules';
 import { createBlock, listBlocks } from '@/lib/ci/blocks';
 import { readBuildingBlockProposal, readPipelineProposal } from '@/lib/ci/pipeline-assistant';
@@ -180,6 +181,8 @@ export function ciTools(deps: CiToolDeps): LocalTool[] {
             if (!branch) return errorResult('Name the branch whose pipeline this is.');
             const space = await getSpaceRow(context.spaceId);
             if (!space?.repo) return errorResult('This space has no repository.');
+            const refused = await repositoryRefusal(context.subject, space);
+            if (refused) return errorResult(refused);
             const caller = { subject: context.subject, origin: deps.origin };
             const repoSpace = onBranch({ ...space, repo: space.repo }, branch);
             const built = await builtPipelineFile(caller, repoSpace);
@@ -295,6 +298,8 @@ export function ciTools(deps: CiToolDeps): LocalTool[] {
         if (!branch) return errorResult('Name the branch whose pipeline this is.');
         const space = await getSpaceRow(context.spaceId);
         if (!space?.repo) return errorResult('This space has no repository.');
+        const refused = await repositoryRefusal(context.subject, space);
+        if (refused) return errorResult(refused);
         const environment = environmentOfBranch(await spaceEnvironments(context.spaceId), branch);
         if (!environment) {
           return errorResult(

@@ -11,6 +11,7 @@
  * the person's word clears the same bar as one made by hand.
  */
 
+import { repositoryRefusal } from '@/lib/ci/repository';
 import type { ActorFields } from '@renkei/db';
 import { validateGitRef, validateRepoFullName } from '@renkei/connector-sandbox';
 import { sandboxWorkspacesEnabled } from '@renkei/sandbox-client';
@@ -151,6 +152,12 @@ export async function createCodeSpace(
     );
     return refuse(500, 'internal', 'The space could not be read back.');
   }
+
+  // The repository's pipelines, environments and deployments are every
+  // space's on it, and this one shows them once its owner was seen to read
+  // the repository (lib/ci/repository.ts): asked now, and again on opening
+  // the space if the host could not say.
+  await repositoryRefusal(subject, space).catch(() => null);
 
   const problems: string[] = [];
   if (dotenv.trim()) {

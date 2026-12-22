@@ -25,6 +25,7 @@ import { repoBase } from '@/lib/code/bitbucket-pipelines';
 import { githubAuthOf } from '@/lib/code/github-browse';
 import { ownerRepoOf } from '@/lib/code/github-actions';
 import { spaceEnvironments } from '@/lib/ci/environments';
+import { repositoryRefusal } from '@/lib/ci/repository';
 import { hostOf, type CodeRepoSpace } from '@/lib/ci/pipeline-builder';
 import { bbJson, describeBitbucketFailure } from '@/lib/mcp-tools/bitbucket/client';
 import { ghJson, rec, str } from '@/lib/mcp-tools/github/client';
@@ -70,6 +71,8 @@ export async function resolveRepoSpace(subject: string, ref: string): Promise<Re
     return `You can only view "${space.name}"; an editor proposes changes to it.`;
   const settings = await getOrgSettings();
   if (settings.ok && settings.val.readOnly) return 'The organization is in read-only mode.';
+  const refused = await repositoryRefusal(subject, space);
+  if (refused) return refused;
   return { space: { ...space, repo: space.repo }, host };
 }
 

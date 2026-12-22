@@ -23,6 +23,17 @@ export function postgresSpaces(db: () => Kysely<DB>): SpaceStore {
         .execute();
       return rows.map(spaceFromRow);
     },
+    async listByRepository(provider, fullName) {
+      const rows = await db()
+        .selectFrom('spaces')
+        .selectAll()
+        .where('repo_provider', '=', provider)
+        .where(sql<string>`LOWER(repo_full_name)`, '=', fullName.toLowerCase())
+        .orderBy('created_at')
+        .orderBy('id')
+        .execute();
+      return rows.map(spaceFromRow);
+    },
     async listByIds(spaceIds, options = {}) {
       if (spaceIds.length === 0) return [];
       let query = db().selectFrom('spaces').selectAll().where('id', 'in', spaceIds);

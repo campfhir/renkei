@@ -43,7 +43,7 @@ function changeOf(record: CiHealthRecord, now: Date): HealthChanged | null {
   if (!change) return null;
   return {
     kind: 'health',
-    spaceId: record.spaceId,
+    repositoryId: record.repositoryId,
     environment: record.environment,
     state: change.to,
     previous: change.from,
@@ -62,7 +62,12 @@ export function createDeploymentHealthSweep(clock: () => Date = () => new Date()
       const change = changeOf(record, now);
       if (!change) continue;
       if (
-        !(await store.announce(record.spaceId, record.environment, change.previous, change.state))
+        !(await store.announce(
+          record.repositoryId,
+          record.environment,
+          change.previous,
+          change.state
+        ))
       ) {
         continue;
       }
@@ -70,14 +75,14 @@ export function createDeploymentHealthSweep(clock: () => Date = () => new Date()
         source: DEPLOYMENTS_SOURCE,
         type: HEALTH_CHANGED,
         payload: { ...change },
-        orderingKey: `deployments/${record.spaceId}/${record.environment}`,
+        orderingKey: `deployments/${record.repositoryId}/${record.environment}`,
       });
       if (!enqueued.ok) {
         logger.error(
-          'the application in {environment} of space {spaceId} went from {previous} to {state}, but the change could not be queued: {error}; nobody was told',
+          'the application in {environment} of repository {repositoryId} went from {previous} to {state}, but the change could not be queued: {error}; nobody was told',
           {
             component: COMPONENT,
-            spaceId: record.spaceId,
+            repositoryId: record.repositoryId,
             environment: record.environment,
             previous: change.previous ?? 'nothing',
             state: change.state,

@@ -21,6 +21,7 @@ import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 import { resolveResourceAccess } from '@/lib/chat/access';
 import { getSpaceRow } from '@/lib/chat/spaces';
 import { spaceEnvironments } from '@/lib/ci/environments';
+import { repositoryRefusal } from '@/lib/ci/repository';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
@@ -80,6 +81,8 @@ export async function saveSecretsFromCard(input: SecretsSave): Promise<SecretsSa
   if (settings.ok && settings.val.readOnly) {
     return { ok: false, error: 'The organization is in read-only mode.' };
   }
+  const refused = await repositoryRefusal(input.subject, space);
+  if (refused) return { ok: false, error: refused };
   const provider = space.repo.provider;
   const needs = missingScope(
     await grantScopes(input.subject, provider),
