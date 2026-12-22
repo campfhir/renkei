@@ -292,6 +292,19 @@ export function readAloudOffer(state: HomeState): { ready: boolean } | null {
   return { ready: isRedrafted(briefing) && !state.leaving };
 }
 
+/**
+ * Which columns the briefing is laid out in on a desktop. The calendar has
+ * the rightmost to itself. What is good to know stands under what needs
+ * the person, or, given the width, in a column between the two. A part
+ * with nothing in it leaves no empty column behind.
+ */
+export type HomeLayout = 'three' | 'calendarRight' | 'noCalendar' | 'single';
+
+export function homeLayout(has: { needsYou: boolean; toKnow: boolean; day: boolean }): HomeLayout {
+  if (has.needsYou && has.toKnow) return has.day ? 'three' : 'noCalendar';
+  return has.day && (has.needsYou || has.toKnow) ? 'calendarRight' : 'single';
+}
+
 function isQuiet(written: HomeDocument): boolean {
   return (
     written.lead === null &&

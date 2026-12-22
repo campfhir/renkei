@@ -184,6 +184,53 @@ test('on a phone the suggestions wait until the person is in the chat box', asyn
   await expect(suggestion).toHaveCount(0);
 });
 
+test('on a desktop the calendar stands alone on the right, and Home fills the page', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  await page.route('**/api/briefing', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: BRIEFING }) : route.fallback()
+  );
+  await page.goto('/');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  const boxOf = async (name: string) => {
+    const box = await main.getByRole('region', { name, exact: true }).boundingBox();
+    if (!box) throw new Error(`${name} is not drawn`);
+    return box;
+  };
+  const picture = (name: string) =>
+    reviewShot(page, {
+      path: `test-results/screens/${testInfo.project.name}/home-layout-${name}.png`,
+    });
+
+  // Two columns: good to know is under what waits, in the left one.
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await expect(main.getByRole('heading', { name: 'Good to know' })).toBeVisible();
+  const waiting = await boxOf('You are waiting on');
+  const known = await boxOf('Good to know');
+  expect(known.x).toBe(waiting.x);
+  expect(known.y).toBeGreaterThan(waiting.y);
+  expect((await boxOf('Your day')).x).toBeGreaterThan(known.x + known.width);
+  await picture('two');
+
+  // With the room there are three, and the calendar ends where the page does.
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect
+    .poll(async () => (await boxOf('Good to know')).x > (await boxOf('Waiting on you')).x)
+    .toBe(true);
+  const middle = await boxOf('Good to know');
+  const day = await boxOf('Your day');
+  expect(day.x).toBeGreaterThan(middle.x + middle.width);
+  expect(day.x + day.width).toBeGreaterThan(1920 - 40);
+  await picture('three');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(async () => (await boxOf('Good to know')).y > (await boxOf('Your day')).y)
+    .toBe(true);
+});
+
 test('within the hour of the last briefing Home does not offer another', async ({
   page,
   person: _person,

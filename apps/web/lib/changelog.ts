@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-22',
     entries: [
       {
+        kind: 'changed',
+        title: 'Home uses the whole width',
+        detail:
+          'On a desktop the briefing fills the page, with your calendar on its own at the right. What is good to know sits on the left under what needs you, or in a column of its own on a wide screen.',
+      },
+      {
         kind: 'added',
         title: 'Hear your briefing',
         detail:

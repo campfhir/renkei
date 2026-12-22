@@ -465,8 +465,9 @@ export default function AppNav({
           </nav>
         ) : null}
         {/* Wide enough for the log and grant tables; narrow pages center a
-            max-w-3xl block of their own inside it. */}
-        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 sm:px-6">
+            max-w-3xl block of their own inside it, and one that lays itself
+            out over the whole width (Home) says `data-full-width`. */}
+        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 has-data-full-width:max-w-none px-4 py-6 sm:px-6">
           {children}
         </main>
       </div>

@@ -9,6 +9,7 @@ import {
   figureShare,
   greeting,
   homeFace,
+  homeLayout,
   homeReducer,
   readAloudOffer,
   initHome,
@@ -652,6 +653,21 @@ describe('following up on something', () => {
     expect(after({ type: 'typed', text: 'Tell Sam I am late.' }, first).draft).toBe(
       'Tell Sam I am late.\nAbout “Review the notes”: Summarize them'
     );
+  });
+});
+
+describe('the columns on a desktop', () => {
+  const all = { needsYou: true, toKnow: true, day: true };
+
+  it('are what needs the person, what is good to know, and the calendar by itself', () => {
+    expect(homeLayout(all)).toBe('three');
+  });
+
+  it('close up around a part with nothing in it', () => {
+    expect(homeLayout({ ...all, day: false })).toBe('noCalendar');
+    expect(homeLayout({ ...all, toKnow: false })).toBe('calendarRight');
+    expect(homeLayout({ ...all, needsYou: false })).toBe('calendarRight');
+    expect(homeLayout({ needsYou: true, toKnow: false, day: false })).toBe('single');
   });
 });
 
