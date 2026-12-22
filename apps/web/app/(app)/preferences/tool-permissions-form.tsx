@@ -20,7 +20,7 @@
  * Those rules are tool-permissions-form.model.ts's, tested beside it.
  */
 
-import { useMemo, useReducer } from 'react';
+import { useId, useMemo, useReducer } from 'react';
 import ConnectorIcon from '@/components/connector-icon';
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
@@ -71,6 +71,10 @@ export default function ToolPermissionsForm({
     initToolPermissions
   );
   const { prefs, status } = state;
+  // While the page streams in it can hold two copies of this form for a
+  // moment. Radios that share a name are one group to the browser, so a
+  // fixed name would let one copy uncheck the other's.
+  const formId = useId();
 
   async function save() {
     dispatch({ type: 'save-started' });
@@ -197,7 +201,7 @@ export default function ToolPermissionsForm({
                                         ? 'Your organization locks this tool as high risk: it always asks'
                                         : undefined
                                     }
-                                    name={`tool-rule:${tool.name}`}
+                                    name={`${formId}:${tool.name}`}
                                     // The wire name is part of the accessible name:
                                     // two tools can share a title within a connector.
                                     aria-label={`${tool.label} (${tool.name}) — ${label}`}

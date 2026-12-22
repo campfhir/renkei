@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-22',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Your tool permissions show what you chose',
+        detail:
+          "Preferences › Tool permissions could open with a tool's saved choice looking blank. It now always shows the answer you saved.",
+      },
+      {
         kind: 'changed',
         title: 'Home uses the whole width',
         detail:
