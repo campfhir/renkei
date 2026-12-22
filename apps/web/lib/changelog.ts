@@ -46,6 +46,18 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-22',
+    entries: [
+      {
+        kind: 'changed',
+        title:
+          'Everyone working on a repository sees the same environments, pipelines and deployments',
+        detail:
+          "Two people with a code space each on the same repository now share its environments, each branch's pipeline, its deployment history and its health check-ins, and are both told when a deployment fails, without sharing their code spaces. A code space itself stays yours unless you share it. A space shows these once its owner has opened it with Bitbucket or GitHub connected and able to read the repository.",
+      },
+    ],
+  },
+  {
     date: '2026-12-21',
     entries: [
       {
