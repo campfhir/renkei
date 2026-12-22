@@ -1,21 +1,28 @@
 /**
  * The speech queue under a person trying voices one after another: the
  * sample asked for last is the one that plays, in the voice it was asked
- * in, even when the one before it had not begun to sound. The audio clock
- * is a stand-in; what is held is which pieces reach it.
+ * in, even when the one before it had not begun to sound. And a pause that
+ * holds until the person resumes. The audio clock is a stand-in; what is
+ * held is which pieces reach it and whether it runs.
  */
 
 import type { SpeechRequest } from './client';
 
 const synthesizeStream = jest.fn();
+const synthesize = jest.fn();
 jest.mock('./client', () => ({
-  voiceClient: { synthesizeStream: (...args: unknown[]) => synthesizeStream(...args) },
+  voiceClient: {
+    synthesizeStream: (...args: unknown[]) => synthesizeStream(...args),
+    synthesize: (...args: unknown[]) => synthesize(...args),
+  },
 }));
 jest.mock('@/lib/client-logger', () => ({ clientLogger: { warn: jest.fn(), error: jest.fn() } }));
 
 import { SpeechQueue } from './speech-queue';
 
 const started: number[] = [];
+/** Whether the audio clock is running: sound comes out only while it is. */
+let running = false;
 
 class FakeNode {
   gain = { setValueAtTime: () => undefined, linearRampToValueAtTime: () => undefined };
@@ -45,7 +52,17 @@ class FakeContext {
     };
     return buffer;
   };
-  resume = async () => undefined;
+  resume = async () => {
+    running = true;
+  };
+  suspend = async () => {
+    running = false;
+  };
+  decodeAudioData = async () => ({
+    first: 0.7,
+    sampleRate: 24_000,
+    getChannelData: () => new Float32Array(4_800).fill(0.7),
+  });
   close = async () => undefined;
 }
 
@@ -62,6 +79,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   started.length = 0;
+  running = false;
   synthesizeStream.mockReset();
 });
 
@@ -104,5 +122,47 @@ it('plays the voice pressed last when the one before had not answered yet', asyn
   ]);
   expect(started.length).toBeGreaterThan(0);
   expect(new Set(started)).toEqual(new Set([0.5]));
+  expect(queue.state).toBe('speaking');
+});
+
+it('stays paused when the next sentence arrives or the menu is opened, and resumes on asking', async () => {
+  synthesizeStream.mockResolvedValue({ data: spoken(0.5), error: null });
+  let arrive: (answer: unknown) => void = () => undefined;
+  synthesize.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+  const queue = new SpeechQueue(() => undefined);
+  queue.prime();
+  queue.begin('reply');
+  queue.enqueue('The first sentence.');
+  queue.enqueue('The second sentence.');
+  queue.finish();
+  await settle();
+  expect(queue.state).toBe('speaking');
+
+  queue.pause();
+  expect(running).toBe(false);
+  arrive({ data: new Blob(['mp3']), error: null });
+  await settle();
+  // Placed on the clock for later, which is still held.
+  expect(started).toContain(0.7);
+  expect(running).toBe(false);
+  queue.prime();
+  expect(running).toBe(false);
+  expect(queue.state).toBe('paused');
+
+  queue.resume();
+  expect(running).toBe(true);
+  expect(queue.state).toBe('speaking');
+});
+
+it('a new reply asked for while paused is heard', async () => {
+  synthesizeStream.mockImplementation(async () => ({ data: spoken(0.5), error: null }));
+  const queue = new SpeechQueue(() => undefined);
+  say(queue, 'ava');
+  await settle();
+  queue.pause();
+  queue.prime();
+  say(queue, 'ava');
+  await settle();
+  expect(running).toBe(true);
   expect(queue.state).toBe('speaking');
 });

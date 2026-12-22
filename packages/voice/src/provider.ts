@@ -30,6 +30,8 @@ export interface VoiceInfo {
   description: string | null;
   /** Speaks other languages than its own well, so a language change need not drop it. */
   multilingual: boolean;
+  /** Speaks at its own pace whatever rate is asked, so a picker offers no speed for it. */
+  fixedPace?: boolean;
 }
 
 /**

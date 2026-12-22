@@ -26,6 +26,8 @@ import {
   chooseVoice as choosingVoice,
   effectiveLocale,
   localesOnOffer,
+  paceFixed,
+  FIXED_PACE_HINT,
 } from '../chat/_components/voice-picker.model';
 import { hearingChosen } from '../chat/_components/voice-menu.model';
 import {
@@ -52,6 +54,7 @@ export default function VoiceForm({
 
   const locale = effectiveLocale(prefs, defaults);
   const locales = useMemo(() => localesOnOffer(voices, prefs, defaults), [voices, prefs, defaults]);
+  const fixedPace = paceFixed(voices, prefs.voice, defaults.voice);
   const playing = hearingChosen(sample.previewing, prefs.voice);
 
   const change = (next: VoicePrefs) => dispatch({ type: 'changed', prefs: next });
@@ -166,16 +169,20 @@ export default function VoiceForm({
       </div>
 
       <label className="mt-3 block text-sm">
-        <span className="block font-medium">{speedLabel(prefs.rate)}</span>
+        <span className="block font-medium">{speedLabel(prefs.rate, fixedPace)}</span>
         <input
           type="range"
           min={0.5}
           max={2}
           step={0.05}
-          value={prefs.rate}
+          value={fixedPace ? 1 : prefs.rate}
+          disabled={fixedPace}
           onChange={(event) => change({ ...prefs, rate: Number(event.target.value) })}
-          className="mt-1 w-full max-w-md"
+          className="mt-1 w-full max-w-md disabled:opacity-50"
         />
+        {fixedPace ? (
+          <span className="block text-xs text-gray-500 dark:text-gray-400">{FIXED_PACE_HINT}</span>
+        ) : null}
       </label>
 
       {(

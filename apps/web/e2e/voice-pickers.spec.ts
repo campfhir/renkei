@@ -90,6 +90,7 @@ test('preferences: a list of a thousand voices, and an HD voice from it', async 
     gender: 'male',
     description: null,
     multilingual: true,
+    fixedPace: true,
   }));
   await page.route(/\/api\/voice$/, (route) =>
     route.fulfill({
@@ -122,7 +123,11 @@ test('preferences: a list of a thousand voices, and an HD voice from it', async 
   expect((await asked).postDataJSON()).toMatchObject({ voice: hd.id });
 
   // And chosen, it is what is saved.
+  const speed = section.getByRole('slider');
+  await expect(speed).toBeEnabled();
   await list.getByText(hd.name).click();
+  // An HD voice keeps its own pace, so the speed is not offered.
+  await expect(speed).toBeDisabled();
   await section.getByRole('button', { name: 'Save' }).click();
   await expect(section.getByText('Saved.')).toBeVisible();
   const kept = await page.request.get('/api/preferences');

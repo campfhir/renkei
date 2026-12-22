@@ -210,6 +210,22 @@ export function voiceDisplay(input: {
   };
 }
 
+/**
+ * The voice in effect (the default when none is chosen, or the chosen one
+ * is not offered any more) speaks at its own pace, so the speed is not
+ * offered. The speed saved stays, for the next voice that takes one.
+ */
+export function paceFixed(
+  voices: VoiceInfo[] | null,
+  value: string | null,
+  defaultVoice: string
+): boolean {
+  const offered = (id: string | null) => voices?.find((voice) => voice.id === id);
+  return (offered(value) ?? offered(defaultVoice))?.fixedPace ?? false;
+}
+
+export const FIXED_PACE_HINT = 'HD voices speak at their own pace.';
+
 /* --------------------------------------------------------------------- */
 /* Choosing                                                              */
 

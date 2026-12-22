@@ -267,11 +267,20 @@ export class SpeechQueue {
     return typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype;
   }
 
+  /**
+   * The clock runs, unless the person has paused it: a sentence arriving,
+   * or a menu opened, while it is held must not set the voice going again.
+   * Only resume() and stop() let go of a pause.
+   */
+  private runClock(context: AudioContext): void {
+    if (!this.paused) void context.resume().catch(() => undefined);
+  }
+
   /** From a click: takes the browser's permission to play sound later. */
   prime(): void {
     playbackSession();
     const context = this.ensureContext();
-    void context?.resume().catch(() => undefined);
+    if (context) this.runClock(context);
     // Played once from the gesture, then left as the state wants it.
     const element = this.ensureSession();
     void element.play().catch(() => {
@@ -467,7 +476,7 @@ export class SpeechQueue {
   private schedule(piece: DecodedPiece): void {
     const context = this.ensureContext();
     if (!context || !this.master) return;
-    void context.resume().catch(() => undefined);
+    this.runClock(context);
     const { buffer, bounds } = piece;
     const start = nextStart(this.lastEnd, context.currentTime, SCHEDULE_LEAD_S);
     const end = start + bounds.duration;
@@ -502,7 +511,7 @@ export class SpeechQueue {
       await reader.cancel().catch(() => undefined);
       return;
     }
-    void context.resume().catch(() => undefined);
+    this.runClock(context);
     const segmenter = new PcmSegmenter(Math.round(STREAM_SEGMENT_S * PCM_SAMPLE_RATE));
     const gain = context.createGain();
     gain.connect(this.master);

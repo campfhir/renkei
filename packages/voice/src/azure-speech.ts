@@ -233,6 +233,7 @@ export function parseAzureVoice(row: unknown): VoiceInfo | null {
     gender,
     description: describeAzureVoice(row),
     multilingual,
+    ...(isAzureHdVoice(id) ? { fixedPace: true } : {}),
   };
 }
 

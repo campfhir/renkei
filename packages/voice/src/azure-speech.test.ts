@@ -215,6 +215,11 @@ describe('parseAzureVoice', () => {
     ).toBe(true);
   });
 
+  it('says an HD voice keeps its own pace', () => {
+    const row = { ShortName: 'en-US-Adam:DragonHDLatestNeural', Locale: 'en-US' };
+    expect(parseAzureVoice(row)?.fixedPace).toBe(true);
+  });
+
   it('adds the local name when it differs from the display name', () => {
     expect(
       parseAzureVoice({

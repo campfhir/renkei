@@ -23,6 +23,7 @@ import {
   flatItems,
   initialCombobox,
   localesOnOffer,
+  paceFixed,
   rowKey,
   selectedIndex,
   shownGroups,
@@ -169,6 +170,28 @@ describe('what the closed voice picker shows', () => {
       text: 'Default · Ava Multilingual',
       missing: 'en-GB-LibbyNeural',
     });
+  });
+});
+
+describe('the speed', () => {
+  const HD = v('en-US-Adam:DragonHDLatestNeural', 'Adam Dragon HD Latest', null, {
+    fixedPace: true,
+  });
+  const voices = [...VOICES, HD];
+
+  it('is not offered for an HD voice, and is for any other', () => {
+    expect(paceFixed(voices, HD.id, DEFAULTS.voice)).toBe(true);
+    expect(paceFixed(voices, 'en-GB-SoniaNeural', HD.id)).toBe(false);
+  });
+
+  it('goes by the default when no voice is chosen, or the chosen one is gone', () => {
+    expect(paceFixed(voices, null, HD.id)).toBe(true);
+    expect(paceFixed(voices, 'en-GB-LibbyNeural', HD.id)).toBe(true);
+    expect(paceFixed(voices, null, DEFAULTS.voice)).toBe(false);
+  });
+
+  it('is offered until the voices are known', () => {
+    expect(paceFixed(null, HD.id, DEFAULTS.voice)).toBe(false);
   });
 });
 
