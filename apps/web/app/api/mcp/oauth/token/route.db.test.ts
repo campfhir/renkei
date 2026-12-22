@@ -1,25 +1,26 @@
 /**
- * Refresh-token rotation against a real database (skipped without
- * DATABASE_URL): every refresh returns a new refresh token and retires the
- * presented one; a retired token presented again revokes its whole family
- * and the subject's access tokens; the refreshed token takes the roles of
- * the subject's newest live browser session; and rotation never extends the
- * family's lifetime. The row lock and the transaction are the reason this
- * runs against Postgres rather than a stub. Every check is on what a
- * client can see: which tokens the endpoint still honours, and the roles
- * an issued access token carries.
+ * Refresh-token rotation against a real database: every refresh returns a
+ * new refresh token and retires the presented one; a retired token
+ * presented again revokes its whole family and the subject's access
+ * tokens; the refreshed token takes the roles of the subject's newest live
+ * browser session; and rotation never extends the family's lifetime. The
+ * row lock and the transaction are the reason this runs against Postgres
+ * rather than a stub. Every check is on what a client can see: which
+ * tokens the endpoint still honours, and the roles an issued access token
+ * carries.
  */
 
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { hashToken } from '@/lib/mcp-token';
 import { resetInboundLimits } from '@/lib/inbound-rate-limit';
 import { POST } from './route';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('refresh-token rotation', () => {
+describe('refresh-token rotation', () => {
   const suiteId = randomUUID();
   const clientId = `client_${suiteId.slice(0, 8)}`;
   const clientSecret = 'client-secret-for-tests';
@@ -88,7 +89,6 @@ maybe('refresh-token rotation', () => {
 
   afterAll(async () => {
     await getDataStore().sessions.revokeAll(subject);
-    await closeDataStore();
   });
 
   it('rotates: a new refresh token, the old one retired, lifetime unchanged', async () => {

@@ -1,14 +1,13 @@
 /**
- * `mcp/prepare` against the dev database with a scripted network: discovery
+ * `mcp/prepare` against a test database with a scripted network: discovery
  * of the authorization server, dynamic client registration, the refusal of
  * an authorization server that is not a public address, a server that needs
- * no sign-in, and one that offers no registration. Needs DATABASE_URL and
- * TOKEN_ENCRYPTION_KEY.
+ * no sign-in, and one that offers no registration.
  */
 
+import { useTestDataStore } from '@renkei/db/testing';
 import type { ServerResponse } from 'node:http';
-import { randomUUID } from 'node:crypto';
-import { closeDataStore } from '@renkei/db';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { decrypt, parseEncryptionKey } from '@renkei/crypto';
 import {
   createServer,
@@ -18,8 +17,9 @@ import {
 } from '@renkei/connector-mcp';
 import { McpPreparer } from './mcp';
 
-const describeDb =
-  process.env.DATABASE_URL && process.env.TOKEN_ENCRYPTION_KEY ? describe : describe.skip;
+// What the tests seal with, unless the environment names a key.
+process.env.TOKEN_ENCRYPTION_KEY ||= randomBytes(32).toString('base64');
+useTestDataStore({ per: 'file' });
 
 const ORIGIN = 'https://mcp.example.test';
 const AUTH = 'https://auth.example.test';
@@ -55,8 +55,7 @@ function loadKey() {
   return parsed.val;
 }
 
-describeDb('mcp/prepare', () => {
-  // Parsed in beforeAll: a skipped describe still runs its body, and CI has no key.
+describe('mcp/prepare', () => {
   let key: ReturnType<typeof loadKey>;
   const created: string[] = [];
   const requests: { url: string; method: string; body: string }[] = [];
@@ -144,7 +143,6 @@ describeDb('mcp/prepare', () => {
 
   afterAll(async () => {
     for (const id of created) await deleteServer(id);
-    await closeDataStore();
   });
 
   it('discovers the authorization server, registers Renkei, and seals the issued secret', async () => {

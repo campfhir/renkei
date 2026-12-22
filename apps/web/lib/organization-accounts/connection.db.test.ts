@@ -16,9 +16,7 @@ import {
 } from './connection';
 import { ORGANIZATION_GRANT_SUBJECT, accountKey } from './rules';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
-
-maybe('the connection a person’s work goes through', () => {
+describe('the connection a person’s work goes through', () => {
   useTestDataStore();
 
   const grant = (accountId: string, subject: string) =>

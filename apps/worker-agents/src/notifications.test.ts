@@ -1,5 +1,5 @@
 /**
- * The notifier against a real database (skipped without DATABASE_URL).
+ * The notifier against a real database.
  *
  * The case that carries the weight is the NEGATIVE one: preferences are
  * applied at write time, so a category somebody switched off must produce
@@ -9,7 +9,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { ACT_META_KEY } from '@renkei/tool-outcomes';
 import { DEFAULT_NOTIFICATION_PREFS, type NotificationPrefs } from '@renkei/user-prefs';
 import { createNotifier } from './notifications';
@@ -36,9 +37,9 @@ function fakeMcp(toolNames: string[]): {
   return { mcp, toolsByName, calls };
 }
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('bot notifications', () => {
+describe('bot notifications', () => {
   jest.setTimeout(20_000);
 
   // Each test notifies a fresh person, so every one starts from an empty
@@ -82,10 +83,6 @@ maybe('bot notifications', () => {
       llmModelId: null,
       initialState: null,
     });
-  });
-
-  afterAll(async () => {
-    await closeDataStore();
   });
 
   const notifier = (prefs: Partial<NotificationPrefs> = {}) =>

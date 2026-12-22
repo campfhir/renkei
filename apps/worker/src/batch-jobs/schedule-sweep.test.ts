@@ -1,19 +1,20 @@
 /**
- * The batch-job schedule sweep against a real database (skipped without
- * DATABASE_URL) — apps/worker-agents/src/schedule-sweep.test.ts's own
- * precedent, adapted to batch_job_schedules/batch_jobs. The property that
- * matters most: two sweeps racing the same due schedule fire ONE batch —
- * the optimistic advance is the lock.
+ * The batch-job schedule sweep against a real database —
+ * apps/worker-agents/src/schedule-sweep.test.ts's own precedent, adapted
+ * to batch_job_schedules/batch_jobs. The property that matters most: two
+ * sweeps racing the same due schedule fire ONE batch — the optimistic
+ * advance is the lock.
  */
 
 import { randomUUID } from 'node:crypto';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { InMemoryQueue } from '@renkei/queue';
 import { createBatchScheduleSweep } from './schedule-sweep';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('batch-job schedule sweep', () => {
+describe('batch-job schedule sweep', () => {
   jest.setTimeout(20_000);
 
   const suiteId = randomUUID();
@@ -24,7 +25,6 @@ maybe('batch-job schedule sweep', () => {
     // Batches the sweep spawned stay, their schedule link cleared — the
     // subject is this run's own, so nothing else ever reads them.
     for (const id of created) await getDataStore().batchJobSchedules.delete(id);
-    await closeDataStore();
   });
 
   async function seedSchedule(

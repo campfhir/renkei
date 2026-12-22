@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions -- a fake model and a bare context for tools that read only the chat id and subject */
 /**
- * The chat title against a real database (skipped without DATABASE_URL):
+ * The chat title against a real database:
  * the automatic title is asked once, lands on the placeholder the send
  * wrote, never overwrites a title the person set meanwhile, and a model
  * that fails leaves the placeholder in place. chat_rename itself renames
@@ -9,14 +9,15 @@
 
 import { randomUUID } from 'node:crypto';
 import { ok, err } from '@campfhir/safe-functions/helpers';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { ResolvedLlm } from '@renkei/agent-llm';
 import type { LocalToolContext } from './local-tools';
 import { autoTitleChat, chatRenameTool } from './chat-title-tools';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('chat titles', () => {
+describe('chat titles', () => {
   const subject = `title-${randomUUID().slice(0, 8)}`;
   const placeholder = 'Ask about the budget';
 
@@ -61,7 +62,6 @@ maybe('chat titles', () => {
     // another run's; they age out with the ledger like everyone's.
     const store = getDataStore();
     for (const chatId of chats) await store.chats.delete(subject, chatId);
-    await closeDataStore();
   });
 
   it('records the title call under context_window, not as a chat turn', async () => {

@@ -12,9 +12,7 @@ import { listSalesforceConnections } from '@/lib/salesforce-grants';
 import { ORGANIZATION_GRANT_SUBJECT } from './rules';
 import { isOrganizationConnection, withOrganizationConnections } from './salesforce';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
-
-maybe('Salesforce through the organization’s accounts', () => {
+describe('Salesforce through the organization’s accounts', () => {
   useTestDataStore();
 
   const org = (key: string): SalesforceOrg => ({

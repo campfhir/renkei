@@ -1,6 +1,6 @@
 /**
- * The organization's key against a real database (skipped without
- * DATABASE_URL): the first admin's sign-in makes it, the next admin gets
+ * The organization's key against a real database: the first admin's
+ * sign-in makes it, the next admin gets
  * it through the first with nobody handing it over, it opens while any
  * one admin's key is held and for nobody when none is, and an admin who
  * leaves stops being a way in.

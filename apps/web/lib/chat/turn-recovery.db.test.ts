@@ -1,19 +1,20 @@
 /**
- * The claim half of turn recovery against a real database (skipped
- * without DATABASE_URL): a suspended turn is claimed at once, a running
- * one with a fresh heartbeat is left alone, a stale heartbeat counts as
- * suspended, a claim is exclusive across two sweeps, and a turn past its
- * resume budget is ended instead — with its streaming rows.
+ * The claim half of turn recovery against a real database: a suspended
+ * turn is claimed at once, a running one with a fresh heartbeat is left
+ * alone, a stale heartbeat counts as suspended, a claim is exclusive
+ * across two sweeps, and a turn past its resume budget is ended instead —
+ * with its streaming rows.
  */
 
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { claimResumableTurns, interruptExhaustedTurns, suspendTurn, getTurn } from './turns';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('turn recovery claims', () => {
+describe('turn recovery claims', () => {
   const suiteId = randomUUID();
   const subject = `owner-${suiteId.slice(0, 8)}`;
   const chats: string[] = [];
@@ -22,7 +23,6 @@ maybe('turn recovery claims', () => {
     // A chat's turns and messages go with it.
     const store = getDataStore();
     for (const chatId of chats) await store.chats.delete(subject, chatId);
-    await closeDataStore();
   });
 
   async function chat(): Promise<string> {

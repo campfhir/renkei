@@ -1,18 +1,19 @@
 /**
- * A source's state is the source's, against a real database (skipped
- * without DATABASE_URL): whoever has it sees the same cursor and status,
- * so a person who adds a source another already indexed does not start a
- * full re-read, and a source whose first reader's grant died is healthy
- * again for everyone the moment another person's connection reads it.
+ * A source's state is the source's, against a real database: whoever has
+ * it sees the same cursor and status, so a person who adds a source
+ * another already indexed does not start a full re-read, and a source
+ * whose first reader's grant died is healthy again for everyone the moment
+ * another person's connection reads it.
  */
 
 import { randomUUID } from 'node:crypto';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { upsertWatch } from './content-watches';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('a source shared by its people', () => {
+describe('a source shared by its people', () => {
   const suiteId = randomUUID().slice(0, 8);
   const scopeKey = `ENG-${suiteId}`;
   const departed = `departed-user-${suiteId}`;
@@ -40,10 +41,6 @@ maybe('a source shared by its people', () => {
     await watches.recordRound(watch.id, { cursor, items: 3, syncStatus: 'idle' });
     await watches.recordReaderFailure(watch.id);
     await watches.recordSyncFailure(watch.id, 'No connection could read this source.');
-  });
-
-  afterAll(async () => {
-    await closeDataStore();
   });
 
   it('a person adding it starts from where the source stands, not from scratch', async () => {

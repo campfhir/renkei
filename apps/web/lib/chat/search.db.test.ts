@@ -1,21 +1,22 @@
 /**
- * The content scan against a real database (skipped without DATABASE_URL):
+ * The content scan against a real database:
  * rows are sealed the way the app seals them, and the search must open
  * the right ones — prompts and replies, in the chats it was handed, newest
  * message first — and no others.
  */
 
 import { randomUUID } from 'node:crypto';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { LlmContentBlock } from '@renkei/agent-llm';
 import { createResourceKey, setKeyVault } from '@renkei/user-keys';
 import { enrollTestPerson, registerTestInstance } from '@renkei/user-keys/test-support';
 import { resourceCipher, sealBlocks, type ContentCipher } from './content-crypto';
 import { searchChatMessages } from './search';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('searchChatMessages', () => {
+describe('searchChatMessages', () => {
   const suiteId = randomUUID();
   const subject = `owner-${suiteId.slice(0, 8)}`;
   let chatA = '';
@@ -114,7 +115,6 @@ maybe('searchChatMessages', () => {
     const store = getDataStore();
     await store.userKeys.deleteInstance(instanceId);
     for (const id of [chatA, chatB, chatC, chatOutside]) await store.chats.delete(subject, id);
-    await closeDataStore();
   });
 
   it('finds prompts and replies, newest chat first, one hit per chat with the newest match', async () => {

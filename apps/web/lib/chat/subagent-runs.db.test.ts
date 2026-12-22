@@ -1,10 +1,9 @@
 /**
- * A sub-agent's run against a real database (skipped without
- * DATABASE_URL): the model it ran on (migration 118) is kept with the run
- * and read back with the config's label as it is today — and stands on
- * its name columns alone once that config is gone. Content sealing is
- * stood in for: no content key here, and the envelope is the crypto
- * package's concern.
+ * A sub-agent's run against a real database: the model it ran on
+ * (migration 118) is kept with the run and read back with the config's
+ * label as it is today — and stands on its name columns alone once that
+ * config is gone. Content sealing is stood in for: no content key here,
+ * and the envelope is the crypto package's concern.
  */
 
 jest.mock('./content-crypto', () => ({
@@ -14,7 +13,8 @@ jest.mock('./content-crypto', () => ({
 }));
 
 import { randomUUID } from 'node:crypto';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { createSubagentRun, finishSubagentRun, getSubagentRunByCall } from './subagent-runs';
 import { resourceCipher } from './content-crypto';
 
@@ -24,9 +24,9 @@ const testCipher = resourceCipher({
   key: Buffer.alloc(32, 7),
 });
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('chat_subagent_runs model', () => {
+describe('chat_subagent_runs model', () => {
   const suiteId = randomUUID();
   const subject = `owner-${suiteId.slice(0, 8)}`;
   // Labels are unique organization-wide: this suite's is its own.
@@ -70,7 +70,6 @@ maybe('chat_subagent_runs model', () => {
     const store = getDataStore();
     await store.chats.delete(subject, chatId);
     await store.llmModels.delete(fastModelId);
-    await closeDataStore();
   });
 
   it('keeps the model a run started on and reads it back with its label, then without', async () => {

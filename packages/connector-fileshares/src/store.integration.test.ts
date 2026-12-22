@@ -1,4 +1,4 @@
-import { closeDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   createShare,
   deleteConnection,
@@ -16,7 +16,7 @@ import {
 } from './store';
 import type { ShareInput } from './store';
 
-const describeLive = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
 const SUBJECT = 'itest-subject';
 
@@ -43,11 +43,7 @@ function connectionInput(username = 'alice') {
   };
 }
 
-describeLive('file-share store (live database)', () => {
-  afterAll(async () => {
-    await closeDataStore();
-  });
-
+describe('file-share store (live database)', () => {
   it('round-trips a share through create, update, list and get', async () => {
     const created = await createShare(shareInput('Finance'));
     expect(created.ok).toBe(true);

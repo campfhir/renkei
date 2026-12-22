@@ -1,15 +1,15 @@
 /**
- * recordWidgetModelContext against a real database (skipped without
- * DATABASE_URL and TOKEN_ENCRYPTION_KEY): a preview card's decision is a
- * note row that opens a turn of its own — the model's cue to reply — a
- * running turn refuses it, and a chat with no usable model keeps the
- * note on its own, with no turn. The turn's model work is captured
+ * recordWidgetModelContext against a real database: a preview card's
+ * decision is a note row that opens a turn of its own — the model's cue to
+ * reply — a running turn refuses it, and a chat with no usable model keeps
+ * the note on its own, with no turn. The turn's model work is captured
  * through `defer` and never run: what is under test is the rows.
  */
 
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { invalidateLlmCache } from '@renkei/agent-llm';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { encrypt, parseEncryptionKey } from '@renkei/crypto';
 import {
   getWidgetDecision,
@@ -22,7 +22,7 @@ import { chatCipherById } from './chat-keys';
 
 // The delegate is the one process that holds keys; the web app reaches it
 // over HTTP, so these tests run it in-process on a loopback port, one per
-// describe block (each block opens and closes its own database pool).
+// describe block.
 import { useTestDelegate } from '@/lib/test-support/delegate';
 
 /** A chat row with no key yet (its owner's first access mints one), titled by its owner; its id. */
@@ -86,10 +86,11 @@ async function turnIdsOf(chatId: string): Promise<string[]> {
   return [...new Set(messages.flatMap((m) => (m.turnId ? [m.turnId] : [])))].sort();
 }
 
-const maybe =
-  process.env.DATABASE_URL && process.env.TOKEN_ENCRYPTION_KEY ? describe : describe.skip;
+// What the tests seal with, unless the environment names a key.
+process.env.TOKEN_ENCRYPTION_KEY ||= randomBytes(32).toString('base64');
+useTestDataStore({ per: 'file' });
 
-maybe('recordWidgetModelContext', () => {
+describe('recordWidgetModelContext', () => {
   const delegate = useTestDelegate();
   const suiteId = randomUUID();
   const me = `me-${suiteId.slice(0, 8)}`;
@@ -120,7 +121,6 @@ maybe('recordWidgetModelContext', () => {
     await store.chats.delete(me, chatId);
     await store.chats.delete(me, modellessChatId);
     await store.llmModels.delete(modelId);
-    await closeDataStore();
   });
 
   it('records the decision as a note row that opens a turn of its own', async () => {
@@ -213,7 +213,7 @@ maybe('recordWidgetModelContext', () => {
  * own guard against running a confirm tool twice) and `listWidgetDecisions`
  * (chat-view.ts's batch read for one chat's whole message list).
  */
-maybe('chat widget decisions', () => {
+describe('chat widget decisions', () => {
   const delegate = useTestDelegate();
   const suiteId = randomUUID();
   const me = `me-${suiteId.slice(0, 8)}`;
@@ -234,7 +234,6 @@ maybe('chat widget decisions', () => {
     const store = getDataStore();
     await store.chats.delete(me, chatId);
     await store.chats.delete(me, otherChatId);
-    await closeDataStore();
   });
 
   it('is absent until recorded', async () => {
@@ -306,7 +305,7 @@ maybe('chat widget decisions', () => {
  * having seen only one of them), and deciding the second — now that both
  * have a recorded decision — opens exactly one turn, informed by both.
  */
-maybe('recordWidgetModelContext: batches decisions from one reply', () => {
+describe('recordWidgetModelContext: batches decisions from one reply', () => {
   const delegate = useTestDelegate();
   const suiteId = randomUUID();
   const me = `me-${suiteId.slice(0, 8)}`;
@@ -390,7 +389,6 @@ maybe('recordWidgetModelContext: batches decisions from one reply', () => {
     const store = getDataStore();
     await store.chats.delete(me, chatId);
     await store.llmModels.delete(modelId);
-    await closeDataStore();
   });
 
   it('appends the first decision as a note, opening no turn, while its sibling is undecided', async () => {

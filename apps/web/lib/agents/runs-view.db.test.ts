@@ -1,6 +1,6 @@
 /**
  * Attempt detail on the run page, against a real database and the
- * in-process delegate (skipped without DATABASE_URL): a finished attempt
+ * in-process delegate: a finished attempt
  * stored the engine's way — structure in the clear, the content half one
  * `uenc1:` envelope under the owner's automation key — reads back whole
  * for the owner; a run whose owner's key is not available renders the
@@ -10,14 +10,15 @@
 
 import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { splitDetailForSealing } from '@renkei/agents';
 import { delegateClient } from '@renkei/delegate-client';
 import { useTestDelegate } from '@/lib/test-support/delegate';
 import { getRunForAdmin, getRunForOwner } from './runs-view';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('run detail with sealed attempt content', () => {
+describe('run detail with sealed attempt content', () => {
   jest.setTimeout(30_000);
   const delegate = useTestDelegate();
   const suiteId = randomUUID();

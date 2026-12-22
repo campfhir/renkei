@@ -1,21 +1,21 @@
 /**
- * The grant store against a real database (skipped without DATABASE_URL):
+ * The grant store against a real database:
  * a grant is sealed under its OWNER's key and under nothing else — a row
  * under the old deployment key, or one with no owner at all, does not
  * open.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { decrypt, encrypt, isUserSealed } from '@renkei/crypto';
 import { joinOrganizationKey, revokeAutomation, setKeyVault } from '@renkei/user-keys';
 import { enrollTestPerson, registerTestInstance } from '@renkei/user-keys/test-support';
 import { getGrant, setGrant } from './store';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('provider grant store under per-user keys', () => {
+describe('provider grant store under per-user keys', () => {
   const suiteId = randomUUID();
   const subject = `owner-${suiteId.slice(0, 8)}`;
   const legacyKey = randomBytes(32);
@@ -45,7 +45,6 @@ maybe('provider grant store under per-user keys', () => {
   afterAll(async () => {
     setKeyVault(null);
     await getDataStore().userKeys.deleteInstance(instanceId);
-    await closeDataStore();
   });
 
   it('seals an owned grant under the owner’s key and opens it back', async () => {

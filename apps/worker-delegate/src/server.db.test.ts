@@ -1,16 +1,17 @@
 /**
- * The delegate against the dev database: the key ops answer a resource's
+ * The delegate against a test database: the key ops answer a resource's
  * key exactly as @renkei/user-keys would, person-only values round-trip,
  * and the proxy attaches a stored grant's token to a request bound for
  * the provider's own host — and to nowhere else. The people in it enroll
  * the way a browser would (user-keys' test support), so every key op runs
  * through a delegation sealed to the test's own instance; no master is
- * involved. Needs DATABASE_URL and TOKEN_ENCRYPTION_KEY.
+ * involved.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { instanceListMessage, parseEncryptionKey, verifyEd25519 } from '@renkei/crypto';
 import {
   setGrant,
@@ -44,10 +45,11 @@ function errorType(json: Record<string, unknown>): string | null {
   return isRecord(json.error) && typeof json.error.type === 'string' ? json.error.type : null;
 }
 
-const describeDb =
-  process.env.DATABASE_URL && process.env.TOKEN_ENCRYPTION_KEY ? describe : describe.skip;
+// What the tests seal with, unless the environment names a key.
+process.env.TOKEN_ENCRYPTION_KEY ||= randomBytes(32).toString('base64');
+useTestDataStore({ per: 'file' });
 
-describeDb('worker-delegate', () => {
+describe('worker-delegate', () => {
   const API_KEY = 'test-delegate-key';
   const AGENTS_KEY = 'test-agents-key';
   const WORKER_KEY = 'test-worker-key';
@@ -170,7 +172,6 @@ describeDb('worker-delegate', () => {
       }
       await store.userKeys.shred(person);
     }
-    await closeDataStore();
   });
 
   async function op(

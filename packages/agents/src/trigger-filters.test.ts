@@ -1,9 +1,7 @@
 /**
- * The filter path's first coverage that runs without a database.
- *
- * `apps/worker-agents/src/event-fanout.test.ts` is `describe.skip` unless
- * DATABASE_URL is set, so before this file a filter bug survived a clean
- * `pnpm test`. The weight here is on the NEGATIVE direction — an event that
+ * The filter path on its own, without a database;
+ * `apps/worker-agents/src/event-fanout.test.ts` runs it from an event to
+ * the runs it starts. The weight here is on the NEGATIVE direction — an event that
  * must NOT fire — because a filter that lets everything through looks
  * exactly like no filter at all, and nothing downstream notices.
  */
