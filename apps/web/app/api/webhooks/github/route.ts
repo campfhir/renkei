@@ -14,12 +14,15 @@
  * and the Webhook secret they set to match the GitHub connector's own
  * (admin/connectors/forms/github-form.tsx).
  *
- * Two event types are useful to this feature: `workflow_run` (a
- * completed Actions run, possibly attached to a pull request) and
- * `pull_request_review` (a review submitted on one) — every other event
- * type this shared App-level webhook necessarily also receives is
- * acknowledged and dropped without enqueueing. The App's registration
- * must subscribe to both ("Workflow runs", "Pull request reviews").
+ * Three event types are useful to this feature: `workflow_run` (an
+ * Actions run starting, going or ended — a pull request's, or the one a
+ * merge starts on the branch it went into), `pull_request_review` (a
+ * review submitted on one) and `pull_request` when one is closed, which
+ * is how a merge made on GitHub itself is heard. Every other event type
+ * this shared App-level webhook necessarily also receives — and every
+ * other thing that happens to a pull request — is acknowledged and
+ * dropped without enqueueing. The App's registration must subscribe to
+ * all three ("Workflow runs", "Pull request reviews", "Pull requests").
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -27,7 +30,7 @@ import { webhookEventsQueue } from '@renkei/queue';
 import { loadKeyring } from '@renkei/crypto';
 import { readConnectorConfigCached } from '@renkei/connector-config';
 import { GITHUB_CONNECTOR } from '@/lib/github-app';
-import { verifyGitHubSignature } from '@/lib/github-webhook';
+import { queuedGitHubEvent, verifyGitHubSignature } from '@/lib/github-webhook';
 import { logger } from '@/lib/logger';
 import {
   GITHUB_SIGNATURE_SHAPE,
@@ -115,7 +118,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // Only these feed pull-request subscriptions; every other event type
   // this App-level webhook also receives is acknowledged without being
   // queued.
-  if (eventType !== 'workflow_run' && eventType !== 'pull_request_review') {
+  if (!queuedGitHubEvent(eventType, body)) {
     return NextResponse.json({ accepted: true, ignored: eventType ?? 'unknown' });
   }
 

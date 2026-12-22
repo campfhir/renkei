@@ -46,12 +46,25 @@
  *
  * A subscription ends on its own a week after the last thing arrived for
  * it (PR_WATCH_WINDOW_MS; the web app's sweep ends it), so each thing
- * recorded here pushes that end out; and one whose pull request this
- * handler merged is over, and is ended here.
+ * recorded here pushes that end out.
+ *
+ * A merge does not end a watch of pipelines: it follows the merge
+ * (`follow`), to the pipeline the merge starts on the branch it went into
+ * — the deploy, as a rule. Whoever merged it: this handler on a green
+ * pipeline, the chat (apps/web/lib/code/pr-tools.ts), or a person on the
+ * host, which on GitHub is a `pull_request` delivery and on Bitbucket
+ * `pullrequest:fulfilled`. From then on the watch hears the merge commit's
+ * pipeline in place of the pull request's: on GitHub every workflow run on
+ * that commit, each run its own outcome; on Bitbucket the commit's build
+ * statuses. Each outcome wakes the chat. It waits an hour for a pipeline
+ * to start and an hour after one ends for another to follow
+ * (PR_MERGE_WATCH_WINDOW_MS), and with nothing more it ends, unsaid: a
+ * branch with no pipeline starts none.
  */
 
 import {
   PR_MAX_FAILURE_WAKES,
+  PR_MERGE_WATCH_WINDOW_MS,
   PR_WATCH_WINDOW_MS,
   getDataStore,
   type PrEventKind,
@@ -74,7 +87,9 @@ import {
   getBitbucketReview,
   getBitbucketComment,
   readBitbucketPullRequestState,
+  readGitHubPullRequestState,
   mergeBitbucketPullRequest,
+  type HostPullRequestState,
   type HostReview,
   type PipelineConclusion,
 } from './repo-host-lite';
@@ -137,6 +152,41 @@ function keepWatching(subscription: SubscriptionRow): Promise<void> {
     subscription.id,
     new Date(Date.now() + PR_WATCH_WINDOW_MS)
   );
+}
+
+/**
+ * The pull request merged: a watch of pipelines moves to the merge's
+ * pipeline. False for a watch of reviews alone, a watch with no chat to
+ * tell, or a merge the host gave no commit or branch for; the watch is
+ * then where it was.
+ */
+async function follow(
+  subscription: SubscriptionRow,
+  merge: HostPullRequestState
+): Promise<boolean> {
+  if (!subscription.watchPipelines || !subscription.wakeChat || !subscription.chatId) return false;
+  if (merge.state !== 'merged' || !merge.mergeCommit || !merge.branch) return false;
+  return getDataStore().codeSpaces.followPrMerge(
+    subscription.id,
+    { commit: merge.mergeCommit, branch: merge.branch },
+    new Date(Date.now() + PR_MERGE_WATCH_WINDOW_MS)
+  );
+}
+
+function readPullRequestState(
+  provider: typeof GITHUB | typeof ATLASSIAN_BITBUCKET,
+  auth: AuthedFetch,
+  repoFullName: string,
+  prNumber: number
+): Promise<HostPullRequestState | null> {
+  return provider === GITHUB
+    ? readGitHubPullRequestState(auth, { fullName: repoFullName }, prNumber)
+    : readBitbucketPullRequestState(auth, { fullName: repoFullName }, prNumber);
+}
+
+/** Still going: a pipeline that has neither ended nor been called off. */
+function inFlight(conclusion: PipelineConclusion): boolean {
+  return conclusion === 'running' || conclusion === 'pending';
 }
 
 /** Ended: a pipeline that passed or failed, which is what a chat is woken for. */
@@ -219,7 +269,11 @@ async function actOnSubscription(
   detail: Record<string, unknown>
 ): Promise<boolean> {
   if (await alreadyRecorded(subscription.id, providerRunId)) return false;
-  const record = (actionTaken: ActionTaken, wakeState: PrWakeState | null) =>
+  const record = (
+    actionTaken: ActionTaken,
+    wakeState: PrWakeState | null,
+    more: Record<string, unknown> = {}
+  ) =>
     getDataStore().codeSpaces.recordPrPipelineEvent({
       subscriptionId: subscription.id,
       providerRunId,
@@ -227,7 +281,7 @@ async function actOnSubscription(
       rawPayload,
       actionTaken,
       kind: 'pipeline',
-      detail,
+      detail: { ...detail, ...more },
       wakeState,
     });
   if (!isTerminal(conclusion)) {
@@ -245,11 +299,13 @@ async function actOnSubscription(
     repo: subscription.repoFullName,
   };
 
-  if (conclusion === 'success' && subscription.autoMerge) {
-    const access =
-      provider === GITHUB
+  const access =
+    conclusion === 'success' && subscription.autoMerge
+      ? provider === GITHUB
         ? await resolveGitHubSubjectAccess(subscription.subscriberSubject)
-        : await resolveBitbucketSubjectAccess(subscription.subscriberSubject);
+        : await resolveBitbucketSubjectAccess(subscription.subscriberSubject)
+      : null;
+  if (conclusion === 'success' && subscription.autoMerge) {
     const merged = access
       ? provider === GITHUB
         ? await mergeGitHubPullRequest(access.auth, target, subscription.prNumber)
@@ -270,15 +326,75 @@ async function actOnSubscription(
     }
   }
 
+  // Merged here: the watch goes on to the merge's pipeline when there is
+  // one to hear and a chat to tell, and is over otherwise.
+  const merge =
+    actionTaken === 'merged' && access
+      ? await readPullRequestState(
+          provider,
+          access.auth,
+          subscription.repoFullName,
+          subscription.prNumber
+        )
+      : null;
+  const following = merge ? await follow(subscription, merge) : false;
   const wakeState = await wakeFor(subscription, 'pipeline', conclusion);
-  await record(actionTaken, wakeState);
-  // Merged here: nothing more is to come. The event still wakes the chat.
+  await record(actionTaken, wakeState, following && merge ? { mergeBranch: merge.branch } : {});
   if (actionTaken === 'merged') {
-    await getDataStore().codeSpaces.endPrSubscription(subscription.id, 'resolved');
+    if (!following) await getDataStore().codeSpaces.endPrSubscription(subscription.id, 'resolved');
   } else {
     await keepWatching(subscription);
   }
   if (wakeState === 'skipped') await tellCapReached(subscription);
+  return true;
+}
+
+/**
+ * Record how the pipeline of a merge stands for a watch that followed the
+ * merge, and mark its chat to wake when it passed or failed. One still
+ * going may run for hours, so the watch waits its week again; one that
+ * ended leaves an hour for another to follow it.
+ */
+async function actOnMergePipeline(
+  subscription: SubscriptionRow,
+  providerRunId: string,
+  conclusion: PipelineConclusion,
+  rawPayload: unknown,
+  detail: Record<string, unknown>
+): Promise<boolean> {
+  if (await alreadyRecorded(subscription.id, providerRunId)) return false;
+  const wakeState =
+    isTerminal(conclusion) && subscription.wakeChat && subscription.chatId ? 'pending' : null;
+  await getDataStore().codeSpaces.recordPrPipelineEvent({
+    subscriptionId: subscription.id,
+    providerRunId,
+    conclusion,
+    rawPayload,
+    actionTaken: null,
+    kind: 'merge_pipeline',
+    detail: {
+      ...detail,
+      ...(subscription.mergeBranch ? { branch: subscription.mergeBranch } : {}),
+      ...(subscription.mergeCommit ? { commit: subscription.mergeCommit } : {}),
+    },
+    wakeState,
+  });
+  await getDataStore().codeSpaces.setPrSubscriptionExpiry(
+    subscription.id,
+    new Date(Date.now() + (inFlight(conclusion) ? PR_WATCH_WINDOW_MS : PR_MERGE_WATCH_WINDOW_MS))
+  );
+  logger.info(
+    'The pipeline on {branch} after pull request #{pr} on {repo} merged, watched by {actor}, now reads {conclusion}',
+    {
+      component: COMPONENT,
+      ...(await whoIs(subscription.subscriberSubject)),
+      pr: subscription.prNumber,
+      repo: subscription.repoFullName,
+      branch: subscription.mergeBranch ?? 'its branch',
+      commit: subscription.mergeCommit,
+      conclusion,
+    }
+  );
   return true;
 }
 
@@ -311,10 +427,19 @@ async function actOnReview(
   return true;
 }
 
-export function parseGitHubWorkflowRun(
-  payload: Record<string, unknown>
-): { repoFullName: string; runId: string; prNumbers: number[] } | null {
-  if (payload.action !== 'completed') return null;
+/** The moments of a workflow run GitHub delivers. */
+const RUN_ACTIONS = new Set(['requested', 'in_progress', 'completed']);
+
+export function parseGitHubWorkflowRun(payload: Record<string, unknown>): {
+  repoFullName: string;
+  runId: string;
+  prNumbers: number[];
+  /** Whether the run has ended; one still going matters only to a watch of a merge. */
+  completed: boolean;
+  /** The commit it runs on: a merge's, for the run a merge starts. */
+  headSha: string;
+} | null {
+  if (typeof payload.action !== 'string' || !RUN_ACTIONS.has(payload.action)) return null;
   const repository = rec(payload.repository);
   const workflowRun = rec(payload.workflow_run);
   const repoFullName = typeof repository.full_name === 'string' ? repository.full_name : '';
@@ -323,25 +448,51 @@ export function parseGitHubWorkflowRun(
   const prNumbers = arr(workflowRun.pull_requests)
     .map((entry) => rec(entry).number)
     .filter((value): value is number => typeof value === 'number');
-  return { repoFullName, runId, prNumbers };
+  return {
+    repoFullName,
+    runId,
+    prNumbers,
+    completed: payload.action === 'completed',
+    headSha: typeof workflowRun.head_sha === 'string' ? workflowRun.head_sha : '',
+  };
+}
+
+/**
+ * What names one outcome of a merge's pipeline: the run (or the commit's
+ * statuses) as a pull request's is named, and while it is still going,
+ * how it stands — so "running" is not taken for the end that follows.
+ */
+export function mergeRunKey(runKey: string, conclusion: PipelineConclusion): string {
+  return inFlight(conclusion) ? `${runKey}:${conclusion}` : runKey;
 }
 
 export function createGitHubPrPipelineHandler(): EventHandler {
   return async (event: ClaimedEvent) => {
     const parsed = parseGitHubWorkflowRun(rec(event.payload));
-    if (!parsed || parsed.prNumbers.length === 0) return 'skipped';
+    if (!parsed) return 'skipped';
 
-    const candidates = (
-      await Promise.all(
-        parsed.prNumbers.map((number) =>
-          activeSubscriptions(GITHUB, parsed.repoFullName, 'pipeline', number)
+    // A pull request's own pipeline is heard when it ends.
+    const candidates = parsed.completed
+      ? (
+          await Promise.all(
+            parsed.prNumbers.map((number) =>
+              activeSubscriptions(GITHUB, parsed.repoFullName, 'pipeline', number)
+            )
+          )
+        ).flat()
+      : [];
+    // The run a merge started is on the merge's commit, and names no pull request.
+    const merges = parsed.headSha
+      ? await getDataStore().codeSpaces.listMergeWatches(
+          GITHUB,
+          parsed.repoFullName,
+          parsed.headSha
         )
-      )
-    ).flat();
-    if (candidates.length === 0) return 'skipped';
+      : [];
+    if (candidates.length === 0 && merges.length === 0) return 'skipped';
 
     let heard = false;
-    for (const subscription of candidates) {
+    for (const subscription of [...candidates, ...merges]) {
       const access = await resolveGitHubSubjectAccess(subscription.subscriberSubject);
       if (!access) continue;
       const run = await readGitHubWorkflowRun(
@@ -350,17 +501,32 @@ export function createGitHubPrPipelineHandler(): EventHandler {
         parsed.runId
       );
       if (!run) continue;
+      const detail = {
+        ...(run.name ? { workflow: run.name } : {}),
+        ...(run.url ? { url: run.url } : {}),
+      };
+      const runKey = githubRunKey(parsed.runId, run.attempt);
+      if (subscription.mergeCommit) {
+        // The delivery only pointed here: the run GitHub shows must be on the merge's commit.
+        if (run.headSha !== subscription.mergeCommit) continue;
+        heard =
+          (await actOnMergePipeline(
+            subscription,
+            mergeRunKey(runKey, run.conclusion),
+            run.conclusion,
+            event.payload,
+            detail
+          )) || heard;
+        continue;
+      }
       heard =
         (await actOnSubscription(
           GITHUB,
           subscription,
-          githubRunKey(parsed.runId, run.attempt),
+          runKey,
           run.conclusion,
           event.payload,
-          {
-            ...(run.name ? { workflow: run.name } : {}),
-            ...(run.url ? { url: run.url } : {}),
-          }
+          detail
         )) || heard;
     }
     // Nothing new was recorded for anyone watching: the event reads skipped.
@@ -390,6 +556,23 @@ export function parseBitbucketRepoFullName(payload: Record<string, unknown>): st
   return fullName || null;
 }
 
+/**
+ * The commit a Bitbucket build status delivery is about ('' when it does
+ * not say): its own `commit.hash`, or the end of its commit link.
+ */
+export function parseBitbucketStatusCommit(payload: Record<string, unknown>): string {
+  const status = rec(payload.commit_status);
+  const hash = rec(status.commit).hash;
+  if (typeof hash === 'string' && hash) return hash;
+  const href = rec(rec(status.links).commit).href;
+  return typeof href === 'string' ? (/\/commit\/([0-9a-f]{7,40})$/i.exec(href)?.[1] ?? '') : '';
+}
+
+/** Whether two commit ids name one commit: Bitbucket gives a merge's commit shortened. */
+function sameCommit(left: string, right: string): boolean {
+  return left.startsWith(right) || right.startsWith(left);
+}
+
 async function bitbucketPrHead(
   auth: AuthedFetch,
   repoFullName: string,
@@ -411,7 +594,18 @@ export function createBitbucketPrPipelineHandler(): EventHandler {
     if (!repoFullName) return 'skipped';
 
     const candidates = await activeSubscriptions(ATLASSIAN_BITBUCKET, repoFullName, 'pipeline');
-    if (candidates.length === 0) {
+    // A status names a commit and no pull request, so each merge watched
+    // on the repository has its own commit's statuses read — when this
+    // status is on that commit, or does not say which it is on: one about
+    // another commit would only have an old outcome read again as news.
+    const about = parseBitbucketStatusCommit(rec(event.payload));
+    const merges = (
+      await getDataStore().codeSpaces.listMergeWatches(ATLASSIAN_BITBUCKET, repoFullName)
+    ).filter(
+      (subscription) =>
+        !about || (subscription.mergeCommit && sameCommit(subscription.mergeCommit, about))
+    );
+    if (candidates.length === 0 && merges.length === 0) {
       logger.debug(
         'Bitbucket reported a build status on {repo}, where no pull request is being watched; skipped',
         { component: COMPONENT, repo: repoFullName }
@@ -463,6 +657,38 @@ export function createBitbucketPrPipelineHandler(): EventHandler {
           status.conclusion,
           event.payload,
           { commit: head }
+        )) || heard;
+    }
+    for (const subscription of merges) {
+      const commit = subscription.mergeCommit;
+      if (!commit) continue;
+      const access = await resolveBitbucketSubjectAccess(subscription.subscriberSubject);
+      if (!access) {
+        await unheard(subscription, 'pipeline status', '{actor} has no live Bitbucket connection');
+        continue;
+      }
+      const status = await readBitbucketCommitStatus(
+        access.auth,
+        { fullName: repoFullName },
+        commit
+      );
+      if (!status) {
+        await unheard(
+          subscription,
+          'pipeline status',
+          "Bitbucket would not show the merge commit's build statuses under {actor}'s connection"
+        );
+        continue;
+      }
+      // No status on the merge's commit yet: this delivery was about another commit.
+      if (status.conclusion === 'pending') continue;
+      heard =
+        (await actOnMergePipeline(
+          subscription,
+          bitbucketRunKey(commit, status.conclusion, status.updatedOn),
+          status.conclusion,
+          event.payload,
+          {}
         )) || heard;
     }
     // Nothing new was recorded for anyone watching: the event reads skipped.
@@ -606,11 +832,57 @@ async function everyWatch(
 }
 
 /**
- * A Bitbucket pull request merged or declined (pullrequest:fulfilled,
- * pullrequest:rejected): recorded on every watch of it, as the host now
- * reports it, and the chat marked to wake — it decides whether to stop
- * watching or whether something is left to do.
+ * A watched pull request merged or declined on its host, as the host now
+ * reports it: recorded on the watch and the chat marked to wake. A merge
+ * the watch already followed (the chat's own, or this handler's on a green
+ * pipeline) is not news. A watch of pipelines follows a merge to its
+ * pipeline; for the rest, the chat decides whether to stop watching or
+ * whether something is left to do, and a watch with no chat to tell is
+ * over.
  */
+async function actOnClosed(
+  host: string,
+  subscription: SubscriptionRow,
+  read: HostPullRequestState,
+  rawPayload: unknown
+): Promise<boolean> {
+  if (subscription.mergeCommit) return false;
+  const key = `closed:${read.state}`;
+  if (await alreadyRecorded(subscription.id, key)) return false;
+  const following = await follow(subscription, read);
+  const wakeState = await wakeFor(subscription, 'closed', read.state);
+  await getDataStore().codeSpaces.recordPrPipelineEvent({
+    subscriptionId: subscription.id,
+    providerRunId: key,
+    conclusion: read.state,
+    rawPayload,
+    actionTaken: null,
+    kind: 'closed',
+    detail: {
+      ...(read.by ? { by: read.by } : {}),
+      ...(read.reason ? { reason: read.reason.slice(0, REVIEW_BODY_MAX) } : {}),
+      ...(read.url ? { url: read.url } : {}),
+      ...(following ? { mergeBranch: read.branch } : {}),
+    },
+    wakeState,
+  });
+  logger.info(
+    `${host} reported pull request #{pr} on {repo}, watched by {actor}, as {conclusion}`,
+    {
+      component: COMPONENT,
+      ...(await whoIs(subscription.subscriberSubject)),
+      pr: subscription.prNumber,
+      repo: subscription.repoFullName,
+      conclusion: read.state,
+    }
+  );
+  if (following) return true;
+  if (wakeState) await keepWatching(subscription);
+  else await getDataStore().codeSpaces.endPrSubscription(subscription.id, 'resolved');
+  return true;
+}
+
+/** A Bitbucket pull request merged or declined (pullrequest:fulfilled, pullrequest:rejected). */
 export function createBitbucketPrClosedHandler(): EventHandler {
   return async (event: ClaimedEvent) => {
     const parsed = parseBitbucketPullRequest(rec(event.payload));
@@ -639,37 +911,44 @@ export function createBitbucketPrClosedHandler(): EventHandler {
         );
         continue;
       }
-      const key = `closed:${read.state}`;
-      if (await alreadyRecorded(subscription.id, key)) continue;
-      const wakeState = await wakeFor(subscription, 'closed', read.state);
-      await getDataStore().codeSpaces.recordPrPipelineEvent({
-        subscriptionId: subscription.id,
-        providerRunId: key,
-        conclusion: read.state,
-        rawPayload: event.payload,
-        actionTaken: null,
-        kind: 'closed',
-        detail: {
-          ...(read.by ? { by: read.by } : {}),
-          ...(read.reason ? { reason: read.reason.slice(0, REVIEW_BODY_MAX) } : {}),
-          ...(read.url ? { url: read.url } : {}),
-        },
-        wakeState,
-      });
-      logger.info(
-        'Bitbucket reported pull request #{pr} on {repo}, watched by {actor}, as {conclusion}',
-        {
-          component: COMPONENT,
-          ...(await whoIs(subscription.subscriberSubject)),
-          pr: subscription.prNumber,
-          repo: parsed.repoFullName,
-          conclusion: read.state,
-        }
+      heard = (await actOnClosed('Bitbucket', subscription, read, event.payload)) || heard;
+    }
+    // Nothing new was recorded for anyone watching: the event reads skipped.
+    return heard ? undefined : 'skipped';
+  };
+}
+
+/** The repository and pull request a GitHub `pull_request` delivery says was closed. */
+export function parseGitHubPullRequestClosed(
+  payload: Record<string, unknown>
+): { repoFullName: string; prNumber: number } | null {
+  if (payload.action !== 'closed') return null;
+  const repoFullName = rec(payload.repository).full_name;
+  const prNumber = rec(payload.pull_request).number;
+  if (typeof repoFullName !== 'string' || !repoFullName || typeof prNumber !== 'number') {
+    return null;
+  }
+  return { repoFullName, prNumber };
+}
+
+/** A GitHub pull request merged, or closed without merging (`pull_request`, action closed). */
+export function createGitHubPrClosedHandler(): EventHandler {
+  return async (event: ClaimedEvent) => {
+    const parsed = parseGitHubPullRequestClosed(rec(event.payload));
+    if (!parsed) return 'skipped';
+    const candidates = await everyWatch(GITHUB, parsed.repoFullName, parsed.prNumber);
+    if (candidates.length === 0) return 'skipped';
+    let heard = false;
+    for (const subscription of candidates) {
+      const access = await resolveGitHubSubjectAccess(subscription.subscriberSubject);
+      if (!access) continue;
+      const read = await readGitHubPullRequestState(
+        access.auth,
+        { fullName: parsed.repoFullName },
+        parsed.prNumber
       );
-      // A chat judges what is left to do; with none to tell, the watch is over.
-      heard = true;
-      if (wakeState) await keepWatching(subscription);
-      else await getDataStore().codeSpaces.endPrSubscription(subscription.id, 'resolved');
+      if (!read || read.state === 'open') continue;
+      heard = (await actOnClosed('GitHub', subscription, read, event.payload)) || heard;
     }
     // Nothing new was recorded for anyone watching: the event reads skipped.
     return heard ? undefined : 'skipped';

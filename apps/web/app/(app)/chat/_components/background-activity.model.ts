@@ -261,10 +261,13 @@ function watchLeft(expiresAt: string, now: number): string {
 /**
  * A watch's second line: what is watched and the pull request's branch. A
  * watch on reviews also says when it ends; one on pipelines alone does
- * not. What a pipeline or a review came to is not kept here: it arrives
- * as a turn of the chat.
+ * not. Once the pull request merged and the watch went on to the merge's
+ * pipeline, the line names the branch that pipeline runs on instead. What
+ * a pipeline or a review came to is not kept here: it arrives as a turn
+ * of the chat.
  */
 export function watchLine(watch: BackgroundWatchView, now: number): string {
+  if (watch.mergedInto) return `merged · pipeline on ${watch.mergedInto}`;
   const what =
     [watch.pipelines ? 'pipeline' : '', watch.reviews ? 'reviews' : '']
       .filter(Boolean)

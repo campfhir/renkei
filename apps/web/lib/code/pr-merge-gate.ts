@@ -34,6 +34,8 @@ export interface PrSnapshot {
   sourceBranch: string;
   destinationBranch: string;
   headSha: string;
+  /** The commit the merge made on the destination branch; empty unless it is merged and the host says. */
+  mergeCommit: string;
   /** False when the host says it cannot merge cleanly; null when it has not worked it out. */
   mergeable: boolean | null;
   checks: PrCheck[];

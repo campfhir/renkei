@@ -93,6 +93,7 @@ async function chatWatches(chatId: string): Promise<BackgroundWatchView[]> {
     pipelines: subscription.watchPipelines,
     reviews: subscription.watchReviews,
     mergeWhenGreen: subscription.autoMerge,
+    mergedInto: subscription.mergeBranch,
     expiresAt: subscription.expiresAt.toISOString(),
   }));
 }

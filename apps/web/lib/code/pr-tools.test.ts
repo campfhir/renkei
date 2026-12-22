@@ -44,6 +44,7 @@ const pr = (extra: Partial<PrSnapshot> = {}): PrSnapshot => ({
   sourceBranch: 'fix',
   destinationBranch: 'main',
   headSha: 'abcdef1234567890',
+  mergeCommit: '',
   mergeable: true,
   checks: [{ name: 'CI', state: 'success' }],
   reviews: [],
@@ -107,6 +108,15 @@ beforeEach(async () => {
   OTHER_CHAT = await chat();
 });
 
+/** The commit a merge of #42 made on its destination branch. */
+const MERGE = 'c0ffee1234567890';
+
+/** How long from now the watch of #42 lasts, in minutes. */
+async function watchLastsMinutes(): Promise<number> {
+  const watch = await getDataStore().codeSpaces.getActivePrSubscription(KEY);
+  return Math.round(((watch?.expiresAt.getTime() ?? 0) - Date.now()) / 60_000);
+}
+
 const KEY = {
   provider: GITHUB,
   repoFullName: 'acme/site',
@@ -166,11 +176,15 @@ describe('code_pr_subscribe', () => {
     });
   });
 
-  it('refuses a pull request that is no longer open', async () => {
-    readPrSnapshot.mockResolvedValue({ ok: true, pr: pr({ state: 'merged' }) });
-    const result = await call('code_pr_subscribe', { number: 42 });
-    expect(result).toMatchObject({ isError: true });
-    expect(result.text).toContain('merged; there is nothing more to watch');
+  it('refuses a pull request that was closed, and a merged one whose reviews alone were asked for', async () => {
+    readPrSnapshot.mockResolvedValue({ ok: true, pr: pr({ state: 'closed' }) });
+    const closed = await call('code_pr_subscribe', { number: 42 });
+    expect(closed).toMatchObject({ isError: true });
+    expect(closed.text).toContain('closed; there is nothing more to watch');
+
+    readPrSnapshot.mockResolvedValue({ ok: true, pr: pr({ state: 'merged', mergeCommit: MERGE }) });
+    const merged = await call('code_pr_subscribe', { number: 42, watch: ['reviews'] });
+    expect(merged.text).toContain('merged; there is nothing more to watch');
   });
 
   it('lasts a week from now unless something arrives', async () => {
@@ -324,5 +338,167 @@ describe('code_pr_merge', () => {
     const result = await call('code_pr_merge', { number: 42 });
     expect(result).toMatchObject({ isError: true });
     expect(result.text).toContain('Branch protection.');
+  });
+});
+
+describe('a merge does not end a watch of pipelines', () => {
+  const mergesAs = (commit: string) =>
+    hostAdapterFor.mockReturnValue({
+      mergePullRequest: jest.fn().mockResolvedValue({ ok: true, url: 'https://x.test/42', commit }),
+    });
+
+  it('merging from the chat moves its watch to the pipeline the merge starts, for an hour', async () => {
+    await call('code_pr_subscribe', { number: 42 });
+    mergesAs(MERGE);
+
+    const result = await call('code_pr_merge', { number: 42 });
+
+    expect(result.text).toContain('Merged #42');
+    expect(result.text).toContain('woken with how the pipeline that merge starts on main ends');
+    expect(result.text).toContain('do not sleep or poll for it');
+    expect(result.text).not.toContain('no longer watched');
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(KEY)).toMatchObject({
+      mergeCommit: MERGE,
+      mergeBranch: 'main',
+    });
+    expect(await watchLastsMinutes()).toBe(60);
+  });
+
+  it('a watch of reviews alone ends at the merge, and the chat is told how to hear the pipeline', async () => {
+    await call('code_pr_subscribe', { number: 42, watch: ['reviews'] });
+    mergesAs(MERGE);
+    const result = await call('code_pr_merge', { number: 42 });
+    expect(result.text).toContain('It is no longer watched.');
+    expect(result.text).toContain('call code_pr_subscribe for #42 with watch ["pipelines"]');
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(KEY)).toBeNull();
+  });
+
+  it('with nothing watched, the merge says how to hear its pipeline rather than sleep', async () => {
+    mergesAs(MERGE);
+    const result = await call('code_pr_merge', { number: 42 });
+    expect(result.text).toContain('call code_pr_subscribe for #42 with watch ["pipelines"]');
+    expect(result.text).toContain('do not sleep or poll for it');
+  });
+
+  it('a host that does not say which commit the merge made leaves nothing to follow', async () => {
+    await call('code_pr_subscribe', { number: 42 });
+    mergesAs('');
+    await call('code_pr_merge', { number: 42 });
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(KEY)).toBeNull();
+  });
+
+  it('subscribing to a pull request already merged watches the pipeline its merge started', async () => {
+    readPrSnapshot.mockResolvedValue({
+      ok: true,
+      pr: pr({ state: 'merged', destinationBranch: 'sandbox', mergeCommit: MERGE }),
+    });
+
+    const result = await call('code_pr_subscribe', {
+      number: 42,
+      instruction: 'run the backfills once it deploys',
+      mergeWhenGreen: true,
+    });
+
+    expect(result.isError).toBe(false);
+    expect(result.text).toContain('which is merged into sandbox');
+    expect(result.text).toContain('woken with how the pipeline that merge starts on sandbox ends');
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(KEY)).toMatchObject({
+      mergeCommit: MERGE,
+      mergeBranch: 'sandbox',
+      watchPipelines: true,
+      // Nothing is left to review or to merge.
+      watchReviews: false,
+      autoMerge: false,
+    });
+    expect(await watchLastsMinutes()).toBe(60);
+    // No pipeline on the pull request's own branch is asked after: the merge's is what is watched.
+    expect(hasPipelineConfig).not.toHaveBeenCalled();
+  });
+
+  it('a run triggered on a later commit of the branch is watched by naming that commit', async () => {
+    readPrSnapshot.mockResolvedValue({
+      ok: true,
+      pr: pr({ state: 'merged', destinationBranch: 'sandbox', mergeCommit: MERGE }),
+    });
+    const later = 'ABCDEF0123456789abcdef0123456789abcdef01';
+
+    expect((await call('code_pr_subscribe', { number: 42, commit: 'abc123' })).text).toContain(
+      '40 hexadecimal characters'
+    );
+    await call('code_pr_subscribe', { number: 42, watch: ['pipelines'], commit: later });
+
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(KEY)).toMatchObject({
+      mergeCommit: later.toLowerCase(),
+      mergeBranch: 'sandbox',
+    });
+  });
+
+  it('a watch that ended after the merge’s pipeline failed starts anew for a re-run', async () => {
+    readPrSnapshot.mockResolvedValue({ ok: true, pr: pr({ state: 'merged', mergeCommit: MERGE }) });
+    await call('code_pr_subscribe', { number: 42 });
+    await call('code_pr_unsubscribe', { number: 42 });
+
+    const again = await call('code_pr_subscribe', { number: 42, watch: ['pipelines'] });
+
+    expect(again.isError).toBe(false);
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(KEY)).toMatchObject({
+      mergeCommit: MERGE,
+    });
+    expect(await watchLastsMinutes()).toBe(60);
+  });
+
+  it('a merged pull request the host gives no merge commit for is refused, saying so', async () => {
+    readPrSnapshot.mockResolvedValue({ ok: true, pr: pr({ state: 'merged' }) });
+    const result = await call('code_pr_subscribe', { number: 42 });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('does not say which commit the merge made');
+  });
+
+  it('the status of a merge being followed says what is watched, and leaves the watch be', async () => {
+    await call('code_pr_subscribe', { number: 42 });
+    mergesAs(MERGE);
+    await call('code_pr_merge', { number: 42 });
+    readPrSnapshot.mockResolvedValue({ ok: true, pr: pr({ state: 'merged', mergeCommit: MERGE }) });
+
+    const status = await call('code_pr_status', { number: 42 });
+
+    expect(status.text).toContain(
+      'This chat is watching the pipeline its merge started on main (commit c0ffee123456)'
+    );
+    expect(status.text).not.toContain('stopped watching');
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(KEY)).not.toBeNull();
+  });
+
+  it('the status finding it merged elsewhere moves the watch to the merge’s pipeline', async () => {
+    await call('code_pr_subscribe', { number: 42 });
+    readPrSnapshot.mockResolvedValue({
+      ok: true,
+      pr: pr({ state: 'merged', destinationBranch: 'sandbox', mergeCommit: MERGE }),
+    });
+
+    const status = await call('code_pr_status', { number: 42 });
+
+    expect(status.text).toContain('It is merged. This chat is woken with how the pipeline');
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(KEY)).toMatchObject({
+      mergeBranch: 'sandbox',
+    });
+  });
+
+  it('what arrived names the merge’s pipeline by its branch', async () => {
+    await call('code_pr_subscribe', { number: 42 });
+    const watch = await getDataStore().codeSpaces.getActivePrSubscription(KEY);
+    await getDataStore().codeSpaces.recordPrPipelineEvent({
+      subscriptionId: watch!.id,
+      providerRunId: 'run-9',
+      conclusion: 'failure',
+      rawPayload: {},
+      actionTaken: null,
+      kind: 'merge_pipeline',
+      detail: { workflow: 'Deploy', branch: 'sandbox' },
+      wakeState: 'pending',
+    });
+    expect((await call('code_pr_status', { number: 42 })).text).toContain(
+      'the merge’s pipeline on sandbox “Deploy”: failure, about to wake this chat'
+    );
   });
 });

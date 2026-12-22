@@ -2738,6 +2738,8 @@ exports[`scenarios: c-other codeSpaces.cancelPrSubscription: the subscriber's ow
     },
     "id": "00000000-0000-4000-8000-000000001202",
     "instructionSealed": null,
+    "mergeBranch": null,
+    "mergeCommit": null,
     "spaceId": "00000000-0000-4000-8000-000000000102",
     "status": "active",
     "wakeChat": false,
@@ -2806,6 +2808,8 @@ exports[`scenarios: c-other codeSpaces.endPrSubscription: an active one ends onc
     },
     "id": "00000000-0000-4000-8000-000000001202",
     "instructionSealed": null,
+    "mergeBranch": null,
+    "mergeCommit": null,
     "spaceId": "00000000-0000-4000-8000-000000000102",
     "status": "active",
     "wakeChat": false,
@@ -2829,6 +2833,47 @@ exports[`scenarios: c-other codeSpaces.extendPrSubscription: pushes the end out,
 ]
 `;
 
+exports[`scenarios: c-other codeSpaces.followPrMerge: an active watch moves to the merge and ends when told, sooner than before; an ended one does not 1`] = `
+[
+  true,
+  false,
+  false,
+  {
+    "autoMerge": false,
+    "chatId": "00000000-0000-4000-8000-000000000208",
+    "expiresAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000001201",
+    "instructionSealed": "sealed-ann",
+    "mergeBranch": "sandbox",
+    "mergeCommit": "c0ffee1",
+    "spaceId": "00000000-0000-4000-8000-000000000102",
+    "status": "active",
+    "wakeChat": true,
+    "watchPipelines": true,
+    "watchReviews": true,
+  },
+  [
+    {
+      "autoMerge": false,
+      "expiresAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000001201",
+      "mergeBranch": "sandbox",
+      "prNumber": 7,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "sourceBranch": null,
+      "subscriberSubject": "ann",
+      "watchPipelines": true,
+      "watchReviews": true,
+    },
+  ],
+]
+`;
+
 exports[`scenarios: c-other codeSpaces.getActivePrSubscription: the subscriber's own active row only 1`] = `
 [
   {
@@ -2839,6 +2884,8 @@ exports[`scenarios: c-other codeSpaces.getActivePrSubscription: the subscriber's
     },
     "id": "00000000-0000-4000-8000-000000001201",
     "instructionSealed": "sealed-ann",
+    "mergeBranch": null,
+    "mergeCommit": null,
     "spaceId": "00000000-0000-4000-8000-000000000102",
     "status": "active",
     "wakeChat": true,
@@ -2853,6 +2900,8 @@ exports[`scenarios: c-other codeSpaces.getActivePrSubscription: the subscriber's
     },
     "id": "00000000-0000-4000-8000-000000001202",
     "instructionSealed": null,
+    "mergeBranch": null,
+    "mergeCommit": null,
     "spaceId": "00000000-0000-4000-8000-000000000102",
     "status": "active",
     "wakeChat": false,
@@ -2904,6 +2953,7 @@ exports[`scenarios: c-other codeSpaces.listChatPrSubscriptions: one chat's activ
         "$date": "2026-01-01T00:20:00.000Z",
       },
       "id": "00000000-0000-4000-8000-000000001208",
+      "mergeBranch": null,
       "prNumber": 3,
       "provider": "github",
       "repoFullName": "acme/beta",
@@ -2918,6 +2968,7 @@ exports[`scenarios: c-other codeSpaces.listChatPrSubscriptions: one chat's activ
         "$date": "2026-01-01T00:20:00.000Z",
       },
       "id": "00000000-0000-4000-8000-000000001201",
+      "mergeBranch": null,
       "prNumber": 7,
       "provider": "github",
       "repoFullName": "acme/beta",
@@ -3052,6 +3103,53 @@ exports[`scenarios: c-other codeSpaces.listLanguageGaps: most opened first, ties
       "samplePath": null,
     },
   ],
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.listMergeWatches: active pipeline watches that followed a merge, one commit when named 1`] = `
+[
+  [
+    {
+      "autoMerge": false,
+      "chatId": null,
+      "id": "00000000-0000-4000-8000-000000001220",
+      "mergeBranch": "sandbox",
+      "mergeCommit": "c0ffee1",
+      "prNumber": 3,
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+      "wakeChat": false,
+      "watchPipelines": true,
+    },
+    {
+      "autoMerge": false,
+      "chatId": null,
+      "id": "00000000-0000-4000-8000-000000001221",
+      "mergeBranch": "main",
+      "mergeCommit": "c0ffee2",
+      "prNumber": 4,
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "bob",
+      "wakeChat": false,
+      "watchPipelines": true,
+    },
+  ],
+  [
+    {
+      "autoMerge": false,
+      "chatId": null,
+      "id": "00000000-0000-4000-8000-000000001220",
+      "mergeBranch": "sandbox",
+      "mergeCommit": "c0ffee1",
+      "prNumber": 3,
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+      "wakeChat": false,
+      "watchPipelines": true,
+    },
+  ],
+  [],
+  [],
 ]
 `;
 
@@ -3328,6 +3426,20 @@ exports[`scenarios: c-other codeSpaces.listSizeRequests: pending first, newest, 
 ]
 `;
 
+exports[`scenarios: c-other codeSpaces.listWatchingSubscriptions: a watch that followed its merge hears reviews still, and the pull request’s pipeline no more 1`] = `
+[
+  [
+    7,
+    7,
+  ],
+  [
+    3,
+    6,
+    7,
+  ],
+]
+`;
+
 exports[`scenarios: c-other codeSpaces.listWatchingSubscriptions: active watchers of pipelines or of reviews, one pull request when named 1`] = `
 [
   [
@@ -3335,28 +3447,37 @@ exports[`scenarios: c-other codeSpaces.listWatchingSubscriptions: active watcher
       "autoMerge": false,
       "chatId": null,
       "id": "00000000-0000-4000-8000-000000001204",
+      "mergeBranch": null,
+      "mergeCommit": null,
       "prNumber": 3,
       "repoFullName": "acme/beta",
       "subscriberSubject": "bob",
       "wakeChat": false,
+      "watchPipelines": true,
     },
     {
       "autoMerge": false,
       "chatId": "00000000-0000-4000-8000-000000000208",
       "id": "00000000-0000-4000-8000-000000001201",
+      "mergeBranch": null,
+      "mergeCommit": null,
       "prNumber": 7,
       "repoFullName": "acme/beta",
       "subscriberSubject": "ann",
       "wakeChat": true,
+      "watchPipelines": true,
     },
     {
       "autoMerge": true,
       "chatId": null,
       "id": "00000000-0000-4000-8000-000000001202",
+      "mergeBranch": null,
+      "mergeCommit": null,
       "prNumber": 7,
       "repoFullName": "acme/beta",
       "subscriberSubject": "bob",
       "wakeChat": false,
+      "watchPipelines": true,
     },
   ],
   [
@@ -3364,19 +3485,25 @@ exports[`scenarios: c-other codeSpaces.listWatchingSubscriptions: active watcher
       "autoMerge": false,
       "chatId": "00000000-0000-4000-8000-000000000208",
       "id": "00000000-0000-4000-8000-000000001201",
+      "mergeBranch": null,
+      "mergeCommit": null,
       "prNumber": 7,
       "repoFullName": "acme/beta",
       "subscriberSubject": "ann",
       "wakeChat": true,
+      "watchPipelines": true,
     },
     {
       "autoMerge": true,
       "chatId": null,
       "id": "00000000-0000-4000-8000-000000001202",
+      "mergeBranch": null,
+      "mergeCommit": null,
       "prNumber": 7,
       "repoFullName": "acme/beta",
       "subscriberSubject": "bob",
       "wakeChat": false,
+      "watchPipelines": true,
     },
   ],
   [],
@@ -3385,28 +3512,37 @@ exports[`scenarios: c-other codeSpaces.listWatchingSubscriptions: active watcher
       "autoMerge": false,
       "chatId": null,
       "id": "00000000-0000-4000-8000-000000001204",
+      "mergeBranch": null,
+      "mergeCommit": null,
       "prNumber": 3,
       "repoFullName": "acme/beta",
       "subscriberSubject": "bob",
       "wakeChat": false,
+      "watchPipelines": true,
     },
     {
       "autoMerge": false,
       "chatId": "00000000-0000-4000-8000-000000000208",
       "id": "00000000-0000-4000-8000-000000001201",
+      "mergeBranch": null,
+      "mergeCommit": null,
       "prNumber": 7,
       "repoFullName": "acme/beta",
       "subscriberSubject": "ann",
       "wakeChat": true,
+      "watchPipelines": true,
     },
     {
       "autoMerge": false,
       "chatId": null,
       "id": "00000000-0000-4000-8000-000000001205",
+      "mergeBranch": null,
+      "mergeCommit": null,
       "prNumber": 7,
       "repoFullName": "acme/beta",
       "subscriberSubject": "carol",
       "wakeChat": false,
+      "watchPipelines": false,
     },
   ],
   [
@@ -3414,19 +3550,25 @@ exports[`scenarios: c-other codeSpaces.listWatchingSubscriptions: active watcher
       "autoMerge": false,
       "chatId": "00000000-0000-4000-8000-000000000208",
       "id": "00000000-0000-4000-8000-000000001201",
+      "mergeBranch": null,
+      "mergeCommit": null,
       "prNumber": 7,
       "repoFullName": "acme/beta",
       "subscriberSubject": "ann",
       "wakeChat": true,
+      "watchPipelines": true,
     },
     {
       "autoMerge": false,
       "chatId": null,
       "id": "00000000-0000-4000-8000-000000001205",
+      "mergeBranch": null,
+      "mergeCommit": null,
       "prNumber": 7,
       "repoFullName": "acme/beta",
       "subscriberSubject": "carol",
       "wakeChat": false,
+      "watchPipelines": false,
     },
   ],
   [
@@ -3434,10 +3576,13 @@ exports[`scenarios: c-other codeSpaces.listWatchingSubscriptions: active watcher
       "autoMerge": false,
       "chatId": null,
       "id": "00000000-0000-4000-8000-000000001207",
+      "mergeBranch": null,
+      "mergeCommit": null,
       "prNumber": 7,
       "repoFullName": "acme/beta",
       "subscriberSubject": "erin",
       "wakeChat": false,
+      "watchPipelines": true,
     },
   ],
   [],
@@ -3520,6 +3665,39 @@ exports[`scenarios: c-other codeSpaces.recordPrPipelineEvent: recorded for that 
 }
 `;
 
+exports[`scenarios: c-other codeSpaces.recordPrPipelineEvent: the pipeline of a merge is read back as that, and waits to wake the chat 1`] = `
+[
+  [
+    {
+      "actionTaken": null,
+      "conclusion": "failure",
+      "detail": {
+        "branch": "sandbox",
+        "commit": "c0ffee1",
+      },
+      "kind": "merge_pipeline",
+      "wakeState": "pending",
+    },
+  ],
+  [
+    "merge_pipeline",
+  ],
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.savePrSubscription: a pull request already merged starts on its merge; subscribing again to an open one clears it 1`] = `
+[
+  {
+    "branch": "sandbox",
+    "commit": "c0ffee1",
+  },
+  {
+    "branch": null,
+    "commit": null,
+  },
+]
+`;
+
 exports[`scenarios: c-other codeSpaces.savePrSubscription: insert, then replace and reactivate 1`] = `
 [
   {
@@ -3529,6 +3707,8 @@ exports[`scenarios: c-other codeSpaces.savePrSubscription: insert, then replace 
       "$date": "2026-01-01T00:30:00.000Z",
     },
     "instructionSealed": "sealed-merge-on-green",
+    "mergeBranch": null,
+    "mergeCommit": null,
     "spaceId": "00000000-0000-4000-8000-000000000102",
     "status": "active",
     "wakeChat": true,
@@ -3543,12 +3723,38 @@ exports[`scenarios: c-other codeSpaces.savePrSubscription: insert, then replace 
     },
     "id": "00000000-0000-4000-8000-000000001203",
     "instructionSealed": null,
+    "mergeBranch": null,
+    "mergeCommit": null,
     "spaceId": "00000000-0000-4000-8000-000000000102",
     "status": "active",
     "wakeChat": false,
     "watchPipelines": true,
     "watchReviews": false,
   },
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.setPrSubscriptionExpiry: sooner or later, and only while active 1`] = `
+[
+  {
+    "$date": "2026-01-01T00:02:00.000Z",
+  },
+  {
+    "$date": "2026-01-01T00:40:00.000Z",
+  },
+  [
+    {
+      "chatId": "00000000-0000-4000-8000-000000000208",
+      "expiresAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000001201",
+      "prNumber": 7,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+    },
+  ],
 ]
 `;
 

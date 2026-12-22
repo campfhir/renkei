@@ -62,6 +62,7 @@ function watch(id: string, patch: Partial<BackgroundWatchView> = {}): Background
     pipelines: true,
     reviews: false,
     mergeWhenGreen: false,
+    mergedInto: null,
     // Six days and a bit from NOW.
     expiresAt: '2026-12-08T20:00:00.000Z',
     ...patch,
@@ -279,6 +280,12 @@ describe('watching a pull request', () => {
 
   it('names no branch for a watch that never kept one', () => {
     expect(watchLine(watch('w1', { branch: null }), NOW)).toBe('pipeline');
+  });
+
+  it('a watch that went on past the merge names the branch whose pipeline it waits for', () => {
+    expect(
+      watchLine(watch('w1', { reviews: true, mergeWhenGreen: true, mergedInto: 'sandbox' }), NOW)
+    ).toBe('merged · pipeline on sandbox');
   });
 
   it('says when a watch on reviews ends, and a merge when green', () => {
