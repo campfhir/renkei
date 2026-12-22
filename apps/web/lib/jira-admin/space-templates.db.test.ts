@@ -1,10 +1,10 @@
 /**
- * Space templates against a real database (skipped without DATABASE_URL):
+ * Space templates against a real database:
  * a name is taken once per site, ignoring case, and saving over it takes
  * an explicit overwrite; a name on another site is a different template.
  */
 
-import { closeDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   deleteSpaceTemplate,
   findSpaceTemplate,
@@ -13,7 +13,7 @@ import {
   type TemplateDocument,
 } from './space-templates';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
 const DOCUMENT: TemplateDocument = {
   version: 1,
@@ -35,7 +35,7 @@ const DOCUMENT: TemplateDocument = {
   components: [{ name: 'Backend', description: null, assigneeType: 'PROJECT_DEFAULT' }],
 };
 
-maybe('jira_admin_space_templates', () => {
+describe('jira_admin_space_templates', () => {
   const save = (overrides: Partial<Parameters<typeof saveSpaceTemplate>[0]> = {}) =>
     saveSpaceTemplate({
       cloudId: 'cloud-1',
@@ -60,7 +60,6 @@ maybe('jira_admin_space_templates', () => {
 
   afterAll(async () => {
     await removeDanas();
-    await closeDataStore();
   });
 
   it('saves a template and reads it back by name, ignoring case, or by id', async () => {

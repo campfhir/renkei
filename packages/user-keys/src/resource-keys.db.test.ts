@@ -1,5 +1,5 @@
 /**
- * Held keys against a real database (skipped without DATABASE_URL). A
+ * Held keys against a real database. A
  * person enrolls as their browser would; from then on nothing is derived:
  * a chat's key opens for its owner through the user key their session
  * delegated, a share seals the key to the grantee's public key and opens
@@ -11,6 +11,7 @@
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   decryptWithResourceKey,
   encryptWithResourceKey,
@@ -52,9 +53,9 @@ import {
   type TestInstance,
 } from './test-support/enroll';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('held keys and the resource key store', () => {
+describe('held keys and the resource key store', () => {
   let instance: TestInstance;
   const suiteId = randomUUID();
   const owner = `owner-${suiteId.slice(0, 8)}`;

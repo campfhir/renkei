@@ -1,21 +1,21 @@
 /**
- * Chaining and the failure event, against a real database (skipped without
- * DATABASE_URL). What must hold: success starts every authorized chained
- * agent with the parent in its lineage; a cycle refuses with the reason on
- * the target trigger; failure emits exactly one run.failed event and no
- * chain.
+ * Chaining and the failure event, against a real database. What must hold:
+ * success starts every authorized chained agent with the parent in its
+ * lineage; a cycle refuses with the reason on the target trigger; failure
+ * emits exactly one run.failed event and no chain.
  */
 
 import { randomUUID } from 'node:crypto';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { InMemoryQueue } from '@renkei/queue';
 import type { AgentDefinition } from '@renkei/agents';
 import { createFinalizeHook } from './finalize';
 import type { FinalizedRun } from './engine';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('finalize hook', () => {
+describe('finalize hook', () => {
   jest.setTimeout(20_000);
 
   // Every suite run seeds under its own owner and ids, so nothing needs
@@ -24,10 +24,6 @@ maybe('finalize hook', () => {
   const owner = `chain-owner-${suiteId.slice(0, 8)}`;
 
   const definition: AgentDefinition = { instructions: '## Goal\n\nReact to the email.', tools: [] };
-
-  afterAll(async () => {
-    await closeDataStore();
-  });
 
   async function seedAgent(name: string): Promise<string> {
     const agentId = randomUUID();

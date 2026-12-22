@@ -1,6 +1,5 @@
 /**
- * chat_widget_resolve against a real database (skipped without
- * DATABASE_URL and TOKEN_ENCRYPTION_KEY): marking a card decided writes
+ * chat_widget_resolve against a real database: marking a card decided writes
  * the same `chat_widget_decisions` row the card's own button would, keyed
  * so chat-view.ts reads it back as `resolved`, announces it on the turn's
  * stream, and refuses a card already decided, a card that is not in this
@@ -8,8 +7,9 @@
  * as between two devices.
  */
 
-import { randomUUID } from 'node:crypto';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { createLocalToolSet, type LocalToolContext } from './local-tools';
 import { insertMessage } from './messages';
 import { resourceCipher } from './content-crypto';
@@ -23,10 +23,11 @@ import type { WidgetDecisionState } from './views';
 import { getWidgetDecision, recordWidgetDecision } from './widget-tools';
 import { widgetStateTools, WIDGET_LIST_TOOL, WIDGET_RESOLVE_TOOL } from './widget-state-tools';
 
-const maybe =
-  process.env.DATABASE_URL && process.env.TOKEN_ENCRYPTION_KEY ? describe : describe.skip;
+// What the tests seal with, unless the environment names a key.
+process.env.TOKEN_ENCRYPTION_KEY ||= randomBytes(32).toString('base64');
+useTestDataStore({ per: 'file' });
 
-maybe('chat_widget_resolve', () => {
+describe('chat_widget_resolve', () => {
   const suiteId = randomUUID();
   const me = `me-${suiteId.slice(0, 8)}`;
   let chatId = '';
@@ -161,7 +162,6 @@ maybe('chat_widget_resolve', () => {
     const store = getDataStore();
     await store.chats.delete(me, chatId);
     await store.chats.delete(me, otherChatId);
-    await closeDataStore();
   });
 
   it('lists the chat’s cards, both awaiting a decision', async () => {

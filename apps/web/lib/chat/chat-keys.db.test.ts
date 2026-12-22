@@ -1,15 +1,16 @@
 /**
- * A chat's key through the chat's own doors, against a real database
- * (skipped without DATABASE_URL): a new chat is born with a key, its
- * owner's rows go under it, sharing lets the grantee open exactly those
- * rows, revoking shuts them out again, a chat without a key mints one on
- * its owner's first access (wrapped for its existing viewers) and reads as
- * "no key" to a viewer until then, and deleting the chat takes the key
- * with it. The same for a space's instructions and memory.
+ * A chat's key through the chat's own doors, against a real database: a
+ * new chat is born with a key, its owner's rows go under it, sharing lets
+ * the grantee open exactly those rows, revoking shuts them out again, a
+ * chat without a key mints one on its owner's first access (wrapped for
+ * its existing viewers) and reads as "no key" to a viewer until then, and
+ * deleting the chat takes the key with it. The same for a space's
+ * instructions and memory.
  */
 
 import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { isResourceEncrypted } from '@renkei/crypto';
 import { listResourceKeyHolders, openResourceKey } from '@renkei/user-keys';
 import {
@@ -28,12 +29,12 @@ import { searchChatMessages } from './search';
 
 // The delegate is the one process that holds keys; the web app reaches it
 // over HTTP, so these tests run it in-process on a loopback port, one per
-// describe block (each block opens and closes its own database pool).
+// describe block.
 import { useTestDelegate } from '@/lib/test-support/delegate';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('chat and space keys through the chat', () => {
+describe('chat and space keys through the chat', () => {
   const delegate = useTestDelegate();
   const suiteId = randomUUID();
   const owner = `owner-${suiteId.slice(0, 8)}`;
@@ -57,8 +58,6 @@ maybe('chat and space keys through the chat', () => {
     await delegate.enroll(owner);
     await delegate.enroll(friend);
   });
-
-  afterAll(async () => {});
 
   it('a new chat has a key, and its owner writes under it', async () => {
     chatId = await createChat({

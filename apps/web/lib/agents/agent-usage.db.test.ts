@@ -1,20 +1,20 @@
 /**
- * The per-model and per-run token reads against a real database
- * (skipped without DATABASE_URL), end to end from `recordLlmCall` — the
- * grouped SQL with its conditional agent filter is the part a unit test
- * cannot see. The models are named per run, so the organization-wide
- * split is exact however many runs share the database; the ledger keeps
- * its rows, as it does in production.
+ * The per-model and per-run token reads against a real database, end to
+ * end from `recordLlmCall` — the grouped SQL with its conditional agent
+ * filter is the part a unit test cannot see. The models are named per run,
+ * so the organization-wide split is exact however many runs share the
+ * database; the ledger keeps its rows, as it does in production.
  */
 
 import { randomUUID } from 'node:crypto';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { recordLlmCall } from '@renkei/agents/runs';
 import { getRunTokenUsage, getTokenUsageByModel, getTokenUsageByRun } from './agent-usage';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('token usage by model and by run', () => {
+describe('token usage by model and by run', () => {
   const suiteId = randomUUID();
   const agentId = randomUUID();
   const stepId = randomUUID();
@@ -79,7 +79,6 @@ maybe('token usage by model and by run', () => {
 
   afterAll(async () => {
     await getDataStore().agents.delete(subject, agentId);
-    await closeDataStore();
   });
 
   it('splits the whole org by model, chat and optimizer spend included', async () => {

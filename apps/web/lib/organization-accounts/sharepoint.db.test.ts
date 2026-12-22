@@ -17,9 +17,7 @@ import {
 } from './connection';
 import { ORGANIZATION_GRANT_SUBJECT } from './rules';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
-
-maybe('SharePoint through the organization’s accounts', () => {
+describe('SharePoint through the organization’s accounts', () => {
   useTestDataStore();
 
   const grant = (

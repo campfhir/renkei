@@ -1,18 +1,19 @@
 /**
- * The schedule sweep against a real database (skipped without
- * DATABASE_URL). The property that matters most: two sweeps racing the
- * same due trigger fire ONE run — the optimistic advance is the lock.
+ * The schedule sweep against a real database. The property that matters
+ * most: two sweeps racing the same due trigger fire ONE run — the
+ * optimistic advance is the lock.
  */
 
 import { randomUUID } from 'node:crypto';
-import { closeDataStore, getDataStore, type AgentTriggerRecord } from '@renkei/db';
+import { getDataStore, type AgentTriggerRecord } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { InMemoryQueue } from '@renkei/queue';
 import type { AgentDefinition } from '@renkei/agents';
 import { createScheduleSweep } from './schedule-sweep';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('schedule sweep', () => {
+describe('schedule sweep', () => {
   jest.setTimeout(20_000);
 
   // Every suite run seeds under its own subject and ids, so nothing needs
@@ -21,10 +22,6 @@ maybe('schedule sweep', () => {
   const subject = `sched-subject-${suiteId.slice(0, 8)}`;
 
   const definition: AgentDefinition = { instructions: '## Goal\n\nReact to the email.', tools: [] };
-
-  afterAll(async () => {
-    await closeDataStore();
-  });
 
   async function seedSchedule(
     // The default seeds the LEGACY single-recurrence shape on purpose: the

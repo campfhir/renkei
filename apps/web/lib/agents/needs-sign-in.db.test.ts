@@ -1,19 +1,20 @@
 /**
- * The sign-in re-queue against a real database (skipped without
- * DATABASE_URL): only THIS owner's runs parked for their key go back to
- * the queue, one message each; a run waiting on an approval, another
- * owner's parked run and a finished run are left alone.
+ * The sign-in re-queue against a real database: only THIS owner's runs
+ * parked for their key go back to the queue, one message each; a run
+ * waiting on an approval, another owner's parked run and a finished run
+ * are left alone.
  */
 
 import { randomUUID } from 'node:crypto';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { ok } from '@campfhir/safe-functions/helpers';
 import type { QueueMessageInput, QueueProducer } from '@renkei/queue';
 import { NEEDS_SIGN_IN, resumeRunsNeedingSignIn } from './needs-sign-in';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('resumeRunsNeedingSignIn', () => {
+describe('resumeRunsNeedingSignIn', () => {
   const suiteId = randomUUID();
   const owner = `owner-${suiteId.slice(0, 8)}`;
   const other = `other-${suiteId.slice(0, 8)}`;
@@ -84,7 +85,6 @@ maybe('resumeRunsNeedingSignIn', () => {
   afterAll(async () => {
     // The agent's runs (the other owner's included) cascade with it.
     await getDataStore().agents.delete(owner, agentId);
-    await closeDataStore();
   });
 
   it("re-queues only the owner's runs parked for sign-in and enqueues one message each", async () => {

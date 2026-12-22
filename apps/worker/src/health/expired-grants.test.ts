@@ -1,16 +1,17 @@
 /**
- * The expired-grant sweep against a real database (skipped without
- * DATABASE_URL): a grant months past expiry is deleted, a merely-expired
- * one — the normal state between refreshes — is never touched.
+ * The expired-grant sweep against a real database: a grant months past
+ * expiry is deleted, a merely-expired one — the normal state between
+ * refreshes — is never touched.
  */
 
 import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { sweepExpiredGrants, GRANT_STALE_DAYS } from './expired-grants';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('sweepExpiredGrants', () => {
+describe('sweepExpiredGrants', () => {
   const staleAccount = `stale-${randomUUID().slice(0, 8)}`;
   const freshAccount = `fresh-${randomUUID().slice(0, 8)}`;
 

@@ -1,22 +1,22 @@
 /**
- * Image generation models against a real database (skipped without
- * DATABASE_URL): a row whose API surface is the Images API is an image model and ONLY
- * that — it never appears where a chat model is chosen (the picker, the
- * org default, an agent's override) and never resolves as one, while the
- * image tool's own lookups see image rows and nothing else. A chat model
- * is the reverse. This is what keeps a model that cannot chat from being
- * picked to answer one.
+ * Image generation models against a real database: a row whose API surface
+ * is the Images API is an image model and ONLY that — it never appears
+ * where a chat model is chosen (the picker, the org default, an agent's
+ * override) and never resolves as one, while the image tool's own lookups
+ * see image rows and nothing else. A chat model is the reverse. This is
+ * what keeps a model that cannot chat from being picked to answer one.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import { encrypt, parseEncryptionKey } from '@renkei/crypto';
 import { invalidateLlmCache, resolveAgentLlm, resolveImageModel } from '@renkei/agent-llm';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { listChatModels, listImageModels } from './models';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('image generation models', () => {
+describe('image generation models', () => {
   const chatId = randomUUID();
   const imageId = randomUUID();
   const fluxId = randomUUID();
@@ -108,7 +108,6 @@ maybe('image generation models', () => {
     for (const id of [chatId, imageId, fluxId, offImageId, anthropicId]) {
       await store.llmModels.delete(id);
     }
-    await closeDataStore();
     if (previousKey === undefined) delete process.env.TOKEN_ENCRYPTION_KEY;
     else process.env.TOKEN_ENCRYPTION_KEY = previousKey;
   });

@@ -1,19 +1,19 @@
 /**
- * Event → run fan-out against a real database (skipped without
- * DATABASE_URL). What must hold: only the event owner's enabled agents
- * fire, match filters filter, the event payload arrives as the run's
- * initial state, and the firing lock (agent_trigger_firings) makes a
- * repeated delivery of the SAME source event a no-op — that is the
- * multi-worker-process duplicate-run guard.
+ * Event → run fan-out against a real database. What must hold: only the
+ * event owner's enabled agents fire, match filters filter, the event
+ * payload arrives as the run's initial state, and the firing lock
+ * (agent_trigger_firings) makes a repeated delivery of the SAME source
+ * event a no-op — that is the multi-worker-process duplicate-run guard.
  */
 
 import { randomUUID } from 'node:crypto';
-import { closeDataStore, getDataStore, type Json } from '@renkei/db';
+import { getDataStore, type Json } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { InMemoryQueue } from '@renkei/queue';
 import type { AgentDefinition } from '@renkei/agents';
 import { fanOutAgentEvents } from '@renkei/agents/event-fanout';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
 function stateOf(initialState: Json | null | undefined): Record<string, unknown> {
   return typeof initialState === 'object' && initialState !== null && !Array.isArray(initialState)
@@ -21,7 +21,7 @@ function stateOf(initialState: Json | null | undefined): Record<string, unknown>
     : {};
 }
 
-maybe('bot event fan-out', () => {
+describe('bot event fan-out', () => {
   jest.setTimeout(20_000);
 
   // Every suite run seeds under its own owners and ids, so nothing needs
@@ -31,10 +31,6 @@ maybe('bot event fan-out', () => {
   const stranger = `stranger-${suiteId.slice(0, 8)}`;
 
   const definition: AgentDefinition = { instructions: '## Goal\n\nReact to the email.', tools: [] };
-
-  afterAll(async () => {
-    await closeDataStore();
-  });
 
   async function seedEventAgent(
     ownerSubject: string,

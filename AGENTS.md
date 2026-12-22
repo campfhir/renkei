@@ -376,9 +376,10 @@ or a fake that answers the few calls the test is about (below).
   creates a row the way the app creates it (`agents.create`,
   `chats.create`, `agentRuns.createQueued` then `updateExecution`, …),
   reads it back with the store's reads, and uses per-run unique ids and
-  subjects instead of cleaning up with deletes. `*.db.test.ts` and other
-  database-gated tests run the same calls against Postgres when
-  `DATABASE_URL` is set. What only the database can show (a trigger
+  subjects instead of cleaning up with deletes. `*.db.test.ts` files
+  run the same calls on a database of their own (`useTestDataStore`,
+  below); none waits for a `DATABASE_URL`, which CI does not set
+  (`seam.test.ts` fails one that does). What only the database can show (a trigger
   refusing an UPDATE) is tested in `packages/db`, which keeps its own
   connection. A Playwright spec goes one step further out and stages
   through the app's REST routes ("UI changes", above); it never calls

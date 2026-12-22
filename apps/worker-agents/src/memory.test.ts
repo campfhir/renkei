@@ -1,5 +1,5 @@
 /**
- * Agent memory against a real database (skipped without DATABASE_URL):
+ * Agent memory against a real database:
  * append/read round-trips, the one-summary invariant, the render budget,
  * and the compaction sweep folding old entries through a stubbed model.
  */
@@ -29,7 +29,8 @@ jest.mock('@renkei/delegate-client', () => ({
 }));
 
 import { randomUUID } from 'node:crypto';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   appendAgentMemory,
   countAgentMemory,
@@ -48,9 +49,9 @@ const { resolveAgentLlm: mockResolveLlm } = jest.requireMock<{ resolveAgentLlm: 
   '@renkei/agent-llm'
 );
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('bot memory', () => {
+describe('bot memory', () => {
   jest.setTimeout(20_000);
 
   // Every test seeds a fresh agent under this run's own owner, so nothing
@@ -78,10 +79,6 @@ maybe('bot memory', () => {
   beforeEach(async () => {
     agentId = await seedAgent();
     jest.clearAllMocks();
-  });
-
-  afterAll(async () => {
-    await closeDataStore();
   });
 
   it("keeps nothing for a bot the organization owns: what one person's task taught it is not the next person's to read", async () => {

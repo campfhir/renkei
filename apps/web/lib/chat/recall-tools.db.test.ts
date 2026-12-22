@@ -1,12 +1,13 @@
 /**
- * chat_recall_chats against a real database (skipped without
- * DATABASE_URL): in a space it lists, searches and reads the space's
- * own chats — every member's — and nothing outside them, whatever id the
- * model hands in; outside a space it stays with the person's own chats.
+ * chat_recall_chats against a real database: in a space it lists, searches
+ * and reads the space's own chats — every member's — and nothing outside
+ * them, whatever id the model hands in; outside a space it stays with the
+ * person's own chats.
  */
 
 import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { McpToolResult } from '@renkei/mcp-client';
 import type { LocalToolContext } from './local-tools';
 import { insertMessage } from './messages';
@@ -16,16 +17,16 @@ import { recallTools } from './recall-tools';
 
 // The delegate is the one process that holds keys; the web app reaches it
 // over HTTP, so these tests run it in-process on a loopback port, one per
-// describe block (each block opens and closes its own database pool).
+// describe block.
 import { useTestDelegate } from '@/lib/test-support/delegate';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
 function textOf(result: McpToolResult): string {
   return result.content.map((block) => (block.type === 'text' ? block.text : '')).join('\n');
 }
 
-maybe('chat_recall_chats', () => {
+describe('chat_recall_chats', () => {
   const delegate = useTestDelegate();
   const suiteId = randomUUID();
   const me = `me-${suiteId.slice(0, 8)}`;

@@ -9,14 +9,28 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { closeDatabase, getDatabase } from '../client';
+import { Kysely, PostgresDialect } from 'kysely';
+import { Pool } from 'pg';
+import type { DB } from '../db.types';
 import { getDataStore } from '../store/registry';
+import { createTestDatabase, type TestDatabase } from '../testing/database';
+import { databaseUrl } from '../testing/template';
 
-const run = process.env.DATABASE_URL ? describe : describe.skip;
+describe('append-only audit trails', () => {
+  let database: TestDatabase;
+  let db: Kysely<DB>;
 
-run('append-only audit trails', () => {
+  beforeAll(async () => {
+    database = await createTestDatabase();
+    db = new Kysely<DB>({
+      dialect: new PostgresDialect({
+        pool: new Pool({ connectionString: databaseUrl(database.name), max: 1 }),
+      }),
+    });
+  }, 30_000);
   afterAll(async () => {
-    await closeDatabase();
+    await db.destroy();
+    await database.dispose();
   });
 
   it('refuses to update or delete a delegate access event', async () => {
@@ -35,13 +49,11 @@ run('append-only audit trails', () => {
     expect(recorded).toBeDefined();
     if (!recorded) return;
 
-    const db = getDatabase();
-    if (!db.ok) throw new Error('database unavailable');
     await expect(
-      db.val.deleteFrom('delegate_access_events').where('id', '=', recorded.id).execute()
+      db.deleteFrom('delegate_access_events').where('id', '=', recorded.id).execute()
     ).rejects.toThrow(/append-only/);
     await expect(
-      db.val
+      db
         .updateTable('delegate_access_events')
         .set({ outcome: 'rewritten' })
         .where('id', '=', recorded.id)
@@ -73,13 +85,11 @@ run('append-only audit trails', () => {
     expect(recorded).toBeDefined();
     if (!recorded) return;
 
-    const db = getDatabase();
-    if (!db.ok) throw new Error('database unavailable');
     await expect(
-      db.val.deleteFrom('phi_access_events').where('id', '=', recorded.id).execute()
+      db.deleteFrom('phi_access_events').where('id', '=', recorded.id).execute()
     ).rejects.toThrow(/append-only/);
     await expect(
-      db.val
+      db
         .updateTable('phi_access_events')
         .set({ action: 'rewritten' })
         .where('id', '=', recorded.id)
@@ -101,16 +111,14 @@ run('append-only audit trails', () => {
       details: null,
     });
 
-    const db = getDatabase();
-    if (!db.ok) throw new Error('database unavailable');
-    await expect(db.val.deleteFrom('audit_events').where('id', '=', id).execute()).rejects.toThrow(
+    await expect(db.deleteFrom('audit_events').where('id', '=', id).execute()).rejects.toThrow(
       /append-only/
     );
     await expect(
-      db.val.updateTable('audit_events').set({ action: 'rewritten' }).where('id', '=', id).execute()
+      db.updateTable('audit_events').set({ action: 'rewritten' }).where('id', '=', id).execute()
     ).rejects.toThrow(/append-only/);
 
-    const row = await db.val
+    const row = await db
       .selectFrom('audit_events')
       .select('action')
       .where('id', '=', id)

@@ -107,6 +107,18 @@ describe('data store seam', () => {
     expect(found).toEqual([]);
   });
 
+  it('no test skips itself for want of a DATABASE_URL, which CI does not set', () => {
+    const waiting = /process\.env\.DATABASE_URL\b[^;]*\?[^;]*\b(describe|it|test)\b/;
+    const tests = [...files, ...sources(join(REPO, 'packages', 'db'))].filter((file) =>
+      /\.test\.tsx?$/.test(file)
+    );
+    const found = tests
+      .filter((file) => waiting.test(codeLines(readFileSync(file, 'utf8')).join('\n')))
+      .map((file) => relative(REPO, file));
+    // Such a test goes stale unseen: useTestDataStore() gives it a database wherever it runs.
+    expect(found).toEqual([]);
+  });
+
   it('every allowed file still exists', () => {
     for (const path of Object.keys(ALLOWED)) {
       expect(() => readFileSync(join(REPO, path))).not.toThrow();

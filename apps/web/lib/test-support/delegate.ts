@@ -31,15 +31,14 @@ import {
 
 /**
  * Register the delegate for the describe block this is called in: started
- * in its beforeAll (the data store reconnects lazily, so a sibling block's
- * afterAll closing the database is no obstacle), stopped in its afterAll.
+ * in its beforeAll, stopped in its afterAll. The file's database
+ * (`useTestDataStore({ per: 'file' })`, at the top of the file) outlives it.
  */
 export function useTestDelegate(): {
   enroll: (subject: string) => Promise<BrowserKeys>;
 } {
   let started: TestDelegate | null = null;
   beforeAll(async () => {
-    if (!process.env.DATABASE_URL) return;
     started = await startTestDelegate();
   });
   afterAll(async () => {

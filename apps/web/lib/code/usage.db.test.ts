@@ -1,17 +1,17 @@
 /**
- * loadCodeSpaceUsage against a real database (skipped without
- * DATABASE_URL): sums `chat_turns` across every turn of every chat in a
- * space — several turns per chat, several chats — and never reaches
- * outside the space it was asked about.
+ * loadCodeSpaceUsage against a real database: sums `chat_turns` across
+ * every turn of every chat in a space — several turns per chat, several
+ * chats — and never reaches outside the space it was asked about.
  */
 
 import { randomUUID } from 'node:crypto';
-import { closeDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { loadCodeSpaceUsage } from './usage';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('loadCodeSpaceUsage', () => {
+describe('loadCodeSpaceUsage', () => {
   const suiteId = randomUUID();
   const subject = `owner-${suiteId.slice(0, 8)}`;
   let spaceId = '';
@@ -80,7 +80,6 @@ maybe('loadCodeSpaceUsage', () => {
     const store = getDataStore();
     for (const chatId of [chatA, chatB, chatOutside]) await store.chats.delete(subject, chatId);
     for (const id of [spaceId, otherSpaceId]) await store.spaces.delete(subject, id);
-    await closeDataStore();
   });
   it('sums every turn per chat, and the space total across every chat', async () => {
     const usage = await loadCodeSpaceUsage(spaceId);

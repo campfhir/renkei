@@ -1,28 +1,23 @@
 /**
- * The PHI access trail against a real database (skipped without
- * DATABASE_URL): a row lands with ids only, the run id is taken from the
- * call's context only for an agent's call, and the operator's listing
- * comes back newest first for one person. The trail is append-only (the
- * table's trigger refuses UPDATE and DELETE); the store offers no way to
- * change or remove a row, so the subjects here are per run and their rows
- * stay, as every real row does.
+ * The PHI access trail against a real database: a row lands with ids only,
+ * the run id is taken from the call's context only for an agent's call,
+ * and the operator's listing comes back newest first for one person. The
+ * trail is append-only (the table's trigger refuses UPDATE and DELETE);
+ * the store offers no way to change or remove a row, so the subjects here
+ * are per run and their rows stay, as every real row does.
  */
 
+import { useTestDataStore } from '@renkei/db/testing';
 import { randomUUID } from 'node:crypto';
-import { closeDataStore } from '@renkei/db';
 import { hashPath, listPhiAccessEvents, recordPhiAccess } from './phi-access';
 import { withRun } from './mcp-tools/run-context';
 
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
+useTestDataStore({ per: 'file' });
 
-maybe('phi_access_events', () => {
+describe('phi_access_events', () => {
   const suiteId = randomUUID();
   const alice = `alice-${suiteId.slice(0, 8)}`;
   const bob = `bob-${suiteId.slice(0, 8)}`;
-
-  afterAll(async () => {
-    await closeDataStore();
-  });
 
   it("records a person's read with ids only, and a bot's with the run it belongs to", async () => {
     const runId = randomUUID();

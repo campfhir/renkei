@@ -5,7 +5,7 @@
  * redirect URI with `invalid_request`, its state, and no code — and no
  * consent request is recorded to answer later. oauth-consent.spec.ts
  * checked this through a signed-in browser before; route.db.test.ts runs
- * the whole consent step against Postgres when DATABASE_URL is set.
+ * the whole consent step.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
