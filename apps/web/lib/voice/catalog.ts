@@ -14,28 +14,44 @@ export function languageOf(tag: string): string {
   return tag.split('-')[0].toLowerCase();
 }
 
+/**
+ * One answer per tag, kept. The vendor lists over a thousand voices in some
+ * 150 locales, and each `Intl.DisplayNames` is built from scratch: naming
+ * every voice's language afresh on every keystroke froze the picker.
+ */
+function perTag<T>(name: (tag: string) => T): (tag: string) => T {
+  const known = new Map<string, T>();
+  return (tag) => {
+    const found = known.get(tag);
+    if (found !== undefined) return found;
+    const value = name(tag);
+    known.set(tag, value);
+    return value;
+  };
+}
+
 /** A locale tag as a person reads it, using the browser's own names: "British English". */
-export function localeLabel(locale: string): string {
+export const localeLabel = perTag((locale: string): string => {
   try {
     const names = new Intl.DisplayNames(undefined, { type: 'language' });
     return names.of(locale) ?? locale;
   } catch {
     return locale;
   }
-}
+});
 
 /** The language alone: "English" for `en-GB`. */
-export function languageLabel(locale: string): string {
+export const languageLabel = perTag((locale: string): string => {
   try {
     const names = new Intl.DisplayNames(undefined, { type: 'language' });
     return names.of(languageOf(locale)) ?? locale;
   } catch {
     return locale;
   }
-}
+});
 
 /** The region alone: "United Kingdom" for `en-GB`; null for a tag without one. */
-export function regionLabel(locale: string): string | null {
+export const regionLabel = perTag((locale: string): string | null => {
   const region = locale.split('-')[1];
   if (!region) return null;
   try {
@@ -44,17 +60,17 @@ export function regionLabel(locale: string): string | null {
   } catch {
     return region;
   }
-}
+});
 
 /** The locale named in its own language — "Deutsch (Deutschland)" — for search; null when the browser cannot. */
-export function nativeLocaleLabel(locale: string): string | null {
+export const nativeLocaleLabel = perTag((locale: string): string | null => {
   try {
     const names = new Intl.DisplayNames(locale, { type: 'language' });
     return names.of(locale) ?? null;
   } catch {
     return null;
   }
-}
+});
 
 /** Every word of the query somewhere in the text, case-insensitively. */
 export function matchesWords(haystack: string, query: string): boolean {
@@ -65,15 +81,15 @@ export function matchesWords(haystack: string, query: string): boolean {
 }
 
 /** What a search over locales looks through, for one tag. */
-export function localeSearchText(locale: string): string {
-  return [
+export const localeSearchText = perTag((locale: string): string =>
+  [
     locale,
     localeLabel(locale),
     languageLabel(locale),
     regionLabel(locale) ?? '',
     nativeLocaleLabel(locale) ?? '',
-  ].join(' ');
-}
+  ].join(' ')
+);
 
 export function localeMatches(locale: string, query: string): boolean {
   return matchesWords(localeSearchText(locale), query);
@@ -92,6 +108,8 @@ export function voiceSearchText(voice: VoiceInfo): string {
 }
 
 export function voiceMatches(voice: VoiceInfo, query: string): boolean {
+  // An empty search is every voice: nothing to look through.
+  if (!query.trim()) return true;
   return matchesWords(voiceSearchText(voice), query);
 }
 

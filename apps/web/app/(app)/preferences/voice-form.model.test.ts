@@ -103,8 +103,10 @@ describe('saving', () => {
 
 describe('the lines that follow the choices', () => {
   it('shows the speed to two places', () => {
-    expect(speedLabel(1.25)).toBe('Speed: 1.25×');
-    expect(speedLabel(1)).toBe('Speed: 1.00×');
+    expect(speedLabel(1.25, false)).toBe('Speed: 1.25×');
+    expect(speedLabel(1, false)).toBe('Speed: 1.00×');
+    // An HD voice keeps its own pace, so no figure is claimed for it.
+    expect(speedLabel(1.25, true)).toBe('Speed');
   });
 
   it('says what the language is for, with and without detection', () => {

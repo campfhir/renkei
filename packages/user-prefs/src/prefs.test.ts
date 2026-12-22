@@ -32,6 +32,7 @@ import {
   DEFAULT_CONNECTOR_PREFS,
   parseThemePrefs,
   DEFAULT_THEME_PREFS,
+  parseVoiceId,
   parseVoicePrefs,
   DEFAULT_VOICE_PREFS,
   parseCoachMarkPrefs,
@@ -428,6 +429,15 @@ describe('parseVoicePrefs', () => {
     expect(parseVoicePrefs({})).toEqual(DEFAULT_VOICE_PREFS);
     expect(DEFAULT_VOICE_PREFS.autoPlay).toBe(false);
     expect(DEFAULT_VOICE_PREFS.pushToTalk).toBe(false);
+  });
+
+  it('keeps an HD voice, whose id carries a colon', () => {
+    const id = 'en-US-Adam:DragonHDLatestNeural';
+    expect(parseVoicePrefs({ voice: id }).voice).toBe(id);
+    expect(parseVoiceId(id)).toBe(id);
+    expect(parseVoiceId('')).toBeNull();
+    expect(parseVoiceId('a"/><b')).toBeNull();
+    expect(parseVoiceId('a'.repeat(121))).toBeNull();
   });
 
   it('keeps a plausible voice id, pace, auto-play and locale', () => {

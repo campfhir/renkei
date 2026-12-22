@@ -27,7 +27,8 @@
  *
  * Every call carries the key in `Ocp-Apim-Subscription-Key`. Speed rides
  * inside the SSML as a prosody rate — the vendor renders it, so the audio
- * itself is at the chosen pace and the browser plays it as is.
+ * itself is at the chosen pace and the browser plays it as is. The HD
+ * voices do not take one (`isAzureHdVoice`).
  */
 
 import type { VoiceConfig } from './config';
@@ -96,18 +97,29 @@ export function prosodyRate(rate: number): string {
   return `${percent >= 0 ? '+' : ''}${percent}%`;
 }
 
+/**
+ * One of Azure's HD voices (`en-US-Ava:DragonHDLatestNeural`, and its Flash
+ * and Omni kin). They take a subset of SSML, and `<prosody>` is not in it,
+ * so they speak at their own pace whatever rate is asked.
+ */
+export function isAzureHdVoice(voice: string): boolean {
+  return /:DragonHD/i.test(voice);
+}
+
 /** The SSML document for one request, exported so a test can pin the wire shape. */
 export function buildSsml(
   request: Pick<SynthesisRequest, 'text' | 'voice' | 'rate' | 'locale'>,
   fallbackVoice: string
 ): string {
-  const voice = escapeXml(request.voice ?? fallbackVoice);
+  const voice = request.voice ?? fallbackVoice;
+  const text = escapeXml(request.text);
+  const spoken = isAzureHdVoice(voice)
+    ? text
+    : `<prosody rate="${prosodyRate(request.rate)}">${text}</prosody>`;
   const locale = escapeXml(request.locale);
   return (
     `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}">` +
-    `<voice name="${voice}"><prosody rate="${prosodyRate(request.rate)}">` +
-    escapeXml(request.text) +
-    `</prosody></voice></speak>`
+    `<voice name="${escapeXml(voice)}">${spoken}</voice></speak>`
   );
 }
 
@@ -221,6 +233,7 @@ export function parseAzureVoice(row: unknown): VoiceInfo | null {
     gender,
     description: describeAzureVoice(row),
     multilingual,
+    ...(isAzureHdVoice(id) ? { fixedPace: true } : {}),
   };
 }
 

@@ -11,7 +11,7 @@
  * never sees a speaker at all.
  *
  * Voices come from the vendor the first time the menu opens (cached by the
- * server for an hour). Language and voice are searchable pickers
+ * server for an hour, and by the tab: lib/voice/use-voice-catalog.ts). Language and voice are searchable pickers
  * (voice-picker.tsx), grouped by language and region with this person's
  * language first, and any voice can be heard saying a sentence in its
  * language before it is chosen. Every change here is saved as this
@@ -25,10 +25,10 @@ import { Icon, ICONS } from '@/components/icons';
 import { LoadingLine } from '@/components/skeleton';
 import { useDismiss } from '@/lib/use-dismiss';
 import { localeLabel, previewLocale } from '@/lib/voice/catalog';
-import { voiceClient } from '@/lib/voice/client';
 import { listAudioDevices, type AudioDevice } from '@/lib/voice/device-settings';
 import { SpeechQueue, type SpeechQueueState } from '@/lib/voice/speech-queue';
 import type { LevelSource } from '@/lib/voice/levels';
+import { useVoiceCatalog } from '@/lib/voice/use-voice-catalog';
 import { useVoicePreview } from '@/lib/voice/use-voice-preview';
 import { LanguagePicker, VoicePicker } from './voice-picker';
 import { VoiceWaveIcon } from './voice-wave';
@@ -40,11 +40,12 @@ import {
   speakerTitle,
 } from './voice-menu.model';
 import {
-  catalogFrom,
   chooseLocale as choosingLocale,
   chooseVoice as choosingVoice,
   effectiveLocale,
   localesOnOffer,
+  paceFixed,
+  FIXED_PACE_HINT,
 } from './voice-picker.model';
 import { buttonClass, fieldClass, iconButtonClass, menuItemClass } from '@renkei/ui';
 
@@ -94,8 +95,7 @@ export default function VoiceMenu({
 }) {
   const [menuOpen, setOpen] = useState(false);
   const open = menuOpen || Boolean(embedded);
-  const [voices, setVoices] = useState<VoiceInfo[] | null>(null);
-  const [voicesError, setVoicesError] = useState<string | null>(null);
+  const { voices, error: voicesError } = useVoiceCatalog(open);
   const [devices, setDevices] = useState<{
     microphones: AudioDevice[];
     outputs: AudioDevice[];
@@ -120,15 +120,6 @@ export default function VoiceMenu({
   }, [open]);
   const canChooseOutput = SpeechQueue.canChooseOutput();
 
-  useEffect(() => {
-    if (!open || voices !== null) return;
-    void voiceClient.status().then((result) => {
-      const catalog = catalogFrom(result);
-      setVoices(catalog.voices);
-      setVoicesError(catalog.error);
-    });
-  }, [open, voices]);
-
   const locale = effectiveLocale(prefs, defaults);
   const locales = useMemo(() => localesOnOffer(voices, prefs, defaults), [voices, prefs, defaults]);
   // A sample plays through its own queue, after the reply's has been silenced.
@@ -139,6 +130,7 @@ export default function VoiceMenu({
   });
   const chooseLocale = (next: string) => onChange(choosingLocale(prefs, next, voices, defaults));
   const chooseVoice = (voice: VoiceInfo | null) => onChange(choosingVoice(prefs, voice, defaults));
+  const fixedPace = paceFixed(voices, prefs.voice, defaults.voice);
   const reading = queueState !== 'idle';
   const hearing = hearingChosen(sample.previewing, prefs.voice);
   const choosers = deviceChoosers({ devices, microphone, audioOutput, canChooseOutput });
@@ -330,10 +322,11 @@ export default function VoiceMenu({
                   key={speed}
                   type="button"
                   role="radio"
-                  aria-checked={prefs.rate === speed}
+                  aria-checked={!fixedPace && prefs.rate === speed}
+                  disabled={fixedPace}
                   onClick={() => onChange({ ...prefs, rate: speed })}
-                  className={`flex-1 rounded-md border px-1 py-0.5 text-xs ${
-                    prefs.rate === speed
+                  className={`flex-1 rounded-md border px-1 py-0.5 text-xs disabled:pointer-events-none disabled:opacity-50 ${
+                    !fixedPace && prefs.rate === speed
                       ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
                       : 'border-gray-300 text-gray-600 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800'
                   }`}
@@ -342,6 +335,9 @@ export default function VoiceMenu({
                 </button>
               ))}
             </div>
+            {fixedPace ? (
+              <span className="mt-1 block text-[11px] text-gray-500">{FIXED_PACE_HINT}</span>
+            ) : null}
           </div>
           <div className="my-1 border-t border-gray-200 dark:border-gray-800" />
           <button
