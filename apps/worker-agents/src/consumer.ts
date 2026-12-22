@@ -12,8 +12,8 @@ import { createActionsHandler } from './actions';
 import { createDraftHandler } from './draft';
 import { createOptimizeHandler } from './optimize';
 import { createFinalizeHook } from './finalize';
-import { createBriefingHandler } from './briefing';
-import { BRIEFING_JOB_TYPE } from '@renkei/briefing';
+import { createBriefingHandler, createBriefingRedraftHandler } from './briefing';
+import { BRIEFING_JOB_TYPE, BRIEFING_REDRAFT_JOB_TYPE } from '@renkei/briefing';
 import { logger } from './logger';
 
 /** Lease renewal cadence: several renewals inside agent_jobs' 30-minute lease. */
@@ -45,6 +45,7 @@ export function createAgentJobsConsumer(options: {
   const handleDraft = createDraftHandler({ webBaseUrl });
   const handleOptimize = createOptimizeHandler({ webBaseUrl });
   const handleBriefing = createBriefingHandler({ webBaseUrl });
+  const handleRedraft = createBriefingRedraftHandler();
   // Set by stop() and read by the engine at every checkpoint: a run in
   // flight is handed back to the queue at the next one (step, model call,
   // tool call) rather than run to its end — or killed mid-call by the
@@ -99,6 +100,8 @@ export function createAgentJobsConsumer(options: {
       if (event.type === 'optimize') return handleOptimize;
       // A person's Home briefing, read and written as them.
       if (event.type === BRIEFING_JOB_TYPE) return handleBriefing;
+      // The same briefing, without what they just marked done.
+      if (event.type === BRIEFING_REDRAFT_JOB_TYPE) return handleRedraft;
       return undefined;
     },
     logger,

@@ -258,8 +258,10 @@ export interface StartTurnInput {
   llmModelId?: string | null;
   /** The message came from a voice conversation; the reply is written to be heard. */
   voice?: boolean;
-  /** The person's IANA zone, from their browser (time-zone.ts); null when it did not say. */
+  /** The person's IANA zone: their choice, else their browser's (time-zone.ts); null when neither says. */
   timeZone?: string | null;
+  /** Where their browser is, whatever zone they keep. */
+  seenTimeZone?: string | null;
   /**
    * Where the person reached the app, from the request that sent the
    * message (lib/get-origin.ts): the app stands behind a proxy, so a link
@@ -547,6 +549,7 @@ export async function startChatTurn(
           roles: input.session.roles,
           voice: input.voice === true,
           timeZone: input.timeZone ?? null,
+          seenTimeZone: input.seenTimeZone ?? null,
           origin: input.origin ?? null,
           addressedAgentId: input.addressedAgentId ?? null,
         },
@@ -606,6 +609,7 @@ export async function startChatTurn(
         settings,
         voice: input.voice === true,
         timeZone: input.timeZone ?? null,
+        seenTimeZone: input.seenTimeZone ?? null,
         origin: input.origin ?? null,
         addressedAgentId: input.addressedAgentId ?? null,
       })
@@ -644,6 +648,8 @@ export interface ExecuteTurnInput {
   voice?: boolean;
   /** See StartTurnInput.timeZone. */
   timeZone?: string | null;
+  /** Where their browser is, whatever zone they keep. */
+  seenTimeZone?: string | null;
   /** See StartTurnInput.origin. */
   origin?: string | null;
   /**
@@ -1001,6 +1007,7 @@ function turnLocalContext(
     // Links a tool hands back start here (platform-tools/shared.ts).
     ...(input.origin ? { origin: input.origin } : {}),
     timeZone: input.timeZone ?? null,
+    seenTimeZone: input.seenTimeZone ?? null,
     userEmail: context.person?.email ?? null,
     readOnly: setting.readOnly,
     llm: input.llm,
@@ -1340,6 +1347,7 @@ async function turnPrompt(
       agentsBrief,
       connectBrief,
       timeZone: input.timeZone ?? null,
+      seenTimeZone: input.seenTimeZone ?? null,
       workday: { from: briefingPrefs.activeFrom, to: briefingPrefs.activeTo },
       now: new Date(),
     });

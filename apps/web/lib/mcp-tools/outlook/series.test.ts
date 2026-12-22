@@ -10,6 +10,8 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
+const mockPersonTimeZone = jest.fn(async (): Promise<string | null> => null);
+jest.mock('@renkei/user-prefs', () => ({ getPersonTimeZone: () => mockPersonTimeZone() }));
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
 // The delegate, standing in: `describe` answers the one grant these suites
 // need, and the fetcher it hands out sends through global fetch (the Graph
@@ -117,7 +119,16 @@ const SINGLE = {
 };
 const INVITED = { ...SINGLE, id: 'evt-invited', isOrganizer: false };
 
-let requests: { method: string; url: string; body: unknown }[] = [];
+const HOLIDAY = {
+  ...SINGLE,
+  id: 'evt-holiday',
+  subject: 'Company holiday',
+  isAllDay: true,
+  start: { dateTime: '2026-09-18T00:00:00', timeZone: 'America/Los_Angeles' },
+  end: { dateTime: '2026-09-19T00:00:00', timeZone: 'America/Los_Angeles' },
+};
+
+let requests: { method: string; url: string; body: unknown; prefer: string | null }[] = [];
 
 beforeEach(() => {
   requests = [];
@@ -127,13 +138,14 @@ beforeEach(() => {
       method,
       url: String(url),
       body: init?.body ? JSON.parse(String(init.body)) : null,
+      prefer: new Headers(init?.headers).get('prefer'),
     });
     const path = String(url);
     const body =
       method !== 'GET'
         ? {}
         : path.includes('/calendarView')
-          ? { value: [OCCURRENCE, SINGLE] }
+          ? { value: [OCCURRENCE, SINGLE, HOLIDAY] }
           : path.includes('/me/events/evt-master')
             ? MASTER
             : path.includes('/me/events/evt-occ-3')
@@ -182,6 +194,31 @@ async function tool(name: string, args: Record<string, unknown>): Promise<ToolRe
 const text = (result: ToolResult) => result.content[0]?.text ?? '';
 
 describe('outlook_list_events', () => {
+  it('answers in the zone asked for, reads the window in it, and says it beside each time', async () => {
+    const result = await tool('outlook_list_events', {
+      from: '2026-09-17',
+      to: '2026-09-18T00:00:00',
+      timezone: 'America/Los_Angeles',
+    });
+    expect(requests[0].prefer).toContain('outlook.timezone="America/Los_Angeles"');
+    const url = decodeURIComponent(requests[0].url);
+    expect(url).toContain('startDateTime=2026-09-17T07:00:00.000Z');
+    expect(url).toContain('endDateTime=2026-09-18T07:00:00.000Z');
+    expect(text(result)).toContain(
+      'Lunch — 2026-09-17T12:00:00 → 2026-09-17T13:00:00 (America/Los_Angeles)'
+    );
+    expect(text(result)).toContain('Company holiday — all day, from 2026-09-18 until 2026-09-19');
+  });
+
+  it('answers in the person’s own zone when none is asked for, and refuses one nobody knows', async () => {
+    mockPersonTimeZone.mockResolvedValueOnce('Asia/Tokyo');
+    await tool('outlook_list_events', {});
+    expect(requests[0].prefer).toContain('outlook.timezone="Asia/Tokyo"');
+    const refused = await tool('outlook_list_events', { timezone: 'Mars/Olympus' });
+    expect(refused.isError).toBe(true);
+    expect(requests).toHaveLength(1);
+  });
+
   it('asks Graph for the series fields and names the series an occurrence belongs to', async () => {
     const result = await tool('outlook_list_events', {});
     expect(requests[0].url).toContain('type,seriesMasterId');

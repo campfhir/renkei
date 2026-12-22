@@ -224,6 +224,8 @@ export const chatClient = {
       voice?: boolean;
       /** The agent the message is addressed to (the composer's @-mention). */
       agentId?: string | null;
+      /** Send the person's briefing with it, for the model to read. */
+      briefing?: boolean;
       /** The send's id, the same on every try of it (chat_turns.send_id). */
       sendId?: string;
     }

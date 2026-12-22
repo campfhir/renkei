@@ -27,16 +27,23 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, IconButton, Notice, buttonClass, cardClass, chipClass } from '@renkei/ui';
 import { CONNECTOR_SUMMARIES } from '@renkei/briefing';
+import ItemActions from './home-item-actions';
+import HomeListen from './home-listen';
+import { useBriefingVoice } from './use-briefing-voice';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { connectedArrival } from '@/components/connected-notice';
 import { Icon, ICONS } from '@/components/icons';
 import { Skeleton, SkeletonText } from '@/components/skeleton';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import { signInUrl } from '@/lib/sign-in-url';
+import type { VoiceAvailability } from '@/lib/voice/availability';
 import { readyLine } from '@/lib/notifications/needs-you';
 import DayBlocks from './day-blocks';
 import {
+  awayLine,
   canRefresh,
+  doneOf,
+  finished,
   refreshOffered,
   canSend,
   dayShown,
@@ -48,22 +55,32 @@ import {
   figureShare,
   greeting,
   homeFace,
+  homeLayout,
   homeReducer,
   initHome,
   isUpdating,
   notice,
+  readAloudOffer,
   sendRequest,
   shouldPoll,
   updatedLine,
   waitingOnHome,
+  writtenZone,
+  zoneLine,
   zoneToSave,
   type HomeBriefing,
   type HomeDocument,
+  type HomeDone,
   type HomeItem,
+  type HomeLayout,
+  type HomeState,
+  type ItemWords,
 } from './home.model';
 
 /** How often Home reads again while a briefing is being written. */
 const POLL_MS = 4_000;
+/** How long Home waits on a redraft: it is one model call. */
+const REDRAFT_MS = 120_000;
 
 function browserZone(): string | null {
   try {
@@ -88,7 +105,24 @@ function ItemTitle({ item }: { item: HomeItem }) {
   );
 }
 
-function ItemList({ heading, items }: { heading: string; items: HomeItem[] }) {
+/** What a press on an item does. */
+interface ItemPresses {
+  onDone: (item: ItemWords) => void;
+  onPutBack: (done: HomeDone) => void;
+  onFollowUp: (title: string, ask: string | null) => void;
+}
+
+function ItemList({
+  heading,
+  items,
+  state,
+  presses,
+}: {
+  heading: string;
+  items: HomeItem[];
+  state: HomeState;
+  presses: ItemPresses;
+}) {
   if (items.length === 0) return null;
   const id = `home-${heading.toLowerCase().replace(/\s+/g, '-')}`;
   return (
@@ -98,15 +132,48 @@ function ItemList({ heading, items }: { heading: string; items: HomeItem[] }) {
       </h2>
       <ul className="mt-3 space-y-3">
         {items.map((item) => (
-          <li key={`${item.title}|${item.detail ?? ''}`}>
-            <ItemTitle item={item} />
-            {item.detail ? (
-              <span className="block text-sm text-gray-600 dark:text-gray-400">{item.detail}</span>
-            ) : null}
+          <li key={`${item.title}|${item.detail ?? ''}`} className="flex items-start gap-3">
+            <div
+              className={`min-w-0 flex-1 ${doneOf(state, item) ? 'line-through opacity-60' : ''}`}
+            >
+              <ItemTitle item={item} />
+              {item.detail ? (
+                <span className="block text-sm text-gray-600 dark:text-gray-400">
+                  {item.detail}
+                </span>
+              ) : null}
+            </div>
+            <ItemActions item={item} done={doneOf(state, item)} {...presses} />
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+/** What was marked done on this briefing and has left it: out of the way, and there to put back. */
+function Finished({ done, onPutBack }: { done: HomeDone[]; onPutBack: ItemPresses['onPutBack'] }) {
+  if (done.length === 0) return null;
+  return (
+    <details className="px-1 text-sm text-gray-600 dark:text-gray-400">
+      <summary className="cursor-pointer">Done ({done.length})</summary>
+      <ul className="mt-2 space-y-1">
+        {done.map((entry) => (
+          <li key={entry.id ?? entry.title} className="flex items-center justify-between gap-3">
+            <span className="min-w-0 break-words line-through">{entry.title}</span>
+            <Button
+              variant="quiet"
+              size="sm"
+              disabled={entry.id === null}
+              aria-label={`Put back “${entry.title}”`}
+              onClick={() => onPutBack(entry)}
+            >
+              Put back
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -150,14 +217,48 @@ function ReadyForOk({ count, ready }: { count: number; ready: { shown: string[];
   );
 }
 
+/**
+ * Where the parts stand from `lg` up, by home.model.ts's `homeLayout`; below
+ * it they are one column, in the order they are written: what needs the
+ * person, the day, what is good to know. The third column waits for the
+ * room itself (`@6xl`), which the menu beside the page takes from.
+ */
+const LAYOUT: Record<HomeLayout, { grid: string; needsYou: string; toKnow: string; day: string }> =
+  {
+    three: {
+      // The second row takes what a long day leaves over, so the left column has no gap in it.
+      grid: 'lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] @6xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(20rem,1.25fr)] @6xl:grid-rows-1',
+      needsYou: 'lg:col-start-1 lg:row-start-1',
+      toKnow: 'lg:col-start-1 lg:row-start-2 @6xl:col-start-2 @6xl:row-start-1',
+      day: 'lg:col-start-2 lg:row-span-2 lg:row-start-1 @6xl:col-start-3 @6xl:row-span-1',
+    },
+    calendarRight: {
+      grid: 'lg:grid-cols-[minmax(0,1fr)_20rem]',
+      needsYou: 'lg:col-start-1 lg:row-start-1',
+      toKnow: 'lg:col-start-1 lg:row-start-1',
+      day: 'lg:col-start-2 lg:row-start-1',
+    },
+    noCalendar: {
+      grid: 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]',
+      needsYou: '',
+      toKnow: '',
+      day: '',
+    },
+    single: { grid: '', needsYou: '', toKnow: '', day: '' },
+  };
+
 function Briefing({
   briefing,
   ready,
   activeHours,
   timeZone,
   showDay,
+  state,
+  presses,
 }: {
   briefing: HomeDocument;
+  state: HomeState;
+  presses: ItemPresses;
   /** The day is only drawn when the briefing was written today. */
   showDay: boolean;
   /** What is waiting on the person's OK, drawn under the lead. */
@@ -166,17 +267,31 @@ function Briefing({
   timeZone: string;
 }) {
   const { lead } = briefing;
-  return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="min-w-0 space-y-5">
-        {lead ? (
-          <section
-            aria-labelledby="home-lead"
-            className="rounded-2xl bg-blue-950 p-6 text-white sm:p-8 dark:bg-blue-900/60"
-          >
-            <p className="text-xs font-semibold tracking-widest text-blue-200 uppercase">
-              The one thing
-            </p>
+  const leadWords = lead ? { ...lead, detail: lead.why } : null;
+  const leadDone = leadWords ? doneOf(state, leadWords) : null;
+  const done = finished(state);
+  const has = {
+    needsYou:
+      lead !== null ||
+      Boolean(ready) ||
+      briefing.waitingOnYou.length > 0 ||
+      briefing.waitingOnOthers.length > 0 ||
+      done.length > 0,
+    toKnow: briefing.figures.length > 0 || briefing.goodToKnow.length > 0,
+    day: showDay && briefing.day.length > 0,
+  };
+  const place = LAYOUT[homeLayout(has)];
+  const needsYou = (
+    <div className={`min-w-0 space-y-5 ${place.needsYou}`}>
+      {lead ? (
+        <section
+          aria-labelledby="home-lead"
+          className="rounded-2xl bg-blue-950 p-6 text-white sm:p-8 dark:bg-blue-900/60"
+        >
+          <p className="text-xs font-semibold tracking-widest text-blue-200 uppercase">
+            The one thing
+          </p>
+          <div className={leadDone ? 'line-through opacity-60' : ''}>
             <h2
               id="home-lead"
               className="mt-3 text-2xl leading-tight font-bold tracking-tight sm:text-3xl"
@@ -184,50 +299,82 @@ function Briefing({
               {lead.title}
             </h2>
             <p className="mt-3 text-base leading-relaxed text-blue-100">{lead.why}</p>
+          </div>
+          <div className="mt-5 flex flex-wrap items-center gap-2">
             {lead.url ? (
               <a
                 href={lead.url}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-5 inline-flex min-h-11 items-center rounded-lg bg-white px-4 text-sm font-semibold text-blue-950 hover:bg-blue-50"
+                className="inline-flex min-h-11 items-center rounded-lg bg-white px-4 text-sm font-semibold text-blue-950 hover:bg-blue-50"
               >
                 Open it
               </a>
             ) : null}
-          </section>
-        ) : null}
-        {ready}
-        <ItemList heading="Waiting on you" items={briefing.waitingOnYou} />
-        <ItemList heading="You are waiting on" items={briefing.waitingOnOthers} />
-      </div>
-
-      <div className="min-w-0 space-y-5">
-        {showDay && briefing.day.length > 0 ? (
-          <DayBlocks events={briefing.day} activeHours={activeHours} timeZone={timeZone} />
-        ) : null}
-        {briefing.figures.map((figure) => (
-          <section key={figure.label} aria-label={figure.label} className={cardClass()}>
-            <p className="text-sm font-semibold text-gray-600 dark:text-gray-400">{figure.label}</p>
-            <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{figure.total}</p>
-            {figure.part !== null && figure.partLabel ? (
-              <>
-                <div
-                  aria-hidden="true"
-                  className="mt-3 h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"
-                >
-                  <div
-                    className="h-full rounded-full bg-blue-600 dark:bg-blue-400"
-                    style={{ width: `${figureShare(figure) * 100}%` }}
-                  />
-                </div>
-                <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                  {figure.part} {figure.partLabel}
-                </p>
-              </>
+            {leadWords ? (
+              <ItemActions item={leadWords} done={leadDone} prominent {...presses} />
             ) : null}
-          </section>
-        ))}
-        <ItemList heading="Good to know" items={briefing.goodToKnow} />
+          </div>
+        </section>
+      ) : null}
+      {ready}
+      <ItemList
+        heading="Waiting on you"
+        items={briefing.waitingOnYou}
+        state={state}
+        presses={presses}
+      />
+      <ItemList
+        heading="You are waiting on"
+        items={briefing.waitingOnOthers}
+        state={state}
+        presses={presses}
+      />
+      <Finished done={done} onPutBack={presses.onPutBack} />
+    </div>
+  );
+  const toKnow = (
+    <div className={`min-w-0 space-y-5 ${place.toKnow}`}>
+      <ItemList
+        heading="Good to know"
+        items={briefing.goodToKnow}
+        state={state}
+        presses={presses}
+      />
+      {briefing.figures.map((figure) => (
+        <section key={figure.label} aria-label={figure.label} className={cardClass()}>
+          <p className="text-sm font-semibold text-gray-600 dark:text-gray-400">{figure.label}</p>
+          <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{figure.total}</p>
+          {figure.part !== null && figure.partLabel ? (
+            <>
+              <div
+                aria-hidden="true"
+                className="mt-3 h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"
+              >
+                <div
+                  className="h-full rounded-full bg-blue-600 dark:bg-blue-400"
+                  style={{ width: `${figureShare(figure) * 100}%` }}
+                />
+              </div>
+              <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+                {figure.part} {figure.partLabel}
+              </p>
+            </>
+          ) : null}
+        </section>
+      ))}
+    </div>
+  );
+  return (
+    <div className="@container">
+      <div className={`grid gap-5 ${place.grid}`}>
+        {has.needsYou ? needsYou : null}
+        {has.day ? (
+          <div className={`min-w-0 ${place.day}`}>
+            <DayBlocks events={briefing.day} activeHours={activeHours} timeZone={timeZone} />
+          </div>
+        ) : null}
+        {has.toKnow ? toKnow : null}
       </div>
     </div>
   );
@@ -236,16 +383,25 @@ function Briefing({
 export default function HomeBriefing({
   name,
   waiting,
+  voice,
 }: {
   /** How the person is named, for the greeting. */
   name: string | null;
   /** The cards waiting on the person's OK, by title, newest first: Home says so and links to them. */
   waiting: string[];
+  /** How the person has voice set up; null where the organization has none. */
+  voice: VoiceAvailability | null;
 }) {
   const router = useRouter();
   const [state, dispatch] = useReducer(homeReducer, initHome);
   const zone = useRef<string | null>(null);
   const zoneSaved = useRef(false);
+  const box = useRef<HTMLTextAreaElement | null>(null);
+
+  const speaker = useBriefingVoice(voice, {
+    state: (speaking) => dispatch({ type: 'speaker', state: speaking }),
+    failed: (problem) => dispatch({ type: 'listenFailed', problem }),
+  });
 
   const read = useCallback(async () => {
     const { data } = await getJson<HomeBriefing>('/api/briefing');
@@ -268,13 +424,51 @@ export default function HomeBriefing({
     return () => clearInterval(timer);
   }, [polling, read]);
 
-  // A first visit tells the briefing where the person is, so "07:30" is their 07:30.
+  useEffect(() => {
+    if (!state.redrafting) return;
+    const timer = setTimeout(() => dispatch({ type: 'redraftOverdue' }), REDRAFT_MS);
+    return () => clearTimeout(timer);
+  }, [state.redrafting]);
+
+  // Words put in the box are for the person to finish: the caret goes after them.
+  const { draft, prefilled } = state;
+  useEffect(() => {
+    if (prefilled === null || draft !== prefilled || !box.current) return;
+    box.current.focus();
+    box.current.setSelectionRange(draft.length, draft.length);
+  }, [draft, prefilled]);
+
+  // Home tells the briefing where the person is, so "07:30" is their 07:30, and
+  // reads again: the next one is then due by the new clock.
   const toSave = zoneToSave(state, zone.current);
   useEffect(() => {
     if (!toSave || zoneSaved.current) return;
     zoneSaved.current = true;
-    void sendJsonFull('/api/preferences', 'PATCH', { briefing: { timeZone: toSave } });
-  }, [toSave]);
+    void sendJsonFull('/api/preferences', 'PATCH', { briefing: { timeZone: toSave } }).then(
+      ({ error }) => (error ? undefined : read())
+    );
+  }, [toSave, read]);
+
+  async function markDone({ title, detail }: ItemWords) {
+    const item = { title, detail };
+    dispatch({ type: 'doneMarked', item, at: new Date().toISOString() });
+    const { data, error } = await sendJsonFull<{ id: string }>('/api/briefing/done', 'POST', item);
+    if (data?.id && !error) dispatch({ type: 'doneSaved', item, id: data.id });
+    else dispatch({ type: 'doneFailed', item, problem: error ?? 'That could not be marked done.' });
+  }
+
+  async function putBack(done: HomeDone) {
+    if (!done.id) return;
+    dispatch({ type: 'putBack', id: done.id });
+    const { error, status } = await sendJsonFull(`/api/briefing/done/${done.id}`, 'DELETE');
+    // Already put back, in another window: that is what was asked for.
+    if (error && status !== 404) dispatch({ type: 'putBackFailed', done, problem: error });
+  }
+
+  function followUp(title: string, ask: string | null) {
+    dispatch({ type: 'followedUp', title, ask });
+    box.current?.focus();
+  }
 
   async function refresh() {
     dispatch({ type: 'refreshAsked' });
@@ -283,9 +477,26 @@ export default function HomeBriefing({
     else void read();
   }
 
+  /** Into a voice conversation that reads the briefing, then listens. */
+  async function talk() {
+    const handOver = speaker.talk();
+    dispatch({ type: 'sendStarted' });
+    const chat = await sendJsonFull<{ chatId: string }>('/api/chat/chats', 'POST', {});
+    if (!chat.data?.chatId) {
+      dispatch({
+        type: 'sendFailed',
+        problem: chat.error ?? 'The conversation could not be started.',
+      });
+      return;
+    }
+    handOver(chat.data.chatId);
+    router.push(`/chat/${chat.data.chatId}`);
+  }
+
   async function send() {
     if (!canSend(state)) return;
     const request = sendRequest(state, zone.current);
+    speaker.stop();
     dispatch({ type: 'sendStarted' });
     const chat = await sendJsonFull<{ chatId: string }>('/api/chat/chats', 'POST', {});
     if (!chat.data?.chatId) {
@@ -303,6 +514,9 @@ export default function HomeBriefing({
   const face = homeFace(state);
   const now = new Date();
   const shownZone = state.briefing?.timeZone ?? zone.current ?? 'UTC';
+  const inZone = writtenZone(state.briefing, shownZone);
+  const away = awayLine(state.briefing, zone.current, now);
+  const elsewhere = away ?? zoneLine(state.briefing, shownZone);
   const said = notice(state);
   const written = state.briefing?.document ?? null;
   const centred = composerPlace(state) === 'centre';
@@ -310,6 +524,7 @@ export default function HomeBriefing({
   const ready = waitingOnHome(waiting);
   const line = centredLine(state);
   const connect = connectLine(state);
+  const aloud = voice ? readAloudOffer(state) : null;
 
   const warning = said ? (
     <Notice tone="warning" className="flex flex-wrap items-center justify-between gap-2 text-left">
@@ -323,7 +538,7 @@ export default function HomeBriefing({
   ) : null;
 
   return (
-    <div className="-mb-6 flex min-h-[calc(100dvh-5rem)] flex-col">
+    <div data-full-width className="-mb-6 flex min-h-[calc(100dvh-5rem)] flex-col">
       <div
         aria-hidden={state.leaving}
         className={`flex-1 motion-safe:transition motion-safe:duration-200 motion-safe:ease-in ${
@@ -407,6 +622,20 @@ export default function HomeBriefing({
                 </div>
               )}
             </div>
+            {aloud ? (
+              <HomeListen
+                ready={aloud.ready}
+                listening={state.listening}
+                onListen={() => {
+                  dispatch({ type: 'listenAsked' });
+                  void speaker.listen();
+                }}
+                onPause={speaker.pause}
+                onResume={speaker.resume}
+                onStop={speaker.stop}
+                onTalk={() => void talk()}
+              />
+            ) : null}
             {warning}
             {connect ? (
               <Notice className="flex flex-wrap items-center justify-between gap-2">
@@ -416,13 +645,29 @@ export default function HomeBriefing({
                 </Link>
               </Notice>
             ) : null}
+            {face === 'briefing' && elsewhere ? (
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                {elsewhere}{' '}
+                {away ? (
+                  <Link href="/preferences/time-zone" className="font-medium underline">
+                    Change time zone
+                  </Link>
+                ) : null}
+              </p>
+            ) : null}
             {face === 'briefing' && written ? (
               <Briefing
                 briefing={written}
+                state={state}
+                presses={{
+                  onDone: (item) => void markDone(item),
+                  onPutBack: (done) => void putBack(done),
+                  onFollowUp: followUp,
+                }}
                 ready={ready ? <ReadyForOk count={waiting.length} ready={ready} /> : null}
                 activeHours={state.briefing?.activeHours ?? { from: 480, to: 1200 }}
-                timeZone={shownZone}
-                showDay={dayShown(state.briefing, now, shownZone)}
+                timeZone={inZone}
+                showDay={dayShown(state.briefing, now, inZone)}
               />
             ) : null}
           </div>
@@ -484,6 +729,7 @@ export default function HomeBriefing({
               Message
             </label>
             <textarea
+              ref={box}
               id="home-message"
               rows={1}
               value={state.draft}
@@ -498,7 +744,7 @@ export default function HomeBriefing({
                   void send();
                 }
               }}
-              className="max-h-40 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-gray-500"
+              className="field-sizing-content max-h-40 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-gray-500"
             />
             <IconButton label="Send" type="submit" disabled={!canSend(state)}>
               <Icon path={ICONS.send} className="h-5 w-5" />

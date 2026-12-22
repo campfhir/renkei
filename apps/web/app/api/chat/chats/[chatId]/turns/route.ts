@@ -11,7 +11,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { isUuid } from '@/lib/uuid';
-import { timeZoneOf } from '@/lib/chat/time-zone';
+import { turnZones } from '@/lib/chat/time-zone';
 import { getOrigin } from '@/lib/get-origin';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';
 import { briefingPromptBlocks } from '@/lib/briefing/read';
@@ -56,7 +56,7 @@ export async function POST(
     attachmentIds,
     llmModelId,
     voice: body.voice === true,
-    timeZone: timeZoneOf(body.timeZone),
+    ...(await turnZones(session.subject, body.timeZone)),
     origin: origin.ok ? origin.val : null,
     sendId: sendIdOf(body.sendId),
     // Addressed to an agent (the composer's @-mention): start-turn checks

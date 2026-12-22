@@ -249,7 +249,7 @@ function frame(seq: number, event: Record<string, unknown>): string {
 }
 
 /** The canned reply the utterance's turn streams back. */
-function replyStream(): string {
+function replyStream(reply: string): string {
   const createdAt = new Date().toISOString();
   const events: Record<string, unknown>[] = [
     {
@@ -270,12 +270,12 @@ function replyStream(): string {
       index: 0,
       block: { type: 'text', text: '' },
     },
-    { type: 'text_delta', messageId: NEW_ASSISTANT_MESSAGE_ID, index: 0, text: SPOKEN_REPLY },
+    { type: 'text_delta', messageId: NEW_ASSISTANT_MESSAGE_ID, index: 0, text: reply },
     {
       type: 'block_stop',
       messageId: NEW_ASSISTANT_MESSAGE_ID,
       index: 0,
-      block: { type: 'text', text: SPOKEN_REPLY },
+      block: { type: 'text', text: reply },
     },
     {
       type: 'message_end',
@@ -413,6 +413,9 @@ export async function mockVendor(
      * in the set language has already gone out as a message.
      */
     heard?: { locale: string; text: string };
+    /** What the utterance was, and what the plain reply says, in place of the sprint's. */
+    utterance?: string;
+    reply?: string;
   } = {}
 ): Promise<void> {
   await page.route(/\/api\/voice$/, (route) =>
@@ -441,7 +444,7 @@ export async function mockVendor(
       await new Promise((resolve) => setTimeout(resolve, 1_500));
       return route.fulfill({ json: options.heard });
     }
-    return route.fulfill({ json: { text: UTTERANCE } });
+    return route.fulfill({ json: { text: options.utterance ?? UTTERANCE } });
   });
   await page.route(/\/api\/admin\/connectors\/voice\/test$/, (route) =>
     route.fulfill({ json: { ok: true, voices: 612, locales: 153, defaultVoiceKnown: true } })
@@ -480,7 +483,7 @@ export async function mockVendor(
       await route.fulfill({
         status: 200,
         headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' },
-        body: replyStream(),
+        body: replyStream(options.reply ?? SPOKEN_REPLY),
       });
     });
     return;

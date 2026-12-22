@@ -280,6 +280,7 @@ export const EXPECTED_MIGRATIONS = [
   '254-app-themes',
   '255-ci-repositories',
   '256-pr-merge-watch',
+  '257-briefing-done',
 ];
 
 export interface MigrationStatus {

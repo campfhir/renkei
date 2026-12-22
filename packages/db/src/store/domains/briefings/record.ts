@@ -1,6 +1,6 @@
 import type { Selectable } from 'kysely';
-import type { BriefingDigests, Briefings } from '../../../db.types';
-import type { BriefingDigestRecord, BriefingRecord } from './types';
+import type { BriefingDigests, BriefingDone, Briefings } from '../../../db.types';
+import type { BriefingDigestRecord, BriefingDoneRecord, BriefingRecord } from './types';
 
 const date = (value: Date | string | null) => (value ? new Date(value) : null);
 
@@ -22,5 +22,14 @@ export function briefingDigestFromRow(row: Selectable<BriefingDigests>): Briefin
     connector: row.connector,
     content: row.content,
     generatedAt: new Date(row.generated_at),
+  };
+}
+
+export function briefingDoneFromRow(row: Selectable<BriefingDone>): BriefingDoneRecord {
+  return {
+    id: row.id,
+    subject: row.subject,
+    content: row.content,
+    doneAt: new Date(row.done_at),
   };
 }

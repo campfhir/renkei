@@ -375,6 +375,26 @@ describe('buildSystemPrompt', () => {
       })
     ).toBe(local);
 
+    // They chose Los Angeles and are in Tokyo: both clocks are told, neither passes for the other.
+    const away = buildSystemPrompt({
+      ...base,
+      timeZone: 'America/Los_Angeles',
+      seenTimeZone: 'Asia/Tokyo',
+      now,
+    });
+    expect(away).toContain('for them it is Sunday 2026-10-18 17:00 (UTC-07:00)');
+    expect(away).toContain(
+      'are in Asia/Tokyo at the moment, where it is Monday 2026-10-19 09:00 (UTC+09:00)'
+    );
+    expect(
+      buildSystemPrompt({
+        ...base,
+        timeZone: 'America/Los_Angeles',
+        seenTimeZone: 'America/Los_Angeles',
+        now,
+      })
+    ).toBe(local);
+
     // The working day is said beside the zone it is in, and not without one.
     const workday = { from: 480, to: 1200 };
     expect(buildSystemPrompt({ ...base, timeZone: 'America/Los_Angeles', workday, now })).toContain(

@@ -50,6 +50,60 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'fixed',
+        title: 'Your tool permissions show what you chose',
+        detail:
+          "Preferences › Tool permissions could open with a tool's saved choice looking blank. It now always shows the answer you saved.",
+      },
+      {
+        kind: 'changed',
+        title: 'Home uses the whole width',
+        detail:
+          'On a desktop the briefing fills the page, with your calendar on its own at the right. What is good to know sits on the left under what needs you, or in a column of its own on a wide screen.',
+      },
+      {
+        kind: 'added',
+        title: 'Hear your briefing',
+        detail:
+          'Turn on Read my briefing aloud under Preferences › Briefing, and Home can play it to you in your own voice settings. Talk it through reads it in a voice conversation, then listens, so you can ask about it out loud straight away. Nothing plays until you press a button.',
+      },
+      {
+        kind: 'fixed',
+        title: 'The right time when you are travelling',
+        detail:
+          'If you chose a time zone in Preferences and are somewhere else, Home says whose times it shows and what time it is where you are, and chats, briefings and bots are told both. Bots now go by your day and time zone too, where they went by UTC.',
+      },
+      {
+        kind: 'added',
+        title: 'A model of its own for briefings',
+        detail:
+          "Admin › Briefings picks the model everyone's briefings are written with. Without one they use the organization's default, and no longer the model a person picked for their chats. The usage counts for the organization and not against anyone's limit.",
+      },
+      {
+        kind: 'added',
+        title: 'Follow up from your briefing',
+        detail:
+          'Each item on Home has a Follow up button with a few things your assistant could do about it, such as drafting a reply. The one you pick goes into the message box for you to change and send.',
+      },
+      {
+        kind: 'added',
+        title: 'Mark things done on your briefing',
+        detail:
+          'Each item on Home has a Done button. It is crossed off at once and your briefing is put together again without it in a few moments, from what was already read. Done by mistake? Undo it, or put it back from the Done list. It stays off later briefings unless something new happens on it.',
+      },
+      {
+        kind: 'fixed',
+        title: 'Your briefing knows what day it is where you are',
+        detail:
+          "Late in the day, a briefing could call something from this afternoon yesterday's, because it was told the date in UTC. It now goes by your own calendar, and your meetings are read in your time zone.",
+      },
+      {
+        kind: 'added',
+        title: 'Choose your time zone',
+        detail:
+          'Preferences › Time zone, under Account, sets the clock your briefing and your chats go by. Left alone, it follows your browser, and now moves with you when you travel.',
+      },
+      {
+        kind: 'fixed',
         title: 'Pausing a reply being read holds until you resume',
         detail:
           'After Pause, the voice could carry on by itself when its next sentence arrived, or when the voice menu was opened. It now stays paused and Resume picks up where it left off.',

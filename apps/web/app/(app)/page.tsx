@@ -6,6 +6,7 @@ import { signInUrl } from '@/lib/sign-in-url';
 import AutoRefresh from '@/components/auto-refresh';
 import { getIdentityDisplay } from '@/lib/identity';
 import { waitingTitles } from '@/lib/notifications/waiting';
+import { loadVoiceAvailability } from '@/lib/voice/availability';
 import HomeBriefing from './home-briefing';
 
 /**
@@ -36,7 +37,10 @@ export default async function HomePage({
   // A count Home cannot read is a line Home does not show: the cards are
   // still in Notifications, which says so itself when it cannot read them.
   const waiting = await wrapAsync(() => waitingTitles(session.subject), 'DB_ERROR' as const);
-  const identity = await getIdentityDisplay(session.subject);
+  const [identity, voice] = await Promise.all([
+    getIdentityDisplay(session.subject),
+    loadVoiceAvailability(session.subject),
+  ]);
 
   return (
     <>
@@ -46,7 +50,11 @@ export default async function HomePage({
         the server component keeps the line a direct read.
       */}
       <AutoRefresh />
-      <HomeBriefing name={identity?.displayName ?? null} waiting={waiting.ok ? waiting.val : []} />
+      <HomeBriefing
+        name={identity?.displayName ?? null}
+        waiting={waiting.ok ? waiting.val : []}
+        voice={voice}
+      />
     </>
   );
 }

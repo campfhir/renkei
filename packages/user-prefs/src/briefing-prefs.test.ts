@@ -9,6 +9,8 @@ describe('parseBriefingPrefs', () => {
       morningAt: 450,
       afternoonAt: 780,
       weekdaysOnly: true,
+      // Hearing it is asked for, never assumed.
+      readAloud: false,
     });
   });
 
@@ -23,6 +25,7 @@ describe('parseBriefingPrefs', () => {
         activeTo: 960,
         timeZone: 'America/New_York',
         excludedConnectors: ['jira'],
+        readAloud: true,
       })
     ).toEqual({
       enabled: false,
@@ -33,6 +36,7 @@ describe('parseBriefingPrefs', () => {
       activeTo: 960,
       timeZone: 'America/New_York',
       excludedConnectors: ['jira'],
+      readAloud: true,
     });
   });
 

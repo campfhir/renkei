@@ -9,6 +9,7 @@
 
 import { CONNECTOR_SUMMARIES } from '@renkei/briefing';
 import { getOrgSettings } from '@renkei/settings';
+import { listChatModels } from '@/lib/chat/models';
 import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
 
 export interface BriefingAdminConnector {
@@ -25,6 +26,10 @@ export interface BriefingAdminConnector {
 
 export interface BriefingAdminView {
   enabled: boolean;
+  /** The model briefings are written with, or null for the organization's default. */
+  modelId: string | null;
+  /** The models there are to pick from, the default first. */
+  models: { id: string; label: string; isDefault: boolean }[];
   connectors: BriefingAdminConnector[];
 }
 
@@ -42,5 +47,12 @@ export async function readBriefingAdminView(): Promise<BriefingAdminView | null>
       builtInLookFor: summary.lookFor,
     }))
     .sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
-  return { enabled: settings.val.briefingEnabled, connectors };
+  const models = (await listChatModels()).map(({ id, label, isDefault }) => ({
+    id,
+    label,
+    isDefault,
+  }));
+  // One since removed or turned off is the default again, as the worker takes it.
+  const picked = models.find((model) => model.id === settings.val.briefingModelId);
+  return { enabled: settings.val.briefingEnabled, modelId: picked?.id ?? null, models, connectors };
 }

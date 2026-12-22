@@ -65,6 +65,7 @@ import { CHAT_DELEGATE_TOOL } from './subagent-tools';
 import { FIND_TOOLS_NAME, findToolsTool, referenceDiscoveries } from './tool-discovery';
 import type { DiscoverableTool } from './tool-surface';
 import { discoveredToolsOfMeta } from './turn-runner';
+import { localNow } from './time-zone';
 
 export { CHAT_DELEGATE_TOOL } from './subagent-tools';
 
@@ -280,7 +281,7 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
       };
       const system =
         SUB_AGENT_BRIEF +
-        `\n\nNow is about ${new Date().toISOString()} (UTC). For an exact time, a weekday or a date relative to today, call resolve_date when it is among your tools rather than working it out.` +
+        `\n\nNow is about ${new Date().toISOString()} (UTC).${localNow(context.timeZone)} For an exact time, a weekday or a date relative to today, call resolve_date when it is among your tools rather than working it out.` +
         (discovery ? `\n\n${DISCOVERY_NOTE}` : '') +
         (linked ? `\n\n${taskNote(linked)}` : '') +
         (instructions ? `\n\nInstructions from the assistant:\n${instructions}` : '');

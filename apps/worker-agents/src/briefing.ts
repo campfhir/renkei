@@ -16,9 +16,9 @@
  *    delegated to automation, as an agent run does (engine.ts). Without it
  *    nothing is read; the row says 'needs-sign-in' and the old briefing
  *    stands until they next sign in.
- *  - THEIR MODEL: the model their chats use, else the organization's
- *    default. A connector that needs a BAA-covered model sits out on one
- *    that is not.
+ *  - THE ORGANIZATION'S MODEL: the one it chose for briefings, else its
+ *    default; never the one the person picked for their chats. A connector
+ *    that needs a BAA-covered model sits out on one that is not.
  *  - NOT THEIR LIMITS: every call is on the ledger under the purpose
  *    'briefing', which the token limits leave out. The limit is not
  *    checked here either: a person over theirs is still briefed.
@@ -28,6 +28,12 @@
  * One connector failing does not cost the person their briefing: its last
  * digest stands in, marked with when it was read. Nothing new anywhere is
  * a briefing too: an empty one, written without asking the model.
+ *
+ * A REDRAFT is the merge run alone, after the person marked something
+ * done: the digests as they were last read, the briefing as it stands and
+ * what is done, in one model call. It reads no connector, so what is new
+ * since is still new to the next full briefing, and the briefing keeps the
+ * time it was written.
  */
 
 import { actorAttrs, getDataStore } from '@renkei/db';
@@ -53,21 +59,28 @@ import {
   EMPTY_BRIEFING,
   NOTHING_NEW,
   WRITE_BRIEFING_DEF,
+  WRITE_SPOKEN_BRIEFING_DEF,
   WRITE_BRIEFING_TOOL,
   digestSystemPrompt,
+  doneSince,
+  knowsWhatIsDone,
   mergeSystemPrompt,
   mergeTask,
+  needsScript,
   parseBriefingDocument,
+  parseDoneItem,
+  plainScript,
   type BriefingDocument,
   type ConnectorSummary,
   type DigestNote,
+  type DoneEntry,
 } from '@renkei/briefing';
 import { briefingSince, nextBriefingAt } from '@renkei/briefing/schedule';
 import { delegateClient } from '@renkei/delegate-client';
 import { isRecord } from '@renkei/guards';
 import { getOrgSettings, type BriefingConnectorRule } from '@renkei/settings';
 import { connectorKeyForTool } from '@renkei/tool-outcomes';
-import { getBriefingPrefs, getChatModelPrefs } from '@renkei/user-prefs';
+import { getBriefingPrefs, getZonedBriefingPrefs } from '@renkei/user-prefs';
 import { AgentMcpClient, type McpClient, type McpToolInfo, type McpToolResult } from './mcp-client';
 import { mintRunToken, revokeRunToken } from './token';
 import { logger } from './logger';
@@ -136,6 +149,14 @@ function repliedText(content: LlmContentBlock[]): string {
     .trim();
 }
 
+function parsed(text: string | null): unknown {
+  try {
+    return text === null ? null : JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 /** Run `work` over `items`, a few at a time, answers in the items' order. */
 async function inTurns<Item, Answer>(
   items: readonly Item[],
@@ -183,16 +204,45 @@ export function sourcesOf(
     .map(([connector, source]) => ({ connector, ...source }));
 }
 
-export function createBriefingHandler(deps: BriefingDeps) {
+/** What a full briefing and a redraft share: the model, the merge, and the person's sealed rows. */
+function briefingParts(deps: Pick<BriefingDeps, 'resolveLlm' | 'now'>) {
   const store = () => getDataStore();
-  const createClient =
-    deps.createMcpClient ??
-    ((token: string, base: string) =>
-      new AgentMcpClient(`${base.replace(/\/+$/, '')}/api/mcp/mcp`, token));
-  const mint = deps.mintToken ?? mintRunToken;
-  const revoke = deps.revokeToken ?? revokeRunToken;
   const resolveLlm = deps.resolveLlm ?? resolveAgentLlm;
   const now = deps.now ?? (() => Date.now());
+
+  /** Whether the person's key is there to read and write for them. */
+  async function keyDelegated(subject: string): Promise<boolean> {
+    const key = await delegateClient().keyStatus(subject);
+    if (!key.ok) throw new TransientFailure('key service unavailable');
+    return (
+      key.val.enrolled &&
+      (key.val.automationInstances.length > 0 || key.val.sessionInstances.length > 0)
+    );
+  }
+
+  /** The model the organization has its briefings written with; null when it has none at all. */
+  async function briefingLlm(modelId: string): Promise<ResolvedLlm | null> {
+    const llm = await resolveLlm(modelId || null);
+    if (llm.ok) return llm.val;
+    if (llm.err.type === 'DB_ERROR') throw new TransientFailure('model config unavailable');
+    return null;
+  }
+
+  /** What the person marked done and is still to be left out, the latest first. */
+  async function whatIsDone(subject: string): Promise<DoneEntry[]> {
+    const rows = await store().briefings.listDone(subject, doneSince(new Date(now())));
+    const opened = await delegateClient().openForSubject(
+      subject,
+      rows.map((row) => row.content)
+    );
+    if (!opened.ok) throw new TransientFailure('key service could not open what is done');
+    return rows.map((row, index) => ({
+      id: row.id,
+      doneAt: row.doneAt,
+      // One that would not open names nothing, but still counts as known.
+      ...(parseDoneItem(parsed(opened.val[index])) ?? { title: '(unreadable)', detail: null }),
+    }));
+  }
 
   /** One model call's spend, on the ledger apart from the person's limits. Best effort. */
   async function recordUsage(
@@ -229,6 +279,96 @@ export function createBriefingHandler(deps: BriefingDeps) {
       );
     }
   }
+
+  /** The notes put together into the document; null when the model did not hand one over. */
+  async function merge(input: {
+    subject: string;
+    person: string;
+    notes: DigestNote[];
+    llm: ResolvedLlm;
+    timeZone: string;
+    seenTimeZone: string | null;
+    done: DoneEntry[];
+    /** They have it read to them: the script is written too. */
+    spoken: boolean;
+    /** The briefing as it stands, for a redraft: what is not done keeps its words. */
+    standing?: BriefingDocument;
+  }): Promise<BriefingDocument | null> {
+    const { llm } = input;
+    const startedAt = now();
+    const task = mergeTask(input.notes, input.timeZone, {
+      done: input.done,
+      standing: input.standing,
+    });
+    const completion = await llm.provider.complete({
+      system: mergeSystemPrompt({
+        person: input.person,
+        now: new Date(now()).toISOString(),
+        timeZone: input.timeZone,
+        seenTimeZone: input.seenTimeZone,
+        spoken: input.spoken,
+      }),
+      messages: [{ role: 'user', content: [{ type: 'text', text: task }] }],
+      tools: [input.spoken ? WRITE_SPOKEN_BRIEFING_DEF : WRITE_BRIEFING_DEF],
+      toolChoice: { name: WRITE_BRIEFING_TOOL },
+      maxTokens: llm.maxOutputTokens,
+      ...(llm.temperature !== undefined ? { temperature: llm.temperature } : {}),
+    });
+    if (!completion.ok) {
+      const kind = completion.err.type;
+      if (kind === 'rate_limit' || kind === 'overloaded' || kind === 'network') {
+        throw new TransientFailure(`briefing model ${kind}`);
+      }
+      return null;
+    }
+    await recordUsage(input.subject, completion.val.usage, llm, now() - startedAt);
+    const use = completion.val.content.find(
+      (block): block is ToolUseBlock =>
+        block.type === 'tool_use' && block.name === WRITE_BRIEFING_TOOL
+    );
+    return use ? parseBriefingDocument(use.input) : null;
+  }
+
+  /** One value under the person's automation key. */
+  async function seal(subject: string, value: string): Promise<string> {
+    const sealed = await delegateClient().sealForSubject(subject, [value], 'automation');
+    if (!sealed.ok) throw new TransientFailure('key service could not seal the briefing');
+    return sealed.val[0];
+  }
+
+  return { store, now, keyDelegated, briefingLlm, whatIsDone, recordUsage, merge, seal };
+}
+
+/**
+ * A briefing as it is stored: with the zone its times are in, what it was
+ * written knowing, and its script when they have it read to them.
+ */
+function storedDocument(
+  document: BriefingDocument,
+  written: { timeZone: string; done: DoneEntry[]; spoken: boolean }
+): string {
+  return JSON.stringify({
+    ...document,
+    timeZone: written.timeZone,
+    doneIds: written.done.map((entry) => entry.id),
+    // A model that left the script out does not leave them with nothing to hear.
+    spoken: needsScript(document, written.spoken)
+      ? plainScript(document)
+      : written.spoken
+        ? document.spoken
+        : null,
+  });
+}
+
+export function createBriefingHandler(deps: BriefingDeps) {
+  const createClient =
+    deps.createMcpClient ??
+    ((token: string, base: string) =>
+      new AgentMcpClient(`${base.replace(/\/+$/, '')}/api/mcp/mcp`, token));
+  const mint = deps.mintToken ?? mintRunToken;
+  const revoke = deps.revokeToken ?? revokeRunToken;
+  const { store, now, keyDelegated, briefingLlm, whatIsDone, recordUsage, merge, seal } =
+    briefingParts(deps);
 
   /**
    * Read one connector and report. Null when its model call failed for
@@ -376,50 +516,6 @@ export function createBriefingHandler(deps: BriefingDeps) {
     };
   }
 
-  /** The notes put together into the document; null when the model did not hand one over. */
-  async function merge(input: {
-    subject: string;
-    person: string;
-    notes: DigestNote[];
-    llm: ResolvedLlm;
-    timeZone: string;
-  }): Promise<BriefingDocument | null> {
-    const { llm } = input;
-    const startedAt = now();
-    const completion = await llm.provider.complete({
-      system: mergeSystemPrompt({
-        person: input.person,
-        now: new Date(now()).toISOString(),
-        timeZone: input.timeZone,
-      }),
-      messages: [{ role: 'user', content: [{ type: 'text', text: mergeTask(input.notes) }] }],
-      tools: [WRITE_BRIEFING_DEF],
-      toolChoice: { name: WRITE_BRIEFING_TOOL },
-      maxTokens: llm.maxOutputTokens,
-      ...(llm.temperature !== undefined ? { temperature: llm.temperature } : {}),
-    });
-    if (!completion.ok) {
-      const kind = completion.err.type;
-      if (kind === 'rate_limit' || kind === 'overloaded' || kind === 'network') {
-        throw new TransientFailure(`briefing model ${kind}`);
-      }
-      return null;
-    }
-    await recordUsage(input.subject, completion.val.usage, llm, now() - startedAt);
-    const use = completion.val.content.find(
-      (block): block is ToolUseBlock =>
-        block.type === 'tool_use' && block.name === WRITE_BRIEFING_TOOL
-    );
-    return use ? parseBriefingDocument(use.input) : null;
-  }
-
-  /** One value under the person's automation key. */
-  async function seal(subject: string, value: string): Promise<string> {
-    const sealed = await delegateClient().sealForSubject(subject, [value], 'automation');
-    if (!sealed.ok) throw new TransientFailure('key service could not seal the briefing');
-    return sealed.val[0];
-  }
-
   /** What the connectors that failed this time last said, by connector. */
   async function lastDigests(
     subject: string,
@@ -445,7 +541,7 @@ export function createBriefingHandler(deps: BriefingDeps) {
   async function write(subject: string): Promise<BriefingFailure | 'written'> {
     const briefings = store().briefings;
     const who = await actorAttrs(subject);
-    const prefs = await getBriefingPrefs(subject, { fresh: true });
+    const prefs = await getZonedBriefingPrefs(subject, { fresh: true });
 
     const settings = await getOrgSettings();
     if (!settings.ok) throw new TransientFailure('organization settings unavailable');
@@ -454,19 +550,10 @@ export function createBriefingHandler(deps: BriefingDeps) {
     // visit): they get their row here, due at the first of their times.
     await briefings.enroll(subject, nextBriefingAt(prefs, new Date(now()), timeZone));
 
-    const key = await delegateClient().keyStatus(subject);
-    if (!key.ok) throw new TransientFailure('key service unavailable');
-    const delegated =
-      key.val.enrolled &&
-      (key.val.automationInstances.length > 0 || key.val.sessionInstances.length > 0);
-    if (!delegated) return 'needs-sign-in';
+    if (!(await keyDelegated(subject))) return 'needs-sign-in';
 
-    const llmResult = await resolveLlm((await getChatModelPrefs(subject)).modelId);
-    if (!llmResult.ok) {
-      if (llmResult.err.type === 'DB_ERROR') throw new TransientFailure('model config unavailable');
-      return 'no-model';
-    }
-    const llm = llmResult.val;
+    const llm = await briefingLlm(settings.val.briefingModelId);
+    if (!llm) return 'no-model';
 
     const startedAt = new Date(now());
     const last = await briefings.get(subject);
@@ -561,14 +648,29 @@ export function createBriefingHandler(deps: BriefingDeps) {
       if (sources.length > 0 && failed.length === sources.length && notes.length === 0) {
         return 'model-failed';
       }
+      await briefings.deleteDoneBefore(subject, doneSince(startedAt));
+      const done = await whatIsDone(subject);
       const document =
         notes.length === 0
           ? EMPTY_BRIEFING
-          : await merge({ subject, person, notes, llm, timeZone });
+          : await merge({
+              subject,
+              person,
+              notes,
+              llm,
+              timeZone,
+              seenTimeZone: prefs.seenTimeZone,
+              done,
+              spoken: prefs.readAloud,
+            });
       if (!document) return 'unreadable';
 
       await briefings.save(subject, {
-        content: await seal(subject, JSON.stringify(document)),
+        // Its times are words in this zone, whatever zone it is later read in.
+        content: await seal(
+          subject,
+          storedDocument(document, { timeZone, done, spoken: prefs.readAloud })
+        ),
         generatedAt: startedAt,
       });
       logger.info('{actor} has a new briefing, read from {sources} of their connectors', {
@@ -622,6 +724,116 @@ export function createBriefingHandler(deps: BriefingDeps) {
         : "{actor}'s briefing was not written ({reason}); the last one stands",
       { component: 'worker-agents/briefing', ...(await actorAttrs(subject)), reason: outcome }
     );
+    return 'skipped';
+  };
+}
+
+/** The digests as they were last read, for the connectors a briefing may still speak of. */
+async function standingNotes(
+  subject: string,
+  excluded: readonly string[],
+  rules: Readonly<Record<string, BriefingConnectorRule>>
+): Promise<DigestNote[]> {
+  const rows = (await getDataStore().briefings.listDigests(subject)).filter(
+    (row) => !excluded.includes(row.connector)
+  );
+  const opened = await delegateClient().openForSubject(
+    subject,
+    rows.map((row) => row.content)
+  );
+  if (!opened.ok) throw new TransientFailure('key service could not open the last digests');
+  return rows.flatMap((row, index) => {
+    const summary = summaryFor(row.connector, rules);
+    const report = opened.val[index];
+    if (!summary || !report || report === NOTHING_NEW) return [];
+    return [{ label: summary.label, report, generatedAt: row.generatedAt.toISOString() }];
+  });
+}
+
+/**
+ * The redraft job: the person's briefing without what they marked done,
+ * with what they put back, or with a script once they have it read aloud. Nothing to do is the usual end of a second
+ * press: the first job already knew of it.
+ */
+export function createBriefingRedraftHandler(deps: Pick<BriefingDeps, 'resolveLlm' | 'now'> = {}) {
+  const { store, now, keyDelegated, briefingLlm, whatIsDone, merge, seal } = briefingParts(deps);
+
+  async function redraft(subject: string): Promise<BriefingFailure | 'nothing-to-do' | 'written'> {
+    const prefs = await getZonedBriefingPrefs(subject, { fresh: true });
+    const settings = await getOrgSettings();
+    if (!settings.ok) throw new TransientFailure('organization settings unavailable');
+    if (!prefs.enabled || !settings.val.briefingEnabled) return 'nothing-to-do';
+
+    const row = await store().briefings.get(subject);
+    if (!row?.content || !row.generatedAt) return 'nothing-to-do';
+    if (!(await keyDelegated(subject))) return 'needs-sign-in';
+
+    const opened = await delegateClient().openForSubject(subject, [row.content]);
+    if (!opened.ok) throw new TransientFailure('key service could not open the briefing');
+    const standing = parseBriefingDocument(parsed(opened.val[0]));
+    if (!standing) return 'unreadable';
+    const done = await whatIsDone(subject);
+    if (knowsWhatIsDone(standing, done) && !needsScript(standing, prefs.readAloud)) {
+      return 'nothing-to-do';
+    }
+
+    const notes = await standingNotes(
+      subject,
+      prefs.excludedConnectors,
+      settings.val.briefingConnectors
+    );
+    if (notes.length === 0) return 'nothing-to-do';
+    const llm = await briefingLlm(settings.val.briefingModelId);
+    if (!llm) return 'no-model';
+
+    const who = await actorAttrs(subject);
+    const startedAt = now();
+    const timeZone = prefs.timeZone ?? settings.val.tokenLimitTimeZone;
+    const document = await merge({
+      subject,
+      person: who.user,
+      notes,
+      llm,
+      timeZone,
+      seenTimeZone: prefs.seenTimeZone,
+      done,
+      spoken: prefs.readAloud,
+      standing,
+    });
+    if (!document) return 'unreadable';
+    await store().briefings.redraft(
+      subject,
+      row.generatedAt,
+      await seal(subject, storedDocument(document, { timeZone, done, spoken: prefs.readAloud }))
+    );
+    logger.info("{actor}'s briefing was put together again with {done} things marked done", {
+      component: 'worker-agents/briefing',
+      ...who,
+      done: done.length,
+      durationMs: now() - startedAt,
+    });
+    return 'written';
+  }
+
+  return async function handleRedraft(event: { payload: unknown }): Promise<'skipped' | undefined> {
+    const subject =
+      isRecord(event.payload) && typeof event.payload.subject === 'string'
+        ? event.payload.subject
+        : '';
+    if (!subject) {
+      logger.error('a briefing redraft arrived naming no person; it was dropped', {
+        component: 'worker-agents/briefing',
+      });
+      return 'skipped';
+    }
+    const outcome = await redraft(subject);
+    if (outcome === 'written') return undefined;
+    if (outcome !== 'nothing-to-do') {
+      logger.warn(
+        "{actor}'s briefing was not put together again ({reason}); it stands, with what they marked done crossed off",
+        { component: 'worker-agents/briefing', ...(await actorAttrs(subject)), reason: outcome }
+      );
+    }
     return 'skipped';
   };
 }

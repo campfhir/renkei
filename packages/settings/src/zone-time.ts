@@ -62,6 +62,21 @@ function offsetAt(instant: Date, timeZone: string): number {
 }
 
 /**
+ * The zone a person is in, where its clock is not the one they keep: they
+ * chose Los Angeles and their browser is in Tokyo. Null when the two show
+ * the same time at `instant`, whatever they are called, or either is not
+ * known.
+ */
+export function zoneElsewhere(
+  kept: string | null,
+  seen: string | null,
+  instant: Date
+): string | null {
+  if (!isTimeZone(kept) || !isTimeZone(seen)) return null;
+  return offsetAt(instant, kept) === offsetAt(instant, seen) ? null : seen;
+}
+
+/**
  * The instant a wall clock in `timeZone` shows this date and time. `day`
  * and `month` may run past their ends (day 0, month 13): they carry, as
  * in `Date.UTC`. A time a spring-forward skips lands an hour later; one an

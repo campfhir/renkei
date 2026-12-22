@@ -2,11 +2,12 @@ import React from 'react';
 import { redirect } from 'next/navigation';
 import { summaryFor } from '@renkei/briefing';
 import { getOrgSettings } from '@renkei/settings';
-import { getBriefingPrefs } from '@renkei/user-prefs';
+import { getZonedBriefingPrefs } from '@renkei/user-prefs';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { listChatConnectors } from '@/lib/chat/tool-surface';
 import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
+import { resolveVoiceConfig } from '@/lib/voice/config';
 import { PreferencesSectionBody } from '../section-body';
 import BriefingForm from '../briefing-form';
 
@@ -14,10 +15,11 @@ import BriefingForm from '../briefing-form';
 export default async function BriefingPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/preferences/briefing`));
-  const [prefs, connectors, settings] = await Promise.all([
-    getBriefingPrefs(session.subject, { fresh: true }),
+  const [prefs, connectors, settings, voice] = await Promise.all([
+    getZonedBriefingPrefs(session.subject, { fresh: true }),
     listChatConnectors(session.subject).catch(() => []),
     getOrgSettings(),
+    resolveVoiceConfig(),
   ]);
   const rules = settings.ok ? settings.val.briefingConnectors : {};
   // The person's connectors a briefing may read (the organization can keep
@@ -36,7 +38,9 @@ export default async function BriefingPage(): Promise<React.ReactNode> {
       <BriefingForm
         initial={prefs}
         sources={sources}
+        timeZone={prefs.timeZone ?? (settings.ok ? settings.val.tokenLimitTimeZone : 'UTC')}
         offForEveryone={settings.ok && !settings.val.briefingEnabled}
+        voiceOffered={voice !== null}
       />
     </PreferencesSectionBody>
   );

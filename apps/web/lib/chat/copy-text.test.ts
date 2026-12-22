@@ -6,6 +6,7 @@
 
 import {
   briefingCarried,
+  isCarriedBriefing,
   contextCopyText,
   promptText,
   replyCalls,
@@ -138,6 +139,13 @@ describe('the Home briefing a prompt took with it', () => {
     expect(
       briefingCarried(prompt('Summarise this.\n<attachment name="a.txt">secret body</attachment>'))
     ).toBeNull();
+  });
+
+  it('is told apart, for a resend, from words that quote one and from a file', () => {
+    const block = FROM_HOME.slice(FROM_HOME.indexOf('<attachment'));
+    expect(isCarriedBriefing(block)).toBe(true);
+    expect(isCarriedBriefing(FROM_HOME)).toBe(false);
+    expect(isCarriedBriefing('<attachment name="a.txt">secret body</attachment>')).toBe(false);
   });
 
   it('gives back a closing tag the briefing itself held', () => {

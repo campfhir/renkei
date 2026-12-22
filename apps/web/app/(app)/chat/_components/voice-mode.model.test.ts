@@ -28,6 +28,7 @@ import {
   recorderMuted,
   replyExcerpt,
   routeUtterance,
+  shownPhase,
   stillWorkingDue,
   takePress,
   talkEnabled,
@@ -465,5 +466,49 @@ describe('the microphone, and a headset', () => {
     expect(
       recorderMuted({ ...quiet, muted: true, echoCancellation: true, queueState: 'idle' })
     ).toBe(true);
+  });
+});
+
+describe('a conversation that opens with the briefing', () => {
+  const getting = { ...auto, briefing: 'getting' as const };
+  const reading = { ...auto, briefing: 'reading' as const };
+
+  it('says it is getting it, then reading it, whatever the microphone is doing', () => {
+    expect(labelOf('starting', initialVoiceMode, getting)).toBe('Getting your briefing…');
+    expect(labelOf('starting', initialVoiceMode, reading)).toBe('Reading your briefing');
+    expect(labelOf('speaking', ready, reading)).toBe('Reading your briefing — talk to interrupt');
+    expect(labelOf('speaking', ready, { ...reading, pushToTalk: true })).toBe(
+      'Reading your briefing — press Talk to ask'
+    );
+    expect(labelOf('speaking', ready, { ...reading, echoCancellation: false })).toBe(
+      'Reading your briefing'
+    );
+  });
+
+  it('a question cuts in: what was heard is said over the briefing', () => {
+    const heard = run([{ type: 'transcribing' }], ready);
+    expect(labelOf('transcribing', heard, reading)).toBe('Heard you…');
+  });
+
+  it('the wave follows the voice even while the microphone is opening or refused', () => {
+    expect(shownPhase('starting', 'reading', 'speaking')).toBe('speaking');
+    expect(shownPhase('error', 'reading', 'speaking')).toBe('speaking');
+    expect(shownPhase('starting', 'getting', 'idle')).toBe('thinking');
+    expect(shownPhase('listening', 'read', 'idle')).toBe('listening');
+    expect(shownPhase('starting', null, 'speaking')).toBe('starting');
+  });
+
+  it('listens once it has been read, and says what can be asked', () => {
+    const after = { phase: 'listening' as const, transcript: '', spokenReply: '' };
+    expect(labelOf('listening', ready, { ...auto, briefing: 'read' })).toBe('Listening');
+    expect(hintOf({ ...after, pushToTalk: false, briefing: 'read' })).toBe(
+      'Ask about anything in your briefing.'
+    );
+    expect(hintOf({ ...after, pushToTalk: true, briefing: 'read' })).toBe(
+      'Press Talk and ask about anything in your briefing.'
+    );
+    expect(hintOf({ ...after, pushToTalk: false, briefing: 'failed' })).toContain(
+      'could not be read'
+    );
   });
 });

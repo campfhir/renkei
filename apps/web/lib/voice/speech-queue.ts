@@ -111,7 +111,12 @@ export class SpeechQueue {
   private holders = 0;
   private sinkId: string | null = null;
 
-  constructor(private readonly onError: (message: string) => void) {}
+  constructor(private onError: (message: string) => void) {}
+
+  /** Say what goes wrong somewhere else: the queue was handed to another page. */
+  reportTo(onError: (message: string) => void): void {
+    this.onError = onError;
+  }
 
   configure(settings: Settings): void {
     this.settings = settings;

@@ -19,6 +19,7 @@ import {
   type PromptSection,
 } from '@renkei/agent-llm';
 import { resolveTime, weekdayOf } from '@renkei/agents';
+import { zoneElsewhere } from '@renkei/settings/zone-time';
 import { toolNamesIn } from './tool-offer';
 import { AUTO_BRIEF } from './auto-mode';
 import type { StoredMessage } from './messages';
@@ -160,6 +161,8 @@ export interface SystemPromptInput {
    * in the person's day, not UTC's, and passes it to resolve_date.
    */
   timeZone?: string | null;
+  /** Where their browser is, whatever zone they keep. */
+  seenTimeZone?: string | null;
   /**
    * The person's working day, as minutes after midnight in their zone
    * (their briefing preferences; 8:00 to 20:00 until they say otherwise).
@@ -443,8 +446,16 @@ export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
     : null;
   if (input.timeZone && local?.ok) {
     who.push(
-      `The person's timezone is ${input.timeZone} (from their browser): for them it is ${local.value.local}, also rounded down to the hour. Read "today", "tomorrow", "this morning" and the like in that zone unless they name another.`
+      `The person's timezone is ${input.timeZone}: for them it is ${local.value.local}, also rounded down to the hour. Read "today", "tomorrow", "this morning" and the like in that zone unless they name another.`
     );
+    // They keep one zone and are in another: "now" would be wrong where they stand.
+    const away = zoneElsewhere(input.timeZone, input.seenTimeZone ?? null, input.now);
+    const there = away ? resolveTime({ timezone: away, anchor: stamp }, input.now) : null;
+    if (away && there?.ok) {
+      who.push(
+        `They chose that zone but are in ${away} at the moment, where it is ${there.value.local}. Asked what time it is, answer for where they are; name the zone with every time you give.`
+      );
+    }
     if (input.workday) {
       who.push(
         `Their working day runs ${clockOf(input.workday.from)} to ${clockOf(input.workday.to)} in that zone: a time you propose for a meeting, a call or a reminder falls inside it unless they ask for another.`

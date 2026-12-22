@@ -86,6 +86,13 @@ export function promptText(message: ChatMessageView): string {
     .trim();
 }
 
+const CARRIED_BRIEFING =
+  /<attachment name="Home briefing" kind="briefing" written="([^"]*)">\n([\s\S]*?)\n<\/attachment>/;
+
+/** Whether this text is the briefing that rode with a prompt, for a resend to keep. */
+export const isCarriedBriefing = (text: string): boolean =>
+  text.startsWith('<attachment ') && CARRIED_BRIEFING.test(text);
+
 /**
  * The Home briefing a prompt took with it, when it was sent from Home
  * (lib/briefing/read.ts's `briefingPromptBlocks` writes the block this
@@ -99,10 +106,7 @@ export function briefingCarried(
 ): { written: string | null; text: string } | null {
   for (const block of message.blocks) {
     if (block.type !== 'text') continue;
-    const found =
-      /<attachment name="Home briefing" kind="briefing" written="([^"]*)">\n([\s\S]*?)\n<\/attachment>/.exec(
-        block.text
-      );
+    const found = CARRIED_BRIEFING.exec(block.text);
     if (!found) continue;
     // The first paragraph is a note to the model on what this is; the briefing follows it.
     const body = found[2];

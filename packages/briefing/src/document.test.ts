@@ -26,13 +26,26 @@ describe('parseBriefingDocument', () => {
         title: 'Review two pull requests',
         why: 'The release waits on them.',
         url: 'https://example.test/pulls',
+        actions: [],
       },
-      waitingOnYou: [{ title: 'Confirm the renewal terms', detail: 'Before noon', url: null }],
-      waitingOnOthers: [{ title: 'QA to unblock the export fix', detail: '3 days now', url: null }],
+      waitingOnYou: [
+        { title: 'Confirm the renewal terms', detail: 'Before noon', url: null, actions: [] },
+      ],
+      waitingOnOthers: [
+        {
+          title: 'QA to unblock the export fix',
+          detail: '3 days now',
+          url: null,
+          actions: ['Ask QA where it stands'],
+        },
+      ],
       day: [{ start: '09:30', title: 'Stand-up', minutes: 15, allDay: false }],
       figures: [{ label: 'New email', total: 12, part: 3, partLabel: 'want a reply' }],
-      goodToKnow: [{ title: 'The budget template arrived', detail: null, url: null }],
+      goodToKnow: [{ title: 'The budget template arrived', detail: null, url: null, actions: [] }],
       prompts: ['Draft a reply to Priya'],
+      timeZone: 'America/New_York',
+      doneIds: ['done-1'],
+      spoken: 'Start with Grace, who has asked twice.',
     };
     expect(parseBriefingDocument(written)).toEqual(written);
   });
@@ -132,7 +145,7 @@ describe('isQuietBriefing', () => {
     expect(
       isQuietBriefing({
         ...EMPTY_BRIEFING,
-        goodToKnow: [{ ...item('x'), detail: null, url: null }],
+        goodToKnow: [{ ...item('x'), detail: null, url: null, actions: [] }],
       })
     ).toBe(false);
   });
@@ -148,5 +161,20 @@ describe('a canceled meeting', () => {
     });
     expect(doc?.day[0].canceled).toBe(true);
     expect(doc?.day[1].canceled).toBeUndefined();
+  });
+});
+
+describe('what an assistant could do about an item', () => {
+  it('is three short lines at most, on the lead too, and none on an old briefing', () => {
+    const briefing = parseBriefingDocument({
+      lead: { title: 'Reply', why: 'Soon.', actions: ['a', 'b', 'c', 'd'] },
+      waitingOnYou: [{ title: 'Review', actions: ['x'.repeat(200), 4] }, { title: 'Old' }],
+    });
+    expect(briefing?.lead?.actions).toEqual(['a', 'b', 'c']);
+    expect(briefing?.waitingOnYou[0].actions).toHaveLength(1);
+    expect(briefing?.waitingOnYou[0].actions[0].length).toBeLessThanOrEqual(
+      BRIEFING_LIMITS.promptChars
+    );
+    expect(briefing?.waitingOnYou[1].actions).toEqual([]);
   });
 });

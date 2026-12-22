@@ -46,6 +46,14 @@ import type { VoiceAvailability } from '@/lib/voice/availability';
 import { voiceClient } from '@/lib/voice/client';
 import { announcePreferencesChanged, subscribePreferencesChanged } from '@/lib/preferences-events';
 import { documentsChangedIn, voiceReloads } from '../../preferences-sync.model';
+import {
+  BRIEFING_OWNER,
+  INVITATION,
+  readBriefingAloud,
+  releaseBriefing,
+  takeBriefing,
+  type BriefingHandoff,
+} from '@/lib/voice/spoken-briefing';
 import { SpeechQueue, type SpeechQueueState } from '@/lib/voice/speech-queue';
 import { takeSpeakable } from '@/lib/voice/sentences';
 import { LIVE_REPLY_OWNER, replyProse, useReplySpeech } from '@/lib/voice/use-reply-speech';
@@ -87,6 +95,7 @@ import {
   watchedTurnOf,
   renameRequest,
   resendRequest,
+  briefingStage,
   resentPrompt,
   submitRoute,
   threadSendReducer,
@@ -368,6 +377,9 @@ export default function ChatThread({
     state: 'idle',
     owner: null,
   });
+  const [briefing, setBriefing] = useState<BriefingHandoff | null>(null);
+  const [briefingWords, setBriefingWords] = useState<string | 'failed' | null>(null);
+  const openedFromBriefing = useRef(false);
   // Keyed on whether voice exists, never on the prop object: every
   // turn_end refreshes the page's server data, which hands this a new
   // `voice` object, and a queue rebuilt on that would fall silent in the
@@ -376,15 +388,24 @@ export default function ChatThread({
   const voiceDefaultLocale = voice?.defaultLocale ?? null;
   useEffect(() => {
     if (!voiceAvailable) return;
-    const created = new SpeechQueue((message) => setError(message));
+    // Opened by "Talk it through" on Home: its speaker comes with the briefing to read.
+    const handed = takeBriefing(chat.id);
+    const created = handed?.queue ?? new SpeechQueue((message) => setError(message));
+    if (handed) {
+      created.reportTo((message) => setError(message));
+      openedFromBriefing.current = true;
+      setBriefing(handed);
+      setVoiceMode(true);
+    }
     const unsubscribe = created.subscribe((state) => setSpeech({ state, owner: created.owner }));
     setSpeechQueue(created);
     return () => {
       unsubscribe();
-      created.dispose();
+      if (handed) releaseBriefing(handed);
+      else created.dispose();
       setSpeechQueue(null);
     };
-  }, [voiceAvailable]);
+  }, [voiceAvailable, chat.id]);
   useEffect(() => {
     speechQueue?.setOutputDevice(audioOutput);
   }, [speechQueue, audioOutput]);
@@ -406,6 +427,32 @@ export default function ChatThread({
       locale: spokenLocale,
     });
   }, [speechQueue, spokenLocale, voicePrefs.voice, voicePrefs.rate]);
+  // The briefing, read as soon as its words are here; not over an answer
+  // to somebody who asked something first.
+  useEffect(() => {
+    if (!speechQueue || !briefing) return;
+    let left = false;
+    void briefing.words.then(({ data }) => {
+      if (left || speechQueue.owner !== null) return;
+      if (!data) {
+        setBriefingWords('failed');
+        return;
+      }
+      const words = `${data.greeting} ${data.script} ${INVITATION}`;
+      setBriefingWords(words);
+      readBriefingAloud(speechQueue, words);
+    });
+    return () => {
+      left = true;
+    };
+  }, [speechQueue, briefing]);
+  const readingBriefing = speech.owner === BRIEFING_OWNER && speech.state !== 'idle';
+  const stage = briefingStage({
+    opened: briefing !== null,
+    words: briefingWords,
+    sounding: readingBriefing,
+    messages: state.messages.length,
+  });
   useReplySpeech({
     queue: speechQueue,
     enabled: voice !== null && (voicePrefs.autoPlay || voiceMode),
@@ -454,6 +501,16 @@ export default function ChatThread({
     if (speechQueue?.state === 'paused') speechQueue.stop();
     setVoiceMode(true);
   }, [speechQueue]);
+  const nothingSaid = state.messages.length === 0;
+  /** Heard the briefing and asked nothing: back to it, not to an empty chat. */
+  const closeVoiceMode = useCallback(
+    (how: 'leave' | 'type') => {
+      setVoiceMode(false);
+      setBriefing(null);
+      if (how === 'leave' && openedFromBriefing.current && nothingSaid) router.push('/');
+    },
+    [nothingSaid, router]
+  );
   // Below `sm` the title bar keeps only Tools as a button of its own and
   // folds the rest into an overflow menu, so the chat's name stays
   // readable — measured on the chat's own column once it is there, since
@@ -883,7 +940,13 @@ export default function ChatThread({
       }
       setError(null);
       setSending(true);
-      const request = turnRequest(input, modelId);
+      // Asked something: the briefing is not read over the answer, however late it comes.
+      setBriefing(null);
+      const request = turnRequest(
+        input,
+        modelId,
+        openedFromBriefing.current && state.messages.length === 0
+      );
       const { sendId, answered } = sendIdOfRequest(JSON.stringify(request), queued?.sendId);
       const started = await chatClient.sendTurn(chat.id, { ...request, sendId });
       answered(started.status);
@@ -1926,14 +1989,23 @@ export default function ChatThread({
             detectLanguage={voicePrefs.detectLanguage}
             onHeard={setHeardLocale}
             queue={speechQueue}
-            queueState={speech.owner === LIVE_REPLY_OWNER ? speech.state : 'idle'}
+            queueState={
+              speech.owner === LIVE_REPLY_OWNER || readingBriefing ? speech.state : 'idle'
+            }
             running={running}
+            briefing={stage}
             accent={voicePrefs.accent}
             userAccent={voicePrefs.userAccent}
             echoCancellation={echoCancellation}
             microphone={microphone}
             pushToTalk={voicePrefs.pushToTalk}
-            replyText={lastTurn ? replyProse(state.messages, lastTurn.id) : ''}
+            replyText={
+              stage === 'reading' && briefingWords
+                ? briefingWords
+                : lastTurn
+                  ? replyProse(state.messages, lastTurn.id)
+                  : ''
+            }
             activity={voiceActivity}
             thinking={voiceThinking}
             permission={
@@ -1949,7 +2021,7 @@ export default function ChatThread({
             onSend={voiceSend}
             onCorrect={correctVoiceSend}
             onInterrupt={() => void stop()}
-            onClose={() => setVoiceMode(false)}
+            onClose={closeVoiceMode}
           />
         ) : null}
         {confirmResend ? (

@@ -8,6 +8,9 @@
 export const BRIEFING_JOB_TYPE = 'briefing';
 export const BRIEFING_JOB_SOURCE = 'agents:briefing';
 
+/** The job that puts a briefing together again from what was last read, after something was marked done. */
+export const BRIEFING_REDRAFT_JOB_TYPE = 'briefing-redraft';
+
 export function briefingJob(subject: string) {
   return {
     source: BRIEFING_JOB_SOURCE,
@@ -18,4 +21,12 @@ export function briefingJob(subject: string) {
     orderingKey: `briefing:${subject}`,
     coalesce: true,
   };
+}
+
+/**
+ * A type of its own, so one waiting never stands in for a full briefing;
+ * the same ordering key, so the two never write at once.
+ */
+export function briefingRedraftJob(subject: string) {
+  return { ...briefingJob(subject), type: BRIEFING_REDRAFT_JOB_TYPE };
 }

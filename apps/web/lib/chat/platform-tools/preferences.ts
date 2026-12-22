@@ -288,6 +288,17 @@ export function preferenceTools(): LocalTool[] {
                 },
               },
             },
+            account: {
+              type: 'object',
+              description: 'Where the person is.',
+              properties: {
+                timeZone: {
+                  type: ['string', 'null'],
+                  description:
+                    'An IANA time zone name ("America/New_York"): what their briefing and chats go by. null follows their browser.',
+                },
+              },
+            },
             codeWatch: {
               type: 'object',
               description: 'What a code chat does, unasked, about the pull requests it opens.',

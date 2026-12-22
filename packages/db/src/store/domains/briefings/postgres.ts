@@ -1,6 +1,6 @@
 import type { Kysely } from 'kysely';
 import type { DB } from '../../../db.types';
-import { briefingDigestFromRow, briefingFromRow } from './record';
+import { briefingDigestFromRow, briefingDoneFromRow, briefingFromRow } from './record';
 import type { BriefingStore } from './types';
 
 export function postgresBriefings(db: () => Kysely<DB>): BriefingStore {
@@ -90,6 +90,15 @@ export function postgresBriefings(db: () => Kysely<DB>): BriefingStore {
         .where('subject', '=', subject)
         .execute();
     },
+    async redraft(subject, generatedAt, content) {
+      const result = await db()
+        .updateTable('briefings')
+        .set({ content })
+        .where('subject', '=', subject)
+        .where('generated_at', '=', generatedAt)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows ?? 0) > 0;
+    },
     async fail(subject, error) {
       await db()
         .updateTable('briefings')
@@ -118,6 +127,44 @@ export function postgresBriefings(db: () => Kysely<DB>): BriefingStore {
       let query = db().deleteFrom('briefing_digests').where('subject', '=', subject);
       if (connectors.length > 0) query = query.where('connector', 'not in', connectors);
       const result = await query.executeTakeFirst();
+      return Number(result.numDeletedRows ?? 0);
+    },
+    async listDone(subject, since) {
+      const rows = await db()
+        .selectFrom('briefing_done')
+        .selectAll()
+        .where('subject', '=', subject)
+        .where('done_at', '>=', since)
+        .orderBy('done_at', 'desc')
+        .orderBy('id')
+        .execute();
+      return rows.map(briefingDoneFromRow);
+    },
+    async addDone(done) {
+      await db()
+        .insertInto('briefing_done')
+        .values({
+          id: done.id,
+          subject: done.subject,
+          content: done.content,
+          done_at: done.doneAt,
+        })
+        .execute();
+    },
+    async deleteDone(subject, id) {
+      const result = await db()
+        .deleteFrom('briefing_done')
+        .where('subject', '=', subject)
+        .where('id', '=', id)
+        .executeTakeFirst();
+      return Number(result.numDeletedRows ?? 0) > 0;
+    },
+    async deleteDoneBefore(subject, before) {
+      const result = await db()
+        .deleteFrom('briefing_done')
+        .where('subject', '=', subject)
+        .where('done_at', '<', before)
+        .executeTakeFirst();
       return Number(result.numDeletedRows ?? 0);
     },
   };

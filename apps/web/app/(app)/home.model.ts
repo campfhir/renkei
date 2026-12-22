@@ -12,17 +12,29 @@
  */
 
 import { recordOrNull } from '@renkei/guards';
+import { zoneElsewhere } from '@renkei/settings/zone-time';
 import { withBack } from '@/lib/connectors/connect-return';
+import type { SpeechQueueState } from '@/lib/voice/speech-queue';
 
 export interface HomeItem {
   title: string;
   detail: string | null;
   url: string | null;
+  /** What the assistant could do about it, as the person would ask for it. */
+  actions: string[];
+}
+
+/** One thing marked done, in the briefing's words. Its id is null while the press is being saved. */
+export interface HomeDone {
+  id: string | null;
+  title: string;
+  detail: string | null;
+  doneAt: string;
 }
 
 /** The briefing document, as GET /api/briefing sends it (@renkei/briefing's BriefingDocument). */
 export interface HomeDocument {
-  lead: { title: string; why: string; url: string | null } | null;
+  lead: { title: string; why: string; url: string | null; actions: string[] } | null;
   waitingOnYou: HomeItem[];
   waitingOnOthers: HomeItem[];
   day: {
@@ -35,6 +47,10 @@ export interface HomeDocument {
   figures: { label: string; total: number; part: number | null; partLabel: string | null }[];
   goodToKnow: HomeItem[];
   prompts: string[];
+  /** The zone its times are told in; null on one from before that was kept. */
+  timeZone: string | null;
+  /** The things marked done it was written knowing, by id. */
+  doneIds: string[];
 }
 
 /** GET /api/briefing's answer (lib/briefing/read.ts's BriefingView). */
@@ -44,6 +60,12 @@ export interface HomeBriefing {
   generatedAt: string | null;
   nextAt: string | null;
   timeZone: string | null;
+  /** They chose no zone of their own: `timeZone` is what a browser of theirs last said. */
+  followsBrowser: boolean;
+  /** Where a browser of theirs last was, whatever zone they keep. */
+  seenTimeZone: string | null;
+  /** What they marked done lately, the latest first. */
+  done: HomeDone[];
   /** The person's working day, as minutes after midnight: the hours "Your day" is drawn over. */
   activeHours: { from: number; to: number };
   /** When a fresh one may next be asked for by hand; null when it may be asked for now. */
@@ -52,7 +74,12 @@ export interface HomeBriefing {
   problem: 'needs-sign-in' | 'failed' | null;
   /** Nothing of theirs that a briefing reads is connected, and something could be. */
   connect: boolean;
+  /** Whether it can be read to them; 'writing' until its script says what it now does. */
+  readAloud: 'off' | 'writing' | 'ready';
 }
+
+/** The briefing being read on the page: asked for, sounding, held, or not. */
+export type HomeListening = 'idle' | 'getting' | 'playing' | 'paused';
 
 export interface HomeState {
   /** Null until the briefing has been read. */
@@ -61,6 +88,8 @@ export interface HomeState {
   unread: boolean;
   /** What the chat box holds. */
   draft: string;
+  /** What a press last put in the box; while the box still holds just that, another may replace it. */
+  prefilled: string | null;
   /** The person is in the chat box: they pressed into it and have not left it. */
   composing: boolean;
   /** A message is on its way into a new chat: the briefing leaves. */
@@ -69,6 +98,17 @@ export interface HomeState {
   problem: string | null;
   /** The person asked for a fresh briefing and it has not shown as being written yet. */
   asked: boolean;
+  /** Something was marked done or put back, and the briefing without it has not shown yet. */
+  redrafting: boolean;
+  /** Home stopped waiting on a redraft: it does not start waiting again by itself. */
+  overdue: boolean;
+  listening: HomeListening;
+}
+
+/** What tells one item from another: the words it is written in. */
+export interface ItemWords {
+  title: string;
+  detail: string | null;
 }
 
 export type HomeAction =
@@ -77,6 +117,22 @@ export type HomeAction =
   | { type: 'typed'; text: string }
   /** One of the briefing's suggestions pressed: it goes into the box, not off to the chat. */
   | { type: 'suggested'; text: string }
+  /** An action pressed on an item, or null for "Something else": it goes into the box to be finished. */
+  | { type: 'followedUp'; title: string; ask: string | null }
+  /** An item marked done: crossed off at once, before the server has it. */
+  | { type: 'doneMarked'; item: ItemWords; at: string }
+  | { type: 'doneSaved'; item: ItemWords; id: string }
+  | { type: 'doneFailed'; item: ItemWords; problem: string }
+  /** Something done put back. */
+  | { type: 'putBack'; id: string }
+  | { type: 'putBackFailed'; done: HomeDone; problem: string }
+  /** The redraft is taking longer than is worth waiting on: it shows when Home is next read. */
+  | { type: 'redraftOverdue' }
+  /** Listen pressed: the words are on their way. */
+  | { type: 'listenAsked' }
+  /** What the speaker is doing now. */
+  | { type: 'speaker'; state: SpeechQueueState }
+  | { type: 'listenFailed'; problem: string }
   /** The person pressed into the chat box, or left it for the rest of the page. */
   | { type: 'boxEntered' }
   | { type: 'boxLeft' }
@@ -91,19 +147,54 @@ export const initHome: HomeState = {
   briefing: null,
   unread: false,
   draft: '',
+  prefilled: null,
   composing: false,
   leaving: false,
   problem: null,
   asked: false,
+  redrafting: false,
+  overdue: false,
+  listening: 'idle',
 };
+
+const sameWords = (a: ItemWords, b: ItemWords) => a.title === b.title && a.detail === b.detail;
+
+/** The state with another list of what is done; nothing to change before the briefing is read. */
+function withDone(state: HomeState, change: (done: HomeDone[]) => HomeDone[]): HomeState {
+  if (!state.briefing) return state;
+  return { ...state, briefing: { ...state.briefing, done: change(state.briefing.done) } };
+}
+
+/** The briefing was written knowing exactly what is now done. */
+function isRedrafted(briefing: HomeBriefing): boolean {
+  const known = briefing.document?.doneIds ?? [];
+  return (
+    briefing.readAloud !== 'writing' &&
+    known.length === briefing.done.length &&
+    briefing.done.every((entry) => entry.id !== null && known.includes(entry.id))
+  );
+}
+
+/** The briefing as just read, with the presses still on their way to the server kept on it. */
+function withUnsaved(state: HomeState, read: HomeBriefing): HomeBriefing {
+  const unsaved = (state.briefing?.done ?? []).filter(
+    (entry) => entry.id === null && !read.done.some((saved) => sameWords(saved, entry))
+  );
+  return { ...read, done: [...unsaved, ...read.done] };
+}
 
 export function homeReducer(state: HomeState, action: HomeAction): HomeState {
   switch (action.type) {
-    case 'read':
+    case 'read': {
+      const briefing = withUnsaved(state, action.briefing);
       return {
         ...state,
-        briefing: action.briefing,
+        briefing,
         unread: false,
+        // A script being written is waited on too, so Listen comes on by itself.
+        redrafting:
+          (state.redrafting || (briefing.readAloud === 'writing' && !state.overdue)) &&
+          !isRedrafted(briefing),
         // Once the server says one is being written, or a newer one is in, the ask is answered.
         asked:
           state.asked &&
@@ -113,13 +204,52 @@ export function homeReducer(state: HomeState, action: HomeAction): HomeState {
           action.briefing.generatedAt === (state.briefing?.generatedAt ?? null) &&
           action.briefing.problem === (state.briefing?.problem ?? null),
       };
+    }
     case 'readFailed':
       // A briefing already on screen stays; with none, Home is the chat box.
       return state.briefing ? state : { ...state, unread: true };
     case 'typed':
       return { ...state, draft: action.text, problem: null };
     case 'suggested':
-      return { ...state, draft: action.text, problem: null };
+      return { ...state, draft: action.text, prefilled: action.text, problem: null };
+    case 'followedUp': {
+      const words = `About “${action.title}”: ${action.ask ?? ''}`;
+      // What they typed themselves stays; what a press put there makes way.
+      const own = state.draft.trim() !== '' && state.draft !== state.prefilled;
+      return own
+        ? { ...state, draft: `${state.draft.trimEnd()}\n${words}`, problem: null }
+        : { ...state, draft: words, prefilled: words, problem: null };
+    }
+    case 'doneMarked':
+      return withDone({ ...state, problem: null }, (done) => [
+        { id: null, ...action.item, doneAt: action.at },
+        ...done,
+      ]);
+    case 'doneSaved':
+      return withDone({ ...state, redrafting: true, overdue: false }, (done) =>
+        done.map((entry) => (sameWords(entry, action.item) ? { ...entry, id: action.id } : entry))
+      );
+    case 'doneFailed':
+      return withDone({ ...state, problem: action.problem }, (done) =>
+        done.filter((entry) => entry.id !== null || !sameWords(entry, action.item))
+      );
+    case 'putBack':
+      return withDone({ ...state, redrafting: true, overdue: false, problem: null }, (done) =>
+        done.filter((entry) => entry.id !== action.id)
+      );
+    case 'putBackFailed':
+      return withDone({ ...state, redrafting: false, problem: action.problem }, (done) => [
+        action.done,
+        ...done,
+      ]);
+    case 'redraftOverdue':
+      return { ...state, redrafting: false, overdue: true };
+    case 'listenAsked':
+      return { ...state, listening: 'getting', problem: null };
+    case 'speaker':
+      return { ...state, listening: listeningTo(action.state, state.listening) };
+    case 'listenFailed':
+      return { ...state, listening: 'idle', problem: action.problem };
     case 'boxEntered':
       return { ...state, composing: true };
     case 'boxLeft':
@@ -135,6 +265,44 @@ export function homeReducer(state: HomeState, action: HomeAction): HomeState {
     case 'refreshFailed':
       return { ...state, asked: false, problem: action.problem };
   }
+}
+
+/** What the buttons say of the speaker. Between two sentences it is still playing. */
+function listeningTo(speaker: SpeechQueueState, before: HomeListening): HomeListening {
+  switch (speaker) {
+    case 'speaking':
+      return 'playing';
+    case 'paused':
+      return 'paused';
+    case 'loading':
+      return before === 'playing' ? 'playing' : 'getting';
+    case 'idle':
+      return 'idle';
+  }
+}
+
+/**
+ * What Home offers of the briefing for the ear: nothing (null) where they
+ * do not have it read aloud, else whether it can be played now. Something
+ * just marked done is still in the script until the redraft is in.
+ */
+export function readAloudOffer(state: HomeState): { ready: boolean } | null {
+  const briefing = state.briefing;
+  if (!briefing || homeFace(state) !== 'briefing' || briefing.readAloud === 'off') return null;
+  return { ready: isRedrafted(briefing) && !state.leaving };
+}
+
+/**
+ * Which columns the briefing is laid out in on a desktop. The calendar has
+ * the rightmost to itself. What is good to know stands under what needs
+ * the person, or, given the width, in a column between the two. A part
+ * with nothing in it leaves no empty column behind.
+ */
+export type HomeLayout = 'three' | 'calendarRight' | 'noCalendar' | 'single';
+
+export function homeLayout(has: { needsYou: boolean; toKnow: boolean; day: boolean }): HomeLayout {
+  if (has.needsYou && has.toKnow) return has.day ? 'three' : 'noCalendar';
+  return has.day && (has.needsYou || has.toKnow) ? 'calendarRight' : 'single';
 }
 
 function isQuiet(written: HomeDocument): boolean {
@@ -249,11 +417,46 @@ export function isUpdating(state: HomeState): boolean {
 
 /** While one is being written the page reads again every few seconds. */
 export function shouldPoll(state: HomeState): boolean {
-  return isUpdating(state) && !state.leaving;
+  return (isUpdating(state) || state.redrafting) && !state.leaving;
+}
+
+/** "About “the budget”:" with nothing after it asks for nothing yet. */
+function isUnfinished(state: HomeState): boolean {
+  return (
+    state.prefilled !== null &&
+    state.prefilled.endsWith(': ') &&
+    state.draft.trim() === state.prefilled.trim()
+  );
 }
 
 export function canSend(state: HomeState): boolean {
-  return state.draft.trim().length > 0 && !state.leaving;
+  return state.draft.trim().length > 0 && !isUnfinished(state) && !state.leaving;
+}
+
+/** How an item on the briefing was marked done, or null while it is open. */
+export function doneOf(state: HomeState, item: ItemWords): HomeDone | null {
+  return state.briefing?.done.find((entry) => sameWords(entry, item)) ?? null;
+}
+
+/**
+ * What was marked done on this briefing and is no longer on it, to be put
+ * back if it was a slip. What was done on an earlier one is over with.
+ */
+export function finished(state: HomeState): HomeDone[] {
+  const briefing = state.briefing;
+  if (!briefing?.document || !briefing.generatedAt) return [];
+  const page = briefing.document;
+  const writtenAt = new Date(briefing.generatedAt).getTime();
+  const shown: ItemWords[] = [
+    ...(page.lead ? [{ title: page.lead.title, detail: page.lead.why }] : []),
+    ...page.waitingOnYou,
+    ...page.waitingOnOthers,
+    ...page.goodToKnow,
+  ];
+  return briefing.done.filter(
+    (entry) =>
+      new Date(entry.doneAt).getTime() >= writtenAt && !shown.some((item) => sameWords(item, entry))
+  );
 }
 
 /**
@@ -300,12 +503,64 @@ export function sendRequest(
 }
 
 /**
- * The zone to save for the person, when their briefing has none yet and
- * the browser knows one: their two times then mean their own clock.
+ * The zone to save for the person, when the browser knows one and it is
+ * not the one saved: the clock they go by when they chose none, and where
+ * they are when they did. The zone they chose is another setting, and
+ * stays.
  */
 export function zoneToSave(state: HomeState, browserZone: string | null): string | null {
-  if (!state.briefing || !state.briefing.enabled) return null;
-  return state.briefing.timeZone === null && browserZone ? browserZone : null;
+  if (!state.briefing || browserZone === state.briefing.seenTimeZone) return null;
+  return browserZone;
+}
+
+/** The zone the briefing's own words are in: the one it was written in, else the one shown. */
+export function writtenZone(briefing: HomeBriefing | null, shownZone: string): string {
+  return briefing?.document?.timeZone ?? shownZone;
+}
+
+/**
+ * What says the briefing's times are not the clock the person now goes by,
+ * after they travelled or chose another zone; the next briefing is in the
+ * new one. Null when the two clocks agree, whatever the zones are called.
+ */
+export function zoneLine(briefing: HomeBriefing | null, shownZone: string): string | null {
+  if (!briefing?.generatedAt) return null;
+  const written = writtenZone(briefing, shownZone);
+  const at = new Date(briefing.generatedAt);
+  const wall = (timeZone: string) =>
+    new Intl.DateTimeFormat('en-US', { dateStyle: 'short', timeStyle: 'short', timeZone }).format(
+      at
+    );
+  if (wall(written) === wall(shownZone)) return null;
+  return `Times in this briefing are ${placeOf(written)} time.`;
+}
+
+/**
+ * What says the clock Home goes by is not the one where the person is:
+ * they chose Los Angeles and are in Tokyo. It says what time it is there,
+ * so no time on the page passes for the time now. Null when the clocks
+ * agree.
+ */
+export function awayLine(
+  briefing: HomeBriefing | null,
+  browserZone: string | null,
+  now: Date
+): string | null {
+  if (!briefing || briefing.followsBrowser) return null;
+  const away = zoneElsewhere(briefing.timeZone, browserZone, now);
+  if (!away || !briefing.timeZone) return null;
+  const there = new Intl.DateTimeFormat('en-US', {
+    weekday: 'long',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: away,
+  }).format(now);
+  return `Times here are ${placeOf(briefing.timeZone)} time. Where you are it is ${there}.`;
+}
+
+/** "Los Angeles", of America/Los_Angeles. */
+function placeOf(timeZone: string): string {
+  return (timeZone.split('/').pop() ?? timeZone).replaceAll('_', ' ');
 }
 
 /** "Your Wednesday, Ada": the day in the person's zone, and their first name when known. */
@@ -334,7 +589,7 @@ function clock(iso: string, timeZone: string): string {
 export function updatedLine(state: HomeState, now: Date, timeZone: string): string {
   const briefing = state.briefing;
   if (!briefing) return '';
-  if (isUpdating(state)) return 'Updating…';
+  if (isUpdating(state) || state.redrafting) return 'Updating…';
   const parts: string[] = [];
   if (briefing.generatedAt) {
     const dayOf = (date: Date) =>

@@ -25,6 +25,14 @@ export interface BriefingDigestRecord {
   generatedAt: Date;
 }
 
+/** One thing a person marked done on their briefing: its words sealed like the briefing. */
+export interface BriefingDoneRecord {
+  id: string;
+  subject: string;
+  content: string;
+  doneAt: Date;
+}
+
 /**
  * Briefings and the per-connector digests they are written from. Who gets
  * one, when, and from which connectors is the caller's rule; the store
@@ -53,6 +61,12 @@ export interface BriefingStore {
   start(subject: string, at: Date): Promise<void>;
   /** A briefing was written: it replaces the last one, and nothing is in hand or wrong any more. */
   save(subject: string, briefing: { content: string; generatedAt: Date }): Promise<void>;
+  /**
+   * The briefing written at `generatedAt` put in other words, from the same
+   * reading: when it was written stands. False when another has been
+   * written since, which then stays.
+   */
+  redraft(subject: string, generatedAt: Date, content: string): Promise<boolean>;
   /** Nothing was written: the old briefing stands, with the reason beside it. */
   fail(subject: string, error: string): Promise<void>;
   /** A person's digests, by connector. */
@@ -64,4 +78,11 @@ export interface BriefingStore {
    * disconnected or left out must not keep speaking. Returns how many went.
    */
   deleteDigestsExcept(subject: string, connectors: string[]): Promise<number>;
+  /** What a person marked done since `since`, the latest first (ties by id). */
+  listDone(subject: string, since: Date): Promise<BriefingDoneRecord[]>;
+  addDone(done: BriefingDoneRecord): Promise<void>;
+  /** Take one back. False when that person has none by that id. */
+  deleteDone(subject: string, id: string): Promise<boolean>;
+  /** Drop what a person marked done before `before`. Returns how many went. */
+  deleteDoneBefore(subject: string, before: Date): Promise<number>;
 }

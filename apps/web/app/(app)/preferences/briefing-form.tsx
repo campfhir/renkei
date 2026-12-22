@@ -7,6 +7,7 @@
  * decides is briefing-form.model.ts.
  */
 
+import Link from 'next/link';
 import { useReducer } from 'react';
 import type { BriefingPrefs } from '@renkei/user-prefs/prefs';
 import { reportFetchFailure } from '@/lib/fetch-json';
@@ -19,6 +20,7 @@ import {
   refusalWords,
   saveLabel,
 } from './briefing-form.model';
+import { zoneName } from './time-zone-form.model';
 import { Notice, buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 /** A connector the briefing can read: its key, its name, and what it holds. */
@@ -39,13 +41,19 @@ const TIME_PAIR = 'mt-2 grid max-w-sm grid-cols-2 gap-6';
 export default function BriefingForm({
   initial,
   sources,
+  timeZone,
   offForEveryone = false,
+  voiceOffered,
 }: {
   initial: BriefingPrefs;
   /** The person's connectors that offer a summary. */
   sources: BriefingSourceOption[];
+  /** The zone the times are read in; it is chosen on its own page. */
+  timeZone: string;
   /** The organization has turned briefings off: what is chosen here waits until it turns them on. */
   offForEveryone?: boolean;
+  /** The organization has a voice service, so it can be read aloud. */
+  voiceOffered: boolean;
 }) {
   const [state, dispatch] = useReducer(briefingFormReducer, initial, initBriefingForm);
   const { fields } = state;
@@ -110,6 +118,12 @@ export default function BriefingForm({
 
       <fieldset disabled={!on} className={on ? 'mt-4' : 'mt-4 opacity-60'}>
         <legend className="text-sm font-medium">When</legend>
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          Times are in {zoneName(timeZone)}.{' '}
+          <Link href="/preferences/time-zone" className="underline">
+            Change your time zone
+          </Link>
+        </p>
         <div className={TIME_PAIR}>
           <label className="block min-w-0 text-sm" htmlFor="briefing-morning">
             First
@@ -177,6 +191,32 @@ export default function BriefingForm({
           </label>
         </div>
       </fieldset>
+
+      {voiceOffered ? (
+        <fieldset disabled={!on} className={on ? 'mt-4' : 'mt-4 opacity-60'}>
+          <legend className="text-sm font-medium">Hear it</legend>
+          <label className="mt-2 flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={fields.readAloud}
+              onChange={(event) => dispatch({ type: 'readAloudSet', on: event.target.checked })}
+            />
+            <span>
+              Read my briefing aloud
+              <span className="block text-xs text-gray-500 dark:text-gray-400">
+                Home gets a button to play it, and one to talk it through: it is read to you, then
+                you ask about it out loud. Nothing plays until you press one. It uses the voice you
+                chose under{' '}
+                <Link href="/preferences/voice" className="underline">
+                  Voice
+                </Link>
+                .
+              </span>
+            </span>
+          </label>
+        </fieldset>
+      ) : null}
 
       {sources.length > 0 ? (
         <fieldset disabled={!on} className={on ? 'mt-4' : 'mt-4 opacity-60'}>

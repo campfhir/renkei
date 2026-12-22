@@ -5,6 +5,7 @@ import {
   initBriefingAdmin,
   isDirty,
   isRewritten,
+  modelChoices,
   parseView,
   refusalWords,
   saveRequest,
@@ -15,6 +16,11 @@ import {
 
 const VIEW: BriefingAdminView = {
   enabled: true,
+  modelId: null,
+  models: [
+    { id: 'm-fast', label: 'Fast', isDefault: true },
+    { id: 'm-smart', label: 'Smart', isDefault: false },
+  ],
   connectors: [
     {
       key: 'jira',
@@ -136,6 +142,8 @@ describe('the server’s answer', () => {
   it('is read as the settings, a malformed connector dropped', () => {
     expect(parseView({ enabled: false, connectors: [VIEW.connectors[0], { key: 'x' }] })).toEqual({
       enabled: false,
+      modelId: null,
+      models: [],
       connectors: [VIEW.connectors[0]],
     });
     expect(parseView({ error: 'no' })).toBeNull();
@@ -146,5 +154,25 @@ describe('the server’s answer', () => {
       'allowed must be true or false'
     );
     expect(refusalWords(null)).toBe('Could not save.');
+  });
+});
+
+describe('the model briefings are written with', () => {
+  it('is the organization’s default until one is picked, and the default is named', () => {
+    expect(modelChoices(VIEW)).toEqual([
+      { value: '', label: 'Organization default (Fast)' },
+      { value: 'm-fast', label: 'Fast' },
+      { value: 'm-smart', label: 'Smart' },
+    ]);
+  });
+
+  it('is sent alone when it alone changed, and not when it is changed back', () => {
+    const picked = after({ type: 'modelPicked', value: 'm-smart' });
+    expect(saveRequest(picked)).toEqual({ modelId: 'm-smart' });
+    expect(canSave(briefingAdminReducer(picked, { type: 'modelPicked', value: '' }))).toBe(false);
+    const stored = initBriefingAdmin({ ...VIEW, modelId: 'm-smart' });
+    expect(saveRequest(briefingAdminReducer(stored, { type: 'modelPicked', value: '' }))).toEqual({
+      modelId: null,
+    });
   });
 });

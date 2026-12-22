@@ -7,22 +7,30 @@
  * this side reads the row and asks for a fresh one.
  */
 
+import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import type { LlmContentBlock } from '@renkei/agent-llm';
 import {
   CONNECTOR_SUMMARIES,
   briefingAsText,
   briefingJob,
+  briefingRedraftJob,
+  doneSince,
   isQuietBriefing,
+  knowsWhatIsDone,
   parseBriefingDocument,
+  parseDoneItem,
+  withoutDone,
   type BriefingDocument,
+  type DoneItem,
 } from '@renkei/briefing';
 import { delegateClient } from '@renkei/delegate-client';
 import { agentJobsQueue } from '@renkei/queue';
 import { getOrgSettings } from '@renkei/settings';
-import { getBriefingPrefs } from '@renkei/user-prefs';
+import { getAccountPrefs, getBriefingPrefs } from '@renkei/user-prefs';
 import { resolveAudienceAllows } from '@/lib/connectors/audience';
 import { resolveUserCatalog } from '@/lib/connectors/user-catalog';
+import { resolveVoiceConfig } from '@/lib/voice/config';
 
 /** How long a briefing "being written" is believed: past it the writer is taken for dead. */
 const WRITING_MINUTES = 20;
@@ -56,10 +64,19 @@ export interface BriefingView {
   /** When the next one is due; null when none is scheduled yet. */
   nextAt: string | null;
   /**
-   * The zone their times are read in; null until a browser of theirs has
-   * said where they are (Home saves it on a first visit).
+   * The zone their times are read in: the one they chose, else the one a
+   * browser of theirs last said (Home saves it); null before either.
    */
   timeZone: string | null;
+  /** They chose no zone, so Home keeps `timeZone` at what their browser says. */
+  followsBrowser: boolean;
+  /** Where a browser of theirs last was, whatever zone they keep; Home saves it when it changes. */
+  seenTimeZone: string | null;
+  /**
+   * What they marked done, the latest first: Home crosses off what of it
+   * the briefing still says, and lets them put it back.
+   */
+  done: { id: string; title: string; detail: string | null; doneAt: string }[];
   /** The hours they are at work, as minutes after midnight: the stretch Home draws their day in. */
   activeHours: { from: number; to: number };
   /** When a fresh one may next be asked for by hand; null when it may be asked for now. */
@@ -77,6 +94,12 @@ export interface BriefingView {
    * Connectors (`connectFirst`).
    */
   connect: boolean;
+  /**
+   * Whether it can be read to them: 'off' when they did not ask for that,
+   * the organization has no voice service, or there is nothing to read;
+   * 'writing' until the script says what the briefing now does.
+   */
+  readAloud: 'off' | 'writing' | 'ready';
 }
 
 /**
@@ -127,7 +150,12 @@ export async function briefingsAllowed(): Promise<boolean> {
 }
 
 export async function readBriefing(subject: string, now: Date = new Date()): Promise<BriefingView> {
-  const prefs = await getBriefingPrefs(subject, { fresh: true });
+  const [prefs, account] = await Promise.all([
+    getBriefingPrefs(subject, { fresh: true }),
+    getAccountPrefs(subject, { fresh: true }),
+  ]);
+  const timeZone = account.timeZone ?? prefs.timeZone;
+  const followsBrowser = account.timeZone === null;
   // Off for them, or for everyone: Home is the chat box either way.
   if (!prefs.enabled || !(await briefingsAllowed())) {
     return {
@@ -135,17 +163,22 @@ export async function readBriefing(subject: string, now: Date = new Date()): Pro
       document: null,
       generatedAt: null,
       nextAt: null,
-      timeZone: prefs.timeZone,
+      timeZone,
+      followsBrowser,
+      seenTimeZone: prefs.timeZone,
+      done: [],
       activeHours: { from: prefs.activeFrom, to: prefs.activeTo },
       refreshAt: null,
       updating: false,
       problem: null,
       connect: false,
+      readAloud: 'off',
     };
   }
-  const [row, connect] = await Promise.all([
+  const [row, connect, done] = await Promise.all([
     getDataStore().briefings.get(subject),
     shouldConnectFirst(subject),
+    whatIsDone(subject, now),
   ]);
   let document: BriefingDocument | null = null;
   if (row?.content) {
@@ -159,7 +192,10 @@ export async function readBriefing(subject: string, now: Date = new Date()): Pro
     document,
     generatedAt: document && row?.generatedAt ? row.generatedAt.toISOString() : null,
     nextAt: row?.nextRunAt ? row.nextRunAt.toISOString() : null,
-    timeZone: prefs.timeZone,
+    timeZone,
+    followsBrowser,
+    seenTimeZone: prefs.timeZone,
+    done: done.map((entry) => ({ ...entry, doneAt: entry.doneAt.toISOString() })),
     activeHours: { from: prefs.activeFrom, to: prefs.activeTo },
     refreshAt: refreshAllowedAt(row?.generatedAt ?? null, now)?.toISOString() ?? null,
     updating: writingSince !== null && now.getTime() - writingSince < WRITING_MINUTES * 60_000,
@@ -169,7 +205,74 @@ export async function readBriefing(subject: string, now: Date = new Date()): Pro
         ? 'needs-sign-in'
         : 'failed',
     connect,
+    readAloud: prefs.readAloud ? await scriptState(document, done) : 'off',
   };
+}
+
+/** Whether the script is there to play, and says nothing they have since marked done. */
+async function scriptState(
+  document: BriefingDocument | null,
+  done: { id: string }[]
+): Promise<BriefingView['readAloud']> {
+  if (!document || isQuietBriefing(document) || !(await resolveVoiceConfig())) return 'off';
+  return document.spoken !== null && knowsWhatIsDone(document, done) ? 'ready' : 'writing';
+}
+
+/** What the person marked done lately, opened. What will not open is left out. */
+async function whatIsDone(
+  subject: string,
+  now: Date
+): Promise<(DoneItem & { id: string; doneAt: Date })[]> {
+  const rows = await getDataStore().briefings.listDone(subject, doneSince(now));
+  if (rows.length === 0) return [];
+  const opened = await delegateClient().openForSubject(
+    subject,
+    rows.map((row) => row.content)
+  );
+  if (!opened.ok) return [];
+  return rows.flatMap((row, index) => {
+    const text = opened.val[index];
+    const item = text ? parseDoneItem(parsed(text)) : null;
+    return item ? [{ ...item, id: row.id, doneAt: row.doneAt }] : [];
+  });
+}
+
+/**
+ * Mark something on the briefing done. It is kept first and the redraft
+ * asked for after: a redraft that never comes leaves it crossed off, and
+ * the next full briefing leaves it out. Null when it could not be kept.
+ */
+export async function markDone(
+  subject: string,
+  item: DoneItem,
+  now: Date = new Date()
+): Promise<{ id: string; redraft: boolean } | null> {
+  // Pressed twice, or in two windows, it is still done once.
+  const already = (await whatIsDone(subject, now)).find(
+    (entry) => entry.title === item.title && entry.detail === item.detail
+  );
+  if (already) return { id: already.id, redraft: true };
+  const sealed = await delegateClient().sealForSubject(
+    subject,
+    [JSON.stringify(item)],
+    'automation'
+  );
+  if (!sealed.ok) return null;
+  const id = randomUUID();
+  await getDataStore().briefings.addDone({ id, subject, content: sealed.val[0], doneAt: now });
+  return { id, redraft: await askForRedraft(subject) };
+}
+
+/** Put something marked done back. False when they had nothing done by that id. */
+export async function putBack(subject: string, id: string): Promise<boolean> {
+  if (!(await getDataStore().briefings.deleteDone(subject, id))) return false;
+  await askForRedraft(subject);
+  return true;
+}
+
+/** One waiting takes in every press made before it starts (the job coalesces). */
+async function askForRedraft(subject: string): Promise<boolean> {
+  return (await agentJobsQueue().producer.enqueue(briefingRedraftJob(subject))).ok;
 }
 
 export type RefreshOutcome = 'queued' | 'off' | 'too-soon' | 'unavailable';
@@ -216,15 +319,16 @@ export async function briefingAfterConnect(subject: string): Promise<RefreshOutc
  */
 export async function briefingPromptBlocks(subject: string): Promise<LlmContentBlock[]> {
   const view = await readBriefing(subject);
-  if (!view.document || isQuietBriefing(view.document)) return [];
+  const document = view.document && withoutDone(view.document, view.done);
+  if (!document || isQuietBriefing(document)) return [];
   // The text is a model's, written from what tools returned: it cannot be
   // trusted to hold no closing tag of its own.
-  const text = briefingAsText(view.document).replace(/<\/(\s*attachment)/gi, '<\\/$1');
+  const text = briefingAsText(document).replace(/<\/(\s*attachment)/gi, '<\\/$1');
   return [
     {
       type: 'text',
       // The opening tag is what the thread knows a briefing by
-      // (lib/chat/copy-text.ts's `carriesBriefing`): it shows the person
+      // (lib/chat/copy-text.ts's `briefingCarried`): it shows the person
       // a mark that their message took this with it.
       text:
         `<attachment name="Home briefing" kind="briefing" written="${view.generatedAt ?? ''}">\n` +
@@ -252,11 +356,12 @@ export async function briefingForChat(subject: string): Promise<BriefingForChat>
   const view = await readBriefing(subject);
   if (!view.enabled) return { state: 'off' };
   if (!view.document) return { state: 'none-yet' };
-  if (isQuietBriefing(view.document)) return { state: 'quiet', generatedAt: view.generatedAt };
+  const document = withoutDone(view.document, view.done);
+  if (isQuietBriefing(document)) return { state: 'quiet', generatedAt: view.generatedAt };
   return {
     state: 'written',
     generatedAt: view.generatedAt,
-    text: briefingAsText(view.document),
+    text: briefingAsText(document),
   };
 }
 

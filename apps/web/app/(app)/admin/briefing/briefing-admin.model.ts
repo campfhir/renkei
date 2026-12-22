@@ -24,8 +24,17 @@ export interface AdminConnector {
   builtInLookFor: string;
 }
 
+export interface AdminModel {
+  id: string;
+  label: string;
+  isDefault: boolean;
+}
+
 export interface BriefingAdminView {
   enabled: boolean;
+  /** The model briefings are written with; null is the organization's default. */
+  modelId: string | null;
+  models: AdminModel[];
   connectors: AdminConnector[];
 }
 
@@ -40,6 +49,7 @@ export interface BriefingAdminState {
   /** The settings as last read from the server: Save sends what differs from them. */
   saved: BriefingAdminView;
   enabled: boolean;
+  modelId: string | null;
   drafts: Record<string, ConnectorDraft>;
   status: 'idle' | 'saving' | 'saved' | 'failed';
   problem: string | null;
@@ -47,6 +57,8 @@ export interface BriefingAdminState {
 
 export type BriefingAdminAction =
   | { type: 'enabledSet'; on: boolean }
+  /** A model picked; '' is the organization's default. */
+  | { type: 'modelPicked'; value: string }
   | { type: 'allowedSet'; key: string; on: boolean }
   | { type: 'wordsTyped'; key: string; words: string }
   /** The built-in words put back in a connector's box. */
@@ -69,6 +81,7 @@ export function initBriefingAdmin(view: BriefingAdminView): BriefingAdminState {
   return {
     saved: view,
     enabled: view.enabled,
+    modelId: view.modelId,
     drafts: draftsOf(view),
     status: 'idle',
     problem: null,
@@ -97,6 +110,8 @@ export function briefingAdminReducer(
   switch (action.type) {
     case 'enabledSet':
       return { ...state, enabled: action.on, status: 'idle', problem: null };
+    case 'modelPicked':
+      return { ...state, modelId: action.value || null, status: 'idle', problem: null };
     case 'allowedSet':
       return edited(state, action.key, { allowed: action.on });
     case 'wordsTyped':
@@ -141,6 +156,7 @@ export function tooLong(state: BriefingAdminState): string | null {
 
 export interface BriefingAdminRequest {
   enabled?: boolean;
+  modelId?: string | null;
   connectors?: Record<string, { allowed?: boolean; lookFor?: string | null }>;
 }
 
@@ -148,6 +164,7 @@ export interface BriefingAdminRequest {
 export function saveRequest(state: BriefingAdminState): BriefingAdminRequest {
   const request: BriefingAdminRequest = {};
   if (state.enabled !== state.saved.enabled) request.enabled = state.enabled;
+  if (state.modelId !== state.saved.modelId) request.modelId = state.modelId;
   const connectors: NonNullable<BriefingAdminRequest['connectors']> = {};
   for (const connector of state.saved.connectors) {
     const draft = state.drafts[connector.key];
@@ -168,6 +185,15 @@ export function isDirty(state: BriefingAdminState): boolean {
 
 export function canSave(state: BriefingAdminState): boolean {
   return state.status !== 'saving' && isDirty(state) && tooLong(state) === null;
+}
+
+/** What the model picker offers: the default by name, then every model there is. */
+export function modelChoices(view: BriefingAdminView): { value: string; label: string }[] {
+  const standing = view.models.find((model) => model.isDefault);
+  return [
+    { value: '', label: `Organization default${standing ? ` (${standing.label})` : ''}` },
+    ...view.models.map((model) => ({ value: model.id, label: model.label })),
+  ];
 }
 
 /** The connectors' rows are settled only while briefings are on. */
@@ -204,7 +230,20 @@ export function parseView(body: unknown): BriefingAdminView | null {
       },
     ];
   });
-  return { enabled: record.enabled, connectors };
+  const models = (Array.isArray(record.models) ? record.models : []).flatMap(
+    (entry: unknown): AdminModel[] => {
+      const row = recordOrNull(entry);
+      return row && typeof row.id === 'string' && typeof row.label === 'string'
+        ? [{ id: row.id, label: row.label, isDefault: row.isDefault === true }]
+        : [];
+    }
+  );
+  return {
+    enabled: record.enabled,
+    modelId: typeof record.modelId === 'string' ? record.modelId : null,
+    models,
+    connectors,
+  };
 }
 
 /** The server's refusal words, or a plain "Could not save." */

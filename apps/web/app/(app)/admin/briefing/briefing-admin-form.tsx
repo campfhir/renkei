@@ -1,7 +1,8 @@
 'use client';
 
 /**
- * Admin › Briefings: the switch for everyone's Home briefing, and a row
+ * Admin › Briefings: the switch for everyone's Home briefing, the model
+ * they are written with, and a row
  * per connector a briefing can read: whether it may, and the words its
  * digest is told to look for, which an operator can write over.
  *
@@ -9,7 +10,7 @@
  */
 
 import React, { useReducer } from 'react';
-import { Button, Notice, Textarea, cardClass } from '@renkei/ui';
+import { Button, Notice, Select, Textarea, cardClass } from '@renkei/ui';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import {
   LOOK_FOR_MAX_CHARS,
@@ -18,6 +19,7 @@ import {
   connectorsEnabled,
   initBriefingAdmin,
   isRewritten,
+  modelChoices,
   parseView,
   refusalWords,
   saveRequest,
@@ -77,6 +79,30 @@ export function BriefingAdminForm({ initial }: { initial: BriefingAdminView }) {
             </span>
           </span>
         </label>
+      </section>
+
+      <section className={cardClass()}>
+        <label htmlFor="briefing-model" className="text-sm font-medium">
+          Model for briefings
+        </label>
+        <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+          Every briefing is read and written with this model, whichever one people pick for their
+          chats. What it uses counts in the organization&rsquo;s usage, not against anyone&rsquo;s
+          limit.
+        </p>
+        <Select
+          id="briefing-model"
+          disabled={!on}
+          value={state.modelId ?? ''}
+          onChange={(event) => dispatch({ type: 'modelPicked', value: event.target.value })}
+          className="mt-2 w-full max-w-md"
+        >
+          {modelChoices(state.saved).map((choice) => (
+            <option key={choice.value} value={choice.value}>
+              {choice.label}
+            </option>
+          ))}
+        </Select>
       </section>
 
       <fieldset disabled={!on} className={on ? 'space-y-3' : 'space-y-3 opacity-60'}>

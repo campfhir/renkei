@@ -15,8 +15,9 @@ import { useTestDataStore } from '@renkei/db/testing';
 import { err, ok } from '@campfhir/safe-functions/helpers';
 import type { LlmRequest, LlmResponse, ResolvedLlm } from '@renkei/agent-llm';
 import { NOTHING_NEW, WRITE_BRIEFING_TOOL, parseBriefingDocument } from '@renkei/briefing';
-import { patchBriefingPrefs } from '@renkei/user-prefs';
-import { createBriefingHandler, sourcesOf } from './briefing';
+import { invalidateSettingsCache, setOrgSettings } from '@renkei/settings';
+import { patchAccountPrefs, patchBriefingPrefs, patchChatModelPrefs } from '@renkei/user-prefs';
+import { createBriefingHandler, createBriefingRedraftHandler, sourcesOf } from './briefing';
 import type { McpClient } from './mcp-client';
 
 let delegated = true;
@@ -91,6 +92,7 @@ function harness(script: Scripted) {
   const requests: LlmRequest[] = [];
   const minted: (readonly string[] | undefined)[] = [];
   const revoked: string[] = [];
+  const models: (string | null)[] = [];
   const toolCalls: { token: string; name: string }[] = [];
   const llm: ResolvedLlm = {
     provider: {
@@ -133,9 +135,13 @@ function harness(script: Scripted) {
     revokeToken: async (token) => {
       revoked.push(token);
     },
-    resolveLlm: async () => ok(llm),
+    resolveLlm: async (modelId) => {
+      models.push(modelId);
+      return ok(llm);
+    },
   });
-  return { handle, requests, minted, revoked, toolCalls };
+  const redraft = createBriefingRedraftHandler({ resolveLlm: async () => ok(llm) });
+  return { handle, redraft, requests, minted, revoked, toolCalls, models };
 }
 
 async function person(): Promise<string> {
@@ -204,6 +210,7 @@ const ZOOM_TOOLS = ['zoom_list_recordings', 'zoom_get_transcript'];
 describe('briefing job', () => {
   beforeEach(() => {
     delegated = true;
+    invalidateSettingsCache();
   });
   useTestDataStore();
 
@@ -236,6 +243,19 @@ describe('briefing job', () => {
     const notes = merge?.messages[0].content.flatMap((b) => (b.type === 'text' ? [b.text] : []));
     expect(notes?.join('')).toContain('<note about="work items"');
     expect(notes?.join('')).toContain('<note about="mail and calendar"');
+  });
+
+  it('tells every run the person’s own day, and keeps the zone it was written in', async () => {
+    const subject = await person();
+    await patchBriefingPrefs(subject, { timeZone: 'America/New_York' });
+    await patchAccountPrefs(subject, { timeZone: 'Asia/Tokyo' });
+    const { handle, requests } = harness(reads);
+    await handle({ payload: { subject } });
+
+    for (const request of requests) {
+      expect(JSON.stringify(request.system)).toContain('their time zone is Asia/Tokyo');
+    }
+    expect((await briefingOf(subject)).document?.timeZone).toBe('Asia/Tokyo');
   });
 
   it('puts the spend on the ledger as briefing, off the person’s limits', async () => {
@@ -368,5 +388,139 @@ describe('briefing job', () => {
       TOOLS.splice(-ZOOM_TOOLS.length);
     }
     expect(toolCalls).toHaveLength(24);
+  });
+
+  it('uses the model the organization picked for briefings, never the person’s chat model', async () => {
+    const subject = await person();
+    await patchChatModelPrefs(subject, { modelId: randomUUID() });
+    const first = harness(reads);
+    await first.handle({ payload: { subject } });
+    expect(first.models).toEqual([null]);
+
+    const modelId = randomUUID();
+    await setOrgSettings({ briefingModelId: modelId });
+    const second = harness(reads);
+    await second.handle({ payload: { subject } });
+    expect(second.models).toEqual([modelId]);
+  });
+
+  it('always comes with something to read to someone who has it read aloud', async () => {
+    const subject = await person();
+    await patchBriefingPrefs(subject, { readAloud: true });
+    // This model leaves the script out.
+    await harness(reads).handle({ payload: { subject } });
+    expect((await briefingOf(subject)).document?.spoken).toContain(
+      'Reply to Grace about the budget.'
+    );
+  });
+
+  it('says where a person away from the zone they keep is, and what time it is there', async () => {
+    const subject = await person();
+    await patchAccountPrefs(subject, { timeZone: 'America/Los_Angeles' });
+    await patchBriefingPrefs(subject, { timeZone: 'Asia/Tokyo' });
+    const { handle, requests } = harness(reads);
+    await handle({ payload: { subject } });
+    expect(JSON.stringify(requests.at(-1)?.system)).toContain(
+      'They keep America/Los_Angeles time but are in Asia/Tokyo at the moment'
+    );
+  });
+
+  describe('a redraft', () => {
+    const markDone = async (subject: string, title: string) => {
+      const id = randomUUID();
+      await getDataStore().briefings.addDone({
+        id,
+        subject,
+        content: fakeSeal(JSON.stringify({ title, detail: null })),
+        doneAt: new Date(),
+      });
+      return id;
+    };
+
+    it('is one model call that reads no connector and keeps when the briefing was written', async () => {
+      const subject = await person();
+      await harness(reads).handle({ payload: { subject } });
+      const before = await briefingOf(subject);
+      const id = await markDone(subject, 'Reply to Grace about the budget');
+
+      const { redraft, requests, minted, toolCalls } = harness(() =>
+        calls(WRITE_BRIEFING_TOOL, { ...DOCUMENT, lead: undefined })
+      );
+      await redraft({ payload: { subject } });
+
+      expect(requests).toHaveLength(1);
+      expect(minted).toEqual([]);
+      expect(toolCalls).toEqual([]);
+      const told = JSON.stringify(requests[0].messages);
+      expect(told).toContain('Report from jira_search_issues');
+      expect(told).toContain('Reply to Grace about the budget: marked done');
+      expect(told).toContain('<briefing>');
+
+      const after = await briefingOf(subject);
+      expect(after.document?.lead).toBeNull();
+      expect(after.document?.doneIds).toEqual([id]);
+      expect(after.row?.generatedAt).toEqual(before.row?.generatedAt);
+    });
+
+    it('asks nothing of the model when the briefing already knows what is done', async () => {
+      const subject = await person();
+      await harness(reads).handle({ payload: { subject } });
+      const untouched = harness(reads);
+      await untouched.redraft({ payload: { subject } });
+      expect(untouched.requests).toEqual([]);
+
+      await markDone(subject, 'Reply to Grace about the budget');
+      await untouched.redraft({ payload: { subject } });
+      await untouched.redraft({ payload: { subject } });
+      expect(untouched.requests).toHaveLength(1);
+    });
+
+    it('writes a script for someone who now has their briefing read aloud', async () => {
+      const subject = await person();
+      await harness(reads).handle({ payload: { subject } });
+      expect((await briefingOf(subject)).document?.spoken).toBeNull();
+
+      await patchBriefingPrefs(subject, { readAloud: true });
+      const { redraft, requests } = harness(() =>
+        calls(WRITE_BRIEFING_TOOL, { ...DOCUMENT, spoken: 'Start with Grace.' })
+      );
+      await redraft({ payload: { subject } });
+      await redraft({ payload: { subject } });
+      expect(requests).toHaveLength(1);
+      expect(JSON.stringify(requests[0].tools)).toContain('"spoken"');
+      expect((await briefingOf(subject)).document?.spoken).toBe('Start with Grace.');
+    });
+
+    it('is on the ledger as briefing, off the person’s limits', async () => {
+      const subject = await person();
+      await harness(reads).handle({ payload: { subject } });
+      await markDone(subject, 'Reply to Grace about the budget');
+      await harness(reads).redraft({ payload: { subject } });
+      expect(
+        await getDataStore().tokenLimits.spentSince(subject, new Date(Date.now() - 60_000))
+      ).toEqual([]);
+    });
+  });
+
+  it('tells the next full briefing what is done, and forgets what was done long ago', async () => {
+    const subject = await person();
+    const old = new Date(Date.now() - 20 * 24 * 60 * 60_000);
+    for (const [title, doneAt] of [
+      ['Sign the lease', new Date()],
+      ['Book the offsite', old],
+    ] as const) {
+      await getDataStore().briefings.addDone({
+        id: randomUUID(),
+        subject,
+        content: fakeSeal(JSON.stringify({ title, detail: null })),
+        doneAt,
+      });
+    }
+    const { handle, requests } = harness(reads);
+    await handle({ payload: { subject } });
+    const told = JSON.stringify(requests.at(-1)?.messages);
+    expect(told).toContain('Sign the lease');
+    expect(told).not.toContain('Book the offsite');
+    expect(await getDataStore().briefings.listDone(subject, new Date(0))).toHaveLength(1);
   });
 });

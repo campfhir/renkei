@@ -31,6 +31,17 @@ const digest = (subject: string, connector: string, minute: number) => ({
   generated_at: at(minute),
 });
 
+const DONE_1 = '00000000-0000-4000-8000-000000000001';
+const DONE_2 = '00000000-0000-4000-8000-000000000002';
+const DONE_3 = '00000000-0000-4000-8000-000000000003';
+
+const done = (subject: string, id: string, minute: number) => ({
+  id,
+  subject,
+  content: `uenc1:done-${id.slice(-1)}`,
+  done_at: at(minute),
+});
+
 // ann is due first, bob after her, cat has hers turned off, dan has none yet.
 const fixture = () => ({
   identities: [person('ann'), person('bob'), person('cat'), person('dan'), person('eve')],
@@ -45,6 +56,7 @@ const fixture = () => ({
     digest('ann', 'github', 3),
     digest('bob', 'jira', 10),
   ],
+  briefing_done: [done('ann', DONE_1, 6), done('ann', DONE_2, 8), done('bob', DONE_3, 11)],
 });
 
 /** A row made during the run: everything but when it was made. */
@@ -185,6 +197,62 @@ export const briefingScenarios: Scenario<DataStore>[] = [
       ann: await store.briefings.listDigests('ann'),
       all: await store.briefings.deleteDigestsExcept('bob', []),
       bob: await store.briefings.listDigests('bob'),
+    }),
+  },
+  {
+    method: 'briefings.redraft',
+    name: 'other words for the same briefing keep when it was written; a newer one is left alone',
+    fixture: fixture(),
+    run: async (store) => ({
+      ann: await store.briefings.redraft('ann', at(5), 'uenc1:reworded'),
+      bob: await store.briefings.redraft('bob', at(5), 'uenc1:reworded'),
+      rows: [await store.briefings.get('ann'), await store.briefings.get('bob')],
+    }),
+  },
+  {
+    method: 'briefings.listDone',
+    name: "one person's, the latest first, from a time on",
+    fixture: fixture(),
+    run: async (store) => [
+      await store.briefings.listDone('ann', at(0)),
+      await store.briefings.listDone('ann', at(7)),
+      await store.briefings.listDone('dan', at(0)),
+    ],
+  },
+  {
+    method: 'briefings.addDone',
+    name: 'one more marked done',
+    fixture: fixture(),
+    run: async (store) => {
+      await store.briefings.addDone({
+        id: '00000000-0000-4000-8000-000000000004',
+        subject: 'bob',
+        content: 'uenc1:done-4',
+        doneAt: at(12),
+      });
+      return store.briefings.listDone('bob', at(0));
+    },
+  },
+  {
+    method: 'briefings.deleteDone',
+    name: "takes back one's own, never somebody else's",
+    fixture: fixture(),
+    run: async (store) => ({
+      own: await store.briefings.deleteDone('ann', DONE_1),
+      again: await store.briefings.deleteDone('ann', DONE_1),
+      others: await store.briefings.deleteDone('ann', DONE_3),
+      ann: await store.briefings.listDone('ann', at(0)),
+      bob: await store.briefings.listDone('bob', at(0)),
+    }),
+  },
+  {
+    method: 'briefings.deleteDoneBefore',
+    name: 'the old ones go, for that person alone',
+    fixture: fixture(),
+    run: async (store) => ({
+      gone: await store.briefings.deleteDoneBefore('ann', at(8)),
+      ann: await store.briefings.listDone('ann', at(0)),
+      bob: await store.briefings.listDone('bob', at(0)),
     }),
   },
 ];

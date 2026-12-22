@@ -1,12 +1,17 @@
 import {
   CONNECT_HREF,
+  awayLine,
+  doneOf,
+  finished,
   canRefresh,
   canSend,
   dayShown,
   figureShare,
   greeting,
   homeFace,
+  homeLayout,
   homeReducer,
+  readAloudOffer,
   initHome,
   isUpdating,
   notice,
@@ -14,6 +19,8 @@ import {
   sendRequest,
   shouldPoll,
   updatedLine,
+  writtenZone,
+  zoneLine,
   zoneToSave,
   type HomeAction,
   type HomeBriefing,
@@ -34,10 +41,17 @@ const EMPTY: HomeDocument = {
   figures: [],
   goodToKnow: [],
   prompts: [],
+  timeZone: null,
+  doneIds: [],
 };
 const FULL: HomeDocument = {
   ...EMPTY,
-  lead: { title: 'Reply to Grace about the budget', why: 'She needs it before noon.', url: null },
+  lead: {
+    title: 'Reply to Grace about the budget',
+    why: 'She needs it before noon.',
+    url: null,
+    actions: ['Draft a reply to Grace'],
+  },
 };
 
 const briefing = (over: Partial<HomeBriefing> = {}): HomeBriefing => ({
@@ -46,11 +60,15 @@ const briefing = (over: Partial<HomeBriefing> = {}): HomeBriefing => ({
   generatedAt: '2026-12-09T12:30:00.000Z',
   nextAt: '2026-12-09T18:00:00.000Z',
   timeZone: 'America/New_York',
+  followsBrowser: true,
+  seenTimeZone: 'America/New_York',
+  done: [],
   activeHours: { from: 480, to: 1200 },
   refreshAt: null,
   updating: false,
   problem: null,
   connect: false,
+  readAloud: 'off',
   ...over,
 });
 
@@ -393,17 +411,49 @@ describe('the lines around the briefing', () => {
 });
 
 describe('the person’s time zone', () => {
-  it('is saved once, from the browser, when the briefing has none', () => {
-    const none = after({ type: 'read', briefing: briefing({ timeZone: null }) });
+  it('is saved from the browser when the briefing has none', () => {
+    const none = after({
+      type: 'read',
+      briefing: briefing({ timeZone: null, seenTimeZone: null }),
+    });
     expect(zoneToSave(none, 'Europe/Paris')).toBe('Europe/Paris');
     expect(zoneToSave(none, null)).toBeNull();
   });
 
-  it('is left alone when one is saved, or the briefing is off', () => {
-    expect(zoneToSave(after({ type: 'read', briefing: briefing() }), 'Europe/Paris')).toBeNull();
-    const off = after({ type: 'read', briefing: briefing({ enabled: false, timeZone: null }) });
-    expect(zoneToSave(off, 'Europe/Paris')).toBeNull();
+  it('is saved again when the person has travelled', () => {
+    const home = after({ type: 'read', briefing: briefing() });
+    expect(zoneToSave(home, 'Europe/Paris')).toBe('Europe/Paris');
+    expect(zoneToSave(home, ZONE)).toBeNull();
+  });
+
+  it('says where they are when they chose another to go by, and once', () => {
+    const chose = briefing({ followsBrowser: false, timeZone: 'America/Los_Angeles' });
+    expect(zoneToSave(after({ type: 'read', briefing: chose }), 'Asia/Tokyo')).toBe('Asia/Tokyo');
+    const said = { ...chose, seenTimeZone: 'Asia/Tokyo' };
+    expect(zoneToSave(after({ type: 'read', briefing: said }), 'Asia/Tokyo')).toBeNull();
+  });
+
+  it('waits for the briefing to be read', () => {
     expect(zoneToSave(initHome, 'Europe/Paris')).toBeNull();
+  });
+});
+
+describe('a briefing written in another zone', () => {
+  const written = briefing({ document: { ...FULL, timeZone: 'America/New_York' } });
+
+  it('keeps its own clock, and says so', () => {
+    expect(writtenZone(written, 'Europe/Paris')).toBe('America/New_York');
+    expect(zoneLine(written, 'Europe/Paris')).toBe('Times in this briefing are New York time.');
+  });
+
+  it('says nothing while the clocks agree, under either name', () => {
+    expect(zoneLine(written, 'America/New_York')).toBeNull();
+    expect(zoneLine(written, 'America/Toronto')).toBeNull();
+  });
+
+  it('is taken to be in the zone shown when it was written before its zone was kept', () => {
+    expect(writtenZone(briefing(), 'Europe/Paris')).toBe('Europe/Paris');
+    expect(zoneLine(briefing(), 'Europe/Paris')).toBeNull();
   });
 });
 
@@ -497,5 +547,180 @@ describe('what waits on the person’s OK', () => {
   it('names the first three and counts the rest', () => {
     expect(waitingOnHome(['A', 'B'])).toEqual({ shown: ['A', 'B'], more: 0 });
     expect(waitingOnHome(['A', 'B', 'C', 'D', 'E'])).toEqual({ shown: ['A', 'B', 'C'], more: 2 });
+  });
+});
+
+describe('someone in Tokyo who chose Los Angeles time', () => {
+  const now = new Date('2026-12-22T01:00:00.000Z');
+  const chose = briefing({ followsBrowser: false, timeZone: 'America/Los_Angeles' });
+
+  it('is told whose times these are and what time it is where they are', () => {
+    expect(awayLine(chose, 'Asia/Tokyo', now)).toBe(
+      'Times here are Los Angeles time. Where you are it is Tuesday 10:00 AM.'
+    );
+  });
+
+  it('is told nothing at home, or when they go by their browser', () => {
+    expect(awayLine(chose, 'America/Los_Angeles', now)).toBeNull();
+    expect(awayLine(briefing(), 'Asia/Tokyo', now)).toBeNull();
+  });
+});
+
+describe('marking something done', () => {
+  const LEAD = { title: 'Reply to Grace about the budget', detail: 'She needs it before noon.' };
+  const AT = '2026-12-09T13:00:00.000Z';
+  const read: HomeAction = { type: 'read', briefing: briefing() };
+  const marked: HomeAction = { type: 'doneMarked', item: LEAD, at: AT };
+  const saved: HomeAction = { type: 'doneSaved', item: LEAD, id: 'done-1' };
+  const entry = { id: 'done-1', ...LEAD, doneAt: AT };
+
+  it('crosses it off at once, and keeps it so if the page reads again before it is saved', () => {
+    expect(doneOf(after(read), LEAD)).toBeNull();
+    expect(doneOf(after(read, marked), LEAD)).toMatchObject({ id: null });
+    expect(doneOf(after(read, marked, read), LEAD)).toMatchObject({ id: null });
+  });
+
+  it('reads again once saved, until the briefing written without it is in', () => {
+    const waiting = after(read, marked, saved);
+    expect(doneOf(waiting, LEAD)?.id).toBe('done-1');
+    expect(shouldPoll(waiting)).toBe(true);
+    expect(updatedLine(waiting, new Date(AT), 'UTC')).toBe('Updating…');
+
+    const stillOld = homeReducer(waiting, { type: 'read', briefing: briefing({ done: [entry] }) });
+    expect(shouldPoll(stillOld)).toBe(true);
+    const redrafted = homeReducer(stillOld, {
+      type: 'read',
+      briefing: briefing({ document: { ...EMPTY, doneIds: ['done-1'] }, done: [entry] }),
+    });
+    expect(shouldPoll(redrafted)).toBe(false);
+    // Gone from the briefing, and still there to put back.
+    expect(finished(redrafted)).toEqual([entry]);
+  });
+
+  it('gives up waiting on a redraft that does not come; it stays crossed off', () => {
+    const state = after(read, marked, saved, { type: 'redraftOverdue' });
+    expect(shouldPoll(state)).toBe(false);
+    expect(doneOf(state, LEAD)).not.toBeNull();
+  });
+
+  it('is open again, with the reason, when it could not be saved', () => {
+    const state = after(read, marked, { type: 'doneFailed', item: LEAD, problem: 'No.' });
+    expect(doneOf(state, LEAD)).toBeNull();
+    expect(state.problem).toBe('No.');
+  });
+
+  it('can be undone, and is done again if that fails', () => {
+    const undone = after(read, marked, saved, { type: 'putBack', id: 'done-1' });
+    expect(doneOf(undone, LEAD)).toBeNull();
+    const failed = homeReducer(undone, { type: 'putBackFailed', done: entry, problem: 'No.' });
+    expect(doneOf(failed, LEAD)).toEqual(entry);
+  });
+
+  it('does not list what was done on an earlier briefing', () => {
+    const old = { ...entry, doneAt: '2026-12-08T13:00:00.000Z' };
+    const state = after({ type: 'read', briefing: briefing({ document: EMPTY, done: [old] }) });
+    expect(finished(state)).toEqual([]);
+  });
+
+  it('the same matter in other words is not done', () => {
+    const state = after(read, marked);
+    expect(doneOf(state, { ...LEAD, detail: 'She wrote again.' })).toBeNull();
+  });
+});
+
+describe('following up on something', () => {
+  const title = 'Review the notes';
+
+  it('puts an action in the box with what it is about, to be sent by the person', () => {
+    const state = after({ type: 'followedUp', title, ask: 'Summarize them' });
+    expect(state.draft).toBe('About “Review the notes”: Summarize them');
+    expect(canSend(state)).toBe(true);
+  });
+
+  it('something else puts just the item there, and waits for the rest', () => {
+    const state = after({ type: 'followedUp', title, ask: null });
+    expect(state.draft).toBe('About “Review the notes”: ');
+    expect(canSend(state)).toBe(false);
+    expect(canSend(homeReducer(state, { type: 'typed', text: `${state.draft}ping Sam` }))).toBe(
+      true
+    );
+  });
+
+  it('another press takes the first one’s place, and never the person’s own words', () => {
+    const first: HomeAction = { type: 'followedUp', title, ask: 'Summarize them' };
+    const second: HomeAction = { type: 'followedUp', title, ask: null };
+    expect(after(first, second).draft).toBe('About “Review the notes”: ');
+    expect(after({ type: 'typed', text: 'Tell Sam I am late.' }, first).draft).toBe(
+      'Tell Sam I am late.\nAbout “Review the notes”: Summarize them'
+    );
+  });
+});
+
+describe('the columns on a desktop', () => {
+  const all = { needsYou: true, toKnow: true, day: true };
+
+  it('are what needs the person, what is good to know, and the calendar by itself', () => {
+    expect(homeLayout(all)).toBe('three');
+  });
+
+  it('close up around a part with nothing in it', () => {
+    expect(homeLayout({ ...all, day: false })).toBe('noCalendar');
+    expect(homeLayout({ ...all, toKnow: false })).toBe('calendarRight');
+    expect(homeLayout({ ...all, needsYou: false })).toBe('calendarRight');
+    expect(homeLayout({ needsYou: true, toKnow: false, day: false })).toBe('single');
+  });
+});
+
+describe('hearing the briefing', () => {
+  const ready: HomeAction = { type: 'read', briefing: briefing({ readAloud: 'ready' }) };
+  const writing: HomeAction = { type: 'read', briefing: briefing({ readAloud: 'writing' }) };
+
+  it('is offered to someone who has theirs read aloud, and nobody else', () => {
+    expect(readAloudOffer(after(ready))).toEqual({ ready: true });
+    expect(readAloudOffer(after({ type: 'read', briefing: briefing() }))).toBeNull();
+    const quiet = briefing({ document: EMPTY, readAloud: 'ready' });
+    expect(readAloudOffer(after({ type: 'read', briefing: quiet }))).toBeNull();
+  });
+
+  it('waits for a script being written, reading again until it is there', () => {
+    expect(readAloudOffer(after(writing))).toEqual({ ready: false });
+    expect(after(writing).redrafting).toBe(true);
+    expect(after(writing, ready).redrafting).toBe(false);
+    expect(readAloudOffer(after(writing, ready))).toEqual({ ready: true });
+  });
+
+  it('a script that never comes is not waited on for good', () => {
+    expect(after(writing, { type: 'redraftOverdue' }, writing).redrafting).toBe(false);
+  });
+
+  it('is not played while it still says something just marked done', () => {
+    const marked = after(ready, {
+      type: 'doneMarked',
+      item: { title: 'Reply', detail: null },
+      at: '2026-12-09T13:00:00.000Z',
+    });
+    expect(readAloudOffer(marked)).toEqual({ ready: false });
+  });
+
+  it('goes from getting ready to playing, held, and over', () => {
+    const says = (...states: ('idle' | 'loading' | 'speaking' | 'paused')[]) =>
+      after(
+        ready,
+        { type: 'listenAsked' },
+        ...states.map((state): HomeAction => ({ type: 'speaker', state }))
+      ).listening;
+    expect(says()).toBe('getting');
+    expect(says('loading')).toBe('getting');
+    expect(says('loading', 'speaking')).toBe('playing');
+    // The gap before the next sentence is not "getting ready" again.
+    expect(says('loading', 'speaking', 'loading')).toBe('playing');
+    expect(says('speaking', 'paused')).toBe('paused');
+    expect(says('speaking', 'idle')).toBe('idle');
+  });
+
+  it('that fails says why and can be tried again', () => {
+    const state = after(ready, { type: 'listenAsked' }, { type: 'listenFailed', problem: 'No.' });
+    expect(state).toMatchObject({ listening: 'idle', problem: 'No.' });
+    expect(after(ready, { type: 'listenAsked' }).problem).toBeNull();
   });
 });

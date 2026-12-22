@@ -930,6 +930,47 @@ export function effectiveArchiveDays(
 }
 
 /**
+ * What Renkei holds about the person themselves (Preferences › Account).
+ */
+export const ACCOUNT_KEY = 'account';
+
+export interface AccountPrefs {
+  /**
+   * The time zone the person chose. Null follows their browser: a chat
+   * uses the zone it reports, and what runs with no browser there uses the
+   * one last seen (`BriefingPrefs.timeZone`).
+   */
+  timeZone: string | null;
+}
+
+export const DEFAULT_ACCOUNT_PREFS: AccountPrefs = { timeZone: null };
+
+/** Survives whatever jsonb hands back; anything unrecognisable is the default. */
+export function parseAccountPrefs(stored: unknown): AccountPrefs {
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
+    return DEFAULT_ACCOUNT_PREFS;
+  }
+  const zone: unknown = Reflect.get(stored, 'timeZone');
+  return { timeZone: isZoneName(zone) ? zone : null };
+}
+
+/** Some account preferences (see parsePrefsPatch). A zone nobody knows is refused, not dropped. */
+export function parseAccountPatch(raw: unknown): PrefsPatch<AccountPrefs> {
+  const parsed = parsePrefsPatch(
+    raw,
+    DEFAULT_ACCOUNT_PREFS,
+    parseAccountPrefs,
+    'account preference'
+  );
+  if (!parsed.ok) return parsed;
+  const zone: unknown = typeof raw === 'object' && raw ? Reflect.get(raw, 'timeZone') : null;
+  if (zone !== null && !isZoneName(zone)) {
+    return { ok: false, error: 'account.timeZone must be a time zone name, or null' };
+  }
+  return parsed;
+}
+
+/**
  * A person's Home briefing: what changed in their tools, written for them
  * in the background twice a day. On by default; a person turns it off
  * here, moves its two times, and leaves out connectors they would rather
@@ -956,8 +997,9 @@ export interface BriefingPrefs {
   activeFrom: number;
   activeTo: number;
   /**
-   * The zone the times are read in. Null until a browser of theirs
-   * has said where they are; the organization's zone stands in until then.
+   * The zone a browser of theirs last said they are in: Home keeps it
+   * current. A zone they chose (`AccountPrefs.timeZone`) goes before it,
+   * and the organization's stands in while there is neither.
    */
   timeZone: string | null;
   /**
@@ -965,6 +1007,8 @@ export interface BriefingPrefs {
    * the ones included, so a connector added later is in without asking.
    */
   excludedConnectors: string[];
+  /** Read to them when they ask: a script is written with each briefing, and Home offers to play it. */
+  readAloud: boolean;
 }
 
 export const DEFAULT_BRIEFING_PREFS: BriefingPrefs = {
@@ -976,6 +1020,7 @@ export const DEFAULT_BRIEFING_PREFS: BriefingPrefs = {
   activeTo: 20 * 60,
   timeZone: null,
   excludedConnectors: [],
+  readAloud: false,
 };
 
 /** A time of day a person can choose: a whole minute, midnight to 23:59. */
@@ -1028,6 +1073,7 @@ export function parseBriefingPrefs(stored: unknown): BriefingPrefs {
         }),
     timeZone: isZoneName(raw.timeZone) ? raw.timeZone : null,
     excludedConnectors: [...new Set(excluded)].sort(),
+    readAloud: boolOr(raw.readAloud, DEFAULT_BRIEFING_PREFS.readAloud),
   };
 }
 

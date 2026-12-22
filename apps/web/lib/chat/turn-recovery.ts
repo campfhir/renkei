@@ -287,6 +287,7 @@ export async function resumeChatTurn(turn: TurnRow): Promise<void> {
     settings: settingsResult.ok ? settingsResult.val : null,
     voice: turn.runner?.voice === true,
     timeZone: turn.runner?.timeZone ?? null,
+    seenTimeZone: turn.runner?.seenTimeZone ?? null,
     origin: turn.runner?.origin ?? null,
     addressedAgentId: turn.runner?.addressedAgentId ?? null,
     resume: { seed },
