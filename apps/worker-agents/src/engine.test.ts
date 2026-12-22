@@ -1,6 +1,6 @@
 /**
- * The engine and the action executor against a real database (skipped
- * without DATABASE_URL) and a scripted model/MCP pair. What must hold:
+ * The engine and the action executor against a real database (the file's
+ * own) and a scripted model/MCP pair. What must hold:
  *
  *  - the agent works autonomously — reads, retries after a failed call,
  *    and ends with finish_run; every model turn is a sealed row;
@@ -17,7 +17,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { closeDataStore, getDataStore, type Json } from '@renkei/db';
+import { getDataStore, type Json } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { ok } from '@campfhir/safe-functions/helpers';
 import {
   messagesChars,
@@ -72,8 +73,6 @@ const stubOpenForSubject = async (_subject: string, stored: string[]) => ({
   ok: true,
   val: stored.map(fakeOpen),
 });
-
-const maybe = process.env.DATABASE_URL ? describe : describe.skip;
 
 type Scripted = (request: LlmRequest, call: number) => LlmResponse;
 
@@ -178,11 +177,11 @@ class CapturingProducer implements QueueProducer {
   }
 }
 
-maybe('bot run engine', () => {
+describe('bot run engine', () => {
   jest.setTimeout(30_000);
+  // One database for the file: each test works under its own ids.
+  useTestDataStore({ per: 'file' });
 
-  // Every suite run works under its own subject and ids, so nothing needs
-  // deleting afterwards and a shared database never collides.
   const suiteId = randomUUID();
   const subject = `engine-subject-${suiteId.slice(0, 8)}`;
   /** Each seeded run's agent, for the owner-scoped reads. */
@@ -203,15 +202,6 @@ maybe('bot run engine', () => {
       // As migration 196 seeds it, in part.
       lockedHighRiskTools: ['outlook_send_mail'],
     });
-  });
-
-  afterAll(async () => {
-    await setOrgSettings({
-      agentRunTimeoutMinutes: 30,
-      agentRunToolCallBudget: 150,
-      agentActStepsRequireApproval: 'externally_triggered',
-    });
-    await closeDataStore();
   });
 
   async function seedRun(
@@ -814,8 +804,8 @@ maybe('bot run engine', () => {
       const llm = stubLlm((request, n) => {
         if (isSub(request)) {
           subTurns += 1;
-          // Keeps asking for reads; once told to stop, the call has no tools.
-          if (request.tools?.length === 0) {
+          // Keeps asking for reads until it is told to stop and may only answer.
+          if (request.toolChoice === 'none') {
             return {
               content: [{ type: 'text', text: 'Got two; the third was not made.' }],
               stopReason: 'end_turn',
