@@ -1916,6 +1916,9 @@ function bitbucketStepToken(origin, body) {
   return `${header}.${payload}.${signature.toString('base64url')}`;
 }
 
+/** The commit a merge makes on a demo repository's destination branch. */
+const PIPELINE_DEMO_MERGE_COMMIT = 'c0ffee5d4c3b';
+
 function pipelineDemoOf(fullName) {
   if (!PIPELINE_DEMO.has(fullName)) {
     PIPELINE_DEMO.set(fullName, {
@@ -1925,14 +1928,17 @@ function pipelineDemoOf(fullName) {
       ]),
       files: new Map(),
       // A repository named `…-watched-…` starts with a pull request open,
-      // develop into main, for a chat to watch (pr-watch.spec.ts).
+      // develop into main, for a chat to watch (pr-watch.spec.ts); one
+      // named `…-watched-merged-…` with that pull request merged already.
       pulls: fullName.includes('-watched-')
         ? [
             {
               id: 1,
               title: 'Cap invoice retries',
               description: '',
-              state: 'OPEN',
+              ...(fullName.includes('-watched-merged-')
+                ? { state: 'MERGED', merge_commit: { hash: PIPELINE_DEMO_MERGE_COMMIT } }
+                : { state: 'OPEN' }),
               source: { branch: { name: 'develop' }, commit: { hash: 'f6e5d4c3b2a1' } },
               destination: { branch: { name: 'main' } },
               author: { display_name: 'E2E Dev' },
@@ -1995,6 +2001,8 @@ function handlePipelineDemo(request, url, response) {
     if (!pr) return error(response, 404, 'not_found');
     if (pull[2] && request.method === 'POST') {
       pr.state = 'MERGED';
+      // The commit the merge made on the destination branch, as Bitbucket's answer names it.
+      pr.merge_commit = { hash: PIPELINE_DEMO_MERGE_COMMIT };
       return json(response, 200, pr);
     }
     return json(response, 200, pr);

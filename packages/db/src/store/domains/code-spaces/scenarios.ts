@@ -188,6 +188,44 @@ const prWakeFixture = {
   ],
 };
 
+const mergedFixture = {
+  ...prFixture,
+  pr_subscriptions: [
+    ...prFixture.pr_subscriptions,
+    subscription(uid(1220), {
+      pr_number: 3,
+      watch_reviews: true,
+      merge_commit: 'c0ffee1',
+      merge_branch: 'sandbox',
+    }),
+    subscription(uid(1221), {
+      pr_number: 4,
+      subscriber_subject: BOB,
+      merge_commit: 'c0ffee2',
+      merge_branch: 'main',
+    }),
+    subscription(uid(1222), {
+      pr_number: 5,
+      status: 'resolved',
+      merge_commit: 'c0ffee1',
+      merge_branch: 'sandbox',
+    }),
+    subscription(uid(1223), {
+      pr_number: 6,
+      watch_pipelines: false,
+      watch_reviews: true,
+      merge_commit: 'c0ffee1',
+      merge_branch: 'sandbox',
+    }),
+    subscription(uid(1224), {
+      repo_full_name: 'acme/gamma',
+      subscriber_subject: 'dan',
+      merge_commit: 'c0ffee1',
+      merge_branch: 'sandbox',
+    }),
+  ],
+};
+
 export const codeSpaceScenarios: Scenario<DataStore>[] = [
   {
     method: 'codeSpaces.workspaceBranches',
@@ -510,6 +548,121 @@ export const codeSpaceScenarios: Scenario<DataStore>[] = [
           ?.expiresAt,
         (await store.codeSpaces.getActivePrSubscription({ ...prKey, prNumber: 8 }))?.expiresAt,
       ];
+    },
+  },
+  {
+    method: 'codeSpaces.recordPrPipelineEvent',
+    name: 'the pipeline of a merge is read back as that, and waits to wake the chat',
+    fixture: prFixture,
+    run: async (store) => {
+      await store.codeSpaces.recordPrPipelineEvent({
+        subscriptionId: PR.bob,
+        providerRunId: 'r9',
+        conclusion: 'failure',
+        rawPayload: {},
+        actionTaken: null,
+        kind: 'merge_pipeline',
+        detail: { branch: 'sandbox', commit: 'c0ffee1' },
+        wakeState: 'pending',
+      });
+      const strip = (rows: { id: string; observedAt: Date }[]) =>
+        rows.map((row) => ({ ...row, id: undefined, observedAt: undefined }));
+      return [
+        strip(await store.codeSpaces.listPrEvents(PR.bob, 5)),
+        (await store.codeSpaces.listPendingPrWakes(10)).map((wake) => wake.kind),
+      ];
+    },
+  },
+  {
+    method: 'codeSpaces.followPrMerge',
+    name: 'an active watch moves to the merge and ends when told, sooner than before; an ended one does not',
+    fixture: prFixture,
+    run: async (store) => [
+      await store.codeSpaces.followPrMerge(PR.ann, { commit: 'c0ffee1', branch: 'sandbox' }, at(2)),
+      await store.codeSpaces.followPrMerge(
+        PR.annOld,
+        { commit: 'c0ffee1', branch: 'sandbox' },
+        at(2)
+      ),
+      await store.codeSpaces.followPrMerge(
+        uid(999),
+        { commit: 'c0ffee1', branch: 'sandbox' },
+        at(2)
+      ),
+      await store.codeSpaces.getActivePrSubscription(prKey),
+      await store.codeSpaces.listChatPrSubscriptions(CHAT.annCode),
+    ],
+  },
+  {
+    method: 'codeSpaces.setPrSubscriptionExpiry',
+    name: 'sooner or later, and only while active',
+    fixture: prFixture,
+    run: async (store) => {
+      await store.codeSpaces.setPrSubscriptionExpiry(PR.ann, at(2));
+      await store.codeSpaces.setPrSubscriptionExpiry(PR.bob, at(40));
+      await store.codeSpaces.setPrSubscriptionExpiry(PR.annOld, at(2));
+      return [
+        (await store.codeSpaces.getActivePrSubscription(prKey))?.expiresAt,
+        (await store.codeSpaces.getActivePrSubscription({ ...prKey, subscriberSubject: BOB }))
+          ?.expiresAt,
+        await store.codeSpaces.listExpiredPrSubscriptions(at(3), 10),
+      ];
+    },
+  },
+  {
+    method: 'codeSpaces.listMergeWatches',
+    name: 'active pipeline watches that followed a merge, one commit when named',
+    fixture: mergedFixture,
+    run: async (store) => [
+      await store.codeSpaces.listMergeWatches('github', 'acme/beta'),
+      await store.codeSpaces.listMergeWatches('github', 'acme/beta', 'c0ffee1'),
+      await store.codeSpaces.listMergeWatches('github', 'acme/beta', 'c0ffee9'),
+      await store.codeSpaces.listMergeWatches('atlassian-bitbucket', 'acme/beta'),
+    ],
+  },
+  {
+    method: 'codeSpaces.listWatchingSubscriptions',
+    name: 'a watch that followed its merge hears reviews still, and the pull request’s pipeline no more',
+    fixture: mergedFixture,
+    run: async (store) => {
+      const numbers = (rows: { prNumber: number }[]) => rows.map((row) => row.prNumber);
+      return [
+        numbers(
+          await store.codeSpaces.listWatchingSubscriptions('github', 'acme/beta', 'pipeline')
+        ),
+        numbers(await store.codeSpaces.listWatchingSubscriptions('github', 'acme/beta', 'review')),
+      ];
+    },
+  },
+  {
+    method: 'codeSpaces.savePrSubscription',
+    name: 'a pull request already merged starts on its merge; subscribing again to an open one clears it',
+    fixture: prFixture,
+    run: async (store) => {
+      const settings = {
+        ...prKey,
+        prNumber: 9,
+        spaceId: SPACE.annCode,
+        chatId: CHAT.annCode,
+        watchPipelines: true,
+        watchReviews: false,
+        wakeChat: true,
+        autoMerge: false,
+        instructionSealed: null,
+        expiresAt: at(2),
+        sourceBranch: 'fix/login',
+      };
+      const merge = async () => {
+        const row = await store.codeSpaces.getActivePrSubscription({ ...prKey, prNumber: 9 });
+        return row && { commit: row.mergeCommit, branch: row.mergeBranch };
+      };
+      await store.codeSpaces.savePrSubscription({
+        ...settings,
+        merge: { commit: 'c0ffee1', branch: 'sandbox' },
+      });
+      const merged = await merge();
+      await store.codeSpaces.savePrSubscription(settings);
+      return [merged, await merge()];
     },
   },
   {

@@ -16,11 +16,14 @@ import {
   catalogFrom,
   chooseLocale,
   chooseVoice,
+  ROWS_PAGE,
   comboboxReducer,
+  drawnGroups,
   effectiveLocale,
   flatItems,
   initialCombobox,
   localesOnOffer,
+  paceFixed,
   rowKey,
   selectedIndex,
   shownGroups,
@@ -170,6 +173,28 @@ describe('what the closed voice picker shows', () => {
   });
 });
 
+describe('the speed', () => {
+  const HD = v('en-US-Adam:DragonHDLatestNeural', 'Adam Dragon HD Latest', null, {
+    fixedPace: true,
+  });
+  const voices = [...VOICES, HD];
+
+  it('is not offered for an HD voice, and is for any other', () => {
+    expect(paceFixed(voices, HD.id, DEFAULTS.voice)).toBe(true);
+    expect(paceFixed(voices, 'en-GB-SoniaNeural', HD.id)).toBe(false);
+  });
+
+  it('goes by the default when no voice is chosen, or the chosen one is gone', () => {
+    expect(paceFixed(voices, null, HD.id)).toBe(true);
+    expect(paceFixed(voices, 'en-GB-LibbyNeural', HD.id)).toBe(true);
+    expect(paceFixed(voices, null, DEFAULTS.voice)).toBe(false);
+  });
+
+  it('is offered until the voices are known', () => {
+    expect(paceFixed(null, HD.id, DEFAULTS.voice)).toBe(false);
+  });
+});
+
 describe('the language list', () => {
   const locales = localesOnOffer(VOICES, SONIA, DEFAULTS);
 
@@ -264,6 +289,7 @@ describe('the combobox', () => {
       open: true,
       query: '',
       active: 2,
+      drawn: ROWS_PAGE,
     });
   });
 
@@ -297,6 +323,45 @@ describe('the combobox', () => {
     expect(open.active).toBe(1);
     expect(comboboxReducer(open, { type: 'close' }).open).toBe(false);
     expect(comboboxReducer(initialCombobox, { type: 'close' })).toBe(initialCombobox);
+  });
+});
+
+describe('a list of over a thousand voices', () => {
+  const run = (actions: ComboboxAction[]) => actions.reduce(comboboxReducer, initialCombobox);
+
+  it('opens with a page of rows, and draws another as its end is neared', () => {
+    const open = run([{ type: 'open', selectedIndex: 0 }]);
+    expect(open.drawn).toBe(ROWS_PAGE);
+    expect(comboboxReducer(open, { type: 'near-end' }).drawn).toBe(2 * ROWS_PAGE);
+  });
+
+  it('always draws the highlighted row: a choice far down, or an arrow up to the last', () => {
+    expect(run([{ type: 'open', selectedIndex: 900 }]).drawn).toBeGreaterThan(900);
+    const last = run([
+      { type: 'open', selectedIndex: 0 },
+      { type: 'move', by: -1, count: 1300 },
+    ]);
+    expect(last.active).toBe(1299);
+    expect(last.drawn).toBeGreaterThan(1299);
+  });
+
+  it('a search starts from one page again', () => {
+    const searched = run([
+      { type: 'open', selectedIndex: 900 },
+      { type: 'search', query: 'warm' },
+    ]);
+    expect(searched.drawn).toBe(ROWS_PAGE);
+  });
+
+  it('cuts the last group drawn and leaves out those after it', () => {
+    const groups: Group<string>[] = [
+      { key: 'a', label: 'A', items: ['a1', 'a2'] },
+      { key: 'b', label: 'B', items: ['b1', 'b2'] },
+      { key: 'c', label: 'C', items: ['c1'] },
+    ];
+    expect(flatItems(drawnGroups(groups, 3))).toEqual(['a1', 'a2', 'b1']);
+    expect(drawnGroups(groups, 2).map((group) => group.key)).toEqual(['a']);
+    expect(drawnGroups(groups, 9)).toEqual(groups);
   });
 });
 

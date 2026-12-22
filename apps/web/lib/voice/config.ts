@@ -7,7 +7,10 @@
  *
  * The voice list is cached longer (an hour) because the vendor's catalog
  * changes rarely and every chat page would otherwise ask for it: one call
- * per org per hour, whichever person opens the picker.
+ * per org per hour, whichever person opens the picker. Past the hour the
+ * list is still handed over at once and renewed behind it, and people asking
+ * while a listing is under way share it, so nobody but the first ever waits
+ * for the vendor.
  */
 
 import { loadKeyring } from '@renkei/crypto';
@@ -69,6 +72,11 @@ interface VoicesCacheEntry {
 }
 
 let voicesCache: VoicesCacheEntry | null = null;
+/** The listing under way, shared by everyone who asks meanwhile. */
+let voicesListing: {
+  fingerprint: string;
+  result: Promise<VoiceOutcome<VoiceInfo[]>>;
+} | null = null;
 
 function fingerprintOf(config: VoiceConfig): string {
   return `${config.provider} ${config.region} ${config.endpoint ?? ''} ${config.apiKey.slice(-6)}`;
@@ -84,25 +92,45 @@ export async function listVoicesCached(resolved: {
   provider: VoiceProvider;
 }): Promise<VoiceOutcome<VoiceInfo[]>> {
   const fingerprint = fingerprintOf(resolved.config);
-  if (
-    voicesCache &&
-    voicesCache.fingerprint === fingerprint &&
-    voicesCache.expiresAt > Date.now()
-  ) {
-    return { ok: true, val: voicesCache.voices };
-  }
-  const result = await resolved.provider.listVoices();
-  if (result.ok) {
-    voicesCache = {
-      voices: result.val,
-      fingerprint,
-      expiresAt: Date.now() + VOICES_CACHE_TTL_MS,
-    };
-  }
-  return result;
+  const cached = voicesCache?.fingerprint === fingerprint ? voicesCache : null;
+  if (cached && cached.expiresAt > Date.now()) return { ok: true, val: cached.voices };
+  const listing = listVoicesOnce(resolved.provider, fingerprint);
+  if (!cached) return listing;
+  // A renewal that fails leaves the list as it was; the next ask tries again.
+  void listing.catch(() => undefined);
+  return { ok: true, val: cached.voices };
+}
+
+function listVoicesOnce(
+  provider: VoiceProvider,
+  fingerprint: string
+): Promise<VoiceOutcome<VoiceInfo[]>> {
+  if (voicesListing?.fingerprint === fingerprint) return voicesListing.result;
+  const listing = {
+    fingerprint,
+    result: provider
+      .listVoices()
+      .then((result) => {
+        // Dropped meanwhile (the admin form saved): not remembered.
+        if (result.ok && voicesListing === listing) {
+          voicesCache = {
+            voices: result.val,
+            fingerprint,
+            expiresAt: Date.now() + VOICES_CACHE_TTL_MS,
+          };
+        }
+        return result;
+      })
+      .finally(() => {
+        if (voicesListing === listing) voicesListing = null;
+      }),
+  };
+  voicesListing = listing;
+  return listing.result;
 }
 
 /** Drop the cached voice list — after the admin form saves. */
 export function invalidateVoicesCache(): void {
   voicesCache = null;
+  voicesListing = null;
 }

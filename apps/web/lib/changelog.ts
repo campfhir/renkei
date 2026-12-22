@@ -85,6 +85,30 @@ export const CHANGELOG: ChangelogRelease[] = [
           'Preferences › Time zone, under Account, sets the clock your briefing and your chats go by. Left alone, it follows your browser, and now moves with you when you travel.',
       },
       {
+        kind: 'fixed',
+        title: 'Pausing a reply being read holds until you resume',
+        detail:
+          'After Pause, the voice could carry on by itself when its next sentence arrived, or when the voice menu was opened. It now stays paused and Resume picks up where it left off.',
+      },
+      {
+        kind: 'fixed',
+        title: 'The voice list opens at once',
+        detail:
+          "In Preferences and in the chat's voice menu, the list of voices no longer freezes the page as it opens, is searched, or the pointer moves over it, and the voices are not loaded again each time the menu opens.",
+      },
+      {
+        kind: 'fixed',
+        title: "A voice's sample is that voice, HD voices included",
+        detail:
+          "Pressing play on a Dragon HD voice read the sample in the organization's default voice, and choosing one was not kept. Each now speaks as itself, in the sample, in replies and once saved. HD voices speak at their own pace, so the speed is switched off while one is chosen. Pressing play on one voice while another was still loading no longer leaves the second silent.",
+      },
+      {
+        kind: 'added',
+        title: 'A chat watching a pull request now watches the pipeline its merge starts',
+        detail:
+          'Ask a code chat to merge a pull request and watch the pipeline, and it no longer sleeps and looks again later. The watch carries on to the pipeline the merge starts on the branch it went into, on GitHub and Bitbucket, whether the chat merged it, the watch merged it on green, or someone merged it on the host; the chat is woken with how that pipeline ended, and the row above the message box says what it is waiting for. A pipeline that is run again, by the chat or on the host, is heard as a new outcome too, and on Bitbucket a re-run that passes is no longer read as the failure it repeats. If no pipeline starts within an hour of the merge, the watch ends on its own. On GitHub, hearing a merge made on github.com needs the App to subscribe to Pull requests events.',
+      },
+      {
         kind: 'changed',
         title:
           'Everyone working on a repository sees the same environments, pipelines and deployments',

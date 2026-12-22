@@ -65,8 +65,9 @@ export function canSave(state: VoicePrefsFormState): boolean {
   return state.status !== 'saving' && isDirty(state);
 }
 
-/** The speed slider's label: "Speed: 1.25×". */
-export function speedLabel(rate: number): string {
+/** The speed slider's label: "Speed: 1.25×", or plain "Speed" for a voice that keeps its own. */
+export function speedLabel(rate: number, fixedPace: boolean): string {
+  if (fixedPace) return 'Speed';
   return `Speed: ${rate.toFixed(2)}×`;
 }
 

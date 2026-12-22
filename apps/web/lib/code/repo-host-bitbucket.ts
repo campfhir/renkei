@@ -40,7 +40,11 @@ function prState(pr: Record<string, unknown>): HostPullRequestState {
   return 'open';
 }
 
-function pullRequestOf(workspace: string, repoSlug: string, pr: Record<string, unknown>): HostPullRequest {
+function pullRequestOf(
+  workspace: string,
+  repoSlug: string,
+  pr: Record<string, unknown>
+): HostPullRequest {
   const id = Number(num(pr.id)) || 0;
   return {
     number: id,
@@ -126,7 +130,8 @@ export function bitbucketHostAdapter(context: RepoHostContext): RepoHostAdapter 
       const target = workspaceRepo(fullName);
       if (!target) return { ok: false, error: 'The repository name is not usable.' };
       const max = options?.max ?? 20;
-      const state = options?.state === 'closed' ? 'MERGED' : options?.state === 'all' ? undefined : 'OPEN';
+      const state =
+        options?.state === 'closed' ? 'MERGED' : options?.state === 'all' ? undefined : 'OPEN';
       const parts = [`pagelen=${max}`, 'sort=-updated_on', ...(state ? [`state=${state}`] : [])];
       const result = await bbJson(
         auth,
@@ -167,7 +172,11 @@ export function bitbucketHostAdapter(context: RepoHostContext): RepoHostAdapter 
         { method: 'POST' }
       );
       if (!result.ok) return result;
-      return { ok: true, url: prUrl(target.workspace, target.repoSlug, number) };
+      return {
+        ok: true,
+        url: prUrl(target.workspace, target.repoSlug, number),
+        commit: str(rec(result.body.merge_commit).hash),
+      };
     },
 
     async listCommits(fullName, options) {

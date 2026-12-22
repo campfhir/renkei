@@ -169,7 +169,11 @@ export function githubHostAdapter(
         { method: 'PUT' }
       );
       if (!result.ok) return result;
-      return { ok: true, url: prUrl(target.owner, target.repo, number) };
+      return {
+        ok: true,
+        url: prUrl(target.owner, target.repo, number),
+        commit: str(rec(result.body).sha),
+      };
     },
 
     async listCommits(fullName, options) {

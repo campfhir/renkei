@@ -28,9 +28,7 @@ export interface MicrosoftAccess {
   indexing: OutlookIndexingPrefs;
 }
 
-export async function resolveMicrosoftAccess(
-  accountId: string
-): Promise<MicrosoftAccess> {
+export async function resolveMicrosoftAccess(accountId: string): Promise<MicrosoftAccess> {
   const grant = { provider: MICROSOFT, accountId };
   const described = await delegateGrants().describe(grant);
   if (!described.ok) {

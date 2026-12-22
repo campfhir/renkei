@@ -17,6 +17,7 @@ jest.mock('./repo-host-lite', () => ({
   getBitbucketReview: jest.fn(),
   getBitbucketComment: jest.fn(),
   readBitbucketPullRequestState: jest.fn(),
+  readGitHubPullRequestState: jest.fn(),
   mergeBitbucketPullRequest: jest.fn(),
 }));
 jest.mock('./chat-note', () => ({ insertChatNote: jest.fn() }));
@@ -40,6 +41,8 @@ import {
   parseBitbucketReview,
   parseGitHubReview,
   parseGitHubWorkflowRun,
+  parseGitHubPullRequestClosed,
+  createGitHubPrClosedHandler,
 } from './pr-pipeline-events';
 import type { ClaimedEvent } from '../queue';
 import { authedFetch } from '@renkei/delegate-client';
@@ -62,6 +65,8 @@ const {
   getBitbucketReview: mockBitbucketReview,
   getBitbucketComment: mockBitbucketComment,
   readBitbucketPullRequestState: mockBitbucketState,
+  readGitHubPullRequestState: mockGitHubState,
+  mergeBitbucketPullRequest: mockBitbucketMerge,
 } = jest.requireMock<{
   readGitHubWorkflowRun: jest.Mock;
   getGitHubReview: jest.Mock;
@@ -70,15 +75,22 @@ const {
   getBitbucketReview: jest.Mock;
   getBitbucketComment: jest.Mock;
   readBitbucketPullRequestState: jest.Mock;
+  readGitHubPullRequestState: jest.Mock;
+  mergeBitbucketPullRequest: jest.Mock;
 }>('./repo-host-lite');
 
-/** GitHub reports the run with this conclusion, on this attempt. */
-function runIs(conclusion: string, attempt = 1): void {
+/** The commit a pull request's own runs are on, and the one its merge made. */
+const PR_HEAD = 'a1b2c3d';
+const MERGE = 'c0ffee1';
+
+/** GitHub reports the run with this conclusion, on this attempt, on this commit. */
+function runIs(conclusion: string, attempt = 1, headSha = PR_HEAD): void {
   mockRun.mockResolvedValue({
     conclusion,
     name: 'CI',
     url: 'https://github.com/acme/site/actions/runs/999',
     attempt,
+    headSha,
   });
 }
 const { insertChatNote: mockInsertChatNote } = jest.requireMock<{ insertChatNote: jest.Mock }>(
@@ -124,13 +136,35 @@ describe('parseGitHubWorkflowRun', () => {
         repository: { full_name: 'acme/site' },
         workflow_run: { id: 999, pull_requests: [{ number: 42 }, { number: 7 }] },
       })
-    ).toEqual({ repoFullName: 'acme/site', runId: '999', prNumbers: [42, 7] });
+    ).toEqual({
+      repoFullName: 'acme/site',
+      runId: '999',
+      prNumbers: [42, 7],
+      completed: true,
+      headSha: '',
+    });
   });
 
-  it('is null for a run that is not yet completed — nothing to act on', () => {
+  it('reads a run still going, and the commit it is on: what a watch of a merge goes by', () => {
     expect(
       parseGitHubWorkflowRun({
-        action: 'requested',
+        action: 'in_progress',
+        repository: { full_name: 'acme/site' },
+        workflow_run: { id: 999, head_sha: 'c0ffee1' },
+      })
+    ).toEqual({
+      repoFullName: 'acme/site',
+      runId: '999',
+      prNumbers: [],
+      completed: false,
+      headSha: 'c0ffee1',
+    });
+  });
+
+  it('is null for anything else that happens to a run', () => {
+    expect(
+      parseGitHubWorkflowRun({
+        action: 'deleted',
         repository: { full_name: 'acme/site' },
         workflow_run: { id: 999 },
       })
@@ -216,16 +250,23 @@ describe('parseBitbucketReview', () => {
   });
 });
 
-function workflowRunEvent(prNumbers: number[]): ClaimedEvent {
+function workflowRunEvent(
+  prNumbers: number[],
+  run: { action?: string; headSha?: string } = {}
+): ClaimedEvent {
   return {
     id: 'evt-1',
     source: 'github',
     type: 'workflow_run',
     attempts: 1,
     payload: {
-      action: 'completed',
+      action: run.action ?? 'completed',
       repository: { full_name: 'acme/site' },
-      workflow_run: { id: 999, pull_requests: prNumbers.map((number) => ({ number })) },
+      workflow_run: {
+        id: 999,
+        head_sha: run.headSha ?? PR_HEAD,
+        pull_requests: prNumbers.map((number) => ({ number })),
+      },
     },
   };
 }
@@ -238,6 +279,8 @@ const SUB = '00000000-0000-4000-8000-000000000001';
 const db = useTestDataStore();
 
 interface Subscription {
+  merge_commit?: string;
+  merge_branch?: string;
   chat_id: string | null;
   subscriber_subject: string;
   wake_chat: boolean;
@@ -601,13 +644,16 @@ const bitbucketAuth = authedFetch(
   'atlassian-bitbucket:tenant-1:bob'
 );
 
-function commitStatusEvent(type = 'repo:commit_status_updated'): ClaimedEvent {
+function commitStatusEvent(type = 'repo:commit_status_updated', commit = ''): ClaimedEvent {
   return {
     id: 'evt-3',
     source: 'atlassian-bitbucket',
     type,
     attempts: 1,
-    payload: { repository: { full_name: 'acme/site' }, commit_status: { state: 'SUCCESSFUL' } },
+    payload: {
+      repository: { full_name: 'acme/site' },
+      commit_status: { state: 'SUCCESSFUL', ...(commit ? { commit: { hash: commit } } : {}) },
+    },
   };
 }
 
@@ -844,5 +890,381 @@ describe('how a delivery reads on the Events page', () => {
     await seedBitbucketWatch();
     mockResolveBitbucket.mockResolvedValue(null);
     expect(await createBitbucketPrPipelineHandler()(commitStatusEvent())).toBe('skipped');
+  });
+});
+
+/** When the one watch ends on its own, in minutes from now. */
+async function endsInMinutes(): Promise<number> {
+  const [watch] = await db.store.codeSpaces.listChatPrSubscriptions(CHAT);
+  return Math.round(((watch?.expiresAt.getTime() ?? 0) - Date.now()) / 60_000);
+}
+
+const HOUR = 60;
+const WEEK = 7 * 24 * 60;
+
+describe('a merge is followed to its pipeline', () => {
+  const githubMerged = () =>
+    mockGitHubState.mockResolvedValue({
+      state: 'merged',
+      by: 'dana',
+      reason: '',
+      url: 'https://github.com/acme/site/pull/42',
+      branch: 'sandbox',
+      mergeCommit: MERGE,
+    });
+  const watching = (extra: Partial<Subscription> = {}) =>
+    seedSubscription({
+      chat_id: CHAT,
+      subscriber_subject: 'bob@example.com',
+      wake_chat: true,
+      auto_merge: false,
+      pr_number: 42,
+      ...extra,
+    });
+
+  it('the watch’s own merge on green: it goes on to the merge’s commit and waits an hour for a pipeline', async () => {
+    await watching({ auto_merge: true });
+    mockResolveGitHub.mockResolvedValue({ auth, login: 'bob' });
+    runIs('success');
+    mockMerge.mockResolvedValue({ ok: true, url: 'https://github.com/acme/site/pull/42' });
+    githubMerged();
+
+    await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
+
+    expect(await recorded()).toMatchObject({
+      actionTaken: 'merged',
+      wakeState: 'pending',
+      detail: { mergeBranch: 'sandbox' },
+    });
+    expect(await db.store.codeSpaces.listMergeWatches('github', 'acme/site', MERGE)).toMatchObject([
+      { id: SUB, mergeBranch: 'sandbox' },
+    ]);
+    expect(await endsInMinutes()).toBe(HOUR);
+  });
+
+  it('a merge the host gives no commit for ends the watch, as before', async () => {
+    await watching({ auto_merge: true });
+    mockResolveGitHub.mockResolvedValue({ auth, login: 'bob' });
+    runIs('success');
+    mockMerge.mockResolvedValue({ ok: true, url: 'https://github.com/acme/site/pull/42' });
+    mockGitHubState.mockResolvedValue(null);
+
+    await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
+
+    expect(await db.store.codeSpaces.listChatPrSubscriptions(CHAT)).toEqual([]);
+  });
+
+  it('a merge on GitHub itself: the chat is told, and the watch goes on to the merge’s pipeline', async () => {
+    await watching();
+    mockResolveGitHub.mockResolvedValue({ auth, login: 'bob' });
+    githubMerged();
+    const closed: ClaimedEvent = {
+      id: 'evt-7',
+      source: 'github',
+      type: 'pull_request',
+      attempts: 1,
+      payload: {
+        action: 'closed',
+        repository: { full_name: 'acme/site' },
+        pull_request: { number: 42 },
+      },
+    };
+
+    expect(await createGitHubPrClosedHandler()(closed)).toBeUndefined();
+    // Following already: the same delivery again is not news.
+    expect(await createGitHubPrClosedHandler()(closed)).toBe('skipped');
+
+    expect(await db.store.codeSpaces.listPrEvents(SUB, 5)).toMatchObject([
+      {
+        kind: 'closed',
+        conclusion: 'merged',
+        wakeState: 'pending',
+        detail: { by: 'dana', mergeBranch: 'sandbox' },
+      },
+    ]);
+    expect(await db.store.codeSpaces.listMergeWatches('github', 'acme/site')).toHaveLength(1);
+    expect(await endsInMinutes()).toBe(HOUR);
+  });
+
+  it('a pull request closed on GitHub without merging is told, and nothing is followed', async () => {
+    await watching();
+    mockResolveGitHub.mockResolvedValue({ auth, login: 'bob' });
+    mockGitHubState.mockResolvedValue({
+      state: 'declined',
+      by: '',
+      reason: '',
+      url: '',
+      branch: 'sandbox',
+      mergeCommit: '',
+    });
+    await createGitHubPrClosedHandler()({
+      id: 'evt-7',
+      source: 'github',
+      type: 'pull_request',
+      attempts: 1,
+      payload: {
+        action: 'closed',
+        repository: { full_name: 'acme/site' },
+        pull_request: { number: 42 },
+      },
+    });
+    expect(await recorded()).toMatchObject({ kind: 'closed', conclusion: 'declined' });
+    expect(await db.store.codeSpaces.listMergeWatches('github', 'acme/site')).toEqual([]);
+  });
+
+  it('a pull request opened, edited or pushed to on GitHub is nobody’s news', () => {
+    expect(
+      parseGitHubPullRequestClosed({
+        action: 'synchronize',
+        repository: { full_name: 'acme/site' },
+        pull_request: { number: 42 },
+      })
+    ).toBeNull();
+  });
+
+  it('a merge on Bitbucket itself is followed the same way', async () => {
+    await seedBitbucketWatch();
+    mockBitbucketState.mockResolvedValue({
+      state: 'merged',
+      by: 'Dana',
+      reason: '',
+      url: 'https://bitbucket.org/acme/site/pull-requests/42',
+      branch: 'sandbox',
+      mergeCommit: MERGE,
+    });
+    await createBitbucketPrClosedHandler()({
+      id: 'evt-5',
+      source: 'atlassian-bitbucket',
+      type: 'pullrequest:fulfilled',
+      attempts: 1,
+      payload: { repository: { full_name: 'acme/site' }, pullrequest: { id: 42 } },
+    });
+    expect(
+      await db.store.codeSpaces.listMergeWatches('atlassian-bitbucket', 'acme/site', MERGE)
+    ).toHaveLength(1);
+  });
+
+  it('a watch of reviews alone follows nothing: the chat is told and judges', async () => {
+    await watching({ watch_pipelines: false, watch_reviews: true });
+    mockResolveGitHub.mockResolvedValue({ auth, login: 'bob' });
+    githubMerged();
+    await createGitHubPrClosedHandler()({
+      id: 'evt-7',
+      source: 'github',
+      type: 'pull_request',
+      attempts: 1,
+      payload: {
+        action: 'closed',
+        repository: { full_name: 'acme/site' },
+        pull_request: { number: 42 },
+      },
+    });
+    expect(await recorded()).toMatchObject({ kind: 'closed', wakeState: 'pending', detail: {} });
+    expect((await recorded())?.detail).not.toHaveProperty('mergeBranch');
+    expect(await endsInMinutes()).toBe(WEEK);
+  });
+});
+
+describe('the pipeline of a merge on GitHub', () => {
+  const followed = () =>
+    seedSubscription({
+      chat_id: CHAT,
+      subscriber_subject: 'bob@example.com',
+      wake_chat: true,
+      auto_merge: false,
+      pr_number: 42,
+      merge_commit: MERGE,
+      merge_branch: 'sandbox',
+    });
+  const onMerge = (action: string) => workflowRunEvent([], { action, headSha: MERGE });
+
+  beforeEach(() => {
+    mockResolveGitHub.mockResolvedValue({ auth, login: 'bob' });
+  });
+
+  it('wakes the chat with how it ended, names the branch, and leaves an hour for another to follow', async () => {
+    await followed();
+    runIs('failure', 1, MERGE);
+
+    expect(await createGitHubPrPipelineHandler()(onMerge('completed'))).toBeUndefined();
+
+    expect(await recorded()).toMatchObject({
+      kind: 'merge_pipeline',
+      conclusion: 'failure',
+      wakeState: 'pending',
+      detail: { workflow: 'CI', branch: 'sandbox', commit: MERGE },
+    });
+    expect(await endsInMinutes()).toBe(HOUR);
+  });
+
+  it('the same run started again is a new outcome, and wakes the chat again', async () => {
+    await followed();
+    runIs('failure', 1, MERGE);
+    await createGitHubPrPipelineHandler()(onMerge('completed'));
+    // Re-run on GitHub, or by the chat: the same run, a second attempt.
+    runIs('success', 2, MERGE);
+    expect(await createGitHubPrPipelineHandler()(onMerge('completed'))).toBeUndefined();
+
+    const events = await db.store.codeSpaces.listPrEvents(SUB, 5);
+    expect(Object.fromEntries(events.map((event) => [event.conclusion, event.wakeState]))).toEqual({
+      failure: 'pending',
+      success: 'pending',
+    });
+  });
+
+  it('one still going wakes nobody and holds the watch for as long as a run can take', async () => {
+    await followed();
+    runIs('running', 1, MERGE);
+
+    await createGitHubPrPipelineHandler()(onMerge('in_progress'));
+
+    expect(await recorded()).toMatchObject({ kind: 'merge_pipeline', wakeState: null });
+    expect(await endsInMinutes()).toBe(WEEK);
+
+    // And is heard from again when it ends.
+    runIs('success', 1, MERGE);
+    await createGitHubPrPipelineHandler()(onMerge('completed'));
+    expect(await recorded()).toMatchObject({ conclusion: 'success', wakeState: 'pending' });
+    expect(await endsInMinutes()).toBe(HOUR);
+  });
+
+  it('a run called off wakes nobody', async () => {
+    await followed();
+    runIs('other', 1, MERGE);
+    await createGitHubPrPipelineHandler()(onMerge('completed'));
+    expect(await recorded()).toMatchObject({ conclusion: 'other', wakeState: null });
+  });
+
+  it('the same outcome delivered twice is heard once', async () => {
+    await followed();
+    runIs('success', 1, MERGE);
+    await createGitHubPrPipelineHandler()(onMerge('completed'));
+    expect(await createGitHubPrPipelineHandler()(onMerge('completed'))).toBe('skipped');
+    expect(await db.store.codeSpaces.listPrEvents(SUB, 5)).toHaveLength(1);
+  });
+
+  it('a run on another commit of the branch is not the merge’s', async () => {
+    await followed();
+    expect(
+      await createGitHubPrPipelineHandler()(workflowRunEvent([], { headSha: 'deadbee' }))
+    ).toBe('skipped');
+    expect(mockRun).not.toHaveBeenCalled();
+  });
+
+  it('a delivery naming the merge’s commit for a run GitHub shows on another is not believed', async () => {
+    await followed();
+    runIs('success', 1, 'deadbee');
+    expect(await createGitHubPrPipelineHandler()(onMerge('completed'))).toBe('skipped');
+    expect(await recorded()).toBeNull();
+  });
+
+  it('the pull request’s own pipeline is no longer heard', async () => {
+    await followed();
+    runIs('failure');
+    expect(await createGitHubPrPipelineHandler()(workflowRunEvent([42]))).toBe('skipped');
+  });
+});
+
+describe('the pipeline of a merge on Bitbucket', () => {
+  const followed = () => seedBitbucketWatch({ merge_commit: MERGE, merge_branch: 'sandbox' });
+
+  it('wakes the chat with how the merge commit’s statuses ended', async () => {
+    await followed();
+    statusIs('success', '2026-12-22T10:00:00Z');
+
+    expect(await createBitbucketPrPipelineHandler()(commitStatusEvent())).toBeUndefined();
+
+    expect(mockBitbucketStatus).toHaveBeenCalledWith(
+      bitbucketAuth,
+      { fullName: 'acme/site' },
+      MERGE
+    );
+    expect(await recorded()).toMatchObject({
+      kind: 'merge_pipeline',
+      conclusion: 'success',
+      wakeState: 'pending',
+      detail: { branch: 'sandbox', commit: MERGE },
+    });
+    expect(await endsInMinutes()).toBe(HOUR);
+  });
+
+  it('a status on some other commit, the merge’s having none yet, is not heard', async () => {
+    await followed();
+    statusIs('pending', '');
+    expect(await createBitbucketPrPipelineHandler()(commitStatusEvent())).toBe('skipped');
+    expect(await recorded()).toBeNull();
+  });
+
+  it('running, then ended: heard twice, woken once', async () => {
+    await followed();
+    statusIs('running', '2026-12-22T10:00:00Z');
+    await createBitbucketPrPipelineHandler()(commitStatusEvent());
+    expect(await endsInMinutes()).toBe(WEEK);
+    statusIs('failure', '2026-12-22T10:05:00Z');
+    await createBitbucketPrPipelineHandler()(commitStatusEvent());
+    const events = await db.store.codeSpaces.listPrEvents(SUB, 5);
+    expect(Object.fromEntries(events.map((event) => [event.conclusion, event.wakeState]))).toEqual({
+      running: null,
+      failure: 'pending',
+    });
+  });
+
+  it('a run started again on the merge’s commit is heard as a new outcome', async () => {
+    await followed();
+    statusIs('failure', '2026-12-22T10:05:00Z');
+    await createBitbucketPrPipelineHandler()(commitStatusEvent());
+    // The chat, or a person, runs it again: it runs, then passes.
+    statusIs('running', '2026-12-22T11:00:00Z');
+    await createBitbucketPrPipelineHandler()(commitStatusEvent());
+    expect(await endsInMinutes()).toBe(WEEK);
+    statusIs('success', '2026-12-22T11:06:00Z');
+    await createBitbucketPrPipelineHandler()(commitStatusEvent());
+
+    const events = await db.store.codeSpaces.listPrEvents(SUB, 5);
+    expect(Object.fromEntries(events.map((event) => [event.conclusion, event.wakeState]))).toEqual({
+      failure: 'pending',
+      running: null,
+      success: 'pending',
+    });
+    expect(await endsInMinutes()).toBe(HOUR);
+  });
+
+  it('a status that says it is on another commit does not have the merge’s read again', async () => {
+    await followed();
+    statusIs('failure', '2026-12-22T10:05:00Z');
+    expect(
+      await createBitbucketPrPipelineHandler()(
+        commitStatusEvent('repo:commit_status_updated', 'feedbeef00000000')
+      )
+    ).toBe('skipped');
+    expect(mockBitbucketStatus).not.toHaveBeenCalled();
+    expect(await recorded()).toBeNull();
+  });
+
+  it('a status on the merge’s commit is, though Bitbucket gave the merge’s commit shortened', async () => {
+    await followed();
+    statusIs('success', '2026-12-22T10:05:00Z');
+    await createBitbucketPrPipelineHandler()(
+      commitStatusEvent('repo:commit_status_updated', `${MERGE}0000000000000000`)
+    );
+    expect(await recorded()).toMatchObject({ kind: 'merge_pipeline', conclusion: 'success' });
+  });
+
+  it('the watch’s own merge on green is followed there too', async () => {
+    await seedBitbucketWatch({ auto_merge: true });
+    statusIs('success', '2026-12-22T10:00:00Z');
+    mockBitbucketMerge.mockResolvedValue({ ok: true, url: '' });
+    mockBitbucketState.mockResolvedValue({
+      state: 'merged',
+      by: 'Bob',
+      reason: '',
+      url: '',
+      branch: 'main',
+      mergeCommit: MERGE,
+    });
+    await createBitbucketPrPipelineHandler()(commitStatusEvent());
+    expect(
+      await db.store.codeSpaces.listMergeWatches('atlassian-bitbucket', 'acme/site')
+    ).toMatchObject([{ mergeCommit: MERGE, mergeBranch: 'main' }]);
   });
 });

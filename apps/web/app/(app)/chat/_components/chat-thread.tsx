@@ -449,6 +449,11 @@ export default function ChatThread({
   const stopReading = useCallback(() => speechQueue?.stop(), [speechQueue]);
   const pauseReading = useCallback(() => speechQueue?.pause(), [speechQueue]);
   const resumeReading = useCallback(() => speechQueue?.resume(), [speechQueue]);
+  /** A conversation begins listening: a reply left paused is let go, since nothing there resumes it. */
+  const startVoiceMode = useCallback(() => {
+    if (speechQueue?.state === 'paused') speechQueue.stop();
+    setVoiceMode(true);
+  }, [speechQueue]);
   // Below `sm` the title bar keeps only Tools as a button of its own and
   // folds the rest into an overflow menu, so the chat's name stays
   // readable — measured on the chat's own column once it is there, since
@@ -1879,7 +1884,7 @@ export default function ChatThread({
                         onAudioOutput={changeAudioOutput}
                         onChange={changeVoicePrefs}
                         onStopReading={stopReading}
-                        onStartVoiceMode={() => setVoiceMode(true)}
+                        onStartVoiceMode={startVoiceMode}
                         onPrime={() => speechQueue.prime()}
                         disabled={models.length === 0}
                       />
@@ -1902,7 +1907,7 @@ export default function ChatThread({
                             onAudioOutput={changeAudioOutput}
                             onChange={changeVoicePrefs}
                             onStopReading={stopReading}
-                            onStartVoiceMode={() => setVoiceMode(true)}
+                            onStartVoiceMode={startVoiceMode}
                             onPrime={() => speechQueue.prime()}
                             disabled={models.length === 0}
                           />

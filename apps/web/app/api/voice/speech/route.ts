@@ -18,6 +18,7 @@
 
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
+import { parseVoiceId } from '@renkei/user-prefs/prefs';
 import { clampRate, normalizeLocale, type SpeechFormat } from '@renkei/voice';
 import { getSessionFromRequest } from '@/lib/session';
 import { checkInboundLimit } from '@/lib/inbound-rate-limit';
@@ -59,6 +60,13 @@ export async function POST(request: NextRequest): Promise<Response> {
     );
   }
 
+  // No voice named is the org's default; one that is named and cannot be a
+  // voice is refused, never read in another voice as if it were the one asked.
+  const asked = parseVoiceId(body.voice);
+  if (asked === null && body.voice !== null && body.voice !== undefined) {
+    return NextResponse.json({ error: 'That is not a voice id.' }, { status: 400 });
+  }
+
   const resolved = await resolveVoiceProvider();
   if (!resolved) {
     return NextResponse.json(
@@ -66,8 +74,6 @@ export async function POST(request: NextRequest): Promise<Response> {
       { status: 404 }
     );
   }
-  const asked =
-    typeof body.voice === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(body.voice) ? body.voice : null;
   const locale = normalizeLocale(body.locale) ?? resolved.config.defaultLocale;
   // Raw samples, playable from the first chunk, for the piece the person
   // is waiting on (lib/voice/speech-queue.ts); MP3 for the rest.

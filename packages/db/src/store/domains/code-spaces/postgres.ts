@@ -1,7 +1,12 @@
 import { sql, type Kysely, type Selectable } from 'kysely';
 import type { DB, SandboxSizeRequests } from '../../../db.types';
 import { isRecord } from '@renkei/guards';
-import type { CodeSpaceStore, PrEventRecord, SizeRequestRecord } from './types';
+import type {
+  CodeSpaceStore,
+  PrEventRecord,
+  PrPipelineSubscriptionRecord,
+  SizeRequestRecord,
+} from './types';
 
 export function sizeRequestFromRow(row: Selectable<SandboxSizeRequests>): SizeRequestRecord {
   return {
@@ -15,6 +20,37 @@ export function sizeRequestFromRow(row: Selectable<SandboxSizeRequests>): SizeRe
     decidedAt: row.decided_at ? new Date(row.decided_at) : null,
     decisionNote: row.decision_note,
     createdAt: new Date(row.created_at),
+  };
+}
+
+/** What the pipeline-event handler reads of a subscription. */
+const PIPELINE_SUBSCRIPTION_COLUMNS = [
+  'id',
+  'chat_id',
+  'subscriber_subject',
+  'wake_chat',
+  'auto_merge',
+  'repo_full_name',
+  'pr_number',
+  'watch_pipelines',
+  'merge_commit',
+  'merge_branch',
+] as const;
+
+function pipelineSubscriptionFromRow(
+  row: Pick<Selectable<DB['pr_subscriptions']>, (typeof PIPELINE_SUBSCRIPTION_COLUMNS)[number]>
+): PrPipelineSubscriptionRecord {
+  return {
+    id: row.id,
+    chatId: row.chat_id,
+    subscriberSubject: row.subscriber_subject,
+    wakeChat: row.wake_chat,
+    autoMerge: row.auto_merge,
+    repoFullName: row.repo_full_name,
+    prNumber: row.pr_number,
+    watchPipelines: row.watch_pipelines,
+    mergeCommit: row.merge_commit,
+    mergeBranch: row.merge_branch,
   };
 }
 
@@ -182,6 +218,8 @@ export function postgresCodeSpaces(db: () => Kysely<DB>): CodeSpaceStore {
           'instruction_sealed',
           'status',
           'expires_at',
+          'merge_commit',
+          'merge_branch',
         ])
         .where('provider', '=', key.provider)
         .where('repo_full_name', '=', key.repoFullName)
@@ -201,6 +239,8 @@ export function postgresCodeSpaces(db: () => Kysely<DB>): CodeSpaceStore {
             instructionSealed: row.instruction_sealed,
             status: row.status,
             expiresAt: new Date(row.expires_at),
+            mergeCommit: row.merge_commit,
+            mergeBranch: row.merge_branch,
           }
         : null;
     },
@@ -226,6 +266,8 @@ export function postgresCodeSpaces(db: () => Kysely<DB>): CodeSpaceStore {
         status: 'active',
         expires_at: subscription.expiresAt,
         source_branch: subscription.sourceBranch,
+        merge_commit: subscription.merge?.commit ?? null,
+        merge_branch: subscription.merge?.branch ?? null,
       };
       await db()
         .insertInto('pr_subscriptions')
@@ -272,6 +314,7 @@ export function postgresCodeSpaces(db: () => Kysely<DB>): CodeSpaceStore {
           'auto_merge',
           'expires_at',
           'source_branch',
+          'merge_branch',
         ])
         .where('chat_id', '=', chatId)
         .where('status', '=', 'active')
@@ -289,6 +332,7 @@ export function postgresCodeSpaces(db: () => Kysely<DB>): CodeSpaceStore {
         autoMerge: row.auto_merge,
         expiresAt: new Date(row.expires_at),
         sourceBranch: row.source_branch,
+        mergeBranch: row.merge_branch,
       }));
     },
     async listExpiredPrSubscriptions(now, limit) {
@@ -337,33 +381,53 @@ export function postgresCodeSpaces(db: () => Kysely<DB>): CodeSpaceStore {
         .where('expires_at', '<', expiresAt)
         .execute();
     },
+    async followPrMerge(id, merge, expiresAt) {
+      const result = await db()
+        .updateTable('pr_subscriptions')
+        .set({
+          merge_commit: merge.commit,
+          merge_branch: merge.branch,
+          expires_at: expiresAt,
+          updated_at: new Date(),
+        })
+        .where('id', '=', id)
+        .where('status', '=', 'active')
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async setPrSubscriptionExpiry(id, expiresAt) {
+      await db()
+        .updateTable('pr_subscriptions')
+        .set({ expires_at: expiresAt })
+        .where('id', '=', id)
+        .where('status', '=', 'active')
+        .execute();
+    },
     async listWatchingSubscriptions(provider, repoFullName, watching, prNumber) {
       let query = db()
         .selectFrom('pr_subscriptions')
-        .select([
-          'id',
-          'chat_id',
-          'subscriber_subject',
-          'wake_chat',
-          'auto_merge',
-          'repo_full_name',
-          'pr_number',
-        ])
+        .select(PIPELINE_SUBSCRIPTION_COLUMNS)
         .where('provider', '=', provider)
         .where('repo_full_name', '=', repoFullName)
         .where('status', '=', 'active')
         .where(watching === 'review' ? 'watch_reviews' : 'watch_pipelines', '=', true);
+      if (watching === 'pipeline') query = query.where('merge_commit', 'is', null);
       if (prNumber !== undefined) query = query.where('pr_number', '=', prNumber);
       const rows = await query.orderBy('pr_number').orderBy('id').execute();
-      return rows.map((row) => ({
-        id: row.id,
-        chatId: row.chat_id,
-        subscriberSubject: row.subscriber_subject,
-        wakeChat: row.wake_chat,
-        autoMerge: row.auto_merge,
-        repoFullName: row.repo_full_name,
-        prNumber: row.pr_number,
-      }));
+      return rows.map(pipelineSubscriptionFromRow);
+    },
+    async listMergeWatches(provider, repoFullName, commit) {
+      let query = db()
+        .selectFrom('pr_subscriptions')
+        .select(PIPELINE_SUBSCRIPTION_COLUMNS)
+        .where('provider', '=', provider)
+        .where('repo_full_name', '=', repoFullName)
+        .where('status', '=', 'active')
+        .where('watch_pipelines', '=', true)
+        .where('merge_commit', 'is not', null);
+      if (commit !== undefined) query = query.where('merge_commit', '=', commit);
+      const rows = await query.orderBy('pr_number').orderBy('id').execute();
+      return rows.map(pipelineSubscriptionFromRow);
     },
     async hasPrPipelineEvent(subscriptionId, providerRunId) {
       const row = await db()
@@ -461,7 +525,10 @@ export function prEventFromRow(row: {
   return {
     id: row.id,
     kind:
-      row.kind === 'review' || row.kind === 'closed' || row.kind === 'stopped'
+      row.kind === 'review' ||
+      row.kind === 'merge_pipeline' ||
+      row.kind === 'closed' ||
+      row.kind === 'stopped'
         ? row.kind
         : 'pipeline',
     conclusion: row.conclusion,

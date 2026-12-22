@@ -19,6 +19,7 @@ import {
   createGitHubPrReviewHandler,
   createBitbucketPrReviewHandler,
   createBitbucketPrClosedHandler,
+  createGitHubPrClosedHandler,
   createBitbucketPrCommentHandler,
 } from './handlers/pr-pipeline-events';
 import { DEPLOYMENTS_SOURCE, DEPLOYMENT_CHANGED, HEALTH_CHANGED } from '@renkei/ci-blocks';
@@ -59,6 +60,8 @@ export function registerConnectorHandlers(): void {
   // to wake the chat that subscribed (handlers/pr-pipeline-events.ts).
   registerHandler('github', 'workflow_run', createGitHubPrPipelineHandler());
   registerHandler('github', 'pull_request_review', createGitHubPrReviewHandler());
+  // A watched pull request merged or closed on GitHub itself.
+  registerHandler('github', 'pull_request', createGitHubPrClosedHandler());
   // A build status appearing or changing: either may be the one that ends
   // a pipeline (a CI that posts only its result sends "created" alone).
   const bitbucketPipelines = createBitbucketPrPipelineHandler();

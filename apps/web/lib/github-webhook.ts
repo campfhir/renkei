@@ -24,3 +24,18 @@ export function verifyGitHubSignature(
   if (left.byteLength !== right.byteLength) return false;
   return timingSafeEqual(left, right);
 }
+
+/**
+ * Which of GitHub's deliveries are queued for the worker
+ * (apps/worker/src/handlers/pr-pipeline-events.ts): a workflow run, a
+ * review, and a pull request being closed — merged or not — which is how
+ * a merge made on GitHub itself is heard. Everything else that happens to
+ * a pull request (opened, edited, pushed to) is nobody's news.
+ */
+export function queuedGitHubEvent(
+  eventType: string | null,
+  body: Record<string, unknown>
+): eventType is string {
+  if (eventType === 'workflow_run' || eventType === 'pull_request_review') return true;
+  return eventType === 'pull_request' && body.action === 'closed';
+}

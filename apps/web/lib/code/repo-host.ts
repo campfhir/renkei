@@ -87,10 +87,11 @@ export interface RepoHostAdapter {
     fullName: string,
     number: number
   ): Promise<{ ok: true; pullRequest: HostPullRequestDetail } | { ok: false; error: string }>;
+  /** Merge it; `commit` is the commit the merge made, empty when the host did not say. */
   mergePullRequest(
     fullName: string,
     number: number
-  ): Promise<{ ok: true; url: string } | { ok: false; error: string }>;
+  ): Promise<{ ok: true; url: string; commit: string } | { ok: false; error: string }>;
   listCommits(
     fullName: string,
     options?: { ref?: string; max?: number }

@@ -211,6 +211,7 @@ export function GitHubForm({ origin }: { origin: string | null }) {
               Set this to the same value as the App&apos;s own Webhook secret to turn on pull
               request pipeline subscriptions — without it, deliveries to{' '}
               <code className="font-mono">/api/webhooks/github/&lt;tenant id&gt;</code> are refused.
+              The App subscribes to Workflow runs, Pull request reviews and Pull requests.
             </p>
           )}
         </div>

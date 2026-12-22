@@ -13,7 +13,16 @@
  * like "warm" from a description.
  */
 
-import { useCallback, useEffect, useId, useMemo, useReducer, useRef, type ReactNode } from 'react';
+import {
+  PureComponent,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useReducer,
+  useRef,
+  type ReactNode,
+} from 'react';
 import type { VoiceInfo } from '@renkei/voice';
 import { Icon, ICONS } from '@/components/icons';
 import { useDismiss } from '@/lib/use-dismiss';
@@ -26,6 +35,7 @@ import {
 } from '@/lib/voice/catalog';
 import {
   comboboxReducer,
+  drawnGroups,
   flatItems,
   initialCombobox,
   rowKey,
@@ -60,6 +70,76 @@ interface ComboboxProps<T> {
   disabled?: boolean;
 }
 
+interface OptionProps<T> {
+  id: string;
+  item: T;
+  index: number;
+  /** How many rows the list holds, drawn or not, for a screen reader. */
+  count: number;
+  active: boolean;
+  selected: boolean;
+  renderItem: (item: T, active: boolean) => ReactNode;
+  trailing?: (item: T, active: boolean) => ReactNode;
+  onHover: (index: number) => void;
+  onChoose: (item: T) => void;
+}
+
+/**
+ * One row, drawn again only when something of its own changed: the pointer
+ * crossing the list redraws the row it left and the row it reached, not
+ * every row. A class because React's `memo` would lose the row's type.
+ */
+class ComboboxOption<T> extends PureComponent<OptionProps<T>> {
+  render() {
+    const { id, item, index, count, active, selected, renderItem, trailing, onHover, onChoose } =
+      this.props;
+    return (
+      <div
+        id={id}
+        data-index={index}
+        role="option"
+        aria-selected={selected}
+        aria-posinset={index + 1}
+        aria-setsize={count}
+        onMouseEnter={() => onHover(index)}
+        className={`flex items-center gap-1 rounded-sm ${
+          active ? 'bg-blue-600 text-white' : 'text-gray-800 dark:text-gray-200'
+        }`}
+      >
+        {/* mousedown, not click: the search box keeps focus. Stopped
+            immediately, not just prevented from bubbling further: an
+            ancestor menu's own dismiss-on-outside-click listener sits on
+            the same document node React's does (see the Escape handling
+            below), so a plain stopPropagation still lets it run and close
+            the menu this picker lives in. */}
+        <button
+          type="button"
+          tabIndex={-1}
+          onMouseDown={(event) => {
+            event.preventDefault();
+            event.nativeEvent.stopImmediatePropagation();
+            onChoose(item);
+          }}
+          className="min-w-0 flex-1 px-2 py-1.5 text-left"
+        >
+          {renderItem(item, active)}
+        </button>
+        {selected ? (
+          <Icon
+            path={ICONS.check}
+            className={`h-4 w-4 shrink-0 ${active ? 'text-white' : 'text-blue-600 dark:text-blue-400'}`}
+            strokeWidth={2.4}
+          />
+        ) : null}
+        {trailing ? trailing(item, active) : null}
+      </div>
+    );
+  }
+}
+
+/** How near the end of the rows drawn a scroll draws more, in pixels. */
+const NEAR_END_PX = 600;
+
 function Combobox<T>({
   label,
   display,
@@ -74,7 +154,7 @@ function Combobox<T>({
   size,
   disabled,
 }: ComboboxProps<T>) {
-  const [{ open, query, active }, dispatch] = useReducer(comboboxReducer, initialCombobox);
+  const [{ open, query, active, drawn }, dispatch] = useReducer(comboboxReducer, initialCombobox);
   const ref = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -82,8 +162,13 @@ function Combobox<T>({
   const close = useCallback(() => dispatch({ type: 'close' }), []);
   useDismiss(open, ref, close);
 
-  const shown = useMemo(() => shownGroups(groups, matches, query), [groups, matches, query]);
+  // Nothing is searched or laid out for a list that is not open.
+  const shown = useMemo(
+    () => (open ? shownGroups(groups, matches, query) : []),
+    [open, groups, matches, query]
+  );
   const flat = useMemo(() => flatItems(shown), [shown]);
+  const visible = useMemo(() => drawnGroups(shown, drawn), [shown, drawn]);
 
   // Opening: the search box takes the keyboard, and the choice is the
   // active row, so Enter keeps it and the list is scrolled to it.
@@ -99,10 +184,14 @@ function Combobox<T>({
       ?.scrollIntoView({ block: 'nearest' });
   }, [active, open]);
 
-  const choose = (item: T) => {
-    onSelect(item);
-    close();
-  };
+  const choose = useCallback(
+    (item: T) => {
+      onSelect(item);
+      close();
+    },
+    [onSelect, close]
+  );
+  const hover = useCallback((index: number) => dispatch({ type: 'hover', index }), []);
 
   const small = size === 'sm';
   const optionId = (index: number) => `${listId}-${index}`;
@@ -178,6 +267,11 @@ function Combobox<T>({
             id={listId}
             role="listbox"
             aria-label={label}
+            onScroll={(event) => {
+              const list = event.currentTarget;
+              const below = list.scrollHeight - list.scrollTop - list.clientHeight;
+              if (below < NEAR_END_PX && drawn < flat.length) dispatch({ type: 'near-end' });
+            }}
             className={`overflow-y-auto p-1 ${small ? 'max-h-64' : 'max-h-80'}`}
           >
             {flat.length === 0 ? (
@@ -185,7 +279,7 @@ function Combobox<T>({
                 Nothing matches “{query}”.
               </div>
             ) : (
-              shown.map((group) => (
+              visible.map((group) => (
                 <div key={group.key} role="group" aria-label={group.label}>
                   <div
                     role="presentation"
@@ -195,48 +289,21 @@ function Combobox<T>({
                   </div>
                   {group.items.map((item) => {
                     index += 1;
-                    const thisIndex = index;
-                    const isActive = thisIndex === active;
                     const key = keyOf(item);
                     return (
-                      <div
+                      <ComboboxOption
                         key={key}
-                        id={optionId(thisIndex)}
-                        data-index={thisIndex}
-                        role="option"
-                        aria-selected={key === selectedKey}
-                        onMouseEnter={() => dispatch({ type: 'hover', index: thisIndex })}
-                        className={`flex items-center gap-1 rounded-sm ${
-                          isActive ? 'bg-blue-600 text-white' : 'text-gray-800 dark:text-gray-200'
-                        }`}
-                      >
-                        {/* mousedown, not click: the search box keeps focus. Stopped
-                            immediately, not just prevented from bubbling further: an
-                            ancestor menu's own dismiss-on-outside-click listener sits on
-                            the same document node React's does (see the Escape handling
-                            above), so a plain stopPropagation still lets it run and close
-                            the menu this picker lives in. */}
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          onMouseDown={(event) => {
-                            event.preventDefault();
-                            event.nativeEvent.stopImmediatePropagation();
-                            choose(item);
-                          }}
-                          className="min-w-0 flex-1 px-2 py-1.5 text-left"
-                        >
-                          {renderItem(item, isActive)}
-                        </button>
-                        {key === selectedKey ? (
-                          <Icon
-                            path={ICONS.check}
-                            className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : 'text-blue-600 dark:text-blue-400'}`}
-                            strokeWidth={2.4}
-                          />
-                        ) : null}
-                        {trailing ? trailing(item, isActive) : null}
-                      </div>
+                        id={optionId(index)}
+                        item={item}
+                        index={index}
+                        count={flat.length}
+                        active={index === active}
+                        selected={key === selectedKey}
+                        renderItem={renderItem}
+                        trailing={trailing}
+                        onHover={hover}
+                        onChoose={choose}
+                      />
                     );
                   })}
                 </div>

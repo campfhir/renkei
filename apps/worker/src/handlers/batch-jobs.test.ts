@@ -50,7 +50,6 @@ const store = jest.requireMock<{
 const { getBatchJobKind } = jest.requireMock<{ getBatchJobKind: jest.Mock }>('../batch-jobs/kinds');
 const { enqueueItem } = jest.requireMock<{ enqueueItem: jest.Mock }>('../batch-jobs/enqueue');
 
-
 function event(type: string, payload: Record<string, string>): ClaimedEvent {
   return { id: 'evt-1', source: 'batch', type, payload, attempts: 1 };
 }

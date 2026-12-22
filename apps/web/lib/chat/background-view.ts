@@ -45,6 +45,11 @@ export interface BackgroundWatchView {
   reviews: boolean;
   /** It is merged the moment a pipeline passes. */
   mergeWhenGreen: boolean;
+  /**
+   * The branch the pull request merged into, once the watch went on to
+   * the pipeline that merge started there; null while it is open.
+   */
+  mergedInto: string | null;
   /** When the watch ends on its own if nothing more arrives. */
   expiresAt: string;
 }

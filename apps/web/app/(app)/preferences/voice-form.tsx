@@ -10,22 +10,24 @@
  * setting with nothing behind it.
  */
 
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useMemo, useReducer } from 'react';
 import type { VoicePrefs } from '@renkei/user-prefs/prefs';
 import type { VoiceInfo } from '@renkei/voice';
 import { LoadingLine } from '@/components/skeleton';
 import { localeLabel, previewLocale } from '@/lib/voice/catalog';
 import { voiceClient } from '@/lib/voice/client';
+import { useVoiceCatalog } from '@/lib/voice/use-voice-catalog';
 import { useVoicePreview } from '@/lib/voice/use-voice-preview';
 import { LanguagePicker, VoicePicker } from '../chat/_components/voice-picker';
 import { WAVE_ACCENTS } from '../chat/_components/voice-wave';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import {
-  catalogFrom,
   chooseLocale as choosingLocale,
   chooseVoice as choosingVoice,
   effectiveLocale,
   localesOnOffer,
+  paceFixed,
+  FIXED_PACE_HINT,
 } from '../chat/_components/voice-picker.model';
 import { hearingChosen } from '../chat/_components/voice-menu.model';
 import {
@@ -47,20 +49,12 @@ export default function VoiceForm({
 }) {
   const [form, dispatch] = useReducer(voicePrefsFormReducer, initial, initVoicePrefsForm);
   const { prefs, status } = form;
-  const [voices, setVoices] = useState<VoiceInfo[] | null>(null);
-  const [voicesError, setVoicesError] = useState<string | null>(null);
+  const { voices, error: voicesError } = useVoiceCatalog(true);
   const sample = useVoicePreview({ rate: prefs.rate });
-
-  useEffect(() => {
-    void voiceClient.status().then((result) => {
-      const catalog = catalogFrom(result);
-      setVoices(catalog.voices);
-      setVoicesError(catalog.error);
-    });
-  }, []);
 
   const locale = effectiveLocale(prefs, defaults);
   const locales = useMemo(() => localesOnOffer(voices, prefs, defaults), [voices, prefs, defaults]);
+  const fixedPace = paceFixed(voices, prefs.voice, defaults.voice);
   const playing = hearingChosen(sample.previewing, prefs.voice);
 
   const change = (next: VoicePrefs) => dispatch({ type: 'changed', prefs: next });
@@ -175,16 +169,20 @@ export default function VoiceForm({
       </div>
 
       <label className="mt-3 block text-sm">
-        <span className="block font-medium">{speedLabel(prefs.rate)}</span>
+        <span className="block font-medium">{speedLabel(prefs.rate, fixedPace)}</span>
         <input
           type="range"
           min={0.5}
           max={2}
           step={0.05}
-          value={prefs.rate}
+          value={fixedPace ? 1 : prefs.rate}
+          disabled={fixedPace}
           onChange={(event) => change({ ...prefs, rate: Number(event.target.value) })}
-          className="mt-1 w-full max-w-md"
+          className="mt-1 w-full max-w-md disabled:opacity-50"
         />
+        {fixedPace ? (
+          <span className="block text-xs text-gray-500 dark:text-gray-400">{FIXED_PACE_HINT}</span>
+        ) : null}
       </label>
 
       {(

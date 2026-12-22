@@ -48,7 +48,10 @@ function runConclusion(status: string, conclusion: string): PipelineConclusion {
   return 'other';
 }
 
-/** A workflow run as GitHub reports it: its conclusion, the workflow's name, the run's page and which attempt it is. */
+/**
+ * A workflow run as GitHub reports it: its conclusion, the workflow's
+ * name, the run's page, which attempt it is and the commit it ran on.
+ */
 export async function readGitHubWorkflowRun(
   auth: AuthedFetch,
   target: RepoTarget,
@@ -59,6 +62,7 @@ export async function readGitHubWorkflowRun(
   url: string;
   /** 1 for a first run; a re-run keeps the run's id and counts up. */
   attempt: number;
+  headSha: string;
 } | null> {
   const response = await auth(
     `https://api.github.com/repos/${target.fullName}/actions/runs/${runId}`,
@@ -74,6 +78,7 @@ export async function readGitHubWorkflowRun(
     name: text(record.name),
     url: text(record.html_url),
     attempt: typeof record.run_attempt === 'number' ? record.run_attempt : 1,
+    headSha: text(record.head_sha),
   };
 }
 
@@ -144,6 +149,11 @@ const BITBUCKET_HEADERS: Record<string, string> = { Accept: 'application/json' }
  * any FAILED status is the conclusion; failing that, one or more
  * SUCCESSFUL statuses (and none pending) is "success". No statuses at
  * all reads as "pending" rather than guessing.
+ *
+ * A run started again leaves the earlier run's status on the commit
+ * beside its own, so a status that had ended before the newest one was
+ * made is an earlier run's and is left out (`standingStatuses`): a
+ * re-run that passes reads as passed, not as the failure it repeats.
  */
 /** Where a commit's build statuses stand, and when the last of them changed. */
 export interface BitbucketCommitStatus {
@@ -166,7 +176,7 @@ export async function readBitbucketCommitStatus(
   );
   if (!response.ok) return null;
   const body: unknown = await response.json().catch(() => null);
-  const statuses = arr(rec(body).values).map(rec);
+  const statuses = standingStatuses(arr(rec(body).values).map(rec));
   const states = statuses.map((status) => text(status.state).toUpperCase());
   // ISO timestamps from one host compare as text.
   const updatedOn =
@@ -176,6 +186,30 @@ export async function readBitbucketCommitStatus(
       .pop() ?? '';
   const conclusion = bitbucketConclusion(states);
   return { conclusion, updatedOn };
+}
+
+const ENDED_STATES = new Set(['SUCCESSFUL', 'FAILED', 'STOPPED']);
+
+/**
+ * The statuses that say how the commit stands now: all of them, less those
+ * of a run that had ended before the newest status was made — the runs a
+ * re-run or a second trigger replaced. Two pipelines started side by side
+ * both stand, each ending after the other began; statuses with no dates
+ * all stand.
+ */
+export function standingStatuses(statuses: Record<string, unknown>[]): Record<string, unknown>[] {
+  // ISO timestamps from one host compare as text.
+  const newest =
+    statuses
+      .map((status) => text(status.created_on))
+      .sort()
+      .pop() ?? '';
+  if (!newest) return statuses;
+  return statuses.filter((status) => {
+    const ended = ENDED_STATES.has(text(status.state).toUpperCase());
+    const updatedOn = text(status.updated_on);
+    return !(ended && updatedOn && updatedOn < newest);
+  });
 }
 
 /** The states of a commit's build statuses, folded into one conclusion. */
@@ -247,6 +281,36 @@ export interface HostPullRequestState {
   /** Why it was declined, in the words of whoever declined it; empty when none were given. */
   reason: string;
   url: string;
+  /** The branch it goes, or went, into. */
+  branch: string;
+  /** The commit the merge made on that branch; empty unless it is merged and the host says. */
+  mergeCommit: string;
+}
+
+/** A GitHub pull request's state, read back rather than taken from a delivery. */
+export async function readGitHubPullRequestState(
+  auth: AuthedFetch,
+  target: RepoTarget,
+  prNumber: number
+): Promise<HostPullRequestState | null> {
+  const response = await auth(`https://api.github.com/repos/${target.fullName}/pulls/${prNumber}`, {
+    headers: GITHUB_HEADERS,
+  });
+  if (!response.ok) return null;
+  const record = rec(await response.json().catch(() => null));
+  const raw = text(record.state);
+  if (!raw) return null;
+  const merged = record.merged === true;
+  return {
+    // GitHub closes a pull request without merging where Bitbucket declines one.
+    state: merged ? 'merged' : raw === 'open' ? 'open' : 'declined',
+    // GitHub names who merged, not who closed.
+    by: text(rec(record.merged_by).login),
+    reason: '',
+    url: text(record.html_url),
+    branch: text(rec(record.base).ref),
+    mergeCommit: merged ? text(record.merge_commit_sha) : '',
+  };
 }
 
 /** A Bitbucket pull request's state, read back rather than taken from a delivery. */
@@ -269,6 +333,8 @@ export async function readBitbucketPullRequestState(
     by: text(rec(record.closed_by).display_name),
     reason: text(record.reason),
     url: text(rec(rec(record.links).html).href),
+    branch: text(rec(rec(record.destination).branch).name),
+    mergeCommit: raw === 'MERGED' ? text(rec(record.merge_commit).hash) : '',
   };
 }
 

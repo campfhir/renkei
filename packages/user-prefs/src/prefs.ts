@@ -688,12 +688,21 @@ export const DEFAULT_VOICE_PREFS: VoicePrefs = {
 export const MIN_VOICE_RATE = 0.5;
 export const MAX_VOICE_RATE = 2;
 
-/** A vendor voice id as stored: letters, digits, dashes and underscores only. */
+/**
+ * A vendor's voice id, or null for anything that cannot be one. Azure's HD
+ * voices carry a colon (`en-US-Adam:DragonHDLatestNeural`). The one rule for
+ * what may be stored as a choice and what the speech route may be asked for:
+ * were they to differ, a voice on offer would play as the default.
+ */
+export function parseVoiceId(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return /^[A-Za-z0-9][A-Za-z0-9_:.-]{0,119}$/.test(trimmed) ? trimmed : null;
+}
+
 function voiceIdOr(value: unknown, fallback: string | null): string | null {
   if (value === null) return null;
-  if (typeof value !== 'string') return fallback;
-  const trimmed = value.trim();
-  return trimmed && /^[A-Za-z0-9_-]{1,120}$/.test(trimmed) ? trimmed : fallback;
+  return parseVoiceId(value) ?? fallback;
 }
 
 /** A BCP-47 tag such as `en-US`, canonicalised; anything else is the fallback. */

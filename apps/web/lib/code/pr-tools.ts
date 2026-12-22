@@ -21,9 +21,23 @@
  * A watch does not last for ever: it ends a week after the last thing
  * arrived (PR_WATCH_WINDOW_MS; pr-expiry.ts ends it), and a watch of
  * pipelines alone is refused where there is no pipeline to hear from.
+ *
+ * A merge does not end a watch of pipelines. It goes on to the pipeline
+ * the merge starts on the branch it went into — the deploy, as a rule —
+ * and the chat is woken with how that ends, so it ends its turn instead of
+ * sleeping on it: code_pr_merge moves the watch there, code_pr_subscribe
+ * on a pull request already merged starts one there, and the worker does
+ * the same for a merge it made or one made on the host
+ * (apps/worker/src/handlers/pr-pipeline-events.ts, which also says how
+ * long such a watch waits). A run started again on that commit — re-run on
+ * the host or by the chat — is heard as a new outcome, and when the watch
+ * has ended by then, subscribing to the merged pull request again starts
+ * it anew; `commit` points it at another commit, for a pipeline triggered
+ * on the branch after it moved on.
  */
 
 import {
+  PR_MERGE_WATCH_WINDOW_MS,
   PR_WATCH_WINDOW_MS,
   getDataStore,
   type PrEventRecord,
@@ -77,8 +91,38 @@ function watchOf(value: unknown): { pipelines: boolean; reviews: boolean } {
   return { pipelines: value.includes('pipelines'), reviews: value.includes('reviews') };
 }
 
+/** A commit's full id, as a run on GitHub names its commit. */
+const COMMIT_ID = /^[0-9a-f]{40}$/;
+
+/**
+ * Where a merged pull request's merge landed, when the host said; null for
+ * one not merged or not said. `commit` is the merge's own unless the chat
+ * names another on that branch.
+ */
+function mergeOf(
+  pr: PrSnapshot,
+  commit = pr.mergeCommit
+): { commit: string; branch: string } | null {
+  return commit && pr.destinationBranch ? { commit, branch: pr.destinationBranch } : null;
+}
+
+/** What the model is told of a watch that went on to a merge's pipeline. */
+function followingNote(branch: string): string {
+  return (
+    `This chat is woken with how the pipeline that merge starts on ${branch} ends; the watch ends ` +
+    'on its own if none starts within the hour. Tell the person, then end your turn: do not sleep or poll for it.'
+  );
+}
+
 async function actorOf(context: LocalToolContext) {
   return context.actor ?? (await whoIs(context.subject));
+}
+
+/** Whose pipeline an arrival is: the pull request's, or the one its merge started on a branch. */
+function pipelineName(event: PrEventRecord): string {
+  if (event.kind !== 'merge_pipeline') return 'pipeline';
+  const branch = event.detail.branch;
+  return `the merge’s pipeline${typeof branch === 'string' && branch ? ` on ${branch}` : ''}`;
 }
 
 /** What a person reads about one arrival (pr-wake-note.ts says the same to a woken chat). */
@@ -92,7 +136,7 @@ export function eventLine(event: PrEventRecord): string {
         ? `the pull request was ${event.conclusion}${typeof detail.by === 'string' && detail.by ? ` by ${detail.by}` : ''}`
         : event.kind === 'review'
           ? `review by ${typeof detail.reviewer === 'string' && detail.reviewer ? detail.reviewer : 'someone'}: ${event.conclusion}`
-          : `pipeline${typeof detail.workflow === 'string' && detail.workflow ? ` “${detail.workflow}”` : ''}: ${event.conclusion}`;
+          : `${pipelineName(event)}${typeof detail.workflow === 'string' && detail.workflow ? ` “${detail.workflow}”` : ''}: ${event.conclusion}`;
   const did =
     event.actionTaken === 'merged'
       ? ', merged'
@@ -139,7 +183,9 @@ export function renderStatus(
     lines.push(
       subscription.elsewhere
         ? `You are subscribed to its ${watching} from another chat; subscribing here moves it to this chat.`
-        : `This chat is subscribed to its ${watching}${subscription.autoMerge ? ', merging it when its pipeline goes green' : ''}, until ${subscription.expiresAt.toISOString()} unless something arrives first.`
+        : subscription.mergeBranch
+          ? `This chat is watching the pipeline its merge started on ${subscription.mergeBranch} (commit ${(subscription.mergeCommit ?? '').slice(0, 12)}), until ${subscription.expiresAt.toISOString()} unless something arrives first.`
+          : `This chat is subscribed to its ${watching}${subscription.autoMerge ? ', merging it when its pipeline goes green' : ''}, until ${subscription.expiresAt.toISOString()} unless something arrives first.`
     );
     if (subscription.instruction && !subscription.elsewhere) {
       lines.push(`The instruction: “${subscription.instruction}”`);
@@ -193,7 +239,14 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
           'pipeline passes, without waiting for you — only when the person asked for exactly that. ' +
           'A failing pipeline wakes the chat a few times at most, and the watch ends on its own a ' +
           'week after the last thing arrived. Watching pipelines alone is refused when the branch ' +
-          'has no pipeline. After subscribing, say what will happen and end your turn; do not wait ' +
+          'has no pipeline. A watch of pipelines carries on past the merge: the chat is woken with ' +
+          'how the pipeline the merge starts on the destination branch ends (a deploy, say), so to ' +
+          'hear how a merge’s pipeline goes, subscribe — before the merge or right after it, with ' +
+          '`watch` pipelines — rather than sleeping. The same goes for a pipeline you re-run or ' +
+          'trigger: on an open pull request’s branch the watch hears it as it is; on a merged ' +
+          'pull request’s commit, subscribe to that pull request again if it is no longer watched ' +
+          '(a re-run of the merge’s own commit needs nothing more; for a run on a later commit of ' +
+          'the branch, pass that commit as `commit`). After subscribing, say what will happen and end your turn; do not wait ' +
           'or poll. Subscribing again replaces the settings.',
         inputSchema: {
           type: 'object',
@@ -213,6 +266,12 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
               type: 'boolean',
               description: 'Merge as soon as a pipeline passes (only when the person asked).',
             },
+            commit: {
+              type: 'string',
+              description:
+                'Only for a merged pull request: the full id of the commit whose pipeline to ' +
+                'watch, when it is not the merge’s own (a run you triggered on the branch since).',
+            },
           },
           required: ['number'],
         },
@@ -228,15 +287,27 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
         }
         const read = await readPrSnapshot(hostContext(context), number);
         if (!read.ok) return errorResult(read.error);
-        if (read.pr.state !== 'open') {
+        // Merged: what is left to hear is the pipeline the merge started.
+        const commit = typeof input.commit === 'string' ? input.commit.trim().toLowerCase() : '';
+        if (commit && !COMMIT_ID.test(commit)) {
+          return errorResult('`commit` is a commit’s full id: 40 hexadecimal characters.');
+        }
+        const merge =
+          read.pr.state === 'merged' && watch.pipelines
+            ? mergeOf(read.pr, commit || read.pr.mergeCommit)
+            : null;
+        if (read.pr.state !== 'open' && !merge) {
           return errorResult(
-            `Pull request #${number} is ${read.pr.state}; there is nothing more to watch.`
+            read.pr.state === 'merged' && watch.pipelines
+              ? `Pull request #${number} is merged, and the host does not say which commit the merge made; there is nothing to watch.`
+              : `Pull request #${number} is ${read.pr.state}; there is nothing more to watch.`
           );
         }
         // Nothing would ever arrive: no check on the head commit and no
         // pipeline file on it. Only when the host says so — a read that
         // failed is not "none".
         if (
+          !merge &&
           !watch.reviews &&
           read.pr.checks.length === 0 &&
           (await hasPipelineConfig(hostContext(context), read.pr.headSha)) === false
@@ -259,18 +330,20 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
           }
           instructionSealed = sealed.val;
         }
-        const autoMerge = input.mergeWhenGreen === true && watch.pipelines;
+        const autoMerge = input.mergeWhenGreen === true && watch.pipelines && !merge;
         await getDataStore().codeSpaces.savePrSubscription({
           ...keyOf(context, number),
           spaceId: context.spaceId,
           chatId: context.chatId,
           watchPipelines: watch.pipelines,
-          watchReviews: watch.reviews,
+          // A merged pull request gets no more reviews.
+          watchReviews: watch.reviews && !merge,
           wakeChat: true,
           autoMerge,
           instructionSealed,
-          expiresAt: new Date(Date.now() + PR_WATCH_WINDOW_MS),
+          expiresAt: new Date(Date.now() + (merge ? PR_MERGE_WATCH_WINDOW_MS : PR_WATCH_WINDOW_MS)),
           sourceBranch: read.pr.sourceBranch,
+          ...(merge ? { merge } : {}),
         });
         recordAuditEvent({
           actorSubject: context.subject,
@@ -282,8 +355,9 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
             chatId: context.chatId,
             number,
             pipelines: watch.pipelines,
-            reviews: watch.reviews,
+            reviews: watch.reviews && !merge,
             mergeWhenGreen: autoMerge,
+            ...(merge ? { afterMerge: merge.branch } : {}),
           },
         });
         logger.info('{actor} subscribed a chat to pull request #{pr} on {repo}', {
@@ -293,6 +367,14 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
           pr: number,
           repo: deps.repoFullName,
         });
+        if (merge) {
+          return textResult(
+            `Subscribed to #${number} “${read.pr.title}”, which is merged into ${merge.branch}. ` +
+              followingNote(merge.branch) +
+              `${instruction ? ' The instruction comes back with the outcome.' : ''}` +
+              deliveryNote(deps.repoProvider)
+          );
+        }
         const watching = [
           watch.pipelines ? 'its pipeline finishes' : '',
           watch.reviews ? 'a review is submitted' : '',
@@ -370,6 +452,23 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
           row ? { ...row, instruction, elsewhere } : null,
           events
         );
+        // Merged, with its pipeline watched: the watch is where it should
+        // be, or goes there now (a merge the worker was not told of).
+        if (row && !elsewhere && read.pr.state === 'merged' && row.watchPipelines) {
+          if (row.mergeCommit) return textResult(status);
+          const merge = mergeOf(read.pr);
+          if (
+            merge &&
+            (await getDataStore().codeSpaces.followPrMerge(
+              row.id,
+              merge,
+              new Date(Date.now() + PR_MERGE_WATCH_WINDOW_MS)
+            ))
+          ) {
+            return textResult(`${status}
+It is merged. ${followingNote(merge.branch)}`);
+          }
+        }
         // Merged or closed: nothing more is to come, so the watch is over.
         if (row && !elsewhere && read.pr.state !== 'open') {
           await getDataStore().codeSpaces.endPrSubscription(row.id, 'resolved');
@@ -388,7 +487,9 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
           'Only when the person asked for it to be merged (now, or in the instruction they gave when ' +
           'subscribing). It is refused unless the host reports it open, without conflicts, not ' +
           'blocked by a reviewer asking for changes, and with every check on its head commit passed; ' +
-          'the refusal says which, so say that rather than retrying.',
+          'the refusal says which, so say that rather than retrying. A watch of its pipelines carries ' +
+          'on to the pipeline the merge starts on the destination branch and wakes this chat with ' +
+          'how it ends; the result says so, or how to start one.',
         inputSchema: {
           type: 'object',
           properties: { number: numberProperty },
@@ -438,11 +539,27 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
         const watch = await getDataStore().codeSpaces.getActivePrSubscription(
           keyOf(context, number)
         );
-        if (watch) await getDataStore().codeSpaces.endPrSubscription(watch.id, 'resolved');
+        // A watch of pipelines goes on to the pipeline this merge starts.
+        const merge = mergeOf(read.pr, merged.commit);
+        const following =
+          watch?.watchPipelines && merge
+            ? await getDataStore().codeSpaces.followPrMerge(
+                watch.id,
+                merge,
+                new Date(Date.now() + PR_MERGE_WATCH_WINDOW_MS)
+              )
+            : false;
+        if (watch && !following) {
+          await getDataStore().codeSpaces.endPrSubscription(watch.id, 'resolved');
+        }
         logger.info("{actor}'s chat merged pull request #{pr} on {repo}", about);
         return textResult(
           `Merged #${number} “${read.pr.title}” into ${read.pr.destinationBranch}. ${merged.url}` +
-            (watch ? ' It is no longer watched.' : '')
+            (following
+              ? ` ${followingNote(read.pr.destinationBranch)}`
+              : `${watch ? ' It is no longer watched.' : ''} To be told how the pipeline this ` +
+                `merge starts on ${read.pr.destinationBranch} ends, call code_pr_subscribe for ` +
+                `#${number} with watch ["pipelines"] now and end your turn; do not sleep or poll for it.`)
         );
       },
     },
