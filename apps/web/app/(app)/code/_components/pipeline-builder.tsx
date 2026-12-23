@@ -29,6 +29,7 @@ import {
   fileStatus,
   fileText,
   initialBuilder,
+  onlyBehind,
   ownBlocks,
   partCards,
   pullRequestNote,
@@ -324,6 +325,7 @@ export default function PipelineBuilder({
             branch={branch}
             environment={data.environment}
             canEdit={data.canEdit}
+            behind={onlyBehind(state)}
             onBuild={() => dispatch({ type: 'mode', mode: 'builder' })}
             onAskAssistant={() => dock.open()}
           />
@@ -331,9 +333,11 @@ export default function PipelineBuilder({
 
         {data && state.mode === 'builder' && existingFiles(state).length > 0 ? (
           <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-            {branch} already has a pipeline that was not built here (
-            <span className="font-mono">{existingFiles(state).join(', ')}</span>).{' '}
-            {host === 'github'
+            {onlyBehind(state)
+              ? `The pipeline on ${branch} is not the last one the builder wrote`
+              : `${branch} already has a pipeline that was not built here`}{' '}
+            (<span className="font-mono">{existingFiles(state).join(', ')}</span>).{' '}
+            {host === 'github' && !onlyBehind(state)
               ? 'The builder’s workflow is added beside it.'
               : 'The builder’s pull request replaces it.'}{' '}
             <button

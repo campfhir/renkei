@@ -1,5 +1,6 @@
 import { parse } from 'yaml';
 import {
+  fileOrigin,
   pipelineChecks,
   readPipelineSpec,
   renderPipeline,
@@ -413,11 +414,54 @@ describe('before it runs', () => {
       '.github/workflows/pipeline.yml on main was edited since the builder wrote it; the pull request replaces those edits.',
       null,
     ]);
+    const built = renderPipeline(spec, {
+      host: 'github',
+      block: at,
+      target: (name) => targets.find((t) => t.name === name)?.labels ?? null,
+    });
+    if (!built.ok) throw new Error(built.errors.join('\n'));
+    expect(run(spec, facts({ existingFile: built.value, lastWritten: 'newer' }))).toContainEqual([
+      'warn',
+      '.github/workflows/pipeline.yml on main was built here, but is not the last one the builder wrote: that one has not merged, or this one was edited on the branch. The pull request replaces it, and its diff shows what changes.',
+      null,
+    ]);
     expect(run(spec, facts({ existingFile: 'ci', lastWritten: null }))).toContainEqual([
       'warn',
       '.github/workflows/pipeline.yml on main was not written here; the pull request replaces it, and its diff shows what changes.',
       null,
     ]);
+  });
+});
+
+describe('whose the file on the branch is', () => {
+  /** The spec's file with its test block's cache kept at `path`. */
+  const written = (path: string) => {
+    const definition = { ...goBuild, caches: [{ name: 'go-mod', path, keyFiles: ['go.sum'] }] };
+    const out = renderPipeline(
+      {
+        checks: [{ block: 'own-test', version: 1, inputs: {} }],
+        environments: [],
+        blocks: [{ key: 'own-test', name: 'Own test', version: 1, definition }],
+      },
+      { host: 'bitbucket', block: () => null, target: () => null }
+    );
+    if (!out.ok) throw new Error(out.errors.join('\n'));
+    return out.value;
+  };
+  const before = written('/go/pkg/mod');
+  const after = written('.cache/go-mod');
+
+  it('a cache changed in the builder and not merged yet leaves the branch behind, not edited', () => {
+    expect(before).not.toBe(after);
+    expect(fileOrigin({ existingFile: before, lastWritten: after })).toBe('behind');
+    // Once it merges, the branch has what the builder last wrote.
+    expect(fileOrigin({ existingFile: after, lastWritten: after })).toBe('current');
+  });
+
+  it('a file from elsewhere is told apart from the builder’s', () => {
+    expect(fileOrigin({ existingFile: null, lastWritten: after })).toBe('none');
+    expect(fileOrigin({ existingFile: 'image: node:22\n', lastWritten: after })).toBe('replaced');
+    expect(fileOrigin({ existingFile: 'image: node:22\n', lastWritten: null })).toBe('foreign');
   });
 });
 

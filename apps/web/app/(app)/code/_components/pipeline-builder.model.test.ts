@@ -11,6 +11,7 @@ import {
   fileText,
   initialBuilder,
   isDirty,
+  onlyBehind,
   opensOnExisting,
   ownBlocks,
   partCards,
@@ -650,6 +651,32 @@ describe('a branch whose pipeline was written elsewhere', () => {
     expect(opened.mode).toBe('builder');
     // The files are still named, for the way back to them.
     expect(existingFiles(opened)).toEqual(['ci.yml', 'deploy.yml']);
+  });
+
+  it('the builder’s own earlier file is not called one built elsewhere', () => {
+    const file = fileText(loaded);
+    if (!file?.ok) throw new Error('the file does not render');
+    const behind = (handwritten: string[], existingFile: string) =>
+      run([
+        {
+          type: 'loaded',
+          data: {
+            ...data,
+            suggested: false,
+            handwritten,
+            facts: { ...data.facts, existingFile, lastWritten: `${file.value}# newer\n` },
+          },
+        },
+      ]);
+    const earlier = behind(['pipeline.yml'], file.value);
+    expect(onlyBehind(earlier)).toBe(true);
+    expect(fileStatus(earlier)).toBe(
+      '.github/workflows/pipeline.yml on main is not the last one the builder wrote'
+    );
+    // Beside a workflow from elsewhere, or when the file itself is, it is.
+    expect(onlyBehind(behind(['ci.yml', 'pipeline.yml'], file.value))).toBe(false);
+    expect(onlyBehind(behind(['pipeline.yml'], 'name: Mine\n'))).toBe(false);
+    expect(onlyBehind(initialBuilder)).toBe(false);
   });
 
   it('a branch with no pipeline of its own opens on the builder', () => {

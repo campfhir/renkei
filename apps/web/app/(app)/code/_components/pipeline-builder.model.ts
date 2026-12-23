@@ -18,6 +18,7 @@ import {
   HOST_LABEL,
   MAX_SPACE_BLOCKS,
   blockOfStep,
+  fileOrigin,
   partName,
   pipelineChecks,
   readBlockDefinition,
@@ -54,7 +55,7 @@ export interface BuilderData {
   report: ReportTo | null;
   canEdit: boolean;
   space: { name: string; repo: string; branch: string };
-  /** The pipeline files on the branch that the builder did not write, by name. */
+  /** The pipeline files on the branch other than the one the builder last wrote, by name. */
   handwritten?: string[];
 }
 
@@ -467,6 +468,13 @@ export function existingFiles(state: BuilderState): string[] {
   return state.data?.handwritten ?? [];
 }
 
+/** The only file to go back to is the builder's own, from before the last one it wrote. */
+export function onlyBehind(state: BuilderState): boolean {
+  const data = state.data;
+  if (!data || fileOrigin(data.facts) !== 'behind') return false;
+  return existingFiles(state).every((name) => data.file.endsWith(name));
+}
+
 /** What the page says once the pull request is opened or updated. */
 export function pullRequestNotice(updated: boolean): string {
   return updated ? 'The pull request has the new file.' : 'Pull request opened with the pipeline.';
@@ -840,11 +848,17 @@ export function fileStatus(state: BuilderState): string {
   const data = state.data;
   if (!data) return '';
   const facts = data.facts;
-  if (facts.existingFile === null) return `No ${data.file} on ${facts.branch} yet`;
-  if (facts.lastWritten !== null && facts.existingFile === facts.lastWritten) {
-    return `${data.file} on ${facts.branch} is as the builder wrote it`;
+  switch (fileOrigin(facts)) {
+    case 'none':
+      return `No ${data.file} on ${facts.branch} yet`;
+    case 'current':
+      return `${data.file} on ${facts.branch} is as the builder wrote it`;
+    case 'behind':
+      return `${data.file} on ${facts.branch} is not the last one the builder wrote`;
+    case 'replaced':
+    case 'foreign':
+      return `${data.file} on ${facts.branch} was not written here`;
   }
-  return `${data.file} on ${facts.branch} was not written here`;
 }
 
 /** Lines in the file it writes, for the file tab's header. */

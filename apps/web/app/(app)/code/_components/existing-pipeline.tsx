@@ -52,6 +52,7 @@ export default function ExistingPipeline({
   branch,
   environment,
   canEdit,
+  behind,
   onBuild,
   onAskAssistant,
 }: {
@@ -63,6 +64,8 @@ export default function ExistingPipeline({
   /** The environment the branch is assigned to. */
   environment: string;
   canEdit: boolean;
+  /** The file is the builder's own, but not the last one it wrote. */
+  behind: boolean;
   /** Build from blocks instead. */
   onBuild: () => void;
   /** Open the assistant, which works on the file open here. */
@@ -145,7 +148,7 @@ export default function ExistingPipeline({
             The pipeline on <span className="font-mono">{branch}</span>
           </h2>
           <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">
-            Not built in Renkei
+            {behind ? 'Not the builder’s latest' : 'Not built in Renkei'}
           </span>
           {canEdit && !draft && state.text !== null ? (
             <span className="ml-auto flex items-center gap-3">

@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-23',
+    entries: [
+      {
+        kind: 'fixed',
+        title: 'The pipeline builder knows its own earlier file',
+        detail:
+          'After you change a pipeline in the builder and before the new file merges, the page no longer says the one on the branch was built elsewhere or edited. It says the branch does not have the last file the builder wrote yet.',
+      },
+    ],
+  },
+  {
     date: '2026-12-22',
     entries: [
       {
