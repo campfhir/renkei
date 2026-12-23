@@ -205,8 +205,8 @@ describe('the footer', () => {
   });
 
   test('the trigger counts what the chat has pinned, nothing when it follows a default', () => {
-    expect(triggerCount(chatProps())).toBeNull();
-    expect(triggerCount(chatProps({ selected: ['a', 'b'] }))).toBe(2);
+    expect(triggerCount(null)).toBeNull();
+    expect(triggerCount(['a', 'b'])).toBe(2);
   });
 });
 
@@ -306,6 +306,6 @@ describe('a connector with several servers', () => {
     expect(toggledTools(state, chat(['jira', 'mirth', 'mirth:test']), 'mirth', false)).toEqual([
       'jira',
     ]);
-    expect(triggerCount(chat(['jira', 'mirth', 'mirth:test']))).toBe(2);
+    expect(triggerCount(['jira', 'mirth', 'mirth:test'])).toBe(2);
   });
 });

@@ -83,9 +83,9 @@ export default async function PermissionsPage({
         locked={org.ok ? org.val.lockedHighRiskTools : []}
       />
       <p className="text-xs text-gray-500 dark:text-gray-400">
-        A chat can still decide for itself from its Tools dialog: block a tool, make a reading one
-        ask, or let one act without asking. Tools your organization locks always ask. What bots run
-        without asking is set on each bot (
+        A chat can still decide for itself, under Tool permissions in its More menu: block a tool,
+        make a reading one ask, or let one act without asking. Tools your organization locks always
+        ask. What bots run without asking is set on each bot (
         <Link
           href="/preferences/agents"
           className="text-blue-600 hover:underline dark:text-blue-400"

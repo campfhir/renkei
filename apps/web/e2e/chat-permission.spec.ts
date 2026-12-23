@@ -168,7 +168,7 @@ test('a parked turn shows the ask inline, and Always allow lands on the Preferen
   }
 });
 
-test('Block in this chat refuses the call and keeps it out of the chat, until Reset in its Tools dialog', async ({
+test('Block in this chat refuses the call and keeps it out of the chat, until Reset in its Tool permissions', async ({
   page,
   person: _person,
 }, testInfo) => {
@@ -193,10 +193,8 @@ test('Block in this chat refuses the call and keeps it out of the chat, until Re
     // Kept on this chat alone: the person's own lists are untouched.
     expect(await toolPermissions(page.request)).toEqual({ alwaysAllow: [], alwaysDeny: [] });
 
-    // Taken back from the chat's Tools dialog: Reset sends "ask" for the tool.
-    await openToolPermissions(page, () =>
-      page.getByRole('button', { name: 'Tools', exact: true }).click()
-    );
+    // Taken back from the chat's Tool permissions: Reset sends "ask" for the tool.
+    await openToolPermissions(page);
     const decided = page.getByRole('region', { name: 'Permissions' });
     await expect(decided).toContainText('Blocked here');
     await shot(page, testInfo, 'chat-tools-decided.png');
@@ -243,7 +241,7 @@ test('Block in this chat refuses the call and keeps it out of the chat, until Re
   }
 });
 
-test('a reading tool, which never asks, can be blocked from the chat’s Tools dialog', async ({
+test('a reading tool, which never asks, can be blocked from the chat’s Tool permissions', async ({
   page,
   person: _person,
 }, testInfo) => {
@@ -252,9 +250,7 @@ test('a reading tool, which never asks, can be blocked from the chat’s Tools d
   try {
     const chatId = await createChat(page.request, { llmModelId: modelId, title: `Reads ${tag}` });
     await page.goto(`/chat/${chatId}`);
-    await openToolPermissions(page, () =>
-      page.getByRole('button', { name: 'Tools', exact: true }).click()
-    );
+    await openToolPermissions(page);
     const permissions = page.getByRole('region', { name: 'Permissions' });
     await expect(permissions).toContainText('Anything not listed asks first.');
 

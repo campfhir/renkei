@@ -117,7 +117,7 @@ export async function listChatActToolGroups(
 
 /**
  * Every tool a chat can be offered, reading ones included and flagged
- * (`read`): what Preferences › Tool permissions and a chat's Tools dialog
+ * (`read`): what Preferences › Tool permissions and a chat's Tool permissions dialog
  * list, since a reading tool can be blocked too even though it never asks.
  */
 export async function listChatToolGroups(

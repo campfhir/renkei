@@ -36,6 +36,7 @@ import AttachmentListModal from './attachment-list-modal';
 import AttachmentChip from './attachment-chip';
 import { ICON_BUTTON, QUIET_BUTTON } from './composer-row';
 import ComposerAttachMenu from './composer-attach-menu';
+import ComposerToolsButton, { type ComposerTools } from './composer-tools-button';
 import ComposerToolsMenu from './composer-tools-menu';
 import { foldsTools } from './composer-tools-menu.model';
 import PromptPicker from './prompt-picker';
@@ -138,6 +139,7 @@ export default function Composer({
   onSubmit,
   onCompact,
   onStop,
+  tools = null,
   modelControl,
   modeControl,
   voiceControl,
@@ -176,6 +178,8 @@ export default function Composer({
   /** Forces a compaction pass — /compact, or picked from the prompt picker. */
   onCompact: () => Promise<boolean>;
   onStop: () => Promise<void>;
+  /** The chat's Tools dialog, for whoever may choose its tools; no button without it. */
+  tools?: ComposerTools | null;
   modelControl: ReactNode;
   /**
    * The chat's mode switch as its own chip: Auto in a code space
@@ -295,7 +299,11 @@ export default function Composer({
   // the code pane — so attaching, prompts and the speaker fold into one "+"
   // menu below 30rem of the composer's own width (a container query, not
   // the window's).
-  const foldTools = foldsTools({ canAttach: uploads, hasVoice: Boolean(voicePanel) });
+  const foldTools = foldsTools({
+    canAttach: uploads,
+    hasTools: Boolean(tools),
+    hasVoice: Boolean(voicePanel),
+  });
 
   // Dictation: one recorder while the microphone is on; each utterance
   // is transcribed and appended to whatever is in the box.
@@ -915,6 +923,7 @@ export default function Composer({
               canAttach={uploads}
               onAttach={() => fileInputRef.current?.click()}
               onPrompts={() => dispatch({ type: 'promptsOpened' })}
+              tools={tools}
               drop={dropMenu}
               voicePanel={voicePanel}
               onVoiceOpen={onVoiceOpen}
@@ -939,6 +948,7 @@ export default function Composer({
               event.target.value = '';
             }}
           />
+          {tools ? <ComposerToolsButton tools={tools} className="@max-[30rem]:hidden" /> : null}
           <button
             type="button"
             onClick={() => dispatch({ type: 'promptsOpened' })}

@@ -26,10 +26,8 @@ import ConnectorIcon from '@/components/connector-icon';
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
 import { LoadingLine } from '@/components/skeleton';
-import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { subscribePreferencesChanged } from '@/lib/preferences-events';
 import { defaultToolsReload } from '../../preferences-sync.model';
-import ChatToolAnswers from './chat-tool-answers';
 import {
   connectorLabel,
   optionLabel,
@@ -65,7 +63,6 @@ export default function ToolsDialog({
   open: controlledOpen,
   onOpenChange,
   trigger = true,
-  chatId,
 }: {
   /** null = the core set. */
   selected: string[] | null;
@@ -107,19 +104,14 @@ export default function ToolsDialog({
    */
   locked?: readonly string[];
   /**
-   * Opened from elsewhere — a menu item (the space page's "⋯" → Tools):
+   * Opened from elsewhere — the chat composer's Tools button, a menu item
+   * (the space page's "⋯" → Tools):
    * the caller holds whether it is open and gets told when it should
    * close, and `trigger: false` leaves out the button.
    */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   trigger?: boolean;
-  /**
-   * The chat this dialog is about, when it is one (its owner's view): the
-   * dialog then also lists what was allowed or blocked in this chat from
-   * its permission cards, with a way to take each back.
-   */
-  chatId?: string;
 }) {
   const [ownOpen, setOwnOpen] = useState(false);
   const open = controlledOpen ?? ownOpen;
@@ -127,7 +119,6 @@ export default function ToolsDialog({
     if (onOpenChange) onOpenChange(next);
     else setOwnOpen(next);
   };
-  const toolsAnchor = useCoachAnchor('chat-tools');
   const [state, dispatch] = useReducer(toolsDialogReducer, undefined, initialToolsDialogState);
   const model: ToolsDialogProps = {
     selected,
@@ -162,7 +153,7 @@ export default function ToolsDialog({
   }, [open]);
 
   const effective = effectiveTools(state, model);
-  const count = triggerCount(model);
+  const count = triggerCount(selected);
   const missingLocked = missingLockedFor(state, model);
   const list = listView(state);
   const foot = footerFor(state, model);
@@ -196,7 +187,6 @@ export default function ToolsDialog({
           aria-haspopup="dialog"
           aria-label="Tools"
           title="Which tools the assistant may use"
-          {...toolsAnchor}
           className={`${buttonClass('secondary', 'sm')} flex items-center gap-1.5`}
         >
           <Icon path={ICONS.tool} className="h-4 w-4" />
@@ -326,7 +316,6 @@ export default function ToolsDialog({
                 </div>
               ))}
             </div>
-            {chatId ? <ChatToolAnswers chatId={chatId} /> : null}
             {foot.spaceNote ? (
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                 Saved on the space as soon as you toggle it. Your personal default for new chats

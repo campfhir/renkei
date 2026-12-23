@@ -3,7 +3,7 @@
  * runs without asking, for the rest of this chat), Block (never offered
  * here again, refused if called from memory) and Ask (a tool that only
  * reads, made to ask before it runs here). From the permission card
- * ("Allow in this chat", "Block in this chat") or the chat's Tools dialog,
+ * ("Allow in this chat", "Block in this chat") or the chat's Tool permissions dialog,
  * which can also take any of them back. Stored on the chat
  * (`chats.tool_permissions`, migration 197), so it goes with the chat and
  * never reaches the person's other chats. A turn reads it at its start

@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-23',
     entries: [
       {
+        kind: 'changed',
+        title: 'Tools sits in the message box',
+        detail:
+          "Choose which connectors a chat may use from the Tools button beside the paperclip, or under + on a phone. What a single tool may do in the chat, such as allow, ask or block, is now under Tool permissions in the chat's More menu.",
+      },
+      {
         kind: 'fixed',
         title: 'Briefing suggestions reach the chat box whole',
         detail:

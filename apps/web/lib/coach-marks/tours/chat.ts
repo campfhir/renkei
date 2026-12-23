@@ -83,7 +83,7 @@ export const CHAT_TOURS: CoachMarkTour[] = [
         title: 'The thread menu',
         target: 'chat-more',
         placement: 'bottom',
-        body: 'Rename the chat, archive it, share it read-only with a colleague, or delete it. In a code space the menu also holds the environment and the changes.',
+        body: 'Rename the chat, set what a single tool may do in it, archive it, share it read-only with a colleague, or delete it. In a code space the menu also holds the environment and the changes.',
       },
     ],
   },

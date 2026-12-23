@@ -9,6 +9,7 @@ import {
   foldsTools,
   initialToolsMenu,
   menuItems,
+  pressable,
   shownLevel,
   toolsMenuReducer,
   type ToolsMenuAction,
@@ -43,24 +44,50 @@ describe('the tools button', () => {
   });
 
   it('lists Attach only where files are taken and Voice only with a speaker menu', () => {
-    expect(menuItems({ canAttach: true, hasVoice: true })).toEqual(['attach', 'prompts', 'voice']);
-    expect(menuItems({ canAttach: false, hasVoice: true })).toEqual(['prompts', 'voice']);
-    expect(menuItems({ canAttach: true, hasVoice: false })).toEqual(['attach', 'prompts']);
-  });
-
-  it('lists the switch for where uploads go first, and only in a space chat', () => {
-    expect(menuItems({ canAttach: true, hasVoice: false, inSpace: true })).toEqual([
-      'drop',
+    expect(menuItems({ canAttach: true, hasTools: false, hasVoice: true })).toEqual([
+      'attach',
+      'prompts',
+      'voice',
+    ]);
+    expect(menuItems({ canAttach: false, hasTools: false, hasVoice: true })).toEqual([
+      'prompts',
+      'voice',
+    ]);
+    expect(menuItems({ canAttach: true, hasTools: false, hasVoice: false })).toEqual([
       'attach',
       'prompts',
     ]);
-    expect(menuItems({ canAttach: true, hasVoice: false, inSpace: false })).not.toContain('drop');
+  });
+
+  it('lists the switch for where uploads go first, and only in a space chat', () => {
+    expect(menuItems({ canAttach: true, hasTools: false, hasVoice: false, inSpace: true })).toEqual(
+      ['drop', 'attach', 'prompts']
+    );
+    expect(
+      menuItems({ canAttach: true, hasTools: false, hasVoice: false, inSpace: false })
+    ).not.toContain('drop');
+  });
+
+  it('lists Tools after Attach, only where the tools can be chosen', () => {
+    expect(menuItems({ canAttach: true, hasTools: true, hasVoice: true })).toEqual([
+      'attach',
+      'tools',
+      'prompts',
+      'voice',
+    ]);
+    expect(foldsTools({ canAttach: false, hasTools: true, hasVoice: false })).toBe(true);
+  });
+
+  it('keeps Tools within reach while the message box is off, and nothing else', () => {
+    const items = menuItems({ canAttach: true, hasTools: true, hasVoice: true, inSpace: true });
+    expect(items.filter((item) => pressable(item, true))).toEqual(['tools']);
+    expect(items.filter((item) => pressable(item, false))).toEqual(items);
   });
 
   it('does not fold when the prompt picker is all there is to hold', () => {
-    expect(foldsTools({ canAttach: false, hasVoice: false })).toBe(false);
-    expect(foldsTools({ canAttach: true, hasVoice: false })).toBe(true);
-    expect(foldsTools({ canAttach: false, hasVoice: true })).toBe(true);
+    expect(foldsTools({ canAttach: false, hasTools: false, hasVoice: false })).toBe(false);
+    expect(foldsTools({ canAttach: true, hasTools: false, hasVoice: false })).toBe(true);
+    expect(foldsTools({ canAttach: false, hasTools: false, hasVoice: true })).toBe(true);
   });
 
   it('shows no voice level when there is no voice panel to show', () => {

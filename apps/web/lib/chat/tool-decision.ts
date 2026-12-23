@@ -2,7 +2,7 @@
  * Whether one tool call in a chat runs, asks the person first, or is
  * refused — the whole rule in one place, with no database. A turn builds
  * the layers once (start-turn.ts) and the runner asks this for every call
- * (turn-runner.ts); the Tools dialog and the space's settings word their
+ * (turn-runner.ts); the Tool permissions dialog and the space's settings word their
  * rows from the same layers.
  *
  * A chat is one of three kinds of session, and the person's own lists are

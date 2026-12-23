@@ -79,7 +79,8 @@ test('a new chat in a space starts from the space’s toolset, not the person’
   // Phone width (a resized viewport — AGENTS.md's note): the dialog still
   // renders, its footer on screen.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Tools', exact: true }).click();
+  await page.getByRole('button', { name: 'Files, tools, prompts and voice' }).click();
+  await page.getByRole('menuitem', { name: 'Tools' }).click();
   await expect(page.getByRole('checkbox', { name: /Renkei logs/ })).toBeChecked();
   await expect(footer.getByRole('button', { name: 'Done' })).toBeInViewport();
   await reviewShot(page, {
