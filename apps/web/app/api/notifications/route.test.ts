@@ -153,3 +153,39 @@ it('refuses a body that names neither ids nor all', async () => {
   expect((await POST(send('POST', []))).status).toBe(400);
   expect((await DELETE(send('DELETE', { ids: 'alice-000' }))).status).toBe(400);
 });
+
+describe('opening a chat', () => {
+  const CHAT = '00000000-0000-4000-8000-0000000000c1';
+  const raise = (index: number, subject: string, kind: string, refUrl: string) =>
+    getDataStore().notifications.insert({
+      id: nid(subject, index),
+      subject,
+      kind,
+      category: null,
+      connector: null,
+      tool: null,
+      entity: null,
+      headline: kind,
+      refUrl,
+      agentId: null,
+      agentName: null,
+      runId: null,
+      meta: null,
+    });
+
+  it('reads everything that chat raised, whatever its kind, and nothing else', async () => {
+    await raise(1, ME, 'chat_reply', `/chat/${CHAT}`);
+    await raise(2, ME, 'pr_merged', `/chat/${CHAT}`);
+    await raise(3, ME, 'chat_reply', '/chat/00000000-0000-4000-8000-0000000000c2');
+    await raise(4, SOMEBODY_ELSE, 'chat_reply', `/chat/${CHAT}`);
+
+    const answered = await POST(send('POST', { chatId: CHAT }));
+    expect(await answered.json()).toEqual({ marked: 2 });
+    expect((await get()).body.unread).toBe(1);
+    expect(await getDataStore().notifications.countUnread(SOMEBODY_ELSE)).toBe(1);
+  });
+
+  it('refuses something that is not a chat’s id', async () => {
+    expect((await POST(send('POST', { chatId: '../x' }))).status).toBe(400);
+  });
+});

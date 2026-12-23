@@ -19,11 +19,11 @@
     "@renkei/guards": "workspace:*",
     "@renkei/settings": "workspace:*",
     "@renkei/worker-kit": "workspace:*",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.5",
     "jest": "^30.5.2",
     "ts-jest": "^29.4.15",
     "typescript": "^5.9.3"

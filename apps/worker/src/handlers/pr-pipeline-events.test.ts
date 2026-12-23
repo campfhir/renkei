@@ -1268,3 +1268,106 @@ describe('the pipeline of a merge on Bitbucket', () => {
     ).toMatchObject([{ mergeCommit: MERGE, mergeBranch: 'main' }]);
   });
 });
+
+describe('the person is told too', () => {
+  const PERSON = 'bob@example.com';
+  const feed = async (subject = PERSON) =>
+    (await db.store.notifications.list(subject, { limit: 10 })).map(
+      ({ kind, headline, refUrl }) => ({ kind, headline, refUrl })
+    );
+  const closed: ClaimedEvent = {
+    id: 'evt-8',
+    source: 'github',
+    type: 'pull_request',
+    attempts: 1,
+    payload: {
+      action: 'closed',
+      repository: { full_name: 'acme/site' },
+      pull_request: { number: 42 },
+    },
+  };
+  const watch = (extra: Partial<Subscription> = {}) => {
+    mockResolveGitHub.mockResolvedValue({ auth, login: 'bob' });
+    mockGitHubState.mockResolvedValue({
+      state: 'merged',
+      by: 'dana',
+      reason: '',
+      url: 'https://github.com/acme/site/pull/42',
+      branch: 'sandbox',
+      mergeCommit: MERGE,
+    });
+    return seedSubscription({
+      chat_id: CHAT,
+      subscriber_subject: PERSON,
+      wake_chat: true,
+      auto_merge: false,
+      pr_number: 42,
+      ...extra,
+    });
+  };
+
+  it('how the pipeline ended, once, leading to the chat', async () => {
+    await watch();
+    runIs('failure');
+    await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
+    await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
+    expect(await feed()).toEqual([
+      {
+        kind: 'pr_pipeline_failed',
+        headline: 'Pull request #42 failed its pipeline',
+        refUrl: `/chat/${CHAT}`,
+      },
+    ]);
+  });
+
+  it('a merge on the host, once', async () => {
+    await watch();
+    await createGitHubPrClosedHandler()(closed);
+    await createGitHubPrClosedHandler()(closed);
+    expect((await feed()).map((row) => row.headline)).toEqual([
+      'Pull request #42 was merged by dana',
+    ]);
+  });
+
+  it('a merge the chat made itself: the person hears, the chat is not woken for it', async () => {
+    // code_pr_merge moved the watch to the merge before the host's delivery came.
+    await watch({ merge_commit: MERGE, merge_branch: 'sandbox' });
+    expect(await createGitHubPrClosedHandler()(closed)).toBeUndefined();
+    expect(await createGitHubPrClosedHandler()(closed)).toBe('skipped');
+    expect((await feed()).map((row) => row.kind)).toEqual(['pr_merged']);
+    expect(await recorded()).toMatchObject({ kind: 'closed', wakeState: null });
+  });
+
+  it('a merge the watch made on green is told once, not again when the host reports it', async () => {
+    await watch({ auto_merge: true });
+    runIs('success');
+    mockMerge.mockResolvedValue({ ok: true, url: 'https://github.com/acme/site/pull/42' });
+    await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
+    expect(await createGitHubPrClosedHandler()(closed)).toBe('skipped');
+    expect((await feed()).map((row) => row.headline)).toEqual([
+      'Pull request #42 passed its pipeline and was merged',
+    ]);
+  });
+
+  it('a review of somebody else’s, not one they wrote themselves', async () => {
+    await watch({ watch_reviews: true });
+    mockReview.mockResolvedValue({ state: 'commented', reviewer: 'bob', body: '', url: '' });
+    await createGitHubPrReviewHandler()(reviewEvent(5));
+    expect(await feed()).toEqual([]);
+    mockReview.mockResolvedValue({ state: 'approved', reviewer: 'erin', body: '', url: '' });
+    await createGitHubPrReviewHandler()(reviewEvent(6));
+    expect((await feed()).map((row) => row.headline)).toEqual(['erin approved pull request #42']);
+  });
+
+  it('nothing when they switched it off in Preferences', async () => {
+    // Someone of their own: what a person chose is remembered for a minute.
+    const quiet = 'quiet@example.com';
+    await watch({ subscriber_subject: quiet });
+    await db.store.userPreferences.set(quiet, 'notifications', {
+      pullRequestWatched: { app: false, email: false, webex: false },
+    });
+    runIs('failure');
+    await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
+    expect(await feed(quiet)).toEqual([]);
+  });
+});

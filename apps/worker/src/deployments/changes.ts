@@ -34,6 +34,7 @@ import { getDataStore, type CiRepositoryRecord } from '@renkei/db';
 import { isString, recordOrNull } from '@renkei/guards';
 import { loadKeyring } from '@renkei/crypto';
 import { sendPush } from '@renkei/notifications';
+import { pushIcon } from '@renkei/notifications/pure';
 import { getNotificationPrefs } from '@renkei/user-prefs';
 import { agentJobsQueue } from '@renkei/queue';
 import { fanOutAgentEvents } from '@renkei/agents/event-fanout';
@@ -181,6 +182,7 @@ async function notify(
           tag: `deployments:${space.id}:${change.environment}`,
           refUrl: path,
           notificationId: id,
+          icon: pushIcon(changeKind(setting), null),
         },
         {
           log: (message, meta) =>

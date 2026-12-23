@@ -35,6 +35,7 @@ export function postgresNotifications(db: () => Kysely<DB>): NotificationStore {
         .where('subject', '=', subject)
         .where('read_at', unread ? 'is not' : 'is', null);
       if ('ids' in target) update = update.where('id', 'in', target.ids);
+      if ('refUrl' in target) update = update.where('ref_url', '=', target.refUrl);
       const result = await update.executeTakeFirst();
       return Number(result.numUpdatedRows ?? 0);
     },
@@ -42,6 +43,7 @@ export function postgresNotifications(db: () => Kysely<DB>): NotificationStore {
       if (isEmptyTarget(target)) return 0;
       let del = db().deleteFrom('agent_notifications').where('subject', '=', subject);
       if ('ids' in target) del = del.where('id', 'in', target.ids);
+      if ('refUrl' in target) del = del.where('ref_url', '=', target.refUrl);
       const result = await del.executeTakeFirst();
       return Number(result.numDeletedRows ?? 0);
     },

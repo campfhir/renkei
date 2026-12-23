@@ -24,8 +24,11 @@ export interface NotificationPushSubscriptionRecord {
   auth: string;
 }
 
-/** Which of a person's notifications a bulk change reaches. */
-export type NotificationTarget = { ids: string[] } | { all: true };
+/**
+ * Which of a person's notifications a bulk change reaches. `refUrl`: every
+ * one that leads to exactly that place (a chat's page).
+ */
+export type NotificationTarget = { ids: string[] } | { all: true } | { refUrl: string };
 
 export interface NotificationStore {
   /**

@@ -1,8 +1,27 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+} from 'react';
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
+import { closeBannersFor } from '@/lib/notification-banners';
+import {
+  bringsUnreadFrom,
+  centerReducer,
+  chatOfPath,
+  chatReadRequest,
+  initialCenter,
+  type AppNotification,
+} from './notification-center.model';
+
+export type { AppNotification } from './notification-center.model';
 
 /**
  * The one place that asks "has anything happened?", shared by the nav
@@ -31,60 +50,15 @@ import { usePathname } from 'next/navigation';
  * And the first poll after mount seeds the cursor from now, so signing in
  * on Monday does not fire three toasts about Tuesday. The backlog is the
  * badge's job; toasts are for what happens while you are looking.
+ *
+ * What a poll adds, and what opening a chat takes away, is decided in
+ * notification-center.model.ts.
  */
 
 const POLL_MS = 20_000;
 /** A hidden tab still updates, four times slower — the badge should be
  *  roughly right when somebody comes back, and 80s is cheap. */
 const HIDDEN_FACTOR = 4;
-
-/**
- * Kinds already rendered inline wherever they happen — a question or
- * permission ask on the run/chat page that's parked behind it, a reply in
- * the chat itself. Arriving as a toast too, while that exact page is the
- * one open, would only repeat what's already on screen; everything else
- * (a ticket filed, a run finishing, a share) is still worth a toast no
- * matter what page this tab is on.
- */
-const CONVERSATIONAL_KINDS = new Set(['question', 'approval', 'chat_reply', 'chat_permission']);
-
-/**
- * Whether `entry` is already visible on `pathname` — see
- * `CONVERSATIONAL_KINDS`. A chat's ask/reply carries its own page as
- * `refUrl`; an agent run's carries no `refUrl` (the row predates that
- * field for these kinds on older data) but always carries `agentId` and
- * `runId`, matched the same way the notifications page's own `runHref`
- * is, against both the plain and admin run pages.
- */
-function alreadyVisibleAt(entry: AppNotification, pathname: string): boolean {
-  if (!CONVERSATIONAL_KINDS.has(entry.kind)) return false;
-  if (entry.kind === 'question' || entry.kind === 'approval') {
-    return (
-      entry.agentId !== null &&
-      entry.runId !== null &&
-      pathname.endsWith(`/agents/${entry.agentId}/runs/${entry.runId}`)
-    );
-  }
-  return entry.refUrl !== null && pathname === entry.refUrl;
-}
-
-export interface AppNotification {
-  id: string;
-  kind: string;
-  category: string | null;
-  connector: string | null;
-  tool: string | null;
-  entity: string | null;
-  headline: string;
-  refUrl: string | null;
-  agentId: string | null;
-  agentName: string | null;
-  runId: string | null;
-  /** Batch-job rows carry their counts here — see lib/notifications/batch-meta.ts. */
-  meta: unknown;
-  readAt: string | null;
-  createdAt: string;
-}
 
 interface NotificationState {
   /** Unread count for the nav badge. */
@@ -114,13 +88,10 @@ export function useNotifications(): NotificationState {
 }
 
 export function NotificationCenter({ children }: { children: ReactNode }) {
-  const [unread, setUnread] = useState(0);
-  const [needsYou, setNeedsYou] = useState(0);
-  const [arrivals, setArrivals] = useState<AppNotification[]>([]);
+  const [state, dispatch] = useReducer(centerReducer, initialCenter);
   // The cursor, always a server timestamp. In a ref because the polling
   // effect must not restart every time it moves.
   const since = useRef<string | null>(null);
-  const seeded = useRef(false);
   // Read inside `load`, not as a dependency — a route change must not
   // restart the polling interval, only change what the NEXT tick filters.
   const pathname = usePathname();
@@ -129,47 +100,77 @@ export function NotificationCenter({ children }: { children: ReactNode }) {
     pathnameRef.current = pathname;
   }, [pathname]);
 
-  const load = useCallback(async () => {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  /** One poll; whether it brought something unread from the chat on screen. */
+  const poll = useCallback(async (): Promise<boolean> => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
     try {
       const url = new URL(`/api/notifications`, window.location.origin);
-      if (since.current) url.searchParams.set('since', since.current);
+      const cursor = since.current;
+      if (cursor) url.searchParams.set('since', cursor);
       const response = await fetch(url.toString());
-      if (!response.ok) return;
+      if (!response.ok) return false;
       const body: unknown = await response.json();
-      if (typeof body !== 'object' || body === null) return;
+      if (typeof body !== 'object' || body === null) return false;
       const parsed: {
         notifications?: AppNotification[];
         unread?: number;
         needsYou?: number;
         serverTime?: string;
       } = body;
-
-      setUnread(typeof parsed.unread === 'number' ? parsed.unread : 0);
-      setNeedsYou(typeof parsed.needsYou === 'number' ? parsed.needsYou : 0);
-
       const fresh = Array.isArray(parsed.notifications) ? parsed.notifications : [];
-      // First pass only establishes where "now" is. Anything already there
-      // belongs to the badge and the page, not to the corner of the screen.
-      // The badge above still counts everything — only the toast pile skips
-      // what's already on screen.
-      if (seeded.current && fresh.length > 0) {
-        const toastable = fresh.filter((entry) => !alreadyVisibleAt(entry, pathnameRef.current));
-        if (toastable.length > 0) {
-          setArrivals((current) => {
-            const known = new Set(current.map((entry) => entry.id));
-            const added = toastable.filter((entry) => !known.has(entry.id));
-            return added.length > 0 ? [...added, ...current] : current;
-          });
-        }
-      }
-      seeded.current = true;
+      dispatch({
+        type: 'polled',
+        unread: typeof parsed.unread === 'number' ? parsed.unread : 0,
+        needsYou: typeof parsed.needsYou === 'number' ? parsed.needsYou : 0,
+        fresh,
+        backlog: cursor === null,
+        pathname: pathnameRef.current,
+      });
       if (typeof parsed.serverTime === 'string') since.current = parsed.serverTime;
+      return bringsUnreadFrom(fresh, pathnameRef.current);
     } catch {
       // Offline, a redeploy mid-flight, a 500 — the next tick tries again.
       // A notification centre must never be the thing that breaks a page.
+      return false;
     }
   }, []);
+
+  /** Marks rows read on the server; whether it took. A refusal is reconciled by the next poll. */
+  const postRead = useCallback(async (body: { ids: string[] } | { chatId: string }) => {
+    try {
+      const response = await fetch('/api/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  /**
+   * The person is looking at this page: if it is a chat, everything it
+   * raised is read — its rows, its toasts, and its banners on this device.
+   * A tab in the background is not being looked at; it catches up when it
+   * comes to the front.
+   */
+  const readOpenChat = useCallback(async (): Promise<boolean> => {
+    const chatId = chatOfPath(pathnameRef.current);
+    if (!chatId || document.visibilityState !== 'visible') return false;
+    dispatch({ type: 'pageShown', pathname: pathnameRef.current });
+    void closeBannersFor(pathnameRef.current);
+    return postRead(chatReadRequest(chatId));
+  }, [postRead]);
+
+  const load = useCallback(async () => {
+    // Read again once marked, so the badge does not keep what was just read.
+    if ((await poll()) && (await readOpenChat())) await poll();
+  }, [poll, readOpenChat]);
+
+  useEffect(() => {
+    void readOpenChat().then((marked) => (marked ? poll() : undefined));
+  }, [pathname, readOpenChat, poll]);
 
   useEffect(() => {
     let cancelled = false;
@@ -187,7 +188,10 @@ export function NotificationCenter({ children }: { children: ReactNode }) {
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
         clearTimeout(timer);
-        tick();
+        // Marked first, so the poll's count is without them.
+        void readOpenChat().finally(() => {
+          if (!cancelled) tick();
+        });
       }
     };
     document.addEventListener('visibilitychange', onVisible);
@@ -196,11 +200,9 @@ export function NotificationCenter({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [load]);
+  }, [load, readOpenChat]);
 
-  const dismiss = useCallback((id: string) => {
-    setArrivals((current) => current.filter((entry) => entry.id !== id));
-  }, []);
+  const dismiss = useCallback((id: string) => dispatch({ type: 'dismissed', id }), []);
 
   const refresh = useCallback(() => {
     void load();
@@ -209,21 +211,15 @@ export function NotificationCenter({ children }: { children: ReactNode }) {
   const markRead = useCallback(
     (ids: string[]) => {
       if (ids.length === 0) return;
-      // Fire and forget: a refusal is reconciled by the next poll.
-      void fetch('/api/notifications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids }),
-      })
-        .then(() => load())
-        .catch(() => undefined);
+      void postRead({ ids }).then(() => load());
     },
-    [load]
+    [postRead, load]
   );
 
-  return (
-    <Context.Provider value={{ unread, needsYou, arrivals, dismiss, markRead, refresh }}>
-      {children}
-    </Context.Provider>
+  const { unread, needsYou, arrivals } = state;
+  const value = useMemo(
+    () => ({ unread, needsYou, arrivals, dismiss, markRead, refresh }),
+    [unread, needsYou, arrivals, dismiss, markRead, refresh]
   );
+  return <Context.Provider value={value}>{children}</Context.Provider>;
 }

@@ -29,8 +29,9 @@ import { useRouter } from 'next/navigation';
 import ConnectorIcon from '@/components/connector-icon';
 import LocalTime from '@/components/local-time';
 import { Icon, ICONS } from '@/components/icons';
+import NotificationGlyphIcon from '@/components/notification-glyph';
 import { useNotifications } from '@/components/notification-center';
-import { isBatchNotificationKind, notificationSourceLabel } from '@/lib/notifications/batch-meta';
+import { notificationSourceLabel } from '@/lib/notifications/batch-meta';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import {
@@ -298,7 +299,6 @@ export default function NotificationsList({
                 inAppLabel,
                 primaryInAppHref,
                 runIsPrimary,
-                batch,
                 batchProgress,
               } = rowLinks(row);
               return (
@@ -334,97 +334,24 @@ export default function NotificationsList({
                           aria-label={`Select "${row.headline}"`}
                           className="relative z-10 h-4 w-4"
                         />
-                      ) : row.kind === 'agent_edited' ? (
-                        <span
-                          title="Someone edited this bot"
-                          className="text-amber-600 dark:text-amber-400"
-                        >
-                          <Icon path={ICONS.pencil} className="h-[18px] w-[18px]" />
-                        </span>
-                      ) : row.kind === 'approval' ? (
-                        <span
-                          title="Needs your approval"
-                          className="text-amber-600 dark:text-amber-400"
-                        >
-                          <Icon path={ICONS.approval} className="h-[18px] w-[18px]" />
-                        </span>
-                      ) : row.kind === 'question' ? (
-                        <span
-                          title="Has a question for you"
-                          className="text-amber-600 dark:text-amber-400"
-                        >
-                          <Icon path={ICONS.question} className="h-[18px] w-[18px]" />
-                        </span>
-                      ) : row.kind === 'chat_shared' ||
-                        row.kind === 'agent_shared' ||
-                        row.kind === 'artifact_shared' ||
-                        row.kind === 'artifact_transferred' ? (
-                        <span title="Shared with you" className="text-blue-600 dark:text-blue-400">
-                          <Icon path={ICONS.share} className="h-[18px] w-[18px]" />
-                        </span>
-                      ) : row.kind === 'artifact_copied' ? (
-                        <span
-                          title="Copied a file of yours"
-                          className="text-blue-600 dark:text-blue-400"
-                        >
-                          <Icon path={ICONS.copy} className="h-[18px] w-[18px]" />
-                        </span>
-                      ) : row.kind === 'chat_permission' ? (
-                        <span
-                          title="A chat is waiting for your permission"
-                          className="text-amber-600 dark:text-amber-400"
-                        >
-                          <Icon path={ICONS.approval} className="h-[18px] w-[18px]" />
-                        </span>
-                      ) : row.kind === 'chat_reply' ? (
-                        <span
-                          title="Replied in a chat"
-                          className="text-blue-600 dark:text-blue-400"
-                        >
-                          <Icon path={ICONS.chat} className="h-[18px] w-[18px]" />
-                        </span>
-                      ) : isBatchNotificationKind(row.kind) ? (
-                        // A batch is a stack of files being worked through;
-                        // failed rows go red so a failure reads at a glance
-                        // in a feed of finishes.
-                        <span
-                          title={batch ? batch.kindLabel : 'Batch job'}
-                          className={
-                            row.kind === 'batch_failed'
-                              ? 'text-red-600 dark:text-red-400'
-                              : 'text-blue-600 dark:text-blue-400'
-                          }
-                        >
-                          <Icon path={ICONS.fileText} className="h-[18px] w-[18px]" />
-                        </span>
-                      ) : row.kind === 'change_request' || row.kind === 'change_result' ? (
-                        // Our own glyph, not the Salesforce or Jira logo: a change
-                        // request must not read as one more Salesforce/Jira event.
-                        <span
-                          data-testid="change-notification-icon"
-                          title={
-                            row.kind === 'change_request'
-                              ? 'A change request is waiting'
-                              : 'A change request finished'
-                          }
-                          className={
-                            row.kind === 'change_request'
-                              ? 'text-amber-600 dark:text-amber-400'
-                              : 'text-blue-600 dark:text-blue-400'
-                          }
-                        >
-                          <Icon path={ICONS.changeRequest} className="h-[18px] w-[18px]" />
-                        </span>
-                      ) : row.connector ? (
-                        <ConnectorIcon
-                          capabilityKey={row.connector}
-                          label={row.connector}
-                          size={18}
-                        />
                       ) : (
-                        <span aria-hidden="true" className="text-gray-400">
-                          ⚙
-                        </span>
+                        <NotificationGlyphIcon
+                          row={row}
+                          className="h-[18px] w-[18px]"
+                          fallback={
+                            row.connector ? (
+                              <ConnectorIcon
+                                capabilityKey={row.connector}
+                                label={row.connector}
+                                size={18}
+                              />
+                            ) : (
+                              <span aria-hidden="true" className="text-gray-400">
+                                ⚙
+                              </span>
+                            )
+                          }
+                        />
                       )}
                     </span>
                     <div className="min-w-0 flex-1">

@@ -19,11 +19,12 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getDataStore } from '@renkei/db';
+import { getDataStore, type NotificationTarget } from '@renkei/db';
 import { wrapAsync } from '@campfhir/safe-functions/helpers';
 import { getSessionFromRequest } from '@/lib/session';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
+import { isUuid } from '@/lib/uuid';
 import { waitingTitles } from '@/lib/notifications/waiting';
 
 const DEFAULT_LIMIT = 20;
@@ -133,7 +134,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 /**
  * Mark some or all of the caller's notifications read — or, with
  * `unread: true`, back to unread (the feed menu's "keep this one in my
- * face" action).
+ * face" action). `chatId` is every one that leads to that chat, of
+ * whatever kind and however old: the person has it open.
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);
@@ -143,20 +145,30 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     return NextResponse.json({ error: 'Expected an object' }, { status: 400 });
   }
-  const payload: { ids?: unknown; all?: unknown; unread?: unknown } = body;
+  const payload: { ids?: unknown; all?: unknown; chatId?: unknown; unread?: unknown } = body;
   const ids = Array.isArray(payload.ids)
     ? payload.ids.filter((id): id is string => typeof id === 'string')
     : null;
-  if (!ids && payload.all !== true) {
-    return NextResponse.json({ error: 'Expected ids: string[] or all: true' }, { status: 400 });
+  const chatId =
+    typeof payload.chatId === 'string' && isUuid(payload.chatId) ? payload.chatId : null;
+  if (!ids && !chatId && payload.all !== true) {
+    return NextResponse.json(
+      { error: 'Expected ids: string[], chatId: string or all: true' },
+      { status: 400 }
+    );
   }
+  const target: NotificationTarget = ids
+    ? { ids }
+    : chatId
+      ? { refUrl: `/chat/${chatId}` }
+      : { all: true };
   const toUnread = payload.unread === true;
 
   // The store keys every change by the session's subject, so a borrowed
   // id from someone else's feed updates nothing.
   const marked = await wrapAsync(
     () =>
-      getDataStore().notifications.mark(session.subject, ids ? { ids } : { all: true }, {
+      getDataStore().notifications.mark(session.subject, target, {
         unread: toUnread,
       }),
     'DB_ERROR' as const
@@ -167,7 +179,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       {
         component: 'api/notifications',
         ...who(session),
-        which: ids ? String(ids.length) : 'all',
+        which: ids ? String(ids.length) : chatId ? "an open chat's" : 'all',
         state: toUnread ? 'unread' : 'read',
         error: marked.err.message ?? marked.err.type,
       }

@@ -33,6 +33,8 @@ export const ICONS = {
   /** Two opposing arrows — a change moving from one state to another (admin change requests). */
   changeRequest: 'M7 8h11l-3-3M17 16H6l3 3',
   approval: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 12.5l2.5 2.5 4.5-5.5',
+  /** A cross in a circle — it failed; `approval`'s opposite. */
+  failed: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9l6 6M15 9l-6 6',
   /** A chip with legs — "this runs as fixed code, not as a model call". */
   chip: 'M8 8h8v8H8zM9 4v3M15 4v3M9 17v3M15 17v3M4 9h3M4 15h3M17 9h3M17 15h3',
   /** A question in a circle — "this card wants information from you". */

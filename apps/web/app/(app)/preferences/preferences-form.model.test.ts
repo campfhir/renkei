@@ -313,6 +313,18 @@ describe('each card saves on its own', () => {
     ).toEqual([false, false, false]);
   });
 
+  it('a watched pull request is on until switched off, and saves with the Deployments card', () => {
+    expect(run([]).prefs.pullRequestWatched).toEqual({ app: true, email: false, webex: false });
+    const state = run([
+      { type: 'deliveryChannel', event: 'pullRequestWatched', channel: 'app', on: false },
+    ]);
+    expect(groupSaveRequest(state, 'deployments').notifications.pullRequestWatched).toEqual({
+      app: false,
+      email: false,
+      webex: false,
+    });
+  });
+
   it('a deployment setting saves with the Deployments card, and only that card', () => {
     const state = run([
       { type: 'deliveryChannel', event: 'appLate', channel: 'app', on: true },
@@ -331,6 +343,7 @@ describe('each card saves on its own', () => {
       'appUnhealthy',
       'deploymentFailed',
       'deploymentSucceeded',
+      'pullRequestWatched',
     ]);
   });
 
