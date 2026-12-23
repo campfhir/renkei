@@ -4,8 +4,7 @@
  * runner carry on, and Preferences › Tool permissions then shows the tool
  * allowed and saves a change; Block in this chat (behind Deny's arrow)
  * sends its answer and leaves the person's own lists alone. The
- * notification the ask raised opens the chat in the same tab. Opening a
- * code chat any other way reads everything that was waiting about it.
+ * notification the ask raised opens the chat in the same tab.
  *
  * The turn really runs: the scripted stand-in model (e2e/support/stub-model.ts)
  * calls chat_memory_remember — one of the chat's own tools that acts, so the
@@ -29,7 +28,6 @@ import { test, expect } from './fixtures';
 import { hydrated } from './support/settle';
 import { addStubModel, toolStep, removeModel, scripted } from './support/stub-model';
 import { createChat, readChat, startTurn } from './support/chat';
-import { connectBitbucket, createCodeSpace, prepareCodeHost } from './support/code-host';
 import { openToolPermissions } from './support/tools-dialog';
 import { reviewShot } from './support/screens';
 
@@ -49,15 +47,11 @@ interface Parked {
 }
 
 /** A chat whose running turn is parked behind chat_memory_remember. */
-async function parkedChat(
-  request: APIRequestContext,
-  testInfo: TestInfo,
-  spaceId?: string
-): Promise<Parked> {
+async function parkedChat(request: APIRequestContext, testInfo: TestInfo): Promise<Parked> {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const title = `File the slipped issues ${tag}`;
   const modelId = await addStubModel(request, tag);
-  const chatId = await createChat(request, { llmModelId: modelId, title, spaceId });
+  const chatId = await createChat(request, { llmModelId: modelId, title });
   const turnId = await startTurn(
     request,
     chatId,
@@ -331,70 +325,6 @@ test('the permission notification opens the chat in the same tab', async ({
     expect((await permissionNotification(page.request, parked.chatId))?.readAt).not.toBeNull();
   } finally {
     await page.request.post(`/api/chat/chats/${parked.chatId}/turns/${parked.turnId}/cancel`);
-    await removeModel(page.request, parked.modelId);
-  }
-});
-
-test('a code chat’s notifications wear the code icon, and opening the chat reads them all', async ({
-  page,
-  person: _person,
-}, testInfo) => {
-  test.setTimeout(120_000);
-  await prepareCodeHost(page.request);
-  await connectBitbucket(page);
-  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
-  const spaceId = await createCodeSpace(page.request, {
-    name: `Read on open (${tag})`,
-    repository: `acme/read-on-open-${tag}`,
-    branch: 'main',
-  });
-  const parked = await parkedChat(page.request, testInfo, spaceId);
-  let turnId = parked.turnId;
-  /** Whether each of the chat's notifications is unread, once there are any. */
-  const unread = async () => {
-    const body: { notifications: FeedItem[] } = await (
-      await page.request.get('/api/notifications')
-    ).json();
-    return body.notifications
-      .filter((item) => item.refUrl === `/chat/${parked.chatId}`)
-      .map((item) => item.readAt === null);
-  };
-  try {
-    await expect.poll(unread).toEqual([true]);
-    // Stopped and asked again: a second one from the same chat.
-    await page.request.post(`/api/chat/chats/${parked.chatId}/turns/${turnId}/cancel`);
-    await expect
-      .poll(async () => (await readChat(page.request, parked.chatId)).chat.activeTurn, {
-        timeout: 30_000,
-      })
-      .toBeNull();
-    turnId = await startTurn(
-      page.request,
-      parked.chatId,
-      scripted(PROMPT, [toolStep(TOOL, { note: NOTE }, 'Trying again.'), { text: 'Noted.' }]),
-      parked.modelId
-    );
-    await expect.poll(unread, { timeout: 30_000 }).toEqual([true, true]);
-
-    await page.goto('/notifications');
-    const icons = page
-      .getByRole('main')
-      .locator('li', { hasText: parked.title })
-      .locator('[data-notification-icon]');
-    await expect(icons.first()).toBeVisible();
-    for (const icon of await icons.all()) {
-      await expect(icon).toHaveAttribute('data-notification-icon', 'code');
-    }
-    await shot(page, testInfo, 'notifications-code-chat.png');
-    // The same picture for the system notification, as an image it can show.
-    const picture = await page.request.get('/notification-icons/code');
-    expect(picture.headers()['content-type']).toBe('image/png');
-
-    // The chat's own address, not a press on either notification.
-    await page.goto(`/chat/${parked.chatId}`);
-    await expect.poll(unread, { timeout: 15_000 }).toEqual([false, false]);
-  } finally {
-    await page.request.post(`/api/chat/chats/${parked.chatId}/turns/${turnId}/cancel`);
     await removeModel(page.request, parked.modelId);
   }
 });

@@ -21,7 +21,7 @@
 
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import {
   assignEnvironments,
@@ -195,10 +195,10 @@ test('deployment notifications: the settings, a failing application in the feed,
       await page.goto('/notifications');
       await expect(errorRow).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 60_000 });
-    // It wears what happened, not Renkei's mark.
-    await expect(
-      page.getByRole('main').locator('li', { has: errorRow }).locator('[data-notification-icon]')
-    ).toHaveAttribute('data-notification-icon', 'failure');
+    // It wears what happened, not Renkei's mark: up, but with something wrong.
+    const iconOf = (row: Locator) =>
+      page.getByRole('main').locator('li', { has: row }).locator('[data-notification-icon]');
+    await expect(iconOf(errorRow)).toHaveAttribute('data-notification-icon', 'warning');
     await expect(
       page.getByText(`production of “${spaceName}” is healthy`, { exact: false })
     ).toHaveCount(0);
@@ -211,6 +211,7 @@ test('deployment notifications: the settings, a failing application in the feed,
       await page.reload();
       await expect(recovered).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 60_000 });
+    await expect(iconOf(recovered)).toHaveAttribute('data-notification-icon', 'approval');
     await expect(page.getByRole('main').getByText('Deployments').first()).toBeVisible();
     await shot(page, testInfo, 'deployment-notifications-02-feed');
 
