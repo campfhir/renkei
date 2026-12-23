@@ -90,7 +90,8 @@ export const BRIEFING_LIMITS = {
   events: 12,
   figures: 2,
   prompts: 3,
-  promptChars: 80,
+  /** Whole words for the chat box: a page short of room clips what it shows, never this. */
+  promptChars: 280,
   actions: 3,
   spokenChars: 2_600,
 } as const;
@@ -230,7 +231,7 @@ export function isQuietBriefing(briefing: BriefingDocument): boolean {
 
 const ACTIONS_SCHEMA = {
   type: 'array',
-  description: `Up to ${BRIEFING_LIMITS.actions} different things their assistant could do about it, most useful first, each as they would ask for it ("Draft a reply to Priya saying yes"). Leave out what they can only do themselves.`,
+  description: `Up to ${BRIEFING_LIMITS.actions} different things their assistant could do about it, most useful first, each as they would ask for it ("Draft a reply to Priya saying yes"), in under 80 characters. Leave out what they can only do themselves.`,
   items: { type: 'string' },
 };
 
@@ -321,7 +322,7 @@ export const WRITE_BRIEFING_DEF = {
       },
       prompts: {
         type: 'array',
-        description: `${BRIEFING_LIMITS.prompts} short things they might ask their assistant next, written as they would say them ("Draft a reply to Priya").`,
+        description: `${BRIEFING_LIMITS.prompts} short things they might ask their assistant next, written as they would say them ("Draft a reply to Priya"), each under 80 characters.`,
         items: { type: 'string' },
       },
     },

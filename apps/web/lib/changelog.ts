@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-23',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Briefing suggestions reach the chat box whole',
+        detail:
+          'Picking a longer suggestion on Home put a cut-off sentence in the message box. The box now gets every word; only the button is shortened. Briefings written from now on have this.',
+      },
+      {
         kind: 'added',
         title: 'Notifications from a watched pull request',
         detail:
@@ -65,6 +71,12 @@ export const CHANGELOG: ChangelogRelease[] = [
         title: 'Opening a chat reads its notifications',
         detail:
           'However you get to a chat, every notification waiting about it is marked read, not only the one you pressed.',
+      },
+      {
+        kind: 'fixed',
+        title: 'Briefings and bots work on the newest Claude models',
+        detail:
+          "With a newer Sonnet, Opus or Fable as the organization's model, briefings stopped being written, bots could not run, and refining a prompt or naming a chat failed. They work again.",
       },
       {
         kind: 'fixed',

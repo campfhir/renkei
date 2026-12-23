@@ -43,31 +43,37 @@ beforeEach(() => {
 describe('anthropicGeneration', () => {
   it.each([
     // The budget generation: enabled + budget_tokens, sampling allowed.
-    ['claude-haiku-4-5', 'budget', false, true],
-    ['claude-sonnet-4-5-20250929', 'budget', false, true],
-    ['claude-opus-4-5@20251101', 'budget', false, true],
-    ['claude-opus-4-1-20250805', 'budget', false, true],
+    ['claude-haiku-4-5', 'budget', false, true, true],
+    ['claude-sonnet-4-5-20250929', 'budget', false, true, true],
+    ['claude-opus-4-5@20251101', 'budget', false, true, true],
+    ['claude-opus-4-1-20250805', 'budget', false, true, true],
     // A date suffix right after the major is not a minor version.
-    ['claude-sonnet-4-20250514', 'budget', false, true],
-    ['claude-3-5-sonnet-20241022', 'budget', false, true],
+    ['claude-sonnet-4-20250514', 'budget', false, true, true],
+    ['claude-3-5-sonnet-20241022', 'budget', false, true, true],
     // 4.6: adaptive, but sampling still allowed and text summarized by default.
-    ['claude-opus-4-6', 'adaptive', false, true],
-    ['claude-sonnet-4-6', 'adaptive', false, true],
+    ['claude-opus-4-6', 'adaptive', false, true, true],
+    ['claude-sonnet-4-6', 'adaptive', false, true, true],
     // 4.7 and later: adaptive only, display needed, no sampling.
-    ['claude-opus-4-7', 'adaptive', true, false],
-    ['claude-opus-4-8', 'adaptive', true, false],
-    ['claude-opus-5', 'adaptive', true, false],
-    ['claude-sonnet-5', 'adaptive', true, false],
-    ['claude-fable-5-1', 'adaptive', true, false],
-    ['claude-mythos-5-1', 'adaptive', true, false],
+    ['claude-opus-4-7', 'adaptive', true, false, true],
+    ['claude-opus-4-8', 'adaptive', true, false, true],
+    ['claude-opus-5', 'adaptive', true, false, true],
+    ['claude-sonnet-5', 'adaptive', true, false, true],
+    ['claude-fable-5-1', 'adaptive', true, false, false],
+    ['claude-mythos-5-1', 'adaptive', true, false, false],
+    // Opus and Sonnet 5.5, Fable and Mythos 5.1, and later: no forced tool either.
+    ['claude-sonnet-5-5', 'adaptive', true, false, false],
+    ['claude-sonnet-5-6', 'adaptive', true, false, false],
+    ['claude-opus-5-5', 'adaptive', true, false, false],
+    ['claude-fable-5', 'adaptive', true, false, true],
+    ['claude-haiku-5-5', 'adaptive', true, false, true],
     // Vendor prefixes and context-window suffixes around the id.
-    ['anthropic.claude-sonnet-5', 'adaptive', true, false],
-    ['claude-opus-5[1m]', 'adaptive', true, false],
-    ['Claude-Sonnet-5', 'adaptive', true, false],
+    ['anthropic.claude-sonnet-5', 'adaptive', true, false, true],
+    ['claude-opus-5[1m]', 'adaptive', true, false, true],
+    ['Claude-Sonnet-5', 'adaptive', true, false, true],
     // A gateway deployment name that names no family: the oldest shape.
-    ['my-chat-deployment', 'budget', false, true],
-  ])('%s', (model, thinking, thinkingDisplay, sampling) => {
-    expect(anthropicGeneration(model)).toEqual({ thinking, thinkingDisplay, sampling });
+    ['my-chat-deployment', 'budget', false, true, true],
+  ])('%s', (model, thinking, thinkingDisplay, sampling, forcedTool) => {
+    expect(anthropicGeneration(model)).toEqual({ thinking, thinkingDisplay, sampling, forcedTool });
   });
 });
 
@@ -189,6 +195,42 @@ describe('AnthropicProvider thinking by generation', () => {
       toolChoice: 'any',
     });
     expect(bodyOf().thinking).toBeUndefined();
+  });
+
+  it('asks in words for the tool a model cannot be made to call', async () => {
+    fetchSpy.mockResolvedValue(okResponse());
+    await new AnthropicProvider({ apiKey: 'k', model: 'claude-sonnet-5-6' }).complete({
+      ...request,
+      toolChoice: { name: 'finish_step' },
+      promptCache: true,
+    });
+    const body = bodyOf();
+    expect(body.tool_choice).toEqual({ type: 'auto' });
+    expect(body.system).toEqual([
+      { type: 'text', text: request.system, cache_control: { type: 'ephemeral' } },
+    ]);
+    // Behind the cache marker, which stays on the caller's own words.
+    expect(body.messages.at(-1).content).toEqual([
+      { type: 'text', text: 'Do the thing.', cache_control: { type: 'ephemeral' } },
+      { type: 'text', text: expect.stringContaining('calling the finish_step tool') },
+    ]);
+  });
+
+  it('leaves the choice to a model that cannot be told to call any tool', async () => {
+    fetchSpy.mockResolvedValue(okResponse());
+    await new AnthropicProvider({ apiKey: 'k', model: 'claude-sonnet-5-6' }).complete(request);
+    expect(bodyOf().tool_choice).toEqual({ type: 'auto' });
+    expect(bodyOf().messages.at(-1).content).toHaveLength(1);
+  });
+
+  it('still forces the tool on a model that takes it', async () => {
+    fetchSpy.mockResolvedValue(okResponse());
+    await new AnthropicProvider({ apiKey: 'k', model: 'claude-haiku-4-5' }).complete({
+      ...request,
+      toolChoice: { name: 'finish_step' },
+    });
+    expect(bodyOf().tool_choice).toEqual({ type: 'tool', name: 'finish_step' });
+    expect(bodyOf().messages.at(-1).content).toHaveLength(1);
   });
 
   it('keeps the tools and its thinking when told to only answer (tool_choice none)', async () => {

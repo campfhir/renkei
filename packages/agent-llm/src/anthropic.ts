@@ -141,12 +141,26 @@ function fromWire(value: unknown): LlmContentBlock | null {
   return null;
 }
 
-function toolChoiceOf(request: LlmRequest): Record<string, unknown> | undefined {
+function toolChoiceOf(
+  request: LlmRequest,
+  generation: AnthropicGeneration
+): Record<string, unknown> | undefined {
   if (request.toolChoice === undefined || request.tools.length === 0) return undefined;
-  if (request.toolChoice === 'auto') return { type: 'auto' };
-  if (request.toolChoice === 'any') return { type: 'any' };
   if (request.toolChoice === 'none') return { type: 'none' };
+  if (request.toolChoice === 'auto' || !generation.forcedTool) return { type: 'auto' };
+  if (request.toolChoice === 'any') return { type: 'any' };
   return { type: 'tool', name: request.toolChoice.name };
+}
+
+/**
+ * What a model that cannot be made to call a tool is told instead, as the
+ * last words of the last message. Not in the system prompt: a thinking
+ * block is signed against that, and changing it for one call fails the
+ * check on the blocks already in the conversation.
+ */
+function forcedToolNote(request: LlmRequest, generation: AnthropicGeneration): string | null {
+  if (generation.forcedTool || typeof request.toolChoice !== 'object') return null;
+  return `Answer by calling the ${request.toolChoice.name} tool, once. Do not answer in text.`;
 }
 
 /**
@@ -162,6 +176,9 @@ function toolChoiceOf(request: LlmRequest): Record<string, unknown> | undefined 
  *    (`adaptive`, `display` required, no sampling): budget_tokens and
  *    temperature are REJECTED, and the thinking text is omitted (empty
  *    blocks) unless `display: 'summarized'` asks for it.
+ *  - Opus 5.5, Sonnet 5.5, Fable 5.1, Mythos 5.1 and later (no
+ *    `forcedTool`): as above, and a tool_choice of `any` or a named tool
+ *    is REJECTED. They get `auto`, and a named tool is asked for in words.
  *
  * The generation is read from the model id; a vendor prefix or a date
  * suffix around it (`anthropic.claude-sonnet-5`,
@@ -175,12 +192,15 @@ export interface AnthropicGeneration {
   thinkingDisplay: boolean;
   /** temperature / top_p / top_k are accepted. */
   sampling: boolean;
+  /** tool_choice may be `any` or a named tool. */
+  forcedTool: boolean;
 }
 
 const LEGACY_GENERATION: AnthropicGeneration = {
   thinking: 'budget',
   thinkingDisplay: false,
   sampling: true,
+  forcedTool: true,
 };
 
 export function anthropicGeneration(model: string): AnthropicGeneration {
@@ -192,15 +212,27 @@ export function anthropicGeneration(model: string): AnthropicGeneration {
   const major = Number(match[2]);
   const minor = match[3] === undefined ? 0 : Number(match[3]);
   if (family === 'fable' || family === 'mythos' || major >= 5) {
-    return { thinking: 'adaptive', thinkingDisplay: true, sampling: false };
+    return {
+      thinking: 'adaptive',
+      thinkingDisplay: true,
+      sampling: false,
+      forcedTool: takesForcedTool(family, major, minor),
+    };
   }
   if (major === 4 && minor >= 7) {
-    return { thinking: 'adaptive', thinkingDisplay: true, sampling: false };
+    return { thinking: 'adaptive', thinkingDisplay: true, sampling: false, forcedTool: true };
   }
   if (major === 4 && minor === 6) {
-    return { thinking: 'adaptive', thinkingDisplay: false, sampling: true };
+    return { thinking: 'adaptive', thinkingDisplay: false, sampling: true, forcedTool: true };
   }
   return LEGACY_GENERATION;
+}
+
+/** Of the models from 5 on: which still take a forced tool_choice. Every Haiku so far does. */
+function takesForcedTool(family: string, major: number, minor: number): boolean {
+  if (family === 'haiku') return true;
+  const lastMinor = family === 'fable' || family === 'mythos' ? 0 : 4;
+  return major < 5 || (major === 5 && minor <= lastMinor);
 }
 
 /**
@@ -262,6 +294,7 @@ function thinkingOf(
   if (!request.thinking) return undefined;
   // Thinking runs beside tool_choice auto or none; a forced tool turns it off.
   if (
+    generation.forcedTool &&
     request.toolChoice !== undefined &&
     request.toolChoice !== 'auto' &&
     request.toolChoice !== 'none'
@@ -443,6 +476,10 @@ export class AnthropicProvider implements LlmProvider {
       }),
     }));
     if (request.promptCache) markLastBlock(messages);
+    // After the marker, so the cached prefix ends before it.
+    const note = forcedToolNote(request, generation);
+    if (note) messages[messages.length - 1]?.content.push({ type: 'text', text: note });
+    const toolChoice = toolChoiceOf(request, generation);
     return {
       model: this.config.model,
       max_tokens: request.maxTokens,
@@ -469,7 +506,7 @@ export class AnthropicProvider implements LlmProvider {
         : systemTextOf(request),
       messages,
       ...(tools.length > 0 ? { tools } : {}),
-      ...(toolChoiceOf(request) ? { tool_choice: toolChoiceOf(request) } : {}),
+      ...(toolChoice ? { tool_choice: toolChoice } : {}),
     };
   }
 

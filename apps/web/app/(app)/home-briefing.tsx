@@ -717,9 +717,9 @@ export default function HomeBriefing({
                   type="button"
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => dispatch({ type: 'suggested', text: prompt })}
-                  className={chipClass()}
+                  className={`${chipClass()} max-w-full`}
                 >
-                  {prompt}
+                  <span className="block truncate">{prompt}</span>
                 </button>
               ))}
             </div>

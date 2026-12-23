@@ -177,4 +177,15 @@ describe('what an assistant could do about an item', () => {
     );
     expect(briefing?.waitingOnYou[1].actions).toEqual([]);
   });
+
+  it('keeps every word of a suggestion that runs longer than was asked for', () => {
+    const ask =
+      'Draft a reply to Grace Hopper confirming I can join the referral automation demo this morning';
+    const briefing = parseBriefingDocument({
+      lead: { title: 'Reply', why: 'Soon.', actions: [ask] },
+      prompts: [ask],
+    });
+    expect(briefing?.lead?.actions).toEqual([ask]);
+    expect(briefing?.prompts).toEqual([ask]);
+  });
 });
