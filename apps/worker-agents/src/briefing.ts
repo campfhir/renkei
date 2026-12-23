@@ -319,6 +319,16 @@ function briefingParts(deps: Pick<BriefingDeps, 'resolveLlm' | 'now'>) {
       if (kind === 'rate_limit' || kind === 'overloaded' || kind === 'network') {
         throw new TransientFailure(`briefing model ${kind}`);
       }
+      logger.warn(
+        "{actor}'s briefing: the model call putting it together failed ({kind}: {error}); no new one was written",
+        {
+          component: 'worker-agents/briefing',
+          ...(await actorAttrs(input.subject)),
+          model: llm.model,
+          kind,
+          error: clip(completion.err.message ?? 'no detail', 300),
+        }
+      );
       return null;
     }
     await recordUsage(input.subject, completion.val.usage, llm, now() - startedAt);
@@ -326,7 +336,21 @@ function briefingParts(deps: Pick<BriefingDeps, 'resolveLlm' | 'now'>) {
       (block): block is ToolUseBlock =>
         block.type === 'tool_use' && block.name === WRITE_BRIEFING_TOOL
     );
-    return use ? parseBriefingDocument(use.input) : null;
+    const document = use ? parseBriefingDocument(use.input) : null;
+    if (!document) {
+      logger.warn(
+        "{actor}'s briefing: the model answered without handing one over (it stopped at {stopReason}); no new one was written",
+        {
+          component: 'worker-agents/briefing',
+          ...(await actorAttrs(input.subject)),
+          model: llm.model,
+          stopReason: completion.val.stopReason,
+          outputTokens: completion.val.usage.outputTokens,
+          maxOutputTokens: llm.maxOutputTokens,
+        }
+      );
+    }
+    return document;
   }
 
   /** One value under the person's automation key. */
@@ -424,9 +448,11 @@ export function createBriefingHandler(deps: BriefingDeps) {
             fixedChars: DIGEST_FIXED_CHARS,
           })
         ).messages,
-        // Once told to wrap up, it can only answer.
-        tools: wrapUp ? [] : defs,
-        ...(wrapUp ? {} : { toolChoice: 'auto' as const }),
+        // Once told to wrap up, it can only answer. The tools stay declared:
+        // the model's thinking is signed against them, and a call without
+        // them is refused.
+        tools: defs,
+        toolChoice: wrapUp ? 'none' : 'auto',
         promptCache: true,
         maxTokens: llm.maxOutputTokens,
         ...(llm.temperature !== undefined ? { temperature: llm.temperature } : {}),

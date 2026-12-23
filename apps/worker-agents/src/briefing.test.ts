@@ -360,14 +360,18 @@ describe('briefing job', () => {
     const { handle, toolCalls, requests } = harness((request) => {
       const tools = (request.tools ?? []).map((tool) => tool.name);
       if (tools.includes(WRITE_BRIEFING_TOOL)) return calls(WRITE_BRIEFING_TOOL, DOCUMENT);
-      // Told to wrap up, it is given no tools.
-      if (tools.length === 0) return says('What I found so far.');
+      // Told to wrap up, it may call none of its tools.
+      if (request.toolChoice === 'none') return says('What I found so far.');
       return calls('jira_search_issues');
     });
     await handle({ payload: { subject } });
 
     expect(toolCalls).toHaveLength(8);
-    expect(requests.some((request) => (request.tools ?? []).length === 0)).toBe(true);
+    // The list it was given stays as it was: its thinking is signed against it.
+    const lists = requests
+      .map((request) => request.tools.map((tool) => tool.name))
+      .filter((names) => !names.includes(WRITE_BRIEFING_TOOL));
+    expect(new Set(lists.map((names) => names.join()))).toEqual(new Set(['jira_search_issues']));
     const digests = await getDataStore().briefings.listDigests(subject);
     expect(fakeOpen(digests[0].content)).toBe('What I found so far.');
   });
@@ -379,7 +383,7 @@ describe('briefing job', () => {
     const { handle, toolCalls } = harness((request) => {
       const tools = (request.tools ?? []).map((tool) => tool.name);
       if (tools.includes(WRITE_BRIEFING_TOOL)) return calls(WRITE_BRIEFING_TOOL, DOCUMENT);
-      if (tools.length === 0) return says('What the meetings decided.');
+      if (request.toolChoice === 'none') return says('What the meetings decided.');
       return calls('zoom_get_transcript');
     });
     try {

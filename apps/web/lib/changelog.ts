@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'fixed',
+        title: 'Briefings and bots work on the newest Claude models',
+        detail:
+          "With a newer Sonnet, Opus or Fable as the organization's model, briefings stopped being written, bots could not run, and refining a prompt or naming a chat failed. They work again.",
+      },
+      {
+        kind: 'fixed',
         title: 'The pipeline builder knows its own earlier file',
         detail:
           'After you change a pipeline in the builder and before the new file merges, the page no longer says the one on the branch was built elsewhere or edited. It says the branch does not have the last file the builder wrote yet.',
