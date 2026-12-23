@@ -19,6 +19,7 @@ import { test, expect } from './fixtures';
 import { LLM_STUB_REPLY } from './constants';
 import { hydrated } from './support/settle';
 import { SCREENS, reviewShot } from './support/screens';
+import { openToolsDialog } from './support/tools-dialog';
 import { addStubModel, removeModel } from './support/stub-model';
 import { registerConnector } from './support/connectors';
 
@@ -144,6 +145,60 @@ test('a message from Home opens a chat with the briefing behind it @smoke', asyn
     await expect(page.getByText('She asked twice and needs it before noon.')).toHaveCount(0);
   } finally {
     await page.request.patch('/api/preferences', { data: { chatModel: { modelId: null } } });
+    await removeModel(page.request, modelId);
+  }
+});
+
+test('a chat started from Home has the tools and the model picked there', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const modelId = await addStubModel(page.request, tag);
+  try {
+    await page.route('**/api/briefing', (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ json: BRIEFING }) : route.fallback()
+    );
+    // A phone: the row under the box fits it, and Tools is a press away.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await hydrated(page);
+    const main = page.getByRole('main');
+    await openToolsDialog(page, () =>
+      main.getByRole('button', { name: 'Tools', exact: true }).click()
+    );
+    const dialog = page.getByRole('dialog', { name: 'Tools' });
+    await dialog.getByRole('checkbox', { name: /Renkei logs/ }).click();
+    await reviewShot(page, {
+      path: `test-results/screens/${testInfo.project.name}/home-tools.png`,
+    });
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await main.getByRole('button', { name: 'Model', exact: true }).click();
+    await reviewShot(page, {
+      path: `test-results/screens/${testInfo.project.name}/home-model.png`,
+    });
+    await page.getByRole('menuitem', { name: /^Model/ }).click();
+    await page.getByRole('menuitemradio', { name: new RegExp(tag) }).click();
+    await page.keyboard.press('Escape');
+    const sideways = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(sideways).toBeLessThanOrEqual(0);
+
+    await main.getByRole('textbox', { name: 'Message' }).fill('Anything odd in the logs?');
+    await reviewShot(page, { path: `test-results/screens/${testInfo.project.name}/home-box.png` });
+    const created = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().endsWith('/api/chat/chats')
+    );
+    await main.getByRole('button', { name: 'Send' }).click();
+    const asked = (await created).postDataJSON();
+    expect(asked.llmModelId).toBe(modelId);
+    expect(asked.toolConfig.connectors.length).toBeGreaterThan(0);
+
+    // The chat it opens runs with them.
+    await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('button', { name: 'Model', exact: true })).toContainText(tag);
+  } finally {
     await removeModel(page.request, modelId);
   }
 });

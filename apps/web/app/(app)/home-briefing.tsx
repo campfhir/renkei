@@ -22,13 +22,17 @@
  * What the screen decides is home.model.ts.
  */
 
-import React, { useCallback, useEffect, useReducer, useRef } from 'react';
+import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, IconButton, Notice, buttonClass, cardClass, chipClass } from '@renkei/ui';
 import { CONNECTOR_SUMMARIES } from '@renkei/briefing';
 import ItemActions from './home-item-actions';
 import HomeListen from './home-listen';
+import ComposerToolsButton from './chat/_components/composer-tools-button';
+import ModelSelect from './chat/_components/model-select';
+import ToolsDialog from './chat/_components/tools-dialog';
+import { triggerCount } from './chat/_components/tools-dialog.model';
 import { useBriefingVoice } from './use-briefing-voice';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { connectedArrival } from '@/components/connected-notice';
@@ -36,6 +40,7 @@ import { Icon, ICONS } from '@/components/icons';
 import { Skeleton, SkeletonText } from '@/components/skeleton';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import { signInUrl } from '@/lib/sign-in-url';
+import type { ModelOption } from '@/lib/chat/views';
 import type { VoiceAvailability } from '@/lib/voice/availability';
 import { readyLine } from '@/lib/notifications/needs-you';
 import DayBlocks from './day-blocks';
@@ -46,6 +51,8 @@ import {
   finished,
   refreshOffered,
   canSend,
+  chatRequest,
+  modelInUse,
   dayShown,
   centredLine,
   connectLine,
@@ -384,6 +391,8 @@ export default function HomeBriefing({
   name,
   waiting,
   voice,
+  models,
+  preferredModelId,
 }: {
   /** How the person is named, for the greeting. */
   name: string | null;
@@ -391,9 +400,14 @@ export default function HomeBriefing({
   waiting: string[];
   /** How the person has voice set up; null where the organization has none. */
   voice: VoiceAvailability | null;
+  /** The models a chat may run on. */
+  models: ModelOption[];
+  /** The one the person's new chats start on, where they chose one. */
+  preferredModelId: string | null;
 }) {
   const router = useRouter();
   const [state, dispatch] = useReducer(homeReducer, initHome);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const zone = useRef<string | null>(null);
   const zoneSaved = useRef(false);
   const box = useRef<HTMLTextAreaElement | null>(null);
@@ -481,7 +495,11 @@ export default function HomeBriefing({
   async function talk() {
     const handOver = speaker.talk();
     dispatch({ type: 'sendStarted' });
-    const chat = await sendJsonFull<{ chatId: string }>('/api/chat/chats', 'POST', {});
+    const chat = await sendJsonFull<{ chatId: string }>(
+      '/api/chat/chats',
+      'POST',
+      chatRequest(state)
+    );
     if (!chat.data?.chatId) {
       dispatch({
         type: 'sendFailed',
@@ -498,7 +516,11 @@ export default function HomeBriefing({
     const request = sendRequest(state, zone.current);
     speaker.stop();
     dispatch({ type: 'sendStarted' });
-    const chat = await sendJsonFull<{ chatId: string }>('/api/chat/chats', 'POST', {});
+    const chat = await sendJsonFull<{ chatId: string }>(
+      '/api/chat/chats',
+      'POST',
+      chatRequest(state)
+    );
     if (!chat.data?.chatId) {
       dispatch({ type: 'sendFailed', problem: chat.error ?? 'The chat could not be started.' });
       return;
@@ -724,7 +746,7 @@ export default function HomeBriefing({
               ))}
             </div>
           ) : null}
-          <div className="flex items-end gap-2 rounded-2xl border border-gray-300 bg-white p-2 shadow-lg focus-within:border-blue-500 dark:border-gray-700 dark:bg-gray-950">
+          <div className="@container rounded-2xl border border-gray-300 bg-white p-2 shadow-lg focus-within:border-blue-500 dark:border-gray-700 dark:bg-gray-950">
             <label htmlFor="home-message" className="sr-only">
               Message
             </label>
@@ -744,14 +766,42 @@ export default function HomeBriefing({
                   void send();
                 }
               }}
-              className="field-sizing-content max-h-40 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-gray-500"
+              className="field-sizing-content block max-h-40 min-h-11 w-full resize-none bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-gray-500"
             />
-            <IconButton label="Send" type="submit" disabled={!canSend(state)}>
-              <Icon path={ICONS.send} className="h-5 w-5" />
-            </IconButton>
+            {/* What the chat this starts runs with: that chat alone, whatever is picked. */}
+            <div className="flex items-center gap-1">
+              <ComposerToolsButton
+                tools={{
+                  count: triggerCount(state.connectors),
+                  onOpen: () => setToolsOpen(true),
+                }}
+              />
+              <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+                {models.length > 0 ? (
+                  <ModelSelect
+                    models={models}
+                    value={modelInUse(state, models, preferredModelId)}
+                    onChange={(modelId) => dispatch({ type: 'modelPicked', modelId })}
+                    thinking={state.thinking}
+                    onThinking={(on) => dispatch({ type: 'thinkingSet', on })}
+                    hasHistory={false}
+                  />
+                ) : null}
+                <IconButton label="Send" type="submit" disabled={!canSend(state)}>
+                  <Icon path={ICONS.send} className="h-5 w-5" />
+                </IconButton>
+              </div>
+            </div>
           </div>
         </div>
       </form>
+      <ToolsDialog
+        selected={state.connectors}
+        onChange={(connectors) => dispatch({ type: 'toolsPicked', connectors })}
+        open={toolsOpen}
+        onOpenChange={setToolsOpen}
+        trigger={false}
+      />
       {/* What holds the box in the middle; a send lets it go, and the box settles at the bottom. */}
       <div
         aria-hidden="true"

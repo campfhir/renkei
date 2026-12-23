@@ -20,11 +20,11 @@ export interface ComposerTools {
 
 export default function ComposerToolsButton({
   tools,
-  className,
+  className = '',
 }: {
   tools: ComposerTools;
   /** Where the composer hides it (folded into "+" when narrow). */
-  className: string;
+  className?: string;
 }) {
   const anchor = useCoachAnchor('chat-tools');
   return (

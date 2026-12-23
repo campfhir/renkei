@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-23',
     entries: [
       {
+        kind: 'added',
+        title: 'Pick tools and a model on Home',
+        detail:
+          'The message box on Home has the Tools button and the model picker, so a chat can start with a connector that is not in your defaults. What you pick is for that chat; Save as my default in Tools keeps it for every new one.',
+      },
+      {
         kind: 'changed',
         title: 'Tools sits in the message box',
         detail:
