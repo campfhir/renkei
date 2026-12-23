@@ -110,7 +110,7 @@ export function BriefingAdminForm({ initial }: { initial: BriefingAdminView }) {
         <p className="text-sm text-gray-600 dark:text-gray-400">
           Each connector is read on its own, with only its reading tools, for the people who have it
           connected. The words say what to look for in it; write over them to suit how your
-          organization uses it.
+          organization uses it. Anyone can write their own over yours in their preferences.
         </p>
         {state.saved.connectors.map((connector) => {
           const draft = state.drafts[connector.key];

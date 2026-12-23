@@ -28,7 +28,15 @@ export default async function BriefingPage(): Promise<React.ReactNode> {
     const summary = summaryFor(connector.key, rules);
     if (!summary) return [];
     const entry = CONNECTOR_CATALOG.find((found) => found.capabilityKey === connector.key);
-    return [{ key: connector.key, label: entry?.label ?? connector.key, holds: summary.label }];
+    return [
+      {
+        key: connector.key,
+        label: entry?.label ?? connector.key,
+        holds: summary.label,
+        // The organization's words, or the built-in ones: what the person's own start from.
+        standardWords: summary.lookFor,
+      },
+    ];
   });
   return (
     <PreferencesSectionBody

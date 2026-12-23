@@ -281,6 +281,18 @@ describe('briefing job', () => {
     expect(digests.map((digest) => digest.connector)).toEqual(['microsoft']);
   });
 
+  it('reads a connector for what the person wrote', async () => {
+    const subject = await person();
+    await patchBriefingPrefs(subject, { lookFor: { jira: 'Only what blocks the launch.' } });
+    const { handle, requests } = harness(reads);
+    await handle({ payload: { subject } });
+    const told = requests.filter((request) =>
+      JSON.stringify(request.system).includes('Only what blocks the launch.')
+    );
+    expect(told.length).toBeGreaterThan(0);
+    expect(JSON.stringify(told[0].tools)).toContain('jira_search_issues');
+  });
+
   it('writes an empty briefing, without a merge, when nothing is new anywhere', async () => {
     const subject = await person();
     const { handle, requests } = harness(() => says(NOTHING_NEW));
@@ -493,6 +505,27 @@ describe('briefing job', () => {
       expect(requests).toHaveLength(1);
       expect(JSON.stringify(requests[0].tools)).toContain('"spoken"');
       expect((await briefingOf(subject)).document?.spoken).toBe('Start with Grace.');
+    });
+
+    it('says nothing done, on the page or aloud, when the model hands it back anyway', async () => {
+      const subject = await person();
+      await patchBriefingPrefs(subject, { readAloud: true });
+      const { lead } = DOCUMENT;
+      await harness(reads).handle({ payload: { subject } });
+      await getDataStore().briefings.addDone({
+        id: randomUUID(),
+        subject,
+        content: fakeSeal(JSON.stringify({ title: lead.title, detail: lead.why })),
+        doneAt: new Date(),
+      });
+      const { redraft } = harness(() =>
+        calls(WRITE_BRIEFING_TOOL, { ...DOCUMENT, spoken: `First, ${lead.title}.` })
+      );
+      await redraft({ payload: { subject } });
+      const { document } = await briefingOf(subject);
+      expect(document?.lead).toBeNull();
+      expect(document?.spoken).toBeTruthy();
+      expect(document?.spoken).not.toContain(lead.title);
     });
 
     it('is on the ledger as briefing, off the person’s limits', async () => {

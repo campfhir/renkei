@@ -1039,6 +1039,12 @@ export interface BriefingPrefs {
    * the ones included, so a connector added later is in without asking.
    */
   excludedConnectors: string[];
+  /**
+   * What the briefing looks for in a connector, in the person's own words,
+   * by capability key. One that is not here goes by the organization's
+   * words, and by the built-in ones where it wrote none.
+   */
+  lookFor: Record<string, string>;
   /** Read to them when they ask: a script is written with each briefing, and Home offers to play it. */
   readAloud: boolean;
 }
@@ -1052,8 +1058,23 @@ export const DEFAULT_BRIEFING_PREFS: BriefingPrefs = {
   activeTo: 20 * 60,
   timeZone: null,
   excludedConnectors: [],
+  lookFor: {},
   readAloud: false,
 };
+
+/** The longest "what to look for" a person may write for one connector: as long as the organization's. */
+export const BRIEFING_WORDS_MAX_CHARS = 2000;
+
+/** Words by connector: trimmed, cut to length, and none kept that say nothing. */
+function parseLookFor(stored: unknown): Record<string, string> {
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) return {};
+  return Object.fromEntries(
+    Object.entries(stored).flatMap(([key, value]: [string, unknown]): [string, string][] => {
+      const words = typeof value === 'string' ? value.trim() : '';
+      return key && words ? [[key, words.slice(0, BRIEFING_WORDS_MAX_CHARS)]] : [];
+    })
+  );
+}
 
 /** A time of day a person can choose: a whole minute, midnight to 23:59. */
 export function isMinuteOfDay(value: unknown): value is number {
@@ -1105,6 +1126,7 @@ export function parseBriefingPrefs(stored: unknown): BriefingPrefs {
         }),
     timeZone: isZoneName(raw.timeZone) ? raw.timeZone : null,
     excludedConnectors: [...new Set(excluded)].sort(),
+    lookFor: parseLookFor(raw.lookFor),
     readAloud: boolOr(raw.readAloud, DEFAULT_BRIEFING_PREFS.readAloud),
   };
 }
@@ -1142,6 +1164,19 @@ export function parseBriefingPatch(raw: unknown): PrefsPatch<BriefingPrefs> {
   }
   if ('timeZone' in parsed.patch && sent('timeZone') !== null && !isZoneName(sent('timeZone'))) {
     return { ok: false, error: 'briefing.timeZone must be a time zone name, or null' };
+  }
+  const lookFor = sent('lookFor');
+  if (typeof lookFor === 'object' && lookFor !== null) {
+    const over = Object.values(lookFor).some(
+      (words: unknown) =>
+        typeof words === 'string' && words.trim().length > BRIEFING_WORDS_MAX_CHARS
+    );
+    if (over) {
+      return {
+        ok: false,
+        error: `What to look for can be at most ${BRIEFING_WORDS_MAX_CHARS} characters`,
+      };
+    }
   }
   return parsed;
 }

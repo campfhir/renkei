@@ -5,10 +5,12 @@ import {
   canSave,
   detailsEnabled,
   initBriefingForm,
+  isRewritten,
   minutesOf,
   refusalWords,
   saveLabel,
   timeOf,
+  wordsIn,
   type BriefingFormAction,
 } from './briefing-form.model';
 
@@ -20,7 +22,12 @@ const PREFS = {
   activeFrom: 480,
   activeTo: 1200,
   excludedConnectors: [],
+  lookFor: {},
   readAloud: false,
+  sources: [
+    { key: 'jira', standardWords: 'What changed on their issues.' },
+    { key: 'zoom', standardWords: 'What was decided.' },
+  ],
 };
 
 const after = (...actions: BriefingFormAction[]) =>
@@ -52,7 +59,7 @@ describe('the briefing preferences form', () => {
     expect(after().fields.readAloud).toBe(false);
     const asked = after({ type: 'readAloudSet', on: true });
     expect(canSave(asked)).toBe(true);
-    expect(briefingRequest(asked.fields)).toMatchObject({ briefing: { readAloud: true } });
+    expect(briefingRequest(asked)).toMatchObject({ briefing: { readAloud: true } });
   });
 
   it('sends the times as minutes after midnight, with everything else as it stands', () => {
@@ -60,7 +67,7 @@ describe('the briefing preferences form', () => {
       { type: 'timeTyped', which: 'afternoon', value: '16:15' },
       { type: 'weekdaysOnlySet', on: false }
     );
-    expect(briefingRequest(state.fields)).toEqual({
+    expect(briefingRequest(state)).toEqual({
       briefing: {
         enabled: true,
         morningAt: 450,
@@ -69,6 +76,7 @@ describe('the briefing preferences form', () => {
         activeFrom: 480,
         activeTo: 1200,
         excludedConnectors: [],
+        lookFor: {},
         readAloud: false,
       },
     });
@@ -81,25 +89,25 @@ describe('the briefing preferences form', () => {
       { type: 'timeTyped', which: 'dayTo', value: '17:30' }
     );
     expect(canSave(state)).toBe(true);
-    expect(briefingRequest(state.fields)).toMatchObject({
+    expect(briefingRequest(state)).toMatchObject({
       briefing: { activeFrom: 540, activeTo: 1050 },
     });
   });
 
   it('refuses a day that ends before it starts, or has an end left blank', () => {
     const backwards = after({ type: 'timeTyped', which: 'dayTo', value: '07:00' });
-    expect(briefingRequest(backwards.fields)).toEqual({
+    expect(briefingRequest(backwards)).toEqual({
       error: 'Your day must end after it starts.',
     });
     const blank = after({ type: 'timeTyped', which: 'dayTo', value: '' });
-    expect(briefingRequest(blank.fields)).toEqual({
+    expect(briefingRequest(blank)).toEqual({
       error: 'Enter when your day starts and ends, like 08:00 and 20:00.',
     });
   });
 
   it('refuses a time that is not one before it leaves the page', () => {
     const state = after({ type: 'timeTyped', which: 'morning', value: '' });
-    expect(briefingRequest(state.fields)).toEqual({
+    expect(briefingRequest(state)).toEqual({
       error: 'Enter both times as hours and minutes, like 07:30.',
     });
   });
@@ -154,6 +162,53 @@ describe('the briefing preferences form', () => {
     );
     expect(typed.problem).toBeNull();
     expect(typed.status).toBe('idle');
+  });
+});
+
+describe('what to look for in a connector', () => {
+  const typed = (words: string) => after({ type: 'wordsTyped', key: 'jira', words });
+  const sent = (state: ReturnType<typeof after>) => {
+    const request = briefingRequest(state);
+    return 'error' in request ? request : request.briefing.lookFor;
+  };
+
+  it('starts as the standard words, there to be edited, and nothing of theirs is saved', () => {
+    expect(wordsIn(after(), 'jira')).toBe('What changed on their issues.');
+    expect(isRewritten(after(), 'jira')).toBe(false);
+    expect(sent(after())).toEqual({});
+  });
+
+  it('written over is theirs, for that connector alone', () => {
+    const state = typed('What changed on their issues. Skip the bugs. ');
+    expect(isRewritten(state, 'jira')).toBe(true);
+    expect(canSave(state)).toBe(true);
+    expect(sent(state)).toEqual({ jira: 'What changed on their issues. Skip the bugs.' });
+    expect(wordsIn(state, 'zoom')).toBe('What was decided.');
+  });
+
+  it('put back, or typed back, goes on following the standard words', () => {
+    const back = briefingFormReducer(typed('Only bugs.'), { type: 'wordsReset', key: 'jira' });
+    expect(wordsIn(back, 'jira')).toBe('What changed on their issues.');
+    expect(canSave(back)).toBe(false);
+    expect(canSave(typed('What changed on their issues.'))).toBe(false);
+  });
+
+  it('can be emptied while typing, and a blank box saved is the standard words again', () => {
+    const blank = typed('');
+    expect(wordsIn(blank, 'jira')).toBe('');
+    expect(sent(blank)).toEqual({});
+    const saved = briefingFormReducer(blank, { type: 'stored' });
+    expect(wordsIn(saved, 'jira')).toBe('What changed on their issues.');
+  });
+
+  it('shows what they saved, and keeps words for a connector that is not connected now', () => {
+    const state = initBriefingForm({
+      ...PREFS,
+      lookFor: { jira: 'Only bugs.', github: 'Reviews.' },
+    });
+    expect(wordsIn(state, 'jira')).toBe('Only bugs.');
+    expect(canSave(state)).toBe(false);
+    expect(sent(state)).toEqual({ github: 'Reviews.', jira: 'Only bugs.' });
   });
 });
 

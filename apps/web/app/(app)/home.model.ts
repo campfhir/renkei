@@ -312,17 +312,67 @@ export function readAloudOffer(state: HomeState): { ready: boolean } | null {
   return { ready: isRedrafted(briefing) && !state.leaving };
 }
 
-/**
- * Which columns the briefing is laid out in on a desktop. The calendar has
- * the rightmost to itself. What is good to know stands under what needs
- * the person, or, given the width, in a column between the two. A part
- * with nothing in it leaves no empty column behind.
- */
-export type HomeLayout = 'three' | 'calendarRight' | 'noCalendar' | 'single';
+/** A part of the briefing, as the page moves it about. */
+export type HomePart =
+  /** The one thing, and what is ready for their OK. */
+  'lead' | 'waitingOnYou' | 'waitingOnOthers' | 'day' | 'figures' | 'goodToKnow' | 'done';
 
-export function homeLayout(has: { needsYou: boolean; toKnow: boolean; day: boolean }): HomeLayout {
-  if (has.needsYou && has.toKnow) return has.day ? 'three' : 'noCalendar';
-  return has.day && (has.needsYou || has.toKnow) ? 'calendarRight' : 'single';
+/** What a column is for, which says how wide it is: the calendar's is the side one. */
+export interface HomeColumn {
+  kind: 'main' | 'middle' | 'side';
+  parts: HomePart[];
+}
+
+/** The order the parts are read in, by how many columns there is room for. */
+const COLUMNS: Record<1 | 2 | 3, HomeColumn[]> = {
+  1: [
+    {
+      kind: 'main',
+      parts: ['lead', 'waitingOnYou', 'waitingOnOthers', 'day', 'figures', 'goodToKnow', 'done'],
+    },
+  ],
+  2: [
+    { kind: 'main', parts: ['lead', 'waitingOnYou', 'goodToKnow', 'done'] },
+    { kind: 'side', parts: ['waitingOnOthers', 'day', 'figures'] },
+  ],
+  3: [
+    { kind: 'main', parts: ['lead', 'waitingOnYou', 'goodToKnow'] },
+    { kind: 'middle', parts: ['waitingOnOthers', 'done'] },
+    { kind: 'side', parts: ['day', 'figures'] },
+  ],
+};
+
+/** How many columns fit: two on a desktop, three where the page beside the menu has the room. */
+export function columnsThatFit(windowWidth: number, pageWidth: number): 1 | 2 | 3 {
+  if (windowWidth < 1024) return 1;
+  return pageWidth >= 1152 ? 3 : 2;
+}
+
+/**
+ * The columns the briefing is drawn in, holding only the parts it has. A
+ * column with nothing in it is not there, and "Done", one folded line, is
+ * not given a column of its own: it ends the first.
+ */
+export function homeColumns(fit: 1 | 2 | 3, has: ReadonlySet<HomePart>): HomeColumn[] {
+  const columns = COLUMNS[fit]
+    .map(({ kind, parts }) => ({ kind, parts: parts.filter((part) => has.has(part)) }))
+    .filter(({ parts }) => parts.length > 0);
+  const alone = columns.findIndex(({ parts }) => parts.length === 1 && parts[0] === 'done');
+  if (alone < 1) return columns;
+  return columns
+    .map((column, index) =>
+      index === 0 ? { ...column, parts: [...column.parts, 'done' as const] } : column
+    )
+    .filter((_, index) => index !== alone);
+}
+
+/** The counts as they are drawn: work first, then mail, each as the briefing had them. */
+export function figuresInOrder(figures: HomeDocument['figures']): HomeDocument['figures'] {
+  const isMail = (label: string) => /\be-?mails?\b|\bmail\b|\binbox\b/i.test(label);
+  return [
+    ...figures.filter((figure) => !isMail(figure.label)),
+    ...figures.filter((figure) => isMail(figure.label)),
+  ];
 }
 
 function isQuiet(written: HomeDocument): boolean {

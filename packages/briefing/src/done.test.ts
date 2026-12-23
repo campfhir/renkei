@@ -1,5 +1,5 @@
 import { EMPTY_BRIEFING, type BriefingDocument } from './document';
-import { knowsWhatIsDone, parseDoneItem, withoutDone } from './done';
+import { heldToDone, knowsWhatIsDone, parseDoneItem, withoutDone } from './done';
 
 const item = (title: string, detail: string | null = null) => ({
   title,
@@ -40,5 +40,14 @@ describe('what is marked done', () => {
     ]);
     expect(open.lead).toBeNull();
     expect(open.waitingOnYou.map((entry) => entry.title)).toEqual(['Approve the plan']);
+  });
+
+  it('is taken out of a briefing the model left it in, with the script that says it', () => {
+    const written = { ...BRIEFING, spoken: 'Review the notes, then approve the plan.' };
+    const held = heldToDone(written, [{ title: 'Review the notes', detail: 'Asked yesterday' }]);
+    expect(held.waitingOnYou.map((entry) => entry.title)).toEqual(['Approve the plan']);
+    expect(held.spoken).toBeNull();
+    // One written as it was told to keeps its script.
+    expect(heldToDone(written, [{ title: 'Call Alan', detail: null }])).toBe(written);
   });
 });

@@ -27,6 +27,16 @@ describe('a connector’s summary, as the organization has it', () => {
     expect(summary?.toolCalls).toBe(24);
   });
 
+  it('looks for what the person wrote, before the organization’s words and the built-in ones', () => {
+    const rules = { zoom: { allowed: true, lookFor: 'Only decisions.' } };
+    const own = { zoom: 'Only what I promised.' };
+    expect(summaryFor('zoom', rules, own)?.lookFor).toBe('Only what I promised.');
+    expect(summaryFor('zoom', {}, own)?.lookFor).toBe('Only what I promised.');
+    expect(summaryFor('zoom', rules, {})?.lookFor).toBe('Only decisions.');
+    // Their words do not bring back what the organization keeps out.
+    expect(summaryFor('zoom', { zoom: { allowed: false, lookFor: null } }, own)).toBeNull();
+  });
+
   it('is none for a connector that offers no summary, whatever the organization wrote', () => {
     expect(summaryFor('onbase', { onbase: { allowed: true, lookFor: 'Everything.' } })).toBeNull();
   });
@@ -128,5 +138,21 @@ describe('the merge run’s message', () => {
     const task = mergeTask([note], zone, { done, standing });
     expect(task).toContain('What next?');
     expect(task).not.toContain('doneIds');
+  });
+
+  it('hands a redraft neither what is done nor the old script that tells of it', () => {
+    const standing = {
+      ...EMPTY_BRIEFING,
+      waitingOnYou: [
+        { title: 'Call Alan', detail: 'By four', url: null, actions: ['Find his number'] },
+        { title: 'Read the plan', detail: null, url: null, actions: [] },
+      ],
+      spoken: 'Start by ringing Alan.',
+    };
+    const alan = [{ id: 'a', title: 'Call Alan', detail: 'By four', doneAt: new Date(0) }];
+    const task = mergeTask([note], zone, { done: alan, standing });
+    expect(task).toContain('Read the plan');
+    expect(task).not.toContain('Find his number');
+    expect(task).not.toContain('ringing');
   });
 });

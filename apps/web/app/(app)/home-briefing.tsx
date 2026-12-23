@@ -22,7 +22,14 @@
  * What the screen decides is home.model.ts.
  */
 
-import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, IconButton, Notice, buttonClass, cardClass, chipClass } from '@renkei/ui';
@@ -62,7 +69,9 @@ import {
   figureShare,
   greeting,
   homeFace,
-  homeLayout,
+  homeColumns,
+  columnsThatFit,
+  figuresInOrder,
   homeReducer,
   initHome,
   isUpdating,
@@ -79,7 +88,8 @@ import {
   type HomeDocument,
   type HomeDone,
   type HomeItem,
-  type HomeLayout,
+  type HomeColumn,
+  type HomePart,
   type HomeState,
   type ItemWords,
 } from './home.model';
@@ -224,35 +234,28 @@ function ReadyForOk({ count, ready }: { count: number; ready: { shown: string[];
   );
 }
 
-/**
- * Where the parts stand from `lg` up, by home.model.ts's `homeLayout`; below
- * it they are one column, in the order they are written: what needs the
- * person, the day, what is good to know. The third column waits for the
- * room itself (`@6xl`), which the menu beside the page takes from.
- */
-const LAYOUT: Record<HomeLayout, { grid: string; needsYou: string; toKnow: string; day: string }> =
-  {
-    three: {
-      // The second row takes what a long day leaves over, so the left column has no gap in it.
-      grid: 'lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] @6xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(20rem,1.25fr)] @6xl:grid-rows-1',
-      needsYou: 'lg:col-start-1 lg:row-start-1',
-      toKnow: 'lg:col-start-1 lg:row-start-2 @6xl:col-start-2 @6xl:row-start-1',
-      day: 'lg:col-start-2 lg:row-span-2 lg:row-start-1 @6xl:col-start-3 @6xl:row-span-1',
-    },
-    calendarRight: {
-      grid: 'lg:grid-cols-[minmax(0,1fr)_20rem]',
-      needsYou: 'lg:col-start-1 lg:row-start-1',
-      toKnow: 'lg:col-start-1 lg:row-start-1',
-      day: 'lg:col-start-2 lg:row-start-1',
-    },
-    noCalendar: {
-      grid: 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]',
-      needsYou: '',
-      toKnow: '',
-      day: '',
-    },
-    single: { grid: '', needsYou: '', toKnow: '', day: '' },
-  };
+/** How wide each column is, beside another. One by itself takes the page. */
+const COLUMN_WIDTH: Record<HomeColumn['kind'], string> = {
+  main: 'minmax(0,3fr)',
+  middle: 'minmax(0,2fr)',
+  side: 'minmax(20rem,1.25fr)',
+};
+
+/** How many columns there is room for, measured before the briefing is painted. */
+function useColumns() {
+  const page = useRef<HTMLDivElement | null>(null);
+  const [fit, setFit] = useState<1 | 2 | 3>(1);
+  useLayoutEffect(() => {
+    const element = page.current;
+    if (!element) return;
+    const measure = () => setFit(columnsThatFit(window.innerWidth, element.clientWidth));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return { page, fit };
+}
 
 function Briefing({
   briefing,
@@ -277,112 +280,124 @@ function Briefing({
   const leadWords = lead ? { ...lead, detail: lead.why } : null;
   const leadDone = leadWords ? doneOf(state, leadWords) : null;
   const done = finished(state);
-  const has = {
-    needsYou:
-      lead !== null ||
-      Boolean(ready) ||
-      briefing.waitingOnYou.length > 0 ||
-      briefing.waitingOnOthers.length > 0 ||
-      done.length > 0,
-    toKnow: briefing.figures.length > 0 || briefing.goodToKnow.length > 0,
-    day: showDay && briefing.day.length > 0,
-  };
-  const place = LAYOUT[homeLayout(has)];
-  const needsYou = (
-    <div className={`min-w-0 space-y-5 ${place.needsYou}`}>
-      {lead ? (
-        <section
-          aria-labelledby="home-lead"
-          className="rounded-2xl bg-blue-950 p-6 text-white sm:p-8 dark:bg-blue-900/60"
-        >
-          <p className="text-xs font-semibold tracking-widest text-blue-200 uppercase">
-            The one thing
-          </p>
-          <div className={leadDone ? 'line-through opacity-60' : ''}>
-            <h2
-              id="home-lead"
-              className="mt-3 text-2xl leading-tight font-bold tracking-tight sm:text-3xl"
-            >
-              {lead.title}
-            </h2>
-            <p className="mt-3 text-base leading-relaxed text-blue-100">{lead.why}</p>
-          </div>
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            {lead.url ? (
-              <a
-                href={lead.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-h-11 items-center rounded-lg bg-white px-4 text-sm font-semibold text-blue-950 hover:bg-blue-50"
+  const { page, fit } = useColumns();
+  const has = new Set<HomePart>([
+    ...(lead || ready ? (['lead'] as const) : []),
+    ...(briefing.waitingOnYou.length > 0 ? (['waitingOnYou'] as const) : []),
+    ...(briefing.waitingOnOthers.length > 0 ? (['waitingOnOthers'] as const) : []),
+    ...(showDay && briefing.day.length > 0 ? (['day'] as const) : []),
+    ...(briefing.figures.length > 0 ? (['figures'] as const) : []),
+    ...(briefing.goodToKnow.length > 0 ? (['goodToKnow'] as const) : []),
+    ...(done.length > 0 ? (['done'] as const) : []),
+  ]);
+  const columns = homeColumns(fit, has);
+  const parts: Record<HomePart, React.ReactNode> = {
+    lead: (
+      <>
+        {lead ? (
+          <section
+            aria-labelledby="home-lead"
+            className="rounded-2xl bg-blue-950 p-6 text-white sm:p-8 dark:bg-blue-900/60"
+          >
+            <p className="text-xs font-semibold tracking-widest text-blue-200 uppercase">
+              The one thing
+            </p>
+            <div className={leadDone ? 'line-through opacity-60' : ''}>
+              <h2
+                id="home-lead"
+                className="mt-3 text-2xl leading-tight font-bold tracking-tight sm:text-3xl"
               >
-                Open it
-              </a>
-            ) : null}
-            {leadWords ? (
-              <ItemActions item={leadWords} done={leadDone} prominent {...presses} />
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-      {ready}
+                {lead.title}
+              </h2>
+              <p className="mt-3 text-base leading-relaxed text-blue-100">{lead.why}</p>
+            </div>
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              {lead.url ? (
+                <a
+                  href={lead.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-11 items-center rounded-lg bg-white px-4 text-sm font-semibold text-blue-950 hover:bg-blue-50"
+                >
+                  Open it
+                </a>
+              ) : null}
+              {leadWords ? (
+                <ItemActions item={leadWords} done={leadDone} prominent {...presses} />
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+        {ready}
+      </>
+    ),
+    waitingOnYou: (
       <ItemList
         heading="Waiting on you"
         items={briefing.waitingOnYou}
         state={state}
         presses={presses}
       />
+    ),
+    waitingOnOthers: (
       <ItemList
         heading="You are waiting on"
         items={briefing.waitingOnOthers}
         state={state}
         presses={presses}
       />
-      <Finished done={done} onPutBack={presses.onPutBack} />
-    </div>
-  );
-  const toKnow = (
-    <div className={`min-w-0 space-y-5 ${place.toKnow}`}>
+    ),
+    done: <Finished done={done} onPutBack={presses.onPutBack} />,
+    day: <DayBlocks events={briefing.day} activeHours={activeHours} timeZone={timeZone} />,
+    goodToKnow: (
       <ItemList
         heading="Good to know"
         items={briefing.goodToKnow}
         state={state}
         presses={presses}
       />
-      {briefing.figures.map((figure) => (
-        <section key={figure.label} aria-label={figure.label} className={cardClass()}>
-          <p className="text-sm font-semibold text-gray-600 dark:text-gray-400">{figure.label}</p>
-          <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{figure.total}</p>
-          {figure.part !== null && figure.partLabel ? (
-            <>
+    ),
+    figures: figuresInOrder(briefing.figures).map((figure) => (
+      <section key={figure.label} aria-label={figure.label} className={cardClass()}>
+        <p className="text-sm font-semibold text-gray-600 dark:text-gray-400">{figure.label}</p>
+        <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{figure.total}</p>
+        {figure.part !== null && figure.partLabel ? (
+          <>
+            <div
+              aria-hidden="true"
+              className="mt-3 h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"
+            >
               <div
-                aria-hidden="true"
-                className="mt-3 h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"
-              >
-                <div
-                  className="h-full rounded-full bg-blue-600 dark:bg-blue-400"
-                  style={{ width: `${figureShare(figure) * 100}%` }}
-                />
-              </div>
-              <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                {figure.part} {figure.partLabel}
-              </p>
-            </>
-          ) : null}
-        </section>
-      ))}
-    </div>
-  );
-  return (
-    <div className="@container">
-      <div className={`grid gap-5 ${place.grid}`}>
-        {has.needsYou ? needsYou : null}
-        {has.day ? (
-          <div className={`min-w-0 ${place.day}`}>
-            <DayBlocks events={briefing.day} activeHours={activeHours} timeZone={timeZone} />
-          </div>
+                className="h-full rounded-full bg-blue-600 dark:bg-blue-400"
+                style={{ width: `${figureShare(figure) * 100}%` }}
+              />
+            </div>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+              {figure.part} {figure.partLabel}
+            </p>
+          </>
         ) : null}
-        {has.toKnow ? toKnow : null}
-      </div>
+      </section>
+    )),
+  };
+  return (
+    <div
+      ref={page}
+      className="grid items-start gap-5"
+      style={{
+        gridTemplateColumns:
+          columns.length > 1
+            ? columns.map(({ kind }) => COLUMN_WIDTH[kind]).join(' ')
+            : 'minmax(0,1fr)',
+      }}
+    >
+      {columns.map((column) => (
+        <div key={column.kind} className="min-w-0 space-y-5">
+          {column.parts.map((part) => (
+            <React.Fragment key={part}>{parts[part]}</React.Fragment>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
