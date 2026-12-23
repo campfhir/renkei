@@ -676,7 +676,7 @@ ARG PYTHON_DATEUTIL_VERSION=2.9.0.post0
 ARG PYTHON_DOCX_VERSION=1.2.0
 ARG PYTHON_PPTX_VERSION=1.0.2
 ARG REPORTLAB_VERSION=4.4.4
-ARG PYPDF_VERSION=6.21.4
+ARG PYPDF_VERSION=7.4.2
 ARG PILLOW_VERSION=13.0.0
 ARG MATPLOTLIB_VERSION=3.10.7
 RUN python3 -m venv /opt/sandbox-python && \
@@ -742,6 +742,7 @@ ARG SALESFORCE_CLI_VERSION=2.161.15
 ARG SALESFORCE_CLI_PROTOBUFJS_VERSION=7.6.6
 ARG SALESFORCE_CLI_TAR_VERSION=8.0.5
 ARG SALESFORCE_CLI_NPM_TAR_VERSION=7.5.24
+ARG SALESFORCE_CLI_ES_TOOLKIT_VERSION=1.53.1
 
 # TypeScript/JavaScript, Python and shell: Node-based, beside the
 # worker's own Node. The shell server lints through shellcheck when it
@@ -904,6 +905,13 @@ RUN ARCH="$(dpkg --print-architecture)" && \
 # that npm still packs and installs; the advisories 7.5.24 leaves open
 # stay baselined for it in .trivyignore. Drop each replacement, and its
 # ARG, once a CLI release bundles tar >= 8.0.2 there.
+#
+# And its es-toolkit, 1.52.0, which has an open HIGH advisory
+# (CVE-2026-144776, code injection through a template string) fixed in
+# 1.53.1, the version the workspace is held to as well. It has no
+# dependencies; the build fails unless the copy in place is that one and
+# still fills a template. Drop the replacement, and the ARG, once a CLI
+# release bundles es-toolkit >= 1.53.1.
 RUN npm install -g --no-audit --no-fund @salesforce/cli@${SALESFORCE_CLI_VERSION} && \
     cd /usr/local/lib/node_modules/@salesforce/cli/node_modules && \
     npm pack --silent protobufjs@${SALESFORCE_CLI_PROTOBUFJS_VERSION} && \
@@ -912,6 +920,12 @@ RUN npm install -g --no-audit --no-fund @salesforce/cli@${SALESFORCE_CLI_VERSION
     rm -f protobufjs-${SALESFORCE_CLI_PROTOBUFJS_VERSION}.tgz && \
     node -e "const pb=require('./protobufjs');const T=new pb.Type('T').add(new pb.Field('a',1,'string'));if(require('./protobufjs/package.json').version!==process.argv[1]||T.decode(T.encode({a:'ok'}).finish()).a!=='ok')process.exit(1)" ${SALESFORCE_CLI_PROTOBUFJS_VERSION} && \
     chmod -R a+rX protobufjs && \
+    npm pack --silent es-toolkit@${SALESFORCE_CLI_ES_TOOLKIT_VERSION} && \
+    rm -rf es-toolkit && mkdir es-toolkit && \
+    tar -xzf es-toolkit-${SALESFORCE_CLI_ES_TOOLKIT_VERSION}.tgz -C es-toolkit --strip-components=1 --no-same-owner && \
+    rm -f es-toolkit-${SALESFORCE_CLI_ES_TOOLKIT_VERSION}.tgz && \
+    node -e "if(require('./es-toolkit/package.json').version!==process.argv[1]||require('./es-toolkit/compat').template('<%= a %>')({a:'ok'})!=='ok')process.exit(1)" ${SALESFORCE_CLI_ES_TOOLKIT_VERSION} && \
+    chmod -R a+rX es-toolkit && \
     npm pack --silent tar@${SALESFORCE_CLI_TAR_VERSION} tar@${SALESFORCE_CLI_NPM_TAR_VERSION} && \
     rm -rf tar npm/node_modules/tar && mkdir tar npm/node_modules/tar && \
     tar -xzf tar-${SALESFORCE_CLI_TAR_VERSION}.tgz -C tar --strip-components=1 --no-same-owner && \
