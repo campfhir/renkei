@@ -90,7 +90,8 @@ export default function ItemActions({
           >
             {item.actions.map((action) => (
               <MenuItem key={action} onClick={() => choose(action)} className="text-left text-sm">
-                {action}
+                {/* Clipped here only: the chat box gets every word. */}
+                <span className="line-clamp-3">{action}</span>
               </MenuItem>
             ))}
             <MenuItem

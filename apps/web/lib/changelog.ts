@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-23',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Briefing suggestions reach the chat box whole',
+        detail:
+          'Picking a longer suggestion on Home put a cut-off sentence in the message box. The box now gets every word; only the button is shortened. Briefings written from now on have this.',
+      },
+      {
         kind: 'added',
         title: 'Notifications from a watched pull request',
         detail:
