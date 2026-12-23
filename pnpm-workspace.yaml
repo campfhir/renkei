@@ -16,7 +16,7 @@ catalog:
   # declare pdfjs itself, and a catalog entry is what keeps those declarations
   # from drifting apart: one exact pin, so `pnpm audit` has a single version to
   # talk about and no app can silently resolve a different one.
-  pdfjs-dist: 6.4.299
+  pdfjs-dist: 6.5.438
 # A release has to be a day old before pnpm will resolve to it: the window
 # in which a hijacked package's malicious version is usually noticed and
 # pulled. Exact pins already in the lockfile are unaffected; this governs
@@ -99,3 +99,8 @@ overrides:
   # is the same major by the same maintainer, and its diff against 7.0.6
   # is the Windows escaping alone.
   'cross-spawn@<7.1.0': '7.1.2'
+  # semver 6 and 7 under eslint's import resolver and typescript-estree
+  # (ReDoS in range parsing): the patched release of each major. Lint
+  # tooling only.
+  'semver@>=6.0.0 <6.3.2': '6.3.2'
+  'semver@>=7.0.0 <7.8.6': '7.8.6'

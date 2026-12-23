@@ -14,14 +14,14 @@
   },
   "dependencies": {
     "@azure/containerapps-sandbox": "1.0.0-beta.1",
-    "@azure/identity": "^4.13.0",
+    "@azure/identity": "^4.14.1",
     "@renkei/connector-sandbox": "workspace:*",
     "@renkei/db": "workspace:*",
     "@renkei/guards": "workspace:*"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.5",
     "jest": "^30.5.2",
     "ts-jest": "^29.4.15",
     "typescript": "^5.9.3"

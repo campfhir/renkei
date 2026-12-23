@@ -57,7 +57,7 @@ ARG DISTRO_REFRESH=unset
 # the pinned pnpm stays on its PATH; npm goes there too.
 
 # Build stage
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS builder
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 ARG PNPM_VERSION
 
 WORKDIR /app
@@ -119,14 +119,14 @@ RUN --mount=type=cache,id=renkei-pnpm-store,target=/pnpm-store,sharing=locked \
 # The renkei command (apps/cli, Go), built for every platform it is offered
 # for. The web image hands these out from its Connectors page
 # (apps/web/lib/cli/downloads.ts); nothing of Go is in the runtime image.
-FROM golang:1.27.5-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS cli
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS cli
 ARG APP_VERSION
 WORKDIR /src
 COPY apps/cli ./
 RUN sh build.sh /out "${APP_VERSION}"
 
 # Web runtime stage
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS runtime
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runtime
 ARG PNPM_VERSION
 
 WORKDIR /app
@@ -254,7 +254,7 @@ CMD ["node", "node_modules/next/dist/bin/next", "start", "--keepAliveTimeout", "
 # file-share worker is NOT here: it ships as its own image (the
 # `fileshares` stage below), so this image never carries the SMB/SSH
 # protocol stack and the fileshare container never carries the agents' deps.
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS worker
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS worker
 ARG PNPM_VERSION
 
 WORKDIR /app
@@ -306,7 +306,7 @@ CMD ["node", "node_modules/tsx/dist/cli.mjs", "src/index.ts"]
 # credentials, so its container carries exactly the protocol stack (the
 # patched @tryjsky/v9u-smb2 among it) and nothing of the queue workers' LLM
 # and connector dependencies — and it rolls out independently of them.
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS fileshares
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS fileshares
 ARG PNPM_VERSION
 
 WORKDIR /app
@@ -354,7 +354,7 @@ CMD ["node", "node_modules/tsx/dist/cli.mjs", "src/index.ts"]
 # is the only process that dials a customer's on-prem OnBase API Server or
 # Hyland IdP (the web app's SSRF guard refuses private hosts by design),
 # and it rolls out independently of the queue workers.
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS onbase
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS onbase
 ARG PNPM_VERSION
 
 WORKDIR /app
@@ -403,7 +403,7 @@ CMD ["node", "node_modules/tsx/dist/cli.mjs", "src/index.ts"]
 # (typically on a private network the web app's SSRF guard refuses by
 # design) or decrypts a person's stored Mirth credential, and it rolls out
 # independently of the queue workers.
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS mirth
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS mirth
 ARG PNPM_VERSION
 
 WORKDIR /app
@@ -453,7 +453,7 @@ CMD ["node", "node_modules/tsx/dist/cli.mjs", "src/index.ts"]
 # chat's or project's data key, or opens a person's sealed values. Its own
 # image so that key is set on exactly one service and it rolls out
 # independently of the queue workers.
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS delegate
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS delegate
 ARG PNPM_VERSION
 
 WORKDIR /app
@@ -496,7 +496,7 @@ CMD ["node", "node_modules/tsx/dist/cli.mjs", "src/index.ts"]
 # is the one container given the means to do that — the Docker engine's
 # socket on a single host, the sandbox group's role on Azure — and it runs
 # nobody's code, so nothing a sandbox runs is ever beside that means.
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS orchestrator
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS orchestrator
 ARG PNPM_VERSION
 
 WORKDIR /app
@@ -544,7 +544,7 @@ CMD ["node", "node_modules/tsx/dist/cli.mjs", "src/index.ts"]
 # ADManager Plus servers (typically on a private network the web app's SSRF
 # guard refuses by design) or decrypts a person's stored authtoken, and it
 # rolls out independently of the queue workers.
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS admanager
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS admanager
 ARG PNPM_VERSION
 
 WORKDIR /app
@@ -612,7 +612,7 @@ CMD ["node", "node_modules/tsx/dist/cli.mjs", "src/index.ts"]
 # the entrypoint drops itself when workspaces are off); the build checks
 # it is there, because a missing one would show up only as a failed spawn
 # on every command a caller runs.
-FROM node:24-bookworm-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c AS sandbox
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS sandbox
 ARG PNPM_VERSION
 
 WORKDIR /app
@@ -668,17 +668,17 @@ RUN mkdir -p /etc/containers && \
 # lands, not on their own: the image scan (CI's Trivy step) fails the build
 # on a HIGH advisory against either, and both ship a steady stream of parser fixes — Pillow's
 # current wheels are manylinux_2_28, which bookworm's glibc satisfies.
-ARG PANDAS_VERSION=2.3.2
+ARG PANDAS_VERSION=2.3.3
 ARG NUMPY_VERSION=2.3.5
 ARG OPENPYXL_VERSION=3.1.5
-ARG XLSXWRITER_VERSION=3.2.9
+ARG XLSXWRITER_VERSION=3.3.7
 ARG PYTHON_DATEUTIL_VERSION=2.9.0.post0
 ARG PYTHON_DOCX_VERSION=1.2.0
 ARG PYTHON_PPTX_VERSION=1.0.2
-ARG REPORTLAB_VERSION=4.4.4
+ARG REPORTLAB_VERSION=4.5.1
 ARG PYPDF_VERSION=7.4.2
 ARG PILLOW_VERSION=13.0.0
-ARG MATPLOTLIB_VERSION=3.10.7
+ARG MATPLOTLIB_VERSION=3.10.9
 RUN python3 -m venv /opt/sandbox-python && \
     /opt/sandbox-python/bin/pip install --no-cache-dir --upgrade pip && \
     /opt/sandbox-python/bin/pip install --no-cache-dir \
@@ -711,7 +711,7 @@ RUN python3 -m venv /opt/sandbox-python && \
 # Sizes are real (Rust and the JDK are the large ones — together these
 # layers roughly double the image); an installation that wants a smaller
 # sandbox can drop a RUN and lose only that language's server.
-ARG TS_LANGUAGE_SERVER_VERSION=6.0.0
+ARG TS_LANGUAGE_SERVER_VERSION=6.1.0
 ARG TYPESCRIPT_VERSION=5.9.3
 ARG PYRIGHT_VERSION=1.1.414
 ARG GO_VERSION=1.27.5
@@ -1031,7 +1031,7 @@ WORKDIR /app/apps/worker-sandbox
 CMD ["node", "node_modules/tsx/dist/cli.mjs", "src/index.ts"]
 
 # Migration stage - runs migrations only
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS migrate
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS migrate
 ARG PNPM_VERSION
 
 WORKDIR /app
