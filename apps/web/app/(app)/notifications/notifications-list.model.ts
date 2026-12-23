@@ -29,7 +29,8 @@ export interface NotificationCard {
    * 'run_started' | 'run_finished' | 'run_failed' | 'run_paused' | 'act' | 'agent_edited' |
    * 'agent_disabled' | 'batch_started' | 'batch_finished' | 'batch_failed' |
    * 'approval' | 'question' | 'chat_shared' | 'agent_shared' | 'chat_reply' |
-   * 'chat_permission' | 'artifact_shared' | 'artifact_copied' | 'artifact_transferred'.
+   * 'chat_permission' | 'artifact_shared' | 'artifact_copied' | 'artifact_transferred' |
+   * 'pr_…' (apps/worker/src/handlers/pr-notice.ts).
    */
   kind: string;
   connector: string | null;

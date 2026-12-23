@@ -52,8 +52,9 @@ export type DeliveryEvent =
   | 'chatShared'
   | 'agentShared';
 
-/** Deployments and application health: the Deployments card's rows. */
+/** Watched pull requests, deployments and application health: the Deployments card's rows. */
 export type DeploymentEvent =
+  | 'pullRequestWatched'
   | 'deploymentFailed'
   | 'deploymentSucceeded'
   | 'appFailed'
@@ -88,6 +89,7 @@ export const GROUP_FIELDS: Record<NotificationGroup, readonly (keyof Notificatio
   runs: ['runStarted', 'runFinished', 'runFailed', 'agentEditedByOthers'],
   batch: ['batchStarted', 'batchFinished', 'batchFailed', 'fabricDefinitionReady'],
   deployments: [
+    'pullRequestWatched',
     'deploymentFailed',
     'deploymentSucceeded',
     'appFailed',

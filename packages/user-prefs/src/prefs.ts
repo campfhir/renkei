@@ -132,6 +132,14 @@ export interface NotificationPrefs {
   /** Healthy again after any of the above. */
   appRecovered: DeliveryPrefs;
   /**
+   * On by default: something happened on a pull request one of the
+   * person's chats is watching — its pipeline ended, it was reviewed or
+   * commented on, merged or declined, or the pipeline its merge started
+   * ended. One switch for all of it: the watch is already the choice of
+   * what to hear about.
+   */
+  pullRequestWatched: DeliveryPrefs;
+  /**
    * On by default: someone shares a chat of theirs with you. Not
    * per-agent overridable — a chat has no agent.
    */
@@ -216,6 +224,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   appUnhealthy: { app: true, email: false, webex: false },
   appLate: { app: false, email: false, webex: false },
   appRecovered: { app: false, email: false, webex: false },
+  pullRequestWatched: { app: true, email: false, webex: false },
   chatShared: { app: true, email: false, webex: false },
   agentShared: { app: true, email: false, webex: false },
   chatReplyDesktop: false,
@@ -441,6 +450,10 @@ export function parseNotificationPrefs(stored: unknown): NotificationPrefs {
     appUnhealthy: deliveryPrefs(raw.appUnhealthy, DEFAULT_NOTIFICATION_PREFS.appUnhealthy),
     appLate: deliveryPrefs(raw.appLate, DEFAULT_NOTIFICATION_PREFS.appLate),
     appRecovered: deliveryPrefs(raw.appRecovered, DEFAULT_NOTIFICATION_PREFS.appRecovered),
+    pullRequestWatched: deliveryPrefs(
+      raw.pullRequestWatched,
+      DEFAULT_NOTIFICATION_PREFS.pullRequestWatched
+    ),
     chatShared: deliveryPrefs(raw.chatShared, DEFAULT_NOTIFICATION_PREFS.chatShared),
     agentShared: deliveryPrefs(raw.agentShared, DEFAULT_NOTIFICATION_PREFS.agentShared),
     chatReplyDesktop: boolOr(raw.chatReplyDesktop, DEFAULT_NOTIFICATION_PREFS.chatReplyDesktop),

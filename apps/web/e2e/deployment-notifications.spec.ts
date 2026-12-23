@@ -195,6 +195,10 @@ test('deployment notifications: the settings, a failing application in the feed,
       await page.goto('/notifications');
       await expect(errorRow).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 60_000 });
+    // It wears what happened, not Renkei's mark.
+    await expect(
+      page.getByRole('main').locator('li', { has: errorRow }).locator('[data-notification-icon]')
+    ).toHaveAttribute('data-notification-icon', 'failure');
     await expect(
       page.getByText(`production of “${spaceName}” is healthy`, { exact: false })
     ).toHaveCount(0);

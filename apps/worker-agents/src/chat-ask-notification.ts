@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { actorAttrs, agentAttrs, getDataStore } from '@renkei/db';
 import { loadKeyring } from '@renkei/crypto';
-import { sendPush } from '@renkei/notifications';
+import { chatNoticeMeta, pushIcon, sendPush } from '@renkei/notifications';
 import type { FinalizedRun } from './engine';
 import { logger } from './logger';
 import { HANDBACK_CALL } from './teammates';
@@ -43,6 +43,7 @@ export async function notifyChatAsker(run: FinalizedRun): Promise<boolean> {
     const headline = chatAskHeadline(agentName, chat?.title || 'New chat', run.status);
     const refUrl = `/chat/${ask.chatId}`;
     const id = randomUUID();
+    const meta = await chatNoticeMeta(ask.chatId);
     await store.notifications.insert({
       id,
       subject: ask.askedBy,
@@ -57,7 +58,7 @@ export async function notifyChatAsker(run: FinalizedRun): Promise<boolean> {
       agentId: run.agentId,
       agentName,
       runId: run.runId,
-      meta: null,
+      meta,
       refId: run.runId,
     });
     const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
@@ -71,6 +72,7 @@ export async function notifyChatAsker(run: FinalizedRun): Promise<boolean> {
           tag: `chat-ask:${run.runId}`,
           refUrl,
           notificationId: id,
+          icon: pushIcon('chat_reply', meta),
           appPath: refUrl,
           // The reply is drawn in that chat: no banner while it is on screen.
           quiet: true,

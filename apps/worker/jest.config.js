@@ -35,6 +35,7 @@ export default {
     '^@renkei/agents/event-fanout$': '<rootDir>/../../packages/agents/src/event-fanout.ts',
     '^@renkei/crypto$': '<rootDir>/../../packages/crypto/src/index.ts',
     '^@renkei/notifications$': '<rootDir>/../../packages/notifications/src/index.ts',
+    '^@renkei/notifications/pure$': '<rootDir>/../../packages/notifications/src/pure.ts',
     '^@renkei/user-prefs$': '<rootDir>/../../packages/user-prefs/src/index.ts',
     '^@renkei/user-prefs/prefs$': '<rootDir>/../../packages/user-prefs/src/prefs.ts',
     '^@renkei/document-text$': '<rootDir>/../../packages/document-text/src/index.ts',

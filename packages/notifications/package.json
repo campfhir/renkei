@@ -12,6 +12,7 @@
   "dependencies": {
     "@renkei/crypto": "workspace:*",
     "@renkei/db": "workspace:*",
+    "@renkei/guards": "workspace:*",
     "@renkei/settings": "workspace:*",
     "@renkei/user-prefs": "workspace:*",
     "web-push": "^3.6.7"
@@ -25,6 +26,7 @@
     "typescript": "^5.9.3"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./pure": "./src/pure.ts"
   }
 }

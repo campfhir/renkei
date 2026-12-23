@@ -1573,6 +1573,19 @@ exports[`scenarios: m-r notifications.delete: by id or all, own rows only 1`] = 
 ]
 `;
 
+exports[`scenarios: m-r notifications.delete: by where they lead, own rows only 1`] = `
+[
+  2,
+  [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000005",
+  ],
+]
+`;
+
 exports[`scenarios: m-r notifications.deleteChatPresenceBefore: strictly older rows go 1`] = `
 [
   1,
@@ -2100,6 +2113,18 @@ exports[`scenarios: m-r notifications.listPushSubscriptions: oldest first, ties 
     },
   ],
   [],
+]
+`;
+
+exports[`scenarios: m-r notifications.mark: by where they lead: every kind, that place exactly, own rows only 1`] = `
+[
+  2,
+  0,
+  [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+  1,
 ]
 `;
 

@@ -29,6 +29,17 @@ const fixture = {
   ],
 };
 
+/** Two chats' rows of several kinds, one of them somebody else's. */
+const chatRows = {
+  agent_notifications: [
+    { ...row(1, 'ann', 1), kind: 'chat_reply', ref_url: '/chat/1' },
+    { ...row(2, 'ann', 2), kind: 'pr_merged', ref_url: '/chat/1' },
+    { ...row(3, 'ann', 3), kind: 'chat_reply', ref_url: '/chat/12' },
+    { ...row(4, 'ann', 4), ref_url: null },
+    { ...row(5, 'bob', 5), kind: 'chat_reply', ref_url: '/chat/1' },
+  ],
+};
+
 const chat = (n: number) => `00000000-0000-4000-8000-1000000000${String(n).padStart(2, '0')}`;
 
 const pushFixture = {
@@ -121,6 +132,27 @@ export const notificationScenarios: Scenario<DataStore>[] = [
         bob: await store.notifications.countUnread('bob'),
       };
     },
+  },
+  {
+    method: 'notifications.mark',
+    name: 'by where they lead: every kind, that place exactly, own rows only',
+    fixture: chatRows,
+    run: async (store) => [
+      await store.notifications.mark('ann', { refUrl: '/chat/1' }, { unread: false }),
+      await store.notifications.mark('ann', { refUrl: '/chat/1' }, { unread: false }),
+      (await store.notifications.list('ann', { limit: 10, unreadOnly: true })).map((n) => n.id),
+      await store.notifications.countUnread('bob'),
+    ],
+  },
+  {
+    method: 'notifications.delete',
+    name: 'by where they lead, own rows only',
+    fixture: chatRows,
+    run: async (store) => [
+      await store.notifications.delete('ann', { refUrl: '/chat/1' }),
+      (await store.notifications.list('ann', { limit: 10 })).map((n) => n.id),
+      (await store.notifications.list('bob', { limit: 10 })).map((n) => n.id),
+    ],
   },
   {
     method: 'notifications.delete',

@@ -1921,6 +1921,9 @@ importers:
       '@renkei/db':
         specifier: workspace:*
         version: link:../db
+      '@renkei/guards':
+        specifier: workspace:*
+        version: link:../guards
       '@renkei/settings':
         specifier: workspace:*
         version: link:../settings

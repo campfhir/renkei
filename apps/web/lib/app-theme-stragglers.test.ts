@@ -33,6 +33,8 @@ const LITERAL_COLOURS: Record<string, string> = {
   'components/connector-icon.tsx': 'the vendors’ own logos, in their brand colours',
   'components/renkei-mark.tsx': 'Renkei’s own mark',
   'app/apple-icon.tsx': 'the home-screen icon, an image with no stylesheet',
+  'app/notification-icons/[name]/route.tsx':
+    'the pictures on a system notification, images with no stylesheet',
   'app/layout.tsx': 'the browser’s own chrome colour, read before any stylesheet',
   '../../packages/ui/src/chart.tsx':
     'the chart series, checked as a set for colour-blind readers in both schemes',
