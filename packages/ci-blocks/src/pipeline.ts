@@ -565,6 +565,26 @@ export interface HostFacts {
   lastWritten: string | null;
 }
 
+/**
+ * Whose the pipeline file on the branch is:
+ * - `none`: there is no file;
+ * - `current`: the builder's, as it last wrote it;
+ * - `behind`: the builder's by its header, but not the last one it wrote.
+ *   Only the last is kept, and it is kept when it is written (a pull
+ *   request, a chat's checkout), not when it merges: so this is an earlier
+ *   file whose successor has not merged, or one edited on the branch;
+ * - `replaced`: the builder wrote one, and this one is not from it;
+ * - `foreign`: the builder never wrote one here.
+ */
+export type FileOrigin = 'none' | 'current' | 'behind' | 'replaced' | 'foreign';
+
+export function fileOrigin(facts: Pick<HostFacts, 'existingFile' | 'lastWritten'>): FileOrigin {
+  if (facts.existingFile === null) return 'none';
+  if (facts.lastWritten === null) return 'foreign';
+  if (facts.existingFile === facts.lastWritten) return 'current';
+  return facts.existingFile.startsWith(`#${FILE_HEADER.split('\n')[0]}`) ? 'behind' : 'replaced';
+}
+
 /** A target as the checks need it: its labels and its runners on this host. */
 export interface CheckTarget {
   name: string;
@@ -775,14 +795,20 @@ export function pipelineChecks(
 
   // What the pull request replaces.
   const file = PIPELINE_FILE[host];
-  if (facts.existingFile === null) {
+  const origin = fileOrigin(facts);
+  if (origin === 'none') {
     add('ok', `${file} is a new file on ${facts.branch}.`);
-  } else if (facts.lastWritten === null) {
+  } else if (origin === 'foreign') {
     add(
       'warn',
       `${file} on ${facts.branch} was not written here; the pull request replaces it, and its diff shows what changes.`
     );
-  } else if (facts.existingFile !== facts.lastWritten) {
+  } else if (origin === 'behind') {
+    add(
+      'warn',
+      `${file} on ${facts.branch} was built here, but is not the last one the builder wrote: that one has not merged, or this one was edited on the branch. The pull request replaces it, and its diff shows what changes.`
+    );
+  } else if (origin === 'replaced') {
     add(
       'warn',
       `${file} on ${facts.branch} was edited since the builder wrote it; the pull request replaces those edits.`

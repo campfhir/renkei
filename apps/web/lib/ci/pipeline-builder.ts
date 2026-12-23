@@ -317,8 +317,9 @@ function readHost(host: Host, caller: Caller, space: CodeRepoSpace, lastWritten:
 }
 
 /**
- * The branch's pipeline files the builder did not write: every one but
- * the builder's own file while that is still as it last wrote it.
+ * The branch's pipeline files other than the one the builder last wrote:
+ * every one but the builder's own file while that is still as it last
+ * wrote it. An earlier file of its own is among them (`fileOrigin`).
  */
 export function handwrittenFiles(
   host: Host,

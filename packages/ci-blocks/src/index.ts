@@ -53,6 +53,7 @@ export {
   MAX_STEPS,
   PIPELINE_FILE,
   blockOfStep,
+  fileOrigin,
   partName,
   pipelineChecks,
   readSpaceBlocks,
