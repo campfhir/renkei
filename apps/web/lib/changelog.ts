@@ -49,6 +49,24 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-23',
     entries: [
       {
+        kind: 'added',
+        title: 'Notifications from a watched pull request',
+        detail:
+          'When a chat of yours is watching a pull request, you are told when its pipeline ends, and when it is merged, declined, reviewed or commented on. Change it in Preferences, under Notifications.',
+      },
+      {
+        kind: 'changed',
+        title: 'Notifications show what they are about',
+        detail:
+          "A code chat's notifications have the code icon instead of the chat bubble, and a deployment's show whether it worked or failed instead of the Renkei logo.",
+      },
+      {
+        kind: 'changed',
+        title: 'Opening a chat reads its notifications',
+        detail:
+          'However you get to a chat, every notification waiting about it is marked read, not only the one you pressed.',
+      },
+      {
         kind: 'fixed',
         title: 'Briefings and bots work on the newest Claude models',
         detail:

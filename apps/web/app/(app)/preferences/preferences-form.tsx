@@ -123,11 +123,18 @@ const RUN_EVENTS = [
 ] as const satisfies readonly [key: RunEvent, label: string, hint: string | null][];
 
 /**
- * Deployments and application health, for the code spaces a person owns
- * or was given (apps/worker/src/deployments/changes.ts sends them). Shown
+ * Pull requests a person's chats watch
+ * (apps/worker/src/handlers/pr-notice.ts), and deployments and application
+ * health, for the code spaces they own or were given
+ * (apps/worker/src/deployments/changes.ts). Shown
  * only to someone with a Bitbucket or GitHub connection.
  */
 const DEPLOYMENT_EVENTS = [
+  [
+    'pullRequestWatched',
+    'A watched pull request changes',
+    'One a chat of yours is watching: its pipeline ends, someone reviews it, or it is merged or declined.',
+  ],
   ['deploymentFailed', 'A deployment fails', 'A pipeline’s deploy step reported that it failed.'],
   ['deploymentSucceeded', 'A deployment succeeds', null],
   ['appFailed', 'An application fails', 'It missed three health check-ins in a row.'],
@@ -591,12 +598,13 @@ export default function PreferencesForm({
           >
             <div className="p-4 pb-3">
               <h3 id="deployments-notifications-heading" className="font-semibold">
-                Deployments
+                Deployments and pull requests
               </h3>
               <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
                 For the code spaces you own or were given: when a pipeline’s deploy step reports how
                 a deployment went, and when a deployed application that sends health check-ins
-                changes. Failures, stops and reported problems are on unless you switch them off.
+                changes. Failures, stops and reported problems are on unless you switch them off,
+                and so is what happens on a pull request one of your chats is watching.
               </p>
             </div>
             <div className="overflow-x-auto border-t border-gray-200 dark:border-gray-800">
@@ -661,10 +669,10 @@ export default function PreferencesForm({
           </section>
         ) : (
           <section id="notify-deployments" className={`${cardClass()} scroll-mt-28`}>
-            <h3 className="font-semibold">Deployments</h3>
+            <h3 className="font-semibold">Deployments and pull requests</h3>
             <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
               Connect Bitbucket or GitHub under Connectors to be told when a deployment of yours
-              starts, finishes or fails.
+              finishes or fails, or something happens on a pull request a chat is watching.
             </p>
           </section>
         )}

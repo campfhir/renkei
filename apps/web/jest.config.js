@@ -29,6 +29,7 @@ export default {
     '^@renkei/crypto$': '<rootDir>/../../packages/crypto/src/index.ts',
     '^@renkei/guards$': '<rootDir>/../../packages/guards/src/index.ts',
     '^@renkei/notifications$': '<rootDir>/../../packages/notifications/src/index.ts',
+    '^@renkei/notifications/pure$': '<rootDir>/../../packages/notifications/src/pure.ts',
     '^@renkei/email-sanitizer$': '<rootDir>/../../packages/email-sanitizer/src/index.ts',
     '^@renkei/provider-grants$': '<rootDir>/../../packages/provider-grants/src/index.ts',
     '^@renkei/capability-registry$': '<rootDir>/../../packages/capability-registry/src/index.ts',

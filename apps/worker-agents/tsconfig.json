@@ -17,6 +17,7 @@
       "@renkei/db": ["../../packages/db/src/index.ts"],
       "@renkei/crypto": ["../../packages/crypto/src/index.ts"],
       "@renkei/notifications": ["../../packages/notifications/src/index.ts"],
+      "@renkei/notifications/pure": ["../../packages/notifications/src/pure.ts"],
       "@renkei/queue": ["../../packages/queue/src/index.ts"],
       "@renkei/settings": ["../../packages/settings/src/index.ts"],
       "@renkei/tool-outcomes": ["../../packages/tool-outcomes/src/index.ts"],

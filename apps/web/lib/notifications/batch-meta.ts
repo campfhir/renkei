@@ -113,6 +113,12 @@ export function notificationSourceLabel(row: {
   // A deployment reported or an application's health changed
   // (apps/worker/src/deployments/changes.ts): no agent is behind it.
   if (isDeploymentNotificationKind(row.kind)) return 'Deployments';
+  // Something happened on a pull request a chat watches
+  // (apps/worker/src/handlers/pr-notice.ts).
+  if (row.kind.startsWith('pr_')) {
+    const repository = isRecord(row.meta) ? str(row.meta.repository) : '';
+    return repository ? `Pull requests · ${repository}` : 'Pull requests';
+  }
   // Nothing here has an agent behind it — the headline already names who
   // shared it or that a reply landed, so "An agent" would just be wrong.
   if (

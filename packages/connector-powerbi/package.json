@@ -16,13 +16,13 @@
     "@renkei/delegate-client": "workspace:*",
     "@renkei/guards": "workspace:*",
     "@renkei/provider-grants": "workspace:*",
-    "apache-arrow": "^21.1.0",
+    "apache-arrow": "^21.2.0",
     "jszip": "^3.10.2",
     "lz4js": "^0.2.0"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.5",
     "jest": "^30.5.2",
     "ts-jest": "^29.4.15",
     "typescript": "^5.9.3"

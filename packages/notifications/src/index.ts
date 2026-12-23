@@ -17,6 +17,7 @@ export {
   type PushLogger,
 } from './send';
 
-export { isExternalNotificationUrl, isWebUrl } from './targets';
+export * from './pure';
+export { chatNoticeMeta } from './chat-meta';
 
 export { pingChatPresence, wasRecentlyWatchingChat, deleteStaleChatPresence } from './presence';

@@ -17,7 +17,7 @@
 import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { loadKeyring } from '@renkei/crypto';
-import { sendPush } from '@renkei/notifications';
+import { chatNoticeMeta, pushIcon, sendPush } from '@renkei/notifications';
 import { friendlyToolName } from '@renkei/agents';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
@@ -47,6 +47,7 @@ export function notifyChatToolPermission(input: {
     ).toLowerCase()}`;
     const refUrl = `/chat/${input.chatId}`;
     const id = randomUUID();
+    const meta = await chatNoticeMeta(input.chatId);
     await getDataStore().notifications.insert({
       id,
       subject: input.ownerSubject,
@@ -61,7 +62,7 @@ export function notifyChatToolPermission(input: {
       agentId: null,
       agentName: null,
       runId: null,
-      meta: null,
+      meta,
     });
 
     // Fire-and-forget: a push service's latency never adds to the wait.
@@ -77,6 +78,7 @@ export function notifyChatToolPermission(input: {
           tag: `chat-permission:${input.chatId}`,
           refUrl,
           notificationId: id,
+          icon: pushIcon(CHAT_PERMISSION_NOTIFICATION_KIND, meta),
           appPath: refUrl,
           // Already visible in the chat itself — skip the banner only when
           // that exact chat is the page on screen.

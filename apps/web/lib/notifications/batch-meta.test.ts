@@ -105,6 +105,14 @@ describe('rendering helpers', () => {
     expect(notificationSourceLabel({ kind: 'act', agentName: null })).toBe('A bot');
   });
 
+  it('names the repository for something on a watched pull request', () => {
+    const meta = { repository: 'acme/site', number: 42 };
+    expect(notificationSourceLabel({ kind: 'pr_merged', agentName: null, meta })).toBe(
+      'Pull requests · acme/site'
+    );
+    expect(notificationSourceLabel({ kind: 'pr_merged', agentName: null })).toBe('Pull requests');
+  });
+
   it('names Deployments for a deployment or an application’s health, which no bot is behind', () => {
     expect(notificationSourceLabel({ kind: 'deployment_failed', agentName: null })).toBe(
       'Deployments'

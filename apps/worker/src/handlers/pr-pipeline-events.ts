@@ -48,6 +48,9 @@
  * it (PR_WATCH_WINDOW_MS; the web app's sweep ends it), so each thing
  * recorded here pushes that end out.
  *
+ * What a watch hears its person hears too, as a notification
+ * (pr-notice.ts), whether or not the chat is woken for it.
+ *
  * A merge does not end a watch of pipelines: it follows the merge
  * (`follow`), to the pipeline the merge starts on the branch it went into
  * — the deploy, as a rule. Whoever merged it: this handler on a green
@@ -94,6 +97,7 @@ import {
   type PipelineConclusion,
 } from './repo-host-lite';
 import { insertChatNote } from './chat-note';
+import { notifyWatcher } from './pr-notice';
 import { isRecord } from '@renkei/guards';
 
 const COMPONENT = 'repo/pr-pipeline-events';
@@ -346,6 +350,7 @@ async function actOnSubscription(
     await keepWatching(subscription);
   }
   if (wakeState === 'skipped') await tellCapReached(subscription);
+  await notifyWatcher(subscription, { kind: 'pipeline', conclusion, actionTaken, detail });
   return true;
 }
 
@@ -365,18 +370,21 @@ async function actOnMergePipeline(
   if (await alreadyRecorded(subscription.id, providerRunId)) return false;
   const wakeState =
     isTerminal(conclusion) && subscription.wakeChat && subscription.chatId ? 'pending' : null;
-  await getDataStore().codeSpaces.recordPrPipelineEvent({
-    subscriptionId: subscription.id,
-    providerRunId,
+  const arrival = {
+    kind: 'merge_pipeline' as const,
     conclusion,
-    rawPayload,
     actionTaken: null,
-    kind: 'merge_pipeline',
     detail: {
       ...detail,
       ...(subscription.mergeBranch ? { branch: subscription.mergeBranch } : {}),
       ...(subscription.mergeCommit ? { commit: subscription.mergeCommit } : {}),
     },
+  };
+  await getDataStore().codeSpaces.recordPrPipelineEvent({
+    subscriptionId: subscription.id,
+    providerRunId,
+    rawPayload,
+    ...arrival,
     wakeState,
   });
   await getDataStore().codeSpaces.setPrSubscriptionExpiry(
@@ -395,35 +403,45 @@ async function actOnMergePipeline(
       conclusion,
     }
   );
+  await notifyWatcher(subscription, arrival);
   return true;
 }
 
-/** Record a review a subscription watches, read back from the host, and mark its chat to wake. */
+/**
+ * Record a review a subscription watches, read back from the host, and
+ * mark its chat to wake. `login` is the watcher's own on the host: what
+ * they (or their chat, as them) wrote themselves is not notified to them.
+ */
 async function actOnReview(
   subscription: SubscriptionRow,
   providerReviewId: string,
   review: HostReview,
-  rawPayload: unknown
+  rawPayload: unknown,
+  login: string
 ): Promise<boolean> {
   if (await alreadyRecorded(subscription.id, providerReviewId)) return false;
   const wakeState = WAKING_REVIEW_STATES.has(review.state)
     ? await wakeFor(subscription, 'review', review.state)
     : null;
-  await getDataStore().codeSpaces.recordPrPipelineEvent({
-    subscriptionId: subscription.id,
-    providerRunId: providerReviewId,
+  const arrival = {
+    kind: 'review' as const,
     conclusion: review.state,
-    rawPayload,
     actionTaken: null,
-    kind: 'review',
     detail: {
       reviewer: review.reviewer,
       ...(review.body ? { body: review.body.slice(0, REVIEW_BODY_MAX) } : {}),
       ...(review.url ? { url: review.url } : {}),
     },
+  };
+  await getDataStore().codeSpaces.recordPrPipelineEvent({
+    subscriptionId: subscription.id,
+    providerRunId: providerReviewId,
+    rawPayload,
+    ...arrival,
     wakeState,
   });
   await keepWatching(subscription);
+  if (!login || review.reviewer !== login) await notifyWatcher(subscription, arrival);
   return true;
 }
 
@@ -732,8 +750,13 @@ export function createGitHubPrReviewHandler(): EventHandler {
       );
       if (!review) continue;
       heard =
-        (await actOnReview(subscription, `review:${parsed.reviewId}`, review, event.payload)) ||
-        heard;
+        (await actOnReview(
+          subscription,
+          `review:${parsed.reviewId}`,
+          review,
+          event.payload,
+          access.login
+        )) || heard;
     }
     // Nothing new was recorded for anyone watching: the event reads skipped.
     return heard ? undefined : 'skipped';
@@ -798,7 +821,8 @@ export function createBitbucketPrReviewHandler(): EventHandler {
           subscription,
           `review:${parsed.reviewerUuid}:${review.state}:${parsed.at}`,
           review,
-          event.payload
+          event.payload,
+          access.login
         )) || heard;
     }
     // Nothing new was recorded for anyone watching: the event reads skipped.
@@ -818,7 +842,7 @@ export function parseBitbucketPullRequest(
   return { repoFullName, prNumber };
 }
 
-/** Every active watch on one pull request, whatever it watches, by id once. */
+/** Every active watch on one pull request, whatever it watches and wherever it has got to, by id once. */
 async function everyWatch(
   provider: string,
   repoFullName: string,
@@ -827,15 +851,25 @@ async function everyWatch(
   const watches = [
     ...(await activeSubscriptions(provider, repoFullName, 'pipeline', prNumber)),
     ...(await activeSubscriptions(provider, repoFullName, 'review', prNumber)),
+    ...(await getDataStore().codeSpaces.listMergeWatches(provider, repoFullName)).filter(
+      (watch) => watch.prNumber === prNumber
+    ),
   ];
   return watches.filter((watch, index) => watches.findIndex((w) => w.id === watch.id) === index);
 }
 
+/** Whether this handler merged the pull request itself, as the watch asked. */
+async function mergedByWatch(subscription: SubscriptionRow): Promise<boolean> {
+  const events = await getDataStore().codeSpaces.listPrEvents(subscription.id, 50);
+  return events.some((event) => event.actionTaken === 'merged');
+}
+
 /**
  * A watched pull request merged or declined on its host, as the host now
- * reports it: recorded on the watch and the chat marked to wake. A merge
- * the watch already followed (the chat's own, or this handler's on a green
- * pipeline) is not news. A watch of pipelines follows a merge to its
+ * reports it: recorded on the watch, the person told and the chat marked to
+ * wake. A merge the watch already followed is not news to the chat: one
+ * the chat made is told to the person alone, and this handler's own on a
+ * green pipeline was told when it was made. A watch of pipelines follows a merge to its
  * pipeline; for the rest, the chat decides whether to stop watching or
  * whether something is left to do, and a watch with no chat to tell is
  * over.
@@ -846,26 +880,32 @@ async function actOnClosed(
   read: HostPullRequestState,
   rawPayload: unknown
 ): Promise<boolean> {
-  if (subscription.mergeCommit) return false;
   const key = `closed:${read.state}`;
   if (await alreadyRecorded(subscription.id, key)) return false;
-  const following = await follow(subscription, read);
-  const wakeState = await wakeFor(subscription, 'closed', read.state);
-  await getDataStore().codeSpaces.recordPrPipelineEvent({
-    subscriptionId: subscription.id,
-    providerRunId: key,
+  const followed = subscription.mergeCommit !== null;
+  // Merged by this handler on a green pipeline, which said so then.
+  if (followed && (await mergedByWatch(subscription))) return false;
+  const following = !followed && (await follow(subscription, read));
+  const wakeState = followed ? null : await wakeFor(subscription, 'closed', read.state);
+  const arrival = {
+    kind: 'closed' as const,
     conclusion: read.state,
-    rawPayload,
     actionTaken: null,
-    kind: 'closed',
     detail: {
       ...(read.by ? { by: read.by } : {}),
       ...(read.reason ? { reason: read.reason.slice(0, REVIEW_BODY_MAX) } : {}),
       ...(read.url ? { url: read.url } : {}),
       ...(following ? { mergeBranch: read.branch } : {}),
     },
+  };
+  await getDataStore().codeSpaces.recordPrPipelineEvent({
+    subscriptionId: subscription.id,
+    providerRunId: key,
+    rawPayload,
+    ...arrival,
     wakeState,
   });
+  await notifyWatcher(subscription, arrival);
   logger.info(
     `${host} reported pull request #{pr} on {repo}, watched by {actor}, as {conclusion}`,
     {
@@ -876,7 +916,7 @@ async function actOnClosed(
       conclusion: read.state,
     }
   );
-  if (following) return true;
+  if (followed || following) return true;
   if (wakeState) await keepWatching(subscription);
   else await getDataStore().codeSpaces.endPrSubscription(subscription.id, 'resolved');
   return true;
@@ -999,8 +1039,13 @@ export function createBitbucketPrCommentHandler(): EventHandler {
         continue;
       }
       heard =
-        (await actOnReview(subscription, `comment:${parsed.commentId}`, comment, event.payload)) ||
-        heard;
+        (await actOnReview(
+          subscription,
+          `comment:${parsed.commentId}`,
+          comment,
+          event.payload,
+          access.login
+        )) || heard;
     }
     // Nothing new was recorded for anyone watching: the event reads skipped.
     return heard ? undefined : 'skipped';

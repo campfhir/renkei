@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, ICONS } from '@/components/icons';
 import { useNotifications, type AppNotification } from '@/components/notification-center';
+import NotificationGlyphIcon from '@/components/notification-glyph';
 import { notificationSourceLabel } from '@/lib/notifications/batch-meta';
 
 /**
@@ -138,7 +139,11 @@ export default function ToastStack() {
           >
             <div className="flex items-start gap-2">
               <span className="mt-0.5 shrink-0 text-gray-400">
-                <Icon path={ICONS.bell} className="h-4 w-4" />
+                <NotificationGlyphIcon
+                  row={entry}
+                  className="h-4 w-4"
+                  fallback={<Icon path={ICONS.bell} className="h-4 w-4" />}
+                />
               </span>
               <div className="min-w-0 flex-1">
                 {/*

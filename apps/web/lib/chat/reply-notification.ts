@@ -32,7 +32,7 @@ import { getDataStore } from '@renkei/db';
 import { getNotificationPrefs } from '@renkei/user-prefs';
 import { getOrgSettings } from '@renkei/settings';
 import { loadKeyring } from '@renkei/crypto';
-import { sendPush, wasRecentlyWatchingChat } from '@renkei/notifications';
+import { chatNoticeMeta, pushIcon, sendPush, wasRecentlyWatchingChat } from '@renkei/notifications';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 
@@ -71,6 +71,7 @@ export function notifyChatReplyDesktop(input: {
     const headline = `“${title}” has a new reply`;
     const refUrl = `/chat/${input.chatId}`;
     const id = randomUUID();
+    const meta = await chatNoticeMeta(input.chatId);
     await getDataStore().notifications.insert({
       id,
       subject: input.ownerSubject,
@@ -84,7 +85,7 @@ export function notifyChatReplyDesktop(input: {
       agentId: null,
       agentName: null,
       runId: null,
-      meta: null,
+      meta,
     });
 
     // Fire-and-forget, same as every other write in this app: a push
@@ -101,6 +102,7 @@ export function notifyChatReplyDesktop(input: {
           tag: `chat-reply:${input.chatId}`,
           refUrl,
           notificationId: id,
+          icon: pushIcon('chat_reply', meta),
           // The reply is read in the chat, so the banner opens the chat.
           appPath: refUrl,
           // Already visible in the chat itself — skip the banner only when

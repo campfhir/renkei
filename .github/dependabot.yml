@@ -22,6 +22,11 @@ updates:
       development-minor-patch:
         dependency-type: development
         update-types: [minor, patch]
+    # pdfkit 0.21 moves to fontkit 3, which ships only as an ES module and
+    # Jest does not load it. Drop this once the tests can.
+    ignore:
+      - dependency-name: pdfkit
+        versions: ['0.21.x']
     commit-message:
       prefix: deps
 

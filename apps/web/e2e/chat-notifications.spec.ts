@@ -64,8 +64,12 @@ test('notifications — show more waits for the end of the list, then loads the 
     (_, index) => `Notification ${String(100 - index).padStart(3, '0')}`
   );
   await shareAgentsWith(request, person, names);
+  // The drawn row alone: a list this long is streamed, and a hidden copy of
+  // it is in the page for a moment before it is put in place.
   const row = (n: number) =>
-    page.getByText(new RegExp(`"Notification ${String(n).padStart(3, '0')} `));
+    page
+      .getByText(new RegExp(`"Notification ${String(n).padStart(3, '0')} `))
+      .filter({ visible: true });
 
   await page.goto(`/notifications`);
   await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
