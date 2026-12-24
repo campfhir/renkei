@@ -268,6 +268,10 @@ test('the briefing is one column on a phone, two on a desktop, three given the r
     if (!box) throw new Error(`${name} is not drawn`);
     return box;
   };
+  // For a poll across a resize: a part moving to another column is off the page for a moment,
+  // which is a reason to look again. NaN is neither past nor level with anything.
+  const leftOf = async (name: string) =>
+    (await main.getByRole('region', { name, exact: true }).boundingBox())?.x ?? NaN;
   const picture = (name: string) =>
     reviewShot(page, {
       path: `test-results/screens/${testInfo.project.name}/home-layout-${name}.png`,
@@ -289,7 +293,7 @@ test('the briefing is one column on a phone, two on a desktop, three given the r
   // With the room there are three, and the calendar's ends where the page does.
   await page.setViewportSize({ width: 1920, height: 1080 });
   await expect
-    .poll(async () => (await boxOf('Your day')).x > (await boxOf('You are waiting on')).x)
+    .poll(async () => (await leftOf('Your day')) > (await leftOf('You are waiting on')))
     .toBe(true);
   const middle = await boxOf('You are waiting on');
   const day = await boxOf('Your day');
@@ -299,7 +303,7 @@ test('the briefing is one column on a phone, two on a desktop, three given the r
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect
-    .poll(async () => (await boxOf('Your day')).x === (await boxOf('Waiting on you')).x)
+    .poll(async () => (await leftOf('Your day')) === (await leftOf('Waiting on you')))
     .toBe(true);
   const tops: number[] = [];
   for (const name of [
