@@ -19,6 +19,7 @@ import { test, expect } from './fixtures';
 import { LLM_STUB_REPLY } from './constants';
 import { hydrated } from './support/settle';
 import { SCREENS, reviewShot } from './support/screens';
+import { createAgent } from './support/agents';
 import { openToolsDialog } from './support/tools-dialog';
 import { addStubModel, removeModel } from './support/stub-model';
 import { connectJira, registerConnector } from './support/connectors';
@@ -159,14 +160,15 @@ test('a chat started from Home has the tools and the model picked there', async 
     await page.route('**/api/briefing', (route) =>
       route.request().method() === 'GET' ? route.fulfill({ json: BRIEFING }) : route.fallback()
     );
-    // A phone: the row under the box fits it, and Tools is a press away.
+    // A phone: the row under the box fits it, with Tools in the + menu as in a chat.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     await hydrated(page);
     const main = page.getByRole('main');
-    await openToolsDialog(page, () =>
-      main.getByRole('button', { name: 'Tools', exact: true }).click()
-    );
+    await openToolsDialog(page, async () => {
+      await main.getByRole('button', { name: 'Files, tools, prompts and voice' }).click();
+      await main.getByRole('menuitem', { name: /^Tools/ }).click();
+    });
     const dialog = page.getByRole('dialog', { name: 'Tools' });
     await dialog.getByRole('checkbox', { name: /Renkei logs/ }).click();
     await reviewShot(page, {
@@ -201,6 +203,114 @@ test('a chat started from Home has the tools and the model picked there', async 
   } finally {
     await removeModel(page.request, modelId);
   }
+});
+
+test('a message from Home takes a file, a library prompt and a bot with it', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const modelId = await addStubModel(page.request, tag);
+  try {
+    const bot = `Scout ${tag}`;
+    const agentId = await createAgent(page.request, {
+      name: bot,
+      instructions: 'Answer in one line.',
+      llmModelId: modelId,
+    });
+    const library = await page.request.post('/api/chat/prompt-libraries', {
+      data: { name: `Mine ${tag}`, scope: 'any' },
+    });
+    const { libraryId } = await library.json();
+    const added = await page.request.post(`/api/chat/prompt-libraries/${libraryId}/prompts`, {
+      data: { title: `Sum up ${tag}`, body: 'Sum this up in three lines.' },
+    });
+    expect(added.ok(), await added.text()).toBe(true);
+    await page.route('**/api/briefing', (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ json: BRIEFING }) : route.fallback()
+    );
+    await page.goto('/');
+    await hydrated(page);
+    const main = page.getByRole('main');
+    const box = main.getByRole('textbox', { name: 'Message' });
+
+    // The first file makes the chat it is kept in.
+    const created = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' && response.url().endsWith('/api/chat/chats')
+    );
+    const choosing = page.waitForEvent('filechooser');
+    await main.getByRole('button', { name: 'Attach a file' }).click();
+    await (
+      await choosing
+    ).setFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Ship it.\n') });
+    const { chatId } = await (await created).json();
+    await expect(main.getByText('notes.txt')).toBeVisible();
+
+    await main.getByRole('button', { name: 'Insert a prompt' }).click();
+    // There is no conversation to compact yet.
+    await expect(page.getByText('Compact this conversation')).toHaveCount(0);
+    await page.getByRole('option', { name: new RegExp(`Sum up ${tag}`) }).click();
+    await expect(box).toHaveValue('Sum this up in three lines.');
+
+    await main.getByRole('button', { name: 'Ask a bot' }).click();
+    await page.getByRole('option', { name: new RegExp(bot) }).click();
+    await reviewShot(page, {
+      path: `test-results/screens/${testInfo.project.name}/home-composer.png`,
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await reviewShot(page, {
+      path: `test-results/screens/${testInfo.project.name}/home-composer-phone.png`,
+    });
+    const sideways = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(sideways).toBeLessThanOrEqual(0);
+
+    const turn = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().endsWith(`/${chatId}/turns`)
+    );
+    await main.getByRole('button', { name: 'Send', exact: true }).click();
+    const sent = (await turn).postDataJSON();
+    expect(sent).toMatchObject({ agentId, briefing: true });
+    expect(sent.text).toContain('Sum this up in three lines.');
+    expect(sent.attachmentIds).toHaveLength(1);
+    await expect(page).toHaveURL(new RegExp(`/chat/${chatId}$`));
+    await expect(page.getByRole('main').getByText('notes.txt').first()).toBeVisible();
+  } finally {
+    await removeModel(page.request, modelId);
+  }
+});
+
+test('a file attached on Home and never sent does not leave a chat behind', async ({
+  page,
+  person: _person,
+}) => {
+  await page.route('**/api/briefing', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: BRIEFING }) : route.fallback()
+  );
+  await page.goto('/');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  const created = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' && response.url().endsWith('/api/chat/chats')
+  );
+  const choosing = page.waitForEvent('filechooser');
+  await main.getByRole('button', { name: 'Attach a file' }).click();
+  await (
+    await choosing
+  ).setFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Ship it.\n') });
+  const { chatId } = await (await created).json();
+  await expect(main.getByText('notes.txt')).toBeVisible();
+
+  const deleted = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'DELETE' &&
+      response.url().endsWith(`/api/chat/chats/${chatId}`)
+  );
+  await page.getByRole('link', { name: 'Projects', exact: true }).first().click();
+  expect((await deleted).ok()).toBe(true);
 });
 
 test('on a phone the suggestions wait until the person is in the chat box', async ({
@@ -268,10 +378,6 @@ test('the briefing is one column on a phone, two on a desktop, three given the r
     if (!box) throw new Error(`${name} is not drawn`);
     return box;
   };
-  // For a poll across a resize: a part moving to another column is off the page for a moment,
-  // which is a reason to look again. NaN is neither past nor level with anything.
-  const leftOf = async (name: string) =>
-    (await main.getByRole('region', { name, exact: true }).boundingBox())?.x ?? NaN;
   const picture = (name: string) =>
     reviewShot(page, {
       path: `test-results/screens/${testInfo.project.name}/home-layout-${name}.png`,
@@ -292,9 +398,10 @@ test('the briefing is one column on a phone, two on a desktop, three given the r
 
   // With the room there are three, and the calendar's ends where the page does.
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await expect
-    .poll(async () => (await leftOf('Your day')) > (await leftOf('You are waiting on')))
-    .toBe(true);
+  // The columns are drawn afresh: a section can be gone for the moment it is measured in.
+  await expect(async () => {
+    expect((await boxOf('Your day')).x).toBeGreaterThan((await boxOf('You are waiting on')).x);
+  }).toPass({ timeout: 10_000 });
   const middle = await boxOf('You are waiting on');
   const day = await boxOf('Your day');
   expect(day.x).toBeGreaterThan(middle.x + middle.width);
@@ -302,9 +409,9 @@ test('the briefing is one column on a phone, two on a desktop, three given the r
   await picture('three');
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect
-    .poll(async () => (await leftOf('Your day')) === (await leftOf('Waiting on you')))
-    .toBe(true);
+  await expect(async () => {
+    expect((await boxOf('Your day')).x).toBe((await boxOf('Waiting on you')).x);
+  }).toPass({ timeout: 10_000 });
   const tops: number[] = [];
   for (const name of [
     'Waiting on you',

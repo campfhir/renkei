@@ -60,6 +60,18 @@ export const CHANGELOG: ChangelogRelease[] = [
         detail:
           'A space left idle whose files take more than five minutes to bring back no longer fails every time it is opened. While its sandbox is coming up, the chat says so and carries on once it is ready.',
       },
+      {
+        kind: 'changed',
+        title: 'Problems shown above the message box',
+        detail:
+          'When dictation cannot reach the voice service, or a file does not upload, the message now floats above the box for a few seconds instead of taking up room under it.',
+      },
+      {
+        kind: 'added',
+        title: 'Files, prompts, dictation and bots on Home',
+        detail:
+          "The message box on Home now takes what a chat's does: attach files or drop them on the page, pick from your prompt libraries, dictate, or hand the message to a bot with @.",
+      },
     ],
   },
   {

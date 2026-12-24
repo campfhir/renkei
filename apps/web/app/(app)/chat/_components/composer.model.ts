@@ -186,7 +186,8 @@ export type ComposerAction<F extends NamedFile = NamedFile> =
   | { type: 'spoken'; text: string }
   | { type: 'transcriptionFailed'; error: string }
   | { type: 'dictationStopped' }
-  | { type: 'dictationFailed'; error: string };
+  | { type: 'dictationFailed'; error: string }
+  | { type: 'problemCleared' };
 
 /** What the box holds after dictation hears `spoken`: appended with one space, or the words alone. */
 export function appendSpoken(current: string, spoken: string): string {
@@ -356,6 +357,11 @@ export function composerReducer<F extends NamedFile>(
       return { ...state, dictating: false, hearing: false };
     case 'dictationFailed':
       return { ...state, dictating: false, hearing: false, dictationError: action.error };
+    case 'problemCleared':
+      // The one on show goes; another behind it is said next.
+      return state.dictationError
+        ? { ...state, dictationError: null }
+        : { ...state, uploadError: null };
   }
 }
 
@@ -487,14 +493,26 @@ export function stopBesideSend(state: ComposerState, context: { running: boolean
   return context.running && hasDraft(state);
 }
 
+/** How long a problem floats above the box: long enough to read a line or two. */
+export const PROBLEM_SHOWN_MS = 6_000;
+
+/** What went wrong last with dictation or an upload, while it is still said. */
+export function problemShown(state: ComposerState): string | null {
+  return state.dictationError ?? state.uploadError;
+}
+
 /** What the empty box says. */
-export function placeholder(state: ComposerState, running: boolean): string {
+export function placeholder(
+  state: ComposerState,
+  running: boolean,
+  idle = 'Message Renkei'
+): string {
   if (state.dictating) {
     return state.hearing
       ? 'Listening…'
       : 'Speak, then pause — your words land here to edit and send';
   }
-  return running ? 'Replying… Enter queues the next message' : 'Message Renkei';
+  return running ? 'Replying… Enter queues the next message' : idle;
 }
 
 /** The staged files' row: chips or one counter chip, and what is still under way. */
