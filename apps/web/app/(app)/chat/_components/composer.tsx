@@ -785,7 +785,7 @@ export default function Composer({
               type="button"
               onClick={() => dispatch({ type: 'problemCleared' })}
               aria-label="Dismiss"
-              className={`${iconButtonClass('sm')} shrink-0`}
+              className="shrink-0 rounded-md p-1 hover:bg-red-50 dark:hover:bg-red-950/40"
             >
               <Icon path={ICONS.close} className="h-3.5 w-3.5" />
             </button>
