@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-24',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Spaces slow to fetch from storage open again',
+        detail:
+          'A space whose saved files took more than a minute and a half to fetch from storage could not be opened again. The fetch now runs for as long as the files keep coming, and large attachments download the same way.',
+      },
+      {
         kind: 'changed',
         title: 'Logs name the space, the repository and the release',
         detail:

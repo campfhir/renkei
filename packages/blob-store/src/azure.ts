@@ -17,8 +17,8 @@ import type { BlobError, BlobObject, BlobObjectStream, BlobStore } from './contr
 const API_VERSION = '2023-11-03';
 const REQUEST_TIMEOUT_MS = 90_000;
 /**
- * How long a block on its way in, or a range on its way out, may go
- * without a byte moving. Their size is the caller's, so a limit on the
+ * How long a block on its way in, or an object or a range of one on its
+ * way out, may go without a byte moving. Their size is the caller's, so a limit on the
  * whole request would be a limit on the connection's speed.
  */
 const IDLE_TIMEOUT_MS = 90_000;
@@ -133,7 +133,7 @@ export function createAzureBlobStore(config: AzureBlobConfig): BlobStore {
     query: Record<string, string>,
     extraHeaders: Record<string, string>,
     body?: Uint8Array | StreamedBody,
-    // A streamed body or a ranged read brings its own; anything else is bounded as a whole.
+    // A streamed body or a read brings its own; anything else is bounded as a whole.
     signal: AbortSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   ): Promise<Result<Response, BlobError>> => {
     const headers: Record<string, string> = {
@@ -356,15 +356,17 @@ export function createAzureBlobStore(config: AzureBlobConfig): BlobStore {
     },
 
     async getObjectStream(key) {
-      const sent = await send('GET', blobPath(key), {}, {});
-      if (!sent.ok) return sent;
-      if (!sent.val.ok) return refused(sent.val);
-      if (!sent.val.body) {
+      const idle = idleTimeout(IDLE_TIMEOUT_MS);
+      const sent = await send('GET', blobPath(key), {}, {}, undefined, idle.signal);
+      if (!sent.ok || !sent.val.ok || !sent.val.body) {
+        idle.done();
+        if (!sent.ok) return sent;
+        if (!sent.val.ok) return refused(sent.val);
         return err('PROVIDER_ERROR' as const, { message: 'Azure Blob returned no body.' });
       }
       const length = sent.val.headers.get('content-length');
       const stream: BlobObjectStream = {
-        body: sent.val.body,
+        body: watched(sent.val.body, idle),
         contentType: sent.val.headers.get('content-type'),
         contentLength: length && /^\d+$/.test(length) ? Number(length) : null,
       };
