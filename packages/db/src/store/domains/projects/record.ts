@@ -32,6 +32,9 @@ export function projectFromRow(row: Selectable<Projects>): ProjectRecord {
     closedBy: row.closed_by,
     closingNote: row.closing_note,
     archivedAt: row.archived_at ? new Date(row.archived_at) : null,
+    visibility: row.visibility,
+    decisionRule: row.decision_rule,
+    stakeholdersVote: row.stakeholders_vote,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
   };
@@ -70,6 +73,7 @@ export function deliverableFromRow(row: Selectable<ProjectDeliverables>): Projec
     ownerSubject: row.owner_subject,
     status: row.status,
     dueDate: row.due_date,
+    startDate: row.start_date,
     position: row.position,
     doneWhen: row.done_when,
     handedInAt: row.handed_in_at ? new Date(row.handed_in_at) : null,
@@ -117,6 +121,9 @@ export function projectPatchValues(patch: ProjectPatch) {
     ...(patch.closedBy !== undefined ? { closed_by: patch.closedBy } : {}),
     ...(patch.closingNote !== undefined ? { closing_note: patch.closingNote } : {}),
     ...(patch.archivedAt !== undefined ? { archived_at: patch.archivedAt } : {}),
+    ...(patch.visibility !== undefined ? { visibility: patch.visibility } : {}),
+    ...(patch.decisionRule !== undefined ? { decision_rule: patch.decisionRule } : {}),
+    ...(patch.stakeholdersVote !== undefined ? { stakeholders_vote: patch.stakeholdersVote } : {}),
   };
 }
 
@@ -148,6 +155,7 @@ export function deliverablePatchValues(patch: DeliverablePatch) {
     ...(patch.ownerSubject !== undefined ? { owner_subject: patch.ownerSubject } : {}),
     ...(patch.status !== undefined ? { status: patch.status } : {}),
     ...(patch.dueDate !== undefined ? { due_date: patch.dueDate } : {}),
+    ...(patch.startDate !== undefined ? { start_date: patch.startDate } : {}),
     ...(patch.doneWhen !== undefined ? { done_when: patch.doneWhen } : {}),
     ...(patch.handedInAt !== undefined ? { handed_in_at: patch.handedInAt } : {}),
     ...(patch.reviewedBy !== undefined ? { reviewed_by: patch.reviewedBy } : {}),

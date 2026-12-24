@@ -3831,6 +3831,29 @@ exports[`scenarios: m-r projects.addCharter: the next version, as a draft; the f
 ]
 `;
 
+exports[`scenarios: m-r projects.addDecision: opens with the rule it is given and no votes 1`] = `
+[
+  {
+    "decidedAt": null,
+    "decidedBy": null,
+    "deferredUntil": null,
+    "deliverableId": null,
+    "detail": "sealed detail",
+    "isNew": true,
+    "overrideNote": null,
+    "projectId": "00000000-0000-4000-8000-000000000003",
+    "raisedBy": "bob",
+    "reason": null,
+    "requestId": null,
+    "rule": "plurality",
+    "stakeholdersVote": false,
+    "status": "open",
+    "title": "sealed title",
+    "votes": [],
+  },
+]
+`;
+
 exports[`scenarios: m-r projects.addDeliverable: goes last under its milestone; another project's milestone 1`] = `
 [
   "string",
@@ -3844,6 +3867,29 @@ exports[`scenarios: m-r projects.addDeliverable: goes last under its milestone; 
   ],
   true,
   null,
+]
+`;
+
+exports[`scenarios: m-r projects.addFaq: from an ask, and written by hand 1`] = `
+[
+  [
+    {
+      "answer": "sealed a",
+      "answeredBy": "bob",
+      "projectId": "00000000-0000-4000-8000-000000000003",
+      "question": "sealed q",
+      "requestId": null,
+    },
+  ],
+  [
+    {
+      "answer": "sealed a",
+      "answeredBy": "bob",
+      "projectId": "00000000-0000-4000-8000-000000000002",
+      "question": "sealed q",
+      "requestId": "00000000-0000-4000-8000-000000000063",
+    },
+  ],
 ]
 `;
 
@@ -3986,9 +4032,11 @@ exports[`scenarios: m-r projects.answerRequest: an open one is answered once; no
     },
     "deliverableId": "00000000-0000-4000-8000-000000000021",
     "id": "00000000-0000-4000-8000-000000000061",
+    "kind": "request",
     "note": "sealed answer",
     "projectId": "00000000-0000-4000-8000-000000000001",
     "status": "accepted",
+    "title": null,
   },
 ]
 `;
@@ -4005,6 +4053,21 @@ exports[`scenarios: m-r projects.approveCharter: a yes, once however often it is
   true,
   false,
   false,
+]
+`;
+
+exports[`scenarios: m-r projects.castVote: a vote is cast and changed while it is open; not once decided, not another project’s 1`] = `
+[
+  false,
+  false,
+  true,
+  true,
+  [
+    "ann for",
+    "bob for",
+    "cat abstain",
+    "dee abstain",
+  ],
 ]
 `;
 
@@ -4048,10 +4111,13 @@ exports[`scenarios: m-r projects.create: with its people and first plan; bare 1`
     "closedAt": null,
     "closedBy": null,
     "closingNote": null,
+    "decisionRule": "majority",
     "goal": "One place for new clients",
     "name": "Portal",
     "ownerSubject": "ann",
+    "stakeholdersVote": true,
     "targetDate": "2027-03-12",
+    "visibility": "private",
   },
   [
     "ann manager null by ann",
@@ -4072,12 +4138,67 @@ exports[`scenarios: m-r projects.create: with its people and first plan; bare 1`
     "closedAt": null,
     "closedBy": null,
     "closingNote": null,
+    "decisionRule": "majority",
     "goal": null,
     "name": "Bare",
     "ownerSubject": "bob",
+    "stakeholdersVote": true,
     "targetDate": null,
+    "visibility": "private",
   },
   [],
+]
+`;
+
+exports[`scenarios: m-r projects.decideDecision: an open one is deferred, then decided for good; not another project’s 1`] = `
+[
+  false,
+  true,
+  [
+    {
+      "decidedAt": {
+        "$date": "2026-01-01T01:30:00.000Z",
+      },
+      "decidedBy": "ann",
+      "deferredUntil": "after UAT",
+      "deliverableId": null,
+      "detail": null,
+      "id": "00000000-0000-4000-8000-000000000121",
+      "overrideNote": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "raisedBy": "bob",
+      "reason": "sealed why",
+      "requestId": "00000000-0000-4000-8000-000000000061",
+      "rule": "majority",
+      "stakeholdersVote": true,
+      "status": "deferred",
+      "title": "sealed decision 80",
+    },
+  ],
+  true,
+  false,
+  false,
+  [
+    {
+      "decidedAt": {
+        "$date": "2026-01-01T01:30:00.000Z",
+      },
+      "decidedBy": "ann",
+      "deferredUntil": null,
+      "deliverableId": "00000000-0000-4000-8000-000000000021",
+      "detail": null,
+      "id": "00000000-0000-4000-8000-000000000121",
+      "overrideNote": "sealed override",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "raisedBy": "bob",
+      "reason": "sealed why",
+      "requestId": "00000000-0000-4000-8000-000000000061",
+      "rule": "majority",
+      "stakeholdersVote": true,
+      "status": "accepted",
+      "title": "sealed decision 80",
+    },
+  ],
 ]
 `;
 
@@ -4114,6 +4235,17 @@ exports[`scenarios: m-r projects.deleteDeliverable: one; another project's 1`] =
     "Onboarding flow design",
   ],
   true,
+]
+`;
+
+exports[`scenarios: m-r projects.deleteFaq: the project's own, once 1`] = `
+[
+  false,
+  true,
+  false,
+  [
+    "00000000-0000-4000-8000-000000000111",
+  ],
 ]
 `;
 
@@ -4244,14 +4376,17 @@ exports[`scenarios: m-r projects.get: one; missing 1`] = `
     "createdAt": {
       "$date": "2026-01-01T00:00:00.000Z",
     },
+    "decisionRule": "majority",
     "goal": "Portal goal",
     "id": "00000000-0000-4000-8000-000000000001",
     "name": "Portal",
     "ownerSubject": "ann",
+    "stakeholdersVote": true,
     "targetDate": "2027-03-12",
     "updatedAt": {
       "$date": "2026-01-01T00:05:00.000Z",
     },
+    "visibility": "private",
   },
   null,
 ]
@@ -4388,6 +4523,97 @@ exports[`scenarios: m-r projects.listCharters: by project, oldest version first 
 ]
 `;
 
+exports[`scenarios: m-r projects.listDecisions: one project's, newest first, each with its votes oldest first; none 1`] = `
+[
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T01:21:00.000Z",
+      },
+      "decidedAt": {
+        "$date": "2026-01-01T01:25:00.000Z",
+      },
+      "decidedBy": "ann",
+      "deferredUntil": null,
+      "deliverableId": "00000000-0000-4000-8000-000000000023",
+      "detail": null,
+      "id": "00000000-0000-4000-8000-000000000122",
+      "overrideNote": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "raisedBy": "bob",
+      "reason": "sealed reason",
+      "requestId": null,
+      "rule": "unanimous",
+      "stakeholdersVote": false,
+      "status": "accepted",
+      "title": "sealed decision 81",
+      "updatedAt": {
+        "$date": "2026-01-01T01:21:00.000Z",
+      },
+      "votes": [
+        {
+          "subject": "ann",
+          "vote": "for",
+          "votedAt": {
+            "$date": "2026-01-01T01:22:00.000Z",
+          },
+        },
+      ],
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T01:20:00.000Z",
+      },
+      "decidedAt": null,
+      "decidedBy": null,
+      "deferredUntil": null,
+      "deliverableId": null,
+      "detail": null,
+      "id": "00000000-0000-4000-8000-000000000121",
+      "overrideNote": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "raisedBy": "bob",
+      "reason": null,
+      "requestId": "00000000-0000-4000-8000-000000000061",
+      "rule": "majority",
+      "stakeholdersVote": true,
+      "status": "open",
+      "title": "sealed decision 80",
+      "updatedAt": {
+        "$date": "2026-01-01T01:20:00.000Z",
+      },
+      "votes": [
+        {
+          "subject": "ann",
+          "vote": "for",
+          "votedAt": {
+            "$date": "2026-01-01T01:23:00.000Z",
+          },
+        },
+        {
+          "subject": "bob",
+          "vote": "against",
+          "votedAt": {
+            "$date": "2026-01-01T01:24:00.000Z",
+          },
+        },
+        {
+          "subject": "cat",
+          "vote": "abstain",
+          "votedAt": {
+            "$date": "2026-01-01T01:24:00.000Z",
+          },
+        },
+      ],
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000123",
+  ],
+  [],
+]
+`;
+
 exports[`scenarios: m-r projects.listDeliverables: by project and milestone, in order 1`] = `
 [
   [
@@ -4406,6 +4632,7 @@ exports[`scenarios: m-r projects.listDeliverables: by project and milestone, in 
       "reviewNote": null,
       "reviewedAt": null,
       "reviewedBy": null,
+      "startDate": null,
       "status": "done",
       "updatedAt": {
         "$date": "2026-01-01T00:00:00.000Z",
@@ -4426,6 +4653,7 @@ exports[`scenarios: m-r projects.listDeliverables: by project and milestone, in 
       "reviewNote": null,
       "reviewedAt": null,
       "reviewedBy": null,
+      "startDate": null,
       "status": "in_review",
       "updatedAt": {
         "$date": "2026-01-01T00:00:00.000Z",
@@ -4446,6 +4674,7 @@ exports[`scenarios: m-r projects.listDeliverables: by project and milestone, in 
       "reviewNote": null,
       "reviewedAt": null,
       "reviewedBy": null,
+      "startDate": null,
       "status": "not_started",
       "updatedAt": {
         "$date": "2026-01-01T00:00:00.000Z",
@@ -4466,11 +4695,51 @@ exports[`scenarios: m-r projects.listDeliverables: by project and milestone, in 
       "reviewNote": null,
       "reviewedAt": null,
       "reviewedBy": null,
+      "startDate": null,
       "status": "not_started",
       "updatedAt": {
         "$date": "2026-01-01T00:00:00.000Z",
       },
     },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listFaqs: one project's, oldest first; none 1`] = `
+[
+  [
+    {
+      "answer": "sealed answer 70",
+      "answeredBy": "ann",
+      "createdAt": {
+        "$date": "2026-01-01T01:10:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000111",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "question": "sealed question 70",
+      "requestId": "00000000-0000-4000-8000-000000000062",
+      "updatedAt": {
+        "$date": "2026-01-01T01:10:00.000Z",
+      },
+    },
+    {
+      "answer": "sealed answer 71",
+      "answeredBy": "ann",
+      "createdAt": {
+        "$date": "2026-01-01T01:11:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000112",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "question": "sealed question 71",
+      "requestId": null,
+      "updatedAt": {
+        "$date": "2026-01-01T01:11:00.000Z",
+      },
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000113",
   ],
   [],
 ]
@@ -4610,6 +4879,15 @@ exports[`scenarios: m-r projects.listMilestones: by project, in plan order 1`] =
 ]
 `;
 
+exports[`scenarios: m-r projects.listPublic: the running public ones, newest first; a closed one is left out 1`] = `
+[
+  [],
+  true,
+  false,
+  1,
+]
+`;
+
 exports[`scenarios: m-r projects.listRequests: one project's, newest first; none 1`] = `
 [
   [
@@ -4623,9 +4901,11 @@ exports[`scenarios: m-r projects.listRequests: one project's, newest first; none
       },
       "deliverableId": null,
       "id": "00000000-0000-4000-8000-000000000061",
+      "kind": "request",
       "note": null,
       "projectId": "00000000-0000-4000-8000-000000000001",
       "status": "open",
+      "title": null,
     },
     {
       "answeredAt": {
@@ -4639,9 +4919,11 @@ exports[`scenarios: m-r projects.listRequests: one project's, newest first; none
       },
       "deliverableId": "00000000-0000-4000-8000-000000000023",
       "id": "00000000-0000-4000-8000-000000000062",
+      "kind": "request",
       "note": "sealed note",
       "projectId": "00000000-0000-4000-8000-000000000001",
       "status": "accepted",
+      "title": null,
     },
   ],
   [
@@ -5299,10 +5581,13 @@ exports[`scenarios: m-r projects.update: given fields only; missing 1`] = `
     "closedAt": null,
     "closedBy": null,
     "closingNote": null,
+    "decisionRule": "majority",
     "goal": "Portal goal",
     "name": "Client portal",
     "ownerSubject": "bob",
+    "stakeholdersVote": true,
     "targetDate": null,
+    "visibility": "private",
   },
   true,
   {
@@ -5316,10 +5601,13 @@ exports[`scenarios: m-r projects.update: given fields only; missing 1`] = `
     },
     "closedBy": "bob",
     "closingNote": "sealed closing note",
+    "decisionRule": "majority",
     "goal": "Portal goal",
     "name": "Client portal",
     "ownerSubject": "bob",
+    "stakeholdersVote": true,
     "targetDate": null,
+    "visibility": "private",
   },
   true,
   {
@@ -5329,10 +5617,13 @@ exports[`scenarios: m-r projects.update: given fields only; missing 1`] = `
     "closedAt": null,
     "closedBy": null,
     "closingNote": null,
+    "decisionRule": "majority",
     "goal": "Portal goal",
     "name": "Client portal",
     "ownerSubject": "bob",
+    "stakeholdersVote": true,
     "targetDate": null,
+    "visibility": "private",
   },
   true,
   false,
@@ -5388,11 +5679,34 @@ exports[`scenarios: m-r projects.updateDeliverable: given fields only; another p
       "$date": "2026-01-01T00:50:00.000Z",
     },
     "reviewedBy": "cat",
+    "startDate": null,
     "status": "in_progress",
   },
   true,
   true,
   false,
+]
+`;
+
+exports[`scenarios: m-r projects.updateFaq: rewords the project's own; the other half stays 1`] = `
+[
+  false,
+  true,
+  true,
+  [
+    {
+      "answer": "sealed answer 70",
+      "id": "00000000-0000-4000-8000-000000000111",
+      "question": "sealed better q",
+      "reworded": true,
+    },
+    {
+      "answer": "sealed better answer",
+      "id": "00000000-0000-4000-8000-000000000112",
+      "question": "sealed question 71",
+      "reworded": true,
+    },
+  ],
 ]
 `;
 

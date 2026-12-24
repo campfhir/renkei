@@ -83,6 +83,18 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         .execute();
       return rows.map(projectFromRow);
     },
+    async listPublic(limit) {
+      const rows = await db()
+        .selectFrom('projects')
+        .selectAll()
+        .where('visibility', '=', 'public')
+        .where('closed_as', 'is', null)
+        .orderBy('updated_at', 'desc')
+        .orderBy('id')
+        .limit(limit)
+        .execute();
+      return rows.map(projectFromRow);
+    },
     async create(project) {
       return db()
         .transaction()
@@ -381,6 +393,7 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
           name: deliverable.name,
           owner_subject: deliverable.ownerSubject,
           due_date: deliverable.dueDate,
+          start_date: deliverable.startDate ?? null,
           position: sql<number>`(
             SELECT COALESCE(MAX(position), -1) + 1
               FROM project_deliverables WHERE milestone_id = ${milestoneId}
@@ -653,7 +666,13 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
     async addRequest(projectId, request) {
       const row = await db()
         .insertInto('project_requests')
-        .values({ project_id: projectId, asked_by: request.askedBy, body: request.body })
+        .values({
+          project_id: projectId,
+          asked_by: request.askedBy,
+          body: request.body,
+          kind: request.kind ?? 'request',
+          title: request.title ?? null,
+        })
         .returning('id')
         .executeTakeFirstOrThrow();
       return row.id;
@@ -670,6 +689,8 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         id: row.id,
         projectId: row.project_id,
         askedBy: row.asked_by,
+        kind: row.kind,
+        title: row.title,
         body: row.body,
         status: row.status,
         answeredBy: row.answered_by,
@@ -1156,6 +1177,162 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
       const done = Number(result.numDeletedRows) > 0;
       if (done) await touch(db(), projectId);
       return done;
+    },
+
+    async listFaqs(projectId) {
+      const rows = await db()
+        .selectFrom('project_faqs')
+        .selectAll()
+        .where('project_id', '=', projectId)
+        .orderBy('created_at')
+        .orderBy('id')
+        .execute();
+      return rows.map((row) => ({
+        id: row.id,
+        projectId: row.project_id,
+        question: row.question,
+        answer: row.answer,
+        answeredBy: row.answered_by,
+        requestId: row.request_id,
+        createdAt: new Date(row.created_at),
+        updatedAt: new Date(row.updated_at),
+      }));
+    },
+    async addFaq(projectId, faq) {
+      const row = await db()
+        .insertInto('project_faqs')
+        .values({
+          project_id: projectId,
+          question: faq.question,
+          answer: faq.answer,
+          answered_by: faq.answeredBy,
+          request_id: faq.requestId,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      return row.id;
+    },
+    async updateFaq(projectId, faqId, patch) {
+      const result = await db()
+        .updateTable('project_faqs')
+        .set({
+          ...(patch.question !== undefined ? { question: patch.question } : {}),
+          ...(patch.answer !== undefined ? { answer: patch.answer } : {}),
+          updated_at: sql<Date>`NOW()`,
+        })
+        .where('project_id', '=', projectId)
+        .where('id', '=', faqId)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async deleteFaq(projectId, faqId) {
+      const result = await db()
+        .deleteFrom('project_faqs')
+        .where('project_id', '=', projectId)
+        .where('id', '=', faqId)
+        .executeTakeFirst();
+      return Number(result.numDeletedRows) > 0;
+    },
+
+    async listDecisions(projectId) {
+      const rows = await db()
+        .selectFrom('project_decisions')
+        .selectAll()
+        .where('project_id', '=', projectId)
+        .orderBy('created_at', 'desc')
+        .orderBy('id')
+        .execute();
+      if (rows.length === 0) return [];
+      const votes = await db()
+        .selectFrom('project_decision_votes')
+        .selectAll()
+        .where(
+          'decision_id',
+          'in',
+          rows.map((row) => row.id)
+        )
+        .orderBy('voted_at')
+        .orderBy('subject')
+        .execute();
+      return rows.map((row) => ({
+        id: row.id,
+        projectId: row.project_id,
+        title: row.title,
+        detail: row.detail,
+        requestId: row.request_id,
+        status: row.status,
+        rule: row.rule,
+        stakeholdersVote: row.stakeholders_vote,
+        reason: row.reason,
+        overrideNote: row.override_note,
+        deferredUntil: row.deferred_until,
+        decidedBy: row.decided_by,
+        decidedAt: row.decided_at ? new Date(row.decided_at) : null,
+        raisedBy: row.raised_by,
+        deliverableId: row.deliverable_id,
+        votes: votes
+          .filter((vote) => vote.decision_id === row.id)
+          .map((vote) => ({
+            subject: vote.subject,
+            vote: vote.vote,
+            votedAt: new Date(vote.voted_at),
+          })),
+        createdAt: new Date(row.created_at),
+        updatedAt: new Date(row.updated_at),
+      }));
+    },
+    async addDecision(projectId, decision) {
+      const row = await db()
+        .insertInto('project_decisions')
+        .values({
+          project_id: projectId,
+          title: decision.title,
+          detail: decision.detail,
+          request_id: decision.requestId,
+          rule: decision.rule,
+          stakeholders_vote: decision.stakeholdersVote,
+          raised_by: decision.raisedBy,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      return row.id;
+    },
+    async decideDecision(projectId, decisionId, outcome) {
+      const result = await db()
+        .updateTable('project_decisions')
+        .set({
+          status: outcome.status,
+          reason: outcome.reason,
+          override_note: outcome.overrideNote,
+          deferred_until: outcome.deferredUntil,
+          decided_by: outcome.decidedBy,
+          decided_at: outcome.decidedAt,
+          deliverable_id: outcome.deliverableId,
+          updated_at: sql<Date>`NOW()`,
+        })
+        .where('project_id', '=', projectId)
+        .where('id', '=', decisionId)
+        .where('status', 'in', ['open', 'deferred'])
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async castVote(projectId, decisionId, subject, vote) {
+      const decision = await db()
+        .selectFrom('project_decisions')
+        .select('id')
+        .where('project_id', '=', projectId)
+        .where('id', '=', decisionId)
+        .where('status', 'in', ['open', 'deferred'])
+        .executeTakeFirst();
+      if (!decision) return false;
+      await db()
+        .insertInto('project_decision_votes')
+        .values({ decision_id: decisionId, subject, vote })
+        .onConflict((oc) =>
+          oc.columns(['decision_id', 'subject']).doUpdateSet({ vote, voted_at: sql<Date>`NOW()` })
+        )
+        .execute();
+      return true;
     },
   };
 }

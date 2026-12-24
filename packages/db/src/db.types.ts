@@ -1703,6 +1703,7 @@ export interface ProjectDeliverables {
   review_note: string | null;
   reviewed_at: Timestamp | null;
   reviewed_by: string | null;
+  start_date: string | null;
   status: Generated<string>;
   updated_at: Generated<Timestamp>;
 }
@@ -1752,9 +1753,49 @@ export interface ProjectRequests {
   created_at: Generated<Timestamp>;
   deliverable_id: string | null;
   id: Generated<string>;
+  kind: Generated<string>;
   note: string | null;
   project_id: string;
   status: Generated<string>;
+  title: string | null;
+}
+
+export interface ProjectFaqs {
+  answer: string;
+  answered_by: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  project_id: string;
+  question: string;
+  request_id: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface ProjectDecisions {
+  created_at: Generated<Timestamp>;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  deferred_until: string | null;
+  deliverable_id: string | null;
+  detail: string | null;
+  id: Generated<string>;
+  override_note: string | null;
+  project_id: string;
+  raised_by: string;
+  reason: string | null;
+  request_id: string | null;
+  rule: string;
+  stakeholders_vote: boolean;
+  status: Generated<string>;
+  title: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface ProjectDecisionVotes {
+  decision_id: string;
+  subject: string;
+  vote: string;
+  voted_at: Generated<Timestamp>;
 }
 
 export interface ProjectRiskDeliverables {
@@ -1792,12 +1833,15 @@ export interface Projects {
   closed_by: string | null;
   closing_note: string | null;
   created_at: Generated<Timestamp>;
+  decision_rule: Generated<string>;
   goal: string | null;
   id: Generated<string>;
   name: string;
   owner_subject: string;
+  stakeholders_vote: Generated<boolean>;
   target_date: string | null;
   updated_at: Generated<Timestamp>;
+  visibility: Generated<string>;
 }
 
 export interface ProjectSharepointFiles {
@@ -2481,6 +2525,9 @@ export interface DB {
   project_files: ProjectFiles;
   project_members: ProjectMembers;
   project_milestones: ProjectMilestones;
+  project_decision_votes: ProjectDecisionVotes;
+  project_decisions: ProjectDecisions;
+  project_faqs: ProjectFaqs;
   project_requests: ProjectRequests;
   project_sharepoint_files: ProjectSharepointFiles;
   project_sharepoint_folders: ProjectSharepointFolders;

@@ -26,6 +26,12 @@ export interface ProjectRecord {
   closingNote: string | null;
   /** When a closed project was put away; null while it is on its people's lists. */
   archivedAt: Date | null;
+  /** `private` to its people, or `public`: anyone in the organization can find and follow it. */
+  visibility: string;
+  /** How a decision is accepted: `majority`, `plurality` or `unanimous`, as stored. */
+  decisionRule: string;
+  /** Whether its stakeholders vote on decisions, beside the team. */
+  stakeholdersVote: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -33,7 +39,7 @@ export interface ProjectRecord {
 export interface ProjectMemberRecord {
   projectId: string;
   subject: string;
-  /** `manager`, `product_owner`, `contributor` or `stakeholder`, as stored. */
+  /** `manager`, `product_owner`, `contributor`, `stakeholder` or `follower`, as stored. */
   role: string;
   /** A few words on what the person is there for. */
   note: string | null;
@@ -64,6 +70,8 @@ export interface ProjectDeliverableRecord {
   /** `not_started`, `in_progress`, `blocked`, `in_review` or `done`, as stored. */
   status: string;
   dueDate: string | null;
+  /** When work on it starts; null while nobody has said. */
+  startDate: string | null;
   position: number;
   /** What done looks like, as the caller sealed it. */
   doneWhen: string | null;
@@ -136,9 +144,13 @@ export interface ProjectRequestRecord {
   id: string;
   projectId: string;
   askedBy: string;
+  /** `question` or `request`, as stored. */
+  kind: string;
+  /** What it is about in a line, as stored (sealed); null for one asked before asks had titles. */
+  title: string | null;
   /** What was asked, as stored (the application seals it). */
   body: string;
-  /** open, accepted, answered or declined. */
+  /** open, accepted, answered, declined or withdrawn. */
   status: string;
   answeredBy: string | null;
   answeredAt: Date | null;
@@ -154,6 +166,84 @@ export interface ProjectRequestAnswer {
   answeredBy: string;
   answeredAt: Date;
   note: string | null;
+  deliverableId: string | null;
+}
+
+export interface NewProjectRequest {
+  askedBy: string;
+  body: string;
+  /** Default `request`. */
+  kind?: string;
+  title?: string | null;
+}
+
+/** An answer worth keeping: a question and what the project says to it, both sealed. */
+export interface ProjectFaqRecord {
+  id: string;
+  projectId: string;
+  question: string;
+  answer: string;
+  answeredBy: string;
+  /** The ask it answers, while that exists. */
+  requestId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ProjectVoteRecord {
+  subject: string;
+  /** for, against or abstain. */
+  vote: string;
+  votedAt: Date;
+}
+
+/** One entry in a project's decision log, with the votes cast on it. */
+export interface ProjectDecisionRecord {
+  id: string;
+  projectId: string;
+  /** What is being decided, and more on it; sealed by the application. */
+  title: string;
+  detail: string | null;
+  /** The ask it came from, while that exists. */
+  requestId: string | null;
+  /** open, accepted, rejected, deferred or withdrawn. */
+  status: string;
+  /** The rule it is decided under, and whether stakeholders vote on it, as set when it was opened. */
+  rule: string;
+  stakeholdersVote: boolean;
+  /** Why it was decided so; sealed. */
+  reason: string | null;
+  /** Why it was accepted although its rule was not met; sealed. */
+  overrideNote: string | null;
+  deferredUntil: string | null;
+  decidedBy: string | null;
+  decidedAt: Date | null;
+  raisedBy: string;
+  /** The deliverable it became, while that exists. */
+  deliverableId: string | null;
+  /** Oldest vote first (ties by subject). */
+  votes: ProjectVoteRecord[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface NewProjectDecision {
+  title: string;
+  detail: string | null;
+  requestId: string | null;
+  rule: string;
+  stakeholdersVote: boolean;
+  raisedBy: string;
+}
+
+/** How a decision was decided; `deferred` leaves it open to be decided again. */
+export interface DecisionOutcome {
+  status: string;
+  reason: string | null;
+  overrideNote: string | null;
+  deferredUntil: string | null;
+  decidedBy: string;
+  decidedAt: Date;
   deliverableId: string | null;
 }
 
@@ -340,6 +430,8 @@ export interface NewDeliverable {
   name: string;
   ownerSubject: string | null;
   dueDate: string | null;
+  /** Default null. */
+  startDate?: string | null;
 }
 
 export interface NewMilestone {
@@ -371,6 +463,9 @@ export interface ProjectPatch {
   closedBy?: string | null;
   closingNote?: string | null;
   archivedAt?: Date | null;
+  visibility?: string;
+  decisionRule?: string;
+  stakeholdersVote?: boolean;
 }
 
 /** Absent fields stay. */
@@ -387,6 +482,7 @@ export interface DeliverablePatch {
   ownerSubject?: string | null;
   status?: string;
   dueDate?: string | null;
+  startDate?: string | null;
   doneWhen?: string | null;
   handedInAt?: Date | null;
   reviewedBy?: string | null;
@@ -401,6 +497,8 @@ export interface ProjectStore {
   get(projectId: string): Promise<ProjectRecord | null>;
   /** The projects a person is on, most recently updated first (ties by id). */
   listForMember(subject: string): Promise<ProjectRecord[]>;
+  /** The running public projects, most recently updated first (ties by id). */
+  listPublic(limit: number): Promise<ProjectRecord[]>;
   /** A new project with its people and first plan, all or nothing; its id. */
   create(project: NewProject): Promise<string>;
   /** Change a project by id; false when there is none. */
@@ -511,7 +609,7 @@ export interface ProjectStore {
   listBotAsks(projectId: string, deliverableId: string): Promise<ProjectBotAskRecord[]>;
 
   /** Record a request on a project; its id. */
-  addRequest(projectId: string, request: { askedBy: string; body: string }): Promise<string>;
+  addRequest(projectId: string, request: NewProjectRequest): Promise<string>;
   /** A project's requests, newest first (ties by id). */
   listRequests(projectId: string): Promise<ProjectRequestRecord[]>;
   /** Answer one of a project's open requests; false when it has none such still open. */
@@ -621,4 +719,27 @@ export interface ProjectStore {
   /** False when the risk is not this project's. */
   updateRisk(projectId: string, riskId: string, patch: RiskPatch): Promise<boolean>;
   deleteRisk(projectId: string, riskId: string): Promise<boolean>;
+
+  /** A project's FAQ, oldest first (ties by id). */
+  listFaqs(projectId: string): Promise<ProjectFaqRecord[]>;
+  addFaq(
+    projectId: string,
+    faq: { question: string; answer: string; answeredBy: string; requestId: string | null }
+  ): Promise<string>;
+  /** Reword one of a project's FAQ entries; false when it has none such. */
+  updateFaq(
+    projectId: string,
+    faqId: string,
+    patch: { question?: string; answer?: string }
+  ): Promise<boolean>;
+  deleteFaq(projectId: string, faqId: string): Promise<boolean>;
+
+  /** A project's decisions, newest first (ties by id), each with its votes. */
+  listDecisions(projectId: string): Promise<ProjectDecisionRecord[]>;
+  /** Open a decision; its id. */
+  addDecision(projectId: string, decision: NewProjectDecision): Promise<string>;
+  /** Decide one of a project's decisions that is open or deferred; false when it has none such. */
+  decideDecision(projectId: string, decisionId: string, outcome: DecisionOutcome): Promise<boolean>;
+  /** A person's vote on a decision that is open or deferred, replacing their last; false when there is none such. */
+  castVote(projectId: string, decisionId: string, subject: string, vote: string): Promise<boolean>;
 }

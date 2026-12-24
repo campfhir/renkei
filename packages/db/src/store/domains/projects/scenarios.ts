@@ -9,6 +9,8 @@ const RUN = { first: uid(51), second: uid(52), other: uid(53) };
 const CHARTER = { first: uid(31), second: uid(32), moves: uid(33) };
 const ASK = { open: uid(61), taken: uid(62), moves: uid(63) };
 const NOTE = { first: uid(81), draft: uid(82), moves: uid(83) };
+const FAQ = { history: uid(111), phones: uid(112), moves: uid(113) };
+const CALL = { spanish: uid(121), sso: uid(122), moves: uid(123) };
 const RISK = { staging: uid(101), budget: uid(102), moves: uid(103) };
 const FILE = { brief: uid(71), notes: uid(72) };
 const MOVE = uid(95);
@@ -243,6 +245,31 @@ const fixture = {
     update(NOTE.draft, PROJECT.portal, 52, 'draft'),
     update(NOTE.moves, PROJECT.move, 51),
   ],
+  project_faqs: [
+    faq(FAQ.phones, PROJECT.portal, 71, null),
+    faq(FAQ.history, PROJECT.portal, 70, ASK.taken),
+    faq(FAQ.moves, PROJECT.move, 72, null),
+  ],
+  project_decisions: [
+    decision(CALL.spanish, PROJECT.portal, 80, ASK.open),
+    {
+      ...decision(CALL.sso, PROJECT.portal, 81, null),
+      status: 'accepted',
+      rule: 'unanimous',
+      stakeholders_vote: false,
+      reason: 'sealed reason',
+      decided_by: ANN,
+      decided_at: at(85),
+      deliverable_id: WORK.emails,
+    },
+    decision(CALL.moves, PROJECT.move, 82, null),
+  ],
+  project_decision_votes: [
+    { decision_id: CALL.spanish, subject: BOB, vote: 'against', voted_at: at(84) },
+    { decision_id: CALL.spanish, subject: ANN, vote: 'for', voted_at: at(83) },
+    { decision_id: CALL.spanish, subject: CAT, vote: 'abstain', voted_at: at(84) },
+    { decision_id: CALL.sso, subject: ANN, vote: 'for', voted_at: at(82) },
+  ],
   project_risks: [
     risk(RISK.staging, PROJECT.portal, 'Staging not ready', 3, 3, 60),
     {
@@ -326,6 +353,34 @@ const settled = <T extends { id?: string; createdAt?: Date; updatedAt?: Date }>(
   return rest;
 };
 /** Whether a write moved the project up: its `updatedAt` is no longer the fixture's. */
+function faq(id: string, projectId: string, minute: number, requestId: string | null) {
+  return {
+    id,
+    project_id: projectId,
+    question: `sealed question ${minute}`,
+    answer: `sealed answer ${minute}`,
+    answered_by: ANN,
+    request_id: requestId,
+    created_at: at(minute),
+    updated_at: at(minute),
+  };
+}
+
+function decision(id: string, projectId: string, minute: number, requestId: string | null) {
+  return {
+    id,
+    project_id: projectId,
+    title: `sealed decision ${minute}`,
+    detail: null,
+    request_id: requestId,
+    rule: 'majority',
+    stakeholders_vote: true,
+    raised_by: BOB,
+    created_at: at(minute),
+    updated_at: at(minute),
+  };
+}
+
 function risk(
   id: string,
   projectId: string,
@@ -1433,5 +1488,166 @@ export const projectScenarios: Scenario<DataStore>[] = [
       await touched(store, PROJECT.move),
       await touched(store, PROJECT.portal),
     ],
+  },
+  {
+    method: 'projects.listPublic',
+    name: 'the running public ones, newest first; a closed one is left out',
+    fixture,
+    run: async (store) => {
+      const none = ids(await store.projects.listPublic(10));
+      await store.projects.update(PROJECT.portal, { visibility: 'public' });
+      await store.projects.update(PROJECT.move, { visibility: 'public' });
+      await store.projects.update(PROJECT.bobs, { visibility: 'public', closedAs: 'completed' });
+      const both = await store.projects.listPublic(10);
+      return [
+        none,
+        new Set(ids(both)).size === 2 && both.every((row) => row.visibility === 'public'),
+        both.some((row) => row.id === PROJECT.bobs),
+        (await store.projects.listPublic(1)).length,
+      ];
+    },
+  },
+  {
+    method: 'projects.listFaqs',
+    name: "one project's, oldest first; none",
+    fixture,
+    run: async (store) => [
+      await store.projects.listFaqs(PROJECT.portal),
+      (await store.projects.listFaqs(PROJECT.move)).map((row) => row.id),
+      await store.projects.listFaqs(PROJECT.bobs),
+    ],
+  },
+  {
+    method: 'projects.addFaq',
+    name: 'from an ask, and written by hand',
+    fixture,
+    run: async (store) => {
+      const about = { question: 'sealed q', answer: 'sealed a', answeredBy: BOB };
+      const asked = await store.projects.addFaq(PROJECT.bobs, { ...about, requestId: null });
+      const tied = await store.projects.addFaq(PROJECT.move, { ...about, requestId: ASK.moves });
+      const shape = async (projectId: string, id: string) =>
+        (await store.projects.listFaqs(projectId))
+          .filter((row) => row.id === id)
+          .map(({ id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...row }) => row);
+      return [await shape(PROJECT.bobs, asked), await shape(PROJECT.move, tied)];
+    },
+  },
+  {
+    method: 'projects.updateFaq',
+    name: "rewords the project's own; the other half stays",
+    fixture,
+    run: async (store) => [
+      await store.projects.updateFaq(PROJECT.move, FAQ.phones, { answer: 'no' }),
+      await store.projects.updateFaq(PROJECT.portal, FAQ.phones, {
+        answer: 'sealed better answer',
+      }),
+      await store.projects.updateFaq(PROJECT.portal, FAQ.history, { question: 'sealed better q' }),
+      (await store.projects.listFaqs(PROJECT.portal)).map((row) => ({
+        id: row.id,
+        question: row.question,
+        answer: row.answer,
+        reworded: row.updatedAt.getTime() !== row.createdAt.getTime(),
+      })),
+    ],
+  },
+  {
+    method: 'projects.deleteFaq',
+    name: "the project's own, once",
+    fixture,
+    run: async (store) => [
+      await store.projects.deleteFaq(PROJECT.move, FAQ.phones),
+      await store.projects.deleteFaq(PROJECT.portal, FAQ.phones),
+      await store.projects.deleteFaq(PROJECT.portal, FAQ.phones),
+      (await store.projects.listFaqs(PROJECT.portal)).map((row) => row.id),
+    ],
+  },
+  {
+    method: 'projects.listDecisions',
+    name: "one project's, newest first, each with its votes oldest first; none",
+    fixture,
+    run: async (store) => [
+      await store.projects.listDecisions(PROJECT.portal),
+      (await store.projects.listDecisions(PROJECT.move)).map((row) => row.id),
+      await store.projects.listDecisions(PROJECT.bobs),
+    ],
+  },
+  {
+    method: 'projects.addDecision',
+    name: 'opens with the rule it is given and no votes',
+    fixture,
+    run: async (store) => {
+      const id = await store.projects.addDecision(PROJECT.bobs, {
+        title: 'sealed title',
+        detail: 'sealed detail',
+        requestId: null,
+        rule: 'plurality',
+        stakeholdersVote: false,
+        raisedBy: BOB,
+      });
+      return (await store.projects.listDecisions(PROJECT.bobs)).map(
+        ({ id: rowId, createdAt: _createdAt, updatedAt: _updatedAt, ...row }) => ({
+          ...row,
+          isNew: rowId === id,
+        })
+      );
+    },
+  },
+  {
+    method: 'projects.decideDecision',
+    name: 'an open one is deferred, then decided for good; not another project’s',
+    fixture,
+    run: async (store) => {
+      const outcome = {
+        status: 'deferred',
+        reason: 'sealed why',
+        overrideNote: null,
+        deferredUntil: 'after UAT',
+        decidedBy: ANN,
+        decidedAt: at(90),
+        deliverableId: null,
+      };
+      const accepted = {
+        ...outcome,
+        status: 'accepted',
+        overrideNote: 'sealed override',
+        deferredUntil: null,
+        deliverableId: WORK.list,
+      };
+      const one = async () =>
+        (await store.projects.listDecisions(PROJECT.portal))
+          .filter((row) => row.id === CALL.spanish)
+          .map(({ votes: _votes, createdAt: _createdAt, updatedAt: _updatedAt, ...row }) => row);
+      const wrong = await store.projects.decideDecision(PROJECT.move, CALL.spanish, outcome);
+      const deferred = await store.projects.decideDecision(PROJECT.portal, CALL.spanish, outcome);
+      const then = await one();
+      return [
+        wrong,
+        deferred,
+        then,
+        await store.projects.decideDecision(PROJECT.portal, CALL.spanish, accepted),
+        await store.projects.decideDecision(PROJECT.portal, CALL.spanish, outcome),
+        await store.projects.decideDecision(PROJECT.portal, CALL.sso, outcome),
+        await one(),
+      ];
+    },
+  },
+  {
+    method: 'projects.castVote',
+    name: 'a vote is cast and changed while it is open; not once decided, not another project’s',
+    fixture,
+    run: async (store) => {
+      const votes = async () =>
+        (await store.projects.listDecisions(PROJECT.portal))
+          .filter((row) => row.id === CALL.spanish)
+          .flatMap((row) => row.votes.map((vote) => `${vote.subject} ${vote.vote}`))
+          .sort();
+      return [
+        await store.projects.castVote(PROJECT.move, CALL.spanish, ANN, 'against'),
+        await store.projects.castVote(PROJECT.portal, CALL.sso, BOB, 'for'),
+        await store.projects.castVote(PROJECT.portal, CALL.spanish, BOB, 'for'),
+        await store.projects.castVote(PROJECT.portal, CALL.spanish, 'dee', 'abstain'),
+        await votes(),
+      ];
+    },
   },
 ];
