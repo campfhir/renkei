@@ -91,6 +91,8 @@ export interface HomeState {
   draft: string;
   /** What a press last put in the box; while the box still holds just that, another may replace it. */
   prefilled: string | null;
+  /** Words a press put in the box, for the box to take: a new object for each press. */
+  filled: { text: string } | null;
   /** The connectors picked for the chat a send starts; null for the person's defaults. */
   connectors: string[] | null;
   /** The model picked for it; null for the one a new chat starts on. */
@@ -159,6 +161,7 @@ export const initHome: HomeState = {
   unread: false,
   draft: '',
   prefilled: null,
+  filled: null,
   connectors: null,
   modelId: null,
   thinking: false,
@@ -225,7 +228,13 @@ export function homeReducer(state: HomeState, action: HomeAction): HomeState {
     case 'typed':
       return { ...state, draft: action.text, problem: null };
     case 'suggested':
-      return { ...state, draft: action.text, prefilled: action.text, problem: null };
+      return {
+        ...state,
+        draft: action.text,
+        prefilled: action.text,
+        filled: { text: action.text },
+        problem: null,
+      };
     case 'toolsPicked':
       return { ...state, connectors: action.connectors };
     case 'modelPicked':
@@ -236,9 +245,14 @@ export function homeReducer(state: HomeState, action: HomeAction): HomeState {
       const words = `About “${action.title}”: ${action.ask ?? ''}`;
       // What they typed themselves stays; what a press put there makes way.
       const own = state.draft.trim() !== '' && state.draft !== state.prefilled;
-      return own
-        ? { ...state, draft: `${state.draft.trimEnd()}\n${words}`, problem: null }
-        : { ...state, draft: words, prefilled: words, problem: null };
+      const draft = own ? `${state.draft.trimEnd()}\n${words}` : words;
+      return {
+        ...state,
+        draft,
+        prefilled: own ? state.prefilled : words,
+        filled: { text: draft },
+        problem: null,
+      };
     }
     case 'doneMarked':
       return withDone({ ...state, problem: null }, (done) => [
@@ -432,7 +446,8 @@ export function composerPlace(state: HomeState): 'centre' | 'bottom' {
  */
 export function suggestionsShown(state: HomeState): 'always' | 'composing' | 'never' {
   const prompts = state.briefing?.document?.prompts ?? [];
-  if (homeFace(state) !== 'briefing' || prompts.length === 0 || state.draft) return 'never';
+  if (state.leaving || state.draft) return 'never';
+  if (homeFace(state) !== 'briefing' || prompts.length === 0) return 'never';
   return state.composing ? 'always' : 'composing';
 }
 
@@ -499,8 +514,18 @@ function isUnfinished(state: HomeState): boolean {
   );
 }
 
-export function canSend(state: HomeState): boolean {
-  return state.draft.trim().length > 0 && !isUnfinished(state) && !state.leaving;
+/**
+ * Why Send is off although there may be something to send, or null when it
+ * is not: the box itself keeps it off while it holds neither words nor a
+ * file. `model` is the one the chat would run on.
+ */
+export function sendBlocked(
+  state: HomeState,
+  model: Pick<ModelOption, 'limitReached'> | null = null
+): string | null {
+  if (state.leaving) return 'Your message is on its way';
+  if (isUnfinished(state)) return 'Say what you would like to do about it';
+  return model?.limitReached ?? null;
 }
 
 /** How an item on the briefing was marked done, or null while it is open. */
@@ -575,6 +600,22 @@ export function chatRequest(state: HomeState): {
   };
 }
 
+/**
+ * What was picked, for a chat that is already there: a file attached
+ * before Send made it, and the picks may have changed since.
+ */
+export function chatUpdate(state: HomeState): {
+  toolConfig: { connectors: string[] } | null;
+  llmModelId?: string;
+  thinkingEnabled: boolean;
+} {
+  return {
+    toolConfig: state.connectors ? { connectors: state.connectors } : null,
+    ...(state.modelId ? { llmModelId: state.modelId } : {}),
+    thinkingEnabled: state.thinking,
+  };
+}
+
 /** The model the chat would run on: the one picked, else the one a new chat starts on. */
 export function modelInUse(
   state: HomeState,
@@ -590,17 +631,28 @@ export function modelInUse(
   );
 }
 
-/** What a send asks POST …/turns for: the words, and the briefing to go with them. */
+/**
+ * What a send asks for: the words, the files, the bot they are for where
+ * one was named, the model Home shows, and the briefing to go with them.
+ */
 export function sendRequest(
   state: HomeState,
-  timeZone: string | null
-): { text: string; briefing: boolean; timeZone?: string } {
-  const face = homeFace(state);
+  input: { text: string; attachments: { id: string }[]; agentId?: string },
+  modelId: string | null
+): {
+  text: string;
+  attachmentIds: string[];
+  llmModelId: string | null;
+  agentId?: string;
+  briefing: boolean;
+} {
   return {
-    text: state.draft.trim(),
+    text: input.text,
+    attachmentIds: input.attachments.map((attachment) => attachment.id),
+    llmModelId: modelId,
+    ...(input.agentId ? { agentId: input.agentId } : {}),
     // Only a briefing with something in it is worth the model's reading.
-    briefing: face === 'briefing',
-    ...(timeZone ? { timeZone } : {}),
+    briefing: homeFace(state) === 'briefing',
   };
 }
 

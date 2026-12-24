@@ -25,6 +25,7 @@ import {
   needsOcr,
   ocrBatches,
   placeholder,
+  problemShown,
   proceedWith,
   queueRow,
   readyToSendAfterUpload,
@@ -595,6 +596,28 @@ describe('dictation', () => {
     const broken = run([{ type: 'dictationFailed', error: 'No microphone.' }], on);
     expect(broken).toMatchObject({ dictating: false, dictationError: 'No microphone.' });
     expect(run([{ type: 'dictationStarted' }], broken).dictationError).toBeNull();
+  });
+
+  it('a problem is said, then cleared, and leaves dictation listening', () => {
+    const missed = run([
+      { type: 'dictationStarted' },
+      { type: 'transcriptionFailed', error: 'Not heard.' },
+    ]);
+    expect(problemShown(missed)).toBe('Not heard.');
+    const later = run([{ type: 'problemCleared' }], missed);
+    expect(problemShown(later)).toBeNull();
+    expect(later.dictating).toBe(true);
+  });
+
+  it('two problems are said one after the other', () => {
+    const both = run([
+      { type: 'fileFailed', filename: 'notes.txt', error: 'too large' },
+      { type: 'dictationFailed', error: 'No microphone.' },
+    ]);
+    expect(problemShown(both)).toBe('No microphone.');
+    const next = run([{ type: 'problemCleared' }], both);
+    expect(problemShown(next)).toBe('notes.txt: too large');
+    expect(problemShown(run([{ type: 'problemCleared' }], next))).toBeNull();
   });
 });
 

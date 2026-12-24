@@ -282,10 +282,10 @@ function QuickChat({ onClose }: { onClose: () => void }) {
               dropZone={body}
               massUploadThreshold={setup.massUploadThreshold}
               onSubmit={submit}
-              onCompact={async () => false}
+              onCompact={null}
               onStop={async () => {}}
               editing={null}
-              bare
+              frame="bare"
               onCancelEdit={() => {}}
               modelControl={
                 <ModelSelect

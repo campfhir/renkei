@@ -45,12 +45,12 @@ export default function PromptPicker({
   inCodeSpace?: boolean;
   onClose: () => void;
   onPick: (prompt: PickerPrompt) => void;
-  /** Runs a compaction pass instead of inserting text. */
-  onCompact: () => void;
+  /** Runs a compaction pass instead of inserting text; null where there is no conversation yet. */
+  onCompact: (() => void) | null;
 }) {
   const [state, dispatch] = useReducer(pickerReducer, undefined, initialPicker);
   const activeRef = useRef<HTMLButtonElement | null>(null);
-  const showCompact = 'compact'.includes(state.query.trim().toLowerCase());
+  const showCompact = onCompact !== null && 'compact'.includes(state.query.trim().toLowerCase());
 
   useEffect(() => {
     void getJson<{ prompts: PickerPrompt[] }>(
@@ -130,7 +130,7 @@ export default function PromptPicker({
         aria-label="Prompts"
         className="max-h-96 overflow-y-auto"
       >
-        {showCompact ? (
+        {showCompact && onCompact ? (
           <button
             type="button"
             onClick={onCompact}

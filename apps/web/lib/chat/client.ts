@@ -131,7 +131,12 @@ export const chatClient = {
    * A new chat, in a space or not. In a code space each chat works
    * in a worktree of its own, so any number may be open at once.
    */
-  createChat: (input: { spaceId?: string | null }) =>
+  createChat: (input: {
+    spaceId?: string | null;
+    toolConfig?: { connectors: string[] };
+    llmModelId?: string;
+    thinkingEnabled?: boolean;
+  }) =>
     sendJsonFull<{ chatId: string; llmModelId?: string | null; code?: string }>(
       `${base()}/chats`,
       'POST',

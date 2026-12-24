@@ -9,7 +9,10 @@
  * two, and the rest. Nothing on it says where anything came from. What
  * waits on their OK is said in a line, with a way to it in Notifications.
  *
- * The chat box starts a chat. Sending pushes the briefing away, makes a
+ * The chat box is the chat's own composer (chat/_components/composer.tsx)
+ * on a chat not yet begun: files, prompts, dictation and bots are there as
+ * in a chat, and what is picked under it is for the chat it starts. That
+ * chat is made by Send, or by the first file attached. Sending pushes the briefing away, makes a
  * chat, sends the message with the briefing for the model to read, and
  * opens the chat's own page, where the reply is already on its way: from
  * there on it is an ordinary chat. A person with nothing connected for a
@@ -36,19 +39,22 @@ import { Button, IconButton, Notice, buttonClass, cardClass, chipClass } from '@
 import { CONNECTOR_SUMMARIES } from '@renkei/briefing';
 import ItemActions from './home-item-actions';
 import HomeListen from './home-listen';
-import ComposerToolsButton from './chat/_components/composer-tools-button';
+import Composer, { type ComposerSubmit } from './chat/_components/composer';
 import ModelSelect from './chat/_components/model-select';
 import ToolsDialog from './chat/_components/tools-dialog';
 import { triggerCount } from './chat/_components/tools-dialog.model';
 import { useBriefingVoice } from './use-briefing-voice';
 import CoachTarget from '@/components/coach-marks/anchor';
+import { CoachAnchorContext } from '@/components/coach-marks/context';
 import { connectedArrival } from '@/components/connected-notice';
 import { Icon, ICONS } from '@/components/icons';
 import { Skeleton, SkeletonText } from '@/components/skeleton';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import { signInUrl } from '@/lib/sign-in-url';
 import type { ModelOption } from '@/lib/chat/views';
+import { chatClient } from '@/lib/chat/client';
 import type { VoiceAvailability } from '@/lib/voice/availability';
+import { getEchoCancellation, getMicrophone } from '@/lib/voice/device-settings';
 import { readyLine } from '@/lib/notifications/needs-you';
 import DayBlocks from './day-blocks';
 import {
@@ -57,8 +63,8 @@ import {
   doneOf,
   finished,
   refreshOffered,
-  canSend,
   chatRequest,
+  chatUpdate,
   modelInUse,
   dayShown,
   centredLine,
@@ -77,6 +83,7 @@ import {
   isUpdating,
   notice,
   readAloudOffer,
+  sendBlocked,
   sendRequest,
   shouldPoll,
   updatedLine,
@@ -408,6 +415,8 @@ export default function HomeBriefing({
   voice,
   models,
   preferredModelId,
+  uploads,
+  massUploadThreshold,
 }: {
   /** How the person is named, for the greeting. */
   name: string | null;
@@ -419,13 +428,20 @@ export default function HomeBriefing({
   models: ModelOption[];
   /** The one the person's new chats start on, where they chose one. */
   preferredModelId: string | null;
+  /** Files can be attached: the organization has storage for them. */
+  uploads: boolean;
+  /** More files than this at once is asked about first. */
+  massUploadThreshold: number;
 }) {
   const router = useRouter();
   const [state, dispatch] = useReducer(homeReducer, initHome);
   const [toolsOpen, setToolsOpen] = useState(false);
   const zone = useRef<string | null>(null);
   const zoneSaved = useRef(false);
-  const box = useRef<HTMLTextAreaElement | null>(null);
+  const page = useRef<HTMLDivElement | null>(null);
+  // Read from this device's own settings; nothing on the page shows them.
+  const [echoCancellation] = useState(getEchoCancellation);
+  const [microphone] = useState(getMicrophone);
 
   const speaker = useBriefingVoice(voice, {
     state: (speaking) => dispatch({ type: 'speaker', state: speaking }),
@@ -459,14 +475,6 @@ export default function HomeBriefing({
     return () => clearTimeout(timer);
   }, [state.redrafting]);
 
-  // Words put in the box are for the person to finish: the caret goes after them.
-  const { draft, prefilled } = state;
-  useEffect(() => {
-    if (prefilled === null || draft !== prefilled || !box.current) return;
-    box.current.focus();
-    box.current.setSelectionRange(draft.length, draft.length);
-  }, [draft, prefilled]);
-
   // Home tells the briefing where the person is, so "07:30" is their 07:30, and
   // reads again: the next one is then due by the new clock.
   const toSave = zoneToSave(state, zone.current);
@@ -496,7 +504,6 @@ export default function HomeBriefing({
 
   function followUp(title: string, ask: string | null) {
     dispatch({ type: 'followedUp', title, ask });
-    box.current?.focus();
   }
 
   async function refresh() {
@@ -526,27 +533,56 @@ export default function HomeBriefing({
     router.push(`/chat/${chat.data.chatId}`);
   }
 
-  async function send() {
-    if (!canSend(state)) return;
-    const request = sendRequest(state, zone.current);
+  // The chat the box writes in, once a file or a send has made it.
+  const started = useRef<Promise<{ chatId: string | null; error: string | null }> | null>(null);
+  const picks = useRef(chatRequest(state));
+  picks.current = chatRequest(state);
+  const openChat = useCallback(() => {
+    started.current ??= chatClient.createChat(picks.current).then(({ data, error }) => {
+      const chatId = data?.chatId ?? null;
+      // Not made: the next file or send tries again.
+      if (!chatId) started.current = null;
+      return { chatId, error };
+    });
+    return started.current;
+  }, []);
+  const startChat = useCallback(async () => (await openChat()).chatId, [openChat]);
+
+  // A chat made for a file nobody sent goes when Home does.
+  const sent = useRef(false);
+  useEffect(
+    () => () => {
+      if (sent.current) return;
+      void started.current?.then(({ chatId }) => {
+        if (chatId) void chatClient.deleteChat(chatId);
+      });
+    },
+    []
+  );
+
+  async function send(input: ComposerSubmit): Promise<boolean> {
     speaker.stop();
     dispatch({ type: 'sendStarted' });
-    const chat = await sendJsonFull<{ chatId: string }>(
-      '/api/chat/chats',
-      'POST',
-      chatRequest(state)
-    );
-    if (!chat.data?.chatId) {
-      dispatch({ type: 'sendFailed', problem: chat.error ?? 'The chat could not be started.' });
-      return;
+    const alreadyThere = started.current !== null;
+    const { chatId, error } = await openChat();
+    if (!chatId) {
+      dispatch({ type: 'sendFailed', problem: error ?? 'The chat could not be started.' });
+      return false;
     }
-    const turn = await sendJsonFull(`/api/chat/chats/${chat.data.chatId}/turns`, 'POST', request);
-    if (turn.error) {
-      dispatch({ type: 'sendFailed', problem: turn.error });
-      return;
+    const picked = alreadyThere ? await chatClient.updateChat(chatId, chatUpdate(state)) : null;
+    const problem =
+      picked?.error ??
+      (await chatClient.sendTurn(chatId, sendRequest(state, input, modelId))).error;
+    if (problem) {
+      dispatch({ type: 'sendFailed', problem });
+      return false;
     }
-    router.push(`/chat/${chat.data.chatId}`);
+    sent.current = true;
+    router.push(`/chat/${chatId}`);
+    return true;
   }
+
+  const onText = useCallback((text: string) => dispatch({ type: 'typed', text }), []);
 
   const face = homeFace(state);
   const now = new Date();
@@ -562,6 +598,7 @@ export default function HomeBriefing({
   const line = centredLine(state);
   const connect = connectLine(state);
   const aloud = voice ? readAloudOffer(state) : null;
+  const modelId = modelInUse(state, models, preferredModelId);
 
   const warning = said ? (
     <Notice tone="warning" className="flex flex-wrap items-center justify-between gap-2 text-left">
@@ -575,7 +612,11 @@ export default function HomeBriefing({
   ) : null;
 
   return (
-    <div data-full-width className="-mb-6 flex min-h-[calc(100dvh-5rem)] flex-col">
+    <div
+      ref={page}
+      data-full-width
+      className="relative -mb-6 flex min-h-[calc(100dvh-5rem)] flex-col"
+    >
       <div
         aria-hidden={state.leaving}
         className={`flex-1 motion-safe:transition motion-safe:duration-200 motion-safe:ease-in ${
@@ -716,16 +757,12 @@ export default function HomeBriefing({
         colour, solid, with a line over them: what scrolls behind does not
         show through. In the middle of the page there is nothing behind it.
       */}
-      <form
+      <div
         className={
           centred
             ? 'mt-6 pb-4'
             : 'sticky bottom-0 z-10 -mx-4 mt-6 border-t border-gray-200 bg-gray-50 px-4 pt-3 pb-4 sm:-mx-6 sm:px-6 dark:border-gray-800 dark:bg-black'
         }
-        onSubmit={(event) => {
-          event.preventDefault();
-          void send();
-        }}
         onFocus={() => dispatch({ type: 'boxEntered' })}
         onBlur={(event) => {
           // Moving between the box, a suggestion and Send is not leaving.
@@ -761,55 +798,68 @@ export default function HomeBriefing({
               ))}
             </div>
           ) : null}
-          <div className="@container rounded-2xl border border-gray-300 bg-white p-2 shadow-lg focus-within:border-blue-500 dark:border-gray-700 dark:bg-gray-950">
-            <label htmlFor="home-message" className="sr-only">
-              Message
-            </label>
-            <textarea
-              ref={box}
-              id="home-message"
-              rows={1}
-              value={state.draft}
-              placeholder={
+          {/* The chat tour is the chat page's: its marks do not come here. */}
+          <CoachAnchorContext.Provider value={null}>
+            <Composer
+              frame="card"
+              chatId={null}
+              startChat={startChat}
+              disabled={false}
+              sendBlocked={sendBlocked(
+                state,
+                models.find((model) => model.id === modelId)
+              )}
+              running={false}
+              queue={[]}
+              onRemoveQueued={() => {}}
+              onClearQueue={() => {}}
+              uploads={uploads}
+              dropZone={page}
+              massUploadThreshold={massUploadThreshold}
+              onSubmit={send}
+              onCompact={null}
+              onStop={async () => {}}
+              editing={null}
+              onCancelEdit={() => {}}
+              filled={state.filled}
+              onText={onText}
+              idlePlaceholder={
                 face === 'briefing' ? 'Ask about your day, or anything else' : 'Ask anything'
               }
-              onChange={(event) => dispatch({ type: 'typed', text: event.target.value })}
-              onKeyDown={(event) => {
-                // Enter sends, Shift+Enter is a new line, as in a chat.
-                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                  event.preventDefault();
-                  void send();
-                }
+              agents={{ spaceId: null, addressRequest: null }}
+              tools={{
+                count: triggerCount(state.connectors),
+                onOpen: () => setToolsOpen(true),
               }}
-              className="field-sizing-content block max-h-40 min-h-11 w-full resize-none bg-transparent px-3 py-2.5 text-base outline-none placeholder:text-gray-500"
-            />
-            {/* What the chat this starts runs with: that chat alone, whatever is picked. */}
-            <div className="flex items-center gap-1">
-              <ComposerToolsButton
-                tools={{
-                  count: triggerCount(state.connectors),
-                  onOpen: () => setToolsOpen(true),
-                }}
-              />
-              <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-                {models.length > 0 ? (
+              modelControl={
+                models.length > 0 ? (
                   <ModelSelect
                     models={models}
-                    value={modelInUse(state, models, preferredModelId)}
-                    onChange={(modelId) => dispatch({ type: 'modelPicked', modelId })}
+                    value={modelId}
+                    onChange={(id) => dispatch({ type: 'modelPicked', modelId: id })}
                     thinking={state.thinking}
                     onThinking={(on) => dispatch({ type: 'thinkingSet', on })}
                     hasHistory={false}
                   />
-                ) : null}
-                <IconButton label="Send" type="submit" disabled={!canSend(state)}>
-                  <Icon path={ICONS.send} className="h-5 w-5" />
-                </IconButton>
-              </div>
-            </div>
-          </div>
+                ) : null
+              }
+              dictation={
+                voice
+                  ? {
+                      locale: voice.prefs.locale ?? voice.defaultLocale,
+                      detectLanguage: voice.prefs.detectLanguage,
+                      onStart: speaker.stop,
+                      onHeard: () => {},
+                      accent: voice.prefs.userAccent,
+                      echoCancellation,
+                      microphone,
+                    }
+                  : null
+              }
+            />
+          </CoachAnchorContext.Provider>
         </div>
-      </form>
+      </div>
       <ToolsDialog
         selected={state.connectors}
         onChange={(connectors) => dispatch({ type: 'toolsPicked', connectors })}
