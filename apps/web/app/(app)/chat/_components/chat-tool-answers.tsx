@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * "Permissions", inside the chat's Tools dialog: every decision that
+ * "Permissions", in the chat's Tool permissions dialog: every decision that
  * applies to tools in this chat — allowed or blocked here, always allowed
  * or always blocked — one row per tool with its tag and a Reset. Each tag
  * explains itself in a tip floating beside it (hover, or press to pin).
@@ -14,6 +14,7 @@
 
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { LoadingLine } from '@/components/skeleton';
 import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
@@ -24,14 +25,14 @@ import {
   chatToolAnswerGroups,
   chatToolAnswersCount,
   chatToolAnswersReducer,
+  chatToolAnswersView,
   initialChatToolAnswersState,
   pickerGroups,
-  showsChatToolAnswers,
   type ChatToolAnswerRow,
   type TagGlyph,
   type TagTone,
 } from './chat-tool-answers.model';
-import { badgeShapeClass, badgeToneClass, buttonClass, fieldClass } from '@renkei/ui';
+import { badgeShapeClass, badgeToneClass, buttonClass, fieldClass, Notice } from '@renkei/ui';
 
 const GLYPHS: Record<TagGlyph, string> = {
   ban: ICONS.ban,
@@ -168,7 +169,15 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
     else dispatch({ type: 'reset-failed', error: result.error });
   }
 
-  if (!showsChatToolAnswers(state)) return null;
+  const view = chatToolAnswersView(state);
+  if (view === 'loading') return <LoadingLine size="xs" label="Loading tool permissions…" />;
+  if (view === 'failed') {
+    return (
+      <Notice tone="error">
+        This chat’s tool permissions could not be loaded. Close this and open it again.
+      </Notice>
+    );
+  }
   const count = chatToolAnswersCount(state);
   const groups = chatToolAnswerGroups(state);
   const tipFor = hovered ?? pinned;
@@ -184,10 +193,10 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
     <section
       ref={sectionRef}
       aria-labelledby="chat-tool-answers-heading"
-      className="mt-3 shrink-0 rounded-md border border-gray-200 dark:border-gray-800"
+      className="shrink-0 rounded-md border border-gray-200 dark:border-gray-800"
     >
       <div className="flex items-center gap-2 border-b border-gray-200 px-2 py-1.5 dark:border-gray-800">
-        <h3 id="chat-tool-answers-heading" className="text-sm font-medium">
+        <h3 id="chat-tool-answers-heading" className="sr-only">
           Permissions
         </h3>
         {count ? <span className="text-xs text-gray-500 dark:text-gray-400">{count}</span> : null}

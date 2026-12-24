@@ -278,9 +278,9 @@ export function hasConnectors(state: ToolsDialogState): boolean {
 }
 
 /** The count on the trigger: how many the chat has pinned, none when nothing is chosen. */
-export function triggerCount(props: ToolsDialogProps): number | null {
+export function triggerCount(selected: readonly string[] | null): number | null {
   // Connectors, not the servers one of them is kept to.
-  return props.selected ? props.selected.filter((key) => productOfKey(key) === key).length : null;
+  return selected ? selected.filter((key) => productOfKey(key) === key).length : null;
 }
 
 /** The line above the list. */

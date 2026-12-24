@@ -1,5 +1,5 @@
 /**
- * Every layer that decides tools in this chat, for its Tools dialog
+ * Every layer that decides tools in this chat, for its Tool permissions dialog
  * ("Permissions"; the rule itself is lib/chat/tool-decision.ts): this
  * chat's own answers (chat-permissions.ts), its space's settings
  * (space-permissions.ts), the person's own lists for this kind of chat

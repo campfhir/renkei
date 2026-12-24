@@ -14,6 +14,7 @@
 import { recordOrNull } from '@renkei/guards';
 import { zoneElsewhere } from '@renkei/settings/zone-time';
 import { withBack } from '@/lib/connectors/connect-return';
+import type { ModelOption } from '@/lib/chat/views';
 import type { SpeechQueueState } from '@/lib/voice/speech-queue';
 
 export interface HomeItem {
@@ -90,6 +91,12 @@ export interface HomeState {
   draft: string;
   /** What a press last put in the box; while the box still holds just that, another may replace it. */
   prefilled: string | null;
+  /** The connectors picked for the chat a send starts; null for the person's defaults. */
+  connectors: string[] | null;
+  /** The model picked for it; null for the one a new chat starts on. */
+  modelId: string | null;
+  /** Extended thinking, for it. */
+  thinking: boolean;
   /** The person is in the chat box: they pressed into it and have not left it. */
   composing: boolean;
   /** A message is on its way into a new chat: the briefing leaves. */
@@ -117,6 +124,10 @@ export type HomeAction =
   | { type: 'typed'; text: string }
   /** One of the briefing's suggestions pressed: it goes into the box, not off to the chat. */
   | { type: 'suggested'; text: string }
+  /** What the chat a send starts is to run with, picked under the box. */
+  | { type: 'toolsPicked'; connectors: string[] | null }
+  | { type: 'modelPicked'; modelId: string }
+  | { type: 'thinkingSet'; on: boolean }
   /** An action pressed on an item, or null for "Something else": it goes into the box to be finished. */
   | { type: 'followedUp'; title: string; ask: string | null }
   /** An item marked done: crossed off at once, before the server has it. */
@@ -148,6 +159,9 @@ export const initHome: HomeState = {
   unread: false,
   draft: '',
   prefilled: null,
+  connectors: null,
+  modelId: null,
+  thinking: false,
   composing: false,
   leaving: false,
   problem: null,
@@ -212,6 +226,12 @@ export function homeReducer(state: HomeState, action: HomeAction): HomeState {
       return { ...state, draft: action.text, problem: null };
     case 'suggested':
       return { ...state, draft: action.text, prefilled: action.text, problem: null };
+    case 'toolsPicked':
+      return { ...state, connectors: action.connectors };
+    case 'modelPicked':
+      return { ...state, modelId: action.modelId };
+    case 'thinkingSet':
+      return { ...state, thinking: action.on };
     case 'followedUp': {
       const words = `About “${action.title}”: ${action.ask ?? ''}`;
       // What they typed themselves stays; what a press put there makes way.
@@ -292,17 +312,67 @@ export function readAloudOffer(state: HomeState): { ready: boolean } | null {
   return { ready: isRedrafted(briefing) && !state.leaving };
 }
 
-/**
- * Which columns the briefing is laid out in on a desktop. The calendar has
- * the rightmost to itself. What is good to know stands under what needs
- * the person, or, given the width, in a column between the two. A part
- * with nothing in it leaves no empty column behind.
- */
-export type HomeLayout = 'three' | 'calendarRight' | 'noCalendar' | 'single';
+/** A part of the briefing, as the page moves it about. */
+export type HomePart =
+  /** The one thing, and what is ready for their OK. */
+  'lead' | 'waitingOnYou' | 'waitingOnOthers' | 'day' | 'figures' | 'goodToKnow' | 'done';
 
-export function homeLayout(has: { needsYou: boolean; toKnow: boolean; day: boolean }): HomeLayout {
-  if (has.needsYou && has.toKnow) return has.day ? 'three' : 'noCalendar';
-  return has.day && (has.needsYou || has.toKnow) ? 'calendarRight' : 'single';
+/** What a column is for, which says how wide it is: the calendar's is the side one. */
+export interface HomeColumn {
+  kind: 'main' | 'middle' | 'side';
+  parts: HomePart[];
+}
+
+/** The order the parts are read in, by how many columns there is room for. */
+const COLUMNS: Record<1 | 2 | 3, HomeColumn[]> = {
+  1: [
+    {
+      kind: 'main',
+      parts: ['lead', 'waitingOnYou', 'waitingOnOthers', 'day', 'figures', 'goodToKnow', 'done'],
+    },
+  ],
+  2: [
+    { kind: 'main', parts: ['lead', 'waitingOnYou', 'goodToKnow', 'done'] },
+    { kind: 'side', parts: ['waitingOnOthers', 'day', 'figures'] },
+  ],
+  3: [
+    { kind: 'main', parts: ['lead', 'waitingOnYou', 'goodToKnow'] },
+    { kind: 'middle', parts: ['waitingOnOthers', 'done'] },
+    { kind: 'side', parts: ['day', 'figures'] },
+  ],
+};
+
+/** How many columns fit: two on a desktop, three where the page beside the menu has the room. */
+export function columnsThatFit(windowWidth: number, pageWidth: number): 1 | 2 | 3 {
+  if (windowWidth < 1024) return 1;
+  return pageWidth >= 1152 ? 3 : 2;
+}
+
+/**
+ * The columns the briefing is drawn in, holding only the parts it has. A
+ * column with nothing in it is not there, and "Done", one folded line, is
+ * not given a column of its own: it ends the first.
+ */
+export function homeColumns(fit: 1 | 2 | 3, has: ReadonlySet<HomePart>): HomeColumn[] {
+  const columns = COLUMNS[fit]
+    .map(({ kind, parts }) => ({ kind, parts: parts.filter((part) => has.has(part)) }))
+    .filter(({ parts }) => parts.length > 0);
+  const alone = columns.findIndex(({ parts }) => parts.length === 1 && parts[0] === 'done');
+  if (alone < 1) return columns;
+  return columns
+    .map((column, index) =>
+      index === 0 ? { ...column, parts: [...column.parts, 'done' as const] } : column
+    )
+    .filter((_, index) => index !== alone);
+}
+
+/** The counts as they are drawn: work first, then mail, each as the briefing had them. */
+export function figuresInOrder(figures: HomeDocument['figures']): HomeDocument['figures'] {
+  const isMail = (label: string) => /\be-?mails?\b|\bmail\b|\binbox\b/i.test(label);
+  return [
+    ...figures.filter((figure) => !isMail(figure.label)),
+    ...figures.filter((figure) => isMail(figure.label)),
+  ];
 }
 
 function isQuiet(written: HomeDocument): boolean {
@@ -486,6 +556,38 @@ export function canRefresh(state: HomeState, now: Date): boolean {
  */
 export function refreshOffered(state: HomeState, now: Date): boolean {
   return state.briefing?.enabled === true && (isUpdating(state) || !tooSoon(state, now));
+}
+
+/**
+ * What Home asks POST /api/chat/chats for: a chat with what was picked
+ * under the box, for that chat alone. What was not picked is left out, and
+ * the chat starts as any new one does.
+ */
+export function chatRequest(state: HomeState): {
+  toolConfig?: { connectors: string[] };
+  llmModelId?: string;
+  thinkingEnabled?: true;
+} {
+  return {
+    ...(state.connectors ? { toolConfig: { connectors: state.connectors } } : {}),
+    ...(state.modelId ? { llmModelId: state.modelId } : {}),
+    ...(state.thinking ? { thinkingEnabled: true } : {}),
+  };
+}
+
+/** The model the chat would run on: the one picked, else the one a new chat starts on. */
+export function modelInUse(
+  state: HomeState,
+  models: Pick<ModelOption, 'id' | 'isDefault'>[],
+  preferred: string | null
+): string | null {
+  return (
+    state.modelId ??
+    preferred ??
+    models.find((model) => model.isDefault)?.id ??
+    models[0]?.id ??
+    null
+  );
 }
 
 /** What a send asks POST …/turns for: the words, and the briefing to go with them. */

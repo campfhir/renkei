@@ -530,7 +530,7 @@ test('phone: the library and the space card fit the viewport', async ({
     spaceId: f.spaceId,
   });
   await expect(page.getByRole('link', { name: 'retry-policy.md' })).toBeVisible();
-  await page.getByRole('button', { name: 'Files, prompts and voice' }).click();
+  await page.getByRole('button', { name: 'Files, tools, prompts and voice' }).click();
   await expect(
     page.getByRole('menuitemcheckbox', { name: 'Keep uploads in artifacts' })
   ).toBeChecked();

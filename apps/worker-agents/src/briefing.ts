@@ -63,6 +63,7 @@ import {
   WRITE_BRIEFING_TOOL,
   digestSystemPrompt,
   doneSince,
+  heldToDone,
   knowsWhatIsDone,
   mergeSystemPrompt,
   mergeTask,
@@ -178,22 +179,23 @@ async function inTurns<Item, Answer>(
 
 /**
  * The connectors to read for a person: those with a summary the
- * organization allows in briefings (in its own words where it wrote some:
- * `rules`), whose read tools their token lists (so: enabled for them and
+ * organization allows in briefings (`rules`; looking for what the person
+ * wrote, `own`, or else the organization), whose read tools their token lists (so: enabled for them and
  * connected), less the ones they left out. By connector key, so the order
  * is the same each time.
  */
 export function sourcesOf(
   listed: readonly McpToolInfo[],
   excluded: readonly string[],
-  rules: Readonly<Record<string, BriefingConnectorRule>> = {}
+  rules: Readonly<Record<string, BriefingConnectorRule>> = {},
+  own: Readonly<Record<string, string>> = {}
 ): Source[] {
   const found = new Map<string, { summary: ConnectorSummary; tools: McpToolInfo[] }>();
   for (const tool of listed) {
     if (tool.kind !== 'read') continue;
     const connector = connectorKeyForTool(tool.name);
     if (!connector || excluded.includes(connector)) continue;
-    const summary = summaryFor(connector, rules);
+    const summary = summaryFor(connector, rules, own);
     if (!summary) continue;
     const source = found.get(connector) ?? { summary, tools: [] };
     source.tools.push(tool);
@@ -368,9 +370,10 @@ function briefingParts(deps: Pick<BriefingDeps, 'resolveLlm' | 'now'>) {
  * written knowing, and its script when they have it read to them.
  */
 function storedDocument(
-  document: BriefingDocument,
+  handedOver: BriefingDocument,
   written: { timeZone: string; done: DoneEntry[]; spoken: boolean }
 ): string {
+  const document = heldToDone(handedOver, written.done);
   return JSON.stringify({
     ...document,
     timeZone: written.timeZone,
@@ -609,7 +612,8 @@ export function createBriefingHandler(deps: BriefingDeps) {
       const sources = sourcesOf(
         await probe.listTools(),
         prefs.excludedConnectors,
-        settings.val.briefingConnectors
+        settings.val.briefingConnectors,
+        prefs.lookFor
       ).filter(
         (source) =>
           // A connector that wants a covered model sits out on one that is not.

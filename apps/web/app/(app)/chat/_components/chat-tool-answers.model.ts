@@ -1,5 +1,5 @@
 /**
- * "Permissions", in the chat's Tools dialog, with no React: every tool
+ * "Permissions", in the chat's Tool permissions dialog, with no React: every tool
  * something has been decided for in this chat, one row each, saying the
  * decision that applies and which layer made it — the same rule a turn
  * follows (lib/chat/tool-decision.ts): blocked here or always, locked by
@@ -425,9 +425,10 @@ export function chatToolAnswersCount(state: ChatToolAnswersState): string {
     .join(' · ');
 }
 
-/** Whether the section shows at all: once loaded (it always offers "Set a tool"). */
-export function showsChatToolAnswers(state: ChatToolAnswersState): boolean {
-  return state.answers !== null;
+/** What the dialog holds: the list once it is here, else that it is coming or did not come. */
+export function chatToolAnswersView(state: ChatToolAnswersState): 'loading' | 'failed' | 'list' {
+  if (state.answers !== null) return 'list';
+  return state.failedToLoad ? 'failed' : 'loading';
 }
 
 /** The most "Set a tool" lists at once; typing narrows it. */

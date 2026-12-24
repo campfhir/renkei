@@ -19,8 +19,9 @@ import { test, expect } from './fixtures';
 import { LLM_STUB_REPLY } from './constants';
 import { hydrated } from './support/settle';
 import { SCREENS, reviewShot } from './support/screens';
+import { openToolsDialog } from './support/tools-dialog';
 import { addStubModel, removeModel } from './support/stub-model';
-import { registerConnector } from './support/connectors';
+import { connectJira, registerConnector } from './support/connectors';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -148,6 +149,60 @@ test('a message from Home opens a chat with the briefing behind it @smoke', asyn
   }
 });
 
+test('a chat started from Home has the tools and the model picked there', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const modelId = await addStubModel(page.request, tag);
+  try {
+    await page.route('**/api/briefing', (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ json: BRIEFING }) : route.fallback()
+    );
+    // A phone: the row under the box fits it, and Tools is a press away.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await hydrated(page);
+    const main = page.getByRole('main');
+    await openToolsDialog(page, () =>
+      main.getByRole('button', { name: 'Tools', exact: true }).click()
+    );
+    const dialog = page.getByRole('dialog', { name: 'Tools' });
+    await dialog.getByRole('checkbox', { name: /Renkei logs/ }).click();
+    await reviewShot(page, {
+      path: `test-results/screens/${testInfo.project.name}/home-tools.png`,
+    });
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await main.getByRole('button', { name: 'Model', exact: true }).click();
+    await reviewShot(page, {
+      path: `test-results/screens/${testInfo.project.name}/home-model.png`,
+    });
+    await page.getByRole('menuitem', { name: /^Model/ }).click();
+    await page.getByRole('menuitemradio', { name: new RegExp(tag) }).click();
+    await page.keyboard.press('Escape');
+    const sideways = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(sideways).toBeLessThanOrEqual(0);
+
+    await main.getByRole('textbox', { name: 'Message' }).fill('Anything odd in the logs?');
+    await reviewShot(page, { path: `test-results/screens/${testInfo.project.name}/home-box.png` });
+    const created = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().endsWith('/api/chat/chats')
+    );
+    await main.getByRole('button', { name: 'Send' }).click();
+    const asked = (await created).postDataJSON();
+    expect(asked.llmModelId).toBe(modelId);
+    expect(asked.toolConfig.connectors.length).toBeGreaterThan(0);
+
+    // The chat it opens runs with them.
+    await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('button', { name: 'Model', exact: true })).toContainText(tag);
+  } finally {
+    await removeModel(page.request, modelId);
+  }
+});
+
 test('on a phone the suggestions wait until the person is in the chat box', async ({
   page,
   person: _person,
@@ -184,12 +239,26 @@ test('on a phone the suggestions wait until the person is in the chat box', asyn
   await expect(suggestion).toHaveCount(0);
 });
 
-test('on a desktop the calendar stands alone on the right, and Home fills the page', async ({
+test('the briefing is one column on a phone, two on a desktop, three given the room', async ({
   page,
   person: _person,
 }, testInfo) => {
+  const finished = {
+    id: randomUUID(),
+    title: 'Call Alan',
+    detail: null,
+    doneAt: new Date(Date.now() + 60_000).toISOString(),
+  };
+  const figures = [
+    ...BRIEFING.document.figures,
+    { label: 'Open work items', total: 7, part: null, partLabel: null },
+  ];
   await page.route('**/api/briefing', (route) =>
-    route.request().method() === 'GET' ? route.fulfill({ json: BRIEFING }) : route.fallback()
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          json: { ...BRIEFING, document: { ...BRIEFING.document, figures }, done: [finished] },
+        })
+      : route.fallback()
   );
   await page.goto('/');
   await hydrated(page);
@@ -204,23 +273,25 @@ test('on a desktop the calendar stands alone on the right, and Home fills the pa
       path: `test-results/screens/${testInfo.project.name}/home-layout-${name}.png`,
     });
 
-  // Two columns: good to know is under what waits, in the left one.
+  // Who the person waits on, their day and the counts are the right one of two.
   await page.setViewportSize({ width: 1280, height: 1000 });
   await expect(main.getByRole('heading', { name: 'Good to know' })).toBeVisible();
-  const waiting = await boxOf('You are waiting on');
+  const mine = await boxOf('Waiting on you');
   const known = await boxOf('Good to know');
-  expect(known.x).toBe(waiting.x);
-  expect(known.y).toBeGreaterThan(waiting.y);
-  expect((await boxOf('New email')).y).toBeGreaterThan(known.y);
-  expect((await boxOf('Your day')).x).toBeGreaterThan(known.x + known.width);
+  const others = await boxOf('You are waiting on');
+  expect(known.x).toBe(mine.x);
+  expect(known.y).toBeGreaterThan(mine.y);
+  expect(others.x).toBeGreaterThan(mine.x + mine.width);
+  expect((await boxOf('Your day')).x).toBe(others.x);
+  expect((await boxOf('New email')).y).toBeGreaterThan((await boxOf('Open work items')).y);
   await picture('two');
 
-  // With the room there are three, and the calendar ends where the page does.
+  // With the room there are three, and the calendar's ends where the page does.
   await page.setViewportSize({ width: 1920, height: 1080 });
   await expect
-    .poll(async () => (await boxOf('Good to know')).x > (await boxOf('Waiting on you')).x)
+    .poll(async () => (await boxOf('Your day')).x > (await boxOf('You are waiting on')).x)
     .toBe(true);
-  const middle = await boxOf('Good to know');
+  const middle = await boxOf('You are waiting on');
   const day = await boxOf('Your day');
   expect(day.x).toBeGreaterThan(middle.x + middle.width);
   expect(day.x + day.width).toBeGreaterThan(1920 - 40);
@@ -228,8 +299,20 @@ test('on a desktop the calendar stands alone on the right, and Home fills the pa
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect
-    .poll(async () => (await boxOf('Good to know')).y > (await boxOf('Your day')).y)
+    .poll(async () => (await boxOf('Your day')).x === (await boxOf('Waiting on you')).x)
     .toBe(true);
+  const tops: number[] = [];
+  for (const name of [
+    'Waiting on you',
+    'You are waiting on',
+    'Your day',
+    'Open work items',
+    'New email',
+    'Good to know',
+  ]) {
+    tops.push((await boxOf(name)).y);
+  }
+  expect(tops).toEqual([...tops].sort((one, other) => one - other));
 });
 
 test('within the hour of the last briefing Home does not offer another', async ({
@@ -393,6 +476,41 @@ test('Preferences › Briefing saves the times and what it reads', async ({
 
   await page.reload();
   await expect(page.getByRole('main').getByLabel('First')).toHaveValue('06:15');
+});
+
+test('what a briefing looks for starts as the standard words and is kept as the person edits it', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  await connectJira(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/preferences/briefing');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  await main.getByText('What to look for', { exact: true }).first().click();
+  const box = main.getByRole('textbox', { name: 'What to look for in Jira', exact: true });
+  await expect(box).not.toHaveValue('');
+  const standard = await box.inputValue();
+  await box.fill(`${standard} Leave out the bugs.`);
+  await reviewShot(page, {
+    path: `test-results/screens/${testInfo.project.name}/briefing-words.png`,
+  });
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' && response.url().endsWith('/api/preferences')
+  );
+  await main.getByRole('button', { name: 'Save' }).click();
+  expect((await saved).request().postDataJSON()).toMatchObject({
+    briefing: { lookFor: { jira: `${standard} Leave out the bugs.` } },
+  });
+  await expect(main.getByText('Saved.')).toBeVisible();
+
+  await page.reload();
+  await hydrated(page);
+  await main.getByText('What to look for (your words)').click();
+  await expect(box).toHaveValue(`${standard} Leave out the bugs.`);
+  await main.getByRole('button', { name: 'Put the standard words back' }).click();
+  await expect(box).toHaveValue(standard);
 });
 
 test('a time zone chosen in Preferences is the one Home goes by', async ({

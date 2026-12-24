@@ -25,6 +25,7 @@ describe('parseBriefingPrefs', () => {
         activeTo: 960,
         timeZone: 'America/New_York',
         excludedConnectors: ['jira'],
+        lookFor: { zoom: 'Only decisions.' },
         readAloud: true,
       })
     ).toEqual({
@@ -36,6 +37,7 @@ describe('parseBriefingPrefs', () => {
       activeTo: 960,
       timeZone: 'America/New_York',
       excludedConnectors: ['jira'],
+      lookFor: { zoom: 'Only decisions.' },
       readAloud: true,
     });
   });
@@ -51,6 +53,26 @@ describe('parseBriefingPrefs', () => {
       parseBriefingPrefs({ excludedConnectors: ['teams', 'jira', 'teams', '', 7] })
         .excludedConnectors
     ).toEqual(['jira', 'teams']);
+  });
+});
+
+describe('what a person has their briefing look for', () => {
+  it('is nothing of their own until they write some, and blank words are none', () => {
+    expect(DEFAULT_BRIEFING_PREFS.lookFor).toEqual({});
+    expect(
+      parseBriefingPrefs({ lookFor: { jira: '  Only mine. ', zoom: '  ', github: 7 } }).lookFor
+    ).toEqual({ jira: 'Only mine.' });
+    expect(parseBriefingPrefs({ lookFor: ['Only mine.'] }).lookFor).toEqual({});
+  });
+
+  it('is refused when it is too long, rather than saved cut short', () => {
+    expect(parseBriefingPatch({ lookFor: { jira: 'x'.repeat(2001) } })).toEqual({
+      ok: false,
+      error: 'What to look for can be at most 2000 characters',
+    });
+    expect(parseBriefingPatch({ lookFor: { jira: 'x'.repeat(2000) } }).ok).toBe(true);
+    // Back to the organization's words everywhere.
+    expect(parseBriefingPatch({ lookFor: {} })).toEqual({ ok: true, patch: { lookFor: {} } });
   });
 });
 

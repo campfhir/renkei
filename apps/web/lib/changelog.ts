@@ -49,6 +49,36 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-23',
     entries: [
       {
+        kind: 'added',
+        title: 'Say what your briefing looks for',
+        detail:
+          "Preferences › Briefing shows the words each connector is read with, ready to edit. Yours are used in place of your organization's, and you can put the standard words back at any time.",
+      },
+      {
+        kind: 'fixed',
+        title: 'Read aloud leaves out what you finished',
+        detail:
+          'Something you marked done on your briefing is taken out before the new script is written, and checked again after, so it is not read to you.',
+      },
+      {
+        kind: 'changed',
+        title: 'Home puts the briefing in a better order',
+        detail:
+          'What is yours to do comes first, then who you are waiting on, your day and the counts. A wide screen shows them in two or three columns.',
+      },
+      {
+        kind: 'added',
+        title: 'Pick tools and a model on Home',
+        detail:
+          'The message box on Home has the Tools button and the model picker, so a chat can start with a connector that is not in your defaults. What you pick is for that chat; Save as my default in Tools keeps it for every new one.',
+      },
+      {
+        kind: 'changed',
+        title: 'Tools sits in the message box',
+        detail:
+          "Choose which connectors a chat may use from the Tools button beside the paperclip, or under + on a phone. What a single tool may do in the chat, such as allow, ask or block, is now under Tool permissions in the chat's More menu.",
+      },
+      {
         kind: 'fixed',
         title: 'Briefing suggestions reach the chat box whole',
         detail:

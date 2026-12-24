@@ -5,11 +5,15 @@ import {
   finished,
   canRefresh,
   canSend,
+  chatRequest,
+  modelInUse,
   dayShown,
   figureShare,
   greeting,
   homeFace,
-  homeLayout,
+  homeColumns,
+  columnsThatFit,
+  figuresInOrder,
   homeReducer,
   readAloudOffer,
   initHome,
@@ -25,6 +29,7 @@ import {
   type HomeAction,
   type HomeBriefing,
   type HomeDocument,
+  type HomePart,
   centredLine,
   composerPlace,
   connectLine,
@@ -214,6 +219,48 @@ describe('the chat box', () => {
   it('typing again clears the problem', () => {
     const state = after({ type: 'sendFailed', problem: 'No' }, { type: 'typed', text: 'Again' });
     expect(state.problem).toBeNull();
+  });
+
+  it('starts the chat with what was picked under the box, and only that', () => {
+    expect(chatRequest(initHome)).toEqual({});
+    const state = after(
+      { type: 'toolsPicked', connectors: ['jira'] },
+      { type: 'modelPicked', modelId: 'big' },
+      { type: 'thinkingSet', on: true }
+    );
+    expect(chatRequest(state)).toEqual({
+      toolConfig: { connectors: ['jira'] },
+      llmModelId: 'big',
+      thinkingEnabled: true,
+    });
+    // Picking no tools at all is a pick; going back to the defaults is none.
+    const picked = (connectors: string[] | null) =>
+      chatRequest(after({ type: 'toolsPicked', connectors }));
+    expect(picked([])).toEqual({ toolConfig: { connectors: [] } });
+    expect(picked(null)).toEqual({});
+  });
+
+  it('keeps the picks when a send fails', () => {
+    const state = after(
+      { type: 'toolsPicked', connectors: ['jira'] },
+      { type: 'typed', text: 'Hello' },
+      { type: 'sendStarted' },
+      { type: 'sendFailed', problem: 'No' }
+    );
+    expect(state.connectors).toEqual(['jira']);
+  });
+
+  it('names the model the chat would run on: picked, preferred, the default, the first', () => {
+    const models = [
+      { id: 'small', isDefault: false },
+      { id: 'usual', isDefault: true },
+    ];
+    const picked = after({ type: 'modelPicked', modelId: 'big' });
+    expect(modelInUse(picked, models, 'mine')).toBe('big');
+    expect(modelInUse(initHome, models, 'mine')).toBe('mine');
+    expect(modelInUse(initHome, models, null)).toBe('usual');
+    expect(modelInUse(initHome, models.slice(0, 1), null)).toBe('small');
+    expect(modelInUse(initHome, [], null)).toBeNull();
   });
 
   it('sends the words with the briefing the person was looking at', () => {
@@ -656,18 +703,68 @@ describe('following up on something', () => {
   });
 });
 
-describe('the columns on a desktop', () => {
-  const all = { needsYou: true, toKnow: true, day: true };
+describe('the columns of the briefing', () => {
+  const all: HomePart[] = [
+    'lead',
+    'waitingOnYou',
+    'waitingOnOthers',
+    'day',
+    'figures',
+    'goodToKnow',
+    'done',
+  ];
+  const drawn = (fit: 1 | 2 | 3, without: HomePart[] = []) =>
+    homeColumns(fit, new Set(all.filter((part) => !without.includes(part)))).map(
+      ({ parts }) => parts
+    );
 
-  it('are what needs the person, what is good to know, and the calendar by itself', () => {
-    expect(homeLayout(all)).toBe('three');
+  it('on a phone are one, ending with what is good to know and what is done', () => {
+    expect(drawn(1)).toEqual([all]);
   });
 
-  it('close up around a part with nothing in it', () => {
-    expect(homeLayout({ ...all, day: false })).toBe('noCalendar');
-    expect(homeLayout({ ...all, toKnow: false })).toBe('calendarRight');
-    expect(homeLayout({ ...all, needsYou: false })).toBe('calendarRight');
-    expect(homeLayout({ needsYou: true, toKnow: false, day: false })).toBe('single');
+  it('are two on a desktop: what is theirs to do, and who and what they wait on', () => {
+    expect(drawn(2)).toEqual([
+      ['lead', 'waitingOnYou', 'goodToKnow', 'done'],
+      ['waitingOnOthers', 'day', 'figures'],
+    ]);
+  });
+
+  it('are three given the room, with the calendar and the counts on the right', () => {
+    expect(drawn(3)).toEqual([
+      ['lead', 'waitingOnYou', 'goodToKnow'],
+      ['waitingOnOthers', 'done'],
+      ['day', 'figures'],
+    ]);
+  });
+
+  it('close up around a column with nothing in it', () => {
+    expect(drawn(3, ['waitingOnOthers', 'done'])).toHaveLength(2);
+    expect(drawn(2, ['waitingOnOthers', 'day', 'figures'])).toHaveLength(1);
+    expect(drawn(3, all)).toEqual([]);
+  });
+
+  it('give what is done no column of its own', () => {
+    expect(drawn(3, ['waitingOnOthers'])).toEqual([
+      ['lead', 'waitingOnYou', 'goodToKnow', 'done'],
+      ['day', 'figures'],
+    ]);
+  });
+
+  it('go by the window, and by the room the menu leaves', () => {
+    expect(columnsThatFit(390, 358)).toBe(1);
+    expect(columnsThatFit(1280, 944)).toBe(2);
+    expect(columnsThatFit(1920, 1584)).toBe(3);
+  });
+
+  it('draw the counts of work before the counts of mail', () => {
+    const figure = (label: string) => ({ label, total: 3, part: null, partLabel: null });
+    const labels = ['New email', 'Open work items', 'Unread mail', 'Tickets due'];
+    expect(figuresInOrder(labels.map(figure)).map(({ label }) => label)).toEqual([
+      'Open work items',
+      'Tickets due',
+      'New email',
+      'Unread mail',
+    ]);
   });
 });
 

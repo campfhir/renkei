@@ -6,6 +6,8 @@ import { signInUrl } from '@/lib/sign-in-url';
 import AutoRefresh from '@/components/auto-refresh';
 import { getIdentityDisplay } from '@/lib/identity';
 import { waitingTitles } from '@/lib/notifications/waiting';
+import { listChatModelsFor } from '@/lib/chat/models';
+import { preferredChatModelId } from '@/lib/chat/preferred-model';
 import { loadVoiceAvailability } from '@/lib/voice/availability';
 import HomeBriefing from './home-briefing';
 
@@ -37,9 +39,12 @@ export default async function HomePage({
   // A count Home cannot read is a line Home does not show: the cards are
   // still in Notifications, which says so itself when it cannot read them.
   const waiting = await wrapAsync(() => waitingTitles(session.subject), 'DB_ERROR' as const);
-  const [identity, voice] = await Promise.all([
+  const [identity, voice, models, preferred] = await Promise.all([
     getIdentityDisplay(session.subject),
     loadVoiceAvailability(session.subject),
+    // Unread, Home has no model picker and the chat starts as any new one does.
+    wrapAsync(() => listChatModelsFor(session.subject), 'DB_ERROR' as const),
+    wrapAsync(() => preferredChatModelId(session.subject, null), 'DB_ERROR' as const),
   ]);
 
   return (
@@ -54,6 +59,8 @@ export default async function HomePage({
         name={identity?.displayName ?? null}
         waiting={waiting.ok ? waiting.val : []}
         voice={voice}
+        models={models.ok ? models.val : []}
+        preferredModelId={preferred.ok ? preferred.val : null}
       />
     </>
   );

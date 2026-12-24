@@ -50,6 +50,22 @@ export function knowsWhatIsDone(
 
 const sameItem = (a: DoneItem, b: DoneItem) => a.title === b.title && a.detail === b.detail;
 
+/**
+ * A briefing as the model just wrote it, held to what is done: a thing it
+ * was told to leave out and did not is taken out here. The script it wrote
+ * then says it too, in words nothing can find, so the script goes with it
+ * (plainScript stands in).
+ */
+export function heldToDone(
+  briefing: BriefingDocument,
+  done: readonly DoneItem[]
+): BriefingDocument {
+  const open = withoutDone(briefing, done);
+  const count = ({ lead, waitingOnYou, waitingOnOthers, goodToKnow }: BriefingDocument) =>
+    (lead ? 1 : 0) + waitingOnYou.length + waitingOnOthers.length + goodToKnow.length;
+  return count(open) === count(briefing) ? briefing : { ...open, spoken: null };
+}
+
 /** A briefing without what is marked done, for the time before its redraft. */
 export function withoutDone(
   briefing: BriefingDocument,

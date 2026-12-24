@@ -134,10 +134,14 @@ for (const width of [1024, 1280, 1440, 1920]) {
       // The page reads the speech setup through its own cache: a page served
       // just before the org's voice landed there shows it on the next load.
       await expect(async () => {
-        if (!(await page.getByRole('button', { name: 'Files, prompts and voice' }).isVisible())) {
+        if (
+          !(await page.getByRole('button', { name: 'Files, tools, prompts and voice' }).isVisible())
+        ) {
           await page.reload();
         }
-        await expect(page.getByRole('button', { name: 'Files, prompts and voice' })).toBeVisible({
+        await expect(
+          page.getByRole('button', { name: 'Files, tools, prompts and voice' })
+        ).toBeVisible({
           timeout: 3_000,
         });
       }).toPass({ timeout: 90_000 });
@@ -146,9 +150,11 @@ for (const width of [1024, 1280, 1440, 1920]) {
     // The Auto switch is its own chip where there is room, and in the model
     // picker's settings where there is not. The switch for where uploads go
     // is in a menu either way: the tools menu, or the paperclip's own.
-    const folded = await page.getByRole('button', { name: 'Files, prompts and voice' }).isVisible();
+    const folded = await page
+      .getByRole('button', { name: 'Files, tools, prompts and voice' })
+      .isVisible();
     await page
-      .getByRole('button', { name: folded ? 'Files, prompts and voice' : 'Attach a file' })
+      .getByRole('button', { name: folded ? 'Files, tools, prompts and voice' : 'Attach a file' })
       .click();
     const keep = page.getByRole('menuitemcheckbox', { name: 'Keep uploads in artifacts' });
     await expect(keep).not.toBeChecked();

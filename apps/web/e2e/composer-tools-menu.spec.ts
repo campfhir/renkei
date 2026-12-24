@@ -118,10 +118,11 @@ test('phone: attaching, prompts and voice fold into one two-level menu', async (
   await page.setViewportSize(MOBILE_VIEWPORT);
   await openChat(page);
 
-  // One button stands in for three; the separate ones are not on screen.
-  const tools = page.getByRole('button', { name: 'Files, prompts and voice' });
+  // One button stands in for four; the separate ones are not on screen.
+  const tools = page.getByRole('button', { name: 'Files, tools, prompts and voice' });
   await expect(tools).toBeVisible();
   await expect(page.getByRole('button', { name: 'Attach a file' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Tools', exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Insert a prompt' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Voice', exact: true })).toBeHidden();
   // The microphone and the model picker are still there beside it; the
@@ -134,7 +135,7 @@ test('phone: attaching, prompts and voice fold into one two-level menu', async (
 
   // First level, then the voice panel as the second, fitting the phone, and back.
   await tools.click();
-  const menu = page.getByRole('menu', { name: 'Files, prompts and voice' });
+  const menu = page.getByRole('menu', { name: 'Files, tools, prompts and voice' });
   await expect(menu).toBeVisible();
   await shot(page, testInfo, 'tools-menu-02-first-level', false);
   await menu.getByRole('menuitem', { name: 'Voice' }).click();
@@ -146,6 +147,13 @@ test('phone: attaching, prompts and voice fold into one two-level menu', async (
   await page.getByRole('button', { name: 'Back to tools' }).click();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
+
+  // Tools opens its dialog, which outlives the menu.
+  await tools.click();
+  await menu.getByRole('menuitem', { name: 'Tools' }).click();
+  await expect(menu).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'Tools' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // Dictate, from its own button in the row: one tap starts it, one stops it.
   await page.getByRole('button', { name: 'Dictate', exact: true }).click();
@@ -201,7 +209,7 @@ test('phone: the model picker opens the chat settings, and Auto mode switches th
 test('phone: Escape closes the tools menu', async ({ page }) => {
   await page.setViewportSize(MOBILE_VIEWPORT);
   await openChat(page);
-  await page.getByRole('button', { name: 'Files, prompts and voice' }).click();
+  await page.getByRole('button', { name: 'Files, tools, prompts and voice' }).click();
   await expect(page.getByRole('menu')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toBeHidden();
@@ -216,6 +224,6 @@ test('desktop: the separate buttons stay, the merged one is not there', async ({
   await expect(page.getByRole('button', { name: 'Insert a prompt' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Files, prompts and voice' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Files, tools, prompts and voice' })).toBeHidden();
   await shot(page, testInfo, 'tools-menu-06-desktop-row', false);
 });

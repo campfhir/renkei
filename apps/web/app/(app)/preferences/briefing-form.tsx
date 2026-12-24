@@ -2,14 +2,15 @@
 
 /**
  * Preferences › Briefing: whether Home opens with a briefing, when it is
- * written, and which of the person's connectors it reads. Off, Home is
+ * written, which of the person's connectors it reads and what it looks
+ * for in each. Off, Home is
  * the chat box alone and nothing is read in the background. What the form
  * decides is briefing-form.model.ts.
  */
 
 import Link from 'next/link';
 import { useReducer } from 'react';
-import type { BriefingPrefs } from '@renkei/user-prefs/prefs';
+import { BRIEFING_WORDS_MAX_CHARS, type BriefingPrefs } from '@renkei/user-prefs/prefs';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import {
   briefingFormReducer,
@@ -17,17 +18,21 @@ import {
   canSave,
   detailsEnabled,
   initBriefingForm,
+  isRewritten,
   refusalWords,
   saveLabel,
+  wordsIn,
 } from './briefing-form.model';
 import { zoneName } from './time-zone-form.model';
-import { Notice, buttonClass, cardClass, fieldClass } from '@renkei/ui';
+import { Button, Notice, Textarea, buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
-/** A connector the briefing can read: its key, its name, and what it holds. */
+/** A connector the briefing can read: its key, its name, what it holds, and what is looked for in it. */
 export interface BriefingSourceOption {
   key: string;
   label: string;
   holds: string;
+  /** The organization's words for what to look for, or the built-in ones where it wrote none. */
+  standardWords: string;
 }
 
 /**
@@ -55,12 +60,16 @@ export default function BriefingForm({
   /** The organization has a voice service, so it can be read aloud. */
   voiceOffered: boolean;
 }) {
-  const [state, dispatch] = useReducer(briefingFormReducer, initial, initBriefingForm);
+  const [state, dispatch] = useReducer(
+    briefingFormReducer,
+    { ...initial, sources },
+    initBriefingForm
+  );
   const { fields } = state;
   const on = detailsEnabled(state);
 
   async function save() {
-    const request = briefingRequest(fields);
+    const request = briefingRequest(state);
     if ('error' in request) {
       dispatch({ type: 'failed', problem: request.error });
       return;
@@ -221,7 +230,11 @@ export default function BriefingForm({
       {sources.length > 0 ? (
         <fieldset disabled={!on} className={on ? 'mt-4' : 'mt-4 opacity-60'}>
           <legend className="text-sm font-medium">What it reads</legend>
-          <ul className="mt-2 space-y-2">
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Open one to change what it looks for there. Your words are used from the next briefing
+            on.
+          </p>
+          <ul className="mt-2 space-y-3">
             {sources.map((source) => (
               <li key={source.key}>
                 <label className="flex items-start gap-2 text-sm">
@@ -244,6 +257,37 @@ export default function BriefingForm({
                     </span>
                   </span>
                 </label>
+                {fields.excluded.includes(source.key) ? null : (
+                  <details className="mt-1 ml-5 text-sm">
+                    <summary className="cursor-pointer text-xs text-gray-600 dark:text-gray-400">
+                      What to look for
+                      {isRewritten(state, source.key) ? ' (your words)' : ''}
+                    </summary>
+                    <Textarea
+                      aria-label={`What to look for in ${source.label}`}
+                      rows={6}
+                      maxLength={BRIEFING_WORDS_MAX_CHARS}
+                      value={wordsIn(state, source.key)}
+                      onChange={(event) =>
+                        dispatch({
+                          type: 'wordsTyped',
+                          key: source.key,
+                          words: event.target.value,
+                        })
+                      }
+                      className="mt-2 w-full"
+                    />
+                    {isRewritten(state, source.key) ? (
+                      <Button
+                        variant="quiet"
+                        size="sm"
+                        onClick={() => dispatch({ type: 'wordsReset', key: source.key })}
+                      >
+                        Put the standard words back
+                      </Button>
+                    ) : null}
+                  </details>
+                )}
               </li>
             ))}
           </ul>

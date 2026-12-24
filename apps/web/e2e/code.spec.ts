@@ -426,7 +426,7 @@ test.describe('code spaces', () => {
     await expectNoHorizontalOverflow(page);
     await shot('code-chat-new.png');
 
-    // On a phone the title bar keeps Tools and folds the rest into "More".
+    // On a phone the title bar folds its actions into "More".
     const action = async (name: string) => {
       if (mobile) {
         await main.getByRole('button', { name: 'More' }).click();

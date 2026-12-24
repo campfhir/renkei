@@ -110,6 +110,8 @@ import type { BackgroundAgentView } from '@/lib/chat/background-view';
 import { subagentsShown, type JumpOffer } from './message-list.model';
 import ModelSelect from './model-select';
 import ToolsDialog from './tools-dialog';
+import { triggerCount } from './tools-dialog.model';
+import ToolPermissionsDialog from './tool-permissions-dialog';
 import ShareModal from './share-modal';
 import {
   ChangesBadge,
@@ -255,6 +257,8 @@ export default function ChatThread({
   // the chat's model is suspended on it: the thread then watches for the
   // turn that wakes it, which no Send of this page started.
   const [tasksOpen, setTasksOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [taskWait, setTaskWait] = useState(initialChat.taskWait === true);
   // A pull request the chat watches wakes it the same way (code/pr-wakes.ts);
   // the indicator above the message box says whether there is one.
@@ -1420,6 +1424,11 @@ export default function ChatThread({
     }
   }
   if (isOwner) {
+    overflow.push({
+      label: 'Tool permissions',
+      icon: ICONS.shield,
+      onSelect: () => setPermissionsOpen(true),
+    });
     overflow.push({ label: 'Share', icon: ICONS.share, onSelect: () => setShare(true) });
     // The sidebar row's menu offers the same move; a code space's chats
     // and a temporary chat are never moved (chat-nav.model.ts's rowActions).
@@ -1683,32 +1692,9 @@ export default function ChatThread({
             {/* Uploads running from Add files (or a drop on the tree): shown
                 at every width, since the sends outlive the dialog. */}
             <UploadIndicator compact={compact} />
-            {compact ? (
-              isOwner ? (
-                <ToolsDialog
-                  selected={connectors}
-                  onChange={changeConnectors}
-                  locked={lockedConnectors(codeSpaceId ? 'code' : 'chat')}
-                  kind={codeSpaceId ? 'code' : 'chat'}
-                  spaceDefault={chat.spaceToolConfig?.connectors ?? null}
-                  chatId={chat.id}
-                />
-              ) : null
-            ) : (
-              <>
-                {codeSpaceId ? <CodeChatButtons tools={codeTools} canEdit={isOwner} /> : null}
-                {isOwner ? (
-                  <ToolsDialog
-                    selected={connectors}
-                    onChange={changeConnectors}
-                    locked={lockedConnectors(codeSpaceId ? 'code' : 'chat')}
-                    kind={codeSpaceId ? 'code' : 'chat'}
-                    spaceDefault={chat.spaceToolConfig?.connectors ?? null}
-                    chatId={chat.id}
-                  />
-                ) : null}
-              </>
-            )}
+            {!compact && codeSpaceId ? (
+              <CodeChatButtons tools={codeTools} canEdit={isOwner} />
+            ) : null}
             <OverflowMenu items={overflow} />
           </header>
           {codeTools.modals}
@@ -1897,6 +1883,10 @@ export default function ChatThread({
                       : null
                   }
                   onStop={stop}
+                  tools={{
+                    count: triggerCount(connectors),
+                    onOpen: () => setToolsOpen(true),
+                  }}
                   modelControl={
                     <ModelSelect
                       models={models}
@@ -2080,6 +2070,21 @@ export default function ChatThread({
             }}
             onClose={() => setMoving(false)}
           />
+        ) : null}
+        {isOwner ? (
+          <ToolsDialog
+            selected={connectors}
+            onChange={changeConnectors}
+            locked={lockedConnectors(codeSpaceId ? 'code' : 'chat')}
+            kind={codeSpaceId ? 'code' : 'chat'}
+            spaceDefault={chat.spaceToolConfig?.connectors ?? null}
+            open={toolsOpen}
+            onOpenChange={setToolsOpen}
+            trigger={false}
+          />
+        ) : null}
+        {permissionsOpen ? (
+          <ToolPermissionsDialog chatId={chat.id} onClose={() => setPermissionsOpen(false)} />
         ) : null}
         {tasksOpen ? (
           <TasksDialog

@@ -4,10 +4,10 @@ import {
   chatToolAnswerRows,
   chatToolAnswersCount,
   chatToolAnswersReducer,
+  chatToolAnswersView,
   initialChatToolAnswersState,
   pickerGroups,
   setOptions,
-  showsChatToolAnswers,
   type ChatToolAnswersAction,
 } from './chat-tool-answers.model';
 
@@ -50,11 +50,15 @@ const loaded = (overrides: Record<string, unknown> = {}): ChatToolAnswersAction 
 
 describe('Permissions', () => {
   it('shows once loaded, listing nothing when nothing is decided (act tools ask, read tools run)', () => {
-    expect(showsChatToolAnswers(fold())).toBe(false);
+    expect(chatToolAnswersView(fold())).toBe('loading');
     const none = fold(loaded());
-    expect(showsChatToolAnswers(none)).toBe(true);
+    expect(chatToolAnswersView(none)).toBe('list');
     expect(chatToolAnswerRows(none)).toEqual([]);
     expect(chatToolAnswersCount(none)).toBe('');
+  });
+
+  it('says so when the list did not load, rather than showing nothing', () => {
+    expect(chatToolAnswersView(fold({ type: 'load-failed' }))).toBe('failed');
   });
 
   it('says the decision that applies and which layer made it: blocks first, then asks, then allowed', () => {
