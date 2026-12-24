@@ -852,6 +852,27 @@ input[type='number']::-webkit-inner-spin-button {
   margin: 0;
 }
 
+/* Date and time inputs: as wide as their container, no wider.
+ *
+ * Safari on a phone draws these as a native control with a width of its
+ * own, which `width: 100%` does not hold: in a dialog the field runs past
+ * the others' right edge. Without the native appearance it takes the
+ * width it is given; an empty one then collapses to nothing, so the value
+ * keeps a line's height, and is set from the left as every other field is.
+ */
+input[type='date'],
+input[type='time'],
+input[type='datetime-local'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+}
+input::-webkit-date-and-time-value {
+  min-height: 1.5em;
+  text-align: left;
+}
+
 /* ------------------------------------------------------------------------- */
 /* The chat: the model's Markdown, folded blocks, and the streaming cursor.   */
 /* Token colors follow data-theme, with a system-preference fallback for     */
