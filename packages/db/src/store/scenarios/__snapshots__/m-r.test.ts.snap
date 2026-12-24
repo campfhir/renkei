@@ -3893,6 +3893,48 @@ exports[`scenarios: m-r projects.addRequest: recorded open, newest first in the 
 ]
 `;
 
+exports[`scenarios: m-r projects.addRisk: tied to the project's own milestones and deliverables only; to none 1`] = `
+[
+  [
+    {
+      "deliverableIds": [
+        "00000000-0000-4000-8000-000000000021",
+      ],
+      "likelihood": 3,
+      "milestoneIds": [
+        "00000000-0000-4000-8000-000000000011",
+      ],
+      "ownerSubject": "bob",
+      "plan": "sealed plan",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "raisedBy": "ann",
+      "resolution": null,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "severity": 2,
+      "status": "open",
+      "title": "sealed title",
+    },
+    {
+      "deliverableIds": [],
+      "likelihood": 3,
+      "milestoneIds": [],
+      "ownerSubject": null,
+      "plan": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "raisedBy": "ann",
+      "resolution": null,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "severity": 2,
+      "status": "open",
+      "title": "sealed title",
+    },
+  ],
+  true,
+]
+`;
+
 exports[`scenarios: m-r projects.addSharePointFile: an item once per project 1`] = `
 [
   "string",
@@ -4000,7 +4042,12 @@ exports[`scenarios: m-r projects.clearFolder: once; the files it put there stay 
 exports[`scenarios: m-r projects.create: with its people and first plan; bare 1`] = `
 [
   {
+    "archivedAt": null,
     "charterApproval": "any",
+    "closedAs": null,
+    "closedAt": null,
+    "closedBy": null,
+    "closingNote": null,
     "goal": "One place for new clients",
     "name": "Portal",
     "ownerSubject": "ann",
@@ -4019,7 +4066,12 @@ exports[`scenarios: m-r projects.create: with its people and first plan; bare 1`
     "0.1 Stakeholder list null not_started 2026-11-18",
   ],
   {
+    "archivedAt": null,
     "charterApproval": "any",
+    "closedAs": null,
+    "closedAt": null,
+    "closedBy": null,
+    "closingNote": null,
     "goal": null,
     "name": "Bare",
     "ownerSubject": "bob",
@@ -4086,6 +4138,21 @@ exports[`scenarios: m-r projects.deletePostedUpdate: a posted update goes; a dra
     "00000000-0000-4000-8000-000000000082",
   ],
   true,
+]
+`;
+
+exports[`scenarios: m-r projects.deleteRisk: goes with what it touched; not another project's 1`] = `
+[
+  false,
+  true,
+  [
+    "00000000-0000-4000-8000-000000000102",
+  ],
+  true,
+  true,
+  [
+    "00000000-0000-4000-8000-000000000102",
+  ],
 ]
 `;
 
@@ -4168,7 +4235,12 @@ exports[`scenarios: m-r projects.fileMoved: the pointer takes the file’s place
 exports[`scenarios: m-r projects.get: one; missing 1`] = `
 [
   {
+    "archivedAt": null,
     "charterApproval": "any",
+    "closedAs": null,
+    "closedAt": null,
+    "closedBy": null,
+    "closingNote": null,
     "createdAt": {
       "$date": "2026-01-01T00:00:00.000Z",
     },
@@ -4575,6 +4647,88 @@ exports[`scenarios: m-r projects.listRequests: one project's, newest first; none
   [
     "00000000-0000-4000-8000-000000000063",
   ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listRisks: by project, oldest first, each with what it touches in plan order 1`] = `
+[
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "deliverableIds": [
+        "00000000-0000-4000-8000-000000000022",
+        "00000000-0000-4000-8000-000000000023",
+      ],
+      "id": "00000000-0000-4000-8000-000000000101",
+      "likelihood": 3,
+      "milestoneIds": [
+        "00000000-0000-4000-8000-000000000012",
+      ],
+      "ownerSubject": "bob",
+      "plan": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "raisedBy": "ann",
+      "resolution": null,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "severity": 3,
+      "status": "open",
+      "title": "Staging not ready",
+      "updatedAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T01:01:00.000Z",
+      },
+      "deliverableIds": [],
+      "id": "00000000-0000-4000-8000-000000000102",
+      "likelihood": 1,
+      "milestoneIds": [],
+      "ownerSubject": "bob",
+      "plan": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "raisedBy": "ann",
+      "resolution": "sealed how it ended",
+      "resolvedAt": {
+        "$date": "2026-01-01T01:05:00.000Z",
+      },
+      "resolvedBy": "ann",
+      "severity": 2,
+      "status": "resolved",
+      "title": "Budget not confirmed",
+      "updatedAt": {
+        "$date": "2026-01-01T01:01:00.000Z",
+      },
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T01:02:00.000Z",
+      },
+      "deliverableIds": [],
+      "id": "00000000-0000-4000-8000-000000000103",
+      "likelihood": 2,
+      "milestoneIds": [],
+      "ownerSubject": "bob",
+      "plan": null,
+      "projectId": "00000000-0000-4000-8000-000000000002",
+      "raisedBy": "ann",
+      "resolution": null,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "severity": 1,
+      "status": "open",
+      "title": "Lift out of order",
+      "updatedAt": {
+        "$date": "2026-01-01T01:02:00.000Z",
+      },
+    },
+  ],
+  [],
   [],
 ]
 `;
@@ -5139,7 +5293,42 @@ exports[`scenarios: m-r projects.update: given fields only; missing 1`] = `
   true,
   true,
   {
+    "archivedAt": null,
     "charterApproval": "all",
+    "closedAs": null,
+    "closedAt": null,
+    "closedBy": null,
+    "closingNote": null,
+    "goal": "Portal goal",
+    "name": "Client portal",
+    "ownerSubject": "bob",
+    "targetDate": null,
+  },
+  true,
+  {
+    "archivedAt": {
+      "$date": "2026-01-01T01:21:00.000Z",
+    },
+    "charterApproval": "all",
+    "closedAs": "cancelled",
+    "closedAt": {
+      "$date": "2026-01-01T01:20:00.000Z",
+    },
+    "closedBy": "bob",
+    "closingNote": "sealed closing note",
+    "goal": "Portal goal",
+    "name": "Client portal",
+    "ownerSubject": "bob",
+    "targetDate": null,
+  },
+  true,
+  {
+    "archivedAt": null,
+    "charterApproval": "all",
+    "closedAs": null,
+    "closedAt": null,
+    "closedBy": null,
+    "closingNote": null,
     "goal": "Portal goal",
     "name": "Client portal",
     "ownerSubject": "bob",
@@ -5232,6 +5421,87 @@ exports[`scenarios: m-r projects.updateMilestone: given fields only; done and op
   true,
   false,
   false,
+]
+`;
+
+exports[`scenarios: m-r projects.updateRisk: given fields only; ties replaced when given; not another project's 1`] = `
+[
+  false,
+  true,
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "deliverableIds": [
+        "00000000-0000-4000-8000-000000000022",
+        "00000000-0000-4000-8000-000000000023",
+      ],
+      "id": "00000000-0000-4000-8000-000000000101",
+      "likelihood": 1,
+      "milestoneIds": [
+        "00000000-0000-4000-8000-000000000012",
+      ],
+      "ownerSubject": null,
+      "plan": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "raisedBy": "ann",
+      "resolution": null,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "severity": 3,
+      "status": "open",
+      "title": "Staging not ready",
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T01:01:00.000Z",
+      },
+      "deliverableIds": [],
+      "id": "00000000-0000-4000-8000-000000000102",
+      "likelihood": 1,
+      "milestoneIds": [],
+      "ownerSubject": "bob",
+      "plan": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "raisedBy": "ann",
+      "resolution": "sealed how it ended",
+      "resolvedAt": {
+        "$date": "2026-01-01T01:05:00.000Z",
+      },
+      "resolvedBy": "ann",
+      "severity": 2,
+      "status": "resolved",
+      "title": "Budget not confirmed",
+    },
+  ],
+  true,
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "deliverableIds": [],
+      "id": "00000000-0000-4000-8000-000000000101",
+      "likelihood": 1,
+      "milestoneIds": [
+        "00000000-0000-4000-8000-000000000011",
+      ],
+      "ownerSubject": null,
+      "plan": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "raisedBy": "ann",
+      "resolution": "sealed how it ended",
+      "resolvedAt": {
+        "$date": "2026-01-01T01:10:00.000Z",
+      },
+      "resolvedBy": "ann",
+      "severity": 3,
+      "status": "resolved",
+      "title": "Staging not ready",
+    },
+  ],
+  true,
 ]
 `;
 

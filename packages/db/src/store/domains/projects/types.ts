@@ -18,6 +18,14 @@ export interface ProjectRecord {
   targetDate: string | null;
   /** How many sponsors a charter needs: `any`, `majority` or `all`, as stored. */
   charterApproval: string;
+  /** How it ended, `completed` or `cancelled` as stored; null while it is running. */
+  closedAs: string | null;
+  closedAt: Date | null;
+  closedBy: string | null;
+  /** The note it was closed with, as the caller sealed it. */
+  closingNote: string | null;
+  /** When a closed project was put away; null while it is on its people's lists. */
+  archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -171,6 +179,64 @@ export interface ProjectUpdateRecord {
   updatedAt: Date;
 }
 
+/**
+ * Something that could go wrong on a project. `title`, `plan` and
+ * `resolution` are text as the caller sealed it; severity and likelihood
+ * are 1 to 3, and what level that makes is the caller's to say.
+ */
+export interface ProjectRiskRecord {
+  id: string;
+  projectId: string;
+  title: string;
+  severity: number;
+  likelihood: number;
+  /** What is being done about it. */
+  plan: string | null;
+  /** Who is watching it; null while nobody is. */
+  ownerSubject: string | null;
+  /** open or resolved. */
+  status: string;
+  /** How it ended. */
+  resolution: string | null;
+  resolvedBy: string | null;
+  resolvedAt: Date | null;
+  raisedBy: string;
+  /** The milestones and deliverables it touches, each in plan order; both empty for the whole project. */
+  milestoneIds: string[];
+  deliverableIds: string[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** What a risk touches. Ids that are not this project's are left out. */
+export interface RiskTies {
+  milestoneIds: string[];
+  deliverableIds: string[];
+}
+
+export interface NewProjectRisk extends RiskTies {
+  title: string;
+  severity: number;
+  likelihood: number;
+  plan: string | null;
+  ownerSubject: string | null;
+  raisedBy: string;
+}
+
+/** Absent fields stay. `ties`, when given, replace what the risk touched. */
+export interface RiskPatch {
+  title?: string;
+  severity?: number;
+  likelihood?: number;
+  plan?: string | null;
+  ownerSubject?: string | null;
+  status?: string;
+  resolution?: string | null;
+  resolvedBy?: string | null;
+  resolvedAt?: Date | null;
+  ties?: RiskTies;
+}
+
 export interface ProjectUpdateDraft {
   body: string;
   periodStart: string;
@@ -300,6 +366,11 @@ export interface ProjectPatch {
   charterApproval?: string;
   /** Whose the project is: who its key is opened as when nobody is looking. */
   ownerSubject?: string;
+  closedAs?: string | null;
+  closedAt?: Date | null;
+  closedBy?: string | null;
+  closingNote?: string | null;
+  archivedAt?: Date | null;
 }
 
 /** Absent fields stay. */
@@ -543,4 +614,11 @@ export interface ProjectStore {
   ): Promise<boolean>;
   /** Delete one of a project's posted updates; false when it has none such. */
   deletePostedUpdate(projectId: string, updateId: string): Promise<boolean>;
+
+  /** Each project's risks, oldest first, with what each touches. */
+  listRisks(projectIds: string[]): Promise<ProjectRiskRecord[]>;
+  addRisk(projectId: string, risk: NewProjectRisk): Promise<string>;
+  /** False when the risk is not this project's. */
+  updateRisk(projectId: string, riskId: string, patch: RiskPatch): Promise<boolean>;
+  deleteRisk(projectId: string, riskId: string): Promise<boolean>;
 }

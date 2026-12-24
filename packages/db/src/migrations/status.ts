@@ -282,6 +282,7 @@ export const EXPECTED_MIGRATIONS = [
   '256-pr-merge-watch',
   '257-briefing-done',
   '258-project-blocked-and-edited-updates',
+  '259-project-risks-and-closing',
 ];
 
 export interface MigrationStatus {

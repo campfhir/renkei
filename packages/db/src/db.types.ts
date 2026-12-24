@@ -1757,8 +1757,40 @@ export interface ProjectRequests {
   status: Generated<string>;
 }
 
+export interface ProjectRiskDeliverables {
+  deliverable_id: string;
+  risk_id: string;
+}
+
+export interface ProjectRiskMilestones {
+  milestone_id: string;
+  risk_id: string;
+}
+
+export interface ProjectRisks {
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  likelihood: number;
+  owner_subject: string | null;
+  plan: string | null;
+  project_id: string;
+  raised_by: string;
+  resolution: string | null;
+  resolved_at: Timestamp | null;
+  resolved_by: string | null;
+  severity: number;
+  status: Generated<string>;
+  title: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface Projects {
+  archived_at: Timestamp | null;
   charter_approval: Generated<string>;
+  closed_as: string | null;
+  closed_at: Timestamp | null;
+  closed_by: string | null;
+  closing_note: string | null;
   created_at: Generated<Timestamp>;
   goal: string | null;
   id: Generated<string>;
@@ -2452,6 +2484,9 @@ export interface DB {
   project_requests: ProjectRequests;
   project_sharepoint_files: ProjectSharepointFiles;
   project_sharepoint_folders: ProjectSharepointFolders;
+  project_risk_deliverables: ProjectRiskDeliverables;
+  project_risk_milestones: ProjectRiskMilestones;
+  project_risks: ProjectRisks;
   project_updates: ProjectUpdates;
   projects: Projects;
   prompt_libraries: PromptLibraries;

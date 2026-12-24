@@ -16,6 +16,7 @@ import type {
   ProjectMilestoneRecord,
   ProjectPatch,
   ProjectRecord,
+  RiskPatch,
 } from './types';
 
 export function projectFromRow(row: Selectable<Projects>): ProjectRecord {
@@ -26,6 +27,11 @@ export function projectFromRow(row: Selectable<Projects>): ProjectRecord {
     goal: row.goal,
     targetDate: row.target_date,
     charterApproval: row.charter_approval,
+    closedAs: row.closed_as,
+    closedAt: row.closed_at ? new Date(row.closed_at) : null,
+    closedBy: row.closed_by,
+    closingNote: row.closing_note,
+    archivedAt: row.archived_at ? new Date(row.archived_at) : null,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
   };
@@ -106,6 +112,25 @@ export function projectPatchValues(patch: ProjectPatch) {
     ...(patch.targetDate !== undefined ? { target_date: patch.targetDate } : {}),
     ...(patch.charterApproval !== undefined ? { charter_approval: patch.charterApproval } : {}),
     ...(patch.ownerSubject !== undefined ? { owner_subject: patch.ownerSubject } : {}),
+    ...(patch.closedAs !== undefined ? { closed_as: patch.closedAs } : {}),
+    ...(patch.closedAt !== undefined ? { closed_at: patch.closedAt } : {}),
+    ...(patch.closedBy !== undefined ? { closed_by: patch.closedBy } : {}),
+    ...(patch.closingNote !== undefined ? { closing_note: patch.closingNote } : {}),
+    ...(patch.archivedAt !== undefined ? { archived_at: patch.archivedAt } : {}),
+  };
+}
+
+export function riskPatchValues(patch: RiskPatch) {
+  return {
+    ...(patch.title !== undefined ? { title: patch.title } : {}),
+    ...(patch.severity !== undefined ? { severity: patch.severity } : {}),
+    ...(patch.likelihood !== undefined ? { likelihood: patch.likelihood } : {}),
+    ...(patch.plan !== undefined ? { plan: patch.plan } : {}),
+    ...(patch.ownerSubject !== undefined ? { owner_subject: patch.ownerSubject } : {}),
+    ...(patch.status !== undefined ? { status: patch.status } : {}),
+    ...(patch.resolution !== undefined ? { resolution: patch.resolution } : {}),
+    ...(patch.resolvedBy !== undefined ? { resolved_by: patch.resolvedBy } : {}),
+    ...(patch.resolvedAt !== undefined ? { resolved_at: patch.resolvedAt } : {}),
   };
 }
 

@@ -9,6 +9,7 @@ const RUN = { first: uid(51), second: uid(52), other: uid(53) };
 const CHARTER = { first: uid(31), second: uid(32), moves: uid(33) };
 const ASK = { open: uid(61), taken: uid(62), moves: uid(63) };
 const NOTE = { first: uid(81), draft: uid(82), moves: uid(83) };
+const RISK = { staging: uid(101), budget: uid(102), moves: uid(103) };
 const FILE = { brief: uid(71), notes: uid(72) };
 const MOVE = uid(95);
 const DOC = { brief: uid(91), plan: uid(92), moves: uid(93) };
@@ -242,6 +243,22 @@ const fixture = {
     update(NOTE.draft, PROJECT.portal, 52, 'draft'),
     update(NOTE.moves, PROJECT.move, 51),
   ],
+  project_risks: [
+    risk(RISK.staging, PROJECT.portal, 'Staging not ready', 3, 3, 60),
+    {
+      ...risk(RISK.budget, PROJECT.portal, 'Budget not confirmed', 2, 1, 61),
+      status: 'resolved',
+      resolution: 'sealed how it ended',
+      resolved_by: ANN,
+      resolved_at: at(65),
+    },
+    risk(RISK.moves, PROJECT.move, 'Lift out of order', 1, 2, 62),
+  ],
+  project_risk_milestones: [{ risk_id: RISK.staging, milestone_id: STEP.design }],
+  project_risk_deliverables: [
+    { risk_id: RISK.staging, deliverable_id: WORK.emails },
+    { risk_id: RISK.staging, deliverable_id: WORK.flow },
+  ],
   project_files: [
     { project_id: PROJECT.portal, artifact_id: FILE.notes, added_by: BOB, created_at: at(42) },
     { project_id: PROJECT.portal, artifact_id: FILE.brief, added_by: ANN, created_at: at(41) },
@@ -309,6 +326,31 @@ const settled = <T extends { id?: string; createdAt?: Date; updatedAt?: Date }>(
   return rest;
 };
 /** Whether a write moved the project up: its `updatedAt` is no longer the fixture's. */
+function risk(
+  id: string,
+  projectId: string,
+  title: string,
+  severity: number,
+  likelihood: number,
+  minute: number
+) {
+  return {
+    id,
+    project_id: projectId,
+    title,
+    severity,
+    likelihood,
+    plan: null,
+    owner_subject: BOB,
+    raised_by: ANN,
+    created_at: at(minute),
+    updated_at: at(minute),
+  };
+}
+/** A risk without the moment the database last wrote it. */
+const risksOf = async (store: DataStore, projectId: string) =>
+  (await store.projects.listRisks([projectId])).map(({ updatedAt: _updatedAt, ...row }) => row);
+
 const touched = async (store: DataStore, projectId: string) =>
   (await store.projects.get(projectId))?.updatedAt.getTime() !== at(5).getTime();
 const named = (rows: { name: string; position: number }[]) =>
@@ -391,6 +433,23 @@ export const projectScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       await store.projects.update(PROJECT.portal, { name: 'Client portal', targetDate: null }),
       await store.projects.update(PROJECT.portal, { charterApproval: 'all', ownerSubject: BOB }),
+      settled(await store.projects.get(PROJECT.portal)),
+      // Closed with a note and put away, then opened again.
+      await store.projects.update(PROJECT.portal, {
+        closedAs: 'cancelled',
+        closedAt: at(80),
+        closedBy: BOB,
+        closingNote: 'sealed closing note',
+        archivedAt: at(81),
+      }),
+      settled(await store.projects.get(PROJECT.portal)),
+      await store.projects.update(PROJECT.portal, {
+        closedAs: null,
+        closedAt: null,
+        closedBy: null,
+        closingNote: null,
+        archivedAt: null,
+      }),
       settled(await store.projects.get(PROJECT.portal)),
       await touched(store, PROJECT.portal),
       await store.projects.update(uid(999), { name: 'x' }),
@@ -946,6 +1005,85 @@ export const projectScenarios: Scenario<DataStore>[] = [
       await store.projects.deletePostedUpdate(PROJECT.portal, NOTE.first),
       (await store.projects.listUpdates(PROJECT.portal)).map((row) => row.id),
       await touched(store, PROJECT.portal),
+    ],
+  },
+  {
+    method: 'projects.listRisks',
+    name: 'by project, oldest first, each with what it touches in plan order',
+    fixture,
+    run: async (store) => [
+      await store.projects.listRisks([PROJECT.portal, PROJECT.move]),
+      await store.projects.listRisks([PROJECT.bobs]),
+      await store.projects.listRisks([]),
+    ],
+  },
+  {
+    method: 'projects.addRisk',
+    name: "tied to the project's own milestones and deliverables only; to none",
+    fixture,
+    run: async (store) => {
+      const about = {
+        title: 'sealed title',
+        severity: 2,
+        likelihood: 3,
+        plan: 'sealed plan',
+        ownerSubject: BOB,
+        raisedBy: ANN,
+      };
+      const tied = await store.projects.addRisk(PROJECT.portal, {
+        ...about,
+        milestoneIds: [STEP.charter, STEP.floor],
+        deliverableIds: [WORK.list, WORK.plan],
+      });
+      const whole = await store.projects.addRisk(PROJECT.portal, {
+        ...about,
+        plan: null,
+        ownerSubject: null,
+        milestoneIds: [],
+        deliverableIds: [],
+      });
+      return [
+        (await store.projects.listRisks([PROJECT.portal]))
+          .filter((row) => row.id === tied || row.id === whole)
+          .map(({ id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...row }) => row),
+        await touched(store, PROJECT.portal),
+      ];
+    },
+  },
+  {
+    method: 'projects.updateRisk',
+    name: "given fields only; ties replaced when given; not another project's",
+    fixture,
+    run: async (store) => [
+      await store.projects.updateRisk(PROJECT.move, RISK.staging, { title: 'x' }),
+      await store.projects.updateRisk(PROJECT.portal, RISK.staging, {
+        likelihood: 1,
+        ownerSubject: null,
+      }),
+      await risksOf(store, PROJECT.portal),
+      await store.projects.updateRisk(PROJECT.portal, RISK.staging, {
+        status: 'resolved',
+        resolution: 'sealed how it ended',
+        resolvedBy: ANN,
+        resolvedAt: at(70),
+        ties: { milestoneIds: [STEP.charter, STEP.floor], deliverableIds: [] },
+      }),
+      (await risksOf(store, PROJECT.portal)).filter((row) => row.id === RISK.staging),
+      await touched(store, PROJECT.portal),
+    ],
+  },
+  {
+    method: 'projects.deleteRisk',
+    name: "goes with what it touched; not another project's",
+    fixture,
+    run: async (store) => [
+      await store.projects.deleteRisk(PROJECT.move, RISK.staging),
+      await store.projects.deleteRisk(PROJECT.portal, RISK.staging),
+      (await store.projects.listRisks([PROJECT.portal])).map((row) => row.id),
+      await touched(store, PROJECT.portal),
+      // A milestone that goes takes its ties, not the risk.
+      await store.projects.deleteMilestone(PROJECT.portal, STEP.design),
+      (await store.projects.listRisks([PROJECT.portal])).map((row) => row.id),
     ],
   },
   {
