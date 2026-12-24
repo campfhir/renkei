@@ -281,6 +281,7 @@ export const EXPECTED_MIGRATIONS = [
   '255-ci-repositories',
   '256-pr-merge-watch',
   '257-briefing-done',
+  '258-project-blocked-and-edited-updates',
 ];
 
 export interface MigrationStatus {

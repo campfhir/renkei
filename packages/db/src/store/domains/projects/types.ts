@@ -53,7 +53,7 @@ export interface ProjectDeliverableRecord {
   name: string;
   /** Whose it is; null while it is nobody's. */
   ownerSubject: string | null;
-  /** `not_started`, `in_progress`, `in_review` or `done`, as stored. */
+  /** `not_started`, `in_progress`, `blocked`, `in_review` or `done`, as stored. */
   status: string;
   dueDate: string | null;
   position: number;
@@ -68,6 +68,8 @@ export interface ProjectDeliverableRecord {
   reviewNote: string | null;
   /** The bot helping with it, if one is. */
   helperAgentId: string | null;
+  /** What is in the way while it is blocked, as the caller sealed it. */
+  blockedReason: string | null;
   updatedAt: Date;
 }
 
@@ -163,6 +165,8 @@ export interface ProjectUpdateRecord {
   draftedByAgentId: string | null;
   postedBy: string | null;
   postedAt: Date | null;
+  /** When a posted update was last corrected; null while it reads as posted. */
+  editedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -318,6 +322,7 @@ export interface DeliverablePatch {
   reviewedAt?: Date | null;
   reviewNote?: string | null;
   helperAgentId?: string | null;
+  blockedReason?: string | null;
 }
 
 /** Every change to a project's people or plan also bumps the project's `updatedAt`. */
@@ -358,6 +363,12 @@ export interface ProjectStore {
   addMilestone(projectId: string, milestone: NewMilestone): Promise<string>;
   /** Change one of a project's milestones; false when it has no such milestone. */
   updateMilestone(projectId: string, milestoneId: string, patch: MilestonePatch): Promise<boolean>;
+  /**
+   * Put one of a project's milestones at `position` in the plan, counted
+   * from 0 (past the end is the end); the others keep their order around
+   * it. False when the project has no such milestone.
+   */
+  moveMilestone(projectId: string, milestoneId: string, position: number): Promise<boolean>;
   /** Delete one of a project's milestones with its deliverables; false when it has none such. */
   deleteMilestone(projectId: string, milestoneId: string): Promise<boolean>;
 
@@ -374,6 +385,17 @@ export interface ProjectStore {
     projectId: string,
     deliverableId: string,
     patch: DeliverablePatch
+  ): Promise<boolean>;
+  /**
+   * Put one of a project's deliverables at `position` under `milestoneId`,
+   * its own milestone or another of the project's, counted from 0 (past
+   * the end is the end); the others keep their order around it. False
+   * when the project has no such deliverable or milestone.
+   */
+  moveDeliverable(
+    projectId: string,
+    deliverableId: string,
+    to: { milestoneId: string; position: number }
   ): Promise<boolean>;
   /** Delete one of a project's deliverables; false when it has none such. */
   deleteDeliverable(projectId: string, deliverableId: string): Promise<boolean>;
@@ -509,4 +531,16 @@ export interface ProjectStore {
   ): Promise<boolean>;
   /** Throw a draft update away; false when the project has no such draft. */
   discardUpdateDraft(projectId: string, updateId: string): Promise<boolean>;
+  /**
+   * Correct one of a project's posted updates: its text as it now reads,
+   * and when it was corrected. False when the project has no such posted
+   * update.
+   */
+  editPostedUpdate(
+    projectId: string,
+    updateId: string,
+    edited: { body: string; editedAt: Date }
+  ): Promise<boolean>;
+  /** Delete one of a project's posted updates; false when it has none such. */
+  deletePostedUpdate(projectId: string, updateId: string): Promise<boolean>;
 }

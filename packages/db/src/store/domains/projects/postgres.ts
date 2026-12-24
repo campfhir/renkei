@@ -268,6 +268,39 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
       if (found) await touch(db(), projectId);
       return found;
     },
+    async moveMilestone(projectId, milestoneId, position) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const found = await trx
+            .selectFrom('project_milestones')
+            .select('id')
+            .where('project_id', '=', projectId)
+            .where('id', '=', milestoneId)
+            .forUpdate()
+            .executeTakeFirst();
+          if (!found) return false;
+          // The others close ranks in their order, then open a place for it.
+          await sql`
+            WITH others AS (
+              SELECT id, ROW_NUMBER() OVER (ORDER BY position, id) - 1 AS place
+                FROM project_milestones
+               WHERE project_id = ${projectId} AND id <> ${milestoneId}
+            ), placed AS (
+              SELECT id, CASE WHEN place >= ${position} THEN place + 1 ELSE place END AS place
+                FROM others
+              UNION ALL
+              SELECT ${milestoneId}::uuid, LEAST(${position}, (SELECT COUNT(*) FROM others))
+            )
+            UPDATE project_milestones m
+               SET position = placed.place
+              FROM placed
+             WHERE m.id = placed.id
+          `.execute(trx);
+          await touch(trx, projectId);
+          return true;
+        });
+    },
     async deleteMilestone(projectId, milestoneId) {
       const result = await db()
         .deleteFrom('project_milestones')
@@ -328,6 +361,49 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
       const updated = Number(result.numUpdatedRows) > 0;
       if (updated) await touch(db(), projectId);
       return updated;
+    },
+    async moveDeliverable(projectId, deliverableId, to) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const [deliverable, milestone] = await Promise.all([
+            trx
+              .selectFrom('project_deliverables')
+              .select('id')
+              .where('project_id', '=', projectId)
+              .where('id', '=', deliverableId)
+              .forUpdate()
+              .executeTakeFirst(),
+            trx
+              .selectFrom('project_milestones')
+              .select('id')
+              .where('project_id', '=', projectId)
+              .where('id', '=', to.milestoneId)
+              .executeTakeFirst(),
+          ]);
+          if (!deliverable || !milestone) return false;
+          // Where it left keeps its order; where it lands closes ranks around it.
+          await sql`
+            WITH others AS (
+              SELECT id, ROW_NUMBER() OVER (ORDER BY position, id) - 1 AS place
+                FROM project_deliverables
+               WHERE milestone_id = ${to.milestoneId} AND id <> ${deliverableId}
+            ), placed AS (
+              SELECT id, CASE WHEN place >= ${to.position} THEN place + 1 ELSE place END AS place
+                FROM others
+              UNION ALL
+              SELECT ${deliverableId}::uuid, LEAST(${to.position}, (SELECT COUNT(*) FROM others))
+            )
+            UPDATE project_deliverables d
+               SET position = placed.place,
+                   milestone_id = ${to.milestoneId},
+                   updated_at = NOW()
+              FROM placed
+             WHERE d.id = placed.id
+          `.execute(trx);
+          await touch(trx, projectId);
+          return true;
+        });
     },
     async deleteDeliverable(projectId, deliverableId) {
       const result = await db()
@@ -864,6 +940,7 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         draftedByAgentId: row.drafted_by_agent_id,
         postedBy: row.posted_by,
         postedAt: row.posted_at ? new Date(row.posted_at) : null,
+        editedAt: row.edited_at ? new Date(row.edited_at) : null,
         createdAt: new Date(row.created_at),
         updatedAt: new Date(row.updated_at),
       }));
@@ -915,6 +992,29 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         .where('status', '=', 'draft')
         .executeTakeFirst();
       return Number(result.numDeletedRows) > 0;
+    },
+    async editPostedUpdate(projectId, updateId, edited) {
+      const result = await db()
+        .updateTable('project_updates')
+        .set({ body: edited.body, edited_at: edited.editedAt, updated_at: sql<Date>`NOW()` })
+        .where('project_id', '=', projectId)
+        .where('id', '=', updateId)
+        .where('status', '=', 'posted')
+        .executeTakeFirst();
+      const done = Number(result.numUpdatedRows) > 0;
+      if (done) await touch(db(), projectId);
+      return done;
+    },
+    async deletePostedUpdate(projectId, updateId) {
+      const result = await db()
+        .deleteFrom('project_updates')
+        .where('project_id', '=', projectId)
+        .where('id', '=', updateId)
+        .where('status', '=', 'posted')
+        .executeTakeFirst();
+      const done = Number(result.numDeletedRows) > 0;
+      if (done) await touch(db(), projectId);
+      return done;
     },
   };
 }

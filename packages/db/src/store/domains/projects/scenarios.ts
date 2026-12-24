@@ -544,6 +544,34 @@ export const projectScenarios: Scenario<DataStore>[] = [
     },
   },
   {
+    method: 'projects.moveMilestone',
+    name: "to the front, past the end, where it is; another project's",
+    fixture,
+    run: async (store) => {
+      const launch = await store.projects.addMilestone(PROJECT.portal, {
+        name: 'Launch',
+        dueDate: null,
+      });
+      const plan = async () => named(await store.projects.listMilestones([PROJECT.portal]));
+      const before = await plan();
+      const toFront = await store.projects.moveMilestone(PROJECT.portal, launch, 0);
+      const front = await plan();
+      await store.projects.moveMilestone(PROJECT.portal, STEP.charter, 99);
+      const pastEnd = await plan();
+      await store.projects.moveMilestone(PROJECT.portal, STEP.design, 1);
+      return [
+        before,
+        toFront,
+        front,
+        pastEnd,
+        await plan(),
+        await touched(store, PROJECT.portal),
+        await store.projects.moveMilestone(PROJECT.move, STEP.design, 0),
+        named(await store.projects.listMilestones([PROJECT.move])),
+      ];
+    },
+  },
+  {
     method: 'projects.deleteMilestone',
     name: "takes its deliverables; another project's",
     fixture,
@@ -610,6 +638,7 @@ export const projectScenarios: Scenario<DataStore>[] = [
         reviewedAt: at(50),
         reviewNote: 'sealed note',
         helperAgentId: BOT.watcher,
+        blockedReason: 'sealed reason',
       });
       const emails = (await store.projects.listDeliverables([PROJECT.portal])).find(
         (row) => row.id === WORK.emails
@@ -620,6 +649,41 @@ export const projectScenarios: Scenario<DataStore>[] = [
         emails?.updatedAt.getTime() !== at(0).getTime(),
         await touched(store, PROJECT.portal),
         await store.projects.updateDeliverable(PROJECT.move, WORK.emails, { status: 'done' }),
+      ];
+    },
+  },
+  {
+    method: 'projects.moveDeliverable',
+    name: "within its milestone; to another; not to another project's milestone",
+    fixture,
+    run: async (store) => {
+      const plan = async () =>
+        (await store.projects.listDeliverables([PROJECT.portal])).map(
+          (row) =>
+            `${row.milestoneId === STEP.design ? 'design' : 'charter'} ${row.position} ${row.name}`
+        );
+      const first = await store.projects.moveDeliverable(PROJECT.portal, WORK.emails, {
+        milestoneId: STEP.design,
+        position: 0,
+      });
+      const within = await plan();
+      await store.projects.moveDeliverable(PROJECT.portal, WORK.flow, {
+        milestoneId: STEP.charter,
+        position: 5,
+      });
+      return [
+        first,
+        within,
+        await plan(),
+        await touched(store, PROJECT.portal),
+        await store.projects.moveDeliverable(PROJECT.portal, WORK.list, {
+          milestoneId: STEP.floor,
+          position: 0,
+        }),
+        await store.projects.moveDeliverable(PROJECT.move, WORK.list, {
+          milestoneId: STEP.floor,
+          position: 0,
+        }),
       ];
     },
   },
@@ -848,6 +912,40 @@ export const projectScenarios: Scenario<DataStore>[] = [
       await store.projects.discardUpdateDraft(PROJECT.portal, NOTE.draft),
       await store.projects.discardUpdateDraft(PROJECT.portal, NOTE.draft),
       (await store.projects.listUpdates(PROJECT.portal)).map((row) => row.id),
+    ],
+  },
+  {
+    method: 'projects.editPostedUpdate',
+    name: "a posted update is corrected; not a draft, not another project's",
+    fixture,
+    run: async (store) => {
+      const edited = { body: 'sealed as corrected', editedAt: at(70) };
+      return [
+        await store.projects.editPostedUpdate(PROJECT.move, NOTE.first, edited),
+        await store.projects.editPostedUpdate(PROJECT.portal, NOTE.draft, edited),
+        await store.projects.editPostedUpdate(PROJECT.portal, NOTE.first, edited),
+        (await store.projects.listUpdates(PROJECT.portal)).map(
+          ({ id, status, body, editedAt }) => ({
+            id,
+            status,
+            body,
+            editedAt,
+          })
+        ),
+        await touched(store, PROJECT.portal),
+      ];
+    },
+  },
+  {
+    method: 'projects.deletePostedUpdate',
+    name: "a posted update goes; a draft stays; not another project's",
+    fixture,
+    run: async (store) => [
+      await store.projects.deletePostedUpdate(PROJECT.move, NOTE.first),
+      await store.projects.deletePostedUpdate(PROJECT.portal, NOTE.draft),
+      await store.projects.deletePostedUpdate(PROJECT.portal, NOTE.first),
+      (await store.projects.listUpdates(PROJECT.portal)).map((row) => row.id),
+      await touched(store, PROJECT.portal),
     ],
   },
   {

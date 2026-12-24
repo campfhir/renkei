@@ -4077,6 +4077,18 @@ exports[`scenarios: m-r projects.deleteMilestone: takes its deliverables; anothe
 ]
 `;
 
+exports[`scenarios: m-r projects.deletePostedUpdate: a posted update goes; a draft stays; not another project's 1`] = `
+[
+  false,
+  false,
+  true,
+  [
+    "00000000-0000-4000-8000-000000000082",
+  ],
+  true,
+]
+`;
+
 exports[`scenarios: m-r projects.discardUpdateDraft: a draft goes; a posted update stays 1`] = `
 [
   false,
@@ -4085,6 +4097,31 @@ exports[`scenarios: m-r projects.discardUpdateDraft: a draft goes; a posted upda
   [
     "00000000-0000-4000-8000-000000000081",
   ],
+]
+`;
+
+exports[`scenarios: m-r projects.editPostedUpdate: a posted update is corrected; not a draft, not another project's 1`] = `
+[
+  false,
+  false,
+  true,
+  [
+    {
+      "body": "sealed update 52",
+      "editedAt": null,
+      "id": "00000000-0000-4000-8000-000000000082",
+      "status": "draft",
+    },
+    {
+      "body": "sealed as corrected",
+      "editedAt": {
+        "$date": "2026-01-01T01:10:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000081",
+      "status": "posted",
+    },
+  ],
+  true,
 ]
 `;
 
@@ -4283,6 +4320,7 @@ exports[`scenarios: m-r projects.listDeliverables: by project and milestone, in 
 [
   [
     {
+      "blockedReason": null,
       "doneWhen": null,
       "dueDate": null,
       "handedInAt": null,
@@ -4302,6 +4340,7 @@ exports[`scenarios: m-r projects.listDeliverables: by project and milestone, in 
       },
     },
     {
+      "blockedReason": null,
       "doneWhen": null,
       "dueDate": null,
       "handedInAt": null,
@@ -4321,6 +4360,7 @@ exports[`scenarios: m-r projects.listDeliverables: by project and milestone, in 
       },
     },
     {
+      "blockedReason": null,
       "doneWhen": null,
       "dueDate": null,
       "handedInAt": null,
@@ -4340,6 +4380,7 @@ exports[`scenarios: m-r projects.listDeliverables: by project and milestone, in 
       },
     },
     {
+      "blockedReason": null,
       "doneWhen": null,
       "dueDate": null,
       "handedInAt": null,
@@ -4657,6 +4698,7 @@ exports[`scenarios: m-r projects.listUpdates: one project's, newest first; none 
       },
       "draftedBy": "ann",
       "draftedByAgentId": "00000000-0000-4000-8000-000000000042",
+      "editedAt": null,
       "id": "00000000-0000-4000-8000-000000000082",
       "periodEnd": "2026-12-13",
       "periodStart": "2026-12-07",
@@ -4675,6 +4717,7 @@ exports[`scenarios: m-r projects.listUpdates: one project's, newest first; none 
       },
       "draftedBy": "ann",
       "draftedByAgentId": null,
+      "editedAt": null,
       "id": "00000000-0000-4000-8000-000000000081",
       "periodEnd": "2026-12-13",
       "periodStart": "2026-12-07",
@@ -4711,6 +4754,56 @@ exports[`scenarios: m-r projects.member: on it; not on it 1`] = `
     "subject": "cat",
   },
   null,
+]
+`;
+
+exports[`scenarios: m-r projects.moveDeliverable: within its milestone; to another; not to another project's milestone 1`] = `
+[
+  true,
+  [
+    "design 0 Welcome emails",
+    "design 1 Pilot client list",
+    "design 2 Onboarding flow design",
+  ],
+  [
+    "charter 0 Onboarding flow design",
+    "design 0 Welcome emails",
+    "design 1 Pilot client list",
+  ],
+  true,
+  false,
+  false,
+]
+`;
+
+exports[`scenarios: m-r projects.moveMilestone: to the front, past the end, where it is; another project's 1`] = `
+[
+  [
+    "0 Charter approved",
+    "1 Design signed off",
+    "2 Launch",
+  ],
+  true,
+  [
+    "0 Launch",
+    "1 Charter approved",
+    "2 Design signed off",
+  ],
+  [
+    "0 Launch",
+    "1 Design signed off",
+    "2 Charter approved",
+  ],
+  [
+    "0 Launch",
+    "1 Design signed off",
+    "2 Charter approved",
+  ],
+  true,
+  false,
+  [
+    "0 Floor plan agreed",
+  ],
 ]
 `;
 
@@ -5089,6 +5182,7 @@ exports[`scenarios: m-r projects.updateDeliverable: given fields only; another p
 [
   true,
   {
+    "blockedReason": "sealed reason",
     "doneWhen": "sealed list",
     "dueDate": "2026-12-16",
     "handedInAt": {

@@ -71,6 +71,7 @@ export function deliverableFromRow(row: Selectable<ProjectDeliverables>): Projec
     reviewedAt: row.reviewed_at ? new Date(row.reviewed_at) : null,
     reviewNote: row.review_note,
     helperAgentId: row.helper_agent_id,
+    blockedReason: row.blocked_reason,
     updatedAt: new Date(row.updated_at),
   };
 }
@@ -128,6 +129,7 @@ export function deliverablePatchValues(patch: DeliverablePatch) {
     ...(patch.reviewedAt !== undefined ? { reviewed_at: patch.reviewedAt } : {}),
     ...(patch.reviewNote !== undefined ? { review_note: patch.reviewNote } : {}),
     ...(patch.helperAgentId !== undefined ? { helper_agent_id: patch.helperAgentId } : {}),
+    ...(patch.blockedReason !== undefined ? { blocked_reason: patch.blockedReason } : {}),
   };
 }
 

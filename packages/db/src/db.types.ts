@@ -1688,6 +1688,7 @@ export interface ProjectCharters {
 }
 
 export interface ProjectDeliverables {
+  blocked_reason: string | null;
   created_at: Generated<Timestamp>;
   done_when: string | null;
   due_date: string | null;
@@ -1802,6 +1803,7 @@ export interface ProjectUpdates {
   created_at: Generated<Timestamp>;
   drafted_by: string;
   drafted_by_agent_id: string | null;
+  edited_at: Timestamp | null;
   id: Generated<string>;
   period_end: string;
   period_start: string;
