@@ -57,22 +57,31 @@ const earliest = (a: string, b: string): string => (a < b ? a : b);
 const latest = (a: string, b: string): string => (a > b ? a : b);
 
 /** Weeks are marked while they fit; a long plan is marked by the month. */
-const WEEKS_MARKED_UP_TO_DAYS = 120;
+const WEEKS_MARKED_UP_TO_DAYS = 56;
+/** As many marks as have room for their day beside each other. */
+const MOST_TICKS = 8;
 
 function ticksOf(from: string, to: string): string[] {
-  const days = daysBetween(from, to);
   const ticks: string[] = [];
-  if (days <= WEEKS_MARKED_UP_TO_DAYS) {
+  if (daysBetween(from, to) <= WEEKS_MARKED_UP_TO_DAYS) {
     for (let day = from; day <= to; day = addDays(day, 7)) ticks.push(day);
-    return ticks;
+  } else {
+    for (let day = `${from.slice(0, 7)}-01`; day <= to;) {
+      if (day >= from) ticks.push(day);
+      const [year, month] = [Number(day.slice(0, 4)), Number(day.slice(5, 7))];
+      day = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
+    }
   }
-  for (let day = `${from.slice(0, 7)}-01`; day <= to;) {
-    if (day >= from) ticks.push(day);
-    const [year, month] = [Number(day.slice(0, 4)), Number(day.slice(5, 7))];
-    day = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
-  }
-  return ticks;
+  // A plan of years keeps every second month, or every third, and so on.
+  const every = Math.ceil(ticks.length / MOST_TICKS);
+  return ticks.filter((_, index) => index % every === 0);
 }
+
+/** "Mar 1": a mark's day. The year is the plan's, and is not repeated on every mark. */
+export const tickLabel = (day: string): string =>
+  new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(
+    new Date(`${day}T00:00:00Z`)
+  );
 
 interface Span {
   id: string;

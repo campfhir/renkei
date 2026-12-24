@@ -14,7 +14,7 @@ import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import { CLOSED_LABEL } from '@/lib/projects/closing';
 import { health, peopleCount, shortDay, type ProjectView } from '@/lib/projects/plan';
 import { openDecisions } from '@/lib/projects/decisions';
-import { isTeam, ROLE_LABEL } from '@/lib/projects/roles';
+import { isTeam, readsAlong, ROLE_LABEL } from '@/lib/projects/roles';
 import { Badge, Button, Count, Notice } from '@renkei/ui';
 import { canAnswerRequests, openRequests } from '@/lib/projects/asking';
 import { MoreTabs, TabRuler, useTabOverflow } from '@/components/tab-overflow';
@@ -29,7 +29,8 @@ import FilesTab from './files-tab';
 import PeopleTab from './people-tab';
 import PlanTab from './plan-tab';
 import ProjectForms from './project-forms';
-import type { ComposerSetup } from './project-composer';
+import { chatPlaceholder } from './chat-tab.model';
+import ProjectComposer, { type ComposerSetup } from './project-composer';
 import RisksTab from './risks-tab';
 import UpdatesTab from './updates-tab';
 import {
@@ -171,153 +172,162 @@ export default function ProjectScreen({
   );
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <header className="border-b border-gray-200 px-4 pt-3 dark:border-gray-800">
-        <p className="text-sm">
-          <Link href="/projects" className="text-blue-600 hover:underline dark:text-blue-400">
-            Projects
-          </Link>
-          <span className="text-gray-400"> / </span>
-          <span className="text-gray-600 dark:text-gray-400">{project.name}</span>
-        </p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="text-xl font-semibold">{project.name}</h1>
-          <HealthBadge health={health(project, today)} />
-          <Badge>
-            {project.myRole === 'manager' ? 'You run this project' : ROLE_LABEL[project.myRole]}
-          </Badge>
-          <span className="flex-1" />
-          <span className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-            <Faces members={project.members} most={6} />
-            {peopleCount(project.members, project.bots)}
-          </span>
-          {may.plan ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() =>
-                dispatch({
-                  type: 'opened',
-                  form: {
-                    kind: 'project',
-                    name: project.name,
-                    goal: project.goal ?? '',
-                    targetDate: project.targetDate ?? '',
-                  },
-                })
-              }
-            >
-              Edit details
-            </Button>
-          ) : null}
-          {ending.close ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() =>
-                dispatch({ type: 'opened', form: { kind: 'close', as: 'completed', note: '' } })
-              }
-            >
-              Close project
-            </Button>
-          ) : null}
-        </div>
-        {closed ? (
-          <Notice tone={closed.as === 'completed' ? 'success' : 'info'} className="mt-3">
-            <p className="font-medium">
-              {CLOSED_LABEL[closed.as]} {shortDay(closed.at.slice(0, 10), today)}
-              {closed.by
-                ? ` by ${project.members.find((member) => member.subject === closed.by)?.name ?? 'someone who has left'}`
-                : ''}
-              {closed.archived ? ' · archived' : ''}
-            </p>
-            {closed.note ? <p className="whitespace-pre-wrap">{closed.note}</p> : null}
-            {ending.reopen ? (
-              <div className="mt-2 flex flex-wrap gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={state.busy}
-                  onClick={() => void act(calls(project.id).reopenProject())}
-                >
-                  Open again
-                </Button>
-                {ending.archive ? (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <header className="border-b border-gray-200 px-4 pt-3 dark:border-gray-800">
+          <p className="text-sm">
+            <Link href="/projects" className="text-blue-600 hover:underline dark:text-blue-400">
+              Projects
+            </Link>
+            <span className="text-gray-400"> / </span>
+            <span className="text-gray-600 dark:text-gray-400">{project.name}</span>
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="text-xl font-semibold">{project.name}</h1>
+            <HealthBadge health={health(project, today)} />
+            <Badge>
+              {project.myRole === 'manager' ? 'You run this project' : ROLE_LABEL[project.myRole]}
+            </Badge>
+            <span className="flex-1" />
+            <span className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+              <Faces members={project.members} most={6} />
+              {peopleCount(project.members, project.bots)}
+            </span>
+            {may.plan ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  dispatch({
+                    type: 'opened',
+                    form: {
+                      kind: 'project',
+                      name: project.name,
+                      goal: project.goal ?? '',
+                      targetDate: project.targetDate ?? '',
+                    },
+                  })
+                }
+              >
+                Edit details
+              </Button>
+            ) : null}
+            {ending.close ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  dispatch({ type: 'opened', form: { kind: 'close', as: 'completed', note: '' } })
+                }
+              >
+                Close project
+              </Button>
+            ) : null}
+          </div>
+          {closed ? (
+            <Notice tone={closed.as === 'completed' ? 'success' : 'info'} className="mt-3">
+              <p className="font-medium">
+                {CLOSED_LABEL[closed.as]} {shortDay(closed.at.slice(0, 10), today)}
+                {closed.by
+                  ? ` by ${project.members.find((member) => member.subject === closed.by)?.name ?? 'someone who has left'}`
+                  : ''}
+                {closed.archived ? ' · archived' : ''}
+              </p>
+              {closed.note ? <p className="whitespace-pre-wrap">{closed.note}</p> : null}
+              {ending.reopen ? (
+                <div className="mt-2 flex flex-wrap gap-2">
                   <Button
                     variant="secondary"
                     size="sm"
                     disabled={state.busy}
-                    onClick={() =>
-                      void act(calls(project.id).archiveProject(ending.archive === 'Archive'))
-                    }
+                    onClick={() => void act(calls(project.id).reopenProject())}
                   >
-                    {ending.archive}
+                    Open again
                   </Button>
-                ) : null}
-              </div>
-            ) : null}
-          </Notice>
-        ) : null}
-        <div ref={row} className="relative mt-3 flex items-start text-sm">
-          <nav aria-label="Project" className="flex min-w-0 flex-1 gap-5 overflow-x-clip">
-            {tabs
-              .filter((item) => shown.includes(item.id))
-              .map((item) => (
-                <Link
-                  key={item.id}
-                  href={tabHref(item.id)}
-                  aria-current={item.id === tab ? 'page' : undefined}
-                  className={`${TAB} ${item.id === tab ? TAB_ON : TAB_OFF}`}
-                >
+                  {ending.archive ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={state.busy}
+                      onClick={() =>
+                        void act(calls(project.id).archiveProject(ending.archive === 'Archive'))
+                      }
+                    >
+                      {ending.archive}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+            </Notice>
+          ) : null}
+          <div ref={row} className="relative mt-3 flex items-start text-sm">
+            <nav aria-label="Project" className="flex min-w-0 flex-1 gap-5 overflow-x-clip">
+              {tabs
+                .filter((item) => shown.includes(item.id))
+                .map((item) => (
+                  <Link
+                    key={item.id}
+                    href={tabHref(item.id)}
+                    aria-current={item.id === tab ? 'page' : undefined}
+                    className={`${TAB} ${item.id === tab ? TAB_ON : TAB_OFF}`}
+                  >
+                    {tabLabel(item)}
+                  </Link>
+                ))}
+            </nav>
+            <MoreTabs
+              menuLabel="More of the project"
+              className={`${TAB} ${TAB_OFF}`}
+              badge={moreBadge}
+              items={tabs
+                .filter((item) => more.includes(item.id))
+                .map((item) => ({
+                  id: item.id,
+                  label: tabLabel(item),
+                  href: tabHref(item.id),
+                }))}
+            />
+            <TabRuler rulerRef={ruler} className="gap-5" moreClassName={TAB} moreBadge={moreBadge}>
+              {tabs.map((item) => (
+                <span key={item.id} className={`${TAB} font-medium`}>
                   {tabLabel(item)}
-                </Link>
+                </span>
               ))}
-          </nav>
-          <MoreTabs
-            menuLabel="More of the project"
-            className={`${TAB} ${TAB_OFF}`}
-            badge={moreBadge}
-            items={tabs
-              .filter((item) => more.includes(item.id))
-              .map((item) => ({
-                id: item.id,
-                label: tabLabel(item),
-                href: tabHref(item.id),
-              }))}
-          />
-          <TabRuler rulerRef={ruler} className="gap-5" moreClassName={TAB} moreBadge={moreBadge}>
-            {tabs.map((item) => (
-              <span key={item.id} className={`${TAB} font-medium`}>
-                {tabLabel(item)}
-              </span>
-            ))}
-          </TabRuler>
+            </TabRuler>
+          </div>
+        </header>
+        <div className="mx-auto max-w-5xl space-y-4 p-4">
+          {state.error && !state.form ? <Notice tone="error">{state.error}</Notice> : null}
+          {tab === 'plan' ? (
+            <PlanTab {...tabProps} />
+          ) : tab === 'risks' ? (
+            <RisksTab {...tabProps} />
+          ) : tab === 'charter' ? (
+            <CharterTab {...tabProps} />
+          ) : tab === 'people' ? (
+            <PeopleTab {...tabProps} />
+          ) : tab === 'chat' ? (
+            <ChatTab {...tabProps} />
+          ) : tab === 'asks' ? (
+            <AsksTab {...tabProps} />
+          ) : tab === 'decisions' ? (
+            <DecisionsTab {...tabProps} />
+          ) : tab === 'updates' ? (
+            <UpdatesTab {...tabProps} />
+          ) : tab === 'files' ? (
+            <FilesTab {...tabProps} />
+          ) : (
+            <OverviewTab {...tabProps} />
+          )}
         </div>
-      </header>
-      <div className="mx-auto max-w-5xl space-y-4 p-4">
-        {state.error && !state.form ? <Notice tone="error">{state.error}</Notice> : null}
-        {tab === 'plan' ? (
-          <PlanTab {...tabProps} />
-        ) : tab === 'risks' ? (
-          <RisksTab {...tabProps} />
-        ) : tab === 'charter' ? (
-          <CharterTab {...tabProps} />
-        ) : tab === 'people' ? (
-          <PeopleTab {...tabProps} />
-        ) : tab === 'chat' ? (
-          <ChatTab {...tabProps} setup={composer} />
-        ) : tab === 'asks' ? (
-          <AsksTab {...tabProps} />
-        ) : tab === 'decisions' ? (
-          <DecisionsTab {...tabProps} />
-        ) : tab === 'updates' ? (
-          <UpdatesTab {...tabProps} />
-        ) : tab === 'files' ? (
-          <FilesTab {...tabProps} />
-        ) : (
-          <OverviewTab {...tabProps} />
-        )}
       </div>
+      {tab === 'chat' && !closed ? (
+        <ProjectComposer
+          projectId={project.id}
+          placeholder={chatPlaceholder(readsAlong(project.myRole))}
+          setup={composer}
+        />
+      ) : null}
       <ProjectForms {...tabProps} />
     </div>
   );

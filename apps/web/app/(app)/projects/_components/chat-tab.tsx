@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * A project's Chat tab: the chat box, about this project, and the
- * person's own conversations with the project's assistant.
+ * A project's Chat tab: the person's own conversations with the
+ * project's assistant. The chat box, about this project, is docked under
+ * it by the project's screen.
  */
 
 import { useEffect, useReducer } from 'react';
@@ -10,24 +11,12 @@ import Link from 'next/link';
 import { Card } from '@renkei/ui';
 import { getJson } from '@/lib/fetch-json';
 import { shortDay } from '@/lib/projects/plan';
-import { readsAlong } from '@/lib/projects/roles';
-import {
-  chatPlaceholder,
-  chatsReducer,
-  chatTitle,
-  initChats,
-  type ProjectChat,
-} from './chat-tab.model';
-import ProjectComposer, { type ComposerSetup } from './project-composer';
+import { chatsReducer, chatTitle, initChats, type ProjectChat } from './chat-tab.model';
 import type { TabProps } from './project-screen';
 
 const MUTED = 'text-sm text-gray-600 dark:text-gray-400';
 
-export default function ChatTab({
-  state: screen,
-  today,
-  setup,
-}: TabProps & { setup: ComposerSetup }) {
+export default function ChatTab({ state: screen, today }: TabProps) {
   const { project } = screen;
   const [state, dispatch] = useReducer(chatsReducer, undefined, initChats);
 
@@ -39,13 +28,6 @@ export default function ChatTab({
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      {project.closed ? null : (
-        <ProjectComposer
-          projectId={project.id}
-          placeholder={chatPlaceholder(readsAlong(project.myRole))}
-          setup={setup}
-        />
-      )}
       <Card padding="lg" title="Your chats" role="region" aria-label="Your chats">
         {state.chats === null ? (
           <p className={MUTED}>Loading…</p>

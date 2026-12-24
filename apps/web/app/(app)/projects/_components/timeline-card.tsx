@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import { Card } from '@renkei/ui';
 import { shortDay, type ProjectView } from '@/lib/projects/plan';
-import { BAR_TONE_LABEL, timeline, type BarTone } from '@/lib/projects/timeline';
+import { BAR_TONE_LABEL, tickLabel, timeline, type BarTone } from '@/lib/projects/timeline';
 import { choiceChip } from './choice-chip';
 
 const BAR: Record<BarTone, string> = {
@@ -67,7 +67,7 @@ export default function TimelineCard({ project, today }: { project: ProjectView;
                   className="absolute whitespace-nowrap"
                   style={{ left: percent(tick.left) }}
                 >
-                  {shortDay(tick.day, today)}
+                  {tickLabel(tick.day)}
                 </span>
               ))}
             </div>

@@ -88,7 +88,10 @@ test('a project is started from its form and opens on its own page @smoke', asyn
   await page.goto('/projects');
   const card = main.getByRole('link', { name: new RegExp(name) });
   await expect(card).toContainText('Next: Charter approved');
-  await expect(card).toContainText('You run this');
+  // Listed under what this person is on it as.
+  await expect(
+    main.getByRole('region', { name: 'Project manager' }).getByRole('link', { name })
+  ).toBeVisible();
 });
 
 test('the plan is changed in place and a stakeholder only reads it', async ({
@@ -914,6 +917,8 @@ test.describe('asking about a project', () => {
 });
 
 test.describe('a public project', () => {
+  test.use({ roles: ['renkei-user', 'renkei-operator'] });
+
   test('is followed from the Projects page; a follower reads it and does not vote; the plan draws as a timeline and the Projects chat box starts a chat', async ({
     page,
     person: _person,
@@ -1011,9 +1016,12 @@ test.describe('a public project', () => {
         main.getByRole('region', { name: 'Project manager' }).getByRole('link', { name })
       ).toBeVisible();
       await reviewShot(page, { path: testInfo.outputPath('projects-home.png'), fullPage: true });
-      await main
-        .getByRole('textbox', { name: 'Message' })
-        .fill('Which of my projects is next due?');
+      // The chat box is docked at the bottom of the page, as Home's is.
+      const box = main.getByRole('textbox', { name: 'Message' });
+      const placed = await box.boundingBox();
+      const tall = page.viewportSize()?.height ?? 0;
+      expect(placed && placed.y > tall / 2).toBe(true);
+      await box.fill('Which of my projects is next due?');
       const opened = page.waitForRequest(
         (sent) => sent.method() === 'POST' && sent.url().endsWith('/api/chat/chats')
       );

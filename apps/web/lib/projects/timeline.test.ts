@@ -1,5 +1,5 @@
 import { NOT_HANDED_IN, type DeliverableView, type MilestoneView } from './plan';
-import { timeline } from './timeline';
+import { tickLabel, timeline } from './timeline';
 
 const deliverable = (extra: Partial<DeliverableView>): DeliverableView => ({
   id: 'd1',
@@ -103,5 +103,28 @@ describe('the plan as a timeline', () => {
       { deliverables: false }
     );
     expect(chart?.undated).toEqual(['Later']);
+  });
+
+  it('marks the weeks of a short plan and the months of a long one, never more than fit', () => {
+    const short = timeline(plan([milestone({})]), TODAY, { deliverables: false });
+    expect(short?.ticks.map((tick) => tick.day)).toEqual([
+      '2026-11-30',
+      '2026-12-07',
+      '2026-12-14',
+      '2026-12-21',
+    ]);
+    const long = timeline(plan([milestone({ dueDate: '2027-03-12' })]), TODAY, {
+      deliverables: false,
+    });
+    expect(long?.ticks.map((tick) => tickLabel(tick.day))).toEqual([
+      'Dec 1',
+      'Jan 1',
+      'Feb 1',
+      'Mar 1',
+    ]);
+    const years = timeline(plan([milestone({ dueDate: '2029-12-01' })]), TODAY, {
+      deliverables: false,
+    });
+    expect(years?.ticks.length).toBeLessThanOrEqual(8);
   });
 });

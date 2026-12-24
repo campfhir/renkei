@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The chat box on the Projects page and on a project's Chat tab: the
- * chat's own composer, starting a chat on the first file or send. What a
+ * The chat box on the Projects page and on a project's Chat tab, docked
+ * at the bottom of the page as Home's is: the chat's own composer, starting a chat on the first file or send. What a
  * send makes is project-composer.model.ts's.
  */
 
@@ -74,29 +74,32 @@ export default function ProjectComposer({
 
   const onText = useCallback(() => dispatch({ type: 'typed' }), []);
 
+  // Docked under what scrolls, on the page's own colour with a line over it, as Home's is.
   return (
-    <div className="space-y-2">
-      {state.error ? <Notice tone="error">{state.error}</Notice> : null}
-      <Composer
-        frame="card"
-        chatId={null}
-        startChat={startChat}
-        disabled={false}
-        running={false}
-        queue={[]}
-        onRemoveQueued={() => {}}
-        onClearQueue={() => {}}
-        uploads={setup.uploads}
-        massUploadThreshold={setup.massUploadThreshold}
-        onSubmit={send}
-        onCompact={null}
-        onStop={async () => {}}
-        editing={null}
-        onCancelEdit={() => {}}
-        onText={onText}
-        idlePlaceholder={placeholder}
-        modelControl={null}
-      />
+    <div className="shrink-0 border-t border-gray-200 bg-gray-50 px-4 pt-3 pb-4 dark:border-gray-800 dark:bg-black">
+      <div className="mx-auto w-full max-w-3xl space-y-2">
+        {state.error ? <Notice tone="error">{state.error}</Notice> : null}
+        <Composer
+          frame="card"
+          chatId={null}
+          startChat={startChat}
+          disabled={false}
+          running={false}
+          queue={[]}
+          onRemoveQueued={() => {}}
+          onClearQueue={() => {}}
+          uploads={setup.uploads}
+          massUploadThreshold={setup.massUploadThreshold}
+          onSubmit={send}
+          onCompact={null}
+          onStop={async () => {}}
+          editing={null}
+          onCancelEdit={() => {}}
+          onText={onText}
+          idlePlaceholder={placeholder}
+          modelControl={null}
+        />
+      </div>
     </div>
   );
 }
