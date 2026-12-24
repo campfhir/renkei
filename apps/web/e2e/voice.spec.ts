@@ -36,6 +36,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import type { Locator } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { hydrated } from './support/settle';
 import { removeModel } from './support/stub-model';
@@ -140,6 +141,29 @@ test('home: what is dictated lands in the message box', async ({ page }) => {
   });
   await main.getByRole('button', { name: 'Stop dictating' }).click();
   await expect(main.getByRole('button', { name: 'Dictate' })).toBeVisible();
+});
+
+test('a voice service that cannot be reached says so above the box, and the key hint stays under it', async ({
+  page,
+}, testInfo) => {
+  await mockVendor(page);
+  await page.route(/\/api\/voice\/transcribe/, (route) =>
+    route.fulfill({ status: 502, json: { error: 'The voice service could not be reached.' } })
+  );
+  for (const path of ['/', `/chat/${voice.chatId}`]) {
+    await page.goto(path);
+    await hydrated(page);
+    const main = page.getByRole('main');
+    await main.getByRole('button', { name: 'Dictate' }).click();
+    const problem = main.getByText('The voice service could not be reached.');
+    await expect(problem).toBeVisible({ timeout: 30_000 });
+    const top = async (of: Locator) => (await of.boundingBox())?.y ?? NaN;
+    const box = await top(main.getByRole('textbox', { name: 'Message' }));
+    expect(await top(problem)).toBeLessThan(box);
+    expect(await top(main.getByText(/^Enter to send/))).toBeGreaterThan(box);
+    await shot(page, testInfo, `voice-unreachable-${path === '/' ? 'home' : 'chat'}`, false);
+    await main.getByRole('button', { name: 'Stop dictating' }).click();
+  }
 });
 
 test('chat: the speaker menu, a reply read aloud, and a voice conversation', async ({

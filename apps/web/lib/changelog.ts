@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-24',
     entries: [
       {
+        kind: 'changed',
+        title: 'Problems shown above the message box',
+        detail:
+          'When dictation cannot reach the voice service, or a file does not upload, the message now appears above the box instead of under it.',
+      },
+      {
         kind: 'added',
         title: 'Files, prompts, dictation and bots on Home',
         detail:

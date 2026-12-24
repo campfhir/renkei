@@ -766,6 +766,18 @@ export default function Composer({
             zoneElement
           )
         : null}
+      {/* What went wrong is read before the box; how the keys work, under it. */}
+      {[uploadError, dictationError].map((problem, index) =>
+        problem ? (
+          <p
+            key={index}
+            role="alert"
+            className={`mb-2 text-xs text-red-600 dark:text-red-400 ${bare ? 'px-3' : ''}`}
+          >
+            {problem}
+          </p>
+        ) : null
+      )}
       <div
         {...composerAnchor}
         ref={boxAndAnchorRef}
@@ -1098,17 +1110,9 @@ export default function Composer({
           ) : null}
         </div>
       </div>
-      {uploadError ? (
-        <p className={`mt-1 text-xs text-red-600 ${bare ? 'px-3' : ''}`}>{uploadError}</p>
-      ) : null}
-      {dictationError ? (
-        <p className={`mt-1 text-xs text-red-600 ${bare ? 'px-3' : ''}`}>{dictationError}</p>
-      ) : null}
-      {frame === 'card' ? null : (
-        <p className={`mt-1 hidden text-[11px] text-gray-400 sm:block ${bare ? 'px-3 pb-2' : ''}`}>
-          Enter to send, Shift+Enter for a new line, / for a prompt.
-        </p>
-      )}
+      <p className={`mt-1 hidden text-[11px] text-gray-400 sm:block ${bare ? 'px-3 pb-2' : ''}`}>
+        Enter to send, Shift+Enter for a new line, / for a prompt.
+      </p>
       {prompts ? (
         <PromptPicker
           inCodeSpace={pathCompletions !== null}
