@@ -3,6 +3,8 @@ import type { ProjectRole } from '@/lib/projects/roles';
 import type { CharterView } from '@/lib/projects/charter';
 import {
   approvalLine,
+  asOffered,
+  closingOffers,
   bringable,
   calls,
   charterForm,
@@ -107,6 +109,8 @@ function portal(myRole: ProjectRole = 'manager'): ProjectView {
     updates: [],
     files: [],
     folder: null,
+    risks: [],
+    closed: null,
     locked: null,
   };
 }
@@ -878,8 +882,82 @@ describe('blocked work', () => {
   });
 
   it('a blocked deliverable that already says why opens with its reason, to put right', () => {
-    expect(
-      statusPick('p1', { ...flow, blockedReason: 'No test data.' }, 'blocked')
-    ).toMatchObject({ open: { reason: 'No test data.' } });
+    expect(statusPick('p1', { ...flow, blockedReason: 'No test data.' }, 'blocked')).toMatchObject({
+      open: { reason: 'No test data.' },
+    });
+  });
+});
+
+describe('a project that ended', () => {
+  const closed = { as: 'completed' as const, at: '2027-01-08T10:00:00.000Z', by: ADA, note: null };
+  const ended = (role: ProjectRole, archived = false) => ({
+    ...portal(role),
+    closed: { ...closed, archived },
+  });
+
+  it('only the project manager is offered closing it; nobody else is offered any of it', () => {
+    expect(closingOffers(portal('manager'))).toEqual({ close: true, reopen: false, archive: null });
+    expect(closingOffers(portal('product_owner'))).toEqual({
+      close: false,
+      reopen: false,
+      archive: null,
+    });
+    expect(closingOffers(ended('contributor'))).toEqual({
+      close: false,
+      reopen: false,
+      archive: null,
+    });
+  });
+
+  it('its manager opens it again, puts it away, and brings it back', () => {
+    expect(closingOffers(ended('manager'))).toEqual({
+      close: false,
+      reopen: true,
+      archive: 'Archive',
+    });
+    expect(closingOffers(ended('manager', true)).archive).toBe('Bring back');
+  });
+
+  it('completed can be closed with no note; cancelled says why first', () => {
+    const closing = screen(ADA, 'manager', {
+      type: 'opened',
+      form: { kind: 'close', as: 'completed', note: '' },
+    });
+    expect(formCall(closing)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/closing',
+      body: { close: 'completed', note: null },
+    });
+    const cancelling = screenReducer(closing, {
+      type: 'fieldChanged',
+      field: 'as',
+      value: 'cancelled',
+    });
+    expect(formCall(cancelling)).toBeNull();
+    const why = screenReducer(cancelling, {
+      type: 'fieldChanged',
+      field: 'note',
+      value: ' Budget moved. ',
+    });
+    expect(formCall(why)?.body).toEqual({ close: 'cancelled', note: 'Budget moved.' });
+  });
+
+  it('is offered to everyone, its manager included, as something to read', () => {
+    const read = asOffered(ended('manager'));
+    expect(offers(read)).toEqual({ plan: false, people: false });
+    expect(deliverableOffers(read, KAT, flow)).toMatchObject({ statuses: [], block: false });
+    expect(memberOffers(read, ADA, read.members[2]).remove).toBeNull();
+    expect(charterOffers(read, 'alan')).toMatchObject({ write: null, approve: false });
+    // A project still running is offered as it is.
+    expect(asOffered(portal('manager')).myRole).toBe('manager');
+  });
+
+  it('opening again and archiving are one call each', () => {
+    expect(calls('p1').reopenProject().body).toEqual({ reopen: true });
+    expect(calls('p1').archiveProject(true)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/closing',
+      body: { archive: true },
+    });
   });
 });

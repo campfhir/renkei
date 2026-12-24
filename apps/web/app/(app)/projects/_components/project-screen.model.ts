@@ -33,6 +33,7 @@ import {
   type CharterText,
   type CharterView,
 } from '@/lib/projects/charter';
+import { canCloseProject, type ClosedAs } from '@/lib/projects/closing';
 import type { DeliverableView, MemberView, ProjectView } from '@/lib/projects/plan';
 import {
   canChangePlan,
@@ -49,11 +50,12 @@ import { sendBackRefusal, signsOff, type DoneWhenItem } from '@/lib/projects/sig
 import { personSuggestions, type Person } from '../../chat/_components/share-modal.model';
 
 export type ProjectTab =
-  'overview' | 'plan' | 'charter' | 'people' | 'ask' | 'updates' | 'requests' | 'files';
+  'overview' | 'plan' | 'risks' | 'charter' | 'people' | 'ask' | 'updates' | 'requests' | 'files';
 
 export const PROJECT_TABS: { id: ProjectTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'plan', label: 'Plan' },
+  { id: 'risks', label: 'Risks' },
   { id: 'charter', label: 'Charter' },
   { id: 'people', label: 'People' },
   { id: 'ask', label: 'Ask' },
@@ -71,6 +73,8 @@ export type Form =
   | { kind: 'project'; name: string; goal: string; targetDate: string }
   /** The yes-or-no before a project is deleted. */
   | { kind: 'deleteProject' }
+  /** How the project ended, and a note on it: needed when it was cancelled. */
+  | { kind: 'close'; as: ClosedAs; note: string }
   | { kind: 'milestone'; name: string; dueDate: string }
   | { kind: 'editMilestone'; id: string; name: string; dueDate: string }
   | {
@@ -128,6 +132,7 @@ export type FormField =
   | 'dueDate'
   | 'ownerSubject'
   | 'milestoneId'
+  | 'as'
   | 'reason'
   | 'query'
   | 'note'
@@ -250,6 +255,33 @@ export const offers = (project: ProjectView): Offers => ({
   plan: canChangePlan(project.myRole),
   people: canManagePeople(project.myRole),
 });
+
+/**
+ * A project as its tabs offer it. One that ended is read and not
+ * changed, so everyone is offered what a stakeholder is: nothing to
+ * edit. The server refuses the same (lib/projects/route-support.ts).
+ */
+export const asOffered = (project: ProjectView): ProjectView =>
+  project.closed ? { ...project, myRole: 'stakeholder' } : project;
+
+export interface ClosingOffers {
+  /** Mark it completed or cancelled. */
+  close: boolean;
+  /** Open a closed one again. */
+  reopen: boolean;
+  /** Put a closed one away, or bring it back: what that press is called. */
+  archive: 'Archive' | 'Bring back' | null;
+}
+
+/** What the project manager is offered about how the project ends; nobody else is offered any of it. */
+export function closingOffers(project: Pick<ProjectView, 'myRole' | 'closed'>): ClosingOffers {
+  const mine = canCloseProject(project.myRole);
+  return {
+    close: mine && project.closed === null,
+    reopen: mine && project.closed !== null,
+    archive: mine && project.closed ? (project.closed.archived ? 'Bring back' : 'Archive') : null,
+  };
+}
 
 export interface DeliverableOffers {
   /** How far along this person may say it is; empty when that is not theirs to say. */
@@ -445,7 +477,9 @@ export function approvalLine(project: ProjectView, charter: CharterView): string
 
 export function charterOffers(project: ProjectView, me: string): CharterOffers {
   const actor = { subject: me, role: project.myRole };
-  const refusal = (step: CharterStep) => charterRefusal(actor, project, step);
+  // A project that ended keeps its charter as it stood.
+  const refusal = (step: CharterStep) =>
+    project.closed ? 'This project has ended.' : charterRefusal(actor, project, step);
   const edit = refusal('edit') === null;
   const sendRefusal = refusal('send');
   return {
@@ -532,7 +566,7 @@ export interface MemberOffers {
 export function memberOffers(project: ProjectView, me: string, member: MemberView): MemberOffers {
   const refusal = (role: ProjectRole | null) =>
     memberChangeRefusal(project.members, me, member.subject, role);
-  const removable = refusal(null) === null;
+  const removable = refusal(null) === null && project.closed === null;
   return {
     change: canManagePeople(project.myRole),
     remove: removable ? (member.subject === me ? 'Leave' : 'Remove') : null,
@@ -585,6 +619,15 @@ export function formCall(state: ScreenState): Call | null {
       };
     case 'deleteProject':
       return { method: 'DELETE', url: base };
+    case 'close': {
+      const note = form.note.trim();
+      if (form.as === 'cancelled' && !note) return null;
+      return {
+        method: 'PATCH',
+        url: `${base}/closing`,
+        body: { close: form.as, note: note || null },
+      };
+    }
     case 'milestone':
       if (!form.name.trim()) return null;
       return {
@@ -733,6 +776,17 @@ export const calls = (projectId: string) => {
       body: { position },
     }),
     removeMilestone: (id: string): Call => ({ method: 'DELETE', url: `${base}/milestones/${id}` }),
+    /** Open a project that ended again, or put it away and bring it back. */
+    reopenProject: (): Call => ({
+      method: 'PATCH',
+      url: `${base}/closing`,
+      body: { reopen: true },
+    }),
+    archiveProject: (archive: boolean): Call => ({
+      method: 'PATCH',
+      url: `${base}/closing`,
+      body: { archive },
+    }),
     /** This person's bots take the lead on work given to them, or stop. */
     botsLead: (lead: boolean): Call => ({ method: 'PATCH', url: `${base}/bots`, body: { lead } }),
     /** Send the draft to the sponsor, or (the sponsor) approve it. */

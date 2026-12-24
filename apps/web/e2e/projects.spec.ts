@@ -270,6 +270,124 @@ test('milestones and deliverables are moved, dates out of order are flagged, and
   await expect(main.getByText('Legal has not answered.')).toHaveCount(0);
 });
 
+test('a risk is raised from two answers and resolved; a project is closed, only read, and opened again', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const created = await page.request.post('/api/projects', {
+    data: {
+      name: `Risky ${tag}`,
+      members: [],
+      milestones: [{ name: 'UAT', dueDate: '2031-02-01', deliverables: ['Test scripts'] }],
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const { projectId } = await created.json();
+
+  await page.goto(`/projects/${projectId}?tab=risks`);
+  await hydrated(page);
+  const main = page.getByRole('main');
+  await expect(main.getByText(/No open risks/)).toBeVisible();
+
+  // The level is not picked: it shows as the two questions are answered.
+  await main.getByRole('button', { name: 'Add a risk' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a risk' });
+  await dialog.getByLabel('What could go wrong?').fill('Staging is not ready');
+  await dialog
+    .getByRole('radiogroup', { name: 'How bad would it be if it happened?' })
+    .getByRole('radio', { name: 'Severe' })
+    .click();
+  await dialog
+    .getByRole('radiogroup', { name: 'How likely is it?' })
+    .getByRole('radio', { name: 'Likely', exact: true })
+    .click();
+  await expect(dialog.getByText('Severe and likely makes this a high risk.')).toBeVisible();
+  await dialog.getByRole('combobox', { name: 'What it touches' }).click();
+  await dialog.getByLabel('Test scripts').check();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await dialog.getByLabel('What are we doing about it?').fill('IT loads test data.');
+  await reviewShot(page, { path: testInfo.outputPath('risk-add.png') });
+  const raised = page.waitForRequest(
+    (sent) => sent.method() === 'POST' && sent.url().endsWith('/risks')
+  );
+  await dialog.getByRole('button', { name: 'Add risk' }).click();
+  expect((await raised).postDataJSON()).toMatchObject({
+    title: 'Staging is not ready',
+    severity: 3,
+    likelihood: 3,
+    milestoneIds: [],
+    plan: 'IT loads test data.',
+  });
+  await expect(dialog).toHaveCount(0);
+  const risk = main.getByRole('region', { name: 'Staging is not ready' });
+  await expect(risk.getByText('High', { exact: true })).toBeVisible();
+  await expect(risk.getByText('Severe if it happens · Likely')).toBeVisible();
+  await expect(risk.getByText('Test scripts')).toBeVisible();
+  await reviewShot(page, { path: testInfo.outputPath('risks.png'), fullPage: true });
+
+  // It shows where the work is, and on the Overview.
+  await page.goto(`/projects/${projectId}`);
+  await hydrated(page);
+  await expect(main.getByText('Open risks')).toBeVisible();
+  await expect(main.getByText('Staging is not ready')).toBeVisible();
+
+  // Resolved with how it ended, it moves behind Resolved.
+  await page.goto(`/projects/${projectId}?tab=risks`);
+  await hydrated(page);
+  await risk.getByRole('button', { name: 'Resolve' }).click();
+  await risk.getByLabel('How it ended').fill('Data loaded.');
+  await risk.getByRole('button', { name: 'Resolve' }).click();
+  await expect(main.getByText(/No open risks/)).toBeVisible();
+  await main.getByRole('button', { name: 'Resolved · 1' }).click();
+  await expect(risk.getByText('Data loaded.')).toBeVisible();
+
+  // The manager closes the project: cancelled says why.
+  await main.getByRole('button', { name: 'Close project' }).click();
+  const closing = page.getByRole('dialog', { name: 'Close this project' });
+  await closing.getByRole('radio', { name: /Cancelled/ }).click();
+  await closing.getByLabel('Why it was cancelled').fill('Budget moved.');
+  await closing.getByRole('button', { name: 'Close project' }).click();
+  await expect(closing).toHaveCount(0);
+  await expect(main.getByText(/^Cancelled .* by /)).toBeVisible();
+  await expect(main.getByText('Budget moved.')).toBeVisible();
+  await reviewShot(page, { path: testInfo.outputPath('project-closed.png'), fullPage: true });
+
+  // Closed, it is read and not changed: nothing is offered, and the server refuses.
+  await expect(
+    main.getByRole('button', { name: /Add a risk|Open again$|Edit details/ })
+  ).toHaveCount(1);
+  await page.goto(`/projects/${projectId}?tab=plan`);
+  await hydrated(page);
+  await expect(main.getByRole('listitem', { name: 'Test scripts' })).toBeVisible();
+  await expect(main.getByRole('button', { name: /Add a (milestone|deliverable)/ })).toHaveCount(0);
+  const refused = await page.request.post(`/api/projects/${projectId}/milestones`, {
+    data: { name: 'Late addition' },
+  });
+  expect(refused.status()).toBe(409);
+
+  // It leaves the running list for Closed, and Archived once put away.
+  await page.goto('/projects?show=closed');
+  await expect(
+    page.getByRole('main').getByRole('link', { name: new RegExp(`Risky ${tag}`) })
+  ).toBeVisible();
+  await page.goto(`/projects/${projectId}`);
+  await hydrated(page);
+  await main.getByRole('button', { name: 'Archive' }).click();
+  await expect(main.getByRole('button', { name: 'Bring back' })).toBeVisible();
+  await page.goto('/projects');
+  await expect(page.getByRole('main').getByText(`Risky ${tag}`)).toHaveCount(0);
+  await page.goto('/projects?show=archived');
+  await expect(page.getByRole('main').getByText(`Risky ${tag}`)).toBeVisible();
+
+  // Opened again, it is back on the list and can be changed.
+  await page.goto(`/projects/${projectId}?tab=plan`);
+  await hydrated(page);
+  await main.getByRole('button', { name: 'Open again' }).click();
+  await expect(main.getByRole('button', { name: 'Add a milestone' })).toBeVisible();
+  await expect(main.getByText('Budget moved.')).toHaveCount(0);
+});
+
 test('a charter is approved by its sponsor and a deliverable signed off by the product owner', async ({
   page,
   person: _person,

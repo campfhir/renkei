@@ -66,7 +66,11 @@ export default function AskTab({ state: screen, today }: TabProps) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <Card padding="lg" title="Ask about this project">
+      <Card
+        padding="lg"
+        title="Ask about this project"
+        className={project.closed ? 'hidden' : undefined}
+      >
         <p className={MUTED}>
           The assistant answers from the plan, the charter and the project’s files.
           {project.myRole === 'stakeholder'

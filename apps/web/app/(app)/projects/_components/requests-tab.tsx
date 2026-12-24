@@ -64,7 +64,11 @@ export default function RequestsTab({ state: screen, act, today }: TabProps) {
   return (
     <div className="space-y-4">
       {project.locked ? <Notice tone="warning">{project.locked}</Notice> : null}
-      <Card padding="lg" title="Ask for something">
+      <Card
+        padding="lg"
+        title="Ask for something"
+        className={project.closed ? 'hidden' : undefined}
+      >
         <p className={MUTED}>
           Something you would like done or changed. It becomes work only if the project manager or
           product owner takes it on.

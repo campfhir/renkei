@@ -37,6 +37,7 @@ export const PROJECT_WORK_TOOLS = [
   'project_milestone_remove',
   'project_charter_draft',
   'project_charter_withdraw',
+  'project_risk_save',
   'project_update_draft',
   'project_update_discard',
   'project_request_send',

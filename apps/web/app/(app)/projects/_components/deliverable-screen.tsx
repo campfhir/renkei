@@ -13,13 +13,15 @@ import { Icon, ICONS } from '@/components/icons';
 import { Button, Card, Notice, Select } from '@renkei/ui';
 import { dayLabel, shortDay, type ProjectView } from '@/lib/projects/plan';
 import { signerNames } from '@/lib/projects/sign-off';
-import { StatusBadge } from './bits';
+import { risksOn } from '@/lib/projects/risks';
+import { RiskLevelBadge, StatusBadge } from './bits';
 import BotWork from './bot-work';
 import ProjectForms from './project-forms';
 import { useProjectScreen } from './project-screen';
 import TicketsCard from './tickets-card';
 import { tiesTickets } from './tickets-card.model';
 import {
+  asOffered,
   calls,
   deliverableOffers,
   findDeliverable,
@@ -43,7 +45,9 @@ export default function DeliverableScreen({
   me: string;
   today: string;
 }) {
-  const screen = useProjectScreen(loaded, me, today);
+  const live = useProjectScreen(loaded, me, today);
+  // A project that ended is offered to everyone as something to read.
+  const screen = { ...live, state: { ...live.state, project: asOffered(live.state.project) } };
   const { state, dispatch, act } = screen;
   const { project, busy } = state;
   const found = findDeliverable(project, deliverableId);
@@ -73,6 +77,7 @@ export default function DeliverableScreen({
   const change = (patch: Record<string, unknown>) =>
     void act(to.deliverable(deliverable.id, patch));
   const on = (iso: string) => shortDay(iso.slice(0, 10), today);
+  const risks = risksOn(project.risks, deliverable.id, milestone.id);
   const block = () => {
     const picked = statusPick(project.id, deliverable, 'blocked');
     if ('open' in picked) dispatch({ type: 'opened', form: picked.open });
@@ -133,6 +138,24 @@ export default function DeliverableScreen({
         <div className="space-y-4">
           {state.error && !state.form ? <Notice tone="error">{state.error}</Notice> : null}
           {project.locked ? <Notice tone="warning">{project.locked}</Notice> : null}
+          {risks.length > 0 ? (
+            <Notice tone="warning">
+              <p className="font-medium">
+                {risks.length === 1 ? 'An open risk touches this' : 'Open risks touch this'}
+              </p>
+              <ul className="mt-1 space-y-1">
+                {risks.map((risk) => (
+                  <li key={risk.id} className="flex items-center gap-2">
+                    <RiskLevelBadge risk={risk} />
+                    <span>{risk.title ?? 'This risk cannot be read right now.'}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link href={`/projects/${project.id}?tab=risks`} className={LINK}>
+                Open risks
+              </Link>
+            </Notice>
+          ) : null}
           {deliverable.status === 'blocked' ? (
             <Notice tone="error">
               <p className="font-medium">Blocked</p>

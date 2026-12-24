@@ -11,7 +11,8 @@ import { useEffect, useReducer, type Dispatch } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
-import { health, peopleCount, type ProjectView } from '@/lib/projects/plan';
+import { CLOSED_LABEL } from '@/lib/projects/closing';
+import { health, peopleCount, shortDay, type ProjectView } from '@/lib/projects/plan';
 import { ROLE_LABEL } from '@/lib/projects/roles';
 import { Badge, Button, Count, Notice } from '@renkei/ui';
 import { canAnswerRequests, openRequests } from '@/lib/projects/asking';
@@ -26,8 +27,12 @@ import PeopleTab from './people-tab';
 import PlanTab from './plan-tab';
 import ProjectForms from './project-forms';
 import RequestsTab from './requests-tab';
+import RisksTab from './risks-tab';
 import UpdatesTab from './updates-tab';
 import {
+  asOffered,
+  calls,
+  closingOffers,
   initScreen,
   offers,
   PROJECT_TABS,
@@ -127,10 +132,14 @@ export default function ProjectScreen({
   tab: ProjectTab;
   today: string;
 }) {
-  const tabProps = useProjectScreen(loaded, me, today);
-  const { state, dispatch } = tabProps;
+  const screen = useProjectScreen(loaded, me, today);
+  const { state, dispatch, act } = screen;
   const { project } = state;
-  const may = offers(project);
+  // A project that ended is offered to everyone as something to read.
+  const tabProps = { ...screen, state: { ...state, project: asOffered(project) } };
+  const may = offers(tabProps.state.project);
+  const ending = closingOffers(project);
+  const closed = project.closed;
   // On a narrow screen the tabs that do not fit go under More.
   const { row, ruler, shown, more } = useTabOverflow(TAB_IDS, tab);
   // Whoever answers requests sees how many are waiting.
@@ -188,7 +197,55 @@ export default function ProjectScreen({
               Edit details
             </Button>
           ) : null}
+          {ending.close ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                dispatch({ type: 'opened', form: { kind: 'close', as: 'completed', note: '' } })
+              }
+            >
+              Close project
+            </Button>
+          ) : null}
         </div>
+        {closed ? (
+          <Notice tone={closed.as === 'completed' ? 'success' : 'info'} className="mt-3">
+            <p className="font-medium">
+              {CLOSED_LABEL[closed.as]} {shortDay(closed.at.slice(0, 10), today)}
+              {closed.by
+                ? ` by ${project.members.find((member) => member.subject === closed.by)?.name ?? 'someone who has left'}`
+                : ''}
+              {closed.archived ? ' · archived' : ''}
+            </p>
+            {closed.note ? <p className="whitespace-pre-wrap">{closed.note}</p> : null}
+            <p>Everyone on it can still read it. Nothing changes until it is opened again.</p>
+            {ending.reopen ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={state.busy}
+                  onClick={() => void act(calls(project.id).reopenProject())}
+                >
+                  Open again
+                </Button>
+                {ending.archive ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={state.busy}
+                    onClick={() =>
+                      void act(calls(project.id).archiveProject(ending.archive === 'Archive'))
+                    }
+                  >
+                    {ending.archive}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </Notice>
+        ) : null}
         <div ref={row} className="relative mt-3 flex items-start text-sm">
           <nav aria-label="Project" className="flex min-w-0 flex-1 gap-5 overflow-x-clip">
             {PROJECT_TABS.filter((item) => shown.includes(item.id)).map((item) => (
@@ -225,6 +282,8 @@ export default function ProjectScreen({
         {state.error && !state.form ? <Notice tone="error">{state.error}</Notice> : null}
         {tab === 'plan' ? (
           <PlanTab {...tabProps} />
+        ) : tab === 'risks' ? (
+          <RisksTab {...tabProps} />
         ) : tab === 'charter' ? (
           <CharterTab {...tabProps} />
         ) : tab === 'people' ? (

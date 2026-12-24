@@ -33,9 +33,9 @@ const update = (over: Partial<UpdateView> = {}): UpdateView => ({
 
 const posted = update({ id: 'u0', status: 'posted', postedBy: 'ada' });
 const project = (
-  myRole: 'manager' | 'product_owner' | 'stakeholder' | 'contributor',   updates = [update(), posted]
-) =>
-  ({ id: 'p1', myRole, updates }) as const;
+  myRole: 'manager' | 'product_owner' | 'stakeholder' | 'contributor',
+  updates = [update(), posted]
+) => ({ id: 'p1', myRole, updates }) as const;
 
 const after = (...actions: UpdatesAction[]) => actions.reduce(updatesReducer, initUpdates());
 
@@ -152,7 +152,10 @@ describe('a posted update that turned out wrong', () => {
   });
 
   it('asking about a delete puts an open correction away, and the other way round', () => {
-    const both = after({ type: 'correctOpened', update: posted }, { type: 'deleteAsked', id: 'u0' });
+    const both = after(
+      { type: 'correctOpened', update: posted },
+      { type: 'deleteAsked', id: 'u0' }
+    );
     expect(both).toMatchObject({ correcting: null, deleting: 'u0' });
     expect(updatesReducer(both, { type: 'correctOpened', update: posted }).deleting).toBeNull();
   });

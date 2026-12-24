@@ -101,6 +101,8 @@ import {
   updateFacts,
   updatePeriod,
 } from './updates';
+import { canCloseProject, closedRefusal, isClosedAs, readClosing } from './closing';
+import { canChangeRisks, readRisk, readRiskChange, riskLevel } from './risks';
 
 /** Who is acting on a project: a person on it, or one of their bots for them. */
 export interface ProjectActor {
@@ -314,6 +316,74 @@ export async function deleteProject(actor: ProjectActor): Promise<Done> {
     return refuse(403, 'read-only', 'Only the project manager deletes the project.');
   if (!(await getDataStore().projects.delete(actor.project.id))) return NO_PROJECT;
   await deleteProjectKey(actor.project.id);
+  return { ok: true };
+}
+
+/**
+ * End the project, open it again, or put a closed one away: the project
+ * manager's, and a person's. Everyone on it is told when it ends and
+ * when it opens again.
+ */
+export async function closeProject(actor: ProjectActor, body: unknown): Promise<Done> {
+  if (!canCloseProject(actor.role))
+    return refuse(
+      403,
+      'read-only',
+      'Only the project manager closes a project, opens it again or archives it.'
+    );
+  if (actor.bot) return refused('Ending a project is for a person to decide.');
+  const read = readClosing(body);
+  if (!read.ok) return invalid(read.error);
+  const step = read.value;
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  const closedAs = isClosedAs(actor.project.closedAs) ? actor.project.closedAs : null;
+  const tellEveryone = async (kind: 'project_closed' | 'project_reopened', headline: string) =>
+    notifyProject({
+      ...told(actor, `/projects/${projectId}`),
+      kind,
+      to: (await store.projects.listMembers([projectId])).map((member) => member.subject),
+      headline,
+    });
+
+  if (step.step === 'archive') {
+    if (!closedAs)
+      return refused('Only a project that has ended is archived. Complete or cancel it first.');
+    await store.projects.update(projectId, { archivedAt: step.archived ? new Date() : null });
+    return { ok: true };
+  }
+  if (step.step === 'reopen') {
+    if (!closedAs) return refused('This project is already open.');
+    await store.projects.update(projectId, {
+      closedAs: null,
+      closedAt: null,
+      closedBy: null,
+      closingNote: null,
+      archivedAt: null,
+    });
+    await tellEveryone(
+      'project_reopened',
+      `${await nameOf(actor)} opened “${actor.project.name}” again`
+    );
+    return { ok: true };
+  }
+  if (closedAs) return refused(closedRefusal(closedAs));
+  let closingNote: string | null = null;
+  if (step.note) {
+    const sealing = await sealer(actor);
+    if (!sealing.ok) return sealing;
+    closingNote = sealing.seal(step.note);
+  }
+  await store.projects.update(projectId, {
+    closedAs: step.as,
+    closedAt: new Date(),
+    closedBy: actor.subject,
+    closingNote,
+  });
+  await tellEveryone(
+    'project_closed',
+    `${await nameOf(actor)} marked “${actor.project.name}” ${step.as}`
+  );
   return { ok: true };
 }
 
@@ -944,6 +1014,113 @@ export async function answerRequest(
           : `${name} declined your request on “${actor.project.name}”`,
   });
   return { ok: true, deliverableId };
+}
+
+// ——— risks ———
+
+const NO_RISK = refuse(404, 'not-found', 'No such risk');
+const RISKS_ONLY = refused('Stakeholders read the project’s risks. Raise one through its chat.');
+
+/** Why a risk cannot be this person's to watch, or null when it can (or is nobody's). */
+async function watcherRefusal(projectId: string, subject: string | null | undefined) {
+  if (!subject) return null;
+  return (await getDataStore().projects.member(projectId, subject))
+    ? null
+    : 'Whoever watches a risk is someone on the project.';
+}
+
+/**
+ * Raise a risk. Anyone on the project but a stakeholder may. A high one
+ * is told to whoever runs the plan.
+ */
+export async function addRisk(
+  actor: ProjectActor,
+  body: unknown
+): Promise<Done<{ riskId: string }>> {
+  if (!canChangeRisks(actor.role)) return RISKS_ONLY;
+  const read = readRisk(body);
+  if (!read.ok) return invalid(read.error);
+  const risk = read.value;
+  const projectId = actor.project.id;
+  const notOn = await watcherRefusal(projectId, risk.ownerSubject);
+  if (notOn) return invalid(notOn);
+  const sealing = await sealer(actor);
+  if (!sealing.ok) return sealing;
+  const store = getDataStore();
+  const riskId = await store.projects.addRisk(projectId, {
+    ...risk,
+    title: sealing.seal(risk.title),
+    plan: risk.plan ? sealing.seal(risk.plan) : null,
+    raisedBy: actor.subject,
+  });
+  if (riskLevel(risk.severity, risk.likelihood) === 'high') {
+    const members = await store.projects.listMembers([projectId]);
+    notifyProject({
+      ...told(actor, `/projects/${projectId}?tab=risks`),
+      kind: 'project_risk_raised',
+      to: members
+        .filter((member) => isProjectRole(member.role) && canChangePlan(member.role))
+        .map((member) => member.subject),
+      headline: `${await nameOf(actor)} raised a high risk on “${actor.project.name}”: ${risk.title}`,
+    });
+  }
+  return { ok: true, riskId };
+}
+
+/** Change what a risk says, resolve it with how it ended, or open it again. */
+export async function changeRisk(
+  actor: ProjectActor,
+  riskId: string,
+  body: unknown
+): Promise<Done> {
+  if (!canChangeRisks(actor.role)) return RISKS_ONLY;
+  if (!isUuid(riskId)) return NO_RISK;
+  const read = readRiskChange(body);
+  if (!read.ok) return invalid(read.error);
+  const change = read.value;
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  if (change.step === 'reopen') {
+    const reopened = await store.projects.updateRisk(projectId, riskId, {
+      status: 'open',
+      resolution: null,
+      resolvedBy: null,
+      resolvedAt: null,
+    });
+    return reopened ? { ok: true } : NO_RISK;
+  }
+  const sealing = await sealer(actor);
+  if (!sealing.ok) return sealing;
+  if (change.step === 'resolve') {
+    const resolved = await store.projects.updateRisk(projectId, riskId, {
+      status: 'resolved',
+      resolution: sealing.seal(change.resolution),
+      resolvedBy: actor.subject,
+      resolvedAt: new Date(),
+    });
+    return resolved ? { ok: true } : NO_RISK;
+  }
+  const notOn = await watcherRefusal(projectId, change.ownerSubject);
+  if (notOn) return invalid(notOn);
+  const { step: _step, milestoneIds, deliverableIds, title, plan, ...rest } = change;
+  const changed = await store.projects.updateRisk(projectId, riskId, {
+    ...rest,
+    ...(title !== undefined ? { title: sealing.seal(title) } : {}),
+    ...(plan !== undefined ? { plan: plan ? sealing.seal(plan) : null } : {}),
+    ...(milestoneIds !== undefined && deliverableIds !== undefined
+      ? { ties: { milestoneIds, deliverableIds } }
+      : {}),
+  });
+  return changed ? { ok: true } : NO_RISK;
+}
+
+/** Take a risk off the project, as one raised by mistake: whoever changes the plan. */
+export async function removeRisk(actor: ProjectActor, riskId: string): Promise<Done> {
+  if (!canChangePlan(actor.role)) return PLAN_ONLY;
+  if (!isUuid(riskId)) return NO_RISK;
+  return (await getDataStore().projects.deleteRisk(actor.project.id, riskId))
+    ? { ok: true }
+    : NO_RISK;
 }
 
 // ——— updates ———

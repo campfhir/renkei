@@ -18,6 +18,8 @@ import { openText, type ContentCipher } from '@/lib/chat/content-crypto';
 import { isUuid } from '@/lib/uuid';
 import type { ProjectBotView } from './bots';
 import { isApprovalRule, isCharterStatus, parseCharter, type CharterView } from './charter';
+import { isClosedAs } from './closing';
+import { isRiskScale, isRiskStatus } from './risks';
 import { isBeingDescribed } from './file-details';
 import { moveOf } from './moving';
 import { dayOf, type MemberView, type MilestoneView, type ProjectView } from './plan';
@@ -85,7 +87,7 @@ async function viewsOf(
     cipher ? store.projects.listCharters(ids) : [],
   ]);
   // Requests, files and tickets show on a project's own page, not in a list of projects.
-  const [requests, fileRows, updates, tickets, folders, documents] = cipher
+  const [requests, fileRows, updates, tickets, folders, documents, risks] = cipher
     ? await Promise.all([
         Promise.all(ids.map((id) => store.projects.listRequests(id))).then((lists) => lists.flat()),
         store.projects.listFiles(ids),
@@ -93,8 +95,9 @@ async function viewsOf(
         store.projects.listTickets(ids),
         store.projects.listFolders(ids),
         store.projects.listSharePointFiles(ids),
+        store.projects.listRisks(ids),
       ])
-    : [[], [], [], [], [], []];
+    : [[], [], [], [], [], [], []];
   const artifacts = new Map(
     (fileRows.length > 0
       ? await store.artifacts.getMany(fileRows.map((file) => file.artifactId))
@@ -291,6 +294,34 @@ async function viewsOf(
             })),
         ].sort((a, b) => a.addedAt.localeCompare(b.addedAt)),
         folder: folderView(folder),
+        risks: risks
+          .filter((risk) => risk.projectId === project.id)
+          .map((risk) => ({
+            id: risk.id,
+            title: opened(risk.title),
+            severity: isRiskScale(risk.severity) ? risk.severity : 2,
+            likelihood: isRiskScale(risk.likelihood) ? risk.likelihood : 2,
+            plan: opened(risk.plan),
+            ownerSubject: risk.ownerSubject,
+            status: isRiskStatus(risk.status) ? risk.status : 'open',
+            resolution: opened(risk.resolution),
+            resolvedBy: risk.resolvedBy,
+            resolvedAt: iso(risk.resolvedAt),
+            raisedBy: risk.raisedBy,
+            raisedAt: risk.createdAt.toISOString(),
+            milestoneIds: risk.milestoneIds,
+            deliverableIds: risk.deliverableIds,
+          })),
+        closed:
+          isClosedAs(project.closedAs) && project.closedAt
+            ? {
+                as: project.closedAs,
+                at: project.closedAt.toISOString(),
+                by: project.closedBy,
+                note: opened(project.closingNote),
+                archived: project.archivedAt !== null,
+              }
+            : null,
         locked: cipher ? lockedReason(cipher) : null,
       },
     ];

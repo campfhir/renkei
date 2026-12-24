@@ -14,6 +14,8 @@ import type { ProjectFileView, RequestView } from './asking';
 import type { FolderView } from './sharepoint';
 import type { ProjectBotView } from './bots';
 import type { ApprovalRule, CharterView } from './charter';
+import { CLOSED_LABEL, type ClosedAs, type ClosedView } from './closing';
+import type { RiskView } from './risks';
 import type { DeliverableStatus, ProjectRole } from './roles';
 import type { DoneWhenItem } from './sign-off';
 import type { UpdateView } from './updates';
@@ -98,17 +100,22 @@ export interface ProjectView {
   files: ProjectFileView[];
   /** The SharePoint folder its documents are kept in; null while they are kept in Renkei. */
   folder: FolderView | null;
+  /** What could go wrong on it, as raised. Empty in a list of projects. */
+  risks: RiskView[];
+  /** How it ended; null while it is running. */
+  closed: ClosedView | null;
   /** Why the charter and notes cannot be read or written right now; null when they can. */
   locked: string | null;
 }
 
-export type Health = 'planning' | 'on_track' | 'needs_attention' | 'done';
+export type Health = 'planning' | 'on_track' | 'needs_attention' | 'done' | ClosedAs;
 
 export const HEALTH_LABEL: Record<Health, string> = {
   planning: 'Planning',
   on_track: 'On track',
   needs_attention: 'Needs attention',
   done: 'Done',
+  ...CLOSED_LABEL,
 };
 
 export type MilestoneProgress = 'not_started' | 'in_progress' | 'blocked' | 'done';
@@ -291,12 +298,17 @@ export function attention(project: Pick<ProjectView, 'milestones'>, today: strin
 }
 
 /**
- * How a project is going. Done when every milestone is; needing
- * attention when something is past its day or blocked; still planning until
- * anything has started; on track otherwise.
+ * How a project is going. One that ended says how. Otherwise done when
+ * every milestone is; needing attention when something is past its day
+ * or blocked; still planning until anything has started; on track
+ * otherwise.
  */
-export function health(project: Pick<ProjectView, 'milestones'>, today: string): Health {
+export function health(
+  project: Pick<ProjectView, 'milestones'> & { closed?: Pick<ClosedView, 'as'> | null },
+  today: string
+): Health {
   const { milestones } = project;
+  if (project.closed) return project.closed.as;
   if (milestones.length > 0 && milestones.every((milestone) => milestone.doneOn)) return 'done';
   if (attention(project, today).some((item) => item.kind !== 'no_owner')) return 'needs_attention';
   const started =
@@ -320,9 +332,13 @@ export const peopleCount = (members: readonly unknown[], bots: readonly unknown[
  * done, and what is blocked, late or nobody's.
  */
 export function standing(
-  project: Pick<ProjectView, 'milestones' | 'targetDate'>,
+  project: Pick<ProjectView, 'milestones' | 'targetDate'> & {
+    closed?: Pick<ClosedView, 'as' | 'at'> | null;
+  },
   today: string
 ): string {
+  if (project.closed)
+    return `${CLOSED_LABEL[project.closed.as]} ${shortDay(project.closed.at.slice(0, 10), today)}.`;
   const state = health(project, today);
   const next = nextMilestone(project);
   if (project.milestones.length === 0)

@@ -31,6 +31,8 @@ import {
   addDeliverable,
   addFile,
   addMilestone,
+  addRisk,
+  changeRisk,
   answerRequest,
   askBot,
   bringBot,
@@ -77,6 +79,13 @@ import { dayOf, health, standing, type ProjectView } from '@/lib/projects/plan';
 import type { FolderQuestion } from '@/lib/projects/sharepoint';
 import { projectCipher } from '@/lib/projects/project-keys';
 import { loadProject, loadProjects, projectAccess, startProject } from '@/lib/projects/projects';
+import { closedRefusal, isClosedAs } from '@/lib/projects/closing';
+import {
+  RISK_NOTE_MAX_CHARS,
+  RISK_TITLE_MAX_CHARS,
+  riskLevel,
+  touches,
+} from '@/lib/projects/risks';
 import {
   MAX_MEMBERS,
   PROJECT_GOAL_MAX_CHARS,
@@ -182,6 +191,9 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
   ): Promise<ToolResult> => {
     const actor = await actorOn(context, args.projectId);
     if (typeof actor === 'string') return errText(actor);
+    // A project that ended is read, not changed; opening it again is its manager's, on its page.
+    const { closedAs } = actor.project;
+    if (isClosedAs(closedAs)) return errText(closedRefusal(closedAs));
     const done = await step(actor);
     if (!done.ok) return errText(done.error);
     logger.info('{caller} changed the project "{project}" with {tool}', {
@@ -336,7 +348,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
     {
       title: 'Projects · Read — Read a project: its plan, people and charter',
       description:
-        'One project in full, as the caller sees it on its pages: what it is for, where things stand, its people and their roles, the bots on it, every milestone in plan order with its deliverables (id, owner, status, what is in the way of a blocked one, due day, the bot working on it), the charter in force and any being written, its requests (a stakeholder sees only their own), its updates, and its files. Use it for a status report, or to find an id or a person’s subject.',
+        'One project in full, as the caller sees it on its pages: what it is for, where things stand, its people and their roles, the bots on it, every milestone in plan order with its deliverables (id, owner, status, what is in the way of a blocked one, due day, the bot working on it), the charter in force and any being written, its risks (each with its level, what it touches and what is being done), how it ended if it has, its requests (a stakeholder sees only their own), its updates, and its files. Use it for a status report, or to find an id or a person’s subject.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({ projectId }),
     },
@@ -391,6 +403,27 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         charterBeingWritten: open
           ? { version: open.version, status: open.status, ...open.text }
           : null,
+        ended: project.closed
+          ? {
+              as: project.closed.as,
+              at: project.closed.at,
+              by: nameIn(project, project.closed.by),
+              note: project.closed.note,
+              archived: project.closed.archived,
+            }
+          : null,
+        risks: project.risks.map((risk) => ({
+          riskId: risk.id,
+          title: risk.title,
+          level: riskLevel(risk.severity, risk.likelihood),
+          severity: risk.severity,
+          likelihood: risk.likelihood,
+          status: risk.status,
+          touches: touches(risk, project.milestones),
+          doingAboutIt: risk.plan,
+          watchedBy: nameIn(project, risk.ownerSubject),
+          howItEnded: risk.resolution,
+        })),
         requests: project.requests.map((request) => ({
           requestId: request.id,
           askedBy: nameIn(project, request.askedBy),
@@ -570,6 +603,45 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         (actor) => addDeliverable(actor, args),
         (done) => `Deliverable added. deliverableId: ${done.deliverableId}`
       )
+  );
+
+  server.registerTool(
+    'project_risk_save',
+    {
+      title: 'Projects · Act — Raise a risk, change one, or resolve it',
+      description:
+        'With no `riskId`, raise a risk: `title` says what could go wrong, `severity` how bad it would be if it happened (1 minor: extra work, no date moves; 2 serious: a deliverable is late or smaller; 3 severe: a milestone or the project’s date slips) and `likelihood` how likely it is (1 unlikely, 2 possible, 3 likely). Its level, low, medium or high, is worked out from the two and is not yours to pick. `milestoneIds` and `deliverableIds` say what it touches (ids from project_read; leave both out for the whole project), `plan` what is being done about it and `ownerSubject` who watches it. With a `riskId`, change any of those, or `resolve` it with a line on how it ended, or `reopen` it. For anyone on the project but a stakeholder.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        projectId,
+        riskId: z.string().uuid().optional(),
+        title: z.string().min(1).max(RISK_TITLE_MAX_CHARS).optional(),
+        severity: z.number().int().min(1).max(3).optional(),
+        likelihood: z.number().int().min(1).max(3).optional(),
+        milestoneIds: z.array(z.string().uuid()).optional(),
+        deliverableIds: z.array(z.string().uuid()).optional(),
+        plan: z.string().max(RISK_NOTE_MAX_CHARS).nullable().optional(),
+        ownerSubject: z.string().nullable().optional(),
+        resolve: z.string().min(1).max(RISK_NOTE_MAX_CHARS).optional(),
+        reopen: z.boolean().optional(),
+      }),
+    },
+    async (args: Record<string, unknown>) => {
+      const { projectId: _project, riskId, ...change } = args;
+      if (typeof riskId === 'string')
+        return act(
+          'project_risk_save',
+          args,
+          (actor) => changeRisk(actor, riskId, change),
+          () => 'Risk updated.'
+        );
+      return act(
+        'project_risk_save',
+        args,
+        (actor) => addRisk(actor, change),
+        (done) => `Risk raised. riskId: ${done.riskId}`
+      );
+    }
   );
 
   server.registerTool(

@@ -21,6 +21,7 @@ import {
   CHARTER_WHY_MAX_CHARS,
 } from '@/lib/projects/charter';
 import { isProjectRole, ROLE_LABEL, ROLE_PURPOSE, type ProjectRole } from '@/lib/projects/roles';
+import { CLOSED_LABEL, CLOSED_MEANS, CLOSING_NOTE_MAX_CHARS } from '@/lib/projects/closing';
 import { DialogFooter } from '../../chat/_components/chat-nav';
 import { personName } from '../../chat/_components/share-modal.model';
 import {
@@ -36,9 +37,12 @@ import {
 } from './project-screen.model';
 import type { TabProps } from './project-screen';
 
+const CLOSED_WAYS = ['completed', 'cancelled'] as const;
+
 const TITLE: Record<Form['kind'], string> = {
   project: 'Project details',
   deleteProject: 'Delete this project?',
+  close: 'Close this project',
   milestone: 'Add a milestone',
   editMilestone: 'Edit milestone',
   deliverable: 'Add a deliverable',
@@ -61,6 +65,7 @@ const TITLE: Record<Form['kind'], string> = {
 const SAVE: Record<Form['kind'], string> = {
   project: 'Save',
   deleteProject: 'Delete project',
+  close: 'Close project',
   milestone: 'Add milestone',
   editMilestone: 'Save',
   deliverable: 'Add deliverable',
@@ -138,6 +143,53 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
           <strong className="font-semibold text-gray-900 dark:text-gray-100">{project.name}</strong>{' '}
           goes for everyone on it, with its plan. This cannot be undone.
         </p>
+      );
+      break;
+    case 'close':
+      fields = (
+        <>
+          <div role="radiogroup" aria-label="How it ended" className="grid gap-2 sm:grid-cols-2">
+            {CLOSED_WAYS.map((way) => (
+              <button
+                key={way}
+                type="button"
+                role="radio"
+                aria-checked={form.as === way}
+                onClick={() => dispatch({ type: 'fieldChanged', field: 'as', value: way })}
+                className={`rounded-lg border px-3 py-2 text-left text-sm ${
+                  form.as === way
+                    ? 'border-blue-600 bg-blue-50 dark:border-blue-400 dark:bg-blue-950/40'
+                    : 'border-gray-300 dark:border-gray-700'
+                }`}
+              >
+                <span className="block font-medium">{CLOSED_LABEL[way]}</span>
+                <span className="text-gray-600 dark:text-gray-400">{CLOSED_MEANS[way]}</span>
+              </button>
+            ))}
+          </div>
+          <Field
+            label={form.as === 'cancelled' ? 'Why it was cancelled' : 'A closing note'}
+            hint={
+              form.as === 'cancelled'
+                ? 'For whoever reads this later.'
+                : 'Optional: how it ended, and what carries over.'
+            }
+          >
+            {(id) => (
+              <Textarea
+                id={id}
+                rows={3}
+                value={form.note}
+                onChange={set('note')}
+                maxLength={CLOSING_NOTE_MAX_CHARS}
+              />
+            )}
+          </Field>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            Everyone on the project is told. They can still read all of it; nothing on it changes
+            until you open it again.
+          </p>
+        </>
       );
       break;
     case 'milestone':

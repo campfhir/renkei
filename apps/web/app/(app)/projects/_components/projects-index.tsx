@@ -1,16 +1,18 @@
 import Link from 'next/link';
 import { Icon, ICONS } from '@/components/icons';
 import { Badge, buttonClass, cardClass } from '@renkei/ui';
+import { SHELF_LABEL, SHELVES, shelved, type Shelf } from '@/lib/projects/closing';
 import {
   dayLabel,
   health,
   nextMilestone,
   peopleCount,
   progress,
+  standing,
   type ProjectView,
 } from '@/lib/projects/plan';
 import { ROLE_LABEL } from '@/lib/projects/roles';
-import { Faces, HealthBadge, ProgressBar } from './bits';
+import { choiceChip, Faces, HealthBadge, ProgressBar } from './bits';
 
 /**
  * Projects: every project this person is on as a card — how it is
@@ -18,12 +20,19 @@ import { Faces, HealthBadge, ProgressBar } from './bits';
  * what this person is on it as.
  */
 export default function ProjectsIndex({
-  projects,
+  projects: all,
+  shelf,
   today,
 }: {
   projects: ProjectView[];
+  /** Which list is showing: the ones running, the ones that ended, the ones put away. */
+  shelf: Shelf;
   today: string;
 }) {
+  const shelves = shelved(all);
+  const projects = shelves[shelf];
+  // The other lists are offered once there is something on them.
+  const tabs = SHELVES.filter((id) => id === 'active' || id === shelf || shelves[id].length > 0);
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-gray-200 px-4 dark:border-gray-800">
@@ -46,7 +55,27 @@ export default function ProjectsIndex({
             Open Spaces
           </Link>
         </p>
-        {projects.length === 0 ? (
+        {tabs.length > 1 ? (
+          <nav aria-label="Which projects" className="flex flex-wrap gap-2">
+            {tabs.map((id) => (
+              <Link
+                key={id}
+                href={id === 'active' ? '/projects' : `/projects?show=${id}`}
+                aria-current={id === shelf ? 'page' : undefined}
+                className={choiceChip(id === shelf)}
+              >
+                {SHELF_LABEL[id]} · {shelves[id].length}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+        {projects.length === 0 && shelf !== 'active' ? (
+          <p className={`${cardClass('lg')} text-center text-sm text-gray-600 dark:text-gray-400`}>
+            {shelf === 'closed'
+              ? 'No project has ended that is not archived.'
+              : 'Nothing is archived.'}
+          </p>
+        ) : projects.length === 0 ? (
           <div className={`${cardClass('lg')} text-center`}>
             <p className="font-medium">You are not on a project yet.</p>
             <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
@@ -91,11 +120,13 @@ function ProjectCard({ project, today }: { project: ProjectView; today: string }
       <span className="mt-3 flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-300">
         <Icon path={ICONS.flag} className="h-4 w-4 shrink-0 text-gray-400" />
         <span className="truncate">
-          {next
-            ? `Next: ${next.name}${next.dueDate ? ` · ${dayLabel(next.dueDate, today)}` : ''}`
-            : project.milestones.length > 0
-              ? 'Every milestone is done'
-              : 'No plan yet'}
+          {project.closed
+            ? standing(project, today)
+            : next
+              ? `Next: ${next.name}${next.dueDate ? ` · ${dayLabel(next.dueDate, today)}` : ''}`
+              : project.milestones.length > 0
+                ? 'Every milestone is done'
+                : 'No plan yet'}
         </span>
       </span>
       <span className="mt-2 block">

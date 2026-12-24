@@ -9,6 +9,7 @@ import { NextResponse } from 'next/server';
 import { chatRequestContext, jsonError } from '@/lib/chat/route-support';
 import { sealText, type ContentCipher } from '@/lib/chat/content-crypto';
 import type { Session } from '@/lib/session';
+import { closedRefusal, isClosedAs } from './closing';
 import { lockedReason, projectCipher } from './project-keys';
 import type { Done, ProjectActor } from './acting';
 import { projectAccess, type ProjectAccess } from './projects';
@@ -18,15 +19,24 @@ export type ProjectRequest =
 
 export const noSuchProject = (): NextResponse => jsonError(404, 'not-found', 'No such project');
 
+/**
+ * A project that ended is read and not changed: any request but a read
+ * is refused, unless the route is the one that opens it again
+ * (`whileClosed`).
+ */
 export async function projectRequest(
   request: NextRequest,
-  projectId: string
+  projectId: string,
+  { whileClosed = false }: { whileClosed?: boolean } = {}
 ): Promise<ProjectRequest> {
   const ready = await chatRequestContext(request);
   if (!ready.ok) return ready;
   const { session } = ready.context;
   const access = await projectAccess(session.subject, projectId);
   if (!access) return { ok: false, response: noSuchProject() };
+  const { closedAs } = access.project;
+  if (!whileClosed && isClosedAs(closedAs) && request.method !== 'GET')
+    return { ok: false, response: jsonError(409, 'closed', closedRefusal(closedAs)) };
   return { ok: true, session, access };
 }
 

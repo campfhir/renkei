@@ -19,6 +19,8 @@ import { isUuid } from '@/lib/uuid';
 import { CHARTER_LISTS, charterInForce } from './charter';
 import type { FileMove } from './moving';
 import type { ProjectView } from './plan';
+import type { ClosedView } from './closing';
+import { madeOf, openRisks, riskLevel, touches, type RiskView } from './risks';
 import { canChangePlan, ROLE_LABEL, STATUS_LABEL, type ProjectRole } from './roles';
 
 export const REQUEST_MAX_CHARS = 1_000;
@@ -158,6 +160,8 @@ type Asked = Pick<
   requests: readonly RequestView[];
   files: readonly ProjectFileView[];
   updates?: readonly { status: string; text: string | null; periodEnd: string }[];
+  risks?: readonly RiskView[];
+  closed?: Pick<ClosedView, 'as' | 'note'> | null;
 };
 
 /**
@@ -216,6 +220,21 @@ export function askBrief(project: Asked, asker: { subject: string; name: string 
         ]
       : ['Charter: none approved yet.']),
   ];
+  if (project.closed)
+    lines.push(
+      '',
+      `The project is ${project.closed.as}${project.closed.note ? `: ${project.closed.note}` : '.'} Nothing on it changes until its project manager opens it again.`
+    );
+  const risks = openRisks(project.risks ?? []).filter((risk) => risk.title !== null);
+  if (risks.length > 0)
+    lines.push(
+      '',
+      'Open risks:',
+      ...risks.map((risk) => {
+        const on = touches(risk, project.milestones);
+        return `- ${risk.title} (${riskLevel(risk.severity, risk.likelihood)}: ${madeOf(risk)}; touches ${on.length > 0 ? on.join(', ') : 'the whole project'}${risk.plan ? `; doing about it: ${risk.plan}` : ''})`;
+      })
+    );
   const requests = project.requests.filter((request) => request.text !== null);
   if (requests.length > 0)
     lines.push(

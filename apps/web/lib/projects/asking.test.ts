@@ -101,6 +101,8 @@ function project(extra: Partial<ProjectView> = {}): ProjectView {
     updates: [],
     files: [],
     folder: null,
+    risks: [],
+    closed: null,
     locked: null,
     ...extra,
   };

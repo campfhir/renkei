@@ -396,6 +396,38 @@ the project key). The project manager and product owner are told; the
 milestone reads Blocked and the project needs attention while it lasts,
 and the next update draft names it. Any other status clears the reason.
 
+## Risks
+
+A risk is something that could go wrong (`lib/projects/risks.ts`,
+migration 259). Nobody picks low, medium or high: the form asks how bad
+it would be if it happened (minor, serious, severe) and how likely it is
+(unlikely, possible, likely), and the level is read off the two —
+6 and up of the product is high, 3 or 4 medium, less is low
+(`riskLevel`). Asking both makes people weigh a risk the same way, and
+the two answers stay on its card as context.
+
+A risk touches any number of the plan's milestones and deliverables, or
+none: then it is about the whole project. It says what is being done
+about it and who is watching it. Everyone on the project reads risks;
+everyone but a stakeholder raises, changes and resolves them, and
+resolving says how it ended. A resolved risk can be opened again;
+whoever changes the plan deletes one raised by mistake. A high risk is
+told to the project manager and product owner when it is raised. The
+Overview lists the open ones, a deliverable's page the ones that touch
+it, and the assistant is told them. `title`, `plan` and `resolution` are
+sealed under the project key.
+
+## How a project ends
+
+The project manager closes a project as completed or cancelled
+(`lib/projects/closing.ts`); cancelled says why. Everyone on it is told.
+A closed project is read by everyone on it and changed by nobody: every
+route but a read answers 409 (`projectRequest`), the chat tools refuse
+the same, and the screens offer what a stakeholder is offered
+(`asOffered`). The manager opens it again, or archives it: an archived
+project leaves the Projects list for the Archived one (`?show=`), with
+nothing deleted.
+
 ## Updates
 
 An update is a short note on how the project stands, for everyone on it

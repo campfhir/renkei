@@ -19,7 +19,6 @@ import {
   Button,
   buttonClass,
   Card,
-  chipClass,
   Field,
   IconButton,
   Input,
@@ -29,6 +28,7 @@ import {
   Select,
   Textarea,
 } from '@renkei/ui';
+import { choiceChip } from './bits';
 import { personName, type Person } from '../../chat/_components/share-modal.model';
 import {
   canCreate,
@@ -44,9 +44,6 @@ const PLANS: { id: FirstPlan; label: string }[] = [
   { id: 'starter', label: 'A starter plan' },
   { id: 'blank', label: 'A blank plan' },
 ];
-
-const CHOSEN =
-  'border-blue-600 bg-blue-50 font-medium text-blue-700 dark:border-blue-400 dark:bg-blue-900/30 dark:text-blue-300';
 
 export default function NewProject({
   me,
@@ -221,7 +218,7 @@ export default function NewProject({
                   type="button"
                   aria-pressed={state.plan === option.id}
                   onClick={() => dispatch({ type: 'planChosen', plan: option.id })}
-                  className={state.plan === option.id ? `${chipClass()} ${CHOSEN}` : chipClass()}
+                  className={choiceChip(state.plan === option.id)}
                 >
                   {option.label}
                 </button>
