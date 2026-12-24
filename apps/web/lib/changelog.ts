@@ -52,7 +52,7 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: 'changed',
         title: 'Problems shown above the message box',
         detail:
-          'When dictation cannot reach the voice service, or a file does not upload, the message now appears above the box instead of under it.',
+          'When dictation cannot reach the voice service, or a file does not upload, the message now floats above the box for a few seconds instead of taking up room under it.',
       },
       {
         kind: 'added',

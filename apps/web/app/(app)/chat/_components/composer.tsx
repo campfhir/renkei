@@ -72,6 +72,8 @@ import {
   type ComposerSubmit,
   type DropDestination,
   type QueuedComposerItem,
+  problemShown,
+  PROBLEM_SHOWN_MS,
   stopBesideSend,
 } from './composer.model';
 import { badgeClass, buttonClass, chipClass, iconButtonClass } from '@renkei/ui';
@@ -278,7 +280,6 @@ export default function Composer({
   const {
     text,
     attachments,
-    uploadError,
     pendingBatch,
     pendingDrop,
     dropChoice,
@@ -289,7 +290,6 @@ export default function Composer({
     variables,
     dictating,
     hearing,
-    dictationError,
   } = state;
   const setText = useCallback((next: string) => dispatch({ type: 'typed', text: next }), []);
   useEffect(() => {
@@ -671,6 +671,13 @@ export default function Composer({
       dispatch({ type: 'dragEnded' });
     };
   }, [uploads, dropZone]);
+  // A problem goes by itself after a few seconds, or as it is closed.
+  const problem = problemShown(state);
+  useEffect(() => {
+    if (!problem) return;
+    const timer = setTimeout(() => dispatch({ type: 'problemCleared' }), PROBLEM_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [problem]);
   const dragging = dropShown(state);
   const zoneElement = dragging ? (dropZone?.current ?? null) : null;
 
@@ -766,18 +773,25 @@ export default function Composer({
             zoneElement
           )
         : null}
-      {/* What went wrong is read before the box; how the keys work, under it. */}
-      {[uploadError, dictationError].map((problem, index) =>
-        problem ? (
-          <p
-            key={index}
+      {/* Floats over what is above the box, so a problem never moves the box or grows the bar. */}
+      {problem ? (
+        <div className="relative">
+          <span
             role="alert"
-            className={`mb-2 text-xs text-red-600 dark:text-red-400 ${bare ? 'px-3' : ''}`}
+            className={`absolute bottom-full left-0 z-20 mb-2 flex max-w-full items-center gap-1 rounded-md border border-red-200 bg-white py-0.5 pr-0.5 pl-2.5 text-xs text-red-600 shadow-lg dark:border-red-900 dark:bg-gray-950 dark:text-red-400 ${bare ? 'mx-3' : ''}`}
           >
-            {problem}
-          </p>
-        ) : null
-      )}
+            <span className="min-w-0 break-words">{problem}</span>
+            <button
+              type="button"
+              onClick={() => dispatch({ type: 'problemCleared' })}
+              aria-label="Dismiss"
+              className={`${iconButtonClass('sm')} shrink-0`}
+            >
+              <Icon path={ICONS.close} className="h-3.5 w-3.5" />
+            </button>
+          </span>
+        </div>
+      ) : null}
       <div
         {...composerAnchor}
         ref={boxAndAnchorRef}

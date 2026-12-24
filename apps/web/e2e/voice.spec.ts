@@ -143,7 +143,7 @@ test('home: what is dictated lands in the message box', async ({ page }) => {
   await expect(main.getByRole('button', { name: 'Dictate' })).toBeVisible();
 });
 
-test('a voice service that cannot be reached says so above the box, and the key hint stays under it', async ({
+test('a voice service that cannot be reached says so above the box without moving it, then goes by itself or as it is closed', async ({
   page,
 }, testInfo) => {
   await mockVendor(page);
@@ -154,15 +154,21 @@ test('a voice service that cannot be reached says so above the box, and the key 
     await page.goto(path);
     await hydrated(page);
     const main = page.getByRole('main');
+    const top = async (of: Locator) => (await of.boundingBox())?.y ?? NaN;
+    const message = main.getByRole('textbox', { name: 'Message' });
     await main.getByRole('button', { name: 'Dictate' }).click();
+    await expect(main.getByRole('button', { name: 'Stop dictating' })).toBeVisible();
+    const box = await top(message);
     const problem = main.getByText('The voice service could not be reached.');
     await expect(problem).toBeVisible({ timeout: 30_000 });
-    const top = async (of: Locator) => (await of.boundingBox())?.y ?? NaN;
-    const box = await top(main.getByRole('textbox', { name: 'Message' }));
+    expect(await top(message)).toBe(box);
     expect(await top(problem)).toBeLessThan(box);
     expect(await top(main.getByText(/^Enter to send/))).toBeGreaterThan(box);
     await shot(page, testInfo, `voice-unreachable-${path === '/' ? 'home' : 'chat'}`, false);
     await main.getByRole('button', { name: 'Stop dictating' }).click();
+    // Closed on Home; left to go by itself in the chat.
+    if (path === '/') await main.getByRole('button', { name: 'Dismiss' }).click();
+    await expect(problem).toBeHidden({ timeout: path === '/' ? 3_000 : 15_000 });
   }
 });
 
