@@ -7,7 +7,7 @@
  */
 
 import PersonFace from '@/components/person-face';
-import { Badge, chipClass, type BadgeTone } from '@renkei/ui';
+import { Badge, type BadgeTone } from '@renkei/ui';
 import { HEALTH_LABEL, type Health, type MemberView } from '@/lib/projects/plan';
 import { RISK_LEVEL_LABEL, riskLevel, type RiskLevel, type RiskView } from '@/lib/projects/risks';
 import { STATUS_LABEL, type DeliverableStatus } from '@/lib/projects/roles';
@@ -20,13 +20,6 @@ const HEALTH_TONE: Record<Health, BadgeTone> = {
   completed: 'green',
   cancelled: 'neutral',
 };
-
-const CHOSEN =
-  'border-blue-600 bg-blue-50 font-medium text-blue-700 dark:border-blue-400 dark:bg-blue-900/30 dark:text-blue-300';
-
-/** A chip that is one of a few choices: how it reads while it is the one chosen. */
-export const choiceChip = (chosen: boolean): string =>
-  chosen ? `${chipClass()} ${CHOSEN}` : chipClass();
 
 const LEVEL_TONE: Record<RiskLevel, BadgeTone> = { high: 'red', medium: 'amber', low: 'neutral' };
 

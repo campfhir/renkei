@@ -12,7 +12,8 @@ import {
   type ProjectView,
 } from '@/lib/projects/plan';
 import { ROLE_LABEL } from '@/lib/projects/roles';
-import { choiceChip, Faces, HealthBadge, ProgressBar } from './bits';
+import { Faces, HealthBadge, ProgressBar } from './bits';
+import { choiceChip } from './choice-chip';
 
 /**
  * Projects: every project this person is on as a card — how it is

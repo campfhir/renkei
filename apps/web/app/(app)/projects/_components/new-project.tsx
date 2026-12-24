@@ -28,7 +28,7 @@ import {
   Select,
   Textarea,
 } from '@renkei/ui';
-import { choiceChip } from './bits';
+import { choiceChip } from './choice-chip';
 import { personName, type Person } from '../../chat/_components/share-modal.model';
 import {
   canCreate,

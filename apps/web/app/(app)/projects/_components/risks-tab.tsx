@@ -38,7 +38,8 @@ import {
   type RiskView,
 } from '@/lib/projects/risks';
 import { DialogFooter } from '../../chat/_components/chat-nav';
-import { choiceChip, RiskLevelBadge } from './bits';
+import { RiskLevelBadge } from './bits';
+import { choiceChip } from './choice-chip';
 import { ownerOptions, type Call } from './project-screen.model';
 import type { TabProps } from './project-screen';
 import {
