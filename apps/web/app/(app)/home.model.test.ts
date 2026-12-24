@@ -4,8 +4,8 @@ import {
   doneOf,
   finished,
   canRefresh,
-  canSend,
   chatRequest,
+  chatUpdate,
   modelInUse,
   dayShown,
   figureShare,
@@ -20,6 +20,7 @@ import {
   isUpdating,
   notice,
   refusalWords,
+  sendBlocked,
   sendRequest,
   shouldPoll,
   updatedLine,
@@ -76,6 +77,9 @@ const briefing = (over: Partial<HomeBriefing> = {}): HomeBriefing => ({
   readAloud: 'off',
   ...over,
 });
+
+/** What the box hands over on Send: words alone. */
+const words = (text: string) => ({ text, attachments: [] });
 
 const after = (...actions: HomeAction[]) => actions.reduce(homeReducer, initHome);
 const NOW = new Date('2026-12-09T15:00:00Z');
@@ -164,8 +168,8 @@ describe('a person with nothing connected for a briefing to read', () => {
 
   it('can still ask anything, and sends no briefing with it', () => {
     const state = after({ type: 'read', briefing: none }, { type: 'typed', text: 'hello' });
-    expect(canSend(state)).toBe(true);
-    expect(sendRequest(state, ZONE)).toEqual({ text: 'hello', briefing: false, timeZone: ZONE });
+    expect(sendBlocked(state)).toBeNull();
+    expect(sendRequest(state, words('hello'), 'usual').briefing).toBe(false);
   });
 
   it('a briefing that has something in it is shown, with what connecting would add over it', () => {
@@ -185,10 +189,21 @@ describe('a person with nothing connected for a briefing to read', () => {
 });
 
 describe('the chat box', () => {
-  it('sends only once something is written', () => {
-    expect(canSend(initHome)).toBe(false);
-    expect(canSend(after({ type: 'typed', text: '   ' }))).toBe(false);
-    expect(canSend(after({ type: 'typed', text: 'Draft my reply' }))).toBe(true);
+  it('sends nothing while the model it would run on is at its limit', () => {
+    const typed = after({ type: 'typed', text: 'Draft my reply' });
+    expect(sendBlocked(typed, { limitReached: null })).toBeNull();
+    expect(sendBlocked(typed, { limitReached: 'Used up until Monday' })).toBe(
+      'Used up until Monday'
+    );
+  });
+
+  it('a press puts its words in the box again each time, even the same ones', () => {
+    const press: HomeAction = { type: 'suggested', text: 'Draft my reply' };
+    const once = after(press);
+    expect(once.filled).toEqual({ text: 'Draft my reply' });
+    expect(homeReducer(once, press).filled).not.toBe(once.filled);
+    // Typing is the box's own: nothing is put back in it.
+    expect(homeReducer(once, { type: 'typed', text: 'Draft' }).filled).toBe(once.filled);
   });
 
   it('a suggestion goes into the box, for the person to send or change', () => {
@@ -200,7 +215,9 @@ describe('the chat box', () => {
   it('sending pushes the briefing away and cannot be pressed twice', () => {
     const state = after({ type: 'typed', text: 'Draft my reply' }, { type: 'sendStarted' });
     expect(state.leaving).toBe(true);
-    expect(canSend(state)).toBe(false);
+    expect(sendBlocked(state)).not.toBeNull();
+    // The box is emptied as it goes; the suggestions do not come back for it.
+    expect(suggestionsShown(homeReducer(state, { type: 'typed', text: '' }))).toBe('never');
   });
 
   it('a send that fails brings the briefing back with the words still in the box', () => {
@@ -213,7 +230,7 @@ describe('the chat box', () => {
     expect(state.leaving).toBe(false);
     expect(state.draft).toBe('Draft my reply');
     expect(state.problem).toBe('You have reached your token limit.');
-    expect(canSend(state)).toBe(true);
+    expect(sendBlocked(state)).toBeNull();
   });
 
   it('typing again clears the problem', () => {
@@ -240,6 +257,19 @@ describe('the chat box', () => {
     expect(picked(null)).toEqual({});
   });
 
+  it('brings a chat a file already started up to what is picked now', () => {
+    expect(chatUpdate(initHome)).toEqual({ toolConfig: null, thinkingEnabled: false });
+    const state = after(
+      { type: 'toolsPicked', connectors: ['jira'] },
+      { type: 'modelPicked', modelId: 'big' }
+    );
+    expect(chatUpdate(state)).toEqual({
+      toolConfig: { connectors: ['jira'] },
+      llmModelId: 'big',
+      thinkingEnabled: false,
+    });
+  });
+
   it('keeps the picks when a send fails', () => {
     const state = after(
       { type: 'toolsPicked', connectors: ['jira'] },
@@ -264,14 +294,24 @@ describe('the chat box', () => {
   });
 
   it('sends the words with the briefing the person was looking at', () => {
-    const state = after(
-      { type: 'read', briefing: briefing() },
-      { type: 'typed', text: '  Draft my reply  ' }
-    );
-    expect(sendRequest(state, ZONE)).toEqual({
+    const state = after({ type: 'read', briefing: briefing() });
+    expect(sendRequest(state, words('Draft my reply'), 'usual')).toEqual({
       text: 'Draft my reply',
+      attachmentIds: [],
+      llmModelId: 'usual',
       briefing: true,
-      timeZone: ZONE,
+    });
+  });
+
+  it('sends the files with them, and who they are for', () => {
+    const state = after({ type: 'read', briefing: briefing() });
+    const input = { text: '@Scout look', attachments: [{ id: 'one' }], agentId: 'scout' };
+    expect(sendRequest(state, input, 'usual')).toEqual({
+      text: '@Scout look',
+      attachmentIds: ['one'],
+      llmModelId: 'usual',
+      agentId: 'scout',
+      briefing: true,
     });
   });
 
@@ -280,12 +320,12 @@ describe('the chat box', () => {
       { type: 'read', briefing: briefing({ document: EMPTY }) },
       { type: 'typed', text: 'Hello' }
     );
-    expect(sendRequest(quiet, null)).toEqual({ text: 'Hello', briefing: false });
+    expect(sendRequest(quiet, words('Hello'), 'usual').briefing).toBe(false);
     const off = after(
       { type: 'read', briefing: briefing({ enabled: false, document: null }) },
       { type: 'typed', text: 'Hello' }
     );
-    expect(sendRequest(off, null).briefing).toBe(false);
+    expect(sendRequest(off, words('Hello'), 'usual').briefing).toBe(false);
   });
 });
 
@@ -681,16 +721,16 @@ describe('following up on something', () => {
   it('puts an action in the box with what it is about, to be sent by the person', () => {
     const state = after({ type: 'followedUp', title, ask: 'Summarize them' });
     expect(state.draft).toBe('About “Review the notes”: Summarize them');
-    expect(canSend(state)).toBe(true);
+    expect(sendBlocked(state)).toBeNull();
   });
 
   it('something else puts just the item there, and waits for the rest', () => {
     const state = after({ type: 'followedUp', title, ask: null });
     expect(state.draft).toBe('About “Review the notes”: ');
-    expect(canSend(state)).toBe(false);
-    expect(canSend(homeReducer(state, { type: 'typed', text: `${state.draft}ping Sam` }))).toBe(
-      true
-    );
+    expect(sendBlocked(state)).not.toBeNull();
+    expect(
+      sendBlocked(homeReducer(state, { type: 'typed', text: `${state.draft}ping Sam` }))
+    ).toBeNull();
   });
 
   it('another press takes the first one’s place, and never the person’s own words', () => {

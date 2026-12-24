@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-24',
+    entries: [
+      {
+        kind: 'added',
+        title: 'Files, prompts, dictation and bots on Home',
+        detail:
+          "The message box on Home now takes what a chat's does: attach files or drop them on the page, pick from your prompt libraries, dictate, or hand the message to a bot with @.",
+      },
+    ],
+  },
+  {
     date: '2026-12-23',
     entries: [
       {

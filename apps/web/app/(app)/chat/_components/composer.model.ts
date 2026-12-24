@@ -488,13 +488,17 @@ export function stopBesideSend(state: ComposerState, context: { running: boolean
 }
 
 /** What the empty box says. */
-export function placeholder(state: ComposerState, running: boolean): string {
+export function placeholder(
+  state: ComposerState,
+  running: boolean,
+  idle = 'Message Renkei'
+): string {
   if (state.dictating) {
     return state.hearing
       ? 'Listening…'
       : 'Speak, then pause — your words land here to edit and send';
   }
-  return running ? 'Replying… Enter queues the next message' : 'Message Renkei';
+  return running ? 'Replying… Enter queues the next message' : idle;
 }
 
 /** The staged files' row: chips or one counter chip, and what is still under way. */

@@ -37,6 +37,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test, expect } from './fixtures';
+import { hydrated } from './support/settle';
 import { removeModel } from './support/stub-model';
 import {
   CHAT_TITLE,
@@ -125,6 +126,20 @@ test('setup: the Voice section under Preferences', async ({ page }, testInfo) =>
   await expect(section.getByRole('slider', { name: 'Speed: 1.25×' })).toBeVisible();
   await section.scrollIntoViewIfNeeded();
   await shot(page, testInfo, 'voice-04-preferences', false);
+});
+
+test('home: what is dictated lands in the message box', async ({ page }) => {
+  await mockVendor(page);
+  await page.goto('/');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'Dictate' }).click();
+  await expect(main.getByRole('button', { name: 'Stop dictating' })).toBeVisible();
+  await expect(main.getByRole('textbox', { name: 'Message' })).toHaveValue(UTTERANCE, {
+    timeout: 30_000,
+  });
+  await main.getByRole('button', { name: 'Stop dictating' }).click();
+  await expect(main.getByRole('button', { name: 'Dictate' })).toBeVisible();
 });
 
 test('chat: the speaker menu, a reply read aloud, and a voice conversation', async ({

@@ -88,6 +88,8 @@ export interface DictationSetup {
   locale: string;
   /** Hear which language each utterance is in, rather than assume `locale`. */
   detectLanguage: boolean;
+  /** The microphone is about to open: whatever is being read aloud here stops for it. */
+  onStart?: () => void;
   /** The language an utterance was heard in, so a reply read aloud is spoken in it. */
   onHeard: (locale: string) => void;
   /** The person's own wave colour — the bars while they dictate. */
@@ -128,6 +130,7 @@ function rememberDropChoice(spaceId: string, choice: DropDestination): void {
 
 export default function Composer({
   chatId,
+  startChat,
   disabled,
   sendBlocked = null,
   running,
@@ -148,15 +151,25 @@ export default function Composer({
   dictation,
   editing,
   offered = null,
+  filled = null,
+  onText,
+  idlePlaceholder,
   onCancelEdit,
   space = null,
-  bare = false,
+  frame = 'bar',
   draft,
   pathCompletions = null,
   dropZone,
   agents = null,
 }: {
-  chatId: string;
+  /** The chat it writes in, or null where Send starts one (Home): `startChat` then makes it. */
+  chatId: string | null;
+  /**
+   * With no chat yet, makes the one the message will go to, for the first
+   * file to be kept in; asked again, it answers the same chat. Null when it
+   * could not be made.
+   */
+  startChat?: () => Promise<string | null>;
   disabled: boolean;
   /**
    * Why nothing can be sent although the box still takes typing: the model
@@ -175,8 +188,8 @@ export default function Composer({
   massUploadThreshold: number;
   /** While running, this queues instead of sending — the caller decides which. */
   onSubmit: (input: ComposerSubmit) => Promise<boolean>;
-  /** Forces a compaction pass — /compact, or picked from the prompt picker. */
-  onCompact: () => Promise<boolean>;
+  /** Forces a compaction pass — /compact, or picked from the prompt picker. Null offers none. */
+  onCompact: (() => Promise<boolean>) | null;
   onStop: () => Promise<void>;
   /** The chat's Tools dialog, for whoever may choose its tools; no button without it. */
   tools?: ComposerTools | null;
@@ -208,16 +221,26 @@ export default function Composer({
    */
   offered?: { text: string } | null;
   /**
+   * Words that take the place of what is in the box, for the person to
+   * finish: the caret goes after them. A new object each time.
+   */
+  filled?: { text: string } | null;
+  /** Told what the box holds each time it changes. */
+  onText?: (text: string) => void;
+  /** What the empty box says while nothing is going on. */
+  idlePlaceholder?: string;
+  /**
    * The space the chat is in, when it is in one: a dropped file may then
    * be kept as a space artifact (every chat in the space reads it) or
    * attached to this message only. The choice is remembered per space.
    */
   space?: { id: string; name: string } | null;
   /**
-   * No bar of its own: no background, border or padding around the box, for
-   * a composer that sits inside a dialog which has its own edges.
+   * What the box stands in: a bar across the foot of a chat; nothing
+   * (`bare`), inside a dialog which has its own edges; or a raised card on
+   * the page (`card`).
    */
-  bare?: boolean;
+  frame?: 'bar' | 'bare' | 'card';
   /**
    * The chat's saved unsent text (drafts.ts): given, the box starts with it
    * and keeps it saved as the person types; left out, the box is not
@@ -250,6 +273,7 @@ export default function Composer({
     preferAgentId?: string | null;
   } | null;
 }) {
+  const bare = frame === 'bare';
   const [state, dispatch] = useReducer(composerReducer<File>, draft, initialComposer<File>);
   const {
     text,
@@ -289,7 +313,7 @@ export default function Composer({
   });
   const addressee = mention.state.addressee;
   // An earlier prompt being rewritten fills the box but is not a draft of the next one.
-  useDraftSync(chatId, text, draft !== undefined && !editing, draft ?? '');
+  useDraftSync(chatId ?? '', text, chatId !== null && draft !== undefined && !editing, draft ?? '');
   const composerAnchor = useCoachAnchor('chat-composer');
   const sendAnchor = useCoachAnchor('chat-send');
   const attachAnchor = useCoachAnchor('chat-attach');
@@ -320,6 +344,7 @@ export default function Composer({
   const startDictation = useCallback(async () => {
     if (!dictation || recorder.current) return;
     const { locale, detectLanguage, onHeard, echoCancellation, microphone } = dictation;
+    dictation.onStart?.();
     const instance = new UtteranceRecorder({
       echoCancellation,
       deviceId: microphone,
@@ -361,6 +386,20 @@ export default function Composer({
     textareaRef.current?.focus();
   }, [offered]);
 
+  // Words put in the box take the keyboard, with the caret after them once they are in.
+  const placed = useRef<{ text: string } | null>(null);
+  useEffect(() => {
+    if (!filled) return;
+    dispatch({ type: 'typed', text: filled.text });
+    textareaRef.current?.focus();
+  }, [filled]);
+  useEffect(() => {
+    if (!filled || placed.current === filled || text !== filled.text) return;
+    placed.current = filled;
+    textareaRef.current?.setSelectionRange(text.length, text.length);
+  }, [filled, text]);
+  useEffect(() => onText?.(text), [onText, text]);
+
   // Editing starts with the old text in the box and the cursor at its end.
   useEffect(() => {
     if (!editing) return;
@@ -394,20 +433,29 @@ export default function Composer({
   useEffect(grow, [text, grow]);
 
   /** Files are OCR'd in the background; the send button waits on `uploading` only. */
-  const runOcr = useCallback(
-    async (ids: string[]) => {
-      dispatch({ type: 'ocrStarted', count: ids.length });
-      for (const batch of ocrBatches(ids)) {
-        const results = await chatClient.ocrAttachments(chatId, batch);
-        dispatch({ type: 'ocrAnswered', count: batch.length, results });
-      }
-    },
-    [chatId]
-  );
+  const runOcr = useCallback(async (inChat: string, ids: string[]) => {
+    dispatch({ type: 'ocrStarted', count: ids.length });
+    for (const batch of ocrBatches(ids)) {
+      const results = await chatClient.ocrAttachments(inChat, batch);
+      dispatch({ type: 'ocrAnswered', count: batch.length, results });
+    }
+  }, []);
 
   /** Upload files the model has already counted in (`uploadStarted` or `batchConfirmed`). */
   const runUpload = useCallback(
     async (list: File[], keep: boolean) => {
+      const inChat = chatId ?? (await startChat?.()) ?? null;
+      if (inChat === null) {
+        for (const file of list) {
+          dispatch({
+            type: 'fileFailed',
+            filename: file.name,
+            error: 'there was no chat to put it in. Try again.',
+          });
+        }
+        dispatch({ type: 'uploadSettled', count: list.length });
+        return;
+      }
       const stored: AttachmentView[] = [];
       let next = 0;
       const lane = async () => {
@@ -417,8 +465,11 @@ export default function Composer({
           // as sent with this message (artifact-routes.ts).
           const result =
             keep && space
-              ? await chatClient.uploadArtifact({ chatId, keep: true, spaceId: space.id }, file)
-              : await chatClient.uploadAttachment({ chatId }, file);
+              ? await chatClient.uploadArtifact(
+                  { chatId: inChat, keep: true, spaceId: space.id },
+                  file
+                )
+              : await chatClient.uploadAttachment({ chatId: inChat }, file);
           const attachment = result.data;
           if (result.error || !attachment) {
             dispatch({ type: 'fileFailed', filename: file.name, error: result.error ?? null });
@@ -431,9 +482,9 @@ export default function Composer({
       await Promise.all(Array.from({ length: Math.min(UPLOAD_CONCURRENCY, list.length) }, lane));
       dispatch({ type: 'uploadSettled', count: list.length });
       const ids = needsOcr(stored);
-      if (ids.length > 0) void runOcr(ids);
+      if (ids.length > 0) void runOcr(inChat, ids);
     },
-    [chatId, space, runOcr]
+    [chatId, startChat, space, runOcr]
   );
 
   /** Dispatch where the files go, and start them uploading when that is at once. */
@@ -628,7 +679,7 @@ export default function Composer({
   return (
     <div
       className={`@container shrink-0 ${
-        bare
+        frame !== 'bar'
           ? ''
           : 'border-t border-gray-200 bg-gray-50 px-4 py-3 dark:border-gray-800 dark:bg-gray-900/60'
       }`}
@@ -726,7 +777,11 @@ export default function Composer({
                   ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30'
                   : 'border-gray-200 dark:border-gray-800'
               }`
-            : `rounded-xl border bg-white dark:bg-gray-900 ${
+            : `border bg-white ${
+                frame === 'card'
+                  ? 'rounded-2xl px-1 pt-1 shadow-lg focus-within:border-blue-500 dark:bg-gray-950'
+                  : 'rounded-xl dark:bg-gray-900'
+              } ${
                 dragging
                   ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30'
                   : 'border-gray-300 dark:border-gray-700'
@@ -908,11 +963,16 @@ export default function Composer({
               upload(files);
             }
           }}
-          placeholder={(!running && !text ? mention.hint : null) ?? placeholder(state, running)}
+          placeholder={
+            (!running && !text ? mention.hint : null) ??
+            placeholder(state, running, idlePlaceholder)
+          }
           rows={1}
           disabled={disabled}
           aria-label="Message"
-          className="block w-full resize-none bg-transparent px-3 py-2.5 text-sm outline-none disabled:opacity-60"
+          className={`block w-full resize-none bg-transparent px-3 py-2.5 outline-none disabled:opacity-60 ${
+            frame === 'card' ? 'text-base' : 'text-sm'
+          }`}
         />
         {completions.overlay}
         {mention.overlay}
@@ -1044,9 +1104,11 @@ export default function Composer({
       {dictationError ? (
         <p className={`mt-1 text-xs text-red-600 ${bare ? 'px-3' : ''}`}>{dictationError}</p>
       ) : null}
-      <p className={`mt-1 hidden text-[11px] text-gray-400 sm:block ${bare ? 'px-3 pb-2' : ''}`}>
-        Enter to send, Shift+Enter for a new line, / for a prompt.
-      </p>
+      {frame === 'card' ? null : (
+        <p className={`mt-1 hidden text-[11px] text-gray-400 sm:block ${bare ? 'px-3 pb-2' : ''}`}>
+          Enter to send, Shift+Enter for a new line, / for a prompt.
+        </p>
+      )}
       {prompts ? (
         <PromptPicker
           inCodeSpace={pathCompletions !== null}
@@ -1069,10 +1131,14 @@ export default function Composer({
             dispatch({ type: 'promptPicked', body: variables.template });
             textareaRef.current?.focus();
           }}
-          onCompact={() => {
-            dispatch({ type: 'promptsClosed' });
-            void onCompact();
-          }}
+          onCompact={
+            onCompact
+              ? () => {
+                  dispatch({ type: 'promptsClosed' });
+                  void onCompact();
+                }
+              : null
+          }
         />
       ) : null}
       {variables ? (
