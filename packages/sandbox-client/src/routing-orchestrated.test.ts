@@ -168,6 +168,13 @@ describe('with an orchestrator', () => {
     expect((await sandboxEndpointFor('bob', T0))?.url).toBe(`${ORCHESTRATOR}/unavailable/provider`);
   });
 
+  it('a sandbox still coming up when the wait for it ends is starting, not failed', async () => {
+    answer = () => {
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    };
+    expect((await sandboxEndpointFor('ann', T0))?.url).toBe(`${ORCHESTRATOR}/unavailable/starting`);
+  });
+
   it('the sandbox is configured, and its capabilities are asked of the orchestrator', () => {
     expect(sandboxConfig()).toEqual({ url: ORCHESTRATOR, key: 'orchestrator-key' });
   });

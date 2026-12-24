@@ -68,6 +68,11 @@ describe('an orchestrated sandbox', () => {
     expect(await readFile(path.join(roots[0]!, 'staged'), 'utf8')).toBe('a staged file');
   });
 
+  it('gives a large archive as long to arrive as the orchestrator gives it to be sent', () => {
+    // Node's own limit is five minutes, for the whole request.
+    expect(server.requestTimeout).toBe(60 * 60_000);
+  });
+
   it('refuses what is not an archive and says the restore failed', async () => {
     const restored = await post(base, 'restore', 'not an archive');
     expect(restored.status).toBe(500);

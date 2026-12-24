@@ -191,9 +191,12 @@ async function orchestratedEndpoint(
       }),
       signal: AbortSignal.timeout(ENSURE_TIMEOUT_MS),
     });
-  } catch {
-    // The request below fails the same way and says so.
-    return unavailableEndpoint(orchestrator, 'provider');
+  } catch (error) {
+    // Waited out, not refused: the orchestrator is still bringing it up (a
+    // large archive being unpacked, say), and a later call finds it.
+    const waitedOut = isRecord(error) && error.name === 'TimeoutError';
+    // Otherwise the request below fails the same way and says so.
+    return unavailableEndpoint(orchestrator, waitedOut ? 'starting' : 'provider');
   }
   if (!response.ok) {
     return unavailableEndpoint(orchestrator, response.status === 503 ? 'starting' : 'provider');
