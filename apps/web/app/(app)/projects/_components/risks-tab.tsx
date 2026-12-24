@@ -102,11 +102,7 @@ export default function RisksTab({ state: screen, act, today }: TabProps) {
 
       {shown.risks.length === 0 ? (
         <Card padding="lg" className={`text-center ${MUTED}`}>
-          {state.shelf === 'resolved'
-            ? 'No risk has been resolved yet.'
-            : may.change
-              ? 'No open risks. Add one when something could get in the way, before it does.'
-              : 'No open risks.'}
+          {state.shelf === 'resolved' ? 'No risk has been resolved yet.' : 'No open risks.'}
         </Card>
       ) : (
         <ul className="space-y-4">

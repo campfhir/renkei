@@ -6,6 +6,7 @@
  * are, and whether the caller may ask at all, is still the route's.
  */
 
+import { isDecisionRule, type DecisionRule } from './decisions';
 import { isRecord, isString } from '@renkei/guards';
 import { isUuid } from '@/lib/uuid';
 import { BOT_FOCUS_MAX_CHARS, BOT_TASK_MAX_CHARS } from './bots';
@@ -127,6 +128,7 @@ export interface DeliverableRequest {
   name: string;
   ownerSubject: string | null;
   dueDate: string | null;
+  startDate: string | null;
 }
 
 export function readDeliverable(body: unknown): Read<DeliverableRequest> {
@@ -136,9 +138,12 @@ export function readDeliverable(body: unknown): Read<DeliverableRequest> {
   if (!name) return refuse('Give the deliverable a name.');
   const due = dayField(body.dueDate);
   if (!due.ok) return due;
+  const start = dayField(body.startDate);
+  if (!start.ok) return start;
   return {
     ok: true,
     value: {
+      startDate: start.value ?? null,
       milestoneId: body.milestoneId,
       name,
       ownerSubject:
@@ -249,6 +254,9 @@ export function readDeliverableChange(body: unknown): Read<DeliverableChange> {
   const due = dayField(body.dueDate);
   if (!due.ok) return due;
   if (due.value !== undefined) change.dueDate = due.value;
+  const start = dayField(body.startDate);
+  if (!start.ok) return start;
+  if (start.value !== undefined) change.startDate = start.value;
   return Object.keys(change).length > 0
     ? { ok: true, value: change }
     : refuse('Nothing to change.');
@@ -262,6 +270,11 @@ export interface ProjectChange {
   sponsors?: string[];
   /** How many of them a charter needs. */
   charterApproval?: ApprovalRule;
+  /** Who can find it: `public` is anyone in the organization. */
+  visibility?: 'private' | 'public';
+  /** How a decision is accepted, and whether stakeholders vote. */
+  decisionRule?: DecisionRule;
+  stakeholdersVote?: boolean;
 }
 
 export function readProjectChange(body: unknown): Read<ProjectChange> {
@@ -282,6 +295,16 @@ export function readProjectChange(body: unknown): Read<ProjectChange> {
     if (!isApprovalRule(body.charterApproval)) return refuse('That is not a way to approve.');
     change.charterApproval = body.charterApproval;
   }
+  if (body.visibility !== undefined) {
+    if (body.visibility !== 'private' && body.visibility !== 'public')
+      return refuse('A project is private or public.');
+    change.visibility = body.visibility;
+  }
+  if (body.decisionRule !== undefined) {
+    if (!isDecisionRule(body.decisionRule)) return refuse('That is not a way to decide.');
+    change.decisionRule = body.decisionRule;
+  }
+  if (typeof body.stakeholdersVote === 'boolean') change.stakeholdersVote = body.stakeholdersVote;
   const target = dayField(body.targetDate);
   if (!target.ok) return target;
   if (target.value !== undefined) change.targetDate = target.value;

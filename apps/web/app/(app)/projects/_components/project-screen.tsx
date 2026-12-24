@@ -13,20 +13,23 @@ import { useRouter } from 'next/navigation';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import { CLOSED_LABEL } from '@/lib/projects/closing';
 import { health, peopleCount, shortDay, type ProjectView } from '@/lib/projects/plan';
-import { ROLE_LABEL } from '@/lib/projects/roles';
+import { openDecisions } from '@/lib/projects/decisions';
+import { isTeam, ROLE_LABEL } from '@/lib/projects/roles';
 import { Badge, Button, Count, Notice } from '@renkei/ui';
 import { canAnswerRequests, openRequests } from '@/lib/projects/asking';
 import { MoreTabs, TabRuler, useTabOverflow } from '@/components/tab-overflow';
 import type { Person } from '../../chat/_components/share-modal.model';
-import AskTab from './ask-tab';
+import AsksTab from './asks-tab';
 import { Faces, HealthBadge } from './bits';
 import CharterTab from './charter-tab';
+import ChatTab from './chat-tab';
+import DecisionsTab from './decisions-tab';
 import OverviewTab from './overview-tab';
 import FilesTab from './files-tab';
 import PeopleTab from './people-tab';
 import PlanTab from './plan-tab';
 import ProjectForms from './project-forms';
-import RequestsTab from './requests-tab';
+import type { ComposerSetup } from './project-composer';
 import RisksTab from './risks-tab';
 import UpdatesTab from './updates-tab';
 import {
@@ -35,8 +38,8 @@ import {
   closingOffers,
   initScreen,
   offers,
-  PROJECT_TABS,
   screenReducer,
+  tabsFor,
   type Call,
   type MyBot,
   type ProjectTab,
@@ -58,7 +61,6 @@ export interface TabProps {
 const TAB_ON = 'border-blue-600 text-blue-700 font-medium dark:border-blue-400 dark:text-blue-300';
 const TAB_OFF =
   'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100';
-const TAB_IDS = PROJECT_TABS.map((item) => item.id);
 const TAB = '-mb-px shrink-0 border-b-2 pb-2 whitespace-nowrap';
 
 /**
@@ -124,13 +126,16 @@ export function useProjectScreen(loaded: ProjectView, me: string, today: string)
 export default function ProjectScreen({
   project: loaded,
   me,
-  tab,
+  tab: asked,
   today,
+  composer,
 }: {
   project: ProjectView;
   me: string;
   tab: ProjectTab;
   today: string;
+  /** What the Chat tab's box needs from the server. */
+  composer: ComposerSetup;
 }) {
   const screen = useProjectScreen(loaded, me, today);
   const { state, dispatch, act } = screen;
@@ -141,19 +146,27 @@ export default function ProjectScreen({
   const ending = closingOffers(project);
   const closed = project.closed;
   // On a narrow screen the tabs that do not fit go under More.
-  const { row, ruler, shown, more } = useTabOverflow(TAB_IDS, tab);
-  // Whoever answers requests sees how many are waiting.
-  const waitingRequests = canAnswerRequests(project.myRole) ? openRequests(project.requests) : 0;
+  const tabs = tabsFor(project);
+  // A tab this person does not have reads as the Overview.
+  const tab = tabs.some((item) => item.id === asked) ? asked : 'overview';
+  const { row, ruler, shown, more } = useTabOverflow(
+    tabs.map((item) => item.id),
+    tab
+  );
+  // Whoever answers asks sees how many are waiting; whoever votes, how many decisions are open.
+  const waiting: Partial<Record<ProjectTab, number>> = {
+    asks: canAnswerRequests(project.myRole) ? openRequests(project.requests) : 0,
+    decisions: isTeam(project.myRole) ? openDecisions(project.decisions) : 0,
+  };
+  const waitingIn = (ids: readonly ProjectTab[]) =>
+    ids.reduce((sum, id) => sum + (waiting[id] ?? 0), 0);
   const tabHref = (id: ProjectTab) =>
     id === 'overview' ? `/projects/${project.id}` : `/projects/${project.id}?tab=${id}`;
-  const moreBadge =
-    more.includes('requests') && waitingRequests > 0 ? <Count>{waitingRequests}</Count> : undefined;
-  const tabLabel = (item: (typeof PROJECT_TABS)[number]) => (
+  const moreBadge = waitingIn(more) > 0 ? <Count>{waitingIn(more)}</Count> : undefined;
+  const tabLabel = (item: (typeof tabs)[number]) => (
     <>
       {item.label}
-      {item.id === 'requests' && waitingRequests > 0 ? (
-        <Count className="ml-1.5">{waitingRequests}</Count>
-      ) : null}
+      {waitingIn([item.id]) > 0 ? <Count className="ml-1.5">{waitingIn([item.id])}</Count> : null}
     </>
   );
 
@@ -219,7 +232,6 @@ export default function ProjectScreen({
               {closed.archived ? ' · archived' : ''}
             </p>
             {closed.note ? <p className="whitespace-pre-wrap">{closed.note}</p> : null}
-            <p>Everyone on it can still read it. Nothing changes until it is opened again.</p>
             {ending.reopen ? (
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button
@@ -248,29 +260,33 @@ export default function ProjectScreen({
         ) : null}
         <div ref={row} className="relative mt-3 flex items-start text-sm">
           <nav aria-label="Project" className="flex min-w-0 flex-1 gap-5 overflow-x-clip">
-            {PROJECT_TABS.filter((item) => shown.includes(item.id)).map((item) => (
-              <Link
-                key={item.id}
-                href={tabHref(item.id)}
-                aria-current={item.id === tab ? 'page' : undefined}
-                className={`${TAB} ${item.id === tab ? TAB_ON : TAB_OFF}`}
-              >
-                {tabLabel(item)}
-              </Link>
-            ))}
+            {tabs
+              .filter((item) => shown.includes(item.id))
+              .map((item) => (
+                <Link
+                  key={item.id}
+                  href={tabHref(item.id)}
+                  aria-current={item.id === tab ? 'page' : undefined}
+                  className={`${TAB} ${item.id === tab ? TAB_ON : TAB_OFF}`}
+                >
+                  {tabLabel(item)}
+                </Link>
+              ))}
           </nav>
           <MoreTabs
             menuLabel="More of the project"
             className={`${TAB} ${TAB_OFF}`}
             badge={moreBadge}
-            items={PROJECT_TABS.filter((item) => more.includes(item.id)).map((item) => ({
-              id: item.id,
-              label: tabLabel(item),
-              href: tabHref(item.id),
-            }))}
+            items={tabs
+              .filter((item) => more.includes(item.id))
+              .map((item) => ({
+                id: item.id,
+                label: tabLabel(item),
+                href: tabHref(item.id),
+              }))}
           />
           <TabRuler rulerRef={ruler} className="gap-5" moreClassName={TAB} moreBadge={moreBadge}>
-            {PROJECT_TABS.map((item) => (
+            {tabs.map((item) => (
               <span key={item.id} className={`${TAB} font-medium`}>
                 {tabLabel(item)}
               </span>
@@ -288,12 +304,14 @@ export default function ProjectScreen({
           <CharterTab {...tabProps} />
         ) : tab === 'people' ? (
           <PeopleTab {...tabProps} />
-        ) : tab === 'ask' ? (
-          <AskTab {...tabProps} />
+        ) : tab === 'chat' ? (
+          <ChatTab {...tabProps} setup={composer} />
+        ) : tab === 'asks' ? (
+          <AsksTab {...tabProps} />
+        ) : tab === 'decisions' ? (
+          <DecisionsTab {...tabProps} />
         ) : tab === 'updates' ? (
           <UpdatesTab {...tabProps} />
-        ) : tab === 'requests' ? (
-          <RequestsTab {...tabProps} />
         ) : tab === 'files' ? (
           <FilesTab {...tabProps} />
         ) : (

@@ -61,7 +61,8 @@ export const PROJECT_OWNER_DECIDES_TOOLS = [
  * What only a person does on a project, so it is never given to a run
  * and a bot that calls it is refused: starting one (whoever starts it
  * manages it), bringing in, ruling and asking their own bots, handing
- * their work to one, posting an update, and where its files are kept.
+ * their work to one, posting an update, voting on or recording a
+ * decision, and where its files are kept.
  */
 export const PROJECT_PERSON_TOOLS = [
   'project_create',
@@ -71,6 +72,7 @@ export const PROJECT_PERSON_TOOLS = [
   'project_deliverable_hand_to_bot',
   'project_deliverable_ask_bot',
   'project_update_post',
+  'project_decision',
   'project_folder_set',
   'project_files_move',
 ] as const;

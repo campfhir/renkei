@@ -1,3 +1,6 @@
+import { wrapAsync } from '@campfhir/safe-functions/helpers';
+import { tenantBlobStoreConfigured } from '@renkei/blob-store';
+import { getOrgSettings } from '@renkei/settings';
 import { notFound, redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { getSessionFromCookies } from '@/lib/session';
@@ -25,7 +28,11 @@ export default async function ProjectPage({
   const { tab } = await searchParams;
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/projects/${projectId}`));
-  const project = await loadProject(session.subject, projectId);
+  const [project, uploads, settings] = await Promise.all([
+    loadProject(session.subject, projectId),
+    wrapAsync(() => tenantBlobStoreConfigured(), 'DB_ERROR' as const),
+    getOrgSettings(),
+  ]);
   if (!project) notFound();
   // Files in SharePoint still waiting to be described are, as someone who keeps them looks.
   if (tabOf(tab) === 'files' && project.folder && canKeepFiles(project.myRole))
@@ -36,6 +43,10 @@ export default async function ProjectPage({
       me={session.subject}
       tab={tabOf(tab)}
       today={dayOf(new Date())}
+      composer={{
+        uploads: uploads.ok && uploads.val,
+        massUploadThreshold: settings.ok ? settings.val.massUploadThreshold : 10,
+      }}
     />
   );
 }

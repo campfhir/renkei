@@ -10,7 +10,8 @@
  * browser.
  */
 
-import type { ProjectFileView, RequestView } from './asking';
+import type { FaqView, ProjectFileView, RequestView } from './asking';
+import type { DecisionRule, DecisionView } from './decisions';
 import type { FolderView } from './sharepoint';
 import type { ProjectBotView } from './bots';
 import type { ApprovalRule, CharterView } from './charter';
@@ -38,6 +39,8 @@ export interface DeliverableView {
   ownerSubject: string | null;
   status: DeliverableStatus;
   dueDate: string | null;
+  /** When work on it starts; null while nobody has said. Null in a list of projects' older rows. */
+  startDate: string | null;
   /** What done looks like, line by line. */
   doneWhen: DoneWhenItem[];
   /** ISO instants: when it was last handed in, and last signed off or sent back (and by whom). */
@@ -56,6 +59,7 @@ export interface DeliverableView {
 
 /** The sign-off fields of a deliverable nobody has handed in or written a list for. */
 export const NOT_HANDED_IN = {
+  startDate: null,
   doneWhen: [],
   handedInAt: null,
   reviewedBy: null,
@@ -100,8 +104,19 @@ export interface ProjectView {
   files: ProjectFileView[];
   /** The SharePoint folder its documents are kept in; null while they are kept in Renkei. */
   folder: FolderView | null;
-  /** What could go wrong on it, as raised. Empty in a list of projects. */
+  /** What could go wrong on it, as raised. Empty in a list of projects, and for a follower. */
   risks: RiskView[];
+  /** Answers worth keeping, oldest first. Empty in a list of projects. */
+  faqs: FaqView[];
+  /** The decision log, newest first. Empty in a list of projects. */
+  decisions: DecisionView[];
+  /** How a decision is accepted here, and whether stakeholders vote. */
+  decisionRule: DecisionRule;
+  stakeholdersVote: boolean;
+  /** Anyone in the organization can find and follow it. */
+  isPublic: boolean;
+  /** The day it was started. */
+  startedOn: string;
   /** How it ended; null while it is running. */
   closed: ClosedView | null;
   /** Why the charter and notes cannot be read or written right now; null when they can. */

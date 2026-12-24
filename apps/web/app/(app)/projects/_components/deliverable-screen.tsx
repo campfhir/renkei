@@ -124,6 +124,7 @@ export default function DeliverableScreen({
                     name: deliverable.name,
                     ownerSubject: deliverable.ownerSubject ?? '',
                     dueDate: deliverable.dueDate ?? '',
+                    startDate: deliverable.startDate ?? '',
                   },
                 })
               }
@@ -214,10 +215,7 @@ export default function DeliverableScreen({
             }
           >
             {deliverable.doneWhen.length === 0 ? (
-              <p className={MUTED}>
-                Nothing written yet. A short list here tells whoever signs this off what to hold it
-                to.
-              </p>
+              <p className={MUTED}>Nothing written yet.</p>
             ) : (
               <ul className="space-y-2">
                 {deliverable.doneWhen.map((item) => (

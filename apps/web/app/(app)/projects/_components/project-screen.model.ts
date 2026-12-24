@@ -43,6 +43,7 @@ import {
   memberChangeRefusal,
   DELIVERABLE_STATUSES,
   PROJECT_ROLES,
+  seesInside,
   type DeliverableStatus,
   type ProjectRole,
 } from '@/lib/projects/roles';
@@ -50,7 +51,16 @@ import { sendBackRefusal, signsOff, type DoneWhenItem } from '@/lib/projects/sig
 import { personSuggestions, type Person } from '../../chat/_components/share-modal.model';
 
 export type ProjectTab =
-  'overview' | 'plan' | 'risks' | 'charter' | 'people' | 'ask' | 'updates' | 'requests' | 'files';
+  | 'overview'
+  | 'plan'
+  | 'risks'
+  | 'charter'
+  | 'people'
+  | 'chat'
+  | 'asks'
+  | 'decisions'
+  | 'updates'
+  | 'files';
 
 export const PROJECT_TABS: { id: ProjectTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
@@ -58,15 +68,26 @@ export const PROJECT_TABS: { id: ProjectTab; label: string }[] = [
   { id: 'risks', label: 'Risks' },
   { id: 'charter', label: 'Charter' },
   { id: 'people', label: 'People' },
-  { id: 'ask', label: 'Ask' },
+  { id: 'chat', label: 'Chat' },
+  { id: 'asks', label: 'Asks' },
+  { id: 'decisions', label: 'Decisions' },
   { id: 'updates', label: 'Updates' },
-  { id: 'requests', label: 'Requests' },
   { id: 'files', label: 'Files' },
 ];
 
+/** What the Ask and Requests tabs were called before they became Chat and Asks. */
+const OLD_TABS: Record<string, ProjectTab> = { ask: 'chat', requests: 'asks' };
+
 /** The tab an address names; Overview for none or one it does not know. */
 export const tabOf = (value: string | undefined): ProjectTab =>
-  PROJECT_TABS.find((tab) => tab.id === value)?.id ?? 'overview';
+  PROJECT_TABS.find((tab) => tab.id === value)?.id ?? OLD_TABS[value ?? ''] ?? 'overview';
+
+/** Risks, the charter and the files are not a follower's to read. */
+const INSIDE_TABS: readonly ProjectTab[] = ['risks', 'charter', 'files'];
+
+/** The tabs this person has on the project. */
+export const tabsFor = (project: Pick<ProjectView, 'myRole'>): typeof PROJECT_TABS =>
+  PROJECT_TABS.filter((tab) => seesInside(project.myRole) || !INSIDE_TABS.includes(tab.id));
 
 /** The one form open on the screen. Dates are as a date field holds them: a day, or empty. */
 export type Form =
@@ -83,6 +104,8 @@ export type Form =
       name: string;
       ownerSubject: string;
       dueDate: string;
+      /** When work on it starts; empty for with its milestone. */
+      startDate: string;
     }
   | {
       kind: 'editDeliverable';
@@ -92,6 +115,8 @@ export type Form =
       name: string;
       ownerSubject: string;
       dueDate: string;
+      /** When work on it starts; empty for with its milestone. */
+      startDate: string;
     }
   /** A deliverable made blocked, with what is in the way. */
   | { kind: 'blocked'; id: string; name: string; reason: string }
@@ -130,6 +155,7 @@ export type FormField =
   | 'goal'
   | 'targetDate'
   | 'dueDate'
+  | 'startDate'
   | 'ownerSubject'
   | 'milestoneId'
   | 'as'
@@ -652,6 +678,7 @@ export function formCall(state: ScreenState): Call | null {
           name: form.name.trim(),
           ownerSubject: form.ownerSubject || null,
           dueDate: day(form.dueDate),
+          startDate: day(form.startDate),
         },
       };
     case 'editDeliverable': {
@@ -664,6 +691,7 @@ export function formCall(state: ScreenState): Call | null {
           name: form.name.trim(),
           ownerSubject: form.ownerSubject || null,
           dueDate: day(form.dueDate),
+          startDate: day(form.startDate),
           // Sent only when it moves: it then goes last under its new milestone.
           ...(form.milestoneId !== under ? { milestoneId: form.milestoneId } : {}),
         },
@@ -786,6 +814,12 @@ export const calls = (projectId: string) => {
       method: 'PATCH',
       url: `${base}/closing`,
       body: { archive },
+    }),
+    /** Make the project public, for anyone in the organization to follow, or private again. */
+    setPublic: (on: boolean): Call => ({
+      method: 'PATCH',
+      url: base,
+      body: { visibility: on ? 'public' : 'private' },
     }),
     /** This person's bots take the lead on work given to them, or stop. */
     botsLead: (lead: boolean): Call => ({ method: 'PATCH', url: `${base}/bots`, body: { lead } }),

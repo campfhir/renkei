@@ -1,7 +1,7 @@
 /**
- * The conversations had with a project's assistant, as the person
- * looking may read them: their own, and for the project manager the
- * kept ones of everyone else (never a quick question). Newest first.
+ * The person's own conversations with a project's assistant, newest
+ * first. A chat about a project is its asker's alone: the team sees what
+ * is raised from it, under Asks.
  */
 
 import type { NextRequest } from 'next/server';
@@ -19,7 +19,7 @@ export async function GET(
   const { projectId } = await params;
   const ready = await projectRequest(request, projectId);
   if (!ready.ok) return ready.response;
-  const viewer = { subject: ready.session.subject, role: ready.access.role };
+  const viewer = { subject: ready.session.subject };
   const chats = await getDataStore().chats.listInProject(projectId, MOST);
   return NextResponse.json({
     chats: chats

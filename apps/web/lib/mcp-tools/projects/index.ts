@@ -64,7 +64,10 @@ import {
   writeCharter,
   type Done,
   type ProjectActor,
+  changeDecision,
+  raiseDecision,
 } from '@/lib/projects/acting';
+import { ruleMet, tally, tallyLine } from '@/lib/projects/decisions';
 import { projectFileText } from '@/lib/projects/ask';
 import { loadBotWork } from '@/lib/projects/bot-work';
 import { folderLabel } from '@/lib/projects/sharepoint';
@@ -258,9 +261,9 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
             z.object({
               email: z.string().min(1).max(320),
               role: z
-                .enum(['product_owner', 'contributor', 'stakeholder'])
+                .enum(['product_owner', 'contributor', 'stakeholder', 'follower'])
                 .describe(
-                  'product_owner signs work off; contributor does the work; stakeholder follows it and asks.'
+                  'product_owner signs work off; contributor does the work; stakeholder follows it, asks and votes on decisions for context; follower reads the plan, updates, FAQ and decisions and asks.'
                 ),
             })
           )
@@ -424,14 +427,40 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
           watchedBy: nameIn(project, risk.ownerSubject),
           howItEnded: risk.resolution,
         })),
-        requests: project.requests.map((request) => ({
+        asks: project.requests.map((request) => ({
           requestId: request.id,
+          kind: request.kind,
           askedBy: nameIn(project, request.askedBy),
+          title: request.title,
           text: request.text,
           status: request.status,
           answer: request.note,
           deliverableId: request.deliverableId,
+          decisionId: request.decisionId,
         })),
+        faq: project.faqs.map((faq) => ({ question: faq.question, answer: faq.answer })),
+        decides: {
+          rule: project.decisionRule,
+          stakeholdersVote: project.stakeholdersVote,
+        },
+        decisions: project.decisions.map((decision) => {
+          const counts = tally(decision, project.members);
+          return {
+            decisionId: decision.id,
+            title: decision.title,
+            detail: decision.detail,
+            status: decision.status,
+            rule: decision.rule,
+            team: tallyLine(counts.team),
+            stakeholders: counts.stakeholders ? tallyLine(counts.stakeholders) : null,
+            ruleMet: ruleMet(decision.rule, counts.team),
+            why: decision.reason,
+            acceptedAgainstTheVoteBecause: decision.overrideNote,
+            deferredUntil: decision.deferredUntil,
+            decidedBy: nameIn(project, decision.decidedBy),
+            deliverableId: decision.deliverableId,
+          };
+        }),
         updates: project.updates.map((update) => ({
           updateId: update.id,
           status: update.status,
@@ -877,9 +906,9 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         projectId,
         person: z.string().min(1).max(320).describe('Their email, or their subject.'),
         role: z
-          .enum(['manager', 'product_owner', 'contributor', 'stakeholder'])
+          .enum(['manager', 'product_owner', 'contributor', 'stakeholder', 'follower'])
           .describe(
-            'manager runs the project; product_owner signs work off; contributor does the work; stakeholder follows it and asks.'
+            'manager runs the project; product_owner signs work off; contributor does the work; stakeholder follows it, asks and votes on decisions for context; follower reads the plan, updates, FAQ and decisions and asks.'
           ),
         note: z.string().max(200).optional().describe('A line on why they are there.'),
       }),
@@ -1106,33 +1135,40 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
   server.registerTool(
     'project_request_send',
     {
-      title: 'Projects · Act — Send a request on a project',
+      title: 'Projects · Act — Raise an ask on a project',
       description:
-        'Ask for something on the project for the person you are talking with: something they want done or changed (`request`, short and specific, in their words). It goes to the project manager and product owner, who take it on, answer it or decline it; nothing changes until they do. Anyone on the project, stakeholders included. Send it only when they have said they want it sent.',
+        'Raise an ask on the project for the person you are talking with: a `question` the project does not answer, or a `request` for something to be done or changed. `title` says what it is about in a few words; `request` is the ask in their words with what the team needs to weigh it (what exactly, why, by when). It shows to the project team under Asks; the project manager or product owner takes it on, answers it, declines it or puts it to a decision, and nothing changes until they do. Anyone on the project, stakeholders and followers included. Help them make it specific first, and raise it only when they have said yes.',
       annotations: { readOnlyHint: false },
-      inputSchema: z.object({ projectId, request: z.string().min(1).max(2000) }),
+      inputSchema: z.object({
+        projectId,
+        kind: z.enum(['question', 'request']).optional(),
+        title: z.string().max(200).optional(),
+        request: z.string().min(1).max(2000),
+      }),
     },
     async (args: Record<string, unknown>) =>
       act(
         'project_request_send',
         args,
-        (actor) => sendRequest(actor, { request: args.request }),
-        () => 'Sent. The project manager and product owner have been told.'
+        (actor) => sendRequest(actor, args),
+        () => 'Raised. The project manager and product owner have been told; it shows under Asks.'
       )
   );
 
   server.registerTool(
     'project_request_answer',
     {
-      title: 'Projects · Act — Answer a request',
+      title: 'Projects · Act — Answer an ask',
       description:
-        'Answer a request on the project (`requestId` from project_read): `take_on` makes it a deliverable named `name` under `milestoneId`; `answer` replies with a `note`; `decline` says why in a `note`. Its asker is told. For the project manager or product owner. A bot proposes this and its owner accepts.',
+        'Answer an ask on the project (`requestId` from project_read): `take_on` makes it a deliverable named `name` under `milestoneId`; `answer` replies with a `note`, kept in the project’s FAQ with `faq`; `decline` says why in a `note`; `decide` puts it to a decision the team votes on (`stakeholdersVote: false` leaves the stakeholders out of that vote). Its asker is told. For the project manager or product owner; `withdraw` is for whoever asked. A bot proposes this and its owner accepts.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         projectId,
         requestId: z.string().uuid(),
-        answer: z.enum(['take_on', 'answer', 'decline']),
+        answer: z.enum(['take_on', 'answer', 'decline', 'decide', 'withdraw']),
         note: z.string().max(2000).optional(),
+        faq: z.boolean().optional(),
+        stakeholdersVote: z.boolean().optional(),
         name: z.string().max(PROJECT_NAME_MAX_CHARS).optional(),
         milestoneId: z.string().uuid().optional(),
       }),
@@ -1143,16 +1179,65 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         args,
         (actor) =>
           answerRequest(actor, String(args.requestId), {
+            ...args,
             answer: args.answer === 'take_on' ? 'accept' : args.answer,
-            note: args.note,
-            name: args.name,
-            milestoneId: args.milestoneId,
           }),
         (done) =>
           done.deliverableId
             ? `Taken on. deliverableId: ${done.deliverableId}`
-            : 'Answered; the asker has been told.'
+            : done.decisionId
+              ? `Put to a decision; whoever votes has been told. decisionId: ${done.decisionId}`
+              : args.answer === 'withdraw'
+                ? 'Withdrawn.'
+                : 'Answered; the asker has been told.'
       )
+  );
+
+  // ——— decisions ———
+
+  server.registerTool(
+    'project_decision',
+    {
+      title: 'Projects · Act — Put something to a decision, vote on one, or record how it ended',
+      description:
+        'With no `decisionId`, write down something to be decided (`title`, and `detail` when it needs saying; `stakeholdersVote: false` leaves the stakeholders out): it opens for votes under the project’s rule. For anyone working on the project. With a `decisionId` (from project_read): `vote` for, against or abstain as the person you are talking with — the project manager, product owner and contributors are counted against the rule, stakeholders vote for context, followers do not vote; or record its `outcome`: `accept` (with `overrideNote` saying why when project_read shows its rule is not met, and `name` with `milestoneId` to make it a deliverable), `reject` or `defer` with a `reason` (`until` for when a deferred one comes back), or `withdraw`. The project manager or product owner records the outcome, either alone. Vote or decide only as the person has said, in their words. Only a person does this.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        projectId,
+        decisionId: z.string().uuid().optional(),
+        title: z.string().max(200).optional(),
+        detail: z.string().max(2000).optional(),
+        stakeholdersVote: z.boolean().optional(),
+        vote: z.enum(['for', 'against', 'abstain']).optional(),
+        outcome: z.enum(['accept', 'reject', 'defer', 'withdraw']).optional(),
+        reason: z.string().max(2000).optional(),
+        overrideNote: z.string().max(2000).optional(),
+        until: z.string().max(120).optional(),
+        name: z.string().max(PROJECT_NAME_MAX_CHARS).optional(),
+        milestoneId: z.string().uuid().optional(),
+      }),
+    },
+    async (args: Record<string, unknown>) => {
+      const { decisionId } = args;
+      if (typeof decisionId === 'string')
+        return personAct(
+          'project_decision',
+          args,
+          (actor) => changeDecision(actor, decisionId, args),
+          (done) =>
+            args.vote
+              ? 'Voted.'
+              : done.deliverableId
+                ? `Recorded. deliverableId: ${done.deliverableId}`
+                : 'Recorded; everyone on the project has been told.'
+        );
+      return personAct(
+        'project_decision',
+        args,
+        (actor) => raiseDecision(actor, args),
+        (done) => `Open for votes. decisionId: ${done.decisionId}`
+      );
+    }
   );
 
   // ——— updates ———

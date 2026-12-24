@@ -1,6 +1,7 @@
 /**
- * One request: the project manager or product owner answers it, by
- * taking it on as a deliverable, answering with a note, or declining.
+ * One ask: the project manager or product owner takes it on as a
+ * deliverable, answers it (keeping the answer in the FAQ with `faq`),
+ * declines it, or puts it to a decision; whoever asked withdraws it.
  */
 
 import type { NextRequest } from 'next/server';
@@ -16,5 +17,5 @@ export async function PATCH(
   const ready = await projectRequest(request, projectId);
   if (!ready.ok) return ready.response;
   const done = await answerRequest(actorOf(ready), requestId, await readJsonBody(request));
-  return answer(done, ({ deliverableId }) => ({ deliverableId }));
+  return answer(done, ({ deliverableId, decisionId }) => ({ deliverableId, decisionId }));
 }

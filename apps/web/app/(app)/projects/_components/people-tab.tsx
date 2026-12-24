@@ -10,7 +10,7 @@ import PersonFace from '@/components/person-face';
 import { Icon, ICONS } from '@/components/icons';
 import { Button, Card, IconButton, Switch } from '@renkei/ui';
 import type { MemberView } from '@/lib/projects/plan';
-import { PROJECT_ROLES, ROLE_LABEL, ROLE_PURPOSE, type ProjectRole } from '@/lib/projects/roles';
+import { PROJECT_ROLES, ROLE_LABEL, type ProjectRole } from '@/lib/projects/roles';
 import {
   calls,
   leadOffers,
@@ -27,6 +27,7 @@ const HEADING: Record<ProjectRole, string> = {
   product_owner: 'Product owner',
   contributor: 'Contributors',
   stakeholder: 'Stakeholders',
+  follower: 'Followers',
 };
 
 const ADD: Record<ProjectRole, string> = {
@@ -34,11 +35,21 @@ const ADD: Record<ProjectRole, string> = {
   product_owner: 'Add a product owner',
   contributor: 'Add a person',
   stakeholder: 'Invite a stakeholder',
+  follower: 'Add a follower',
 };
 
 /** What each role may do, as the table at the foot of the page says it. */
 const ABILITIES: { label: string; roles: readonly ProjectRole[] }[] = [
   { label: 'See the plan and who is on it', roles: PROJECT_ROLES },
+  { label: 'Ask the assistant, and raise a question or request', roles: PROJECT_ROLES },
+  {
+    label: 'Read risks, the charter and files',
+    roles: ['stakeholder', 'contributor', 'product_owner', 'manager'],
+  },
+  {
+    label: 'Vote on decisions',
+    roles: ['stakeholder', 'contributor', 'product_owner', 'manager'],
+  },
   {
     label: 'Keep their own deliverables up to date',
     roles: ['contributor', 'product_owner', 'manager'],
@@ -49,7 +60,13 @@ const ABILITIES: { label: string; roles: readonly ProjectRole[] }[] = [
   { label: 'Add people and change roles', roles: ['manager'] },
 ];
 
-const COLUMNS: ProjectRole[] = ['stakeholder', 'contributor', 'product_owner', 'manager'];
+const COLUMNS: ProjectRole[] = [
+  'follower',
+  'stakeholder',
+  'contributor',
+  'product_owner',
+  'manager',
+];
 
 /** The roles that can do something, in words: the table as a narrow screen reads it. */
 const whoCan = (roles: readonly ProjectRole[]): string =>
@@ -93,11 +110,21 @@ export default function PeopleTab({ state, dispatch, act }: TabProps) {
             ) : null
           }
         >
-          <p className="-mt-2 text-sm text-gray-600 dark:text-gray-400">{ROLE_PURPOSE[role]}</p>
+          {role === 'follower' && may.people ? (
+            <label className="mb-3 flex items-center gap-3 text-sm">
+              <Switch
+                label="Public"
+                checked={project.isPublic}
+                disabled={state.busy}
+                onChange={(on) => void act(calls(project.id).setPublic(on))}
+              />
+              <span className="font-medium">Public</span>
+            </label>
+          ) : null}
           {members.length === 0 ? (
-            <p className="mt-3 text-sm text-gray-500">Nobody yet.</p>
+            <p className="text-sm text-gray-500">Nobody yet.</p>
           ) : (
-            <ul className="mt-3 space-y-3">
+            <ul className="space-y-3">
               {members.map((member) => (
                 <MemberRow key={member.subject} member={member} state={state} dispatch={dispatch} />
               ))}
@@ -125,10 +152,6 @@ export default function PeopleTab({ state, dispatch, act }: TabProps) {
           ) : null
         }
       >
-        <p className="-mt-2 text-sm text-gray-600 dark:text-gray-400">
-          Brought in by people on the project to do work that was given to them. A bot may do here
-          what its person may, its person stays answerable, and it leaves when they do.
-        </p>
         {lead.offered ? (
           <label className="mt-3 flex items-center gap-3 text-sm">
             <Switch
@@ -139,15 +162,11 @@ export default function PeopleTab({ state, dispatch, act }: TabProps) {
             />
             <span>
               <span className="block font-medium">My bots take the lead</span>
-              <span className="block text-xs text-gray-500 dark:text-gray-400">
-                Work given to you here goes straight to the bot of yours it suits. Off, you hand
-                work over yourself.
-              </span>
             </span>
           </label>
         ) : null}
         {project.bots.length === 0 ? (
-          <p className="mt-3 text-sm text-gray-500">No bots yet.</p>
+          <p className="text-sm text-gray-500">No bots yet.</p>
         ) : (
           <ul className="mt-3 space-y-3">
             {project.bots.map((bot) => (

@@ -3,7 +3,6 @@ import type { FileMove } from '@/lib/projects/moving';
 import {
   addCall,
   choosesFolder,
-  filesLead,
   filesReducer,
   initFiles,
   keepsFiles,
@@ -48,7 +47,6 @@ describe('a project’s files', () => {
     expect(keepsFiles({ myRole: 'contributor' })).toBe(true);
     expect(keepsFiles({ myRole: 'manager' })).toBe(true);
     expect(keepsFiles({ myRole: 'stakeholder' })).toBe(false);
-    expect(filesLead({ myRole: 'stakeholder' })).toContain('You can open them');
   });
 
   it('upload to the person’s library under the file’s own name', () => {

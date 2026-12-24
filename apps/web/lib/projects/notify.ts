@@ -27,6 +27,8 @@ export type ProjectNotificationKind =
   | 'project_reopened'
   | 'project_request_waiting'
   | 'project_request_answered'
+  | 'project_decision_open'
+  | 'project_decided'
   | 'project_update_drafted'
   | 'project_update_posted'
   | 'project_update_corrected';

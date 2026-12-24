@@ -87,11 +87,6 @@ export default function PlanTab(props: TabProps) {
           />
         ))
       )}
-      <p className="rounded-lg border border-dashed border-gray-300 px-4 py-3 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-400">
-        A deliverable belongs to one person. Only the project manager and product owner change
-        milestones, dates, the order and who has what; a contributor keeps their own deliverables up
-        to date.
-      </p>
     </div>
   );
 }
@@ -262,6 +257,7 @@ function MilestoneCard({
                 name: '',
                 ownerSubject: '',
                 dueDate: '',
+                startDate: '',
               },
             })
           }
@@ -313,6 +309,7 @@ function DeliverableRow({
         name: deliverable.name,
         ownerSubject: deliverable.ownerSubject ?? '',
         dueDate: deliverable.dueDate ?? '',
+        startDate: deliverable.startDate ?? '',
       },
     });
 

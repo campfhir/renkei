@@ -9,7 +9,7 @@
 
 import { isRecord } from '@renkei/guards';
 import type { Read } from './requests';
-import { canChangePlan, type ProjectRole } from './roles';
+import { canChangePlan, readsAlong, type ProjectRole } from './roles';
 
 export const TICKETS_MAX = 20;
 
@@ -48,7 +48,7 @@ export function ticketRefusal(
   subject: string,
   deliverable: { ownerSubject: string | null }
 ): string | null {
-  if (role === 'stakeholder') return 'Stakeholders follow the plan but do not change it.';
+  if (readsAlong(role)) return 'Stakeholders follow the plan but do not change it.';
   if (canChangePlan(role) || deliverable.ownerSubject === subject) return null;
   return 'This deliverable belongs to someone else.';
 }

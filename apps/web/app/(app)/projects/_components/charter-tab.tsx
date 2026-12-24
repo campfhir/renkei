@@ -84,20 +84,11 @@ export default function CharterTab({ state, dispatch, act, today }: TabProps) {
         ) : (
           <Card padding="lg">
             <h2 className="text-lg font-semibold">No charter yet</h2>
-            <p className={`mt-1 ${MUTED}`}>
-              The charter says why this project exists, what done looks like, and what is in and
-              out. Everyone on the project reads from it, and it takes effect when the sponsor says
-              yes.
-            </p>
             {may.write ? (
               <Button className="mt-4" disabled={project.locked !== null} onClick={write}>
                 {may.write}
               </Button>
-            ) : (
-              <p className={`mt-3 ${MUTED}`}>
-                The project manager or product owner writes the first one.
-              </p>
-            )}
+            ) : null}
           </Card>
         )}
       </div>
@@ -185,9 +176,6 @@ export default function CharterTab({ state, dispatch, act, today }: TabProps) {
         ) : inForce ? (
           <Card padding="lg">
             <h2 className="font-semibold">Changing the charter</h2>
-            <p className={`mt-1 ${MUTED}`}>
-              Anyone on the project can suggest a change. It takes effect when it is approved.
-            </p>
             {may.write ? (
               <Button
                 variant="secondary"

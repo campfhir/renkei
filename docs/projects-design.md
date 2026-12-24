@@ -28,23 +28,32 @@ below); the plan stays here and the tickets stay there.
 
 ## Roles
 
-Four, one per person per project (`apps/web/lib/projects/roles.ts`; the
+Five, one per person per project (`apps/web/lib/projects/roles.ts`; the
 routes refuse by these rules and the screens offer by them):
 
-|                                           | Stakeholder | Contributor | Product owner | Project manager |
-| ----------------------------------------- | ----------- | ----------- | ------------- | --------------- |
-| See the plan and who is on it             | ✓           | ✓           | ✓             | ✓               |
-| Keep their own deliverables up to date    |             | ✓           | ✓             | ✓               |
-| Take a deliverable nobody has             |             | ✓           | ✓             | ✓               |
-| Change milestones, dates and who has what |             |             | ✓             | ✓               |
-| Add people and change roles               |             |             |               | ✓               |
+|                                           | Follower | Stakeholder | Contributor | Product owner | Project manager |
+| ----------------------------------------- | -------- | ----------- | ----------- | ------------- | --------------- |
+| See the plan and who is on it             | ✓        | ✓           | ✓           | ✓             | ✓               |
+| Ask the assistant, and raise an ask       | ✓        | ✓           | ✓           | ✓             | ✓               |
+| Read risks, the charter and files         |          | ✓           | ✓           | ✓             | ✓               |
+| Vote on decisions                         |          | ✓ (context) | ✓           | ✓             | ✓               |
+| Keep their own deliverables up to date    |          |             | ✓           | ✓             | ✓               |
+| Take a deliverable nobody has             |          |             | ✓           | ✓             | ✓               |
+| Change milestones, dates and who has what |          |             |             | ✓             | ✓               |
+| Add people and change roles               |          |             |             |               | ✓               |
 
 - Whoever starts a project is its project manager. A project always has
   one: the last cannot leave or step down until someone else is one.
 - Anyone may leave. Their deliverables go back to being nobody's.
 - A stakeholder follows along and changes nothing. From stage 5 they can
   ask about the project and send a _request_; they never hand out work.
-  A sponsor is a stakeholder who approves the charter, not a fifth role.
+  A sponsor is a stakeholder who approves the charter, not a role of its own.
+- A project is private, or **public** (`projects.visibility`; its
+  manager's switch on People): anyone in the organization finds a
+  public one on the Projects page and follows it. A **follower** is
+  like a stakeholder who does not vote and reads less: the Overview,
+  the plan, updates, the FAQ and decisions. Anything more, and the
+  manager makes them a stakeholder.
 - People are the organization's own: someone is added from the directory,
   so nobody is on a project who cannot sign in to see it.
 - A bot has no role. It comes in with a person, does on the project what
@@ -254,50 +263,81 @@ does is never given to a run and refused if a bot calls it
 asking their own bots, handing work to one, posting an update, where the
 files are kept).
 
-Not a tool yet: reading other people's kept conversations with the
-project's assistant (the project manager's view on the Ask tab), and
-uploading a file's bytes (a file is put on the project from the person's
-library or chat, `project_file_add`).
+Not a tool yet: uploading a file's bytes (a file is put on the project
+from the person's library or chat, `project_file_add`).
 
-## Asking, requests and files
+## Chat, asks, the FAQ, decisions and files
 
-**Ask.** Anyone on a project asks its assistant about it from the Ask
-tab. It is an ordinary chat that is about the project
-(`chats.project_id`, migration 244): each turn the assistant is told the
-project as the asker has it that day — goal, people, bots, the plan, the
-charter in force, the requests, the files (`askBrief`,
-`lib/projects/asking.ts`; `lib/projects/ask.ts` hands it to the turn).
+**Chat.** Anyone on a project talks with its assistant from the Chat
+tab, in the chat's own composer. It is an ordinary chat that is about
+the project (`chats.project_id`, migration 244): each turn the assistant
+is told the project as the asker has it that day — goal, people, bots,
+the plan, the charter in force, the asks, the FAQ, the decisions, the
+files (`askBrief`, `lib/projects/asking.ts`; `lib/projects/ask.ts` hands
+it to the turn). A chat is its asker's alone: nobody else on the project
+reads it (`resolveChatAccess`), and it sits in their chat history like
+any other.
 
-- A **stakeholder's** chat has two tools of the chat's own (read one
-  of the project's files, send a request) and the project tools, held
-  to what a stakeholder may do on the pages (suggest a charter change,
-  leave the project), and nothing else of theirs.
+- The chat of someone who **reads along** (a stakeholder or follower)
+  has two tools of the chat's own (read one of the project's files,
+  raise an ask) and the project tools, held to what they may do on the
+  pages, and nothing else of theirs.
 - **Everyone else** also has their own tools and the project's
   (`project_*`), which change what that person may change and ask first,
   as any change from a chat does.
 
-A question is asked one of two ways. A **quick question** is a
-temporary chat: only the asker ever reads it, and it is cleared after a
-day. A **kept conversation** is read by the asker and the project
-manager, nobody else (`readsAsk`; `resolveChatAccess`); its key is
-wrapped under the project's so the manager opens it without the asker.
+The Projects page has the same composer, about all of the person's
+projects: the chat it starts is an ordinary one, handed the list of
+their projects with the first message (`lib/projects/home-brief.ts`).
+The project tools are every chat's, so it reads and changes a project
+from there.
 
-**Requests.** Nobody hands out work by asking. What a person wants done
-or changed is a request (`project_requests`): typed on the Requests tab,
-or sent by the assistant once the person says yes to its card. The
-project manager and product owner are told, and either answers it once:
-takes it on as a deliverable under a milestone (unassigned, for them to
-give to a person), answers it with a note, or declines it with one. The
-asker is told. A stakeholder sees their own requests; everyone else sees
-all of them. What was asked and what was answered are sealed under the
-project key. A bot does not answer requests.
+**Asks.** Nobody hands out work by asking. A question the project does
+not answer, or a request for something to be done or changed, is an ask
+(`project_requests`, with a `kind` and a `title`). The assistant helps
+the person make it specific — what exactly, why, by when — and raises
+it once they say yes to its card. The whole team (project manager,
+product owner, contributors) reads every ask; a stakeholder or follower
+reads their own. The project manager or product owner answers it once:
+takes it on as a deliverable under a milestone, answers it with a note
+(kept in the FAQ when they say so), declines it with one, or puts it to
+a decision. Whoever asked may withdraw it while it waits. What was
+asked and answered is sealed under the project key. A bot does not
+answer asks.
+
+**FAQ.** `project_faqs`: a question and its answer, read by everyone on
+the project, followers included, and the first place the assistant
+answers from. Whoever answers asks keeps it.
+
+**Decisions.** `project_decisions` is the log: something to be decided,
+from an ask or written down by anyone on the team, and how it ended —
+accepted, rejected, deferred (it still takes votes and is decided
+later) or withdrawn. Everyone on the project reads it.
+
+- The project has a rule a decision carries by (`projects.decision_rule`):
+  a **majority** of the whole team, a **plurality** (more for than
+  against), or **unanimous** (everyone voted, nobody against). A
+  decision keeps the rule it was opened under.
+- The team's votes — project manager, product owner, contributors —
+  are counted against the rule. Stakeholders vote for, against or
+  abstain beside them, as context that carries and blocks nothing; a
+  project (`projects.stakeholders_vote`) or a single decision can leave
+  them out. Followers do not vote.
+- The project manager **or** the product owner records the outcome;
+  either is enough. The rule is not a hard stop: accepting a decision
+  its rule does not carry needs a note on why, which the log shows.
+- A decision made of an ask answers it: accepted, it becomes the
+  deliverable named or stands answered; rejected, it is declined.
+
+The rules are `lib/projects/decisions.ts`'s; the routes refuse by them
+and the Decisions tab offers by them.
 
 **Files.** The Files tab holds the documents a project works from
 (`project_files`). A file is an artifact in its adder's library, put on
 the project with its key wrapped under the project's, so everyone on the
 project opens it (`resolveArtifactAccess`) and the assistant reads it.
-Everyone but a stakeholder adds and removes them; taking one off leaves
-it in its owner's library.
+The team adds and removes them; taking one off leaves it in its owner's
+library. A follower does not see them.
 
 **Files in SharePoint.** A project is kept in Renkei, as above, until
 its manager chooses a SharePoint folder for it on the Files tab: a site
@@ -472,16 +512,24 @@ WebEx copy.
 
 ## Screens
 
-`/projects` lists the projects a person is on. `/projects/new` starts one:
-a name, what it is for, when, who, and a starter plan or a blank one.
-`/projects/[id]` has a tab each for the Overview, the Plan, the Charter,
-the People, Ask, Updates, Requests and Files, and a page for each deliverable.
-Behaviour is in the models beside the components (`new-project.model.ts`,
-`project-screen.model.ts`, `bot-work.model.ts`, `ask-tab.model.ts`,
-`updates-tab.model.ts`, `requests-tab.model.ts`, `files-tab.model.ts`,
-`tickets-card.model.ts`) and the rules in
+`/projects` has the chat box about all of a person's projects, then the
+projects they are on, each once, under what they are on it as: project
+manager, contributor, product owner, sponsor, stakeholder, follower
+(`lib/projects/listing.ts`). `?show=public` lists the public projects
+they could follow. `/projects/new` starts one: a name, what it is for,
+when, who, and a starter plan or a blank one. `/projects/[id]` has a tab
+each for the Overview, the Plan, Risks, the Charter, the People, Chat,
+Asks, Decisions, Updates and Files, and a page for each deliverable. The
+Overview draws the plan as a timeline, milestones alone or with their
+deliverables (`lib/projects/timeline.ts`): a deliverable runs from its
+own start, or its milestone's, to its day. The screens say what things
+are and leave how they work to tours. Behaviour is in the models beside
+the components (`new-project.model.ts`, `project-screen.model.ts`,
+`bot-work.model.ts`, `project-composer.model.ts`, `chat-tab.model.ts`,
+`asks-tab.model.ts`, `decisions-tab.model.ts`, `updates-tab.model.ts`,
+`files-tab.model.ts`, `tickets-card.model.ts`) and the rules in
 `lib/projects/` (`roles.ts`, `charter.ts`, `sign-off.ts`, `bots.ts`,
-`asking.ts`, `updates.ts`); `e2e/projects.spec.ts` walks the paths end
+`asking.ts`, `decisions.ts`, `updates.ts`); `e2e/projects.spec.ts` walks the paths end
 to end: a stakeholder's read-only view, and a charter and a deliverable
 taken to approved and signed off by two people, and a bot brought in,
 handed a deliverable, doing it and handing it in, read by a teammate.
@@ -502,11 +550,15 @@ Alt+P opens Projects; Spaces moved to Alt+S.
    a bot works as its person, and what a person decides waits for its
    owner. _Done._
 5. **Stakeholders ask.** A project assistant that answers from the plan,
-   in a quick question nobody keeps or a conversation the asker and
-   project manager read; a request the project manager or product owner
-   takes on, answers or declines; a project's own files. _Done._
+   in a chat that is the asker's alone; an ask the project manager or
+   product owner takes on, answers, declines or puts to a decision; a
+   project's own files. _Done._
 6. **Updates.** A weekly update drafted from the plan and the week's work,
    on demand or by a bot, and posted by a person. _Done._
+7. **Asks, decisions and followers.** Chat and Asks in place of Ask and
+   Requests, the FAQ, the decision log with votes, public projects and
+   followers, the Projects page by role with its chat box, and the plan
+   as a timeline. _Done._
 
 ## Decided
 
@@ -514,12 +566,18 @@ Alt+P opens Projects; Spaces moved to Alt+S.
 - A draft is written when one of them asks, or by their bot; nothing is
   drafted or posted on a timer of the project's own.
 
-- A question can be asked without leaving a record: a quick question is
-  the asker's alone and is cleared after a day.
-- A kept conversation with the assistant is read by its asker and the
-  project manager only.
-- The project manager or the product owner answers a request.
-- Everyone but a stakeholder keeps the project's files.
+- A chat with the project's assistant is its asker's alone. The team
+  sees what is raised from it.
+- The team reads every ask; a stakeholder or follower their own, until
+  it is decided or its answer is in the FAQ.
+- The project manager or the product owner answers an ask, and either
+  of them records a decision. The team's votes are counted against the
+  project's rule; stakeholders' are context. Accepting against the rule
+  needs a note on why.
+- A follower reads the Overview, the plan, updates, the FAQ and
+  decisions, and asks; they do not vote. More than that is a
+  stakeholder's.
+- The team keeps the project's files.
 - A project's files go to SharePoint once the project has a folder of
   its own there, chosen by its manager; there is no organization-wide
   root they fall under.

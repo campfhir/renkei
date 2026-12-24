@@ -126,6 +126,7 @@ describe('a new deliverable', () => {
       name: 'Welcome emails',
       ownerSubject: null,
       dueDate: null,
+      startDate: null,
     });
     expect(errorOf(readDeliverable({ name: 'x' }))).toMatch(/which milestone/);
   });

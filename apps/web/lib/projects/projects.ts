@@ -6,7 +6,14 @@
  */
 
 import { isUpdateStatus, updatesFor } from './updates';
-import { isRequestStatus, requestsFor, type ProjectFileView } from './asking';
+import { isAskKind, isRequestStatus, requestsFor, type ProjectFileView } from './asking';
+import {
+  isDecisionRule,
+  isDecisionStatus,
+  isUndecided,
+  isVote,
+  type DecisionView,
+} from './decisions';
 import {
   getDataStore,
   type AgentRecord,
@@ -25,7 +32,13 @@ import { moveOf } from './moving';
 import { dayOf, type MemberView, type MilestoneView, type ProjectView } from './plan';
 import { createProjectKey, lockedReason, projectCipher } from './project-keys';
 import type { NewProjectRequest } from './requests';
-import { canOwnWork, isDeliverableStatus, isProjectRole, type ProjectRole } from './roles';
+import {
+  canOwnWork,
+  isDeliverableStatus,
+  isProjectRole,
+  seesInside,
+  type ProjectRole,
+} from './roles';
 import type { FolderView } from './sharepoint';
 import { parseDoneWhen } from './sign-off';
 
@@ -87,7 +100,7 @@ async function viewsOf(
     cipher ? store.projects.listCharters(ids) : [],
   ]);
   // Requests, files and tickets show on a project's own page, not in a list of projects.
-  const [requests, fileRows, updates, tickets, folders, documents, risks] = cipher
+  const [requests, fileRows, updates, tickets, folders, documents, risks, faqs, decisions] = cipher
     ? await Promise.all([
         Promise.all(ids.map((id) => store.projects.listRequests(id))).then((lists) => lists.flat()),
         store.projects.listFiles(ids),
@@ -96,8 +109,12 @@ async function viewsOf(
         store.projects.listFolders(ids),
         store.projects.listSharePointFiles(ids),
         store.projects.listRisks(ids),
+        Promise.all(ids.map((id) => store.projects.listFaqs(id))).then((lists) => lists.flat()),
+        Promise.all(ids.map((id) => store.projects.listDecisions(id))).then((lists) =>
+          lists.flat()
+        ),
       ])
-    : [[], [], [], [], [], [], []];
+    : [[], [], [], [], [], [], [], [], []];
   const artifacts = new Map(
     (fileRows.length > 0
       ? await store.artifacts.getMany(fileRows.map((file) => file.artifactId))
@@ -144,6 +161,32 @@ async function viewsOf(
       );
     const mine = people.find((member) => member.subject === subject);
     if (!mine) return [];
+    // A follower reads the plan, updates, FAQ and decisions; the rest is the project's own.
+    const inside = seesInside(mine.role);
+    const asks = requests.filter((request) => request.projectId === project.id);
+    const log: DecisionView[] = decisions
+      .filter((decision) => decision.projectId === project.id)
+      .map((decision) => ({
+        id: decision.id,
+        title: opened(decision.title),
+        detail: opened(decision.detail),
+        requestId: decision.requestId,
+        askedBy: asks.find((ask) => ask.id === decision.requestId)?.askedBy ?? null,
+        status: isDecisionStatus(decision.status) ? decision.status : 'open',
+        rule: isDecisionRule(decision.rule) ? decision.rule : 'majority',
+        stakeholdersVote: decision.stakeholdersVote,
+        reason: opened(decision.reason),
+        overrideNote: opened(decision.overrideNote),
+        deferredUntil: decision.deferredUntil,
+        decidedBy: decision.decidedBy,
+        decidedAt: iso(decision.decidedAt),
+        raisedBy: decision.raisedBy,
+        raisedAt: decision.createdAt.toISOString(),
+        deliverableId: decision.deliverableId,
+        votes: decision.votes.flatMap((vote) =>
+          isVote(vote.vote) ? [{ subject: vote.subject, vote: vote.vote }] : []
+        ),
+      }));
     const plan: MilestoneView[] = milestones
       .filter((milestone) => milestone.projectId === project.id)
       .map((milestone) => ({
@@ -159,6 +202,7 @@ async function viewsOf(
             ownerSubject: deliverable.ownerSubject,
             status: isDeliverableStatus(deliverable.status) ? deliverable.status : 'not_started',
             dueDate: deliverable.dueDate,
+            startDate: deliverable.startDate,
             doneWhen: parseDoneWhen(opened(deliverable.doneWhen)),
             handedInAt: iso(deliverable.handedInAt),
             reviewedBy: deliverable.reviewedBy,
@@ -172,7 +216,7 @@ async function viewsOf(
           })),
       }));
     const versions: CharterView[] = charters
-      .filter((charter) => charter.projectId === project.id)
+      .filter((charter) => inside && charter.projectId === project.id)
       .map((charter) => ({
         id: charter.id,
         version: charter.version,
@@ -217,13 +261,15 @@ async function viewsOf(
         sponsors: people.filter((member) => member.sponsor).map((member) => member.subject),
         charterApproval: isApprovalRule(project.charterApproval) ? project.charterApproval : 'any',
         charters: versions,
-        requests: requestsFor(
-          requests.filter((request) => request.projectId === project.id),
-          { subject, role: mine.role }
-        ).map((request) => ({
+        requests: requestsFor(asks, { subject, role: mine.role }).map((request) => ({
           id: request.id,
           askedBy: request.askedBy,
+          kind: isAskKind(request.kind) ? request.kind : 'request',
+          title: opened(request.title),
           text: opened(request.body),
+          decisionId:
+            log.find((decision) => decision.requestId === request.id && isUndecided(decision))
+              ?.id ?? null,
           status: isRequestStatus(request.status) ? request.status : 'open',
           answeredBy: request.answeredBy,
           answeredAt: iso(request.answeredAt),
@@ -251,7 +297,7 @@ async function viewsOf(
         })),
         files: [
           ...fileRows
-            .filter((file) => file.projectId === project.id)
+            .filter((file) => inside && file.projectId === project.id)
             .flatMap((file): ProjectFileView[] => {
               const artifact = artifacts.get(file.artifactId);
               return artifact
@@ -276,7 +322,7 @@ async function viewsOf(
                 : [];
             }),
           ...documents
-            .filter((file) => file.projectId === project.id)
+            .filter((file) => inside && file.projectId === project.id)
             .map((file): ProjectFileView => ({
               id: file.id,
               filename: file.filename,
@@ -293,9 +339,9 @@ async function viewsOf(
               describing: isBeingDescribed(file, now),
             })),
         ].sort((a, b) => a.addedAt.localeCompare(b.addedAt)),
-        folder: folderView(folder),
+        folder: inside ? folderView(folder) : null,
         risks: risks
-          .filter((risk) => risk.projectId === project.id)
+          .filter((risk) => inside && risk.projectId === project.id)
           .map((risk) => ({
             id: risk.id,
             title: opened(risk.title),
@@ -312,6 +358,20 @@ async function viewsOf(
             milestoneIds: risk.milestoneIds,
             deliverableIds: risk.deliverableIds,
           })),
+        faqs: faqs
+          .filter((faq) => faq.projectId === project.id)
+          .map((faq) => ({
+            id: faq.id,
+            question: opened(faq.question),
+            answer: opened(faq.answer),
+            answeredBy: faq.answeredBy,
+            updatedAt: faq.updatedAt.toISOString(),
+          })),
+        decisions: log,
+        decisionRule: isDecisionRule(project.decisionRule) ? project.decisionRule : 'majority',
+        stakeholdersVote: project.stakeholdersVote,
+        isPublic: project.visibility === 'public',
+        startedOn: dayOf(project.createdAt),
         closed:
           isClosedAs(project.closedAs) && project.closedAt
             ? {
@@ -336,6 +396,38 @@ export async function loadProject(subject: string, projectId: string): Promise<P
   if (!(await getDataStore().projects.member(projectId, subject))) return null;
   const [view] = await viewsOf(subject, [project], await projectCipher(project, subject));
   return view ?? null;
+}
+
+/** A public project as someone who is not on it finds it. */
+export interface PublicProject {
+  id: string;
+  name: string;
+  goal: string | null;
+  people: number;
+  followers: number;
+}
+
+const PUBLIC_LISTED = 100;
+
+/** The running public projects this person is not on yet, most recently changed first. */
+export async function loadPublicProjects(subject: string): Promise<PublicProject[]> {
+  const store = getDataStore();
+  const projects = await store.projects.listPublic(PUBLIC_LISTED);
+  const members = await store.projects.listMembers(projects.map((project) => project.id));
+  return projects.flatMap((project) => {
+    const on = members.filter((member) => member.projectId === project.id);
+    if (on.some((member) => member.subject === subject)) return [];
+    const followers = on.filter((member) => member.role === 'follower').length;
+    return [
+      {
+        id: project.id,
+        name: project.name,
+        goal: project.goal,
+        people: on.length - followers,
+        followers,
+      },
+    ];
+  });
 }
 
 /**
@@ -389,6 +481,6 @@ export async function ownerRefusal(
   const member = await getDataStore().projects.member(projectId, ownerSubject);
   if (!member) return 'That person is not on this project.';
   if (!isProjectRole(member.role) || !canOwnWork(member.role))
-    return 'A stakeholder follows the work but does not do it. Change their role first.';
+    return 'Stakeholders and followers read the work but do not do it. Change their role first.';
   return null;
 }

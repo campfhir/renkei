@@ -1,5 +1,7 @@
 import {
   askBrief,
+  askTitle,
+  readFaq,
   canAnswerRequests,
   canKeepFiles,
   openRequests,
@@ -16,6 +18,9 @@ const MILESTONE = '11111111-1111-4111-8111-111111111111';
 const request = (extra: Partial<RequestView> = {}): RequestView => ({
   id: 'r1',
   askedBy: 'hedy',
+  kind: 'request',
+  title: null,
+  decisionId: null,
   text: 'Add a pricing page',
   status: 'open',
   answeredBy: null,
@@ -67,6 +72,7 @@ function project(extra: Partial<ProjectView> = {}): ProjectView {
             ownerSubject: 'ada',
             status: 'in_review',
             dueDate: null,
+            startDate: null,
             doneWhen: [],
             handedInAt: null,
             reviewedBy: null,
@@ -82,6 +88,7 @@ function project(extra: Partial<ProjectView> = {}): ProjectView {
             ownerSubject: null,
             status: 'not_started',
             dueDate: '2026-12-20',
+            startDate: null,
             doneWhen: [],
             handedInAt: null,
             reviewedBy: null,
@@ -102,6 +109,12 @@ function project(extra: Partial<ProjectView> = {}): ProjectView {
     files: [],
     folder: null,
     risks: [],
+    faqs: [],
+    decisions: [],
+    decisionRule: 'majority',
+    stakeholdersVote: true,
+    isPublic: false,
+    startedOn: '2026-12-01',
     closed: null,
     locked: null,
     ...extra,
@@ -121,22 +134,26 @@ describe('who does what when asking', () => {
     expect(canKeepFiles('stakeholder')).toBe(false);
   });
 
-  it('shows a kept conversation to its asker and the project manager, a quick question to its asker alone', () => {
-    const kept = { ownerSubject: 'hedy', temporary: false };
-    const quick = { ownerSubject: 'hedy', temporary: true };
-    expect(readsAsk(kept, { subject: 'hedy', role: 'stakeholder' })).toBe(true);
-    expect(readsAsk(kept, { subject: 'ada', role: 'manager' })).toBe(true);
-    expect(readsAsk(kept, { subject: 'grace', role: 'product_owner' })).toBe(false);
-    expect(readsAsk(quick, { subject: 'ada', role: 'manager' })).toBe(false);
-    expect(readsAsk(quick, { subject: 'hedy', role: 'stakeholder' })).toBe(true);
+  it('shows a chat about a project to whoever asked, and to nobody else on it', () => {
+    const chat = { ownerSubject: 'hedy' };
+    expect(readsAsk(chat, { subject: 'hedy' })).toBe(true);
+    expect(readsAsk(chat, { subject: 'ada' })).toBe(false);
   });
 
-  it('shows a stakeholder their own requests and everyone else all of them', () => {
+  it('shows the team every ask, and someone reading along only their own', () => {
     const all = [request(), request({ id: 'r2', askedBy: 'alan' })];
     expect(requestsFor(all, { subject: 'hedy', role: 'stakeholder' }).map((r) => r.id)).toEqual([
       'r1',
     ]);
+    expect(requestsFor(all, { subject: 'hedy', role: 'follower' }).map((r) => r.id)).toEqual([
+      'r1',
+    ]);
     expect(requestsFor(all, { subject: 'grace', role: 'contributor' })).toHaveLength(2);
+  });
+
+  it('calls an ask by its title, and by its words when it has none', () => {
+    expect(askTitle(request({ title: 'Pricing page' }))).toBe('Pricing page');
+    expect(askTitle(request())).toBe('Add a pricing page');
   });
 
   it('counts the requests still waiting', () => {
@@ -152,7 +169,16 @@ describe('what a request and its answer must say', () => {
     });
     expect(readRequest({ request: ' Add a pricing page ' })).toEqual({
       ok: true,
-      value: 'Add a pricing page',
+      value: { kind: 'request', title: null, text: 'Add a pricing page' },
+    });
+  });
+
+  it('is a question or a request, with a title when one is given', () => {
+    expect(
+      readRequest({ kind: 'question', title: ' Launch date ', request: 'When do we go live?' })
+    ).toEqual({
+      ok: true,
+      value: { kind: 'question', title: 'Launch date', text: 'When do we go live?' },
     });
   });
 
@@ -175,9 +201,44 @@ describe('what a request and its answer must say', () => {
     });
     expect(readRequestAnswer({ answer: 'answer', note: 'It ships in March.' })).toEqual({
       ok: true,
-      value: { kind: 'answer', note: 'It ships in March.' },
+      value: { kind: 'answer', note: 'It ships in March.', faq: false },
     });
     expect(readRequestAnswer({ answer: 'shrug' })).toMatchObject({ ok: false });
+  });
+
+  it('keeps an answer in the FAQ when told to', () => {
+    expect(readRequestAnswer({ answer: 'answer', note: 'March.', faq: true })).toEqual({
+      ok: true,
+      value: { kind: 'answer', note: 'March.', faq: true },
+    });
+  });
+
+  it('is withdrawn, or put to a decision with or without the stakeholders', () => {
+    expect(readRequestAnswer({ answer: 'withdraw' })).toEqual({
+      ok: true,
+      value: { kind: 'withdraw' },
+    });
+    expect(readRequestAnswer({ answer: 'decide' })).toEqual({
+      ok: true,
+      value: { kind: 'decide' },
+    });
+    expect(readRequestAnswer({ answer: 'decide', stakeholdersVote: false })).toEqual({
+      ok: true,
+      value: { kind: 'decide', stakeholdersVote: false },
+    });
+  });
+
+  it('needs a question and an answer for the FAQ, and either to reword one', () => {
+    expect(readFaq({ question: 'When?' }, { whole: true })).toMatchObject({ ok: false });
+    expect(readFaq({ question: ' When? ', answer: ' March. ' }, { whole: true })).toEqual({
+      ok: true,
+      value: { question: 'When?', answer: 'March.' },
+    });
+    expect(readFaq({ answer: 'April.' }, { whole: false })).toMatchObject({
+      ok: true,
+      value: { answer: 'April.' },
+    });
+    expect(readFaq({}, { whole: false })).toMatchObject({ ok: false });
   });
 });
 
@@ -227,7 +288,7 @@ describe('what the assistant is told about a project', () => {
       }),
       asker
     );
-    expect(brief).toContain('- Hedy asked: Add a pricing page (declined: Out of scope.)');
+    expect(brief).toContain('- Request from Hedy: Add a pricing page (declined: Out of scope.)');
     expect(brief).toContain('- Brief.pdf');
   });
 

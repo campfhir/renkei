@@ -28,6 +28,7 @@ import {
   screenReducer,
   statusPick,
   tabOf,
+  tabsFor,
   type ScreenAction,
 } from './project-screen.model';
 
@@ -110,6 +111,12 @@ function portal(myRole: ProjectRole = 'manager'): ProjectView {
     files: [],
     folder: null,
     risks: [],
+    faqs: [],
+    decisions: [],
+    decisionRule: 'majority',
+    stakeholdersVote: true,
+    isPublic: false,
+    startedOn: '2026-12-01',
     closed: null,
     locked: null,
   };
@@ -128,6 +135,25 @@ describe('the tabs', () => {
     expect(tabOf('updates')).toBe('updates');
     expect(tabOf('charter')).toBe('charter');
     expect(tabOf('people')).toBe('people');
+  });
+
+  it('the old addresses of Ask and Requests open Chat and Asks', () => {
+    expect(tabOf('ask')).toBe('chat');
+    expect(tabOf('requests')).toBe('asks');
+  });
+
+  it('a follower has no Risks, Charter or Files; everyone else has every tab', () => {
+    const ids = (role: ProjectRole) => tabsFor({ myRole: role }).map((tab) => tab.id);
+    expect(ids('follower')).toEqual([
+      'overview',
+      'plan',
+      'people',
+      'chat',
+      'asks',
+      'decisions',
+      'updates',
+    ]);
+    expect(ids('stakeholder')).toHaveLength(10);
   });
 });
 
@@ -189,6 +215,7 @@ describe('the people', () => {
       ['product_owner', ['grace']],
       ['contributor', [KAT]],
       ['stakeholder', ['alan']],
+      ['follower', []],
     ]);
   });
 
@@ -201,7 +228,7 @@ describe('the people', () => {
     const ada = portal().members[0];
     expect(memberOffers(portal(), ADA, ada).remove).toBeNull();
     expect(roleOptions(portal(), ADA, ADA)).toEqual(['manager']);
-    expect(roleOptions(portal(), ADA, KAT)).toHaveLength(4);
+    expect(roleOptions(portal(), ADA, KAT)).toHaveLength(5);
   });
 
   it('anyone else may leave, and may not touch the others', () => {
@@ -259,7 +286,14 @@ describe('a form', () => {
       'manager',
       {
         type: 'opened',
-        form: { kind: 'deliverable', milestoneId: 'm1', name: '', ownerSubject: '', dueDate: '' },
+        form: {
+          kind: 'deliverable',
+          milestoneId: 'm1',
+          name: '',
+          ownerSubject: '',
+          dueDate: '',
+          startDate: '',
+        },
       },
       { type: 'fieldChanged', field: 'name', value: 'Welcome emails' }
     );
@@ -268,6 +302,7 @@ describe('a form', () => {
       name: 'Welcome emails',
       ownerSubject: null,
       dueDate: null,
+      startDate: null,
     });
     const owned = screenReducer(state, { type: 'fieldChanged', field: 'ownerSubject', value: KAT });
     expect(formCall(owned)?.body).toMatchObject({ ownerSubject: KAT });
@@ -286,15 +321,22 @@ describe('a form', () => {
           name: 'Security checklist',
           ownerSubject: '',
           dueDate: '2026-12-18',
+          startDate: '',
         },
       },
       { type: 'fieldChanged', field: 'ownerSubject', value: KAT },
-      { type: 'fieldChanged', field: 'dueDate', value: '' }
+      { type: 'fieldChanged', field: 'dueDate', value: '' },
+      { type: 'fieldChanged', field: 'startDate', value: '2026-12-07' }
     );
     expect(formCall(state)).toEqual({
       method: 'PATCH',
       url: '/api/projects/p1/deliverables/d2',
-      body: { name: 'Security checklist', ownerSubject: KAT, dueDate: null },
+      body: {
+        name: 'Security checklist',
+        ownerSubject: KAT,
+        dueDate: null,
+        startDate: '2026-12-07',
+      },
     });
   });
 
@@ -757,6 +799,12 @@ describe('bots on the project', () => {
     expect(leadOffers(withBot('contributor'), KAT)).toEqual({ offered: true, on: false });
     expect(leadOffers(withBot('manager'), ADA)).toEqual({ offered: false, on: false });
     expect(leadOffers(portal('contributor'), KAT).offered).toBe(false);
+    expect(calls('p1').setPublic(true)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1',
+      body: { visibility: 'public' },
+    });
+    expect(calls('p1').setPublic(false).body).toEqual({ visibility: 'private' });
     expect(calls('p1').botsLead(true)).toEqual({
       method: 'PATCH',
       url: '/api/projects/p1/bots',
@@ -823,6 +871,7 @@ describe('moving things in the plan', () => {
             name: 'Security checklist',
             ownerSubject: '',
             dueDate: '',
+            startDate: '',
           },
         },
         ...actions

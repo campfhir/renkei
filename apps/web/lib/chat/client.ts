@@ -133,6 +133,8 @@ export const chatClient = {
    */
   createChat: (input: {
     spaceId?: string | null;
+    /** The project the chat is about (lib/projects/ask.ts). */
+    projectId?: string;
     toolConfig?: { connectors: string[] };
     llmModelId?: string;
     thinkingEnabled?: boolean;
@@ -231,6 +233,8 @@ export const chatClient = {
       agentId?: string | null;
       /** Send the person's briefing with it, for the model to read. */
       briefing?: boolean;
+      /** Send the list of the person's projects with it. */
+      projects?: boolean;
       /** The send's id, the same on every try of it (chat_turns.send_id). */
       sendId?: string;
     }

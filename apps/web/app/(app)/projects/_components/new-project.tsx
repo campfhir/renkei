@@ -204,9 +204,6 @@ export default function NewProject({
                 </ul>
               ) : null}
             </div>
-            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-              Anyone in your organization. You can add people and change roles later.
-            </p>
           </div>
 
           <div>
@@ -234,9 +231,7 @@ export default function NewProject({
           className="self-start"
         >
           {plan.length === 0 ? (
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              No milestones to begin with. Add them on the project&apos;s Plan once it exists.
-            </p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">No milestones to begin with.</p>
           ) : (
             <ol className="divide-y divide-gray-200 text-sm dark:divide-gray-800">
               {plan.map((milestone, index) => (

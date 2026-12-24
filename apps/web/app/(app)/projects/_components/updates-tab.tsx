@@ -53,7 +53,7 @@ export default function UpdatesTab({ state: screen, act, today }: TabProps) {
             <>
               <p className={MUTED}>
                 {draftedLine(draft, nameOf)} Covers {on(draft.periodStart)} to {on(draft.periodEnd)}
-                . Nobody else sees it until you post it.
+                .
               </p>
               <Textarea
                 aria-label="Draft update"
@@ -95,12 +95,7 @@ export default function UpdatesTab({ state: screen, act, today }: TabProps) {
             </>
           ) : (
             <>
-              <p className={MUTED}>
-                A draft is written from the plan and the last week’s work: what was done, what is
-                waiting and what needs attention. You read and change it, then post it to everyone
-                on the project.
-              </p>
-              <div className="mt-3">
+              <div>
                 <Button disabled={busy} onClick={() => void send(writeCall(project))}>
                   {busy ? 'Writing…' : 'Draft this week’s update'}
                 </Button>

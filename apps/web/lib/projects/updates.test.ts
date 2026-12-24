@@ -20,6 +20,7 @@ const deliverable = (extra: Partial<Deliverable>): Deliverable => ({
   ownerSubject: 'ada',
   status: 'not_started',
   dueDate: null,
+  startDate: null,
   doneWhen: [],
   handedInAt: null,
   reviewedBy: null,
@@ -162,6 +163,9 @@ describe('the facts a draft is written from', () => {
     const request = {
       id: 'r1',
       askedBy: 'hedy',
+      kind: 'request' as const,
+      title: null,
+      decisionId: null,
       text: 'Add a pricing page',
       status: 'open' as const,
       answeredBy: null,

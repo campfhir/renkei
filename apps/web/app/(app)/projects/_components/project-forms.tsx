@@ -185,10 +185,6 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
               />
             )}
           </Field>
-          <p className="text-sm text-gray-600 dark:text-gray-400">
-            Everyone on the project is told. They can still read all of it; nothing on it changes
-            until you open it again.
-          </p>
         </>
       );
       break;
@@ -260,11 +256,18 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
               </Select>
             )}
           </Field>
-          <Field label="Due" hint="Left empty, it is due with its milestone.">
-            {(id) => <Input id={id} type="date" value={form.dueDate} onChange={set('dueDate')} />}
-          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Starts">
+              {(id) => (
+                <Input id={id} type="date" value={form.startDate} onChange={set('startDate')} />
+              )}
+            </Field>
+            <Field label="Due">
+              {(id) => <Input id={id} type="date" value={form.dueDate} onChange={set('dueDate')} />}
+            </Field>
+          </div>
           {form.kind === 'editDeliverable' && project.milestones.length > 1 ? (
-            <Field label="Milestone" hint="Moved to another, it goes last under it.">
+            <Field label="Milestone">
               {(id) => (
                 <Select id={id} value={form.milestoneId} onChange={set('milestoneId')}>
                   {project.milestones.map((milestone) => (
@@ -371,11 +374,6 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
       const mine = bringable(state);
       fields = (
         <>
-          <p className="text-sm text-gray-600 dark:text-gray-400">
-            A bot does work that was given to you, once you hand it over. It works with its own
-            tools on your accounts and may do here what you may. You stay answerable for the work,
-            and everyone on the project can read what it did.
-          </p>
           {state.myBots === null ? (
             <p className="text-sm text-gray-500">Loading your bots…</p>
           ) : mine.length === 0 ? (
@@ -416,10 +414,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
             </fieldset>
           )}
           {mine.length > 0 ? (
-            <Field
-              label="What is it here for? (optional)"
-              hint="Work is handed to the bot it suits, and a bot leaves alone what is not its to do."
-            >
+            <Field label="What is it here for? (optional)">
               {(id) => (
                 <Input
                   id={id}
@@ -471,10 +466,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
             </ul>
           </fieldset>
           {form.chosen.length > 1 ? (
-            <Field
-              label="The charter is approved when"
-              hint="You can always approve on their behalf if a sponsor does not use Renkei."
-            >
+            <Field label="The charter is approved when">
               {(id) => (
                 <Select
                   id={id}
@@ -499,8 +491,8 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
     case 'overrideCharter':
       fields = (
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          Use this when a sponsor has agreed but does not use Renkei. The charter takes effect now,
-          and the history says you approved it on their behalf.
+          The charter takes effect now, and the history says you approved it on the sponsors’
+          behalf.
         </p>
       );
       break;
@@ -508,7 +500,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
       fields = (
         <>
           {form.changes ? (
-            <Field label="What this changes" hint="One line, for the sponsor and the history.">
+            <Field label="What this changes">
               {(id) => (
                 <Input
                   id={id}
@@ -576,10 +568,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
       break;
     case 'blocked':
       fields = (
-        <Field
-          label="What is in the way?"
-          hint="The project manager and product owner are told. Moving it on again clears this."
-        >
+        <Field label="What is in the way?">
           {(id) => (
             <Textarea
               id={id}
@@ -595,10 +584,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
       break;
     case 'doneWhen':
       fields = (
-        <Field
-          label="This is done when"
-          hint="One a line. Whoever signs it off holds the work to this list."
-        >
+        <Field label="This is done when" hint="One a line.">
           {(id) => (
             <Textarea id={id} rows={5} autoFocus value={form.lines} onChange={set('lines')} />
           )}

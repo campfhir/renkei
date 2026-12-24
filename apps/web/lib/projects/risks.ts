@@ -12,7 +12,7 @@ import { isRecord } from '@renkei/guards';
 import { isUuid } from '@/lib/uuid';
 import type { MilestoneView } from './plan';
 import type { Read } from './requests';
-import type { ProjectRole } from './roles';
+import { isTeam, type ProjectRole } from './roles';
 
 export const RISK_TITLE_MAX_CHARS = 200;
 export const RISK_NOTE_MAX_CHARS = 1_000;
@@ -94,7 +94,7 @@ export interface RiskView {
 }
 
 /** Everyone but a stakeholder adds, changes and resolves risks. */
-export const canChangeRisks = (role: ProjectRole): boolean => role !== 'stakeholder';
+export const canChangeRisks = (role: ProjectRole): boolean => isTeam(role);
 
 const LEVEL_ORDER: Record<RiskLevel, number> = { high: 0, medium: 1, low: 2 };
 const levelOf = (risk: Pick<RiskView, 'severity' | 'likelihood'>): RiskLevel =>

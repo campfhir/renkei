@@ -67,8 +67,9 @@ const plan: MilestoneView[] = [
 
 describe('a risk’s level', () => {
   it('is read off how bad and how likely: nobody picks it', () => {
-    const levels = ([1, 2, 3] as RiskScale[]).map((severity) =>
-      ([1, 2, 3] as RiskScale[]).map((likelihood) => riskLevel(severity, likelihood))
+    const scale: RiskScale[] = [1, 2, 3];
+    const levels = scale.map((severity) =>
+      scale.map((likelihood) => riskLevel(severity, likelihood))
     );
     expect(levels).toEqual([
       // Minor: unlikely, possible, likely

@@ -28,6 +28,7 @@ import { postedUpdates } from '@/lib/projects/updates';
 import { openRisks } from '@/lib/projects/risks';
 import { ProgressBar, RiskLevelBadge } from './bits';
 import { membersByRole } from './project-screen.model';
+import TimelineCard from './timeline-card';
 import type { TabProps } from './project-screen';
 
 const EYEBROW = 'text-xs font-semibold tracking-wide text-gray-500 uppercase';
@@ -85,6 +86,8 @@ export default function OverviewTab({ state, today }: TabProps) {
           </Card>
         ) : null}
 
+        <TimelineCard project={project} today={today} />
+
         {waiting.length > 0 ? (
           <Card padding="lg" title="Waiting on you">
             <ul className="divide-y divide-gray-200 dark:divide-gray-800">
@@ -98,7 +101,7 @@ export default function OverviewTab({ state, today }: TabProps) {
                     href={
                       item.deliverableId
                         ? `/projects/${project.id}/deliverables/${item.deliverableId}`
-                        : `/projects/${project.id}?tab=${item.kind === 'requests_to_answer' ? 'requests' : 'charter'}`
+                        : `/projects/${project.id}?tab=${item.kind === 'requests_to_answer' ? 'asks' : 'charter'}`
                     }
                     className={buttonClass('secondary', 'sm')}
                   >
@@ -112,9 +115,7 @@ export default function OverviewTab({ state, today }: TabProps) {
 
         <Card padding="lg" title="Needs attention">
           {items.length === 0 ? (
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              Nothing is late, and nothing due soon is without an owner.
-            </p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">Nothing right now.</p>
           ) : (
             <ul className="divide-y divide-gray-200 dark:divide-gray-800">
               {items.map((item) => (
