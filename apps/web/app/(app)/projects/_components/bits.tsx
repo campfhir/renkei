@@ -25,6 +25,7 @@ export function HealthBadge({ health }: { health: Health }) {
 const STATUS_TONE: Record<DeliverableStatus, BadgeTone> = {
   not_started: 'neutral',
   in_progress: 'blue',
+  blocked: 'red',
   in_review: 'amber',
   done: 'green',
 };

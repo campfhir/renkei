@@ -2,8 +2,9 @@
 
 /**
  * A project's Updates tab: the updates posted to everyone on it, and
- * for whoever runs the plan the draft of the next one. What each press
- * sends is updates-tab.model.ts's.
+ * for whoever runs the plan the draft of the next one. The project
+ * manager corrects or deletes what was posted. What each press sends is
+ * updates-tab.model.ts's.
  */
 
 import { useReducer } from 'react';
@@ -13,6 +14,9 @@ import { canPostUpdates, postedUpdates, UPDATE_MAX_CHARS } from '@/lib/projects/
 import type { Call } from './project-screen.model';
 import type { TabProps } from './project-screen';
 import {
+  correctCall,
+  corrects,
+  deleteCall,
   discardCall,
   draftedLine,
   draftText,
@@ -115,10 +119,95 @@ export default function UpdatesTab({ state: screen, act, today }: TabProps) {
               <li key={update.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
                 <p className={MUTED}>
                   {nameOf(update.postedBy)} · {on(update.postedAt ?? update.createdAt)}
+                  {update.editedAt ? ` · edited ${on(update.editedAt)}` : ''}
                 </p>
-                <p className="max-w-prose whitespace-pre-wrap text-sm leading-relaxed">
-                  {update.text ?? 'This update cannot be read right now.'}
-                </p>
+                {state.correcting?.id === update.id ? (
+                  <>
+                    <Textarea
+                      aria-label="The update, corrected"
+                      rows={8}
+                      autoFocus
+                      maxLength={UPDATE_MAX_CHARS}
+                      value={state.correcting.text}
+                      onChange={(event) =>
+                        dispatch({ type: 'correctTyped', text: event.target.value })
+                      }
+                    />
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded-sm border-gray-300"
+                        checked={state.correcting.tell}
+                        onChange={(event) =>
+                          dispatch({ type: 'tellSet', tell: event.target.checked })
+                        }
+                      />
+                      Tell everyone it was corrected
+                    </label>
+                    <div className={BUTTONS}>
+                      <Button
+                        size="sm"
+                        disabled={busy || correctCall(state, project) === null}
+                        onClick={() => void send(correctCall(state, project))}
+                      >
+                        Save
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => dispatch({ type: 'closed' })}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="max-w-prose whitespace-pre-wrap text-sm leading-relaxed">
+                    {update.text ?? 'This update cannot be read right now.'}
+                  </p>
+                )}
+                {state.deleting === update.id ? (
+                  <Notice tone="warning">
+                    <p>
+                      Delete this update? Nobody on the project will see it any more, and the
+                      assistant stops answering from it. This cannot be undone.
+                    </p>
+                    <div className={`${BUTTONS} mt-2`}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => dispatch({ type: 'closed' })}
+                      >
+                        Keep it
+                      </Button>
+                      <Button
+                        variant="dangerSolid"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void send(deleteCall(state, project))}
+                      >
+                        Delete update
+                      </Button>
+                    </div>
+                  </Notice>
+                ) : corrects(project) && !project.locked && state.correcting?.id !== update.id ? (
+                  <div className={BUTTONS}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => dispatch({ type: 'correctOpened', update })}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => dispatch({ type: 'deleteAsked', id: update.id })}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>

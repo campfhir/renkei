@@ -3,6 +3,9 @@
  * One place for it: the routes refuse by these rules and the screens
  * hide by them, so the two cannot disagree.
  *
+ * A deliverable that cannot move is blocked, with what is in the way:
+ * whoever may move it along says so, and moving it on clears it.
+ *
  * A project manager runs the plan and the people. A product owner
  * decides what is in and out, so changes the plan too, but not who is on
  * the project. A contributor does the work: they move their own
@@ -13,7 +16,13 @@
 export const PROJECT_ROLES = ['manager', 'product_owner', 'contributor', 'stakeholder'] as const;
 export type ProjectRole = (typeof PROJECT_ROLES)[number];
 
-export const DELIVERABLE_STATUSES = ['not_started', 'in_progress', 'in_review', 'done'] as const;
+export const DELIVERABLE_STATUSES = [
+  'not_started',
+  'in_progress',
+  'blocked',
+  'in_review',
+  'done',
+] as const;
 export type DeliverableStatus = (typeof DELIVERABLE_STATUSES)[number];
 
 export const ROLE_LABEL: Record<ProjectRole, string> = {
@@ -34,6 +43,7 @@ export const ROLE_PURPOSE: Record<ProjectRole, string> = {
 export const STATUS_LABEL: Record<DeliverableStatus, string> = {
   not_started: 'Not started',
   in_progress: 'In progress',
+  blocked: 'Blocked',
   in_review: 'Ready for a look',
   done: 'Done',
 };
@@ -61,6 +71,8 @@ export interface DeliverableChange {
   name?: string;
   ownerSubject?: string | null;
   status?: DeliverableStatus;
+  /** What is in the way: said when it is made blocked, or put right while it is. */
+  blockedReason?: string;
   dueDate?: string | null;
   /** What done looks like: the whole list, as it should now read. */
   doneWhen?: { text: string; met: boolean }[];
@@ -95,7 +107,11 @@ export function deliverableChangeRefusal(
     const taking = deliverable.ownerSubject === null && change.ownerSubject === subject;
     if (!taking) return 'Only the project manager and product owner hand out work.';
   }
-  if (change.status !== undefined || change.doneWhen !== undefined) {
+  if (
+    change.status !== undefined ||
+    change.doneWhen !== undefined ||
+    change.blockedReason !== undefined
+  ) {
     const mine = deliverable.ownerSubject === subject || change.ownerSubject === subject;
     if (!mine) return 'This deliverable belongs to someone else.';
   }

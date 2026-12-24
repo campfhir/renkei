@@ -26,6 +26,7 @@ import {
   helperOffers,
   offers,
   ownerOf,
+  statusPick,
 } from './project-screen.model';
 
 const LINK = 'text-blue-600 hover:underline dark:text-blue-400';
@@ -72,6 +73,10 @@ export default function DeliverableScreen({
   const change = (patch: Record<string, unknown>) =>
     void act(to.deliverable(deliverable.id, patch));
   const on = (iso: string) => shortDay(iso.slice(0, 10), today);
+  const block = () => {
+    const picked = statusPick(project.id, deliverable, 'blocked');
+    if ('open' in picked) dispatch({ type: 'opened', form: picked.open });
+  };
   const sentBack =
     deliverable.reviewNote !== null &&
     deliverable.status !== 'done' &&
@@ -110,6 +115,7 @@ export default function DeliverableScreen({
                   form: {
                     kind: 'editDeliverable',
                     id: deliverable.id,
+                    milestoneId: milestone.id,
                     name: deliverable.name,
                     ownerSubject: deliverable.ownerSubject ?? '',
                     dueDate: deliverable.dueDate ?? '',
@@ -127,6 +133,37 @@ export default function DeliverableScreen({
         <div className="space-y-4">
           {state.error && !state.form ? <Notice tone="error">{state.error}</Notice> : null}
           {project.locked ? <Notice tone="warning">{project.locked}</Notice> : null}
+          {deliverable.status === 'blocked' ? (
+            <Notice tone="error">
+              <p className="font-medium">Blocked</p>
+              <p>{deliverable.blockedReason ?? 'What is in the way cannot be read right now.'}</p>
+              {may.unblock || may.block ? (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {may.unblock ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => change({ status: 'in_progress' })}
+                    >
+                      It can move again
+                    </Button>
+                  ) : null}
+                  {may.block && !project.locked ? (
+                    <Button variant="quiet" size="sm" onClick={block}>
+                      Change the reason
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+            </Notice>
+          ) : may.block && !project.locked ? (
+            <div className="flex justify-end">
+              <Button variant="quiet" size="sm" onClick={block}>
+                Mark as blocked
+              </Button>
+            </div>
+          ) : null}
 
           <Card
             padding="lg"

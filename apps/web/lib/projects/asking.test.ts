@@ -73,6 +73,7 @@ function project(extra: Partial<ProjectView> = {}): ProjectView {
             reviewedAt: null,
             reviewNote: null,
             helperAgentId: null,
+            blockedReason: null,
             tickets: [],
           },
           {
@@ -87,6 +88,7 @@ function project(extra: Partial<ProjectView> = {}): ProjectView {
             reviewedAt: null,
             reviewNote: null,
             helperAgentId: null,
+            blockedReason: null,
             tickets: [],
           },
         ],
@@ -238,6 +240,7 @@ describe('what the assistant is told about a project', () => {
       draftedByBot: null,
       postedBy: 'ada',
       postedAt: '2026-12-13T10:00:00.000Z',
+      editedAt: null,
       createdAt: '2026-12-13T09:00:00.000Z',
     };
     const brief = askBrief(

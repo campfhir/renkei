@@ -3,8 +3,11 @@
 /**
  * A project's Plan: its milestones in order, each with the deliverables
  * under it — whose each is, when it is due and how far along. Whoever
- * changes the plan edits it in place; a contributor moves their own
+ * changes the plan edits it in place and moves milestones and
+ * deliverables a step earlier or later; a contributor moves their own
  * deliverables along and may take one nobody has; everyone else reads.
+ * A milestone dated before one that comes earlier says so, quietly: the
+ * order is the plan's to keep.
  */
 
 import PersonFace from '@/components/person-face';
@@ -16,14 +19,23 @@ import {
   dayLabel,
   doneCount,
   milestoneProgress,
+  outOfOrder,
   shortDay,
   type DeliverableView,
   type MilestoneProgress,
   type MilestoneView,
 } from '@/lib/projects/plan';
-import { STATUS_LABEL } from '@/lib/projects/roles';
+import { isDeliverableStatus, STATUS_LABEL } from '@/lib/projects/roles';
 import { StatusBadge } from './bits';
-import { calls, deliverableOffers, offers, ownerOf } from './project-screen.model';
+import {
+  calls,
+  deliverableOffers,
+  movesAt,
+  offers,
+  ownerOf,
+  statusPick,
+  type Moves,
+} from './project-screen.model';
 import type { TabProps } from './project-screen';
 
 /** A deliverable's row: four columns from a tablet up, name then the rest on a phone. */
@@ -33,6 +45,7 @@ const ROW =
 const PROGRESS: Record<MilestoneProgress, { label: string; tone: BadgeTone }> = {
   not_started: { label: 'Not started', tone: 'neutral' },
   in_progress: { label: 'In progress', tone: 'blue' },
+  blocked: { label: 'Blocked', tone: 'red' },
   done: { label: 'Done', tone: 'green' },
 };
 
@@ -40,6 +53,7 @@ export default function PlanTab(props: TabProps) {
   const { state, dispatch } = props;
   const { project } = state;
   const may = offers(project);
+  const early = outOfOrder(project.milestones);
 
   return (
     <div className="space-y-4">
@@ -63,25 +77,71 @@ export default function PlanTab(props: TabProps) {
         </Card>
       ) : (
         project.milestones.map((milestone, index) => (
-          <MilestoneCard key={milestone.id} milestone={milestone} number={index + 1} {...props} />
+          <MilestoneCard
+            key={milestone.id}
+            milestone={milestone}
+            number={index + 1}
+            moves={movesAt(index, project.milestones.length)}
+            dueBefore={early.get(milestone.id) ?? null}
+            {...props}
+          />
         ))
       )}
       <p className="rounded-lg border border-dashed border-gray-300 px-4 py-3 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-400">
         A deliverable belongs to one person. Only the project manager and product owner change
-        milestones, dates and who has what; a contributor keeps their own deliverables up to date.
+        milestones, dates, the order and who has what; a contributor keeps their own deliverables up
+        to date.
       </p>
     </div>
+  );
+}
+
+/** A step earlier and a step later, for whoever changes the plan. */
+function MoveButtons({
+  name,
+  moves,
+  busy,
+  move,
+}: {
+  name: string;
+  moves: Moves;
+  busy: boolean;
+  move: (position: number) => void;
+}) {
+  const step = (label: string, position: number | null, icon: string) => (
+    <IconButton
+      size="sm"
+      label={`Move ${name} ${label}`}
+      disabled={busy || position === null}
+      onClick={() => (position === null ? undefined : move(position))}
+    >
+      <Icon path={icon} className="h-4 w-4" />
+    </IconButton>
+  );
+  return (
+    <span className="inline-flex gap-1">
+      {step('earlier', moves.earlier, ICONS.arrowUp)}
+      {step('later', moves.later, ICONS.arrowDown)}
+    </span>
   );
 }
 
 function MilestoneCard({
   milestone,
   number,
+  moves,
+  dueBefore,
   state,
   dispatch,
   act,
   today,
-}: Omit<TabProps, 'reread'> & { milestone: MilestoneView; number: number }) {
+}: Omit<TabProps, 'reread'> & {
+  milestone: MilestoneView;
+  number: number;
+  moves: Moves;
+  /** The milestone earlier in the plan that this one is due before; null when it is in order. */
+  dueBefore: string | null;
+}) {
   const { project } = state;
   const may = offers(project);
   const to = calls(project.id);
@@ -107,7 +167,9 @@ function MilestoneCard({
               ? 'bg-green-600 text-white'
               : stage === 'in_progress'
                 ? 'bg-blue-600 text-white'
-                : 'bg-gray-200 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
+                : stage === 'blocked'
+                  ? 'bg-red-600 text-white'
+                  : 'bg-gray-200 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
           }`}
         >
           {stage === 'done' ? <Icon path={ICONS.check} className="h-4 w-4" /> : number}
@@ -144,9 +206,21 @@ function MilestoneCard({
             >
               <Icon path={ICONS.pencil} className="h-4 w-4" />
             </IconButton>
+            <MoveButtons
+              name={milestone.name}
+              moves={moves}
+              busy={state.busy}
+              move={(position) => void act(to.moveMilestone(milestone.id, position))}
+            />
           </>
         ) : null}
       </div>
+      {dueBefore ? (
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+          <Icon path={ICONS.warning} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          Due before {dueBefore}, which comes earlier in the plan.
+        </p>
+      ) : null}
 
       {milestone.deliverables.length > 0 ? (
         <div className="mt-4">
@@ -160,10 +234,12 @@ function MilestoneCard({
             <span>Status</span>
           </div>
           <ul className="divide-y divide-gray-200 dark:divide-gray-800">
-            {milestone.deliverables.map((deliverable) => (
+            {milestone.deliverables.map((deliverable, index) => (
               <DeliverableRow
                 key={deliverable.id}
                 deliverable={deliverable}
+                milestoneId={milestone.id}
+                moves={movesAt(index, milestone.deliverables.length)}
                 state={state}
                 dispatch={dispatch}
                 act={act}
@@ -202,11 +278,17 @@ function MilestoneCard({
 
 function DeliverableRow({
   deliverable,
+  milestoneId,
+  moves,
   state,
   dispatch,
   act,
   today,
-}: Omit<TabProps, 'reread'> & { deliverable: DeliverableView }) {
+}: Omit<TabProps, 'reread'> & {
+  deliverable: DeliverableView;
+  milestoneId: string;
+  moves: Moves;
+}) {
   const { project, me, busy } = state;
   const may = offers(project);
   const mine = deliverableOffers(project, me, deliverable);
@@ -214,12 +296,20 @@ function DeliverableRow({
   const to = calls(project.id);
   const change = (patch: Record<string, unknown>) =>
     void act(to.deliverable(deliverable.id, patch));
+  /** Blocked asks what is in the way first; any other status is sent as picked. */
+  const pick = (status: string) => {
+    if (!isDeliverableStatus(status)) return;
+    const picked = statusPick(project.id, deliverable, status);
+    if ('open' in picked) dispatch({ type: 'opened', form: picked.open });
+    else void act(picked.call);
+  };
   const edit = () =>
     dispatch({
       type: 'opened',
       form: {
         kind: 'editDeliverable',
         id: deliverable.id,
+        milestoneId,
         name: deliverable.name,
         ownerSubject: deliverable.ownerSubject ?? '',
         dueDate: deliverable.dueDate ?? '',
@@ -251,6 +341,21 @@ function DeliverableRow({
                 {key}
               </Badge>
             ))}
+          </span>
+        ) : null}
+        {may.plan && (moves.earlier !== null || moves.later !== null) ? (
+          <span className="ml-2 align-middle">
+            <MoveButtons
+              name={deliverable.name}
+              moves={moves}
+              busy={busy}
+              move={(position) => void act(to.moveDeliverable(deliverable.id, position))}
+            />
+          </span>
+        ) : null}
+        {deliverable.status === 'blocked' && deliverable.blockedReason ? (
+          <span className="block text-xs font-normal text-red-700 dark:text-red-400">
+            In the way: {deliverable.blockedReason}
           </span>
         ) : null}
       </span>
@@ -294,7 +399,7 @@ function DeliverableRow({
             aria-label={`How far along ${deliverable.name} is`}
             value={deliverable.status}
             disabled={busy}
-            onChange={(event) => change({ status: event.target.value })}
+            onChange={(event) => pick(event.target.value)}
             className="w-auto"
           >
             {mine.statuses.map((status) => (

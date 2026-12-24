@@ -80,7 +80,17 @@ export type Form =
       ownerSubject: string;
       dueDate: string;
     }
-  | { kind: 'editDeliverable'; id: string; name: string; ownerSubject: string; dueDate: string }
+  | {
+      kind: 'editDeliverable';
+      id: string;
+      /** The milestone it is under, or the one it is being moved to. */
+      milestoneId: string;
+      name: string;
+      ownerSubject: string;
+      dueDate: string;
+    }
+  /** A deliverable made blocked, with what is in the way. */
+  | { kind: 'blocked'; id: string; name: string; reason: string }
   | { kind: 'person'; query: string; chosen: Person | null; role: ProjectRole; note: string }
   | { kind: 'editPerson'; subject: string; name: string; role: ProjectRole; note: string }
   /** The yes-or-no before a person is taken off, or leaves. */
@@ -117,6 +127,8 @@ export type FormField =
   | 'targetDate'
   | 'dueDate'
   | 'ownerSubject'
+  | 'milestoneId'
+  | 'reason'
   | 'query'
   | 'note'
   | 'summary'
@@ -250,6 +262,10 @@ export interface DeliverableOffers {
   review: boolean;
   /** Tick off, or rewrite, what done looks like. */
   doneWhen: boolean;
+  /** Say it is blocked, or (while it is) put right what is in the way. */
+  block: boolean;
+  /** Say a blocked one can move again. */
+  unblock: boolean;
 }
 
 /** What this person may do with one deliverable, beyond what changing the plan allows. */
@@ -274,7 +290,43 @@ export function deliverableOffers(
       may({ status: 'in_review' }),
     review: sendBackRefusal(project.members, me, deliverable) === null,
     doneWhen: may({ doneWhen: [] }),
+    block: deliverable.status !== 'done' && may({ status: 'blocked' }),
+    unblock: deliverable.status === 'blocked' && may({ status: 'in_progress' }),
   };
+}
+
+export interface Moves {
+  /** The place one step earlier, or null for the first. */
+  earlier: number | null;
+  /** The place one step later, or null for the last. */
+  later: number | null;
+}
+
+/** Where the thing at `index` of `count` can go by one step, as the places a move asks for. */
+export const movesAt = (index: number, count: number): Moves => ({
+  earlier: index > 0 ? index - 1 : null,
+  later: index >= 0 && index < count - 1 ? index + 1 : null,
+});
+
+/**
+ * What picking a status on a deliverable does: blocked opens the form
+ * that asks what is in the way, anything else is sent as picked.
+ */
+export function statusPick(
+  projectId: string,
+  deliverable: Pick<DeliverableView, 'id' | 'name' | 'blockedReason'>,
+  status: DeliverableStatus
+): { open: Form } | { call: Call } {
+  return status === 'blocked'
+    ? {
+        open: {
+          kind: 'blocked',
+          id: deliverable.id,
+          name: deliverable.name,
+          reason: deliverable.blockedReason ?? '',
+        },
+      }
+    : { call: calls(projectId).deliverable(deliverable.id, { status }) };
 }
 
 /** A deliverable and the milestone it is under, by id; null when the plan has none such. */
@@ -559,8 +611,9 @@ export function formCall(state: ScreenState): Call | null {
           dueDate: day(form.dueDate),
         },
       };
-    case 'editDeliverable':
+    case 'editDeliverable': {
       if (!form.name.trim()) return null;
+      const under = findDeliverable(state.project, form.id)?.milestone.id;
       return {
         method: 'PATCH',
         url: `${base}/deliverables/${form.id}`,
@@ -568,7 +621,17 @@ export function formCall(state: ScreenState): Call | null {
           name: form.name.trim(),
           ownerSubject: form.ownerSubject || null,
           dueDate: day(form.dueDate),
+          // Sent only when it moves: it then goes last under its new milestone.
+          ...(form.milestoneId !== under ? { milestoneId: form.milestoneId } : {}),
         },
+      };
+    }
+    case 'blocked':
+      if (!form.reason.trim()) return null;
+      return {
+        method: 'PATCH',
+        url: `${base}/deliverables/${form.id}`,
+        body: { status: 'blocked', blockedReason: form.reason.trim() },
       };
     case 'person':
       if (!form.chosen) return null;
@@ -657,6 +720,17 @@ export const calls = (projectId: string) => {
       method: 'PATCH',
       url: `${base}/milestones/${id}`,
       body: { done },
+    }),
+    /** Put a milestone at a place in the plan, or a deliverable at one under its milestone. */
+    moveMilestone: (id: string, position: number): Call => ({
+      method: 'PATCH',
+      url: `${base}/milestones/${id}`,
+      body: { position },
+    }),
+    moveDeliverable: (id: string, position: number): Call => ({
+      method: 'PATCH',
+      url: `${base}/deliverables/${id}`,
+      body: { position },
     }),
     removeMilestone: (id: string): Call => ({ method: 'DELETE', url: `${base}/milestones/${id}` }),
     /** This person's bots take the lead on work given to them, or stop. */

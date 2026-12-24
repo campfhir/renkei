@@ -81,6 +81,7 @@ import {
   MAX_MEMBERS,
   PROJECT_GOAL_MAX_CHARS,
   PROJECT_NAME_MAX_CHARS,
+  BLOCKED_REASON_MAX_CHARS,
   readNewProject,
 } from '@/lib/projects/requests';
 import { ROLE_LABEL } from '@/lib/projects/roles';
@@ -335,7 +336,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
     {
       title: 'Projects · Read — Read a project: its plan, people and charter',
       description:
-        'One project in full, as the caller sees it on its pages: what it is for, where things stand, its people and their roles, the bots on it, every milestone with its deliverables (id, owner, status, due day, the bot working on it), the charter in force and any being written, its requests (a stakeholder sees only their own), its updates, and its files. Use it for a status report, or to find an id or a person’s subject.',
+        'One project in full, as the caller sees it on its pages: what it is for, where things stand, its people and their roles, the bots on it, every milestone in plan order with its deliverables (id, owner, status, what is in the way of a blocked one, due day, the bot working on it), the charter in force and any being written, its requests (a stakeholder sees only their own), its updates, and its files. Use it for a status report, or to find an id or a person’s subject.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({ projectId }),
     },
@@ -380,6 +381,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
             owner: nameIn(project, deliverable.ownerSubject),
             ownerSubject: deliverable.ownerSubject,
             status: deliverable.status,
+            blockedBy: deliverable.blockedReason,
             dueDate: deliverable.dueDate,
             bot:
               project.bots.find((bot) => bot.agentId === deliverable.helperAgentId)?.name ?? null,
@@ -404,6 +406,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
           to: update.periodEnd,
           text: update.text,
           postedBy: nameIn(project, update.postedBy),
+          correctedAt: update.editedAt,
         })),
         files: project.files.map((file) => ({
           fileId: file.id,
@@ -422,7 +425,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
     {
       title: 'Projects · Read — Read one deliverable and the work done on it',
       description:
-        'One deliverable: whose it is, its status and due day, what done looks like line by line (and which lines are met), the note it was last sent back with, the Jira and Service Management tickets it is tied to (each with its title and status where Jira shows it to the caller), and what bots were asked on it and answered.',
+        'One deliverable: whose it is, its status (and what is in the way while it is blocked) and due day, what done looks like line by line (and which lines are met), the note it was last sent back with, the Jira and Service Management tickets it is tied to (each with its title and status where Jira shows it to the caller), and what bots were asked on it and answered.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({ projectId, deliverableId }),
     },
@@ -448,6 +451,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         milestone: milestone.name,
         owner: nameIn(project, deliverable.ownerSubject),
         status: deliverable.status,
+        blockedBy: deliverable.blockedReason,
         dueDate: deliverable.dueDate ?? milestone.dueDate,
         doneWhen: deliverable.doneWhen,
         sentBackWith: deliverable.status === 'done' ? null : deliverable.reviewNote,
@@ -475,12 +479,20 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
     {
       title: 'Projects · Act — Move a deliverable along, or change it',
       description:
-        'Change one deliverable. Its owner (or the bot it was handed to) sets `status` to in_progress, or to in_review to hand it in for sign-off, and sets `doneWhen` to tick off what is met (send the whole list back, each line with `met`). Whoever changes the plan (project manager, product owner, or their bot) may also rename it, move its `dueDate`, and give it to a person with `ownerSubject` (a subject from project_read; work is always given to a person, never to a bot). It cannot sign work off: that is project_deliverable_sign_off.',
+        'Change one deliverable. Its owner (or the bot it was handed to) sets `status` to in_progress, to blocked with a `blockedReason` saying what is in the way (whoever runs the plan is told; moving it on clears it), or to in_review to hand it in for sign-off, and sets `doneWhen` to tick off what is met (send the whole list back, each line with `met`). Whoever changes the plan (project manager, product owner, or their bot) may also rename it, move its `dueDate`, and give it to a person with `ownerSubject` (a subject from project_read; work is always given to a person, never to a bot), and move it in the plan: `position` is its place under its milestone, counted from 0, and `milestoneId` puts it under another milestone (last, unless `position` says where). It cannot sign work off: that is project_deliverable_sign_off.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         projectId,
         deliverableId,
-        status: z.enum(['not_started', 'in_progress', 'in_review']).optional(),
+        status: z.enum(['not_started', 'in_progress', 'blocked', 'in_review']).optional(),
+        blockedReason: z
+          .string()
+          .min(1)
+          .max(BLOCKED_REASON_MAX_CHARS)
+          .optional()
+          .describe('What is in the way, for a deliverable that is blocked.'),
+        milestoneId: z.string().uuid().optional().describe('The milestone to move it under.'),
+        position: z.number().int().min(0).optional(),
         doneWhen: z
           .array(z.object({ text: z.string().min(1).max(300), met: z.boolean() }))
           .max(30)
@@ -565,7 +577,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
     {
       title: 'Projects · Act — Add a milestone, or change one',
       description:
-        'With no `milestoneId`, add a milestone at the end of the plan (it needs a `name`). With one, rename it, move its `dueDate`, or mark it done or open again with `done`. For whoever changes the plan (project manager, product owner, or their bot).',
+        'With no `milestoneId`, add a milestone at the end of the plan (it needs a `name`). With one, rename it, move its `dueDate`, mark it done or open again with `done`, or put it at another place in the plan with `position`, counted from 0. For whoever changes the plan (project manager, product owner, or their bot).',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         projectId,
@@ -573,6 +585,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         name: z.string().min(1).max(200).optional(),
         dueDate: day.nullable().optional(),
         done: z.boolean().optional(),
+        position: z.number().int().min(0).optional(),
       }),
     },
     async (args: Record<string, unknown>) => {

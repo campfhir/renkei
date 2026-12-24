@@ -32,6 +32,7 @@ export const MEMBER_NOTE_MAX_CHARS = 120;
 export const MAX_MEMBERS = 100;
 export const MAX_MILESTONES = 50;
 export const MAX_DELIVERABLES_PER_MILESTONE = 100;
+export const BLOCKED_REASON_MAX_CHARS = 500;
 
 export type Read<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -49,6 +50,14 @@ function dayField(value: unknown): Read<string | null | undefined> {
   if (value === null || value === '') return { ok: true, value: null };
   const day = parseDay(value);
   return day ? { ok: true, value: day } : refuse('Give dates as a day, like 2027-03-12.');
+}
+
+const NOT_A_PLACE = 'Give its place in the order as a whole number, counted from 0.';
+
+/** A place in an order: absent stays undefined, a whole number from 0 is itself, anything else null. */
+function placeField(value: unknown): number | null | undefined {
+  if (value === undefined) return undefined;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
 }
 
 export interface MemberRequest {
@@ -89,6 +98,8 @@ export interface MilestoneChange {
   name?: string;
   dueDate?: string | null;
   done?: boolean;
+  /** Where in the plan it now comes, counted from 0. */
+  position?: number;
 }
 
 export function readMilestoneChange(body: unknown): Read<MilestoneChange> {
@@ -103,6 +114,9 @@ export function readMilestoneChange(body: unknown): Read<MilestoneChange> {
   if (!due.ok) return due;
   if (due.value !== undefined) change.dueDate = due.value;
   if (typeof body.done === 'boolean') change.done = body.done;
+  const position = placeField(body.position);
+  if (position === null) return refuse(NOT_A_PLACE);
+  if (position !== undefined) change.position = position;
   return Object.keys(change).length > 0
     ? { ok: true, value: change }
     : refuse('Nothing to change.');
@@ -174,6 +188,36 @@ export function readBotTask(body: unknown): Read<string> {
   return { ok: true, value: task };
 }
 
+export interface DeliverableMove {
+  /** The milestone it now belongs under; absent keeps its own. */
+  milestoneId?: string;
+  /** Where under that milestone it comes, counted from 0; absent is last. */
+  position?: number;
+}
+
+/**
+ * `{ position }` moves a deliverable within its milestone, `{ milestoneId }`
+ * to the end of another, both to a place in another. Null when the body
+ * is not a move.
+ */
+export function readDeliverableMove(body: unknown): Read<DeliverableMove> | null {
+  if (!isRecord(body) || (body.position === undefined && body.milestoneId === undefined))
+    return null;
+  const position = placeField(body.position);
+  if (position === null) return refuse(NOT_A_PLACE);
+  if (body.milestoneId !== undefined && !(isString(body.milestoneId) && isUuid(body.milestoneId)))
+    return refuse('Pick the milestone it belongs under.');
+  return {
+    ok: true,
+    value: {
+      ...(isString(body.milestoneId) ? { milestoneId: body.milestoneId } : {}),
+      ...(position === undefined ? {} : { position }),
+    },
+  };
+}
+
+const NO_REASON = 'Say what is in the way, so someone can clear it.';
+
 export function readDeliverableChange(body: unknown): Read<DeliverableChange> {
   if (!isRecord(body)) return refuse('Nothing to change.');
   const change: DeliverableChange = {};
@@ -194,6 +238,14 @@ export function readDeliverableChange(body: unknown): Read<DeliverableChange> {
     if (!isDeliverableStatus(body.status)) return refuse('That is not a status.');
     change.status = body.status;
   }
+  if (body.blockedReason !== undefined) {
+    const reason = text(body.blockedReason, BLOCKED_REASON_MAX_CHARS);
+    if (!reason) return refuse(NO_REASON);
+    change.blockedReason = reason;
+  }
+  if (change.status === 'blocked' && !change.blockedReason) return refuse(NO_REASON);
+  if (change.blockedReason && change.status !== undefined && change.status !== 'blocked')
+    return refuse('Only blocked work says what is in the way.');
   const due = dayField(body.dueDate);
   if (!due.ok) return due;
   if (due.value !== undefined) change.dueDate = due.value;

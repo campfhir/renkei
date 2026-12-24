@@ -61,7 +61,8 @@ Migration 239, behind `getDataStore().projects`:
   the moment it was marked done.
 - `project_deliverables` — the work under a milestone: whose it is, when
   it is due (its milestone's day when it has none of its own), and one of
-  not started, in progress, in review, done.
+  not started, in progress, blocked, in review, done. A blocked one says
+  what is in the way (migration 258; "Order, and blocked work", below).
 - `project_requests` and `project_files` (migration 244), and
   `chats.project_id` for a chat about a project ("Asking, requests and
   files", below).
@@ -375,6 +376,26 @@ still in Renkei shows its library summary and keywords instead.
 Left for later: project memory and the assistant's own instructions, a
 bot answering a stakeholder, and chats shared with the whole project.
 
+## Order, and blocked work
+
+Milestones stand in the order the plan gives them, and deliverables in
+theirs under a milestone. Whoever changes the plan moves either a step
+earlier or later (the arrows on the Plan tab; `position` in a change,
+counted from 0), and moves a deliverable under another milestone from
+its Edit, where it goes last. The store closes ranks behind a move
+(`moveMilestone`, `moveDeliverable`).
+
+The order is the plan's to keep, whatever the days say: a milestone due
+before one that stands earlier is not refused. It carries one quiet line
+saying which (`outOfOrder`, lib/projects/plan.ts) — open, dated
+milestones only.
+
+A deliverable's owner, or whoever changes the plan, can say it is
+blocked, and must say what is in the way (`blockedReason`, sealed under
+the project key). The project manager and product owner are told; the
+milestone reads Blocked and the project needs attention while it lasts,
+and the next update draft names it. Any other status clears the reason.
+
 ## Updates
 
 An update is a short note on how the project stands, for everyone on it
@@ -388,13 +409,20 @@ answer, the draft is the facts under plain headings. A project has one
 draft at a time, only those who may post it see it, and it is edited
 freely.
 
-Nothing goes out until a person presses Post. Then the update cannot be
-changed, everyone on the project is notified, the Overview shows it as
+Nothing goes out until a person presses Post. Then everyone on the
+project is notified, the Overview shows it as
 the latest update, and the assistant is told it when someone asks about
 the project. A bot of the project manager's or product owner's can
 prepare the draft (`project_update_draft`, in its own words or from the
 facts), on whatever schedule its owner runs it; its owner is told, and
 posting stays theirs. The note is sealed under the project key.
+
+A posted update that turns out wrong is worse than none, so the project
+manager — only they, and never a bot — corrects it or deletes it
+(`canCorrectUpdates`). A correction replaces the words, marks the update
+as edited with the day, and tells everyone on the project unless the
+manager unticks that; the earlier wording is not kept. A delete asks
+first, and then the update is gone for everyone and for the assistant.
 
 Left for later: a copy by email or WebEx, and a view across projects.
 

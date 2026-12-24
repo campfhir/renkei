@@ -26,6 +26,7 @@ const deliverable = (extra: Partial<Deliverable>): Deliverable => ({
   reviewedAt: null,
   reviewNote: null,
   helperAgentId: null,
+  blockedReason: null,
   tickets: [],
   ...extra,
 });
@@ -57,6 +58,7 @@ const update = (extra: Partial<UpdateView> = {}): UpdateView => ({
   draftedByBot: null,
   postedBy: 'ada',
   postedAt: '2026-12-13T10:00:00.000Z',
+  editedAt: null,
   createdAt: '2026-12-13T09:00:00.000Z',
   ...extra,
 });

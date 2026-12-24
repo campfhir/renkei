@@ -177,6 +177,99 @@ test('the plan is changed in place and a stakeholder only reads it', async ({
   expect(hidden.status()).toBe(404);
 });
 
+test('milestones and deliverables are moved, dates out of order are flagged, and work is blocked with a reason', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const created = await page.request.post('/api/projects', {
+    data: {
+      name: `Order ${tag}`,
+      members: [],
+      milestones: [
+        { name: 'Venue booked', dueDate: '2031-02-01', deliverables: ['Shortlist', 'Contract'] },
+        { name: 'Invitations out', dueDate: '2031-03-01', deliverables: [] },
+      ],
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const { projectId } = await created.json();
+
+  await page.goto(`/projects/${projectId}?tab=plan`);
+  await hydrated(page);
+  const main = page.getByRole('main');
+  const regions = main.getByRole('region');
+  const venue = main.getByRole('region', { name: 'Venue booked' });
+  const invitations = main.getByRole('region', { name: 'Invitations out' });
+  await expect(regions).toHaveText([/Venue booked/, /Invitations out/]);
+  await expect(main.getByText(/which comes earlier in the plan/)).toHaveCount(0);
+  // The first has nowhere earlier to go.
+  await expect(venue.getByRole('button', { name: 'Move Venue booked earlier' })).toBeDisabled();
+
+  // A step later: the place goes out, the plan redraws in the new order,
+  // and the milestone now due before the one above it says so, quietly.
+  const moved = page.waitForRequest(
+    (sent) => sent.method() === 'PATCH' && sent.url().includes('/milestones/')
+  );
+  await venue.getByRole('button', { name: 'Move Venue booked later' }).click();
+  expect((await moved).postDataJSON()).toEqual({ position: 1 });
+  await expect(regions).toHaveText([/Invitations out/, /Venue booked/]);
+  await expect(
+    venue.getByText('Due before Invitations out, which comes earlier in the plan.')
+  ).toBeVisible();
+  await expect(invitations.getByText(/comes earlier in the plan/)).toHaveCount(0);
+
+  // A deliverable a step earlier under its milestone.
+  const rows = venue.getByRole('listitem');
+  await expect(rows).toHaveText([/Shortlist/, /Contract/]);
+  await venue.getByRole('button', { name: 'Move Contract earlier' }).click();
+  await expect(rows).toHaveText([/Contract/, /Shortlist/]);
+
+  // And to another milestone, from its Edit.
+  await venue.getByRole('button', { name: 'Edit Shortlist' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit deliverable' });
+  await edit.getByLabel('Milestone').selectOption({ label: 'Invitations out' });
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(invitations.getByRole('listitem', { name: 'Shortlist' })).toBeVisible();
+  await expect(rows).toHaveText([/Contract/]);
+
+  // Blocked asks what is in the way, and the plan shows it.
+  await venue.getByLabel('How far along Contract is').selectOption('blocked');
+  const blocked = page.getByRole('dialog', { name: 'Mark as blocked' });
+  await blocked.getByLabel('What is in the way?').fill('Legal has not answered.');
+  const sent = page.waitForRequest(
+    (request) => request.method() === 'PATCH' && request.url().includes('/deliverables/')
+  );
+  await blocked.getByRole('button', { name: 'Mark blocked' }).click();
+  expect((await sent).postDataJSON()).toEqual({
+    status: 'blocked',
+    blockedReason: 'Legal has not answered.',
+  });
+  await expect(blocked).toHaveCount(0);
+  await expect(venue.getByText('In the way: Legal has not answered.')).toBeVisible();
+  await expect(venue.getByText('Blocked', { exact: true }).first()).toBeVisible();
+  await reviewShot(page, { path: testInfo.outputPath('plan-moved-blocked.png'), fullPage: true });
+
+  // All of it is still so after a reload, and at a phone's width nothing runs off the side.
+  await page.setViewportSize(PHONE);
+  await page.reload();
+  await hydrated(page);
+  await expect(regions).toHaveText([/Invitations out/, /Venue booked/]);
+  await expect(venue.getByText('In the way: Legal has not answered.')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true
+  );
+  await reviewShot(page, { path: testInfo.outputPath('plan-moved-phone.png'), fullPage: true });
+
+  // Its own page says why, and moving it on clears it.
+  await venue.getByRole('link', { name: 'Contract' }).click();
+  await hydrated(page);
+  await expect(main.getByText('Legal has not answered.')).toBeVisible();
+  await main.getByRole('button', { name: 'It can move again' }).click();
+  await expect(main.getByText('Legal has not answered.')).toHaveCount(0);
+});
+
 test('a charter is approved by its sponsor and a deliverable signed off by the product owner', async ({
   page,
   person: _person,
@@ -710,6 +803,39 @@ test.describe('a project’s updates', () => {
       await expect(
         hersMain.getByRole('region', { name: 'Updates', exact: true }).getByText(note)
       ).toBeVisible();
+      // She is offered no way to change it, and the server refuses her.
+      const hersUpdates = hersMain.getByRole('region', { name: 'Updates', exact: true });
+      await expect(hersUpdates.getByRole('button', { name: /Edit|Delete/ })).toHaveCount(0);
+      const list = await (await hers.request.get(`/api/projects/${projectId}`)).json();
+      const updateId = list.updates[0].id;
+      const refusedEdit = await hers.request.patch(
+        `/api/projects/${projectId}/updates/${updateId}`,
+        { data: { text: 'Mine now.' } }
+      );
+      expect(refusedEdit.status()).toBe(403);
+
+      // The manager corrects what was posted: it reads as corrected for everyone.
+      const fixed = `Design is two days behind, ${tag}.`;
+      await updates.getByRole('button', { name: 'Edit' }).click();
+      await updates.getByLabel('The update, corrected').fill(fixed);
+      const correcting = page.waitForRequest(
+        (sent) => sent.method() === 'PATCH' && sent.url().includes('/updates/')
+      );
+      await updates.getByRole('button', { name: 'Save' }).click();
+      expect((await correcting).postDataJSON()).toEqual({ text: fixed, tell: true });
+      await expect(updates.getByText(fixed)).toBeVisible();
+      await expect(updates.getByText(/· edited /)).toBeVisible();
+      await reviewShot(page, { path: testInfo.outputPath('update-corrected.png'), fullPage: true });
+      await hers.reload();
+      await expect(hersUpdates.getByText(fixed)).toBeVisible();
+      await expect(hersUpdates.getByText(note)).toHaveCount(0);
+
+      // And deletes it, after being asked: it is gone for everyone.
+      await updates.getByRole('button', { name: 'Delete', exact: true }).click();
+      await updates.getByRole('button', { name: 'Delete update' }).click();
+      await expect(updates.getByText('No update has been posted yet.')).toBeVisible();
+      await hers.reload();
+      await expect(hersUpdates.getByText('No update has been posted yet.')).toBeVisible();
     } finally {
       await context.close();
     }

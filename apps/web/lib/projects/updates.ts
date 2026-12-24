@@ -3,7 +3,9 @@
  * everyone on it. A draft is written from the plan and what happened in
  * the days it covers (`updateFacts`), by whoever runs the plan or their
  * bot; it is edited freely and reaches nobody until a person posts it.
- * A posted update is not changed again.
+ * A posted update that turns out wrong is corrected or deleted by the
+ * project manager: one left standing with bad information is worse than
+ * one that says it was edited.
  *
  * Pure: the project and the day are passed in.
  */
@@ -35,11 +37,16 @@ export interface UpdateView {
   draftedByBot: string | null;
   postedBy: string | null;
   postedAt: string | null;
+  /** When it was last corrected after it was posted; null when it never was. */
+  editedAt: string | null;
   createdAt: string;
 }
 
 /** Whoever runs the plan drafts and posts its updates. */
 export const canPostUpdates = (role: ProjectRole): boolean => canChangePlan(role);
+
+/** The project manager corrects and deletes what was posted. */
+export const canCorrectUpdates = (role: ProjectRole): boolean => role === 'manager';
 
 /** What a person on the project sees: the posted updates, and the draft for whoever may post it. */
 export const updatesFor = <T extends { status: string }>(
@@ -109,9 +116,11 @@ export function updateFacts(project: Looked, period: { start: string; end: strin
   }
   for (const item of attention(project, period.end))
     facts.attention.push(
-      item.kind === 'no_owner'
-        ? `${item.name} is due ${on(item.dueDate)} and nobody has it yet.`
-        : `${item.name} was due ${on(item.dueDate)} and is not done.`
+      item.kind === 'blocked' || !item.dueDate
+        ? `${item.name} is blocked.`
+        : item.kind === 'no_owner'
+          ? `${item.name} is due ${on(item.dueDate)} and nobody has it yet.`
+          : `${item.name} was due ${on(item.dueDate)} and is not done.`
     );
   const coming = nextMilestone(project);
   if (coming) {

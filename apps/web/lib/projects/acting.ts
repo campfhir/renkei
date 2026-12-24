@@ -11,7 +11,7 @@
  */
 
 import { getDataStore, type DeliverablePatch, type ProjectRecord } from '@renkei/db';
-import { isRecord, isString } from '@renkei/guards';
+import { asRecord, isRecord, isString } from '@renkei/guards';
 import { resolveArtifactAccess } from '@/lib/chat/artifact-access';
 import { wrapKeyUnder } from '@/lib/chat/chat-keys';
 import { openText, sealText } from '@/lib/chat/content-crypto';
@@ -49,6 +49,7 @@ import {
   readCharterDraft,
   readDeliverable,
   readDeliverableChange,
+  readDeliverableMove,
   readHelper,
   readMilestone,
   readBot,
@@ -59,6 +60,7 @@ import {
   readMilestoneChange,
   readProjectChange,
   readSendBack,
+  MAX_DELIVERABLES_PER_MILESTONE,
 } from './requests';
 import {
   canChangePlan,
@@ -92,7 +94,13 @@ import { canMoveFiles, moveOf, startsAgain } from './moving';
 import { ticketCards } from './ticket-cards';
 import { readTicket, ticketKeyOf, ticketRefusal, TICKETS_MAX, type TicketsView } from './tickets';
 import { writeUpdate } from './update-draft';
-import { canPostUpdates, readUpdateText, updateFacts, updatePeriod } from './updates';
+import {
+  canCorrectUpdates,
+  canPostUpdates,
+  readUpdateText,
+  updateFacts,
+  updatePeriod,
+} from './updates';
 
 /** Who is acting on a project: a person on it, or one of their bots for them. */
 export interface ProjectActor {
@@ -439,12 +447,15 @@ export async function changeMilestone(
   if (!isUuid(milestoneId)) return NO_MILESTONE;
   const read = readMilestoneChange(body);
   if (!read.ok) return invalid(read.error);
-  const { done, ...rest } = read.value;
-  const updated = await getDataStore().projects.updateMilestone(actor.project.id, milestoneId, {
+  const { done, position, ...rest } = read.value;
+  const projects = getDataStore().projects;
+  const updated = await projects.updateMilestone(actor.project.id, milestoneId, {
     ...rest,
     ...(done === undefined ? {} : { doneAt: done ? new Date() : null }),
   });
-  return updated ? { ok: true } : NO_MILESTONE;
+  if (!updated) return NO_MILESTONE;
+  if (position !== undefined) await projects.moveMilestone(actor.project.id, milestoneId, position);
+  return { ok: true };
 }
 
 /** Remove a milestone with its deliverables (whoever changes the plan). */
@@ -478,8 +489,11 @@ export async function addDeliverable(
 
 /**
  * Change a deliverable: `{ sendBack: note }` sends it back, `{ helper }`
- * hands it to one of its owner's bots (or takes it back), anything else
- * is a change to its name, date, owner, status or what done looks like.
+ * hands it to one of its owner's bots (or takes it back), `{ position }`
+ * or `{ milestoneId }` moves it in the plan, anything else is a change
+ * to its name, date, owner, status or what done looks like. Blocked is
+ * a status that comes with what is in the way (`blockedReason`), which
+ * whoever runs the plan is told and which goes when the work moves on.
  * `decides` false is a caller that may move work along but not judge it:
  * it cannot make a deliverable done or open a done one again.
  */
@@ -547,9 +561,29 @@ export async function changeDeliverable(
     return { ok: true };
   }
 
+  const move = readDeliverableMove(body);
+  if (move) {
+    if (!move.ok) return invalid(move.error);
+    if (!canChangePlan(actor.role)) return PLAN_ONLY;
+    const milestoneId = move.value.milestoneId ?? deliverable.milestoneId;
+    const placed = await store.projects.moveDeliverable(projectId, deliverableId, {
+      milestoneId,
+      // No place given: last under its milestone.
+      position: move.value.position ?? MAX_DELIVERABLES_PER_MILESTONE,
+    });
+    if (!placed) return NO_MILESTONE;
+    // A move alone is done; one sent with other changes goes on to them.
+    const { milestoneId: _to, position: _place, ...rest } = asRecord(body);
+    if (Object.keys(rest).length === 0) return { ok: true };
+    body = rest;
+  }
+
   const read = readDeliverableChange(body);
   if (!read.ok) return invalid(read.error);
-  const { doneWhen, ...change } = read.value;
+  const { doneWhen, blockedReason, ...change } = read.value;
+  const status = change.status ?? deliverable.status;
+  if (blockedReason !== undefined && status !== 'blocked')
+    return invalid('Only blocked work says what is in the way.');
   const moved = change.status !== undefined && change.status !== deliverable.status;
   if (!decides && moved && (change.status === 'done' || deliverable.status === 'done'))
     return refused(
@@ -577,6 +611,13 @@ export async function changeDeliverable(
     if (!sealing.ok) return sealing;
     patch.doneWhen = doneWhen.length > 0 ? sealing.seal(JSON.stringify(doneWhen)) : null;
   }
+  if (blockedReason !== undefined) {
+    const sealing = await sealer(actor);
+    if (!sealing.ok) return sealing;
+    patch.blockedReason = sealing.seal(blockedReason);
+  }
+  // What was in the way goes with the status it explained.
+  if (moved && deliverable.status === 'blocked') patch.blockedReason = null;
   if (moved && change.status === 'in_review') patch.handedInAt = new Date();
   if (moved && change.status === 'done') {
     patch.reviewedBy = me;
@@ -585,6 +626,13 @@ export async function changeDeliverable(
   }
   const updated = await store.projects.updateDeliverable(projectId, deliverableId, patch);
   if (!updated) return NO_DELIVERABLE;
+  if (moved && change.status === 'blocked')
+    notifyProject({
+      ...tell,
+      kind: 'project_blocked',
+      to: members.filter((member) => canChangePlan(member.role)).map((member) => member.subject),
+      headline: `${await nameOf(actor)} marked “${deliverable.name}” blocked: ${blockedReason}`,
+    });
   if (moved && change.status === 'in_review')
     notifyProject({
       ...tell,
@@ -900,7 +948,8 @@ export async function answerRequest(
 
 // ——— updates ———
 
-const NO_UPDATE = refuse(404, 'not-found', 'No such draft of an update');
+const NO_UPDATE = refuse(404, 'not-found', 'No such update');
+const CORRECTING_ONLY = refused('Only the project manager corrects or deletes a posted update.');
 const UPDATES_ONLY = refused('The project manager or product owner writes the project’s updates.');
 
 /**
@@ -948,7 +997,9 @@ export async function draftUpdate(
 /**
  * The draft update: `{ text }` saves it as edited; `{ post: true }`
  * (with the text as it stands on screen) posts it to everyone on the
- * project. Posting is a person's.
+ * project. Posting is a person's. A posted update takes `{ text }` from
+ * the project manager, as a correction: it then says it was edited, and
+ * with `{ tell: true }` everyone on the project is told.
  */
 export async function changeUpdate(
   actor: ProjectActor,
@@ -961,14 +1012,33 @@ export async function changeUpdate(
   if (posting && actor.bot) return refused('An update is posted by a person.');
   const store = getDataStore();
   const projectId = actor.project.id;
-  const draft = (await store.projects.listUpdates(projectId)).find(
-    (update) => update.id === updateId && update.status === 'draft'
-  );
-  if (!draft) return NO_UPDATE;
+  const update = (await store.projects.listUpdates(projectId)).find((row) => row.id === updateId);
+  if (!update) return NO_UPDATE;
   const sealing = await sealer(actor);
   if (!sealing.ok) return sealing;
   const written = isRecord(body) && body.text !== undefined ? readUpdateText(body) : null;
   if (written && !written.ok) return invalid(written.error);
+  if (update.status === 'posted') {
+    if (!canCorrectUpdates(actor.role)) return CORRECTING_ONLY;
+    if (actor.bot) return refused('A posted update is corrected by a person.');
+    if (posting || !written) return invalid('An update needs something in it.');
+    const edited = await store.projects.editPostedUpdate(projectId, updateId, {
+      body: sealing.seal(written.value),
+      editedAt: new Date(),
+    });
+    if (!edited) return NO_UPDATE;
+    if (isRecord(body) && body.tell === true) {
+      const members = await store.projects.listMembers([projectId]);
+      notifyProject({
+        ...told(actor, `/projects/${projectId}?tab=updates`),
+        kind: 'project_update_corrected',
+        to: members.map((member) => member.subject),
+        headline: `${await nameOf(actor)} corrected an update on “${actor.project.name}”`,
+      });
+    }
+    return { ok: true };
+  }
+  const draft = update;
   const sealed = written ? sealing.seal(written.value) : draft.body;
   if (!posting) {
     if (!written) return invalid('An update needs something in it.');
@@ -997,11 +1067,23 @@ export async function changeUpdate(
   return { ok: true };
 }
 
-/** Throw the draft update away. */
+/**
+ * Throw the draft update away (whoever writes updates), or delete a
+ * posted one (the project manager, never a bot): nobody on the project
+ * reads it after that.
+ */
 export async function discardUpdate(actor: ProjectActor, updateId: string): Promise<Done> {
   if (!canPostUpdates(actor.role)) return UPDATES_ONLY;
   if (!isUuid(updateId)) return NO_UPDATE;
-  const gone = await getDataStore().projects.discardUpdateDraft(actor.project.id, updateId);
+  const projects = getDataStore().projects;
+  if (await projects.discardUpdateDraft(actor.project.id, updateId)) return { ok: true };
+  const posted = (await projects.listUpdates(actor.project.id)).some(
+    (update) => update.id === updateId && update.status === 'posted'
+  );
+  if (!posted) return NO_UPDATE;
+  if (!canCorrectUpdates(actor.role)) return CORRECTING_ONLY;
+  if (actor.bot) return refused('A posted update is deleted by a person.');
+  const gone = await projects.deletePostedUpdate(actor.project.id, updateId);
   return gone ? { ok: true } : NO_UPDATE;
 }
 

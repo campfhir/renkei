@@ -55,6 +55,7 @@ const TITLE: Record<Form['kind'], string> = {
   returnCharter: 'Send the charter back',
   sendBack: 'Send back with a note',
   doneWhen: 'What done looks like',
+  blocked: 'Mark as blocked',
 };
 
 const SAVE: Record<Form['kind'], string> = {
@@ -76,6 +77,7 @@ const SAVE: Record<Form['kind'], string> = {
   returnCharter: 'Send back',
   sendBack: 'Send back',
   doneWhen: 'Save',
+  blocked: 'Mark blocked',
 };
 
 export default function ProjectForms({ state, dispatch, act, today }: TabProps) {
@@ -209,6 +211,19 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
           <Field label="Due" hint="Left empty, it is due with its milestone.">
             {(id) => <Input id={id} type="date" value={form.dueDate} onChange={set('dueDate')} />}
           </Field>
+          {form.kind === 'editDeliverable' && project.milestones.length > 1 ? (
+            <Field label="Milestone" hint="Moved to another, it goes last under it.">
+              {(id) => (
+                <Select id={id} value={form.milestoneId} onChange={set('milestoneId')}>
+                  {project.milestones.map((milestone) => (
+                    <option key={milestone.id} value={milestone.id}>
+                      {milestone.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          ) : null}
           {form.kind === 'editDeliverable' ? (
             <Button
               variant="danger"
@@ -507,6 +522,25 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
         </Field>
       );
       break;
+    case 'blocked':
+      fields = (
+        <Field
+          label="What is in the way?"
+          hint="The project manager and product owner are told. Moving it on again clears this."
+        >
+          {(id) => (
+            <Textarea
+              id={id}
+              rows={3}
+              autoFocus
+              value={form.reason}
+              onChange={set('reason')}
+              maxLength={500}
+            />
+          )}
+        </Field>
+      );
+      break;
     case 'doneWhen':
       fields = (
         <Field
@@ -528,6 +562,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
         form.kind === 'editPerson' ||
         form.kind === 'removeBot' ||
         form.kind === 'sendBack' ||
+        form.kind === 'blocked' ||
         form.kind === 'doneWhen'
           ? form.name
           : undefined

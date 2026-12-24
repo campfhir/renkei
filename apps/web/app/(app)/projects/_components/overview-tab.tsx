@@ -162,6 +162,7 @@ export default function OverviewTab({ state, today }: TabProps) {
 }
 
 function attentionLine(item: Attention, today: string): string {
+  if (item.kind === 'blocked' || !item.dueDate) return 'is blocked.';
   const when = dayDistance(item.dueDate, today);
   if (item.kind === 'no_owner') return `has no owner and is due ${when}.`;
   return `was due ${dayLabel(item.dueDate, today)} (${when}).`;

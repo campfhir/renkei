@@ -204,7 +204,7 @@ export function askBrief(project: Asked, asker: { subject: string; name: string 
       `- ${milestone.name} (${milestone.doneOn ? `done ${milestone.doneOn}` : `due ${milestone.dueDate ?? 'no date'}`})`,
       ...milestone.deliverables.map(
         (deliverable) =>
-          `  - ${deliverable.name}: ${STATUS_LABEL[deliverable.status]}, ${nameOf(deliverable.ownerSubject)}${deliverable.dueDate ? `, due ${deliverable.dueDate}` : ''}`
+          `  - ${deliverable.name}: ${STATUS_LABEL[deliverable.status]}${deliverable.blockedReason ? ` (in the way: ${deliverable.blockedReason})` : ''}, ${nameOf(deliverable.ownerSubject)}${deliverable.dueDate ? `, due ${deliverable.dueDate}` : ''}`
       ),
     ]),
     '',

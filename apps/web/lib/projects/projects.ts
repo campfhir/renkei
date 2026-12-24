@@ -162,6 +162,7 @@ async function viewsOf(
             reviewedAt: iso(deliverable.reviewedAt),
             reviewNote: opened(deliverable.reviewNote),
             helperAgentId: deliverable.helperAgentId,
+            blockedReason: opened(deliverable.blockedReason),
             tickets: tickets
               .filter((ticket) => ticket.deliverableId === deliverable.id)
               .map((ticket) => ticket.key),
@@ -242,6 +243,7 @@ async function viewsOf(
             : null,
           postedBy: update.postedBy,
           postedAt: iso(update.postedAt),
+          editedAt: iso(update.editedAt),
           createdAt: update.createdAt.toISOString(),
         })),
         files: [

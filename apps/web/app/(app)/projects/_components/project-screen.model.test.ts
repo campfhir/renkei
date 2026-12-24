@@ -19,10 +19,12 @@ import {
   memberOffers,
   membersByRole,
   memberSuggestions,
+  movesAt,
   offers,
   ownerOptions,
   roleOptions,
   screenReducer,
+  statusPick,
   tabOf,
   type ScreenAction,
 } from './project-screen.model';
@@ -143,6 +145,7 @@ describe('what each role is offered', () => {
     expect(deliverableOffers(portal('contributor'), KAT, flow).statuses).toEqual([
       'not_started',
       'in_progress',
+      'blocked',
       'in_review',
     ]);
     expect(deliverableOffers(portal('contributor'), 'hedy', flow).statuses).toEqual([]);
@@ -159,6 +162,8 @@ describe('what each role is offered', () => {
       handIn: false,
       review: false,
       doneWhen: false,
+      block: false,
+      unblock: false,
     });
   });
 
@@ -273,6 +278,7 @@ describe('a form', () => {
         form: {
           kind: 'editDeliverable',
           id: 'd2',
+          milestoneId: 'm1',
           name: 'Security checklist',
           ownerSubject: '',
           dueDate: '2026-12-18',
@@ -775,5 +781,105 @@ describe('bots on the project', () => {
     expect(helperOffers(managed, ADA, flowOf(managed)).askRefusal).toMatch(/brought it in/);
     const none = withBot('contributor');
     expect(helperOffers(none, KAT, flowOf(none))).toMatchObject({ helper: null });
+  });
+});
+
+describe('moving things in the plan', () => {
+  it('the first has nowhere earlier to go, the last nowhere later, an only one nowhere', () => {
+    expect(movesAt(0, 3)).toEqual({ earlier: null, later: 1 });
+    expect(movesAt(1, 3)).toEqual({ earlier: 0, later: 2 });
+    expect(movesAt(2, 3)).toEqual({ earlier: 1, later: null });
+    expect(movesAt(0, 1)).toEqual({ earlier: null, later: null });
+  });
+
+  it('a step sends the place the thing should now have', () => {
+    expect(calls('p1').moveMilestone('m1', 0)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/milestones/m1',
+      body: { position: 0 },
+    });
+    expect(calls('p1').moveDeliverable('d2', 1)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/deliverables/d2',
+      body: { position: 1 },
+    });
+  });
+
+  it('an edited deliverable names its milestone only when it moves to another', () => {
+    const editing = (...actions: ScreenAction[]) =>
+      screen(
+        ADA,
+        'manager',
+        {
+          type: 'opened',
+          form: {
+            kind: 'editDeliverable',
+            id: 'd2',
+            milestoneId: 'm1',
+            name: 'Security checklist',
+            ownerSubject: '',
+            dueDate: '',
+          },
+        },
+        ...actions
+      );
+    expect(formCall(editing())?.body).not.toHaveProperty('milestoneId');
+    expect(
+      formCall(editing({ type: 'fieldChanged', field: 'milestoneId', value: 'm2' }))?.body
+    ).toMatchObject({ milestoneId: 'm2', name: 'Security checklist' });
+  });
+});
+
+describe('blocked work', () => {
+  it('picking Blocked asks what is in the way before anything is sent', () => {
+    expect(statusPick('p1', flow, 'blocked')).toEqual({
+      open: { kind: 'blocked', id: 'd1', name: 'Onboarding flow design', reason: '' },
+    });
+  });
+
+  it('any other status is sent as picked', () => {
+    expect(statusPick('p1', flow, 'in_review')).toEqual({
+      call: {
+        method: 'PATCH',
+        url: '/api/projects/p1/deliverables/d1',
+        body: { status: 'in_review' },
+      },
+    });
+  });
+
+  it('nothing is sent until the reason says something; then the status goes with it', () => {
+    const asked = screen(KAT, 'contributor', {
+      type: 'opened',
+      form: { kind: 'blocked', id: 'd1', name: 'Onboarding flow design', reason: ' ' },
+    });
+    expect(formCall(asked)).toBeNull();
+    const said = screenReducer(asked, {
+      type: 'fieldChanged',
+      field: 'reason',
+      value: ' Staging has no test data. ',
+    });
+    expect(formCall(said)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/deliverables/d1',
+      body: { status: 'blocked', blockedReason: 'Staging has no test data.' },
+    });
+  });
+
+  it('its owner and whoever runs the plan may block it and say it can move again', () => {
+    const blocked = { ...flow, status: 'blocked' as const, blockedReason: 'No test data.' };
+    expect(deliverableOffers(portal('contributor'), KAT, flow)).toMatchObject({
+      block: true,
+      unblock: false,
+    });
+    expect(deliverableOffers(portal('contributor'), KAT, blocked).unblock).toBe(true);
+    expect(deliverableOffers(portal('manager'), ADA, blocked).unblock).toBe(true);
+    expect(deliverableOffers(portal('stakeholder'), 'alan', flow).block).toBe(false);
+    expect(deliverableOffers(portal('contributor'), 'someone-else', flow).block).toBe(false);
+  });
+
+  it('a blocked deliverable that already says why opens with its reason, to put right', () => {
+    expect(
+      statusPick('p1', { ...flow, blockedReason: 'No test data.' }, 'blocked')
+    ).toMatchObject({ open: { reason: 'No test data.' } });
   });
 });
