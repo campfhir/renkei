@@ -142,6 +142,9 @@ describe('a call for a scope', () => {
       SANDBOX_INSTANCE_ID: endpoint.sandboxId,
       SANDBOX_ORCHESTRATOR_CALLBACK_URL: 'http://orchestrator:8097',
     });
+    // A space's is told which space, for its log lines; a person's is not told whose it is.
+    await orchestrator.ensure('code-space:p1');
+    expect(provider.machines.get('m2')?.env.SANDBOX_SCOPE).toBe('code-space:p1');
     // What it is started with otherwise is never in its environment.
     expect(JSON.stringify(provider.machines.get('m1')?.env)).not.toContain('postgres://');
   });

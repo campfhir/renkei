@@ -67,6 +67,28 @@ function exited(child: ReturnType<typeof spawn>): Promise<number> {
   });
 }
 
+/** How long tar gets to be seen to have ended once a write to it failed. */
+const ENDED_WITHIN_MS = 1_000;
+
+/**
+ * How tar ended, if it ended by itself; null while it is still running.
+ * One that was killed says nothing on its way out, so the signal is all
+ * there is to tell a machine short of memory from one shutting down.
+ */
+async function endedByItself(
+  child: ReturnType<typeof spawn>,
+  done: Promise<number>
+): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const waited = new Promise<void>((resolveWait) => {
+    timer = setTimeout(resolveWait, ENDED_WITHIN_MS);
+  });
+  await Promise.race([done.catch(() => undefined), waited]);
+  clearTimeout(timer);
+  if (child.signalCode) return `tar was killed by ${child.signalCode}`;
+  return child.exitCode === null ? null : `tar had exited with ${child.exitCode}`;
+}
+
 /**
  * Pack `roots` into `output` as a Zstandard-compressed tar. Resolves
  * when the whole archive has been written; rejects — with the stream cut
@@ -145,10 +167,12 @@ export async function readArchive(roots: string[], input: Readable): Promise<voi
   try {
     await pipeline(input, createZstdDecompress(), tar.stdin);
   } catch (error) {
+    const ended = await endedByItself(tar, done);
     tar.kill('SIGKILL');
     await done.catch(() => undefined);
+    const why = [ended, said()].filter(Boolean).join(': ');
     throw new Error(
-      `the archive could not be read: ${error instanceof Error ? error.message : String(error)}${said() ? ` (${said()})` : ''}`,
+      `the archive could not be read: ${error instanceof Error ? error.message : String(error)}${why ? ` (${why})` : ''}`,
       { cause: error }
     );
   }

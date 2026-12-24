@@ -198,8 +198,11 @@ async function defaultProbe(
   }
 }
 
+/** What went wrong, with what lay behind it: `fetch` alone only ever says "fetch failed". */
 function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  if (!(error instanceof Error)) return String(error);
+  const cause = error.cause instanceof Error ? error.cause.message : '';
+  return cause && !error.message.includes(cause) ? `${error.message} (${cause})` : error.message;
 }
 
 const TRANSITIONAL: SandboxState[] = [
@@ -322,7 +325,12 @@ export class Orchestrator {
       kind: row.kind,
       // No secret but the sandbox's own key, and nothing of the database:
       // the rest is asked for, sealed, once the worker is up.
-      env: sandboxWorkerEnv(this.options.masterKey, row.id, this.options.callbackUrl),
+      env: sandboxWorkerEnv(
+        this.options.masterKey,
+        row.id,
+        this.options.callbackUrl,
+        row.kind === 'space' ? row.routeKey : null
+      ),
       idleSuspendSeconds: Math.round(this.idleSuspendMs / 1000),
     };
   }

@@ -147,7 +147,9 @@ web app / queue worker ──ensure(scope)──▶ worker-orchestrator ──�
 4. **Restore.** The next call for the scope makes a new machine; once its
    worker answers, the orchestrator streams the archive into it
    (`POST /v1/restore`), which unpacks it at the same paths, and only
-   then is the sandbox `running`.
+   then is the sandbox `running`. An archive has an hour to be moved and
+   unpacked; a caller that stops waiting before then (after 150 seconds)
+   is told the sandbox is still starting, and a later call finds it.
 
 The rule throughout is **no archive, no removal**. If the sandbox will
 not hand its contents over, or the blob store refuses them, the sandbox

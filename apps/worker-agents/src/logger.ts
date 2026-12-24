@@ -13,7 +13,9 @@ import packageJson from '../package.json';
  * the two evolve together.
  */
 const commit = process.env.GIT_COMMIT;
-const version = commit ? `${packageJson.version}+${commit}` : packageJson.version;
+// The release the image was built as; a checkout has only package.json's.
+const release = process.env.APP_VERSION || packageJson.version;
+const version = commit ? `${release}+${commit}` : release;
 
 export const logger = createLogger({
   application: packageJson.name,

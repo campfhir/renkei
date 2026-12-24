@@ -192,6 +192,8 @@ const MAX_JSON_BYTES = 1_048_576;
 const FETCH_TIMEOUT_MS = 60_000;
 const SWEEP_INTERVAL_MS = 5 * 60_000;
 const SWEEP_BATCH = 100;
+/** How long an archive may take to arrive and be unpacked: what the orchestrator gives its own side (archive.ts there). */
+const RESTORE_REQUEST_TIMEOUT_MS = 60 * 60_000;
 const SOURCE_PATTERN = /^[a-zA-Z0-9:_.-]{1,255}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -1199,6 +1201,12 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
       },
     }
   );
+  // An archive comes back as one request, taken in only as fast as tar
+  // writes it to disk. Node ends a request not received whole within five
+  // minutes with a 408, which would fail a large archive on every try and
+  // leave its scope with no sandbox at all. The headers keep their own limit.
+  if (deps.orchestrated) server.requestTimeout = RESTORE_REQUEST_TIMEOUT_MS;
+
   // The TTL sweep: expired rows lose their bytes, then their row. Errors on
   // one file never stop the batch — a locked/already-gone file is logged and
   // skipped so the sweep keeps making progress.

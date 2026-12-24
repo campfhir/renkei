@@ -16,9 +16,9 @@ ARG PNPM_VERSION=10.34.6
 # "packageManager" it fetches and runs that one.
 ARG SANDBOX_PNPM_VERSION=12.25.1
 # The build's git commit, baked into every stage's environment so the loggers
-# can stamp each row with the exact code that produced it (version 0.1.0+sha),
-# and the app's version (apps/web/package.json), which the web app shows
-# beside it — read from the environment now that no package manager's
+# can stamp each row with the exact code that produced it (version 0.43.0+sha),
+# and the app's version (the release's tag), which they stamp with it and
+# the web app shows — read from the environment now that no package manager's
 # lifecycle variables surround the process (scripts/docker-build.sh and the
 # CI workflow pass both).
 ARG GIT_COMMIT=unknown
@@ -289,8 +289,10 @@ COPY --chown=worker:nodejs apps/worker-agents/tsconfig.json ./apps/worker-agents
 USER worker
 
 ARG GIT_COMMIT
+ARG APP_VERSION
 ENV NODE_ENV=production \
-    GIT_COMMIT=${GIT_COMMIT}
+    GIT_COMMIT=${GIT_COMMIT} \
+    APP_VERSION=${APP_VERSION}
 
 ENTRYPOINT ["dumb-init", "--"]
 # tsx runs the TypeScript source directly, from the app's own directory as
@@ -336,8 +338,10 @@ COPY --chown=worker:nodejs apps/worker-fileshares/tsconfig.json ./apps/worker-fi
 USER worker
 
 ARG GIT_COMMIT
+ARG APP_VERSION
 ENV NODE_ENV=production \
-    GIT_COMMIT=${GIT_COMMIT}
+    GIT_COMMIT=${GIT_COMMIT} \
+    APP_VERSION=${APP_VERSION}
 
 EXPOSE 8090
 
@@ -384,8 +388,10 @@ COPY --chown=worker:nodejs apps/worker-onbase/tsconfig.json ./apps/worker-onbase
 USER worker
 
 ARG GIT_COMMIT
+ARG APP_VERSION
 ENV NODE_ENV=production \
-    GIT_COMMIT=${GIT_COMMIT}
+    GIT_COMMIT=${GIT_COMMIT} \
+    APP_VERSION=${APP_VERSION}
 
 EXPOSE 8091
 
@@ -433,8 +439,10 @@ COPY --chown=worker:nodejs apps/worker-mirth/tsconfig.json ./apps/worker-mirth/
 USER worker
 
 ARG GIT_COMMIT
+ARG APP_VERSION
 ENV NODE_ENV=production \
-    GIT_COMMIT=${GIT_COMMIT}
+    GIT_COMMIT=${GIT_COMMIT} \
+    APP_VERSION=${APP_VERSION}
 
 EXPOSE 8093
 
@@ -479,8 +487,10 @@ COPY --chown=worker:nodejs apps/worker-delegate/tsconfig.json ./apps/worker-dele
 USER worker
 
 ARG GIT_COMMIT
+ARG APP_VERSION
 ENV NODE_ENV=production \
-    GIT_COMMIT=${GIT_COMMIT}
+    GIT_COMMIT=${GIT_COMMIT} \
+    APP_VERSION=${APP_VERSION}
 
 EXPOSE 8096
 
@@ -522,12 +532,14 @@ COPY --chown=worker:nodejs apps/worker-orchestrator/package.json apps/worker-orc
 USER worker
 
 ARG GIT_COMMIT
+ARG APP_VERSION
 # The full commit: the tag of the sandbox image built from the same commit,
 # which the orchestrator has its Azure sandbox group make a disk image from
 # (packages/sandbox-orchestrator disk-image.ts).
 ARG GIT_SHA=
 ENV NODE_ENV=production \
     GIT_COMMIT=${GIT_COMMIT} \
+    APP_VERSION=${APP_VERSION} \
     GIT_SHA=${GIT_SHA}
 
 EXPOSE 8097
@@ -574,8 +586,10 @@ COPY --chown=worker:nodejs apps/worker-admanager/tsconfig.json ./apps/worker-adm
 USER worker
 
 ARG GIT_COMMIT
+ARG APP_VERSION
 ENV NODE_ENV=production \
-    GIT_COMMIT=${GIT_COMMIT}
+    GIT_COMMIT=${GIT_COMMIT} \
+    APP_VERSION=${APP_VERSION}
 
 EXPOSE 8095
 
@@ -1001,8 +1015,10 @@ RUN chmod 755 /usr/local/bin/sandbox-entrypoint /usr/local/bin/sandbox-browser-l
     useradd -r -u 1002 -M -d /nonexistent -s /usr/sbin/nologin sandbox-browser
 
 ARG GIT_COMMIT
+ARG APP_VERSION
 ENV NODE_ENV=production \
     GIT_COMMIT=${GIT_COMMIT} \
+    APP_VERSION=${APP_VERSION} \
     SANDBOX_DATA_DIR=/data \
     SANDBOX_WORKSPACES_DIR=/workspaces \
     SANDBOX_RUNS_DIR=/runs \

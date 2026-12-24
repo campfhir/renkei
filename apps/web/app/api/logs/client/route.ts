@@ -11,6 +11,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { spaceAttrs, type SpaceFields } from '@renkei/db';
+import { resolveResourceAccess } from '@/lib/chat/access';
 import { getSessionFromRequest } from '@/lib/session';
 import { checkInboundLimit } from '@/lib/inbound-rate-limit';
 import { logger } from '@/lib/logger';
@@ -21,6 +23,20 @@ const LIMITS = {
   perClient: { limit: 60, windowMs: 60_000 },
   global: { limit: 3_000, windowMs: 60_000 },
 };
+
+/** The space a reported request was for, from its path (`/api/code/spaces/<id>/…`). */
+const SPACE_PATH = /^\/api\/(?:code\/(?:local\/)?)?spaces\/([0-9a-f-]{36})(?:\/|$)/i;
+
+/**
+ * The name and repository of that space — for someone who may open it
+ * only: the path is the browser's word, and the line is theirs to read.
+ */
+async function spaceOfPath(subject: string, path: unknown): Promise<SpaceFields> {
+  const spaceId = typeof path === 'string' ? SPACE_PATH.exec(path)?.[1] : undefined;
+  if (!spaceId) return {};
+  const access = await resolveResourceAccess(subject, 'space', spaceId).catch(() => null);
+  return access ? spaceAttrs(spaceId) : {};
+}
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);
@@ -42,6 +58,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     ...body.attrs,
     component: `client/${body.component}`,
     ...who(session),
+    ...(await spaceOfPath(session.subject, body.attrs.path)),
     ...(body.page ? { page: body.page } : {}),
     ...(body.stack ? { stack: body.stack } : {}),
     userAgent: request.headers.get('user-agent') ?? undefined,

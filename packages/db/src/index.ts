@@ -26,6 +26,7 @@ export {
   type AgentActor,
   type AgentFields,
 } from './actors';
+export { namingSpaces, spaceAttrs, type SpaceFields } from './space-log-attrs';
 export type * from './db.types';
 // The data store: the seam pages and routes read through instead of
 // querying directly (store/types.ts says which areas are behind it).

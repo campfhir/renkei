@@ -50,6 +50,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: 'Logs name the space, the repository and the release',
+        detail:
+          "New log lines about a space carry its name and its repository, so you can search for repo:'owner/name'. The version on each line, and the build shown on About, is now the release that is running.",
+      },
+      {
+        kind: 'fixed',
+        title: 'Spaces with a lot in them open again',
+        detail:
+          'A space left idle whose files take more than five minutes to bring back no longer fails every time it is opened. While its sandbox is coming up, the chat says so and carries on once it is ready.',
+      },
+      {
+        kind: 'changed',
         title: 'Problems shown above the message box',
         detail:
           'When dictation cannot reach the voice service, or a file does not upload, the message now floats above the box for a few seconds instead of taking up room under it.',
@@ -4744,7 +4756,9 @@ export const CHANGELOG: ChangelogRelease[] = [
 /** The running build, for the About page's footer. */
 export function buildLabel(packageVersion: string): string {
   const commit = process.env.GIT_COMMIT;
-  return commit ? `${packageVersion}+${commit}` : packageVersion;
+  // The release the image was built as; a checkout has only package.json's.
+  const version = process.env.APP_VERSION || packageVersion;
+  return commit ? `${version}+${commit}` : version;
 }
 
 const MONTHS = [
