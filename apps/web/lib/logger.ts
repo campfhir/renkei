@@ -16,10 +16,12 @@ import packageJson from '../package.json';
  */
 
 function buildLogger() {
-  // Identity from the package manifest plus the build's git commit (baked in
-  // as GIT_COMMIT by docker-build.sh), e.g. 0.1.0+4b9f475.
+  // Identity: the release plus the build's git commit, both baked into the
+  // image (APP_VERSION, GIT_COMMIT), e.g. 0.43.0+4b9f475.
   const commit = process.env.GIT_COMMIT;
-  const version = commit ? `${packageJson.version}+${commit}` : packageJson.version;
+  // The release the image was built as; a checkout has only package.json's.
+  const release = process.env.APP_VERSION || packageJson.version;
+  const version = commit ? `${release}+${commit}` : release;
 
   const built = createLogger({
     application: packageJson.name,

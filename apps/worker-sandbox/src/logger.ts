@@ -12,7 +12,9 @@ import packageJson from '../package.json';
  * mirrors apps/worker-fileshares/src/logger.ts; the workers evolve together.
  */
 const commit = process.env.GIT_COMMIT;
-const version = commit ? `${packageJson.version}+${commit}` : packageJson.version;
+// The release the image was built as; a checkout has only package.json's.
+const release = process.env.APP_VERSION || packageJson.version;
+const version = commit ? `${release}+${commit}` : release;
 
 export const logger = createLogger({
   application: packageJson.name,
@@ -21,6 +23,8 @@ export const logger = createLogger({
     application: packageJson.name,
     version,
     commit: commit ?? 'dev',
+    // The space this sandbox was made for, when it was made for one.
+    ...(process.env.SANDBOX_SCOPE ? { scope: process.env.SANDBOX_SCOPE } : {}),
   },
 });
 

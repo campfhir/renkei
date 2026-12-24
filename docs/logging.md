@@ -49,6 +49,22 @@ Every process uses the same keys, so one search works everywhere
 | the owner            | `ownerSubject`, `ownerName`, `ownerEmail` | as for a person                                  |
 | the one for messages | `owner`                                   | `Ada Lovelace (ada@example.com)`                 |
 
+| About a space  | key       | value                                      |
+| -------------- | --------- | ------------------------------------------ |
+| id to join on  | `spaceId` |                                            |
+| name to read   | `space`   | the space's name                           |
+| its repository | `repo`    | `owner/name`, on a code space that has one |
+
+`space` and `repo` are not a call site's to add: a line that carries
+`spaceId`, `chatId` or a space's sandbox `scope` is stored with them
+(`namingSpaces`, `packages/db/src/space-log-attrs.ts`), so
+`repo:'acme/app'` finds everything about that repository. They are in the
+stored line only, not the console's, so a message does not use them as
+placeholders unless the call passes them itself.
+
+Every line also carries `version`, the release and commit of the image
+that wrote it (`0.43.0+ccaf064`).
+
 Beside them, as before: `component` on every line (`web/agents`,
 `worker-agents/engine`, `connectors/atlassian`, …), `error` for the
 failure's message, and the ids of the things involved (`runId`, `chatId`,

@@ -9,6 +9,7 @@ import type { PostgresAdapter, PostgresAdapterOptions } from '@campfhir/bored-lo
 import { ok } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import { closeDatabase, getDatabase } from './client';
+import { namingSpaces } from './space-log-attrs';
 import { registeredDataStoreKind } from './store/registry';
 
 /** The bored-logs Postgres adapter's options, less the connection this package supplies. */
@@ -20,6 +21,7 @@ export type LogAdapterOptions = Omit<PostgresAdapterOptions, 'db'>;
  * DB_INIT_ERROR when there is no database to write to (no DATABASE_URL).
  * The adapter module is
  * loaded on demand so this barrel stays free of it for edge bundles.
+ * A line about a space is stored with its name (space-log-attrs.ts).
  */
 export async function createLogAdapter(
   options: LogAdapterOptions
@@ -27,7 +29,7 @@ export async function createLogAdapter(
   const db = getDatabase();
   if (!db.ok) return db;
   const { PostgresAdapter: Adapter } = await import('@campfhir/bored-logs/adapters/psql');
-  return ok(new Adapter({ ...options, db: db.val }));
+  return ok(namingSpaces(new Adapter({ ...options, db: db.val })));
 }
 
 /** The two calls of the log adapter that bringing its tables current needs. */

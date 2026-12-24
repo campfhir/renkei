@@ -39,13 +39,16 @@ import {
 export function sandboxWorkerEnv(
   masterKey: string,
   sandboxId: string,
-  callbackUrl: string | null | undefined
+  callbackUrl: string | null | undefined,
+  /** The space it is for, `code-space:<id>` or `chat-space:<id>`, which its log lines then name. Never a person's. */
+  space?: string | null
 ): Record<string, string> {
   return {
     SANDBOX_WORKER_API_KEY: sandboxApiKey(masterKey, sandboxId),
     SANDBOX_WORKER_PORT: String(SANDBOX_WORKER_PORT),
     SANDBOX_ORCHESTRATED: '1',
     SANDBOX_INSTANCE_ID: sandboxId,
+    ...(space ? { SANDBOX_SCOPE: space } : {}),
     ...(callbackUrl
       ? { SANDBOX_ORCHESTRATOR_CALLBACK_URL: withoutTrailingSlashes(callbackUrl) }
       : {}),

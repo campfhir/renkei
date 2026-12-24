@@ -17,7 +17,9 @@ import packageJson from '../package.json';
 // GIT_COMMIT is baked in by docker-build.sh: every row names the exact
 // build that produced it (0.1.0+sha), absent in bare local runs.
 const commit = process.env.GIT_COMMIT;
-const version = commit ? `${packageJson.version}+${commit}` : packageJson.version;
+// The release the image was built as; a checkout has only package.json's.
+const release = process.env.APP_VERSION || packageJson.version;
+const version = commit ? `${release}+${commit}` : release;
 
 export const logger = createLogger({
   application: packageJson.name,

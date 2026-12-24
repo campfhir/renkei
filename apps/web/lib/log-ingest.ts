@@ -5,7 +5,7 @@ import {
   createLogRegistrationHandler,
   type E2EKeyPairJwk,
 } from '@campfhir/bored-logs/server';
-import { getDataStore } from '@renkei/db';
+import { getDataStore, namingSpaces } from '@renkei/db';
 import { logger } from '@/lib/logger';
 import type { LogCipher } from '@/lib/log-encryption';
 
@@ -75,7 +75,7 @@ async function build(): Promise<LogShippingHandlers | null> {
   }
 
   const sink = createLogger({});
-  sink.addAdapter(store.activityLogs.writer({ level: 'info', cipher }));
+  sink.addAdapter(namingSpaces(store.activityLogs.writer({ level: 'info', cipher })));
 
   const context = createE2EServerContext({
     // Durable registrations (migration 004_e2e_clients, applied by

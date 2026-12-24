@@ -9,6 +9,7 @@ jest.mock('@/lib/logger', () => ({
 }));
 
 import { NextRequest } from 'next/server';
+import { useTestDataStore } from '@renkei/db/testing';
 import { resetInboundLimits } from '@/lib/inbound-rate-limit';
 import { POST } from './route';
 
@@ -53,8 +54,36 @@ it('logs the line under the session subject with a client/ component', async () 
   expect(response.status).toBe(200);
   expect(logger.error).toHaveBeenCalledWith(
     'POST /api/chat/attachments/ocr failed (500)',
-    expect.objectContaining({ component: 'client/fetch', subject: 'sub-a', status: 500, page: '/chat/c1' })
+    expect.objectContaining({
+      component: 'client/fetch',
+      subject: 'sub-a',
+      status: 500,
+      page: '/chat/c1',
+    })
   );
+});
+
+describe('a request for a space', () => {
+  const db = useTestDataStore();
+
+  it('is logged with its name and repository, for someone who may open it only', async () => {
+    const spaceId = await db.store.spaces.create({
+      ownerSubject: 'sub-a',
+      name: 'The app',
+      description: null,
+      toolConfig: {},
+      repo: { provider: 'github', fullName: 'acme/app', branch: null },
+    });
+    const failed = { ...line, attrs: { path: `/api/code/spaces/${spaceId}/chats/c1/tree` } };
+    mockGetSession.mockResolvedValue({ subject: 'sub-a', roles: ['renkei-user'] });
+    await POST(request(failed));
+    expect(logger.error.mock.calls[0][1]).toMatchObject({ space: 'The app', repo: 'acme/app' });
+
+    mockGetSession.mockResolvedValue({ subject: 'a-stranger', roles: ['renkei-user'] });
+    await POST(request(failed));
+    expect(logger.error.mock.calls[1][1]).not.toHaveProperty('space');
+    expect(logger.error.mock.calls[1][1]).not.toHaveProperty('repo');
+  });
 });
 
 it('refuses a malformed line', async () => {

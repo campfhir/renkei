@@ -9,6 +9,8 @@ import {
   symlink,
   writeFile,
 } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
@@ -94,6 +96,20 @@ describe('a sandbox’s archive', () => {
     await expect(
       readArchive([data, workspaces], Readable.from([Buffer.from('not an archive at all')]))
     ).rejects.toThrow(/could not be read/);
+  });
+
+  it('says what stopped tar when something outside it did', async () => {
+    await writeFile(path.join(workspaces, 'caller', 'big'), randomBytes(8_000_000));
+    const archive = await pack([data, workspaces]);
+    // Half of it, then a signal to tar as a machine shutting down sends one, then the rest.
+    async function* interrupted() {
+      yield archive.subarray(0, archive.length / 2);
+      execFileSync('pkill', ['-TERM', '-P', String(process.pid), '-x', 'tar']);
+      yield archive.subarray(archive.length / 2);
+    }
+    await expect(
+      readArchive([data, workspaces], Readable.from(interrupted(), { objectMode: false }))
+    ).rejects.toThrow(/tar was killed by SIGTERM/);
   });
 
   it('says so when a directory to pack is not there', async () => {

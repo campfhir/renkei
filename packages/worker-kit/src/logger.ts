@@ -36,7 +36,9 @@ export type WorkerLogger = ReturnType<typeof createWorkerLogger>;
 export function createWorkerLogger(options: WorkerLoggerOptions) {
   const { component } = options;
   const commit = process.env.GIT_COMMIT;
-  const version = commit ? `${options.applicationVersion}+${commit}` : options.applicationVersion;
+  // The release the image was built as; a checkout has only package.json's.
+  const release = process.env.APP_VERSION || options.applicationVersion;
+  const version = commit ? `${release}+${commit}` : release;
 
   const logger = createLogger({
     application: options.applicationName,
