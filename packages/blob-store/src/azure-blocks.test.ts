@@ -75,6 +75,16 @@ beforeEach(async () => {
           return;
         }
         const range = /^bytes=(\d+)-(\d+)$/.exec(String(request.headers['x-ms-range'] ?? ''));
+        if (!range && url.pathname.endsWith('/slow')) {
+          // Always moving, never quick: a piece every 50 ms.
+          response.writeHead(200, { 'content-length': blob.byteLength });
+          for await (const piece of cut(blob, Math.ceil(blob.byteLength / 10))) {
+            response.write(piece);
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+          response.end();
+          return;
+        }
         if (!range) {
           response.writeHead(200, { 'content-length': blob.byteLength }).end(blob);
           return;
@@ -176,6 +186,29 @@ describe('a range read from Azure', () => {
     const past = await store.getObjectRange('chat/k/file', second.byteLength, 10);
     expect(!past.ok && past.err.type).toBe('OUT_OF_RANGE');
     const missing = await store.getObjectRange('chat/k/missing', 0, 10);
+    expect(!missing.ok && missing.err.type).toBe('NOT_FOUND');
+  });
+});
+
+describe('a whole object read from Azure', () => {
+  it('may take longer than any one request is given, as long as bytes keep moving', async () => {
+    await store.putBlock('archives/slow', 0, cut(first, 30_000), first.byteLength);
+    await store.commitBlocks('archives/slow', 1, 'application/zstd');
+    // The limit on a whole request, brought down to less than this read takes.
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = jest.spyOn(AbortSignal, 'timeout').mockImplementation(() => real(200));
+    try {
+      const read = await store.getObjectStream('archives/slow');
+      if (!read.ok) throw new Error(`expected ok: ${read.err.type}`);
+      const bytes = Buffer.from(await new Response(read.val.body).arrayBuffer());
+      expect(bytes.equals(first)).toBe(true);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  it('is NOT_FOUND when there is none', async () => {
+    const missing = await store.getObjectStream('archives/missing');
     expect(!missing.ok && missing.err.type).toBe('NOT_FOUND');
   });
 });
