@@ -2,47 +2,65 @@
 
 /**
  * The chat box on the Projects page and on a project's Chat tab, docked
- * at the bottom of the page as Home's is: the chat's own composer, starting a chat on the first file or send. What a
- * send makes is project-composer.model.ts's.
+ * at the bottom of the page as Home's is: the chat's own composer with
+ * its model, tools, files and dictation, starting a chat on the first
+ * file or send. What a send makes is project-composer.model.ts's.
  */
 
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Notice } from '@renkei/ui';
 import { chatClient } from '@/lib/chat/client';
+import type { ComposerSetup } from '@/lib/projects/composer-setup';
+import { getEchoCancellation, getMicrophone } from '@/lib/voice/device-settings';
 import Composer, { type ComposerSubmit } from '../../chat/_components/composer';
-import { chatRequest, composerReducer, initComposer, turnRequest } from './project-composer.model';
-
-export interface ComposerSetup {
-  /** Whether the organization keeps files, so the box takes them. */
-  uploads: boolean;
-  massUploadThreshold: number;
-}
+import ModelSelect from '../../chat/_components/model-select';
+import ToolsDialog from '../../chat/_components/tools-dialog';
+import { triggerCount } from '../../chat/_components/tools-dialog.model';
+import {
+  chatRequest,
+  chatUpdate,
+  composerReducer,
+  initComposer,
+  modelInUse,
+  turnRequest,
+} from './project-composer.model';
 
 export default function ProjectComposer({
   projectId,
   placeholder,
   setup,
+  tools = true,
 }: {
   /** The project the chat is about; null on the Projects page. */
   projectId: string | null;
   placeholder: string;
   setup: ComposerSetup;
+  /** False where the chat has the project's tools and no others: someone reading along. */
+  tools?: boolean;
 }) {
   const router = useRouter();
   const [state, dispatch] = useReducer(composerReducer, undefined, initComposer);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  // Read from this device's own settings; nothing on the page shows them.
+  const [echoCancellation] = useState(getEchoCancellation);
+  const [microphone] = useState(getMicrophone);
+  const { models, voice } = setup;
+  const modelId = modelInUse(state, models, setup.preferredModelId);
 
   // The chat the box writes in, once a file or a send has made it.
   const started = useRef<Promise<{ chatId: string | null; error: string | null }> | null>(null);
+  const picks = useRef(chatRequest(state, projectId));
+  picks.current = chatRequest(state, projectId);
   const openChat = useCallback(() => {
-    started.current ??= chatClient.createChat(chatRequest(projectId)).then(({ data, error }) => {
+    started.current ??= chatClient.createChat(picks.current).then(({ data, error }) => {
       const chatId = data?.chatId ?? null;
       // Not made: the next file or send tries again.
       if (!chatId) started.current = null;
       return { chatId, error };
     });
     return started.current;
-  }, [projectId]);
+  }, []);
   const startChat = useCallback(async () => (await openChat()).chatId, [openChat]);
 
   // A chat made for a file nobody sent goes when the page does.
@@ -59,12 +77,18 @@ export default function ProjectComposer({
 
   async function send(input: ComposerSubmit): Promise<boolean> {
     dispatch({ type: 'sendStarted' });
+    const alreadyThere = started.current !== null;
     const { chatId, error } = await openChat();
-    const problem = chatId
-      ? (await chatClient.sendTurn(chatId, turnRequest(input, projectId))).error
-      : (error ?? 'The chat could not be started.');
-    if (!chatId || problem) {
-      dispatch({ type: 'sendFailed', error: problem ?? 'The message could not be sent.' });
+    if (!chatId) {
+      dispatch({ type: 'sendFailed', error: error ?? 'The chat could not be started.' });
+      return false;
+    }
+    const picked = alreadyThere ? await chatClient.updateChat(chatId, chatUpdate(state)) : null;
+    const problem =
+      picked?.error ??
+      (await chatClient.sendTurn(chatId, turnRequest(input, projectId, modelId))).error;
+    if (problem) {
+      dispatch({ type: 'sendFailed', error: problem });
       return false;
     }
     sent.current = true;
@@ -84,6 +108,7 @@ export default function ProjectComposer({
           chatId={null}
           startChat={startChat}
           disabled={false}
+          sendBlocked={models.find((model) => model.id === modelId)?.limitReached ?? null}
           running={false}
           queue={[]}
           onRemoveQueued={() => {}}
@@ -97,9 +122,47 @@ export default function ProjectComposer({
           onCancelEdit={() => {}}
           onText={onText}
           idlePlaceholder={placeholder}
-          modelControl={null}
+          agents={{ spaceId: null, addressRequest: null }}
+          tools={
+            tools
+              ? { count: triggerCount(state.connectors), onOpen: () => setToolsOpen(true) }
+              : null
+          }
+          modelControl={
+            models.length > 0 ? (
+              <ModelSelect
+                models={models}
+                value={modelId}
+                onChange={(id) => dispatch({ type: 'modelPicked', modelId: id })}
+                thinking={state.thinking}
+                onThinking={(on) => dispatch({ type: 'thinkingSet', on })}
+                hasHistory={false}
+              />
+            ) : null
+          }
+          dictation={
+            voice
+              ? {
+                  locale: voice.prefs.locale ?? voice.defaultLocale,
+                  detectLanguage: voice.prefs.detectLanguage,
+                  onHeard: () => {},
+                  accent: voice.prefs.userAccent,
+                  echoCancellation,
+                  microphone,
+                }
+              : null
+          }
         />
       </div>
+      {tools ? (
+        <ToolsDialog
+          selected={state.connectors}
+          onChange={(connectors) => dispatch({ type: 'toolsPicked', connectors })}
+          open={toolsOpen}
+          onOpenChange={setToolsOpen}
+          trigger={false}
+        />
+      ) : null}
     </div>
   );
 }

@@ -1,14 +1,16 @@
 'use client';
 
 /**
- * A project's People: who is on it, role by role, with what each role is
- * for. The project manager adds people, changes roles and takes people
- * off; anyone else may leave.
+ * A project's People: one table of who is on it, with their role and
+ * what they are there for, ordered by its headings and narrowed by role
+ * (people-tab.model.ts). The project manager adds people, changes roles
+ * and takes people off; anyone else may leave.
  */
 
+import { useReducer } from 'react';
 import PersonFace from '@/components/person-face';
 import { Icon, ICONS } from '@/components/icons';
-import { Button, Card, IconButton, Switch } from '@renkei/ui';
+import { Button, Card, IconButton, MultiSelect, Switch } from '@renkei/ui';
 import type { MemberView } from '@/lib/projects/plan';
 import { PROJECT_ROLES, ROLE_LABEL, type ProjectRole } from '@/lib/projects/roles';
 import {
@@ -17,26 +19,17 @@ import {
   mayBringBot,
   mayRemoveBot,
   memberOffers,
-  membersByRole,
   offers,
 } from './project-screen.model';
+import {
+  initPeople,
+  PEOPLE_COLUMNS,
+  peopleReducer,
+  peopleRows,
+  roleFilterOptions,
+  sortOf,
+} from './people-tab.model';
 import type { TabProps } from './project-screen';
-
-const HEADING: Record<ProjectRole, string> = {
-  manager: 'Project manager',
-  product_owner: 'Product owner',
-  contributor: 'Contributors',
-  stakeholder: 'Stakeholders',
-  follower: 'Followers',
-};
-
-const ADD: Record<ProjectRole, string> = {
-  manager: 'Add a project manager',
-  product_owner: 'Add a product owner',
-  contributor: 'Add a person',
-  stakeholder: 'Invite a stakeholder',
-  follower: 'Add a follower',
-};
 
 /** What each role may do, as the table at the foot of the page says it. */
 const ABILITIES: { label: string; roles: readonly ProjectRole[] }[] = [
@@ -79,6 +72,7 @@ const whoCan = (roles: readonly ProjectRole[]): string =>
 
 export default function PeopleTab({ state, dispatch, act }: TabProps) {
   const { project } = state;
+  const [people, show] = useReducer(peopleReducer, undefined, initPeople);
   const lead = leadOffers(project, state.me);
   const may = offers(project);
   const nameOf = (subject: string) =>
@@ -86,52 +80,90 @@ export default function PeopleTab({ state, dispatch, act }: TabProps) {
 
   return (
     <div className="space-y-4">
-      {membersByRole(project).map(({ role, members }) => (
-        <Card
-          key={role}
-          padding="lg"
-          role="region"
-          aria-label={HEADING[role]}
-          title={HEADING[role]}
-          actions={
-            may.people ? (
+      <Card
+        padding="lg"
+        role="region"
+        aria-label="People"
+        title="People"
+        actions={
+          may.people ? (
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <label className="flex items-center gap-2 text-sm">
+                <Switch
+                  label="Public"
+                  checked={project.isPublic}
+                  disabled={state.busy}
+                  onChange={(on) => void act(calls(project.id).setPublic(on))}
+                />
+                <span className="font-medium">Public</span>
+              </label>
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() =>
                   dispatch({
                     type: 'opened',
-                    form: { kind: 'person', query: '', chosen: null, role, note: '' },
+                    form: {
+                      kind: 'person',
+                      query: '',
+                      chosen: null,
+                      role: 'contributor',
+                      note: '',
+                    },
                   })
                 }
               >
-                {ADD[role]}
+                Add a person
               </Button>
-            ) : null
-          }
-        >
-          {role === 'follower' && may.people ? (
-            <label className="mb-3 flex items-center gap-3 text-sm">
-              <Switch
-                label="Public"
-                checked={project.isPublic}
-                disabled={state.busy}
-                onChange={(on) => void act(calls(project.id).setPublic(on))}
-              />
-              <span className="font-medium">Public</span>
-            </label>
-          ) : null}
-          {members.length === 0 ? (
-            <p className="text-sm text-gray-500">Nobody yet.</p>
-          ) : (
-            <ul className="space-y-3">
-              {members.map((member) => (
+            </div>
+          ) : null
+        }
+      >
+        <MultiSelect
+          label="Roles"
+          options={roleFilterOptions(project.members)}
+          chosen={people.roles}
+          onChange={(roles) => show({ type: 'rolesChosen', roles })}
+          placeholder="All roles"
+          addHint="Add a role"
+          className="mb-3 max-w-sm"
+        />
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-gray-200 text-xs text-gray-500 dark:border-gray-800">
+                {PEOPLE_COLUMNS.map(({ column, label }) => (
+                  <th
+                    key={column}
+                    scope="col"
+                    aria-sort={sortOf(people, column)}
+                    className={`py-2 pr-3 font-medium ${column === 'note' ? 'hidden sm:table-cell' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => show({ type: 'headerPressed', column })}
+                      className="inline-flex items-center gap-1 hover:underline"
+                    >
+                      {label}
+                      <span aria-hidden="true" className="w-2 text-gray-400">
+                        {people.sortColumn === column ? (people.descending ? '↓' : '↑') : ''}
+                      </span>
+                    </button>
+                  </th>
+                ))}
+                <th scope="col">
+                  <span className="sr-only">Change</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
+              {peopleRows(project.members, people).map((member) => (
                 <MemberRow key={member.subject} member={member} state={state} dispatch={dispatch} />
               ))}
-            </ul>
-          )}
-        </Card>
-      ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
 
       <Card
         padding="lg"
@@ -270,49 +302,64 @@ function MemberRow({
   const { project, me } = state;
   const may = memberOffers(project, me, member);
   return (
-    <li className="flex items-center gap-3 text-sm">
-      <PersonFace subject={member.subject} name={member.name} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{member.name}</span>
-        <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
-          {[member.subject === me ? 'You' : null, member.note].filter(Boolean).join(' · ')}
+    <tr>
+      <td className="py-2.5 pr-3">
+        <span className="flex items-center gap-3">
+          <PersonFace subject={member.subject} name={member.name} />
+          <span className="min-w-0">
+            <span className="block truncate font-medium">{member.name}</span>
+            {member.subject === me ? (
+              <span className="block text-xs text-gray-500 dark:text-gray-400">You</span>
+            ) : null}
+            {member.note ? (
+              <span className="block truncate text-xs text-gray-500 sm:hidden dark:text-gray-400">
+                {member.note}
+              </span>
+            ) : null}
+          </span>
         </span>
-      </span>
-      {may.change ? (
-        <IconButton
-          size="sm"
-          label={`Change ${member.name}'s role`}
-          onClick={() =>
-            dispatch({
-              type: 'opened',
-              form: {
-                kind: 'editPerson',
-                subject: member.subject,
-                name: member.name,
-                role: member.role,
-                note: member.note ?? '',
-              },
-            })
-          }
-        >
-          <Icon path={ICONS.pencil} className="h-4 w-4" />
-        </IconButton>
-      ) : null}
-      {may.remove ? (
-        <Button
-          variant="quiet"
-          size="sm"
-          aria-label={may.remove === 'Leave' ? 'Leave the project' : `Remove ${member.name}`}
-          onClick={() =>
-            dispatch({
-              type: 'opened',
-              form: { kind: 'removePerson', subject: member.subject, name: member.name },
-            })
-          }
-        >
-          {may.remove}
-        </Button>
-      ) : null}
-    </li>
+      </td>
+      <td className="py-2.5 pr-3 whitespace-nowrap">{ROLE_LABEL[member.role]}</td>
+      <td className="hidden py-2.5 pr-3 text-gray-600 sm:table-cell dark:text-gray-400">
+        {member.note}
+      </td>
+      <td className="py-2.5 text-right whitespace-nowrap">
+        {may.change ? (
+          <IconButton
+            size="sm"
+            label={`Change ${member.name}'s role`}
+            onClick={() =>
+              dispatch({
+                type: 'opened',
+                form: {
+                  kind: 'editPerson',
+                  subject: member.subject,
+                  name: member.name,
+                  role: member.role,
+                  note: member.note ?? '',
+                },
+              })
+            }
+          >
+            <Icon path={ICONS.pencil} className="h-4 w-4" />
+          </IconButton>
+        ) : null}
+        {may.remove ? (
+          <Button
+            variant="quiet"
+            size="sm"
+            aria-label={may.remove === 'Leave' ? 'Leave the project' : `Remove ${member.name}`}
+            onClick={() =>
+              dispatch({
+                type: 'opened',
+                form: { kind: 'removePerson', subject: member.subject, name: member.name },
+              })
+            }
+          >
+            {may.remove}
+          </Button>
+        ) : null}
+      </td>
+    </tr>
   );
 }

@@ -1,10 +1,8 @@
-import { wrapAsync } from '@campfhir/safe-functions/helpers';
-import { tenantBlobStoreConfigured } from '@renkei/blob-store';
-import { getOrgSettings } from '@renkei/settings';
 import { redirect } from 'next/navigation';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { shelfNamed } from '@/lib/projects/closing';
+import { loadComposerSetup } from '@/lib/projects/composer-setup';
 import { dayOf } from '@/lib/projects/plan';
 import { loadProjects, loadPublicProjects } from '@/lib/projects/projects';
 import ProjectsIndex from './_components/projects-index';
@@ -23,11 +21,10 @@ export default async function ProjectsPage({
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/projects`));
   const { show } = await searchParams;
-  const [projects, open, uploads, settings] = await Promise.all([
+  const [projects, open, composer] = await Promise.all([
     loadProjects(session.subject),
     loadPublicProjects(session.subject),
-    wrapAsync(() => tenantBlobStoreConfigured(), 'DB_ERROR' as const),
-    getOrgSettings(),
+    loadComposerSetup(session.subject),
   ]);
   return (
     <ProjectsIndex
@@ -36,10 +33,7 @@ export default async function ProjectsPage({
       shelf={show === 'public' ? 'public' : shelfNamed(show)}
       me={session.subject}
       today={dayOf(new Date())}
-      composer={{
-        uploads: uploads.ok && uploads.val,
-        massUploadThreshold: settings.ok ? settings.val.massUploadThreshold : 10,
-      }}
+      composer={composer}
     />
   );
 }

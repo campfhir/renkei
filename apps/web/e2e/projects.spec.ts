@@ -147,13 +147,21 @@ test('the plan is changed in place and a stakeholder only reads it', async ({
   // People: the stakeholder is there, as what they were added as.
   await main.getByRole('link', { name: 'People', exact: true }).click();
   await expect(page).toHaveURL(/tab=people/);
-  const stakeholders = main.getByRole('region', { name: 'Stakeholders' });
-  await expect(stakeholders.getByText(`Alan ${tag}`)).toBeVisible();
-  await expect(stakeholders.getByText('Sponsor')).toBeVisible();
-  // The only project manager is offered no way out.
-  await expect(
-    main.getByRole('region', { name: 'Project manager' }).getByRole('button', { name: /Leave/ })
-  ).toHaveCount(0);
+  const people = main.getByRole('region', { name: 'People' });
+  const alan = people.getByRole('row').filter({ hasText: `Alan ${tag}` });
+  await expect(alan).toContainText('Stakeholder');
+  await expect(alan.getByRole('cell', { name: 'Sponsor' })).toBeVisible();
+  // A press on Name orders the table by it.
+  await people.getByRole('button', { name: 'Name' }).click();
+  await expect(people.getByRole('columnheader', { name: 'Name' })).toHaveAttribute(
+    'aria-sort',
+    'ascending'
+  );
+  await expect(people.getByRole('row').nth(1)).toContainText(`Alan ${tag}`);
+  // One way to add someone, and the only project manager is offered no way out.
+  await expect(people.getByRole('button', { name: 'Add a person' })).toHaveCount(1);
+  await expect(people.getByRole('button', { name: /Leave/ })).toHaveCount(0);
+  await reviewShot(page, { path: testInfo.outputPath('people.png') });
 
   // The stakeholder opens the same plan and is offered nothing to change;
   // the server refuses them too.
@@ -959,7 +967,7 @@ test.describe('a public project', () => {
       await page.goto(`/projects/${projectId}?tab=people`);
       await hydrated(page);
       const main = page.getByRole('main');
-      const followers = main.getByRole('region', { name: 'Followers' });
+      const followers = main.getByRole('region', { name: 'People' });
       const made = page.waitForRequest(
         (sent) => sent.method() === 'PATCH' && sent.url().endsWith(`/api/projects/${projectId}`)
       );

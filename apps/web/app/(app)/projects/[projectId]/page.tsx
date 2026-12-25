@@ -1,11 +1,9 @@
-import { wrapAsync } from '@campfhir/safe-functions/helpers';
-import { tenantBlobStoreConfigured } from '@renkei/blob-store';
-import { getOrgSettings } from '@renkei/settings';
 import { notFound, redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { canKeepFiles } from '@/lib/projects/asking';
+import { loadComposerSetup } from '@/lib/projects/composer-setup';
 import { deferDescribe } from '@/lib/projects/describe-file';
 import { dayOf } from '@/lib/projects/plan';
 import { loadProject } from '@/lib/projects/projects';
@@ -28,10 +26,9 @@ export default async function ProjectPage({
   const { tab } = await searchParams;
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/projects/${projectId}`));
-  const [project, uploads, settings] = await Promise.all([
+  const [project, composer] = await Promise.all([
     loadProject(session.subject, projectId),
-    wrapAsync(() => tenantBlobStoreConfigured(), 'DB_ERROR' as const),
-    getOrgSettings(),
+    loadComposerSetup(session.subject),
   ]);
   if (!project) notFound();
   // Files in SharePoint still waiting to be described are, as someone who keeps them looks.
@@ -43,10 +40,7 @@ export default async function ProjectPage({
       me={session.subject}
       tab={tabOf(tab)}
       today={dayOf(new Date())}
-      composer={{
-        uploads: uploads.ok && uploads.val,
-        massUploadThreshold: settings.ok ? settings.val.massUploadThreshold : 10,
-      }}
+      composer={composer}
     />
   );
 }

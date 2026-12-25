@@ -13,6 +13,7 @@ import { useRouter } from 'next/navigation';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import { CLOSED_LABEL } from '@/lib/projects/closing';
 import { health, peopleCount, shortDay, type ProjectView } from '@/lib/projects/plan';
+import type { ComposerSetup } from '@/lib/projects/composer-setup';
 import { openDecisions } from '@/lib/projects/decisions';
 import { isTeam, readsAlong, ROLE_LABEL } from '@/lib/projects/roles';
 import { Badge, Button, Count, Notice } from '@renkei/ui';
@@ -30,7 +31,7 @@ import PeopleTab from './people-tab';
 import PlanTab from './plan-tab';
 import ProjectForms from './project-forms';
 import { chatPlaceholder } from './chat-tab.model';
-import ProjectComposer, { type ComposerSetup } from './project-composer';
+import ProjectComposer from './project-composer';
 import RisksTab from './risks-tab';
 import UpdatesTab from './updates-tab';
 import {
@@ -326,6 +327,7 @@ export default function ProjectScreen({
           projectId={project.id}
           placeholder={chatPlaceholder(readsAlong(project.myRole))}
           setup={composer}
+          tools={!readsAlong(project.myRole)}
         />
       ) : null}
       <ProjectForms {...tabProps} />

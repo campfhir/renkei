@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Icon, ICONS } from '@/components/icons';
 import { Badge, buttonClass, cardClass } from '@renkei/ui';
 import { SHELF_LABEL, SHELVES, shelved, type Shelf } from '@/lib/projects/closing';
+import type { ComposerSetup } from '@/lib/projects/composer-setup';
 import { groupedByRole, LIST_GROUP_LABEL } from '@/lib/projects/listing';
 import {
   dayLabel,
@@ -16,7 +17,7 @@ import type { PublicProject } from '@/lib/projects/projects';
 import { Faces, HealthBadge, ProgressBar } from './bits';
 import { choiceChip } from './choice-chip';
 import FollowButton from './follow-button';
-import ProjectComposer, { type ComposerSetup } from './project-composer';
+import ProjectComposer from './project-composer';
 
 /** Which list is showing: the person's own by how each stands, or the public ones they could follow. */
 export type IndexShelf = Shelf | 'public';
@@ -64,16 +65,6 @@ export default function ProjectsIndex({
           </Link>
         </header>
         <div className="mx-auto max-w-5xl space-y-4 p-4">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
-            <Icon path={ICONS.planet} className="h-4 w-4 shrink-0" />
-            <span className="flex-1">
-              Your shared chats and files are now called <strong>Spaces</strong>. Nothing moved;
-              only the name changed.
-            </span>
-            <Link href="/spaces" className="font-medium hover:underline">
-              Open Spaces
-            </Link>
-          </p>
           {tabs.length > 1 ? (
             <nav aria-label="Which projects" className="flex flex-wrap gap-2">
               {tabs.map((id) => (
