@@ -21,6 +21,7 @@ import {
   CHARTER_WHY_MAX_CHARS,
 } from '@/lib/projects/charter';
 import { isProjectRole, ROLE_LABEL, ROLE_PURPOSE, type ProjectRole } from '@/lib/projects/roles';
+import { CLOSED_LABEL, CLOSED_MEANS, CLOSING_NOTE_MAX_CHARS } from '@/lib/projects/closing';
 import { DialogFooter } from '../../chat/_components/chat-nav';
 import { personName } from '../../chat/_components/share-modal.model';
 import {
@@ -36,9 +37,12 @@ import {
 } from './project-screen.model';
 import type { TabProps } from './project-screen';
 
+const CLOSED_WAYS = ['completed', 'cancelled'] as const;
+
 const TITLE: Record<Form['kind'], string> = {
   project: 'Project details',
   deleteProject: 'Delete this project?',
+  close: 'Close this project',
   milestone: 'Add a milestone',
   editMilestone: 'Edit milestone',
   deliverable: 'Add a deliverable',
@@ -55,11 +59,13 @@ const TITLE: Record<Form['kind'], string> = {
   returnCharter: 'Send the charter back',
   sendBack: 'Send back with a note',
   doneWhen: 'What done looks like',
+  blocked: 'Mark as blocked',
 };
 
 const SAVE: Record<Form['kind'], string> = {
   project: 'Save',
   deleteProject: 'Delete project',
+  close: 'Close project',
   milestone: 'Add milestone',
   editMilestone: 'Save',
   deliverable: 'Add deliverable',
@@ -76,6 +82,7 @@ const SAVE: Record<Form['kind'], string> = {
   returnCharter: 'Send back',
   sendBack: 'Send back',
   doneWhen: 'Save',
+  blocked: 'Mark blocked',
 };
 
 export default function ProjectForms({ state, dispatch, act, today }: TabProps) {
@@ -136,6 +143,49 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
           <strong className="font-semibold text-gray-900 dark:text-gray-100">{project.name}</strong>{' '}
           goes for everyone on it, with its plan. This cannot be undone.
         </p>
+      );
+      break;
+    case 'close':
+      fields = (
+        <>
+          <div role="radiogroup" aria-label="How it ended" className="grid gap-2 sm:grid-cols-2">
+            {CLOSED_WAYS.map((way) => (
+              <button
+                key={way}
+                type="button"
+                role="radio"
+                aria-checked={form.as === way}
+                onClick={() => dispatch({ type: 'fieldChanged', field: 'as', value: way })}
+                className={`rounded-lg border px-3 py-2 text-left text-sm ${
+                  form.as === way
+                    ? 'border-blue-600 bg-blue-50 dark:border-blue-400 dark:bg-blue-950/40'
+                    : 'border-gray-300 dark:border-gray-700'
+                }`}
+              >
+                <span className="block font-medium">{CLOSED_LABEL[way]}</span>
+                <span className="text-gray-600 dark:text-gray-400">{CLOSED_MEANS[way]}</span>
+              </button>
+            ))}
+          </div>
+          <Field
+            label={form.as === 'cancelled' ? 'Why it was cancelled' : 'A closing note'}
+            hint={
+              form.as === 'cancelled'
+                ? 'For whoever reads this later.'
+                : 'Optional: how it ended, and what carries over.'
+            }
+          >
+            {(id) => (
+              <Textarea
+                id={id}
+                rows={3}
+                value={form.note}
+                onChange={set('note')}
+                maxLength={CLOSING_NOTE_MAX_CHARS}
+              />
+            )}
+          </Field>
+        </>
       );
       break;
     case 'milestone':
@@ -206,9 +256,29 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
               </Select>
             )}
           </Field>
-          <Field label="Due" hint="Left empty, it is due with its milestone.">
-            {(id) => <Input id={id} type="date" value={form.dueDate} onChange={set('dueDate')} />}
-          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Starts">
+              {(id) => (
+                <Input id={id} type="date" value={form.startDate} onChange={set('startDate')} />
+              )}
+            </Field>
+            <Field label="Due">
+              {(id) => <Input id={id} type="date" value={form.dueDate} onChange={set('dueDate')} />}
+            </Field>
+          </div>
+          {form.kind === 'editDeliverable' && project.milestones.length > 1 ? (
+            <Field label="Milestone">
+              {(id) => (
+                <Select id={id} value={form.milestoneId} onChange={set('milestoneId')}>
+                  {project.milestones.map((milestone) => (
+                    <option key={milestone.id} value={milestone.id}>
+                      {milestone.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          ) : null}
           {form.kind === 'editDeliverable' ? (
             <Button
               variant="danger"
@@ -304,11 +374,6 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
       const mine = bringable(state);
       fields = (
         <>
-          <p className="text-sm text-gray-600 dark:text-gray-400">
-            A bot does work that was given to you, once you hand it over. It works with its own
-            tools on your accounts and may do here what you may. You stay answerable for the work,
-            and everyone on the project can read what it did.
-          </p>
           {state.myBots === null ? (
             <p className="text-sm text-gray-500">Loading your bots…</p>
           ) : mine.length === 0 ? (
@@ -349,10 +414,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
             </fieldset>
           )}
           {mine.length > 0 ? (
-            <Field
-              label="What is it here for? (optional)"
-              hint="Work is handed to the bot it suits, and a bot leaves alone what is not its to do."
-            >
+            <Field label="What is it here for? (optional)">
               {(id) => (
                 <Input
                   id={id}
@@ -404,10 +466,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
             </ul>
           </fieldset>
           {form.chosen.length > 1 ? (
-            <Field
-              label="The charter is approved when"
-              hint="You can always approve on their behalf if a sponsor does not use Renkei."
-            >
+            <Field label="The charter is approved when">
               {(id) => (
                 <Select
                   id={id}
@@ -432,8 +491,8 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
     case 'overrideCharter':
       fields = (
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          Use this when a sponsor has agreed but does not use Renkei. The charter takes effect now,
-          and the history says you approved it on their behalf.
+          The charter takes effect now, and the history says you approved it on the sponsors’
+          behalf.
         </p>
       );
       break;
@@ -441,7 +500,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
       fields = (
         <>
           {form.changes ? (
-            <Field label="What this changes" hint="One line, for the sponsor and the history.">
+            <Field label="What this changes">
               {(id) => (
                 <Input
                   id={id}
@@ -507,12 +566,25 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
         </Field>
       );
       break;
+    case 'blocked':
+      fields = (
+        <Field label="What is in the way?">
+          {(id) => (
+            <Textarea
+              id={id}
+              rows={3}
+              autoFocus
+              value={form.reason}
+              onChange={set('reason')}
+              maxLength={500}
+            />
+          )}
+        </Field>
+      );
+      break;
     case 'doneWhen':
       fields = (
-        <Field
-          label="This is done when"
-          hint="One a line. Whoever signs it off holds the work to this list."
-        >
+        <Field label="This is done when" hint="One a line.">
           {(id) => (
             <Textarea id={id} rows={5} autoFocus value={form.lines} onChange={set('lines')} />
           )}
@@ -528,6 +600,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
         form.kind === 'editPerson' ||
         form.kind === 'removeBot' ||
         form.kind === 'sendBack' ||
+        form.kind === 'blocked' ||
         form.kind === 'doneWhen'
           ? form.name
           : undefined

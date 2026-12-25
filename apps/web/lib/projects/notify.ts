@@ -21,10 +21,17 @@ export type ProjectNotificationKind =
   | 'project_sign_off_waiting'
   | 'project_signed_off'
   | 'project_sent_back'
+  | 'project_blocked'
+  | 'project_risk_raised'
+  | 'project_closed'
+  | 'project_reopened'
   | 'project_request_waiting'
   | 'project_request_answered'
+  | 'project_decision_open'
+  | 'project_decided'
   | 'project_update_drafted'
-  | 'project_update_posted';
+  | 'project_update_posted'
+  | 'project_update_corrected';
 
 export function notifyProject(input: {
   kind: ProjectNotificationKind;

@@ -105,9 +105,6 @@ export default function BotWork({
             <Button type="submit" size="sm" disabled={!body} className="shrink-0">
               Ask
             </Button>
-            <span className="text-xs text-gray-500 dark:text-gray-400">
-              It knows this deliverable and the project. What it does shows here for everyone.
-            </span>
           </div>
           {state.error ? <Notice tone="error">{state.error}</Notice> : null}
         </form>

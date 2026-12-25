@@ -10,10 +10,13 @@
  * browser.
  */
 
-import type { ProjectFileView, RequestView } from './asking';
+import type { FaqView, ProjectFileView, RequestView } from './asking';
+import type { DecisionRule, DecisionView } from './decisions';
 import type { FolderView } from './sharepoint';
 import type { ProjectBotView } from './bots';
 import type { ApprovalRule, CharterView } from './charter';
+import { CLOSED_LABEL, type ClosedAs, type ClosedView } from './closing';
+import type { RiskView } from './risks';
 import type { DeliverableStatus, ProjectRole } from './roles';
 import type { DoneWhenItem } from './sign-off';
 import type { UpdateView } from './updates';
@@ -36,6 +39,8 @@ export interface DeliverableView {
   ownerSubject: string | null;
   status: DeliverableStatus;
   dueDate: string | null;
+  /** When work on it starts; null while nobody has said. Null in a list of projects' older rows. */
+  startDate: string | null;
   /** What done looks like, line by line. */
   doneWhen: DoneWhenItem[];
   /** ISO instants: when it was last handed in, and last signed off or sent back (and by whom). */
@@ -46,18 +51,22 @@ export interface DeliverableView {
   reviewNote: string | null;
   /** The bot helping with it, one its owner brought in; null for none. */
   helperAgentId: string | null;
+  /** What is in the way while it is blocked; null otherwise, or while the project's key does not open. */
+  blockedReason: string | null;
   /** The keys of the Jira and Service Management tickets it is tied to, oldest first. Empty in a list of projects. */
   tickets: string[];
 }
 
 /** The sign-off fields of a deliverable nobody has handed in or written a list for. */
 export const NOT_HANDED_IN = {
+  startDate: null,
   doneWhen: [],
   handedInAt: null,
   reviewedBy: null,
   reviewedAt: null,
   reviewNote: null,
   helperAgentId: null,
+  blockedReason: null,
   tickets: [],
 } satisfies Partial<DeliverableView>;
 
@@ -95,20 +104,36 @@ export interface ProjectView {
   files: ProjectFileView[];
   /** The SharePoint folder its documents are kept in; null while they are kept in Renkei. */
   folder: FolderView | null;
+  /** What could go wrong on it, as raised. Empty in a list of projects, and for a follower. */
+  risks: RiskView[];
+  /** Answers worth keeping, oldest first. Empty in a list of projects. */
+  faqs: FaqView[];
+  /** The decision log, newest first. Empty in a list of projects. */
+  decisions: DecisionView[];
+  /** How a decision is accepted here, and whether stakeholders vote. */
+  decisionRule: DecisionRule;
+  stakeholdersVote: boolean;
+  /** Anyone in the organization can find and follow it. */
+  isPublic: boolean;
+  /** The day it was started. */
+  startedOn: string;
+  /** How it ended; null while it is running. */
+  closed: ClosedView | null;
   /** Why the charter and notes cannot be read or written right now; null when they can. */
   locked: string | null;
 }
 
-export type Health = 'planning' | 'on_track' | 'needs_attention' | 'done';
+export type Health = 'planning' | 'on_track' | 'needs_attention' | 'done' | ClosedAs;
 
 export const HEALTH_LABEL: Record<Health, string> = {
   planning: 'Planning',
   on_track: 'On track',
   needs_attention: 'Needs attention',
   done: 'Done',
+  ...CLOSED_LABEL,
 };
 
-export type MilestoneProgress = 'not_started' | 'in_progress' | 'done';
+export type MilestoneProgress = 'not_started' | 'in_progress' | 'blocked' | 'done';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MS_PER_DAY = 86_400_000;
@@ -163,9 +188,14 @@ export function dayDistance(day: string, today: string): string {
 export const allDeliverables = (project: Pick<ProjectView, 'milestones'>): DeliverableView[] =>
   project.milestones.flatMap((milestone) => milestone.deliverables);
 
-/** A milestone is done when it is marked done; under way once any of its work has started. */
+/**
+ * A milestone is done when it is marked done; blocked while any of its
+ * work is; under way once any of its work has started.
+ */
 export function milestoneProgress(milestone: MilestoneView): MilestoneProgress {
   if (milestone.doneOn) return 'done';
+  if (milestone.deliverables.some((deliverable) => deliverable.status === 'blocked'))
+    return 'blocked';
   return milestone.deliverables.some((deliverable) => deliverable.status !== 'not_started')
     ? 'in_progress'
     : 'not_started';
@@ -205,12 +235,30 @@ const dueOf = (deliverable: DeliverableView, milestone: MilestoneView): string |
   deliverable.dueDate ?? milestone.dueDate;
 
 export interface Attention {
-  kind: 'late_milestone' | 'late_deliverable' | 'no_owner';
+  kind: 'late_milestone' | 'late_deliverable' | 'blocked' | 'no_owner';
   milestoneId: string;
   deliverableId: string | null;
   name: string;
-  /** The day it was or is due. */
-  dueDate: string;
+  /** The day it was or is due; null only for blocked work with no day. */
+  dueDate: string | null;
+}
+
+/**
+ * The open milestones whose day comes before that of a milestone placed
+ * earlier in the plan, each with the name of that earlier one (the
+ * latest-dated, when several are). The order is the plan's to keep, so
+ * this is a remark, never a refusal. Done milestones and ones with no
+ * day are left out of it.
+ */
+export function outOfOrder(milestones: readonly MilestoneView[]): Map<string, string> {
+  const found = new Map<string, string>();
+  let latest: MilestoneView | null = null;
+  for (const milestone of milestones) {
+    if (milestone.doneOn || !milestone.dueDate) continue;
+    if (latest?.dueDate && milestone.dueDate < latest.dueDate) found.set(milestone.id, latest.name);
+    else latest = milestone;
+  }
+  return found;
 }
 
 /** Within this many days, a deliverable nobody has is worth saying so. */
@@ -218,9 +266,9 @@ export const NO_OWNER_HORIZON_DAYS = 14;
 
 /**
  * What in the plan wants someone's eye today, in plan order: an open
- * milestone past its day, work past its day, and work due soon that
- * nobody has. A deliverable that is both late and nobody's is listed
- * once, as late.
+ * milestone past its day, work that is blocked, work past its day, and
+ * work due soon that nobody has. A deliverable is listed once: as
+ * blocked before late, and late before nobody's.
  */
 export function attention(project: Pick<ProjectView, 'milestones'>, today: string): Attention[] {
   const found: Attention[] = [];
@@ -237,6 +285,16 @@ export function attention(project: Pick<ProjectView, 'milestones'>, today: strin
     }
     for (const deliverable of milestone.deliverables) {
       const due = dueOf(deliverable, milestone);
+      if (deliverable.status === 'blocked') {
+        found.push({
+          kind: 'blocked',
+          milestoneId: milestone.id,
+          deliverableId: deliverable.id,
+          name: deliverable.name,
+          dueDate: due,
+        });
+        continue;
+      }
       if (deliverable.status === 'done' || !due) continue;
       const late = due < today;
       const unowned =
@@ -255,12 +313,17 @@ export function attention(project: Pick<ProjectView, 'milestones'>, today: strin
 }
 
 /**
- * How a project is going. Done when every milestone is; needing
- * attention when something is past its day; still planning until
- * anything has started; on track otherwise.
+ * How a project is going. One that ended says how. Otherwise done when
+ * every milestone is; needing attention when something is past its day
+ * or blocked; still planning until anything has started; on track
+ * otherwise.
  */
-export function health(project: Pick<ProjectView, 'milestones'>, today: string): Health {
+export function health(
+  project: Pick<ProjectView, 'milestones'> & { closed?: Pick<ClosedView, 'as'> | null },
+  today: string
+): Health {
   const { milestones } = project;
+  if (project.closed) return project.closed.as;
   if (milestones.length > 0 && milestones.every((milestone) => milestone.doneOn)) return 'done';
   if (attention(project, today).some((item) => item.kind !== 'no_owner')) return 'needs_attention';
   const started =
@@ -281,12 +344,16 @@ export const peopleCount = (members: readonly unknown[], bots: readonly unknown[
 /**
  * Where things stand, in a sentence or two written from the plan: how it
  * is going against its date, what is next and when, how much of that is
- * done, and what is late or nobody's.
+ * done, and what is blocked, late or nobody's.
  */
 export function standing(
-  project: Pick<ProjectView, 'milestones' | 'targetDate'>,
+  project: Pick<ProjectView, 'milestones' | 'targetDate'> & {
+    closed?: Pick<ClosedView, 'as' | 'at'> | null;
+  },
   today: string
 ): string {
+  if (project.closed)
+    return `${CLOSED_LABEL[project.closed.as]} ${shortDay(project.closed.at.slice(0, 10), today)}.`;
   const state = health(project, today);
   const next = nextMilestone(project);
   if (project.milestones.length === 0)
@@ -309,6 +376,9 @@ export function standing(
       `${work.done} of its ${count(work.total, 'deliverable', 'deliverables')} ${work.done === 1 ? 'is' : 'are'} done.`
     );
   const items = attention(project, today);
+  const blocked = items.filter((item) => item.kind === 'blocked');
+  if (blocked.length === 1) sentences.push(`${blocked[0].name} is blocked.`);
+  else if (blocked.length > 1) sentences.push(`${blocked.length} deliverables are blocked.`);
   const late = items.filter((item) => item.kind === 'late_deliverable');
   const unowned = items.filter((item) => item.kind === 'no_owner');
   if (late.length === 1) sentences.push(`${late[0].name} is late.`);

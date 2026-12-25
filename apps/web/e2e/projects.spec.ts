@@ -8,9 +8,12 @@
  * deliverable taken from written to approved and signed off by two
  * people, each opening what the other sealed under the project's key,
  * a bot brought in and handed a deliverable, which it works on and
- * hands in itself, and a stakeholder asking the project's assistant,
- * which sends their request for the manager to take on, with a file the
- * whole project opens; and a deliverable tied to its Jira tickets, read
+ * hands in itself, and a stakeholder asking in the project's chat,
+ * where the assistant raises their ask for the team: put to a decision,
+ * voted on, accepted against the vote with a note, and a question
+ * answered into the FAQ, with a file the whole project opens; a public
+ * project followed from the Projects page, where the chat box starts a
+ * chat about all of the person's projects, and the plan as a timeline; and a deliverable tied to its Jira tickets, read
  * by someone with Jira and by someone without.
  *
  * The rules are the model tests': what Create sends and when it is on
@@ -85,7 +88,10 @@ test('a project is started from its form and opens on its own page @smoke', asyn
   await page.goto('/projects');
   const card = main.getByRole('link', { name: new RegExp(name) });
   await expect(card).toContainText('Next: Charter approved');
-  await expect(card).toContainText('You run this');
+  // Listed under what this person is on it as.
+  await expect(
+    main.getByRole('region', { name: 'Project manager' }).getByRole('link', { name })
+  ).toBeVisible();
 });
 
 test('the plan is changed in place and a stakeholder only reads it', async ({
@@ -141,13 +147,21 @@ test('the plan is changed in place and a stakeholder only reads it', async ({
   // People: the stakeholder is there, as what they were added as.
   await main.getByRole('link', { name: 'People', exact: true }).click();
   await expect(page).toHaveURL(/tab=people/);
-  const stakeholders = main.getByRole('region', { name: 'Stakeholders' });
-  await expect(stakeholders.getByText(`Alan ${tag}`)).toBeVisible();
-  await expect(stakeholders.getByText('Sponsor')).toBeVisible();
-  // The only project manager is offered no way out.
-  await expect(
-    main.getByRole('region', { name: 'Project manager' }).getByRole('button', { name: /Leave/ })
-  ).toHaveCount(0);
+  const people = main.getByRole('region', { name: 'People' });
+  const alan = people.getByRole('row').filter({ hasText: `Alan ${tag}` });
+  await expect(alan).toContainText('Stakeholder');
+  await expect(alan.getByRole('cell', { name: 'Sponsor' })).toBeVisible();
+  // A press on Name orders the table by it.
+  await people.getByRole('button', { name: 'Name' }).click();
+  await expect(people.getByRole('columnheader', { name: 'Name' })).toHaveAttribute(
+    'aria-sort',
+    'ascending'
+  );
+  await expect(people.getByRole('row').nth(1)).toContainText(`Alan ${tag}`);
+  // One way to add someone, and the only project manager is offered no way out.
+  await expect(people.getByRole('button', { name: 'Add a person' })).toHaveCount(1);
+  await expect(people.getByRole('button', { name: /Leave/ })).toHaveCount(0);
+  await reviewShot(page, { path: testInfo.outputPath('people.png') });
 
   // The stakeholder opens the same plan and is offered nothing to change;
   // the server refuses them too.
@@ -175,6 +189,217 @@ test('the plan is changed in place and a stakeholder only reads it', async ({
   const outsider = await createPerson(request);
   const hidden = await request.get(`/api/projects/${projectId}`, { headers: outsider.headers });
   expect(hidden.status()).toBe(404);
+});
+
+test('milestones and deliverables are moved, dates out of order are flagged, and work is blocked with a reason', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const created = await page.request.post('/api/projects', {
+    data: {
+      name: `Order ${tag}`,
+      members: [],
+      milestones: [
+        { name: 'Venue booked', dueDate: '2031-02-01', deliverables: ['Shortlist', 'Contract'] },
+        { name: 'Invitations out', dueDate: '2031-03-01', deliverables: [] },
+      ],
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const { projectId } = await created.json();
+
+  await page.goto(`/projects/${projectId}?tab=plan`);
+  await hydrated(page);
+  const main = page.getByRole('main');
+  const regions = main.getByRole('region');
+  const venue = main.getByRole('region', { name: 'Venue booked' });
+  const invitations = main.getByRole('region', { name: 'Invitations out' });
+  await expect(regions).toHaveText([/Venue booked/, /Invitations out/]);
+  await expect(main.getByText(/which comes earlier in the plan/)).toHaveCount(0);
+  // The first has nowhere earlier to go.
+  await expect(venue.getByRole('button', { name: 'Move Venue booked earlier' })).toBeDisabled();
+
+  // A step later: the place goes out, the plan redraws in the new order,
+  // and the milestone now due before the one above it says so, quietly.
+  const moved = page.waitForRequest(
+    (sent) => sent.method() === 'PATCH' && sent.url().includes('/milestones/')
+  );
+  await venue.getByRole('button', { name: 'Move Venue booked later' }).click();
+  expect((await moved).postDataJSON()).toEqual({ position: 1 });
+  await expect(regions).toHaveText([/Invitations out/, /Venue booked/]);
+  await expect(
+    venue.getByText('Due before Invitations out, which comes earlier in the plan.')
+  ).toBeVisible();
+  await expect(invitations.getByText(/comes earlier in the plan/)).toHaveCount(0);
+
+  // A deliverable a step earlier under its milestone.
+  const rows = venue.getByRole('listitem');
+  await expect(rows).toHaveText([/Shortlist/, /Contract/]);
+  await venue.getByRole('button', { name: 'Move Contract earlier' }).click();
+  await expect(rows).toHaveText([/Contract/, /Shortlist/]);
+
+  // And to another milestone, from its Edit.
+  await venue.getByRole('button', { name: 'Edit Shortlist' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit deliverable' });
+  await edit.getByLabel('Milestone').selectOption({ label: 'Invitations out' });
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(invitations.getByRole('listitem', { name: 'Shortlist' })).toBeVisible();
+  await expect(rows).toHaveText([/Contract/]);
+
+  // Blocked asks what is in the way, and the plan shows it.
+  await venue.getByLabel('How far along Contract is').selectOption('blocked');
+  const blocked = page.getByRole('dialog', { name: 'Mark as blocked' });
+  await blocked.getByLabel('What is in the way?').fill('Legal has not answered.');
+  const sent = page.waitForRequest(
+    (request) => request.method() === 'PATCH' && request.url().includes('/deliverables/')
+  );
+  await blocked.getByRole('button', { name: 'Mark blocked' }).click();
+  expect((await sent).postDataJSON()).toEqual({
+    status: 'blocked',
+    blockedReason: 'Legal has not answered.',
+  });
+  await expect(blocked).toHaveCount(0);
+  await expect(venue.getByText('In the way: Legal has not answered.')).toBeVisible();
+  await expect(venue.getByText('Blocked', { exact: true }).first()).toBeVisible();
+  await reviewShot(page, { path: testInfo.outputPath('plan-moved-blocked.png'), fullPage: true });
+
+  // All of it is still so after a reload, and at a phone's width nothing runs off the side.
+  await page.setViewportSize(PHONE);
+  await page.reload();
+  await hydrated(page);
+  await expect(regions).toHaveText([/Invitations out/, /Venue booked/]);
+  await expect(venue.getByText('In the way: Legal has not answered.')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true
+  );
+  await reviewShot(page, { path: testInfo.outputPath('plan-moved-phone.png'), fullPage: true });
+
+  // Its own page says why, and moving it on clears it.
+  await venue.getByRole('link', { name: 'Contract' }).click();
+  await hydrated(page);
+  await expect(main.getByText('Legal has not answered.')).toBeVisible();
+  await main.getByRole('button', { name: 'It can move again' }).click();
+  await expect(main.getByText('Legal has not answered.')).toHaveCount(0);
+});
+
+test('a risk is raised from two answers and resolved; a project is closed, only read, and opened again', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const created = await page.request.post('/api/projects', {
+    data: {
+      name: `Risky ${tag}`,
+      members: [],
+      milestones: [{ name: 'UAT', dueDate: '2031-02-01', deliverables: ['Test scripts'] }],
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const { projectId } = await created.json();
+
+  await page.goto(`/projects/${projectId}?tab=risks`);
+  await hydrated(page);
+  const main = page.getByRole('main');
+  await expect(main.getByText(/No open risks/)).toBeVisible();
+
+  // The level is not picked: it shows as the two questions are answered.
+  await main.getByRole('button', { name: 'Add a risk' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a risk' });
+  await dialog.getByLabel('What could go wrong?').fill('Staging is not ready');
+  await dialog
+    .getByRole('radiogroup', { name: 'How bad would it be if it happened?' })
+    .getByRole('radio', { name: 'Severe' })
+    .click();
+  await dialog
+    .getByRole('radiogroup', { name: 'How likely is it?' })
+    .getByRole('radio', { name: 'Likely', exact: true })
+    .click();
+  await expect(dialog.getByText('Severe and likely makes this a high risk.')).toBeVisible();
+  await dialog.getByRole('combobox', { name: 'What it touches' }).click();
+  await dialog.getByLabel('Test scripts').check();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await dialog.getByLabel('What are we doing about it?').fill('IT loads test data.');
+  await reviewShot(page, { path: testInfo.outputPath('risk-add.png') });
+  const raised = page.waitForRequest(
+    (sent) => sent.method() === 'POST' && sent.url().endsWith('/risks')
+  );
+  await dialog.getByRole('button', { name: 'Add risk' }).click();
+  expect((await raised).postDataJSON()).toMatchObject({
+    title: 'Staging is not ready',
+    severity: 3,
+    likelihood: 3,
+    milestoneIds: [],
+    plan: 'IT loads test data.',
+  });
+  await expect(dialog).toHaveCount(0);
+  const risk = main.getByRole('region', { name: 'Staging is not ready' });
+  await expect(risk.getByText('High', { exact: true })).toBeVisible();
+  await expect(risk.getByText('Severe if it happens · Likely')).toBeVisible();
+  await expect(risk.getByText('Test scripts')).toBeVisible();
+  await reviewShot(page, { path: testInfo.outputPath('risks.png'), fullPage: true });
+
+  // It shows where the work is, and on the Overview.
+  await page.goto(`/projects/${projectId}`);
+  await hydrated(page);
+  await expect(main.getByText('Open risks')).toBeVisible();
+  await expect(main.getByText('Staging is not ready')).toBeVisible();
+
+  // Resolved with how it ended, it moves behind Resolved.
+  await page.goto(`/projects/${projectId}?tab=risks`);
+  await hydrated(page);
+  await risk.getByRole('button', { name: 'Resolve' }).click();
+  await risk.getByLabel('How it ended').fill('Data loaded.');
+  await risk.getByRole('button', { name: 'Resolve' }).click();
+  await expect(main.getByText(/No open risks/)).toBeVisible();
+  await main.getByRole('button', { name: 'Resolved · 1' }).click();
+  await expect(risk.getByText('Data loaded.')).toBeVisible();
+
+  // The manager closes the project: cancelled says why.
+  await main.getByRole('button', { name: 'Close project' }).click();
+  const closing = page.getByRole('dialog', { name: 'Close this project' });
+  await closing.getByRole('radio', { name: /Cancelled/ }).click();
+  await closing.getByLabel('Why it was cancelled').fill('Budget moved.');
+  await closing.getByRole('button', { name: 'Close project' }).click();
+  await expect(closing).toHaveCount(0);
+  await expect(main.getByText(/^Cancelled .* by /)).toBeVisible();
+  await expect(main.getByText('Budget moved.')).toBeVisible();
+  await reviewShot(page, { path: testInfo.outputPath('project-closed.png'), fullPage: true });
+
+  // Closed, it is read and not changed: nothing is offered, and the server refuses.
+  await expect(
+    main.getByRole('button', { name: /Add a risk|Open again$|Edit details/ })
+  ).toHaveCount(1);
+  await page.goto(`/projects/${projectId}?tab=plan`);
+  await hydrated(page);
+  await expect(main.getByRole('listitem', { name: 'Test scripts' })).toBeVisible();
+  await expect(main.getByRole('button', { name: /Add a (milestone|deliverable)/ })).toHaveCount(0);
+  const refused = await page.request.post(`/api/projects/${projectId}/milestones`, {
+    data: { name: 'Late addition' },
+  });
+  expect(refused.status()).toBe(409);
+
+  // It leaves the running list for Closed, and Archived once put away.
+  await page.goto('/projects?show=closed');
+  await expect(
+    page.getByRole('main').getByRole('link', { name: new RegExp(`Risky ${tag}`) })
+  ).toBeVisible();
+  await page.goto(`/projects/${projectId}`);
+  await hydrated(page);
+  await main.getByRole('button', { name: 'Archive' }).click();
+  await expect(main.getByRole('button', { name: 'Bring back' })).toBeVisible();
+  await page.goto('/projects');
+  await expect(page.getByRole('main').getByText(`Risky ${tag}`)).toHaveCount(0);
+  await page.goto('/projects?show=archived');
+  await expect(page.getByRole('main').getByText(`Risky ${tag}`)).toBeVisible();
+
+  // Opened again, it is back on the list and can be changed.
+  await page.goto(`/projects/${projectId}?tab=plan`);
+  await hydrated(page);
+  await main.getByRole('button', { name: 'Open again' }).click();
+  await expect(main.getByRole('button', { name: 'Add a milestone' })).toBeVisible();
+  await expect(main.getByText('Budget moved.')).toHaveCount(0);
 });
 
 test('a charter is approved by its sponsor and a deliverable signed off by the product owner', async ({
@@ -495,7 +720,7 @@ test.describe('a bot on a project', () => {
 test.describe('asking about a project', () => {
   test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-  test('a stakeholder asks the assistant, which sends their request; the manager reads it and takes it on', async ({
+  test('a stakeholder asks in the project’s chat and the assistant raises it; the team votes, the manager decides, and an answer goes to the FAQ', async ({
     page,
     person: _person,
     browser,
@@ -514,7 +739,7 @@ test.describe('asking about a project', () => {
     const { projectId } = await created.json();
     const modelId = await addStubModel(page.request, tag);
     const wanted = `Add a pricing page ${tag}`;
-    const reply = `Sent to the project manager, ${tag}.`;
+    const reply = `Raised with the team, ${tag}.`;
     const context = await browser.newContext({ baseURL: APP_BASE_URL, reducedMotion: 'reduce' });
     try {
       await signIn(context, hedy);
@@ -524,87 +749,150 @@ test.describe('asking about a project', () => {
       });
       expect(chosen.status()).toBe(200);
 
-      // The stakeholder asks; the assistant has the one thing it may do for them.
-      await hers.goto(`/projects/${projectId}?tab=ask`);
+      // The stakeholder asks in the project's chat, in the chat's own box;
+      // the assistant raises it for them.
+      await hers.goto(`/projects/${projectId}?tab=chat`);
       await hydrated(hers);
       const hersMain = hers.getByRole('main');
-      await expect(hersMain.getByText('It does what you can do on the project')).toBeVisible();
-      await expect(
-        hersMain.getByText('Kept: you and the project manager can read it later.')
-      ).toBeVisible();
-      await hersMain
-        .getByLabel('Your question')
-        .fill(
-          scripted('Can we get a pricing page?', [
-            toolStep('project_send_request', { request: wanted }),
-            { text: reply },
-          ])
-        );
+      await hersMain.getByRole('textbox', { name: 'Message' }).fill(
+        scripted('Can we get a pricing page?', [
+          toolStep('project_send_request', {
+            kind: 'request',
+            title: wanted,
+            request: 'Clients keep asking what it costs. Before launch.',
+          }),
+          { text: reply },
+        ])
+      );
       const started = hers.waitForRequest(
         (sent) => sent.method() === 'POST' && sent.url().endsWith('/api/chat/chats')
       );
-      await hersMain.getByRole('button', { name: 'Ask', exact: true }).click();
-      expect((await started).postDataJSON()).toEqual({ projectId, temporary: false });
+      await hersMain.getByRole('button', { name: 'Send' }).click();
+      expect((await started).postDataJSON()).toEqual({ projectId });
       await hers.waitForURL(/\/chat\/[0-9a-f-]+$/);
-      // The request is hers to send: the assistant asks before it goes.
+      // The ask is hers to raise: the assistant asks before it goes.
       await expect(hers.getByText('The assistant wants to send request.')).toBeVisible({
         timeout: 60_000,
       });
       await hers.getByRole('button', { name: 'Allow once' }).click();
       // A model's turn on the in-process worker.
       await expect(hers.getByRole('main').getByText(reply)).toBeVisible({ timeout: 60_000 });
-      const chatId = hers.url().split('/').pop() ?? '';
 
-      // A quick question leaves nothing for anyone else.
-      const quick = await hers.request.post('/api/chat/chats', {
-        data: { projectId, temporary: true },
-      });
-      expect(quick.status(), await quick.text()).toBe(201);
-      const asked = await hers.request.post(
-        `/api/chat/chats/${(await quick.json()).chatId}/turns`,
-        {
-          data: { text: 'Who signs things off?' },
-        }
-      );
-      expect(asked.ok(), await asked.text()).toBe(true);
-
-      // She cannot answer her own request, and sees it waiting.
-      await hers.goto(`/projects/${projectId}?tab=requests`);
+      // She sees it waiting and may take it back; answering it is not hers.
+      await hers.goto(`/projects/${projectId}?tab=asks`);
       await hydrated(hers);
-      const hersRequests = hers.getByRole('main').getByRole('region', { name: 'Requests' });
-      await expect(hersRequests.getByText(wanted)).toBeVisible();
-      await expect(hersRequests.getByText('Waiting for an answer')).toBeVisible();
-      await expect(hersRequests.getByRole('button', { name: 'Take it on' })).toHaveCount(0);
+      const hersAsk = hersMain.getByRole('region', { name: wanted });
+      await expect(hersAsk.getByText('Request', { exact: true })).toBeVisible();
+      await expect(hersAsk.getByRole('button', { name: 'Withdraw' })).toBeVisible();
+      await expect(hersAsk.getByRole('button', { name: 'Take it on' })).toHaveCount(0);
 
-      // The manager reads the kept conversation, not the quick question.
-      await page.goto(`/projects/${projectId}?tab=ask`);
+      // Her chat is hers alone: the manager's Chat tab has none of it.
+      await page.goto(`/projects/${projectId}?tab=chat`);
       await hydrated(page);
       const main = page.getByRole('main');
-      const others = main.getByRole('region', { name: 'Asked by others' });
-      await expect(others.getByRole('listitem')).toHaveCount(1);
-      await expect(others.getByText(`Hedy ${tag}`)).toBeVisible();
-      await others.getByRole('link').click();
-      await page.waitForURL(new RegExp(`/chat/${chatId}$`));
-      await expect(page.getByRole('main').getByText(reply)).toBeVisible();
+      await expect(
+        main.getByRole('region', { name: 'Your chats' }).getByText('None yet.')
+      ).toBeVisible();
 
-      // And takes the request on: it becomes a deliverable in the plan.
-      await page.goto(`/projects/${projectId}?tab=requests`);
+      // The manager puts the ask to a decision.
+      await page.goto(`/projects/${projectId}?tab=asks`);
       await hydrated(page);
-      const requests = main.getByRole('region', { name: 'Requests' });
-      await expect(requests.getByText(wanted)).toBeVisible();
-      await reviewShot(page, { path: testInfo.outputPath('requests.png'), fullPage: true });
-      await requests.getByRole('button', { name: 'Take it on' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Take it on' });
-      await expect(dialog.getByLabel('Deliverable')).toHaveValue(wanted);
+      const ask = main.getByRole('region', { name: wanted });
+      await reviewShot(page, { path: testInfo.outputPath('asks.png'), fullPage: true });
+      await ask.getByRole('button', { name: 'Put to a decision' }).click();
+      const putting = page.getByRole('dialog', { name: 'Put to a decision' });
+      const put = page.waitForRequest(
+        (sent) => sent.method() === 'PATCH' && sent.url().includes('/requests/')
+      );
+      await putting.getByRole('button', { name: 'Put to a decision' }).click();
+      expect((await put).postDataJSON()).toEqual({ answer: 'decide', stakeholdersVote: true });
+      await expect(putting).toHaveCount(0);
+      await expect(ask.getByText('To decide')).toBeVisible();
+
+      // The stakeholder votes against: it shows beside the team's count and blocks nothing.
+      await hers.goto(`/projects/${projectId}?tab=decisions`);
+      await hydrated(hers);
+      const hersDecision = hersMain.getByRole('region', { name: wanted });
+      const voted = hers.waitForResponse(
+        (answer) => answer.request().method() === 'PATCH' && answer.url().includes('/decisions/')
+      );
+      await hersDecision.getByRole('button', { name: 'Against' }).click();
+      expect((await voted).status()).toBe(200);
+      await expect(hersDecision.getByRole('button', { name: 'Against' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      await expect(hersDecision.getByRole('button', { name: 'Accept' })).toHaveCount(0);
+
+      // The manager has not voted, so the rule is not met: accepting needs a note on why.
+      await page.goto(`/projects/${projectId}?tab=decisions`);
+      await hydrated(page);
+      const decision = main.getByRole('region', { name: wanted });
+      await expect(decision.getByText('0 for · 1 against · 0 abstained')).toBeVisible();
+      await decision.getByRole('button', { name: 'Who voted' }).click();
+      const who = page.getByRole('dialog', { name: 'Who voted' });
+      await expect(who.getByRole('listitem')).toHaveCount(2);
+      await expect(who.getByRole('listitem').filter({ hasText: `Hedy ${tag}` })).toContainText(
+        'Against'
+      );
+      await reviewShot(page, { path: testInfo.outputPath('who-voted.png') });
+      await page.keyboard.press('Escape');
+      await expect(who).toHaveCount(0);
+      await decision.getByRole('button', { name: 'Accept' }).click();
+      const accepting = page.getByRole('dialog', { name: 'Accept' });
+      await expect(accepting.getByText('No majority yet: it needs 1 of 1.')).toBeVisible();
+      await expect(accepting.getByRole('button', { name: 'Accept' })).toBeDisabled();
+      await accepting.getByLabel('Why accept it anyway').fill('Agreed with the sponsor on a call.');
+      await accepting.getByLabel('Deliverable (optional)').fill(wanted);
+      await reviewShot(page, { path: testInfo.outputPath('accept-override.png') });
+      const decided = page.waitForRequest(
+        (sent) => sent.method() === 'PATCH' && sent.url().includes('/decisions/')
+      );
+      await accepting.getByRole('button', { name: 'Accept' }).click();
+      expect((await decided).postDataJSON()).toMatchObject({
+        outcome: 'accept',
+        overrideNote: 'Agreed with the sponsor on a call.',
+        name: wanted,
+      });
+      await expect(accepting).toHaveCount(0);
+      // Decided, it leaves what waits and is in the log, with why the vote was set aside.
+      await main.getByRole('button', { name: /^Decided/ }).click();
+      await expect(decision.getByText('Accepted', { exact: true })).toBeVisible();
+      await expect(decision.getByText('Agreed with the sponsor on a call.')).toBeVisible();
+      await reviewShot(page, { path: testInfo.outputPath('decisions.png'), fullPage: true });
+      await decision.getByRole('link', { name: 'See the deliverable' }).click();
+      await expect(page.getByRole('heading', { name: wanted })).toBeVisible();
+
+      // A question is answered into the FAQ, where everyone on the project reads it.
+      const question = `When do we launch ${tag}?`;
+      const raised = await hers.request.post(`/api/projects/${projectId}/requests`, {
+        data: { kind: 'question', title: question, request: 'Finance needs the date.' },
+      });
+      expect(raised.status(), await raised.text()).toBe(201);
+      await page.goto(`/projects/${projectId}?tab=asks`);
+      await hydrated(page);
+      const asked = main.getByRole('region', { name: question });
+      await asked.getByRole('button', { name: 'Answer' }).click();
+      const answering = page.getByRole('dialog', { name: 'Answer' });
+      await answering.getByLabel('Note').fill('The twelfth of March.');
+      await answering.getByLabel('Add to the FAQ').check();
       const answered = page.waitForRequest(
         (sent) => sent.method() === 'PATCH' && sent.url().includes('/requests/')
       );
-      await dialog.getByRole('button', { name: 'Take it on' }).click();
-      expect((await answered).postDataJSON()).toMatchObject({ answer: 'accept', name: wanted });
-      await expect(dialog).toHaveCount(0);
-      await expect(requests.getByText('Taken on')).toBeVisible();
-      await requests.getByRole('link', { name: 'See the deliverable' }).click();
-      await expect(page.getByRole('heading', { name: wanted })).toBeVisible();
+      await answering.getByRole('button', { name: 'Answer' }).click();
+      expect((await answered).postDataJSON()).toEqual({
+        answer: 'answer',
+        note: 'The twelfth of March.',
+        faq: true,
+      });
+      await expect(answering).toHaveCount(0);
+      await hers.goto(`/projects/${projectId}?tab=asks`);
+      await hydrated(hers);
+      await hersMain.getByRole('button', { name: /^FAQ/ }).click();
+      await expect(
+        hersMain.getByRole('region', { name: question }).getByText('The twelfth of March.')
+      ).toBeVisible();
+      await reviewShot(hers, { path: testInfo.outputPath('faq.png'), fullPage: true });
 
       // A file the manager adds is the whole project's to open; a stakeholder cannot remove it.
       await page.goto(`/projects/${projectId}?tab=files`);
@@ -631,6 +919,145 @@ test.describe('asking about a project', () => {
       await reviewShot(hers, { path: testInfo.outputPath('ask-stakeholder.png'), fullPage: true });
     } finally {
       await context.close();
+      await removeModel(page.request, modelId);
+    }
+  });
+});
+
+test.describe('a public project', () => {
+  test.use({ roles: ['renkei-user', 'renkei-operator'] });
+
+  test('is followed from the Projects page; a follower reads it and does not vote; the plan draws as a timeline and the Projects chat box starts a chat', async ({
+    page,
+    person: _person,
+    browser,
+    request,
+  }, testInfo) => {
+    const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+    const name = `Portal ${tag}`;
+    const fay = await createPerson(request, { displayName: `Fay ${tag}` });
+    const created = await page.request.post('/api/projects', {
+      data: {
+        name,
+        members: [],
+        milestones: [
+          {
+            name: 'Design signed off',
+            dueDate: '2027-03-12',
+            deliverables: [`Flow ${tag}`],
+          },
+        ],
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const { projectId } = await created.json();
+    const modelId = await addStubModel(page.request, tag);
+    const context = await browser.newContext({ baseURL: APP_BASE_URL, reducedMotion: 'reduce' });
+    try {
+      const chosen = await page.request.patch('/api/preferences', {
+        data: { chatModel: { modelId } },
+      });
+      expect(chosen.status()).toBe(200);
+      const decision = await page.request.post(`/api/projects/${projectId}/decisions`, {
+        data: { title: `Launch in March ${tag}` },
+      });
+      expect(decision.status(), await decision.text()).toBe(201);
+
+      // The manager makes it public from People.
+      await page.goto(`/projects/${projectId}?tab=people`);
+      await hydrated(page);
+      const main = page.getByRole('main');
+      const followers = main.getByRole('region', { name: 'People' });
+      const made = page.waitForRequest(
+        (sent) => sent.method() === 'PATCH' && sent.url().endsWith(`/api/projects/${projectId}`)
+      );
+      await followers.getByRole('switch', { name: 'Public' }).click();
+      expect((await made).postDataJSON()).toEqual({ visibility: 'public' });
+      await expect(followers.getByRole('switch', { name: 'Public' })).toBeChecked();
+
+      // The Overview draws the plan as a timeline, with its deliverables when asked.
+      await page.goto(`/projects/${projectId}`);
+      await hydrated(page);
+      const timeline = main.getByRole('region', { name: 'Timeline' });
+      await expect(timeline.getByRole('img', { name: /^Design signed off: / })).toBeVisible();
+      await expect(timeline.getByRole('img', { name: new RegExp(`^Flow ${tag}: `) })).toHaveCount(
+        0
+      );
+      await timeline.getByRole('button', { name: 'With deliverables' }).click();
+      await expect(timeline.getByRole('img', { name: new RegExp(`^Flow ${tag}: `) })).toBeVisible();
+      await reviewShot(page, { path: testInfo.outputPath('timeline.png'), fullPage: true });
+
+      // Someone who is not on it finds it under Public, and follows it.
+      await signIn(context, fay);
+      const hers = await context.newPage();
+      await hers.goto('/projects?show=public');
+      await hydrated(hers);
+      const hersMain = hers.getByRole('main');
+      await reviewShot(hers, { path: testInfo.outputPath('public.png'), fullPage: true });
+      await hersMain.getByRole('button', { name: `Follow ${name}` }).click();
+      await hers.waitForURL(new RegExp(`/projects/${projectId}$`));
+      await hydrated(hers);
+      await expect(hersMain.getByText('Follower', { exact: true })).toBeVisible();
+      // A follower has the plan, the chat, asks and decisions; not risks, the charter or files.
+      const tabs = hers.getByRole('navigation', { name: 'Project' });
+      await expect(tabs.getByRole('link', { name: 'Plan' })).toBeVisible();
+      await expect(tabs.getByRole('link', { name: 'Risks' })).toHaveCount(0);
+      await expect(tabs.getByRole('link', { name: 'Charter' })).toHaveCount(0);
+      // They read a decision and are offered no vote on it.
+      await hers.goto(`/projects/${projectId}?tab=decisions`);
+      await hydrated(hers);
+      const open = hersMain.getByRole('region', { name: `Launch in March ${tag}` });
+      await expect(open.getByRole('button', { name: 'Who voted' })).toBeVisible();
+      await expect(open.getByRole('button', { name: 'For', exact: true })).toHaveCount(0);
+      // Their Projects page lists it under what they are on it as.
+      await hers.goto('/projects');
+      await hydrated(hers);
+      await expect(
+        hersMain.getByRole('region', { name: 'Follower' }).getByRole('link', { name })
+      ).toBeVisible();
+
+      // The manager's Projects page lists it under Project manager, and its
+      // chat box starts an ordinary chat that is handed the list of projects.
+      await page.goto('/projects');
+      await hydrated(page);
+      await expect(
+        main.getByRole('region', { name: 'Project manager' }).getByRole('link', { name })
+      ).toBeVisible();
+      await reviewShot(page, { path: testInfo.outputPath('projects-home.png'), fullPage: true });
+      // What each role can do is kept here, behind a press, for reference.
+      await main.getByRole('button', { name: 'Roles' }).click();
+      const roles = page.getByRole('dialog', { name: 'What each role can do' });
+      await expect(roles.getByRole('row', { name: /Vote on decisions/ })).toBeVisible();
+      await reviewShot(page, { path: testInfo.outputPath('roles.png') });
+      await page.keyboard.press('Escape');
+      await expect(roles).toBeHidden();
+
+      // The chat box is docked at the bottom of the page, as Home's is.
+      const box = main.getByRole('textbox', { name: 'Message' });
+      const placed = await box.boundingBox();
+      const tall = page.viewportSize()?.height ?? 0;
+      expect(placed && placed.y > tall / 2).toBe(true);
+      await box.fill('Which of my projects is next due?');
+      const opened = page.waitForRequest(
+        (sent) => sent.method() === 'POST' && sent.url().endsWith('/api/chat/chats')
+      );
+      const turn = page.waitForRequest(
+        (sent) => sent.method() === 'POST' && sent.url().endsWith('/turns')
+      );
+      await main.getByRole('button', { name: 'Send' }).click();
+      expect((await opened).postDataJSON()).toEqual({});
+      expect((await turn).postDataJSON()).toMatchObject({
+        text: 'Which of my projects is next due?',
+        projects: true,
+      });
+      await page.waitForURL(/\/chat\/[0-9a-f-]+$/);
+      await expect(page.getByRole('main').getByText(LLM_STUB_REPLY)).toBeVisible({
+        timeout: 60_000,
+      });
+    } finally {
+      await context.close();
+      // A public project is listed to the whole organization: it goes with the test.
+      await page.request.delete(`/api/projects/${projectId}`);
       await removeModel(page.request, modelId);
     }
   });
@@ -710,6 +1137,39 @@ test.describe('a project’s updates', () => {
       await expect(
         hersMain.getByRole('region', { name: 'Updates', exact: true }).getByText(note)
       ).toBeVisible();
+      // She is offered no way to change it, and the server refuses her.
+      const hersUpdates = hersMain.getByRole('region', { name: 'Updates', exact: true });
+      await expect(hersUpdates.getByRole('button', { name: /Edit|Delete/ })).toHaveCount(0);
+      const list = await (await hers.request.get(`/api/projects/${projectId}`)).json();
+      const updateId = list.updates[0].id;
+      const refusedEdit = await hers.request.patch(
+        `/api/projects/${projectId}/updates/${updateId}`,
+        { data: { text: 'Mine now.' } }
+      );
+      expect(refusedEdit.status()).toBe(403);
+
+      // The manager corrects what was posted: it reads as corrected for everyone.
+      const fixed = `Design is two days behind, ${tag}.`;
+      await updates.getByRole('button', { name: 'Edit' }).click();
+      await updates.getByLabel('The update, corrected').fill(fixed);
+      const correcting = page.waitForRequest(
+        (sent) => sent.method() === 'PATCH' && sent.url().includes('/updates/')
+      );
+      await updates.getByRole('button', { name: 'Save' }).click();
+      expect((await correcting).postDataJSON()).toEqual({ text: fixed, tell: true });
+      await expect(updates.getByText(fixed)).toBeVisible();
+      await expect(updates.getByText(/· edited /)).toBeVisible();
+      await reviewShot(page, { path: testInfo.outputPath('update-corrected.png'), fullPage: true });
+      await hers.reload();
+      await expect(hersUpdates.getByText(fixed)).toBeVisible();
+      await expect(hersUpdates.getByText(note)).toHaveCount(0);
+
+      // And deletes it, after being asked: it is gone for everyone.
+      await updates.getByRole('button', { name: 'Delete', exact: true }).click();
+      await updates.getByRole('button', { name: 'Delete update' }).click();
+      await expect(updates.getByText('No update has been posted yet.')).toBeVisible();
+      await hers.reload();
+      await expect(hersUpdates.getByText('No update has been posted yet.')).toBeVisible();
     } finally {
       await context.close();
     }

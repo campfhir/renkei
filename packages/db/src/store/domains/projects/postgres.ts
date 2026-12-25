@@ -10,8 +10,9 @@ import {
   milestonePatchValues,
   projectFromRow,
   projectPatchValues,
+  riskPatchValues,
 } from './record';
-import type { ProjectStore } from './types';
+import type { ProjectStore, RiskTies } from './types';
 
 /** A change to a project's people or plan is a change to the project: it moves up its lists. */
 async function touch(db: Kysely<DB>, projectId: string): Promise<void> {
@@ -20,6 +21,45 @@ async function touch(db: Kysely<DB>, projectId: string): Promise<void> {
     .set({ updated_at: sql<Date>`NOW()` })
     .where('id', '=', projectId)
     .execute();
+}
+
+/**
+ * Tie a risk to these milestones and deliverables, in place of what it
+ * touched. Only the project's own are tied: an id from elsewhere finds
+ * no row to copy.
+ */
+async function tieRisk(
+  trx: Kysely<DB>,
+  projectId: string,
+  riskId: string,
+  ties: RiskTies
+): Promise<void> {
+  await trx.deleteFrom('project_risk_milestones').where('risk_id', '=', riskId).execute();
+  await trx.deleteFrom('project_risk_deliverables').where('risk_id', '=', riskId).execute();
+  if (ties.milestoneIds.length > 0)
+    await trx
+      .insertInto('project_risk_milestones')
+      .columns(['risk_id', 'milestone_id'])
+      .expression((eb) =>
+        eb
+          .selectFrom('project_milestones')
+          .select([sql<string>`${riskId}::uuid`.as('risk_id'), 'id'])
+          .where('project_id', '=', projectId)
+          .where('id', 'in', ties.milestoneIds)
+      )
+      .execute();
+  if (ties.deliverableIds.length > 0)
+    await trx
+      .insertInto('project_risk_deliverables')
+      .columns(['risk_id', 'deliverable_id'])
+      .expression((eb) =>
+        eb
+          .selectFrom('project_deliverables')
+          .select([sql<string>`${riskId}::uuid`.as('risk_id'), 'id'])
+          .where('project_id', '=', projectId)
+          .where('id', 'in', ties.deliverableIds)
+      )
+      .execute();
 }
 
 export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
@@ -40,6 +80,18 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         .where('m.subject', '=', subject)
         .orderBy('p.updated_at', 'desc')
         .orderBy('p.id')
+        .execute();
+      return rows.map(projectFromRow);
+    },
+    async listPublic(limit) {
+      const rows = await db()
+        .selectFrom('projects')
+        .selectAll()
+        .where('visibility', '=', 'public')
+        .where('closed_as', 'is', null)
+        .orderBy('updated_at', 'desc')
+        .orderBy('id')
+        .limit(limit)
         .execute();
       return rows.map(projectFromRow);
     },
@@ -268,6 +320,39 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
       if (found) await touch(db(), projectId);
       return found;
     },
+    async moveMilestone(projectId, milestoneId, position) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const found = await trx
+            .selectFrom('project_milestones')
+            .select('id')
+            .where('project_id', '=', projectId)
+            .where('id', '=', milestoneId)
+            .forUpdate()
+            .executeTakeFirst();
+          if (!found) return false;
+          // The others close ranks in their order, then open a place for it.
+          await sql`
+            WITH others AS (
+              SELECT id, ROW_NUMBER() OVER (ORDER BY position, id) - 1 AS place
+                FROM project_milestones
+               WHERE project_id = ${projectId} AND id <> ${milestoneId}
+            ), placed AS (
+              SELECT id, CASE WHEN place >= ${position} THEN place + 1 ELSE place END AS place
+                FROM others
+              UNION ALL
+              SELECT ${milestoneId}::uuid, LEAST(${position}, (SELECT COUNT(*) FROM others))
+            )
+            UPDATE project_milestones m
+               SET position = placed.place
+              FROM placed
+             WHERE m.id = placed.id
+          `.execute(trx);
+          await touch(trx, projectId);
+          return true;
+        });
+    },
     async deleteMilestone(projectId, milestoneId) {
       const result = await db()
         .deleteFrom('project_milestones')
@@ -308,6 +393,7 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
           name: deliverable.name,
           owner_subject: deliverable.ownerSubject,
           due_date: deliverable.dueDate,
+          start_date: deliverable.startDate ?? null,
           position: sql<number>`(
             SELECT COALESCE(MAX(position), -1) + 1
               FROM project_deliverables WHERE milestone_id = ${milestoneId}
@@ -328,6 +414,49 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
       const updated = Number(result.numUpdatedRows) > 0;
       if (updated) await touch(db(), projectId);
       return updated;
+    },
+    async moveDeliverable(projectId, deliverableId, to) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const [deliverable, milestone] = await Promise.all([
+            trx
+              .selectFrom('project_deliverables')
+              .select('id')
+              .where('project_id', '=', projectId)
+              .where('id', '=', deliverableId)
+              .forUpdate()
+              .executeTakeFirst(),
+            trx
+              .selectFrom('project_milestones')
+              .select('id')
+              .where('project_id', '=', projectId)
+              .where('id', '=', to.milestoneId)
+              .executeTakeFirst(),
+          ]);
+          if (!deliverable || !milestone) return false;
+          // Where it left keeps its order; where it lands closes ranks around it.
+          await sql`
+            WITH others AS (
+              SELECT id, ROW_NUMBER() OVER (ORDER BY position, id) - 1 AS place
+                FROM project_deliverables
+               WHERE milestone_id = ${to.milestoneId} AND id <> ${deliverableId}
+            ), placed AS (
+              SELECT id, CASE WHEN place >= ${to.position} THEN place + 1 ELSE place END AS place
+                FROM others
+              UNION ALL
+              SELECT ${deliverableId}::uuid, LEAST(${to.position}, (SELECT COUNT(*) FROM others))
+            )
+            UPDATE project_deliverables d
+               SET position = placed.place,
+                   milestone_id = ${to.milestoneId},
+                   updated_at = NOW()
+              FROM placed
+             WHERE d.id = placed.id
+          `.execute(trx);
+          await touch(trx, projectId);
+          return true;
+        });
     },
     async deleteDeliverable(projectId, deliverableId) {
       const result = await db()
@@ -537,7 +666,13 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
     async addRequest(projectId, request) {
       const row = await db()
         .insertInto('project_requests')
-        .values({ project_id: projectId, asked_by: request.askedBy, body: request.body })
+        .values({
+          project_id: projectId,
+          asked_by: request.askedBy,
+          body: request.body,
+          kind: request.kind ?? 'request',
+          title: request.title ?? null,
+        })
         .returning('id')
         .executeTakeFirstOrThrow();
       return row.id;
@@ -554,6 +689,8 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         id: row.id,
         projectId: row.project_id,
         askedBy: row.asked_by,
+        kind: row.kind,
+        title: row.title,
         body: row.body,
         status: row.status,
         answeredBy: row.answered_by,
@@ -864,6 +1001,7 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         draftedByAgentId: row.drafted_by_agent_id,
         postedBy: row.posted_by,
         postedAt: row.posted_at ? new Date(row.posted_at) : null,
+        editedAt: row.edited_at ? new Date(row.edited_at) : null,
         createdAt: new Date(row.created_at),
         updatedAt: new Date(row.updated_at),
       }));
@@ -915,6 +1053,286 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         .where('status', '=', 'draft')
         .executeTakeFirst();
       return Number(result.numDeletedRows) > 0;
+    },
+    async editPostedUpdate(projectId, updateId, edited) {
+      const result = await db()
+        .updateTable('project_updates')
+        .set({ body: edited.body, edited_at: edited.editedAt, updated_at: sql<Date>`NOW()` })
+        .where('project_id', '=', projectId)
+        .where('id', '=', updateId)
+        .where('status', '=', 'posted')
+        .executeTakeFirst();
+      const done = Number(result.numUpdatedRows) > 0;
+      if (done) await touch(db(), projectId);
+      return done;
+    },
+    async deletePostedUpdate(projectId, updateId) {
+      const result = await db()
+        .deleteFrom('project_updates')
+        .where('project_id', '=', projectId)
+        .where('id', '=', updateId)
+        .where('status', '=', 'posted')
+        .executeTakeFirst();
+      const done = Number(result.numDeletedRows) > 0;
+      if (done) await touch(db(), projectId);
+      return done;
+    },
+    async listRisks(projectIds) {
+      if (projectIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('project_risks')
+        .selectAll()
+        .where('project_id', 'in', projectIds)
+        .orderBy('project_id')
+        .orderBy('created_at')
+        .orderBy('id')
+        .execute();
+      if (rows.length === 0) return [];
+      const riskIds = rows.map((row) => row.id);
+      const milestones = await db()
+        .selectFrom('project_risk_milestones as t')
+        .innerJoin('project_milestones as m', 'm.id', 't.milestone_id')
+        .select(['t.risk_id', 't.milestone_id'])
+        .where('t.risk_id', 'in', riskIds)
+        .orderBy('m.position')
+        .orderBy('m.id')
+        .execute();
+      const deliverables = await db()
+        .selectFrom('project_risk_deliverables as t')
+        .innerJoin('project_deliverables as d', 'd.id', 't.deliverable_id')
+        .innerJoin('project_milestones as m', 'm.id', 'd.milestone_id')
+        .select(['t.risk_id', 't.deliverable_id'])
+        .where('t.risk_id', 'in', riskIds)
+        .orderBy('m.position')
+        .orderBy('d.position')
+        .orderBy('d.id')
+        .execute();
+      return rows.map((row) => ({
+        id: row.id,
+        projectId: row.project_id,
+        title: row.title,
+        severity: row.severity,
+        likelihood: row.likelihood,
+        plan: row.plan,
+        ownerSubject: row.owner_subject,
+        status: row.status,
+        resolution: row.resolution,
+        resolvedBy: row.resolved_by,
+        resolvedAt: row.resolved_at ? new Date(row.resolved_at) : null,
+        raisedBy: row.raised_by,
+        milestoneIds: milestones
+          .filter((tie) => tie.risk_id === row.id)
+          .map((tie) => tie.milestone_id),
+        deliverableIds: deliverables
+          .filter((tie) => tie.risk_id === row.id)
+          .map((tie) => tie.deliverable_id),
+        createdAt: new Date(row.created_at),
+        updatedAt: new Date(row.updated_at),
+      }));
+    },
+    async addRisk(projectId, risk) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const row = await trx
+            .insertInto('project_risks')
+            .values({
+              project_id: projectId,
+              title: risk.title,
+              severity: risk.severity,
+              likelihood: risk.likelihood,
+              plan: risk.plan,
+              owner_subject: risk.ownerSubject,
+              raised_by: risk.raisedBy,
+            })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+          await tieRisk(trx, projectId, row.id, risk);
+          await touch(trx, projectId);
+          return row.id;
+        });
+    },
+    async updateRisk(projectId, riskId, patch) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const result = await trx
+            .updateTable('project_risks')
+            .set({ ...riskPatchValues(patch), updated_at: sql<Date>`NOW()` })
+            .where('project_id', '=', projectId)
+            .where('id', '=', riskId)
+            .executeTakeFirst();
+          if (Number(result.numUpdatedRows) === 0) return false;
+          if (patch.ties) await tieRisk(trx, projectId, riskId, patch.ties);
+          await touch(trx, projectId);
+          return true;
+        });
+    },
+    async deleteRisk(projectId, riskId) {
+      const result = await db()
+        .deleteFrom('project_risks')
+        .where('project_id', '=', projectId)
+        .where('id', '=', riskId)
+        .executeTakeFirst();
+      const done = Number(result.numDeletedRows) > 0;
+      if (done) await touch(db(), projectId);
+      return done;
+    },
+
+    async listFaqs(projectId) {
+      const rows = await db()
+        .selectFrom('project_faqs')
+        .selectAll()
+        .where('project_id', '=', projectId)
+        .orderBy('created_at')
+        .orderBy('id')
+        .execute();
+      return rows.map((row) => ({
+        id: row.id,
+        projectId: row.project_id,
+        question: row.question,
+        answer: row.answer,
+        answeredBy: row.answered_by,
+        requestId: row.request_id,
+        createdAt: new Date(row.created_at),
+        updatedAt: new Date(row.updated_at),
+      }));
+    },
+    async addFaq(projectId, faq) {
+      const row = await db()
+        .insertInto('project_faqs')
+        .values({
+          project_id: projectId,
+          question: faq.question,
+          answer: faq.answer,
+          answered_by: faq.answeredBy,
+          request_id: faq.requestId,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      return row.id;
+    },
+    async updateFaq(projectId, faqId, patch) {
+      const result = await db()
+        .updateTable('project_faqs')
+        .set({
+          ...(patch.question !== undefined ? { question: patch.question } : {}),
+          ...(patch.answer !== undefined ? { answer: patch.answer } : {}),
+          updated_at: sql<Date>`NOW()`,
+        })
+        .where('project_id', '=', projectId)
+        .where('id', '=', faqId)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async deleteFaq(projectId, faqId) {
+      const result = await db()
+        .deleteFrom('project_faqs')
+        .where('project_id', '=', projectId)
+        .where('id', '=', faqId)
+        .executeTakeFirst();
+      return Number(result.numDeletedRows) > 0;
+    },
+
+    async listDecisions(projectId) {
+      const rows = await db()
+        .selectFrom('project_decisions')
+        .selectAll()
+        .where('project_id', '=', projectId)
+        .orderBy('created_at', 'desc')
+        .orderBy('id')
+        .execute();
+      if (rows.length === 0) return [];
+      const votes = await db()
+        .selectFrom('project_decision_votes')
+        .selectAll()
+        .where(
+          'decision_id',
+          'in',
+          rows.map((row) => row.id)
+        )
+        .orderBy('voted_at')
+        .orderBy('subject')
+        .execute();
+      return rows.map((row) => ({
+        id: row.id,
+        projectId: row.project_id,
+        title: row.title,
+        detail: row.detail,
+        requestId: row.request_id,
+        status: row.status,
+        rule: row.rule,
+        stakeholdersVote: row.stakeholders_vote,
+        reason: row.reason,
+        overrideNote: row.override_note,
+        deferredUntil: row.deferred_until,
+        decidedBy: row.decided_by,
+        decidedAt: row.decided_at ? new Date(row.decided_at) : null,
+        raisedBy: row.raised_by,
+        deliverableId: row.deliverable_id,
+        votes: votes
+          .filter((vote) => vote.decision_id === row.id)
+          .map((vote) => ({
+            subject: vote.subject,
+            vote: vote.vote,
+            votedAt: new Date(vote.voted_at),
+          })),
+        createdAt: new Date(row.created_at),
+        updatedAt: new Date(row.updated_at),
+      }));
+    },
+    async addDecision(projectId, decision) {
+      const row = await db()
+        .insertInto('project_decisions')
+        .values({
+          project_id: projectId,
+          title: decision.title,
+          detail: decision.detail,
+          request_id: decision.requestId,
+          rule: decision.rule,
+          stakeholders_vote: decision.stakeholdersVote,
+          raised_by: decision.raisedBy,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      return row.id;
+    },
+    async decideDecision(projectId, decisionId, outcome) {
+      const result = await db()
+        .updateTable('project_decisions')
+        .set({
+          status: outcome.status,
+          reason: outcome.reason,
+          override_note: outcome.overrideNote,
+          deferred_until: outcome.deferredUntil,
+          decided_by: outcome.decidedBy,
+          decided_at: outcome.decidedAt,
+          deliverable_id: outcome.deliverableId,
+          updated_at: sql<Date>`NOW()`,
+        })
+        .where('project_id', '=', projectId)
+        .where('id', '=', decisionId)
+        .where('status', 'in', ['open', 'deferred'])
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async castVote(projectId, decisionId, subject, vote) {
+      const decision = await db()
+        .selectFrom('project_decisions')
+        .select('id')
+        .where('project_id', '=', projectId)
+        .where('id', '=', decisionId)
+        .where('status', 'in', ['open', 'deferred'])
+        .executeTakeFirst();
+      if (!decision) return false;
+      await db()
+        .insertInto('project_decision_votes')
+        .values({ decision_id: decisionId, subject, vote })
+        .onConflict((oc) =>
+          oc.columns(['decision_id', 'subject']).doUpdateSet({ vote, voted_at: sql<Date>`NOW()` })
+        )
+        .execute();
+      return true;
     },
   };
 }

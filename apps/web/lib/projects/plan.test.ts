@@ -5,6 +5,7 @@ import {
   health,
   milestoneProgress,
   nextMilestone,
+  outOfOrder,
   parseDay,
   progress,
   standing,
@@ -221,5 +222,78 @@ describe('where things stand', () => {
     expect(standing({ targetDate: null, milestones: [step('a', { doneOn: TODAY })] }, TODAY)).toBe(
       'Every milestone is done.'
     );
+  });
+});
+
+describe('blocked work', () => {
+  const stuck = () => ({
+    targetDate: null,
+    milestones: [
+      step('UAT', {
+        dueDate: '2026-12-31',
+        deliverables: [work({ name: 'Test scripts', status: 'blocked' }), work()],
+      }),
+    ],
+  });
+
+  it('makes its milestone read blocked, and the project need attention', () => {
+    expect(milestoneProgress(stuck().milestones[0])).toBe('blocked');
+    expect(health(stuck(), TODAY)).toBe('needs_attention');
+  });
+
+  it('wants attention whatever its day, and is said once, as blocked', () => {
+    const late = stuck();
+    late.milestones[0].deliverables[0].dueDate = '2026-12-01';
+    expect(attention(late, TODAY)).toEqual([
+      expect.objectContaining({ kind: 'blocked', name: 'Test scripts', dueDate: '2026-12-01' }),
+    ]);
+    expect(standing(stuck(), TODAY)).toMatch(/Test scripts is blocked\./);
+  });
+
+  it('a milestone marked done is done, whatever is still blocked under it', () => {
+    const done = stuck().milestones[0];
+    expect(milestoneProgress({ ...done, doneOn: TODAY })).toBe('done');
+  });
+});
+
+describe('milestones whose days are out of order', () => {
+  it('a milestone due before one placed earlier says which', () => {
+    const plan = [
+      step('Charter', { dueDate: '2026-12-24', doneOn: '2026-12-24' }),
+      step('Launch', { dueDate: '2027-01-07' }),
+      step('UAT', { dueDate: '2026-12-31' }),
+    ];
+    expect([...outOfOrder(plan)]).toEqual([['UAT', 'Launch']]);
+  });
+
+  it('a plan in order, or the same day twice, says nothing', () => {
+    expect(
+      outOfOrder([
+        step('a', { dueDate: '2026-12-01' }),
+        step('b', { dueDate: '2026-12-01' }),
+        step('c', { dueDate: '2026-12-02' }),
+      ]).size
+    ).toBe(0);
+  });
+
+  it('milestones with no day, and done ones, are neither flagged nor measured against', () => {
+    const plan = [
+      step('Done late', { dueDate: '2027-02-01', doneOn: '2027-02-01' }),
+      step('No day'),
+      step('Next', { dueDate: '2027-01-07' }),
+    ];
+    expect(outOfOrder(plan).size).toBe(0);
+  });
+
+  it('each one out of order is measured against the latest day before it', () => {
+    const plan = [
+      step('Launch', { dueDate: '2027-01-07' }),
+      step('UAT', { dueDate: '2026-12-31' }),
+      step('Training', { dueDate: '2027-01-04' }),
+    ];
+    expect([...outOfOrder(plan)]).toEqual([
+      ['UAT', 'Launch'],
+      ['Training', 'Launch'],
+    ]);
   });
 });

@@ -107,10 +107,12 @@ describe('schedule sweep', () => {
 
   it('fires a multi-rule schedule with an org calendar and advances to the union min', async () => {
     const calendarId = randomUUID();
+    // A holiday half a year off: on the day itself the schedule would wait it out.
+    const holiday = new Date(Date.now() + 180 * 24 * 60 * 60_000).toISOString().slice(5, 10);
     await getDataStore().scheduleCalendars.create({
       id: calendarId,
       name: `holidays-${calendarId.slice(0, 8)}`,
-      dates: [{ annual: '12-25', label: 'Christmas' }],
+      dates: [{ annual: holiday, label: 'Holiday' }],
     });
     const { agentId, triggerId } = await seedSchedule({
       recurrences: [{ every: 'hour' }, { every: 'day', at: '09:00' }],

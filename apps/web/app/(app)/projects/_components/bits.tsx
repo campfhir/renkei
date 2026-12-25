@@ -9,6 +9,7 @@
 import PersonFace from '@/components/person-face';
 import { Badge, type BadgeTone } from '@renkei/ui';
 import { HEALTH_LABEL, type Health, type MemberView } from '@/lib/projects/plan';
+import { RISK_LEVEL_LABEL, riskLevel, type RiskLevel, type RiskView } from '@/lib/projects/risks';
 import { STATUS_LABEL, type DeliverableStatus } from '@/lib/projects/roles';
 
 const HEALTH_TONE: Record<Health, BadgeTone> = {
@@ -16,7 +17,17 @@ const HEALTH_TONE: Record<Health, BadgeTone> = {
   on_track: 'green',
   needs_attention: 'amber',
   done: 'blue',
+  completed: 'green',
+  cancelled: 'neutral',
 };
+
+const LEVEL_TONE: Record<RiskLevel, BadgeTone> = { high: 'red', medium: 'amber', low: 'neutral' };
+
+/** A risk's level, read off how bad and how likely it is. */
+export function RiskLevelBadge({ risk }: { risk: Pick<RiskView, 'severity' | 'likelihood'> }) {
+  const level = riskLevel(risk.severity, risk.likelihood);
+  return <Badge tone={LEVEL_TONE[level]}>{RISK_LEVEL_LABEL[level]}</Badge>;
+}
 
 export function HealthBadge({ health }: { health: Health }) {
   return <Badge tone={HEALTH_TONE[health]}>{HEALTH_LABEL[health]}</Badge>;
@@ -25,6 +36,7 @@ export function HealthBadge({ health }: { health: Health }) {
 const STATUS_TONE: Record<DeliverableStatus, BadgeTone> = {
   not_started: 'neutral',
   in_progress: 'blue',
+  blocked: 'red',
   in_review: 'amber',
   done: 'green',
 };

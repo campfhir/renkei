@@ -1,6 +1,7 @@
 import {
   readDeliverable,
   readDeliverableChange,
+  readDeliverableMove,
   readMember,
   readMilestoneChange,
   readNewProject,
@@ -125,7 +126,47 @@ describe('a new deliverable', () => {
       name: 'Welcome emails',
       ownerSubject: null,
       dueDate: null,
+      startDate: null,
     });
     expect(errorOf(readDeliverable({ name: 'x' }))).toMatch(/which milestone/);
+  });
+});
+
+describe('blocked work and a place in the plan', () => {
+  it('blocked comes with what is in the way', () => {
+    expect(errorOf(readDeliverableChange({ status: 'blocked' }))).toMatch(/what is in the way/);
+    expect(errorOf(readDeliverableChange({ status: 'blocked', blockedReason: ' ' }))).toMatch(
+      /what is in the way/
+    );
+    expect(
+      valueOf(readDeliverableChange({ status: 'blocked', blockedReason: ' No test data. ' }))
+    ).toEqual({ status: 'blocked', blockedReason: 'No test data.' });
+  });
+
+  it('a reason alone puts right what a blocked one says; with another status it is refused', () => {
+    expect(valueOf(readDeliverableChange({ blockedReason: 'Still no data.' }))).toEqual({
+      blockedReason: 'Still no data.',
+    });
+    expect(errorOf(readDeliverableChange({ status: 'in_progress', blockedReason: 'x' }))).toMatch(
+      /Only blocked work/
+    );
+  });
+
+  it('a milestone takes a place counted from 0, and nothing else as one', () => {
+    expect(valueOf(readMilestoneChange({ position: 0 }))).toEqual({ position: 0 });
+    expect(errorOf(readMilestoneChange({ position: -1 }))).toMatch(/whole number/);
+    expect(errorOf(readMilestoneChange({ position: '1' }))).toMatch(/whole number/);
+  });
+
+  it('a deliverable moves by place, by milestone, or both; anything else is not a move', () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    expect(readDeliverableMove({ name: 'x' })).toBeNull();
+    expect(readDeliverableMove({ position: 2 })).toEqual({ ok: true, value: { position: 2 } });
+    expect(readDeliverableMove({ milestoneId: id })).toEqual({
+      ok: true,
+      value: { milestoneId: id },
+    });
+    expect(readDeliverableMove({ milestoneId: 'm1' })).toMatchObject({ ok: false });
+    expect(readDeliverableMove({ position: 1.5 })).toMatchObject({ ok: false });
   });
 });

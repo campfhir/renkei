@@ -124,11 +124,6 @@ export const removeCall = (projectId: string, file: ProjectFileView): Call => ({
   method: 'DELETE',
 });
 
-export const filesLead = (project: Pick<ProjectView, 'myRole'>): string =>
-  keepsFiles(project)
-    ? 'Documents the project works from: briefs, contracts, research. Everyone on the project can open them, and the assistant answers from them.'
-    : 'Documents the project works from. You can open them, and ask the assistant about them.';
-
 /** The id of the file an upload answered with. */
 export function attachmentId(answer: unknown): string | null {
   const attachment = isRecord(answer) ? answer.attachment : null;

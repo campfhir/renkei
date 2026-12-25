@@ -25,8 +25,10 @@ import {
 import { canChangePlan, ROLE_LABEL } from '@/lib/projects/roles';
 import { waitingOn } from '@/lib/projects/sign-off';
 import { postedUpdates } from '@/lib/projects/updates';
-import { ProgressBar } from './bits';
+import { openRisks } from '@/lib/projects/risks';
+import { ProgressBar, RiskLevelBadge } from './bits';
 import { membersByRole } from './project-screen.model';
+import TimelineCard from './timeline-card';
 import type { TabProps } from './project-screen';
 
 const EYEBROW = 'text-xs font-semibold tracking-wide text-gray-500 uppercase';
@@ -39,6 +41,7 @@ export default function OverviewTab({ state, today }: TabProps) {
   const plan = `/projects/${project.id}?tab=plan`;
   const waiting = waitingOn(project, state.me);
   const latest = postedUpdates(project.updates)[0] ?? null;
+  const risks = openRisks(project.risks);
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -83,6 +86,8 @@ export default function OverviewTab({ state, today }: TabProps) {
           </Card>
         ) : null}
 
+        <TimelineCard project={project} today={today} />
+
         {waiting.length > 0 ? (
           <Card padding="lg" title="Waiting on you">
             <ul className="divide-y divide-gray-200 dark:divide-gray-800">
@@ -96,7 +101,7 @@ export default function OverviewTab({ state, today }: TabProps) {
                     href={
                       item.deliverableId
                         ? `/projects/${project.id}/deliverables/${item.deliverableId}`
-                        : `/projects/${project.id}?tab=${item.kind === 'requests_to_answer' ? 'requests' : 'charter'}`
+                        : `/projects/${project.id}?tab=${item.kind === 'requests_to_answer' ? 'asks' : 'charter'}`
                     }
                     className={buttonClass('secondary', 'sm')}
                   >
@@ -110,9 +115,7 @@ export default function OverviewTab({ state, today }: TabProps) {
 
         <Card padding="lg" title="Needs attention">
           {items.length === 0 ? (
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              Nothing is late, and nothing due soon is without an owner.
-            </p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">Nothing right now.</p>
           ) : (
             <ul className="divide-y divide-gray-200 dark:divide-gray-800">
               {items.map((item) => (
@@ -133,6 +136,32 @@ export default function OverviewTab({ state, today }: TabProps) {
             </ul>
           )}
         </Card>
+
+        {risks.length > 0 ? (
+          <Card padding="lg">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className={EYEBROW}>Open risks</p>
+              <Link href={`/projects/${project.id}?tab=risks`} className={LINK}>
+                All risks
+              </Link>
+            </div>
+            <ul className="mt-1 divide-y divide-gray-200 dark:divide-gray-800">
+              {risks.slice(0, 3).map((risk) => (
+                <li key={risk.id} className="flex items-center gap-3 py-2.5 text-sm">
+                  <RiskLevelBadge risk={risk} />
+                  <span className="min-w-0 flex-1">
+                    {risk.title ?? 'This risk cannot be read right now.'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {risks.length > 3 ? (
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                and {risks.length - 3} more
+              </p>
+            ) : null}
+          </Card>
+        ) : null}
       </div>
 
       <div className="space-y-4">
@@ -162,6 +191,7 @@ export default function OverviewTab({ state, today }: TabProps) {
 }
 
 function attentionLine(item: Attention, today: string): string {
+  if (item.kind === 'blocked' || !item.dueDate) return 'is blocked.';
   const when = dayDistance(item.dueDate, today);
   if (item.kind === 'no_owner') return `has no owner and is due ${when}.`;
   return `was due ${dayLabel(item.dueDate, today)} (${when}).`;

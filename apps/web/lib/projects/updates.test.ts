@@ -20,12 +20,14 @@ const deliverable = (extra: Partial<Deliverable>): Deliverable => ({
   ownerSubject: 'ada',
   status: 'not_started',
   dueDate: null,
+  startDate: null,
   doneWhen: [],
   handedInAt: null,
   reviewedBy: null,
   reviewedAt: null,
   reviewNote: null,
   helperAgentId: null,
+  blockedReason: null,
   tickets: [],
   ...extra,
 });
@@ -57,6 +59,7 @@ const update = (extra: Partial<UpdateView> = {}): UpdateView => ({
   draftedByBot: null,
   postedBy: 'ada',
   postedAt: '2026-12-13T10:00:00.000Z',
+  editedAt: null,
   createdAt: '2026-12-13T09:00:00.000Z',
   ...extra,
 });
@@ -160,6 +163,9 @@ describe('the facts a draft is written from', () => {
     const request = {
       id: 'r1',
       askedBy: 'hedy',
+      kind: 'request' as const,
+      title: null,
+      decisionId: null,
       text: 'Add a pricing page',
       status: 'open' as const,
       answeredBy: null,

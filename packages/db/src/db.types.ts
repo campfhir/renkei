@@ -1688,6 +1688,7 @@ export interface ProjectCharters {
 }
 
 export interface ProjectDeliverables {
+  blocked_reason: string | null;
   created_at: Generated<Timestamp>;
   done_when: string | null;
   due_date: string | null;
@@ -1702,6 +1703,7 @@ export interface ProjectDeliverables {
   review_note: string | null;
   reviewed_at: Timestamp | null;
   reviewed_by: string | null;
+  start_date: string | null;
   status: Generated<string>;
   updated_at: Generated<Timestamp>;
 }
@@ -1751,20 +1753,95 @@ export interface ProjectRequests {
   created_at: Generated<Timestamp>;
   deliverable_id: string | null;
   id: Generated<string>;
+  kind: Generated<string>;
   note: string | null;
   project_id: string;
   status: Generated<string>;
+  title: string | null;
+}
+
+export interface ProjectFaqs {
+  answer: string;
+  answered_by: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  project_id: string;
+  question: string;
+  request_id: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface ProjectDecisions {
+  created_at: Generated<Timestamp>;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  deferred_until: string | null;
+  deliverable_id: string | null;
+  detail: string | null;
+  id: Generated<string>;
+  override_note: string | null;
+  project_id: string;
+  raised_by: string;
+  reason: string | null;
+  request_id: string | null;
+  rule: string;
+  stakeholders_vote: boolean;
+  status: Generated<string>;
+  title: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface ProjectDecisionVotes {
+  decision_id: string;
+  subject: string;
+  vote: string;
+  voted_at: Generated<Timestamp>;
+}
+
+export interface ProjectRiskDeliverables {
+  deliverable_id: string;
+  risk_id: string;
+}
+
+export interface ProjectRiskMilestones {
+  milestone_id: string;
+  risk_id: string;
+}
+
+export interface ProjectRisks {
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  likelihood: number;
+  owner_subject: string | null;
+  plan: string | null;
+  project_id: string;
+  raised_by: string;
+  resolution: string | null;
+  resolved_at: Timestamp | null;
+  resolved_by: string | null;
+  severity: number;
+  status: Generated<string>;
+  title: string;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface Projects {
+  archived_at: Timestamp | null;
   charter_approval: Generated<string>;
+  closed_as: string | null;
+  closed_at: Timestamp | null;
+  closed_by: string | null;
+  closing_note: string | null;
   created_at: Generated<Timestamp>;
+  decision_rule: Generated<string>;
   goal: string | null;
   id: Generated<string>;
   name: string;
   owner_subject: string;
+  stakeholders_vote: Generated<boolean>;
   target_date: string | null;
   updated_at: Generated<Timestamp>;
+  visibility: Generated<string>;
 }
 
 export interface ProjectSharepointFiles {
@@ -1802,6 +1879,7 @@ export interface ProjectUpdates {
   created_at: Generated<Timestamp>;
   drafted_by: string;
   drafted_by_agent_id: string | null;
+  edited_at: Timestamp | null;
   id: Generated<string>;
   period_end: string;
   period_start: string;
@@ -2447,9 +2525,15 @@ export interface DB {
   project_files: ProjectFiles;
   project_members: ProjectMembers;
   project_milestones: ProjectMilestones;
+  project_decision_votes: ProjectDecisionVotes;
+  project_decisions: ProjectDecisions;
+  project_faqs: ProjectFaqs;
   project_requests: ProjectRequests;
   project_sharepoint_files: ProjectSharepointFiles;
   project_sharepoint_folders: ProjectSharepointFolders;
+  project_risk_deliverables: ProjectRiskDeliverables;
+  project_risk_milestones: ProjectRiskMilestones;
+  project_risks: ProjectRisks;
   project_updates: ProjectUpdates;
   projects: Projects;
   prompt_libraries: PromptLibraries;

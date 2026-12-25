@@ -17,7 +17,6 @@ import {
   attachmentId,
   choosesFolder,
   errorOf,
-  filesLead,
   filesReducer,
   initFiles,
   keepsFiles,
@@ -95,8 +94,7 @@ export default function FilesTab({ state: screen, act, reread, today }: TabProps
 
   return (
     <Card padding="lg" title="Files" role="region" aria-label="Files">
-      <p className={MUTED}>{filesLead(project)}</p>
-      <p className={`${MUTED} mt-2 flex flex-wrap items-center gap-x-3 gap-y-1`}>
+      <p className={`${MUTED} flex flex-wrap items-center gap-x-3 gap-y-1`}>
         <span>
           {keptLine(project)}{' '}
           {project.folder?.url ? (

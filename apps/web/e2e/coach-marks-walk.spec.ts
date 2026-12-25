@@ -155,6 +155,20 @@ async function microsoft(page: Page): Promise<void> {
   await addConnectors(page.request, ['microsoft']);
   await connectThrough(page, '/api/microsoft/authorize');
 }
+/** A project the person runs, with a dated milestone so its timeline draws. */
+async function stageProject(page: Page): Promise<string> {
+  return created(
+    await page.request.post('/api/projects', {
+      data: {
+        name: 'Tour project',
+        goal: 'A project the tour walk made.',
+        milestones: [{ name: 'Design signed off', dueDate: '2031-03-12', deliverables: ['Flow'] }],
+      },
+    }),
+    'projectId'
+  );
+}
+
 const WALKS: Record<string, Walk> = {
   'agent-detail': {
     path: async (page) => `/agents/${await stageAgent(page)}`,
@@ -185,6 +199,18 @@ const WALKS: Record<string, Walk> = {
       );
       return `/spaces/${spaceId}`;
     },
+    spotlight: true,
+  },
+  // With a project of the person's own, so the list and its chat box are there.
+  projects: {
+    path: async (page) => {
+      await stageProject(page);
+      return '/projects';
+    },
+    spotlight: true,
+  },
+  project: {
+    path: async (page) => `/projects/${await stageProject(page)}`,
     spotlight: true,
   },
   'prompt-library': {

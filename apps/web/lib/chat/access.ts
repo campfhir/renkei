@@ -171,11 +171,8 @@ export async function resolveChatAccess(
     const space = await resolveResourceAccess(viewerSubject, 'space', chat.spaceId);
     if (space) return grant('viewer', 'space');
   }
-  // A quick question (a temporary chat) is never anyone's but the asker's.
-  if (chat.projectId && !chat.temporary) {
-    const member = await getDataStore().projects.member(chat.projectId, viewerSubject);
-    if (member?.role === 'manager') return grant('viewer', 'project');
-  }
+  // A chat about a project is its asker's alone: the team reads what is
+  // raised from it, under the project's Asks.
   return null;
 }
 

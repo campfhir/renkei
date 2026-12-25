@@ -31,6 +31,8 @@ import {
   addDeliverable,
   addFile,
   addMilestone,
+  addRisk,
+  changeRisk,
   answerRequest,
   askBot,
   bringBot,
@@ -62,7 +64,10 @@ import {
   writeCharter,
   type Done,
   type ProjectActor,
+  changeDecision,
+  raiseDecision,
 } from '@/lib/projects/acting';
+import { ruleMet, tally, tallyLine } from '@/lib/projects/decisions';
 import { projectFileText } from '@/lib/projects/ask';
 import { loadBotWork } from '@/lib/projects/bot-work';
 import { folderLabel } from '@/lib/projects/sharepoint';
@@ -77,10 +82,18 @@ import { dayOf, health, standing, type ProjectView } from '@/lib/projects/plan';
 import type { FolderQuestion } from '@/lib/projects/sharepoint';
 import { projectCipher } from '@/lib/projects/project-keys';
 import { loadProject, loadProjects, projectAccess, startProject } from '@/lib/projects/projects';
+import { closedRefusal, isClosedAs } from '@/lib/projects/closing';
+import {
+  RISK_NOTE_MAX_CHARS,
+  RISK_TITLE_MAX_CHARS,
+  riskLevel,
+  touches,
+} from '@/lib/projects/risks';
 import {
   MAX_MEMBERS,
   PROJECT_GOAL_MAX_CHARS,
   PROJECT_NAME_MAX_CHARS,
+  BLOCKED_REASON_MAX_CHARS,
   readNewProject,
 } from '@/lib/projects/requests';
 import { ROLE_LABEL } from '@/lib/projects/roles';
@@ -181,6 +194,9 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
   ): Promise<ToolResult> => {
     const actor = await actorOn(context, args.projectId);
     if (typeof actor === 'string') return errText(actor);
+    // A project that ended is read, not changed; opening it again is its manager's, on its page.
+    const { closedAs } = actor.project;
+    if (isClosedAs(closedAs)) return errText(closedRefusal(closedAs));
     const done = await step(actor);
     if (!done.ok) return errText(done.error);
     logger.info('{caller} changed the project "{project}" with {tool}', {
@@ -245,9 +261,9 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
             z.object({
               email: z.string().min(1).max(320),
               role: z
-                .enum(['product_owner', 'contributor', 'stakeholder'])
+                .enum(['product_owner', 'contributor', 'stakeholder', 'follower'])
                 .describe(
-                  'product_owner signs work off; contributor does the work; stakeholder follows it and asks.'
+                  'product_owner signs work off; contributor does the work; stakeholder follows it, asks and votes on decisions for context; follower reads the plan, updates, FAQ and decisions and asks.'
                 ),
             })
           )
@@ -335,7 +351,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
     {
       title: 'Projects · Read — Read a project: its plan, people and charter',
       description:
-        'One project in full, as the caller sees it on its pages: what it is for, where things stand, its people and their roles, the bots on it, every milestone with its deliverables (id, owner, status, due day, the bot working on it), the charter in force and any being written, its requests (a stakeholder sees only their own), its updates, and its files. Use it for a status report, or to find an id or a person’s subject.',
+        'One project in full, as the caller sees it on its pages: what it is for, where things stand, its people and their roles, the bots on it, every milestone in plan order with its deliverables (id, owner, status, what is in the way of a blocked one, due day, the bot working on it), the charter in force and any being written, its risks (each with its level, what it touches and what is being done), how it ended if it has, its requests (a stakeholder sees only their own), its updates, and its files. Use it for a status report, or to find an id or a person’s subject.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({ projectId }),
     },
@@ -380,6 +396,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
             owner: nameIn(project, deliverable.ownerSubject),
             ownerSubject: deliverable.ownerSubject,
             status: deliverable.status,
+            blockedBy: deliverable.blockedReason,
             dueDate: deliverable.dueDate,
             bot:
               project.bots.find((bot) => bot.agentId === deliverable.helperAgentId)?.name ?? null,
@@ -389,14 +406,61 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         charterBeingWritten: open
           ? { version: open.version, status: open.status, ...open.text }
           : null,
-        requests: project.requests.map((request) => ({
+        ended: project.closed
+          ? {
+              as: project.closed.as,
+              at: project.closed.at,
+              by: nameIn(project, project.closed.by),
+              note: project.closed.note,
+              archived: project.closed.archived,
+            }
+          : null,
+        risks: project.risks.map((risk) => ({
+          riskId: risk.id,
+          title: risk.title,
+          level: riskLevel(risk.severity, risk.likelihood),
+          severity: risk.severity,
+          likelihood: risk.likelihood,
+          status: risk.status,
+          touches: touches(risk, project.milestones),
+          doingAboutIt: risk.plan,
+          watchedBy: nameIn(project, risk.ownerSubject),
+          howItEnded: risk.resolution,
+        })),
+        asks: project.requests.map((request) => ({
           requestId: request.id,
+          kind: request.kind,
           askedBy: nameIn(project, request.askedBy),
+          title: request.title,
           text: request.text,
           status: request.status,
           answer: request.note,
           deliverableId: request.deliverableId,
+          decisionId: request.decisionId,
         })),
+        faq: project.faqs.map((faq) => ({ question: faq.question, answer: faq.answer })),
+        decides: {
+          rule: project.decisionRule,
+          stakeholdersVote: project.stakeholdersVote,
+        },
+        decisions: project.decisions.map((decision) => {
+          const counts = tally(decision, project.members);
+          return {
+            decisionId: decision.id,
+            title: decision.title,
+            detail: decision.detail,
+            status: decision.status,
+            rule: decision.rule,
+            team: tallyLine(counts.team),
+            stakeholders: counts.stakeholders ? tallyLine(counts.stakeholders) : null,
+            ruleMet: ruleMet(decision.rule, counts.team),
+            why: decision.reason,
+            acceptedAgainstTheVoteBecause: decision.overrideNote,
+            deferredUntil: decision.deferredUntil,
+            decidedBy: nameIn(project, decision.decidedBy),
+            deliverableId: decision.deliverableId,
+          };
+        }),
         updates: project.updates.map((update) => ({
           updateId: update.id,
           status: update.status,
@@ -404,6 +468,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
           to: update.periodEnd,
           text: update.text,
           postedBy: nameIn(project, update.postedBy),
+          correctedAt: update.editedAt,
         })),
         files: project.files.map((file) => ({
           fileId: file.id,
@@ -422,7 +487,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
     {
       title: 'Projects · Read — Read one deliverable and the work done on it',
       description:
-        'One deliverable: whose it is, its status and due day, what done looks like line by line (and which lines are met), the note it was last sent back with, the Jira and Service Management tickets it is tied to (each with its title and status where Jira shows it to the caller), and what bots were asked on it and answered.',
+        'One deliverable: whose it is, its status (and what is in the way while it is blocked) and due day, what done looks like line by line (and which lines are met), the note it was last sent back with, the Jira and Service Management tickets it is tied to (each with its title and status where Jira shows it to the caller), and what bots were asked on it and answered.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({ projectId, deliverableId }),
     },
@@ -448,6 +513,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         milestone: milestone.name,
         owner: nameIn(project, deliverable.ownerSubject),
         status: deliverable.status,
+        blockedBy: deliverable.blockedReason,
         dueDate: deliverable.dueDate ?? milestone.dueDate,
         doneWhen: deliverable.doneWhen,
         sentBackWith: deliverable.status === 'done' ? null : deliverable.reviewNote,
@@ -475,12 +541,20 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
     {
       title: 'Projects · Act — Move a deliverable along, or change it',
       description:
-        'Change one deliverable. Its owner (or the bot it was handed to) sets `status` to in_progress, or to in_review to hand it in for sign-off, and sets `doneWhen` to tick off what is met (send the whole list back, each line with `met`). Whoever changes the plan (project manager, product owner, or their bot) may also rename it, move its `dueDate`, and give it to a person with `ownerSubject` (a subject from project_read; work is always given to a person, never to a bot). It cannot sign work off: that is project_deliverable_sign_off.',
+        'Change one deliverable. Its owner (or the bot it was handed to) sets `status` to in_progress, to blocked with a `blockedReason` saying what is in the way (whoever runs the plan is told; moving it on clears it), or to in_review to hand it in for sign-off, and sets `doneWhen` to tick off what is met (send the whole list back, each line with `met`). Whoever changes the plan (project manager, product owner, or their bot) may also rename it, move its `dueDate`, and give it to a person with `ownerSubject` (a subject from project_read; work is always given to a person, never to a bot), and move it in the plan: `position` is its place under its milestone, counted from 0, and `milestoneId` puts it under another milestone (last, unless `position` says where). It cannot sign work off: that is project_deliverable_sign_off.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         projectId,
         deliverableId,
-        status: z.enum(['not_started', 'in_progress', 'in_review']).optional(),
+        status: z.enum(['not_started', 'in_progress', 'blocked', 'in_review']).optional(),
+        blockedReason: z
+          .string()
+          .min(1)
+          .max(BLOCKED_REASON_MAX_CHARS)
+          .optional()
+          .describe('What is in the way, for a deliverable that is blocked.'),
+        milestoneId: z.string().uuid().optional().describe('The milestone to move it under.'),
+        position: z.number().int().min(0).optional(),
         doneWhen: z
           .array(z.object({ text: z.string().min(1).max(300), met: z.boolean() }))
           .max(30)
@@ -561,11 +635,50 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
   );
 
   server.registerTool(
+    'project_risk_save',
+    {
+      title: 'Projects · Act — Raise a risk, change one, or resolve it',
+      description:
+        'With no `riskId`, raise a risk: `title` says what could go wrong, `severity` how bad it would be if it happened (1 minor: extra work, no date moves; 2 serious: a deliverable is late or smaller; 3 severe: a milestone or the project’s date slips) and `likelihood` how likely it is (1 unlikely, 2 possible, 3 likely). Its level, low, medium or high, is worked out from the two and is not yours to pick. `milestoneIds` and `deliverableIds` say what it touches (ids from project_read; leave both out for the whole project), `plan` what is being done about it and `ownerSubject` who watches it. With a `riskId`, change any of those, or `resolve` it with a line on how it ended, or `reopen` it. For anyone on the project but a stakeholder.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        projectId,
+        riskId: z.string().uuid().optional(),
+        title: z.string().min(1).max(RISK_TITLE_MAX_CHARS).optional(),
+        severity: z.number().int().min(1).max(3).optional(),
+        likelihood: z.number().int().min(1).max(3).optional(),
+        milestoneIds: z.array(z.string().uuid()).optional(),
+        deliverableIds: z.array(z.string().uuid()).optional(),
+        plan: z.string().max(RISK_NOTE_MAX_CHARS).nullable().optional(),
+        ownerSubject: z.string().nullable().optional(),
+        resolve: z.string().min(1).max(RISK_NOTE_MAX_CHARS).optional(),
+        reopen: z.boolean().optional(),
+      }),
+    },
+    async (args: Record<string, unknown>) => {
+      const { projectId: _project, riskId, ...change } = args;
+      if (typeof riskId === 'string')
+        return act(
+          'project_risk_save',
+          args,
+          (actor) => changeRisk(actor, riskId, change),
+          () => 'Risk updated.'
+        );
+      return act(
+        'project_risk_save',
+        args,
+        (actor) => addRisk(actor, change),
+        (done) => `Risk raised. riskId: ${done.riskId}`
+      );
+    }
+  );
+
+  server.registerTool(
     'project_milestone_save',
     {
       title: 'Projects · Act — Add a milestone, or change one',
       description:
-        'With no `milestoneId`, add a milestone at the end of the plan (it needs a `name`). With one, rename it, move its `dueDate`, or mark it done or open again with `done`. For whoever changes the plan (project manager, product owner, or their bot).',
+        'With no `milestoneId`, add a milestone at the end of the plan (it needs a `name`). With one, rename it, move its `dueDate`, mark it done or open again with `done`, or put it at another place in the plan with `position`, counted from 0. For whoever changes the plan (project manager, product owner, or their bot).',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         projectId,
@@ -573,6 +686,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         name: z.string().min(1).max(200).optional(),
         dueDate: day.nullable().optional(),
         done: z.boolean().optional(),
+        position: z.number().int().min(0).optional(),
       }),
     },
     async (args: Record<string, unknown>) => {
@@ -792,9 +906,9 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         projectId,
         person: z.string().min(1).max(320).describe('Their email, or their subject.'),
         role: z
-          .enum(['manager', 'product_owner', 'contributor', 'stakeholder'])
+          .enum(['manager', 'product_owner', 'contributor', 'stakeholder', 'follower'])
           .describe(
-            'manager runs the project; product_owner signs work off; contributor does the work; stakeholder follows it and asks.'
+            'manager runs the project; product_owner signs work off; contributor does the work; stakeholder follows it, asks and votes on decisions for context; follower reads the plan, updates, FAQ and decisions and asks.'
           ),
         note: z.string().max(200).optional().describe('A line on why they are there.'),
       }),
@@ -1021,33 +1135,40 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
   server.registerTool(
     'project_request_send',
     {
-      title: 'Projects · Act — Send a request on a project',
+      title: 'Projects · Act — Raise an ask on a project',
       description:
-        'Ask for something on the project for the person you are talking with: something they want done or changed (`request`, short and specific, in their words). It goes to the project manager and product owner, who take it on, answer it or decline it; nothing changes until they do. Anyone on the project, stakeholders included. Send it only when they have said they want it sent.',
+        'Raise an ask on the project for the person you are talking with: a `question` the project does not answer, or a `request` for something to be done or changed. `title` says what it is about in a few words; `request` is the ask in their words with what the team needs to weigh it (what exactly, why, by when). It shows to the project team under Asks; the project manager or product owner takes it on, answers it, declines it or puts it to a decision, and nothing changes until they do. Anyone on the project, stakeholders and followers included. Help them make it specific first, and raise it only when they have said yes.',
       annotations: { readOnlyHint: false },
-      inputSchema: z.object({ projectId, request: z.string().min(1).max(2000) }),
+      inputSchema: z.object({
+        projectId,
+        kind: z.enum(['question', 'request']).optional(),
+        title: z.string().max(200).optional(),
+        request: z.string().min(1).max(2000),
+      }),
     },
     async (args: Record<string, unknown>) =>
       act(
         'project_request_send',
         args,
-        (actor) => sendRequest(actor, { request: args.request }),
-        () => 'Sent. The project manager and product owner have been told.'
+        (actor) => sendRequest(actor, args),
+        () => 'Raised. The project manager and product owner have been told; it shows under Asks.'
       )
   );
 
   server.registerTool(
     'project_request_answer',
     {
-      title: 'Projects · Act — Answer a request',
+      title: 'Projects · Act — Answer an ask',
       description:
-        'Answer a request on the project (`requestId` from project_read): `take_on` makes it a deliverable named `name` under `milestoneId`; `answer` replies with a `note`; `decline` says why in a `note`. Its asker is told. For the project manager or product owner. A bot proposes this and its owner accepts.',
+        'Answer an ask on the project (`requestId` from project_read): `take_on` makes it a deliverable named `name` under `milestoneId`; `answer` replies with a `note`, kept in the project’s FAQ with `faq`; `decline` says why in a `note`; `decide` puts it to a decision the team votes on (`stakeholdersVote: false` leaves the stakeholders out of that vote). Its asker is told. For the project manager or product owner; `withdraw` is for whoever asked. A bot proposes this and its owner accepts.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         projectId,
         requestId: z.string().uuid(),
-        answer: z.enum(['take_on', 'answer', 'decline']),
+        answer: z.enum(['take_on', 'answer', 'decline', 'decide', 'withdraw']),
         note: z.string().max(2000).optional(),
+        faq: z.boolean().optional(),
+        stakeholdersVote: z.boolean().optional(),
         name: z.string().max(PROJECT_NAME_MAX_CHARS).optional(),
         milestoneId: z.string().uuid().optional(),
       }),
@@ -1058,16 +1179,65 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         args,
         (actor) =>
           answerRequest(actor, String(args.requestId), {
+            ...args,
             answer: args.answer === 'take_on' ? 'accept' : args.answer,
-            note: args.note,
-            name: args.name,
-            milestoneId: args.milestoneId,
           }),
         (done) =>
           done.deliverableId
             ? `Taken on. deliverableId: ${done.deliverableId}`
-            : 'Answered; the asker has been told.'
+            : done.decisionId
+              ? `Put to a decision; whoever votes has been told. decisionId: ${done.decisionId}`
+              : args.answer === 'withdraw'
+                ? 'Withdrawn.'
+                : 'Answered; the asker has been told.'
       )
+  );
+
+  // ——— decisions ———
+
+  server.registerTool(
+    'project_decision',
+    {
+      title: 'Projects · Act — Put something to a decision, vote on one, or record how it ended',
+      description:
+        'With no `decisionId`, write down something to be decided (`title`, and `detail` when it needs saying; `stakeholdersVote: false` leaves the stakeholders out): it opens for votes under the project’s rule. For anyone working on the project. With a `decisionId` (from project_read): `vote` for, against or abstain as the person you are talking with — the project manager, product owner and contributors are counted against the rule, stakeholders vote for context, followers do not vote; or record its `outcome`: `accept` (with `overrideNote` saying why when project_read shows its rule is not met, and `name` with `milestoneId` to make it a deliverable), `reject` or `defer` with a `reason` (`until` for when a deferred one comes back), or `withdraw`. The project manager or product owner records the outcome, either alone. Vote or decide only as the person has said, in their words. Only a person does this.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        projectId,
+        decisionId: z.string().uuid().optional(),
+        title: z.string().max(200).optional(),
+        detail: z.string().max(2000).optional(),
+        stakeholdersVote: z.boolean().optional(),
+        vote: z.enum(['for', 'against', 'abstain']).optional(),
+        outcome: z.enum(['accept', 'reject', 'defer', 'withdraw']).optional(),
+        reason: z.string().max(2000).optional(),
+        overrideNote: z.string().max(2000).optional(),
+        until: z.string().max(120).optional(),
+        name: z.string().max(PROJECT_NAME_MAX_CHARS).optional(),
+        milestoneId: z.string().uuid().optional(),
+      }),
+    },
+    async (args: Record<string, unknown>) => {
+      const { decisionId } = args;
+      if (typeof decisionId === 'string')
+        return personAct(
+          'project_decision',
+          args,
+          (actor) => changeDecision(actor, decisionId, args),
+          (done) =>
+            args.vote
+              ? 'Voted.'
+              : done.deliverableId
+                ? `Recorded. deliverableId: ${done.deliverableId}`
+                : 'Recorded; everyone on the project has been told.'
+        );
+      return personAct(
+        'project_decision',
+        args,
+        (actor) => raiseDecision(actor, args),
+        (done) => `Open for votes. decisionId: ${done.decisionId}`
+      );
+    }
   );
 
   // ——— updates ———

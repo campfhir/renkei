@@ -46,6 +46,29 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-25',
+    entries: [
+      {
+        kind: 'changed',
+        title: 'Projects: a plan you can rearrange',
+        detail:
+          'Milestones and deliverables can be moved, a deliverable can be blocked with a reason, and a posted update can be corrected or deleted. People are one sortable table, and guided tours replace the explanatory text on the screens.',
+      },
+      {
+        kind: 'added',
+        title: 'Public projects, followers and a timeline',
+        detail:
+          "A project can be made public and followed. The Projects page lists your projects by your role with a chat box about all of them, and a project's Overview draws its milestones as a timeline.",
+      },
+      {
+        kind: 'added',
+        title: 'Projects: chat, asks, decisions and risks',
+        detail:
+          'A project now has a Chat tab with the usual chat box, an Asks tab for questions and requests, an FAQ, and a decision log the team votes in. Risks are rated by severity and likelihood, and a project can be completed, cancelled or archived.',
+      },
+    ],
+  },
+  {
     date: '2026-12-24',
     entries: [
       {

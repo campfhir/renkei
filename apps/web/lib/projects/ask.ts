@@ -6,8 +6,9 @@
  *
  * Everyone's chat about a project has these two, which need no project
  * id, beside the project tools (lib/mcp-tools/projects), which do on it
- * what the person's role lets them do on its pages. A stakeholder's chat
- * has those and nothing else of theirs.
+ * what the person's role lets them do on its pages. The chat of someone
+ * who reads along (a stakeholder or follower) has those and nothing
+ * else of theirs.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -18,6 +19,7 @@ import { getIdentityDisplay } from '@/lib/identity';
 import { sendRequest, type ProjectActor } from './acting';
 import { askBrief, type ProjectFileView } from './asking';
 import { loadProject, projectAccess } from './projects';
+import { readsAlong } from './roles';
 import { sharePointFileText } from './sharepoint-folder';
 
 export const PROJECT_REQUEST_TOOL = 'project_send_request';
@@ -39,23 +41,30 @@ function requestTool(actor: ProjectActor): LocalTool {
     def: {
       name: PROJECT_REQUEST_TOOL,
       description:
-        'Send a request on this project for the person you are talking with: something they want done or changed. It goes to the project manager and product owner, who take it on, answer it or decline it; nothing changes until they do. Use it only when the person has said they want it sent, in their words, short and specific.',
+        'Raise an ask on this project for the person you are talking with: a question the project does not answer, or a request for something to be done or changed. It goes to the project team under Asks; the project manager or product owner takes it on, answers it, declines it or puts it to a decision, and nothing changes until they do. Use it only once the ask is specific and the person has said yes to raising it.',
       inputSchema: {
         type: 'object',
         properties: {
+          kind: {
+            type: 'string',
+            enum: ['question', 'request'],
+            description: 'A question to be answered, or a request for something to be done.',
+          },
+          title: { type: 'string', description: 'What it is about, in a few words.' },
           request: {
             type: 'string',
-            description: 'What they are asking for, in a sentence or two.',
+            description:
+              'The ask in their words, with what the team needs to weigh it: what exactly, why, and by when.',
           },
         },
-        required: ['request'],
+        required: ['kind', 'title', 'request'],
       },
     },
     async execute(input) {
-      const done = await sendRequest(actor, { request: input.request });
+      const done = await sendRequest(actor, input);
       return done.ok
         ? textResult(
-            'Sent. The project manager and product owner have been told; the answer will show under Requests on the project.'
+            'Raised. The project manager and product owner have been told; it shows under Asks on the project, where the answer will too.'
           )
         : errorResult(`${done.error} Nothing was sent.`);
     },
@@ -146,6 +155,6 @@ export async function projectAsk(projectId: string, subject: string): Promise<Pr
       requestTool(actor),
       ...(project.files.length > 0 ? [fileTool(subject, project.id, project.files)] : []),
     ],
-    readOnly: access.role === 'stakeholder',
+    readOnly: readsAlong(access.role),
   };
 }

@@ -9,6 +9,9 @@ const RUN = { first: uid(51), second: uid(52), other: uid(53) };
 const CHARTER = { first: uid(31), second: uid(32), moves: uid(33) };
 const ASK = { open: uid(61), taken: uid(62), moves: uid(63) };
 const NOTE = { first: uid(81), draft: uid(82), moves: uid(83) };
+const FAQ = { history: uid(111), phones: uid(112), moves: uid(113) };
+const CALL = { spanish: uid(121), sso: uid(122), moves: uid(123) };
+const RISK = { staging: uid(101), budget: uid(102), moves: uid(103) };
 const FILE = { brief: uid(71), notes: uid(72) };
 const MOVE = uid(95);
 const DOC = { brief: uid(91), plan: uid(92), moves: uid(93) };
@@ -242,6 +245,47 @@ const fixture = {
     update(NOTE.draft, PROJECT.portal, 52, 'draft'),
     update(NOTE.moves, PROJECT.move, 51),
   ],
+  project_faqs: [
+    faq(FAQ.phones, PROJECT.portal, 71, null),
+    faq(FAQ.history, PROJECT.portal, 70, ASK.taken),
+    faq(FAQ.moves, PROJECT.move, 72, null),
+  ],
+  project_decisions: [
+    decision(CALL.spanish, PROJECT.portal, 80, ASK.open),
+    {
+      ...decision(CALL.sso, PROJECT.portal, 81, null),
+      status: 'accepted',
+      rule: 'unanimous',
+      stakeholders_vote: false,
+      reason: 'sealed reason',
+      decided_by: ANN,
+      decided_at: at(85),
+      deliverable_id: WORK.emails,
+    },
+    decision(CALL.moves, PROJECT.move, 82, null),
+  ],
+  project_decision_votes: [
+    { decision_id: CALL.spanish, subject: BOB, vote: 'against', voted_at: at(84) },
+    { decision_id: CALL.spanish, subject: ANN, vote: 'for', voted_at: at(83) },
+    { decision_id: CALL.spanish, subject: CAT, vote: 'abstain', voted_at: at(84) },
+    { decision_id: CALL.sso, subject: ANN, vote: 'for', voted_at: at(82) },
+  ],
+  project_risks: [
+    risk(RISK.staging, PROJECT.portal, 'Staging not ready', 3, 3, 60),
+    {
+      ...risk(RISK.budget, PROJECT.portal, 'Budget not confirmed', 2, 1, 61),
+      status: 'resolved',
+      resolution: 'sealed how it ended',
+      resolved_by: ANN,
+      resolved_at: at(65),
+    },
+    risk(RISK.moves, PROJECT.move, 'Lift out of order', 1, 2, 62),
+  ],
+  project_risk_milestones: [{ risk_id: RISK.staging, milestone_id: STEP.design }],
+  project_risk_deliverables: [
+    { risk_id: RISK.staging, deliverable_id: WORK.emails },
+    { risk_id: RISK.staging, deliverable_id: WORK.flow },
+  ],
   project_files: [
     { project_id: PROJECT.portal, artifact_id: FILE.notes, added_by: BOB, created_at: at(42) },
     { project_id: PROJECT.portal, artifact_id: FILE.brief, added_by: ANN, created_at: at(41) },
@@ -309,6 +353,59 @@ const settled = <T extends { id?: string; createdAt?: Date; updatedAt?: Date }>(
   return rest;
 };
 /** Whether a write moved the project up: its `updatedAt` is no longer the fixture's. */
+function faq(id: string, projectId: string, minute: number, requestId: string | null) {
+  return {
+    id,
+    project_id: projectId,
+    question: `sealed question ${minute}`,
+    answer: `sealed answer ${minute}`,
+    answered_by: ANN,
+    request_id: requestId,
+    created_at: at(minute),
+    updated_at: at(minute),
+  };
+}
+
+function decision(id: string, projectId: string, minute: number, requestId: string | null) {
+  return {
+    id,
+    project_id: projectId,
+    title: `sealed decision ${minute}`,
+    detail: null,
+    request_id: requestId,
+    rule: 'majority',
+    stakeholders_vote: true,
+    raised_by: BOB,
+    created_at: at(minute),
+    updated_at: at(minute),
+  };
+}
+
+function risk(
+  id: string,
+  projectId: string,
+  title: string,
+  severity: number,
+  likelihood: number,
+  minute: number
+) {
+  return {
+    id,
+    project_id: projectId,
+    title,
+    severity,
+    likelihood,
+    plan: null,
+    owner_subject: BOB,
+    raised_by: ANN,
+    created_at: at(minute),
+    updated_at: at(minute),
+  };
+}
+/** A risk without the moment the database last wrote it. */
+const risksOf = async (store: DataStore, projectId: string) =>
+  (await store.projects.listRisks([projectId])).map(({ updatedAt: _updatedAt, ...row }) => row);
+
 const touched = async (store: DataStore, projectId: string) =>
   (await store.projects.get(projectId))?.updatedAt.getTime() !== at(5).getTime();
 const named = (rows: { name: string; position: number }[]) =>
@@ -391,6 +488,23 @@ export const projectScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       await store.projects.update(PROJECT.portal, { name: 'Client portal', targetDate: null }),
       await store.projects.update(PROJECT.portal, { charterApproval: 'all', ownerSubject: BOB }),
+      settled(await store.projects.get(PROJECT.portal)),
+      // Closed with a note and put away, then opened again.
+      await store.projects.update(PROJECT.portal, {
+        closedAs: 'cancelled',
+        closedAt: at(80),
+        closedBy: BOB,
+        closingNote: 'sealed closing note',
+        archivedAt: at(81),
+      }),
+      settled(await store.projects.get(PROJECT.portal)),
+      await store.projects.update(PROJECT.portal, {
+        closedAs: null,
+        closedAt: null,
+        closedBy: null,
+        closingNote: null,
+        archivedAt: null,
+      }),
       settled(await store.projects.get(PROJECT.portal)),
       await touched(store, PROJECT.portal),
       await store.projects.update(uid(999), { name: 'x' }),
@@ -544,6 +658,34 @@ export const projectScenarios: Scenario<DataStore>[] = [
     },
   },
   {
+    method: 'projects.moveMilestone',
+    name: "to the front, past the end, where it is; another project's",
+    fixture,
+    run: async (store) => {
+      const launch = await store.projects.addMilestone(PROJECT.portal, {
+        name: 'Launch',
+        dueDate: null,
+      });
+      const plan = async () => named(await store.projects.listMilestones([PROJECT.portal]));
+      const before = await plan();
+      const toFront = await store.projects.moveMilestone(PROJECT.portal, launch, 0);
+      const front = await plan();
+      await store.projects.moveMilestone(PROJECT.portal, STEP.charter, 99);
+      const pastEnd = await plan();
+      await store.projects.moveMilestone(PROJECT.portal, STEP.design, 1);
+      return [
+        before,
+        toFront,
+        front,
+        pastEnd,
+        await plan(),
+        await touched(store, PROJECT.portal),
+        await store.projects.moveMilestone(PROJECT.move, STEP.design, 0),
+        named(await store.projects.listMilestones([PROJECT.move])),
+      ];
+    },
+  },
+  {
     method: 'projects.deleteMilestone',
     name: "takes its deliverables; another project's",
     fixture,
@@ -610,6 +752,7 @@ export const projectScenarios: Scenario<DataStore>[] = [
         reviewedAt: at(50),
         reviewNote: 'sealed note',
         helperAgentId: BOT.watcher,
+        blockedReason: 'sealed reason',
       });
       const emails = (await store.projects.listDeliverables([PROJECT.portal])).find(
         (row) => row.id === WORK.emails
@@ -620,6 +763,41 @@ export const projectScenarios: Scenario<DataStore>[] = [
         emails?.updatedAt.getTime() !== at(0).getTime(),
         await touched(store, PROJECT.portal),
         await store.projects.updateDeliverable(PROJECT.move, WORK.emails, { status: 'done' }),
+      ];
+    },
+  },
+  {
+    method: 'projects.moveDeliverable',
+    name: "within its milestone; to another; not to another project's milestone",
+    fixture,
+    run: async (store) => {
+      const plan = async () =>
+        (await store.projects.listDeliverables([PROJECT.portal])).map(
+          (row) =>
+            `${row.milestoneId === STEP.design ? 'design' : 'charter'} ${row.position} ${row.name}`
+        );
+      const first = await store.projects.moveDeliverable(PROJECT.portal, WORK.emails, {
+        milestoneId: STEP.design,
+        position: 0,
+      });
+      const within = await plan();
+      await store.projects.moveDeliverable(PROJECT.portal, WORK.flow, {
+        milestoneId: STEP.charter,
+        position: 5,
+      });
+      return [
+        first,
+        within,
+        await plan(),
+        await touched(store, PROJECT.portal),
+        await store.projects.moveDeliverable(PROJECT.portal, WORK.list, {
+          milestoneId: STEP.floor,
+          position: 0,
+        }),
+        await store.projects.moveDeliverable(PROJECT.move, WORK.list, {
+          milestoneId: STEP.floor,
+          position: 0,
+        }),
       ];
     },
   },
@@ -848,6 +1026,119 @@ export const projectScenarios: Scenario<DataStore>[] = [
       await store.projects.discardUpdateDraft(PROJECT.portal, NOTE.draft),
       await store.projects.discardUpdateDraft(PROJECT.portal, NOTE.draft),
       (await store.projects.listUpdates(PROJECT.portal)).map((row) => row.id),
+    ],
+  },
+  {
+    method: 'projects.editPostedUpdate',
+    name: "a posted update is corrected; not a draft, not another project's",
+    fixture,
+    run: async (store) => {
+      const edited = { body: 'sealed as corrected', editedAt: at(70) };
+      return [
+        await store.projects.editPostedUpdate(PROJECT.move, NOTE.first, edited),
+        await store.projects.editPostedUpdate(PROJECT.portal, NOTE.draft, edited),
+        await store.projects.editPostedUpdate(PROJECT.portal, NOTE.first, edited),
+        (await store.projects.listUpdates(PROJECT.portal)).map(
+          ({ id, status, body, editedAt }) => ({
+            id,
+            status,
+            body,
+            editedAt,
+          })
+        ),
+        await touched(store, PROJECT.portal),
+      ];
+    },
+  },
+  {
+    method: 'projects.deletePostedUpdate',
+    name: "a posted update goes; a draft stays; not another project's",
+    fixture,
+    run: async (store) => [
+      await store.projects.deletePostedUpdate(PROJECT.move, NOTE.first),
+      await store.projects.deletePostedUpdate(PROJECT.portal, NOTE.draft),
+      await store.projects.deletePostedUpdate(PROJECT.portal, NOTE.first),
+      (await store.projects.listUpdates(PROJECT.portal)).map((row) => row.id),
+      await touched(store, PROJECT.portal),
+    ],
+  },
+  {
+    method: 'projects.listRisks',
+    name: 'by project, oldest first, each with what it touches in plan order',
+    fixture,
+    run: async (store) => [
+      await store.projects.listRisks([PROJECT.portal, PROJECT.move]),
+      await store.projects.listRisks([PROJECT.bobs]),
+      await store.projects.listRisks([]),
+    ],
+  },
+  {
+    method: 'projects.addRisk',
+    name: "tied to the project's own milestones and deliverables only; to none",
+    fixture,
+    run: async (store) => {
+      const about = {
+        title: 'sealed title',
+        severity: 2,
+        likelihood: 3,
+        plan: 'sealed plan',
+        ownerSubject: BOB,
+        raisedBy: ANN,
+      };
+      const tied = await store.projects.addRisk(PROJECT.portal, {
+        ...about,
+        milestoneIds: [STEP.charter, STEP.floor],
+        deliverableIds: [WORK.list, WORK.plan],
+      });
+      const whole = await store.projects.addRisk(PROJECT.portal, {
+        ...about,
+        plan: null,
+        ownerSubject: null,
+        milestoneIds: [],
+        deliverableIds: [],
+      });
+      return [
+        (await store.projects.listRisks([PROJECT.portal]))
+          .filter((row) => row.id === tied || row.id === whole)
+          .map(({ id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...row }) => row),
+        await touched(store, PROJECT.portal),
+      ];
+    },
+  },
+  {
+    method: 'projects.updateRisk',
+    name: "given fields only; ties replaced when given; not another project's",
+    fixture,
+    run: async (store) => [
+      await store.projects.updateRisk(PROJECT.move, RISK.staging, { title: 'x' }),
+      await store.projects.updateRisk(PROJECT.portal, RISK.staging, {
+        likelihood: 1,
+        ownerSubject: null,
+      }),
+      await risksOf(store, PROJECT.portal),
+      await store.projects.updateRisk(PROJECT.portal, RISK.staging, {
+        status: 'resolved',
+        resolution: 'sealed how it ended',
+        resolvedBy: ANN,
+        resolvedAt: at(70),
+        ties: { milestoneIds: [STEP.charter, STEP.floor], deliverableIds: [] },
+      }),
+      (await risksOf(store, PROJECT.portal)).filter((row) => row.id === RISK.staging),
+      await touched(store, PROJECT.portal),
+    ],
+  },
+  {
+    method: 'projects.deleteRisk',
+    name: "goes with what it touched; not another project's",
+    fixture,
+    run: async (store) => [
+      await store.projects.deleteRisk(PROJECT.move, RISK.staging),
+      await store.projects.deleteRisk(PROJECT.portal, RISK.staging),
+      (await store.projects.listRisks([PROJECT.portal])).map((row) => row.id),
+      await touched(store, PROJECT.portal),
+      // A milestone that goes takes its ties, not the risk.
+      await store.projects.deleteMilestone(PROJECT.portal, STEP.design),
+      (await store.projects.listRisks([PROJECT.portal])).map((row) => row.id),
     ],
   },
   {
@@ -1197,5 +1488,166 @@ export const projectScenarios: Scenario<DataStore>[] = [
       await touched(store, PROJECT.move),
       await touched(store, PROJECT.portal),
     ],
+  },
+  {
+    method: 'projects.listPublic',
+    name: 'the running public ones, newest first; a closed one is left out',
+    fixture,
+    run: async (store) => {
+      const none = ids(await store.projects.listPublic(10));
+      await store.projects.update(PROJECT.portal, { visibility: 'public' });
+      await store.projects.update(PROJECT.move, { visibility: 'public' });
+      await store.projects.update(PROJECT.bobs, { visibility: 'public', closedAs: 'completed' });
+      const both = await store.projects.listPublic(10);
+      return [
+        none,
+        new Set(ids(both)).size === 2 && both.every((row) => row.visibility === 'public'),
+        both.some((row) => row.id === PROJECT.bobs),
+        (await store.projects.listPublic(1)).length,
+      ];
+    },
+  },
+  {
+    method: 'projects.listFaqs',
+    name: "one project's, oldest first; none",
+    fixture,
+    run: async (store) => [
+      await store.projects.listFaqs(PROJECT.portal),
+      (await store.projects.listFaqs(PROJECT.move)).map((row) => row.id),
+      await store.projects.listFaqs(PROJECT.bobs),
+    ],
+  },
+  {
+    method: 'projects.addFaq',
+    name: 'from an ask, and written by hand',
+    fixture,
+    run: async (store) => {
+      const about = { question: 'sealed q', answer: 'sealed a', answeredBy: BOB };
+      const asked = await store.projects.addFaq(PROJECT.bobs, { ...about, requestId: null });
+      const tied = await store.projects.addFaq(PROJECT.move, { ...about, requestId: ASK.moves });
+      const shape = async (projectId: string, id: string) =>
+        (await store.projects.listFaqs(projectId))
+          .filter((row) => row.id === id)
+          .map(({ id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...row }) => row);
+      return [await shape(PROJECT.bobs, asked), await shape(PROJECT.move, tied)];
+    },
+  },
+  {
+    method: 'projects.updateFaq',
+    name: "rewords the project's own; the other half stays",
+    fixture,
+    run: async (store) => [
+      await store.projects.updateFaq(PROJECT.move, FAQ.phones, { answer: 'no' }),
+      await store.projects.updateFaq(PROJECT.portal, FAQ.phones, {
+        answer: 'sealed better answer',
+      }),
+      await store.projects.updateFaq(PROJECT.portal, FAQ.history, { question: 'sealed better q' }),
+      (await store.projects.listFaqs(PROJECT.portal)).map((row) => ({
+        id: row.id,
+        question: row.question,
+        answer: row.answer,
+        reworded: row.updatedAt.getTime() !== row.createdAt.getTime(),
+      })),
+    ],
+  },
+  {
+    method: 'projects.deleteFaq',
+    name: "the project's own, once",
+    fixture,
+    run: async (store) => [
+      await store.projects.deleteFaq(PROJECT.move, FAQ.phones),
+      await store.projects.deleteFaq(PROJECT.portal, FAQ.phones),
+      await store.projects.deleteFaq(PROJECT.portal, FAQ.phones),
+      (await store.projects.listFaqs(PROJECT.portal)).map((row) => row.id),
+    ],
+  },
+  {
+    method: 'projects.listDecisions',
+    name: "one project's, newest first, each with its votes oldest first; none",
+    fixture,
+    run: async (store) => [
+      await store.projects.listDecisions(PROJECT.portal),
+      (await store.projects.listDecisions(PROJECT.move)).map((row) => row.id),
+      await store.projects.listDecisions(PROJECT.bobs),
+    ],
+  },
+  {
+    method: 'projects.addDecision',
+    name: 'opens with the rule it is given and no votes',
+    fixture,
+    run: async (store) => {
+      const id = await store.projects.addDecision(PROJECT.bobs, {
+        title: 'sealed title',
+        detail: 'sealed detail',
+        requestId: null,
+        rule: 'plurality',
+        stakeholdersVote: false,
+        raisedBy: BOB,
+      });
+      return (await store.projects.listDecisions(PROJECT.bobs)).map(
+        ({ id: rowId, createdAt: _createdAt, updatedAt: _updatedAt, ...row }) => ({
+          ...row,
+          isNew: rowId === id,
+        })
+      );
+    },
+  },
+  {
+    method: 'projects.decideDecision',
+    name: 'an open one is deferred, then decided for good; not another project’s',
+    fixture,
+    run: async (store) => {
+      const outcome = {
+        status: 'deferred',
+        reason: 'sealed why',
+        overrideNote: null,
+        deferredUntil: 'after UAT',
+        decidedBy: ANN,
+        decidedAt: at(90),
+        deliverableId: null,
+      };
+      const accepted = {
+        ...outcome,
+        status: 'accepted',
+        overrideNote: 'sealed override',
+        deferredUntil: null,
+        deliverableId: WORK.list,
+      };
+      const one = async () =>
+        (await store.projects.listDecisions(PROJECT.portal))
+          .filter((row) => row.id === CALL.spanish)
+          .map(({ votes: _votes, createdAt: _createdAt, updatedAt: _updatedAt, ...row }) => row);
+      const wrong = await store.projects.decideDecision(PROJECT.move, CALL.spanish, outcome);
+      const deferred = await store.projects.decideDecision(PROJECT.portal, CALL.spanish, outcome);
+      const then = await one();
+      return [
+        wrong,
+        deferred,
+        then,
+        await store.projects.decideDecision(PROJECT.portal, CALL.spanish, accepted),
+        await store.projects.decideDecision(PROJECT.portal, CALL.spanish, outcome),
+        await store.projects.decideDecision(PROJECT.portal, CALL.sso, outcome),
+        await one(),
+      ];
+    },
+  },
+  {
+    method: 'projects.castVote',
+    name: 'a vote is cast and changed while it is open; not once decided, not another project’s',
+    fixture,
+    run: async (store) => {
+      const votes = async () =>
+        (await store.projects.listDecisions(PROJECT.portal))
+          .filter((row) => row.id === CALL.spanish)
+          .flatMap((row) => row.votes.map((vote) => `${vote.subject} ${vote.vote}`))
+          .sort();
+      return [
+        await store.projects.castVote(PROJECT.move, CALL.spanish, ANN, 'against'),
+        await store.projects.castVote(PROJECT.portal, CALL.sso, BOB, 'for'),
+        await store.projects.castVote(PROJECT.portal, CALL.spanish, BOB, 'for'),
+        await store.projects.castVote(PROJECT.portal, CALL.spanish, 'dee', 'abstain'),
+        await votes(),
+      ];
+    },
   },
 ];

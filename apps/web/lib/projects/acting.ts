@@ -11,7 +11,7 @@
  */
 
 import { getDataStore, type DeliverablePatch, type ProjectRecord } from '@renkei/db';
-import { isRecord, isString } from '@renkei/guards';
+import { asRecord, isRecord, isString } from '@renkei/guards';
 import { resolveArtifactAccess } from '@/lib/chat/artifact-access';
 import { wrapKeyUnder } from '@/lib/chat/chat-keys';
 import { openText, sealText } from '@/lib/chat/content-crypto';
@@ -19,7 +19,30 @@ import { getIdentityDisplay } from '@/lib/identity';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { isUuid } from '@/lib/uuid';
-import { canAnswerRequests, canKeepFiles, readRequest, readRequestAnswer } from './asking';
+import {
+  canAnswerRequests,
+  canKeepFiles,
+  readFaq,
+  readRequest,
+  readRequestAnswer,
+  REQUEST_TITLE_MAX_CHARS,
+} from './asking';
+import {
+  canDecide,
+  canWithdraw,
+  DECISION_TITLE_MAX_CHARS,
+  isDecisionRule,
+  isDecisionStatus,
+  isUndecided,
+  isVote,
+  overrideRefusal,
+  readDecision,
+  readDecisionStep,
+  ruleMet,
+  tally,
+  voteRefusal,
+  votesAs,
+} from './decisions';
 import { askProjectBot } from './bot-work';
 import {
   askBotRefusal,
@@ -49,6 +72,7 @@ import {
   readCharterDraft,
   readDeliverable,
   readDeliverableChange,
+  readDeliverableMove,
   readHelper,
   readMilestone,
   readBot,
@@ -59,13 +83,16 @@ import {
   readMilestoneChange,
   readProjectChange,
   readSendBack,
+  MAX_DELIVERABLES_PER_MILESTONE,
 } from './requests';
 import {
   canChangePlan,
   canManagePeople,
   deliverableChangeRefusal,
   isProjectRole,
+  isTeam,
   memberChangeRefusal,
+  seesInside,
   type ProjectRole,
 } from './roles';
 import { settleCharter } from './settle-charter';
@@ -92,7 +119,15 @@ import { canMoveFiles, moveOf, startsAgain } from './moving';
 import { ticketCards } from './ticket-cards';
 import { readTicket, ticketKeyOf, ticketRefusal, TICKETS_MAX, type TicketsView } from './tickets';
 import { writeUpdate } from './update-draft';
-import { canPostUpdates, readUpdateText, updateFacts, updatePeriod } from './updates';
+import {
+  canCorrectUpdates,
+  canPostUpdates,
+  readUpdateText,
+  updateFacts,
+  updatePeriod,
+} from './updates';
+import { canCloseProject, closedRefusal, isClosedAs, readClosing } from './closing';
+import { canChangeRisks, readRisk, readRiskChange, riskLevel } from './risks';
 
 /** Who is acting on a project: a person on it, or one of their bots for them. */
 export interface ProjectActor {
@@ -283,6 +318,16 @@ export async function changeProject(actor: ProjectActor, body: unknown): Promise
       'read-only',
       'Only the project manager names the sponsors and how they approve.'
     );
+  const rules =
+    change.visibility !== undefined ||
+    change.decisionRule !== undefined ||
+    change.stakeholdersVote !== undefined;
+  if (rules && !canManagePeople(actor.role))
+    return refuse(
+      403,
+      'read-only',
+      'Only the project manager says who can find the project and how it decides.'
+    );
   const store = getDataStore();
   const projectId = actor.project.id;
   if (sponsors !== undefined) {
@@ -306,6 +351,74 @@ export async function deleteProject(actor: ProjectActor): Promise<Done> {
     return refuse(403, 'read-only', 'Only the project manager deletes the project.');
   if (!(await getDataStore().projects.delete(actor.project.id))) return NO_PROJECT;
   await deleteProjectKey(actor.project.id);
+  return { ok: true };
+}
+
+/**
+ * End the project, open it again, or put a closed one away: the project
+ * manager's, and a person's. Everyone on it is told when it ends and
+ * when it opens again.
+ */
+export async function closeProject(actor: ProjectActor, body: unknown): Promise<Done> {
+  if (!canCloseProject(actor.role))
+    return refuse(
+      403,
+      'read-only',
+      'Only the project manager closes a project, opens it again or archives it.'
+    );
+  if (actor.bot) return refused('Ending a project is for a person to decide.');
+  const read = readClosing(body);
+  if (!read.ok) return invalid(read.error);
+  const step = read.value;
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  const closedAs = isClosedAs(actor.project.closedAs) ? actor.project.closedAs : null;
+  const tellEveryone = async (kind: 'project_closed' | 'project_reopened', headline: string) =>
+    notifyProject({
+      ...told(actor, `/projects/${projectId}`),
+      kind,
+      to: (await store.projects.listMembers([projectId])).map((member) => member.subject),
+      headline,
+    });
+
+  if (step.step === 'archive') {
+    if (!closedAs)
+      return refused('Only a project that has ended is archived. Complete or cancel it first.');
+    await store.projects.update(projectId, { archivedAt: step.archived ? new Date() : null });
+    return { ok: true };
+  }
+  if (step.step === 'reopen') {
+    if (!closedAs) return refused('This project is already open.');
+    await store.projects.update(projectId, {
+      closedAs: null,
+      closedAt: null,
+      closedBy: null,
+      closingNote: null,
+      archivedAt: null,
+    });
+    await tellEveryone(
+      'project_reopened',
+      `${await nameOf(actor)} opened “${actor.project.name}” again`
+    );
+    return { ok: true };
+  }
+  if (closedAs) return refused(closedRefusal(closedAs));
+  let closingNote: string | null = null;
+  if (step.note) {
+    const sealing = await sealer(actor);
+    if (!sealing.ok) return sealing;
+    closingNote = sealing.seal(step.note);
+  }
+  await store.projects.update(projectId, {
+    closedAs: step.as,
+    closedAt: new Date(),
+    closedBy: actor.subject,
+    closingNote,
+  });
+  await tellEveryone(
+    'project_closed',
+    `${await nameOf(actor)} marked “${actor.project.name}” ${step.as}`
+  );
   return { ok: true };
 }
 
@@ -439,12 +552,15 @@ export async function changeMilestone(
   if (!isUuid(milestoneId)) return NO_MILESTONE;
   const read = readMilestoneChange(body);
   if (!read.ok) return invalid(read.error);
-  const { done, ...rest } = read.value;
-  const updated = await getDataStore().projects.updateMilestone(actor.project.id, milestoneId, {
+  const { done, position, ...rest } = read.value;
+  const projects = getDataStore().projects;
+  const updated = await projects.updateMilestone(actor.project.id, milestoneId, {
     ...rest,
     ...(done === undefined ? {} : { doneAt: done ? new Date() : null }),
   });
-  return updated ? { ok: true } : NO_MILESTONE;
+  if (!updated) return NO_MILESTONE;
+  if (position !== undefined) await projects.moveMilestone(actor.project.id, milestoneId, position);
+  return { ok: true };
 }
 
 /** Remove a milestone with its deliverables (whoever changes the plan). */
@@ -478,8 +594,11 @@ export async function addDeliverable(
 
 /**
  * Change a deliverable: `{ sendBack: note }` sends it back, `{ helper }`
- * hands it to one of its owner's bots (or takes it back), anything else
- * is a change to its name, date, owner, status or what done looks like.
+ * hands it to one of its owner's bots (or takes it back), `{ position }`
+ * or `{ milestoneId }` moves it in the plan, anything else is a change
+ * to its name, date, owner, status or what done looks like. Blocked is
+ * a status that comes with what is in the way (`blockedReason`), which
+ * whoever runs the plan is told and which goes when the work moves on.
  * `decides` false is a caller that may move work along but not judge it:
  * it cannot make a deliverable done or open a done one again.
  */
@@ -547,9 +666,29 @@ export async function changeDeliverable(
     return { ok: true };
   }
 
+  const move = readDeliverableMove(body);
+  if (move) {
+    if (!move.ok) return invalid(move.error);
+    if (!canChangePlan(actor.role)) return PLAN_ONLY;
+    const milestoneId = move.value.milestoneId ?? deliverable.milestoneId;
+    const placed = await store.projects.moveDeliverable(projectId, deliverableId, {
+      milestoneId,
+      // No place given: last under its milestone.
+      position: move.value.position ?? MAX_DELIVERABLES_PER_MILESTONE,
+    });
+    if (!placed) return NO_MILESTONE;
+    // A move alone is done; one sent with other changes goes on to them.
+    const { milestoneId: _to, position: _place, ...rest } = asRecord(body);
+    if (Object.keys(rest).length === 0) return { ok: true };
+    body = rest;
+  }
+
   const read = readDeliverableChange(body);
   if (!read.ok) return invalid(read.error);
-  const { doneWhen, ...change } = read.value;
+  const { doneWhen, blockedReason, ...change } = read.value;
+  const status = change.status ?? deliverable.status;
+  if (blockedReason !== undefined && status !== 'blocked')
+    return invalid('Only blocked work says what is in the way.');
   const moved = change.status !== undefined && change.status !== deliverable.status;
   if (!decides && moved && (change.status === 'done' || deliverable.status === 'done'))
     return refused(
@@ -577,6 +716,13 @@ export async function changeDeliverable(
     if (!sealing.ok) return sealing;
     patch.doneWhen = doneWhen.length > 0 ? sealing.seal(JSON.stringify(doneWhen)) : null;
   }
+  if (blockedReason !== undefined) {
+    const sealing = await sealer(actor);
+    if (!sealing.ok) return sealing;
+    patch.blockedReason = sealing.seal(blockedReason);
+  }
+  // What was in the way goes with the status it explained.
+  if (moved && deliverable.status === 'blocked') patch.blockedReason = null;
   if (moved && change.status === 'in_review') patch.handedInAt = new Date();
   if (moved && change.status === 'done') {
     patch.reviewedBy = me;
@@ -585,6 +731,13 @@ export async function changeDeliverable(
   }
   const updated = await store.projects.updateDeliverable(projectId, deliverableId, patch);
   if (!updated) return NO_DELIVERABLE;
+  if (moved && change.status === 'blocked')
+    notifyProject({
+      ...tell,
+      kind: 'project_blocked',
+      to: members.filter((member) => canChangePlan(member.role)).map((member) => member.subject),
+      headline: `${await nameOf(actor)} marked “${deliverable.name}” blocked: ${blockedReason}`,
+    });
   if (moved && change.status === 'in_review')
     notifyProject({
       ...tell,
@@ -667,6 +820,7 @@ export async function writeCharter(
   if (!read.ok) return invalid(read.error);
   const project = await loadProject(actor.subject, actor.project.id);
   if (!project) return NO_PROJECT;
+  if (!seesInside(actor.role)) return refused('The charter is for the people on the project.');
   const refusal = charterRefusal(actor, project, 'write');
   if (refusal) return refused(refusal);
   const sealing = await sealer(actor);
@@ -806,11 +960,24 @@ export async function changeCharter(
 
 // ——— requests ———
 
-const NO_REQUEST = refuse(404, 'not-found', 'No such request');
+const NO_REQUEST = refuse(404, 'not-found', 'No such ask');
+const NO_DECISION = refuse(404, 'not-found', 'No such decision');
+const NO_FAQ = refuse(404, 'not-found', 'No such answer in the FAQ');
+const ANSWERED = refused('This was already answered.');
+
+const asksUrl = (projectId: string): string => `/projects/${projectId}?tab=asks`;
+const decisionsUrl = (projectId: string): string => `/projects/${projectId}?tab=decisions`;
+
+/** The subjects of everyone on the project in one of these roles. */
+async function subjectsWho(projectId: string, may: (role: ProjectRole) => boolean) {
+  return (await membersOf(projectId))
+    .filter((member) => may(member.role))
+    .map((member) => member.subject);
+}
 
 /**
- * Ask for something on the project. Anyone on it may; it goes to
- * whoever runs the plan and becomes nothing until they answer.
+ * Raise an ask: a question, or a request for something to be done or
+ * changed. Anyone on the project may; whoever runs the plan is told.
  */
 export async function sendRequest(
   actor: ProjectActor,
@@ -822,48 +989,139 @@ export async function sendRequest(
   if (!sealing.ok) return sealing;
   const store = getDataStore();
   const projectId = actor.project.id;
+  const ask = read.value;
   const requestId = await store.projects.addRequest(projectId, {
     askedBy: actor.subject,
-    body: sealing.seal(read.value),
+    kind: ask.kind,
+    title: ask.title ? sealing.seal(ask.title) : null,
+    body: sealing.seal(ask.text),
   });
-  const members = await store.projects.listMembers([projectId]);
   notifyProject({
-    ...told(actor, `/projects/${projectId}?tab=requests`),
+    ...told(actor, asksUrl(projectId)),
     kind: 'project_request_waiting',
-    to: members
-      .filter((member) => isProjectRole(member.role) && canAnswerRequests(member.role))
-      .map((member) => member.subject),
-    headline: `${await nameOf(actor)} asked for something on “${actor.project.name}”`,
+    to: await subjectsWho(projectId, canAnswerRequests),
+    headline:
+      ask.kind === 'question'
+        ? `${await nameOf(actor)} asked a question on “${actor.project.name}”`
+        : `${await nameOf(actor)} asked for something on “${actor.project.name}”`,
   });
   return { ok: true, requestId };
 }
 
+/** Open a decision under the project's rule; the people who vote on it are told. */
+async function openDecision(
+  actor: ProjectActor,
+  decision: {
+    title: string;
+    detail: string | null;
+    requestId: string | null;
+    stakeholdersVote?: boolean;
+  },
+  seal: (text: string) => string
+): Promise<string> {
+  const projectId = actor.project.id;
+  const stakeholdersVote = actor.project.stakeholdersVote && decision.stakeholdersVote !== false;
+  const decisionId = await getDataStore().projects.addDecision(projectId, {
+    title: seal(decision.title),
+    detail: decision.detail ? seal(decision.detail) : null,
+    requestId: decision.requestId,
+    rule: isDecisionRule(actor.project.decisionRule) ? actor.project.decisionRule : 'majority',
+    stakeholdersVote,
+    raisedBy: actor.subject,
+  });
+  notifyProject({
+    ...told(actor, decisionsUrl(projectId)),
+    kind: 'project_decision_open',
+    to: await subjectsWho(projectId, (role) => votesAs(role, { stakeholdersVote }) !== null),
+    headline: `A decision on “${actor.project.name}” is open for your vote: ${decision.title}`,
+  });
+  return decisionId;
+}
+
 /**
- * Answer a request: take it on as a deliverable under a milestone,
- * answer it with a note, or decline it with one. Whoever runs the plan
- * answers, once; the person who asked is told.
+ * Answer an ask. Whoever runs the plan takes it on as a deliverable
+ * under a milestone, answers it with a note (kept in the FAQ when they
+ * say so), declines it with one, or puts it to a decision; whoever asked
+ * may withdraw it while it waits. The person who asked is told.
  */
 export async function answerRequest(
   actor: ProjectActor,
   requestId: string,
   body: unknown
-): Promise<Done<{ deliverableId: string | null }>> {
-  if (!canAnswerRequests(actor.role))
-    return refused('The project manager or product owner answers requests.');
-  if (actor.bot) return refused('A request is answered by a person.');
+): Promise<Done<{ deliverableId: string | null; decisionId: string | null }>> {
+  if (actor.bot) return refused('An ask is answered by a person.');
   if (!isUuid(requestId)) return NO_REQUEST;
   const read = readRequestAnswer(body);
   if (!read.ok) return invalid(read.error);
+  const given = read.value;
   const store = getDataStore();
   const projectId = actor.project.id;
   const request = (await store.projects.listRequests(projectId)).find(
     (item) => item.id === requestId
   );
-  if (!request) return NO_REQUEST;
-  if (request.status !== 'open') return refused('This request was already answered.');
+  // An ask someone reading along did not raise is not theirs to know of.
+  if (!request || (!isTeam(actor.role) && request.askedBy !== actor.subject)) return NO_REQUEST;
+  if (
+    given.kind === 'withdraw' ? request.askedBy !== actor.subject : !canAnswerRequests(actor.role)
+  )
+    return refused(
+      given.kind === 'withdraw'
+        ? 'Only whoever asked withdraws it.'
+        : 'The project manager or product owner answers asks.'
+    );
+  if (request.status !== 'open') return ANSWERED;
+  const now = new Date();
+  const waiting = (await store.projects.listDecisions(projectId)).filter(
+    (decision) =>
+      decision.requestId === requestId && isUndecided({ status: asStatus(decision.status) })
+  );
+
+  if (given.kind === 'withdraw') {
+    const withdrawn = await store.projects.answerRequest(projectId, requestId, {
+      status: 'withdrawn',
+      answeredBy: actor.subject,
+      answeredAt: now,
+      note: null,
+      deliverableId: null,
+    });
+    if (!withdrawn) return ANSWERED;
+    // The decision it was put to goes with it.
+    for (const decision of waiting)
+      await store.projects.decideDecision(projectId, decision.id, {
+        status: 'withdrawn',
+        reason: null,
+        overrideNote: null,
+        deferredUntil: null,
+        decidedBy: actor.subject,
+        decidedAt: now,
+        deliverableId: null,
+      });
+    return { ok: true, deliverableId: null, decisionId: null };
+  }
+
   const sealing = await sealer(actor);
   if (!sealing.ok) return sealing;
-  const given = read.value;
+  const opened = async (stored: string | null) => (stored ? openAs(actor, stored) : null);
+  if (given.kind === 'decide') {
+    if (waiting.length > 0) return refused('This is already waiting on a decision.');
+    const text = await opened(request.body);
+    const title = (await opened(request.title)) ?? text;
+    if (!title) return refuse(409, 'locked', 'The ask cannot be read right now.');
+    const decisionId = await openDecision(
+      actor,
+      {
+        title: title.slice(0, DECISION_TITLE_MAX_CHARS),
+        detail: request.title ? text : null,
+        requestId,
+        ...(given.stakeholdersVote === undefined
+          ? {}
+          : { stakeholdersVote: given.stakeholdersVote }),
+      },
+      sealing.seal
+    );
+    return { ok: true, deliverableId: null, decisionId };
+  }
+
   let deliverableId: string | null = null;
   if (given.kind === 'accept') {
     deliverableId = await store.projects.addDeliverable(projectId, given.milestoneId, {
@@ -878,29 +1136,362 @@ export async function answerRequest(
   const answered = await store.projects.answerRequest(projectId, requestId, {
     status,
     answeredBy: actor.subject,
-    answeredAt: new Date(),
+    answeredAt: now,
     note: given.note ? sealing.seal(given.note) : null,
     deliverableId,
   });
-  if (!answered) return refused('This request was already answered.');
+  if (!answered) return ANSWERED;
+  if (given.kind === 'answer' && given.faq) {
+    const question = (await opened(request.title)) ?? (await opened(request.body));
+    if (question)
+      await store.projects.addFaq(projectId, {
+        question: sealing.seal(question.slice(0, REQUEST_TITLE_MAX_CHARS)),
+        answer: sealing.seal(given.note),
+        answeredBy: actor.subject,
+        requestId,
+      });
+  }
   const name = await nameOf(actor);
   notifyProject({
-    ...told(actor, `/projects/${projectId}?tab=requests`),
+    ...told(actor, asksUrl(projectId)),
     kind: 'project_request_answered',
     to: [request.askedBy],
     headline:
       status === 'accepted'
         ? `${name} took on what you asked for on “${actor.project.name}”`
         : status === 'answered'
-          ? `${name} answered your request on “${actor.project.name}”`
-          : `${name} declined your request on “${actor.project.name}”`,
+          ? `${name} answered what you asked on “${actor.project.name}”`
+          : `${name} declined what you asked on “${actor.project.name}”`,
+  });
+  return { ok: true, deliverableId, decisionId: null };
+}
+
+// ——— the FAQ ———
+
+const FAQ_ONLY = refused('The project manager or product owner keeps the FAQ.');
+
+/** Write an answer into the FAQ by hand (whoever runs the plan). */
+export async function addFaq(actor: ProjectActor, body: unknown): Promise<Done<{ faqId: string }>> {
+  if (!canAnswerRequests(actor.role)) return FAQ_ONLY;
+  const read = readFaq(body, { whole: true });
+  if (!read.ok) return invalid(read.error);
+  const sealing = await sealer(actor);
+  if (!sealing.ok) return sealing;
+  const { question = '', answer = '' } = read.value;
+  const faqId = await getDataStore().projects.addFaq(actor.project.id, {
+    question: sealing.seal(question),
+    answer: sealing.seal(answer),
+    answeredBy: actor.subject,
+    requestId: null,
+  });
+  return { ok: true, faqId };
+}
+
+export async function changeFaq(actor: ProjectActor, faqId: string, body: unknown): Promise<Done> {
+  if (!canAnswerRequests(actor.role)) return FAQ_ONLY;
+  if (!isUuid(faqId)) return NO_FAQ;
+  const read = readFaq(body, { whole: false });
+  if (!read.ok) return invalid(read.error);
+  const sealing = await sealer(actor);
+  if (!sealing.ok) return sealing;
+  const { question, answer } = read.value;
+  const changed = await getDataStore().projects.updateFaq(actor.project.id, faqId, {
+    ...(question ? { question: sealing.seal(question) } : {}),
+    ...(answer ? { answer: sealing.seal(answer) } : {}),
+  });
+  return changed ? { ok: true } : NO_FAQ;
+}
+
+export async function removeFaq(actor: ProjectActor, faqId: string): Promise<Done> {
+  if (!canAnswerRequests(actor.role)) return FAQ_ONLY;
+  if (!isUuid(faqId)) return NO_FAQ;
+  return (await getDataStore().projects.deleteFaq(actor.project.id, faqId)) ? { ok: true } : NO_FAQ;
+}
+
+// ——— decisions ———
+
+const asStatus = (status: string) => (isDecisionStatus(status) ? status : 'open');
+
+/** Write something down to be decided (the team). It opens for votes. */
+export async function raiseDecision(
+  actor: ProjectActor,
+  body: unknown
+): Promise<Done<{ decisionId: string }>> {
+  if (!isTeam(actor.role))
+    return refused('The people working on the project put things to a decision. Ask in its chat.');
+  if (actor.bot) return refused('A decision is put by a person.');
+  const read = readDecision(body);
+  if (!read.ok) return invalid(read.error);
+  const sealing = await sealer(actor);
+  if (!sealing.ok) return sealing;
+  const decisionId = await openDecision(actor, { ...read.value, requestId: null }, sealing.seal);
+  return { ok: true, decisionId };
+}
+
+/**
+ * Vote on a decision, decide it, or take it back (decisions.ts says who
+ * may do which). Accepting one its rule does not carry needs a note on
+ * why. What is decided of an ask is its answer: accepted, it becomes the
+ * deliverable named, or stands answered; rejected, it is declined.
+ */
+export async function changeDecision(
+  actor: ProjectActor,
+  decisionId: string,
+  body: unknown
+): Promise<Done<{ deliverableId: string | null }>> {
+  if (actor.bot) return refused('A decision is made by people.');
+  if (!isUuid(decisionId)) return NO_DECISION;
+  const read = readDecisionStep(body);
+  if (!read.ok) return invalid(read.error);
+  const given = read.value;
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  const row = (await store.projects.listDecisions(projectId)).find(
+    (item) => item.id === decisionId
+  );
+  if (!row) return NO_DECISION;
+  const members = await membersOf(projectId);
+  const request = row.requestId
+    ? (await store.projects.listRequests(projectId)).find((item) => item.id === row.requestId)
+    : undefined;
+  const decision = {
+    status: asStatus(row.status),
+    stakeholdersVote: row.stakeholdersVote,
+    raisedBy: row.raisedBy,
+    askedBy: request?.askedBy ?? null,
+    votes: row.votes.flatMap((vote) =>
+      isVote(vote.vote) ? [{ subject: vote.subject, vote: vote.vote }] : []
+    ),
+  };
+  const viewer = { subject: actor.subject, role: actor.role };
+
+  if (given.step === 'vote') {
+    const refusal = voteRefusal(actor.role, decision);
+    if (refusal) return refused(refusal);
+    return (await store.projects.castVote(projectId, decisionId, actor.subject, given.vote))
+      ? { ok: true, deliverableId: null }
+      : NO_DECISION;
+  }
+  if (!isUndecided(decision)) return refused('This was already decided.');
+  const now = new Date();
+  const outcome = {
+    reason: null,
+    overrideNote: null,
+    deferredUntil: null,
+    decidedBy: actor.subject,
+    decidedAt: now,
+    deliverableId: null,
+  };
+  if (given.step === 'withdraw') {
+    if (!canWithdraw(decision, viewer))
+      return refused('Whoever put this to a decision, or whoever decides it, takes it back.');
+    return (await store.projects.decideDecision(projectId, decisionId, {
+      ...outcome,
+      status: 'withdrawn',
+    }))
+      ? { ok: true, deliverableId: null }
+      : NO_DECISION;
+  }
+  if (!canDecide(actor.role))
+    return refused('The project manager or product owner records how a decision ended.');
+  const sealing = await sealer(actor);
+  if (!sealing.ok) return sealing;
+  const title = (await openAs(actor, row.title)) ?? 'a decision';
+  const tell = { ...told(actor, decisionsUrl(projectId)), to: members.map((item) => item.subject) };
+  const name = await nameOf(actor);
+
+  if (given.step === 'defer') {
+    const deferred = await store.projects.decideDecision(projectId, decisionId, {
+      ...outcome,
+      status: 'deferred',
+      reason: sealing.seal(given.reason),
+      deferredUntil: given.until,
+    });
+    if (!deferred) return NO_DECISION;
+    notifyProject({
+      ...tell,
+      kind: 'project_decided',
+      headline: `${name} deferred “${title}” on “${actor.project.name}”`,
+    });
+    return { ok: true, deliverableId: null };
+  }
+
+  let deliverableId: string | null = null;
+  if (given.step === 'accept') {
+    const rule = isDecisionRule(row.rule) ? row.rule : 'majority';
+    const unmet = overrideRefusal(ruleMet(rule, tally(decision, members).team), given.overrideNote);
+    if (unmet) return refuse(409, 'rule-not-met', unmet);
+    if (given.deliverable) {
+      deliverableId = await store.projects.addDeliverable(
+        projectId,
+        given.deliverable.milestoneId,
+        { name: given.deliverable.name, ownerSubject: null, dueDate: null }
+      );
+      if (!deliverableId) return NO_MILESTONE;
+    }
+  }
+  const accepted = given.step === 'accept';
+  const reason = given.reason ? sealing.seal(given.reason) : null;
+  const decided = await store.projects.decideDecision(projectId, decisionId, {
+    ...outcome,
+    status: accepted ? 'accepted' : 'rejected',
+    reason,
+    overrideNote:
+      given.step === 'accept' && given.overrideNote ? sealing.seal(given.overrideNote) : null,
+    deliverableId,
+  });
+  if (!decided) return NO_DECISION;
+  // The ask it came from is answered by the decision.
+  if (request?.status === 'open')
+    await store.projects.answerRequest(projectId, request.id, {
+      status: !accepted ? 'declined' : deliverableId ? 'accepted' : 'answered',
+      answeredBy: actor.subject,
+      answeredAt: now,
+      note: reason,
+      deliverableId,
+    });
+  notifyProject({
+    ...tell,
+    kind: 'project_decided',
+    headline: `${name} ${accepted ? 'accepted' : 'rejected'} “${title}” on “${actor.project.name}”`,
   });
   return { ok: true, deliverableId };
 }
 
+// ——— following ———
+
+/**
+ * Follow a public project: anyone in the organization may, and reads its
+ * plan, updates, FAQ and decisions from then on. The project's key is
+ * shared with them by whoever holds it.
+ */
+export async function followProject(subject: string, projectId: string): Promise<Done> {
+  const store = getDataStore();
+  const project = isUuid(projectId) ? await store.projects.get(projectId) : null;
+  if (!project || project.visibility !== 'public') return NO_PROJECT;
+  if (await store.projects.member(projectId, subject)) return { ok: true };
+  if (isClosedAs(project.closedAs)) return refuse(409, 'closed', closedRefusal(project.closedAs));
+  await store.projects.putMember(projectId, {
+    subject,
+    role: 'follower',
+    note: null,
+    addedBy: subject,
+  });
+  await shareProjectKey(project, project.ownerSubject, subject);
+  return { ok: true };
+}
+
+// ——— risks ———
+
+const NO_RISK = refuse(404, 'not-found', 'No such risk');
+const RISKS_ONLY = refused('Stakeholders read the project’s risks. Raise one through its chat.');
+
+/** Why a risk cannot be this person's to watch, or null when it can (or is nobody's). */
+async function watcherRefusal(projectId: string, subject: string | null | undefined) {
+  if (!subject) return null;
+  return (await getDataStore().projects.member(projectId, subject))
+    ? null
+    : 'Whoever watches a risk is someone on the project.';
+}
+
+/**
+ * Raise a risk. Anyone on the project but a stakeholder may. A high one
+ * is told to whoever runs the plan.
+ */
+export async function addRisk(
+  actor: ProjectActor,
+  body: unknown
+): Promise<Done<{ riskId: string }>> {
+  if (!canChangeRisks(actor.role)) return RISKS_ONLY;
+  const read = readRisk(body);
+  if (!read.ok) return invalid(read.error);
+  const risk = read.value;
+  const projectId = actor.project.id;
+  const notOn = await watcherRefusal(projectId, risk.ownerSubject);
+  if (notOn) return invalid(notOn);
+  const sealing = await sealer(actor);
+  if (!sealing.ok) return sealing;
+  const store = getDataStore();
+  const riskId = await store.projects.addRisk(projectId, {
+    ...risk,
+    title: sealing.seal(risk.title),
+    plan: risk.plan ? sealing.seal(risk.plan) : null,
+    raisedBy: actor.subject,
+  });
+  if (riskLevel(risk.severity, risk.likelihood) === 'high') {
+    const members = await store.projects.listMembers([projectId]);
+    notifyProject({
+      ...told(actor, `/projects/${projectId}?tab=risks`),
+      kind: 'project_risk_raised',
+      to: members
+        .filter((member) => isProjectRole(member.role) && canChangePlan(member.role))
+        .map((member) => member.subject),
+      headline: `${await nameOf(actor)} raised a high risk on “${actor.project.name}”: ${risk.title}`,
+    });
+  }
+  return { ok: true, riskId };
+}
+
+/** Change what a risk says, resolve it with how it ended, or open it again. */
+export async function changeRisk(
+  actor: ProjectActor,
+  riskId: string,
+  body: unknown
+): Promise<Done> {
+  if (!canChangeRisks(actor.role)) return RISKS_ONLY;
+  if (!isUuid(riskId)) return NO_RISK;
+  const read = readRiskChange(body);
+  if (!read.ok) return invalid(read.error);
+  const change = read.value;
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  if (change.step === 'reopen') {
+    const reopened = await store.projects.updateRisk(projectId, riskId, {
+      status: 'open',
+      resolution: null,
+      resolvedBy: null,
+      resolvedAt: null,
+    });
+    return reopened ? { ok: true } : NO_RISK;
+  }
+  const sealing = await sealer(actor);
+  if (!sealing.ok) return sealing;
+  if (change.step === 'resolve') {
+    const resolved = await store.projects.updateRisk(projectId, riskId, {
+      status: 'resolved',
+      resolution: sealing.seal(change.resolution),
+      resolvedBy: actor.subject,
+      resolvedAt: new Date(),
+    });
+    return resolved ? { ok: true } : NO_RISK;
+  }
+  const notOn = await watcherRefusal(projectId, change.ownerSubject);
+  if (notOn) return invalid(notOn);
+  const { step: _step, milestoneIds, deliverableIds, title, plan, ...rest } = change;
+  const changed = await store.projects.updateRisk(projectId, riskId, {
+    ...rest,
+    ...(title !== undefined ? { title: sealing.seal(title) } : {}),
+    ...(plan !== undefined ? { plan: plan ? sealing.seal(plan) : null } : {}),
+    ...(milestoneIds !== undefined && deliverableIds !== undefined
+      ? { ties: { milestoneIds, deliverableIds } }
+      : {}),
+  });
+  return changed ? { ok: true } : NO_RISK;
+}
+
+/** Take a risk off the project, as one raised by mistake: whoever changes the plan. */
+export async function removeRisk(actor: ProjectActor, riskId: string): Promise<Done> {
+  if (!canChangePlan(actor.role)) return PLAN_ONLY;
+  if (!isUuid(riskId)) return NO_RISK;
+  return (await getDataStore().projects.deleteRisk(actor.project.id, riskId))
+    ? { ok: true }
+    : NO_RISK;
+}
+
 // ——— updates ———
 
-const NO_UPDATE = refuse(404, 'not-found', 'No such draft of an update');
+const NO_UPDATE = refuse(404, 'not-found', 'No such update');
+const CORRECTING_ONLY = refused('Only the project manager corrects or deletes a posted update.');
 const UPDATES_ONLY = refused('The project manager or product owner writes the project’s updates.');
 
 /**
@@ -948,7 +1539,9 @@ export async function draftUpdate(
 /**
  * The draft update: `{ text }` saves it as edited; `{ post: true }`
  * (with the text as it stands on screen) posts it to everyone on the
- * project. Posting is a person's.
+ * project. Posting is a person's. A posted update takes `{ text }` from
+ * the project manager, as a correction: it then says it was edited, and
+ * with `{ tell: true }` everyone on the project is told.
  */
 export async function changeUpdate(
   actor: ProjectActor,
@@ -961,14 +1554,33 @@ export async function changeUpdate(
   if (posting && actor.bot) return refused('An update is posted by a person.');
   const store = getDataStore();
   const projectId = actor.project.id;
-  const draft = (await store.projects.listUpdates(projectId)).find(
-    (update) => update.id === updateId && update.status === 'draft'
-  );
-  if (!draft) return NO_UPDATE;
+  const update = (await store.projects.listUpdates(projectId)).find((row) => row.id === updateId);
+  if (!update) return NO_UPDATE;
   const sealing = await sealer(actor);
   if (!sealing.ok) return sealing;
   const written = isRecord(body) && body.text !== undefined ? readUpdateText(body) : null;
   if (written && !written.ok) return invalid(written.error);
+  if (update.status === 'posted') {
+    if (!canCorrectUpdates(actor.role)) return CORRECTING_ONLY;
+    if (actor.bot) return refused('A posted update is corrected by a person.');
+    if (posting || !written) return invalid('An update needs something in it.');
+    const edited = await store.projects.editPostedUpdate(projectId, updateId, {
+      body: sealing.seal(written.value),
+      editedAt: new Date(),
+    });
+    if (!edited) return NO_UPDATE;
+    if (isRecord(body) && body.tell === true) {
+      const members = await store.projects.listMembers([projectId]);
+      notifyProject({
+        ...told(actor, `/projects/${projectId}?tab=updates`),
+        kind: 'project_update_corrected',
+        to: members.map((member) => member.subject),
+        headline: `${await nameOf(actor)} corrected an update on “${actor.project.name}”`,
+      });
+    }
+    return { ok: true };
+  }
+  const draft = update;
   const sealed = written ? sealing.seal(written.value) : draft.body;
   if (!posting) {
     if (!written) return invalid('An update needs something in it.');
@@ -997,11 +1609,23 @@ export async function changeUpdate(
   return { ok: true };
 }
 
-/** Throw the draft update away. */
+/**
+ * Throw the draft update away (whoever writes updates), or delete a
+ * posted one (the project manager, never a bot): nobody on the project
+ * reads it after that.
+ */
 export async function discardUpdate(actor: ProjectActor, updateId: string): Promise<Done> {
   if (!canPostUpdates(actor.role)) return UPDATES_ONLY;
   if (!isUuid(updateId)) return NO_UPDATE;
-  const gone = await getDataStore().projects.discardUpdateDraft(actor.project.id, updateId);
+  const projects = getDataStore().projects;
+  if (await projects.discardUpdateDraft(actor.project.id, updateId)) return { ok: true };
+  const posted = (await projects.listUpdates(actor.project.id)).some(
+    (update) => update.id === updateId && update.status === 'posted'
+  );
+  if (!posted) return NO_UPDATE;
+  if (!canCorrectUpdates(actor.role)) return CORRECTING_ONLY;
+  if (actor.bot) return refused('A posted update is deleted by a person.');
+  const gone = await projects.deletePostedUpdate(actor.project.id, updateId);
   return gone ? { ok: true } : NO_UPDATE;
 }
 

@@ -33,6 +33,7 @@ import {
   type CharterText,
   type CharterView,
 } from '@/lib/projects/charter';
+import { canCloseProject, type ClosedAs } from '@/lib/projects/closing';
 import type { DeliverableView, MemberView, ProjectView } from '@/lib/projects/plan';
 import {
   canChangePlan,
@@ -42,6 +43,7 @@ import {
   memberChangeRefusal,
   DELIVERABLE_STATUSES,
   PROJECT_ROLES,
+  seesInside,
   type DeliverableStatus,
   type ProjectRole,
 } from '@/lib/projects/roles';
@@ -49,28 +51,51 @@ import { sendBackRefusal, signsOff, type DoneWhenItem } from '@/lib/projects/sig
 import { personSuggestions, type Person } from '../../chat/_components/share-modal.model';
 
 export type ProjectTab =
-  'overview' | 'plan' | 'charter' | 'people' | 'ask' | 'updates' | 'requests' | 'files';
+  | 'overview'
+  | 'plan'
+  | 'risks'
+  | 'charter'
+  | 'people'
+  | 'chat'
+  | 'asks'
+  | 'decisions'
+  | 'updates'
+  | 'files';
 
 export const PROJECT_TABS: { id: ProjectTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'plan', label: 'Plan' },
+  { id: 'risks', label: 'Risks' },
   { id: 'charter', label: 'Charter' },
   { id: 'people', label: 'People' },
-  { id: 'ask', label: 'Ask' },
+  { id: 'chat', label: 'Chat' },
+  { id: 'asks', label: 'Asks' },
+  { id: 'decisions', label: 'Decisions' },
   { id: 'updates', label: 'Updates' },
-  { id: 'requests', label: 'Requests' },
   { id: 'files', label: 'Files' },
 ];
 
+/** What the Ask and Requests tabs were called before they became Chat and Asks. */
+const OLD_TABS: Record<string, ProjectTab> = { ask: 'chat', requests: 'asks' };
+
 /** The tab an address names; Overview for none or one it does not know. */
 export const tabOf = (value: string | undefined): ProjectTab =>
-  PROJECT_TABS.find((tab) => tab.id === value)?.id ?? 'overview';
+  PROJECT_TABS.find((tab) => tab.id === value)?.id ?? OLD_TABS[value ?? ''] ?? 'overview';
+
+/** Risks, the charter and the files are not a follower's to read. */
+const INSIDE_TABS: readonly ProjectTab[] = ['risks', 'charter', 'files'];
+
+/** The tabs this person has on the project. */
+export const tabsFor = (project: Pick<ProjectView, 'myRole'>): typeof PROJECT_TABS =>
+  PROJECT_TABS.filter((tab) => seesInside(project.myRole) || !INSIDE_TABS.includes(tab.id));
 
 /** The one form open on the screen. Dates are as a date field holds them: a day, or empty. */
 export type Form =
   | { kind: 'project'; name: string; goal: string; targetDate: string }
   /** The yes-or-no before a project is deleted. */
   | { kind: 'deleteProject' }
+  /** How the project ended, and a note on it: needed when it was cancelled. */
+  | { kind: 'close'; as: ClosedAs; note: string }
   | { kind: 'milestone'; name: string; dueDate: string }
   | { kind: 'editMilestone'; id: string; name: string; dueDate: string }
   | {
@@ -79,8 +104,22 @@ export type Form =
       name: string;
       ownerSubject: string;
       dueDate: string;
+      /** When work on it starts; empty for with its milestone. */
+      startDate: string;
     }
-  | { kind: 'editDeliverable'; id: string; name: string; ownerSubject: string; dueDate: string }
+  | {
+      kind: 'editDeliverable';
+      id: string;
+      /** The milestone it is under, or the one it is being moved to. */
+      milestoneId: string;
+      name: string;
+      ownerSubject: string;
+      dueDate: string;
+      /** When work on it starts; empty for with its milestone. */
+      startDate: string;
+    }
+  /** A deliverable made blocked, with what is in the way. */
+  | { kind: 'blocked'; id: string; name: string; reason: string }
   | { kind: 'person'; query: string; chosen: Person | null; role: ProjectRole; note: string }
   | { kind: 'editPerson'; subject: string; name: string; role: ProjectRole; note: string }
   /** The yes-or-no before a person is taken off, or leaves. */
@@ -116,7 +155,11 @@ export type FormField =
   | 'goal'
   | 'targetDate'
   | 'dueDate'
+  | 'startDate'
   | 'ownerSubject'
+  | 'milestoneId'
+  | 'as'
+  | 'reason'
   | 'query'
   | 'note'
   | 'summary'
@@ -239,6 +282,33 @@ export const offers = (project: ProjectView): Offers => ({
   people: canManagePeople(project.myRole),
 });
 
+/**
+ * A project as its tabs offer it. One that ended is read and not
+ * changed, so everyone is offered what a stakeholder is: nothing to
+ * edit. The server refuses the same (lib/projects/route-support.ts).
+ */
+export const asOffered = (project: ProjectView): ProjectView =>
+  project.closed ? { ...project, myRole: 'stakeholder' } : project;
+
+export interface ClosingOffers {
+  /** Mark it completed or cancelled. */
+  close: boolean;
+  /** Open a closed one again. */
+  reopen: boolean;
+  /** Put a closed one away, or bring it back: what that press is called. */
+  archive: 'Archive' | 'Bring back' | null;
+}
+
+/** What the project manager is offered about how the project ends; nobody else is offered any of it. */
+export function closingOffers(project: Pick<ProjectView, 'myRole' | 'closed'>): ClosingOffers {
+  const mine = canCloseProject(project.myRole);
+  return {
+    close: mine && project.closed === null,
+    reopen: mine && project.closed !== null,
+    archive: mine && project.closed ? (project.closed.archived ? 'Bring back' : 'Archive') : null,
+  };
+}
+
 export interface DeliverableOffers {
   /** How far along this person may say it is; empty when that is not theirs to say. */
   statuses: DeliverableStatus[];
@@ -250,6 +320,10 @@ export interface DeliverableOffers {
   review: boolean;
   /** Tick off, or rewrite, what done looks like. */
   doneWhen: boolean;
+  /** Say it is blocked, or (while it is) put right what is in the way. */
+  block: boolean;
+  /** Say a blocked one can move again. */
+  unblock: boolean;
 }
 
 /** What this person may do with one deliverable, beyond what changing the plan allows. */
@@ -274,7 +348,43 @@ export function deliverableOffers(
       may({ status: 'in_review' }),
     review: sendBackRefusal(project.members, me, deliverable) === null,
     doneWhen: may({ doneWhen: [] }),
+    block: deliverable.status !== 'done' && may({ status: 'blocked' }),
+    unblock: deliverable.status === 'blocked' && may({ status: 'in_progress' }),
   };
+}
+
+export interface Moves {
+  /** The place one step earlier, or null for the first. */
+  earlier: number | null;
+  /** The place one step later, or null for the last. */
+  later: number | null;
+}
+
+/** Where the thing at `index` of `count` can go by one step, as the places a move asks for. */
+export const movesAt = (index: number, count: number): Moves => ({
+  earlier: index > 0 ? index - 1 : null,
+  later: index >= 0 && index < count - 1 ? index + 1 : null,
+});
+
+/**
+ * What picking a status on a deliverable does: blocked opens the form
+ * that asks what is in the way, anything else is sent as picked.
+ */
+export function statusPick(
+  projectId: string,
+  deliverable: Pick<DeliverableView, 'id' | 'name' | 'blockedReason'>,
+  status: DeliverableStatus
+): { open: Form } | { call: Call } {
+  return status === 'blocked'
+    ? {
+        open: {
+          kind: 'blocked',
+          id: deliverable.id,
+          name: deliverable.name,
+          reason: deliverable.blockedReason ?? '',
+        },
+      }
+    : { call: calls(projectId).deliverable(deliverable.id, { status }) };
 }
 
 /** A deliverable and the milestone it is under, by id; null when the plan has none such. */
@@ -393,7 +503,9 @@ export function approvalLine(project: ProjectView, charter: CharterView): string
 
 export function charterOffers(project: ProjectView, me: string): CharterOffers {
   const actor = { subject: me, role: project.myRole };
-  const refusal = (step: CharterStep) => charterRefusal(actor, project, step);
+  // A project that ended keeps its charter as it stood.
+  const refusal = (step: CharterStep) =>
+    project.closed ? 'This project has ended.' : charterRefusal(actor, project, step);
   const edit = refusal('edit') === null;
   const sendRefusal = refusal('send');
   return {
@@ -480,7 +592,7 @@ export interface MemberOffers {
 export function memberOffers(project: ProjectView, me: string, member: MemberView): MemberOffers {
   const refusal = (role: ProjectRole | null) =>
     memberChangeRefusal(project.members, me, member.subject, role);
-  const removable = refusal(null) === null;
+  const removable = refusal(null) === null && project.closed === null;
   return {
     change: canManagePeople(project.myRole),
     remove: removable ? (member.subject === me ? 'Leave' : 'Remove') : null,
@@ -533,6 +645,15 @@ export function formCall(state: ScreenState): Call | null {
       };
     case 'deleteProject':
       return { method: 'DELETE', url: base };
+    case 'close': {
+      const note = form.note.trim();
+      if (form.as === 'cancelled' && !note) return null;
+      return {
+        method: 'PATCH',
+        url: `${base}/closing`,
+        body: { close: form.as, note: note || null },
+      };
+    }
     case 'milestone':
       if (!form.name.trim()) return null;
       return {
@@ -557,10 +678,12 @@ export function formCall(state: ScreenState): Call | null {
           name: form.name.trim(),
           ownerSubject: form.ownerSubject || null,
           dueDate: day(form.dueDate),
+          startDate: day(form.startDate),
         },
       };
-    case 'editDeliverable':
+    case 'editDeliverable': {
       if (!form.name.trim()) return null;
+      const under = findDeliverable(state.project, form.id)?.milestone.id;
       return {
         method: 'PATCH',
         url: `${base}/deliverables/${form.id}`,
@@ -568,7 +691,18 @@ export function formCall(state: ScreenState): Call | null {
           name: form.name.trim(),
           ownerSubject: form.ownerSubject || null,
           dueDate: day(form.dueDate),
+          startDate: day(form.startDate),
+          // Sent only when it moves: it then goes last under its new milestone.
+          ...(form.milestoneId !== under ? { milestoneId: form.milestoneId } : {}),
         },
+      };
+    }
+    case 'blocked':
+      if (!form.reason.trim()) return null;
+      return {
+        method: 'PATCH',
+        url: `${base}/deliverables/${form.id}`,
+        body: { status: 'blocked', blockedReason: form.reason.trim() },
       };
     case 'person':
       if (!form.chosen) return null;
@@ -658,7 +792,35 @@ export const calls = (projectId: string) => {
       url: `${base}/milestones/${id}`,
       body: { done },
     }),
+    /** Put a milestone at a place in the plan, or a deliverable at one under its milestone. */
+    moveMilestone: (id: string, position: number): Call => ({
+      method: 'PATCH',
+      url: `${base}/milestones/${id}`,
+      body: { position },
+    }),
+    moveDeliverable: (id: string, position: number): Call => ({
+      method: 'PATCH',
+      url: `${base}/deliverables/${id}`,
+      body: { position },
+    }),
     removeMilestone: (id: string): Call => ({ method: 'DELETE', url: `${base}/milestones/${id}` }),
+    /** Open a project that ended again, or put it away and bring it back. */
+    reopenProject: (): Call => ({
+      method: 'PATCH',
+      url: `${base}/closing`,
+      body: { reopen: true },
+    }),
+    archiveProject: (archive: boolean): Call => ({
+      method: 'PATCH',
+      url: `${base}/closing`,
+      body: { archive },
+    }),
+    /** Make the project public, for anyone in the organization to follow, or private again. */
+    setPublic: (on: boolean): Call => ({
+      method: 'PATCH',
+      url: base,
+      body: { visibility: on ? 'public' : 'private' },
+    }),
     /** This person's bots take the lead on work given to them, or stop. */
     botsLead: (lead: boolean): Call => ({ method: 'PATCH', url: `${base}/bots`, body: { lead } }),
     /** Send the draft to the sponsor, or (the sponsor) approve it. */

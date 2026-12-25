@@ -268,7 +268,7 @@ describe('a project manager’s bot', () => {
       deliverableId: flow,
       ownerSubject: SUE,
     });
-    expect(refused.text).toMatch(/stakeholder follows the work/);
+    expect(refused.text).toMatch(/read the work but do not do it/);
   });
 });
 
@@ -481,8 +481,8 @@ describe('a chat does what its person may do on the project’s pages', () => {
     const { projectId } = await portal();
     await call(as(SUE), 'project_request_send', { projectId, request: 'A pricing page' });
     const read = JSON.parse((await call(as(ADA), 'project_read', { projectId })).text);
-    const [request] = read.requests;
-    expect(request).toMatchObject({ text: 'A pricing page', status: 'open' });
+    const [request] = read.asks;
+    expect(request).toMatchObject({ kind: 'request', text: 'A pricing page', status: 'open' });
     const taken = await call(as(ADA), 'project_request_answer', {
       projectId,
       requestId: request.requestId,
@@ -494,6 +494,124 @@ describe('a chat does what its person may do on the project’s pages', () => {
     expect(
       (await db.store.projects.listDeliverables([projectId])).map((row) => row.name).sort()
     ).toEqual(['Onboarding flow', 'Pricing page', 'Welcome emails']);
+  });
+
+  it('an ask is put to a decision, voted on, and accepted against the vote only with a note', async () => {
+    const { projectId } = await portal();
+    await people();
+    await call(as(SUE), 'project_request_send', {
+      projectId,
+      kind: 'request',
+      title: 'Pricing page',
+      request: 'Clients keep asking what it costs.',
+    });
+    const before = JSON.parse((await call(as(ADA), 'project_read', { projectId })).text);
+    const put = await call(as(ADA), 'project_request_answer', {
+      projectId,
+      requestId: before.asks[0].requestId,
+      answer: 'decide',
+    });
+    expect(put.text).toMatch(/^Put to a decision/);
+    const decisionId = put.text.split('decisionId: ')[1];
+
+    // The contributor's vote is counted; the stakeholder's stands beside it.
+    expect(
+      (await call(as(KAT), 'project_decision', { projectId, decisionId, vote: 'for' })).text
+    ).toBe('Voted.');
+    await call(as(SUE), 'project_decision', { projectId, decisionId, vote: 'against' });
+    const voted = JSON.parse((await call(as(ADA), 'project_read', { projectId })).text);
+    expect(voted.decisions[0]).toMatchObject({
+      title: 'Pricing page',
+      status: 'open',
+      rule: 'majority',
+      team: '1 for · 0 against · 0 abstained · 1 not yet',
+      stakeholders: '0 for · 1 against · 0 abstained',
+      ruleMet: false,
+    });
+    expect(voted.asks[0].decisionId).toBe(decisionId);
+
+    // Neither the contributor nor the stakeholder records how it ended.
+    for (const subject of [KAT, SUE])
+      expect(
+        (await call(as(subject), 'project_decision', { projectId, decisionId, outcome: 'accept' }))
+          .isError
+      ).toBe(true);
+    // One of two is no majority: the manager says why, or it is refused.
+    const bare = await call(as(ADA), 'project_decision', {
+      projectId,
+      decisionId,
+      outcome: 'accept',
+    });
+    expect(bare.isError).toBe(true);
+    const accepted = await call(as(ADA), 'project_decision', {
+      projectId,
+      decisionId,
+      outcome: 'accept',
+      overrideNote: 'The sponsor agreed on a call.',
+      name: 'Pricing page',
+      milestoneId: before.milestones[0].milestoneId,
+    });
+    expect(accepted.text).toMatch(/^Recorded\. deliverableId: /);
+    const after = JSON.parse((await call(as(SUE), 'project_read', { projectId })).text);
+    expect(after.decisions[0]).toMatchObject({
+      status: 'accepted',
+      acceptedAgainstTheVoteBecause: 'The sponsor agreed on a call.',
+    });
+    // The decision answered the ask, which became the deliverable.
+    expect(after.asks[0]).toMatchObject({ status: 'accepted' });
+    expect(after.asks[0].deliverableId).toBeTruthy();
+    // Decided, it takes no more votes.
+    expect(
+      (await call(as(KAT), 'project_decision', { projectId, decisionId, vote: 'against' })).isError
+    ).toBe(true);
+  });
+
+  it('an answer is kept in the FAQ; a follower reads it, asks, and does not vote', async () => {
+    const { projectId } = await portal();
+    await people();
+    await call(as(SUE), 'project_request_send', {
+      projectId,
+      kind: 'question',
+      title: 'When do we launch?',
+      request: 'Finance needs the date.',
+    });
+    const read = JSON.parse((await call(as(ADA), 'project_read', { projectId })).text);
+    await call(as(ADA), 'project_request_answer', {
+      projectId,
+      requestId: read.asks[0].requestId,
+      answer: 'answer',
+      note: 'The twelfth of March.',
+      faq: true,
+    });
+    await call(as(ADA), 'project_member_save', {
+      projectId,
+      person: 'lin@example.com',
+      role: 'follower',
+    });
+    const LIN = 'auth0|lin';
+    const hers = JSON.parse((await call(as(LIN), 'project_read', { projectId })).text);
+    expect(hers.yourRole).toBe('Follower');
+    expect(hers.faq).toEqual([{ question: 'When do we launch?', answer: 'The twelfth of March.' }]);
+    // Someone else's ask is not a follower's to read.
+    expect(hers.asks).toEqual([]);
+    expect(
+      (await call(as(LIN), 'project_request_send', { projectId, request: 'A status page' })).isError
+    ).toBe(false);
+    const raised = await call(as(KAT), 'project_decision', { projectId, title: 'Ship in March' });
+    const decisionId = raised.text.split('decisionId: ')[1];
+    const vote = await call(as(LIN), 'project_decision', { projectId, decisionId, vote: 'for' });
+    expect(vote).toEqual({
+      isError: true,
+      text: 'Followers read decisions and do not vote on them.',
+    });
+    // Whoever asked takes their own ask back.
+    const mine = JSON.parse((await call(as(LIN), 'project_read', { projectId })).text);
+    const withdrawn = await call(as(LIN), 'project_request_answer', {
+      projectId,
+      requestId: mine.asks[0].requestId,
+      answer: 'withdraw',
+    });
+    expect(withdrawn.text).toBe('Withdrawn.');
   });
 
   it('the project manager puts people on, names sponsors, and a contributor cannot', async () => {

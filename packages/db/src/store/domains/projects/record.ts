@@ -16,6 +16,7 @@ import type {
   ProjectMilestoneRecord,
   ProjectPatch,
   ProjectRecord,
+  RiskPatch,
 } from './types';
 
 export function projectFromRow(row: Selectable<Projects>): ProjectRecord {
@@ -26,6 +27,14 @@ export function projectFromRow(row: Selectable<Projects>): ProjectRecord {
     goal: row.goal,
     targetDate: row.target_date,
     charterApproval: row.charter_approval,
+    closedAs: row.closed_as,
+    closedAt: row.closed_at ? new Date(row.closed_at) : null,
+    closedBy: row.closed_by,
+    closingNote: row.closing_note,
+    archivedAt: row.archived_at ? new Date(row.archived_at) : null,
+    visibility: row.visibility,
+    decisionRule: row.decision_rule,
+    stakeholdersVote: row.stakeholders_vote,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
   };
@@ -64,6 +73,7 @@ export function deliverableFromRow(row: Selectable<ProjectDeliverables>): Projec
     ownerSubject: row.owner_subject,
     status: row.status,
     dueDate: row.due_date,
+    startDate: row.start_date,
     position: row.position,
     doneWhen: row.done_when,
     handedInAt: row.handed_in_at ? new Date(row.handed_in_at) : null,
@@ -71,6 +81,7 @@ export function deliverableFromRow(row: Selectable<ProjectDeliverables>): Projec
     reviewedAt: row.reviewed_at ? new Date(row.reviewed_at) : null,
     reviewNote: row.review_note,
     helperAgentId: row.helper_agent_id,
+    blockedReason: row.blocked_reason,
     updatedAt: new Date(row.updated_at),
   };
 }
@@ -105,6 +116,28 @@ export function projectPatchValues(patch: ProjectPatch) {
     ...(patch.targetDate !== undefined ? { target_date: patch.targetDate } : {}),
     ...(patch.charterApproval !== undefined ? { charter_approval: patch.charterApproval } : {}),
     ...(patch.ownerSubject !== undefined ? { owner_subject: patch.ownerSubject } : {}),
+    ...(patch.closedAs !== undefined ? { closed_as: patch.closedAs } : {}),
+    ...(patch.closedAt !== undefined ? { closed_at: patch.closedAt } : {}),
+    ...(patch.closedBy !== undefined ? { closed_by: patch.closedBy } : {}),
+    ...(patch.closingNote !== undefined ? { closing_note: patch.closingNote } : {}),
+    ...(patch.archivedAt !== undefined ? { archived_at: patch.archivedAt } : {}),
+    ...(patch.visibility !== undefined ? { visibility: patch.visibility } : {}),
+    ...(patch.decisionRule !== undefined ? { decision_rule: patch.decisionRule } : {}),
+    ...(patch.stakeholdersVote !== undefined ? { stakeholders_vote: patch.stakeholdersVote } : {}),
+  };
+}
+
+export function riskPatchValues(patch: RiskPatch) {
+  return {
+    ...(patch.title !== undefined ? { title: patch.title } : {}),
+    ...(patch.severity !== undefined ? { severity: patch.severity } : {}),
+    ...(patch.likelihood !== undefined ? { likelihood: patch.likelihood } : {}),
+    ...(patch.plan !== undefined ? { plan: patch.plan } : {}),
+    ...(patch.ownerSubject !== undefined ? { owner_subject: patch.ownerSubject } : {}),
+    ...(patch.status !== undefined ? { status: patch.status } : {}),
+    ...(patch.resolution !== undefined ? { resolution: patch.resolution } : {}),
+    ...(patch.resolvedBy !== undefined ? { resolved_by: patch.resolvedBy } : {}),
+    ...(patch.resolvedAt !== undefined ? { resolved_at: patch.resolvedAt } : {}),
   };
 }
 
@@ -122,12 +155,14 @@ export function deliverablePatchValues(patch: DeliverablePatch) {
     ...(patch.ownerSubject !== undefined ? { owner_subject: patch.ownerSubject } : {}),
     ...(patch.status !== undefined ? { status: patch.status } : {}),
     ...(patch.dueDate !== undefined ? { due_date: patch.dueDate } : {}),
+    ...(patch.startDate !== undefined ? { start_date: patch.startDate } : {}),
     ...(patch.doneWhen !== undefined ? { done_when: patch.doneWhen } : {}),
     ...(patch.handedInAt !== undefined ? { handed_in_at: patch.handedInAt } : {}),
     ...(patch.reviewedBy !== undefined ? { reviewed_by: patch.reviewedBy } : {}),
     ...(patch.reviewedAt !== undefined ? { reviewed_at: patch.reviewedAt } : {}),
     ...(patch.reviewNote !== undefined ? { review_note: patch.reviewNote } : {}),
     ...(patch.helperAgentId !== undefined ? { helper_agent_id: patch.helperAgentId } : {}),
+    ...(patch.blockedReason !== undefined ? { blocked_reason: patch.blockedReason } : {}),
   };
 }
 

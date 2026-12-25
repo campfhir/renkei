@@ -3,6 +3,8 @@ import type { ProjectRole } from '@/lib/projects/roles';
 import type { CharterView } from '@/lib/projects/charter';
 import {
   approvalLine,
+  asOffered,
+  closingOffers,
   bringable,
   calls,
   charterForm,
@@ -19,11 +21,14 @@ import {
   memberOffers,
   membersByRole,
   memberSuggestions,
+  movesAt,
   offers,
   ownerOptions,
   roleOptions,
   screenReducer,
+  statusPick,
   tabOf,
+  tabsFor,
   type ScreenAction,
 } from './project-screen.model';
 
@@ -105,6 +110,14 @@ function portal(myRole: ProjectRole = 'manager'): ProjectView {
     updates: [],
     files: [],
     folder: null,
+    risks: [],
+    faqs: [],
+    decisions: [],
+    decisionRule: 'majority',
+    stakeholdersVote: true,
+    isPublic: false,
+    startedOn: '2026-12-01',
+    closed: null,
     locked: null,
   };
 }
@@ -122,6 +135,25 @@ describe('the tabs', () => {
     expect(tabOf('updates')).toBe('updates');
     expect(tabOf('charter')).toBe('charter');
     expect(tabOf('people')).toBe('people');
+  });
+
+  it('the old addresses of Ask and Requests open Chat and Asks', () => {
+    expect(tabOf('ask')).toBe('chat');
+    expect(tabOf('requests')).toBe('asks');
+  });
+
+  it('a follower has no Risks, Charter or Files; everyone else has every tab', () => {
+    const ids = (role: ProjectRole) => tabsFor({ myRole: role }).map((tab) => tab.id);
+    expect(ids('follower')).toEqual([
+      'overview',
+      'plan',
+      'people',
+      'chat',
+      'asks',
+      'decisions',
+      'updates',
+    ]);
+    expect(ids('stakeholder')).toHaveLength(10);
   });
 });
 
@@ -143,6 +175,7 @@ describe('what each role is offered', () => {
     expect(deliverableOffers(portal('contributor'), KAT, flow).statuses).toEqual([
       'not_started',
       'in_progress',
+      'blocked',
       'in_review',
     ]);
     expect(deliverableOffers(portal('contributor'), 'hedy', flow).statuses).toEqual([]);
@@ -159,6 +192,8 @@ describe('what each role is offered', () => {
       handIn: false,
       review: false,
       doneWhen: false,
+      block: false,
+      unblock: false,
     });
   });
 
@@ -180,6 +215,7 @@ describe('the people', () => {
       ['product_owner', ['grace']],
       ['contributor', [KAT]],
       ['stakeholder', ['alan']],
+      ['follower', []],
     ]);
   });
 
@@ -192,7 +228,7 @@ describe('the people', () => {
     const ada = portal().members[0];
     expect(memberOffers(portal(), ADA, ada).remove).toBeNull();
     expect(roleOptions(portal(), ADA, ADA)).toEqual(['manager']);
-    expect(roleOptions(portal(), ADA, KAT)).toHaveLength(4);
+    expect(roleOptions(portal(), ADA, KAT)).toHaveLength(5);
   });
 
   it('anyone else may leave, and may not touch the others', () => {
@@ -250,7 +286,14 @@ describe('a form', () => {
       'manager',
       {
         type: 'opened',
-        form: { kind: 'deliverable', milestoneId: 'm1', name: '', ownerSubject: '', dueDate: '' },
+        form: {
+          kind: 'deliverable',
+          milestoneId: 'm1',
+          name: '',
+          ownerSubject: '',
+          dueDate: '',
+          startDate: '',
+        },
       },
       { type: 'fieldChanged', field: 'name', value: 'Welcome emails' }
     );
@@ -259,6 +302,7 @@ describe('a form', () => {
       name: 'Welcome emails',
       ownerSubject: null,
       dueDate: null,
+      startDate: null,
     });
     const owned = screenReducer(state, { type: 'fieldChanged', field: 'ownerSubject', value: KAT });
     expect(formCall(owned)?.body).toMatchObject({ ownerSubject: KAT });
@@ -273,18 +317,26 @@ describe('a form', () => {
         form: {
           kind: 'editDeliverable',
           id: 'd2',
+          milestoneId: 'm1',
           name: 'Security checklist',
           ownerSubject: '',
           dueDate: '2026-12-18',
+          startDate: '',
         },
       },
       { type: 'fieldChanged', field: 'ownerSubject', value: KAT },
-      { type: 'fieldChanged', field: 'dueDate', value: '' }
+      { type: 'fieldChanged', field: 'dueDate', value: '' },
+      { type: 'fieldChanged', field: 'startDate', value: '2026-12-07' }
     );
     expect(formCall(state)).toEqual({
       method: 'PATCH',
       url: '/api/projects/p1/deliverables/d2',
-      body: { name: 'Security checklist', ownerSubject: KAT, dueDate: null },
+      body: {
+        name: 'Security checklist',
+        ownerSubject: KAT,
+        dueDate: null,
+        startDate: '2026-12-07',
+      },
     });
   });
 
@@ -747,6 +799,12 @@ describe('bots on the project', () => {
     expect(leadOffers(withBot('contributor'), KAT)).toEqual({ offered: true, on: false });
     expect(leadOffers(withBot('manager'), ADA)).toEqual({ offered: false, on: false });
     expect(leadOffers(portal('contributor'), KAT).offered).toBe(false);
+    expect(calls('p1').setPublic(true)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1',
+      body: { visibility: 'public' },
+    });
+    expect(calls('p1').setPublic(false).body).toEqual({ visibility: 'private' });
     expect(calls('p1').botsLead(true)).toEqual({
       method: 'PATCH',
       url: '/api/projects/p1/bots',
@@ -775,5 +833,180 @@ describe('bots on the project', () => {
     expect(helperOffers(managed, ADA, flowOf(managed)).askRefusal).toMatch(/brought it in/);
     const none = withBot('contributor');
     expect(helperOffers(none, KAT, flowOf(none))).toMatchObject({ helper: null });
+  });
+});
+
+describe('moving things in the plan', () => {
+  it('the first has nowhere earlier to go, the last nowhere later, an only one nowhere', () => {
+    expect(movesAt(0, 3)).toEqual({ earlier: null, later: 1 });
+    expect(movesAt(1, 3)).toEqual({ earlier: 0, later: 2 });
+    expect(movesAt(2, 3)).toEqual({ earlier: 1, later: null });
+    expect(movesAt(0, 1)).toEqual({ earlier: null, later: null });
+  });
+
+  it('a step sends the place the thing should now have', () => {
+    expect(calls('p1').moveMilestone('m1', 0)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/milestones/m1',
+      body: { position: 0 },
+    });
+    expect(calls('p1').moveDeliverable('d2', 1)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/deliverables/d2',
+      body: { position: 1 },
+    });
+  });
+
+  it('an edited deliverable names its milestone only when it moves to another', () => {
+    const editing = (...actions: ScreenAction[]) =>
+      screen(
+        ADA,
+        'manager',
+        {
+          type: 'opened',
+          form: {
+            kind: 'editDeliverable',
+            id: 'd2',
+            milestoneId: 'm1',
+            name: 'Security checklist',
+            ownerSubject: '',
+            dueDate: '',
+            startDate: '',
+          },
+        },
+        ...actions
+      );
+    expect(formCall(editing())?.body).not.toHaveProperty('milestoneId');
+    expect(
+      formCall(editing({ type: 'fieldChanged', field: 'milestoneId', value: 'm2' }))?.body
+    ).toMatchObject({ milestoneId: 'm2', name: 'Security checklist' });
+  });
+});
+
+describe('blocked work', () => {
+  it('picking Blocked asks what is in the way before anything is sent', () => {
+    expect(statusPick('p1', flow, 'blocked')).toEqual({
+      open: { kind: 'blocked', id: 'd1', name: 'Onboarding flow design', reason: '' },
+    });
+  });
+
+  it('any other status is sent as picked', () => {
+    expect(statusPick('p1', flow, 'in_review')).toEqual({
+      call: {
+        method: 'PATCH',
+        url: '/api/projects/p1/deliverables/d1',
+        body: { status: 'in_review' },
+      },
+    });
+  });
+
+  it('nothing is sent until the reason says something; then the status goes with it', () => {
+    const asked = screen(KAT, 'contributor', {
+      type: 'opened',
+      form: { kind: 'blocked', id: 'd1', name: 'Onboarding flow design', reason: ' ' },
+    });
+    expect(formCall(asked)).toBeNull();
+    const said = screenReducer(asked, {
+      type: 'fieldChanged',
+      field: 'reason',
+      value: ' Staging has no test data. ',
+    });
+    expect(formCall(said)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/deliverables/d1',
+      body: { status: 'blocked', blockedReason: 'Staging has no test data.' },
+    });
+  });
+
+  it('its owner and whoever runs the plan may block it and say it can move again', () => {
+    const blocked = { ...flow, status: 'blocked' as const, blockedReason: 'No test data.' };
+    expect(deliverableOffers(portal('contributor'), KAT, flow)).toMatchObject({
+      block: true,
+      unblock: false,
+    });
+    expect(deliverableOffers(portal('contributor'), KAT, blocked).unblock).toBe(true);
+    expect(deliverableOffers(portal('manager'), ADA, blocked).unblock).toBe(true);
+    expect(deliverableOffers(portal('stakeholder'), 'alan', flow).block).toBe(false);
+    expect(deliverableOffers(portal('contributor'), 'someone-else', flow).block).toBe(false);
+  });
+
+  it('a blocked deliverable that already says why opens with its reason, to put right', () => {
+    expect(statusPick('p1', { ...flow, blockedReason: 'No test data.' }, 'blocked')).toMatchObject({
+      open: { reason: 'No test data.' },
+    });
+  });
+});
+
+describe('a project that ended', () => {
+  const closed = { as: 'completed' as const, at: '2027-01-08T10:00:00.000Z', by: ADA, note: null };
+  const ended = (role: ProjectRole, archived = false) => ({
+    ...portal(role),
+    closed: { ...closed, archived },
+  });
+
+  it('only the project manager is offered closing it; nobody else is offered any of it', () => {
+    expect(closingOffers(portal('manager'))).toEqual({ close: true, reopen: false, archive: null });
+    expect(closingOffers(portal('product_owner'))).toEqual({
+      close: false,
+      reopen: false,
+      archive: null,
+    });
+    expect(closingOffers(ended('contributor'))).toEqual({
+      close: false,
+      reopen: false,
+      archive: null,
+    });
+  });
+
+  it('its manager opens it again, puts it away, and brings it back', () => {
+    expect(closingOffers(ended('manager'))).toEqual({
+      close: false,
+      reopen: true,
+      archive: 'Archive',
+    });
+    expect(closingOffers(ended('manager', true)).archive).toBe('Bring back');
+  });
+
+  it('completed can be closed with no note; cancelled says why first', () => {
+    const closing = screen(ADA, 'manager', {
+      type: 'opened',
+      form: { kind: 'close', as: 'completed', note: '' },
+    });
+    expect(formCall(closing)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/closing',
+      body: { close: 'completed', note: null },
+    });
+    const cancelling = screenReducer(closing, {
+      type: 'fieldChanged',
+      field: 'as',
+      value: 'cancelled',
+    });
+    expect(formCall(cancelling)).toBeNull();
+    const why = screenReducer(cancelling, {
+      type: 'fieldChanged',
+      field: 'note',
+      value: ' Budget moved. ',
+    });
+    expect(formCall(why)?.body).toEqual({ close: 'cancelled', note: 'Budget moved.' });
+  });
+
+  it('is offered to everyone, its manager included, as something to read', () => {
+    const read = asOffered(ended('manager'));
+    expect(offers(read)).toEqual({ plan: false, people: false });
+    expect(deliverableOffers(read, KAT, flow)).toMatchObject({ statuses: [], block: false });
+    expect(memberOffers(read, ADA, read.members[2]).remove).toBeNull();
+    expect(charterOffers(read, 'alan')).toMatchObject({ write: null, approve: false });
+    // A project still running is offered as it is.
+    expect(asOffered(portal('manager')).myRole).toBe('manager');
+  });
+
+  it('opening again and archiving are one call each', () => {
+    expect(calls('p1').reopenProject().body).toEqual({ reopen: true });
+    expect(calls('p1').archiveProject(true)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/closing',
+      body: { archive: true },
+    });
   });
 });

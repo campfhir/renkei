@@ -13,7 +13,7 @@ import { parseChatToolAnswers, type ChatToolAnswers } from './chat-permissions';
 import { resolveTenantBlobStore } from '@renkei/blob-store';
 import { isUuid } from '@/lib/uuid';
 import { parseToolConfig, toolConfigJson, type ChatToolConfig } from './tool-config';
-import { createKey, deleteKey, wrapKeyUnder, wrapKeyUnderSpace } from './chat-keys';
+import { createKey, deleteKey, wrapKeyUnderSpace } from './chat-keys';
 import { preferredChatModelId } from './preferred-model';
 
 export interface ChatRow {
@@ -143,12 +143,6 @@ export async function createChat(input: {
   const chat = { id, ownerSubject: input.ownerSubject };
   await createKey('chat', chat);
   if (input.spaceId) await wrapKeyUnderSpace(chat, input.spaceId);
-  // A kept chat about a project also opens under the project's key, so
-  // its project manager reads it (access.ts) without the asker's session.
-  // A quick question is the asker's alone.
-  if (input.projectId && !input.temporary) {
-    await wrapKeyUnder('chat', chat, { kind: 'project', resourceId: input.projectId });
-  }
   return id;
 }
 
