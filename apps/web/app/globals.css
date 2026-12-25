@@ -467,6 +467,14 @@ body {
   color: var(--bl-text);
   font-size: 0.8125rem;
 }
+/* An empty one has no value to take a width from on a phone (the rule on
+ * date and time inputs below): it keeps room for a day or a time. */
+.log-daterange input[type='date'] {
+  min-width: 7.5em;
+}
+.log-daterange input[type='time'] {
+  min-width: 5.5em;
+}
 .log-daterange input[aria-invalid='true'] {
   border-color: var(--color-red-500);
 }
