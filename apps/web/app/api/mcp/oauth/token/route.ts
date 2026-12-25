@@ -4,9 +4,11 @@ import { whoIs } from '@/lib/log-actor';
 import { getOrgSettings, type OrgSettings } from '@renkei/settings';
 import { getDataStore } from '@renkei/db';
 import { randomUUID } from 'crypto';
+import { isRecord } from '@renkei/guards';
 import { storeAccessToken, generateSecret, hashToken, digestsMatch } from '@/lib/mcp-token';
 import {
   readClientCredentials,
+  tokenRequestFields,
   verifyClientSecret,
   type ClientCredentials,
 } from '@/lib/oauth-client-auth';
@@ -55,16 +57,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Verify tenant exists
     // Parse request body
     const contentType = request.headers.get('content-type');
-    let params: Record<string, string> = {};
+    let params: Record<string, string>;
 
     if (contentType?.includes('application/x-www-form-urlencoded')) {
-      const text = await request.text();
-      const searchParams = new URLSearchParams(text);
-      for (const [key, value] of searchParams.entries()) {
-        params[key] = value;
-      }
+      const form = new URLSearchParams(await request.text());
+      params = tokenRequestFields((name) => form.get(name));
     } else if (contentType?.includes('application/json')) {
-      params = await request.json();
+      const body: unknown = await request.json();
+      params = tokenRequestFields((name) => (isRecord(body) ? body[name] : undefined));
     } else {
       return NextResponse.json(
         {

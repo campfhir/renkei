@@ -397,9 +397,12 @@ jobs:
   # GitHub's own "CodeQL" check, which turns red on a new alert, is not
   # one the queue waits for; so the job ends with the gate
   # (scripts/code-scanning-gate.mjs), which fails a change that adds a
-  # high or critical alert its base does not have. A push to main scans
-  # too, which keeps the base's alerts current, and is not gated:
-  # nothing that can fail runs after a change reaches main.
+  # high or critical alert its base does not have, unless the source
+  # marks the finding as accepted (`// codeql[<rule id>]` on the line
+  # before, the reason above it). A push to main scans too, which keeps
+  # the base's alerts current, and is not gated: nothing that can fail
+  # runs after a change reaches main. There the alerts on GitHub are
+  # brought in step with those comments.
   codeql:
     name: codeql
     runs-on: ubuntu-latest
@@ -414,14 +417,18 @@ jobs:
         with:
           languages: javascript-typescript
           build-mode: none
+          # AlertSuppression is what reads a `// codeql[<rule id>]` comment
+          # in the source and marks its finding suppressed in the results.
           queries: security-extended
+          packs: codeql/javascript-queries:AlertSuppression.ql
 
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:javascript-typescript
+          # Kept where the gate below can read which findings are suppressed.
+          output: sarif-results
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: github.event_name != 'push'
         with:
           node-version: 24
 
@@ -431,7 +438,18 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           CHANGE_REF: ${{ github.ref }}
           BASE_REF: ${{ github.event.pull_request.base.ref && format('refs/heads/{0}', github.event.pull_request.base.ref) || github.event.merge_group.base_ref }}
-        run: node scripts/code-scanning-gate.mjs "$CHANGE_REF" "$BASE_REF"
+        run: node scripts/code-scanning-gate.mjs check "$CHANGE_REF" "$BASE_REF" sarif-results
+
+      # On main, once a change has been reviewed and merged: an alert whose
+      # finding the source marks as accepted is dismissed on GitHub, and
+      # one dismissed this way whose comment has gone is opened again. It
+      # may not turn main red: a miss here is made up by the next merge.
+      - name: Alerts follow the comments in the source
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/code-scanning-gate.mjs dismiss refs/heads/main sarif-results
 
   # What a pull request ADDS to the dependency graph: a new dependency with
   # a known high/critical advisory, or a license the repository does not

@@ -59,6 +59,31 @@ function fromBasicHeader(header: string | null): ClientCredentials | null {
   }
 }
 
+/** The fields a token request may carry; nothing else of its body is read. */
+const TOKEN_REQUEST_FIELDS = [
+  'grant_type',
+  'code',
+  'redirect_uri',
+  'code_verifier',
+  'refresh_token',
+  'client_id',
+  'client_secret',
+] as const;
+
+/**
+ * A token request's fields, by name, from wherever its body keeps them (a
+ * form or a JSON object). Only the names above are asked for and only a
+ * string is kept, so no name the caller chose ever becomes a key here.
+ */
+export function tokenRequestFields(read: (name: string) => unknown): Record<string, string> {
+  const fields: Record<string, string> = {};
+  for (const name of TOKEN_REQUEST_FIELDS) {
+    const value = read(name);
+    if (typeof value === 'string') fields[name] = value;
+  }
+  return fields;
+}
+
 /**
  * Resolve client credentials from a token request, accepting either the
  * `Authorization: Basic` header or `client_id`/`client_secret` in the body.

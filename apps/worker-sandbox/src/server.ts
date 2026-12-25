@@ -1052,7 +1052,10 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
         try {
           await readArchive(roots, request);
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
+          // Only an Error's own message is said back; anything else thrown
+          // is not ours to describe to the caller.
+          const message =
+            error instanceof Error ? error.message : 'the archive could not be unpacked';
           logger.error(
             'an archive could not be unpacked into this sandbox: {error}; the sandbox holds none of the work it was to bring back',
             { component: 'worker-sandbox/archive', error: message }

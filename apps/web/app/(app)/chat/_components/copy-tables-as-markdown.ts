@@ -30,9 +30,17 @@ function touchesTable(fragment: DocumentFragment): boolean {
   return fragment.querySelector('table, tr, td, th') !== null;
 }
 
-/** A cell's text on one line, with pipes escaped so they don't split it. */
-function cellText(cell: Element): string {
-  return (cell.textContent ?? '').replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|');
+/**
+ * A cell's text on one line, with pipes escaped so they don't split it.
+ * A backslash is escaped first: left alone, one before a pipe would undo
+ * the pipe's own escape.
+ */
+export function cellText(cell: { textContent: string | null }): string {
+  return (cell.textContent ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, '\\|');
 }
 
 function isCell(node: Element): boolean {

@@ -146,6 +146,12 @@ export class WidgetBridge {
     const promise = new Promise<Json>((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
     });
+    // To the page that framed this card, whatever its origin: the frame is
+    // sandboxed without `allow-same-origin`, so it has no origin of its own
+    // to name and cannot learn the page's in every browser, and the page
+    // takes a message only from this frame's own window (widget-card.tsx).
+    // What the scan reads as a secret is a tool's name.
+    // codeql[js/cross-window-information-leak]
     window.parent.postMessage({ jsonrpc: '2.0', id, method, params }, '*');
     return promise;
   }

@@ -8,7 +8,7 @@
  * placements reintroduces it.
  */
 
-import { readClientCredentials, verifyClientSecret } from './oauth-client-auth';
+import { readClientCredentials, tokenRequestFields, verifyClientSecret } from './oauth-client-auth';
 import { digestsMatch, hashToken } from './mcp-token';
 
 function basic(clientId: string, secret: string): string {
@@ -124,5 +124,32 @@ describe('digestsMatch', () => {
   it('still compares two real digests', () => {
     expect(digestsMatch(hashToken('x'), hashToken('x'))).toBe(true);
     expect(digestsMatch(hashToken('x'), hashToken('y'))).toBe(false);
+  });
+});
+
+describe('tokenRequestFields', () => {
+  it('keeps the fields a token request carries', () => {
+    const form = new URLSearchParams('grant_type=refresh_token&refresh_token=abc&client_id=c1');
+    expect(tokenRequestFields((name) => form.get(name))).toEqual({
+      grant_type: 'refresh_token',
+      refresh_token: 'abc',
+      client_id: 'c1',
+    });
+  });
+
+  it('reads no name the caller chose: not a prototype key, not an extra field', () => {
+    const body: Record<string, unknown> = JSON.parse(
+      '{"__proto__":{"polluted":"yes"},"constructor":"x","extra":"y","code":"abc"}'
+    );
+    const fields = tokenRequestFields((name) => body[name]);
+    expect(fields).toEqual({ code: 'abc' });
+    expect(Object.getPrototypeOf(fields)).toBe(Object.prototype);
+    const fresh: Record<string, unknown> = {};
+    expect(fresh.polluted).toBeUndefined();
+  });
+
+  it('drops a field that is not a string', () => {
+    const body: Record<string, unknown> = { code: 42, redirect_uri: ['a'], grant_type: null };
+    expect(tokenRequestFields((name) => body[name])).toEqual({});
   });
 });

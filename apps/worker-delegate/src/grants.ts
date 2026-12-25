@@ -719,7 +719,7 @@ export class Grants {
         } catch (error) {
           return fail(
             isTimeout(error) ? 'timeout' : 'unreachable',
-            error instanceof Error ? error.message : String(error)
+            error instanceof Error ? error.message : 'the request did not complete'
           );
         }
         const json: unknown = await upstream.json().catch(() => null);

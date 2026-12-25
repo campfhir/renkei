@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addedAlerts, blocks, describe } from './code-scanning-gate.mjs';
+import {
+  addedAlerts,
+  blocks,
+  describe,
+  dismissals,
+  DISMISSAL_COMMENT,
+  isSuppressed,
+  suppressedIn,
+} from './code-scanning-gate.mjs';
 
 const alert = (number, rule, location) => ({
   number,
@@ -56,4 +64,95 @@ test('an alert reads as its number, its level, its rule and where it is', () => 
   );
   assert.equal(line, '#140 [high] Resource exhaustion at apps/web/e2e/sandbox-stub.mjs:503');
   assert.equal(describe(alert(3, { id: 'js/syntax', severity: 'error' })), '#3 [error] js/syntax');
+});
+
+const critical = {
+  id: 'js/command-line-injection',
+  severity: 'error',
+  security_severity_level: 'critical',
+};
+const spawnAt = { path: 'apps/worker-sandbox/src/workspaces.ts', start_line: 632 };
+/** A scan's results with one finding, suppressed in the source or not. */
+const scan = (suppressions) => ({
+  runs: [
+    {
+      results: [
+        {
+          ruleId: critical.id,
+          locations: [
+            {
+              physicalLocation: {
+                artifactLocation: { uri: spawnAt.path },
+                region: { startLine: spawnAt.start_line },
+              },
+            },
+          ],
+          ...(suppressions ? { suppressions } : {}),
+        },
+      ],
+    },
+  ],
+});
+
+test('a finding marked in the source is read from the scan as suppressed', () => {
+  const suppressed = suppressedIn(scan([{ kind: 'inSource' }]));
+  assert.equal(isSuppressed(alert(141, critical, spawnAt), suppressed), true);
+});
+
+test('a finding with no marker, or one suppressed some other way, is not', () => {
+  assert.equal(suppressedIn(scan()).size, 0);
+  assert.equal(suppressedIn(scan([{ kind: 'external' }])).size, 0);
+  assert.equal(suppressedIn({}).size, 0);
+});
+
+test('the marker covers its own rule on its own line, and nothing else', () => {
+  const suppressed = suppressedIn(scan([{ kind: 'inSource' }]));
+  assert.equal(
+    isSuppressed(alert(1, critical, { ...spawnAt, start_line: 700 }), suppressed),
+    false
+  );
+  assert.equal(
+    isSuppressed(alert(2, critical, { ...spawnAt, path: 'other.ts' }), suppressed),
+    false
+  );
+  assert.equal(isSuppressed(alert(3, high, spawnAt), suppressed), false);
+  assert.equal(isSuppressed(alert(4, critical), suppressed), false);
+});
+
+test('a change that adds a finding it marks as accepted is not blocked by it', () => {
+  const suppressed = suppressedIn(scan([{ kind: 'inSource' }]));
+  const onChange = [
+    alert(141, critical, spawnAt),
+    alert(142, high, { path: 'a.ts', start_line: 3 }),
+  ];
+  assert.deepEqual(
+    addedAlerts(onChange, [], suppressed).map((a) => a.number),
+    [142]
+  );
+});
+
+test('on main, an open alert suppressed in the source is dismissed', () => {
+  const suppressed = suppressedIn(scan([{ kind: 'inSource' }]));
+  const plan = dismissals([alert(141, critical, spawnAt), alert(7, high)], [], suppressed);
+  assert.deepEqual(
+    plan.dismiss.map((a) => a.number),
+    [141]
+  );
+  assert.deepEqual(plan.reopen, []);
+});
+
+test('an alert dismissed here is opened again once its comment is gone from the source', () => {
+  const ours = { ...alert(141, critical, spawnAt), dismissed_comment: DISMISSAL_COMMENT };
+  assert.deepEqual(
+    dismissals([], [ours], new Set()).reopen.map((a) => a.number),
+    [141]
+  );
+  const suppressed = suppressedIn(scan([{ kind: 'inSource' }]));
+  assert.deepEqual(dismissals([], [ours], suppressed).reopen, []);
+});
+
+test('an alert a person dismissed is never opened again', () => {
+  const theirs = { ...alert(85, high, spawnAt), dismissed_comment: 'Not reachable.' };
+  const unsaid = { ...alert(86, high, spawnAt), dismissed_comment: null };
+  assert.deepEqual(dismissals([], [theirs, unsaid], new Set()).reopen, []);
 });
