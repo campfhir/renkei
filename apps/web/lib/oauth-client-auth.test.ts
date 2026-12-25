@@ -144,7 +144,8 @@ describe('tokenRequestFields', () => {
     const fields = tokenRequestFields((name) => body[name]);
     expect(fields).toEqual({ code: 'abc' });
     expect(Object.getPrototypeOf(fields)).toBe(Object.prototype);
-    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    const fresh: Record<string, unknown> = {};
+    expect(fresh.polluted).toBeUndefined();
   });
 
   it('drops a field that is not a string', () => {
