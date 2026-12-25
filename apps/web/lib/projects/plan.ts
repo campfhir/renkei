@@ -10,6 +10,7 @@
  * browser.
  */
 
+import { PHASE_COLOURS } from '@renkei/ui/pure';
 import type { FaqView, ProjectFileView, RequestView } from './asking';
 import type { DecisionRule, DecisionView } from './decisions';
 import type { FolderView } from './sharepoint';
@@ -76,8 +77,27 @@ export interface MilestoneView {
   dueDate: string | null;
   /** The day it was marked done, or null while it is open. */
   doneOn: string | null;
+  /** The colour someone picked for it, as a place in MILESTONE_COLOURS; null while it has the one its place in the plan gives. */
+  color: number | null;
   deliverables: DeliverableView[];
 }
+
+/**
+ * The colours a milestone is drawn in on the timeline, by name: the
+ * phase colours, in their order. One nobody picked a colour for takes
+ * the next in turn, by where it comes in the plan.
+ */
+export const MILESTONE_COLOURS: readonly string[] = PHASE_COLOURS.map((colour) => colour.name);
+
+export const isMilestoneColour = (value: unknown): value is number =>
+  typeof value === 'number' &&
+  Number.isInteger(value) &&
+  value >= 0 &&
+  value < MILESTONE_COLOURS.length;
+
+/** The colour a milestone is drawn in: the one picked, else its turn by `place` in the plan. */
+export const milestoneColour = (milestone: Pick<MilestoneView, 'color'>, place: number): number =>
+  milestone.color ?? place % MILESTONE_COLOURS.length;
 
 export interface ProjectView {
   id: string;
@@ -388,3 +408,12 @@ export function standing(
     sentences.push(`${unowned.length} deliverables still need an owner.`);
   return sentences.join(' ');
 }
+
+/**
+ * What a project anyone here may find is called. Open to the people signed
+ * in to this Renkei, never to the web: the name says whose it is, and the
+ * hint says the rest.
+ */
+export const ORG_WIDE = 'Organization-wide';
+export const ORG_WIDE_HINT =
+  'Anyone signed in to Renkei here can find, read and follow this project. It is never open to the web.';

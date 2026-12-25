@@ -128,6 +128,8 @@ export type Form =
   | { kind: 'bot'; chosen: string; focus: string }
   /** The yes-or-no before a bot is taken off the project. */
   | { kind: 'removeBot'; agentId: string; name: string }
+  /** The colour a milestone is drawn in on the timeline; null for its turn in the plan. */
+  | { kind: 'milestoneColour'; id: string; name: string; color: number | null }
   /** Who says yes to the charter, and how many of them it needs. */
   | { kind: 'sponsors'; chosen: string[]; rule: ApprovalRule }
   /** The yes-or-no before the project manager approves on the sponsors' behalf. */
@@ -192,6 +194,7 @@ export type ScreenAction =
   | { type: 'closed' }
   | { type: 'fieldChanged'; field: FormField; value: string }
   | { type: 'roleChanged'; role: ProjectRole }
+  | { type: 'colourPicked'; color: number | null }
   | { type: 'personChosen'; person: Person }
   | { type: 'personUnchosen' }
   /** A person ticked or unticked as a sponsor. */
@@ -227,6 +230,9 @@ export function screenReducer(state: ScreenState, action: ScreenAction): ScreenS
     case 'fieldChanged':
       if (!state.form || !(action.field in state.form)) return state;
       return { ...state, form: { ...state.form, [action.field]: action.value } };
+    case 'colourPicked':
+      if (state.form?.kind !== 'milestoneColour') return state;
+      return { ...state, form: { ...state.form, color: action.color } };
     case 'roleChanged':
       if (state.form?.kind !== 'person' && state.form?.kind !== 'editPerson') return state;
       return { ...state, form: { ...state.form, role: action.role } };
@@ -728,6 +734,8 @@ export function formCall(state: ScreenState): Call | null {
       };
     case 'removeBot':
       return { method: 'DELETE', url: `${base}/bots`, body: { agentId: form.agentId } };
+    case 'milestoneColour':
+      return { method: 'PATCH', url: `${base}/milestones/${form.id}`, body: { color: form.color } };
     case 'sponsors':
       return {
         method: 'PATCH',

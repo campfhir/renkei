@@ -29,7 +29,13 @@ import { isClosedAs } from './closing';
 import { isRiskScale, isRiskStatus } from './risks';
 import { isBeingDescribed } from './file-details';
 import { moveOf } from './moving';
-import { dayOf, type MemberView, type MilestoneView, type ProjectView } from './plan';
+import {
+  dayOf,
+  isMilestoneColour,
+  type MemberView,
+  type MilestoneView,
+  type ProjectView,
+} from './plan';
 import { createProjectKey, lockedReason, projectCipher } from './project-keys';
 import type { NewProjectRequest } from './requests';
 import {
@@ -194,6 +200,7 @@ async function viewsOf(
         name: milestone.name,
         dueDate: milestone.dueDate,
         doneOn: milestone.doneAt ? dayOf(milestone.doneAt) : null,
+        color: isMilestoneColour(milestone.color) ? milestone.color : null,
         deliverables: deliverables
           .filter((deliverable) => deliverable.milestoneId === milestone.id)
           .map((deliverable) => ({

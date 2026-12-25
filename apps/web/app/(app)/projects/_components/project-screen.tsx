@@ -215,17 +215,6 @@ export default function ProjectScreen({
                 Edit details
               </Button>
             ) : null}
-            {ending.close ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  dispatch({ type: 'opened', form: { kind: 'close', as: 'completed', note: '' } })
-                }
-              >
-                Close project
-              </Button>
-            ) : null}
           </div>
           {closed ? (
             <Notice tone={closed.as === 'completed' ? 'success' : 'info'} className="mt-3">
@@ -328,7 +317,7 @@ export default function ProjectScreen({
           )}
         </div>
       </div>
-      {tab === 'chat' && !closed ? (
+      {(tab === 'chat' || tab === 'overview') && !closed ? (
         <ProjectComposer
           projectId={project.id}
           placeholder={chatPlaceholder(readsAlong(project.myRole))}

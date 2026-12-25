@@ -462,6 +462,7 @@ export function DialogFooter({
   danger,
   onCancel,
   onConfirm,
+  more,
 }: {
   busy: boolean;
   error: string | null;
@@ -469,9 +470,12 @@ export function DialogFooter({
   danger?: boolean;
   onCancel: () => void;
   onConfirm?: () => void;
+  /** What else the dialog offers, at the footer's start: a menu of rarer things. */
+  more?: React.ReactNode;
 }) {
   return (
     <div className="flex items-center gap-2">
+      {more}
       {error ? (
         <p className="mr-auto text-sm text-red-600">{error}</p>
       ) : (

@@ -9,6 +9,8 @@ import {
   dayLabel,
   health,
   nextMilestone,
+  ORG_WIDE,
+  ORG_WIDE_HINT,
   peopleCount,
   progress,
   standing,
@@ -79,7 +81,7 @@ export default function ProjectsIndex({
                   aria-current={id === shelf ? 'page' : undefined}
                   className={choiceChip(id === shelf)}
                 >
-                  {id === 'public' ? 'Public' : SHELF_LABEL[id]} · {counts[id].length}
+                  {id === 'public' ? ORG_WIDE : SHELF_LABEL[id]} · {counts[id].length}
                 </Link>
               ))}
             </nav>
@@ -183,7 +185,7 @@ function ProjectCard({ project, today }: { project: ProjectView; today: string }
       <span className="mt-3 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
         <Faces members={project.members} />
         <span className="flex-1">{peopleCount(project.members)}</span>
-        {project.isPublic ? <Badge>Public</Badge> : null}
+        {project.isPublic ? <Badge title={ORG_WIDE_HINT}>{ORG_WIDE}</Badge> : null}
       </span>
     </Link>
   );

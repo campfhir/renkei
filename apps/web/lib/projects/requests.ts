@@ -18,7 +18,7 @@ import {
   type ApprovalRule,
   type CharterText,
 } from './charter';
-import { parseDay } from './plan';
+import { isMilestoneColour, parseDay } from './plan';
 import {
   isDeliverableStatus,
   isProjectRole,
@@ -101,6 +101,8 @@ export interface MilestoneChange {
   done?: boolean;
   /** Where in the plan it now comes, counted from 0. */
   position?: number;
+  /** The colour it is drawn in on the timeline; null gives it back its turn. */
+  color?: number | null;
 }
 
 export function readMilestoneChange(body: unknown): Read<MilestoneChange> {
@@ -118,6 +120,11 @@ export function readMilestoneChange(body: unknown): Read<MilestoneChange> {
   const position = placeField(body.position);
   if (position === null) return refuse(NOT_A_PLACE);
   if (position !== undefined) change.position = position;
+  if (body.color !== undefined) {
+    if (body.color !== null && !isMilestoneColour(body.color))
+      return refuse('That is not one of the colours.');
+    change.color = body.color;
+  }
   return Object.keys(change).length > 0
     ? { ok: true, value: change }
     : refuse('Nothing to change.');

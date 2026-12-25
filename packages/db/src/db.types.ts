@@ -1736,6 +1736,7 @@ export interface ProjectMembers {
 }
 
 export interface ProjectMilestones {
+  color: number | null;
   created_at: Generated<Timestamp>;
   done_at: Timestamp | null;
   due_date: string | null;

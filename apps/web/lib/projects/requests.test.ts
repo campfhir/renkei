@@ -104,6 +104,15 @@ describe('a change', () => {
     });
   });
 
+  it('a milestone takes one of the colours, or none to go back to its turn', () => {
+    expect(valueOf(readMilestoneChange({ color: 5 }))).toEqual({ color: 5 });
+    expect(valueOf(readMilestoneChange({ color: null }))).toEqual({ color: null });
+    expect(errorOf(readMilestoneChange({ color: 20 }))).toBe('That is not one of the colours.');
+    expect(errorOf(readMilestoneChange({ color: 'green' }))).toBe(
+      'That is not one of the colours.'
+    );
+  });
+
   it('clears a date or an owner with null', () => {
     expect(valueOf(readMilestoneChange({ dueDate: null }))).toEqual({ dueDate: null });
     expect(valueOf(readDeliverableChange({ ownerSubject: null, dueDate: '' }))).toEqual({

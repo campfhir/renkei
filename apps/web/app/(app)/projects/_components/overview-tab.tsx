@@ -27,14 +27,14 @@ import { waitingOn } from '@/lib/projects/sign-off';
 import { postedUpdates } from '@/lib/projects/updates';
 import { openRisks } from '@/lib/projects/risks';
 import { ProgressBar, RiskLevelBadge } from './bits';
-import { membersByRole } from './project-screen.model';
+import { membersByRole, offers } from './project-screen.model';
 import TimelineCard from './timeline-card';
 import type { TabProps } from './project-screen';
 
 const EYEBROW = 'text-xs font-semibold tracking-wide text-gray-500 uppercase';
 const LINK = 'text-sm font-medium text-blue-600 hover:underline dark:text-blue-400';
 
-export default function OverviewTab({ state, today }: TabProps) {
+export default function OverviewTab({ state, today, dispatch }: TabProps) {
   const { project } = state;
   const next = nextMilestone(project);
   const items = attention(project, today);
@@ -44,7 +44,7 @@ export default function OverviewTab({ state, today }: TabProps) {
   const risks = openRisks(project.risks);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <div className="space-y-4">
         <Card padding="lg">
           <p className={EYEBROW}>Where things stand</p>
@@ -86,7 +86,24 @@ export default function OverviewTab({ state, today }: TabProps) {
           </Card>
         ) : null}
 
-        <TimelineCard project={project} today={today} />
+        <TimelineCard
+          project={project}
+          today={today}
+          onColour={
+            offers(project).plan
+              ? (row) =>
+                  dispatch({
+                    type: 'opened',
+                    form: {
+                      kind: 'milestoneColour',
+                      id: row.id,
+                      name: row.name,
+                      color: row.picked,
+                    },
+                  })
+              : undefined
+          }
+        />
 
         {waiting.length > 0 ? (
           <Card padding="lg" title="Waiting on you">

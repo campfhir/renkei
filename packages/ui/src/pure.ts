@@ -8,3 +8,4 @@
 export * from './chart.model';
 export * from './table.model';
 export * from './chart-spec';
+export * from './phase-colours';

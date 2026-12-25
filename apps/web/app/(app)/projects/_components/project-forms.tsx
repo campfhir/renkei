@@ -7,10 +7,25 @@
  * project-screen.model.ts's.
  */
 
-import type { ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import Modal from '@/components/modal';
-import { Button, Field, Input, menuClass, menuItemClass, Select, Textarea } from '@renkei/ui';
+import { Icon, ICONS } from '@/components/icons';
+import {
+  Button,
+  Field,
+  IconButton,
+  Input,
+  MenuItem,
+  useMenu,
+  menuClass,
+  menuItemClass,
+  Select,
+  phaseBgClass,
+  Textarea,
+} from '@renkei/ui';
+import { MILESTONE_COLOURS } from '@/lib/projects/plan';
+import { choiceChip } from './choice-chip';
 import {
   APPROVAL_RULE_LABEL,
   APPROVAL_RULES,
@@ -34,6 +49,7 @@ import {
   roleOptions,
   type Form,
   type FormField,
+  closingOffers,
 } from './project-screen.model';
 import type { TabProps } from './project-screen';
 
@@ -52,6 +68,7 @@ const TITLE: Record<Form['kind'], string> = {
   removePerson: 'Take off the project?',
   bot: 'Bring in a bot',
   removeBot: 'Take this bot off the project?',
+  milestoneColour: 'Colour',
   sponsors: 'Sponsors',
   overrideCharter: 'Approve on the sponsors’ behalf?',
   charter: 'Project charter',
@@ -75,6 +92,7 @@ const SAVE: Record<Form['kind'], string> = {
   removePerson: 'Remove',
   bot: 'Bring in',
   removeBot: 'Take off',
+  milestoneColour: 'Save',
   sponsors: 'Save',
   overrideCharter: 'Approve',
   charter: 'Save draft',
@@ -125,15 +143,6 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
               <Input id={id} type="date" value={form.targetDate} onChange={set('targetDate')} />
             )}
           </Field>
-          {offers(project).people ? (
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => dispatch({ type: 'opened', form: { kind: 'deleteProject' } })}
-            >
-              Delete this project
-            </Button>
-          ) : null}
         </>
       );
       break;
@@ -430,6 +439,33 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
       );
       break;
     }
+    case 'milestoneColour':
+      fields = (
+        <div role="radiogroup" aria-label="Colour" className="flex flex-wrap items-center gap-2">
+          {MILESTONE_COLOURS.map((name, colour) => (
+            <button
+              key={name}
+              type="button"
+              role="radio"
+              aria-checked={form.color === colour}
+              aria-label={name}
+              title={name}
+              onClick={() => dispatch({ type: 'colourPicked', color: colour })}
+              className={`h-8 w-8 rounded-md ${phaseBgClass(colour)} ${form.color === colour ? 'ring-2 ring-gray-900 ring-offset-2 ring-offset-white dark:ring-gray-100 dark:ring-offset-gray-900' : ''}`}
+            />
+          ))}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={form.color === null}
+            onClick={() => dispatch({ type: 'colourPicked', color: null })}
+            className={choiceChip(form.color === null)}
+          >
+            Default
+          </button>
+        </div>
+      );
+      break;
     case 'removeBot':
       fields = (
         <p className="text-sm text-gray-600 dark:text-gray-400">
@@ -599,13 +635,16 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
       subtitle={
         form.kind === 'editPerson' ||
         form.kind === 'removeBot' ||
+        form.kind === 'milestoneColour' ||
         form.kind === 'sendBack' ||
         form.kind === 'blocked' ||
         form.kind === 'doneWhen'
           ? form.name
           : undefined
       }
-      size={danger ? 'sm' : form.kind === 'charter' ? 'lg' : 'md'}
+      size={
+        danger || form.kind === 'milestoneColour' ? 'sm' : form.kind === 'charter' ? 'lg' : 'md'
+      }
       onClose={close}
     >
       <form
@@ -617,6 +656,15 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
       >
         {fields}
         <DialogFooter
+          more={
+            form.kind === 'project' ? (
+              <DetailsMore
+                close={closingOffers(project).close}
+                remove={offers(project).people}
+                dispatch={dispatch}
+              />
+            ) : undefined
+          }
           busy={busy}
           error={state.error}
           label={leaving ? 'Leave' : SAVE[form.kind]}
@@ -625,6 +673,56 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
         />
       </form>
     </Modal>
+  );
+}
+
+/** What else is done to a project from its details: closing it, and deleting it after a yes. */
+function DetailsMore({
+  close,
+  remove,
+  dispatch,
+}: Pick<TabProps, 'dispatch'> & { close: boolean; remove: boolean }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement | null>(null);
+  const shut = useCallback(() => setOpen(false), []);
+  useMenu(open, root, shut);
+  if (!close && !remove) return null;
+  return (
+    <div ref={root} className="relative w-max">
+      <IconButton
+        label="More for this project"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <Icon path={ICONS.moreHorizontal} className="h-5 w-5" />
+      </IconButton>
+      {open ? (
+        <div
+          role="menu"
+          aria-label="More for this project"
+          className={`${menuClass()} absolute bottom-full left-0 z-20 mb-1 flex w-max flex-col p-1`}
+        >
+          {close ? (
+            <MenuItem
+              onClick={() =>
+                dispatch({ type: 'opened', form: { kind: 'close', as: 'completed', note: '' } })
+              }
+            >
+              Close project
+            </MenuItem>
+          ) : null}
+          {remove ? (
+            <MenuItem
+              className="text-red-700 dark:text-red-400"
+              onClick={() => dispatch({ type: 'opened', form: { kind: 'deleteProject' } })}
+            >
+              Delete this project
+            </MenuItem>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
