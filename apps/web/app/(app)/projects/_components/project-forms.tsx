@@ -107,6 +107,8 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
   const { form, project, me, busy } = state;
   if (!form) return null;
   const close = () => dispatch({ type: 'closed' });
+  // A date field is read again as it is left: a phone's picker can fill an
+  // empty one with today and say nothing, and Save would then send it empty.
   const set = (field: FormField) => (event: { target: { value: string } }) =>
     dispatch({ type: 'fieldChanged', field, value: event.target.value });
   const to = calls(project.id);
@@ -140,7 +142,13 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
           </Field>
           <Field label="Needs to be done by">
             {(id) => (
-              <Input id={id} type="date" value={form.targetDate} onChange={set('targetDate')} />
+              <Input
+                id={id}
+                type="date"
+                value={form.targetDate}
+                onChange={set('targetDate')}
+                onBlur={set('targetDate')}
+              />
             )}
           </Field>
         </>
@@ -221,6 +229,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
                 value={form.dueDate}
                 min={today}
                 onChange={set('dueDate')}
+                onBlur={set('dueDate')}
               />
             )}
           </Field>
@@ -268,11 +277,25 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Starts">
               {(id) => (
-                <Input id={id} type="date" value={form.startDate} onChange={set('startDate')} />
+                <Input
+                  id={id}
+                  type="date"
+                  value={form.startDate}
+                  onChange={set('startDate')}
+                  onBlur={set('startDate')}
+                />
               )}
             </Field>
             <Field label="Due">
-              {(id) => <Input id={id} type="date" value={form.dueDate} onChange={set('dueDate')} />}
+              {(id) => (
+                <Input
+                  id={id}
+                  type="date"
+                  value={form.dueDate}
+                  onChange={set('dueDate')}
+                  onBlur={set('dueDate')}
+                />
+              )}
             </Field>
           </div>
           {form.kind === 'editDeliverable' && project.milestones.length > 1 ? (
