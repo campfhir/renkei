@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-25',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Dates on a phone: Activity’s End fields and project dates',
+        detail:
+          'On a phone, the empty End day and time on Activity no longer shrink to slivers, and a date picked in a project, milestone or deliverable form is kept when the picker fills it in with today.',
+      },
+      {
         kind: 'added',
         title: 'All-day events in Outlook',
         detail:
