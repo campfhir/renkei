@@ -501,11 +501,17 @@ async function runToolScript(body, response) {
     waiting,
     stop: () => stop('stopped', 'The script was stopped'),
   });
-  // Held to the worker's own ceiling, whatever the caller asks for.
-  const asked = Number(body.timeoutMs);
-  const timeoutMs = Number.isFinite(asked)
-    ? Math.min(Math.max(asked, 1000), TOOL_SCRIPT_MAX_TIMEOUT_MS)
-    : 120000;
+  // What the caller asks for only inside the worker's own bounds; anything
+  // else gets the default. Written as a comparison so the bound is plain
+  // to a reader and to the code scan alike.
+  let timeoutMs = 120000;
+  if (
+    typeof body.timeoutMs === 'number' &&
+    body.timeoutMs >= 1000 &&
+    body.timeoutMs <= TOOL_SCRIPT_MAX_TIMEOUT_MS
+  ) {
+    timeoutMs = body.timeoutMs;
+  }
   const clock = setTimeout(() => stop('time', 'The script reached its time limit'), timeoutMs);
   response.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
   const say = (message) => response.write(`${JSON.stringify(message)}\n`);
