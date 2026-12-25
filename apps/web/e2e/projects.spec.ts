@@ -1024,6 +1024,14 @@ test.describe('a public project', () => {
         main.getByRole('region', { name: 'Project manager' }).getByRole('link', { name })
       ).toBeVisible();
       await reviewShot(page, { path: testInfo.outputPath('projects-home.png'), fullPage: true });
+      // What each role can do is kept here, behind a press, for reference.
+      await main.getByRole('button', { name: 'Roles' }).click();
+      const roles = page.getByRole('dialog', { name: 'What each role can do' });
+      await expect(roles.getByRole('row', { name: /Vote on decisions/ })).toBeVisible();
+      await reviewShot(page, { path: testInfo.outputPath('roles.png') });
+      await page.keyboard.press('Escape');
+      await expect(roles).toBeHidden();
+
       // The chat box is docked at the bottom of the page, as Home's is.
       const box = main.getByRole('textbox', { name: 'Message' });
       const placed = await box.boundingBox();

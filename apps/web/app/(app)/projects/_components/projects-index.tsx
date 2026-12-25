@@ -18,6 +18,7 @@ import { Faces, HealthBadge, ProgressBar } from './bits';
 import { choiceChip } from './choice-chip';
 import FollowButton from './follow-button';
 import ProjectComposer from './project-composer';
+import RolesReference from './roles-reference';
 
 /** Which list is showing: the person's own by how each stands, or the public ones they could follow. */
 export type IndexShelf = Shelf | 'public';
@@ -60,6 +61,7 @@ export default function ProjectsIndex({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-gray-200 px-4 dark:border-gray-800">
           <h1 className="flex-1 text-sm font-semibold">Projects</h1>
+          <RolesReference />
           <Link href="/projects/new" className={buttonClass()}>
             New project
           </Link>
