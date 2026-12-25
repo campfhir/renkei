@@ -17,7 +17,7 @@ import { test, expect } from './fixtures';
 import { addStubModel, removeModel, scripted, toolStep } from './support/stub-model';
 import { createChat, send } from './support/chat';
 import { hydrated } from './support/settle';
-import { reviewShot } from './support/screens';
+import { SCREENS, reviewShot } from './support/screens';
 
 // Adding a model to the roster and turning sandbox scripts on are an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -176,6 +176,26 @@ return { reads, stopped: run.stopped };`;
       await expect(card.locator('[data-tool-script-line]')).toContainText('Reading each ticket', {
         timeout: 15_000,
       });
+      const shot = (name: string) =>
+        reviewShot(page, {
+          path: path.join(
+            import.meta.dirname,
+            '..',
+            'test-results',
+            'screens',
+            testInfo.project.name,
+            name
+          ),
+          fullPage: false,
+        });
+      await shot('tool-script-working.png');
+      if (SCREENS) {
+        await card.locator('[data-tool-script-details]').click();
+        await expect(page.locator('[data-tool-script-steps] > li')).toHaveCount(2);
+        await shot('tool-script-working-steps.png');
+        await page.keyboard.press('Escape');
+        await expect(page.locator('[data-tool-script-dialog]')).toHaveCount(0);
+      }
 
       // ── Stop: the script is told, wraps up, and the card says how far it got ──
       const stopped = page.waitForResponse(
@@ -185,6 +205,7 @@ return { reads, stopped: run.stopped };`;
       expect((await stopped).ok()).toBe(true);
       await expect(card).toContainText(/Stopped after \d+ steps?/, { timeout: 30_000 });
       await expect(card.locator('[data-tool-script-stop]')).toHaveCount(0);
+      await shot('tool-script-stopped.png');
 
       // Its task ended with what the script handed back, for the model to read.
       await expect
