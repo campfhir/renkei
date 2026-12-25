@@ -1146,12 +1146,24 @@ describe('sandboxBrowserEnabled', () => {
     });
   });
 
-  it('offers tool scripts on the scripts switch, only where the worker says it runs them', async () => {
-    orgWith({ sandboxScriptsEnabled: true });
+  it('offers tool scripts wherever the worker says it runs them: they are built in, with no switch', async () => {
+    orgWith({ sandboxScriptsEnabled: false });
     const able = workerCan({ toolScripts: 'isolated' });
     expect((await sandboxFeatures()).toolScripts).toBe(true);
     able.mockRestore();
     resetSandboxCapabilitiesForTests();
+    // A worker that cannot cut a run off from its network: only for an
+    // organization that accepted that.
+    const shared = workerCan({ toolScripts: 'network_only' });
+    expect((await sandboxFeatures()).toolScripts).toBe(false);
+    shared.mockRestore();
+    resetSandboxCapabilitiesForTests();
+    orgWith({ sandboxScriptsAllowNetwork: true });
+    const accepted = workerCan({ toolScripts: 'network_only' });
+    expect((await sandboxFeatures()).toolScripts).toBe(true);
+    accepted.mockRestore();
+    resetSandboxCapabilitiesForTests();
+    orgWith({});
     // A worker from before tool scripts says nothing about them.
     const older = workerCan({ scripts: 'isolated' });
     expect((await sandboxFeatures()).toolScripts).toBe(false);

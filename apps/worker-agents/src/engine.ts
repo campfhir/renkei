@@ -261,8 +261,8 @@ export interface EngineDeps {
   stopRequested?: () => boolean;
   /**
    * Whether a bot is offered execute_tools (tool-script.ts): the sandbox
-   * worker is configured for this process, runs tool scripts, and the
-   * organization has scripts on. Left out, asked of the sandbox.
+   * worker is configured for this process and runs tool scripts. Left
+   * out, asked of the sandbox.
    */
   toolScriptsServed?: () => Promise<boolean>;
   /** Runs a bot's tool script; the sandbox's, or a fake in tests. */

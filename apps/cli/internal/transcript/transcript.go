@@ -58,11 +58,12 @@ func OneLine(text string) string {
 	return line
 }
 
-// ToolSummary is what a tool call is about, in a line: its command, its
-// path, the task handed to a bot, else its input.
+// ToolSummary is what a tool call is about, in a line: what a program of
+// tool calls (execute_tools) is for in the model's own words, its
+// command, its path, the task handed to a bot, else its input.
 func ToolSummary(input any) string {
 	fields, _ := input.(map[string]any)
-	for _, key := range []string{"command", "path", "pattern", "glob", "message", "from", "action", "task"} {
+	for _, key := range []string{"summary", "command", "path", "pattern", "glob", "message", "from", "action", "task"} {
 		if text, _ := fields[key].(string); text != "" {
 			return OneLine(text)
 		}

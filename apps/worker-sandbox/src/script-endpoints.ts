@@ -182,10 +182,12 @@ export function createScriptHandlers(deps: ScriptHandlerDeps) {
   async function runTools(body: Body, response: ServerResponse): Promise<void> {
     const target = targetOf(body);
     if (!target) return sendError(response, 400, 'bad_request');
+    // Built in: the organization's switch for Python scripts does not
+    // gate these. Its word on a run with this container's network does.
     const decision = decideScriptsFor(
       deps.toolRunner ? (deps.networkIsolation ? 'isolated' : 'network_only') : 'none',
       deps.networkIsolation,
-      await deps.orgFeatures()
+      { ...(await deps.orgFeatures()), scripts: true }
     );
     const runner = deps.toolRunner;
     if (!decision.serve || !runner) {

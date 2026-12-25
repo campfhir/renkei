@@ -1129,6 +1129,26 @@ func TestABotAskedInTheFolderAnswersInTheThreadUnderItsName(t *testing.T) {
 	}
 }
 
+func TestAProgramOfToolCallsReadsAsWhatItIsFor(t *testing.T) {
+	m := withLists(t)
+	m.Update(sentMsg{turnID: "turn-1"})
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}, following: "turn-1"})
+	for _, line := range []string{
+		`{"type":"message_start","messageId":"a","turnId":"turn-1","seq":2,"kind":"assistant"}`,
+		`{"type":"block_start","messageId":"a","index":0,"block":{"type":"tool_use","id":"call-1","name":"execute_tools","input":{}}}`,
+		`{"type":"block_stop","messageId":"a","index":0,"block":{"type":"tool_use","id":"call-1","name":"execute_tools","input":{"summary":"Reading every test file","code":"return 1"}}}`,
+	} {
+		m.Update(eventMsg{turnID: "turn-1", event: event(t, line)})
+	}
+	drawn := screen(m)
+	if !strings.Contains(drawn, "Working through steps") || !strings.Contains(drawn, "Reading every test file") {
+		t.Errorf("the program:\n%s", drawn)
+	}
+	if strings.Contains(drawn, "execute_tools") || strings.Contains(drawn, "return 1") {
+		t.Errorf("neither the tool's name nor its code is shown:\n%s", drawn)
+	}
+}
+
 func TestRenameNamesTheChatOnTheServerAndOnScreen(t *testing.T) {
 	var sent map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

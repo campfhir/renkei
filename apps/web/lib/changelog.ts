@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-25',
     entries: [
       {
+        kind: 'changed',
+        title: 'Helper bots read as one line, with Details',
+        detail:
+          'A helper bot in a chat is now a single line with a Details button that opens its task, its latest tool calls, its report and Stop. The indicator above the message box counts steps being worked through apart from helper bots, and on a phone puts each number under its icon so everything fits.',
+      },
+      {
+        kind: 'added',
+        title: 'The assistant can work through many steps in one go',
+        detail:
+          'For work that is many tool calls and little judgement (reading everything a search found, checking a long list, totalling across systems), the assistant and your bots can now write one program that makes the calls and hands back only the result. It shows as one line in the chat with the step it is on; Details lists the steps, the calls and the program, and has Stop. Long ones run in the background, keep each finished step, and carry on from the last one after a restart. It is built in wherever a sandbox is set up, the CLI included.',
+      },
+      {
         kind: 'fixed',
         title: 'Dates on a phone: Activity’s End fields and project dates',
         detail:

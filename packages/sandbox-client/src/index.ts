@@ -292,11 +292,14 @@ export async function sandboxFeatures(): Promise<SandboxFeatures> {
     services,
     scripts,
     scriptsNetworkShared: scripts && scriptsCapability === 'network_only',
-    // A worker that does not say (an older one, or none asked) runs none.
+    // Built in: no switch of the organization's turns tool scripts on or
+    // off, since a program reaches nothing but the tools its caller already
+    // has. A worker that does not say (an older one, or none asked) runs
+    // none, and one that cannot cut a run off from its own network runs
+    // them only for an organization that accepted that.
     toolScripts:
-      org.sandboxScriptsEnabled &&
-      (caps?.toolScripts === 'isolated' ||
-        (caps?.toolScripts === 'network_only' && org.sandboxScriptsAllowNetwork)),
+      caps?.toolScripts === 'isolated' ||
+      (caps?.toolScripts === 'network_only' && org.sandboxScriptsAllowNetwork),
   };
 }
 

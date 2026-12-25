@@ -138,9 +138,18 @@ const (
 	codeAskTool = "code_ask_bot"
 )
 
-// calling is how a tool call reads: the tool's name, or for a task
-// handed to a bot, whom it was handed to.
+// scriptTool is the model's tool that runs one program of tool calls on
+// the server's sandbox: what it calls of this folder's tools comes down
+// the line to this machine like any other call.
+const scriptTool = "execute_tools"
+
+// calling is how a tool call reads: the tool's name, for a program of
+// tool calls what it is doing, or for a task handed to a bot, whom it
+// was handed to.
 func (m *model) calling(block thread.Block) string {
+	if block.Name == scriptTool {
+		return "Working through steps"
+	}
 	if block.Name != askTool && block.Name != codeAskTool {
 		return block.Name
 	}

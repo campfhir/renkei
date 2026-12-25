@@ -19,7 +19,7 @@ import { createChat, send } from './support/chat';
 import { hydrated } from './support/settle';
 import { SCREENS, reviewShot } from './support/screens';
 
-// Adding a model to the roster and turning sandbox scripts on are an operator's.
+// Adding a model to the roster is an operator's. Tool scripts need no switch: they are built in.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const QUESTION = 'Put the release checklist on the task list and tell me how many there are.';
@@ -38,11 +38,6 @@ test.describe('tool scripts', () => {
     person: _person,
   }, testInfo) => {
     const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
-    // Switched on and left on, written the same by every run.
-    const enabled = await page.request.put('/api/admin/org-settings', {
-      data: { sandboxScriptsEnabled: true },
-    });
-    expect(enabled.ok(), await enabled.text()).toBe(true);
     const model = await addStubModel(page.request, tag);
     const question = scripted(QUESTION, [
       toolStep('execute_tools', { summary: SUMMARY, code: CODE }, 'Adding them now.'),
@@ -125,10 +120,6 @@ test.describe('tool scripts', () => {
     person: _person,
   }, testInfo) => {
     const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
-    const enabled = await page.request.put('/api/admin/org-settings', {
-      data: { sandboxScriptsEnabled: true },
-    });
-    expect(enabled.ok(), await enabled.text()).toBe(true);
     const model = await addStubModel(page.request, tag);
     // It reads until it is told to stop, then returns how far it got. Its
     // own time limit ends it if nobody does.
