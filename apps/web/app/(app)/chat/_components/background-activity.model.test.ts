@@ -5,6 +5,7 @@ import type {
 } from '@/lib/chat/background-view';
 import {
   agentLine,
+  agentStopLabel,
   agentTitle,
   backgroundReducer,
   canAct,
@@ -35,6 +36,8 @@ function agent(call: string, patch: Partial<BackgroundAgentView> = {}): Backgrou
     title: 'Find every caller of parseConfig',
     status: 'running',
     readOnly: true,
+    script: false,
+    scriptLine: null,
     steps: 9,
     maxSteps: 40,
     toolCalls: 14,
@@ -102,6 +105,38 @@ describe('the background activity indicator', () => {
     expect(pillView(state, NOW)?.label).toBe('3 background helper bots working. Show details');
     const one = run([loaded({ agents: [agent('a')] })]);
     expect(pillView(one, NOW)?.label).toBe('1 background helper bot working. Show details');
+  });
+  it('says a script is working through steps, and counts its calls where a bot counts model steps', () => {
+    const state = run([
+      loaded({
+        agents: [agent('a', { script: true, toolCalls: 120, lastTool: null }), agent('b')],
+      }),
+    ]);
+    // Counted apart, each under its own mark.
+    expect(pillView(state, NOW)).toMatchObject({ agents: 2, bots: 1, scripts: 1 });
+    expect(pillView(state, NOW)?.label).toBe(
+      '1 background helper bot working, working through steps in the background. Show details'
+    );
+    expect(agentLine(agent('a', { script: true, toolCalls: 120, lastTool: null }))).toBe(
+      'Starting · 120 tool calls'
+    );
+    // The step it is on, when it named its steps.
+    expect(
+      agentLine(
+        agent('a', {
+          script: true,
+          scriptLine: 'Reading each ticket · 1 of 2 steps done',
+          toolCalls: 35,
+          lastTool: 'jira_get_issue',
+        })
+      )
+    ).toBe('Reading each ticket · 1 of 2 steps done · 35 tool calls');
+    expect(agentStopLabel(agent('a', { script: true }))).toBe(
+      'Stop the steps on #2 Find every caller of parseConfig'
+    );
+    expect(agentStopLabel(agent('b'))).toBe(
+      'Stop the helper bot on #2 Find every caller of parseConfig'
+    );
   });
 
   it('counts a sleep down to the second, and by the hour when it is long', () => {

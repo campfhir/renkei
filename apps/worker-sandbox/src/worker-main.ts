@@ -101,6 +101,7 @@ import {
 } from './workspaces';
 import { envSecretsEnabled } from './env-secrets';
 import { ScriptRunner, probePython, resolvePython } from './scripts';
+import { ToolScriptRunner } from './tool-scripts';
 import { probeLanguageServers } from './lsp-sessions';
 import { createSandboxServer, orgMaxFileBytes } from './server';
 import { DockerClient, parseDockerHost } from './docker';
@@ -347,8 +348,17 @@ async function main(): Promise<void> {
   // may run scripts on this container's network when it cannot is that
   // organization's own switch, asked per request (features.ts).
   let scripts: ScriptRunner | null = null;
+  // A chat's tool script (tool-scripts.ts) is started the same way, on
+  // this worker's own Node: it needs no interpreter found, only commands.
+  let toolScripts: ToolScriptRunner | null = null;
   const isolation = await verifyNetworkIsolation();
   if (commandsPossible) {
+    toolScripts = new ToolScriptRunner({
+      runsRoot: configuredDirectory('SANDBOX_RUNS_DIR', '/runs'),
+      node: process.execPath,
+      networkIsolation: isolation.mode,
+    });
+    await toolScripts.prepare();
     let python: string | null;
     try {
       python = await resolvePython(process.env.SANDBOX_PYTHON);
@@ -558,6 +568,7 @@ async function main(): Promise<void> {
     workspaces: commandsPossible,
     services,
     scripts,
+    toolScripts,
     scriptsNetworkIsolation: isolation.mode,
     uidIsolation,
     capabilityProblems: problems,

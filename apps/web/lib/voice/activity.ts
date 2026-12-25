@@ -115,6 +115,7 @@ const OWN: Record<string, string> = {
   code_salesforce_setup_pipeline: 'Setting up Salesforce deployment',
   code_delegate: 'Handing a task to a helper bot',
   chat_delegate: 'Handing a task to a helper bot',
+  execute_tools: 'Working through several steps',
   // A bot's work is said as tasks, never by the tools' own "run".
   chat_ask_agent: 'Asking a bot',
   chat_add_bot: 'Adding a bot to the chat',

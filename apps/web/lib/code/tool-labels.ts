@@ -97,6 +97,12 @@ const LABELS: Record<string, CodeToolLabel> = {
   code_salesforce_setup_pipeline: { label: 'Set up Salesforce deployment' },
   code_delegate: { label: 'Helper bot' },
   chat_delegate: { label: 'Helper bot' },
+  execute_tools: {
+    label: 'Work through steps',
+    pending: 'Working through several steps',
+    done: 'Worked through several steps',
+    failed: 'Some steps did not finish',
+  },
   chat_list_bots: {
     label: 'Look for a bot',
     pending: 'Looking for a bot that could help',

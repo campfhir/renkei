@@ -76,6 +76,7 @@ import { platformSettings } from './platform-settings';
 import { userKeys } from './user-keys';
 import { queues } from './queues';
 import { runTokens } from './run-tokens';
+import { toolScriptRuns } from './tool-script-runs';
 import { knowledgeReindexRuns } from './knowledge-reindex-runs';
 import { oauthTokens } from './oauth-tokens';
 import { phiAccess } from './phi-access';
@@ -181,6 +182,7 @@ export const DOMAINS = {
   userKeys,
   queues,
   runTokens,
+  toolScriptRuns,
   knowledgeReindexRuns,
   oauthTokens,
   phiAccess,

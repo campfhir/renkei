@@ -24,6 +24,9 @@ import { getChatRow } from './store';
 import { findTask, isFinished } from './tasks/graph';
 import { changeTask, listTasks } from './tasks/store';
 import { wakeSoon } from './tasks/wake';
+import { pickUpLostScript, type ScriptPickUp } from './script-recovery';
+
+type LostRun = { chatId: string; turnId: string; toolUseId: string };
 
 /**
  * A run not touched for this long has no process: several heartbeats
@@ -40,14 +43,24 @@ export const SUBAGENT_LOST_TASK_RESULT =
  * One pass: end the runs with no process, and fail the task each was
  * working. Returns how many runs were ended, for the log and the tests.
  */
-export async function interruptLostSubagentRuns(now: Date = new Date()): Promise<number> {
+export async function interruptLostSubagentRuns(
+  now: Date = new Date(),
+  pickUp: (lost: LostRun, now: Date) => Promise<ScriptPickUp> = pickUpLostScript
+): Promise<number> {
   const lost = await getDataStore().chatThreads.interruptIdleSubagentRuns(
     new Date(now.getTime() - SUBAGENT_IDLE_SECONDS * 1000),
     SUBAGENT_LOST_ERROR
   );
+  let ended = 0;
   for (const run of lost) {
+    // A tool script keeps what starting it again needs, and is (script-recovery.ts).
+    const script = await pickUp(run, now).catch((): ScriptPickUp => ({ kind: 'none' }));
+    if (script.kind === 'resumed') continue;
+    ended += 1;
     const chat = await getChatRow(run.chatId);
-    const failedTask = chat ? await failTaskOf(chat, run) : false;
+    const failedTask = chat
+      ? await failTaskOf(chat, run, script.kind === 'left' ? script.result : undefined)
+      : false;
     logger.warn(
       failedTask
         ? "a sub-agent of {actor}'s chat lost its process and was marked interrupted; its task was marked failed and the chat is told"
@@ -61,7 +74,7 @@ export async function interruptLostSubagentRuns(now: Date = new Date()): Promise
       }
     );
   }
-  return lost.length;
+  return ended;
 }
 
 /**
@@ -70,7 +83,8 @@ export async function interruptLostSubagentRuns(now: Date = new Date()): Promise
  */
 async function failTaskOf(
   chat: NonNullable<Awaited<ReturnType<typeof getChatRow>>>,
-  run: { chatId: string; turnId: string; toolUseId: string }
+  run: LostRun,
+  result: string = SUBAGENT_LOST_TASK_RESULT
 ): Promise<boolean> {
   const cipher = await cipherAsOwner('chat', chat);
   const rows = await listTurnMessages(run.turnId, cipher);
@@ -90,7 +104,7 @@ async function failTaskOf(
     run.chatId,
     cipher,
     task.id,
-    { status: 'failed', result: SUBAGENT_LOST_TASK_RESULT },
+    { status: 'failed', result },
     new Date()
   );
   // A chat suspended on the task hears of it now.

@@ -89,16 +89,17 @@ test.describe('ordinary chat helper bot', () => {
       await page.goto(`/chat/${chatId}`);
       await expect(main.getByText(QUESTION)).toBeVisible();
 
-      // ── The card unfolds to the report ──
-      const subagent = main.locator('details[data-subagent]');
+      // ── Details opens the report ──
+      const subagent = main.locator('[data-subagent]');
       await expect(subagent).toContainText('Helper bot reported');
-      await subagent.locator('> summary').click();
-      await expect(subagent.getByText('Two issues: OPS-41', { exact: false })).toBeVisible();
+      await subagent.locator('[data-subagent-details]').click();
+      const details = page.locator('[data-subagent-dialog]');
+      await expect(details.getByText('Two issues: OPS-41', { exact: false })).toBeVisible();
       await expectNoHorizontalOverflow(page);
       await shot('chat-subagent-card.png');
 
       // ── Its transcript opens from here, without a code space ──
-      await subagent.getByRole('button', { name: 'View transcript' }).click();
+      await details.getByRole('button', { name: 'View transcript' }).click();
       const dialog = page.getByRole('dialog', { name: 'Helper bot' });
       // (The run is read on open: a cold route can take a moment.)
       await expect(dialog.getByText(/2 of \d+ model calls/)).toBeVisible({ timeout: 15_000 });
@@ -113,7 +114,7 @@ test.describe('ordinary chat helper bot', () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.reload();
       await expect(main.getByText(QUESTION)).toBeVisible();
-      await expect(main.locator('details[data-subagent]')).toBeVisible();
+      await expect(main.locator('[data-subagent]')).toBeVisible();
       await expectNoHorizontalOverflow(page);
       await shot('chat-subagent-mobile.png');
     } finally {
@@ -167,25 +168,26 @@ test.describe('ordinary chat helper bot', () => {
       await send(page.request, chatId, question, model);
       await page.goto(`/chat/${chatId}`);
       await hydrated(page);
-      const card = page.getByRole('main').locator('details[data-subagent]');
+      const card = page.getByRole('main').locator('[data-subagent]');
       await expect(card).toContainText('Helper bot working in the background');
-      await expect(card.locator('> summary')).toContainText('step 1 of');
+      await expect(card.locator('[data-subagent-line]')).toContainText('step 1 of');
 
       // ── Open, it lists the step taken so far, with its call ──
-      await card.locator('> summary').click();
-      const calls = card.locator('[data-subagent-calls] details');
+      await card.locator('[data-subagent-details]').click();
+      const details = page.locator('[data-subagent-dialog]');
+      const calls = details.locator('[data-subagent-calls] details');
       await expect(calls).toHaveCount(1);
       await expect(calls.first()).toContainText('project = OPS');
       await expectNoHorizontalOverflow(page);
       await shot('chat-subagent-following.png');
 
-      // ── The next calls arrive in the open card, and then its report ──
+      // ── The next calls arrive in the open details, and then its report ──
       await releaseStub(request, hold);
-      await expect(card.getByText('Two issues: OPS-41', { exact: false })).toBeVisible();
+      await expect(details.getByText('Two issues: OPS-41', { exact: false })).toBeVisible();
       await expect(card).toContainText('Background helper bot finished');
 
       // ── The latest on top, as many as fit; Older turns the page ──
-      const range = card.getByRole('navigation', { name: 'Tool calls' });
+      const range = details.getByRole('navigation', { name: 'Tool calls' });
       await expect(range).toContainText('Tool calls 9–4 of 9');
       await expect(calls).toHaveCount(6);
       await expect(calls.first()).toContainText('OPS-47');
@@ -199,7 +201,7 @@ test.describe('ordinary chat helper bot', () => {
       await expect(calls.first()).toContainText('OPS-47');
 
       // ── The modal reads as a chat: the task first, the reply at the foot ──
-      await card.getByRole('button', { name: 'View transcript' }).click();
+      await details.getByRole('button', { name: 'View transcript' }).click();
       const dialog = page.getByRole('dialog', { name: 'Helper bot' });
       const said = dialog.locator('[data-subagent-turn]');
       await expect(said).toHaveCount(10);

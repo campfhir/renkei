@@ -101,6 +101,11 @@ export interface SystemPromptInput {
    * and CODE_BRIEF cover delegating.
    */
   hasDelegate?: boolean;
+  /**
+   * execute_tools is among the tools (execute-tools.ts): the brief says
+   * to reach for a program over call-by-call work wherever one fits.
+   */
+  hasScripts?: boolean;
   /** The chat's task list is offered (tasks/tools.ts); absent counts as offered — every chat has it. */
   hasTasks?: boolean;
   /**
@@ -334,6 +339,14 @@ const VOICE_DELEGATE_BRIEF = `The person is waiting on the line while you work, 
  * is asked.
  */
 const DELEGATE_BRIEF = `Keep this conversation for the conversation. Anything that takes more than a call or two — reading several tickets or pages, searching across systems, comparing documents, pulling together what a summary needs — goes to a helper bot with chat_delegate: give it a complete, self-contained task with what to report, one helper bot per piece, and answer from its report. When there are several independent pieces, make the chat_delegate calls in the same reply: the helper bots then run side by side, up to four at once, rather than one after another. Its own calls and results never enter this conversation; only its report does, and it is kept for you. Read reports critically — you own the answer — and keep for yourself what is quick (one lookup, a check of what a report claims) and everything that creates, changes or sends something, which only you do, with the person's say-so.`;
+
+/**
+ * A chat with execute_tools (execute-tools.ts): work that is many tool
+ * calls and little judgement is a program's, which costs no tokens while
+ * it runs and does the same thing every time. The tool's own description
+ * says how; this says when, and what to do with a run that did not finish.
+ */
+export const SCRIPTS_BRIEF = `Prefer execute_tools for anything that is many tool calls and little judgement: reading everything a search found, checking or comparing a list of items, totalling or joining across systems, a sweep over hundreds or thousands of records. Write one program that makes the calls and returns only what you need — it runs without you, costs nothing to think with, does the same thing every time, and keeps the raw results out of this conversation. Plan a complex problem as: a call or two yourself to learn the shape of the data, then one program for the bulk of it, then your own judgement on what it returns. Have the program catch a failed call, carry on, and return the failures with the results, so one bad record does not lose the rest. For work that takes more than a few minutes, give it a task and run it in the background (task_id with background true), and wait with chat_task_wait; in such a program name its stages with run.step, so each is kept as it finishes and shown to the person, and a run that is cut off goes on from the last one finished instead of from the start. A run that failed, hit a limit or was stopped by the person still tells you what it printed and returned, which calls were made and what went wrong: read that, tell the person plainly how far it got, and continue from there rather than starting over (pass the id it gives as resume, to go on from the steps it kept) — and when the person stopped it, do not start it again unless they ask.`;
 
 /** How long the model is told to sleep on a sandbox that is still starting. */
 export const SANDBOX_STARTING_SLEEP_MINUTES = 3;
@@ -578,6 +591,9 @@ export function buildSystemSections(input: SystemPromptInput): PromptSection[] {
   }
   if (input.hasDelegate) {
     platform(DELEGATE_BRIEF);
+  }
+  if (input.hasScripts) {
+    platform(SCRIPTS_BRIEF);
   }
   if (input.projectBrief) changing('platform', input.projectBrief);
 

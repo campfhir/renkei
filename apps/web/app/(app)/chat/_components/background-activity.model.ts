@@ -184,8 +184,12 @@ export function countdown(deadlineAt: string, now: number): string {
 }
 
 export interface PillView {
-  /** Sub-agents working now. */
+  /** Everything working now: helper bots and scripts. */
   agents: number;
+  /** Helper bots working now. */
+  bots: number;
+  /** Scripts working through their steps now: drawn apart, with a mark of their own. */
+  scripts: number;
   /** Failed and not yet looked at. */
   failed: number;
   /** The sleep's time left, or null when the chat is not asleep. */
@@ -211,17 +215,29 @@ export function pillView(
 ): PillView | null {
   if (!hasActivity(state) && !state.open) return null;
   const agents = running(state).length;
+  // A script is a program working through steps, and is said so.
+  const scripts = running(state).filter((agent) => agent.script).length;
+  const bots = agents - scripts;
   const failed = unseenFailed(state).length;
   const sleepLeft = state.sleep ? countdown(state.sleep.deadlineAt, now) : null;
   const watches = state.watches.length;
   const parts = [
-    ...(agents > 0 ? [`${agents} background helper bot${agents === 1 ? '' : 's'} working`] : []),
+    ...(bots > 0 ? [`${bots} background helper bot${bots === 1 ? '' : 's'} working`] : []),
+    ...(scripts > 0
+      ? [
+          scripts === 1
+            ? 'working through steps in the background'
+            : `${scripts} sets of steps working in the background`,
+        ]
+      : []),
     ...(failed > 0 ? [`${failed} failed`] : []),
     ...(sleepLeft ? [`asleep, ${sleepLeft} left`] : []),
     ...(watches > 0 ? [`watching ${watches} pull request${watches === 1 ? '' : 's'}`] : []),
   ];
   return {
     agents,
+    bots,
+    scripts,
     failed,
     sleepLeft,
     watches,
@@ -240,7 +256,18 @@ export function agentTitle(agent: BackgroundAgentView): string {
 /** A row's second line: how far a working sub-agent is and what it reached for last, or why one failed. */
 export function agentLine(agent: BackgroundAgentView): string {
   if (agent.status === 'failed') return agent.error ? `Failed: ${agent.error}` : 'Failed';
-  return `${agent.lastTool ? toolDoing(agent.lastTool) : 'Starting'} · step ${agent.steps} of ${agent.maxSteps}`;
+  const doing = agent.lastTool ? toolDoing(agent.lastTool) : 'Starting';
+  if (agent.script) {
+    // The step it is on, when the program named its steps; else what it last called.
+    const calls = `${agent.toolCalls} tool call${agent.toolCalls === 1 ? '' : 's'}`;
+    return `${agent.scriptLine ?? doing} · ${calls}`;
+  }
+  return `${doing} · step ${agent.steps} of ${agent.maxSteps}`;
+}
+
+/** What the row's Stop is called, for a screen reader. */
+export function agentStopLabel(agent: BackgroundAgentView): string {
+  return `Stop the ${agent.script ? 'steps' : 'helper bot'} on ${agentTitle(agent)}`;
 }
 
 /** A watch's heading: the pull request, by its number. */

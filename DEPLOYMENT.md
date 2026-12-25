@@ -358,7 +358,13 @@ swapped for RabbitMQ/Kafka without touching producers or consumers):
   share through the delegate (`DELEGATE_WORKER_URL`, the worker key; the
   person's own share credential is attached there) and stages OCR results
   on `worker-sandbox` directly (`SANDBOX_WORKER_URL` and its bearer key,
-  same as the web app uses). Entrypoint:
+  same as the web app uses). `worker-agents` takes the same two
+  variables to give bots `execute_tools` (a program over a bot's read
+  tools, run on the sandbox): the development compose file sets them;
+  `docker-compose.yaml` does not, so in production bots are not offered
+  it until the agents worker is given the variables and a route to the
+  sandbox worker (the `renkei-sandbox` network, as `worker-batch-jobs`
+  has). Left unset, nothing else changes. Entrypoint:
   `node node_modules/tsx/dist/cli.mjs src/batch-jobs-worker.ts` in
   `apps/worker`.
 - `worker-fileshares` — not a queue consumer but an internal HTTP service,
@@ -902,6 +908,10 @@ survives the restart rather than hanging until a janitor gives up on it:
   hands the run's job back to the queue untouched: pending again, no
   attempt spent, so the next executor resumes the run from that
   checkpoint at once instead of after the 30-minute claim lease.
+  A bot's tool script (`execute_tools`, `docs/agents.md`) is told to
+  stop at the same moment and has ten seconds to hand back what it had.
+  The run is handed back with that call unanswered, and the next
+  executor runs the program again from the steps it had finished.
 - **`worker-sandbox`** — turns new requests away (503 `shutting_down`),
   kills every command in flight so each caller gets an `interrupted`
   answer (a `code_run` then reads "INTERRUPTED … run it again" in the

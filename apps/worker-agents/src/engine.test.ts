@@ -37,7 +37,7 @@ import { setOrgSettings } from '@renkei/settings';
 import { resumeAgentRun } from '@renkei/agents/runs';
 import type { QueueMessageInput, QueueProducer } from '@renkei/queue';
 import { MessageReleased } from '@renkei/worker-loop';
-import { createAgentRunHandler, TURN_STEP_ID, type FinalizedRun } from './engine';
+import { createAgentRunHandler, TURN_STEP_ID, type EngineDeps, type FinalizedRun } from './engine';
 import { createActionsHandler } from './actions';
 import type { McpClient, McpToolResult } from './mcp-client';
 import { isRecord } from '@renkei/guards';
@@ -278,7 +278,7 @@ describe('bot run engine', () => {
       name: string,
       args: Record<string, unknown>
     ) => McpToolResult | Promise<McpToolResult> = () => text('ok'),
-    extra: { stopRequested?: () => boolean } = {}
+    extra: Pick<EngineDeps, 'stopRequested' | 'toolScriptsServed' | 'runToolScript'> = {}
   ): Harness {
     const producer = new CapturingProducer();
     const calls: Harness['calls'] = [];
@@ -734,6 +734,150 @@ describe('bot run engine', () => {
     } finally {
       await setOrgSettings({ agentRunToolCallBudget: 150 });
     }
+  });
+
+  it('runs a program over its read tools as one call of the budget; the model reads its report', async () => {
+    const { runId } = await seedRun();
+    const llm = stubLlm((_request, n) =>
+      n === 0
+        ? call('execute_tools', { summary: 'Reading the open tickets', code: 'return 1' })
+        : finish('done')
+    );
+    // The sandbox's side: the program searches, reads what it found, and
+    // tries a change it may not make.
+    const runToolScript: NonNullable<EngineDeps['runToolScript']> = async (
+      _target,
+      _input,
+      options
+    ) => {
+      await options.onCall({ id: 0, tool: 'jira_search_issues', args: { jql: 'open' } });
+      await options.onCall({ id: 1, tool: 'jira_get_issue', args: { issueKey: 'PROJ-42' } });
+      const refused = await options.onCall({ id: 2, tool: 'jira_add_comment', args: {} });
+      return {
+        ok: true,
+        val: {
+          exitCode: 0,
+          signal: null,
+          stdout: '',
+          stderr: '',
+          timedOut: false,
+          interrupted: false,
+          truncated: false,
+          durationMs: 5,
+          timeoutMs: 120_000,
+          stopped: null,
+          calls: 3,
+          returned: { open: 1, commentRefused: refused.isError },
+          networkIsolated: true,
+          uidIsolated: true,
+        },
+      };
+    };
+    const h = harness(llm, () => text('PROJ-42: a long ticket body'), {
+      toolScriptsServed: async () => true,
+      runToolScript,
+    });
+    await h.handler({ payload: { runId } });
+
+    expect((await runOf(runId)).status).toBe('succeeded');
+    expect(llm.requests[0].tools?.map((tool) => tool.name)).toContain('execute_tools');
+    expect(llm.requests[0].system).toContain('Prefer execute_tools');
+    // The reads were made on the bot's own client; the change was not.
+    expect(h.calls.map((entry) => entry.name)).toEqual(['jira_search_issues', 'jira_get_issue']);
+    const report = resultFor(llm.requests[1], lastToolUseId(llm.requests[1]));
+    expect(report).toContain('"open": 1');
+    expect(report).toContain('"commentRefused": true');
+    expect(report).toContain('Not run from the script: jira_add_comment.');
+    expect(report).not.toContain('a long ticket body');
+    // One call of the budget, however many reads.
+    expect((await turnsOf(runId)).map((turn) => turn.toolCallCount)).toEqual([1, 0]);
+    expect(report).toContain('[Budget left: 149 tool calls');
+  });
+
+  it('a program cut off by the worker going down is run again from the steps it finished, on the one call of the budget', async () => {
+    const { runId } = await seedRun();
+    const llm = stubLlm((_request, n) =>
+      n === 0 ? call('execute_tools', { summary: 'Sweeping', code: 'return 1' }) : finish('done')
+    );
+    const outcome = (returned: unknown, stopped: 'stopped' | null) => ({
+      ok: true as const,
+      val: {
+        exitCode: 0,
+        signal: null,
+        stdout: '',
+        stderr: '',
+        timedOut: false,
+        interrupted: stopped !== null,
+        truncated: false,
+        durationMs: 5,
+        timeoutMs: 120_000,
+        stopped,
+        calls: 1,
+        returned,
+        networkIsolated: true,
+        uidIsolated: true,
+      },
+    });
+    let stop = false;
+    const starts: Record<string, unknown>[] = [];
+    const runToolScript: NonNullable<EngineDeps['runToolScript']> = async (
+      _target,
+      input,
+      options
+    ) => {
+      starts.push(input.saved ?? {});
+      if (starts.length === 1) {
+        // One step done and kept; then SIGTERM lands and it is told to stop.
+        options.onStep?.({ key: 'Finding', name: 'Finding', state: 'working' });
+        await options.onCall({ id: 0, tool: 'jira_search_issues', args: {}, step: 'Finding' });
+        options.onStep?.({ key: 'Finding', name: 'Finding', state: 'done', value: ['PROJ-42'] });
+        options.onStep?.({ key: 'Reading', name: 'Reading', state: 'working' });
+        stop = true;
+        return outcome({ partial: true }, 'stopped');
+      }
+      options.onStep?.({ key: 'Finding', name: 'Finding', state: 'kept' });
+      options.onStep?.({ key: 'Reading', name: 'Reading', state: 'working' });
+      options.onStep?.({ key: 'Reading', name: 'Reading', state: 'done', value: 1 });
+      return outcome({ read: 1 }, null);
+    };
+    const h = harness(llm, () => text('PROJ-42'), {
+      toolScriptsServed: async () => true,
+      runToolScript,
+      stopRequested: () => stop,
+    });
+    await expect(h.handler({ payload: { runId } })).rejects.toBeInstanceOf(MessageReleased);
+    // The model was told nothing of the half-run program.
+    expect(llm.requests).toHaveLength(1);
+    stop = false;
+    await h.handler({ payload: { runId } });
+
+    expect((await runOf(runId)).status).toBe('succeeded');
+    // Started again with what the first step kept.
+    expect(starts).toEqual([{}, { Finding: ['PROJ-42'] }]);
+    const report = resultFor(llm.requests[1], lastToolUseId(llm.requests[1]));
+    expect(report).toContain('"read": 1');
+    expect(report).toContain('- Finding: kept from the earlier run, not run again');
+    const turns = await turnsOf(runId);
+    expect(turns.map((turn) => turn.toolCallCount)).toEqual([1, 0]);
+    // The timeline keeps the program's steps with its call, and one record of it.
+    const calls = unsealed(turns[0].detail).toolCalls;
+    expect(Array.isArray(calls) ? calls : []).toEqual([
+      expect.objectContaining({
+        tool: 'execute_tools',
+        steps: [
+          { name: 'Finding', state: 'kept', calls: 0 },
+          { name: 'Reading', state: 'done', calls: 0 },
+        ],
+      }),
+    ]);
+  });
+
+  it('is not offered a program where the sandbox runs none', async () => {
+    const { runId } = await seedRun();
+    const llm = stubLlm(() => finish('done'));
+    await harness(llm).handler({ payload: { runId } });
+    expect(llm.requests[0].tools?.map((tool) => tool.name)).not.toContain('execute_tools');
+    expect(llm.requests[0].system).not.toContain('execute_tools');
   });
 
   it('hands read work to a helper bot: its calls are billed to the parent, only its report returns', async () => {

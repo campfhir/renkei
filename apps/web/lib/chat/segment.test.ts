@@ -36,6 +36,15 @@ describe('segment', () => {
     expect(out.filter((part) => part.kind === 'subagent')).toHaveLength(1);
   });
 
+  it('gives a tool script one card of its own too: its steps are kept as a run', () => {
+    const messages = [
+      assistantMessage('m1', [toolUse('s1', 'execute_tools', { summary: 'Counting', code: '1' })]),
+    ];
+    const out = segment(messages, new Map());
+    expect(out.filter((part) => part.kind === 'subagent')).toHaveLength(1);
+    expect(out.filter((part) => part.kind === 'work')).toHaveLength(0);
+  });
+
   it('gives an ordinary chat’s chat_delegate call the same helper bot card', () => {
     const messages = [
       assistantMessage('m1', [toolUse('d1', 'chat_delegate', { task: 'read the tickets' })]),

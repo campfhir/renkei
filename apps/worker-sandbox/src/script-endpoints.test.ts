@@ -213,3 +213,202 @@ describe('/v1/scripts/run', () => {
     }
   });
 });
+
+/**
+ * A tool script over the wire: its calls come out as lines of a stream,
+ * the answers go back in by the run's id, and only from who started it.
+ */
+describe('scripts/tools', () => {
+  type Line = Record<string, any>;
+
+  async function* lines(response: Response): AsyncGenerator<Line> {
+    const decoder = new TextDecoder();
+    let pending = '';
+    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+      pending += decoder.decode(chunk, { stream: true });
+      for (let end = pending.indexOf('\n'); end >= 0; end = pending.indexOf('\n')) {
+        yield JSON.parse(pending.slice(0, end)) as Line;
+        pending = pending.slice(end + 1);
+      }
+    }
+  }
+
+  let server: Server;
+  let base: string;
+  const toolRun = jest.fn();
+
+  beforeAll(async () => {
+    server = createSandboxServer({
+      apiKeys: [API_KEY],
+      toolScripts: { run: toolRun } as any,
+      scriptsNetworkIsolation: 'netns',
+      orgFeatures: async () => ALL_ORG_FEATURES,
+    });
+    base = await listen(server);
+  });
+
+  afterAll(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const start = (body: unknown) =>
+    fetch(`${base}/v1/scripts/tools/run`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('names the run as it starts, and stops it on its caller’s word alone', async () => {
+    toolRun.mockImplementation(async (_target, input) => {
+      input.onStarted();
+      await new Promise<void>((resolve) =>
+        input.stop.addEventListener('abort', () => resolve(), { once: true })
+      );
+      return {
+        exitCode: 0,
+        signal: null,
+        stdout: 'read 3 of 9\n',
+        stderr: '',
+        timedOut: false,
+        interrupted: true,
+        truncated: false,
+        durationMs: 5,
+        timeoutMs: 1000,
+        stopped: 'stopped',
+        returned: { value: { read: 3 } },
+        calls: 3,
+        networkIsolated: true,
+        uidIsolated: true,
+      };
+    });
+    const response = await start({ ...TARGET, code: 'return 1' });
+    const seen: Line[] = [];
+    for await (const line of lines(response)) {
+      seen.push(line);
+      if (line.type !== 'started') continue;
+      const stranger = await post(base, 'scripts/tools/stop', {
+        subject: 'mallory',
+        runId: line.runId,
+      });
+      expect(stranger.status).toBe(404);
+      const stopped = await post(base, 'scripts/tools/stop', { ...TARGET, runId: line.runId });
+      expect(stopped.status).toBe(200);
+    }
+    expect(seen[0].type).toBe('started');
+    // Stopped, and what it had by then comes back with the outcome.
+    expect(seen[seen.length - 1]).toMatchObject({
+      type: 'done',
+      stopped: 'stopped',
+      interrupted: true,
+      stdout: 'read 3 of 9\n',
+      returned: { read: 3 },
+    });
+  });
+
+  it('hands the program what an earlier run kept, and streams its steps', async () => {
+    toolRun.mockImplementation(async (_target, input) => {
+      input.onStep({ key: 'Finding', name: 'Finding', state: 'kept' });
+      input.onStep({ key: 'Totalling', name: 'Totalling', state: 'done', value: 7 });
+      return {
+        exitCode: 0,
+        signal: null,
+        stdout: '',
+        stderr: '',
+        timedOut: false,
+        interrupted: false,
+        truncated: false,
+        durationMs: 5,
+        timeoutMs: 1000,
+        stopped: null,
+        returned: null,
+        calls: 0,
+        networkIsolated: true,
+        uidIsolated: true,
+      };
+    });
+    const response = await start({ ...TARGET, code: 'return 1', saved: { Finding: ['A'] } });
+    const seen: Line[] = [];
+    for await (const line of lines(response)) seen.push(line);
+    expect(toolRun.mock.calls[toolRun.mock.calls.length - 1][1].saved).toEqual({ Finding: ['A'] });
+    expect(seen.filter((line) => line.type === 'step')).toEqual([
+      expect.objectContaining({ key: 'Finding', state: 'kept', runId: expect.any(String) }),
+      expect.objectContaining({ key: 'Totalling', state: 'done', value: 7 }),
+    ]);
+  });
+
+  it('streams each call, takes its answer, and ends with the outcome', async () => {
+    toolRun.mockImplementation(async (_target, input) => {
+      const answer = await input.onCall({ id: 0, tool: 'jira_search', args: { jql: 'x' } });
+      return {
+        exitCode: 0,
+        signal: null,
+        stdout: answer.text,
+        stderr: '',
+        timedOut: false,
+        interrupted: false,
+        truncated: false,
+        durationMs: 5,
+        timeoutMs: 1000,
+        returned: { value: 7 },
+        calls: 1,
+        networkIsolated: true,
+        uidIsolated: true,
+      };
+    });
+    const response = await start({ ...TARGET, code: 'return 7' });
+    expect(response.status).toBe(200);
+    const seen: Line[] = [];
+    for await (const line of lines(response)) {
+      seen.push(line);
+      if (line.type !== 'call') continue;
+      expect(line).toMatchObject({ id: 0, tool: 'jira_search', args: { jql: 'x' } });
+      // Somebody else's answer to this run is not taken.
+      const stranger = await post(base, 'scripts/tools/answer', {
+        subject: 'mallory',
+        runId: line.runId,
+        id: 0,
+        result: { text: 'forged' },
+      });
+      expect(stranger.status).toBe(404);
+      const answered = await post(base, 'scripts/tools/answer', {
+        ...TARGET,
+        runId: line.runId,
+        id: 0,
+        result: { text: '3 issues', data: null, isError: false },
+      });
+      expect(answered.status).toBe(200);
+    }
+    expect(seen.at(-1)).toMatchObject({
+      type: 'done',
+      exitCode: 0,
+      stdout: '3 issues',
+      returned: 7,
+    });
+  });
+
+  it('answers a refused run as a plain error, not a stream', async () => {
+    toolRun.mockRejectedValue(new ScriptRunError({ type: 'busy', message: 'already running' }));
+    const response = await start({ ...TARGET, code: 'return 1' });
+    expect(response.status).toBe(429);
+    expect(((await response.json()) as Line).error.type).toBe('busy');
+  });
+
+  it('has no run to answer once it ended', async () => {
+    const answered = await post(base, 'scripts/tools/answer', {
+      ...TARGET,
+      runId: '11111111-1111-4111-8111-111111111111',
+      id: 0,
+      result: { text: 'late' },
+    });
+    expect(answered.status).toBe(404);
+  });
+
+  it('is closed where the organization has scripts off', async () => {
+    const response = await fetch(`${disabledBase}/v1/scripts/tools/run`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ ...TARGET, code: 'return 1' }),
+    });
+    expect(response.status).toBe(503);
+  });
+});

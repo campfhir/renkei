@@ -36,6 +36,13 @@ import {
 } from './routing';
 
 export {
+  TOOL_SCRIPT_MAX_RESUMES,
+  openScriptRun,
+  readScriptSpec,
+  type ScriptRunHandle,
+  type ScriptSeal,
+} from './tool-script-state';
+export {
   SANDBOX_INSTANCE_LIVE_MS,
   resetSandboxRoutingForTests,
   sandboxConfig,
@@ -159,6 +166,8 @@ export interface SandboxCapabilities {
   workspaces: boolean;
   services: boolean;
   scripts: 'isolated' | 'network_only' | 'none';
+  /** A chat's tool scripts (execute_tools); 'none' on a worker from before them. */
+  toolScripts: 'isolated' | 'network_only' | 'none';
 }
 
 const CAPABILITIES_TTL_MS = 60_000;
@@ -175,6 +184,7 @@ function parseCapabilities(value: unknown): SandboxCapabilities | null {
   if (!isRecord(value) || !isRecord(value.capabilities)) return null;
   const caps = value.capabilities;
   const scripts = caps.scripts;
+  const toolScripts = caps.toolScripts;
   return {
     browser: caps.browser === true,
     charts: caps.charts === true,
@@ -182,6 +192,8 @@ function parseCapabilities(value: unknown): SandboxCapabilities | null {
     services: caps.services === true,
     scripts:
       scripts === 'isolated' || scripts === 'network_only' || scripts === 'none' ? scripts : 'none',
+    toolScripts:
+      toolScripts === 'isolated' || toolScripts === 'network_only' ? toolScripts : 'none',
   };
 }
 
@@ -234,6 +246,8 @@ export interface SandboxFeatures {
   services: boolean;
   scripts: boolean;
   scriptsNetworkShared: boolean;
+  /** Tool scripts (execute_tools): the scripts switch, on a worker that runs them. */
+  toolScripts: boolean;
 }
 
 const NO_FEATURES: SandboxFeatures = {
@@ -243,6 +257,7 @@ const NO_FEATURES: SandboxFeatures = {
   services: false,
   scripts: false,
   scriptsNetworkShared: false,
+  toolScripts: false,
 };
 
 export async function sandboxFeatures(): Promise<SandboxFeatures> {
@@ -277,6 +292,14 @@ export async function sandboxFeatures(): Promise<SandboxFeatures> {
     services,
     scripts,
     scriptsNetworkShared: scripts && scriptsCapability === 'network_only',
+    // Built in: no switch of the organization's turns tool scripts on or
+    // off, since a program reaches nothing but the tools its caller already
+    // has. A worker that does not say (an older one, or none asked) runs
+    // none, and one that cannot cut a run off from its own network runs
+    // them only for an organization that accepted that.
+    toolScripts:
+      caps?.toolScripts === 'isolated' ||
+      (caps?.toolScripts === 'network_only' && org.sandboxScriptsAllowNetwork),
   };
 }
 
@@ -303,6 +326,11 @@ export async function sandboxServicesEnabled(): Promise<boolean> {
 /** Whether to offer sandbox_run_python to this organization at all. */
 export async function sandboxScriptsServed(): Promise<boolean> {
   return (await sandboxFeatures()).scripts;
+}
+
+/** Whether to offer execute_tools to this organization at all. */
+export async function sandboxToolScriptsServed(): Promise<boolean> {
+  return (await sandboxFeatures()).toolScripts;
 }
 
 function unreachable(message: string): { ok: false; err: SandboxClientError } {
@@ -2827,6 +2855,243 @@ export async function sbRunScript(
       inputs,
       outputs,
       skippedOutputs,
+      networkIsolated: value.networkIsolated === true,
+      uidIsolated: value.uidIsolated === true,
+    },
+  };
+}
+
+/** One tool call a running tool script asked for. */
+export interface WireToolScriptCall {
+  id: number;
+  tool: string;
+  args: Record<string, unknown>;
+  /** The step of the program the call was made in (`run.step`), when it names its steps. */
+  step?: string;
+}
+
+/** A step of a tool script as it changes (@renkei/connector-sandbox's ToolScriptStep). */
+export interface WireToolScriptStep {
+  key: string;
+  name: string;
+  state: 'working' | 'done' | 'failed' | 'kept';
+  value?: unknown;
+  unsaved?: boolean;
+  error?: string;
+}
+
+/** What a tool answered, as the script sees it (@renkei/connector-sandbox's ToolScriptAnswer). */
+export interface WireToolScriptAnswer {
+  text: string;
+  data: unknown;
+  isError: boolean;
+}
+
+export interface WireToolScriptResult {
+  exitCode: number | null;
+  signal: string | null;
+  stdout: string;
+  stderr: string;
+  timedOut: boolean;
+  interrupted: boolean;
+  truncated: boolean;
+  durationMs: number;
+  timeoutMs: number;
+  /**
+   * Why it was asked to stop before it was done — the caller's stop, its
+   * time limit, its last call — or null. A script asked to stop may still
+   * have returned what it had.
+   */
+  stopped: 'stopped' | 'time' | 'calls' | null;
+  /** Tool calls the script asked for. */
+  calls: number;
+  /** What the script returned; absent when it returned nothing. */
+  returned?: unknown;
+  networkIsolated: boolean;
+  uidIsolated: boolean;
+}
+
+/**
+ * Run a chat's tool script on the worker (apps/worker-sandbox,
+ * tool-scripts.ts). The worker has no network to call a tool with and no
+ * token to call it as: each call the script asks for arrives here as a
+ * line of the response, `onCall` makes it, and its answer is posted back
+ * to the same instance. Calls the script made side by side are handed to
+ * `onCall` side by side. Never retried.
+ *
+ * `stop` asks the script to end and waits for it: the worker tells the
+ * program, gives it a few seconds to return what it has, and the outcome
+ * comes back as any run's does, with what it printed and returned. The
+ * `signal` is for a caller that is itself going away: the script is
+ * killed and nothing is read.
+ */
+export async function sbRunToolScript(
+  target: SandboxTarget,
+  input: {
+    code: string;
+    timeoutMs?: number;
+    /** What an earlier run kept at its checkpoints: those steps are not run again. */
+    saved?: Record<string, unknown>;
+  },
+  options: {
+    onCall(call: WireToolScriptCall): Promise<WireToolScriptAnswer>;
+    /** A step started, ended, or was taken from `saved`; told in the order they happened. */
+    onStep?(step: WireToolScriptStep): void;
+    stop?: AbortSignal;
+    signal?: AbortSignal;
+  }
+): Promise<ClientResult<WireToolScriptResult>> {
+  const cfg = await endpointFor(target);
+  if (!cfg) return { ok: false, err: { kind: 'unconfigured' } };
+  // The worker's own clock ends the script; this one is for a worker that
+  // no longer answers at all.
+  const wait = (input.timeoutMs ?? 120_000) + 2 * 60_000;
+  const timeout = AbortSignal.timeout(wait);
+  const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
+  const headers = { ...sandboxAuthHeaders(cfg), 'content-type': 'application/json' };
+  let response: Response;
+  try {
+    response = await fetch(`${cfg.url}/v1/scripts/tools/run`, {
+      method: 'POST',
+      headers,
+      body: wireBody({ ...target, ...input }),
+      signal,
+    });
+  } catch (error) {
+    if (options.signal?.aborted) return unreachable('The script was stopped.');
+    return unreachable(error instanceof Error ? error.message : String(error));
+  }
+  if (!response.ok) return opFailure(response);
+  if (!response.body) return malformed();
+
+  const answer = async (runId: string, call: WireToolScriptCall): Promise<void> => {
+    let result: WireToolScriptAnswer;
+    try {
+      result = await options.onCall(call);
+    } catch (error) {
+      result = {
+        text: `${call.tool} failed: ${error instanceof Error ? error.message : String(error)}`,
+        data: null,
+        isError: true,
+      };
+    }
+    // A failed post leaves the script waiting on this call until its own
+    // clock ends it; there is nobody else to tell.
+    await fetch(`${cfg.url}/v1/scripts/tools/answer`, {
+      method: 'POST',
+      headers,
+      body: wireBody({ ...target, runId, id: call.id, result }),
+      signal,
+    }).catch(() => undefined);
+  };
+
+  // The stop is sent once the run has a name; asked before that, it waits for it.
+  let runId: string | null = null;
+  let stopSent = false;
+  const sendStop = (): void => {
+    if (runId === null || stopSent || !options.stop?.aborted) return;
+    stopSent = true;
+    void fetch(`${cfg.url}/v1/scripts/tools/stop`, {
+      method: 'POST',
+      headers,
+      body: wireBody({ ...target, runId }),
+      signal,
+    }).catch(() => undefined);
+  };
+  options.stop?.addEventListener('abort', sendStop, { once: true });
+
+  let done: Record<string, unknown> | null = null;
+  let failure: string | null = null;
+  const take = (line: string): void => {
+    let message: unknown;
+    try {
+      message = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (!isRecord(message)) return;
+    if (message.type === 'started' && typeof message.runId === 'string') {
+      runId = message.runId;
+      sendStop();
+    } else if (message.type === 'done') done = message;
+    else if (
+      message.type === 'step' &&
+      typeof message.key === 'string' &&
+      (message.state === 'working' ||
+        message.state === 'done' ||
+        message.state === 'failed' ||
+        message.state === 'kept')
+    ) {
+      try {
+        options.onStep?.({
+          key: message.key,
+          name: str(message.name) || message.key,
+          state: message.state,
+          ...('value' in message ? { value: message.value } : {}),
+          ...(message.unsaved === true ? { unsaved: true } : {}),
+          ...(typeof message.error === 'string' ? { error: message.error } : {}),
+        });
+      } catch {
+        // Keeping a step is the caller's; a fault there does not end the run.
+      }
+    } else if (message.type === 'failed') failure = str(message.message) || 'The script failed.';
+    else if (
+      message.type === 'call' &&
+      typeof message.runId === 'string' &&
+      typeof message.id === 'number' &&
+      typeof message.tool === 'string'
+    ) {
+      void answer(message.runId, {
+        id: message.id,
+        tool: message.tool,
+        args: isRecord(message.args) ? message.args : {},
+        ...(typeof message.step === 'string' ? { step: message.step } : {}),
+      });
+    }
+  };
+  try {
+    const decoder = new TextDecoder();
+    let pending = '';
+    const reader = response.body.getReader();
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      pending += decoder.decode(chunk.value, { stream: true });
+      for (let end = pending.indexOf('\n'); end >= 0; end = pending.indexOf('\n')) {
+        take(pending.slice(0, end));
+        pending = pending.slice(end + 1);
+      }
+    }
+    if (pending.trim()) take(pending);
+  } catch (error) {
+    if (options.signal?.aborted) return unreachable('The script was stopped.');
+    return unreachable(error instanceof Error ? error.message : String(error));
+  } finally {
+    options.stop?.removeEventListener('abort', sendStop);
+  }
+  if (failure !== null) return unreachable(failure);
+  // The stream ended with no outcome: the worker went away mid-run.
+  if (done === null) return unreachable('The sandbox service stopped answering mid-script.');
+  const value: Record<string, unknown> = done;
+  const num = (raw: unknown) => (typeof raw === 'number' ? raw : 0);
+  return {
+    ok: true,
+    val: {
+      exitCode: typeof value.exitCode === 'number' ? value.exitCode : null,
+      signal: optStr(value.signal) ?? null,
+      stdout: str(value.stdout),
+      stderr: str(value.stderr),
+      timedOut: value.timedOut === true,
+      interrupted: value.interrupted === true,
+      truncated: value.truncated === true,
+      durationMs: num(value.durationMs),
+      timeoutMs: num(value.timeoutMs),
+      stopped:
+        value.stopped === 'stopped' || value.stopped === 'time' || value.stopped === 'calls'
+          ? value.stopped
+          : null,
+      calls: num(value.calls),
+      ...('returned' in value ? { returned: value.returned } : {}),
       networkIsolated: value.networkIsolated === true,
       uidIsolated: value.uidIsolated === true,
     },

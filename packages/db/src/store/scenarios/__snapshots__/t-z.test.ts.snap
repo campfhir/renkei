@@ -275,6 +275,169 @@ exports[`scenarios: t-z tokenLimits.spentSince: input plus output per model from
 ]
 `;
 
+exports[`scenarios: t-z toolScriptRuns.copyCheckpoints: copies a run’s steps to another, leaving one the other already kept 1`] = `
+{
+  "copied": 2,
+  "now": [
+    [
+      "Alike",
+      "s:3",
+    ],
+    [
+      "Reading",
+      "s:2",
+    ],
+    [
+      "Finding",
+      "s:own",
+    ],
+  ],
+}
+`;
+
+exports[`scenarios: t-z toolScriptRuns.create: a chat’s run and a bot’s, each running and found by its call 1`] = `
+{
+  "bot": {
+    "agentRunId": "00000000-0000-4000-8000-e00000000003",
+    "callId": "toolu_new",
+    "chatId": null,
+    "createdAt": "<at>",
+    "deadlineAt": {
+      "$date": "2026-01-01T09:20:00.000Z",
+    },
+    "id": "<id>",
+    "progress": null,
+    "resumes": 0,
+    "spec": "sealed:new-bot",
+    "status": "running",
+    "unsafe": false,
+    "updatedAt": "<at>",
+  },
+  "chat": {
+    "agentRunId": null,
+    "callId": "toolu_new",
+    "chatId": "00000000-0000-4000-8000-e00000000001",
+    "createdAt": "<at>",
+    "deadlineAt": {
+      "$date": "2026-01-01T10:30:00.000Z",
+    },
+    "id": "<id>",
+    "progress": null,
+    "resumes": 0,
+    "spec": "sealed:new",
+    "status": "running",
+    "unsafe": false,
+    "updatedAt": "<at>",
+  },
+  "foundAgain": true,
+}
+`;
+
+exports[`scenarios: t-z toolScriptRuns.find: a run by its id; null for none 1`] = `
+{
+  "found": {
+    "agentRunId": null,
+    "callId": "toolu_chat",
+    "chatId": "00000000-0000-4000-8000-e00000000001",
+    "createdAt": {
+      "$date": "2026-01-01T09:00:00.000Z",
+    },
+    "deadlineAt": {
+      "$date": "2026-01-01T10:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-e00000000010",
+    "progress": null,
+    "resumes": 0,
+    "spec": "sealed:chat-spec",
+    "status": "running",
+    "unsafe": false,
+    "updatedAt": {
+      "$date": "2026-01-01T09:00:00.000Z",
+    },
+  },
+  "missing": null,
+}
+`;
+
+exports[`scenarios: t-z toolScriptRuns.findByCall: by its owner and call: a chat’s call is not a bot run’s 1`] = `
+{
+  "bot": "00000000-0000-4000-8000-e00000000011",
+  "chat": "00000000-0000-4000-8000-e00000000010",
+  "crossed": null,
+}
+`;
+
+exports[`scenarios: t-z toolScriptRuns.listCheckpoints: in the order they were kept, ties by key; none for a run with none 1`] = `
+{
+  "bot": [],
+  "chat": [
+    {
+      "bytes": 1,
+      "createdAt": {
+        "$date": "2026-01-01T09:02:00.000Z",
+      },
+      "key": "Finding",
+      "name": "Finding",
+      "value": "s:1",
+    },
+    {
+      "bytes": 1,
+      "createdAt": {
+        "$date": "2026-01-01T09:03:00.000Z",
+      },
+      "key": "Alike",
+      "name": "Alike",
+      "value": "s:3",
+    },
+    {
+      "bytes": 1,
+      "createdAt": {
+        "$date": "2026-01-01T09:03:00.000Z",
+      },
+      "key": "Reading",
+      "name": "Reading",
+      "value": "s:2",
+    },
+  ],
+}
+`;
+
+exports[`scenarios: t-z toolScriptRuns.saveCheckpoint: keeps a step; the same step again replaces its value and keeps its place 1`] = `
+[
+  {
+    "bytes": 8,
+    "key": "Totalling",
+    "name": "Totalling",
+    "value": "s:second",
+  },
+]
+`;
+
+exports[`scenarios: t-z toolScriptRuns.update: changes what is given and counts a pick-up; null for no run 1`] = `
+{
+  "ended": {
+    "agentRunId": null,
+    "callId": "toolu_chat",
+    "chatId": "00000000-0000-4000-8000-e00000000001",
+    "createdAt": {
+      "$date": "2026-01-01T09:00:00.000Z",
+    },
+    "deadlineAt": {
+      "$date": "2026-01-01T10:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-e00000000010",
+    "progress": "sealed:steps",
+    "resumes": 2,
+    "spec": "sealed:changed",
+    "status": "interrupted",
+    "unsafe": true,
+    "updatedAt": "<at>",
+  },
+  "missing": null,
+  "untouched": 0,
+}
+`;
+
 exports[`scenarios: t-z toolSurface.version: moves for everyone with the organization’s accounts and their sign-ins, and counts the accounts so a removal moves it too 1`] = `
 [
   "20260101002000.000000+1",

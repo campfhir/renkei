@@ -21,6 +21,7 @@ import { chatClient } from '@/lib/chat/client';
 import {
   BACKGROUND_POLL_MS,
   agentLine,
+  agentStopLabel,
   agentTitle,
   backgroundReducer,
   canAct,
@@ -40,6 +41,20 @@ import { jumpLabel, type JumpOffer } from './message-list.model';
 /** The failures this browser has looked at are remembered per chat, a convenience and no more. */
 const seenKey = (chatId: string) => `renkei.background-seen.${chatId}`;
 const SEEN_KEPT = 50;
+
+/**
+ * One thing the pill counts: its mark and its number. In a narrow thread
+ * (a phone, or beside the code pane) the number sits under the mark and
+ * the pill is taller, so every count fits in double digits with the way
+ * back to the latest message beside them; with room, they sit side by
+ * side. The thread leaves room for either height (message-list.tsx).
+ */
+const PILL_PART =
+  'flex flex-col items-center gap-0.5 whitespace-nowrap text-[0.6875rem] leading-none @md:flex-row @md:gap-2 @md:text-xs';
+/** The rule between two counts; the stacked pill's own gaps part them. */
+const PILL_RULE = 'hidden h-3.5 w-px bg-gray-300 @md:block dark:bg-gray-700';
+/** The pill's height: taller where its numbers sit under their marks. */
+const PILL_HEIGHT = 'h-12 @md:h-9';
 
 function clockTime(iso: string): string {
   const date = new Date(iso);
@@ -202,7 +217,7 @@ export function BackgroundActivity({
     <div
       ref={root}
       data-background-activity
-      className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center px-3"
+      className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center px-3 @container"
     >
       {state.open ? (
         <section
@@ -231,11 +246,19 @@ export function BackgroundActivity({
                 className="flex items-center gap-2.5 px-3 py-2"
               >
                 <Icon
-                  path={agent.status === 'failed' ? ICONS.warning : ICONS.subagent}
+                  path={
+                    agent.status === 'failed'
+                      ? ICONS.warning
+                      : agent.script
+                        ? ICONS.steps
+                        : ICONS.subagent
+                  }
                   className={`h-4 w-4 shrink-0 ${
                     agent.status === 'failed'
                       ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-indigo-500 dark:text-indigo-400'
+                      : agent.script
+                        ? 'text-purple-600 dark:text-purple-400'
+                        : 'text-indigo-500 dark:text-indigo-400'
                   }`}
                 />
                 <div className="min-w-0 flex-1">
@@ -256,7 +279,7 @@ export function BackgroundActivity({
                 </div>
                 {owner && agent.status === 'running' ? (
                   <IconButton
-                    label={`Stop the helper bot on ${agentTitle(agent)}`}
+                    label={agentStopLabel(agent)}
                     size="sm"
                     disabled={!free}
                     onClick={() => void stop(agent.toolUseId)}
@@ -352,7 +375,7 @@ export function BackgroundActivity({
             aria-label={jumpLabel(pill.jump)}
             title={jumpLabel(pill.jump)}
             onClick={onJumpToLatest}
-            className={`${chipClass()} flex h-9 items-center gap-1 rounded-r-none border-r-0 bg-white pr-2 dark:bg-gray-900 ${warn}`}
+            className={`${chipClass()} flex ${PILL_HEIGHT} items-center gap-1 rounded-r-none border-r-0 bg-white pr-2 dark:bg-gray-900 ${warn}`}
           >
             {pill.jump === 'message' ? (
               <Icon path={ICONS.chat} className="h-4 w-4 text-blue-600 dark:text-blue-400" />
@@ -368,50 +391,65 @@ export function BackgroundActivity({
           suppressHydrationWarning
           aria-label={pill.label}
           onClick={() => dispatch({ type: 'toggled' })}
-          className={`${chipClass()} flex h-9 items-center gap-2 bg-white font-medium tabular-nums dark:bg-gray-900 ${warn} ${
+          className={`${chipClass()} flex ${PILL_HEIGHT} items-center gap-2.5 bg-white font-medium tabular-nums dark:bg-gray-900 ${warn} ${
             pill.jump !== 'none' ? 'rounded-l-none pl-2' : ''
           }`}
         >
           {pill.agents > 0 ? (
-            <>
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 rounded-full bg-blue-600 ring-2 ring-blue-200 motion-safe:animate-pulse dark:bg-blue-400 dark:ring-blue-900"
-              />
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 shrink-0 rounded-full bg-blue-600 ring-2 ring-blue-200 motion-safe:animate-pulse dark:bg-blue-400 dark:ring-blue-900"
+            />
+          ) : null}
+          {pill.bots > 0 ? (
+            <span className={PILL_PART}>
               <Icon path={ICONS.subagent} className="h-4 w-4" />
-              <span data-background-count>{pill.agents}</span>
+              <span data-background-count>{pill.bots}</span>
+            </span>
+          ) : null}
+          {pill.scripts > 0 ? (
+            <>
+              {pill.bots > 0 ? <span aria-hidden="true" className={PILL_RULE} /> : null}
+              <span className={PILL_PART}>
+                <Icon path={ICONS.steps} className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                <span data-background-scripts>{pill.scripts}</span>
+              </span>
             </>
           ) : null}
           {pill.failed > 0 ? (
             <>
-              {pill.agents > 0 ? (
-                <span aria-hidden="true" className="h-3.5 w-px bg-gray-300 dark:bg-gray-700" />
-              ) : null}
-              <Icon path={ICONS.warning} className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-              <span className="text-amber-700 dark:text-amber-400">{pill.failed}</span>
+              {pill.agents > 0 ? <span aria-hidden="true" className={PILL_RULE} /> : null}
+              <span className={PILL_PART}>
+                <Icon path={ICONS.warning} className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                <span className="text-amber-700 dark:text-amber-400">{pill.failed}</span>
+              </span>
             </>
           ) : null}
           {pill.sleepLeft ? (
             <>
               {pill.agents > 0 || pill.failed > 0 ? (
-                <span aria-hidden="true" className="h-3.5 w-px bg-gray-300 dark:bg-gray-700" />
+                <span aria-hidden="true" className={PILL_RULE} />
               ) : null}
-              <Icon path={ICONS.moon} className="h-4 w-4 text-violet-600 dark:text-violet-300" />
-              <span data-background-sleep-left suppressHydrationWarning>
-                {pill.sleepLeft}
+              <span className={PILL_PART}>
+                <Icon path={ICONS.moon} className="h-4 w-4 text-violet-600 dark:text-violet-300" />
+                <span data-background-sleep-left suppressHydrationWarning>
+                  {pill.sleepLeft}
+                </span>
               </span>
             </>
           ) : null}
           {pill.watches > 0 ? (
             <>
               {pill.agents > 0 || pill.failed > 0 || pill.sleepLeft ? (
-                <span aria-hidden="true" className="h-3.5 w-px bg-gray-300 dark:bg-gray-700" />
+                <span aria-hidden="true" className={PILL_RULE} />
               ) : null}
-              <Icon
-                path={ICONS.gitPullRequest}
-                className="h-4 w-4 text-teal-600 dark:text-teal-400"
-              />
-              <span data-background-watches>{pill.watches}</span>
+              <span className={PILL_PART}>
+                <Icon
+                  path={ICONS.gitPullRequest}
+                  className="h-4 w-4 text-teal-600 dark:text-teal-400"
+                />
+                <span data-background-watches>{pill.watches}</span>
+              </span>
             </>
           ) : null}
           <Icon

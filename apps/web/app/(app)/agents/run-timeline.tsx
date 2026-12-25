@@ -39,6 +39,7 @@ import { badgeShapeClass, badgeToneClass } from '@renkei/ui';
 import ProposedCall from '@/components/proposed-call';
 import { proposedCallView } from '@/app/(app)/cards.model';
 import { callViewOf } from '@/lib/bots/task-story';
+import { scriptStepsOf, scriptStepsView } from '@/lib/script-steps.model';
 
 function statusTone(status: string): string {
   switch (status) {
@@ -108,6 +109,47 @@ function ClampedText({ label, text }: { label: string; text: string }) {
 }
 
 /** A call's arguments, laid out; as recorded when the record was cut short. */
+/** The mark beside a program's step: working, done, cut off or failed. */
+const STEP_MARK = {
+  working: 'bg-blue-500',
+  done: 'bg-green-500',
+  kept: 'bg-green-500',
+  failed: 'bg-red-500',
+};
+
+/**
+ * The steps a bot's program named (execute_tools, `run.step`), each as it
+ * stands: the same list a chat shows for its own scripts.
+ */
+function ScriptSteps({ steps, running }: { steps: unknown; running: boolean }) {
+  const view = scriptStepsView({ steps: scriptStepsOf(steps), unlisted: 0 }, running);
+  if (view.rows.length === 0) return null;
+  return (
+    <div className="mt-1" data-testid="script-steps">
+      <p className="text-gray-500 dark:text-gray-400">{view.line}</p>
+      <ol className="mt-0.5 space-y-0.5">
+        {view.rows.map((row, index) => (
+          <li key={index} className="flex items-baseline gap-1.5" data-state={row.state}>
+            <span
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                row.state === 'working' && !running ? 'bg-amber-500' : STEP_MARK[row.state]
+              }`}
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1 break-words">
+              {row.name}
+              {row.error ? (
+                <span className="block text-red-600 dark:text-red-400">{row.error}</span>
+              ) : null}
+            </span>
+            <span className="shrink-0 text-gray-500 dark:text-gray-400">{row.says}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 function CallArguments({ tool, argsPreview }: { tool: string; argsPreview: string }) {
   const call = callViewOf(tool, argsPreview);
   return call ? (
@@ -257,6 +299,9 @@ function TurnDetail({ turn, batches }: { turn: AttemptView; batches: ActionBatch
                   {call.isError === true ? (
                     <span className="ml-1 text-red-600 dark:text-red-400">(error)</span>
                   ) : null}
+                  {call.running === true ? (
+                    <span className="ml-1 font-sans text-blue-600 dark:text-blue-400">working</span>
+                  ) : null}
                   {typeof call.durationMs === 'number' && call.durationMs > 0 ? (
                     <span className="ml-1 text-gray-400">{call.durationMs}ms</span>
                   ) : null}
@@ -267,6 +312,7 @@ function TurnDetail({ turn, batches }: { turn: AttemptView; batches: ActionBatch
                 tool !== 'stage_actions' ? (
                   <CallArguments tool={tool} argsPreview={call.argsPreview} />
                 ) : null}
+                <ScriptSteps steps={call.steps} running={call.running === true} />
                 {resultText ? <ClampedText label="" text={resultText} /> : null}
               </li>
             );

@@ -49,7 +49,7 @@ export default function SubagentModal({
   );
 
   return (
-    <Modal title="Helper bot" onClose={onClose} size="wide">
+    <Modal title={run?.isScript ? 'Steps' : 'Helper bot'} onClose={onClose} size="wide">
       {error ? (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
           {error}

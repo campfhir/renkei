@@ -13,11 +13,48 @@
 import { getDataStore } from '@renkei/db';
 import type { LlmContentBlock, LlmMessage, LlmUsage } from '@renkei/agent-llm';
 import type { LlmCallModel } from '@renkei/agents/runs';
+import { isRecord } from '@renkei/guards';
 import { isUuid } from '@/lib/uuid';
 import { openText, parseBlock, sealText, type ContentCipher } from './content-crypto';
 import { toChatBlocks, type ChatBlock } from './views';
 
 export type SubagentRunStatus = 'running' | 'completed' | 'failed' | 'interrupted';
+
+/** One step of a tool script, as the browser is told it. */
+export interface ScriptStepView {
+  name: string;
+  state: 'working' | 'done' | 'failed' | 'kept';
+  calls: number;
+  error?: string;
+}
+
+const STEP_STATES: readonly ScriptStepView['state'][] = ['working', 'done', 'failed', 'kept'];
+
+/** A script's kept progress (tool-script-state.ts's `tell`), read; null when it names no steps. */
+export function parseScriptProgress(json: string): SubagentRunView['script'] | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed) || !Array.isArray(parsed.steps)) return null;
+  const steps = parsed.steps.flatMap((entry): ScriptStepView[] => {
+    if (!isRecord(entry) || typeof entry.name !== 'string') return [];
+    const state = STEP_STATES.find((known) => known === entry.state);
+    if (!state) return [];
+    return [
+      {
+        name: entry.name,
+        state,
+        calls: typeof entry.calls === 'number' ? entry.calls : 0,
+        ...(typeof entry.error === 'string' ? { error: entry.error } : {}),
+      },
+    ];
+  });
+  if (steps.length === 0) return null;
+  return { steps, unlisted: typeof parsed.stepsUnlisted === 'number' ? parsed.stepsUnlisted : 0 };
+}
 
 /** How a run reads in the browser: the sealed columns opened, the transcript as chat blocks. */
 export interface SubagentRunView {
@@ -48,6 +85,13 @@ export interface SubagentRunView {
   transcript: { role: 'user' | 'assistant'; blocks: ChatBlock[]; durationMs?: number }[];
   report: string | null;
   error: string | null;
+  /**
+   * A tool script's own steps (`run.step`, execute-tools.ts) and how each
+   * stands, when this run is a script that named some; absent otherwise.
+   */
+  script?: { steps: ScriptStepView[]; unlisted: number };
+  /** A tool script's run, whether or not it named steps: a program, not a helper bot. */
+  isScript: boolean;
   usage: { inputTokens: number; outputTokens: number };
   startedAt: string;
   updatedAt: string;
@@ -237,7 +281,12 @@ export async function getSubagentRunByCall(
   if (!isUuid(chatId) || !toolUseId) return null;
   const row = await getDataStore().chatThreads.getSubagentRunByCall(chatId, toolUseId);
   if (!row) return null;
+  // A tool script keeps its own steps beside the run (migration 262).
+  const kept = await getDataStore().toolScriptRuns.findByCall({ chatId }, toolUseId);
+  const script = kept?.progress ? parseScriptProgress(openText(kept.progress, cipher)) : null;
   return {
+    ...(script ? { script } : {}),
+    isScript: kept !== null,
     id: row.id,
     toolUseId: row.toolUseId,
     turnId: row.turnId,

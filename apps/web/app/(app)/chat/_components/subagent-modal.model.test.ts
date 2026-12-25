@@ -26,6 +26,7 @@ import {
 
 const run = (status: SubagentRunView['status']): SubagentRunView => ({
   id: 'r1',
+  isScript: false,
   toolUseId: 'tu1',
   turnId: 't1',
   status,
@@ -82,6 +83,7 @@ describe('the helper bot modal', () => {
     expect(showsStop(working, true)).toBe(true);
     expect(canStop(working, true)).toBe(true);
     expect(stopLabel(working)).toBe('Stop helper bot');
+    expect(stopLabel(working, true)).toBe('Stop');
     // Someone the chat is shared with reads the run; they stop nothing.
     expect(showsStop(working, false)).toBe(false);
     for (const status of ['completed', 'failed', 'interrupted'] as const) {

@@ -100,8 +100,9 @@ func TestAToolIsSummedUpByWhatItIsAbout(t *testing.T) {
 	for input, want := range map[string]string{
 		`{"command":"npm test\nsecond line","path":"x"}`: "npm test",
 		`{"path":"src/main.go"}`:                         "src/main.go",
-		`{"max":5}`:                                      `{"max":5}`,
-		`{}`:                                             "",
+		`{"summary":"Reading every test","code":"x"}`:    "Reading every test",
+		`{"max":5}`: `{"max":5}`,
+		`{}`:        "",
 	} {
 		var parsed any
 		_ = json.Unmarshal([]byte(input), &parsed)

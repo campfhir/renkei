@@ -2285,6 +2285,30 @@ export interface ToolCalls {
   tool: string;
 }
 
+export interface ToolScriptCheckpoints {
+  bytes: number;
+  created_at: Generated<Timestamp>;
+  key: string;
+  name: string;
+  run_id: string;
+  value: string;
+}
+
+export interface ToolScriptRuns {
+  agent_run_id: string | null;
+  call_id: string;
+  chat_id: string | null;
+  created_at: Generated<Timestamp>;
+  deadline_at: Timestamp;
+  id: Generated<string>;
+  progress: string | null;
+  resumes: Generated<number>;
+  spec: string;
+  status: Generated<string>;
+  unsafe: Generated<boolean>;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface UploadParts {
   part_index: number;
   upload_id: string;
@@ -2568,6 +2592,8 @@ export interface DB {
   token_limit_boosts: TokenLimitBoosts;
   token_limit_exemptions: TokenLimitExemptions;
   tool_calls: ToolCalls;
+  tool_script_checkpoints: ToolScriptCheckpoints;
+  tool_script_runs: ToolScriptRuns;
   upload_parts: UploadParts;
   upload_slots: UploadSlots;
   uploads: Uploads;

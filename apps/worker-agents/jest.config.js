@@ -24,6 +24,8 @@ export default {
     '^@renkei/worker-loop$': '<rootDir>/../../packages/worker-loop/src/index.ts',
     '^@renkei/mcp-client$': '<rootDir>/../../packages/mcp-client/src/index.ts',
     '^@renkei/blob-store$': '<rootDir>/../../packages/blob-store/src/index.ts',
+    '^@renkei/connector-sandbox$': '<rootDir>/../../packages/connector-sandbox/src/index.ts',
+    '^@renkei/sandbox-client$': '<rootDir>/../../packages/sandbox-client/src/index.ts',
   },
   // The engine tests hit a real database through kysely, whose published
   // build is ESM-only — so unlike the sibling worker's config, kysely is

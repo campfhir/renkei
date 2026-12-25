@@ -7,7 +7,7 @@
 import type { ChatBlock, ChatMessageView } from './views';
 import { milestoneKindOf } from '@/lib/code/milestones';
 import { TASK_COMPLETE_TOOL } from './auto-mode';
-import { isSubagentTool } from './subagent-tools';
+import { keepsRun } from './subagent-tools';
 import { isBotTaskTool } from './agent-ask-view';
 import { drawsMockup, mockupOfStep } from '@/lib/mockups/chart';
 import type { MockupRequest } from '@/lib/mockups/request';
@@ -157,7 +157,7 @@ export function segment(
             const card: Extract<Segment, { kind: 'agent' }> = { kind: 'agent', step };
             out.push(card);
             cards.set(block.id, card);
-          } else if (isSubagentTool(block.name)) {
+          } else if (keepsRun(block.name)) {
             const card: Extract<Segment, { kind: 'subagent' }> = { kind: 'subagent', step };
             out.push(card);
             cards.set(block.id, card);

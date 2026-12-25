@@ -37,6 +37,7 @@ import {
   DEFAULT_MAX_FILE_BYTES,
   DEFAULT_BATCH_MAX_FILE_BYTES,
   LSP_MESSAGE_MAX_BYTES,
+  TOOL_SCRIPT_MAX_SAVED_BYTES,
   UPLOAD_MAX_BYTES,
   validateFilename,
   parseChartRequest,
@@ -80,6 +81,7 @@ import type { CrawlStore } from './crawl-store';
 import { expiryFromNow, quotaHeadroom } from './staging';
 import type { ServiceManager } from './services';
 import type { ScriptRunner } from './scripts';
+import type { ToolScriptRunner } from './tool-scripts';
 import { orgSandboxFeatures, type OrgFeaturesLookup, type SandboxCapabilities } from './features';
 import type { NetworkIsolation } from './workspaces';
 import type { LspSessions } from './lsp-sessions';
@@ -170,6 +172,12 @@ export interface SandboxServerDeps {
    * this worker has no interpreter, which answers the script verb 503.
    */
   scripts?: ScriptRunner | null;
+  /**
+   * The runner behind `scripts/tools/*`: a chat's tool script, on this
+   * worker's own Node (tool-scripts.ts), or null when this worker cannot
+   * run commands at all.
+   */
+  toolScripts?: ToolScriptRunner | null;
   /** The background crawler and its store (`/v1/crawls/*`); absent answers 503. */
   crawler?: Crawler | null;
   crawlStore?: CrawlStore | null;
@@ -352,6 +360,11 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
     workspaces: deps.workspaces === true,
     services: deps.services !== null && deps.services !== undefined,
     scripts: deps.scripts ? (scriptsNetworkIsolation ? 'isolated' : 'network_only') : 'none',
+    toolScripts: deps.toolScripts
+      ? scriptsNetworkIsolation
+        ? 'isolated'
+        : 'network_only'
+      : 'none',
     uidIsolation: deps.uidIsolation ?? 'unisolated',
     problems: deps.capabilityProblems ?? {},
   };
@@ -361,6 +374,7 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
   });
   const scripts = createScriptHandlers({
     runner: deps.scripts ?? null,
+    toolRunner: deps.toolScripts ?? null,
     capability: capabilities.scripts,
     networkIsolation: scriptsNetworkIsolation,
     orgFeatures,
@@ -1126,7 +1140,12 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
     // open and on every change, so that one verb takes a larger body.
     const raw = await readBody(
       request,
-      workspacesOp === 'lsp/send' ? LSP_MESSAGE_MAX_BYTES : MAX_JSON_BYTES
+      workspacesOp === 'lsp/send'
+        ? LSP_MESSAGE_MAX_BYTES
+        : // A tool script started again carries what its checkpoints kept.
+          scriptsOp === 'tools/run'
+          ? MAX_JSON_BYTES + TOOL_SCRIPT_MAX_SAVED_BYTES
+          : MAX_JSON_BYTES
     );
     if (raw === null) return sendError(response, 413, 'too_large');
     let parsedBody: unknown;

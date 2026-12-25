@@ -346,6 +346,21 @@ export interface RunInput {
    * (verifyNetworkIsolation); null is no isolation.
    */
   networkIsolation?: NetworkIsolation | null;
+  /**
+   * A line channel with the process (tool-scripts.ts): what it writes to
+   * its descriptor 3 is handed over a line at a time, and `send` writes a
+   * line to its stdin. Its stdout and stderr stay what it printed. Absent,
+   * the process has no stdin at all.
+   */
+  channel?: ProcessChannel;
+}
+
+export interface ProcessChannel {
+  /** A line longer than this ends the run: nothing on the pipe is unbounded. */
+  maxLineBytes: number;
+  onLine(line: string, send: (line: string) => void, stop: (why: string) => void): void;
+  /** The process is up: the same `send` and `stop`, for a word that answers no line of its own. */
+  onOpen?(send: (line: string) => void, stop: (why: string) => void): void;
 }
 
 /**
@@ -617,7 +632,7 @@ export function runProcess(input: RunInput, file: string, args: string[]): Promi
       child = spawn(wrapped.file, wrapped.args, {
         cwd: input.cwd,
         env: childEnvironment(input),
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: input.channel ? ['pipe', 'pipe', 'pipe', 'pipe'] : ['ignore', 'pipe', 'pipe'],
         // Its own process group, so a timeout can kill everything the
         // command started rather than only the shell.
         detached: true,
@@ -667,6 +682,36 @@ export function runProcess(input: RunInput, file: string, args: string[]): Promi
     if (input.signal?.aborted) interrupt();
     else input.signal?.addEventListener('abort', interrupt, { once: true });
 
+    let stopped: string | null = null;
+    if (input.channel) {
+      const channel = input.channel;
+      const send = (line: string): void => {
+        if (!settled && child.stdin?.writable) child.stdin.write(line);
+      };
+      const stop = (why: string): void => {
+        if (settled || stopped !== null) return;
+        stopped = why;
+        killTree();
+      };
+      // A process that exits with an answer still on its way closes the
+      // pipe under the write: that is its exit, not a fault of this worker.
+      child.stdin?.on('error', () => undefined);
+      channel.onOpen?.(send, stop);
+      let pending: Buffer = Buffer.alloc(0);
+      child.stdio[3]?.on('data', (chunk: Buffer) => {
+        if (stopped !== null) return;
+        pending = pending.length ? Buffer.concat([pending, chunk]) : chunk;
+        for (let end = pending.indexOf(10); end >= 0; end = pending.indexOf(10)) {
+          const line = pending.subarray(0, end).toString('utf8');
+          pending = pending.subarray(end + 1);
+          if (line.trim()) channel.onLine(line, send, stop);
+        }
+        if (pending.length > channel.maxLineBytes) {
+          stop(`a message of more than ${channel.maxLineBytes} bytes`);
+        }
+      });
+    }
+
     const settle = (): boolean => {
       if (settled) return false;
       settled = true;
@@ -680,7 +725,9 @@ export function runProcess(input: RunInput, file: string, args: string[]): Promi
         exitCode,
         signal,
         stdout: stdout(),
-        stderr: failure ? `${stderr()}\n${failure}` : stderr(),
+        stderr: [stderr(), failure, stopped ? `Stopped: ${stopped}.` : undefined]
+          .filter((part) => part !== undefined)
+          .join('\n'),
         timedOut,
         interrupted,
         truncated,

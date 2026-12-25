@@ -28,7 +28,7 @@ import {
 } from './support/stub-model';
 import { createChat, settled, startTurn } from './support/chat';
 import { hydrated } from './support/settle';
-import { reviewShot } from './support/screens';
+import { SCREENS, reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -134,6 +134,84 @@ test.describe('background activity', () => {
       await expect(pill.locator('[data-background-sleep-left]')).toHaveText(/^[34]:\d\d$/);
       await expect(pill).toHaveAttribute('aria-expanded', 'false');
       await shot('background-pill');
+
+      // ── Everything at once, in double digits: does the pill fit, here and on a phone? ──
+      if (SCREENS) {
+        const many = <T>(count: number, one: (index: number) => T) =>
+          Array.from({ length: count }, (_unused, index) => one(index));
+        const busy = (index: number, more: Record<string, unknown>) => ({
+          toolUseId: `shown-${index}-${JSON.stringify(more).length}`,
+          taskId: null,
+          taskNumber: index + 1,
+          title: 'Find every caller of parseConfig',
+          status: 'running',
+          readOnly: false,
+          script: false,
+          scriptLine: null,
+          steps: 3,
+          maxSteps: 40,
+          toolCalls: 12,
+          lastTool: null,
+          error: null,
+          startedAt: new Date().toISOString(),
+          finishedAt: null,
+          ...more,
+        });
+        const full = {
+          agents: [
+            ...many(12, (index) => busy(index, {})),
+            ...many(11, (index) =>
+              busy(index, { script: true, scriptLine: 'Reading each ticket · 4 of 9 steps done' })
+            ),
+            ...many(10, (index) =>
+              busy(index, { status: 'failed', error: 'It ran out of steps.' })
+            ),
+          ],
+          sleep: {
+            deadlineAt: new Date(Date.now() + 83 * 60_000).toISOString(),
+            reason: 'the staging pipeline',
+          },
+          watches: many(14, (index) => ({
+            id: `watch-${index}`,
+            prNumber: 400 + index,
+            repoFullName: 'acme/storefront',
+            branch: 'release',
+            pipelines: true,
+            reviews: true,
+            mergeWhenGreen: false,
+            mergedInto: null,
+            expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+          })),
+        };
+        const background = `**/chats/${chatId}/background`;
+        await page.route(background, (route) => route.fulfill({ json: full }));
+        await expect(pill.locator('[data-background-scripts]')).toHaveText('11', {
+          timeout: 15_000,
+        });
+        await expect(pill.locator('[data-background-watches]')).toHaveText('14');
+        await shot('background-pill-full');
+        // A phone, before the failures are looked at, scrolled up: the pill
+        // at its widest, with the way back to the latest message on it.
+        for (const width of [390, 320]) {
+          await page.setViewportSize({ width, height: 844 });
+          await main.getByText(ASLEEP).hover();
+          await page.mouse.wheel(0, -4000);
+          await expect(main.locator('[data-background-jump]')).toBeVisible();
+          await shot(`background-pill-full-phone-${width}`);
+          // It fits with room either side.
+          const box = await main.locator('[data-background-activity] > div').last().boundingBox();
+          expect(box?.width ?? width).toBeLessThan(width - 24);
+        }
+        await pill.click();
+        await shot('background-pill-full-phone-open');
+        await page.keyboard.press('Escape');
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await pill.click();
+        await shot('background-pill-full-open');
+        await page.keyboard.press('Escape');
+        await page.unroute(background);
+        await expect(pill.locator('[data-background-count]')).toHaveText('2', { timeout: 15_000 });
+      }
 
       // ── Leave the chat and come back: the pill is there again, from the
       //    page's own data, with the sub-agents still at work ──

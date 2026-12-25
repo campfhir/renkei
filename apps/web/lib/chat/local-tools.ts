@@ -18,6 +18,11 @@ import type { ActorFields } from '@renkei/db';
 import { logger } from '@/lib/logger';
 
 export interface LocalToolContext {
+  /**
+   * This call is a background tool script being started again after a
+   * restart, for the call that first started it (script-recovery.ts).
+   */
+  scriptPickedUp?: boolean;
   subject: string;
   /**
    * The person behind `subject` as a log line names them (docs/logging.md),

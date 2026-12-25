@@ -718,6 +718,100 @@ describe('Copy', () => {
   });
 });
 
+describe('a tool script’s card', () => {
+  const script = (result: Partial<ToolResult> | null = null) =>
+    call(
+      's1',
+      'execute_tools',
+      { summary: 'Reading the 12 open tickets and totalling hours', code: 'return 1;' },
+      result
+    );
+  const told = (status: SubagentProgress['status'], toolCalls: number): SubagentProgress => ({
+    toolUseId: 's1',
+    status,
+    steps: 1,
+    maxSteps: 1,
+    toolCalls,
+    lastTool: 'jira_search_issues',
+    startedAt: 0,
+    finishedAt: null,
+  });
+
+  it('says steps are being worked through, what for, and how far it is: no word of a script', () => {
+    const view = subagentCardView(script(), 'pending', told('running', 3), '4s');
+    expect(view.sentence).toBe('Working through several steps');
+    expect(view.inline).toContain('3 tool calls so far');
+    expect(view.inline).toContain('4s');
+    expect(view.liveCounts).toBe('3 tool calls so far');
+    expect(view.task).toBe('Reading the 12 open tickets and totalling hours');
+  });
+
+  it('once done, counts the steps when it was told and leads with what they were for', () => {
+    expect(
+      subagentCardView(script({ content: 'ok' }), 'done', told('completed', 12), null)
+    ).toMatchObject({
+      sentence: 'Finished after 12 tool calls',
+      inline: 'Reading the 12 open tickets and totalling hours',
+      resultLabel: 'Result',
+      running: false,
+    });
+    // After a reload nothing was streamed: the line still reads.
+    expect(subagentCardView(script({ content: 'ok' }), 'done', null, null).sentence).toBe(
+      'Worked through several steps'
+    );
+  });
+
+  it('says so when the steps did not finish', () => {
+    const view = subagentCardView(script({ content: 'boom', isError: true }), 'failed', null, null);
+    expect(view).toMatchObject({ sentence: 'Some steps did not finish', resultLabel: 'Error' });
+  });
+
+  it('keeps the program a fold away, and has no transcript to open: the card is the whole of it', () => {
+    const view = subagentCardView(script(), 'done', null, null);
+    expect(view.script).toBe('return 1;');
+    expect(view.transcriptLabel).toBeNull();
+    expect(view.readOnly).toBe(false);
+  });
+
+  it('stopped by the person, says so and how far it got', () => {
+    const view = subagentCardView(
+      script({ content: 'stopped', isError: true }),
+      'failed',
+      told('interrupted', 40),
+      null
+    );
+    expect(view.sentence).toBe('Stopped after 40 tool calls');
+  });
+
+  it('sent to the background, follows the run rather than the call that only started it', () => {
+    const sent = call(
+      's1',
+      'execute_tools',
+      { summary: 'Sweeping the year’s tickets', code: 'return 1;', task_id: 2, background: true },
+      { content: 'Started a background script on #2.' }
+    );
+    expect(subagentCardView(sent, 'done', told('running', 900), '12m')).toMatchObject({
+      sentence: 'Working through several steps in the background',
+      running: true,
+      taskRef: '#2',
+      liveCounts: '900 tool calls so far',
+    });
+    expect(subagentCardView(sent, 'done', null, null)).toMatchObject({
+      sentence: 'Steps sent to work in the background',
+      resultLabel: 'Sent off',
+    });
+    expect(subagentCardView(sent, 'done', told('completed', 4_000), null).sentence).toBe(
+      'Finished after 4000 tool calls'
+    );
+  });
+
+  it('a helper bot’s card has no program to show', () => {
+    expect(
+      subagentCardView(call('d1', 'chat_delegate', { task: 'x' }, null), 'done', null, null).script
+    ).toBeNull();
+  });
+});
+
 describe('the helper bot card', () => {
   const delegate = (input: Record<string, unknown>, result: Partial<ToolResult> | null = null) =>
     call('d1', 'chat_delegate', input, result);
@@ -803,6 +897,8 @@ describe('the helper bot card', () => {
       title: 'List what merged',
       status: 'running',
       readOnly: true,
+      script: false,
+      scriptLine: null,
       steps: 37,
       maxSteps: 400,
       toolCalls: 50,

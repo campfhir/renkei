@@ -48,6 +48,8 @@ import { unavailableCipher } from './content-crypto';
 import { executeChatTurn } from './start-turn';
 import { getChatRow } from './store';
 import { interruptLostSubagentRuns } from './subagent-recovery';
+import { interruptedScriptResult } from './script-recovery';
+import { EXECUTE_TOOLS_TOOL } from './subagent-tools';
 import { interruptSubagentRunsOfTurn } from './subagent-runs';
 import { friendlyLlmError, type TurnResumeSeed } from './turn-runner';
 import { claimResumableTurns, finishTurn, interruptExhaustedTurns, type TurnRow } from './turns';
@@ -230,12 +232,20 @@ export async function resumeChatTurn(turn: TurnRow): Promise<void> {
     await getDataStore().chatThreads.deleteMessage(plan.messageId);
   }
   if (plan.kind === 'answer') {
-    const results: LlmContentBlock[] = plan.toolUses.map((use) => ({
-      type: 'tool_result',
-      toolUseId: use.id,
-      content: TOOL_CALL_INTERRUPTED_RESULT,
-      isError: true,
-    }));
+    const results: LlmContentBlock[] = [];
+    for (const use of plan.toolUses) {
+      // A script keeps its finished steps: the model is told how to go on from them.
+      const script =
+        use.name === EXECUTE_TOOLS_TOOL
+          ? await interruptedScriptResult(turn.chatId, use.id).catch(() => null)
+          : null;
+      results.push({
+        type: 'tool_result',
+        toolUseId: use.id,
+        content: script ?? TOOL_CALL_INTERRUPTED_RESULT,
+        isError: true,
+      });
+    }
     const inserted = await insertMessage({
       chatId: turn.chatId,
       turnId: turn.id,

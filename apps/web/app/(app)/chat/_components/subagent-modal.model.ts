@@ -95,9 +95,9 @@ export function canStop(state: SubagentModalState, isOwner: boolean): boolean {
   return showsStop(state, isOwner) && state.stop === 'idle';
 }
 
-/** What the Stop button says. */
-export function stopLabel(state: SubagentModalState): string {
-  return state.stop === 'idle' ? 'Stop helper bot' : 'Stopping…';
+/** What the Stop button says: of a helper bot, or of a tool script's steps (`steps`). */
+export function stopLabel(state: SubagentModalState, steps = false): string {
+  return state.stop === 'idle' ? (steps ? 'Stop' : 'Stop helper bot') : 'Stopping…';
 }
 
 export function statusWord(run: Pick<SubagentRunView, 'status'>): string {

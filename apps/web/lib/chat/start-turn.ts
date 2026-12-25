@@ -43,12 +43,23 @@ import {
   tokenLimitMessage,
   type OrgSettings,
 } from '@renkei/settings';
-import { sandboxChartsEnabled, sandboxConfig, sandboxScriptsServed } from '@renkei/sandbox-client';
+import {
+  sandboxChartsEnabled,
+  sandboxConfig,
+  sandboxScriptsServed,
+  sandboxToolScriptsServed,
+} from '@renkei/sandbox-client';
 import { CODE_TURN_LIMITS, codeSpaceContext, codeToolsRefusal } from '@/lib/code/turn';
 import { localCodeContext, localMachineReady, machineToolsRefusal } from '@/lib/code/local/turn';
 import { CODE_DELEGATE_TOOL } from '@/lib/code/delegate';
 import { CODE_ASK_BOT_TOOL, codeAskBotTool, codeBotsBrief, isHostTool } from '@/lib/code/bot-ask';
 import { chatDelegateTool } from './chat-delegate';
+import { TOOL_SCRIPT_MAX_TIMEOUT_MS } from '@renkei/connector-sandbox';
+import { EXECUTE_TOOLS_TOOL, executeToolsTool } from './execute-tools';
+import type { ScriptSurface } from './execute-tools.model';
+import { ASK_FORM_TOOL } from './ask-form';
+import { drawsMockup } from '@/lib/mockups/chart';
+import { TASK_TOOL_NAMES } from './tasks/tools';
 import { listChatModels } from './models';
 import { tenantBlobStoreConfigured } from '@renkei/blob-store';
 import { logger } from '@/lib/logger';
@@ -103,7 +114,7 @@ import { getChatToolPermissionPrefs } from './permission-prefs';
 import { NO_CHAT_TOOL_ANSWERS } from './chat-permissions';
 import { NO_SPACE_TOOL_SETTINGS } from './space-permissions';
 import { sessionKindOf } from './session-kind';
-import { decideTool } from './tool-decision';
+import { decideTool, type ToolKind, type ToolLayers } from './tool-decision';
 import {
   DEFAULT_HIGH_RISK_PREFS,
   getBriefingPrefs,
@@ -111,8 +122,8 @@ import {
   highRiskTest,
 } from '@renkei/user-prefs';
 import { resolveChatToolSurface, type DiscoverableTool } from './tool-surface';
-import { createLocalToolSet, type LocalTool } from './local-tools';
-import { findToolsTool, recallDiscoveredTools } from './tool-discovery';
+import { createLocalToolSet, type LocalTool, type LocalToolSet } from './local-tools';
+import { FIND_TOOLS_NAME, findToolsTool, recallDiscoveredTools } from './tool-discovery';
 import { PLATFORM_CONNECTOR, PLATFORM_LABEL } from './platform-tools';
 import { LINK_TOOL } from './platform-tools/navigation';
 import { connectBriefFor } from './connect-brief';
@@ -777,7 +788,9 @@ async function readTurnSetting(input: ExecuteTurnInput) {
       : getDefaultChatTools(input.session.subject, { kind: isCode ? 'code' : 'chat' }),
     // The person's lists for this kind of chat: ordinary, chat space, code space.
     getChatToolPermissionPrefs(input.session.subject, { fresh: true, kind: sessionKindOf(space) }),
-    auto ? getHighRiskPrefs(input.session.subject, 'code', { fresh: true }) : null,
+    // Auto mode's list, and what a tool script's calls are held to in any
+    // chat (execute-tools.model.ts).
+    getHighRiskPrefs(input.session.subject, 'code', { fresh: true }),
   ]);
   // A code space's chats always carry the Bitbucket connector on top of
   // whatever was chosen (tool-config.ts): the code_* tools push, the
@@ -841,7 +854,18 @@ function startToolSurface(input: ExecuteTurnInput, setting: TurnSetting): Promis
       roles: input.session.roles,
       // A temporary chat is offered no memory connector (temporary.ts).
       config: input.chat.temporary ? withoutMemoryConnectors(toolConfig) : toolConfig,
-      ttlSeconds: Math.ceil((wallClockMs + permissionWaitMs) / 1000) + 15 * 60,
+      // A tool script sent to the background (execute-tools.ts) calls the
+      // turn's connectors for as long as it runs, hours past the turn; the
+      // token is revoked when the turn and what it started are done, so
+      // the longer life is only ever used by a script still working.
+      ttlSeconds:
+        Math.ceil(
+          Math.max(
+            wallClockMs + permissionWaitMs,
+            sandboxConfig() !== null ? TOOL_SCRIPT_MAX_TIMEOUT_MS : 0
+          ) / 1000
+        ) +
+        15 * 60,
       excluded: setting.denied,
       sandboxScope: setting.sandboxScope,
       // Acts go through preview cards, except a code space's code-work
@@ -1041,6 +1065,67 @@ function turnLocalContext(
 type TurnLocalContext = ReturnType<typeof turnLocalContext>;
 
 /**
+ * The layers every call of the turn is decided by (tool-decision.ts),
+ * built once: the organization's locked tools, the person's lists for
+ * this kind of chat, the space's settings and this chat's own answers.
+ * `allowedHere` are tools the turn itself lets run unasked.
+ */
+function turnLayers(setting: TurnSetting, allowedHere: readonly string[]): ToolLayers {
+  const { lockedTools, permissionPrefs, spaceSettings, chatAnswers, auto } = setting;
+  return {
+    locked: lockedTools,
+    user: {
+      allow: new Set(permissionPrefs.alwaysAllow),
+      deny: new Set(permissionPrefs.alwaysDeny),
+    },
+    space: spaceSettings
+      ? { allow: new Set(spaceSettings.allow), ask: new Set(spaceSettings.ask) }
+      : null,
+    session: {
+      allow: new Set([...chatAnswers.allow, ...allowedHere]),
+      deny: new Set(chatAnswers.deny),
+      ask: new Set(chatAnswers.ask),
+    },
+    auto: auto ? { highRisk: autoHighRisk(setting) } : null,
+  };
+}
+
+/** Whether the person holds a tool as high risk for work that runs unasked (Auto mode, a tool script). */
+function autoHighRisk(setting: TurnSetting): (name: string) => boolean {
+  return highRiskTest(setting.codeHighRisk ?? DEFAULT_HIGH_RISK_PREFS, 'code', setting.lockedTools);
+}
+
+/**
+ * Tools the turn goes without, each with what the model is told: a
+ * temporary chat's memory tools, and a code space's tools in a turn whose
+ * checkout is not usable. Refused, never asked about.
+ */
+function turnUnavailable(
+  input: ExecuteTurnInput,
+  setting: TurnSetting,
+  code: TurnContext['code']
+): Pick<ReadonlyMap<string, string>, 'has' | 'get'> | undefined {
+  if (input.chat.temporary) return temporaryUnavailableTools();
+  if (code && !code.prompt.ready) {
+    return setting.space?.local ? machineToolsRefusal() : codeToolsRefusal(code.prompt);
+  }
+  return undefined;
+}
+
+/** Tools a turn lets run without asking because of what the turn is. */
+function allowedByTurn(botTools: readonly LocalTool[], scripts: boolean): string[] {
+  return [
+    // Handing a bot in the chat a task needs no second yes: the person
+    // put it there (agent-ask-tool.ts refuses a bot that is not in the
+    // chat, and bringing one in is a tool of its own that asks).
+    ...(botTools.length > 0 ? [CHAT_ASK_AGENT_TOOL, CODE_ASK_BOT_TOOL] : []),
+    // A tool script is not asked for as a whole: each call inside it is
+    // decided on its own (execute-tools.model.ts).
+    ...(scripts ? [EXECUTE_TOOLS_TOOL] : []),
+  ];
+}
+
+/**
  * The tools the turn offers beside the connectors': the chat's own local
  * tools, a project's, a sub-agent to delegate to, the bots the chat may
  * hand a task, a code space's code_* tools, Auto mode's task_complete,
@@ -1152,6 +1237,53 @@ async function assembleTurnTools(
   // The task list (tasks/tools.ts) is built in: every chat has it, and no
   // preference blocks it — it acts only on the chat's own plan.
   if (!fixedTools) baseLocalTools.push(...taskTools());
+  // A tool script (execute-tools.ts): the turn's tools called from one
+  // program in the sandbox. Offered where the sandbox runs them; what it
+  // may call is settled below, once the turn's tools are all known.
+  let localSet: LocalToolSet | null = null;
+  let scriptSurface: ScriptSurface | null = null;
+  const scripts =
+    !fixedTools &&
+    !denied.has(EXECUTE_TOOLS_TOOL) &&
+    sandboxConfig() !== null &&
+    (await sandboxToolScriptsServed().catch(() => false));
+  if (scripts) {
+    baseLocalTools.push(
+      executeToolsTool({
+        // Read at the call, not now: the surface is built after the list is.
+        surface: {
+          get kinds() {
+            return scriptSurface?.kinds ?? new Map<string, ToolKind>();
+          },
+          get unscriptable() {
+            return scriptSurface?.unscriptable ?? new Set<string>();
+          },
+          get layers() {
+            return scriptSurface?.layers ?? turnLayers(setting, []);
+          },
+          get unavailable() {
+            return scriptSurface?.unavailable;
+          },
+        },
+        mcp: surface.mcp,
+        // A script the reply waits on has half the turn's own clock, so
+        // the reply still has time to say what came of it; longer ones
+        // work a task in the background.
+        inTurnMaxMs: Math.max(
+          2 * 60_000,
+          Math.floor((setting.limits?.wallClockMs ?? DEFAULT_TURN_LIMITS.wallClockMs) / 2)
+        ),
+        local: (name) => {
+          const set = localSet;
+          if (!set?.has(name)) return null;
+          return {
+            timeoutMs: set.timeoutMsFor(name),
+            run: (args, toolContext) => set.run(name, args, toolContext),
+          };
+        },
+      })
+    );
+  }
   // The chat's own tools nobody has been calling, and no prompt names,
   // wait behind find_tools (tool-offer.ts). Not the ones handed to this
   // turn in particular: a bot to ask, a project's tools, the helper bot.
@@ -1191,7 +1323,45 @@ async function assembleTurnTools(
     // Which of the chat's own tools people call decides which are declared.
     fixedTools ? undefined : recordBuiltInCall
   );
-  return { localTools, discoverable, delegate, botTools, agentsBrief, deferredBuiltIns };
+  localSet = localTools;
+  if (scripts) {
+    const kinds = new Map<string, ToolKind>();
+    for (const tool of [...surface.tools, ...surface.discoverable.map((entry) => entry.def)]) {
+      kinds.set(tool.name, surface.readOnlyTools.has(tool.name) ? 'read' : 'act');
+    }
+    for (const tool of offeredLocalTools) {
+      kinds.set(tool.def.name, tool.readOnly === true ? 'read' : 'act');
+    }
+    scriptSurface = {
+      kinds,
+      // No use from a program: the script tool itself, what hands work on,
+      // what draws for or asks the person, what ends the turn.
+      unscriptable: new Set([
+        EXECUTE_TOOLS_TOOL,
+        FIND_TOOLS_NAME,
+        ASK_FORM_TOOL,
+        TASK_COMPLETE_TOOL,
+        TASK_TOOL_NAMES.wait,
+        TASK_TOOL_NAMES.sleep,
+        ...(delegate ? [delegate.def.name] : []),
+        ...botTools.map((tool) => tool.def.name),
+        ...(code?.tools ?? [])
+          .map((tool) => tool.def.name)
+          .filter((name) => name === CODE_DELEGATE_TOOL),
+        ...offeredLocalTools
+          .filter((tool) => tool.uiResourceUri !== undefined || drawsMockup(tool.def.name))
+          .map((tool) => tool.def.name),
+        ...surface.widgetResourceUris.keys(),
+      ]),
+      unavailable: turnUnavailable(input, setting, code),
+      // Decided as Auto mode decides, whatever kind of chat this is.
+      layers: {
+        ...turnLayers(setting, allowedByTurn(botTools, false)),
+        auto: { highRisk: autoHighRisk(setting) },
+      },
+    };
+  }
+  return { localTools, discoverable, delegate, botTools, agentsBrief, deferredBuiltIns, scripts };
 }
 type TurnTools = Awaited<ReturnType<typeof assembleTurnTools>>;
 
@@ -1210,55 +1380,17 @@ function turnPermissions(
   context: TurnContext,
   tools: TurnTools
 ): TurnPermissions {
-  const { lockedTools, permissionPrefs, spaceSettings, chatAnswers, auto, denied } = setting;
+  const { lockedTools, denied } = setting;
   const { surface, code } = context;
-  const layers = {
-    locked: lockedTools,
-    user: {
-      allow: new Set(permissionPrefs.alwaysAllow),
-      deny: new Set(permissionPrefs.alwaysDeny),
-    },
-    space: spaceSettings
-      ? { allow: new Set(spaceSettings.allow), ask: new Set(spaceSettings.ask) }
-      : null,
-    session: {
-      // Handing a bot in the chat a task needs no second yes: the person
-      // put it there (agent-ask-tool.ts refuses a bot that is not in the
-      // chat, and bringing one in is a tool of its own that asks).
-      allow: new Set([
-        ...chatAnswers.allow,
-        ...(tools.botTools.length > 0 ? [CHAT_ASK_AGENT_TOOL, CODE_ASK_BOT_TOOL] : []),
-      ]),
-      deny: new Set(chatAnswers.deny),
-      ask: new Set(chatAnswers.ask),
-    },
-    auto: auto
-      ? {
-          highRisk: highRiskTest(
-            setting.codeHighRisk ?? DEFAULT_HIGH_RISK_PREFS,
-            'code',
-            lockedTools
-          ),
-        }
-      : null,
-  };
+  const layers = turnLayers(setting, allowedByTurn(tools.botTools, tools.scripts));
+  const unavailable = turnUnavailable(input, setting, code);
   return {
     decide: (name, kind) => decideTool(layers, name, kind),
     locked: lockedTools,
     // A blocked tool's preview card is blocked with it.
     denied: new Set([...denied, ...surface.blockedPreviews]),
     previewOnly: surface.previewOnly,
-    // A temporary chat's memory tools: refused, never asked about. So are
-    // a code space's tools in a turn whose checkout is not usable.
-    ...(input.chat.temporary
-      ? { unavailable: temporaryUnavailableTools() }
-      : code && !code.prompt.ready
-        ? {
-            unavailable: setting.space?.local
-              ? machineToolsRefusal()
-              : codeToolsRefusal(code.prompt),
-          }
-        : {}),
+    ...(unavailable ? { unavailable } : {}),
   };
 }
 
@@ -1328,6 +1460,7 @@ async function turnPrompt(
       hasKnowledge: surface.tools.some((tool) => tool.name === 'search_knowledge'),
       voice: input.voice === true,
       hasDelegate: delegate !== null,
+      hasScripts: localTools.has(EXECUTE_TOOLS_TOOL),
       // A caller with its own local tools offers only those.
       hasTasks: !fixedTools,
       projectBrief: setting.project?.brief ?? null,
@@ -1645,6 +1778,96 @@ async function executeTurnBody(
     channel.close();
   } finally {
     turnOver = true;
+    await releaseUnlessHeld();
+  }
+}
+
+/**
+ * Run one of a turn's own tools again after the turn is over, on the
+ * tools, layers and connector token the turn would have: how a
+ * background tool script is picked up after a restart
+ * (script-recovery.ts). No model is called and nothing is written to the
+ * thread. Whatever the call leaves working in the background holds the
+ * tool surface open, as in a turn, and the last of it releases it.
+ * Null when the turn does not offer the tool any more.
+ */
+export async function runTurnToolAgain(
+  input: ExecuteTurnInput,
+  call: { name: string; toolUseId: string; args: Record<string, unknown> },
+  extra: { scriptPickedUp?: boolean } = {}
+): Promise<Awaited<ReturnType<LocalToolSet['run']>> | null> {
+  const channel = openTurnChannel(input.turnId);
+  let holds = 0;
+  const store = createTurnStore({
+    chatId: input.chat.id,
+    turnId: input.turnId,
+    subject: input.session.subject,
+    chatTitle: input.chat.title,
+    cipher: input.cipher,
+    hasBackgroundWork: () => holds > 0,
+    model: {
+      provider: input.llm.providerName,
+      model: input.llm.model,
+      llmModelId: input.llm.modelConfigId,
+    },
+  });
+  const person = await whoIs(input.session.subject);
+  const log: TurnLog = (message, fields, level = 'warn') =>
+    logger[level](message, {
+      component: 'chat/turn',
+      ...person,
+      chat: input.chat.title || 'New chat',
+      chatId: input.chat.id,
+      turnId: input.turnId,
+      ...fields,
+    });
+  let release: () => Promise<void> = async () => {};
+  let over = false;
+  let released = false;
+  const releaseUnlessHeld = async () => {
+    if (!over || holds > 0 || released) return;
+    released = true;
+    channel.close();
+    await release().catch((error: unknown) =>
+      log(
+        'the tools opened to pick up a script in {actor}\'s chat "{chat}" were not closed after it: {error}',
+        { error: errorMessage(error) }
+      )
+    );
+  };
+  const holdTurn = () => {
+    holds += 1;
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      holds -= 1;
+      void releaseUnlessHeld();
+    };
+  };
+  try {
+    const setting = await readTurnSetting(input);
+    const surfacing = startToolSurface(input, setting).then((surface) => {
+      release = surface.release;
+      return surface;
+    });
+    const context = await loadTurnContext(input, setting, surfacing, { channel, log });
+    const localContext = turnLocalContext(input, setting, context, {
+      store,
+      channel,
+      holdTurn,
+      log,
+      person,
+    });
+    const tools = await assembleTurnTools(input, setting, context, localContext, log);
+    if (!tools.localTools.has(call.name)) return null;
+    return await tools.localTools.run(call.name, call.args, {
+      ...localContext,
+      ...extra,
+      toolUseId: call.toolUseId,
+    });
+  } finally {
+    over = true;
     await releaseUnlessHeld();
   }
 }
