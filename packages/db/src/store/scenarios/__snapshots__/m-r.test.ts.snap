@@ -4847,6 +4847,7 @@ exports[`scenarios: m-r projects.listMilestones: by project, in plan order 1`] =
 [
   [
     {
+      "color": null,
       "doneAt": {
         "$date": "2026-01-01T00:30:00.000Z",
       },
@@ -4857,6 +4858,7 @@ exports[`scenarios: m-r projects.listMilestones: by project, in plan order 1`] =
       "projectId": "00000000-0000-4000-8000-000000000001",
     },
     {
+      "color": null,
       "doneAt": null,
       "dueDate": "2026-12-11",
       "id": "00000000-0000-4000-8000-000000000012",
@@ -4865,6 +4867,7 @@ exports[`scenarios: m-r projects.listMilestones: by project, in plan order 1`] =
       "projectId": "00000000-0000-4000-8000-000000000001",
     },
     {
+      "color": null,
       "doneAt": {
         "$date": "2026-01-01T00:30:00.000Z",
       },
@@ -5710,10 +5713,11 @@ exports[`scenarios: m-r projects.updateFaq: rewords the project's own; the other
 ]
 `;
 
-exports[`scenarios: m-r projects.updateMilestone: given fields only; done and open again; another project's 1`] = `
+exports[`scenarios: m-r projects.updateMilestone: given fields only; done and open again; a colour, and none; another project's 1`] = `
 [
   true,
   {
+    "color": null,
     "doneAt": {
       "$date": "2026-01-01T01:30:00.000Z",
     },
@@ -5724,6 +5728,17 @@ exports[`scenarios: m-r projects.updateMilestone: given fields only; done and op
     "projectId": "00000000-0000-4000-8000-000000000001",
   },
   {
+    "color": null,
+    "doneAt": null,
+    "dueDate": "2026-12-11",
+    "id": "00000000-0000-4000-8000-000000000012",
+    "name": "Design agreed",
+    "position": 1,
+    "projectId": "00000000-0000-4000-8000-000000000001",
+  },
+  3,
+  {
+    "color": null,
     "doneAt": null,
     "dueDate": "2026-12-11",
     "id": "00000000-0000-4000-8000-000000000012",

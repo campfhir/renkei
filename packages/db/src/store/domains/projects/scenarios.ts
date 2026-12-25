@@ -633,7 +633,7 @@ export const projectScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'projects.updateMilestone',
-    name: "given fields only; done and open again; another project's",
+    name: "given fields only; done and open again; a colour, and none; another project's",
     fixture,
     run: async (store) => {
       const design = async () =>
@@ -646,9 +646,15 @@ export const projectScenarios: Scenario<DataStore>[] = [
       });
       const afterDone = await design();
       await store.projects.updateMilestone(PROJECT.portal, STEP.design, { doneAt: null });
+      const opened = await design();
+      await store.projects.updateMilestone(PROJECT.portal, STEP.design, { color: 3 });
+      const coloured = await design();
+      await store.projects.updateMilestone(PROJECT.portal, STEP.design, { color: null });
       return [
         renamed,
         afterDone,
+        opened,
+        coloured?.color,
         await design(),
         await touched(store, PROJECT.portal),
         await store.projects.updateMilestone(PROJECT.portal, STEP.charter, {}),

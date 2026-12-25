@@ -61,6 +61,7 @@ export function milestoneFromRow(row: Selectable<ProjectMilestones>): ProjectMil
     dueDate: row.due_date,
     position: row.position,
     doneAt: row.done_at ? new Date(row.done_at) : null,
+    color: row.color,
   };
 }
 
@@ -146,6 +147,7 @@ export function milestonePatchValues(patch: MilestonePatch) {
     ...(patch.name !== undefined ? { name: patch.name } : {}),
     ...(patch.dueDate !== undefined ? { due_date: patch.dueDate } : {}),
     ...(patch.doneAt !== undefined ? { done_at: patch.doneAt } : {}),
+    ...(patch.color !== undefined ? { color: patch.color } : {}),
   };
 }
 

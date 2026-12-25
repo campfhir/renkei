@@ -58,6 +58,8 @@ export interface ProjectMilestoneRecord {
   dueDate: string | null;
   position: number;
   doneAt: Date | null;
+  /** Which of the eight chart colours it is drawn in, from 0; null while nobody picked one. */
+  color: number | null;
 }
 
 export interface ProjectDeliverableRecord {
@@ -474,6 +476,8 @@ export interface MilestonePatch {
   dueDate?: string | null;
   /** When it was marked done, or null to open it again. */
   doneAt?: Date | null;
+  /** The chart colour it is drawn in, 0 to 7, or null to leave it to the timeline. */
+  color?: number | null;
 }
 
 /** Absent fields stay. */
