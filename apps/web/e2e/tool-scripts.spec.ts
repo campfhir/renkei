@@ -176,6 +176,10 @@ return { reads, stopped: run.stopped };`;
       await expect(card.locator('[data-tool-script-line]')).toContainText('Reading each ticket', {
         timeout: 15_000,
       });
+      // Behind the chat it is counted as a script, not as a helper bot.
+      const pill = page.locator('[data-background-pill]');
+      await expect(pill.locator('[data-background-scripts]')).toHaveText('1');
+      await expect(pill.locator('[data-background-count]')).toHaveCount(0);
       const shot = (name: string) =>
         reviewShot(page, {
           path: path.join(
@@ -189,6 +193,12 @@ return { reads, stopped: run.stopped };`;
           fullPage: false,
         });
       await shot('tool-script-working.png');
+      if (SCREENS) {
+        await pill.click();
+        await expect(page.locator('[data-background-panel]')).toBeVisible();
+        await shot('tool-script-background.png');
+        await page.keyboard.press('Escape');
+      }
       if (SCREENS) {
         await card.locator('[data-tool-script-details]').click();
         await expect(page.locator('[data-tool-script-steps] > li')).toHaveCount(2);

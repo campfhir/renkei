@@ -130,6 +130,12 @@ export const ICONS = {
    */
   subagent:
     'M7.5 8h9A3.5 3.5 0 0 1 20 11.5v5a3.5 3.5 0 0 1-3.5 3.5h-9A3.5 3.5 0 0 1 4 16.5v-5A3.5 3.5 0 0 1 7.5 8zM12 8V5M12 3.6v.4M9 12.6v2.2M15 12.6v2.2M2 13v2.5M22 13v2.5',
+  /**
+   * A short list, its first rows ticked and the last still to do — a
+   * program working through steps (a tool script), which is neither one
+   * tool call nor a helper bot.
+   */
+  steps: 'M3.5 6l1.5 1.5L8 4.5M3.5 12l1.5 1.5L8 10.5M5.5 18h.01M11.5 6H20M11.5 12H20M11.5 18H20',
   /** A warning triangle — something behind the chat failed and has not been looked at. */
   warning: 'M12 4l9 16H3zM12 10v4M12 17h.01',
   /** A crescent moon — a chat asleep until a set time. */

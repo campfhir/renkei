@@ -1317,8 +1317,8 @@ function ScriptCard({
     <div className={`chat-fold ${failed ? 'chat-fold-error' : ''}`} data-tool-script-card>
       <div className="chat-fold-static">
         <Icon
-          path={ICONS.tool}
-          className={`h-3.5 w-3.5 shrink-0 ${failed ? 'text-red-500' : 'text-teal-600 dark:text-teal-400'}`}
+          path={ICONS.steps}
+          className={`h-3.5 w-3.5 shrink-0 ${failed ? 'text-red-500' : 'text-purple-600 dark:text-purple-400'}`}
         />
         <span className="min-w-0 truncate">{view.sentence}</span>
         {view.running ? <span className="chat-dots shrink-0" aria-hidden="true" /> : null}

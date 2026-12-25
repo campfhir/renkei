@@ -232,11 +232,19 @@ export function BackgroundActivity({
                 className="flex items-center gap-2.5 px-3 py-2"
               >
                 <Icon
-                  path={agent.status === 'failed' ? ICONS.warning : ICONS.subagent}
+                  path={
+                    agent.status === 'failed'
+                      ? ICONS.warning
+                      : agent.script
+                        ? ICONS.steps
+                        : ICONS.subagent
+                  }
                   className={`h-4 w-4 shrink-0 ${
                     agent.status === 'failed'
                       ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-indigo-500 dark:text-indigo-400'
+                      : agent.script
+                        ? 'text-purple-600 dark:text-purple-400'
+                        : 'text-indigo-500 dark:text-indigo-400'
                   }`}
                 />
                 <div className="min-w-0 flex-1">
@@ -374,13 +382,24 @@ export function BackgroundActivity({
           }`}
         >
           {pill.agents > 0 ? (
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 rounded-full bg-blue-600 ring-2 ring-blue-200 motion-safe:animate-pulse dark:bg-blue-400 dark:ring-blue-900"
+            />
+          ) : null}
+          {pill.bots > 0 ? (
             <>
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 rounded-full bg-blue-600 ring-2 ring-blue-200 motion-safe:animate-pulse dark:bg-blue-400 dark:ring-blue-900"
-              />
               <Icon path={ICONS.subagent} className="h-4 w-4" />
-              <span data-background-count>{pill.agents}</span>
+              <span data-background-count>{pill.bots}</span>
+            </>
+          ) : null}
+          {pill.scripts > 0 ? (
+            <>
+              {pill.bots > 0 ? (
+                <span aria-hidden="true" className="h-3.5 w-px bg-gray-300 dark:bg-gray-700" />
+              ) : null}
+              <Icon path={ICONS.steps} className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+              <span data-background-scripts>{pill.scripts}</span>
             </>
           ) : null}
           {pill.failed > 0 ? (

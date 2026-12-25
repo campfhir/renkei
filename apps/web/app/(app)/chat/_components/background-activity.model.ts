@@ -184,8 +184,12 @@ export function countdown(deadlineAt: string, now: number): string {
 }
 
 export interface PillView {
-  /** Sub-agents working now. */
+  /** Everything working now: helper bots and scripts. */
   agents: number;
+  /** Helper bots working now. */
+  bots: number;
+  /** Scripts working through their steps now: drawn apart, with a mark of their own. */
+  scripts: number;
   /** Failed and not yet looked at. */
   failed: number;
   /** The sleep's time left, or null when the chat is not asleep. */
@@ -232,6 +236,8 @@ export function pillView(
   ];
   return {
     agents,
+    bots,
+    scripts,
     failed,
     sleepLeft,
     watches,

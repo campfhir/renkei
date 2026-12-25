@@ -111,6 +111,8 @@ describe('the background activity indicator', () => {
         agents: [agent('a', { script: true, toolCalls: 120, lastTool: null }), agent('b')],
       }),
     ]);
+    // Counted apart, each under its own mark.
+    expect(pillView(state, NOW)).toMatchObject({ agents: 2, bots: 1, scripts: 1 });
     expect(pillView(state, NOW)?.label).toBe(
       '1 background helper bot working, working through steps in the background. Show details'
     );
