@@ -258,7 +258,9 @@ export function agentLine(agent: BackgroundAgentView): string {
   if (agent.status === 'failed') return agent.error ? `Failed: ${agent.error}` : 'Failed';
   const doing = agent.lastTool ? toolDoing(agent.lastTool) : 'Starting';
   if (agent.script) {
-    return `${doing} · ${agent.toolCalls} tool call${agent.toolCalls === 1 ? '' : 's'}`;
+    // The step it is on, when the program named its steps; else what it last called.
+    const calls = `${agent.toolCalls} tool call${agent.toolCalls === 1 ? '' : 's'}`;
+    return `${agent.scriptLine ?? doing} · ${calls}`;
   }
   return `${doing} · step ${agent.steps} of ${agent.maxSteps}`;
 }

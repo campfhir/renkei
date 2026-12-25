@@ -740,9 +740,9 @@ describe('a tool script’s card', () => {
   it('says steps are being worked through, what for, and how far it is: no word of a script', () => {
     const view = subagentCardView(script(), 'pending', told('running', 3), '4s');
     expect(view.sentence).toBe('Working through several steps');
-    expect(view.inline).toContain('3 steps so far');
+    expect(view.inline).toContain('3 tool calls so far');
     expect(view.inline).toContain('4s');
-    expect(view.liveCounts).toBe('3 steps so far');
+    expect(view.liveCounts).toBe('3 tool calls so far');
     expect(view.task).toBe('Reading the 12 open tickets and totalling hours');
   });
 
@@ -750,7 +750,7 @@ describe('a tool script’s card', () => {
     expect(
       subagentCardView(script({ content: 'ok' }), 'done', told('completed', 12), null)
     ).toMatchObject({
-      sentence: 'Worked through 12 steps',
+      sentence: 'Finished after 12 tool calls',
       inline: 'Reading the 12 open tickets and totalling hours',
       resultLabel: 'Result',
       running: false,
@@ -780,7 +780,7 @@ describe('a tool script’s card', () => {
       told('interrupted', 40),
       null
     );
-    expect(view.sentence).toBe('Stopped after 40 steps');
+    expect(view.sentence).toBe('Stopped after 40 tool calls');
   });
 
   it('sent to the background, follows the run rather than the call that only started it', () => {
@@ -794,14 +794,14 @@ describe('a tool script’s card', () => {
       sentence: 'Working through several steps in the background',
       running: true,
       taskRef: '#2',
-      liveCounts: '900 steps so far',
+      liveCounts: '900 tool calls so far',
     });
     expect(subagentCardView(sent, 'done', null, null)).toMatchObject({
       sentence: 'Steps sent to work in the background',
       resultLabel: 'Sent off',
     });
     expect(subagentCardView(sent, 'done', told('completed', 4_000), null).sentence).toBe(
-      'Worked through 4000 steps'
+      'Finished after 4000 tool calls'
     );
   });
 
@@ -898,6 +898,7 @@ describe('the helper bot card', () => {
       status: 'running',
       readOnly: true,
       script: false,
+      scriptLine: null,
       steps: 37,
       maxSteps: 400,
       toolCalls: 50,

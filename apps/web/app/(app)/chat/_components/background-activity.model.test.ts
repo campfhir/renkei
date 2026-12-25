@@ -37,6 +37,7 @@ function agent(call: string, patch: Partial<BackgroundAgentView> = {}): Backgrou
     status: 'running',
     readOnly: true,
     script: false,
+    scriptLine: null,
     steps: 9,
     maxSteps: 40,
     toolCalls: 14,
@@ -119,6 +120,17 @@ describe('the background activity indicator', () => {
     expect(agentLine(agent('a', { script: true, toolCalls: 120, lastTool: null }))).toBe(
       'Starting · 120 tool calls'
     );
+    // The step it is on, when it named its steps.
+    expect(
+      agentLine(
+        agent('a', {
+          script: true,
+          scriptLine: 'Reading each ticket · 1 of 2 steps done',
+          toolCalls: 35,
+          lastTool: 'jira_get_issue',
+        })
+      )
+    ).toBe('Reading each ticket · 1 of 2 steps done · 35 tool calls');
     expect(agentStopLabel(agent('a', { script: true }))).toBe(
       'Stop the steps on #2 Find every caller of parseConfig'
     );

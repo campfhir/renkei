@@ -86,7 +86,7 @@ test.describe('tool scripts', () => {
       // One row, in plain words, with what it was for.
       const card = main.locator('[data-tool-script-card]');
       await expect(card).toHaveCount(1);
-      await expect(card).toContainText('Worked through');
+      await expect(card).toContainText('Worked through several steps');
       await expect(card).toContainText(SUMMARY);
       await shot('tool-script-card.png');
 
@@ -196,6 +196,10 @@ return { reads, stopped: run.stopped };`;
       if (SCREENS) {
         await pill.click();
         await expect(page.locator('[data-background-panel]')).toBeVisible();
+        await expect(page.locator('[data-background-panel]')).toContainText(
+          'Reading each ticket · 1 of 2 steps done',
+          { timeout: 15_000 }
+        );
         await shot('tool-script-background.png');
         await page.keyboard.press('Escape');
       }
@@ -213,7 +217,7 @@ return { reads, stopped: run.stopped };`;
       );
       await card.locator('[data-tool-script-stop]').click();
       expect((await stopped).ok()).toBe(true);
-      await expect(card).toContainText(/Stopped after \d+ steps?/, { timeout: 30_000 });
+      await expect(card).toContainText(/Stopped after \d+ tool calls?/, { timeout: 30_000 });
       await expect(card.locator('[data-tool-script-stop]')).toHaveCount(0);
       await shot('tool-script-stopped.png');
 

@@ -15,7 +15,8 @@ import type {
   ChatBackgroundView,
 } from './background-view';
 import { openText, type ContentCipher } from './content-crypto';
-import { subagentStatusOf } from './subagent-runs';
+import { scriptStepsView } from '../script-steps.model';
+import { parseScriptProgress, subagentStatusOf } from './subagent-runs';
 import { isSleep } from './tasks/graph';
 import { listTasks } from './tasks/store';
 import { getTaskWait } from './tasks/wake';
@@ -43,6 +44,20 @@ function firstLineOf(sealed: string, cipher: ContentCipher): string {
   return line.length <= TITLE_MAX ? line : `${line.slice(0, TITLE_MAX - 1)}…`;
 }
 
+/** Where a script is among its named steps, from what its run last wrote; null when it named none or it will not open. */
+function scriptLineOf(
+  progress: string | null,
+  cipher: ContentCipher,
+  status: string
+): string | null {
+  if (!progress) return null;
+  try {
+    return scriptStepsView(parseScriptProgress(cipher.open(progress)), status === 'running').line;
+  } catch {
+    return null;
+  }
+}
+
 export async function chatBackground(
   chatId: string,
   cipher: ContentCipher,
@@ -59,11 +74,12 @@ export async function chatBackground(
   // The task list is only opened when a run names a task.
   const tasks = runs.some((run) => run.taskId) ? await listTasks(chatId, cipher) : [];
   // A tool script keeps a row of its own beside its run (migration 262).
-  const scripts = new Set<string>();
+  // With it, the steps the program named, for the line that says where it is.
+  const scripts = new Map<string, string | null>();
   await Promise.all(
     runs.map(async (run) => {
       const kept = await getDataStore().toolScriptRuns.findByCall({ chatId }, run.toolUseId);
-      if (kept) scripts.add(run.toolUseId);
+      if (kept) scripts.set(run.toolUseId, scriptLineOf(kept.progress, cipher, run.status));
     })
   );
   const agents: BackgroundAgentView[] = runs.map((run) => {
@@ -76,6 +92,7 @@ export async function chatBackground(
       status: subagentStatusOf(run.status),
       readOnly: run.readOnly,
       script: scripts.has(run.toolUseId),
+      scriptLine: scripts.get(run.toolUseId) ?? null,
       steps: run.steps,
       maxSteps: run.maxSteps,
       toolCalls: run.toolCalls,

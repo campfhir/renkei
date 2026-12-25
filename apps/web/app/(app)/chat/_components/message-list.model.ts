@@ -775,7 +775,9 @@ function scriptCardView(
   const sentOff = background && state === 'done';
   const live = progress && progress.status === 'running' ? progress : null;
   const running = state === 'pending' || state === 'waiting' || (sentOff && live !== null);
-  const steps = (n: number) => `${n} step${n === 1 ? '' : 's'}`;
+  // "Steps" is kept for the stages the program named (script-steps.model.ts);
+  // what is counted here is the tool calls it made.
+  const steps = (n: number) => `${n} tool call${n === 1 ? '' : 's'}`;
   const counted = progress && progress.toolCalls > 0 ? steps(progress.toolCalls) : null;
   const ended = progress && progress.status !== 'running' ? progress.status : null;
   const sentence =
@@ -794,7 +796,7 @@ function scriptCardView(
               : sentOff && ended === null
                 ? 'Steps sent to work in the background'
                 : counted
-                  ? `Worked through ${counted}`
+                  ? `Finished after ${counted}`
                   : 'Worked through several steps';
   return {
     task: summary,

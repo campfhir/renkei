@@ -18,6 +18,8 @@ export interface BackgroundAgentView {
   readOnly: boolean;
   /** A tool script (execute-tools.ts), not a helper bot: a program working through steps. */
   script: boolean;
+  /** A script's place among the steps it named ("Reading each ticket · 2 of 5 steps done"); null when it named none. */
+  scriptLine: string | null;
   steps: number;
   maxSteps: number;
   toolCalls: number;
