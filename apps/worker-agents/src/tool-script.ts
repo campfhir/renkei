@@ -30,11 +30,13 @@ import {
   scriptFailed,
   scriptReport,
   tallyCall,
+  tallyStep,
   validateScriptCode,
   type ScriptAnswer,
+  type ScriptStepRecord,
   type ScriptToolResult,
 } from '@renkei/connector-sandbox';
-import { clientFailure, type sbRunToolScript } from '@renkei/sandbox-client';
+import { clientFailure, type ScriptRunHandle, type sbRunToolScript } from '@renkei/sandbox-client';
 
 /** Reads one program has in flight at once; the rest wait their turn. */
 const SCRIPT_CONCURRENCY = 4;
@@ -67,7 +69,15 @@ export const BOT_EXECUTE_TOOLS_DEF: LlmToolDef = {
     '`run.stopped` turns true, and it has ten seconds to return. So in anything long, keep ' +
     'results as you go, and on a stop return what you have with what is left to do. However ' +
     'it ends you are told which calls were made, which failed and why, and everything it ' +
-    'printed or returned.',
+    'printed or returned.\n\n' +
+    'Checkpoints are yours to set, and worth setting in anything long: ' +
+    '`const found = await run.step("Finding the open tickets", async () => { ... })` runs the ' +
+    'function, keeps what it returns (JSON, up to about 100 KB: what you concluded, not ' +
+    'everything you read), and shows your owner the step by its name as it starts and ends. ' +
+    'If the worker restarts mid-program, the program is started again and every step that ' +
+    'finished hands back its kept value without running. A step is known by its name, so give ' +
+    'each its own (in a loop, put the item in the name). Without steps a program still runs; ' +
+    'it simply starts over if it is started again.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -107,6 +117,14 @@ export interface BotScriptInput {
   /** Asks the program to stop and wrap up. */
   stop: AbortSignal;
   runScript: typeof sbRunToolScript;
+  /**
+   * Where the program's steps are kept, so the same call started again
+   * goes on from them (@renkei/sandbox-client's tool-script-state.ts);
+   * null when nothing can be kept.
+   */
+  state?: ScriptRunHandle | null;
+  /** The program's steps changed: for whoever is watching the run. */
+  onSteps?(steps: ScriptStepRecord[]): void;
 }
 
 export interface BotScriptOutcome {
@@ -115,6 +133,8 @@ export interface BotScriptOutcome {
   isError: boolean;
   /** Reads the program made. */
   calls: number;
+  /** The steps it named, as each ended up. */
+  steps: ScriptStepRecord[];
 }
 
 /** At most `limit` of `work` at once; the rest in the order they came. */
@@ -144,22 +164,35 @@ export function botScriptTimeoutMs(asked: unknown, leftMs: number): number {
 
 export async function runBotScript(input: BotScriptInput): Promise<BotScriptOutcome> {
   const code = validateScriptCode(input.args.code);
-  if (!code.ok) return { text: code.message, isError: true, calls: 0 };
+  if (!code.ok) return { text: code.message, isError: true, calls: 0, steps: [] };
   if (input.leftMs < MIN_RUN_MS) {
     return {
       text: 'There is no active time left to run a program. Finish with what you have.',
       isError: true,
       calls: 0,
+      steps: [],
     };
   }
   const timeoutMs = botScriptTimeoutMs(input.args.timeoutSeconds, input.leftMs);
   const tally = emptyTally();
   const oneAtATime = limiter(SCRIPT_CONCURRENCY);
+  const state = input.state ?? null;
+  // Steps are kept one after another, in the order they ended.
+  let keeping: Promise<void> = Promise.resolve();
   const ran = await input.runScript(
     { subject: input.subject },
-    { code: code.code, timeoutMs },
+    { code: code.code, timeoutMs, ...(state ? { saved: state.saved } : {}) },
     {
       stop: input.stop,
+      onStep: (step) => {
+        tallyStep(tally, step);
+        input.onSteps?.(tally.steps);
+        if (step.state !== 'done') return;
+        keeping = keeping.then(async () => {
+          const kept = state ? await state.keep(step) : false;
+          if (!kept) tallyStep(tally, { ...step, unsaved: true });
+        });
+      },
       onCall: async (asked) => {
         const startedAt = Date.now();
         const refusal = input.reads(asked.tool)
@@ -187,12 +220,16 @@ export async function runBotScript(input: BotScriptInput): Promise<BotScriptOutc
           answer,
           refused: refusal !== null,
           durationMs: Date.now() - startedAt,
+          step: asked.step ?? null,
         });
+        if (asked.step) input.onSteps?.(tally.steps);
         return answer;
       },
     }
   );
+  await keeping.catch(() => undefined);
   const calls = [...tally.ran.values()].reduce((sum, count) => sum + count, 0);
+  const steps = tally.steps;
   if (!ran.ok) {
     const message =
       ran.err.kind === 'op' && ran.err.message ? ran.err.message : clientFailure(ran.err).message;
@@ -211,7 +248,8 @@ export async function runBotScript(input: BotScriptInput): Promise<BotScriptOutc
         : `The script could not be run: ${message}`,
       isError: true,
       calls,
+      steps,
     };
   }
-  return { text: scriptReport(ran.val, tally), isError: scriptFailed(ran.val), calls };
+  return { text: scriptReport(ran.val, tally), isError: scriptFailed(ran.val), calls, steps };
 }

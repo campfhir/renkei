@@ -285,6 +285,7 @@ export const EXPECTED_MIGRATIONS = [
   '259-project-risks-and-closing',
   '260-project-asks-decisions-followers',
   '261-project-milestone-color',
+  '262-tool-script-runs',
 ];
 
 export interface MigrationStatus {

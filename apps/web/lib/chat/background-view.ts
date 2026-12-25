@@ -16,6 +16,8 @@ export interface BackgroundAgentView {
   title: string;
   status: 'running' | 'completed' | 'failed' | 'interrupted';
   readOnly: boolean;
+  /** A tool script (execute-tools.ts), not a helper bot: a program working through steps. */
+  script: boolean;
   steps: number;
   maxSteps: number;
   toolCalls: number;

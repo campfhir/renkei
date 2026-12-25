@@ -46,7 +46,18 @@ export const TOOL_SCRIPT_MAX_MESSAGE_BYTES = 900_000;
 /** V8's heap for one program, in megabytes: it shapes text, it does not hold a dataset. */
 export const TOOL_SCRIPT_HEAP_MB = 512;
 
+/** One checkpoint's value, in bytes of JSON: a step keeps what it concluded, not what it read. */
+export const TOOL_SCRIPT_MAX_CHECKPOINT_BYTES = 128_000;
+/** Everything one run keeps at its checkpoints, in bytes of JSON; past it a step still runs, unkept. */
+export const TOOL_SCRIPT_MAX_SAVED_BYTES = 4_000_000;
+/** Steps one run may name. */
+export const TOOL_SCRIPT_MAX_STEPS = 2_000;
+/** A step's name, as the person reads it. */
+export const TOOL_SCRIPT_STEP_NAME_MAX_CHARS = 120;
+
 export const TOOL_SCRIPT_MAIN_FILE = 'main.mjs';
+/** The values of the steps an earlier run of the same program finished, by step key. */
+export const TOOL_SCRIPT_SAVED_FILE = 'saved.json';
 export const TOOL_SCRIPT_CODE_FILE = 'script.js';
 
 /** Bound a caller's timeout request to what one program may take. */
@@ -73,8 +84,46 @@ export interface ToolScriptAnswer {
 
 /** What the program says to the worker, one JSON object per line. */
 export type ToolScriptRequest =
-  | { kind: 'call'; id: number; tool: string; args: Record<string, unknown> }
+  | { kind: 'call'; id: number; tool: string; args: Record<string, unknown>; step: string | null }
+  | { kind: 'step'; step: ToolScriptStep }
   | { kind: 'return'; value: unknown };
+
+/**
+ * A step of the program (`run.step(name, fn)`), as it changes: `working`
+ * when it starts, `done` with what it returned, `failed` with why, and
+ * `kept` when an earlier run finished it and this one took its value
+ * without running it. A `done` step whose value could not be kept (not
+ * JSON, or too large) says `unsaved`: it ran, and would run again.
+ */
+export interface ToolScriptStep {
+  /** The step's name, with its count when the program used the name before. */
+  key: string;
+  name: string;
+  state: 'working' | 'done' | 'failed' | 'kept';
+  value?: unknown;
+  unsaved?: boolean;
+  error?: string;
+}
+
+const STEP_STATES = new Set(['working', 'done', 'failed', 'kept']);
+
+function stepOf(value: unknown): ToolScriptStep | null {
+  if (!isRecord(value)) return null;
+  const { key, name, state } = value;
+  if (typeof key !== 'string' || !key || key.length > TOOL_SCRIPT_STEP_NAME_MAX_CHARS + 12) {
+    return null;
+  }
+  if (typeof state !== 'string' || !STEP_STATES.has(state)) return null;
+  return {
+    key,
+    name: typeof name === 'string' && name ? name : key,
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- checked against STEP_STATES above
+    state: state as ToolScriptStep['state'],
+    ...('value' in value ? { value: value.value } : {}),
+    ...(value.unsaved === true ? { unsaved: true } : {}),
+    ...(typeof value.error === 'string' ? { error: value.error.slice(0, 500) } : {}),
+  };
+}
 
 /** One line from the program, read; null when it is not one of ours. */
 export function parseToolScriptRequest(line: string): ToolScriptRequest | null {
@@ -86,10 +135,20 @@ export function parseToolScriptRequest(line: string): ToolScriptRequest | null {
   }
   if (!isRecord(parsed)) return null;
   if ('return' in parsed) return { kind: 'return', value: parsed.return };
+  if ('step' in parsed && !('tool' in parsed)) {
+    const step = stepOf(parsed.step);
+    return step ? { kind: 'step', step } : null;
+  }
   const { id, tool, args } = parsed;
   if (typeof id !== 'number' || !Number.isInteger(id) || id < 0) return null;
   if (typeof tool !== 'string' || !TOOL_NAME.test(tool)) return null;
-  return { kind: 'call', id, tool, args: isRecord(args) ? args : {} };
+  return {
+    kind: 'call',
+    id,
+    tool,
+    args: isRecord(args) ? args : {},
+    step: typeof parsed.step === 'string' ? parsed.step : null,
+  };
 }
 
 /** An answer as it came over the wire, read; anything unreadable is a failed call. */
@@ -141,8 +200,18 @@ export function toolScriptAnswerLine(id: number, answer: ToolScriptAnswer): stri
  * later one with an error named ScriptStopped, and leaves the program
  * TOOL_SCRIPT_STOP_GRACE_MS to return what it has; a program that threw
  * only because it was stopped ends having printed what it printed.
+ *
+ * A program may name its own checkpoints: `await run.step(name, fn)` runs
+ * `fn`, says so on the pipe as it starts and ends, and hands its value to
+ * the caller to keep. Started again with those values beside it
+ * (TOOL_SCRIPT_SAVED_FILE), the same program takes a finished step's
+ * value without running it, so a run cut off by a restart goes on from
+ * its last finished step. Nothing obliges a program to use it. A call
+ * carries the step it was made in, so the caller knows what a step that
+ * was cut off had already done.
  */
 export const TOOL_SCRIPT_HARNESS = String.raw`
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createWriteStream, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
@@ -189,9 +258,57 @@ function call(tool, args) {
   return new Promise((resolve, reject) => {
     const id = next++;
     waiting.set(id, { tool, resolve, reject });
-    out.write(JSON.stringify({ id, tool, args: args ?? {} }) + '\n');
+    const step = inStep.getStore();
+    out.write(JSON.stringify({ id, tool, args: args ?? {}, ...(step ? { step } : {}) }) + '\n');
   });
 }
+
+const inStep = new AsyncLocalStorage();
+let saved = {};
+try {
+  saved = JSON.parse(readFileSync('${TOOL_SCRIPT_SAVED_FILE}', 'utf8')) ?? {};
+} catch {
+  // A first run has none.
+}
+const named = new Map();
+
+function sayStep(step) {
+  out.write(JSON.stringify({ step }) + '\n');
+}
+
+run.step = async (label, work) => {
+  if (typeof work !== 'function') throw new TypeError('run.step(name, fn) takes a function');
+  const name = String(label ?? '').trim().slice(0, ${TOOL_SCRIPT_STEP_NAME_MAX_CHARS}) || 'Step';
+  // The second step of a name is its own step: counted in the order the program names them.
+  const count = (named.get(name) ?? 0) + 1;
+  named.set(name, count);
+  const key = count === 1 ? name : name + ' #' + count;
+  if (Object.hasOwn(saved, key)) {
+    sayStep({ key, name, state: 'kept' });
+    return saved[key];
+  }
+  if (run.stopped) throw stoppedError();
+  sayStep({ key, name, state: 'working' });
+  let value;
+  try {
+    value = await inStep.run(key, work);
+  } catch (error) {
+    sayStep({ key, name, state: 'failed', error: String((error && error.message) || error).slice(0, 500) });
+    throw error;
+  }
+  let kept;
+  try {
+    kept = JSON.stringify(value ?? null);
+  } catch {
+    kept = undefined;
+  }
+  if (kept !== undefined && Buffer.byteLength(kept) <= ${TOOL_SCRIPT_MAX_CHECKPOINT_BYTES}) {
+    sayStep({ key, name, state: 'done', value: value ?? null });
+  } else {
+    sayStep({ key, name, state: 'done', unsaved: true });
+  }
+  return value;
+};
 
 const tools = new Proxy(
   {},

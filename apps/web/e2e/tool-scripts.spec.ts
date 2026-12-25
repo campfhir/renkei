@@ -1,9 +1,9 @@
 /**
  * A tool script, run for real: the assistant calls `execute_tools`
  * (lib/chat/execute-tools.ts) with a program that calls two of the chat's
- * own tools, the server makes those calls for it, and the thread draws
- * one card that unfolds to the steps and, a fold further, the program.
- * Also a pass at phone width.
+ * own tools inside steps it names, the server makes those calls for it,
+ * and the thread draws one row for it whose Details open the steps, the
+ * calls and the program. Also a pass at phone width.
  *
  * What a script may call, what the model reads back and what the card
  * says are execute-tools.model.test.ts's and message-list.model.test.ts's;
@@ -25,12 +25,15 @@ test.use({ roles: ['renkei-user', 'renkei-operator'] });
 const QUESTION = 'Put the release checklist on the task list and tell me how many there are.';
 const SUMMARY = 'Adding the checklist to the task list and counting it';
 const CODE = `const titles = ['Tag the release', 'Write the notes'];
-for (const title of titles) await tools.chat_task_create({ title });
-const list = await tools.chat_task_list({});
+await run.step('Adding the checklist', async () => {
+  for (const title of titles) await tools.chat_task_create({ title });
+  return titles.length;
+});
+const list = await run.step('Counting the list', () => tools.chat_task_list({}));
 return { added: titles.length, listed: list.text.includes('Write the notes') };`;
 
 test.describe('tool scripts', () => {
-  test('a script’s tool calls are made for it and shown as steps under one card', async ({
+  test('a script’s tool calls are made for it, and its steps are a row with the details a press away', async ({
     page,
     person: _person,
   }, testInfo) => {
@@ -61,6 +64,7 @@ test.describe('tool scripts', () => {
       expect(JSON.stringify(result)).toContain('chat_task_create ×2, chat_task_list');
       expect(JSON.stringify(result)).toContain('\\"added\\": 2');
       expect(JSON.stringify(result)).toContain('\\"listed\\": true');
+      expect(JSON.stringify(result)).toContain('Steps (2 of 2 finished):');
 
       const shot = (name: string) =>
         reviewShot(page, {
@@ -79,26 +83,33 @@ test.describe('tool scripts', () => {
       await expect(main.getByText('Both are on the list: two tasks.')).toBeVisible();
       await hydrated(page);
 
-      // One card, in plain words, with what it was for.
-      const card = main.locator('details[data-subagent]');
+      // One row, in plain words, with what it was for.
+      const card = main.locator('[data-tool-script-card]');
       await expect(card).toHaveCount(1);
       await expect(card).toContainText('Worked through');
       await expect(card).toContainText(SUMMARY);
       await shot('tool-script-card.png');
 
-      // Unfolded: the steps as the server kept them, and the program a fold further.
-      await card.locator('> summary').click();
-      await expect(card.getByText('Steps, latest first')).toBeVisible({ timeout: 15_000 });
-      const script = card.locator('details[data-tool-script]');
-      await expect(script.getByText('tools.chat_task_create')).toBeHidden();
-      await script.locator('> summary').click();
-      await expect(script.getByText('tools.chat_task_create', { exact: false })).toBeVisible();
+      // Details: the steps the program named as the server kept them, its
+      // calls, and the program itself.
+      await card.locator('[data-tool-script-details]').click();
+      const dialog = page.locator('[data-tool-script-dialog]');
+      const steps = dialog.locator('[data-tool-script-steps] > li');
+      await expect(steps).toHaveCount(2, { timeout: 15_000 });
+      await expect(steps.nth(0)).toContainText('Adding the checklist');
+      await expect(steps.nth(0)).toHaveAttribute('data-state', 'done');
+      await expect(steps.nth(1)).toContainText('Counting the list');
+      await expect(
+        dialog.locator('[data-tool-script]').getByText('tools.chat_task_create', { exact: false })
+      ).toBeVisible();
       await shot('tool-script-steps.png');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
 
       // ── Phone width ──
       await page.setViewportSize({ width: 390, height: 844 });
       await page.reload();
-      await expect(main.locator('details[data-subagent]')).toBeVisible();
+      await expect(main.locator('[data-tool-script-card]')).toBeVisible();
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth
       );
@@ -122,12 +133,15 @@ test.describe('tool scripts', () => {
     // It reads until it is told to stop, then returns how far it got. Its
     // own time limit ends it if nobody does.
     const code = `let reads = 0;
+await run.step('Finding the tickets', () => tools.chat_task_list({}));
 try {
-  for (;;) {
-    await tools.chat_task_list({});
-    reads += 1;
-    await new Promise((done) => setTimeout(done, 100));
-  }
+  await run.step('Reading each ticket', async () => {
+    for (;;) {
+      await tools.chat_task_list({});
+      reads += 1;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+  });
 } catch (error) {
   if (!run.stopped) throw error;
 }
@@ -156,10 +170,10 @@ return { reads, stopped: run.stopped };`;
       await expect(main.getByText('It is working in the background.')).toBeVisible();
       await hydrated(page);
 
-      const card = main.locator('details[data-subagent]');
+      // While it works, the row says which step it is on.
+      const card = main.locator('[data-tool-script-card]');
       await expect(card).toHaveCount(1);
-      await card.locator('> summary').click();
-      await expect(card).toContainText('Working through several steps in the background', {
+      await expect(card.locator('[data-tool-script-line]')).toContainText('Reading each ticket', {
         timeout: 15_000,
       });
 

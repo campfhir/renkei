@@ -58,6 +58,14 @@ export async function chatBackground(
   ]);
   // The task list is only opened when a run names a task.
   const tasks = runs.some((run) => run.taskId) ? await listTasks(chatId, cipher) : [];
+  // A tool script keeps a row of its own beside its run (migration 262).
+  const scripts = new Set<string>();
+  await Promise.all(
+    runs.map(async (run) => {
+      const kept = await getDataStore().toolScriptRuns.findByCall({ chatId }, run.toolUseId);
+      if (kept) scripts.add(run.toolUseId);
+    })
+  );
   const agents: BackgroundAgentView[] = runs.map((run) => {
     const task = run.taskId ? tasks.find((t) => t.id === run.taskId) : undefined;
     return {
@@ -67,6 +75,7 @@ export async function chatBackground(
       title: task?.title ?? firstLineOf(run.task, cipher),
       status: subagentStatusOf(run.status),
       readOnly: run.readOnly,
+      script: scripts.has(run.toolUseId),
       steps: run.steps,
       maxSteps: run.maxSteps,
       toolCalls: run.toolCalls,

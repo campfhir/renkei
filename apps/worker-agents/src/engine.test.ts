@@ -794,6 +794,84 @@ describe('bot run engine', () => {
     expect(report).toContain('[Budget left: 149 tool calls');
   });
 
+  it('a program cut off by the worker going down is run again from the steps it finished, on the one call of the budget', async () => {
+    const { runId } = await seedRun();
+    const llm = stubLlm((_request, n) =>
+      n === 0 ? call('execute_tools', { summary: 'Sweeping', code: 'return 1' }) : finish('done')
+    );
+    const outcome = (returned: unknown, stopped: 'stopped' | null) => ({
+      ok: true as const,
+      val: {
+        exitCode: 0,
+        signal: null,
+        stdout: '',
+        stderr: '',
+        timedOut: false,
+        interrupted: stopped !== null,
+        truncated: false,
+        durationMs: 5,
+        timeoutMs: 120_000,
+        stopped,
+        calls: 1,
+        returned,
+        networkIsolated: true,
+        uidIsolated: true,
+      },
+    });
+    let stop = false;
+    const starts: Record<string, unknown>[] = [];
+    const runToolScript: NonNullable<EngineDeps['runToolScript']> = async (
+      _target,
+      input,
+      options
+    ) => {
+      starts.push(input.saved ?? {});
+      if (starts.length === 1) {
+        // One step done and kept; then SIGTERM lands and it is told to stop.
+        options.onStep?.({ key: 'Finding', name: 'Finding', state: 'working' });
+        await options.onCall({ id: 0, tool: 'jira_search_issues', args: {}, step: 'Finding' });
+        options.onStep?.({ key: 'Finding', name: 'Finding', state: 'done', value: ['PROJ-42'] });
+        options.onStep?.({ key: 'Reading', name: 'Reading', state: 'working' });
+        stop = true;
+        return outcome({ partial: true }, 'stopped');
+      }
+      options.onStep?.({ key: 'Finding', name: 'Finding', state: 'kept' });
+      options.onStep?.({ key: 'Reading', name: 'Reading', state: 'working' });
+      options.onStep?.({ key: 'Reading', name: 'Reading', state: 'done', value: 1 });
+      return outcome({ read: 1 }, null);
+    };
+    const h = harness(llm, () => text('PROJ-42'), {
+      toolScriptsServed: async () => true,
+      runToolScript,
+      stopRequested: () => stop,
+    });
+    await expect(h.handler({ payload: { runId } })).rejects.toBeInstanceOf(MessageReleased);
+    // The model was told nothing of the half-run program.
+    expect(llm.requests).toHaveLength(1);
+    stop = false;
+    await h.handler({ payload: { runId } });
+
+    expect((await runOf(runId)).status).toBe('succeeded');
+    // Started again with what the first step kept.
+    expect(starts).toEqual([{}, { Finding: ['PROJ-42'] }]);
+    const report = resultFor(llm.requests[1], lastToolUseId(llm.requests[1]));
+    expect(report).toContain('"read": 1');
+    expect(report).toContain('- Finding: kept from the earlier run, not run again');
+    const turns = await turnsOf(runId);
+    expect(turns.map((turn) => turn.toolCallCount)).toEqual([1, 0]);
+    // The timeline keeps the program's steps with its call, and one record of it.
+    const calls = unsealed(turns[0].detail).toolCalls;
+    expect(Array.isArray(calls) ? calls : []).toEqual([
+      expect.objectContaining({
+        tool: 'execute_tools',
+        steps: [
+          { name: 'Finding', state: 'kept', calls: 0 },
+          { name: 'Reading', state: 'done', calls: 0 },
+        ],
+      }),
+    ]);
+  });
+
   it('is not offered a program where the sandbox runs none', async () => {
     const { runId } = await seedRun();
     const llm = stubLlm(() => finish('done'));

@@ -1782,6 +1782,96 @@ async function executeTurnBody(
   }
 }
 
+/**
+ * Run one of a turn's own tools again after the turn is over, on the
+ * tools, layers and connector token the turn would have: how a
+ * background tool script is picked up after a restart
+ * (script-recovery.ts). No model is called and nothing is written to the
+ * thread. Whatever the call leaves working in the background holds the
+ * tool surface open, as in a turn, and the last of it releases it.
+ * Null when the turn does not offer the tool any more.
+ */
+export async function runTurnToolAgain(
+  input: ExecuteTurnInput,
+  call: { name: string; toolUseId: string; args: Record<string, unknown> },
+  extra: { scriptPickedUp?: boolean } = {}
+): Promise<Awaited<ReturnType<LocalToolSet['run']>> | null> {
+  const channel = openTurnChannel(input.turnId);
+  let holds = 0;
+  const store = createTurnStore({
+    chatId: input.chat.id,
+    turnId: input.turnId,
+    subject: input.session.subject,
+    chatTitle: input.chat.title,
+    cipher: input.cipher,
+    hasBackgroundWork: () => holds > 0,
+    model: {
+      provider: input.llm.providerName,
+      model: input.llm.model,
+      llmModelId: input.llm.modelConfigId,
+    },
+  });
+  const person = await whoIs(input.session.subject);
+  const log: TurnLog = (message, fields, level = 'warn') =>
+    logger[level](message, {
+      component: 'chat/turn',
+      ...person,
+      chat: input.chat.title || 'New chat',
+      chatId: input.chat.id,
+      turnId: input.turnId,
+      ...fields,
+    });
+  let release: () => Promise<void> = async () => {};
+  let over = false;
+  let released = false;
+  const releaseUnlessHeld = async () => {
+    if (!over || holds > 0 || released) return;
+    released = true;
+    channel.close();
+    await release().catch((error: unknown) =>
+      log(
+        'the tools opened to pick up a script in {actor}\'s chat "{chat}" were not closed after it: {error}',
+        { error: errorMessage(error) }
+      )
+    );
+  };
+  const holdTurn = () => {
+    holds += 1;
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      holds -= 1;
+      void releaseUnlessHeld();
+    };
+  };
+  try {
+    const setting = await readTurnSetting(input);
+    const surfacing = startToolSurface(input, setting).then((surface) => {
+      release = surface.release;
+      return surface;
+    });
+    const context = await loadTurnContext(input, setting, surfacing, { channel, log });
+    const localContext = turnLocalContext(input, setting, context, {
+      store,
+      channel,
+      holdTurn,
+      log,
+      person,
+    });
+    const tools = await assembleTurnTools(input, setting, context, localContext, log);
+    if (!tools.localTools.has(call.name)) return null;
+    return await tools.localTools.run(call.name, call.args, {
+      ...localContext,
+      ...extra,
+      toolUseId: call.toolUseId,
+    });
+  } finally {
+    over = true;
+    await releaseUnlessHeld();
+  }
+}
+
 /** What the system prompt says about the space and the files at hand. */
 export async function chatPromptContext(
   chat: ChatRow,

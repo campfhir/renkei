@@ -564,6 +564,44 @@ describe('sbRunToolScript', () => {
     expect(JSON.parse(String(stopped[0][1]?.body))).toEqual({ ...TARGET, runId: 'run-9' });
   });
 
+  it('sends what an earlier run kept, and tells each step as it changes', async () => {
+    fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      String(url).endsWith('/tools/run')
+        ? stream(
+            { type: 'started', runId: 'run-2' },
+            { type: 'step', runId: 'run-2', key: 'Finding', name: 'Finding', state: 'kept' },
+            { type: 'step', runId: 'run-2', key: 'Totalling', name: 'Totalling', state: 'working' },
+            { type: 'call', runId: 'run-2', id: 0, tool: 'total', args: {}, step: 'Totalling' },
+            {
+              type: 'step',
+              runId: 'run-2',
+              key: 'Totalling',
+              name: 'Totalling',
+              state: 'done',
+              value: 7,
+            },
+            { type: 'step', runId: 'run-2', key: 'Odd', state: 'paused' },
+            { type: 'done', exitCode: 0, stdout: '', stderr: '', calls: 1 }
+          )
+        : new Response(JSON.stringify({ ok: true }))
+    );
+    const steps: unknown[] = [];
+    const onCall = jest.fn(async () => ({ text: '7', data: 7, isError: false }));
+    await sbRunToolScript(
+      TARGET,
+      { code: 'return 1', saved: { Finding: ['A'] } },
+      { onCall, onStep: (step) => steps.push(step) }
+    );
+    const started = fetchSpy.mock.calls.find(([url]) => String(url).endsWith('/tools/run'));
+    expect(JSON.parse(String(started?.[1]?.body)).saved).toEqual({ Finding: ['A'] });
+    expect(steps).toEqual([
+      { key: 'Finding', name: 'Finding', state: 'kept' },
+      { key: 'Totalling', name: 'Totalling', state: 'working' },
+      { key: 'Totalling', name: 'Totalling', state: 'done', value: 7 },
+    ]);
+    expect(onCall).toHaveBeenCalledWith({ id: 0, tool: 'total', args: {}, step: 'Totalling' });
+  });
+
   it('answers a call whose handler threw as a failed call', async () => {
     fetchSpy = jest
       .spyOn(globalThis, 'fetch')

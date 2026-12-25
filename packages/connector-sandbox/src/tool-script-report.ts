@@ -11,7 +11,7 @@
  * made and what went wrong, because a script that acted has acted.
  */
 
-import type { ToolScriptAnswer, ToolScriptStop } from './tool-scripts';
+import type { ToolScriptAnswer, ToolScriptStep, ToolScriptStop } from './tool-scripts';
 
 /** One tool's text as the script sees it; a script that needs more reads less at a time. */
 export const SCRIPT_ANSWER_MAX_CHARS = 200_000;
@@ -85,7 +85,29 @@ export interface ScriptCallRecord {
   /** Refused before it ran: the tool was never called. */
   refused: boolean;
   durationMs: number;
+  /** The step of the program it was made in, when the program names its steps. */
+  step?: string | null;
+  /** It ran, and is a tool that creates, changes or sends something. */
+  acted?: boolean;
 }
+
+/** A step of the program (`run.step`), as the record of the run keeps it. */
+export interface ScriptStepRecord {
+  key: string;
+  name: string;
+  /** `kept`: an earlier run finished it, and this one took its value without running it. */
+  state: ToolScriptStep['state'];
+  /** Tool calls made in it. */
+  calls: number;
+  /** Done, but its value could not be kept: it would run again. */
+  unsaved?: boolean;
+  /** A call in it changed something. */
+  acted?: boolean;
+  error?: string;
+}
+
+/** The steps the record keeps one by one: the first. Past these, only how many. */
+export const SCRIPT_RECORD_MAX_STEPS = 300;
 
 /** How much of one answer the kept record holds; the script saw all of it. */
 const RECORD_ANSWER_MAX_CHARS = 4_000;
@@ -112,10 +134,65 @@ export interface ScriptTally {
   failures: string[];
   /** The latest calls, oldest first, each cut to what the record holds. */
   recent: ScriptCallRecord[];
+  /** The program's own steps, in the order it named them. */
+  steps: ScriptStepRecord[];
+  /** Steps named past the ones kept above. */
+  stepsUnlisted: number;
+  /** A call that changed something was made outside every step. */
+  actedOutsideSteps: boolean;
 }
 
 export function emptyTally(): ScriptTally {
-  return { total: 0, ran: new Map(), refused: new Set(), failed: 0, failures: [], recent: [] };
+  return {
+    total: 0,
+    ran: new Map(),
+    refused: new Set(),
+    failed: 0,
+    failures: [],
+    recent: [],
+    steps: [],
+    stepsUnlisted: 0,
+    actedOutsideSteps: false,
+  };
+}
+
+/** A step started, ended, or was taken from an earlier run; the tally is changed in place. */
+export function tallyStep(tally: ScriptTally, step: ToolScriptStep): ScriptTally {
+  const known = tally.steps.find((entry) => entry.key === step.key);
+  if (!known) {
+    if (tally.steps.length >= SCRIPT_RECORD_MAX_STEPS) {
+      if (step.state === 'working' || step.state === 'kept') tally.stepsUnlisted += 1;
+      return tally;
+    }
+    tally.steps.push({ key: step.key, name: step.name, state: step.state, calls: 0 });
+    return tally;
+  }
+  known.state = step.state;
+  if (step.unsaved) known.unsaved = true;
+  if (step.error) known.error = oneLine(step.error, FAILURE_MAX_CHARS);
+  return tally;
+}
+
+/**
+ * Whether starting the program again could repeat a change: a call that
+ * changed something was made where no kept step covers it — outside
+ * every step, or in a step that did not finish or whose value was not
+ * kept. Such a run is picked up again only when somebody asks.
+ */
+export function scriptUnsafeToRepeat(tally: ScriptTally): boolean {
+  return (
+    tally.actedOutsideSteps ||
+    tally.steps.some(
+      (step) => step.acted === true && (step.state !== 'done' || step.unsaved === true)
+    )
+  );
+}
+
+/** The steps a later start of the same program would not run again. */
+export function stepsKept(tally: ScriptTally): number {
+  return tally.steps.filter(
+    (step) => step.state === 'kept' || (step.state === 'done' && step.unsaved !== true)
+  ).length;
 }
 
 function oneLine(text: string, max: number): string {
@@ -138,6 +215,12 @@ export function tallyCall(tally: ScriptTally, call: ScriptCallRecord): ScriptTal
     tally.ran.set(call.tool, (tally.ran.get(call.tool) ?? 0) + 1);
     if (call.answer.isError) tally.failed += 1;
   }
+  const acted = call.acted === true && !call.refused;
+  const step = call.step ? tally.steps.find((entry) => entry.key === call.step) : undefined;
+  if (step) {
+    step.calls += 1;
+    if (acted) step.acted = true;
+  } else if (acted) tally.actedOutsideSteps = true;
   if (call.answer.isError && tally.failures.length < SCRIPT_REPORT_MAX_FAILURES) {
     const line = `${call.tool}: ${oneLine(call.answer.text || 'failed', FAILURE_MAX_CHARS)}`;
     if (!tally.failures.includes(line)) tally.failures.push(line);
@@ -226,6 +309,36 @@ function statusLine(outcome: ScriptOutcome): string {
   return outcome.exitCode === 0 ? 'The script finished.' : 'The script failed.';
 }
 
+const STEP_SAYS: Record<ScriptStepRecord['state'], string> = {
+  working: 'not finished',
+  done: 'done',
+  failed: 'failed',
+  kept: 'kept from the earlier run, not run again',
+};
+/** Steps told to the model one by one; past these, only the ones that did not finish. */
+const REPORT_MAX_STEPS = 40;
+
+function stepLine(step: ScriptStepRecord): string {
+  const says =
+    step.state === 'done' && step.unsaved
+      ? 'done, but its value was too large or not JSON to keep'
+      : STEP_SAYS[step.state];
+  return `- ${step.name}: ${says}${step.error ? ` (${step.error})` : ''}`;
+}
+
+function stepsSection(tally: ScriptTally): string | null {
+  if (!tally.steps.length) return null;
+  const listed =
+    tally.steps.length <= REPORT_MAX_STEPS
+      ? tally.steps
+      : tally.steps.filter((step) => step.state === 'working' || step.state === 'failed');
+  const finished = tally.steps.filter(
+    (step) => step.state === 'done' || step.state === 'kept'
+  ).length;
+  const head = `Steps (${finished} of ${tally.steps.length + tally.stepsUnlisted} finished):`;
+  return [head, ...listed.slice(0, REPORT_MAX_STEPS).map(stepLine)].join('\n');
+}
+
 /**
  * What the model reads back: how the script ended, what it returned and
  * printed, which tools it actually called and what the ones that failed
@@ -233,8 +346,10 @@ function statusLine(outcome: ScriptOutcome): string {
  * stopped, and the model must know which calls went through, and what
  * went wrong, before it tries anything again.
  */
-export function scriptReport(outcome: ScriptOutcome, tally: ScriptTally): string {
+export function scriptReport(outcome: ScriptOutcome, tally: ScriptTally, note?: string): string {
   const sections = [`${statusLine(outcome)} ${countsLine(tally)}`];
+  const steps = stepsSection(tally);
+  if (steps) sections.push(steps);
   if (outcome.returned !== undefined) {
     const value =
       typeof outcome.returned === 'string'
@@ -255,5 +370,7 @@ export function scriptReport(outcome: ScriptOutcome, tally: ScriptTally): string
     );
   }
   if (outcome.truncated) sections.push('Some of what it printed was cut.');
+  // How to go on from here, as whoever ran it says it.
+  if (note) sections.push(note);
   return clip(sections.join('\n\n'), SCRIPT_REPORT_MAX_CHARS);
 }

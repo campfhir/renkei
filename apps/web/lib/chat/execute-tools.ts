@@ -27,6 +27,17 @@
  * the person's Stop on its card, its task cancelled, the turn's own Stop
  * — and a stop is not a kill: the program is told, hands back what it
  * has, and the model reads that with what was and was not done.
+ *
+ * A program may name its own checkpoints, `run.step(name, fn)`, and is
+ * not obliged to. Each finished step's value is kept as it ends
+ * (@renkei/sandbox-client's tool-script-state.ts, sealed under the
+ * chat's key), and the steps are what the card shows. A script whose
+ * process went away is started again with those values and runs only
+ * what is left: a background one by the sweep (script-recovery.ts), one
+ * the reply waited on by the model, which is told the id to pass as
+ * `resume` — as it can for a script that failed or was stopped, with the
+ * program changed where it went wrong. A script that changed something
+ * no kept step covers is never started again unasked.
  */
 
 import type { LlmToolDef } from '@renkei/agent-llm';
@@ -34,15 +45,24 @@ import type { McpClient, McpToolResult } from '@renkei/mcp-client';
 import {
   TOOL_SCRIPT_DEFAULT_TIMEOUT_MS,
   TOOL_SCRIPT_MAX_CALLS,
+  TOOL_SCRIPT_MAX_SAVED_BYTES,
   TOOL_SCRIPT_MAX_TIMEOUT_MS,
   validateScriptCode,
 } from '@renkei/connector-sandbox';
+import { getDataStore } from '@renkei/db';
 import {
   clientFailure,
+  openScriptRun,
+  readScriptSpec,
   sbRunToolScript,
   type SandboxTarget,
+  type ScriptRunHandle,
+  type ScriptSeal,
   type WireToolScriptCall,
+  type WireToolScriptStep,
 } from '@renkei/sandbox-client';
+import { isUuid } from '@/lib/uuid';
+import type { ContentCipher } from './content-crypto';
 import { errorResult, type LocalTool, type LocalToolContext } from './local-tools';
 import {
   SCRIPT_CONCURRENCY,
@@ -56,12 +76,17 @@ import {
   scriptSummaryOf,
   scriptTimeLimit,
   scriptTranscript,
+  scriptUnsafeToRepeat,
+  stepsKept,
   tallyCall,
+  tallyStep,
   type ScriptAnswer,
   type ScriptSurface,
 } from './execute-tools.model';
 import { watchSubagentStop } from './subagent-stops';
 import { namesTask, settleLinkedTask, startInBackground, startLinkedTask } from './subagent-tasks';
+import { findTask, isFinished } from './tasks/graph';
+import { listTasks } from './tasks/store';
 import { EXECUTE_TOOLS_TOOL } from './subagent-tools';
 import type { ChatTaskView } from './tasks/graph';
 
@@ -146,7 +171,18 @@ function description(inTurnMaxMs: number, tasks: boolean): string {
     'keep results as you go, `console.log` progress, and on a stop return what you have with ' +
     'what is left to do. Whatever ends it — finished, failed, stopped — you are told which ' +
     'calls were made, which failed and why, and everything it printed or returned: read that ' +
-    'before running anything again, because the calls it made were made.'
+    'before running anything again, because the calls it made were made.\n\n' +
+    'Checkpoints are yours to set, and worth setting in anything long: ' +
+    '`const found = await run.step("Finding the open tickets", async () => { ... })` runs the ' +
+    'function, keeps what it returns (JSON, up to about 100 KB: keep what you concluded, not ' +
+    'everything you read), and shows the person the step by its name as it starts and ends. If ' +
+    'the script is cut off — the service restarts, it is stopped, it fails further on — it can be ' +
+    'started again and every step that finished hands back its kept value without running: you ' +
+    'are told the id to pass as `resume`, with the same code or with it corrected. A step is ' +
+    'known by its name, so give each its own (in a loop, put the item in the name), and split ' +
+    'long work into steps of a size you would not mind repeating. Whatever is outside a step ' +
+    'runs again from the top, so put every call that changes something inside one. Without ' +
+    'steps a script still runs; it simply starts over if it is started again.'
   );
 }
 
@@ -168,7 +204,12 @@ function definition(inTurnMaxMs: number, tasks: boolean): LlmToolDef {
           type: 'string',
           minLength: 1,
           description:
-            'The body of an async function, in JavaScript, with `tools` and `run` in scope.',
+            'The body of an async function, in JavaScript, with `tools` and `run` in scope. With `resume`, leave it out to run the same program again.',
+        },
+        resume: {
+          type: 'string',
+          description:
+            'The id of an earlier script of this chat, as its result gave it: this one starts with the values that one’s finished steps kept, and runs only the steps that had not finished.',
         },
         timeoutSeconds: {
           type: 'integer',
@@ -191,7 +232,7 @@ function definition(inTurnMaxMs: number, tasks: boolean): LlmToolDef {
             }
           : {}),
       },
-      required: ['summary', 'code'],
+      required: ['summary'],
     },
   };
 }
@@ -248,6 +289,28 @@ interface ScriptRun {
   timeoutMs: number;
   linked: ChatTaskView | null;
   background: boolean;
+  /** The task as the model named it, kept so the run can find it again. */
+  taskRef: unknown;
+  /** An earlier script whose kept steps this one starts with. */
+  continueFrom: string | null;
+}
+
+/** A chat's script state is sealed as its messages are. */
+function chatSeal(cipher: ContentCipher): ScriptSeal {
+  return {
+    seal: async (text) => {
+      const sealed = cipher.seal(text);
+      return sealed.ok ? sealed.val : null;
+    },
+    open: async (stored) => cipher.open(stored),
+  };
+}
+
+function resumeNote(id: string, kept: number): string {
+  return (
+    `${kept} finished step${kept === 1 ? ' is' : 's are'} kept. To go on from ${kept === 1 ? 'it' : 'them'} rather than start over, call execute_tools with resume: "${id}" — ` +
+    'with no code to run the same program, or with the code corrected: a step is known by its name, and one that finished is not run again.'
+  );
 }
 
 export function executeToolsTool(options: ExecuteToolsOptions): LocalTool {
@@ -291,6 +354,38 @@ export function executeToolsTool(options: ExecuteToolsOptions): LocalTool {
     // a kill: the person's Stop on this run (here, or on another replica,
     // seen on its row), and whatever ends its context — the turn's Stop,
     // or for a background script its task cancelled or the process going.
+    // What the run keeps so that it can be picked up again; null when
+    // nothing can be kept, and the script then simply runs.
+    const handle: ScriptRunHandle | null = toolUseId
+      ? await openScriptRun({
+          owner: { chatId: context.chatId },
+          callId: toolUseId,
+          spec: {
+            code: script.code,
+            summary: script.summary,
+            taskRef: script.taskRef ?? null,
+            background: script.background,
+          },
+          deadlineAt: new Date(now() + timeoutMs),
+          seal: chatSeal(context.cipher),
+          maxSavedBytes: TOOL_SCRIPT_MAX_SAVED_BYTES,
+          continueFrom: script.continueFrom,
+        })
+      : null;
+    const progressOf = () => ({ steps: tally.steps, stepsUnlisted: tally.stepsUnlisted });
+    // Steps are kept one after another, in the order they ended.
+    let keeping: Promise<void> = Promise.resolve();
+    const onStep = (step: WireToolScriptStep): void => {
+      tallyStep(tally, step);
+      dirty = true;
+      if (step.state !== 'done') return;
+      keeping = keeping.then(async () => {
+        const kept = handle ? await handle.keep(step) : false;
+        if (!kept) tallyStep(tally, { ...step, unsaved: true });
+        await handle?.markUnsafe(scriptUnsafeToRepeat(tally));
+      });
+    };
+
     const stop = new AbortController();
     const unwatch = toolUseId
       ? watchSubagentStop(context.chatId, toolUseId, stop)
@@ -311,6 +406,7 @@ export function executeToolsTool(options: ExecuteToolsOptions): LocalTool {
       const withTranscript = dirty;
       dirty = false;
       toldAt = now();
+      if (withTranscript && tally.steps.length) void handle?.tell(progressOf());
       void recorder
         ?.progress(runId, {
           steps: 1,
@@ -344,6 +440,9 @@ export function executeToolsTool(options: ExecuteToolsOptions): LocalTool {
         answer = await inTurn(async () => {
           // Asked for before the stop and still waiting its turn: not made.
           if (stop.signal.aborted) return refusedAnswer('The script was stopped.');
+          // Said before the change is made: a process that goes away right
+          // after must not find the run looking safe to start again.
+          if (decision.kind !== 'read') await handle?.markUnsafe(true);
           try {
             const local = options.local(asked.tool);
             if (local) {
@@ -380,6 +479,8 @@ export function executeToolsTool(options: ExecuteToolsOptions): LocalTool {
         answer,
         refused: !decision.run,
         durationMs: now() - startedAt,
+        step: asked.step ?? null,
+        acted: decision.run && decision.kind !== 'read',
       });
       lastTool = asked.tool;
       dirty = true;
@@ -395,6 +496,9 @@ export function executeToolsTool(options: ExecuteToolsOptions): LocalTool {
       clearInterval(poll);
       unwatch();
       context.signal?.removeEventListener('abort', onContextEnd);
+      await keeping.catch(() => undefined);
+      if (tally.steps.length) await handle?.tell(progressOf());
+      await handle?.finish(status);
       if (!runId) return;
       await recorder?.finish(runId, {
         status,
@@ -408,21 +512,26 @@ export function executeToolsTool(options: ExecuteToolsOptions): LocalTool {
 
     const ran = await runScript(
       sandboxTargetOf(context),
-      { code: script.code, timeoutMs },
-      { onCall: call, stop: stop.signal }
+      { code: script.code, timeoutMs, ...(handle ? { saved: handle.saved } : {}) },
+      { onCall: call, onStep, stop: stop.signal }
     );
+    await keeping.catch(() => undefined);
+    const note = (): string | undefined => {
+      const kept = stepsKept(tally);
+      return handle && kept > 0 ? resumeNote(handle.id, kept) : undefined;
+    };
     if (!ran.ok) {
       const message =
         ran.err.kind === 'op' && ran.err.message ? ran.err.message : clientFailure(ran.err).message;
       // The sandbox never said how it ended: the calls it made are still told.
       const text = tally.total
-        ? `The script did not run to its end: ${message}\n\n${scriptReport({ ...NOT_FINISHED, timeoutMs }, tally)}`
+        ? `The script did not run to its end: ${message}\n\n${scriptReport({ ...NOT_FINISHED, timeoutMs }, tally, note())}`
         : `The script could not be run: ${message}`;
       await finish(stop.signal.aborted ? 'interrupted' : 'failed', text, message);
       return { ...errorResult(text), meta: meta() };
     }
-    const report = scriptReport(ran.val, tally);
     const failed = scriptFailed(ran.val);
+    const report = scriptReport(ran.val, tally, failed ? note() : undefined);
     const stopped = ran.val.stopped === 'stopped' || ran.val.interrupted;
     await finish(
       stopped ? 'interrupted' : failed ? 'failed' : 'completed',
@@ -439,8 +548,30 @@ export function executeToolsTool(options: ExecuteToolsOptions): LocalTool {
     // each call inside it is decided on its own.
     timeoutMs: EXECUTE_TOOLS_TIMEOUT_MS,
     async execute(input, context: LocalToolContext) {
-      const code = validateScriptCode(input.code);
+      // Going on from an earlier script of this chat: its kept steps, and
+      // its program unless this call brings one.
+      let continueFrom: string | null = null;
+      let earlierCode: unknown;
+      if (namesTask(input.resume)) {
+        const id = String(input.resume).trim();
+        const earlier = isUuid(id) ? await getDataStore().toolScriptRuns.find(id) : null;
+        if (!earlier || earlier.chatId !== context.chatId) {
+          return errorResult(
+            'No script of this chat goes by that id. Pass the id a script’s result gave, or leave resume out to start afresh.'
+          );
+        }
+        continueFrom = earlier.id;
+        earlierCode = (await readScriptSpec(earlier.spec, chatSeal(context.cipher)))?.code;
+      }
+      const code = validateScriptCode(input.code ?? earlierCode);
       if (!code.ok) return errorResult(code.message);
+      // The sweep starting a script again, for the call that first started it.
+      const pickedUp = context.scriptPickedUp
+        ? await getDataStore().toolScriptRuns.findByCall(
+            { chatId: context.chatId },
+            context.toolUseId ?? ''
+          )
+        : null;
       const background = tasks && input.background === true;
       if (background && !namesTask(input.task_id)) {
         return errorResult(
@@ -453,8 +584,24 @@ export function executeToolsTool(options: ExecuteToolsOptions): LocalTool {
         maxMs: TOOL_SCRIPT_MAX_TIMEOUT_MS,
       });
       if (!limit.ok) return errorResult(limit.message);
+      // Picked up, its time is what was left of it when it first started.
+      const timeoutMs = pickedUp ? pickedUp.deadlineAt.getTime() - now() : limit.timeoutMs;
       let linked: ChatTaskView | null = null;
-      if (tasks && namesTask(input.task_id)) {
+      if (pickedUp) {
+        // Its task is already in progress: found, not started.
+        const task = namesTask(input.task_id)
+          ? findTask(await listTasks(context.chatId, context.cipher), input.task_id)
+          : null;
+        linked = task && !isFinished(task.status) ? task : null;
+        if (!linked || timeoutMs < 5_000) {
+          await getDataStore().toolScriptRuns.update(pickedUp.id, { status: 'interrupted' });
+          const why = linked
+            ? 'The service restarted while this script was running, and its time was up before it could go on.'
+            : 'The task this script was working is finished; it was not started again.';
+          if (linked) await settleLinkedTask(context, linked.id, errorResult(why));
+          return errorResult(why);
+        }
+      } else if (tasks && namesTask(input.task_id)) {
         const started = await startLinkedTask(context, input.task_id);
         if (!started.ok) return started.error;
         linked = started.task;
@@ -463,9 +610,11 @@ export function executeToolsTool(options: ExecuteToolsOptions): LocalTool {
         toolUseId: context.toolUseId ?? '',
         code: code.code,
         summary: scriptSummaryOf(input.summary),
-        timeoutMs: limit.timeoutMs,
+        timeoutMs,
         linked,
         background,
+        taskRef: input.task_id ?? null,
+        continueFrom,
       };
       if (!linked) return work(script, context);
       if (background) {

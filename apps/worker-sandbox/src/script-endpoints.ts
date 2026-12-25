@@ -36,6 +36,7 @@ import {
   type SandboxFileSummary,
   type ToolScriptAnswer,
 } from '@renkei/connector-sandbox';
+import { isRecord } from '@renkei/guards';
 import type * as store from './store';
 import { scopeOf } from './scope';
 import { ScriptRunError, type ScriptRunner } from './scripts';
@@ -226,6 +227,8 @@ export function createScriptHandlers(deps: ScriptHandlerDeps) {
       const outcome = await runner.run(target, {
         code: code.code,
         timeoutMs: toolScriptTimeoutMs(body.timeoutMs),
+        ...(isRecord(body.saved) ? { saved: body.saved } : {}),
+        onStep: (step) => say({ type: 'step', runId, ...step }),
         signal: gone.signal,
         stop: stop.signal,
         onStarted: () => {
@@ -236,7 +239,14 @@ export function createScriptHandlers(deps: ScriptHandlerDeps) {
         onCall: (call) =>
           new Promise<ToolScriptAnswer>((resolve) => {
             waiting.set(call.id, resolve);
-            say({ type: 'call', runId, id: call.id, tool: call.tool, args: call.args });
+            say({
+              type: 'call',
+              runId,
+              id: call.id,
+              tool: call.tool,
+              args: call.args,
+              ...(call.step ? { step: call.step } : {}),
+            });
           }),
       });
       say({

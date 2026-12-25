@@ -468,7 +468,9 @@ function error(response, status, type, message) {
  * tool it asks for, answered by the app on `scripts/tools/answer`, then
  * `done`. Asked to stop (`scripts/tools/stop`, or its time limit), the
  * program is told the way the harness tells it: its calls reject and it
- * returns what it has. The real worker's isolation is its own tests' to
+ * returns what it has. `run.step(name, fn)` is the harness's too: a
+ * `step` line as it starts and ends, and a step the caller sent a kept
+ * value for (`saved`) hands that back without running. The real worker's isolation is its own tests' to
  * show; what the suite walks is the app's side: the calls it makes for
  * the script, the stop it sends, and what it draws.
  */
@@ -503,6 +505,30 @@ async function runToolScript(body, response) {
   const say = (message) => response.write(`${JSON.stringify(message)}\n`);
   say({ type: 'started', runId });
   let next = 0;
+  const saved = body.saved && typeof body.saved === 'object' ? body.saved : {};
+  let inStep = null;
+  run.step = async (label, work) => {
+    const name = String(label);
+    const said = (state, more = {}) =>
+      say({ type: 'step', runId, key: name, name, state, ...more });
+    if (Object.hasOwn(saved, name)) {
+      said('kept');
+      return saved[name];
+    }
+    if (run.stopped) throw stoppedError();
+    said('working');
+    inStep = name;
+    try {
+      const value = await work();
+      said('done', { value: value ?? null });
+      return value;
+    } catch (thrown) {
+      said('failed', { error: thrown instanceof Error ? thrown.message : String(thrown) });
+      throw thrown;
+    } finally {
+      inStep = null;
+    }
+  };
   const tools = new Proxy(
     {},
     {
@@ -517,7 +543,14 @@ async function runToolScript(body, response) {
                 ? reject(new Error(result.text))
                 : resolve({ text: result.text ?? '', data: result.data ?? null })
           );
-          say({ type: 'call', runId, id, tool, args: args ?? {} });
+          say({
+            type: 'call',
+            runId,
+            id,
+            tool,
+            args: args ?? {},
+            ...(inStep ? { step: inStep } : {}),
+          });
         }),
     }
   );

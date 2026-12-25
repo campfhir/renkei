@@ -910,6 +910,8 @@ survives the restart rather than hanging until a janitor gives up on it:
   checkpoint at once instead of after the 30-minute claim lease.
   A bot's tool script (`execute_tools`, `docs/agents.md`) is told to
   stop at the same moment and has ten seconds to hand back what it had.
+  The run is handed back with that call unanswered, and the next
+  executor runs the program again from the steps it had finished.
 - **`worker-sandbox`** — turns new requests away (503 `shutting_down`),
   kills every command in flight so each caller gets an `interrupted`
   answer (a `code_run` then reads "INTERRUPTED … run it again" in the

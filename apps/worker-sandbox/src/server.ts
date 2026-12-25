@@ -37,6 +37,7 @@ import {
   DEFAULT_MAX_FILE_BYTES,
   DEFAULT_BATCH_MAX_FILE_BYTES,
   LSP_MESSAGE_MAX_BYTES,
+  TOOL_SCRIPT_MAX_SAVED_BYTES,
   UPLOAD_MAX_BYTES,
   validateFilename,
   parseChartRequest,
@@ -1139,7 +1140,12 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
     // open and on every change, so that one verb takes a larger body.
     const raw = await readBody(
       request,
-      workspacesOp === 'lsp/send' ? LSP_MESSAGE_MAX_BYTES : MAX_JSON_BYTES
+      workspacesOp === 'lsp/send'
+        ? LSP_MESSAGE_MAX_BYTES
+        : // A tool script started again carries what its checkpoints kept.
+          scriptsOp === 'tools/run'
+          ? MAX_JSON_BYTES + TOOL_SCRIPT_MAX_SAVED_BYTES
+          : MAX_JSON_BYTES
     );
     if (raw === null) return sendError(response, 413, 'too_large');
     let parsedBody: unknown;

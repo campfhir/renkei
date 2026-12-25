@@ -36,12 +36,15 @@ import {
   TOOL_SCRIPT_MAX_CONCURRENT_RUNS,
   TOOL_SCRIPT_MAX_MESSAGE_BYTES,
   TOOL_SCRIPT_MAX_RUNS_PER_CALLER,
+  TOOL_SCRIPT_MAX_STEPS,
+  TOOL_SCRIPT_SAVED_FILE,
   TOOL_SCRIPT_STOP_GRACE_MS,
   TOOL_SCRIPT_STOP_REASONS,
   parseToolScriptRequest,
   toolScriptAnswerLine,
   toolScriptStopLine,
   type ToolScriptAnswer,
+  type ToolScriptStep,
   type ToolScriptStop,
 } from '@renkei/connector-sandbox';
 import { actorAttrs } from '@renkei/db';
@@ -73,11 +76,20 @@ export interface ToolScriptCall {
   id: number;
   tool: string;
   args: Record<string, unknown>;
+  /** The step of the program the call was made in, when it names its steps. */
+  step: string | null;
 }
 
 export interface ToolScriptRunInput {
   code: string;
   timeoutMs: number;
+  /**
+   * What an earlier run of this program kept at its checkpoints, by step
+   * key: those steps hand back their value without running again.
+   */
+  saved?: Record<string, unknown>;
+  /** A step of the program started, ended, or was taken from `saved`. */
+  onStep?(step: ToolScriptStep): void;
   /** The caller went away: the program is killed at once. */
   signal?: AbortSignal;
   /** The caller asks it to stop: the program is told, and has the grace to wrap up. */
@@ -196,11 +208,15 @@ export class ToolScriptRunner {
     await mkdir(join(home, 'tmp'), { mode: 0o700 });
     await writeFile(join(runDir, TOOL_SCRIPT_MAIN_FILE), TOOL_SCRIPT_HARNESS, { mode: 0o400 });
     await writeFile(join(runDir, TOOL_SCRIPT_CODE_FILE), input.code, { mode: 0o400 });
+    await writeFile(join(runDir, TOOL_SCRIPT_SAVED_FILE), JSON.stringify(input.saved ?? {}), {
+      mode: 0o400,
+    });
     for (const path of [
       join(home, 'tmp'),
       home,
       join(runDir, TOOL_SCRIPT_MAIN_FILE),
       join(runDir, TOOL_SCRIPT_CODE_FILE),
+      join(runDir, TOOL_SCRIPT_SAVED_FILE),
       runDir,
     ]) {
       await chownIf(path, identity);
@@ -214,6 +230,7 @@ export class ToolScriptRunner {
     const graceMs = this.deps.stopGraceMs ?? TOOL_SCRIPT_STOP_GRACE_MS;
     const maxCalls = this.deps.maxCalls ?? TOOL_SCRIPT_MAX_CALLS;
     let calls = 0;
+    let steps = 0;
     let returned: { value: unknown } | null = null;
     // Asked to stop, once: the program is told, and killed only if it is
     // still there when the grace is over.
@@ -253,6 +270,12 @@ export class ToolScriptRunner {
             if (!request) return;
             if (request.kind === 'return') {
               returned = { value: request.value };
+              return;
+            }
+            if (request.kind === 'step') {
+              // Past the ceiling a step still runs; it is only not told of.
+              if (request.step.state === 'working' || request.step.state === 'kept') steps += 1;
+              if (steps <= TOOL_SCRIPT_MAX_STEPS) input.onStep?.(request.step);
               return;
             }
             // A call asked for after the stop is not made: the harness has

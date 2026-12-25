@@ -305,6 +305,37 @@ describe('scripts/tools', () => {
     });
   });
 
+  it('hands the program what an earlier run kept, and streams its steps', async () => {
+    toolRun.mockImplementation(async (_target, input) => {
+      input.onStep({ key: 'Finding', name: 'Finding', state: 'kept' });
+      input.onStep({ key: 'Totalling', name: 'Totalling', state: 'done', value: 7 });
+      return {
+        exitCode: 0,
+        signal: null,
+        stdout: '',
+        stderr: '',
+        timedOut: false,
+        interrupted: false,
+        truncated: false,
+        durationMs: 5,
+        timeoutMs: 1000,
+        stopped: null,
+        returned: null,
+        calls: 0,
+        networkIsolated: true,
+        uidIsolated: true,
+      };
+    });
+    const response = await start({ ...TARGET, code: 'return 1', saved: { Finding: ['A'] } });
+    const seen: Line[] = [];
+    for await (const line of lines(response)) seen.push(line);
+    expect(toolRun.mock.calls[toolRun.mock.calls.length - 1][1].saved).toEqual({ Finding: ['A'] });
+    expect(seen.filter((line) => line.type === 'step')).toEqual([
+      expect.objectContaining({ key: 'Finding', state: 'kept', runId: expect.any(String) }),
+      expect.objectContaining({ key: 'Totalling', state: 'done', value: 7 }),
+    ]);
+  });
+
   it('streams each call, takes its answer, and ends with the outcome', async () => {
     toolRun.mockImplementation(async (_target, input) => {
       const answer = await input.onCall({ id: 0, tool: 'jira_search', args: { jql: 'x' } });

@@ -61,6 +61,9 @@ import { formatDurationMs } from '@/lib/duration';
 import { useElapsedMs } from './use-elapsed';
 import { usePageSize } from './use-page-size';
 import { useSubagentRun } from './use-subagent-run';
+import { scriptStepsView } from '@/lib/script-steps.model';
+import Modal from '@/components/modal';
+import { EXECUTE_TOOLS_TOOL } from '@/lib/chat/subagent-tools';
 import {
   canStop,
   latestFirst,
@@ -712,6 +715,18 @@ function Reply({
           }
           case 'subagent': {
             const step = part.step;
+            if (step.block.name === EXECUTE_TOOLS_TOOL) {
+              return (
+                <ScriptCard
+                  key={step.block.id}
+                  chatId={chatId}
+                  step={step}
+                  state={stateOf(step, tail)}
+                  progress={subagents[step.block.id] ?? null}
+                  isOwner={canStopSubagents}
+                />
+              );
+            }
             return (
               <SubagentCard
                 key={step.block.id}
@@ -1117,7 +1132,7 @@ function SubagentCard({
   progress: SubagentProgress | null;
   /** Open the run's transcript; absent where the thread cannot show one. */
   onShow: ((toolUseId: string) => void) | null;
-  /** The chat's owner: may stop a tool script here, where it has no dialog of its own. */
+  /** The chat's owner, who may stop a run. */
   isOwner: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -1153,7 +1168,7 @@ function SubagentCard({
     >
       <summary>
         <Icon
-          path={view.script === null ? ICONS.subagent : ICONS.tool}
+          path={ICONS.subagent}
           className={`h-3.5 w-3.5 shrink-0 ${state === 'failed' ? 'text-red-500' : 'text-indigo-500 dark:text-indigo-400'}`}
         />
         {/* In a narrow thread (a phone, or beside the code pane) the line
@@ -1175,9 +1190,7 @@ function SubagentCard({
       <div className="space-y-2">
         {task ? (
           <div>
-            <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
-              {view.script === null ? 'Task' : 'What for'}
-            </p>
+            <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Task</p>
             <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words">{task}</p>
           </div>
         ) : null}
@@ -1209,7 +1222,7 @@ function SubagentCard({
         {calls.length > 0 ? (
           <div>
             <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
-              {view.script === null ? 'Tool calls, latest first' : 'Steps, latest first'}
+              Tool calls, latest first
             </p>
             <SubagentToolCalls calls={calls} running={run?.status === 'running'} />
           </div>
@@ -1232,33 +1245,6 @@ function SubagentCard({
             <CodePane text={run.report} />
           </div>
         ) : null}
-        {view.script !== null && showsStop(following.state, isOwner) ? (
-          <div>
-            <button
-              type="button"
-              className={buttonClass('danger', 'sm')}
-              data-tool-script-stop
-              onClick={() => void following.stop()}
-              disabled={!canStop(following.state, isOwner)}
-            >
-              {stopLabel(following.state, true)}
-            </button>
-            {following.state.stopError ? (
-              <p className="mt-1 text-xs text-red-600 dark:text-red-400" role="alert">
-                Not stopped: {following.state.stopError}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-        {view.script !== null ? (
-          <details className="chat-fold" data-tool-script>
-            <summary>
-              <span>How these steps were run</span>
-              <Icon path={ICONS.chevron} className="chat-fold-chevron h-3.5 w-3.5 text-gray-400" />
-            </summary>
-            <CodePane text={view.script} />
-          </details>
-        ) : null}
         {onShow && view.transcriptLabel !== null ? (
           <button
             type="button"
@@ -1271,6 +1257,193 @@ function SubagentCard({
         ) : null}
       </div>
     </details>
+  );
+}
+
+/** The mark beside a script's step: working, done, cut off or failed. */
+const STEP_MARK: Record<'working' | 'done' | 'failed' | 'kept', string> = {
+  working: 'bg-blue-500',
+  done: 'bg-green-500',
+  kept: 'bg-green-500',
+  failed: 'bg-red-500',
+};
+
+/**
+ * A tool script's line in the thread (lib/chat/execute-tools.ts): not a
+ * helper bot's card, because nothing here thinks — a program is working
+ * through steps. The line says what for and where it is (the step it is
+ * in, how many are done); Stop sits on it while it works. Everything
+ * else — each step, the calls it made, what came back, the program — is
+ * a dialog away, for whoever wants to look.
+ */
+function ScriptCard({
+  chatId,
+  step,
+  state,
+  progress: told,
+  isOwner,
+}: {
+  chatId: string;
+  step: Extract<WorkStep, { kind: 'call' }>;
+  state: MilestoneState;
+  progress: SubagentProgress | null;
+  /** The chat's owner, who may stop it. */
+  isOwner: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const working = told?.status === 'running' || state === 'pending';
+  const following = useSubagentRun({
+    chatId,
+    toolUseId: step.block.id,
+    notStarted: state === 'pending',
+    isOwner,
+    // Read while it works (its steps are the line) and while it is looked at.
+    enabled: state !== 'waiting' && (open || working),
+  });
+  const { run } = following.state;
+  const progress = laterProgress(told, run ? progressOf(run) : null);
+  const elapsedMs = useElapsedMs(
+    progress?.startedAt ?? null,
+    progress?.finishedAt ?? null,
+    progress?.status === 'running'
+  );
+  const elapsed = elapsedMs === null ? null : formatDurationMs(elapsedMs);
+  const view = subagentCardView(step, state, progress, elapsed);
+  const steps = scriptStepsView(run?.script, view.running);
+  const calls = useMemo(() => toolCallsOf(run ? turnsOf(run.transcript) : []), [run]);
+  const failed = state === 'failed';
+  const detail = view.running && steps.line ? steps.line : view.inline;
+  return (
+    <div className={`chat-fold ${failed ? 'chat-fold-error' : ''}`} data-tool-script-card>
+      <div className="chat-fold-static">
+        <Icon
+          path={ICONS.tool}
+          className={`h-3.5 w-3.5 shrink-0 ${failed ? 'text-red-500' : 'text-teal-600 dark:text-teal-400'}`}
+        />
+        <span className="min-w-0 truncate">{view.sentence}</span>
+        {view.running ? <span className="chat-dots shrink-0" aria-hidden="true" /> : null}
+        {detail ? (
+          // Its clock reads the time: a second may pass between the server's
+          // drawing of it and the browser's.
+          <span
+            className="min-w-0 flex-1 truncate text-gray-400"
+            data-tool-script-line
+            suppressHydrationWarning
+          >
+            · {detail}
+          </span>
+        ) : (
+          <span className="flex-1" />
+        )}
+        {showsStop(following.state, isOwner) ? (
+          <button
+            type="button"
+            className={`${buttonClass('danger', 'sm')} shrink-0`}
+            data-tool-script-stop
+            onClick={() => void following.stop()}
+            disabled={!canStop(following.state, isOwner)}
+          >
+            {stopLabel(following.state, true)}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className={`${buttonClass('quiet', 'sm')} shrink-0`}
+          data-tool-script-details
+          onClick={() => setOpen(true)}
+        >
+          Details
+        </button>
+      </div>
+      {following.state.stopError ? (
+        <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+          Not stopped: {following.state.stopError}
+        </p>
+      ) : null}
+      {open ? (
+        <Modal
+          title={view.sentence}
+          subtitle={view.task || undefined}
+          size="lg"
+          onClose={() => setOpen(false)}
+        >
+          <div className="space-y-4 text-sm" data-tool-script-dialog>
+            <p className="text-gray-600 dark:text-gray-400">
+              {[
+                steps.line,
+                progress && progress.toolCalls > 0
+                  ? `${progress.toolCalls} tool call${progress.toolCalls === 1 ? '' : 's'}`
+                  : null,
+                elapsed ? (view.running ? `${elapsed} so far` : `ran for ${elapsed}`) : null,
+                view.taskRef ? `task ${view.taskRef}` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            {steps.rows.length > 0 ? (
+              <div>
+                <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Steps</p>
+                <ol className="space-y-1" data-tool-script-steps>
+                  {steps.rows.map((row, index) => (
+                    <li key={index} className="flex items-baseline gap-2" data-state={row.state}>
+                      <span
+                        className={`h-2 w-2 shrink-0 translate-y-[-1px] rounded-full ${
+                          row.state === 'working' && !view.running
+                            ? 'bg-amber-500'
+                            : STEP_MARK[row.state]
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1 break-words">
+                        {row.name}
+                        {row.error ? (
+                          <span className="block text-xs text-red-600 dark:text-red-400">
+                            {row.error}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">
+                        {row.says}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                {steps.more ? (
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{steps.more}</p>
+                ) : null}
+              </div>
+            ) : null}
+            {calls.length > 0 ? (
+              <div>
+                <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
+                  Tool calls, latest first
+                </p>
+                <SubagentToolCalls calls={calls} running={run?.status === 'running'} />
+              </div>
+            ) : null}
+            {view.resultLabel === 'Sent off' && run?.report ? (
+              <div>
+                <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Result</p>
+                <CodePane text={run.report} />
+              </div>
+            ) : step.result ? (
+              <div>
+                <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
+                  {view.resultLabel}
+                </p>
+                <CodePane text={step.result.content} />
+              </div>
+            ) : null}
+            {view.script ? (
+              <div data-tool-script>
+                <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Program</p>
+                <CodePane text={view.script} />
+              </div>
+            ) : null}
+          </div>
+        </Modal>
+      ) : null}
+    </div>
   );
 }
 

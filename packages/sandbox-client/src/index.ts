@@ -36,6 +36,13 @@ import {
 } from './routing';
 
 export {
+  TOOL_SCRIPT_MAX_RESUMES,
+  openScriptRun,
+  readScriptSpec,
+  type ScriptRunHandle,
+  type ScriptSeal,
+} from './tool-script-state';
+export {
   SANDBOX_INSTANCE_LIVE_MS,
   resetSandboxRoutingForTests,
   sandboxConfig,
@@ -2856,6 +2863,18 @@ export interface WireToolScriptCall {
   id: number;
   tool: string;
   args: Record<string, unknown>;
+  /** The step of the program the call was made in (`run.step`), when it names its steps. */
+  step?: string;
+}
+
+/** A step of a tool script as it changes (@renkei/connector-sandbox's ToolScriptStep). */
+export interface WireToolScriptStep {
+  key: string;
+  name: string;
+  state: 'working' | 'done' | 'failed' | 'kept';
+  value?: unknown;
+  unsaved?: boolean;
+  error?: string;
 }
 
 /** What a tool answered, as the script sees it (@renkei/connector-sandbox's ToolScriptAnswer). */
@@ -2905,9 +2924,16 @@ export interface WireToolScriptResult {
  */
 export async function sbRunToolScript(
   target: SandboxTarget,
-  input: { code: string; timeoutMs?: number },
+  input: {
+    code: string;
+    timeoutMs?: number;
+    /** What an earlier run kept at its checkpoints: those steps are not run again. */
+    saved?: Record<string, unknown>;
+  },
   options: {
     onCall(call: WireToolScriptCall): Promise<WireToolScriptAnswer>;
+    /** A step started, ended, or was taken from `saved`; told in the order they happened. */
+    onStep?(step: WireToolScriptStep): void;
     stop?: AbortSignal;
     signal?: AbortSignal;
   }
@@ -2985,7 +3011,27 @@ export async function sbRunToolScript(
       runId = message.runId;
       sendStop();
     } else if (message.type === 'done') done = message;
-    else if (message.type === 'failed') failure = str(message.message) || 'The script failed.';
+    else if (
+      message.type === 'step' &&
+      typeof message.key === 'string' &&
+      (message.state === 'working' ||
+        message.state === 'done' ||
+        message.state === 'failed' ||
+        message.state === 'kept')
+    ) {
+      try {
+        options.onStep?.({
+          key: message.key,
+          name: str(message.name) || message.key,
+          state: message.state,
+          ...('value' in message ? { value: message.value } : {}),
+          ...(message.unsaved === true ? { unsaved: true } : {}),
+          ...(typeof message.error === 'string' ? { error: message.error } : {}),
+        });
+      } catch {
+        // Keeping a step is the caller's; a fault there does not end the run.
+      }
+    } else if (message.type === 'failed') failure = str(message.message) || 'The script failed.';
     else if (
       message.type === 'call' &&
       typeof message.runId === 'string' &&
@@ -2996,6 +3042,7 @@ export async function sbRunToolScript(
         id: message.id,
         tool: message.tool,
         args: isRecord(message.args) ? message.args : {},
+        ...(typeof message.step === 'string' ? { step: message.step } : {}),
       });
     }
   };

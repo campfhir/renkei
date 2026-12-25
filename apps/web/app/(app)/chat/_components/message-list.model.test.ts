@@ -897,6 +897,7 @@ describe('the helper bot card', () => {
       title: 'List what merged',
       status: 'running',
       readOnly: true,
+      script: false,
       steps: 37,
       maxSteps: 400,
       toolCalls: 50,

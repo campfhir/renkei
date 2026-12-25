@@ -14,7 +14,24 @@ describe('tool script lines', () => {
       id: 2,
       tool: 'jira_search',
       args: { jql: 'x' },
+      step: null,
     });
+  });
+
+  it('reads a call made inside a step, and a step as it starts and ends', () => {
+    expect(parseToolScriptRequest('{"id":1,"tool":"list","step":"Finding"}')).toMatchObject({
+      kind: 'call',
+      step: 'Finding',
+    });
+    expect(
+      parseToolScriptRequest(
+        '{"step":{"key":"Finding","name":"Finding","state":"done","value":[1]}}'
+      )
+    ).toEqual({
+      kind: 'step',
+      step: { key: 'Finding', name: 'Finding', state: 'done', value: [1] },
+    });
+    expect(parseToolScriptRequest('{"step":{"key":"Finding","state":"paused"}}')).toBeNull();
   });
 
   it('reads a call with no arguments as one with none', () => {
@@ -23,6 +40,7 @@ describe('tool script lines', () => {
       id: 0,
       tool: 'list',
       args: {},
+      step: null,
     });
   });
 

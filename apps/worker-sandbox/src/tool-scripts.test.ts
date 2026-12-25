@@ -10,7 +10,11 @@
 import { chmod, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { TOOL_SCRIPT_MAX_RUNS_PER_CALLER, type ToolScriptAnswer } from '@renkei/connector-sandbox';
+import {
+  TOOL_SCRIPT_MAX_RUNS_PER_CALLER,
+  type ToolScriptAnswer,
+  type ToolScriptStep,
+} from '@renkei/connector-sandbox';
 import { ScriptRunError } from './scripts';
 import { ToolScriptRunner, toolScriptCommand, type ToolScriptCall } from './tool-scripts';
 
@@ -174,6 +178,83 @@ describe('a tool script', () => {
     expect(outcome.exitCode).toBe(1);
     expect(outcome.stdout.trim()).toBe('one');
     expect(outcome.stderr.trim()).toBe('The script was stopped; no more tool calls are made.');
+  });
+
+  it('names its steps as it goes, and says which step a call was made in', async () => {
+    const steps: ToolScriptStep[] = [];
+    const calls: ToolScriptCall[] = [];
+    const outcome = await runner.run(TARGET, {
+      code: `const found = await run.step('Finding tickets', async () => (await tools.search({})).data);
+             const read = await run.step('Reading tickets', () => Promise.all(found.map((key) => tools.get({ key }))));
+             await run.step('Reading tickets', async () => undefined);
+             await tools.loose({});
+             return read.length;`,
+      timeoutMs: 20_000,
+      onStep: (step) => steps.push(step),
+      onCall: async (call) => {
+        calls.push(call);
+        return ok('', ['A', 'B']);
+      },
+    });
+    expect(outcome.returned).toEqual({ value: 2 });
+    expect(steps.map((step) => [step.key, step.state])).toEqual([
+      ['Finding tickets', 'working'],
+      ['Finding tickets', 'done'],
+      ['Reading tickets', 'working'],
+      ['Reading tickets', 'done'],
+      // The name used again is a step of its own.
+      ['Reading tickets #2', 'working'],
+      ['Reading tickets #2', 'done'],
+    ]);
+    expect(steps[1].value).toEqual(['A', 'B']);
+    expect(calls.map((call) => [call.tool, call.step])).toEqual([
+      ['search', 'Finding tickets'],
+      ['get', 'Reading tickets'],
+      ['get', 'Reading tickets'],
+      ['loose', null],
+    ]);
+  });
+
+  it('started again with what its steps kept, takes those values and runs only the rest', async () => {
+    const steps: ToolScriptStep[] = [];
+    const calls: string[] = [];
+    const outcome = await runner.run(TARGET, {
+      code: `const found = await run.step('Finding tickets', async () => (await tools.search({})).data);
+             const total = await run.step('Totalling', async () => (await tools.total({ found })).data);
+             return { found, total };`,
+      timeoutMs: 20_000,
+      saved: { 'Finding tickets': ['A', 'B'] },
+      onStep: (step) => steps.push(step),
+      onCall: async (call) => {
+        calls.push(call.tool);
+        return ok('', 7);
+      },
+    });
+    expect(outcome.returned).toEqual({ value: { found: ['A', 'B'], total: 7 } });
+    expect(calls).toEqual(['total']);
+    expect(steps.map((step) => [step.key, step.state])).toEqual([
+      ['Finding tickets', 'kept'],
+      ['Totalling', 'working'],
+      ['Totalling', 'done'],
+    ]);
+  });
+
+  it('says a step failed and lets the program decide; a value that is not JSON is done but not kept', async () => {
+    const steps: ToolScriptStep[] = [];
+    const outcome = await runner.run(TARGET, {
+      code: `const loop = {}; loop.self = loop;
+             await run.step('Circular', async () => loop);
+             try { await run.step('Breaking', async () => { throw new Error('no such board'); }); }
+             catch (error) { return error.message; }`,
+      timeoutMs: 20_000,
+      onStep: (step) => steps.push(step),
+      onCall: async () => ok(''),
+    });
+    expect(outcome.returned).toEqual({ value: 'no such board' });
+    expect(steps.filter((step) => step.state !== 'working')).toEqual([
+      { key: 'Circular', name: 'Circular', state: 'done', unsaved: true },
+      { key: 'Breaking', name: 'Breaking', state: 'failed', error: 'no such board' },
+    ]);
   });
 
   it('runs a few at once for a caller, and refuses the one past that', async () => {

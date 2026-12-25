@@ -26,6 +26,7 @@ import {
 
 const run = (status: SubagentRunView['status']): SubagentRunView => ({
   id: 'r1',
+  isScript: false,
   toolUseId: 'tu1',
   turnId: 't1',
   status,

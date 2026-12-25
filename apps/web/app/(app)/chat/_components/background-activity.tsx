@@ -21,6 +21,7 @@ import { chatClient } from '@/lib/chat/client';
 import {
   BACKGROUND_POLL_MS,
   agentLine,
+  agentStopLabel,
   agentTitle,
   backgroundReducer,
   canAct,
@@ -256,7 +257,7 @@ export function BackgroundActivity({
                 </div>
                 {owner && agent.status === 'running' ? (
                   <IconButton
-                    label={`Stop the helper bot on ${agentTitle(agent)}`}
+                    label={agentStopLabel(agent)}
                     size="sm"
                     disabled={!free}
                     onClick={() => void stop(agent.toolUseId)}
