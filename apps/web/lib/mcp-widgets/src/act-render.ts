@@ -844,6 +844,7 @@ function renderEvent(body: EventBody, ctx: RenderContext): HTMLElement {
   top.append(text);
   root.append(top);
   const badges: string[] = [];
+  if (body.allDay) badges.push('All day');
   if (body.online) badges.push('Online meeting');
   if (body.scope) badges.push(body.scope);
   if (badges.length > 0) root.append(pills(badges, 'is-muted'));

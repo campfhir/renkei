@@ -210,10 +210,17 @@ describe('worker-delegate', () => {
     expect(shredded.json.shredded).toBe(true);
     expect((await op('keys/status', { subject: leaver })).json.enrolled).toBe(false);
 
-    // The shred left an access row naming the caller, not the key or the person.
-    const events = (await getDataStore().delegateAccessEvents.recent(500)).filter(
-      (event) => event.op === 'keys/shred' && event.createdAt.getTime() >= startedAt - 1_000
-    );
+    // The shred left an access row naming the caller, not the key or the person. A
+    // refusal is answered before its row is written, so the rows are waited for.
+    const shreds = async () =>
+      (await getDataStore().delegateAccessEvents.recent(500)).filter(
+        (event) => event.op === 'keys/shred' && event.createdAt.getTime() >= startedAt - 1_000
+      );
+    let events = await shreds();
+    for (let tries = 0; events.length < 3 && tries < 100; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      events = await shreds();
+    }
     expect(events.map((event) => [event.caller, event.outcome, event.status])).toEqual(
       expect.arrayContaining([
         ['web', 'ok', 200],

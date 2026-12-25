@@ -745,12 +745,12 @@ ARG GO_X_TEXT_VERSION=v0.43.0
 # Exact versions, never `stable`/`latest`, and every download below is
 # checked against the checksum its vendor publishes before anything is
 # extracted or run — go.dev's .sha256 beside each tarball, rustup's
-# .sha256 beside each archived rustup-init, Adoptium's checksum endpoint,
-# Eclipse's .sha256 beside each jdtls tarball. A tarball that does not
+# .sha256 beside each archived rustup-init, Microsoft's .sha256sum.txt
+# beside each JDK tarball, Eclipse's .sha256 beside each jdtls tarball. A tarball that does not
 # match fails the build with sha256sum's own message.
 ARG RUSTUP_VERSION=1.29.1
 ARG RUST_TOOLCHAIN=1.99.0
-ARG TEMURIN_RELEASE=jdk-21.0.12.1+1
+ARG MICROSOFT_JDK_VERSION=21.0.12
 ARG JDTLS_VERSION=1.63.0
 ARG SALESFORCE_CLI_VERSION=2.161.15
 ARG SALESFORCE_CLI_PROTOBUFJS_VERSION=7.6.6
@@ -860,21 +860,20 @@ RUN ARCH="$(dpkg --print-architecture)" && \
     chmod -R a+rX /usr/local/rustup /usr/local/cargo && \
     RUSTUP_HOME=/usr/local/rustup /usr/local/cargo/bin/rust-analyzer --version
 
-# Java: Eclipse JDT Language Server on a Temurin JDK 21 (jdtls needs 21;
-# Debian bookworm ships 17), the exact release TEMURIN_RELEASE names,
-# checked against Adoptium's published checksum; jdtls is the milestone's
-# tarball checked against the .sha256 published beside it. The launcher,
-# `jdtls`, is a Python script that copies its configuration under the
+# Java: Eclipse JDT Language Server on the Microsoft Build of OpenJDK 21
+# (jdtls needs 21; Debian bookworm ships 17), the exact version
+# MICROSOFT_JDK_VERSION names, checked against the .sha256sum.txt
+# published beside it; jdtls is the milestone's tarball checked against
+# the .sha256 published beside it. The launcher, `jdtls`, is a Python
+# script that copies its configuration under the
 # caller's cache when the install is read-only, as it is here.
 RUN ARCH="$(dpkg --print-architecture)" && \
     case "$ARCH" in amd64) JDK_ARCH=x64 ;; arm64) JDK_ARCH=aarch64 ;; *) JDK_ARCH="$ARCH" ;; esac && \
     mkdir -p /usr/local/java /usr/local/jdtls && \
-    TEMURIN_API="https://api.adoptium.net/v3" && \
-    TEMURIN_REL="$(printf '%s' "${TEMURIN_RELEASE}" | sed 's/+/%2B/')" && \
-    TEMURIN_PATH="${TEMURIN_REL}/linux/${JDK_ARCH}/jdk/hotspot/normal/eclipse" && \
-    curl -fsSL -o /tmp/temurin.tgz "${TEMURIN_API}/binary/version/${TEMURIN_PATH}" && \
-    curl -fsSL "${TEMURIN_API}/checksum/version/${TEMURIN_PATH}" | awk '{print $1 "  /tmp/temurin.tgz"}' | sha256sum -c - && \
-    tar -C /usr/local/java --strip-components=1 -xzf /tmp/temurin.tgz && rm -f /tmp/temurin.tgz && \
+    JDK_URL="https://aka.ms/download-jdk/microsoft-jdk-${MICROSOFT_JDK_VERSION}-linux-${JDK_ARCH}.tar.gz" && \
+    curl -fsSL -o /tmp/jdk.tgz "${JDK_URL}" && \
+    curl -fsSL "${JDK_URL}.sha256sum.txt" | awk '{print $1 "  /tmp/jdk.tgz"}' | sha256sum -c - && \
+    tar -C /usr/local/java --strip-components=1 -xzf /tmp/jdk.tgz && rm -f /tmp/jdk.tgz && \
     JDTLS_BASE="https://download.eclipse.org/jdtls/milestones/${JDTLS_VERSION}" && \
     JDTLS_FILE="$(curl -fsSL "${JDTLS_BASE}/latest.txt" | tr -d '[:space:]')" && \
     curl -fsSL -o /tmp/jdtls.tgz "${JDTLS_BASE}/${JDTLS_FILE}" && \

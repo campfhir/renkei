@@ -60,6 +60,7 @@ import {
   previewToolMeta,
   newPreviewId,
 } from '../widgets';
+import { allDaySpan, allDayTimes, daysOfEvent, describeAllDay } from './all-day';
 import { prependComment } from './comment-body';
 import { markdownToHtml } from './markdown';
 import { describeGraphRecurrence, parseRecurrence, recurrenceFieldSchema } from './recurrence';
@@ -915,7 +916,8 @@ function eventWhen(event: Record<string, unknown>): string {
   const end = rec(event.end);
   if (event.isAllDay === true) {
     // Whole days have no clock to convert, and end at the midnight after the last.
-    return `all day, from ${str(start.dateTime).slice(0, 10)} until ${str(end.dateTime).slice(0, 10)} (that day not included)`;
+    const days = daysOfEvent(str(start.dateTime), str(end.dateTime));
+    if (days) return describeAllDay(days);
   }
   const zone = str(start.timeZone);
   return `${str(start.dateTime)} → ${str(end.dateTime)}${zone ? ` (${zone})` : ''}`;
@@ -3661,8 +3663,9 @@ export async function registerOutlookTools(
         'the invite, and outlook_find_meeting_times uses the same split to weigh availability ' +
         "(required attendees' conflicts rule out a slot; optional attendees' do not). A " +
         'recurring event (a weekly 1:1, a monthly review) is one call with `recurrence` set — ' +
-        'start and end are its first occurrence. Acts as the user — only schedule what they ' +
-        'asked for.',
+        'start and end are its first occurrence. An all-day event (time off, a holiday, a ' +
+        'deadline) is `allDay` with start and end as its first and last day. Acts as the ' +
+        'user — only schedule what they asked for.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         subject: z.string().min(1).describe('Event title'),
@@ -3671,12 +3674,25 @@ export async function registerOutlookTools(
           .min(1)
           .describe(
             'Start, ISO-8601 local time (e.g. 2026-08-12T15:00:00); for a recurring event, ' +
-              'the first occurrence'
+              'the first occurrence; for an all-day event, its first day (2026-08-12)'
           ),
-        end: z.string().min(1).describe('End, ISO-8601 local time'),
+        end: z
+          .string()
+          .describe(
+            'End, ISO-8601 local time; for an all-day event, the last day it covers ' +
+              '(default: the same day as start)'
+          )
+          .optional(),
+        allDay: z
+          .boolean()
+          .describe('An all-day event: start and end are whole days, the end day included')
+          .optional(),
         timezone: z
           .string()
-          .describe('IANA timezone for start/end (default UTC, e.g. America/Chicago)')
+          .describe(
+            'IANA timezone for start/end (default UTC, e.g. America/Chicago; for an all-day ' +
+              'event the person’s own)'
+          )
           .optional(),
         requiredAttendees: z
           .array(z.string().min(1))
@@ -3698,7 +3714,21 @@ export async function registerOutlookTools(
     async (args: Record<string, any>) => {
       const access = await auth.resolve();
       if (typeof access === 'string') return errText(access);
-      const timezone = str(args.timezone) || 'UTC';
+      // Whole days are midnights in the person's own zone: in any other,
+      // Outlook draws the event across parts of two days.
+      const allDay = args.allDay === true;
+      const zone = allDay ? await calendarZone(context, str(args.timezone)) : str(args.timezone);
+      if (zone === null) return errText(`"${str(args.timezone)}" is not a time zone.`);
+      const timezone = zone || 'UTC';
+      if (!allDay && !str(args.end)) return errText('end is required unless allDay is true.');
+      const days = allDay ? allDaySpan(str(args.start), str(args.end)) : null;
+      if (days && !days.ok) return errText(days.error);
+      const times = days?.ok
+        ? { isAllDay: true, ...allDayTimes(days.val, timezone) }
+        : {
+            start: { dateTime: str(args.start), timeZone: timezone },
+            end: { dateTime: str(args.end), timeZone: timezone },
+          };
       const recurrence = parseRecurrence(args.recurrence, str(args.start), timezone);
       if (!recurrence.ok) return errText(recurrence.error);
       const requiredAttendees = Array.isArray(args.requiredAttendees)
@@ -3714,8 +3744,7 @@ export async function registerOutlookTools(
 
       const result = await graphPost(context, access.auth, '/me/events', {
         subject: str(args.subject),
-        start: { dateTime: str(args.start), timeZone: timezone },
-        end: { dateTime: str(args.end), timeZone: timezone },
+        ...times,
         ...(str(args.body) ? { body: { contentType: 'Text', content: str(args.body) } } : {}),
         ...(str(args.location) ? { location: { displayName: str(args.location) } } : {}),
         ...(attendees.length > 0 ? { attendees } : {}),
@@ -3741,6 +3770,7 @@ export async function registerOutlookTools(
         // id to change the event later, and the card reads only the first line.
         ...textResult(
           `Created "${title}"` +
+            (days?.ok ? `, ${describeAllDay(days.val)}` : '') +
             (recurrence.val ? `, repeating ${recurrence.val.description}` : '') +
             (requiredAttendees.length > 0 ? `; required: ${requiredAttendees.join(', ')}` : '') +
             (optionalAttendees.length > 0 ? `; optional: ${optionalAttendees.join(', ')}` : '') +
@@ -3769,8 +3799,9 @@ export async function registerOutlookTools(
         'attendees is organizer-only; add to the invite with addRequiredAttendees or ' +
         'addOptionalAttendees, take people off it with removeAttendees. For one occurrence of a ' +
         'recurring event the change applies to that occurrence alone unless scope is "series"; ' +
-        'a new recurrence or stopRepeating always applies to the whole series. Acts as the ' +
-        'user — only change what they asked for.',
+        'a new recurrence or stopRepeating always applies to the whole series. `allDay` makes ' +
+        'a timed event all-day on the days it already falls on, with no start or end needed. ' +
+        'Acts as the user — only change what they asked for.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         eventId: z
@@ -3785,11 +3816,26 @@ export async function registerOutlookTools(
           )
           .optional(),
         subject: z.string().describe('New title').optional(),
-        start: z.string().describe('New start, ISO-8601 local time').optional(),
-        end: z.string().describe('New end, ISO-8601 local time').optional(),
+        start: z
+          .string()
+          .describe('New start, ISO-8601 local time; with allDay, the first day')
+          .optional(),
+        end: z
+          .string()
+          .describe('New end, ISO-8601 local time; with allDay, the last day it covers')
+          .optional(),
+        allDay: z
+          .boolean()
+          .describe(
+            'true: make it an all-day event, on the days it falls on now unless start (and ' +
+              'end) name others. false: make an all-day event a timed one; give start and end'
+          )
+          .optional(),
         timezone: z
           .string()
-          .describe('IANA timezone for start/end (default: the event’s own)')
+          .describe(
+            'IANA timezone for start/end (default: the event’s own; with allDay the person’s own)'
+          )
           .optional(),
         body: z.string().describe('New description, plain text').optional(),
         location: z.string().describe('New location text').optional(),
@@ -3841,11 +3887,21 @@ export async function registerOutlookTools(
       ) {
         return errText('Give an address either to invite or to remove, not both.');
       }
+      const toAllDay = args.allDay === true;
+      if (args.allDay === false && !(str(args.start) && str(args.end))) {
+        return errText('Give start and end times to make an all-day event a timed one.');
+      }
+      // The days an event falls on are days in the person's own zone, so
+      // that is the zone its times are read in before they become whole days.
+      const allDayZone = toAllDay ? await calendarZone(context, str(args.timezone)) : null;
+      if (toAllDay && !allDayZone) return errText(`"${str(args.timezone)}" is not a time zone.`);
+      const readIn = allDayZone ? timesIn(allDayZone) : undefined;
       const select = '$select=id,subject,type,seriesMasterId,start,end,isOrganizer,attendees';
       const lookup = await graphGet(
         context,
         access.auth,
-        `/me/events/${encodeURIComponent(eventId)}?${select}`
+        `/me/events/${encodeURIComponent(eventId)}?${select}`,
+        readIn
       );
       if (!lookup.ok) return errText(lookup.error);
       // A change to how it repeats is a change to the series, whatever id
@@ -3859,16 +3915,30 @@ export async function registerOutlookTools(
         const master = await graphGet(
           context,
           access.auth,
-          `/me/events/${encodeURIComponent(target.id)}?${select}`
+          `/me/events/${encodeURIComponent(target.id)}?${select}`,
+          readIn
         );
         if (!master.ok) return errText(master.error);
         base = master.body;
       }
-      const timezone = str(args.timezone) || str(rec(base.start).timeZone) || 'UTC';
+      const timezone = allDayZone || str(args.timezone) || str(rec(base.start).timeZone) || 'UTC';
       const patch: Record<string, unknown> = {};
       if (str(args.subject)) patch.subject = str(args.subject);
-      if (str(args.start)) patch.start = { dateTime: str(args.start), timeZone: timezone };
-      if (str(args.end)) patch.end = { dateTime: str(args.end), timeZone: timezone };
+      let wholeDays: string | null = null;
+      if (toAllDay) {
+        const now = daysOfEvent(str(rec(base.start).dateTime), str(rec(base.end).dateTime));
+        const firstDay = str(args.start) || now?.firstDay || '';
+        // A new first day alone is a one-day event; a new last day alone keeps the first.
+        const lastDay = str(args.end) || (str(args.start) ? '' : (now?.lastDay ?? ''));
+        const days = allDaySpan(firstDay, lastDay);
+        if (!days.ok) return errText(days.error);
+        Object.assign(patch, { isAllDay: true, ...allDayTimes(days.val, timezone) });
+        wholeDays = describeAllDay(days.val);
+      } else {
+        if (args.allDay === false) patch.isAllDay = false;
+        if (str(args.start)) patch.start = { dateTime: str(args.start), timeZone: timezone };
+        if (str(args.end)) patch.end = { dateTime: str(args.end), timeZone: timezone };
+      }
       if (str(args.body)) patch.body = { contentType: 'Text', content: str(args.body) };
       if (str(args.location)) patch.location = { displayName: str(args.location) };
       // Graph replaces the whole attendees list on a PATCH, so the change is
@@ -3931,7 +4001,7 @@ export async function registerOutlookTools(
       }
       if (Object.keys(patch).length === 0) {
         return errText(
-          'Nothing to change: give a new subject, start, end, body, location, recurrence, ' +
+          'Nothing to change: give a new subject, start, end, allDay, body, location, recurrence, ' +
             'stopRepeating, or attendees to invite or remove.'
         );
       }
@@ -3962,6 +4032,7 @@ export async function registerOutlookTools(
       return {
         ...textResult(
           `Updated "${subject}"${where} (${Object.keys(patch).join(', ')})` +
+            (wholeDays ? `; now ${wholeDays}` : '') +
             (repeats ? `; ${repeats}` : '') +
             (invitedNow.length > 0 ? `; invited: ${invitedNow.join(', ')}` : '') +
             (removedNow.length > 0 ? `; removed: ${removedNow.join(', ')}` : '') +
