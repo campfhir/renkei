@@ -5,6 +5,7 @@ import {
   buildStageActionsDef,
   resumeMessage,
   runSystemPrompt,
+  scriptReminder,
 } from './run-prompts';
 
 describe('runSystemPrompt', () => {
@@ -87,6 +88,71 @@ describe('buildStageActionsDef', () => {
     expect(def.description).toContain('- jira_add_comment: Add a comment.');
     expect(def.description).toContain('"issueKey"');
     expect(JSON.stringify(def.inputSchema)).toContain('"enum":["jira_add_comment"]');
+  });
+});
+
+describe('the reminder that a program would do', () => {
+  const reads = (tool: string, count: number) => Array.from({ length: count }, () => ({ tool }));
+
+  it('says nothing while a bot reads a few things, or looks around with different tools', () => {
+    expect(scriptReminder([], reads('jira_get_issue', 3))).toBeNull();
+    expect(
+      scriptReminder(
+        [{ tool: 'jira_search_issues' }, { tool: 'jira_get_issue' }, { tool: 'gmail_search' }],
+        [{ tool: 'gmail_get_message' }, { tool: 'confluence_search' }]
+      )
+    ).toBeNull();
+  });
+
+  it('a fourth call of the same tool is told about programs, by the tool’s name', () => {
+    const line = scriptReminder(reads('jira_get_issue', 3), reads('jira_get_issue', 1));
+    expect(line).toBe(
+      '[You have made 4 separate jira_get_issue calls. If more of the same are coming, make ' +
+        'them in one execute_tools program: one call of your budget, and the raw results stay ' +
+        'out of your context.]'
+    );
+  });
+
+  it('is said again at every fourth call after, and not on the turns in between', () => {
+    expect(scriptReminder(reads('jira_get_issue', 4), reads('jira_get_issue', 1))).toBeNull();
+    expect(scriptReminder(reads('jira_get_issue', 6), reads('jira_get_issue', 1))).toBeNull();
+    expect(scriptReminder(reads('jira_get_issue', 7), reads('jira_get_issue', 1))).toContain(
+      '8 separate jira_get_issue calls'
+    );
+  });
+
+  it('a turn that makes many calls at once is told once, of the tool it called most', () => {
+    expect(
+      scriptReminder([], [...reads('gmail_get_message', 4), ...reads('jira_get_issue', 9)])
+    ).toContain('9 separate jira_get_issue calls');
+  });
+
+  it('a program in between starts the count again', () => {
+    expect(
+      scriptReminder(
+        [...reads('jira_get_issue', 3), { tool: 'execute_tools' }],
+        reads('jira_get_issue', 1)
+      )
+    ).toBeNull();
+    expect(
+      scriptReminder(reads('jira_get_issue', 2), [
+        { tool: 'jira_get_issue' },
+        { tool: 'execute_tools' },
+        { tool: 'jira_get_issue' },
+      ])
+    ).toBeNull();
+  });
+
+  it('counts only the bot’s reads: not what it staged or the built-ins, however often they are called', () => {
+    expect(scriptReminder([], reads('stage_actions', 4))).toBeNull();
+    expect(scriptReminder([], reads('resolve_time', 6))).toBeNull();
+    expect(scriptReminder([], reads('remember', 4))).toBeNull();
+    expect(
+      scriptReminder(
+        [],
+        Array.from({ length: 4 }, () => ({ tool: 'spawn_agent', free: true }))
+      )
+    ).toBeNull();
   });
 });
 

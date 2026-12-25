@@ -733,13 +733,72 @@ export function resumeMessage(input: { failure: string | null; guidance: string 
   ].join(' ');
 }
 
+/** Whether so little of the run is left that the bot is told to wrap up. */
+export function budgetIsLow(left: { toolCalls: number; minutes: number }): boolean {
+  return left.toolCalls <= 5 || Math.floor(left.minutes) <= 2;
+}
+
 /** The line riding on each batch of tool results. */
 export function budgetLine(left: { toolCalls: number; minutes: number }): string {
   const calls = Math.max(0, left.toolCalls);
   const minutes = Math.max(0, Math.floor(left.minutes));
-  const urgency =
-    calls <= 5 || minutes <= 2
-      ? ' Wrap up now: finish with what you have, or stage what is still needed.'
-      : '';
+  const urgency = budgetIsLow(left)
+    ? ' Wrap up now: finish with what you have, or stage what is still needed.'
+    : '';
   return `[Budget left: ${calls} tool calls, ${minutes} min active time.${urgency}]`;
+}
+
+/** Calls of one read tool, since the bot's last program, at which it is told a program would do. */
+export const SCRIPT_REMINDER_EVERY = 4;
+
+/** One call the bot made itself, as the reminder counts it. */
+export interface ReminderCall {
+  tool: string;
+  /** A built-in, answered by the engine. */
+  free?: boolean;
+}
+
+/**
+ * The line that rides beside the budget line when a bot that is offered
+ * execute_tools is reading one item per call instead. The same read tool
+ * called over and over is a loop the bot is walking by hand; several
+ * different tools is a bot learning the shape of the data, which is its
+ * to do. So the count is per tool, starts again at each program, and the
+ * line is said when a turn's calls take a tool to SCRIPT_REMINDER_EVERY
+ * and to each multiple after — not on every turn in between.
+ *
+ * `earlier` is the bot's own calls of the turns before, in order;
+ * `latest` those of the turn now closing. Null when there is nothing to
+ * say.
+ */
+export function scriptReminder(
+  earlier: readonly ReminderCall[],
+  latest: readonly ReminderCall[]
+): string | null {
+  const all = [...earlier, ...latest];
+  const lastProgram = all.map((call) => call.tool).lastIndexOf(EXECUTE_TOOLS_TOOL);
+  const counted = (call: ReminderCall): boolean =>
+    call.free !== true &&
+    call.tool !== STAGE_ACTIONS_TOOL &&
+    !BUILTIN_TOOL_NAMES.includes(call.tool);
+  const before = new Map<string, number>();
+  const after = new Map<string, number>();
+  all.forEach((call, index) => {
+    if (index <= lastProgram || !counted(call)) return;
+    after.set(call.tool, (after.get(call.tool) ?? 0) + 1);
+    if (index < earlier.length) before.set(call.tool, (before.get(call.tool) ?? 0) + 1);
+  });
+  let told: { tool: string; count: number } | null = null;
+  for (const [tool, count] of after) {
+    const crossed =
+      Math.floor(count / SCRIPT_REMINDER_EVERY) >
+      Math.floor((before.get(tool) ?? 0) / SCRIPT_REMINDER_EVERY);
+    if (crossed && (told === null || count > told.count)) told = { tool, count };
+  }
+  if (told === null) return null;
+  return (
+    `[You have made ${told.count} separate ${told.tool} calls. If more of the same are coming, ` +
+    `make them in one ${EXECUTE_TOOLS_TOOL} program: one call of your budget, and the raw ` +
+    'results stay out of your context.]'
+  );
 }

@@ -794,6 +794,36 @@ describe('bot run engine', () => {
     expect(report).toContain('[Budget left: 149 tool calls');
   });
 
+  it('a bot reading one ticket per call is told, beside the budget line, that a program would do', async () => {
+    const { runId } = await seedRun();
+    const llm = stubLlm((_request, n) =>
+      n < 4 ? call('jira_get_issue', { issueKey: `PROJ-${n}` }) : finish('done')
+    );
+    const h = harness(llm, () => text('a ticket'), { toolScriptsServed: async () => true });
+    await h.handler({ payload: { runId } });
+
+    expect((await runOf(runId)).status).toBe('succeeded');
+    const third = resultFor(llm.requests[3], lastToolUseId(llm.requests[3]));
+    expect(third).toContain('[Budget left: 147 tool calls');
+    expect(third).not.toContain('execute_tools program');
+    const fourth = resultFor(llm.requests[4], lastToolUseId(llm.requests[4]));
+    expect(fourth).toContain('[Budget left: 146 tool calls');
+    expect(fourth).toContain('[You have made 4 separate jira_get_issue calls.');
+  });
+
+  it('a bot that is not offered programs is not told of them', async () => {
+    const { runId } = await seedRun();
+    const llm = stubLlm((_request, n) =>
+      n < 4 ? call('jira_get_issue', { issueKey: `PROJ-${n}` }) : finish('done')
+    );
+    const h = harness(llm, () => text('a ticket'), { toolScriptsServed: async () => false });
+    await h.handler({ payload: { runId } });
+
+    const fourth = resultFor(llm.requests[4], lastToolUseId(llm.requests[4]));
+    expect(fourth).toContain('[Budget left: 146 tool calls');
+    expect(fourth).not.toContain('execute_tools');
+  });
+
   it('a program cut off by the worker going down is run again from the steps it finished, on the one call of the budget', async () => {
     const { runId } = await seedRun();
     const llm = stubLlm((_request, n) =>

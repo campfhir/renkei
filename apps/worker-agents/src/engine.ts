@@ -112,7 +112,9 @@ import {
   RUN_RESULT_CHARS,
   STAGE_ACTIONS_TOOL,
   TOOL_RESULT_CHARS,
+  budgetIsLow,
   budgetLine,
+  scriptReminder,
   buildRunOpening,
   buildStageActionsDef,
   resumeMessage,
@@ -364,6 +366,11 @@ interface TurnRow {
   created_at: Date;
   tool_call_count: number;
   detail: TurnDetail;
+}
+
+/** The calls of a turn the bot made itself: a helper bot's are recorded without the tool_use they answer. */
+function ownCalls(detail: Pick<TurnDetail, 'toolCalls'>): ToolCallRecord[] {
+  return (detail.toolCalls ?? []).filter((call) => call.toolUseId !== undefined);
 }
 
 class RunAbort extends Error {
@@ -1943,13 +1950,25 @@ export function createAgentRunHandler(deps: EngineDeps) {
       }
 
       // Every call answered: the budget line rides on the results, then
-      // the turn closes and the next one is the model's.
+      // the turn closes and the next one is the model's. A bot reading
+      // one item per call where a program would do is told so beside it,
+      // unless it is already being told to wrap up.
       const withBudget = [...results];
       const lastResult = withBudget[withBudget.length - 1];
       if (lastResult) {
+        const left = this.budgetLeft(turns);
+        const reminder =
+          this.input.scripts && !budgetIsLow(left)
+            ? scriptReminder(
+                turns.filter((turn) => turn.id !== row.id).flatMap((turn) => ownCalls(turn.detail)),
+                ownCalls({ toolCalls })
+              )
+            : null;
         withBudget[withBudget.length - 1] = {
           ...lastResult,
-          content: `${lastResult.content}\n\n${budgetLine(this.budgetLeft(turns))}`,
+          content: [lastResult.content, budgetLine(left), ...(reminder ? [reminder] : [])].join(
+            '\n\n'
+          ),
         };
       }
       row.detail.results = withBudget;
