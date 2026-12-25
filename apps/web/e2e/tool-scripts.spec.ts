@@ -120,7 +120,7 @@ test.describe('tool scripts', () => {
     }
   });
 
-  test('a long script works a task in the background, and Stop on its card ends it with what it had', async ({
+  test('a long script works a task in the background, and Stop in its details ends it with what it had', async ({
     page,
     person: _person,
   }, testInfo) => {
@@ -211,14 +211,17 @@ return { reads, stopped: run.stopped };`;
         await expect(page.locator('[data-tool-script-dialog]')).toHaveCount(0);
       }
 
-      // ── Stop: the script is told, wraps up, and the card says how far it got ──
+      // ── Stop, in its details: the script is told, wraps up, and the row says how far it got ──
+      await card.locator('[data-tool-script-details]').click();
+      const details = page.locator('[data-tool-script-dialog]');
       const stopped = page.waitForResponse(
         (response) => response.url().endsWith('/stop') && response.request().method() === 'POST'
       );
-      await card.locator('[data-tool-script-stop]').click();
+      await details.locator('[data-run-stop]').click();
       expect((await stopped).ok()).toBe(true);
+      await expect(details.locator('[data-run-stop]')).toHaveCount(0, { timeout: 30_000 });
+      await page.keyboard.press('Escape');
       await expect(card).toContainText(/Stopped after \d+ tool calls?/, { timeout: 30_000 });
-      await expect(card.locator('[data-tool-script-stop]')).toHaveCount(0);
       await shot('tool-script-stopped.png');
 
       // Its task ended with what the script handed back, for the model to read.

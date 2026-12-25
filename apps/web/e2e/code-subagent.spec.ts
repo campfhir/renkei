@@ -100,17 +100,18 @@ test('a code chat’s helper bot transcript names the model that answered', asyn
     await expect(main.getByText(PROMPT)).toBeVisible();
 
     // ── The sub-agent's card unfolds to its report ──
-    const subagent = main.locator('details[data-subagent]');
+    const subagent = main.locator('[data-subagent]');
     await expect(subagent).toContainText('Helper bot reported');
-    await subagent.locator('> summary').click();
-    await expect(subagent.getByText(LLM_STUB_REPLY, { exact: false })).toBeVisible();
+    await subagent.locator('[data-subagent-details]').click();
+    const details = page.locator('[data-subagent-dialog]');
+    await expect(details.getByText(LLM_STUB_REPLY, { exact: false })).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await shot('code-chat-subagent-card.png');
 
     // ── Its transcript: the model that actually answered, by the config's
     //    label with the provider and model name behind it, the counts, and
     //    the sub-agent's own steps ──
-    await subagent.getByRole('button', { name: 'View transcript' }).click();
+    await details.getByRole('button', { name: 'View transcript' }).click();
     const dialog = page.getByRole('dialog', { name: 'Helper bot' });
     // Two model calls: the grep, then the report.
     await expect(dialog).toContainText(/2 of \d+ model calls · 1 tool call/);
@@ -135,7 +136,7 @@ test('a code chat’s helper bot transcript names the model that answered', asyn
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expect(main.getByText(PROMPT)).toBeVisible();
-    await expect(main.locator('details[data-subagent]')).toBeVisible();
+    await expect(main.locator('[data-subagent]')).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await shot('code-chat-subagent-mobile.png');
   } finally {
@@ -188,9 +189,12 @@ test('a helper bot still working is stopped from its modal, and the reply carrie
     );
     const main = page.getByRole('main');
     await page.goto(`/chat/${chatId}`);
-    const subagent = main.locator('details[data-subagent]');
-    await subagent.locator('> summary').click();
-    await subagent.getByRole('button', { name: 'Follow the helper bot' }).click();
+    const subagent = main.locator('[data-subagent]');
+    await subagent.locator('[data-subagent-details]').click();
+    // Stop is in the details, and in the transcript opened from them.
+    const details = page.locator('[data-subagent-dialog]');
+    await expect(details.locator('[data-run-stop]')).toBeVisible({ timeout: 15_000 });
+    await details.getByRole('button', { name: 'Follow the helper bot' }).click();
     const dialog = page.getByRole('dialog', { name: 'Helper bot' });
     await expect(dialog).toContainText('working');
     const stop = dialog.getByRole('button', { name: 'Stop helper bot' });

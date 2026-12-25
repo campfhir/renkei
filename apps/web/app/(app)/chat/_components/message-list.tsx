@@ -343,10 +343,12 @@ export default function MessageList({
         setPinned(atBottom);
         setLeftAt((left) => (atBottom ? null : (left ?? written)));
       }}
-      className={`relative min-h-0 flex-1 overflow-y-auto px-4 pt-4 ${overlaid ? 'pb-14' : 'pb-4'}`}
+      className="@container relative min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-4"
     >
       {turns.length === 0 ? empty : null}
-      <div className="mx-auto flex max-w-3xl flex-col gap-5">
+      {/* Room at the foot for the background pill, which is taller where
+          the thread is narrow (background-activity.tsx). */}
+      <div className={`mx-auto flex max-w-3xl flex-col gap-5 ${overlaid ? 'pb-13 @md:pb-10' : ''}`}>
         {turns.map((group, groupIndex) => (
           <div key={group.key} className="flex flex-col gap-5">
             {group.prompts
@@ -1111,12 +1113,45 @@ function SubagentToolCalls({
 const GIVES_WAY = 'min-w-0 shrink-[99] truncate';
 
 /**
- * A sub-agent's card: the task it was given, how far it is while it
- * works (model calls, tool calls, what it last reached for), and its
- * report once it is back — the one thing the chat's own context ever
- * holds of it. Open, it follows the run: its latest tool calls as it
- * makes them. The whole transcript opens from here (subagent-modal.tsx);
- * it is kept, not thrown away, but never fed back to the model.
+ * Stop, in a run's details: where a helper bot or a script is ended by
+ * hand, with why it was not when it was not. The thread's own line stays
+ * a line.
+ */
+function RunStop({
+  following,
+  isOwner,
+  script,
+}: {
+  following: ReturnType<typeof useSubagentRun>;
+  isOwner: boolean;
+  script: boolean;
+}) {
+  if (!showsStop(following.state, isOwner) && !following.state.stopError) return null;
+  return (
+    <div className="flex flex-col items-end gap-1">
+      {showsStop(following.state, isOwner) ? (
+        <button
+          type="button"
+          className={`${buttonClass('danger', 'sm')} shrink-0`}
+          data-run-stop
+          onClick={() => void following.stop()}
+          disabled={!canStop(following.state, isOwner)}
+        >
+          {stopLabel(following.state, script)}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * A helper bot's line in the thread: what it was sent to do and how far
+ * it is while it works (what it last reached for, its step, how long),
+ * and its report's first line once it is back — the one thing the chat's
+ * own context ever holds of it. Details opens the rest: the task, its
+ * latest tool calls as it makes them, the report, and Stop while it
+ * works. The whole transcript opens from there (subagent-modal.tsx); it
+ * is kept, not thrown away, but never fed back to the model.
  */
 function SubagentCard({
   chatId,
@@ -1157,19 +1192,13 @@ function SubagentCard({
   const view = subagentCardView(step, state, progress, elapsed);
   const calls = useMemo(() => toolCallsOf(run ? turnsOf(run.transcript) : []), [run]);
   const { task, instructions, readOnly, model, sentence, live, inline } = view;
+  const failed = state === 'failed';
   return (
-    <details
-      className={`chat-fold ${state === 'failed' ? 'chat-fold-error' : ''}`}
-      data-subagent
-      onToggle={(event) => {
-        // A step's own fold inside this one toggles too.
-        if (event.target === event.currentTarget) setOpen(event.currentTarget.open);
-      }}
-    >
-      <summary>
+    <div className={`chat-fold ${failed ? 'chat-fold-error' : ''}`} data-subagent>
+      <div className="chat-fold-static">
         <Icon
           path={ICONS.subagent}
-          className={`h-3.5 w-3.5 shrink-0 ${state === 'failed' ? 'text-red-500' : 'text-indigo-500 dark:text-indigo-400'}`}
+          className={`h-3.5 w-3.5 shrink-0 ${failed ? 'text-red-500' : 'text-indigo-500 dark:text-indigo-400'}`}
         />
         {/* In a narrow thread (a phone, or beside the code pane) the line
             gives way instead of widening the thread: the model's name and
@@ -1184,79 +1213,123 @@ function SubagentCard({
             on {model}
           </span>
         ) : null}
-        {inline ? <span className="min-w-0 flex-1 truncate text-gray-400">· {inline}</span> : null}
-        <Icon path={ICONS.chevron} className="chat-fold-chevron h-3.5 w-3.5 text-gray-400" />
-      </summary>
-      <div className="space-y-2">
-        {task ? (
-          <div>
-            <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Task</p>
-            <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words">{task}</p>
-          </div>
-        ) : null}
-        {instructions ? (
-          <div>
-            <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Instructions</p>
-            <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words">
-              {instructions}
-            </p>
-          </div>
-        ) : null}
-        {live ? (
-          <p className="text-gray-600 dark:text-gray-400">
-            {view.liveCounts}
-            {elapsed ? (
-              <>
-                {' '}
-                · <span data-subagent-elapsed>{elapsed}</span> running
-              </>
-            ) : null}
-            {view.lastTool ? ` · ${view.lastTool}` : ''}
-          </p>
-        ) : null}
-        {!live && elapsed ? (
-          <p className="text-gray-600 dark:text-gray-400">
-            Ran for <span data-subagent-elapsed>{elapsed}</span>
-          </p>
-        ) : null}
-        {calls.length > 0 ? (
-          <div>
-            <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
-              Tool calls, latest first
-            </p>
-            <SubagentToolCalls calls={calls} running={run?.status === 'running'} />
-          </div>
-        ) : queued || run?.status === 'running' ? (
-          <p className="text-gray-500 dark:text-gray-400">
-            {queued ? 'Waiting to start: it runs after the call before it.' : 'No tool calls yet.'}
-          </p>
-        ) : null}
-        {step.result ? (
-          <div>
-            <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
-              {view.resultLabel}
-            </p>
-            <CodePane text={step.result.content} />
-          </div>
-        ) : null}
-        {view.resultLabel === 'Sent off' && run?.report ? (
-          <div>
-            <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Report</p>
-            <CodePane text={run.report} />
-          </div>
-        ) : null}
-        {onShow && view.transcriptLabel !== null ? (
-          <button
-            type="button"
-            onClick={() => onShow(step.block.id)}
-            className={`${buttonClass('secondary', 'sm')} flex items-center gap-1 bg-white dark:bg-gray-900`}
+        {inline ? (
+          // Its clock reads the time: a second may pass between the server's
+          // drawing of it and the browser's.
+          <span
+            className="min-w-0 flex-1 truncate text-gray-400"
+            data-subagent-line
+            suppressHydrationWarning
           >
-            <Icon path={ICONS.history} className="h-3.5 w-3.5" />
-            {view.transcriptLabel}
-          </button>
-        ) : null}
+            · {inline}
+          </span>
+        ) : (
+          <span className="flex-1" />
+        )}
+        <button
+          type="button"
+          className={`${buttonClass('quiet', 'sm')} shrink-0`}
+          data-subagent-details
+          onClick={() => setOpen(true)}
+        >
+          Details
+        </button>
       </div>
-    </details>
+      {open ? (
+        <Modal
+          title={sentence}
+          subtitle={
+            [readOnly ? 'read-only' : null, model ? `on ${model}` : null]
+              .filter(Boolean)
+              .join(' · ') || undefined
+          }
+          size="lg"
+          onClose={() => setOpen(false)}
+        >
+          <div className="space-y-4 text-sm" data-subagent-dialog>
+            <div className="flex items-start gap-3">
+              <p className="min-w-0 flex-1 text-gray-600 dark:text-gray-400">
+                {live ? (
+                  <>
+                    {view.liveCounts}
+                    {elapsed ? (
+                      <>
+                        {' '}
+                        · <span data-subagent-elapsed>{elapsed}</span> running
+                      </>
+                    ) : null}
+                    {view.lastTool ? ` · ${view.lastTool}` : ''}
+                  </>
+                ) : elapsed ? (
+                  <>
+                    Ran for <span data-subagent-elapsed>{elapsed}</span>
+                  </>
+                ) : null}
+              </p>
+              <RunStop following={following} isOwner={isOwner} script={false} />
+            </div>
+            {task ? (
+              <div>
+                <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Task</p>
+                <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words">{task}</p>
+              </div>
+            ) : null}
+            {instructions ? (
+              <div>
+                <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
+                  Instructions
+                </p>
+                <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words">
+                  {instructions}
+                </p>
+              </div>
+            ) : null}
+            {calls.length > 0 ? (
+              <div>
+                <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
+                  Tool calls, latest first
+                </p>
+                <SubagentToolCalls calls={calls} running={run?.status === 'running'} />
+              </div>
+            ) : queued || run?.status === 'running' ? (
+              <p className="text-gray-500 dark:text-gray-400">
+                {queued
+                  ? 'Waiting to start: it runs after the call before it.'
+                  : 'No tool calls yet.'}
+              </p>
+            ) : null}
+            {step.result ? (
+              <div>
+                <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
+                  {view.resultLabel}
+                </p>
+                <CodePane text={step.result.content} />
+              </div>
+            ) : null}
+            {view.resultLabel === 'Sent off' && run?.report ? (
+              <div>
+                <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Report</p>
+                <CodePane text={run.report} />
+              </div>
+            ) : null}
+            {onShow && view.transcriptLabel !== null ? (
+              <button
+                type="button"
+                onClick={() => {
+                  // One dialog at a time: the transcript takes this one's place.
+                  setOpen(false);
+                  onShow(step.block.id);
+                }}
+                className={`${buttonClass('secondary', 'sm')} flex items-center gap-1`}
+              >
+                <Icon path={ICONS.history} className="h-3.5 w-3.5" />
+                {view.transcriptLabel}
+              </button>
+            ) : null}
+          </div>
+        </Modal>
+      ) : null}
+    </div>
   );
 }
 
@@ -1272,9 +1345,9 @@ const STEP_MARK: Record<'working' | 'done' | 'failed' | 'kept', string> = {
  * A tool script's line in the thread (lib/chat/execute-tools.ts): not a
  * helper bot's card, because nothing here thinks — a program is working
  * through steps. The line says what for and where it is (the step it is
- * in, how many are done); Stop sits on it while it works. Everything
- * else — each step, the calls it made, what came back, the program — is
- * a dialog away, for whoever wants to look.
+ * in, how many are done). Everything else — each step, the calls it
+ * made, what came back, the program, and Stop while it works — is a
+ * dialog away, for whoever wants to look.
  */
 function ScriptCard({
   chatId,
@@ -1335,17 +1408,6 @@ function ScriptCard({
         ) : (
           <span className="flex-1" />
         )}
-        {showsStop(following.state, isOwner) ? (
-          <button
-            type="button"
-            className={`${buttonClass('danger', 'sm')} shrink-0`}
-            data-tool-script-stop
-            onClick={() => void following.stop()}
-            disabled={!canStop(following.state, isOwner)}
-          >
-            {stopLabel(following.state, true)}
-          </button>
-        ) : null}
         <button
           type="button"
           className={`${buttonClass('quiet', 'sm')} shrink-0`}
@@ -1355,11 +1417,6 @@ function ScriptCard({
           Details
         </button>
       </div>
-      {following.state.stopError ? (
-        <p className="text-xs text-red-600 dark:text-red-400" role="alert">
-          Not stopped: {following.state.stopError}
-        </p>
-      ) : null}
       {open ? (
         <Modal
           title={view.sentence}
@@ -1368,18 +1425,21 @@ function ScriptCard({
           onClose={() => setOpen(false)}
         >
           <div className="space-y-4 text-sm" data-tool-script-dialog>
-            <p className="text-gray-600 dark:text-gray-400">
-              {[
-                steps.line,
-                progress && progress.toolCalls > 0
-                  ? `${progress.toolCalls} tool call${progress.toolCalls === 1 ? '' : 's'}`
-                  : null,
-                elapsed ? (view.running ? `${elapsed} so far` : `ran for ${elapsed}`) : null,
-                view.taskRef ? `task ${view.taskRef}` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
+            <div className="flex items-start gap-3">
+              <p className="min-w-0 flex-1 text-gray-600 dark:text-gray-400">
+                {[
+                  steps.line,
+                  progress && progress.toolCalls > 0
+                    ? `${progress.toolCalls} tool call${progress.toolCalls === 1 ? '' : 's'}`
+                    : null,
+                  elapsed ? (view.running ? `${elapsed} so far` : `ran for ${elapsed}`) : null,
+                  view.taskRef ? `task ${view.taskRef}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              <RunStop following={following} isOwner={isOwner} script />
+            </div>
             {steps.rows.length > 0 ? (
               <div>
                 <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Steps</p>
