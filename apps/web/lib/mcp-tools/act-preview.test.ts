@@ -209,6 +209,24 @@ describe('the card a builder draws', () => {
     expect((card.body as { recurrence?: string }).recurrence).toMatch(/week/i);
   });
 
+  it('shows an all-day event as its days, with no clock or zone', () => {
+    const card = buildPreviewCard(builderFor('outlook_update_event'), 'outlook_update_event', {
+      eventId: 'evt-1',
+      allDay: true,
+      start: '2026-12-28T09:00:00',
+      end: '2026-12-30',
+      timezone: 'America/Chicago',
+    });
+    expect(card.body).toMatchObject({ allDay: true, start: '2026-12-28', end: '2026-12-30' });
+    expect(card.body).not.toHaveProperty('timezone');
+    const kept = buildPreviewCard(builderFor('outlook_update_event'), 'outlook_update_event', {
+      eventId: 'evt-1',
+      allDay: true,
+    });
+    expect(kept.body).toMatchObject({ allDay: true });
+    expect(kept.body).not.toHaveProperty('start');
+  });
+
   it('strips a SharePoint page’s HTML down to the words a person would read', () => {
     const card = buildPreviewCard(builderFor('sharepoint_create_page'), 'sharepoint_create_page', {
       site: 'hr',

@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-25',
     entries: [
       {
+        kind: 'added',
+        title: 'All-day events in Outlook',
+        detail:
+          'The assistant can create an all-day calendar event and turn an existing one into all-day, on the days it already falls on. All-day events read as their first and last day.',
+      },
+      {
         kind: 'changed',
         title: 'Project timeline: colours, flags and details',
         detail:

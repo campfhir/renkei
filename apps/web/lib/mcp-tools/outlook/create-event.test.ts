@@ -125,6 +125,36 @@ const baseArgs = {
   requiredAttendees: ['rachel.cheng@nems.org'],
 };
 
+describe('outlook_create_event allDay', () => {
+  const { end: _end, ...timeOff } = { ...baseArgs, subject: 'Out of office', allDay: true };
+
+  it('posts whole days, ending at the midnight after the last', async () => {
+    const result = await createEvent({ ...timeOff, start: '2026-12-28', end: '2026-12-30' });
+    expect(result.isError).toBeFalsy();
+    expect(requests[0]?.body).toMatchObject({
+      isAllDay: true,
+      start: { dateTime: '2026-12-28T00:00:00', timeZone: 'America/Los_Angeles' },
+      end: { dateTime: '2026-12-31T00:00:00', timeZone: 'America/Los_Angeles' },
+    });
+    expect(result.content[0]?.text).toContain('all day from 2026-12-28 through 2026-12-30');
+  });
+
+  it('is one day when no end is given', async () => {
+    await createEvent({ ...timeOff, start: '2026-12-28' });
+    expect(requests[0]?.body).toMatchObject({
+      isAllDay: true,
+      start: { dateTime: '2026-12-28T00:00:00' },
+      end: { dateTime: '2026-12-29T00:00:00' },
+    });
+  });
+
+  it('still needs an end for a timed event', async () => {
+    const result = await createEvent({ ...timeOff, allDay: false });
+    expect(result.isError).toBe(true);
+    expect(requests).toHaveLength(0);
+  });
+});
+
 describe('outlook_create_event recurrence', () => {
   it('sends no recurrence for a one-off event', async () => {
     const result = await createEvent(baseArgs);
