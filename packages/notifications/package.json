@@ -15,7 +15,7 @@
     "@renkei/guards": "workspace:*",
     "@renkei/settings": "workspace:*",
     "@renkei/user-prefs": "workspace:*",
-    "web-push": "^3.6.7"
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
