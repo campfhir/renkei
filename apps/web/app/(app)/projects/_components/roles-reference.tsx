@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { Button } from '@renkei/ui';
 import { Icon, ICONS } from '@/components/icons';
+import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import Modal from '@/components/modal';
 import { PROJECT_ROLES, ROLE_LABEL, type ProjectRole } from '@/lib/projects/roles';
 
@@ -52,9 +53,10 @@ const whoCan = (roles: readonly ProjectRole[]): string =>
 
 export default function RolesReference() {
   const [open, setOpen] = useState(false);
+  const anchor = useCoachAnchor('projects-roles');
   return (
     <>
-      <Button variant="quiet" onClick={() => setOpen(true)}>
+      <Button variant="quiet" onClick={() => setOpen(true)} {...anchor}>
         Roles
       </Button>
       {open ? (

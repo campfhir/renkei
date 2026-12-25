@@ -7,7 +7,7 @@
  * person is offered and what a form sends are project-screen.model.ts's.
  */
 
-import { useEffect, useReducer, type Dispatch } from 'react';
+import { useEffect, useReducer, type Dispatch, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
@@ -18,6 +18,7 @@ import { openDecisions } from '@/lib/projects/decisions';
 import { isTeam, readsAlong, ROLE_LABEL } from '@/lib/projects/roles';
 import { Badge, Button, Count, Notice } from '@renkei/ui';
 import { canAnswerRequests, openRequests } from '@/lib/projects/asking';
+import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { MoreTabs, TabRuler, useTabOverflow } from '@/components/tab-overflow';
 import type { Person } from '../../chat/_components/share-modal.model';
 import AsksTab from './asks-tab';
@@ -139,6 +140,7 @@ export default function ProjectScreen({
   /** What the Chat tab's box needs from the server. */
   composer: ComposerSetup;
 }) {
+  const tabsAnchor = useCoachAnchor('project-tabs');
   const screen = useProjectScreen(loaded, me, today);
   const { state, dispatch, act } = screen;
   const { project } = state;
@@ -262,18 +264,22 @@ export default function ProjectScreen({
             </Notice>
           ) : null}
           <div ref={row} className="relative mt-3 flex items-start text-sm">
-            <nav aria-label="Project" className="flex min-w-0 flex-1 gap-5 overflow-x-clip">
+            <nav
+              aria-label="Project"
+              className="flex min-w-0 flex-1 gap-5 overflow-x-clip"
+              {...tabsAnchor}
+            >
               {tabs
                 .filter((item) => shown.includes(item.id))
                 .map((item) => (
-                  <Link
+                  <TabLink
                     key={item.id}
+                    id={item.id}
                     href={tabHref(item.id)}
-                    aria-current={item.id === tab ? 'page' : undefined}
-                    className={`${TAB} ${item.id === tab ? TAB_ON : TAB_OFF}`}
+                    current={item.id === tab}
                   >
                     {tabLabel(item)}
-                  </Link>
+                  </TabLink>
                 ))}
             </nav>
             <MoreTabs
@@ -332,5 +338,30 @@ export default function ProjectScreen({
       ) : null}
       <ProjectForms {...tabProps} />
     </div>
+  );
+}
+
+/** One of the project's tabs, which a tour can point at. */
+function TabLink({
+  id,
+  href,
+  current,
+  children,
+}: {
+  id: ProjectTab;
+  href: string;
+  current: boolean;
+  children: ReactNode;
+}) {
+  const anchor = useCoachAnchor(`project-tab-${id}`);
+  return (
+    <Link
+      href={href}
+      aria-current={current ? 'page' : undefined}
+      className={`${TAB} ${current ? TAB_ON : TAB_OFF}`}
+      {...anchor}
+    >
+      {children}
+    </Link>
   );
 }

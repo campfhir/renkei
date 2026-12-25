@@ -116,12 +116,14 @@ describe('the plan as a timeline', () => {
     const long = timeline(plan([milestone({ dueDate: '2027-03-12' })]), TODAY, {
       deliverables: false,
     });
-    expect(long?.ticks.map((tick) => tickLabel(tick.day))).toEqual([
-      'Dec 1',
-      'Jan 1',
-      'Feb 1',
-      'Mar 1',
+    // Past the end of a year, each mark says which year it is in.
+    expect(long?.ticks.map((tick) => (long ? tickLabel(tick.day, long) : ''))).toEqual([
+      'Dec 2026',
+      'Jan 2027',
+      'Feb 2027',
+      'Mar 2027',
     ]);
+    expect(short ? tickLabel('2026-12-07', short) : '').toBe('Dec 7');
     const years = timeline(plan([milestone({ dueDate: '2029-12-01' })]), TODAY, {
       deliverables: false,
     });

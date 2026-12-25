@@ -362,6 +362,29 @@ export const COACH_ANCHORS = [
   'admin-tutorials-tours',
   /** Tutorials report: the By person table (or its empty note). */
   'admin-tutorials-people',
+
+  // Projects.
+  /** New project, on the Projects page. */
+  'projects-new',
+  /** Roles beside it: what each role can do. */
+  'projects-roles',
+  /** The Projects page's chat box, about all of the person's projects. */
+  'projects-composer',
+  /** A project's row of tabs. */
+  'project-tabs',
+  /** Each of a project's tabs. One the person's role does not have is not on the page. */
+  'project-tab-overview',
+  'project-tab-plan',
+  'project-tab-risks',
+  'project-tab-charter',
+  'project-tab-people',
+  'project-tab-chat',
+  'project-tab-asks',
+  'project-tab-decisions',
+  'project-tab-updates',
+  'project-tab-files',
+  /** The timeline on a project's Overview. */
+  'project-timeline',
 ] as const;
 
 export type CoachAnchor = (typeof COACH_ANCHORS)[number];

@@ -26,6 +26,8 @@ it in passing (a step in the welcome tour, say) but nothing walks through it.
 | Bot page, sharing  | `/[slug]/agents/[id]`       | everyone | `agent-detail`  | Covered |
 | Knowledge search   | `/[slug]/knowledge`         | everyone | `knowledge`     | Covered |
 | Files              | `/[slug]/files`             | everyone | `files`         | Covered |
+| Projects           | `/[slug]/projects`          | everyone | `projects`      | Covered |
+| Inside a project   | `/[slug]/projects/[id]`     | everyone | `project`       | Covered |
 
 ## Chat
 

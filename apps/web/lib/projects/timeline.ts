@@ -77,11 +77,18 @@ function ticksOf(from: string, to: string): string[] {
   return ticks.filter((_, index) => index % every === 0);
 }
 
-/** "Mar 1": a mark's day. The year is the plan's, and is not repeated on every mark. */
-export const tickLabel = (day: string): string =>
-  new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(
-    new Date(`${day}T00:00:00Z`)
-  );
+/**
+ * "Mar 1": a mark's day. A plan that runs past the end of a year is
+ * marked by the month, and says which year each is in: "Mar 2027".
+ */
+export function tickLabel(day: string, plan: { from: string; to: string }): string {
+  const years = plan.from.slice(0, 4) !== plan.to.slice(0, 4) && day.endsWith('-01');
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC',
+    month: 'short',
+    ...(years ? { year: 'numeric' } : { day: 'numeric' }),
+  }).format(new Date(`${day}T00:00:00Z`));
+}
 
 interface Span {
   id: string;

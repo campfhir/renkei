@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import CoachTarget from '@/components/coach-marks/anchor';
 import { Icon, ICONS } from '@/components/icons';
 import { Badge, buttonClass, cardClass } from '@renkei/ui';
 import { SHELF_LABEL, SHELVES, shelved, type Shelf } from '@/lib/projects/closing';
@@ -62,9 +63,11 @@ export default function ProjectsIndex({
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-gray-200 px-4 dark:border-gray-800">
           <h1 className="flex-1 text-sm font-semibold">Projects</h1>
           <RolesReference />
-          <Link href="/projects/new" className={buttonClass()}>
-            New project
-          </Link>
+          <CoachTarget name="projects-new" as="span">
+            <Link href="/projects/new" className={buttonClass()}>
+              New project
+            </Link>
+          </CoachTarget>
         </header>
         <div className="mx-auto max-w-5xl space-y-4 p-4">
           {tabs.length > 1 ? (
@@ -132,7 +135,13 @@ export default function ProjectsIndex({
         </div>
       </div>
       {all.length > 0 ? (
-        <ProjectComposer projectId={null} placeholder="Ask about your projects" setup={composer} />
+        <CoachTarget name="projects-composer" className="shrink-0">
+          <ProjectComposer
+            projectId={null}
+            placeholder="Ask about your projects"
+            setup={composer}
+          />
+        </CoachTarget>
       ) : null}
     </div>
   );
