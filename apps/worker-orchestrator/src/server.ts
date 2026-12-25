@@ -265,7 +265,7 @@ export function createOrchestratorServer(deps: OrchestratorServerDeps): Server {
         return sendJson(response, 200, {
           ok: false,
           error: {
-            message: error instanceof Error ? error.message : String(error),
+            message: error instanceof Error ? error.message : 'the call failed',
             ...(code ? { code } : {}),
             ...(constraint ? { constraint } : {}),
           },

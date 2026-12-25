@@ -822,10 +822,25 @@ describe('downloading', () => {
       body: JSON.stringify(body),
     });
   }
-  async function namesIn(zip: Buffer): Promise<string[]> {
-    const file = join(root, `download-${Date.now()}.zip`);
-    await writeFile(file, zip);
-    return execFileSync('unzip', ['-Z1', file], { encoding: 'utf8' }).trim().split('\n').sort();
+  /**
+   * The names in a zip, read from its central directory where it is:
+   * nothing downloaded is written to disk to be listed.
+   */
+  function namesIn(zip: Buffer): string[] {
+    const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    expect(end).toBeGreaterThanOrEqual(0);
+    const count = zip.readUInt16LE(end + 10);
+    let at = zip.readUInt32LE(end + 16);
+    const names: string[] = [];
+    for (let entry = 0; entry < count; entry += 1) {
+      expect(zip.readUInt32LE(at)).toBe(0x02014b50);
+      const name = zip.readUInt16LE(at + 28);
+      const extra = zip.readUInt16LE(at + 30);
+      const comment = zip.readUInt16LE(at + 32);
+      names.push(zip.toString('utf8', at + 46, at + 46 + name));
+      at += 46 + name + extra + comment;
+    }
+    return names.sort();
   }
 
   it('answers a file as its bytes', async () => {
