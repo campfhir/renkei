@@ -252,11 +252,11 @@ function MemberRow({
             <Icon path={ICONS.pencil} className="h-4 w-4" />
           </IconButton>
         ) : null}
-        {may.remove ? (
+        {may.remove === 'Leave' ? (
           <Button
             variant="quiet"
             size="sm"
-            aria-label={may.remove === 'Leave' ? 'Leave the project' : `Remove ${member.name}`}
+            aria-label="Leave the project"
             onClick={() =>
               dispatch({
                 type: 'opened',
@@ -264,8 +264,21 @@ function MemberRow({
               })
             }
           >
-            {may.remove}
+            Leave
           </Button>
+        ) : may.remove ? (
+          <IconButton
+            size="sm"
+            label={`Remove ${member.name}`}
+            onClick={() =>
+              dispatch({
+                type: 'opened',
+                form: { kind: 'removePerson', subject: member.subject, name: member.name },
+              })
+            }
+          >
+            <Icon path={ICONS.trash} className="h-4 w-4" />
+          </IconButton>
         ) : null}
       </td>
     </tr>

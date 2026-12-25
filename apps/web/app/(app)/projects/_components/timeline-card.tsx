@@ -31,19 +31,19 @@ const FLAGS: BarFlag[] = ['blocked', 'late', 'at_risk'];
 
 const FLAG: Record<BarFlag, { wash: string; ink: string; icon: string; tone: BadgeTone }> = {
   blocked: {
-    wash: 'bg-red-50 dark:bg-red-950/40',
+    wash: 'bg-red-50 dark:bg-red-950',
     ink: 'text-red-600 dark:text-red-400',
     icon: ICONS.ban,
     tone: 'red',
   },
   late: {
-    wash: 'bg-red-50 dark:bg-red-950/40',
+    wash: 'bg-red-50 dark:bg-red-950',
     ink: 'text-red-600 dark:text-red-400',
     icon: ICONS.warning,
     tone: 'red',
   },
   at_risk: {
-    wash: 'bg-amber-50 dark:bg-amber-950/40',
+    wash: 'bg-amber-50 dark:bg-amber-950',
     ink: 'text-amber-600 dark:text-amber-400',
     icon: ICONS.warning,
     tone: 'amber',
@@ -52,6 +52,9 @@ const FLAG: Record<BarFlag, { wash: string; ink: string; icon: string; tone: Bad
 
 const percent = (part: number): string => `${(part * 100).toFixed(2)}%`;
 const GRID = 'grid grid-cols-[minmax(5rem,11rem)_minmax(0,1fr)] items-center gap-x-3';
+/** A row's name stays where it is while the chart is scrolled under it on a narrow screen, on the row's own colour. */
+const NAME = 'sticky left-0 z-10 -my-1 flex min-w-0 items-center gap-1.5 py-1 pl-2 text-sm';
+const PLAIN = 'bg-white dark:bg-gray-950';
 const keyOf = (row: TimelineRow): string => `${row.kind}-${row.id}`;
 
 const CARD_WIDTH = 288;
@@ -134,8 +137,8 @@ export default function TimelineCard({
       >
         <div className="overflow-x-auto">
           <div className="min-w-[28rem]">
-            <div className={`${GRID} px-2`} aria-hidden="true">
-              <span />
+            <div className={`${GRID} pr-2`} aria-hidden="true">
+              <span className={`${NAME} ${PLAIN} h-5`} />
               <div className="relative h-5 text-xs text-gray-500">
                 {chart.ticks.map((tick) => (
                   <span
@@ -155,7 +158,7 @@ export default function TimelineCard({
                 return (
                   <li
                     key={key}
-                    className={`${GRID} rounded-md px-2 py-1 ${row.flag ? FLAG[row.flag].wash : ''}`}
+                    className={`${GRID} rounded-md py-1 pr-2 ${row.flag ? FLAG[row.flag].wash : ''}`}
                     // On a move, not only on the way in: the pointer may already be on the row
                     // when a dialog over it closes, or the page stops moving under it.
                     onMouseMove={(event) => {
@@ -164,7 +167,7 @@ export default function TimelineCard({
                     onMouseLeave={() => setShown(null)}
                   >
                     <span
-                      className={`flex min-w-0 items-center gap-1.5 text-sm ${row.kind === 'milestone' ? 'font-medium' : 'pl-3 text-gray-600 dark:text-gray-400'}`}
+                      className={`${NAME} ${row.flag ? FLAG[row.flag].wash : PLAIN} ${row.kind === 'milestone' ? 'font-medium' : 'pl-5 text-gray-600 dark:text-gray-400'}`}
                     >
                       {row.kind !== 'milestone' ? null : onColour ? (
                         <button
