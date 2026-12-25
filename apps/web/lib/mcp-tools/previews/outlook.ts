@@ -12,6 +12,7 @@
 import type { Attendee } from '@/lib/mcp-widgets/src/act-card';
 import type { Names, PreviewBuilder } from './card';
 import { count, named, record, ref, strings, text, yes } from './card';
+import { allDaySpan } from '../outlook/all-day';
 import { parseRecurrence } from '../outlook/recurrence';
 import { actionsBody, describeActions, describePredicates, predicatesBody } from '../outlook/rules';
 
@@ -21,6 +22,18 @@ function repeats(value: unknown, start: string, timezone: string): string | unde
   if (value === undefined) return undefined;
   const parsed = parseRecurrence(value, start, timezone);
   return parsed.ok && parsed.val ? parsed.val.description : undefined;
+}
+
+/**
+ * An all-day call's start and end as the card draws them: the days alone,
+ * with no end when it is the one day and no zone, which whole days lack.
+ */
+function wholeDays(args: Record<string, unknown>): { start?: string; end?: string } {
+  if (!text(args.start)) return {};
+  const days = allDaySpan(text(args.start), text(args.end));
+  if (!days.ok) return { start: text(args.start) };
+  const { firstDay, lastDay } = days.val;
+  return { start: firstDay, ...(lastDay === firstDay ? {} : { end: lastDay }) };
 }
 
 function attendeesOf(required: string[], optional: string[], removed: string[] = []): Attendee[] {
@@ -194,9 +207,13 @@ export const OUTLOOK_PREVIEWS: Record<string, PreviewBuilder> = {
       kind: 'event',
       mode: 'create',
       subject: text(args.subject),
-      start: text(args.start),
-      end: text(args.end),
-      timezone: text(args.timezone) || 'UTC',
+      ...(yes(args.allDay)
+        ? { ...wholeDays(args), allDay: true }
+        : {
+            start: text(args.start),
+            end: text(args.end),
+            timezone: text(args.timezone) || 'UTC',
+          }),
       where: text(args.location),
       online: yes(args.onlineMeeting),
       recurrence: repeats(args.recurrence, text(args.start), text(args.timezone) || 'UTC'),
@@ -229,9 +246,13 @@ export const OUTLOOK_PREVIEWS: Record<string, PreviewBuilder> = {
         kind: 'event',
         mode: 'update',
         ...(text(args.subject) ? { subject: text(args.subject) } : {}),
-        ...(text(args.start) ? { start: text(args.start) } : {}),
-        ...(text(args.end) ? { end: text(args.end) } : {}),
-        ...(text(args.timezone) ? { timezone: text(args.timezone) } : {}),
+        ...(yes(args.allDay)
+          ? { ...wholeDays(args), allDay: true }
+          : {
+              ...(text(args.start) ? { start: text(args.start) } : {}),
+              ...(text(args.end) ? { end: text(args.end) } : {}),
+              ...(text(args.timezone) ? { timezone: text(args.timezone) } : {}),
+            }),
         ...(text(args.location) ? { where: text(args.location) } : {}),
         ...(repeats(args.recurrence, text(args.start), text(args.timezone) || 'UTC')
           ? { recurrence: repeats(args.recurrence, text(args.start), text(args.timezone) || 'UTC') }

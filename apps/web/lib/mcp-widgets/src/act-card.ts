@@ -270,6 +270,8 @@ export type EventBody = {
   start?: string;
   end?: string;
   timezone?: string;
+  /** Whole days: start and end are dates, the end day included. */
+  allDay?: boolean;
   where?: string;
   online?: boolean;
   recurrence?: string;

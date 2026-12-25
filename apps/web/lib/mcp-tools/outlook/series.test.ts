@@ -207,7 +207,7 @@ describe('outlook_list_events', () => {
     expect(text(result)).toContain(
       'Lunch — 2026-09-17T12:00:00 → 2026-09-17T13:00:00 (America/Los_Angeles)'
     );
-    expect(text(result)).toContain('Company holiday — all day, from 2026-09-18 until 2026-09-19');
+    expect(text(result)).toContain('Company holiday — all day on 2026-09-18 — organizer');
   });
 
   it('answers in the person’s own zone when none is asked for, and refuses one nobody knows', async () => {
@@ -334,6 +334,60 @@ describe('outlook_update_event', () => {
     expect(bad.isError).toBe(true);
     expect(text(bad)).toContain('recurrence.frequency');
     expect(requests.filter((request) => request.method === 'PATCH')).toHaveLength(0);
+  });
+});
+
+describe('outlook_update_event allDay', () => {
+  it('makes a timed event all-day on the day it falls on, read in the person’s zone', async () => {
+    mockPersonTimeZone.mockResolvedValueOnce('America/Los_Angeles');
+    const result = await tool('outlook_update_event', { eventId: 'evt-single', allDay: true });
+    expect(result.isError).toBeFalsy();
+    expect(requests[0].prefer).toContain('outlook.timezone="America/Los_Angeles"');
+    expect(requests[1].body).toEqual({
+      isAllDay: true,
+      start: { dateTime: '2026-09-17T00:00:00', timeZone: 'America/Los_Angeles' },
+      end: { dateTime: '2026-09-18T00:00:00', timeZone: 'America/Los_Angeles' },
+    });
+    expect(text(result)).toContain('now all day on 2026-09-17');
+  });
+
+  it('takes start and end as the first and last day', async () => {
+    const result = await tool('outlook_update_event', {
+      eventId: 'evt-single',
+      allDay: true,
+      start: '2026-12-28',
+      end: '2026-12-31',
+      timezone: 'America/Chicago',
+    });
+    expect(requests[1].body).toEqual({
+      isAllDay: true,
+      start: { dateTime: '2026-12-28T00:00:00', timeZone: 'America/Chicago' },
+      end: { dateTime: '2027-01-01T00:00:00', timeZone: 'America/Chicago' },
+    });
+    expect(text(result)).toContain('now all day from 2026-12-28 through 2026-12-31');
+  });
+
+  it('makes an all-day event timed only with both times, and refuses a zone nobody knows', async () => {
+    const untimed = await tool('outlook_update_event', { eventId: 'evt-single', allDay: false });
+    expect(untimed.isError).toBe(true);
+    const unknown = await tool('outlook_update_event', {
+      eventId: 'evt-single',
+      allDay: true,
+      timezone: 'Mars/Olympus',
+    });
+    expect(unknown.isError).toBe(true);
+    expect(requests).toHaveLength(0);
+    await tool('outlook_update_event', {
+      eventId: 'evt-single',
+      allDay: false,
+      start: '2026-09-17T09:00:00',
+      end: '2026-09-17T10:00:00',
+    });
+    expect(requests[1].body).toEqual({
+      isAllDay: false,
+      start: { dateTime: '2026-09-17T09:00:00', timeZone: 'America/Los_Angeles' },
+      end: { dateTime: '2026-09-17T10:00:00', timeZone: 'America/Los_Angeles' },
+    });
   });
 });
 
