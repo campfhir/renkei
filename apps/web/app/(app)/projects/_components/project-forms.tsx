@@ -7,13 +7,17 @@
  * project-screen.model.ts's.
  */
 
-import type { ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import Modal from '@/components/modal';
+import { Icon, ICONS } from '@/components/icons';
 import {
   Button,
   Field,
+  IconButton,
   Input,
+  MenuItem,
+  useMenu,
   menuClass,
   menuItemClass,
   Select,
@@ -139,28 +143,11 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
               <Input id={id} type="date" value={form.targetDate} onChange={set('targetDate')} />
             )}
           </Field>
-          <div className="flex flex-wrap gap-2 border-t border-gray-200 pt-4 dark:border-gray-800">
-            {closingOffers(project).close ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  dispatch({ type: 'opened', form: { kind: 'close', as: 'completed', note: '' } })
-                }
-              >
-                Close project
-              </Button>
-            ) : null}
-            {offers(project).people ? (
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={() => dispatch({ type: 'opened', form: { kind: 'deleteProject' } })}
-              >
-                Delete this project
-              </Button>
-            ) : null}
-          </div>
+          <DetailsMore
+            close={closingOffers(project).close}
+            remove={offers(project).people}
+            dispatch={dispatch}
+          />
         </>
       );
       break;
@@ -682,6 +669,56 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
         />
       </form>
     </Modal>
+  );
+}
+
+/** What else is done to a project from its details: closing it, and deleting it after a yes. */
+function DetailsMore({
+  close,
+  remove,
+  dispatch,
+}: Pick<TabProps, 'dispatch'> & { close: boolean; remove: boolean }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement | null>(null);
+  const shut = useCallback(() => setOpen(false), []);
+  useMenu(open, root, shut);
+  if (!close && !remove) return null;
+  return (
+    <div ref={root} className="relative w-max">
+      <IconButton
+        label="More for this project"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <Icon path={ICONS.moreHorizontal} className="h-5 w-5" />
+      </IconButton>
+      {open ? (
+        <div
+          role="menu"
+          aria-label="More for this project"
+          className={`${menuClass()} absolute bottom-full left-0 z-20 mb-1 flex w-max flex-col p-1`}
+        >
+          {close ? (
+            <MenuItem
+              onClick={() =>
+                dispatch({ type: 'opened', form: { kind: 'close', as: 'completed', note: '' } })
+              }
+            >
+              Close project
+            </MenuItem>
+          ) : null}
+          {remove ? (
+            <MenuItem
+              className="text-red-700 dark:text-red-400"
+              onClick={() => dispatch({ type: 'opened', form: { kind: 'deleteProject' } })}
+            >
+              Delete this project
+            </MenuItem>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

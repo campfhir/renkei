@@ -10,7 +10,7 @@
 import { useReducer } from 'react';
 import PersonFace from '@/components/person-face';
 import { Icon, ICONS } from '@/components/icons';
-import { Button, Card, IconButton, MultiSelect, Switch } from '@renkei/ui';
+import { Button, Card, IconButton, MultiSelect, Switch, insetClass } from '@renkei/ui';
 import { ORG_WIDE, ORG_WIDE_HINT, type MemberView } from '@/lib/projects/plan';
 import { ROLE_LABEL } from '@/lib/projects/roles';
 import {
@@ -91,7 +91,12 @@ export default function PeopleTab({ state, dispatch, act }: TabProps) {
             </label>
           ) : null}
         </div>
-        <div className="overflow-x-auto">
+        <ul aria-label="People" className="space-y-2 text-sm sm:hidden">
+          {peopleRows(project.members, people).map((member) => (
+            <MemberCard key={member.subject} member={member} state={state} dispatch={dispatch} />
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full table-auto border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-gray-200 text-xs text-gray-500 dark:border-gray-800">
@@ -100,7 +105,7 @@ export default function PeopleTab({ state, dispatch, act }: TabProps) {
                     key={column}
                     scope="col"
                     aria-sort={sortOf(people, column)}
-                    className={`py-2 pr-3 font-medium ${column === 'note' ? 'hidden sm:table-cell' : ''}`}
+                    className="py-2 pr-3 font-medium"
                   >
                     <button
                       type="button"
@@ -204,13 +209,10 @@ export default function PeopleTab({ state, dispatch, act }: TabProps) {
   );
 }
 
-function MemberRow({
-  member,
-  state,
-  dispatch,
-}: Pick<TabProps, 'state' | 'dispatch'> & { member: MemberView }) {
-  const { project, me } = state;
-  const may = memberOffers(project, me, member);
+type MemberProps = Pick<TabProps, 'state' | 'dispatch'> & { member: MemberView };
+
+function MemberRow({ member, state, dispatch }: MemberProps) {
+  const { me } = state;
   return (
     <tr>
       <td className="w-full max-w-0 py-2.5 pr-3">
@@ -221,68 +223,97 @@ function MemberRow({
             {member.subject === me ? (
               <span className="block text-xs text-gray-500 dark:text-gray-400">You</span>
             ) : null}
-            {member.note ? (
-              <span className="block truncate text-xs text-gray-500 sm:hidden dark:text-gray-400">
-                {member.note}
-              </span>
-            ) : null}
           </span>
         </span>
       </td>
       <td className="py-2.5 pr-3 whitespace-nowrap">{ROLE_LABEL[member.role]}</td>
-      <td className="hidden py-2.5 pr-3 text-gray-600 sm:table-cell dark:text-gray-400">
-        {member.note}
-      </td>
+      <td className="py-2.5 pr-3 text-gray-600 dark:text-gray-400">{member.note}</td>
       <td className="py-2.5 text-right whitespace-nowrap">
-        {may.change ? (
-          <IconButton
-            size="sm"
-            label={`Change ${member.name}'s role`}
-            onClick={() =>
-              dispatch({
-                type: 'opened',
-                form: {
-                  kind: 'editPerson',
-                  subject: member.subject,
-                  name: member.name,
-                  role: member.role,
-                  note: member.note ?? '',
-                },
-              })
-            }
-          >
-            <Icon path={ICONS.pencil} className="h-4 w-4" />
-          </IconButton>
-        ) : null}
-        {may.remove === 'Leave' ? (
-          <Button
-            variant="quiet"
-            size="sm"
-            aria-label="Leave the project"
-            onClick={() =>
-              dispatch({
-                type: 'opened',
-                form: { kind: 'removePerson', subject: member.subject, name: member.name },
-              })
-            }
-          >
-            Leave
-          </Button>
-        ) : may.remove ? (
-          <IconButton
-            size="sm"
-            label={`Remove ${member.name}`}
-            onClick={() =>
-              dispatch({
-                type: 'opened',
-                form: { kind: 'removePerson', subject: member.subject, name: member.name },
-              })
-            }
-          >
-            <Icon path={ICONS.trash} className="h-4 w-4" />
-          </IconButton>
-        ) : null}
+        <MemberActions member={member} state={state} dispatch={dispatch} />
       </td>
     </tr>
+  );
+}
+
+/** A person as a card, where the screen is too narrow for a table's row. */
+function MemberCard({ member, state, dispatch }: MemberProps) {
+  return (
+    <li className={`flex items-center gap-3 p-3 ${insetClass()}`}>
+      <PersonFace subject={member.subject} name={member.name} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">
+          {member.name}
+          {member.subject === state.me ? (
+            <span className="font-normal text-gray-500 dark:text-gray-400"> · You</span>
+          ) : null}
+        </span>
+        <span className="block text-gray-600 dark:text-gray-400">{ROLE_LABEL[member.role]}</span>
+        {member.note ? (
+          <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
+            {member.note}
+          </span>
+        ) : null}
+      </span>
+      <span className="shrink-0 whitespace-nowrap">
+        <MemberActions member={member} state={state} dispatch={dispatch} />
+      </span>
+    </li>
+  );
+}
+
+/** What may be done to a person on the project: their role changed, and they taken off or leaving. */
+function MemberActions({ member, state, dispatch }: MemberProps) {
+  const may = memberOffers(state.project, state.me, member);
+  return (
+    <>
+      {may.change ? (
+        <IconButton
+          size="sm"
+          label={`Change ${member.name}'s role`}
+          onClick={() =>
+            dispatch({
+              type: 'opened',
+              form: {
+                kind: 'editPerson',
+                subject: member.subject,
+                name: member.name,
+                role: member.role,
+                note: member.note ?? '',
+              },
+            })
+          }
+        >
+          <Icon path={ICONS.pencil} className="h-4 w-4" />
+        </IconButton>
+      ) : null}
+      {may.remove === 'Leave' ? (
+        <Button
+          variant="quiet"
+          size="sm"
+          aria-label="Leave the project"
+          onClick={() =>
+            dispatch({
+              type: 'opened',
+              form: { kind: 'removePerson', subject: member.subject, name: member.name },
+            })
+          }
+        >
+          Leave
+        </Button>
+      ) : may.remove ? (
+        <IconButton
+          size="sm"
+          label={`Remove ${member.name}`}
+          onClick={() =>
+            dispatch({
+              type: 'opened',
+              form: { kind: 'removePerson', subject: member.subject, name: member.name },
+            })
+          }
+        >
+          <Icon path={ICONS.trash} className="h-4 w-4" />
+        </IconButton>
+      ) : null}
+    </>
   );
 }

@@ -92,6 +92,8 @@ export interface Timeline {
   today: number | null;
   /** The names of what has no day to draw it by. */
   undated: string[];
+  /** How many milestones with a day are left out, for not being under way today. */
+  hidden: number;
 }
 
 const MS_PER_DAY = 86_400_000;
@@ -190,9 +192,11 @@ export function timeline(
     members?: readonly { subject: string; name: string }[];
   },
   today: string,
-  show: { deliverables: boolean }
+  show: { deliverables: boolean; all?: boolean }
 ): Timeline | null {
-  const spans: Span[] = [];
+  const spans: (Span & { current: boolean })[] = [];
+  let dated = 0;
+  let current = 0;
   const undated: string[] = [];
   const risks = project.risks ?? [];
   const nameOf = (subject: string | null): string | null =>
@@ -205,6 +209,9 @@ export function timeline(
     const end = milestone.dueDate;
     const start = end ? earliest(cursor, end) : cursor;
     const stage = milestoneProgress(milestone);
+    // Under way today: begun, and either not yet due or past its day with work left.
+    const underWay = end !== null && start <= today && (end >= today || stage !== 'done');
+    let shows = underWay;
     if (end) {
       const count = doneCount(milestone.deliverables);
       const span = {
@@ -239,7 +246,12 @@ export function timeline(
           milestone.deliverables.map((deliverable) => deliverable.id)
         ),
       };
-      spans.push({ ...span, flag: flagOf(span) });
+      // What is marked is shown whenever it falls: a milestone blocked before it has begun.
+      const flag = flagOf(span);
+      shows = underWay || flag !== null;
+      spans.push({ ...span, flag, current: shows });
+      dated += 1;
+      if (shows) current += 1;
       cursor = latest(cursor, end);
     } else undated.push(milestone.name);
     if (!show.deliverables) continue;
@@ -277,10 +289,13 @@ export function timeline(
             : [],
         risks: risksOn(risks, null, [deliverable.id]),
       };
-      spans.push({ ...span, flag: flagOf(span) });
+      spans.push({ ...span, flag: flagOf(span), current: shows });
     }
   }
   if (spans.length === 0) return null;
+  // Only what is under way today, unless all of it is asked for or nothing is under way.
+  const narrowed = !show.all && current > 0;
+  const shown = narrowed ? spans.filter((span) => span.current) : spans;
   const first = spans.reduce((day, span) => earliest(day, span.start), spans[0].start);
   const last = spans.reduce((day, span) => latest(day, span.end), spans[0].end);
   // Back to the Monday on or before the first day; a few days of air after the last.
@@ -293,7 +308,7 @@ export function timeline(
     from,
     to,
     days,
-    rows: spans.map((span) => ({
+    rows: shown.map(({ current: _current, ...span }) => ({
       ...span,
       left: at(span.start),
       // A bar covers its last day too; one that starts and ends the same day is a day wide.
@@ -302,5 +317,6 @@ export function timeline(
     ticks: ticksOf(from, to).map((day) => ({ day, left: at(day) })),
     today: today >= from && today <= to ? at(today) + 0.5 / days : null,
     undated,
+    hidden: narrowed ? dated - current : 0,
   };
 }

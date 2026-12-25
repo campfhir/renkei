@@ -27,8 +27,6 @@ import {
 } from '@/lib/projects/timeline';
 import { choiceChip } from './choice-chip';
 
-const FLAGS: BarFlag[] = ['blocked', 'late', 'at_risk'];
-
 const FLAG: Record<BarFlag, { wash: string; ink: string; icon: string; tone: BadgeTone }> = {
   blocked: {
     wash: 'bg-red-50 dark:bg-red-950',
@@ -55,6 +53,7 @@ const GRID = 'grid grid-cols-[minmax(5rem,11rem)_minmax(0,1fr)] items-center gap
 /** A row's name stays where it is while the chart is scrolled under it on a narrow screen, on the row's own colour. */
 const NAME = 'sticky left-0 z-10 -my-1 flex min-w-0 items-center gap-1.5 py-1 pl-2 text-sm';
 const PLAIN = 'bg-white dark:bg-gray-950';
+const LINK = 'font-medium text-blue-600 hover:underline dark:text-blue-400';
 const keyOf = (row: TimelineRow): string => `${row.kind}-${row.id}`;
 
 const CARD_WIDTH = 288;
@@ -87,9 +86,10 @@ export default function TimelineCard({
   onColour?: (row: TimelineRow) => void;
 }) {
   const [deliverables, setDeliverables] = useState(false);
+  const [all, setAll] = useState(false);
   const [shown, setShown] = useState<Shown | null>(null);
   const cardId = useId();
-  const chart = timeline(project, today, { deliverables });
+  const chart = timeline(project, today, { deliverables, all });
 
   // The card is placed by where its row was; once the page moves, it goes.
   const open = shown !== null;
@@ -105,7 +105,6 @@ export default function TimelineCard({
   }, [open]);
 
   if (!chart) return null;
-  const flagged = FLAGS.filter((flag) => chart.rows.some((row) => row.flag === flag));
   const about = chart.rows.find((row) => keyOf(row) === shown?.key) ?? null;
   return (
     <CoachTarget name="project-timeline">
@@ -233,7 +232,7 @@ export default function TimelineCard({
                   <div className="relative self-stretch">
                     <span
                       data-today
-                      className="absolute inset-y-0 w-0.5 -translate-x-1/2 rounded-full bg-gray-900 dark:bg-gray-100"
+                      className="absolute inset-y-0 w-0.5 -translate-x-1/2 rounded-full bg-amber-500 dark:bg-amber-400"
                       style={{ left: percent(chart.today) }}
                     />
                   </div>
@@ -242,14 +241,19 @@ export default function TimelineCard({
             </div>
           </div>
         </div>
-        {flagged.length > 0 || chart.undated.length > 0 ? (
-          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
-            {flagged.map((flag) => (
-              <span key={flag} className="flex items-center gap-1.5">
-                <Icon path={FLAG[flag].icon} className={`h-3.5 w-3.5 ${FLAG[flag].ink}`} />
-                {BAR_FLAG_LABEL[flag]}
-              </span>
-            ))}
+        {chart.hidden > 0 || all || chart.undated.length > 0 ? (
+          <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
+            {chart.hidden > 0 ? (
+              <button type="button" className={LINK} onClick={() => setAll(true)}>
+                Show all{' '}
+                {chart.hidden + chart.rows.filter((row) => row.kind === 'milestone').length}{' '}
+                milestones
+              </button>
+            ) : all ? (
+              <button type="button" className={LINK} onClick={() => setAll(false)}>
+                Only what is under way
+              </button>
+            ) : null}
             {chart.undated.length > 0 ? <span>{chart.undated.length} without a date</span> : null}
           </p>
         ) : null}

@@ -163,6 +163,18 @@ test('the plan is changed in place and a stakeholder only reads it', async ({
   await expect(people.getByRole('button', { name: /Leave/ })).toHaveCount(0);
   await reviewShot(page, { path: testInfo.outputPath('people.png') });
 
+  // On a phone the people are cards, not a table's rows.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(people.getByRole('table')).toBeHidden();
+  await expect(
+    people
+      .getByRole('list', { name: 'People' })
+      .getByRole('listitem')
+      .filter({ hasText: `Alan ${tag}` })
+  ).toContainText('Stakeholder');
+  await reviewShot(page, { path: testInfo.outputPath('people-phone.png') });
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   // The stakeholder opens the same plan and is offered nothing to change;
   // the server refuses them too.
   const context = await browser.newContext({ reducedMotion: 'reduce', baseURL: APP_BASE_URL });
@@ -369,10 +381,9 @@ test('a risk is raised from two answers and resolved; a project is closed, only 
   // The manager closes the project: cancelled says why.
   // Closing is kept with the project's details.
   await main.getByRole('button', { name: 'Edit details' }).click();
-  await page
-    .getByRole('dialog', { name: 'Project details' })
-    .getByRole('button', { name: 'Close project' })
-    .click();
+  const details = page.getByRole('dialog', { name: 'Project details' });
+  await details.getByRole('button', { name: 'More for this project' }).click();
+  await details.getByRole('menuitem', { name: 'Close project' }).click();
   const closing = page.getByRole('dialog', { name: 'Close this project' });
   await closing.getByRole('radio', { name: /Cancelled/ }).click();
   await closing.getByLabel('Why it was cancelled').fill('Budget moved.');

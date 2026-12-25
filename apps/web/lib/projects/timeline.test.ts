@@ -28,7 +28,7 @@ const plan = (milestones: MilestoneView[]) => ({ startedOn: '2026-12-01', milest
 describe('the plan as a timeline', () => {
   it('is nothing when no milestone has a day', () => {
     expect(
-      timeline(plan([milestone({ dueDate: null })]), TODAY, { deliverables: false })
+      timeline(plan([milestone({ dueDate: null })]), TODAY, { deliverables: false, all: true })
     ).toBeNull();
   });
 
@@ -36,12 +36,67 @@ describe('the plan as a timeline', () => {
     const chart = timeline(
       plan([milestone({}), milestone({ id: 'm2', name: 'Build', dueDate: '2027-01-15' })]),
       TODAY,
-      { deliverables: false }
+      { deliverables: false, all: true }
     );
     expect(chart?.rows.map((row) => [row.name, row.start, row.end])).toEqual([
       ['Design', '2026-12-01', '2026-12-18'],
       ['Build', '2026-12-18', '2027-01-15'],
     ]);
+  });
+
+  it('shows only what is under way today until all of it is asked for, and says how many it left out', () => {
+    const milestones = [
+      milestone({ id: 'm0', name: 'Discovery', dueDate: '2026-12-04', doneOn: '2026-12-04' }),
+      milestone({
+        id: 'm1',
+        name: 'Research',
+        dueDate: '2026-12-08',
+        deliverables: [deliverable({})],
+      }),
+      milestone({ id: 'm2', name: 'Design', dueDate: '2026-12-18' }),
+      milestone({ id: 'm3', name: 'Build', dueDate: '2027-01-15' }),
+    ];
+    // Discovery is done and Build has not begun; Research is past its day with work left.
+    const chart = timeline(plan(milestones), TODAY, { deliverables: true });
+    expect(chart?.rows.map((row) => row.name)).toEqual(['Research', 'Flow', 'Design']);
+    expect(chart?.hidden).toBe(2);
+    // The days drawn are still the whole plan's.
+    expect([chart?.from, chart?.to]).toEqual(['2026-11-30', '2027-01-18']);
+
+    const whole = timeline(plan(milestones), TODAY, { deliverables: false, all: true });
+    expect(whole?.rows).toHaveLength(4);
+    expect(whole?.hidden).toBe(0);
+  });
+
+  it('keeps a milestone that is marked in view though it has not begun', () => {
+    const chart = timeline(
+      plan([
+        milestone({}),
+        milestone({ id: 'm2', name: 'Build', dueDate: '2027-01-15' }),
+        milestone({
+          id: 'm3',
+          name: 'Launch',
+          dueDate: '2027-02-15',
+          deliverables: [deliverable({ status: 'blocked', blockedReason: 'No venue.' })],
+        }),
+      ]),
+      TODAY,
+      { deliverables: false }
+    );
+    expect(chart?.rows.map((row) => row.name)).toEqual(['Design', 'Launch']);
+    expect(chart?.hidden).toBe(1);
+  });
+
+  it('shows the whole plan when nothing is under way today', () => {
+    const chart = timeline(
+      plan([milestone({}), milestone({ id: 'm2', dueDate: '2027-01-15' })]),
+      '2026-11-01',
+      {
+        deliverables: false,
+      }
+    );
+    expect(chart?.rows).toHaveLength(2);
+    expect(chart?.hidden).toBe(0);
   });
 
   it('draws deliverables only when asked, each from its start, or its milestone’s, to its day', () => {
@@ -53,8 +108,10 @@ describe('the plan as a timeline', () => {
         ],
       }),
     ];
-    expect(timeline(plan(milestones), TODAY, { deliverables: false })?.rows).toHaveLength(1);
-    const chart = timeline(plan(milestones), TODAY, { deliverables: true });
+    expect(
+      timeline(plan(milestones), TODAY, { deliverables: false, all: true })?.rows
+    ).toHaveLength(1);
+    const chart = timeline(plan(milestones), TODAY, { deliverables: true, all: true });
     expect(chart?.rows.map((row) => [row.kind, row.name, row.start, row.end])).toEqual([
       ['milestone', 'Design', '2026-12-01', '2026-12-18'],
       ['deliverable', 'Flow', '2026-12-07', '2026-12-11'],
@@ -83,7 +140,7 @@ describe('the plan as a timeline', () => {
         }),
       ]),
       TODAY,
-      { deliverables: true }
+      { deliverables: true, all: true }
     );
     expect(chart?.rows.map((row) => [row.status, row.flag])).toEqual([
       ['blocked', 'blocked'],
@@ -122,7 +179,7 @@ describe('the plan as a timeline', () => {
         milestone({ id: 'm2', name: 'Build', dueDate: '2027-01-15', doneOn: '2026-12-09' }),
       ]),
       TODAY,
-      { deliverables: true }
+      { deliverables: true, all: true }
     );
     expect(chart?.rows.map((row) => [row.name, row.filled, row.progress])).toEqual([
       ['Design', 0.5, '1 of 2 deliverables done'],
@@ -139,7 +196,7 @@ describe('the plan as a timeline', () => {
         milestone({ id: 'm2', name: 'Build', dueDate: '2027-01-15' }),
       ]),
       TODAY,
-      { deliverables: true }
+      { deliverables: true, all: true }
     );
     expect(chart?.rows.map((row) => row.series)).toEqual([0, 0, 1]);
   });
@@ -151,7 +208,7 @@ describe('the plan as a timeline', () => {
         milestone({ id: 'm2', name: 'Build', dueDate: '2027-01-15' }),
       ]),
       TODAY,
-      { deliverables: true }
+      { deliverables: true, all: true }
     );
     expect(chart?.rows.map((row) => [row.series, row.picked])).toEqual([
       [5, 5],
@@ -196,7 +253,7 @@ describe('the plan as a timeline', () => {
         members: [{ subject: 'grace', name: 'Grace' }],
       },
       TODAY,
-      { deliverables: true }
+      { deliverables: true, all: true }
     );
     expect(chart?.rows.map((row) => [row.name, row.flag, row.risks.map(riskLine)])).toEqual([
       ['Design', 'at_risk', ['High risk: The vendor slips']],
@@ -209,7 +266,7 @@ describe('the plan as a timeline', () => {
   });
 
   it('places every bar inside the chart, and today on it', () => {
-    const chart = timeline(plan([milestone({})]), TODAY, { deliverables: false });
+    const chart = timeline(plan([milestone({})]), TODAY, { deliverables: false, all: true });
     const [row] = chart?.rows ?? [];
     expect(row.left).toBeGreaterThanOrEqual(0);
     expect(row.left + row.width).toBeLessThanOrEqual(1);
@@ -221,13 +278,13 @@ describe('the plan as a timeline', () => {
     const chart = timeline(
       plan([milestone({}), milestone({ id: 'm2', name: 'Later', dueDate: null })]),
       TODAY,
-      { deliverables: false }
+      { deliverables: false, all: true }
     );
     expect(chart?.undated).toEqual(['Later']);
   });
 
   it('marks the weeks of a short plan and the months of a long one, never more than fit', () => {
-    const short = timeline(plan([milestone({})]), TODAY, { deliverables: false });
+    const short = timeline(plan([milestone({})]), TODAY, { deliverables: false, all: true });
     expect(short?.ticks.map((tick) => tick.day)).toEqual([
       '2026-11-30',
       '2026-12-07',
