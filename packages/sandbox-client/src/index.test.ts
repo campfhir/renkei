@@ -1147,7 +1147,8 @@ describe('sandboxBrowserEnabled', () => {
   });
 
   it('offers tool scripts wherever the worker says it runs them: they are built in, with no switch', async () => {
-    orgWith({ sandboxScriptsEnabled: false });
+    // Every switch off: nothing else of the sandbox is served, these are.
+    orgWith({});
     const able = workerCan({ toolScripts: 'isolated' });
     expect((await sandboxFeatures()).toolScripts).toBe(true);
     able.mockRestore();

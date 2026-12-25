@@ -266,15 +266,8 @@ export async function sandboxFeatures(): Promise<SandboxFeatures> {
   // A settings outage opens nothing: closed, never open.
   if (!settings.ok) return NO_FEATURES;
   const org = settings.val;
-  // Nothing on means nothing to serve: the worker is not asked what it can do.
-  if (
-    !org.sandboxBrowserEnabled &&
-    !org.sandboxChartsEnabled &&
-    !org.sandboxWorkspacesEnabled &&
-    !org.sandboxScriptsEnabled
-  ) {
-    return NO_FEATURES;
-  }
+  // The worker is asked what it can do even with every switch off: tool
+  // scripts are built in and wait on no switch (below).
   const caps = await cachedCapabilities();
   const browser = org.sandboxBrowserEnabled && (caps?.browser ?? true);
   const charts = org.sandboxChartsEnabled && (caps?.charts ?? true);
