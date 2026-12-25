@@ -1755,6 +1755,7 @@ export default function ChatThread({
                 artifacts={state.artifacts}
                 overlay={backgroundShown ? threadOverlay : null}
                 onShowSubagent={setSubagent}
+                canStopSubagents={isOwner}
                 onReplyToAgent={agentsOffered ? addressAgent : null}
                 onWidgetDecision={isOwner ? beginWidgetTurn : null}
                 onAnswerForm={isOwner ? (text) => queueOrSend({ text, attachments: [] }) : null}

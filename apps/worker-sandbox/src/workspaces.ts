@@ -359,6 +359,8 @@ export interface ProcessChannel {
   /** A line longer than this ends the run: nothing on the pipe is unbounded. */
   maxLineBytes: number;
   onLine(line: string, send: (line: string) => void, stop: (why: string) => void): void;
+  /** The process is up: the same `send` and `stop`, for a word that answers no line of its own. */
+  onOpen?(send: (line: string) => void, stop: (why: string) => void): void;
 }
 
 /**
@@ -694,6 +696,7 @@ export function runProcess(input: RunInput, file: string, args: string[]): Promi
       // A process that exits with an answer still on its way closes the
       // pipe under the write: that is its exit, not a fault of this worker.
       child.stdin?.on('error', () => undefined);
+      channel.onOpen?.(send, stop);
       let pending: Buffer = Buffer.alloc(0);
       child.stdio[3]?.on('data', (chunk: Buffer) => {
         if (stopped !== null) return;

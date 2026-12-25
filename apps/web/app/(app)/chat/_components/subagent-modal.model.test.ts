@@ -82,6 +82,7 @@ describe('the helper bot modal', () => {
     expect(showsStop(working, true)).toBe(true);
     expect(canStop(working, true)).toBe(true);
     expect(stopLabel(working)).toBe('Stop helper bot');
+    expect(stopLabel(working, true)).toBe('Stop');
     // Someone the chat is shared with reads the run; they stop nothing.
     expect(showsStop(working, false)).toBe(false);
     for (const status of ['completed', 'failed', 'interrupted'] as const) {

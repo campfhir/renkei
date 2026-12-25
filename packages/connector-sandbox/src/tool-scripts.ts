@@ -22,10 +22,25 @@ import { isRecord } from '@renkei/guards';
 // ─── Bounds ─────────────────────────────────────────────────────────────────
 
 export const TOOL_SCRIPT_DEFAULT_TIMEOUT_MS = 2 * 60_000;
-/** The same ceiling as any script: one tool call's wait. */
-export const TOOL_SCRIPT_MAX_TIMEOUT_MS = 10 * 60_000;
+/**
+ * A working day. A program spends no model tokens while it runs, so what
+ * bounds it is how long the things it calls take, not what it costs to
+ * think: a sweep over every ticket of a year is a program's work.
+ */
+export const TOOL_SCRIPT_MAX_TIMEOUT_MS = 8 * 60 * 60_000;
 /** Tool calls one program may make; a loop that never ends stops here. */
-export const TOOL_SCRIPT_MAX_CALLS = 200;
+export const TOOL_SCRIPT_MAX_CALLS = 10_000;
+/**
+ * How long a program asked to stop — by the person, at its time limit, at
+ * its last call — has to return what it has before it is killed.
+ */
+export const TOOL_SCRIPT_STOP_GRACE_MS = 10_000;
+/** How often a run's stream says it is still there, so nothing in between hangs up on a quiet one. */
+export const TOOL_SCRIPT_BEAT_MS = 20_000;
+/** Programs one worker runs at once: each is a Node process that mostly waits on its calls. */
+export const TOOL_SCRIPT_MAX_CONCURRENT_RUNS = 16;
+/** Programs one caller has running at once on a worker. */
+export const TOOL_SCRIPT_MAX_RUNS_PER_CALLER = 4;
 /** One call's arguments or answer on the pipe, in bytes of JSON. */
 export const TOOL_SCRIPT_MAX_MESSAGE_BYTES = 900_000;
 /** V8's heap for one program, in megabytes: it shapes text, it does not hold a dataset. */
@@ -88,6 +103,21 @@ export function toolScriptAnswerOf(value: unknown): ToolScriptAnswer {
   };
 }
 
+/** Why a program was asked to stop before it was done. */
+export type ToolScriptStop = 'stopped' | 'time' | 'calls';
+
+/** What a program is told of each, as the reason on `run.reason` and on the calls it rejects. */
+export const TOOL_SCRIPT_STOP_REASONS: Record<ToolScriptStop, string> = {
+  stopped: 'The script was stopped',
+  time: 'The script reached its time limit',
+  calls: `The script reached its limit of ${TOOL_SCRIPT_MAX_CALLS} tool calls`,
+};
+
+/** The line that asks the harness to stop: its calls reject and the program wraps up. */
+export function toolScriptStopLine(why: ToolScriptStop): string {
+  return `${JSON.stringify({ stop: TOOL_SCRIPT_STOP_REASONS[why] })}\n`;
+}
+
 /** The line that answers call `id`, as the harness reads it on its stdin. */
 export function toolScriptAnswerLine(id: number, answer: ToolScriptAnswer): string {
   return `${JSON.stringify({ id, result: answer })}\n`;
@@ -105,6 +135,12 @@ export function toolScriptAnswerLine(id: number, answer: ToolScriptAnswer): stri
  * prints can be mistaken for either; what it returns goes out the same
  * way. `fetch`, `process` and `require` are the runtime's own and reach
  * nothing: the run has no network and an empty environment.
+ *
+ * A program is not cut off mid-sentence. Asked to stop (a `stop` line),
+ * the harness sets `run.stopped`, rejects the calls in flight and every
+ * later one with an error named ScriptStopped, and leaves the program
+ * TOOL_SCRIPT_STOP_GRACE_MS to return what it has; a program that threw
+ * only because it was stopped ends having printed what it printed.
  */
 export const TOOL_SCRIPT_HARNESS = String.raw`
 import { createWriteStream, readFileSync } from 'node:fs';
@@ -113,12 +149,26 @@ import { createInterface } from 'node:readline';
 const out = createWriteStream(null, { fd: 3 });
 const waiting = new Map();
 let next = 0;
+const run = { stopped: false, reason: null };
+
+function stoppedError() {
+  const error = new Error(run.reason + '; no more tool calls are made.');
+  error.name = 'ScriptStopped';
+  return error;
+}
 
 createInterface({ input: process.stdin }).on('line', (line) => {
   let message;
   try {
     message = JSON.parse(line);
   } catch {
+    return;
+  }
+  if (typeof message.stop === 'string' && !run.stopped) {
+    run.stopped = true;
+    run.reason = message.stop;
+    for (const call of waiting.values()) call.reject(stoppedError());
+    waiting.clear();
     return;
   }
   const call = waiting.get(message.id);
@@ -135,6 +185,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
 });
 
 function call(tool, args) {
+  if (run.stopped) return Promise.reject(stoppedError());
   return new Promise((resolve, reject) => {
     const id = next++;
     waiting.set(id, { tool, resolve, reject });
@@ -149,8 +200,8 @@ const tools = new Proxy(
 
 const AsyncFunction = (async () => {}).constructor;
 try {
-  const run = new AsyncFunction('tools', readFileSync('${TOOL_SCRIPT_CODE_FILE}', 'utf8'));
-  const value = await run(tools);
+  const main = new AsyncFunction('tools', 'run', readFileSync('${TOOL_SCRIPT_CODE_FILE}', 'utf8'));
+  const value = await main(tools, run);
   if (value !== undefined) {
     let line;
     try {
@@ -162,7 +213,9 @@ try {
   }
   process.exit(0);
 } catch (error) {
-  console.error(error && error.stack ? error.stack : String(error));
+  // Stopped, and the program did not catch it: said in one line, not as a fault of its own.
+  if (error && error.name === 'ScriptStopped') console.error(error.message);
+  else console.error(error && error.stack ? error.stack : String(error));
   process.exit(1);
 }
 `;

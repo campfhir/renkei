@@ -137,7 +137,9 @@ export function startInBackground(
   context: LocalToolContext,
   linked: ChatTaskView,
   go: (context: LocalToolContext) => Promise<McpToolResult>,
-  pollMs: number = TASK_CANCEL_POLL_MS
+  pollMs: number = TASK_CANCEL_POLL_MS,
+  /** What was sent off: a helper bot, or a tool script (execute-tools.ts). */
+  what: 'helper bot' | 'script' = 'helper bot'
 ): McpToolResult {
   const taskId = linked.id;
   const stop = new AbortController();
@@ -165,7 +167,7 @@ export function startInBackground(
           error: error instanceof Error ? error.message : String(error),
         }
       );
-      await settleLinkedTask(context, taskId, errorResult('The helper bot stopped unexpectedly.'));
+      await settleLinkedTask(context, taskId, errorResult(`The ${what} stopped unexpectedly.`));
     })
     .catch(() => {})
     .finally(() => {
@@ -174,7 +176,7 @@ export function startInBackground(
       release();
     });
   return textResult(
-    `Started a background helper bot on ${taskRef(linked)} “${linked.title}”. It completes the task when it reports. ` +
+    `Started a background ${what} on ${taskRef(linked)} “${linked.title}”. It completes the task when it ${what === 'script' ? 'ends, with its result' : 'reports'}. ` +
       'Carry on with other work, or call chat_task_wait to suspend until it finishes.',
     { taskId }
   );

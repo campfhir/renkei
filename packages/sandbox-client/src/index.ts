@@ -2875,6 +2875,12 @@ export interface WireToolScriptResult {
   truncated: boolean;
   durationMs: number;
   timeoutMs: number;
+  /**
+   * Why it was asked to stop before it was done — the caller's stop, its
+   * time limit, its last call — or null. A script asked to stop may still
+   * have returned what it had.
+   */
+  stopped: 'stopped' | 'time' | 'calls' | null;
   /** Tool calls the script asked for. */
   calls: number;
   /** What the script returned; absent when it returned nothing. */
@@ -2889,20 +2895,28 @@ export interface WireToolScriptResult {
  * token to call it as: each call the script asks for arrives here as a
  * line of the response, `onCall` makes it, and its answer is posted back
  * to the same instance. Calls the script made side by side are handed to
- * `onCall` side by side. Never retried, and a caller that goes away (the
- * signal) takes the script with it.
+ * `onCall` side by side. Never retried.
+ *
+ * `stop` asks the script to end and waits for it: the worker tells the
+ * program, gives it a few seconds to return what it has, and the outcome
+ * comes back as any run's does, with what it printed and returned. The
+ * `signal` is for a caller that is itself going away: the script is
+ * killed and nothing is read.
  */
 export async function sbRunToolScript(
   target: SandboxTarget,
   input: { code: string; timeoutMs?: number },
   options: {
     onCall(call: WireToolScriptCall): Promise<WireToolScriptAnswer>;
+    stop?: AbortSignal;
     signal?: AbortSignal;
   }
 ): Promise<ClientResult<WireToolScriptResult>> {
   const cfg = await endpointFor(target);
   if (!cfg) return { ok: false, err: { kind: 'unconfigured' } };
-  const wait = Math.min(15 * 60_000, (input.timeoutMs ?? 120_000) + 60_000);
+  // The worker's own clock ends the script; this one is for a worker that
+  // no longer answers at all.
+  const wait = (input.timeoutMs ?? 120_000) + 2 * 60_000;
   const timeout = AbortSignal.timeout(wait);
   const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
   const headers = { ...sandboxAuthHeaders(cfg), 'content-type': 'application/json' };
@@ -2942,6 +2956,21 @@ export async function sbRunToolScript(
     }).catch(() => undefined);
   };
 
+  // The stop is sent once the run has a name; asked before that, it waits for it.
+  let runId: string | null = null;
+  let stopSent = false;
+  const sendStop = (): void => {
+    if (runId === null || stopSent || !options.stop?.aborted) return;
+    stopSent = true;
+    void fetch(`${cfg.url}/v1/scripts/tools/stop`, {
+      method: 'POST',
+      headers,
+      body: wireBody({ ...target, runId }),
+      signal,
+    }).catch(() => undefined);
+  };
+  options.stop?.addEventListener('abort', sendStop, { once: true });
+
   let done: Record<string, unknown> | null = null;
   let failure: string | null = null;
   const take = (line: string): void => {
@@ -2952,7 +2981,10 @@ export async function sbRunToolScript(
       return;
     }
     if (!isRecord(message)) return;
-    if (message.type === 'done') done = message;
+    if (message.type === 'started' && typeof message.runId === 'string') {
+      runId = message.runId;
+      sendStop();
+    } else if (message.type === 'done') done = message;
     else if (message.type === 'failed') failure = str(message.message) || 'The script failed.';
     else if (
       message.type === 'call' &&
@@ -2984,6 +3016,8 @@ export async function sbRunToolScript(
   } catch (error) {
     if (options.signal?.aborted) return unreachable('The script was stopped.');
     return unreachable(error instanceof Error ? error.message : String(error));
+  } finally {
+    options.stop?.removeEventListener('abort', sendStop);
   }
   if (failure !== null) return unreachable(failure);
   // The stream ended with no outcome: the worker went away mid-run.
@@ -3002,6 +3036,10 @@ export async function sbRunToolScript(
       truncated: value.truncated === true,
       durationMs: num(value.durationMs),
       timeoutMs: num(value.timeoutMs),
+      stopped:
+        value.stopped === 'stopped' || value.stopped === 'time' || value.stopped === 'calls'
+          ? value.stopped
+          : null,
       calls: num(value.calls),
       ...('returned' in value ? { returned: value.returned } : {}),
       networkIsolated: value.networkIsolated === true,

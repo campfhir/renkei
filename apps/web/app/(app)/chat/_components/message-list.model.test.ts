@@ -773,6 +773,38 @@ describe('a tool script’s card', () => {
     expect(view.readOnly).toBe(false);
   });
 
+  it('stopped by the person, says so and how far it got', () => {
+    const view = subagentCardView(
+      script({ content: 'stopped', isError: true }),
+      'failed',
+      told('interrupted', 40),
+      null
+    );
+    expect(view.sentence).toBe('Stopped after 40 steps');
+  });
+
+  it('sent to the background, follows the run rather than the call that only started it', () => {
+    const sent = call(
+      's1',
+      'execute_tools',
+      { summary: 'Sweeping the year’s tickets', code: 'return 1;', task_id: 2, background: true },
+      { content: 'Started a background script on #2.' }
+    );
+    expect(subagentCardView(sent, 'done', told('running', 900), '12m')).toMatchObject({
+      sentence: 'Working through several steps in the background',
+      running: true,
+      taskRef: '#2',
+      liveCounts: '900 steps so far',
+    });
+    expect(subagentCardView(sent, 'done', null, null)).toMatchObject({
+      sentence: 'Steps sent to work in the background',
+      resultLabel: 'Sent off',
+    });
+    expect(subagentCardView(sent, 'done', told('completed', 4_000), null).sentence).toBe(
+      'Worked through 4000 steps'
+    );
+  });
+
   it('a helper bot’s card has no program to show', () => {
     expect(
       subagentCardView(call('d1', 'chat_delegate', { task: 'x' }, null), 'done', null, null).script

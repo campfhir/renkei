@@ -26,6 +26,7 @@ const DONE = {
   truncated: false,
   durationMs: 10,
   timeoutMs: 120_000,
+  stopped: null,
   calls: 0,
   networkIsolated: true,
   uidIsolated: true,
@@ -114,7 +115,12 @@ describe('execute_tools', () => {
     expect(result.content[0].text).toContain('Tool calls made: jira_search, chat_note.');
     // The raw results stay out of what the model reads.
     expect(result.content[0].text).not.toContain('OPS-1');
-    expect(callTool).toHaveBeenCalledWith('jira_search', { jql: 'open' }, 120_000, undefined);
+    expect(callTool).toHaveBeenCalledWith(
+      'jira_search',
+      { jql: 'open' },
+      120_000,
+      expect.any(AbortSignal)
+    );
     expect(note).toHaveBeenCalledWith(
       { text: 'two' },
       expect.objectContaining({ toolUseId: 'toolu_1:1', subagents: undefined })
@@ -198,6 +204,68 @@ describe('execute_tools', () => {
     expect(result.content[0].text).toContain('Tool calls made: chat_note.');
     expect(result.content[0].text).toContain('TypeError: x is not iterable');
     expect(kept.finish.mock.calls[0][1].status).toBe('failed');
+  });
+
+  it('stopped with the turn, the program is told rather than cut off, and the model reads what it had', async () => {
+    const kept = recorder();
+    const turn = new AbortController();
+    const runScript = jest.fn<ReturnType<RunScript>, Parameters<RunScript>>(
+      async (_target, _input, options) => {
+        await options.onCall({ id: 0, tool: 'jira_search', args: {} });
+        turn.abort();
+        // The sandbox's side of a stop: the program wrapped up and returned.
+        expect(options.stop?.aborted).toBe(true);
+        return {
+          ok: true,
+          val: { ...DONE, interrupted: true, stopped: 'stopped', returned: { read: 1, left: 11 } },
+        };
+      }
+    );
+    const tool = executeToolsTool({
+      surface: surface(),
+      mcp: connectors(async () => textResult('ok')),
+      local: () => null,
+      runScript,
+    });
+    const result = await tool.execute(INPUT, context({ subagents: kept, signal: turn.signal }));
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('The script was stopped before it finished.');
+    expect(result.content[0].text).toContain('"left": 11');
+    expect(result.content[0].text).toContain('Tool calls made: jira_search.');
+    expect(kept.finish.mock.calls[0][1].status).toBe('interrupted');
+  });
+
+  it('a call still waiting its turn when the stop comes is not made', async () => {
+    const callTool = jest.fn(async () => textResult('ok'));
+    const turn = new AbortController();
+    turn.abort();
+    const tool = executeToolsTool({
+      surface: surface(),
+      mcp: connectors(callTool),
+      local: () => null,
+      runScript: sandbox(
+        async (call) => (await call({ id: 0, tool: 'jira_search', args: {} })).isError
+      ),
+    });
+    await tool.execute(INPUT, context({ signal: turn.signal }));
+    expect(callTool).not.toHaveBeenCalled();
+  });
+
+  it('refuses a long run the reply would wait on, and says how to send it to the background', async () => {
+    const runScript = sandbox(async () => 1);
+    const tool = executeToolsTool({ surface: surface(), mcp: null, local: () => null, runScript });
+    const result = await tool.execute({ ...INPUT, timeoutSeconds: 3_600 }, context());
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('task_id with background: true');
+    expect(runScript).not.toHaveBeenCalled();
+  });
+
+  it('a background script needs a task to report to', async () => {
+    const runScript = sandbox(async () => 1);
+    const tool = executeToolsTool({ surface: surface(), mcp: null, local: () => null, runScript });
+    const result = await tool.execute({ ...INPUT, background: true }, context());
+    expect(result.content[0].text).toContain('needs a task to report to');
+    expect(runScript).not.toHaveBeenCalled();
   });
 
   it('keeps the files its calls handed back, for the chat and not for the model to read again', async () => {

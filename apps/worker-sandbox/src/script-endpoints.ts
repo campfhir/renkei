@@ -28,6 +28,7 @@ import { randomUUID } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import {
   scriptTimeoutMs,
+  TOOL_SCRIPT_BEAT_MS,
   toolScriptAnswerOf,
   toolScriptTimeoutMs,
   validateInputFileIds,
@@ -169,7 +170,12 @@ export function createScriptHandlers(deps: ScriptHandlerDeps) {
   /** The tool scripts running now: who started each, and the calls it waits on. */
   const toolRuns = new Map<
     string,
-    { subject: string; waiting: Map<number, (answer: ToolScriptAnswer) => void> }
+    {
+      subject: string;
+      waiting: Map<number, (answer: ToolScriptAnswer) => void>;
+      /** Asks the program to stop and wrap up (tool-scripts.ts). */
+      stop: AbortController;
+    }
   >();
 
   async function runTools(body: Body, response: ServerResponse): Promise<void> {
@@ -197,6 +203,7 @@ export function createScriptHandlers(deps: ScriptHandlerDeps) {
       if (!response.writableFinished) gone.abort();
     });
     const runId = randomUUID();
+    const stop = new AbortController();
     const waiting = new Map<number, (answer: ToolScriptAnswer) => void>();
     let streaming = false;
     const say = (message: Record<string, unknown>): void => {
@@ -211,12 +218,21 @@ export function createScriptHandlers(deps: ScriptHandlerDeps) {
       }
       response.write(`${JSON.stringify(message)}\n`);
     };
-    toolRuns.set(runId, { subject: target.subject, waiting });
+    toolRuns.set(runId, { subject: target.subject, waiting, stop });
+    // A program that waits a long while on nothing still has a caller:
+    // a line now and then keeps whatever sits in between from hanging up.
+    const beat: { timer?: ReturnType<typeof setInterval> } = {};
     try {
       const outcome = await runner.run(target, {
         code: code.code,
         timeoutMs: toolScriptTimeoutMs(body.timeoutMs),
         signal: gone.signal,
+        stop: stop.signal,
+        onStarted: () => {
+          say({ type: 'started', runId });
+          beat.timer = setInterval(() => say({ type: 'beat' }), TOOL_SCRIPT_BEAT_MS);
+          beat.timer.unref();
+        },
         onCall: (call) =>
           new Promise<ToolScriptAnswer>((resolve) => {
             waiting.set(call.id, resolve);
@@ -234,6 +250,7 @@ export function createScriptHandlers(deps: ScriptHandlerDeps) {
         truncated: outcome.truncated,
         durationMs: outcome.durationMs,
         timeoutMs: outcome.timeoutMs,
+        stopped: outcome.stopped,
         calls: outcome.calls,
         ...(outcome.returned ? { returned: outcome.returned.value } : {}),
         networkIsolated: outcome.networkIsolated,
@@ -253,8 +270,23 @@ export function createScriptHandlers(deps: ScriptHandlerDeps) {
       say({ type: 'failed', message: error instanceof Error ? error.message : String(error) });
       response.end();
     } finally {
+      clearInterval(beat.timer);
       toolRuns.delete(runId);
     }
+  }
+
+  /**
+   * The caller asks a run of its own to stop: the program is told, has a
+   * few seconds to return what it has, and the run's stream then ends
+   * with its outcome as any run's does.
+   */
+  async function stopTools(body: Body, response: ServerResponse): Promise<void> {
+    const target = targetOf(body);
+    if (!target) return sendError(response, 400, 'bad_request');
+    const run = toolRuns.get(str(body.runId));
+    if (!run || run.subject !== target.subject) return sendError(response, 404, 'not_found');
+    run.stop.abort();
+    sendJson(response, 200, { ok: true });
   }
 
   async function answerTool(body: Body, response: ServerResponse): Promise<void> {
@@ -275,6 +307,7 @@ export function createScriptHandlers(deps: ScriptHandlerDeps) {
     if (op === 'run') return run(body, response);
     if (op === 'tools/run') return runTools(body, response);
     if (op === 'tools/answer') return answerTool(body, response);
+    if (op === 'tools/stop') return stopTools(body, response);
     return sendError(response, 404, 'unknown_operation');
   }
 

@@ -61,7 +61,8 @@ describe('tool script timeout', () => {
   it('takes the default with none asked, and holds a long one to the ceiling', () => {
     expect(toolScriptTimeoutMs(undefined)).toBe(TOOL_SCRIPT_DEFAULT_TIMEOUT_MS);
     expect(toolScriptTimeoutMs(-1)).toBe(TOOL_SCRIPT_DEFAULT_TIMEOUT_MS);
-    expect(toolScriptTimeoutMs(60 * 60_000)).toBe(TOOL_SCRIPT_MAX_TIMEOUT_MS);
+    expect(toolScriptTimeoutMs(60 * 60_000)).toBe(60 * 60_000);
+    expect(toolScriptTimeoutMs(48 * 60 * 60_000)).toBe(TOOL_SCRIPT_MAX_TIMEOUT_MS);
     expect(toolScriptTimeoutMs(5_000)).toBe(5_000);
   });
 });

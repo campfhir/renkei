@@ -156,6 +156,10 @@ services:
       DELEGATE_WORKER_URL: http://renkei-worker-delegate:8096
       DELEGATE_WORKER_API_KEY: ${DELEGATE_KEY_AGENTS:-renkei-dev-delegate-key-agents}
       RENKEI_WEB_INTERNAL_URL: http://app:3000
+      # A bot's tool script (execute_tools) runs on the sandbox service;
+      # left unset, bots are simply not offered it.
+      SANDBOX_WORKER_URL: http://renkei-worker-sandbox:8092
+      SANDBOX_WORKER_API_KEY: ${SANDBOX_WORKER_API_KEY:-renkei-dev-sandbox-key}
       # The chat retention sweep deletes attachment blobs; same emulator
       # settings as the app service.
       BLOB_STORE_PROVIDER: azure

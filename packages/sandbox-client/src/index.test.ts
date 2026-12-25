@@ -526,6 +526,44 @@ describe('sbRunToolScript', () => {
     });
   });
 
+  it('asked to stop, tells the worker which run and still reads what the script had', async () => {
+    const stop = new AbortController();
+    stop.abort();
+    fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      String(url).endsWith('/tools/run')
+        ? stream(
+            { type: 'started', runId: 'run-9' },
+            { type: 'beat' },
+            {
+              type: 'done',
+              exitCode: 0,
+              stdout: 'read 3 of 9',
+              stderr: '',
+              interrupted: true,
+              stopped: 'stopped',
+              calls: 3,
+              returned: { read: 3 },
+            }
+          )
+        : new Response(JSON.stringify({ ok: true }))
+    );
+    const ran = await sbRunToolScript(
+      TARGET,
+      { code: 'return 1' },
+      { onCall: async () => ({ text: '', data: null, isError: false }), stop: stop.signal }
+    );
+    if (!ran.ok) throw new Error('expected a result');
+    expect(ran.val).toMatchObject({
+      stopped: 'stopped',
+      interrupted: true,
+      stdout: 'read 3 of 9',
+      returned: { read: 3 },
+    });
+    const stopped = fetchSpy.mock.calls.filter(([url]) => String(url).endsWith('/tools/stop'));
+    expect(stopped).toHaveLength(1);
+    expect(JSON.parse(String(stopped[0][1]?.body))).toEqual({ ...TARGET, runId: 'run-9' });
+  });
+
   it('answers a call whose handler threw as a failed call', async () => {
     fetchSpy = jest
       .spyOn(globalThis, 'fetch')

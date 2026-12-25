@@ -2,10 +2,16 @@ import {
   SCRIPT_ANSWER_MAX_CHARS,
   decideScriptCall,
   scriptAnswerOf,
+  SCRIPT_RECORD_MAX_CALLS,
+  emptyTally,
+  scriptFailed,
   scriptReport,
   scriptSummaryOf,
+  scriptTimeLimit,
   scriptTranscript,
+  tallyCall,
   type ScriptCallRecord,
+  type ScriptTally,
   type ScriptOutcome,
   type ScriptSurface,
 } from './execute-tools.model';
@@ -137,6 +143,8 @@ const call = (more: Partial<ScriptCallRecord>): ScriptCallRecord => ({
   ...more,
 });
 
+const tallied = (calls: ScriptCallRecord[]): ScriptTally => calls.reduce(tallyCall, emptyTally());
+
 const ended = (more: Partial<ScriptOutcome> = {}): ScriptOutcome => ({
   exitCode: 0,
   stdout: '',
@@ -150,11 +158,14 @@ const ended = (more: Partial<ScriptOutcome> = {}): ScriptOutcome => ({
 
 describe('what the model reads back', () => {
   it('gives the return value, what was printed, and the tools that were called', () => {
-    const report = scriptReport(ended({ returned: { total: 3 }, stdout: 'done\n' }), [
-      call({ id: 0 }),
-      call({ id: 1, tool: 'jira_get_issue' }),
-      call({ id: 2, tool: 'jira_get_issue' }),
-    ]);
+    const report = scriptReport(
+      ended({ returned: { total: 3 }, stdout: 'done\n' }),
+      tallied([
+        call({ id: 0 }),
+        call({ id: 1, tool: 'jira_get_issue' }),
+        call({ id: 2, tool: 'jira_get_issue' }),
+      ])
+    );
     expect(report).toContain('The script finished.');
     expect(report).toContain('Tool calls made: jira_search, jira_get_issue ×2.');
     expect(report).toContain('"total": 3');
@@ -162,38 +173,85 @@ describe('what the model reads back', () => {
   });
 
   it('names what a failed script already did, and what it was not let do', () => {
-    const report = scriptReport(ended({ exitCode: 1, stderr: 'Error: boom' }), [
-      call({ id: 0, tool: 'chat_write_file' }),
-      call({
-        id: 1,
-        tool: 'jira_add_comment',
-        refused: true,
-        answer: { text: 'needs permission', data: null, isError: true },
-      }),
-    ]);
+    const report = scriptReport(
+      ended({ exitCode: 1, stderr: 'Error: boom' }),
+      tallied([
+        call({ id: 0, tool: 'chat_write_file' }),
+        call({
+          id: 1,
+          tool: 'jira_add_comment',
+          refused: true,
+          answer: { text: 'needs permission', data: null, isError: true },
+        }),
+      ])
+    );
     expect(report).toContain('The script failed.');
     expect(report).toContain('Tool calls made: chat_write_file.');
     expect(report).toContain('Not run from the script: jira_add_comment.');
     expect(report).toContain('Error:\nError: boom');
   });
 
-  it('says a script ran out of time', () => {
-    expect(scriptReport(ended({ exitCode: null, timedOut: true }), [])).toContain(
-      'stopped at its 120s limit'
+  it('tells the model what each failed call said, in the tool’s own words, once each', () => {
+    const failed = {
+      text: 'OPS-9 does not exist\nor you cannot see it',
+      data: null,
+      isError: true,
+    };
+    const report = scriptReport(
+      ended(),
+      tallied([
+        call({ id: 0, tool: 'jira_get_issue', answer: failed }),
+        call({ id: 1, tool: 'jira_get_issue', answer: failed }),
+        call({ id: 2, tool: 'jira_get_issue' }),
+      ])
     );
+    expect(report).toContain('Tool calls made: jira_get_issue ×3. 2 of them failed.');
+    expect(report).toContain(
+      'Calls that failed or were not run:\n- jira_get_issue: OPS-9 does not exist or you cannot see it'
+    );
+    expect(report.match(/OPS-9 does not exist/g)).toHaveLength(1);
+  });
+
+  it('says a script ran out of time, and that what it printed is not the whole work', () => {
+    const report = scriptReport(
+      ended({ exitCode: null, timedOut: true, stopped: 'time', stdout: 'read 40 of 90\n' }),
+      emptyTally()
+    );
+    expect(report).toContain('stopped at its 2 min limit');
+    expect(report).toContain('the work is NOT complete');
+    expect(report).toContain('Printed:\nread 40 of 90');
+  });
+
+  it('a stopped script that wrapped up is still not finished: its return is what it had by then', () => {
+    const outcome = ended({ stopped: 'stopped', interrupted: true, returned: { read: 40 } });
+    expect(scriptFailed(outcome)).toBe(true);
+    const report = scriptReport(outcome, tallied([call({ id: 0 })]));
+    expect(report).toContain('The script was stopped before it finished.');
+    expect(report).toContain('It returned what it had by then');
+    expect(report).toContain('"read": 40');
+    expect(report).toContain('Tool calls made: jira_search.');
+  });
+
+  it('names a long limit in hours', () => {
+    expect(
+      scriptReport(ended({ stopped: 'time', timeoutMs: 8 * 3_600_000 }), emptyTally())
+    ).toContain('at its 8 h limit');
   });
 
   it('keeps warnings to itself when the script finished', () => {
-    expect(scriptReport(ended({ stderr: 'a warning' }), [])).not.toContain('a warning');
+    expect(scriptReport(ended({ stderr: 'a warning' }), emptyTally())).not.toContain('a warning');
   });
 });
 
 describe('the record of a run', () => {
   it('is each call and its answer, in order, keyed under the script’s own call', () => {
-    const transcript = scriptTranscript('toolu_1', [
-      call({ id: 0, args: { jql: 'x' } }),
-      call({ id: 1, answer: { text: 'nope', data: null, isError: true } }),
-    ]);
+    const transcript = scriptTranscript(
+      'toolu_1',
+      tallied([
+        call({ id: 0, args: { jql: 'x' } }),
+        call({ id: 1, answer: { text: 'nope', data: null, isError: true } }),
+      ])
+    );
     expect(transcript).toHaveLength(4);
     expect(transcript[0]).toEqual({
       role: 'assistant',
@@ -204,6 +262,52 @@ describe('the record of a run', () => {
       toolUseId: 'toolu_1:1',
       content: 'nope',
       isError: true,
+    });
+  });
+});
+
+describe('a script of thousands of calls', () => {
+  it('counts every call and keeps only the latest for the record', () => {
+    const tally = emptyTally();
+    for (let id = 0; id < SCRIPT_RECORD_MAX_CALLS + 50; id += 1) tallyCall(tally, call({ id }));
+    expect(tally.total).toBe(SCRIPT_RECORD_MAX_CALLS + 50);
+    expect(tally.ran.get('jira_search')).toBe(SCRIPT_RECORD_MAX_CALLS + 50);
+    expect(tally.recent).toHaveLength(SCRIPT_RECORD_MAX_CALLS);
+    expect(tally.recent[0].id).toBe(50);
+  });
+
+  it('cuts a long answer and long arguments in the record', () => {
+    const tally = tallied([
+      call({
+        args: { body: 'x'.repeat(10_000) },
+        answer: { text: 'y'.repeat(50_000), data: { big: true }, isError: false },
+      }),
+    ]);
+    expect(tally.recent[0].answer.text.length).toBeLessThan(5_000);
+    expect(tally.recent[0].answer.data).toBeNull();
+    expect(JSON.stringify(tally.recent[0].args).length).toBeLessThan(2_100);
+  });
+});
+
+describe('how long a script may run', () => {
+  const limits = { defaultMs: 120_000, inTurnMaxMs: 300_000, maxMs: 8 * 3_600_000 };
+
+  it('takes the default with nothing asked', () => {
+    expect(scriptTimeLimit(undefined, false, limits)).toEqual({ ok: true, timeoutMs: 120_000 });
+  });
+
+  it('one the reply waits on has what the turn can spare, and is told how to run longer', () => {
+    expect(scriptTimeLimit(300, false, limits)).toEqual({ ok: true, timeoutMs: 300_000 });
+    const refused = scriptTimeLimit(3_600, false, limits);
+    expect(refused.ok).toBe(false);
+    expect(!refused.ok && refused.message).toContain('background: true');
+  });
+
+  it('one in the background has up to the day', () => {
+    expect(scriptTimeLimit(3_600, true, limits)).toEqual({ ok: true, timeoutMs: 3_600_000 });
+    expect(scriptTimeLimit(48 * 3_600, true, limits)).toEqual({
+      ok: true,
+      timeoutMs: 8 * 3_600_000,
     });
   });
 });

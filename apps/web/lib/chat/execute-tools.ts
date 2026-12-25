@@ -15,9 +15,18 @@
  * execute-tools.model.ts: as a code space's Auto mode decides, with a
  * refusal where Auto mode would stop and ask.
  *
- * The run is kept the way a helper bot's is (subagent-runs.ts): each
- * call the script made and what it got, keyed to this call, for the card
- * in the thread. Nothing of that record is read back into a model.
+ * The run is kept the way a helper bot's is (subagent-runs.ts): the
+ * calls the script made and what each got, keyed to this call, for the
+ * card in the thread. Nothing of that record is read back into a model.
+ *
+ * A program spends no model tokens while it runs, so it may run for
+ * hours and call thousands of times. One the reply waits on has what the
+ * turn can spare; a longer one works a task of the chat's list in the
+ * background, as a background helper bot does (subagent-tasks.ts), and
+ * its result completes the task. Either is stopped like a helper bot —
+ * the person's Stop on its card, its task cancelled, the turn's own Stop
+ * — and a stop is not a kill: the program is told, hands back what it
+ * has, and the model reads that with what was and was not done.
  */
 
 import type { LlmToolDef } from '@renkei/agent-llm';
@@ -26,7 +35,6 @@ import {
   TOOL_SCRIPT_DEFAULT_TIMEOUT_MS,
   TOOL_SCRIPT_MAX_CALLS,
   TOOL_SCRIPT_MAX_TIMEOUT_MS,
-  toolScriptTimeoutMs,
   validateScriptCode,
 } from '@renkei/connector-sandbox';
 import {
@@ -40,17 +48,22 @@ import {
   SCRIPT_CONCURRENCY,
   SCRIPT_SUMMARY_MAX_CHARS,
   decideScriptCall,
+  emptyTally,
   refusedAnswer,
   scriptAnswerOf,
   scriptFailed,
   scriptReport,
   scriptSummaryOf,
+  scriptTimeLimit,
   scriptTranscript,
+  tallyCall,
   type ScriptAnswer,
-  type ScriptCallRecord,
   type ScriptSurface,
 } from './execute-tools.model';
+import { watchSubagentStop } from './subagent-stops';
+import { namesTask, settleLinkedTask, startInBackground, startLinkedTask } from './subagent-tasks';
 import { EXECUTE_TOOLS_TOOL } from './subagent-tools';
+import type { ChatTaskView } from './tasks/graph';
 
 export { EXECUTE_TOOLS_TOOL } from './subagent-tools';
 
@@ -59,7 +72,13 @@ const CALL_TIMEOUT_MS = 120_000;
 /** Files one script's calls may hand the chat. */
 const SCRIPT_MAX_DOCUMENTS = 50;
 /** How often the kept record is brought up to date while a script runs. */
-const PROGRESS_EVERY_MS = 1_000;
+const PROGRESS_EVERY_MS = 2_000;
+/** How often a quiet script's record is touched, so the sweep knows it is alive (subagent-recovery.ts). */
+const HEARTBEAT_EVERY_MS = 20_000;
+/** How often a script looks at whether it was stopped from another process. */
+const STOP_POLL_MS = 10_000;
+/** What a script the reply waits on may take where the turn says nothing. */
+const IN_TURN_DEFAULT_MAX_MS = 5 * 60_000;
 /** Past the script's own longest run, so the turn's per-tool race never fires on one still going. */
 export const EXECUTE_TOOLS_TIMEOUT_MS = TOOL_SCRIPT_MAX_TIMEOUT_MS + 90_000;
 
@@ -77,63 +96,108 @@ export interface ExecuteToolsOptions {
     timeoutMs: number | null;
     run(args: Record<string, unknown>, context: LocalToolContext): Promise<McpToolResult>;
   } | null;
+  /**
+   * The longest a script the reply waits on may run: what the turn's own
+   * clock can spare. Longer ones go to the background, on a task.
+   */
+  inTurnMaxMs?: number;
+  /** Whether the chat keeps a task list, so a script can work one in the background. */
+  tasks?: boolean;
   /** Runs the program; the sandbox's, or a fake in tests. */
   runScript?: typeof sbRunToolScript;
   now?: () => number;
 }
 
-const DESCRIPTION =
-  'Run a JavaScript program that calls this chat’s tools itself, and get back only what it ' +
-  'returns or prints. Use it whenever a task takes several tool calls whose results you would ' +
-  'only pass along, filter, join or count — reading every ticket a search found, checking a ' +
-  'list of pages, totalling across systems: one call here instead of one per item, done the ' +
-  'same way every time, with none of the raw results in this conversation. For a single call, ' +
-  'or when you need to read a result and think before the next, call the tool directly.\n\n' +
-  'The code is the body of an async function. `tools.<name>(args)` calls any tool of this ' +
-  'chat by its exact name with the arguments its schema takes, and resolves to ' +
-  '`{ text, data }`: `text` is what the tool says, `data` its structured answer when it has ' +
-  'one (or its text parsed, when that is JSON), else null — check before relying on a field. ' +
-  'A tool that fails rejects with an Error carrying its message; catch it where one failure ' +
-  'should not end the run. Use `Promise.all` for calls that do not depend on each other. ' +
-  '`return` a value (JSON) and/or `console.log` what you need; keep it to what you will ' +
-  'actually use. There is no network, no filesystem worth using and no `require` of packages: ' +
-  'the tools are the only way out.\n\n' +
-  'Tools that only read run freely. A tool that creates, changes or sends something runs ' +
-  'only if the person lets it run without asking; otherwise the call rejects and says so — ' +
-  'make that call yourself afterwards, outside the script. Tools that show the person a card ' +
-  'or a form, or hand work to a bot, cannot be called from a script. ' +
-  `A script makes at most ${TOOL_SCRIPT_MAX_CALLS} calls and runs for ` +
-  `${TOOL_SCRIPT_DEFAULT_TIMEOUT_MS / 1000}s unless timeoutSeconds says longer. ` +
-  'If it fails partway, the calls it already made were made: read the result before running it again.';
+const hours = TOOL_SCRIPT_MAX_TIMEOUT_MS / 3_600_000;
 
-export const EXECUTE_TOOLS_DEF: LlmToolDef = {
-  name: EXECUTE_TOOLS_TOOL,
-  description: DESCRIPTION,
-  inputSchema: {
-    type: 'object',
-    properties: {
-      summary: {
-        type: 'string',
-        minLength: 1,
-        maxLength: SCRIPT_SUMMARY_MAX_CHARS,
-        description:
-          'What this does, for the person, in a few plain words: "Reading the 12 open tickets and totalling hours".',
+function description(inTurnMaxMs: number, tasks: boolean): string {
+  return (
+    'Run a JavaScript program that calls this chat’s tools itself, and get back only what it ' +
+    'returns or prints. Prefer it whenever a task takes several tool calls whose results you would ' +
+    'only pass along, filter, join or count — reading every ticket a search found, checking a ' +
+    'list of pages, totalling across systems, working through hundreds of records: one call here ' +
+    'instead of one per item, done the same way every time, with none of the raw results in this ' +
+    'conversation. A program costs nothing to think with while it runs, so it can do far more ' +
+    'than you could call by call. For a single call, or when you must read a result and think ' +
+    'before the next, call the tool directly.\n\n' +
+    'The code is the body of an async function. `tools.<name>(args)` calls any tool of this ' +
+    'chat by its exact name with the arguments its schema takes, and resolves to ' +
+    '`{ text, data }`: `text` is what the tool says, `data` its structured answer when it has ' +
+    'one (or its text parsed, when that is JSON), else null — check before relying on a field. ' +
+    'A tool that fails rejects with an Error carrying the tool’s own message (`error.tool` names ' +
+    'it): catch it where one failure should not end the run, and collect the failures to return ' +
+    'with the rest. Use `Promise.all` for calls that do not depend on each other (four run at ' +
+    'once). `return` a value (JSON) and/or `console.log` what you need; keep it to what you will ' +
+    'actually use. There is no network, no filesystem worth using and no `require` of packages: ' +
+    'the tools are the only way out.\n\n' +
+    'Tools that only read run freely. A tool that creates, changes or sends something runs ' +
+    'only if the person lets it run without asking; otherwise the call rejects and says so — ' +
+    'make that call yourself afterwards, outside the script. Tools that show the person a card ' +
+    'or a form, or hand work to a bot, cannot be called from a script.\n\n' +
+    `A script makes at most ${TOOL_SCRIPT_MAX_CALLS} calls. One this reply waits on runs for ` +
+    `${TOOL_SCRIPT_DEFAULT_TIMEOUT_MS / 1000}s unless timeoutSeconds says longer, up to ${Math.round(inTurnMaxMs / 60_000)} minutes. ` +
+    (tasks
+      ? `For longer work — up to ${hours} hours — create a task (chat_task_create) and pass its number as task_id with background: true: ` +
+        'the call answers at once, the script works on while you carry on or wait (chat_task_wait), and its result completes the task. '
+      : '') +
+    'The person can stop a script at any time, and it stops at its limits. It is then told, not ' +
+    'killed: calls in flight and every later call reject with an error named ScriptStopped, ' +
+    '`run.stopped` turns true, and the program has ten seconds to return. So in anything long, ' +
+    'keep results as you go, `console.log` progress, and on a stop return what you have with ' +
+    'what is left to do. Whatever ends it — finished, failed, stopped — you are told which ' +
+    'calls were made, which failed and why, and everything it printed or returned: read that ' +
+    'before running anything again, because the calls it made were made.'
+  );
+}
+
+function definition(inTurnMaxMs: number, tasks: boolean): LlmToolDef {
+  return {
+    name: EXECUTE_TOOLS_TOOL,
+    description: description(inTurnMaxMs, tasks),
+    inputSchema: {
+      type: 'object',
+      properties: {
+        summary: {
+          type: 'string',
+          minLength: 1,
+          maxLength: SCRIPT_SUMMARY_MAX_CHARS,
+          description:
+            'What this does, for the person, in a few plain words: "Reading the 12 open tickets and totalling hours".',
+        },
+        code: {
+          type: 'string',
+          minLength: 1,
+          description:
+            'The body of an async function, in JavaScript, with `tools` and `run` in scope.',
+        },
+        timeoutSeconds: {
+          type: 'integer',
+          minimum: 5,
+          maximum: TOOL_SCRIPT_MAX_TIMEOUT_MS / 1000,
+          description: `How long it may run (default ${TOOL_SCRIPT_DEFAULT_TIMEOUT_MS / 1000}).`,
+        },
+        ...(tasks
+          ? {
+              task_id: {
+                type: ['integer', 'string'],
+                description:
+                  'A task of this chat’s list (its number) the script works: it goes in progress now and the script’s result completes it.',
+              },
+              background: {
+                type: 'boolean',
+                description:
+                  'Needs task_id. Return at once and let the script work while you carry on; its task completes with its result. Wait for it with chat_task_wait.',
+              },
+            }
+          : {}),
       },
-      code: {
-        type: 'string',
-        minLength: 1,
-        description: 'The body of an async function, in JavaScript, with `tools` in scope.',
-      },
-      timeoutSeconds: {
-        type: 'integer',
-        minimum: 5,
-        maximum: TOOL_SCRIPT_MAX_TIMEOUT_MS / 1000,
-        description: `How long it may run (default ${TOOL_SCRIPT_DEFAULT_TIMEOUT_MS / 1000}).`,
-      },
+      required: ['summary', 'code'],
     },
-    required: ['summary', 'code'],
-  },
-};
+  };
+}
+
+/** The tool as a chat with a task list and five minutes to spare is offered it. */
+export const EXECUTE_TOOLS_DEF: LlmToolDef = definition(IN_TURN_DEFAULT_MAX_MS, true);
 
 /** At most `limit` of `work` at once; the rest in the order they came. */
 function limiter(limit: number): <T>(work: () => Promise<T>) => Promise<T> {
@@ -176,11 +240,200 @@ function sandboxTargetOf(context: LocalToolContext): SandboxTarget {
     : { subject: context.subject };
 }
 
+/** One script, asked for and checked. */
+interface ScriptRun {
+  toolUseId: string;
+  code: string;
+  summary: string;
+  timeoutMs: number;
+  linked: ChatTaskView | null;
+  background: boolean;
+}
+
 export function executeToolsTool(options: ExecuteToolsOptions): LocalTool {
   const runScript = options.runScript ?? sbRunToolScript;
   const now = options.now ?? Date.now;
+  const inTurnMaxMs = options.inTurnMaxMs ?? IN_TURN_DEFAULT_MAX_MS;
+  const tasks = options.tasks !== false;
+
+  /** Runs one script to its end, under `context` (the turn's, or the background's). */
+  const work = async (script: ScriptRun, context: LocalToolContext): Promise<McpToolResult> => {
+    const { toolUseId, timeoutMs } = script;
+    const tally = emptyTally();
+    // Files the script's calls handed back (a document written, a chart
+    // drawn): kept for the chat as any call's are, and not read back to
+    // the model, which asked for a program so that it would not be.
+    const documents: unknown[] = [];
+    const keep = (result: McpToolResult): McpToolResult => {
+      const handed = result.meta.renkeiDocuments;
+      if (Array.isArray(handed)) {
+        documents.push(...handed.slice(0, SCRIPT_MAX_DOCUMENTS - documents.length));
+      }
+      return result;
+    };
+    const meta = (): Record<string, unknown> =>
+      documents.length ? { renkeiDocuments: documents, renkeiDocumentsShown: false } : {};
+
+    const recorder = toolUseId ? context.subagents : undefined;
+    const runId =
+      (await recorder?.start({
+        toolUseId,
+        task: script.summary || 'A tool script',
+        instructions: null,
+        readOnly: false,
+        maxSteps: 1,
+        model: null,
+        taskId: script.linked?.id ?? null,
+        background: script.background,
+      })) ?? null;
+
+    // Stopped three ways, all of them a word to the program rather than
+    // a kill: the person's Stop on this run (here, or on another replica,
+    // seen on its row), and whatever ends its context — the turn's Stop,
+    // or for a background script its task cancelled or the process going.
+    const stop = new AbortController();
+    const unwatch = toolUseId
+      ? watchSubagentStop(context.chatId, toolUseId, stop)
+      : () => undefined;
+    const onContextEnd = (): void => stop.abort();
+    if (context.signal?.aborted) stop.abort();
+    else context.signal?.addEventListener('abort', onContextEnd, { once: true });
+
+    // The record follows the run for whoever has the card open, on a
+    // clock rather than on every call of a script that makes thousands;
+    // a quiet stretch still touches it, so it is known to be alive.
+    let lastTool: string | null = null;
+    let dirty = false;
+    let toldAt = now();
+    const tick = setInterval(() => {
+      if (!runId) return;
+      if (!dirty && now() - toldAt < HEARTBEAT_EVERY_MS) return;
+      const withTranscript = dirty;
+      dirty = false;
+      toldAt = now();
+      void recorder
+        ?.progress(runId, {
+          steps: 1,
+          toolCalls: tally.total,
+          lastTool,
+          usage: { inputTokens: 0, outputTokens: 0 },
+          ...(withTranscript ? { transcript: scriptTranscript(toolUseId, tally) } : {}),
+        })
+        .catch(() => undefined);
+    }, PROGRESS_EVERY_MS);
+    tick.unref?.();
+    const poll = setInterval(() => {
+      if (!runId || stop.signal.aborted) return;
+      void recorder
+        ?.stopped?.(runId)
+        .then((reason) => {
+          if (reason !== null) stop.abort();
+        })
+        .catch(() => undefined);
+    }, STOP_POLL_MS);
+    poll.unref?.();
+
+    const inTurn = limiter(SCRIPT_CONCURRENCY);
+    const call = async (asked: WireToolScriptCall): Promise<ScriptAnswer> => {
+      const decision = decideScriptCall(options.surface, asked.tool);
+      const startedAt = now();
+      let answer: ScriptAnswer;
+      if (!decision.run) {
+        answer = refusedAnswer(decision.why);
+      } else {
+        answer = await inTurn(async () => {
+          // Asked for before the stop and still waiting its turn: not made.
+          if (stop.signal.aborted) return refusedAnswer('The script was stopped.');
+          try {
+            const local = options.local(asked.tool);
+            if (local) {
+              return scriptAnswerOf(
+                keep(
+                  await withTimeout(
+                    local.run(asked.args, {
+                      ...context,
+                      // Its own record is this run's; a tool inside it keeps none.
+                      subagents: undefined,
+                      toolUseId: `${toolUseId}:${asked.id}`,
+                    }),
+                    local.timeoutMs ?? CALL_TIMEOUT_MS,
+                    asked.tool
+                  )
+                )
+              );
+            }
+            if (!options.mcp) return refusedAnswer(`${asked.tool} is not available in this chat.`);
+            return scriptAnswerOf(
+              keep(await options.mcp.callTool(asked.tool, asked.args, CALL_TIMEOUT_MS, stop.signal))
+            );
+          } catch (error) {
+            return refusedAnswer(
+              `${asked.tool} failed: ${error instanceof Error ? error.message : String(error)}`
+            );
+          }
+        });
+      }
+      tallyCall(tally, {
+        id: asked.id,
+        tool: asked.tool,
+        args: asked.args,
+        answer,
+        refused: !decision.run,
+        durationMs: now() - startedAt,
+      });
+      lastTool = asked.tool;
+      dirty = true;
+      return answer;
+    };
+
+    const finish = async (
+      status: 'completed' | 'failed' | 'interrupted',
+      report: string,
+      error: string | null
+    ): Promise<void> => {
+      clearInterval(tick);
+      clearInterval(poll);
+      unwatch();
+      context.signal?.removeEventListener('abort', onContextEnd);
+      if (!runId) return;
+      await recorder?.finish(runId, {
+        status,
+        transcript: scriptTranscript(toolUseId, tally),
+        report,
+        error,
+        steps: 1,
+        toolCalls: tally.total,
+      });
+    };
+
+    const ran = await runScript(
+      sandboxTargetOf(context),
+      { code: script.code, timeoutMs },
+      { onCall: call, stop: stop.signal }
+    );
+    if (!ran.ok) {
+      const message =
+        ran.err.kind === 'op' && ran.err.message ? ran.err.message : clientFailure(ran.err).message;
+      // The sandbox never said how it ended: the calls it made are still told.
+      const text = tally.total
+        ? `The script did not run to its end: ${message}\n\n${scriptReport({ ...NOT_FINISHED, timeoutMs }, tally)}`
+        : `The script could not be run: ${message}`;
+      await finish(stop.signal.aborted ? 'interrupted' : 'failed', text, message);
+      return { ...errorResult(text), meta: meta() };
+    }
+    const report = scriptReport(ran.val, tally);
+    const failed = scriptFailed(ran.val);
+    const stopped = ran.val.stopped === 'stopped' || ran.val.interrupted;
+    await finish(
+      stopped ? 'interrupted' : failed ? 'failed' : 'completed',
+      report,
+      failed ? (stopped ? 'The script was stopped.' : 'The script did not finish.') : null
+    );
+    return { content: [{ type: 'text', text: report }], isError: failed, meta: meta() };
+  };
+
   return {
-    def: EXECUTE_TOOLS_DEF,
+    def: definition(inTurnMaxMs, tasks),
     // It may act, so it runs alone and in the model's order; it is never
     // asked for itself (start-turn.ts allows it for the chat), because
     // each call inside it is decided on its own.
@@ -188,143 +441,39 @@ export function executeToolsTool(options: ExecuteToolsOptions): LocalTool {
     async execute(input, context: LocalToolContext) {
       const code = validateScriptCode(input.code);
       if (!code.ok) return errorResult(code.message);
-      const summary = scriptSummaryOf(input.summary);
-      const timeoutMs = toolScriptTimeoutMs(
-        typeof input.timeoutSeconds === 'number' ? input.timeoutSeconds * 1000 : undefined
-      );
-      const toolUseId = context.toolUseId ?? '';
-      const calls: ScriptCallRecord[] = [];
-      // Files the script's calls handed back (a document written, a chart
-      // drawn): kept for the chat as any call's are, and not read back to
-      // the model, which asked for a program so that it would not be.
-      const documents: unknown[] = [];
-      const keep = (result: McpToolResult): McpToolResult => {
-        const handed = result.meta.renkeiDocuments;
-        if (Array.isArray(handed)) {
-          documents.push(...handed.slice(0, SCRIPT_MAX_DOCUMENTS - documents.length));
-        }
-        return result;
-      };
-      const recorder = toolUseId ? context.subagents : undefined;
-      const runId =
-        (await recorder?.start({
-          toolUseId,
-          task: summary || 'A tool script',
-          instructions: null,
-          readOnly: false,
-          maxSteps: 1,
-          model: null,
-        })) ?? null;
-      // The record follows the run for whoever has the card open, but not
-      // on every call of a script that makes two hundred: the whole of it
-      // is written at the end either way.
-      let toldAt = 0;
-      const told = async (lastTool: string): Promise<void> => {
-        if (!runId || now() - toldAt < PROGRESS_EVERY_MS) return;
-        toldAt = now();
-        await recorder?.progress(runId, {
-          steps: 1,
-          toolCalls: calls.length,
-          lastTool,
-          usage: { inputTokens: 0, outputTokens: 0 },
-          transcript: scriptTranscript(toolUseId, calls),
-        });
-      };
-
-      const inTurn = limiter(SCRIPT_CONCURRENCY);
-      const call = async (asked: WireToolScriptCall): Promise<ScriptAnswer> => {
-        const decision = decideScriptCall(options.surface, asked.tool);
-        const startedAt = now();
-        let answer: ScriptAnswer;
-        if (!decision.run) {
-          answer = refusedAnswer(decision.why);
-        } else {
-          answer = await inTurn(async () => {
-            try {
-              const local = options.local(asked.tool);
-              if (local) {
-                return scriptAnswerOf(
-                  keep(
-                    await withTimeout(
-                      local.run(asked.args, {
-                        ...context,
-                        // Its own record is this run's; a tool inside it keeps none.
-                        subagents: undefined,
-                        toolUseId: `${toolUseId}:${asked.id}`,
-                      }),
-                      local.timeoutMs ?? CALL_TIMEOUT_MS,
-                      asked.tool
-                    )
-                  )
-                );
-              }
-              if (!options.mcp)
-                return refusedAnswer(`${asked.tool} is not available in this chat.`);
-              return scriptAnswerOf(
-                keep(
-                  await options.mcp.callTool(
-                    asked.tool,
-                    asked.args,
-                    CALL_TIMEOUT_MS,
-                    context.signal
-                  )
-                )
-              );
-            } catch (error) {
-              return refusedAnswer(
-                `${asked.tool} failed: ${error instanceof Error ? error.message : String(error)}`
-              );
-            }
-          });
-        }
-        calls.push({
-          id: asked.id,
-          tool: asked.tool,
-          args: asked.args,
-          answer,
-          refused: !decision.run,
-          durationMs: now() - startedAt,
-        });
-        await told(asked.tool);
-        return answer;
-      };
-
-      const finish = async (failed: boolean, report: string, error: string | null) => {
-        if (runId) {
-          await recorder?.finish(runId, {
-            status: context.signal?.aborted ? 'interrupted' : failed ? 'failed' : 'completed',
-            transcript: scriptTranscript(toolUseId, calls),
-            report,
-            error,
-            steps: 1,
-            toolCalls: calls.length,
-          });
-        }
-      };
-
-      const meta = (): Record<string, unknown> =>
-        documents.length ? { renkeiDocuments: documents, renkeiDocumentsShown: false } : {};
-
-      const ran = await runScript(
-        sandboxTargetOf(context),
-        { code: code.code, timeoutMs },
-        { onCall: call, signal: context.signal }
-      );
-      if (!ran.ok) {
-        const message =
-          ran.err.kind === 'op' && ran.err.message
-            ? ran.err.message
-            : clientFailure(ran.err).message;
-        const text = `The script could not be run: ${message}${
-          calls.length ? ` ${scriptReport({ ...NOT_FINISHED, timeoutMs }, calls)}` : ''
-        }`;
-        await finish(true, text, message);
-        return { ...errorResult(text), meta: meta() };
+      const background = tasks && input.background === true;
+      if (background && !namesTask(input.task_id)) {
+        return errorResult(
+          'A background script needs a task to report to: create one with chat_task_create and pass its number as task_id.'
+        );
       }
-      const report = scriptReport(ran.val, calls);
-      const failed = scriptFailed(ran.val);
-      await finish(failed, report, failed ? 'The script did not finish.' : null);
-      return { content: [{ type: 'text', text: report }], isError: failed, meta: meta() };
+      const limit = scriptTimeLimit(input.timeoutSeconds, background, {
+        defaultMs: TOOL_SCRIPT_DEFAULT_TIMEOUT_MS,
+        inTurnMaxMs,
+        maxMs: TOOL_SCRIPT_MAX_TIMEOUT_MS,
+      });
+      if (!limit.ok) return errorResult(limit.message);
+      let linked: ChatTaskView | null = null;
+      if (tasks && namesTask(input.task_id)) {
+        const started = await startLinkedTask(context, input.task_id);
+        if (!started.ok) return started.error;
+        linked = started.task;
+      }
+      const script: ScriptRun = {
+        toolUseId: context.toolUseId ?? '',
+        code: code.code,
+        summary: scriptSummaryOf(input.summary),
+        timeoutMs: limit.timeoutMs,
+        linked,
+        background,
+      };
+      if (!linked) return work(script, context);
+      if (background) {
+        return startInBackground(context, linked, (own) => work(script, own), undefined, 'script');
+      }
+      const outcome = await work(script, context);
+      await settleLinkedTask(context, linked.id, outcome);
+      return outcome;
     },
   };
 }

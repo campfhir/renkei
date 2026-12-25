@@ -258,6 +258,53 @@ describe('scripts/tools', () => {
       body: JSON.stringify(body),
     });
 
+  it('names the run as it starts, and stops it on its caller’s word alone', async () => {
+    toolRun.mockImplementation(async (_target, input) => {
+      input.onStarted();
+      await new Promise<void>((resolve) =>
+        input.stop.addEventListener('abort', () => resolve(), { once: true })
+      );
+      return {
+        exitCode: 0,
+        signal: null,
+        stdout: 'read 3 of 9\n',
+        stderr: '',
+        timedOut: false,
+        interrupted: true,
+        truncated: false,
+        durationMs: 5,
+        timeoutMs: 1000,
+        stopped: 'stopped',
+        returned: { value: { read: 3 } },
+        calls: 3,
+        networkIsolated: true,
+        uidIsolated: true,
+      };
+    });
+    const response = await start({ ...TARGET, code: 'return 1' });
+    const seen: Line[] = [];
+    for await (const line of lines(response)) {
+      seen.push(line);
+      if (line.type !== 'started') continue;
+      const stranger = await post(base, 'scripts/tools/stop', {
+        subject: 'mallory',
+        runId: line.runId,
+      });
+      expect(stranger.status).toBe(404);
+      const stopped = await post(base, 'scripts/tools/stop', { ...TARGET, runId: line.runId });
+      expect(stopped.status).toBe(200);
+    }
+    expect(seen[0].type).toBe('started');
+    // Stopped, and what it had by then comes back with the outcome.
+    expect(seen[seen.length - 1]).toMatchObject({
+      type: 'done',
+      stopped: 'stopped',
+      interrupted: true,
+      stdout: 'read 3 of 9\n',
+      returned: { read: 3 },
+    });
+  });
+
   it('streams each call, takes its answer, and ends with the outcome', async () => {
     toolRun.mockImplementation(async (_target, input) => {
       const answer = await input.onCall({ id: 0, tool: 'jira_search', args: { jql: 'x' } });

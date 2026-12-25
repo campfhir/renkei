@@ -764,22 +764,38 @@ function scriptCardView(
 ): SubagentCardView {
   const input =
     typeof step.block.input === 'object' && step.block.input !== null ? step.block.input : {};
-  const record: { summary?: unknown; code?: unknown } = input;
+  const record: { summary?: unknown; code?: unknown; background?: unknown; task_id?: unknown } =
+    input;
   const summary = typeof record.summary === 'string' ? record.summary.trim() : '';
   const code = typeof record.code === 'string' ? record.code : '';
-  const running = state === 'pending' || state === 'waiting';
+  // Sent to the background, its call answered at once: the card follows
+  // the run, not the call, which only says it was started.
+  const taskRef = taskRefOf(record.task_id);
+  const background = record.background === true && taskRef !== null;
+  const sentOff = background && state === 'done';
   const live = progress && progress.status === 'running' ? progress : null;
+  const running = state === 'pending' || state === 'waiting' || (sentOff && live !== null);
   const steps = (n: number) => `${n} step${n === 1 ? '' : 's'}`;
+  const counted = progress && progress.toolCalls > 0 ? steps(progress.toolCalls) : null;
+  const ended = progress && progress.status !== 'running' ? progress.status : null;
   const sentence =
     state === 'waiting'
       ? 'Waiting for permission to work through several steps'
       : state === 'pending'
         ? 'Working through several steps'
-        : state === 'failed'
-          ? 'Some steps did not finish'
-          : progress && progress.toolCalls > 0
-            ? `Worked through ${steps(progress.toolCalls)}`
-            : 'Worked through several steps';
+        : ended === 'interrupted'
+          ? counted
+            ? `Stopped after ${counted}`
+            : 'Stopped before it finished'
+          : state === 'failed' || ended === 'failed'
+            ? 'Some steps did not finish'
+            : sentOff && live
+              ? 'Working through several steps in the background'
+              : sentOff && ended === null
+                ? 'Steps sent to work in the background'
+                : counted
+                  ? `Worked through ${counted}`
+                  : 'Worked through several steps';
   return {
     task: summary,
     instructions: '',
@@ -795,10 +811,10 @@ function scriptCardView(
           ...(elapsed ? [elapsed] : []),
         ].join(' · ') || firstLine(summary)
       : firstLine(summary),
-    taskRef: null,
+    taskRef: background ? taskRef : null,
     liveCounts: live ? `${steps(live.toolCalls)} so far` : null,
     lastTool: live?.lastTool ? toolDoing(live.lastTool) : null,
-    resultLabel: step.result?.isError ? 'Error' : 'Result',
+    resultLabel: step.result?.isError ? 'Error' : sentOff ? 'Sent off' : 'Result',
     transcriptLabel: null,
     script: code || null,
   };

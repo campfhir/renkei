@@ -19,7 +19,7 @@
  * what the suite asks of it.
  */
 
-/* global process, Buffer, setTimeout, URL, URLSearchParams, console */
+/* global process, Buffer, setTimeout, clearTimeout, URL, URLSearchParams, console */
 
 import { createServer } from 'node:http';
 import { generateKeyPairSync, randomUUID, sign as signWith } from 'node:crypto';
@@ -463,31 +463,59 @@ function error(response, status, type, message) {
 
 /**
  * A chat's tool script (apps/worker-sandbox's tool-scripts.ts), stood in
- * for: the program runs here, in this process, with the same `tools`
- * object and the same wire — a `call` line for each tool it asks for,
- * answered by the app on `scripts/tools/answer`, then `done`. The real
- * worker's isolation is its own tests' to show; what the suite walks is
- * the app's side: the calls it makes for the script and what it draws.
+ * for: the program runs here, in this process, with the same `tools` and
+ * `run` objects and the same wire — `started`, a `call` line for each
+ * tool it asks for, answered by the app on `scripts/tools/answer`, then
+ * `done`. Asked to stop (`scripts/tools/stop`, or its time limit), the
+ * program is told the way the harness tells it: its calls reject and it
+ * returns what it has. The real worker's isolation is its own tests' to
+ * show; what the suite walks is the app's side: the calls it makes for
+ * the script, the stop it sends, and what it draws.
  */
 const toolScriptRuns = new Map();
 
 async function runToolScript(body, response) {
   const runId = randomUUID();
   const waiting = new Map();
-  toolScriptRuns.set(runId, { subject: body.subject, waiting });
+  const run = { stopped: false, reason: null };
+  let stopped = null;
+  const stoppedError = () => {
+    const error = new Error(`${run.reason}; no more tool calls are made.`);
+    error.name = 'ScriptStopped';
+    return error;
+  };
+  const stop = (why, reason) => {
+    if (run.stopped) return;
+    stopped = why;
+    run.stopped = true;
+    run.reason = reason;
+    for (const settle of waiting.values()) settle(null);
+    waiting.clear();
+  };
+  toolScriptRuns.set(runId, {
+    subject: body.subject,
+    waiting,
+    stop: () => stop('stopped', 'The script was stopped'),
+  });
+  const timeoutMs = typeof body.timeoutMs === 'number' ? body.timeoutMs : 120000;
+  const clock = setTimeout(() => stop('time', 'The script reached its time limit'), timeoutMs);
   response.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
   const say = (message) => response.write(`${JSON.stringify(message)}\n`);
+  say({ type: 'started', runId });
   let next = 0;
   const tools = new Proxy(
     {},
     {
       get: (_, tool) => (args) =>
         new Promise((resolve, reject) => {
+          if (run.stopped) return reject(stoppedError());
           const id = next++;
           waiting.set(id, (result) =>
-            result?.isError
-              ? reject(new Error(result.text))
-              : resolve({ text: result?.text ?? '', data: result?.data ?? null })
+            result === null
+              ? reject(stoppedError())
+              : result.isError
+                ? reject(new Error(result.text))
+                : resolve({ text: result.text ?? '', data: result.data ?? null })
           );
           say({ type: 'call', runId, id, tool, args: args ?? {} });
         }),
@@ -498,23 +526,25 @@ async function runToolScript(body, response) {
   let returned;
   try {
     const AsyncFunction = (async () => {}).constructor;
-    const run = new AsyncFunction('tools', 'console', String(body.code ?? ''));
-    returned = await run(tools, { log: (...parts) => printed.push(parts.join(' ')) });
+    const program = new AsyncFunction('tools', 'run', 'console', String(body.code ?? ''));
+    returned = await program(tools, run, { log: (...parts) => printed.push(parts.join(' ')) });
   } catch (thrown) {
     outcome.exitCode = 1;
     outcome.stderr = thrown instanceof Error ? (thrown.stack ?? thrown.message) : String(thrown);
   }
+  clearTimeout(clock);
   toolScriptRuns.delete(runId);
   say({
     type: 'done',
     ...outcome,
     signal: null,
     stdout: printed.join('\n'),
-    timedOut: false,
-    interrupted: false,
+    timedOut: stopped === 'time',
+    interrupted: stopped === 'stopped',
     truncated: false,
     durationMs: 1,
-    timeoutMs: 120000,
+    timeoutMs,
+    stopped,
     calls: next,
     ...(returned === undefined ? {} : { returned }),
     networkIsolated: true,
@@ -528,7 +558,14 @@ function answerToolScript(body, response) {
   const waiting = run?.subject === body.subject ? run.waiting.get(body.id) : undefined;
   if (!waiting) return error(response, 404, 'not_found');
   run.waiting.delete(body.id);
-  waiting(body.result);
+  waiting(body.result ?? {});
+  json(response, 200, { ok: true });
+}
+
+function stopToolScript(body, response) {
+  const run = toolScriptRuns.get(body.runId);
+  if (!run || run.subject !== body.subject) return error(response, 404, 'not_found');
+  run.stop();
   json(response, 200, { ok: true });
 }
 
@@ -4619,6 +4656,7 @@ const server = createServer((request, response) => {
     if (op.startsWith('env/')) return handleEnv(op.slice('env/'.length), body, response);
     if (op === 'scripts/tools/run') return runToolScript(body, response);
     if (op === 'scripts/tools/answer') return answerToolScript(body, response);
+    if (op === 'scripts/tools/stop') return stopToolScript(body, response);
     return error(response, 404, 'unknown_operation');
   });
 });

@@ -13,6 +13,13 @@
  * each ask to whoever started the run (`onCall`) and writes back what
  * they answer. The worker never makes a call and holds nothing that
  * could: the web app does, under the chat's own rules.
+ *
+ * A run ends early three ways — whoever started it says stop, its time
+ * is up, it has asked for its last call — and each time the program is
+ * told first (the harness rejects its calls) and given
+ * TOOL_SCRIPT_STOP_GRACE_MS to return what it has, so hours of work are
+ * not thrown away with the process. Only a caller that has gone away
+ * takes the program with it at once: nobody is left to read an answer.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -20,17 +27,22 @@ import { chmod, chown, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   EXEC_MAX_FILE_BYTES,
-  SCRIPT_MAX_CONCURRENT_RUNS,
   SCRIPT_MAX_PROCESSES,
   TOOL_SCRIPT_CODE_FILE,
   TOOL_SCRIPT_HARNESS,
   TOOL_SCRIPT_HEAP_MB,
   TOOL_SCRIPT_MAIN_FILE,
   TOOL_SCRIPT_MAX_CALLS,
+  TOOL_SCRIPT_MAX_CONCURRENT_RUNS,
   TOOL_SCRIPT_MAX_MESSAGE_BYTES,
+  TOOL_SCRIPT_MAX_RUNS_PER_CALLER,
+  TOOL_SCRIPT_STOP_GRACE_MS,
+  TOOL_SCRIPT_STOP_REASONS,
   parseToolScriptRequest,
   toolScriptAnswerLine,
+  toolScriptStopLine,
   type ToolScriptAnswer,
+  type ToolScriptStop,
 } from '@renkei/connector-sandbox';
 import { actorAttrs } from '@renkei/db';
 import type * as store from './store';
@@ -51,6 +63,10 @@ export interface ToolScriptRunnerDeps {
   node: string;
   /** How a run is started with no network; null runs it on the container's network. */
   networkIsolation: NetworkIsolation | null;
+  /** How long a program asked to stop has to wrap up; TOOL_SCRIPT_STOP_GRACE_MS unless a test says. */
+  stopGraceMs?: number;
+  /** Tool calls one program may make; TOOL_SCRIPT_MAX_CALLS unless a test says. */
+  maxCalls?: number;
 }
 
 export interface ToolScriptCall {
@@ -62,13 +78,20 @@ export interface ToolScriptCall {
 export interface ToolScriptRunInput {
   code: string;
   timeoutMs: number;
+  /** The caller went away: the program is killed at once. */
   signal?: AbortSignal;
+  /** The caller asks it to stop: the program is told, and has the grace to wrap up. */
+  stop?: AbortSignal;
+  /** The program is about to start: past every refusal. */
+  onStarted?(): void;
   /** One tool call the program asked for; resolves with what it is told. */
   onCall(call: ToolScriptCall): Promise<ToolScriptAnswer>;
 }
 
 export interface ToolScriptRunOutcome extends RunResult {
   timeoutMs: number;
+  /** Why it was asked to stop before it was done; null when it ran its course. */
+  stopped: ToolScriptStop | null;
   /** What the program returned, when it returned something. */
   returned: { value: unknown } | null;
   /** Tool calls it asked for. */
@@ -103,7 +126,7 @@ async function chownIf(path: string, identity: ExecIdentity | null): Promise<voi
 }
 
 export class ToolScriptRunner {
-  private readonly busy = new Set<string>();
+  private readonly busy = new Map<string, number>();
   private inFlight = 0;
 
   constructor(private readonly deps: ToolScriptRunnerDeps) {}
@@ -124,25 +147,28 @@ export class ToolScriptRunner {
 
   async run(target: store.SandboxTarget, input: ToolScriptRunInput): Promise<ToolScriptRunOutcome> {
     const key = target.subject;
-    if (this.busy.has(key)) {
+    const own = this.busy.get(key) ?? 0;
+    if (own >= TOOL_SCRIPT_MAX_RUNS_PER_CALLER) {
       throw new ScriptRunError({
         type: 'busy',
-        message: 'A tool script of yours is already running; wait for it to finish.',
+        message: `${own} tool scripts of yours are already running; wait for one to finish, or stop one.`,
       });
     }
-    if (this.inFlight >= SCRIPT_MAX_CONCURRENT_RUNS) {
+    if (this.inFlight >= TOOL_SCRIPT_MAX_CONCURRENT_RUNS) {
       throw new ScriptRunError({
         type: 'busy',
         message: 'The sandbox is running as many scripts as it can right now; try again shortly.',
       });
     }
-    this.busy.add(key);
+    this.busy.set(key, own + 1);
     this.inFlight += 1;
     const runDir = join(this.deps.runsRoot, randomUUID());
     try {
       return await this.runIn(runDir, target, input);
     } finally {
-      this.busy.delete(key);
+      const left = (this.busy.get(key) ?? 1) - 1;
+      if (left > 0) this.busy.set(key, left);
+      else this.busy.delete(key);
       this.inFlight -= 1;
       await removeRunDir(runDir).catch(async (error: unknown) => {
         logger.warn(
@@ -185,29 +211,56 @@ export class ToolScriptRunner {
       this.deps.networkIsolation === 'netns' && identity === null
         ? null
         : this.deps.networkIsolation;
+    const graceMs = this.deps.stopGraceMs ?? TOOL_SCRIPT_STOP_GRACE_MS;
+    const maxCalls = this.deps.maxCalls ?? TOOL_SCRIPT_MAX_CALLS;
     let calls = 0;
     let returned: { value: unknown } | null = null;
+    // Asked to stop, once: the program is told, and killed only if it is
+    // still there when the grace is over.
+    let asked: ToolScriptStop | null = null;
+    let tell: ((why: ToolScriptStop) => void) | null = null;
+    const ask = (why: ToolScriptStop): void => {
+      if (asked !== null) return;
+      asked = why;
+      tell?.(why);
+    };
+    const clock = setTimeout(() => ask('time'), input.timeoutMs);
+    const onStop = (): void => ask('stopped');
+    if (input.stop?.aborted) onStop();
+    else input.stop?.addEventListener('abort', onStop, { once: true });
+    input.onStarted?.();
     const result = await runProcess(
       {
         cwd: runDir,
         home,
         identity,
         env: { TMPDIR: join(home, 'tmp'), NODE_NO_WARNINGS: '1' },
-        timeoutMs: input.timeoutMs,
+        // The clock above asks first; this one is for a program that does not listen.
+        timeoutMs: input.timeoutMs + 2 * graceMs,
         signal: input.signal,
         networkIsolation,
         channel: {
           maxLineBytes: TOOL_SCRIPT_MAX_MESSAGE_BYTES,
-          onLine: (line, send, stop) => {
+          onOpen: (send, stop) => {
+            tell = (why) => {
+              send(toolScriptStopLine(why));
+              setTimeout(() => stop(TOOL_SCRIPT_STOP_REASONS[why]), graceMs).unref();
+            };
+            if (asked !== null) tell(asked);
+          },
+          onLine: (line, send) => {
             const request = parseToolScriptRequest(line);
             if (!request) return;
             if (request.kind === 'return') {
               returned = { value: request.value };
               return;
             }
+            // A call asked for after the stop is not made: the harness has
+            // already rejected it, or is about to.
+            if (asked !== null) return;
             calls += 1;
-            if (calls > TOOL_SCRIPT_MAX_CALLS) {
-              stop(`more than ${TOOL_SCRIPT_MAX_CALLS} tool calls in one script`);
+            if (calls > maxCalls) {
+              ask('calls');
               return;
             }
             void input
@@ -224,11 +277,17 @@ export class ToolScriptRunner {
       'bash',
       ['-c', toolScriptCommand(this.deps.node, identity !== null)]
     );
+    clearTimeout(clock);
+    input.stop?.removeEventListener('abort', onStop);
+    const stopped: ToolScriptStop | null = asked;
     return {
       ...result,
+      timedOut: result.timedOut || stopped === 'time',
+      interrupted: result.interrupted || stopped === 'stopped',
       timeoutMs: input.timeoutMs,
+      stopped,
       returned,
-      calls: Math.min(calls, TOOL_SCRIPT_MAX_CALLS),
+      calls: Math.min(calls, maxCalls),
       networkIsolated: networkIsolation !== null,
       uidIsolated: identity !== null,
     };

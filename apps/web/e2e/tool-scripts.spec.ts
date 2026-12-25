@@ -108,4 +108,82 @@ test.describe('tool scripts', () => {
       await removeModel(page.request, model);
     }
   });
+
+  test('a long script works a task in the background, and Stop on its card ends it with what it had', async ({
+    page,
+    person: _person,
+  }, testInfo) => {
+    const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+    const enabled = await page.request.put('/api/admin/org-settings', {
+      data: { sandboxScriptsEnabled: true },
+    });
+    expect(enabled.ok(), await enabled.text()).toBe(true);
+    const model = await addStubModel(page.request, tag);
+    // It reads until it is told to stop, then returns how far it got. Its
+    // own time limit ends it if nobody does.
+    const code = `let reads = 0;
+try {
+  for (;;) {
+    await tools.chat_task_list({});
+    reads += 1;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+} catch (error) {
+  if (!run.stopped) throw error;
+}
+return { reads, stopped: run.stopped };`;
+    const question = scripted('Sweep every ticket of the year.', [
+      toolStep('chat_task_create', { title: 'Sweep the year’s tickets' }),
+      toolStep('execute_tools', {
+        summary: 'Reading every ticket of the year',
+        code,
+        timeoutSeconds: 90,
+        task_id: 1,
+        background: true,
+      }),
+      { text: 'It is working in the background.' },
+    ]);
+    try {
+      const chatId = await createChat(page.request, {
+        llmModelId: model,
+        title: `Year sweep ${tag}`,
+      });
+      // The reply does not wait for the script: the turn ends with it still going.
+      await send(page.request, chatId, question, model);
+
+      const main = page.getByRole('main');
+      await page.goto(`/chat/${chatId}`);
+      await expect(main.getByText('It is working in the background.')).toBeVisible();
+      await hydrated(page);
+
+      const card = main.locator('details[data-subagent]');
+      await expect(card).toHaveCount(1);
+      await card.locator('> summary').click();
+      await expect(card).toContainText('Working through several steps in the background', {
+        timeout: 15_000,
+      });
+
+      // ── Stop: the script is told, wraps up, and the card says how far it got ──
+      const stopped = page.waitForResponse(
+        (response) => response.url().endsWith('/stop') && response.request().method() === 'POST'
+      );
+      await card.locator('[data-tool-script-stop]').click();
+      expect((await stopped).ok()).toBe(true);
+      await expect(card).toContainText(/Stopped after \d+ steps?/, { timeout: 30_000 });
+      await expect(card.locator('[data-tool-script-stop]')).toHaveCount(0);
+
+      // Its task ended with what the script handed back, for the model to read.
+      await expect
+        .poll(
+          async () => {
+            const tasks = await page.request.get(`/api/chat/chats/${chatId}/tasks`);
+            return JSON.stringify(await tasks.json());
+          },
+          { timeout: 30_000 }
+        )
+        .toContain('The script was stopped before it finished.');
+    } finally {
+      await removeModel(page.request, model);
+    }
+  });
 });

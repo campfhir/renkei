@@ -98,6 +98,7 @@ import {
   MAX_SUB_AGENT_TURNS,
   SPAWN_AGENT_DEF,
   SPAWN_AGENT_TOOL,
+  EXECUTE_TOOLS_TOOL,
   HAND_TO_TEAMMATE_DEF,
   HAND_TO_TEAMMATE_TOOL,
   HANDED_OVER_TEXT,
@@ -159,6 +160,8 @@ import type { QueueProducer } from '@renkei/queue';
 import type { McpClient, McpToolInfo, McpToolResult } from './mcp-client';
 import { MessageReleased } from '@renkei/worker-loop';
 import { AgentMcpClient } from './mcp-client';
+import { sandboxConfig, sandboxToolScriptsServed, sbRunToolScript } from '@renkei/sandbox-client';
+import { BOT_EXECUTE_TOOLS_DEF, runBotScript } from './tool-script';
 import { mintRunToken, revokeRunToken } from './token';
 import {
   appendAgentMemory,
@@ -248,6 +251,14 @@ export interface EngineDeps {
    * execution here, to be resumed elsewhere: see ExecutorStopping.
    */
   stopRequested?: () => boolean;
+  /**
+   * Whether a bot is offered execute_tools (tool-script.ts): the sandbox
+   * worker is configured for this process, runs tool scripts, and the
+   * organization has scripts on. Left out, asked of the sandbox.
+   */
+  toolScriptsServed?: () => Promise<boolean>;
+  /** Runs a bot's tool script; the sandbox's, or a fake in tests. */
+  runToolScript?: typeof sbRunToolScript;
   /** The clock, for tests. */
   now?: () => number;
 }
@@ -362,6 +373,9 @@ class TransientFailure extends Error {}
  * executor to continue from the same point.
  */
 class ExecutorStopping extends Error {}
+
+/** How often a running tool script looks at whether its run was stopped under it. */
+const SCRIPT_STOP_POLL_MS = 10_000;
 
 /** A cancel click landed while the run was working. */
 class RunCanceled extends Error {}
@@ -921,6 +935,15 @@ export function createAgentRunHandler(deps: EngineDeps) {
       const canAsk = true;
       // An organization's bot keeps nothing of its own accord.
       const canRemember = keepsItsOwnNotes(run.ownerSubject);
+      // A program over the bot's read tools: only with something to read,
+      // and where the sandbox runs them. A sandbox that cannot be asked
+      // is one that does not.
+      const scripts =
+        callable.size > 0 &&
+        (await (
+          deps.toolScriptsServed ??
+          (async () => sandboxConfig() !== null && (await sandboxToolScriptsServed()))
+        )().catch(() => false));
       const offered: LlmToolDef[] = [
         FINISH_RUN_DEF,
         ...(actTools.length > 0
@@ -939,6 +962,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         ...(canAsk ? [ASK_PERSON_DEF] : []),
         // Only worth offering when there is something to read.
         ...(callable.size > 0 ? [SPAWN_AGENT_DEF] : []),
+        ...(scripts ? [BOT_EXECUTE_TOOLS_DEF] : []),
         ...(team.teammates.length > 0 ? [HAND_TO_TEAMMATE_DEF] : []),
         ...[...callable.values()].map((tool) => ({
           name: tool.name,
@@ -958,6 +982,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           .join('\n\n'),
         canAsk,
         canRemember,
+        scripts,
         // The actions this agent runs without asking its owner, read live:
         // a batch holding anything else waits, as does one with a tool the
         // organization locks (act-approval.ts).
@@ -1015,6 +1040,8 @@ export function createAgentRunHandler(deps: EngineDeps) {
     toolsByName: Map<string, McpToolInfo>;
     callable: Map<string, McpToolInfo>;
     stageable: Set<string>;
+    /** execute_tools is offered (tool-script.ts). */
+    scripts: boolean;
     offered: LlmToolDef[];
     /** Selected tools the owner no longer has — told to the agent once. */
     missing: string[];
@@ -1315,7 +1342,11 @@ export function createAgentRunHandler(deps: EngineDeps) {
     private systemSections(): PromptSection[] {
       return runSystemSections(
         this.input.limits,
-        { canAsk: this.input.canAsk, canRemember: this.input.canRemember },
+        {
+          canAsk: this.input.canAsk,
+          canRemember: this.input.canRemember,
+          canScript: this.input.scripts,
+        },
         {
           agentName: this.input.agentName,
           instructions: this.input.definition.instructions,
@@ -1767,6 +1798,27 @@ export function createAgentRunHandler(deps: EngineDeps) {
           continue;
         }
 
+        if (use.name === EXECUTE_TOOLS_TOOL && this.input.scripts) {
+          if (this.budgetLeft(turns).toolCalls <= 0) {
+            await reply({
+              type: 'tool_result',
+              toolUseId: use.id,
+              content:
+                'Tool budget spent — this call was not made. Call finish_run now with what you have.',
+              isError: true,
+            });
+            continue;
+          }
+          await this.checkpoint();
+          // One call of the budget, however many reads the program makes.
+          row.detail.inFlight = use.id;
+          row.tool_call_count += 1;
+          await this.writeTurn(row, 'running');
+          const outcome = await this.runScript(use);
+          await reply(outcome.result, outcome.record);
+          continue;
+        }
+
         const info = this.input.callable.get(use.name);
         if (!info) {
           const content = this.input.stageable.has(use.name)
@@ -1856,6 +1908,81 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
 
     private pendingAttachments: AttachmentBlock[] = [];
+
+    /**
+     * A program over the agent's read tools (tool-script.ts). It is told
+     * to stop, and hands back what it has, when the run is cancelled, its
+     * active time runs out or this worker is shutting down; the next
+     * checkpoint then ends the run the way it ends at any other call.
+     */
+    private async runScript(use: ToolUseBlock): Promise<{
+      result: ToolResultBlock;
+      record: ToolCallRecord;
+    }> {
+      const args = argsOf(use.input);
+      const startedAt = now();
+      const stop = new AbortController();
+      const watch = setInterval(() => {
+        if (this.minutesLeft() <= 0 || deps.stopRequested?.()) return stop.abort();
+        void isCanceled(this.runRow.id)
+          .then((canceled) => {
+            if (canceled) stop.abort();
+          })
+          .catch(() => undefined);
+      }, SCRIPT_STOP_POLL_MS);
+      watch.unref?.();
+      let outcome: Awaited<ReturnType<typeof runBotScript>>;
+      try {
+        outcome = await runBotScript({
+          args,
+          subject: this.runRow.ownerSubject,
+          reads: (name) => this.input.callable.has(name),
+          stages: (name) => this.input.stageable.has(name),
+          call: (name, toolArgs) => this.input.mcp.callTool(name, toolArgs),
+          leftMs: this.minutesLeft() * 60_000,
+          stop: stop.signal,
+          runScript: deps.runToolScript ?? sbRunToolScript,
+        });
+      } finally {
+        clearInterval(watch);
+      }
+      const durationMs = now() - startedAt;
+      if (outcome.isError) {
+        logger.warn(
+          'agent "{agent}" of {owner}: a tool script did not finish in run {runId} after {calls} reads; the model is told what it had and goes on: {error}',
+          {
+            component: 'worker-agents/engine',
+            ...this.input.agent,
+            runId: this.runRow.id,
+            calls: outcome.calls,
+            durationMs,
+            error: clip(outcome.text, PREVIEW_CHARS),
+          }
+        );
+      }
+      return {
+        result: {
+          type: 'tool_result',
+          toolUseId: use.id,
+          // Fenced as data (untrusted.ts): what a program printed came from tools.
+          content: untrustedBlock(`tool:${use.name}`, clipForModel(outcome.text)),
+          ...(outcome.isError ? { isError: true } : {}),
+        },
+        record: {
+          tool: use.name,
+          argsPreview: clip(
+            typeof args.summary === 'string' && args.summary.trim()
+              ? args.summary.trim()
+              : JSON.stringify(args),
+            PREVIEW_CHARS
+          ),
+          resultPreview: clip(outcome.text, PREVIEW_CHARS),
+          resultChars: outcome.text.length,
+          isError: outcome.isError,
+          durationMs,
+        },
+      };
+    }
 
     /** One real tool call through the agent's read-only client. */
     private async callTool(use: ToolUseBlock): Promise<{

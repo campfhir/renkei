@@ -517,6 +517,9 @@ importers:
       '@renkei/briefing':
         specifier: workspace:*
         version: link:../../packages/briefing
+      '@renkei/connector-sandbox':
+        specifier: workspace:*
+        version: link:../../packages/connector-sandbox
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto
@@ -538,6 +541,9 @@ importers:
       '@renkei/queue':
         specifier: workspace:*
         version: link:../../packages/queue
+      '@renkei/sandbox-client':
+        specifier: workspace:*
+        version: link:../../packages/sandbox-client
       '@renkei/settings':
         specifier: workspace:*
         version: link:../../packages/settings

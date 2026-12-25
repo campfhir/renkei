@@ -61,7 +61,14 @@ import { formatDurationMs } from '@/lib/duration';
 import { useElapsedMs } from './use-elapsed';
 import { usePageSize } from './use-page-size';
 import { useSubagentRun } from './use-subagent-run';
-import { latestFirst, toolCallsOf, turnsOf } from './subagent-modal.model';
+import {
+  canStop,
+  latestFirst,
+  showsStop,
+  stopLabel,
+  toolCallsOf,
+  turnsOf,
+} from './subagent-modal.model';
 import { parseNote } from '@/lib/code/note-text';
 import type { MilestoneState } from '@/lib/code/milestones';
 import {
@@ -201,6 +208,7 @@ export default function MessageList({
   code = null,
   subagents = {},
   onShowSubagent = null,
+  canStopSubagents = false,
   onWidgetDecision = null,
   onAnswerForm = null,
   onAskFromMockup = null,
@@ -225,6 +233,8 @@ export default function MessageList({
   subagents?: Record<string, SubagentProgress>;
   /** Open a sub-agent's run — progress, report, transcript — by its delegating call. */
   onShowSubagent?: ((toolUseId: string) => void) | null;
+  /** The chat's owner may stop a tool script from its card; a viewer only reads. */
+  canStopSubagents?: boolean;
   /** "Reply to …" on an agent's card: address the composer to it; null when the person cannot send. */
   onReplyToAgent?: ((agent: AskableAgent) => void) | null;
   /** A card's decision or failure landed (widget-card.tsx, mockup-card.tsx): the note and the turn. */
@@ -357,6 +367,7 @@ export default function MessageList({
                 code={code}
                 subagents={subagents}
                 onShowSubagent={onShowSubagent}
+                canStopSubagents={canStopSubagents}
                 onReplyToAgent={onReplyToAgent}
                 onWidgetDecision={onWidgetDecision}
                 onAnswerForm={onAnswerForm}
@@ -598,6 +609,7 @@ function Reply({
   code,
   subagents,
   onShowSubagent,
+  canStopSubagents,
   onReplyToAgent,
   onWidgetDecision,
   onAnswerForm,
@@ -619,6 +631,7 @@ function Reply({
   code: CodeActions | null;
   subagents: Record<string, SubagentProgress>;
   onShowSubagent: ((toolUseId: string) => void) | null;
+  canStopSubagents: boolean;
   onReplyToAgent: ((agent: AskableAgent) => void) | null;
   onWidgetDecision: ((outcome: WidgetModelContextOutcome) => void) | null;
   onAnswerForm: ((text: string) => Promise<boolean>) | null;
@@ -707,6 +720,7 @@ function Reply({
                 state={stateOf(step, tail)}
                 progress={subagents[step.block.id] ?? null}
                 onShow={onShowSubagent}
+                isOwner={canStopSubagents}
               />
             );
           }
@@ -1095,6 +1109,7 @@ function SubagentCard({
   state,
   progress: told,
   onShow,
+  isOwner,
 }: {
   chatId: string;
   step: Extract<WorkStep, { kind: 'call' }>;
@@ -1102,15 +1117,19 @@ function SubagentCard({
   progress: SubagentProgress | null;
   /** Open the run's transcript; absent where the thread cannot show one. */
   onShow: ((toolUseId: string) => void) | null;
+  /** The chat's owner: may stop a tool script here, where it has no dialog of its own. */
+  isOwner: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const { run, queued } = useSubagentRun({
+  const following = useSubagentRun({
     chatId,
     toolUseId: step.block.id,
     notStarted: state === 'pending',
+    isOwner,
     // A call still waiting for permission has no run to read.
     enabled: open && onShow !== null && state !== 'waiting',
-  }).state;
+  });
+  const { run, queued } = following.state;
   const progress = laterProgress(told, run ? progressOf(run) : null);
   // How long it has been (or was) at work: ticks while it runs, and keeps
   // its total once it ends.
@@ -1211,6 +1230,24 @@ function SubagentCard({
           <div>
             <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Report</p>
             <CodePane text={run.report} />
+          </div>
+        ) : null}
+        {view.script !== null && showsStop(following.state, isOwner) ? (
+          <div>
+            <button
+              type="button"
+              className={buttonClass('danger', 'sm')}
+              data-tool-script-stop
+              onClick={() => void following.stop()}
+              disabled={!canStop(following.state, isOwner)}
+            >
+              {stopLabel(following.state, true)}
+            </button>
+            {following.state.stopError ? (
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400" role="alert">
+                Not stopped: {following.state.stopError}
+              </p>
+            ) : null}
           </div>
         ) : null}
         {view.script !== null ? (

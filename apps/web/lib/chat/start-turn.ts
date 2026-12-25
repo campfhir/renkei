@@ -54,6 +54,7 @@ import { localCodeContext, localMachineReady, machineToolsRefusal } from '@/lib/
 import { CODE_DELEGATE_TOOL } from '@/lib/code/delegate';
 import { CODE_ASK_BOT_TOOL, codeAskBotTool, codeBotsBrief, isHostTool } from '@/lib/code/bot-ask';
 import { chatDelegateTool } from './chat-delegate';
+import { TOOL_SCRIPT_MAX_TIMEOUT_MS } from '@renkei/connector-sandbox';
 import { EXECUTE_TOOLS_TOOL, executeToolsTool } from './execute-tools';
 import type { ScriptSurface } from './execute-tools.model';
 import { ASK_FORM_TOOL } from './ask-form';
@@ -853,7 +854,18 @@ function startToolSurface(input: ExecuteTurnInput, setting: TurnSetting): Promis
       roles: input.session.roles,
       // A temporary chat is offered no memory connector (temporary.ts).
       config: input.chat.temporary ? withoutMemoryConnectors(toolConfig) : toolConfig,
-      ttlSeconds: Math.ceil((wallClockMs + permissionWaitMs) / 1000) + 15 * 60,
+      // A tool script sent to the background (execute-tools.ts) calls the
+      // turn's connectors for as long as it runs, hours past the turn; the
+      // token is revoked when the turn and what it started are done, so
+      // the longer life is only ever used by a script still working.
+      ttlSeconds:
+        Math.ceil(
+          Math.max(
+            wallClockMs + permissionWaitMs,
+            sandboxConfig() !== null ? TOOL_SCRIPT_MAX_TIMEOUT_MS : 0
+          ) / 1000
+        ) +
+        15 * 60,
       excluded: setting.denied,
       sandboxScope: setting.sandboxScope,
       // Acts go through preview cards, except a code space's code-work
@@ -1254,6 +1266,13 @@ async function assembleTurnTools(
           },
         },
         mcp: surface.mcp,
+        // A script the reply waits on has half the turn's own clock, so
+        // the reply still has time to say what came of it; longer ones
+        // work a task in the background.
+        inTurnMaxMs: Math.max(
+          2 * 60_000,
+          Math.floor((setting.limits?.wallClockMs ?? DEFAULT_TURN_LIMITS.wallClockMs) / 2)
+        ),
         local: (name) => {
           const set = localSet;
           if (!set?.has(name)) return null;
@@ -1441,6 +1460,7 @@ async function turnPrompt(
       hasKnowledge: surface.tools.some((tool) => tool.name === 'search_knowledge'),
       voice: input.voice === true,
       hasDelegate: delegate !== null,
+      hasScripts: localTools.has(EXECUTE_TOOLS_TOOL),
       // A caller with its own local tools offers only those.
       hasTasks: !fixedTools,
       projectBrief: setting.project?.brief ?? null,

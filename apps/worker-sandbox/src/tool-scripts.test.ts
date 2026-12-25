@@ -3,17 +3,19 @@
  * a program's tool calls reach whoever started the run and their answers
  * reach the program, what it prints and returns comes back, a failed call
  * is a rejection it can catch, the run directory is gone afterwards, and
- * the wall clock, the call ceiling and one-run-per-caller hold.
+ * a run that is stopped — by its caller, its clock or its call ceiling —
+ * is told first and hands back what it had.
  */
 
 import { chmod, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { TOOL_SCRIPT_MAX_CALLS, type ToolScriptAnswer } from '@renkei/connector-sandbox';
+import { TOOL_SCRIPT_MAX_RUNS_PER_CALLER, type ToolScriptAnswer } from '@renkei/connector-sandbox';
 import { ScriptRunError } from './scripts';
 import { ToolScriptRunner, toolScriptCommand, type ToolScriptCall } from './tool-scripts';
 
 const TARGET = { subject: 'auth0|alice' };
+const MAX_CALLS = 25;
 
 let runsRoot: string;
 let runner: ToolScriptRunner;
@@ -25,7 +27,13 @@ beforeAll(async () => {
   await chmod(runsRoot, 0o711);
   // No network namespace here: the uid drop and the namespace are
   // scripts.test.ts's to prove, and a run is started the same way.
-  runner = new ToolScriptRunner({ runsRoot, node: process.execPath, networkIsolation: null });
+  runner = new ToolScriptRunner({
+    runsRoot,
+    node: process.execPath,
+    networkIsolation: null,
+    stopGraceMs: 500,
+    maxCalls: MAX_CALLS,
+  });
 });
 
 afterAll(async () => {
@@ -95,36 +103,97 @@ describe('a tool script', () => {
     expect(outcome.stdout).toContain('x could not be called: the line dropped');
   });
 
-  it('is stopped past the call ceiling', async () => {
-    const outcome = await run(`for (;;) await tools.ping({});`, async () => ok('pong'));
-    expect(outcome.exitCode).not.toBe(0);
-    expect(outcome.calls).toBe(TOOL_SCRIPT_MAX_CALLS);
-    expect(outcome.stderr).toContain(`more than ${TOOL_SCRIPT_MAX_CALLS} tool calls`);
+  it('at its call ceiling is told, and returns what it has', async () => {
+    const outcome = await run(
+      `let made = 0;
+       try {
+         for (;;) { await tools.ping({}); made += 1; }
+       } catch (error) {
+         return { made, why: error.name, stopped: run.stopped };
+       }`,
+      async () => ok('pong')
+    );
+    expect(outcome.stopped).toBe('calls');
+    expect(outcome.calls).toBe(MAX_CALLS);
+    expect(outcome.exitCode).toBe(0);
+    expect(outcome.returned).toEqual({
+      value: { made: MAX_CALLS, why: 'ScriptStopped', stopped: true },
+    });
   });
 
-  it('is killed at its wall clock', async () => {
+  it('at its time limit keeps what it printed, and is killed when it does not wrap up', async () => {
     const outcome = await runner.run(TARGET, {
-      code: `await new Promise(() => setInterval(() => {}, 1000));`,
+      code: `console.log('halfway');
+             await new Promise(() => setInterval(() => {}, 1000));`,
       timeoutMs: 1_000,
       onCall: async () => ok(''),
     });
     expect(outcome.timedOut).toBe(true);
+    expect(outcome.stopped).toBe('time');
+    expect(outcome.exitCode).not.toBe(0);
+    expect(outcome.stdout).toContain('halfway');
   });
 
-  it('runs one at a time for a caller', async () => {
+  it('stopped by its caller mid-call, the call rejects and the program hands back its partial work', async () => {
+    const stop = new AbortController();
+    const outcome = await runner.run(TARGET, {
+      code: `const read = [];
+             try {
+               for (const key of ['A', 'B', 'C']) read.push((await tools.read({ key })).text);
+             } catch (error) {
+               if (!run.stopped) throw error;
+             }
+             return { read, reason: run.reason };`,
+      timeoutMs: 20_000,
+      stop: stop.signal,
+      onCall: async (call) => {
+        if (call.args.key !== 'B') return ok(String(call.args.key));
+        stop.abort();
+        return new Promise<ToolScriptAnswer>(() => undefined);
+      },
+    });
+    expect(outcome.stopped).toBe('stopped');
+    expect(outcome.interrupted).toBe(true);
+    expect(outcome.exitCode).toBe(0);
+    expect(outcome.returned).toEqual({
+      value: { read: ['A'], reason: 'The script was stopped' },
+    });
+  });
+
+  it('stopped and not caught, ends failed with one line saying so and what it printed', async () => {
+    const stop = new AbortController();
+    const outcome = await runner.run(TARGET, {
+      code: `console.log('one'); await tools.wait({}); console.log('never');`,
+      timeoutMs: 20_000,
+      stop: stop.signal,
+      onCall: async () => {
+        stop.abort();
+        return new Promise<ToolScriptAnswer>(() => undefined);
+      },
+    });
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.stdout.trim()).toBe('one');
+    expect(outcome.stderr.trim()).toBe('The script was stopped; no more tool calls are made.');
+  });
+
+  it('runs a few at once for a caller, and refuses the one past that', async () => {
     let release = (): void => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
-    let asked = (): void => undefined;
-    const started = new Promise<void>((resolve) => (asked = resolve));
-    const first = run(`await tools.wait({});`, async () => {
-      asked();
-      await held;
-      return ok('');
-    });
+    let waiting = 0;
+    let all = (): void => undefined;
+    const started = new Promise<void>((resolve) => (all = resolve));
+    const first = Array.from({ length: TOOL_SCRIPT_MAX_RUNS_PER_CALLER }, () =>
+      run(`await tools.wait({});`, async () => {
+        waiting += 1;
+        if (waiting === TOOL_SCRIPT_MAX_RUNS_PER_CALLER) all();
+        await held;
+        return ok('');
+      })
+    );
     await started;
     await expect(run(`return 1;`, async () => ok(''))).rejects.toBeInstanceOf(ScriptRunError);
     release();
-    expect((await first).exitCode).toBe(0);
+    for (const outcome of await Promise.all(first)) expect(outcome.exitCode).toBe(0);
   });
 });
 
