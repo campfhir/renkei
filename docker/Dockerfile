@@ -745,8 +745,8 @@ ARG GO_X_TEXT_VERSION=v0.43.0
 # Exact versions, never `stable`/`latest`, and every download below is
 # checked against the checksum its vendor publishes before anything is
 # extracted or run — go.dev's .sha256 beside each tarball, rustup's
-# .sha256 beside each archived rustup-init, Adoptium's checksum endpoint,
-# Eclipse's .sha256 beside each jdtls tarball. A tarball that does not
+# .sha256 beside each archived rustup-init, Adoptium's .sha256.txt beside
+# each release tarball, Eclipse's .sha256 beside each jdtls tarball. A tarball that does not
 # match fails the build with sha256sum's own message.
 ARG RUSTUP_VERSION=1.29.1
 ARG RUST_TOOLCHAIN=1.99.0
@@ -862,18 +862,21 @@ RUN ARCH="$(dpkg --print-architecture)" && \
 
 # Java: Eclipse JDT Language Server on a Temurin JDK 21 (jdtls needs 21;
 # Debian bookworm ships 17), the exact release TEMURIN_RELEASE names,
-# checked against Adoptium's published checksum; jdtls is the milestone's
+# taken from the release's own page on GitHub, where Adoptium publishes
+# its tarballs and a checksum beside each (its API only redirects there,
+# and a build should not stop when the API does); jdtls is the milestone's
 # tarball checked against the .sha256 published beside it. The launcher,
 # `jdtls`, is a Python script that copies its configuration under the
 # caller's cache when the install is read-only, as it is here.
 RUN ARCH="$(dpkg --print-architecture)" && \
     case "$ARCH" in amd64) JDK_ARCH=x64 ;; arm64) JDK_ARCH=aarch64 ;; *) JDK_ARCH="$ARCH" ;; esac && \
     mkdir -p /usr/local/java /usr/local/jdtls && \
-    TEMURIN_API="https://api.adoptium.net/v3" && \
     TEMURIN_REL="$(printf '%s' "${TEMURIN_RELEASE}" | sed 's/+/%2B/')" && \
-    TEMURIN_PATH="${TEMURIN_REL}/linux/${JDK_ARCH}/jdk/hotspot/normal/eclipse" && \
-    curl -fsSL -o /tmp/temurin.tgz "${TEMURIN_API}/binary/version/${TEMURIN_PATH}" && \
-    curl -fsSL "${TEMURIN_API}/checksum/version/${TEMURIN_PATH}" | awk '{print $1 "  /tmp/temurin.tgz"}' | sha256sum -c - && \
+    TEMURIN_VERSION="$(printf '%s' "${TEMURIN_RELEASE}" | sed 's/^jdk-//; s/+/_/')" && \
+    TEMURIN_BASE="https://github.com/adoptium/temurin21-binaries/releases/download/${TEMURIN_REL}" && \
+    TEMURIN_FILE="OpenJDK21U-jdk_${JDK_ARCH}_linux_hotspot_${TEMURIN_VERSION}.tar.gz" && \
+    curl -fsSL -o /tmp/temurin.tgz "${TEMURIN_BASE}/${TEMURIN_FILE}" && \
+    curl -fsSL "${TEMURIN_BASE}/${TEMURIN_FILE}.sha256.txt" | awk '{print $1 "  /tmp/temurin.tgz"}' | sha256sum -c - && \
     tar -C /usr/local/java --strip-components=1 -xzf /tmp/temurin.tgz && rm -f /tmp/temurin.tgz && \
     JDTLS_BASE="https://download.eclipse.org/jdtls/milestones/${JDTLS_VERSION}" && \
     JDTLS_FILE="$(curl -fsSL "${JDTLS_BASE}/latest.txt" | tr -d '[:space:]')" && \
