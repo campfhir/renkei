@@ -60,11 +60,12 @@ describe('the plan as a timeline', () => {
     const chart = timeline(plan(milestones), TODAY, { deliverables: true });
     expect(chart?.rows.map((row) => row.name)).toEqual(['Research', 'Flow', 'Design']);
     expect(chart?.hidden).toBe(2);
-    // The days drawn are still the whole plan's.
-    expect([chart?.from, chart?.to]).toEqual(['2026-11-30', '2027-01-18']);
+    // The days drawn close in on what is shown; the whole plan's come back with it.
+    expect([chart?.from, chart?.to]).toEqual(['2026-11-30', '2026-12-21']);
 
     const whole = timeline(plan(milestones), TODAY, { deliverables: false, all: true });
     expect(whole?.rows).toHaveLength(4);
+    expect([whole?.from, whole?.to]).toEqual(['2026-11-30', '2027-01-18']);
     expect(whole?.hidden).toBe(0);
   });
 
@@ -84,7 +85,22 @@ describe('the plan as a timeline', () => {
       { deliverables: false }
     );
     expect(chart?.rows.map((row) => row.name)).toEqual(['Design', 'Launch']);
+    expect(chart?.to).toBe('2027-02-18');
     expect(chart?.hidden).toBe(1);
+  });
+
+  it('keeps today on the chart when all that is shown is late', () => {
+    const chart = timeline(
+      plan([
+        milestone({ id: 'm0', name: 'Discovery', dueDate: '2026-12-02', doneOn: '2026-12-02' }),
+        milestone({ dueDate: '2026-12-04', deliverables: [deliverable({})] }),
+      ]),
+      '2026-12-20',
+      { deliverables: false }
+    );
+    expect(chart?.rows.map((row) => row.name)).toEqual(['Design']);
+    expect(chart?.to).toBe('2026-12-23');
+    expect(chart?.today).not.toBeNull();
   });
 
   it('shows the whole plan when nothing is under way today', () => {

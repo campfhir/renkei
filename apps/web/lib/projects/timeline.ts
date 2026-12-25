@@ -296,8 +296,11 @@ export function timeline(
   // Only what is under way today, unless all of it is asked for or nothing is under way.
   const narrowed = !show.all && current > 0;
   const shown = narrowed ? spans.filter((span) => span.current) : spans;
-  const first = spans.reduce((day, span) => earliest(day, span.start), spans[0].start);
-  const last = spans.reduce((day, span) => latest(day, span.end), spans[0].end);
+  // The days drawn are those of the rows shown, so with the rest left out the chart closes
+  // in on them; today stays on it, for a row that is late or has not begun.
+  const edge = narrowed ? today : shown[0].start;
+  const first = shown.reduce((day, span) => earliest(day, span.start), edge);
+  const last = shown.reduce((day, span) => latest(day, span.end), edge);
   // Back to the Monday on or before the first day; a few days of air after the last.
   const weekday = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
   const from = addDays(first, -weekday);
