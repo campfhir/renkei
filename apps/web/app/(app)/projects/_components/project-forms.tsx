@@ -143,11 +143,6 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
               <Input id={id} type="date" value={form.targetDate} onChange={set('targetDate')} />
             )}
           </Field>
-          <DetailsMore
-            close={closingOffers(project).close}
-            remove={offers(project).people}
-            dispatch={dispatch}
-          />
         </>
       );
       break;
@@ -661,6 +656,15 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
       >
         {fields}
         <DialogFooter
+          more={
+            form.kind === 'project' ? (
+              <DetailsMore
+                close={closingOffers(project).close}
+                remove={offers(project).people}
+                dispatch={dispatch}
+              />
+            ) : undefined
+          }
           busy={busy}
           error={state.error}
           label={leaving ? 'Leave' : SAVE[form.kind]}
