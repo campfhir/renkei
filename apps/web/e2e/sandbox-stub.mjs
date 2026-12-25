@@ -461,6 +461,77 @@ function error(response, status, type, message) {
   json(response, status, { error: { type, message } });
 }
 
+/**
+ * A chat's tool script (apps/worker-sandbox's tool-scripts.ts), stood in
+ * for: the program runs here, in this process, with the same `tools`
+ * object and the same wire — a `call` line for each tool it asks for,
+ * answered by the app on `scripts/tools/answer`, then `done`. The real
+ * worker's isolation is its own tests' to show; what the suite walks is
+ * the app's side: the calls it makes for the script and what it draws.
+ */
+const toolScriptRuns = new Map();
+
+async function runToolScript(body, response) {
+  const runId = randomUUID();
+  const waiting = new Map();
+  toolScriptRuns.set(runId, { subject: body.subject, waiting });
+  response.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
+  const say = (message) => response.write(`${JSON.stringify(message)}\n`);
+  let next = 0;
+  const tools = new Proxy(
+    {},
+    {
+      get: (_, tool) => (args) =>
+        new Promise((resolve, reject) => {
+          const id = next++;
+          waiting.set(id, (result) =>
+            result?.isError
+              ? reject(new Error(result.text))
+              : resolve({ text: result?.text ?? '', data: result?.data ?? null })
+          );
+          say({ type: 'call', runId, id, tool, args: args ?? {} });
+        }),
+    }
+  );
+  const printed = [];
+  const outcome = { exitCode: 0, stderr: '' };
+  let returned;
+  try {
+    const AsyncFunction = (async () => {}).constructor;
+    const run = new AsyncFunction('tools', 'console', String(body.code ?? ''));
+    returned = await run(tools, { log: (...parts) => printed.push(parts.join(' ')) });
+  } catch (thrown) {
+    outcome.exitCode = 1;
+    outcome.stderr = thrown instanceof Error ? (thrown.stack ?? thrown.message) : String(thrown);
+  }
+  toolScriptRuns.delete(runId);
+  say({
+    type: 'done',
+    ...outcome,
+    signal: null,
+    stdout: printed.join('\n'),
+    timedOut: false,
+    interrupted: false,
+    truncated: false,
+    durationMs: 1,
+    timeoutMs: 120000,
+    calls: next,
+    ...(returned === undefined ? {} : { returned }),
+    networkIsolated: true,
+    uidIsolated: true,
+  });
+  response.end();
+}
+
+function answerToolScript(body, response) {
+  const run = toolScriptRuns.get(body.runId);
+  const waiting = run?.subject === body.subject ? run.waiting.get(body.id) : undefined;
+  if (!waiting) return error(response, 404, 'not_found');
+  run.waiting.delete(body.id);
+  waiting(body.result);
+  json(response, 200, { ok: true });
+}
+
 function wire(workspace) {
   const rest = { ...workspace };
   delete rest.files;
@@ -4326,6 +4397,7 @@ const server = createServer((request, response) => {
         workspaces: true,
         services: true,
         scripts: 'isolated',
+        toolScripts: 'isolated',
       },
     });
   // Mistral OCR, stood in for: the org's OCR connector points its base URL here.
@@ -4545,6 +4617,8 @@ const server = createServer((request, response) => {
     if (op.startsWith('workspaces/'))
       return handleWorkspaces(op.slice('workspaces/'.length), body, response);
     if (op.startsWith('env/')) return handleEnv(op.slice('env/'.length), body, response);
+    if (op === 'scripts/tools/run') return runToolScript(body, response);
+    if (op === 'scripts/tools/answer') return answerToolScript(body, response);
     return error(response, 404, 'unknown_operation');
   });
 });

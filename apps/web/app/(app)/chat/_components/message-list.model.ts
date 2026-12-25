@@ -40,7 +40,12 @@ import {
 import { codeToolLabel, gitGlyphFor } from '@/lib/code/tool-labels';
 import { parseTaskCompletion, TASK_COMPLETE_TOOL } from '@/lib/chat/auto-mode';
 import { CHAT_RENAME_TOOL } from '@/lib/chat/titles';
-import { CHAT_DELEGATE_TOOL, CODE_ASK_BOT_TOOL, isSubagentTool } from '@/lib/chat/subagent-tools';
+import {
+  CHAT_DELEGATE_TOOL,
+  CODE_ASK_BOT_TOOL,
+  EXECUTE_TOOLS_TOOL,
+  isSubagentTool,
+} from '@/lib/chat/subagent-tools';
 
 export type Call = Extract<WorkStep, { kind: 'call' }>;
 export type ToolUseBlock = Extract<ChatBlock, { type: 'tool_use' }>;
@@ -399,6 +404,7 @@ export function toolIconFor(name: string): ToolIcon {
   if (name === 'code_write_file' || name === 'code_edit_file') return 'diff';
   if (name === 'code_run') return 'terminal';
   if (isSubagentTool(name)) return 'group';
+  if (name === EXECUTE_TOOLS_TOOL) return 'tool';
   if (name.startsWith('code_')) return 'file';
   if (name === 'chat_recall_chats') return 'history';
   if (name === IMAGE_TOOL) return 'image';
@@ -734,7 +740,68 @@ export interface SubagentCardView {
   lastTool: string | null;
   /** What the call's answer is headed: a background one's only says it was sent off. */
   resultLabel: string;
-  transcriptLabel: string;
+  /** What the button that opens the whole run says; null where the card itself is the whole of it. */
+  transcriptLabel: string | null;
+  /**
+   * A tool script's own code (execute_tools), for the card of one: shown
+   * last and folded, for whoever wants to see how the steps were made.
+   * Null on a sub-agent's card.
+   */
+  script: string | null;
+}
+
+/**
+ * A tool script's card (lib/chat/execute-tools.ts): several of the chat's
+ * tools called from one program. Most people need none of that, so the
+ * line says only that steps are being worked through and what for, in the
+ * model's own few words; the steps and the program are a fold away.
+ */
+function scriptCardView(
+  step: Call,
+  state: MilestoneState,
+  progress: SubagentProgress | null,
+  elapsed: string | null
+): SubagentCardView {
+  const input =
+    typeof step.block.input === 'object' && step.block.input !== null ? step.block.input : {};
+  const record: { summary?: unknown; code?: unknown } = input;
+  const summary = typeof record.summary === 'string' ? record.summary.trim() : '';
+  const code = typeof record.code === 'string' ? record.code : '';
+  const running = state === 'pending' || state === 'waiting';
+  const live = progress && progress.status === 'running' ? progress : null;
+  const steps = (n: number) => `${n} step${n === 1 ? '' : 's'}`;
+  const sentence =
+    state === 'waiting'
+      ? 'Waiting for permission to work through several steps'
+      : state === 'pending'
+        ? 'Working through several steps'
+        : state === 'failed'
+          ? 'Some steps did not finish'
+          : progress && progress.toolCalls > 0
+            ? `Worked through ${steps(progress.toolCalls)}`
+            : 'Worked through several steps';
+  return {
+    task: summary,
+    instructions: '',
+    readOnly: false,
+    model: '',
+    sentence,
+    running,
+    live,
+    inline: live
+      ? [
+          ...(live.lastTool ? [toolDoing(live.lastTool)] : []),
+          ...(live.toolCalls > 0 ? [`${steps(live.toolCalls)} so far`] : []),
+          ...(elapsed ? [elapsed] : []),
+        ].join(' · ') || firstLine(summary)
+      : firstLine(summary),
+    taskRef: null,
+    liveCounts: live ? `${steps(live.toolCalls)} so far` : null,
+    lastTool: live?.lastTool ? toolDoing(live.lastTool) : null,
+    resultLabel: step.result?.isError ? 'Error' : 'Result',
+    transcriptLabel: null,
+    script: code || null,
+  };
 }
 
 /**
@@ -779,6 +846,7 @@ export function subagentCardView(
   progress: SubagentProgress | null,
   elapsed: string | null
 ): SubagentCardView {
+  if (step.block.name === EXECUTE_TOOLS_TOOL) return scriptCardView(step, state, progress, elapsed);
   const input =
     typeof step.block.input === 'object' && step.block.input !== null ? step.block.input : {};
   const record: {
@@ -876,6 +944,7 @@ export function subagentCardView(
     resultLabel: step.result?.isError ? 'Error' : background ? 'Sent off' : 'Report',
     transcriptLabel:
       running || live ? (bot ? `Follow ${bot}` : 'Follow the helper bot') : 'View transcript',
+    script: null,
   };
 }
 

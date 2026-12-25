@@ -378,6 +378,23 @@ export {
 } from './scripts';
 
 export {
+  TOOL_SCRIPT_DEFAULT_TIMEOUT_MS,
+  TOOL_SCRIPT_MAX_TIMEOUT_MS,
+  TOOL_SCRIPT_MAX_CALLS,
+  TOOL_SCRIPT_MAX_MESSAGE_BYTES,
+  TOOL_SCRIPT_HEAP_MB,
+  TOOL_SCRIPT_MAIN_FILE,
+  TOOL_SCRIPT_CODE_FILE,
+  TOOL_SCRIPT_HARNESS,
+  toolScriptTimeoutMs,
+  parseToolScriptRequest,
+  toolScriptAnswerOf,
+  toolScriptAnswerLine,
+  type ToolScriptAnswer,
+  type ToolScriptRequest,
+} from './tool-scripts';
+
+export {
   CRAWL_MAX_PAGES,
   CRAWL_DEFAULT_PAGES,
   CRAWL_MAX_DEPTH,

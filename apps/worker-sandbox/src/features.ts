@@ -36,6 +36,8 @@ export interface SandboxCapabilities {
    * that. `none`: no usable interpreter.
    */
   scripts: 'isolated' | 'network_only' | 'none';
+  /** Tool scripts (tool-scripts.ts), by the same three answers: they need no interpreter but Node. */
+  toolScripts: 'isolated' | 'network_only' | 'none';
   /** How a caller's commands are separated from each other and from this process. */
   uidIsolation: 'per_caller' | 'unisolated';
   /** Why a capability is missing, by name, for /health readers and the boot log. */

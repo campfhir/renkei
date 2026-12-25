@@ -1134,7 +1134,7 @@ function SubagentCard({
     >
       <summary>
         <Icon
-          path={ICONS.subagent}
+          path={view.script === null ? ICONS.subagent : ICONS.tool}
           className={`h-3.5 w-3.5 shrink-0 ${state === 'failed' ? 'text-red-500' : 'text-indigo-500 dark:text-indigo-400'}`}
         />
         {/* In a narrow thread (a phone, or beside the code pane) the line
@@ -1156,7 +1156,9 @@ function SubagentCard({
       <div className="space-y-2">
         {task ? (
           <div>
-            <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">Task</p>
+            <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
+              {view.script === null ? 'Task' : 'What for'}
+            </p>
             <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words">{task}</p>
           </div>
         ) : null}
@@ -1188,7 +1190,7 @@ function SubagentCard({
         {calls.length > 0 ? (
           <div>
             <p className="mb-1 text-[11px] font-semibold uppercase text-gray-400">
-              Tool calls, latest first
+              {view.script === null ? 'Tool calls, latest first' : 'Steps, latest first'}
             </p>
             <SubagentToolCalls calls={calls} running={run?.status === 'running'} />
           </div>
@@ -1211,7 +1213,16 @@ function SubagentCard({
             <CodePane text={run.report} />
           </div>
         ) : null}
-        {onShow ? (
+        {view.script !== null ? (
+          <details className="chat-fold" data-tool-script>
+            <summary>
+              <span>How these steps were run</span>
+              <Icon path={ICONS.chevron} className="chat-fold-chevron h-3.5 w-3.5 text-gray-400" />
+            </summary>
+            <CodePane text={view.script} />
+          </details>
+        ) : null}
+        {onShow && view.transcriptLabel !== null ? (
           <button
             type="button"
             onClick={() => onShow(step.block.id)}

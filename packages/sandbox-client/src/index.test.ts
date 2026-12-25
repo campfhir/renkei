@@ -26,6 +26,7 @@ import {
   sbWorkspaceGet,
   sbWorkspaceExec,
   sbRunScript,
+  sbRunToolScript,
   sandboxScriptsServed,
   sandboxFeatures,
   sbCapabilities,
@@ -361,6 +362,7 @@ describe('sbRunScript', () => {
               workspaces: true,
               services: false,
               scripts: 'network_only',
+              toolScripts: 'isolated',
             },
           })
         )
@@ -373,6 +375,7 @@ describe('sbRunScript', () => {
       workspaces: true,
       services: false,
       scripts: 'network_only',
+      toolScripts: 'isolated',
     });
     expect(fetchSpy.mock.calls[0]![0]).toBe('http://sandbox.internal:8092/health');
     expect(await sbCapabilities()).toBeNull();
@@ -485,6 +488,92 @@ describe('sbRunScript', () => {
       clientFailure({ kind: 'op', type: 'scripts_unavailable', message: undefined, status: 503 })
         .message
     ).toContain('not enabled');
+  });
+});
+
+describe('sbRunToolScript', () => {
+  let fetchSpy: jest.SpiedFunction<typeof fetch>;
+
+  afterEach(() => {
+    fetchSpy?.mockRestore();
+  });
+
+  const stream = (...lines: unknown[]) =>
+    new Response(lines.map((line) => `${JSON.stringify(line)}\n`).join(''), { status: 200 });
+
+  it('makes each call the script asks for, posts its answer back, and reads the outcome', async () => {
+    fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (url) =>
+        String(url).endsWith('/tools/run')
+          ? stream(
+              { type: 'call', runId: 'run-1', id: 0, tool: 'jira_search', args: { jql: 'x' } },
+              { type: 'done', exitCode: 0, stdout: 'ok', stderr: '', calls: 1, returned: [1] }
+            )
+          : new Response(JSON.stringify({ ok: true }))
+      );
+    const onCall = jest.fn(async () => ({ text: '3 issues', data: null, isError: false }));
+    const ran = await sbRunToolScript(TARGET, { code: 'return 1' }, { onCall });
+    if (!ran.ok) throw new Error('expected a result');
+    expect(onCall).toHaveBeenCalledWith({ id: 0, tool: 'jira_search', args: { jql: 'x' } });
+    expect(ran.val).toMatchObject({ exitCode: 0, stdout: 'ok', calls: 1, returned: [1] });
+    const answered = fetchSpy.mock.calls.find(([url]) => String(url).endsWith('/tools/answer'));
+    expect(JSON.parse(String(answered?.[1]?.body))).toEqual({
+      ...TARGET,
+      runId: 'run-1',
+      id: 0,
+      result: { text: '3 issues', data: null, isError: false },
+    });
+  });
+
+  it('answers a call whose handler threw as a failed call', async () => {
+    fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (url) =>
+        String(url).endsWith('/tools/run')
+          ? stream(
+              { type: 'call', runId: 'run-1', id: 4, tool: 'x', args: {} },
+              { type: 'done', exitCode: 1, stdout: '', stderr: 'boom' }
+            )
+          : new Response(JSON.stringify({ ok: true }))
+      );
+    await sbRunToolScript(
+      TARGET,
+      { code: 'x' },
+      {
+        onCall: async () => {
+          throw new Error('no such tool');
+        },
+      }
+    );
+    const answered = fetchSpy.mock.calls.find(([url]) => String(url).endsWith('/tools/answer'));
+    expect(JSON.parse(String(answered?.[1]?.body)).result).toEqual({
+      text: 'x failed: no such tool',
+      data: null,
+      isError: true,
+    });
+  });
+
+  it('says the worker went away when the stream ends with no outcome', async () => {
+    fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(stream());
+    const ran = await sbRunToolScript(TARGET, { code: 'x' }, { onCall: jest.fn() });
+    expect(ran).toEqual({
+      ok: false,
+      err: { kind: 'unreachable', message: 'The sandbox service stopped answering mid-script.' },
+    });
+  });
+
+  it('maps a refusal before the run to a typed op error', async () => {
+    fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ error: { type: 'busy', message: 'already running' } }), {
+        status: 429,
+      })
+    );
+    const ran = await sbRunToolScript(TARGET, { code: 'x' }, { onCall: jest.fn() });
+    expect(ran).toEqual({
+      ok: false,
+      err: { kind: 'op', type: 'busy', message: 'already running', status: 429 },
+    });
   });
 });
 
@@ -977,7 +1066,20 @@ describe('sandboxBrowserEnabled', () => {
       services: false,
       scripts: false,
       scriptsNetworkShared: false,
+      toolScripts: false,
     });
+  });
+
+  it('offers tool scripts on the scripts switch, only where the worker says it runs them', async () => {
+    orgWith({ sandboxScriptsEnabled: true });
+    const able = workerCan({ toolScripts: 'isolated' });
+    expect((await sandboxFeatures()).toolScripts).toBe(true);
+    able.mockRestore();
+    resetSandboxCapabilitiesForTests();
+    // A worker from before tool scripts says nothing about them.
+    const older = workerCan({ scripts: 'isolated' });
+    expect((await sandboxFeatures()).toolScripts).toBe(false);
+    older.mockRestore();
   });
 });
 

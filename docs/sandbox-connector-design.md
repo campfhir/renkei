@@ -750,6 +750,12 @@ Per-command network namespaces were named in the workspaces design as
 "the next step if placement is not enough"; this is that step, taken
 first where it costs nothing to take.
 
+## Tool scripts — a chat's tools called from one program
+
+`execute_tools` (apps/web's `lib/chat/execute-tools.ts`; docs/chat.md, "Tool scripts") runs a JavaScript program the chat's model wrote, on this worker, started the way a Python script is: a throwaway directory under the runs root, the caller's own uid, an environment built from nothing, a process ceiling, a wall clock that kills the group, **no network**. It runs on the worker's own Node (`process.execPath`), so it needs no interpreter found at boot, with V8's heap bounded by a flag in place of the address-space ceiling Node will not start under. It is served under the same two organization switches as scripts (`decideScriptsFor`), and `/health` reports it as `toolScripts`.
+
+What is new is a way back. The program gets a `tools` object from a small harness (`TOOL_SCRIPT_HARNESS`, @renkei/connector-sandbox's `tool-scripts.ts`); a call is a JSON line on its descriptor 3 and the answer a line on its stdin (`runProcess`'s `channel`), so nothing it prints can be mistaken for either. The worker makes no call: `POST /v1/scripts/tools/run` answers with a stream, a `call` line per ask and a `done` line at the end, and the caller posts each answer to `/v1/scripts/tools/answer` with the run's id — taken only from the subject that started the run, and reaching this instance because a caller's calls always do (routing). So the sandbox holds no token and gains no network; the web app decides each call under the chat's own rules. A run asks for at most 200 calls; one a caller at a time.
+
 ## Tool inventory
 
 | Tool                           | Kind | What it does                                                                                                                                                                                                                                                                         |

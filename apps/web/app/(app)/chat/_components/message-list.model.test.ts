@@ -718,6 +718,68 @@ describe('Copy', () => {
   });
 });
 
+describe('a tool script’s card', () => {
+  const script = (result: Partial<ToolResult> | null = null) =>
+    call(
+      's1',
+      'execute_tools',
+      { summary: 'Reading the 12 open tickets and totalling hours', code: 'return 1;' },
+      result
+    );
+  const told = (status: SubagentProgress['status'], toolCalls: number): SubagentProgress => ({
+    toolUseId: 's1',
+    status,
+    steps: 1,
+    maxSteps: 1,
+    toolCalls,
+    lastTool: 'jira_search_issues',
+    startedAt: 0,
+    finishedAt: null,
+  });
+
+  it('says steps are being worked through, what for, and how far it is: no word of a script', () => {
+    const view = subagentCardView(script(), 'pending', told('running', 3), '4s');
+    expect(view.sentence).toBe('Working through several steps');
+    expect(view.inline).toContain('3 steps so far');
+    expect(view.inline).toContain('4s');
+    expect(view.liveCounts).toBe('3 steps so far');
+    expect(view.task).toBe('Reading the 12 open tickets and totalling hours');
+  });
+
+  it('once done, counts the steps when it was told and leads with what they were for', () => {
+    expect(
+      subagentCardView(script({ content: 'ok' }), 'done', told('completed', 12), null)
+    ).toMatchObject({
+      sentence: 'Worked through 12 steps',
+      inline: 'Reading the 12 open tickets and totalling hours',
+      resultLabel: 'Result',
+      running: false,
+    });
+    // After a reload nothing was streamed: the line still reads.
+    expect(subagentCardView(script({ content: 'ok' }), 'done', null, null).sentence).toBe(
+      'Worked through several steps'
+    );
+  });
+
+  it('says so when the steps did not finish', () => {
+    const view = subagentCardView(script({ content: 'boom', isError: true }), 'failed', null, null);
+    expect(view).toMatchObject({ sentence: 'Some steps did not finish', resultLabel: 'Error' });
+  });
+
+  it('keeps the program a fold away, and has no transcript to open: the card is the whole of it', () => {
+    const view = subagentCardView(script(), 'done', null, null);
+    expect(view.script).toBe('return 1;');
+    expect(view.transcriptLabel).toBeNull();
+    expect(view.readOnly).toBe(false);
+  });
+
+  it('a helper bot’s card has no program to show', () => {
+    expect(
+      subagentCardView(call('d1', 'chat_delegate', { task: 'x' }, null), 'done', null, null).script
+    ).toBeNull();
+  });
+});
+
 describe('the helper bot card', () => {
   const delegate = (input: Record<string, unknown>, result: Partial<ToolResult> | null = null) =>
     call('d1', 'chat_delegate', input, result);

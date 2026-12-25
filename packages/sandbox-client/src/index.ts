@@ -159,6 +159,8 @@ export interface SandboxCapabilities {
   workspaces: boolean;
   services: boolean;
   scripts: 'isolated' | 'network_only' | 'none';
+  /** A chat's tool scripts (execute_tools); 'none' on a worker from before them. */
+  toolScripts: 'isolated' | 'network_only' | 'none';
 }
 
 const CAPABILITIES_TTL_MS = 60_000;
@@ -175,6 +177,7 @@ function parseCapabilities(value: unknown): SandboxCapabilities | null {
   if (!isRecord(value) || !isRecord(value.capabilities)) return null;
   const caps = value.capabilities;
   const scripts = caps.scripts;
+  const toolScripts = caps.toolScripts;
   return {
     browser: caps.browser === true,
     charts: caps.charts === true,
@@ -182,6 +185,8 @@ function parseCapabilities(value: unknown): SandboxCapabilities | null {
     services: caps.services === true,
     scripts:
       scripts === 'isolated' || scripts === 'network_only' || scripts === 'none' ? scripts : 'none',
+    toolScripts:
+      toolScripts === 'isolated' || toolScripts === 'network_only' ? toolScripts : 'none',
   };
 }
 
@@ -234,6 +239,8 @@ export interface SandboxFeatures {
   services: boolean;
   scripts: boolean;
   scriptsNetworkShared: boolean;
+  /** Tool scripts (execute_tools): the scripts switch, on a worker that runs them. */
+  toolScripts: boolean;
 }
 
 const NO_FEATURES: SandboxFeatures = {
@@ -243,6 +250,7 @@ const NO_FEATURES: SandboxFeatures = {
   services: false,
   scripts: false,
   scriptsNetworkShared: false,
+  toolScripts: false,
 };
 
 export async function sandboxFeatures(): Promise<SandboxFeatures> {
@@ -277,6 +285,11 @@ export async function sandboxFeatures(): Promise<SandboxFeatures> {
     services,
     scripts,
     scriptsNetworkShared: scripts && scriptsCapability === 'network_only',
+    // A worker that does not say (an older one, or none asked) runs none.
+    toolScripts:
+      org.sandboxScriptsEnabled &&
+      (caps?.toolScripts === 'isolated' ||
+        (caps?.toolScripts === 'network_only' && org.sandboxScriptsAllowNetwork)),
   };
 }
 
@@ -303,6 +316,11 @@ export async function sandboxServicesEnabled(): Promise<boolean> {
 /** Whether to offer sandbox_run_python to this organization at all. */
 export async function sandboxScriptsServed(): Promise<boolean> {
   return (await sandboxFeatures()).scripts;
+}
+
+/** Whether to offer execute_tools to this organization at all. */
+export async function sandboxToolScriptsServed(): Promise<boolean> {
+  return (await sandboxFeatures()).toolScripts;
 }
 
 function unreachable(message: string): { ok: false; err: SandboxClientError } {
@@ -2827,6 +2845,165 @@ export async function sbRunScript(
       inputs,
       outputs,
       skippedOutputs,
+      networkIsolated: value.networkIsolated === true,
+      uidIsolated: value.uidIsolated === true,
+    },
+  };
+}
+
+/** One tool call a running tool script asked for. */
+export interface WireToolScriptCall {
+  id: number;
+  tool: string;
+  args: Record<string, unknown>;
+}
+
+/** What a tool answered, as the script sees it (@renkei/connector-sandbox's ToolScriptAnswer). */
+export interface WireToolScriptAnswer {
+  text: string;
+  data: unknown;
+  isError: boolean;
+}
+
+export interface WireToolScriptResult {
+  exitCode: number | null;
+  signal: string | null;
+  stdout: string;
+  stderr: string;
+  timedOut: boolean;
+  interrupted: boolean;
+  truncated: boolean;
+  durationMs: number;
+  timeoutMs: number;
+  /** Tool calls the script asked for. */
+  calls: number;
+  /** What the script returned; absent when it returned nothing. */
+  returned?: unknown;
+  networkIsolated: boolean;
+  uidIsolated: boolean;
+}
+
+/**
+ * Run a chat's tool script on the worker (apps/worker-sandbox,
+ * tool-scripts.ts). The worker has no network to call a tool with and no
+ * token to call it as: each call the script asks for arrives here as a
+ * line of the response, `onCall` makes it, and its answer is posted back
+ * to the same instance. Calls the script made side by side are handed to
+ * `onCall` side by side. Never retried, and a caller that goes away (the
+ * signal) takes the script with it.
+ */
+export async function sbRunToolScript(
+  target: SandboxTarget,
+  input: { code: string; timeoutMs?: number },
+  options: {
+    onCall(call: WireToolScriptCall): Promise<WireToolScriptAnswer>;
+    signal?: AbortSignal;
+  }
+): Promise<ClientResult<WireToolScriptResult>> {
+  const cfg = await endpointFor(target);
+  if (!cfg) return { ok: false, err: { kind: 'unconfigured' } };
+  const wait = Math.min(15 * 60_000, (input.timeoutMs ?? 120_000) + 60_000);
+  const timeout = AbortSignal.timeout(wait);
+  const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
+  const headers = { ...sandboxAuthHeaders(cfg), 'content-type': 'application/json' };
+  let response: Response;
+  try {
+    response = await fetch(`${cfg.url}/v1/scripts/tools/run`, {
+      method: 'POST',
+      headers,
+      body: wireBody({ ...target, ...input }),
+      signal,
+    });
+  } catch (error) {
+    if (options.signal?.aborted) return unreachable('The script was stopped.');
+    return unreachable(error instanceof Error ? error.message : String(error));
+  }
+  if (!response.ok) return opFailure(response);
+  if (!response.body) return malformed();
+
+  const answer = async (runId: string, call: WireToolScriptCall): Promise<void> => {
+    let result: WireToolScriptAnswer;
+    try {
+      result = await options.onCall(call);
+    } catch (error) {
+      result = {
+        text: `${call.tool} failed: ${error instanceof Error ? error.message : String(error)}`,
+        data: null,
+        isError: true,
+      };
+    }
+    // A failed post leaves the script waiting on this call until its own
+    // clock ends it; there is nobody else to tell.
+    await fetch(`${cfg.url}/v1/scripts/tools/answer`, {
+      method: 'POST',
+      headers,
+      body: wireBody({ ...target, runId, id: call.id, result }),
+      signal,
+    }).catch(() => undefined);
+  };
+
+  let done: Record<string, unknown> | null = null;
+  let failure: string | null = null;
+  const take = (line: string): void => {
+    let message: unknown;
+    try {
+      message = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (!isRecord(message)) return;
+    if (message.type === 'done') done = message;
+    else if (message.type === 'failed') failure = str(message.message) || 'The script failed.';
+    else if (
+      message.type === 'call' &&
+      typeof message.runId === 'string' &&
+      typeof message.id === 'number' &&
+      typeof message.tool === 'string'
+    ) {
+      void answer(message.runId, {
+        id: message.id,
+        tool: message.tool,
+        args: isRecord(message.args) ? message.args : {},
+      });
+    }
+  };
+  try {
+    const decoder = new TextDecoder();
+    let pending = '';
+    const reader = response.body.getReader();
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      pending += decoder.decode(chunk.value, { stream: true });
+      for (let end = pending.indexOf('\n'); end >= 0; end = pending.indexOf('\n')) {
+        take(pending.slice(0, end));
+        pending = pending.slice(end + 1);
+      }
+    }
+    if (pending.trim()) take(pending);
+  } catch (error) {
+    if (options.signal?.aborted) return unreachable('The script was stopped.');
+    return unreachable(error instanceof Error ? error.message : String(error));
+  }
+  if (failure !== null) return unreachable(failure);
+  // The stream ended with no outcome: the worker went away mid-run.
+  if (done === null) return unreachable('The sandbox service stopped answering mid-script.');
+  const value: Record<string, unknown> = done;
+  const num = (raw: unknown) => (typeof raw === 'number' ? raw : 0);
+  return {
+    ok: true,
+    val: {
+      exitCode: typeof value.exitCode === 'number' ? value.exitCode : null,
+      signal: optStr(value.signal) ?? null,
+      stdout: str(value.stdout),
+      stderr: str(value.stderr),
+      timedOut: value.timedOut === true,
+      interrupted: value.interrupted === true,
+      truncated: value.truncated === true,
+      durationMs: num(value.durationMs),
+      timeoutMs: num(value.timeoutMs),
+      calls: num(value.calls),
+      ...('returned' in value ? { returned: value.returned } : {}),
       networkIsolated: value.networkIsolated === true,
       uidIsolated: value.uidIsolated === true,
     },
