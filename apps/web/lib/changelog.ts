@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'fixed',
+        title: 'Copied tables keep backslashes',
+        detail:
+          'Copying a table out of a reply as Markdown now keeps a backslash in a cell as typed, so a cell holding a backslash before a pipe no longer splits into two columns when pasted.',
+      },
+      {
+        kind: 'fixed',
         title: 'Working through steps is offered with every sandbox feature off',
         detail:
           'The assistant was not offered its one-program way of working through many steps in an organization that had no other sandbox feature switched on. It now is wherever a sandbox is set up.',
