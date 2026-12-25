@@ -320,8 +320,9 @@ describe('a milestone’s colour', () => {
     expect(milestoneColour({ color: null }, MILESTONE_COLOURS.length)).toBe(0);
   });
 
-  it('is one of the eight, by its place among them', () => {
-    expect([0, 7].every(isMilestoneColour)).toBe(true);
-    expect([-1, 8, 1.5, '2', null].some(isMilestoneColour)).toBe(false);
+  it('is one of the twenty, by its place among them', () => {
+    expect(MILESTONE_COLOURS).toHaveLength(20);
+    expect([0, 19].every(isMilestoneColour)).toBe(true);
+    expect([-1, 20, 1.5, '2', null].every((value) => !isMilestoneColour(value))).toBe(true);
   });
 });

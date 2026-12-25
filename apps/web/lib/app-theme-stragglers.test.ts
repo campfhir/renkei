@@ -38,6 +38,8 @@ const LITERAL_COLOURS: Record<string, string> = {
   'app/layout.tsx': 'the browser’s own chrome colour, read before any stylesheet',
   '../../packages/ui/src/chart.tsx':
     'the chart series, checked as a set for colour-blind readers in both schemes',
+  '../../packages/ui/src/phase-colours.ts':
+    'the colours of a plan’s phases, a set of twenty that tells them apart under every theme',
   'app/(app)/chat/_components/voice-wave.tsx': 'the wave’s colours, a preference of its own',
   'app/(app)/chat/_components/mockup-frame.ts':
     'the white page behind a design that does not follow the theme',

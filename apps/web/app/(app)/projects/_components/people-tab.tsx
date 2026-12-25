@@ -11,7 +11,7 @@ import { useReducer } from 'react';
 import PersonFace from '@/components/person-face';
 import { Icon, ICONS } from '@/components/icons';
 import { Button, Card, IconButton, MultiSelect, Switch } from '@renkei/ui';
-import type { MemberView } from '@/lib/projects/plan';
+import { ORG_WIDE, ORG_WIDE_HINT, type MemberView } from '@/lib/projects/plan';
 import { ROLE_LABEL } from '@/lib/projects/roles';
 import {
   calls,
@@ -48,49 +48,51 @@ export default function PeopleTab({ state, dispatch, act }: TabProps) {
         title="People"
         actions={
           may.people ? (
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <label className="flex items-center gap-2 text-sm">
-                <Switch
-                  label="Public"
-                  checked={project.isPublic}
-                  disabled={state.busy}
-                  onChange={(on) => void act(calls(project.id).setPublic(on))}
-                />
-                <span className="font-medium">Public</span>
-              </label>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  dispatch({
-                    type: 'opened',
-                    form: {
-                      kind: 'person',
-                      query: '',
-                      chosen: null,
-                      role: 'contributor',
-                      note: '',
-                    },
-                  })
-                }
-              >
-                Add a person
-              </Button>
-            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                dispatch({
+                  type: 'opened',
+                  form: {
+                    kind: 'person',
+                    query: '',
+                    chosen: null,
+                    role: 'contributor',
+                    note: '',
+                  },
+                })
+              }
+            >
+              Add a person
+            </Button>
           ) : null
         }
       >
-        <MultiSelect
-          label="Roles"
-          options={roleFilterOptions(project.members)}
-          chosen={people.roles}
-          onChange={(roles) => show({ type: 'rolesChosen', roles })}
-          placeholder="All roles"
-          addHint="Add a role"
-          className="mb-3 max-w-sm"
-        />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <MultiSelect
+            label="Roles"
+            options={roleFilterOptions(project.members)}
+            chosen={people.roles}
+            onChange={(roles) => show({ type: 'rolesChosen', roles })}
+            placeholder="All roles"
+            addHint="Add a role"
+            className="min-w-0 flex-1 sm:max-w-sm"
+          />
+          {may.people ? (
+            <label className="flex items-center gap-2 text-sm" title={ORG_WIDE_HINT}>
+              <Switch
+                label={ORG_WIDE}
+                checked={project.isPublic}
+                disabled={state.busy}
+                onChange={(on) => void act(calls(project.id).setPublic(on))}
+              />
+              <span className="font-medium">{ORG_WIDE}</span>
+            </label>
+          ) : null}
+        </div>
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
+          <table className="w-full table-auto border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-gray-200 text-xs text-gray-500 dark:border-gray-800">
                 {PEOPLE_COLUMNS.map(({ column, label }) => (
@@ -211,8 +213,8 @@ function MemberRow({
   const may = memberOffers(project, me, member);
   return (
     <tr>
-      <td className="py-2.5 pr-3">
-        <span className="flex items-center gap-3">
+      <td className="w-full max-w-0 py-2.5 pr-3">
+        <span className="flex min-w-0 items-center gap-3">
           <PersonFace subject={member.subject} name={member.name} />
           <span className="min-w-0">
             <span className="block truncate font-medium">{member.name}</span>

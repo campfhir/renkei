@@ -986,9 +986,9 @@ test.describe('a public project', () => {
       const made = page.waitForRequest(
         (sent) => sent.method() === 'PATCH' && sent.url().endsWith(`/api/projects/${projectId}`)
       );
-      await followers.getByRole('switch', { name: 'Public' }).click();
+      await followers.getByRole('switch', { name: 'Organization-wide' }).click();
       expect((await made).postDataJSON()).toEqual({ visibility: 'public' });
-      await expect(followers.getByRole('switch', { name: 'Public' })).toBeChecked();
+      await expect(followers.getByRole('switch', { name: 'Organization-wide' })).toBeChecked();
 
       // The Overview draws the plan as a timeline, with its deliverables when asked.
       await page.goto(`/projects/${projectId}`);
@@ -1002,6 +1002,9 @@ test.describe('a public project', () => {
       await expect(
         timeline.getByRole('button', { name: new RegExp(`^Flow ${tag}: `) })
       ).toBeVisible();
+      // Today is one line down the chart, not one a row.
+      await expect(timeline.locator('[data-today]')).toHaveCount(1);
+
       // The square by a milestone's name changes its colour, and the choice is kept.
       await timeline.getByRole('button', { name: 'Colour of Design signed off' }).click();
       const colours = page.getByRole('dialog', { name: 'Colour' });
@@ -1024,7 +1027,7 @@ test.describe('a public project', () => {
       await expect(timeline.getByRole('tooltip')).toContainText('0 of 1 deliverable done');
       await reviewShot(page, { path: testInfo.outputPath('timeline.png') });
 
-      // Someone who is not on it finds it under Public, and follows it.
+      // Someone who is not on it finds it under Organization-wide, and follows it.
       await signIn(context, fay);
       const hers = await context.newPage();
       await hers.goto('/projects?show=public');

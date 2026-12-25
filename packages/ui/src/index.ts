@@ -25,3 +25,4 @@ export * from './table';
 export * from './chart-spec';
 export * from './chart-view';
 export * from './ask';
+export * from './phase-colours';

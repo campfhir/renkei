@@ -121,15 +121,6 @@ function colourOf(series: number): SeriesColour {
   return SERIES[series % MAX_SERIES];
 }
 
-/**
- * A series colour as a background, for marks drawn in boxes, not in an
- * SVG: a timeline's bars. The same colours in the same order, round again
- * after the eighth.
- */
-export function seriesBgClass(series: number): string {
-  return colourOf(series).bg;
-}
-
 /** The card a chart sits on, as a stroke: the gap between marks and the ring round a dot. */
 const SURFACE_STROKE = 'stroke-white dark:stroke-gray-950';
 const GRID = 'stroke-gray-200 dark:stroke-gray-800';

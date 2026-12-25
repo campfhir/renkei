@@ -17,7 +17,7 @@ import {
   menuClass,
   menuItemClass,
   Select,
-  seriesBgClass,
+  phaseBgClass,
   Textarea,
 } from '@renkei/ui';
 import { MILESTONE_COLOURS } from '@/lib/projects/plan';
@@ -139,7 +139,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
               <Input id={id} type="date" value={form.targetDate} onChange={set('targetDate')} />
             )}
           </Field>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 border-t border-gray-200 pt-4 dark:border-gray-800">
             {closingOffers(project).close ? (
               <Button
                 variant="secondary"
@@ -469,7 +469,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
               aria-label={name}
               title={name}
               onClick={() => dispatch({ type: 'colourPicked', color: colour })}
-              className={`h-8 w-8 rounded-md ${seriesBgClass(colour)} ${form.color === colour ? 'ring-2 ring-gray-900 ring-offset-2 ring-offset-white dark:ring-gray-100 dark:ring-offset-gray-900' : ''}`}
+              className={`h-8 w-8 rounded-md ${phaseBgClass(colour)} ${form.color === colour ? 'ring-2 ring-gray-900 ring-offset-2 ring-offset-white dark:ring-gray-100 dark:ring-offset-gray-900' : ''}`}
             />
           ))}
           <button

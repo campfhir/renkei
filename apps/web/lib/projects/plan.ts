@@ -10,6 +10,7 @@
  * browser.
  */
 
+import { PHASE_COLOURS } from '@renkei/ui/pure';
 import type { FaqView, ProjectFileView, RequestView } from './asking';
 import type { DecisionRule, DecisionView } from './decisions';
 import type { FolderView } from './sharepoint';
@@ -83,19 +84,10 @@ export interface MilestoneView {
 
 /**
  * The colours a milestone is drawn in on the timeline, by name: the
- * chart colours, in their order. One nobody picked a colour for takes
+ * phase colours, in their order. One nobody picked a colour for takes
  * the next in turn, by where it comes in the plan.
  */
-export const MILESTONE_COLOURS = [
-  'Blue',
-  'Orange',
-  'Teal',
-  'Amber',
-  'Pink',
-  'Green',
-  'Purple',
-  'Red',
-] as const;
+export const MILESTONE_COLOURS: readonly string[] = PHASE_COLOURS.map((colour) => colour.name);
 
 export const isMilestoneColour = (value: unknown): value is number =>
   typeof value === 'number' &&
@@ -416,3 +408,12 @@ export function standing(
     sentences.push(`${unowned.length} deliverables still need an owner.`);
   return sentences.join(' ');
 }
+
+/**
+ * What a project anyone here may find is called. Open to the people signed
+ * in to this Renkei, never to the web: the name says whose it is, and the
+ * hint says the rest.
+ */
+export const ORG_WIDE = 'Organization-wide';
+export const ORG_WIDE_HINT =
+  'Anyone signed in to Renkei here can find, read and follow this project. It is never open to the web.';

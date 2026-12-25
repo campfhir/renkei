@@ -213,7 +213,7 @@ export const WORKSPACE_TOURS: CoachMarkTour[] = [
     version: 1,
     title: 'Projects',
     description:
-      'Your projects by the part you play in them, public ones to follow, and asking about all of them.',
+      'Your projects by the part you play in them, organization-wide ones to follow, and asking about all of them.',
     startPath: '/projects',
     autoStart: true,
     requires: ['projects-new'],
@@ -292,7 +292,7 @@ export const WORKSPACE_TOURS: CoachMarkTour[] = [
         title: 'Who is on it',
         target: 'project-tab-people',
         placement: 'bottom',
-        body: 'Everyone on the project and their role. The project manager adds people, and can make the project public so that anyone may follow it.',
+        body: 'Everyone on the project and their role. The project manager adds people, and can make the project organization-wide, so that anyone signed in here may follow it.',
       },
       {
         id: 'chat',

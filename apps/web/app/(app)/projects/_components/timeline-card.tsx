@@ -14,7 +14,7 @@
 import { useEffect, useId, useState } from 'react';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { Icon, ICONS } from '@/components/icons';
-import { Badge, Card, menuClass, seriesBgClass, type BadgeTone } from '@renkei/ui';
+import { Badge, Card, menuClass, phaseBgClass, type BadgeTone } from '@renkei/ui';
 import { shortDay, type ProjectView } from '@/lib/projects/plan';
 import {
   BAR_FLAG_LABEL,
@@ -151,84 +151,95 @@ export default function TimelineCard({
                 ))}
               </div>
             </div>
-            <ul className="space-y-0.5">
-              {chart.rows.map((row) => {
-                const key = keyOf(row);
-                const colour = seriesBgClass(row.series);
-                return (
-                  <li
-                    key={key}
-                    className={`${GRID} rounded-md py-1 pr-2 ${row.flag ? FLAG[row.flag].wash : ''}`}
-                    // On a move, not only on the way in: the pointer may already be on the row
-                    // when a dialog over it closes, or the page stops moving under it.
-                    onMouseMove={(event) => {
-                      if (shown?.key !== key) setShown(placeBy(key, event.currentTarget));
-                    }}
-                    onMouseLeave={() => setShown(null)}
-                  >
-                    <span
-                      className={`${NAME} ${row.flag ? FLAG[row.flag].wash : PLAIN} ${row.kind === 'milestone' ? 'font-medium' : 'pl-5 text-gray-600 dark:text-gray-400'}`}
+            <div className="relative">
+              <ul className="space-y-0.5">
+                {chart.rows.map((row) => {
+                  const key = keyOf(row);
+                  const colour = phaseBgClass(row.series);
+                  return (
+                    <li
+                      key={key}
+                      className={`${GRID} rounded-md py-1 pr-2 ${row.flag ? FLAG[row.flag].wash : ''}`}
+                      // On a move, not only on the way in: the pointer may already be on the row
+                      // when a dialog over it closes, or the page stops moving under it.
+                      onMouseMove={(event) => {
+                        if (shown?.key !== key) setShown(placeBy(key, event.currentTarget));
+                      }}
+                      onMouseLeave={() => setShown(null)}
                     >
-                      {row.kind !== 'milestone' ? null : onColour ? (
+                      <span
+                        className={`${NAME} ${row.flag ? FLAG[row.flag].wash : PLAIN} ${row.kind === 'milestone' ? 'font-medium' : 'pl-5 text-gray-600 dark:text-gray-400'}`}
+                      >
+                        {row.kind !== 'milestone' ? null : onColour ? (
+                          <button
+                            type="button"
+                            aria-label={`Colour of ${row.name}`}
+                            onClick={() => onColour(row)}
+                            className={`h-3 w-3 shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${colour}`}
+                          />
+                        ) : (
+                          <span
+                            aria-hidden="true"
+                            className={`h-3 w-3 shrink-0 rounded-sm ${colour}`}
+                          />
+                        )}
+                        <span className="truncate">{row.name}</span>
+                        {row.flag ? (
+                          <Icon
+                            path={FLAG[row.flag].icon}
+                            className={`h-4 w-4 shrink-0 ${FLAG[row.flag].ink}`}
+                          />
+                        ) : null}
+                      </span>
+                      <div className="relative h-5 rounded-sm bg-gray-100 dark:bg-gray-900">
                         <button
                           type="button"
-                          aria-label={`Colour of ${row.name}`}
-                          onClick={() => onColour(row)}
-                          className={`h-3 w-3 shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${colour}`}
-                        />
-                      ) : (
-                        <span
-                          aria-hidden="true"
-                          className={`h-3 w-3 shrink-0 rounded-sm ${colour}`}
-                        />
-                      )}
-                      <span className="truncate">{row.name}</span>
-                      {row.flag ? (
-                        <Icon
-                          path={FLAG[row.flag].icon}
-                          className={`h-4 w-4 shrink-0 ${FLAG[row.flag].ink}`}
-                        />
-                      ) : null}
-                    </span>
-                    <div className="relative h-5 rounded-sm bg-gray-100 dark:bg-gray-900">
-                      {chart.today !== null ? (
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-y-0 w-px bg-gray-900 dark:bg-gray-100"
-                          style={{ left: percent(chart.today) }}
-                        />
-                      ) : null}
-                      <button
-                        type="button"
-                        aria-label={`${row.name}: ${shortDay(row.start, today)} to ${shortDay(row.end, today)}, ${(row.flag ? BAR_FLAG_LABEL[row.flag] : BAR_STATUS_LABEL[row.status]).toLowerCase()}`}
-                        aria-describedby={shown?.key === key ? cardId : undefined}
-                        className={`absolute overflow-hidden rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${row.kind === 'milestone' ? 'inset-y-0.5' : 'inset-y-1.5'}`}
-                        style={{ left: percent(row.left), width: percent(row.width) }}
-                        onFocus={(event) =>
-                          setShown(
-                            placeBy(key, event.currentTarget.closest('li') ?? event.currentTarget)
-                          )
-                        }
-                        onBlur={() => setShown(null)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Escape') setShown(null);
-                        }}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`absolute inset-0 opacity-30 ${colour}`}
-                        />
-                        <span
-                          aria-hidden="true"
-                          className={`absolute inset-y-0 left-0 ${colour}`}
-                          style={{ width: percent(row.filled) }}
-                        />
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                          aria-label={`${row.name}: ${shortDay(row.start, today)} to ${shortDay(row.end, today)}, ${(row.flag ? BAR_FLAG_LABEL[row.flag] : BAR_STATUS_LABEL[row.status]).toLowerCase()}`}
+                          aria-describedby={shown?.key === key ? cardId : undefined}
+                          className={`absolute overflow-hidden rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${row.kind === 'milestone' ? 'inset-y-0.5' : 'inset-y-1.5'}`}
+                          style={{ left: percent(row.left), width: percent(row.width) }}
+                          onFocus={(event) =>
+                            setShown(
+                              placeBy(key, event.currentTarget.closest('li') ?? event.currentTarget)
+                            )
+                          }
+                          onBlur={() => setShown(null)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Escape') setShown(null);
+                          }}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`absolute inset-0 opacity-30 ${colour}`}
+                          />
+                          <span
+                            aria-hidden="true"
+                            className={`absolute inset-y-0 left-0 ${colour}`}
+                            style={{ width: percent(row.filled) }}
+                          />
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              {chart.today !== null ? (
+                // Today is one line down the whole chart, over every row and under their names.
+                <div
+                  aria-hidden="true"
+                  className={`${GRID} pointer-events-none absolute inset-0 pr-2`}
+                >
+                  <span />
+                  <div className="relative self-stretch">
+                    <span
+                      data-today
+                      className="absolute inset-y-0 w-0.5 -translate-x-1/2 rounded-full bg-gray-900 dark:bg-gray-100"
+                      style={{ left: percent(chart.today) }}
+                    />
+                  </div>
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
         {flagged.length > 0 || chart.undated.length > 0 ? (
