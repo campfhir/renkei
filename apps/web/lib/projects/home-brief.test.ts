@@ -7,7 +7,16 @@ const project = (extra = {}) => ({
   name: 'Client portal',
   goal: 'Clients onboard themselves',
   myRole: 'contributor' as const,
-  milestones: [{ id: 'm1', name: 'Design', dueDate: '2026-12-18', doneOn: null, deliverables: [] }],
+  milestones: [
+    {
+      id: 'm1',
+      name: 'Design',
+      dueDate: '2026-12-18',
+      doneOn: null,
+      color: null,
+      deliverables: [],
+    },
+  ],
   closed: null,
   ...extra,
 });

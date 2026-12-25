@@ -76,8 +76,36 @@ export interface MilestoneView {
   dueDate: string | null;
   /** The day it was marked done, or null while it is open. */
   doneOn: string | null;
+  /** The colour someone picked for it, as a place in MILESTONE_COLOURS; null while it has the one its place in the plan gives. */
+  color: number | null;
   deliverables: DeliverableView[];
 }
+
+/**
+ * The colours a milestone is drawn in on the timeline, by name: the
+ * chart colours, in their order. One nobody picked a colour for takes
+ * the next in turn, by where it comes in the plan.
+ */
+export const MILESTONE_COLOURS = [
+  'Blue',
+  'Orange',
+  'Teal',
+  'Amber',
+  'Pink',
+  'Green',
+  'Purple',
+  'Red',
+] as const;
+
+export const isMilestoneColour = (value: unknown): value is number =>
+  typeof value === 'number' &&
+  Number.isInteger(value) &&
+  value >= 0 &&
+  value < MILESTONE_COLOURS.length;
+
+/** The colour a milestone is drawn in: the one picked, else its turn by `place` in the plan. */
+export const milestoneColour = (milestone: Pick<MilestoneView, 'color'>, place: number): number =>
+  milestone.color ?? place % MILESTONE_COLOURS.length;
 
 export interface ProjectView {
   id: string;

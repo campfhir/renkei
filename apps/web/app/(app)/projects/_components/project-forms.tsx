@@ -10,7 +10,18 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import Modal from '@/components/modal';
-import { Button, Field, Input, menuClass, menuItemClass, Select, Textarea } from '@renkei/ui';
+import {
+  Button,
+  Field,
+  Input,
+  menuClass,
+  menuItemClass,
+  Select,
+  seriesBgClass,
+  Textarea,
+} from '@renkei/ui';
+import { MILESTONE_COLOURS } from '@/lib/projects/plan';
+import { choiceChip } from './choice-chip';
 import {
   APPROVAL_RULE_LABEL,
   APPROVAL_RULES,
@@ -34,6 +45,7 @@ import {
   roleOptions,
   type Form,
   type FormField,
+  closingOffers,
 } from './project-screen.model';
 import type { TabProps } from './project-screen';
 
@@ -52,6 +64,7 @@ const TITLE: Record<Form['kind'], string> = {
   removePerson: 'Take off the project?',
   bot: 'Bring in a bot',
   removeBot: 'Take this bot off the project?',
+  milestoneColour: 'Colour',
   sponsors: 'Sponsors',
   overrideCharter: 'Approve on the sponsors’ behalf?',
   charter: 'Project charter',
@@ -75,6 +88,7 @@ const SAVE: Record<Form['kind'], string> = {
   removePerson: 'Remove',
   bot: 'Bring in',
   removeBot: 'Take off',
+  milestoneColour: 'Save',
   sponsors: 'Save',
   overrideCharter: 'Approve',
   charter: 'Save draft',
@@ -125,15 +139,28 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
               <Input id={id} type="date" value={form.targetDate} onChange={set('targetDate')} />
             )}
           </Field>
-          {offers(project).people ? (
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => dispatch({ type: 'opened', form: { kind: 'deleteProject' } })}
-            >
-              Delete this project
-            </Button>
-          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {closingOffers(project).close ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  dispatch({ type: 'opened', form: { kind: 'close', as: 'completed', note: '' } })
+                }
+              >
+                Close project
+              </Button>
+            ) : null}
+            {offers(project).people ? (
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => dispatch({ type: 'opened', form: { kind: 'deleteProject' } })}
+              >
+                Delete this project
+              </Button>
+            ) : null}
+          </div>
         </>
       );
       break;
@@ -430,6 +457,33 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
       );
       break;
     }
+    case 'milestoneColour':
+      fields = (
+        <div role="radiogroup" aria-label="Colour" className="flex flex-wrap items-center gap-2">
+          {MILESTONE_COLOURS.map((name, colour) => (
+            <button
+              key={name}
+              type="button"
+              role="radio"
+              aria-checked={form.color === colour}
+              aria-label={name}
+              title={name}
+              onClick={() => dispatch({ type: 'colourPicked', color: colour })}
+              className={`h-8 w-8 rounded-md ${seriesBgClass(colour)} ${form.color === colour ? 'ring-2 ring-gray-900 ring-offset-2 ring-offset-white dark:ring-gray-100 dark:ring-offset-gray-900' : ''}`}
+            />
+          ))}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={form.color === null}
+            onClick={() => dispatch({ type: 'colourPicked', color: null })}
+            className={choiceChip(form.color === null)}
+          >
+            Default
+          </button>
+        </div>
+      );
+      break;
     case 'removeBot':
       fields = (
         <p className="text-sm text-gray-600 dark:text-gray-400">
@@ -599,13 +653,16 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
       subtitle={
         form.kind === 'editPerson' ||
         form.kind === 'removeBot' ||
+        form.kind === 'milestoneColour' ||
         form.kind === 'sendBack' ||
         form.kind === 'blocked' ||
         form.kind === 'doneWhen'
           ? form.name
           : undefined
       }
-      size={danger ? 'sm' : form.kind === 'charter' ? 'lg' : 'md'}
+      size={
+        danger || form.kind === 'milestoneColour' ? 'sm' : form.kind === 'charter' ? 'lg' : 'md'
+      }
       onClose={close}
     >
       <form

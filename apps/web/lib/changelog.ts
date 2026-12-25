@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: 'Project timeline: colours, flags and details',
+        detail:
+          "Each milestone has its own colour on a project's timeline, which you can change from the square beside its name. Rows that are blocked, late or at risk are marked, and hovering a row shows its dates, progress, blockers and risks. The chat box is on a project's Overview too, and Close project moved into Edit details.",
+      },
+      {
+        kind: 'changed',
         title: 'Projects: a plan you can rearrange',
         detail:
           'Milestones and deliverables can be moved, a deliverable can be blocked with a reason, and a posted update can be corrected or deleted. People are one sortable table, and guided tours replace the explanatory text on the screens.',

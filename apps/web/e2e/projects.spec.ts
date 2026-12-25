@@ -39,7 +39,7 @@ import {
 } from './support/connectors';
 import { digestsReady } from './support/digests';
 import { reviewShot } from './support/screens';
-import { hydrated } from './support/settle';
+import { hydrated, painted } from './support/settle';
 import { addStubModel, removeModel, scripted, stubScript, toolStep } from './support/stub-model';
 
 const PHONE = { width: 390, height: 844 };
@@ -265,6 +265,16 @@ test('milestones and deliverables are moved, dates out of order are flagged, and
   await expect(venue.getByText('Blocked', { exact: true }).first()).toBeVisible();
   await reviewShot(page, { path: testInfo.outputPath('plan-moved-blocked.png'), fullPage: true });
 
+  // The Overview's timeline marks the milestone, and its card says what is in the way.
+  await page.goto(`/projects/${projectId}`);
+  await hydrated(page);
+  const timeline = main.getByRole('region', { name: 'Timeline' });
+  await timeline.getByRole('button', { name: /^Venue booked: .*blocked$/ }).focus();
+  await expect(timeline.getByRole('tooltip')).toContainText('Contract: Legal has not answered.');
+  await reviewShot(page, { path: testInfo.outputPath('timeline-blocked.png') });
+  await page.goto(`/projects/${projectId}?tab=plan`);
+  await hydrated(page);
+
   // All of it is still so after a reload, and at a phone's width nothing runs off the side.
   await page.setViewportSize(PHONE);
   await page.reload();
@@ -357,7 +367,12 @@ test('a risk is raised from two answers and resolved; a project is closed, only 
   await expect(risk.getByText('Data loaded.')).toBeVisible();
 
   // The manager closes the project: cancelled says why.
-  await main.getByRole('button', { name: 'Close project' }).click();
+  // Closing is kept with the project's details.
+  await main.getByRole('button', { name: 'Edit details' }).click();
+  await page
+    .getByRole('dialog', { name: 'Project details' })
+    .getByRole('button', { name: 'Close project' })
+    .click();
   const closing = page.getByRole('dialog', { name: 'Close this project' });
   await closing.getByRole('radio', { name: /Cancelled/ }).click();
   await closing.getByLabel('Why it was cancelled').fill('Budget moved.');
@@ -979,13 +994,35 @@ test.describe('a public project', () => {
       await page.goto(`/projects/${projectId}`);
       await hydrated(page);
       const timeline = main.getByRole('region', { name: 'Timeline' });
-      await expect(timeline.getByRole('img', { name: /^Design signed off: / })).toBeVisible();
-      await expect(timeline.getByRole('img', { name: new RegExp(`^Flow ${tag}: `) })).toHaveCount(
-        0
-      );
+      await expect(timeline.getByRole('button', { name: /^Design signed off: / })).toBeVisible();
+      await expect(
+        timeline.getByRole('button', { name: new RegExp(`^Flow ${tag}: `) })
+      ).toHaveCount(0);
       await timeline.getByRole('button', { name: 'With deliverables' }).click();
-      await expect(timeline.getByRole('img', { name: new RegExp(`^Flow ${tag}: `) })).toBeVisible();
-      await reviewShot(page, { path: testInfo.outputPath('timeline.png'), fullPage: true });
+      await expect(
+        timeline.getByRole('button', { name: new RegExp(`^Flow ${tag}: `) })
+      ).toBeVisible();
+      // The square by a milestone's name changes its colour, and the choice is kept.
+      await timeline.getByRole('button', { name: 'Colour of Design signed off' }).click();
+      const colours = page.getByRole('dialog', { name: 'Colour' });
+      await colours.getByRole('radio', { name: 'Green' }).click();
+      const coloured = page.waitForRequest(
+        (sent) => sent.method() === 'PATCH' && sent.url().includes('/milestones/')
+      );
+      await colours.getByRole('button', { name: 'Save' }).click();
+      expect((await coloured).postDataJSON()).toEqual({ color: 5 });
+      await expect(colours).toHaveCount(0);
+      await timeline.getByRole('button', { name: 'Colour of Design signed off' }).click();
+      await expect(colours.getByRole('radio', { name: 'Green' })).toBeChecked();
+      await page.keyboard.press('Escape');
+
+      // The pointer over a row says more about it.
+      // Brought into view first: the card goes when the page moves under it.
+      await timeline.scrollIntoViewIfNeeded();
+      await painted(page);
+      await timeline.getByText('Design signed off', { exact: true }).hover();
+      await expect(timeline.getByRole('tooltip')).toContainText('0 of 1 deliverable done');
+      await reviewShot(page, { path: testInfo.outputPath('timeline.png') });
 
       // Someone who is not on it finds it under Public, and follows it.
       await signIn(context, fay);

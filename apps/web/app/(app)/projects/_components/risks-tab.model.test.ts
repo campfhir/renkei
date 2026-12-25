@@ -38,6 +38,7 @@ const milestones: MilestoneView[] = [
     name: 'UAT',
     dueDate: null,
     doneOn: null,
+    color: null,
     deliverables: [
       {
         id: 'd1',

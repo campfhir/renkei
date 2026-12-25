@@ -12,16 +12,44 @@
  * chart's width, so the screen only multiplies.
  */
 
-import { daysBetween, milestoneProgress, type MilestoneView } from './plan';
+import {
+  daysBetween,
+  doneCount,
+  milestoneColour,
+  milestoneProgress,
+  type DeliverableView,
+  type MilestoneView,
+} from './plan';
+import { RISK_LEVEL_LABEL, riskLevel, type RiskLevel, type RiskView } from './risks';
 
-export type BarTone = 'done' | 'under_way' | 'late' | 'not_started';
+/** How far along a bar's work is. */
+export type BarStatus = 'done' | 'under_way' | 'blocked' | 'not_started';
 
-export const BAR_TONE_LABEL: Record<BarTone, string> = {
+export const BAR_STATUS_LABEL: Record<BarStatus, string> = {
   done: 'Done',
   under_way: 'Under way',
-  late: 'Blocked or late',
+  blocked: 'Blocked',
   not_started: 'Not started',
 };
+
+/**
+ * What a row is marked for, the worst first: something is in its way,
+ * its day has passed, or a risk of some weight is open against it.
+ */
+export type BarFlag = 'blocked' | 'late' | 'at_risk';
+
+export const BAR_FLAG_LABEL: Record<BarFlag, string> = {
+  blocked: 'Blocked',
+  late: 'Late',
+  at_risk: 'At risk',
+};
+
+/** A risk open against a row, as the row's card names it. */
+export interface RowRisk {
+  id: string;
+  title: string | null;
+  level: RiskLevel;
+}
 
 export interface TimelineRow {
   id: string;
@@ -29,7 +57,24 @@ export interface TimelineRow {
   kind: 'milestone' | 'deliverable';
   start: string;
   end: string;
-  tone: BarTone;
+  /** The colour of its milestone: the one picked for it, else its turn by its place in the plan. */
+  series: number;
+  /** The colour someone picked for a milestone; null for its turn, and for a deliverable. */
+  picked: number | null;
+  status: BarStatus;
+  flag: BarFlag | null;
+  /** How much of the bar is filled, 0 to 1: the deliverables done, or the done-when lines ticked. */
+  filled: number;
+  /** "2 of 5 deliverables done"; null where there is nothing to count. */
+  progress: string | null;
+  /** How many days past its day it is; 0 when it is not late. */
+  daysLate: number;
+  /** Who has a deliverable; null for a milestone, or while nobody has it. */
+  owner: string | null;
+  /** What is in the way: a deliverable's own reason, or each blocked deliverable of a milestone with its. */
+  blockers: string[];
+  /** The risks open against it, the highest first. */
+  risks: RowRisk[];
   /** Where the bar starts and how wide it is, as fractions of the chart. */
   left: number;
   width: number;
@@ -90,47 +135,111 @@ export function tickLabel(day: string, plan: { from: string; to: string }): stri
   }).format(new Date(`${day}T00:00:00Z`));
 }
 
-interface Span {
-  id: string;
-  name: string;
-  kind: 'milestone' | 'deliverable';
-  start: string;
-  end: string;
-  tone: BarTone;
+type Span = Omit<TimelineRow, 'left' | 'width'>;
+
+const LEVEL_ORDER: Record<RiskLevel, number> = { high: 0, medium: 1, low: 2 };
+
+/** A row is at risk for a risk of some weight: a low one is on its card, and marks nothing. */
+const marks = (risk: RowRisk): boolean => risk.level !== 'low';
+
+function flagOf(span: Pick<Span, 'status' | 'daysLate' | 'risks'>): BarFlag | null {
+  if (span.status === 'blocked') return 'blocked';
+  if (span.daysLate > 0) return 'late';
+  return span.risks.some(marks) ? 'at_risk' : null;
 }
+
+const blockerOf = (deliverable: DeliverableView): string =>
+  deliverable.blockedReason
+    ? `${deliverable.name}: ${deliverable.blockedReason}`
+    : deliverable.name;
+
+/** "The risks tied to a row", for a milestone those of its deliverables too. */
+function risksOn(
+  risks: readonly RiskView[],
+  milestoneId: string | null,
+  deliverableIds: readonly string[]
+): RowRisk[] {
+  return risks
+    .filter(
+      (risk) =>
+        risk.status === 'open' &&
+        ((milestoneId !== null && risk.milestoneIds.includes(milestoneId)) ||
+          risk.deliverableIds.some((id) => deliverableIds.includes(id)))
+    )
+    .map((risk) => ({
+      id: risk.id,
+      title: risk.title,
+      level: riskLevel(risk.severity, risk.likelihood),
+    }))
+    .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);
+}
+
+/** "High risk: The vendor slips", as a row's card lists it. */
+export const riskLine = (risk: RowRisk): string =>
+  `${RISK_LEVEL_LABEL[risk.level]} risk: ${risk.title ?? 'cannot be read right now'}`;
 
 /**
  * The plan as a timeline, or null when nothing on it has a day. The
  * chart starts on a Monday and runs a few days past its last bar.
  */
 export function timeline(
-  project: { startedOn: string; milestones: readonly MilestoneView[] },
+  project: {
+    startedOn: string;
+    milestones: readonly MilestoneView[];
+    risks?: readonly RiskView[];
+    members?: readonly { subject: string; name: string }[];
+  },
   today: string,
   show: { deliverables: boolean }
 ): Timeline | null {
   const spans: Span[] = [];
   const undated: string[] = [];
+  const risks = project.risks ?? [];
+  const nameOf = (subject: string | null): string | null =>
+    project.members?.find((member) => member.subject === subject)?.name ?? null;
+  const lateBy = (end: string, done: boolean): number =>
+    done || end >= today ? 0 : daysBetween(end, today);
   let cursor = project.startedOn;
-  for (const milestone of project.milestones) {
+  for (const [place, milestone] of project.milestones.entries()) {
+    const series = milestoneColour(milestone, place);
     const end = milestone.dueDate;
     const start = end ? earliest(cursor, end) : cursor;
-    const progress = milestoneProgress(milestone);
+    const stage = milestoneProgress(milestone);
     if (end) {
-      spans.push({
+      const count = doneCount(milestone.deliverables);
+      const span = {
         id: milestone.id,
         name: milestone.name,
-        kind: 'milestone',
+        kind: 'milestone' as const,
         start,
         end,
-        tone:
-          progress === 'done'
-            ? 'done'
-            : progress === 'blocked' || end < today
-              ? 'late'
-              : progress === 'in_progress'
-                ? 'under_way'
-                : 'not_started',
-      });
+        series,
+        picked: milestone.color,
+        status:
+          stage === 'done'
+            ? ('done' as const)
+            : stage === 'blocked'
+              ? ('blocked' as const)
+              : stage === 'in_progress'
+                ? ('under_way' as const)
+                : ('not_started' as const),
+        filled: stage === 'done' ? 1 : count.total === 0 ? 0 : count.done / count.total,
+        progress:
+          count.total === 0
+            ? null
+            : `${count.done} of ${count.total} ${count.total === 1 ? 'deliverable' : 'deliverables'} done`,
+        daysLate: lateBy(end, stage === 'done'),
+        owner: null,
+        blockers: milestone.deliverables
+          .filter((deliverable) => deliverable.status === 'blocked')
+          .map(blockerOf),
+        risks: risksOn(
+          risks,
+          milestone.id,
+          milestone.deliverables.map((deliverable) => deliverable.id)
+        ),
+      };
+      spans.push({ ...span, flag: flagOf(span) });
       cursor = latest(cursor, end);
     } else undated.push(milestone.name);
     if (!show.deliverables) continue;
@@ -141,20 +250,34 @@ export function timeline(
         continue;
       }
       const done = deliverable.status === 'done';
-      spans.push({
+      const lines = deliverable.doneWhen;
+      const ticked = lines.filter((line) => line.met).length;
+      const span = {
         id: deliverable.id,
         name: deliverable.name,
-        kind: 'deliverable',
+        kind: 'deliverable' as const,
         start: earliest(deliverable.startDate ?? start, due),
         end: due,
-        tone: done
-          ? 'done'
-          : deliverable.status === 'blocked' || due < today
-            ? 'late'
+        series,
+        picked: null,
+        status: done
+          ? ('done' as const)
+          : deliverable.status === 'blocked'
+            ? ('blocked' as const)
             : deliverable.status === 'not_started'
-              ? 'not_started'
-              : 'under_way',
-      });
+              ? ('not_started' as const)
+              : ('under_way' as const),
+        filled: done ? 1 : lines.length === 0 ? 0 : ticked / lines.length,
+        progress: lines.length === 0 ? null : `${ticked} of ${lines.length} done`,
+        daysLate: lateBy(due, done),
+        owner: nameOf(deliverable.ownerSubject),
+        blockers:
+          deliverable.status === 'blocked' && deliverable.blockedReason
+            ? [deliverable.blockedReason]
+            : [],
+        risks: risksOn(risks, null, [deliverable.id]),
+      };
+      spans.push({ ...span, flag: flagOf(span) });
     }
   }
   if (spans.length === 0) return null;

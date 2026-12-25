@@ -1,5 +1,8 @@
 import {
   attention,
+  isMilestoneColour,
+  milestoneColour,
+  MILESTONE_COLOURS,
   dayDistance,
   dayLabel,
   health,
@@ -30,7 +33,7 @@ function work(over: Partial<DeliverableView> = {}): DeliverableView {
   };
 }
 function step(name: string, over: Partial<MilestoneView> = {}): MilestoneView {
-  return { id: name, name, dueDate: null, doneOn: null, deliverables: [], ...over };
+  return { id: name, name, dueDate: null, doneOn: null, color: null, deliverables: [], ...over };
 }
 
 const portal = () => ({
@@ -39,6 +42,7 @@ const portal = () => ({
     step('Charter approved', {
       dueDate: '2026-11-20',
       doneOn: '2026-11-20',
+      color: null,
       deliverables: [work({ status: 'done' })],
     }),
     step('Design signed off', {
@@ -87,7 +91,9 @@ describe('a milestone', () => {
     expect(milestoneProgress(step('m', { deliverables: [work({ status: 'done' })] }))).toBe(
       'in_progress'
     );
-    expect(milestoneProgress(step('m', { doneOn: TODAY, deliverables: [work()] }))).toBe('done');
+    expect(
+      milestoneProgress(step('m', { doneOn: TODAY, color: null, deliverables: [work()] }))
+    ).toBe('done');
   });
 
   it('the next one is the first in plan order that is not done', () => {
@@ -160,7 +166,12 @@ describe('what wants attention', () => {
   it('nothing in a milestone that is done', () => {
     const plan = {
       milestones: [
-        step('Charter', { dueDate: '2026-11-20', doneOn: '2026-11-25', deliverables: [work()] }),
+        step('Charter', {
+          dueDate: '2026-11-20',
+          doneOn: '2026-11-25',
+          color: null,
+          deliverables: [work()],
+        }),
       ],
     };
     expect(attention(plan, TODAY)).toEqual([]);
@@ -193,7 +204,10 @@ describe('how a project is going', () => {
 
   it('done when every milestone is', () => {
     expect(
-      health({ milestones: [step('a', { doneOn: TODAY, dueDate: '2026-12-01' })] }, TODAY)
+      health(
+        { milestones: [step('a', { doneOn: TODAY, color: null, dueDate: '2026-12-01' })] },
+        TODAY
+      )
     ).toBe('done');
   });
 });
@@ -295,5 +309,19 @@ describe('milestones whose days are out of order', () => {
       ['UAT', 'Launch'],
       ['Training', 'Launch'],
     ]);
+  });
+});
+
+describe('a milestone’s colour', () => {
+  it('is the one picked for it, else its turn by where it comes in the plan', () => {
+    expect(milestoneColour({ color: 5 }, 0)).toBe(5);
+    expect(milestoneColour({ color: null }, 2)).toBe(2);
+    // A ninth milestone starts round again.
+    expect(milestoneColour({ color: null }, MILESTONE_COLOURS.length)).toBe(0);
+  });
+
+  it('is one of the eight, by its place among them', () => {
+    expect([0, 7].every(isMilestoneColour)).toBe(true);
+    expect([-1, 8, 1.5, '2', null].some(isMilestoneColour)).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { NOT_HANDED_IN, type DeliverableView, type MilestoneView } from './plan';
-import { tickLabel, timeline } from './timeline';
+import type { RiskView } from './risks';
+import { riskLine, tickLabel, timeline } from './timeline';
 
 const deliverable = (extra: Partial<DeliverableView>): DeliverableView => ({
   id: 'd1',
@@ -16,6 +17,7 @@ const milestone = (extra: Partial<MilestoneView>): MilestoneView => ({
   name: 'Design',
   dueDate: '2026-12-18',
   doneOn: null,
+  color: null,
   deliverables: [],
   ...extra,
 });
@@ -60,7 +62,7 @@ describe('the plan as a timeline', () => {
     ]);
   });
 
-  it('says what is done, under way, late and not started', () => {
+  it('says how far along each bar is, and marks what is blocked or past its day', () => {
     const chart = timeline(
       plan([
         milestone({
@@ -69,7 +71,13 @@ describe('the plan as a timeline', () => {
             deliverable({ status: 'done' }),
             deliverable({ id: 'd2', status: 'in_progress', dueDate: '2026-12-20' }),
             deliverable({ id: 'd3', status: 'in_progress' }),
-            deliverable({ id: 'd4', status: 'blocked', dueDate: '2026-12-20' }),
+            deliverable({
+              id: 'd4',
+              name: 'Emails',
+              status: 'blocked',
+              dueDate: '2026-12-20',
+              blockedReason: 'Waiting on legal',
+            }),
             deliverable({ id: 'd5', dueDate: '2026-12-20' }),
           ],
         }),
@@ -77,14 +85,127 @@ describe('the plan as a timeline', () => {
       TODAY,
       { deliverables: true }
     );
-    expect(chart?.rows.map((row) => row.tone)).toEqual([
-      'late',
-      'done',
-      'under_way',
-      'late',
-      'late',
-      'not_started',
+    expect(chart?.rows.map((row) => [row.status, row.flag])).toEqual([
+      ['blocked', 'blocked'],
+      ['done', null],
+      ['under_way', null],
+      // Its milestone's day has passed, and it has none of its own.
+      ['under_way', 'late'],
+      ['blocked', 'blocked'],
+      ['not_started', null],
     ]);
+    const [design, , , late, emails] = chart?.rows ?? [];
+    expect(late.daysLate).toBe(2);
+    // The milestone names what is in the way of it; the deliverable says only why.
+    expect(design.blockers).toEqual(['Emails: Waiting on legal']);
+    expect(emails.blockers).toEqual(['Waiting on legal']);
+  });
+
+  it('fills a milestone by its deliverables done, and a deliverable by its done-when lines', () => {
+    const chart = timeline(
+      plan([
+        milestone({
+          deliverables: [
+            deliverable({ status: 'done' }),
+            deliverable({
+              id: 'd2',
+              status: 'in_progress',
+              doneWhen: [
+                { text: 'Drafted', met: true },
+                { text: 'Reviewed', met: false },
+                { text: 'Sent', met: false },
+                { text: 'Filed', met: false },
+              ],
+            }),
+          ],
+        }),
+        milestone({ id: 'm2', name: 'Build', dueDate: '2027-01-15', doneOn: '2026-12-09' }),
+      ]),
+      TODAY,
+      { deliverables: true }
+    );
+    expect(chart?.rows.map((row) => [row.name, row.filled, row.progress])).toEqual([
+      ['Design', 0.5, '1 of 2 deliverables done'],
+      ['Flow', 1, null],
+      ['Flow', 0.25, '1 of 4 done'],
+      ['Build', 1, null],
+    ]);
+  });
+
+  it('colours a milestone and its deliverables alike, each milestone its own', () => {
+    const chart = timeline(
+      plan([
+        milestone({ deliverables: [deliverable({})] }),
+        milestone({ id: 'm2', name: 'Build', dueDate: '2027-01-15' }),
+      ]),
+      TODAY,
+      { deliverables: true }
+    );
+    expect(chart?.rows.map((row) => row.series)).toEqual([0, 0, 1]);
+  });
+
+  it('draws a milestone in the colour picked for it, and its deliverables with it', () => {
+    const chart = timeline(
+      plan([
+        milestone({ color: 5, deliverables: [deliverable({})] }),
+        milestone({ id: 'm2', name: 'Build', dueDate: '2027-01-15' }),
+      ]),
+      TODAY,
+      { deliverables: true }
+    );
+    expect(chart?.rows.map((row) => [row.series, row.picked])).toEqual([
+      [5, 5],
+      [5, null],
+      [1, null],
+    ]);
+  });
+
+  it('marks a row at risk for an open risk of some weight, its own or one of its deliverables’', () => {
+    const risk = (extra: Partial<RiskView>): RiskView => ({
+      id: 'r1',
+      title: 'The vendor slips',
+      severity: 3,
+      likelihood: 2,
+      plan: null,
+      ownerSubject: null,
+      status: 'open',
+      resolution: null,
+      resolvedBy: null,
+      resolvedAt: null,
+      raisedBy: 'ada',
+      raisedAt: '2026-12-01T00:00:00Z',
+      milestoneIds: [],
+      deliverableIds: [],
+      ...extra,
+    });
+    const chart = timeline(
+      {
+        ...plan([
+          milestone({
+            deliverables: [deliverable({ ownerSubject: 'grace' }), deliverable({ id: 'd2' })],
+          }),
+          milestone({ id: 'm2', name: 'Build', dueDate: '2027-01-15' }),
+          milestone({ id: 'm3', name: 'Launch', dueDate: '2027-02-15' }),
+        ]),
+        risks: [
+          risk({ deliverableIds: ['d1'] }),
+          // A low one is listed, and marks nothing.
+          risk({ id: 'r2', title: 'A typo', severity: 1, likelihood: 1, milestoneIds: ['m2'] }),
+          risk({ id: 'r3', status: 'resolved', milestoneIds: ['m3'] }),
+        ],
+        members: [{ subject: 'grace', name: 'Grace' }],
+      },
+      TODAY,
+      { deliverables: true }
+    );
+    expect(chart?.rows.map((row) => [row.name, row.flag, row.risks.map(riskLine)])).toEqual([
+      ['Design', 'at_risk', ['High risk: The vendor slips']],
+      ['Flow', 'at_risk', ['High risk: The vendor slips']],
+      ['Flow', null, []],
+      ['Build', null, ['Low risk: A typo']],
+      ['Launch', null, []],
+    ]);
+    expect(chart?.rows[1].owner).toBe('Grace');
   });
 
   it('places every bar inside the chart, and today on it', () => {

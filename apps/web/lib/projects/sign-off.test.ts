@@ -68,7 +68,9 @@ describe('what is waiting on the person looking', () => {
   type Looked = Parameters<typeof waitingOn>[0];
   const project = (over: Partial<Looked> = {}): Looked => ({
     members: [ada, grace, kat, alan],
-    milestones: [{ id: 'm1', name: 'Design', dueDate: null, doneOn: null, deliverables: [] }],
+    milestones: [
+      { id: 'm1', name: 'Design', dueDate: null, doneOn: null, color: null, deliverables: [] },
+    ],
     sponsors: ['alan', 'grace'],
     myRole: 'contributor',
     charters: [
@@ -93,7 +95,14 @@ describe('what is waiting on the person looking', () => {
   const withWork = (deliverable: DeliverableView) =>
     project({
       milestones: [
-        { id: 'm1', name: 'Design', dueDate: null, doneOn: null, deliverables: [deliverable] },
+        {
+          id: 'm1',
+          name: 'Design',
+          dueDate: null,
+          doneOn: null,
+          color: null,
+          deliverables: [deliverable],
+        },
       ],
     });
   const kinds = (p: Looked, subject: string) => waitingOn(p, subject).map((item) => item.kind);

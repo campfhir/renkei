@@ -42,7 +42,14 @@ const looked = (
     { subject: 'ada', name: 'Ada', role: 'manager', note: null, sponsor: false, botsLead: false },
   ],
   milestones: [
-    { id: 'm1', name: 'Design signed off', dueDate: '2026-12-18', doneOn: null, deliverables },
+    {
+      id: 'm1',
+      name: 'Design signed off',
+      dueDate: '2026-12-18',
+      doneOn: null,
+      color: null,
+      deliverables,
+    },
   ],
   charters: [],
   requests: [],

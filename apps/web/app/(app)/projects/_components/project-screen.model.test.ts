@@ -100,6 +100,7 @@ function portal(myRole: ProjectRole = 'manager'): ProjectView {
         name: 'Design signed off',
         dueDate: '2026-12-18',
         doneOn: null,
+        color: null,
         deliverables: [flow, checklist],
       },
     ],
@@ -769,6 +770,22 @@ describe('bots on the project', () => {
       method: 'PUT',
       url: '/api/projects/p1/bots',
       body: { agentId: 'reader', focus: null },
+    });
+  });
+
+  it('a milestone’s colour is picked and saved, or given back to its turn', () => {
+    const open = screenReducer(initScreen({ project: withBot('manager'), me: ADA }), {
+      type: 'opened',
+      form: { kind: 'milestoneColour', id: 'm1', name: 'Design', color: null },
+    });
+    const picked = screenReducer(open, { type: 'colourPicked', color: 5 });
+    expect(formCall(picked)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/milestones/m1',
+      body: { color: 5 },
+    });
+    expect(formCall(screenReducer(picked, { type: 'colourPicked', color: null }))?.body).toEqual({
+      color: null,
     });
   });
 

@@ -43,6 +43,7 @@ const plan: MilestoneView[] = [
     name: 'UAT',
     dueDate: null,
     doneOn: null,
+    color: null,
     deliverables: [
       {
         id: D1,
@@ -62,7 +63,7 @@ const plan: MilestoneView[] = [
       },
     ],
   },
-  { id: 'm2', name: 'Launch', dueDate: null, doneOn: null, deliverables: [] },
+  { id: 'm2', name: 'Launch', dueDate: null, doneOn: null, color: null, deliverables: [] },
 ];
 
 describe('a risk’s level', () => {

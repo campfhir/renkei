@@ -18,6 +18,7 @@ import {
   Stat,
   askChat,
   canAskChat,
+  seriesBgClass,
   parseChartSpec,
   type ChartData,
   type ChartSpec,
@@ -246,5 +247,14 @@ describe('asking the chat', () => {
   it('outside a preview there is no chat to ask', () => {
     expect(canAskChat()).toBe(false);
     expect(askChat('Why did Q3 drop?')).toBe(false);
+  });
+});
+
+describe('seriesBgClass', () => {
+  it('gives each series its own colour, in both themes, and goes round after the eighth', () => {
+    const first = seriesBgClass(0);
+    expect(first).toMatch(/^bg-\S+ dark:bg-\S+$/);
+    expect(new Set([0, 1, 2, 3, 4, 5, 6, 7].map(seriesBgClass)).size).toBe(8);
+    expect(seriesBgClass(8)).toBe(first);
   });
 });

@@ -65,6 +65,7 @@ function project(extra: Partial<ProjectView> = {}): ProjectView {
         name: 'Design signed off',
         dueDate: '2026-12-18',
         doneOn: null,
+        color: null,
         deliverables: [
           {
             id: 'd1',

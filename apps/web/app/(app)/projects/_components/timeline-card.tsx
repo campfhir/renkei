@@ -3,33 +3,107 @@
 /**
  * The plan as a timeline on a project's Overview: a bar for each
  * milestone from where the one before it ends to its own day, and, when
- * asked, one for each deliverable under it. Where a bar sits and what
- * colour it takes are lib/projects/timeline.ts's.
+ * asked, one for each deliverable under it. A milestone and its
+ * deliverables share a colour; a bar is filled as far as its work is
+ * done; a row that is blocked, late or at risk is washed and marked. The
+ * pointer over a row, or the keyboard on its bar, opens a card that says
+ * more. Where a bar sits and what a row is marked for are
+ * lib/projects/timeline.ts's.
  */
 
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import CoachTarget from '@/components/coach-marks/anchor';
-import { Card } from '@renkei/ui';
+import { Icon, ICONS } from '@/components/icons';
+import { Badge, Card, menuClass, seriesBgClass, type BadgeTone } from '@renkei/ui';
 import { shortDay, type ProjectView } from '@/lib/projects/plan';
-import { BAR_TONE_LABEL, tickLabel, timeline, type BarTone } from '@/lib/projects/timeline';
+import {
+  BAR_FLAG_LABEL,
+  BAR_STATUS_LABEL,
+  riskLine,
+  tickLabel,
+  timeline,
+  type BarFlag,
+  type TimelineRow,
+} from '@/lib/projects/timeline';
 import { choiceChip } from './choice-chip';
 
-const BAR: Record<BarTone, string> = {
-  done: 'bg-green-600 dark:bg-green-500',
-  under_way: 'bg-blue-600 dark:bg-blue-500',
-  late: 'bg-red-600 dark:bg-red-500',
-  not_started: 'bg-gray-400 dark:bg-gray-600',
+const FLAGS: BarFlag[] = ['blocked', 'late', 'at_risk'];
+
+const FLAG: Record<BarFlag, { wash: string; ink: string; icon: string; tone: BadgeTone }> = {
+  blocked: {
+    wash: 'bg-red-50 dark:bg-red-950/40',
+    ink: 'text-red-600 dark:text-red-400',
+    icon: ICONS.ban,
+    tone: 'red',
+  },
+  late: {
+    wash: 'bg-red-50 dark:bg-red-950/40',
+    ink: 'text-red-600 dark:text-red-400',
+    icon: ICONS.warning,
+    tone: 'red',
+  },
+  at_risk: {
+    wash: 'bg-amber-50 dark:bg-amber-950/40',
+    ink: 'text-amber-600 dark:text-amber-400',
+    icon: ICONS.warning,
+    tone: 'amber',
+  },
 };
 
-const TONES: BarTone[] = ['done', 'under_way', 'late', 'not_started'];
 const percent = (part: number): string => `${(part * 100).toFixed(2)}%`;
 const GRID = 'grid grid-cols-[minmax(5rem,11rem)_minmax(0,1fr)] items-center gap-x-3';
+const keyOf = (row: TimelineRow): string => `${row.kind}-${row.id}`;
 
-export default function TimelineCard({ project, today }: { project: ProjectView; today: string }) {
+const CARD_WIDTH = 288;
+const CARD_ROOM = 220;
+
+/** Where a row's card goes: under the row, or over it near the foot of the window. */
+interface Shown {
+  key: string;
+  left: number;
+  top: number | null;
+  bottom: number | null;
+}
+
+function placeBy(key: string, row: Element): Shown {
+  const box = row.getBoundingClientRect();
+  const left = Math.max(8, Math.min(box.left, window.innerWidth - CARD_WIDTH - 8));
+  return box.bottom + CARD_ROOM > window.innerHeight
+    ? { key, left, top: null, bottom: window.innerHeight - box.top + 4 }
+    : { key, left, top: box.bottom + 4, bottom: null };
+}
+
+export default function TimelineCard({
+  project,
+  today,
+  onColour,
+}: {
+  project: ProjectView;
+  today: string;
+  /** Opens the colour of a milestone to be changed; absent for someone who may not change the plan. */
+  onColour?: (row: TimelineRow) => void;
+}) {
   const [deliverables, setDeliverables] = useState(false);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const cardId = useId();
   const chart = timeline(project, today, { deliverables });
+
+  // The card is placed by where its row was; once the page moves, it goes.
+  const open = shown !== null;
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setShown(null);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
+
   if (!chart) return null;
-  const toned = TONES.filter((tone) => chart.rows.some((row) => row.tone === tone));
+  const flagged = FLAGS.filter((flag) => chart.rows.some((row) => row.flag === flag));
+  const about = chart.rows.find((row) => keyOf(row) === shown?.key) ?? null;
   return (
     <CoachTarget name="project-timeline">
       <Card
@@ -60,7 +134,7 @@ export default function TimelineCard({ project, today }: { project: ProjectView;
       >
         <div className="overflow-x-auto">
           <div className="min-w-[28rem]">
-            <div className={GRID} aria-hidden="true">
+            <div className={`${GRID} px-2`} aria-hidden="true">
               <span />
               <div className="relative h-5 text-xs text-gray-500">
                 {chart.ticks.map((tick) => (
@@ -74,43 +148,153 @@ export default function TimelineCard({ project, today }: { project: ProjectView;
                 ))}
               </div>
             </div>
-            <ul className="relative space-y-1.5">
-              {chart.rows.map((row) => (
-                <li key={`${row.kind}-${row.id}`} className={GRID}>
-                  <span
-                    className={`truncate text-sm ${row.kind === 'milestone' ? 'font-medium' : 'pl-3 text-gray-600 dark:text-gray-400'}`}
+            <ul className="space-y-0.5">
+              {chart.rows.map((row) => {
+                const key = keyOf(row);
+                const colour = seriesBgClass(row.series);
+                return (
+                  <li
+                    key={key}
+                    className={`${GRID} rounded-md px-2 py-1 ${row.flag ? FLAG[row.flag].wash : ''}`}
+                    // On a move, not only on the way in: the pointer may already be on the row
+                    // when a dialog over it closes, or the page stops moving under it.
+                    onMouseMove={(event) => {
+                      if (shown?.key !== key) setShown(placeBy(key, event.currentTarget));
+                    }}
+                    onMouseLeave={() => setShown(null)}
                   >
-                    {row.name}
-                  </span>
-                  <div className="relative h-5 rounded-sm bg-gray-100 dark:bg-gray-900">
-                    {chart.today !== null ? (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-y-0 w-px bg-gray-900 dark:bg-gray-100"
-                        style={{ left: percent(chart.today) }}
-                      />
-                    ) : null}
                     <span
-                      role="img"
-                      aria-label={`${row.name}: ${shortDay(row.start, today)} to ${shortDay(row.end, today)}, ${BAR_TONE_LABEL[row.tone].toLowerCase()}`}
-                      className={`absolute rounded-sm ${BAR[row.tone]} ${row.kind === 'milestone' ? 'inset-y-0.5' : 'inset-y-1.5'}`}
-                      style={{ left: percent(row.left), width: percent(row.width) }}
-                    />
-                  </div>
-                </li>
-              ))}
+                      className={`flex min-w-0 items-center gap-1.5 text-sm ${row.kind === 'milestone' ? 'font-medium' : 'pl-3 text-gray-600 dark:text-gray-400'}`}
+                    >
+                      {row.kind !== 'milestone' ? null : onColour ? (
+                        <button
+                          type="button"
+                          aria-label={`Colour of ${row.name}`}
+                          onClick={() => onColour(row)}
+                          className={`h-3 w-3 shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${colour}`}
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className={`h-3 w-3 shrink-0 rounded-sm ${colour}`}
+                        />
+                      )}
+                      <span className="truncate">{row.name}</span>
+                      {row.flag ? (
+                        <Icon
+                          path={FLAG[row.flag].icon}
+                          className={`h-4 w-4 shrink-0 ${FLAG[row.flag].ink}`}
+                        />
+                      ) : null}
+                    </span>
+                    <div className="relative h-5 rounded-sm bg-gray-100 dark:bg-gray-900">
+                      {chart.today !== null ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-y-0 w-px bg-gray-900 dark:bg-gray-100"
+                          style={{ left: percent(chart.today) }}
+                        />
+                      ) : null}
+                      <button
+                        type="button"
+                        aria-label={`${row.name}: ${shortDay(row.start, today)} to ${shortDay(row.end, today)}, ${(row.flag ? BAR_FLAG_LABEL[row.flag] : BAR_STATUS_LABEL[row.status]).toLowerCase()}`}
+                        aria-describedby={shown?.key === key ? cardId : undefined}
+                        className={`absolute overflow-hidden rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${row.kind === 'milestone' ? 'inset-y-0.5' : 'inset-y-1.5'}`}
+                        style={{ left: percent(row.left), width: percent(row.width) }}
+                        onFocus={(event) =>
+                          setShown(
+                            placeBy(key, event.currentTarget.closest('li') ?? event.currentTarget)
+                          )
+                        }
+                        onBlur={() => setShown(null)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Escape') setShown(null);
+                        }}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`absolute inset-0 opacity-30 ${colour}`}
+                        />
+                        <span
+                          aria-hidden="true"
+                          className={`absolute inset-y-0 left-0 ${colour}`}
+                          style={{ width: percent(row.filled) }}
+                        />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </div>
-        <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
-          {toned.map((tone) => (
-            <span key={tone} className="flex items-center gap-1.5">
-              <span aria-hidden="true" className={`h-2 w-2 rounded-sm ${BAR[tone]}`} />
-              {BAR_TONE_LABEL[tone]}
-            </span>
-          ))}
-          {chart.undated.length > 0 ? <span>{chart.undated.length} without a date</span> : null}
-        </p>
+        {flagged.length > 0 || chart.undated.length > 0 ? (
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
+            {flagged.map((flag) => (
+              <span key={flag} className="flex items-center gap-1.5">
+                <Icon path={FLAG[flag].icon} className={`h-3.5 w-3.5 ${FLAG[flag].ink}`} />
+                {BAR_FLAG_LABEL[flag]}
+              </span>
+            ))}
+            {chart.undated.length > 0 ? <span>{chart.undated.length} without a date</span> : null}
+          </p>
+        ) : null}
+        {about && shown ? (
+          <div
+            id={cardId}
+            role="tooltip"
+            className={`pointer-events-none fixed z-30 space-y-1.5 p-3 text-sm ${menuClass()}`}
+            style={{
+              width: CARD_WIDTH,
+              left: shown.left,
+              ...(shown.top === null ? { bottom: shown.bottom ?? 0 } : { top: shown.top }),
+            }}
+          >
+            <p className="flex items-start justify-between gap-2">
+              <span className="font-medium">{about.name}</span>
+              <Badge tone={about.flag ? FLAG[about.flag].tone : 'neutral'} size="xs">
+                {about.flag ? BAR_FLAG_LABEL[about.flag] : BAR_STATUS_LABEL[about.status]}
+              </Badge>
+            </p>
+            <p className="text-gray-600 dark:text-gray-400">
+              {shortDay(about.start, today)} to {shortDay(about.end, today)}
+              {about.daysLate > 0
+                ? ` · ${about.daysLate} ${about.daysLate === 1 ? 'day' : 'days'} late`
+                : ''}
+            </p>
+            {about.owner || about.progress ? (
+              <p className="text-gray-600 dark:text-gray-400">
+                {[about.owner, about.progress].filter(Boolean).join(' · ')}
+              </p>
+            ) : null}
+            {about.blockers.length > 0 ? (
+              <ul className="space-y-0.5">
+                {about.blockers.map((blocker) => (
+                  <li key={blocker} className="flex gap-1.5">
+                    <Icon
+                      path={ICONS.ban}
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${FLAG.blocked.ink}`}
+                    />
+                    <span>{blocker}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {about.risks.length > 0 ? (
+              <ul className="space-y-0.5">
+                {about.risks.map((risk) => (
+                  <li key={risk.id} className="flex gap-1.5">
+                    <Icon
+                      path={ICONS.warning}
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${risk.level === 'low' ? 'text-gray-400' : FLAG.at_risk.ink}`}
+                    />
+                    <span>{riskLine(risk)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
       </Card>
     </CoachTarget>
   );
