@@ -45,6 +45,8 @@ export default [
       // Changelog guard: plain Node ESM run directly (`pnpm changelog`) and
       // its test, outside every tsconfig project — same category as above.
       'scripts/changelog.mjs',
+      'scripts/code-scanning-gate.mjs',
+      'scripts/code-scanning-gate.test.mjs',
       'scripts/changelog.test.mjs',
       // The compose and Node-version guards: plain Node ESM run directly in
       // CI, and the latter's test — same category as the changelog guard.

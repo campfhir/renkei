@@ -474,6 +474,8 @@ function error(response, status, type, message) {
  * show; what the suite walks is the app's side: the calls it makes for
  * the script, the stop it sends, and what it draws.
  */
+/** The longest a tool script may run: eight hours, as the worker's own limit. */
+const TOOL_SCRIPT_MAX_TIMEOUT_MS = 8 * 60 * 60 * 1000;
 const toolScriptRuns = new Map();
 
 async function runToolScript(body, response) {
@@ -499,7 +501,11 @@ async function runToolScript(body, response) {
     waiting,
     stop: () => stop('stopped', 'The script was stopped'),
   });
-  const timeoutMs = typeof body.timeoutMs === 'number' ? body.timeoutMs : 120000;
+  // Held to the worker's own ceiling, whatever the caller asks for.
+  const asked = Number(body.timeoutMs);
+  const timeoutMs = Number.isFinite(asked)
+    ? Math.min(Math.max(asked, 1000), TOOL_SCRIPT_MAX_TIMEOUT_MS)
+    : 120000;
   const clock = setTimeout(() => stop('time', 'The script reached its time limit'), timeoutMs);
   response.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
   const say = (message) => response.write(`${JSON.stringify(message)}\n`);

@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-25',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Working through steps is offered with every sandbox feature off',
+        detail:
+          'The assistant was not offered its one-program way of working through many steps in an organization that had no other sandbox feature switched on. It now is wherever a sandbox is set up.',
+      },
+      {
         kind: 'changed',
         title: 'Helper bots read as one line, with Details',
         detail:

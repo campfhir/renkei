@@ -112,18 +112,20 @@ jobs:
           GROUP: ${{ matrix.group }}
         run: node scripts/test-groups.mjs "$GROUP" test
 
-  # The unit checks under one name: lint and every group's type check and
-  # tests passed (a skipped or cancelled job fails it).
+  # The unit checks under one name: lint, every group's type check and
+  # tests, and the code scan passed (a skipped or cancelled job fails it).
+  # The scan is here because this is a name the merge queue waits for.
   checks:
-    needs: [lint, unit]
+    needs: [lint, unit, codeql]
     if: always() && github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
-      - name: Lint, typecheck and unit tests passed
+      - name: Lint, typecheck, unit tests and the code scan passed
         env:
           LINT: ${{ needs.lint.result }}
           UNIT: ${{ needs.unit.result }}
-        run: test "$LINT" = success && test "$UNIT" = success
+          CODEQL: ${{ needs.codeql.result }}
+        run: test "$LINT" = success && test "$UNIT" = success && test "$CODEQL" = success
 
   # The renkei command for every platform it is offered for (apps/cli/build.sh:
   # Linux, macOS and Windows, x86-64 and ARM64), kept as the run's artifact.
@@ -353,6 +355,9 @@ jobs:
       - name: Test group tests
         run: node --test scripts/test-groups.test.mjs
 
+      - name: Code scanning gate tests
+        run: node --test scripts/code-scanning-gate.test.mjs
+
       - name: Changelog check
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
@@ -386,13 +391,17 @@ jobs:
   # are transpiled at build time, so no build step is needed for the
   # extraction. Results land under Security → Code scanning.
   #
-  # Not in the merge queue: it scanned the pull request and scans main,
-  # and in the queue it is not a required check, so the queue merges
-  # without it and deletes its branch, and the upload then fails on a
-  # ref that is gone, leaving a red mark on the merged commit.
+  # On the pull request and again in the merge queue, where `checks`
+  # needs it, so the queue waits for it and its branch is still there
+  # for the upload. The scan itself passes whatever it finds, and
+  # GitHub's own "CodeQL" check, which turns red on a new alert, is not
+  # one the queue waits for; so the job ends with the gate
+  # (scripts/code-scanning-gate.mjs), which fails a change that adds a
+  # high or critical alert its base does not have. A push to main scans
+  # too, which keeps the base's alerts current, and is not gated:
+  # nothing that can fail runs after a change reaches main.
   codeql:
     name: codeql
-    if: github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -410,6 +419,19 @@ jobs:
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:javascript-typescript
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: github.event_name != 'push'
+        with:
+          node-version: 24
+
+      - name: No new code scanning alert
+        if: github.event_name != 'push'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHANGE_REF: ${{ github.ref }}
+          BASE_REF: ${{ github.event.pull_request.base.ref && format('refs/heads/{0}', github.event.pull_request.base.ref) || github.event.merge_group.base_ref }}
+        run: node scripts/code-scanning-gate.mjs "$CHANGE_REF" "$BASE_REF"
 
   # What a pull request ADDS to the dependency graph: a new dependency with
   # a known high/critical advisory, or a license the repository does not

@@ -450,7 +450,8 @@ queue (`merge_group`), on the change as it will land: lint, the type
 checks and unit tests on Postgres in groups side by side
 (`scripts/test-groups.mjs`: web, db, vendors, workers, cli, platform), the whole
 browser suite by area, the audit, CodeQL, and every image built,
-smoke-started and scanned. Every group and area runs on every change. A
+smoke-started and scanned. Every group and area runs on every change. A change that adds a high or
+critical CodeQL alert fails `checks` (`scripts/code-scanning-gate.mjs`). A
 push to main runs none of it. Main releases: `release` tags the merge with
 the next version and `publish` builds and pushes every image with it.
 
