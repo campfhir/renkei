@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-26',
     entries: [
       {
+        kind: 'changed',
+        title: 'Assigning a deliverable asks only who',
+        detail:
+          "Assign, on a project's Plan and Overview, opens a small dialog to choose a person. Edit still has everything, and deleting a deliverable or a milestone is now in the menu at the foot of its Edit dialog.",
+      },
+      {
+        kind: 'fixed',
+        title: 'Project cards fit a phone',
+        detail:
+          "On the Projects page, a project with a long name or milestone no longer runs its card off the side of a phone's screen.",
+      },
+      {
         kind: 'fixed',
         title: 'Chats know a bot can read in bulk with one program',
         detail:
