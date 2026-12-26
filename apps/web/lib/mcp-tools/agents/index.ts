@@ -95,6 +95,7 @@ import {
 import { countAgentMemory, forgetAgentMemory, readAgentMemory } from '@renkei/agents/memory';
 import { createAgentRun, findInProgressRun, resumeAgentRun } from '@renkei/agents/runs';
 import { callerFields, keywordsFieldSchema, type MCPToolContext } from '../common';
+import { botScriptsOffered } from '@/lib/agents/bot-scripts';
 import { listAgents, type TriggerPayload } from '@/lib/agents/store';
 import {
   resolveAgentAccess,
@@ -383,7 +384,10 @@ function describeQuestionField(field: QuestionField): string {
  * instructions that assume so. It cannot: every change is staged and
  * accepted first. The limits are the org's LIVE values, read by the caller.
  */
-function nativeCapabilities(limits: { minutes: number; toolCalls: number }): string {
+function nativeCapabilities(
+  limits: { minutes: number; toolCalls: number },
+  scripts: boolean
+): string {
   return [
     'How a bot works — no skill above accounts for this:',
     '- A bot is INSTRUCTIONS plus a TOOL SELECTION. It works autonomously from the ' +
@@ -405,6 +409,21 @@ function nativeCapabilities(limits: { minutes: number; toolCalls: number }): str
       'back to the bot, which carries on. So give a bot the [act] tools its changes need, ' +
       'and say in its instructions exactly what each change must contain. ' +
       'agent_approvals_list shows the batches waiting on you; agent_approval_decide answers one.',
+    ...(scripts
+      ? [
+          '- PROGRAMS — every bot with a [read] tool has a built-in `execute_tools` call: one ' +
+            'JavaScript program, written by the bot, that calls its [read] tools itself and ' +
+            'returns only what it concluded. It is ONE call of the budget however many reads ' +
+            'it makes, and the raw results stay out of the bot’s context. It is not a skill ' +
+            'to select. For a job that is many reads and little judgement (every message ' +
+            'from a sender, each ticket a search found, counts across systems) say in the ' +
+            'instructions to do the reading in one program and stage the changes from what ' +
+            'it returns; a program cannot call an [act] tool.',
+        ]
+      : []),
+    '- HELPERS — for a large, self-contained read job a bot can hand the work to a read-only ' +
+      'helper bot (its built-in `spawn_agent` call) and work from the report. Not a skill to ' +
+      'select either; say in the instructions which jobs suit it.',
     '- ASK A PERSON — with the agent-level `canAskQuestions: true` the bot gains a free ' +
       '`ask_person` call: {intro, questions?, timeoutHours?}. It pauses the run behind one ' +
       `question card (default wait ${APPROVAL_DEFAULT_TIMEOUT_HOURS}h, never more than ` +
@@ -420,6 +439,48 @@ function nativeCapabilities(limits: { minutes: number; toolCalls: number }): str
       'when the input called for no work) or "failed", with a summary and an optional result ' +
       'that a bot chained after it receives.',
   ].join('\n');
+}
+
+/**
+ * The calls a bot has that are not skills, as a search of the catalog
+ * answers for them. A search that found no `execute_tools` among the
+ * skills is otherwise read as "bots cannot do that".
+ */
+const BUILTIN_CALLS: readonly { name: string; about: string; scripts?: true }[] = [
+  {
+    name: 'execute_tools',
+    about:
+      'run one JavaScript program (a script) that calls the bot’s [read] tools itself and ' +
+      'returns only what it concluded: one call of the budget however many reads it makes',
+    scripts: true,
+  },
+  {
+    name: 'spawn_agent',
+    about: 'hand a large, self-contained read job to a read-only helper bot (a sub-agent)',
+  },
+  { name: 'stage_actions', about: 'propose changes as one batch for acceptance' },
+  { name: 'ask_person', about: 'ask the owner a question mid-run, with `canAskQuestions: true`' },
+  { name: 'remember', about: 'keep one fact for future runs' },
+  { name: 'resolve_time', about: 'work out an exact date or time' },
+  { name: 'finish_run', about: 'end the run' },
+];
+
+/** The built-in calls any of `queries` names, said after the skills that matched. */
+function builtinMatches(queries: readonly string[], scripts: boolean): string[] {
+  const needles = queries.map((query) => query.toLowerCase());
+  const found = BUILTIN_CALLS.filter(
+    (call) =>
+      (scripts || call.scripts !== true) &&
+      needles.some(
+        (needle) => call.name.includes(needle) || call.about.toLowerCase().includes(needle)
+      )
+  );
+  if (found.length === 0) return [];
+  return [
+    '',
+    'Built into every bot — not a skill to select in "tools":',
+    ...found.map((call) => `- ${call.name} — ${call.about}.`),
+  ];
 }
 
 /** The org's live per-run limits, or the defaults when settings cannot be read. */
@@ -692,7 +753,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
             'No skills are available to you — this organization has no connectors enabled, ' +
               'or none that you have authorized. Connect one in the web app, then ask again.',
             '',
-            nativeCapabilities(await runLimits()),
+            nativeCapabilities(await runLimits(), await botScriptsOffered()),
           ].join('\n')
         );
       }
@@ -764,7 +825,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
             'Pass connector, kind or query to read what each one does and whether it reads ' +
               'or changes.',
             '',
-            nativeCapabilities(await runLimits()),
+            nativeCapabilities(await runLimits(), await botScriptsOffered()),
           ].join('\n')
         );
       }
@@ -777,16 +838,18 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           kind ? `kind "${kind}"` : '',
           query ? `matching "${query}"` : '',
         ].filter(Boolean);
+        const builtins = builtinMatches(queries, await botScriptsOffered());
         if (found.length === 0) {
-          return textResult(`No skills ${scope.join(', ')}.`);
+          return textResult([`No skills ${scope.join(', ')}.`, ...builtins].join('\n'));
         }
         return textResult(
           [
-            `${found.length} skill(s)${scope.length > 0 ? ` — ${scope.join(', ')}` : ''}:`,
-            ...detailed(found),
-          ]
-            .filter(Boolean)
-            .join('\n')
+            ...[
+              `${found.length} skill(s)${scope.length > 0 ? ` — ${scope.join(', ')}` : ''}:`,
+              ...detailed(found),
+            ].filter(Boolean),
+            ...builtins,
+          ].join('\n')
         );
       }
 
@@ -804,6 +867,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           `${scoped.length} skills searched, against ${queries.length} filters:`,
           '',
           sections.join('\n\n'),
+          ...builtinMatches(queries, await botScriptsOffered()),
         ].join('\n')
       );
     }

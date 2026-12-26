@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-26',
+    entries: [
+      {
+        kind: 'fixed',
+        title: 'Chats know a bot can read in bulk with one program',
+        detail:
+          "Asked to build or change a bot, a chat or the bot builder could say bots cannot run a program over their tools, and wrote instructions without one. Both now know a bot can, where your organization's sandbox runs them.",
+      },
+    ],
+  },
+  {
     date: '2026-12-25',
     entries: [
       {
