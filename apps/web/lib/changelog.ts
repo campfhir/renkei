@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-26',
     entries: [
       {
+        kind: 'changed',
+        title: 'Where tokens go counts every token',
+        detail:
+          'Compaction and small one-off model calls, such as naming a chat, are now rows of their own (Compaction and Other) under What the tokens were, so the rows add up to the whole. Token counts on the usage screens also go up to billions and trillions.',
+      },
+      {
         kind: 'fixed',
         title: 'Chats know a bot can read in bulk with one program',
         detail:

@@ -1,13 +1,16 @@
 /**
  * "Where tokens go" (components/token-breakdown-card.tsx) and the context
  * ring's list (the chat's model menu): the rows a breakdown is shown as,
- * their order and wording, each one's share, and the lines beside them.
+ * their order and wording, and each one's share.
  *
  * A breakdown is the ledger's tokens by what they were; how the provider
  * counted them (cached or not) is the bar over it, token-kinds.model.ts. The input rows are
  * what the model read; the output rows what it wrote. The platform's own
  * context is one row, its tool definitions counted in it and named beside
- * it. A bucket with nothing in it is left out. Tested in
+ * it. A call that was not broken down is counted whole, its tokens read
+ * and its tokens written: a compaction pass's as Compaction, any other's
+ * as Other, so the rows add up to the bar over them. A bucket with nothing
+ * in it is left out. Tested in
  * token-breakdown.model.test.ts.
  */
 
@@ -26,7 +29,9 @@ export type BreakdownRowKey =
   | 'replies'
   | 'response'
   | 'thinking'
-  | 'toolCalls';
+  | 'toolCalls'
+  | 'compaction'
+  | 'other';
 
 export interface BreakdownRow {
   key: BreakdownRowKey;
@@ -87,6 +92,26 @@ const OUTPUT_ROWS: { key: BreakdownRowKey; label: string; hint: string }[] = [
   },
 ];
 
+/** The calls counted whole, on both sides: no request of theirs was split into parts. */
+const COMPACTION_ROW = {
+  key: 'compaction',
+  label: 'Compaction',
+  hint: 'Calls that folded a long conversation into its summary.',
+} as const;
+const OTHER_ROW = {
+  key: 'other',
+  label: 'Other',
+  hint: 'Calls with no split of their own: naming a chat, describing a file, refining a prompt, briefings, bot reviews and the like, and anything from before the split was kept.',
+} as const;
+
+/** Tokens of the calls counted whole, for one side. */
+interface WholeCalls {
+  compaction: number;
+  other: number;
+}
+
+const NO_WHOLE_CALLS: WholeCalls = { compaction: 0, other: 0 };
+
 function percent(part: number, whole: number): number {
   return whole > 0 ? (part / whole) * 100 : 0;
 }
@@ -112,70 +137,67 @@ function outputTokensOf(buckets: Buckets, key: BreakdownRowKey): number {
   return key === 'response' || key === 'thinking' || key === 'toolCalls' ? buckets.output[key] : 0;
 }
 
-/** What the model read, largest share first; the rows with nothing in them left out. */
-export function inputRows(buckets: Buckets): BreakdownRow[] {
-  const total = INPUT_ROWS.reduce((sum, row) => sum + inputTokensOf(buckets, row.key), 0);
-  return INPUT_ROWS.map((row) => {
-    const tokens = inputTokensOf(buckets, row.key);
-    return {
-      ...row,
-      tokens,
-      share: percent(tokens, total),
-      detail:
-        row.key === 'platform' && buckets.input.toolDefinitions > 0
-          ? `${formatTokens(buckets.input.toolDefinitions)} of it tool definitions`
-          : null,
-    };
-  })
+/** Each row with its share of the side; the rows with nothing in them left out. */
+function withShares(rows: Omit<BreakdownRow, 'share'>[]): BreakdownRow[] {
+  const total = rows.reduce((sum, row) => sum + row.tokens, 0);
+  return rows
     .filter((row) => row.tokens > 0)
-    .sort((a, b) => b.tokens - a.tokens);
+    .map((row) => ({ ...row, share: percent(row.tokens, total) }));
+}
+
+/** What the model read, largest share first and Other last; the rows with nothing in them left out. */
+export function inputRows(buckets: Buckets, whole: WholeCalls = NO_WHOLE_CALLS): BreakdownRow[] {
+  const rows = INPUT_ROWS.map((row) => ({
+    ...row,
+    tokens: inputTokensOf(buckets, row.key),
+    detail:
+      row.key === 'platform' && buckets.input.toolDefinitions > 0
+        ? `${formatTokens(buckets.input.toolDefinitions)} of it tool definitions`
+        : null,
+  }));
+  return withShares([
+    ...[...rows, { ...COMPACTION_ROW, tokens: whole.compaction, detail: null }].sort(
+      (a, b) => b.tokens - a.tokens
+    ),
+    { ...OTHER_ROW, tokens: whole.other, detail: null },
+  ]);
 }
 
 /** What the model wrote, in a fixed order; the rows with nothing in them left out. */
-export function outputRows(buckets: Buckets): BreakdownRow[] {
-  const total = OUTPUT_ROWS.reduce((sum, row) => sum + outputTokensOf(buckets, row.key), 0);
-  return OUTPUT_ROWS.map((row) => {
-    const tokens = outputTokensOf(buckets, row.key);
-    return { ...row, tokens, share: percent(tokens, total), detail: null };
-  }).filter((row) => row.tokens > 0);
+export function outputRows(buckets: Buckets, whole: WholeCalls = NO_WHOLE_CALLS): BreakdownRow[] {
+  return withShares([
+    ...OUTPUT_ROWS.map((row) => ({
+      ...row,
+      tokens: outputTokensOf(buckets, row.key),
+      detail: null,
+    })),
+    { ...COMPACTION_ROW, tokens: whole.compaction, detail: null },
+    { ...OTHER_ROW, tokens: whole.other, detail: null },
+  ]);
 }
 
 export interface BreakdownView {
   read: BreakdownRow[];
   written: BreakdownRow[];
-  /** "1.2M read · 80k written", over the calls that were broken down. */
+  /** "1.2M read · 80k written", over every call in the window. */
   totals: string;
-  /** Lines under the rows: compaction, and what was not broken down. */
-  notes: string[];
-  /** Nothing in the window was broken down; `notes` may still say why. */
-  empty: boolean;
 }
 
-/** The card: both sides, their totals, and the lines beside them. */
+/** The card: both sides and their totals. */
 export function breakdownView(totals: TokenBreakdownTotals): BreakdownView {
-  const read = inputRows(totals);
-  const written = outputRows(totals);
-  const readTotal = read.reduce((sum, row) => sum + row.tokens, 0);
-  const writtenTotal = written.reduce((sum, row) => sum + row.tokens, 0);
-  const notes: string[] = [];
-  const compaction = totals.compactionInputTokens + totals.compactionOutputTokens;
-  if (compaction > 0) {
-    notes.push(
-      `Compaction: ${formatTokens(compaction)} tokens went on folding long conversations into summaries, on top of the rows above.`
-    );
-  }
-  const unattributed = totals.unattributedInputTokens + totals.unattributedOutputTokens;
-  if (unattributed > 0) {
-    notes.push(
-      `${formatTokens(unattributed)} tokens are not broken down: calls from before this was recorded, and small one-off calls such as titles.`
-    );
-  }
+  const read = inputRows(totals, {
+    compaction: totals.compactionInputTokens,
+    other: totals.unattributedInputTokens,
+  });
+  const written = outputRows(totals, {
+    compaction: totals.compactionOutputTokens,
+    other: totals.unattributedOutputTokens,
+  });
+  const sum = (rows: BreakdownRow[]) => rows.reduce((total, row) => total + row.tokens, 0);
   return {
     read,
     written,
-    totals: `${formatTokens(readTotal)} read · ${formatTokens(writtenTotal)} written`,
-    notes,
-    empty: read.length === 0 && written.length === 0,
+    totals: `${formatTokens(sum(read))} read · ${formatTokens(sum(written))} written`,
   };
 }
 

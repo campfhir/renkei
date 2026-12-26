@@ -77,36 +77,66 @@ describe('where tokens go', () => {
         input: input({ platform: 10_000 }),
       })
     );
-    expect(view.notes).toEqual([]);
+    expect(view.read.map((row) => row.key)).toEqual(['platform']);
     expect(view.totals).toBe('10.0k read · 0 written');
   });
 
-  it('says what compaction cost, apart from the rows', () => {
+  it('gives compaction a row on each side, sorted in with the rest', () => {
     const view = breakdownView(
-      totals({ compactionInputTokens: 4_000, compactionOutputTokens: 500 })
+      totals({
+        compactionInputTokens: 4_000,
+        compactionOutputTokens: 500,
+        input: input({ toolResults: 5_000, userMessages: 1_000 }),
+        output: { response: 1_500, thinking: 0, toolCalls: 0 },
+      })
     );
-    expect(view.notes).toEqual([
-      'Compaction: 4.5k tokens went on folding long conversations into summaries, on top of the rows above.',
+    expect(view.read.map((row) => [row.label, row.tokens, row.share])).toEqual([
+      ['Tool results', 5_000, 50],
+      ['Compaction', 4_000, 40],
+      ['Messages', 1_000, 10],
+    ]);
+    expect(view.written.map((row) => [row.label, row.tokens, row.share])).toEqual([
+      ['Response', 1_500, 75],
+      ['Compaction', 500, 25],
     ]);
   });
 
-  it('says how much was not broken down', () => {
+  it('puts calls that were not broken down under Other, last whatever its size', () => {
     const view = breakdownView(
-      totals({ unattributedInputTokens: 900, unattributedOutputTokens: 100 })
+      totals({
+        unattributedInputTokens: 900,
+        unattributedOutputTokens: 100,
+        input: input({ userMessages: 100 }),
+      })
     );
-    expect(view.empty).toBe(true);
-    expect(view.notes).toEqual([
-      '1.0k tokens are not broken down: calls from before this was recorded, and small one-off calls such as titles.',
+    expect(view.read.map((row) => [row.label, row.share])).toEqual([
+      ['Messages', 10],
+      ['Other', 90],
     ]);
+    expect(view.written.map((row) => [row.label, row.share])).toEqual([['Other', 100]]);
   });
 
-  it('with nothing spent says nothing', () => {
+  it('adds up to every token in the window', () => {
+    const view = breakdownView(
+      totals({
+        inputTokens: 10_000,
+        outputTokens: 3_000,
+        input: input({ platform: 7_000 }),
+        output: { response: 2_000, thinking: 0, toolCalls: 0 },
+        compactionInputTokens: 2_000,
+        compactionOutputTokens: 600,
+        unattributedInputTokens: 1_000,
+        unattributedOutputTokens: 400,
+      })
+    );
+    expect(view.totals).toBe('10.0k read · 3.0k written');
+  });
+
+  it('with nothing spent has no rows', () => {
     expect(breakdownView(totals())).toEqual({
       read: [],
       written: [],
       totals: '0 read · 0 written',
-      notes: [],
-      empty: true,
     });
   });
 });
