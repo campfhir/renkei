@@ -14,13 +14,12 @@ import { draftBlock } from '@/lib/ci/draft-block';
 export const maxDuration = 300;
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  if (!(await checkAccess([ROLE_OPERATOR]))) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const session = await checkAccess([ROLE_OPERATOR]);
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const body: unknown = await request.json().catch(() => null);
   const description =
     isRecord(body) && typeof body.description === 'string' ? body.description : '';
-  const drafted = await draftBlock(description);
+  const drafted = await draftBlock(description, session.subject);
   if ('error' in drafted) return NextResponse.json({ error: drafted.error }, { status: 422 });
   return NextResponse.json(drafted);
 }

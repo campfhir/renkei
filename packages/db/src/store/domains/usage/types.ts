@@ -220,23 +220,30 @@ export interface TokenBreakdownTotals extends LlmCallBreakdown {
   /** Every token in the window, broken down or not. */
   inputTokens: number;
   outputTokens: number;
-  /**
-   * Tokens of calls that carry no breakdown: written before it was kept, or
-   * by a caller that keeps none. A compaction pass's calls are not here:
-   * they are counted whole, below.
-   */
-  unattributedInputTokens: number;
-  unattributedOutputTokens: number;
   /** Of `inputTokens`: served from the provider's cache, and written to it. */
   cacheReadInputTokens: number;
   cacheWriteInputTokens: number;
   /**
-   * Of the totals: what folding long conversations cost, the compaction
-   * passes' own calls. They carry no breakdown and are in no bucket above.
+   * Of the totals: the calls that carry no breakdown (written before it was
+   * kept, or by a caller that keeps none), by what each was made for. They
+   * are in no bucket above. In order of purpose.
    */
-  compactionInputTokens: number;
-  compactionOutputTokens: number;
+  unsplit: UnsplitCalls[];
 }
+
+/** Tokens of the calls made for one purpose, counted whole. */
+export interface UnsplitCalls {
+  purpose: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/**
+ * Who the platform's own upkeep is recorded as (a bot's description, its
+ * memory folded, a document's keywords): nobody asked for it, so it is on
+ * no person's usage, only the organization's.
+ */
+export const ORGANIZATION_BACKGROUND_SUBJECT = 'org:background';
 
 /** One row of the token ledger (llm_calls), as a caller records it. */
 export interface NewLlmCallUsage {
@@ -363,7 +370,7 @@ export interface UsageStore {
   tokensByModel(window: UsageWindow, owner: string | null, limit: number): Promise<ModelTokenRow[]>;
   /**
    * The whole token ledger (chats, bots and every other call alike) by what
-   * the tokens were, with the cached share and what compaction cost.
+   * the tokens were, with the cached share, and the calls that were not broken down by purpose.
    */
   tokenBreakdown(window: UsageWindow, owner: string | null): Promise<TokenBreakdownTotals>;
   /** Voice use by kind, by kind. */

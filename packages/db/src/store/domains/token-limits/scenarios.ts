@@ -58,6 +58,11 @@ const fixture = {
     // Briefings are on the ledger and count against nobody.
     call(8, 'ann', at(6), 5000, 500, 1, 'briefing'),
     call(9, 'dan', at(6), 800, 80, 2, 'briefing'),
+    // So is the platform's own upkeep.
+    call(10, 'org:background', at(6), 900, 90, 1, 'agent_description'),
+    call(11, 'org:background', at(6), 900, 90, 1, 'agent_draft'),
+    call(12, 'org:background', at(6), 900, 90, 1, 'agent_memory'),
+    call(13, 'org:background', at(6), 900, 90, 1, 'knowledge_keywords'),
   ],
   token_limit_exemptions: [
     { subject: 'cat', set_by: 'olive', created_at: at(1) },

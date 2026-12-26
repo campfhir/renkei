@@ -12,9 +12,17 @@ export type TokenLimitPeriod = 'week' | 'month';
 /**
  * Ledger purposes that count against nobody's limit. A Home briefing is
  * written for a person without their asking, so it is recorded (the usage
- * pages show it under its own purpose) and left out of what they spent.
+ * pages show it under its own purpose) and left out of what they spent. The
+ * rest is the platform's own upkeep, recorded as the organization's
+ * (ORGANIZATION_BACKGROUND_SUBJECT).
  */
-export const UNMETERED_PURPOSES: readonly string[] = ['briefing'];
+export const UNMETERED_PURPOSES: readonly string[] = [
+  'briefing',
+  'agent_description',
+  'agent_draft',
+  'agent_memory',
+  'knowledge_keywords',
+];
 
 /** A person no token limit applies to. */
 export interface TokenLimitExemptionRecord {

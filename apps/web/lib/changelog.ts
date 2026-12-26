@@ -52,7 +52,7 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: 'changed',
         title: 'Where tokens go counts every token',
         detail:
-          'Compaction and small one-off model calls, such as naming a chat, are now rows of their own (Compaction and Other) under What the tokens were, so the rows add up to the whole. Token counts on the usage screens also go up to billions and trillions.',
+          'What the tokens were now has rows for Compaction, Briefings, Projects and CI assistance, and Other for the rest, so the rows add up to the whole; a row you have not used is left out. Organization usage also shows Bot maintenance and Knowledge indexing, which count against nobody’s token limit. Token counts on the usage screens go up to billions and trillions.',
       },
       {
         kind: 'fixed',

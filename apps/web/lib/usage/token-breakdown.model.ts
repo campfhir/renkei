@@ -7,9 +7,9 @@
  * counted them (cached or not) is the bar over it, token-kinds.model.ts. The input rows are
  * what the model read; the output rows what it wrote. The platform's own
  * context is one row, its tool definitions counted in it and named beside
- * it. A call that was not broken down is counted whole, its tokens read
- * and its tokens written: a compaction pass's as Compaction, any other's
- * as Other, so the rows add up to the bar over them. A bucket with nothing
+ * it. A call that was not broken down is counted whole, its tokens read and
+ * its tokens written, in a row for what it was for (compaction, briefings,
+ * projects, CI) or else as Other, so the rows add up to the bar over them. A bucket with nothing
  * in it is left out. Tested in
  * token-breakdown.model.test.ts.
  */
@@ -17,6 +17,10 @@
 import { formatTokens } from '@/lib/format-tokens';
 import type { TokenBreakdownTotals } from './org-usage';
 import type { TokenKindCounts } from './token-kinds.model';
+
+/** The rows of calls counted whole: no request of theirs was split into parts. */
+export type WholeRowKey =
+  'compaction' | 'briefings' | 'projects' | 'ci' | 'botMaintenance' | 'knowledge' | 'other';
 
 export type BreakdownRowKey =
   | 'platform'
@@ -30,8 +34,7 @@ export type BreakdownRowKey =
   | 'response'
   | 'thinking'
   | 'toolCalls'
-  | 'compaction'
-  | 'other';
+  | WholeRowKey;
 
 export interface BreakdownRow {
   key: BreakdownRowKey;
@@ -92,25 +95,80 @@ const OUTPUT_ROWS: { key: BreakdownRowKey; label: string; hint: string }[] = [
   },
 ];
 
-/** The calls counted whole, on both sides: no request of theirs was split into parts. */
-const COMPACTION_ROW = {
-  key: 'compaction',
-  label: 'Compaction',
-  hint: 'Calls that folded a long conversation into its summary.',
-} as const;
-const OTHER_ROW = {
-  key: 'other',
-  label: 'Other',
-  hint: 'Calls with no split of their own: naming a chat, describing a file, refining a prompt, briefings, bot reviews and the like, and anything from before the split was kept.',
-} as const;
+/** The ledger's purposes under each row; a purpose no row names is Other's. */
+const WHOLE_ROWS: { key: WholeRowKey; label: string; hint: string; purposes: string[] }[] = [
+  {
+    key: 'compaction',
+    label: 'Compaction',
+    hint: 'Calls that folded a long conversation into its summary.',
+    purposes: ['compaction'],
+  },
+  {
+    key: 'briefings',
+    label: 'Briefings',
+    hint: "Writing Home's briefing, and preparing it to be read aloud.",
+    purposes: ['briefing'],
+  },
+  {
+    key: 'projects',
+    label: 'Projects',
+    hint: 'Choosing a bot for a deliverable, drafting updates and describing files.',
+    purposes: ['project_lead', 'project_update', 'project_file_details'],
+  },
+  {
+    key: 'ci',
+    label: 'CI assistance',
+    hint: "The pipeline builder's assistant, and building blocks drafted from a description.",
+    purposes: ['pipeline_assistant', 'ci_block_draft'],
+  },
+  {
+    key: 'botMaintenance',
+    label: 'Bot maintenance',
+    hint: "Drafting bots, writing their descriptions and folding their memory. The organization's, not a person's.",
+    purposes: ['agent_description', 'agent_draft', 'agent_memory'],
+  },
+  {
+    key: 'knowledge',
+    label: 'Knowledge indexing',
+    hint: "Finding a document's keywords as it is indexed. The organization's, not a person's.",
+    purposes: ['knowledge_keywords'],
+  },
+  {
+    key: 'other',
+    label: 'Other',
+    hint: 'Calls with no row of their own: naming a chat, digesting a file, refining a prompt, bot reviews and the like, and anything from before the split was kept.',
+    purposes: [],
+  },
+];
 
-/** Tokens of the calls counted whole, for one side. */
-interface WholeCalls {
-  compaction: number;
-  other: number;
+/** Tokens of the calls counted whole, for one side, by row. */
+type WholeCalls = Partial<Record<WholeRowKey, number>>;
+
+function wholeRowOf(purpose: string): WholeRowKey {
+  return WHOLE_ROWS.find((row) => row.purposes.includes(purpose))?.key ?? 'other';
 }
 
-const NO_WHOLE_CALLS: WholeCalls = { compaction: 0, other: 0 };
+function wholeCalls(
+  totals: TokenBreakdownTotals,
+  side: 'inputTokens' | 'outputTokens'
+): WholeCalls {
+  const byRow: WholeCalls = {};
+  for (const calls of totals.unsplit) {
+    const key = wholeRowOf(calls.purpose);
+    byRow[key] = (byRow[key] ?? 0) + calls[side];
+  }
+  return byRow;
+}
+
+function wholeRows(whole: WholeCalls): Omit<BreakdownRow, 'share'>[] {
+  return WHOLE_ROWS.map(({ key, label, hint }) => ({
+    key,
+    label,
+    hint,
+    tokens: whole[key] ?? 0,
+    detail: null,
+  }));
+}
 
 function percent(part: number, whole: number): number {
   return whole > 0 ? (part / whole) * 100 : 0;
@@ -146,7 +204,7 @@ function withShares(rows: Omit<BreakdownRow, 'share'>[]): BreakdownRow[] {
 }
 
 /** What the model read, largest share first and Other last; the rows with nothing in them left out. */
-export function inputRows(buckets: Buckets, whole: WholeCalls = NO_WHOLE_CALLS): BreakdownRow[] {
+export function inputRows(buckets: Buckets, whole: WholeCalls = {}): BreakdownRow[] {
   const rows = INPUT_ROWS.map((row) => ({
     ...row,
     tokens: inputTokensOf(buckets, row.key),
@@ -155,24 +213,21 @@ export function inputRows(buckets: Buckets, whole: WholeCalls = NO_WHOLE_CALLS):
         ? `${formatTokens(buckets.input.toolDefinitions)} of it tool definitions`
         : null,
   }));
-  return withShares([
-    ...[...rows, { ...COMPACTION_ROW, tokens: whole.compaction, detail: null }].sort(
-      (a, b) => b.tokens - a.tokens
-    ),
-    { ...OTHER_ROW, tokens: whole.other, detail: null },
-  ]);
+  const last = (row: { key: BreakdownRowKey }) => (row.key === 'other' ? 1 : 0);
+  return withShares(
+    [...rows, ...wholeRows(whole)].sort((a, b) => last(a) - last(b) || b.tokens - a.tokens)
+  );
 }
 
 /** What the model wrote, in a fixed order; the rows with nothing in them left out. */
-export function outputRows(buckets: Buckets, whole: WholeCalls = NO_WHOLE_CALLS): BreakdownRow[] {
+export function outputRows(buckets: Buckets, whole: WholeCalls = {}): BreakdownRow[] {
   return withShares([
     ...OUTPUT_ROWS.map((row) => ({
       ...row,
       tokens: outputTokensOf(buckets, row.key),
       detail: null,
     })),
-    { ...COMPACTION_ROW, tokens: whole.compaction, detail: null },
-    { ...OTHER_ROW, tokens: whole.other, detail: null },
+    ...wholeRows(whole),
   ]);
 }
 
@@ -185,14 +240,8 @@ export interface BreakdownView {
 
 /** The card: both sides and their totals. */
 export function breakdownView(totals: TokenBreakdownTotals): BreakdownView {
-  const read = inputRows(totals, {
-    compaction: totals.compactionInputTokens,
-    other: totals.unattributedInputTokens,
-  });
-  const written = outputRows(totals, {
-    compaction: totals.compactionOutputTokens,
-    other: totals.unattributedOutputTokens,
-  });
+  const read = inputRows(totals, wholeCalls(totals, 'inputTokens'));
+  const written = outputRows(totals, wholeCalls(totals, 'outputTokens'));
   const sum = (rows: BreakdownRow[]) => rows.reduce((total, row) => total + row.tokens, 0);
   return {
     read,

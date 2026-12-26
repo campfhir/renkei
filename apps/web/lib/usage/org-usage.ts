@@ -300,7 +300,7 @@ export async function getTokensByModel(
  * The whole token ledger over the window by what the tokens were: the
  * platform's own context, instructions, memory, files, what people typed,
  * tool results, replies sent back, and what the model wrote; with the
- * cached share and what folding long chats cost beside. Scoped to one
+ * cached share, and the calls that were not split by what they were for. Scoped to one
  * person on request. The buckets are estimates that add up to the
  * providers' own totals (@renkei/agent-llm's usage-breakdown.ts).
  */
@@ -314,12 +314,9 @@ export async function getTokenBreakdown(
 export const ZERO_TOKEN_BREAKDOWN: TokenBreakdownTotals = {
   inputTokens: 0,
   outputTokens: 0,
-  unattributedInputTokens: 0,
-  unattributedOutputTokens: 0,
   cacheReadInputTokens: 0,
   cacheWriteInputTokens: 0,
-  compactionInputTokens: 0,
-  compactionOutputTokens: 0,
+  unsplit: [],
   input: {
     platform: 0,
     toolDefinitions: 0,

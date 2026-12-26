@@ -30,6 +30,7 @@ import {
   MEMORY_HARD_CAP,
   MEMORY_SUMMARY_MAX_CHARS,
 } from '@renkei/agents/memory';
+import { recordBackgroundCall } from '@renkei/agents/runs';
 import { logger } from './logger';
 
 export const MEMORY_COMPACTION_SWEEP_MS = 15 * 60_000;
@@ -110,6 +111,7 @@ async function compactOne(agentId: string, ownerSubject: string): Promise<void> 
     (summaryText ? `Standing summary:\n${summaryText}\n\n` : 'Standing summary: (none yet)\n\n') +
     `Notes to fold in, oldest first:\n${noteLines}`;
 
+  const startedAt = Date.now();
   const completion = await llm.provider.complete({
     system: COMPACTION_SYSTEM_PROMPT,
     messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
@@ -120,6 +122,12 @@ async function compactOne(agentId: string, ownerSubject: string): Promise<void> 
   if (!completion.ok) {
     throw new Error(completion.err.message ?? `model failed (${completion.err.type})`);
   }
+  await recordBackgroundCall({
+    purpose: 'agent_memory',
+    usage: completion.val.usage,
+    model: { provider: llm.providerName, model: llm.model, llmModelId: llm.modelConfigId },
+    durationMs: Date.now() - startedAt,
+  });
   const summary = completion.val.content
     .flatMap((block) => (block.type === 'text' ? [block.text] : []))
     .join('\n')

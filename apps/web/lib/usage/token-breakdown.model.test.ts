@@ -84,8 +84,7 @@ describe('where tokens go', () => {
   it('gives compaction a row on each side, sorted in with the rest', () => {
     const view = breakdownView(
       totals({
-        compactionInputTokens: 4_000,
-        compactionOutputTokens: 500,
+        unsplit: [{ purpose: 'compaction', inputTokens: 4_000, outputTokens: 500 }],
         input: input({ toolResults: 5_000, userMessages: 1_000 }),
         output: { response: 1_500, thinking: 0, toolCalls: 0 },
       })
@@ -101,11 +100,13 @@ describe('where tokens go', () => {
     ]);
   });
 
-  it('puts calls that were not broken down under Other, last whatever its size', () => {
+  it('puts calls with no row of their own under Other, last whatever its size', () => {
     const view = breakdownView(
       totals({
-        unattributedInputTokens: 900,
-        unattributedOutputTokens: 100,
+        unsplit: [
+          { purpose: 'chat', inputTokens: 500, outputTokens: 60 },
+          { purpose: 'context_window', inputTokens: 400, outputTokens: 40 },
+        ],
         input: input({ userMessages: 100 }),
       })
     );
@@ -116,6 +117,47 @@ describe('where tokens go', () => {
     expect(view.written.map((row) => [row.label, row.share])).toEqual([['Other', 100]]);
   });
 
+  it('gives briefings, projects, CI and the organization’s upkeep a row each', () => {
+    const view = breakdownView(
+      totals({
+        unsplit: [
+          { purpose: 'agent_description', inputTokens: 10, outputTokens: 1 },
+          { purpose: 'agent_draft', inputTokens: 20, outputTokens: 1 },
+          { purpose: 'agent_memory', inputTokens: 30, outputTokens: 1 },
+          { purpose: 'briefing', inputTokens: 500, outputTokens: 1 },
+          { purpose: 'ci_block_draft', inputTokens: 100, outputTokens: 1 },
+          { purpose: 'knowledge_keywords', inputTokens: 40, outputTokens: 1 },
+          { purpose: 'pipeline_assistant', inputTokens: 100, outputTokens: 1 },
+          { purpose: 'project_file_details', inputTokens: 100, outputTokens: 1 },
+          { purpose: 'project_lead', inputTokens: 100, outputTokens: 1 },
+          { purpose: 'project_update', inputTokens: 100, outputTokens: 1 },
+        ],
+      })
+    );
+    expect(view.read.map((row) => [row.label, row.tokens])).toEqual([
+      ['Briefings', 500],
+      ['Projects', 300],
+      ['CI assistance', 200],
+      ['Bot maintenance', 60],
+      ['Knowledge indexing', 40],
+    ]);
+    expect(view.written.map((row) => [row.label, row.tokens])).toEqual([
+      ['Briefings', 1],
+      ['Projects', 3],
+      ['CI assistance', 2],
+      ['Bot maintenance', 3],
+      ['Knowledge indexing', 1],
+    ]);
+  });
+
+  it('leaves out the rows of what somebody has not used', () => {
+    const view = breakdownView(
+      totals({ unsplit: [{ purpose: 'briefing', inputTokens: 5, outputTokens: 0 }] })
+    );
+    expect(view.read.map((row) => row.label)).toEqual(['Briefings']);
+    expect(view.written).toEqual([]);
+  });
+
   it('adds up to every token in the window', () => {
     const view = breakdownView(
       totals({
@@ -123,10 +165,10 @@ describe('where tokens go', () => {
         outputTokens: 3_000,
         input: input({ platform: 7_000 }),
         output: { response: 2_000, thinking: 0, toolCalls: 0 },
-        compactionInputTokens: 2_000,
-        compactionOutputTokens: 600,
-        unattributedInputTokens: 1_000,
-        unattributedOutputTokens: 400,
+        unsplit: [
+          { purpose: 'compaction', inputTokens: 2_000, outputTokens: 600 },
+          { purpose: 'optimize', inputTokens: 1_000, outputTokens: 400 },
+        ],
       })
     );
     expect(view.totals).toBe('10.0k read · 3.0k written');

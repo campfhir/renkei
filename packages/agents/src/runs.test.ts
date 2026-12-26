@@ -7,7 +7,7 @@ import { useTestDataStore } from '@renkei/db/testing';
 import type { QueueProducer } from '@renkei/queue';
 import { invalidateSettingsCache, setOrgSettings } from '@renkei/settings';
 import { ok } from '@campfhir/safe-functions/helpers';
-import { createAgentRun } from './runs';
+import { createAgentRun, recordBackgroundCall } from './runs';
 
 const AGENT = '00000000-0000-4000-8000-000000000001';
 const MODEL = '00000000-0000-4000-8000-000000000901';
@@ -192,5 +192,24 @@ describe('createAgentRun names the task', () => {
     expect(
       await titleOf({ triggerKind: 'schedule', initialState: { scheduledFor: 'now' } })
     ).toBeNull();
+  });
+});
+
+describe('a bot’s upkeep on the ledger', () => {
+  const db = useTestDataStore();
+
+  it('is the organization’s: in its totals, against nobody’s limit', async () => {
+    const recorded = await recordBackgroundCall({
+      purpose: 'agent_memory',
+      usage: { inputTokens: 900, outputTokens: 100 },
+      model: { provider: 'openai', model: 'small', llmModelId: null },
+      durationMs: 5,
+    });
+    expect(recorded.ok).toBe(true);
+    const window = { span: { days: 1, endOffsetDays: 0 }, timeZone: 'UTC', now: new Date() };
+    expect((await db.store.usage.tokenBreakdown(window, null)).unsplit).toEqual([
+      { purpose: 'agent_memory', inputTokens: 900, outputTokens: 100 },
+    ]);
+    expect(await db.store.tokenLimits.spentBySubjectSince(new Date(0))).toEqual([]);
   });
 });

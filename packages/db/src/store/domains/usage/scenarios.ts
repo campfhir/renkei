@@ -371,6 +371,18 @@ export const usageScenarios: Scenario<DataStore>[] = [
     run: (store) => grid((w, o) => store.usage.activityTotals(w, o)),
   },
   {
+    method: 'usage.activityTotals',
+    name: 'what the organization spends as itself is no active user',
+    fixture: {
+      llm_calls: [
+        llm('ann', ago(1), 10, 1),
+        llm('org:background', ago(1), 10, 1, { purpose: 'agent_memory' }),
+        llm('org:bots', ago(1), 10, 1, { purpose: 'run' }),
+      ],
+    },
+    run: (store) => store.usage.activityTotals(week, null),
+  },
+  {
     method: 'usage.dailySeries',
     name: 'buckets by local day and hour, ascending',
     fixture,
@@ -451,7 +463,7 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.tokenBreakdown',
-    name: 'buckets summed over the broken-down calls, the rest unattributed, cache and compaction beside',
+    name: 'buckets summed over the broken-down calls, the rest by purpose, cache beside',
     fixture: {
       llm_calls: [
         {
@@ -470,11 +482,13 @@ export const usageScenarios: Scenario<DataStore>[] = [
           thinking_output_tokens: 30,
           tool_call_output_tokens: 10,
         },
-        // A fold of a long chat: counted whole, in no bucket and not as unattributed.
+        // A fold of a long chat: counted whole, in no bucket.
         llm('ann', ago(2), 500, 40, { purpose: 'compaction' }),
-        // Not broken down: counted in the totals and as unattributed.
+        // Not broken down: counted in the totals and under its purpose.
         llm('ann', ago(3), 70, 7),
         llm('bob', ago(1), 300, 30),
+        // The organization's own: in its totals, in nobody's.
+        llm('org:background', ago(1), 80, 8, { purpose: 'agent_memory' }),
         // Outside the week.
         llm('ann', ago(20), 999, 99),
       ],

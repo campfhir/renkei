@@ -29,6 +29,7 @@ import {
   type AgentDefinition,
   type TriggerDraft,
 } from '@renkei/agents';
+import { recordBackgroundCall } from '@renkei/agents/runs';
 import {
   resolveAgentLlm,
   type LlmErrorKind,
@@ -485,6 +486,7 @@ export async function draftAgentFromProse(
   // WITH them, because "unusable — try again" teaches the model nothing.
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     if (deadline - Date.now() < 15_000) break;
+    const askedAt = Date.now();
     const completion = await completeWithDeadline(
       llm,
       { system, messages, maxTokens: Math.max(MAX_OUTPUT_TOKENS, llm.maxOutputTokens) },
@@ -517,6 +519,12 @@ export async function draftAgentFromProse(
       const detail = typeof completion.err.cause === 'string' ? completion.err.cause : undefined;
       return errorFor(completion.err.type, completion.err.message, detail);
     }
+    await recordBackgroundCall({
+      purpose: 'agent_draft',
+      usage: completion.val.usage,
+      model: { provider: llm.providerName, model: llm.model, llmModelId: llm.modelConfigId },
+      durationMs: Date.now() - askedAt,
+    });
     const raw = completion.val.content
       .flatMap((block) => (block.type === 'text' ? [block.text] : []))
       .join('\n');
