@@ -9,13 +9,19 @@
 export function formatTokens(tokens: number): string {
   const short = (value: number, unit: string) =>
     `${value >= 100 ? Math.round(value) : Math.round(value * 10) / 10}${unit}`;
+  if (tokens >= 1_000_000_000_000) return short(tokens / 1_000_000_000_000, 'T');
   if (tokens >= 1_000_000_000) return short(tokens / 1_000_000_000, 'B');
   if (tokens >= 1_000_000) return short(tokens / 1_000_000, 'M');
   if (tokens >= 1_000) return short(tokens / 1_000, 'K');
   return String(Math.max(0, Math.round(tokens)));
 }
 
-const UNITS: Record<string, number> = { k: 1_000, m: 1_000_000, b: 1_000_000_000 };
+const UNITS: Record<string, number> = {
+  k: 1_000,
+  m: 1_000_000,
+  b: 1_000_000_000,
+  t: 1_000_000_000_000,
+};
 const MAX_TOKENS = 1_000_000_000_000;
 
 /**
@@ -25,7 +31,7 @@ const MAX_TOKENS = 1_000_000_000_000;
 export function parseTokens(text: string): number | null {
   const trimmed = text.trim().toLowerCase().replace(/,/g, '').replace(/\s+/g, '');
   if (trimmed === '') return 0;
-  const match = /^(\d+(?:\.\d+)?)([kmb])?$/.exec(trimmed);
+  const match = /^(\d+(?:\.\d+)?)([kmbt])?$/.exec(trimmed);
   if (!match) return null;
   const value = Math.round(Number(match[1]) * (match[2] ? UNITS[match[2]] : 1));
   return Number.isFinite(value) && value <= MAX_TOKENS ? value : null;
@@ -35,6 +41,7 @@ export function parseTokens(text: string): number | null {
 export function tokensFieldText(tokens: number): string {
   if (tokens <= 0) return '';
   for (const [unit, size] of [
+    ['T', 1_000_000_000_000],
     ['B', 1_000_000_000],
     ['M', 1_000_000],
     ['K', 1_000],

@@ -261,6 +261,7 @@ export function tokenLimitBlock(
 export function formatTokenCount(tokens: number): string {
   const short = (value: number, unit: string) =>
     `${value >= 100 ? Math.round(value) : Math.round(value * 10) / 10}${unit}`;
+  if (tokens >= 1_000_000_000_000) return short(tokens / 1_000_000_000_000, 'T');
   if (tokens >= 1_000_000_000) return short(tokens / 1_000_000_000, 'B');
   if (tokens >= 1_000_000) return short(tokens / 1_000_000, 'M');
   if (tokens >= 1_000) return short(tokens / 1_000, 'K');

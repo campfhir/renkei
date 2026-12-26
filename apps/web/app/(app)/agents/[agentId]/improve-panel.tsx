@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
+import { formatTokens } from '@/lib/format-tokens';
 import type { AgentOptimization } from '@/lib/agents/optimization-store';
 import type {
   FindingArea,
@@ -37,12 +38,6 @@ const SEVERITY_CLASS: Record<FindingSeverity, string> = {
   medium: badgeToneClass('amber'),
   low: badgeToneClass(),
 };
-
-function formatTokens(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-  return n.toLocaleString('en-US');
-}
 
 function Finding({ finding }: { finding: OptimizationFinding }) {
   return (

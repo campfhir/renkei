@@ -370,14 +370,11 @@ describe('what a refusal says', () => {
   });
 
   it('writes counts short', () => {
-    expect([999, 1000, 15_500, 250_000, 1_250_000, 3_000_000_000].map(formatTokenCount)).toEqual([
-      '999',
-      '1K',
-      '15.5K',
-      '250K',
-      '1.3M',
-      '3B',
-    ]);
+    expect(
+      [999, 1000, 15_500, 250_000, 1_250_000, 3_000_000_000, 1_200_000_000_000].map(
+        formatTokenCount
+      )
+    ).toEqual(['999', '1K', '15.5K', '250K', '1.3M', '3B', '1.2T']);
     expect(formatResetAt(utc('2026-11-13T17:05:00'))).toBe('Friday 13 November at 17:05 UTC');
   });
 });
