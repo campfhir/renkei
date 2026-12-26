@@ -20,6 +20,7 @@ jest.mock('@/lib/identity', () => ({
   getIdentityEmail: jest.fn(async () => ({ ok: true, val: 'alice@example.com' })),
 }));
 jest.mock('@/lib/agents/save', () => ({ saveAgent: jest.fn() }));
+jest.mock('@/lib/agents/bot-scripts', () => ({ botScriptsOffered: jest.fn(async () => true) }));
 jest.mock('@renkei/settings', () => {
   const actual = jest.requireActual<typeof import('@renkei/settings')>('@renkei/settings');
   return {
@@ -133,6 +134,7 @@ const saveMock = jest.requireMock<{ saveAgent: jest.Mock }>('@/lib/agents/save')
 const runsMock = jest.requireMock<{ listRunsForOwner: jest.Mock; getRunForOwner: jest.Mock }>(
   '@/lib/agents/runs-view'
 );
+const scriptsMock = jest.requireMock<{ botScriptsOffered: jest.Mock }>('@/lib/agents/bot-scripts');
 const catalogMock = jest.requireMock<{ listAvailableTools: jest.Mock }>(
   '@/lib/mcp-tools/tool-catalog'
 );
@@ -763,6 +765,41 @@ describe('agent_list_tools', () => {
     expect(text).toContain('"send" — 1 match(es):');
     expect(text).toContain('outlook_send_mail');
     expect(text).toContain('"delete a repository" — no match');
+  });
+
+  it('a search for a call every bot has says it is built in, rather than that nothing matched', async () => {
+    const handlers = registerAll({});
+    const text =
+      (await handlers.get('agent_list_tools')!({ query: ['execute', 'bulk mail job'] })).content[0]
+        ?.text ?? '';
+
+    expect(text).toContain('"execute" — no match');
+    expect(text).toContain('Built into every bot — not a skill to select in "tools":');
+    expect(text).toContain('- execute_tools — run one JavaScript program');
+    expect(text).not.toContain('- finish_run');
+  });
+
+  it('says nothing of programs where no sandbox runs them', async () => {
+    scriptsMock.botScriptsOffered.mockResolvedValueOnce(false);
+    const handlers = registerAll({});
+    const searched =
+      (await handlers.get('agent_list_tools')!({ query: 'execute' })).content[0]?.text ?? '';
+    expect(searched).toBe('No skills matching "execute".');
+
+    scriptsMock.botScriptsOffered.mockResolvedValueOnce(false);
+    const overview = (await handlers.get('agent_list_tools')!({})).content[0]?.text ?? '';
+    expect(overview).not.toContain('execute_tools');
+    expect(overview).toContain('- HELPERS');
+  });
+
+  it('the overview says a bot can do its reading in one program, and hand a job to a helper', async () => {
+    const handlers = registerAll({});
+    const text = (await handlers.get('agent_list_tools')!({})).content[0]?.text ?? '';
+
+    expect(text).toContain(
+      '- PROGRAMS — every bot with a [read] tool has a built-in `execute_tools`'
+    );
+    expect(text).toContain('- HELPERS');
   });
 
   it('names the connectors you do have when one is asked for that you do not', async () => {

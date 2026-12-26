@@ -1,4 +1,4 @@
-import { parseDraftReply } from './draft-from-prose';
+import { draftSystemPrompt, parseDraftReply } from './draft-from-prose';
 
 const context = {
   validTools: new Set(['jira_add_comment', 'jira_search_issues']),
@@ -58,5 +58,26 @@ describe('parseDraftReply tool and question checks', () => {
     const parsed = parse({ instructions: instructions('Ask with ask_person.'), tools: [] });
     expect(parsed.draft.canAskQuestions).toBeUndefined();
     expect(parsed.softProblems).toEqual([expect.stringContaining('canAskQuestions')]);
+  });
+});
+
+describe('what the drafting model is told a bot can do', () => {
+  const prompt = (canScript: boolean) =>
+    draftSystemPrompt({
+      tools: [],
+      triggerVars: [],
+      triggerOffer: null,
+      guardrails: null,
+      offerGuardrails: false,
+      limits: { minutes: 30, toolCalls: 150 },
+      canScript,
+    });
+
+  it('a bot that is offered programs is written for one: bulk reading in one execute_tools call', () => {
+    expect(prompt(true)).toContain('one program (its built-in execute_tools call)');
+  });
+
+  it('a bot that is not offered them is not told to write one', () => {
+    expect(prompt(false)).not.toContain('execute_tools');
   });
 });
