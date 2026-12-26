@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: 'Dates and times are easier to fill in on a phone',
+        detail:
+          'An empty date or time now says what to add, and one that can be left empty has a button to clear it. When a share ends is now a day and, if you want one, a time; with no time it ends at the end of that day.',
+      },
+      {
+        kind: 'changed',
         title: 'Assigning a deliverable asks only who',
         detail:
           "Assign, on a project's Plan and Overview, opens a small dialog to choose a person. Edit still has everything, and deleting a deliverable or a milestone is now in the menu at the foot of its Edit dialog.",

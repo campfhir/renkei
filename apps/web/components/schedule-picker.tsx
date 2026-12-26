@@ -27,7 +27,7 @@ import {
   type ScheduleConfig,
   type Weekday,
 } from '@renkei/agents';
-import { badgeClass, badgeToneClass, fieldClass } from '@renkei/ui';
+import { badgeClass, badgeToneClass, DateInput, fieldClass, TimeInput } from '@renkei/ui';
 
 const selectClass = fieldClass('sm', true);
 
@@ -210,13 +210,13 @@ function RuleRow({ rule, onChange }: { rule: Recurrence; onChange: (rule: Recurr
       ) : null}
 
       {rule.every !== 'hour' ? (
-        <input
-          type="time"
+        <TimeInput
           aria-label="At what time"
-          className={selectClass}
+          uiSize="sm"
+          fit
+          clearable={false}
           value={at}
-          onChange={(event) => {
-            const nextAt = event.target.value;
+          onValue={(nextAt) => {
             if (!nextAt) return;
             onChange({ ...rule, at: nextAt });
           }}
@@ -299,20 +299,20 @@ function BlackoutEditor({
             <option value="range">a range</option>
             <option value="annual">every year on</option>
           </select>
-          <input
-            type="date"
+          <DateInput
             aria-label={mode === 'range' ? 'Blackout start' : 'Blackout date'}
-            className={selectClass}
+            uiSize="sm"
+            fit
             value={first}
-            onChange={(event) => setFirst(event.target.value)}
+            onValue={setFirst}
           />
           {mode === 'range' ? (
-            <input
-              type="date"
+            <DateInput
               aria-label="Blackout end"
-              className={selectClass}
+              uiSize="sm"
+              fit
               value={second}
-              onChange={(event) => setSecond(event.target.value)}
+              onValue={setSecond}
             />
           ) : null}
           <button
@@ -420,21 +420,23 @@ function ActiveHoursEditor({
       </div>
       {windows.length < MAX_ACTIVE_HOURS ? (
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <input
-            type="time"
+          <TimeInput
             aria-label="Window start"
-            className={selectClass}
+            uiSize="sm"
+            fit
+            clearable={false}
             value={start}
-            onChange={(event) => setStart(event.target.value)}
+            onValue={setStart}
           />
           <span className="text-xs text-gray-500 dark:text-gray-400">to</span>
-          <input
-            type="time"
+          <TimeInput
             aria-label="Window end"
-            className={selectClass}
+            uiSize="sm"
+            fit
+            clearable={false}
             value={end}
             disabled={untilMidnight}
-            onChange={(event) => setEnd(event.target.value)}
+            onValue={setEnd}
           />
           <label className="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-400">
             <input
@@ -596,14 +598,14 @@ export function ScheduleEditor({
 
         <label className="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-400">
           Don&apos;t start before
-          <input
-            type="date"
+          <DateInput
             aria-label="Start date"
-            className={selectClass}
+            uiSize="sm"
+            fit
             value={value.startAt ?? ''}
-            onChange={(event) => {
+            onValue={(startAt) => {
               const { startAt: _startAt, ...rest } = value;
-              onChange(event.target.value ? { ...rest, startAt: event.target.value } : rest);
+              onChange(startAt ? { ...rest, startAt } : rest);
             }}
           />
         </label>

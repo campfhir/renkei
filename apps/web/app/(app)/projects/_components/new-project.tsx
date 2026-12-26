@@ -15,6 +15,7 @@ import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import { shortDay } from '@/lib/projects/plan';
 import { isProjectRole, PROJECT_ROLES, ROLE_LABEL } from '@/lib/projects/roles';
 import {
+  DateInput,
   Badge,
   Button,
   buttonClass,
@@ -122,14 +123,11 @@ export default function NewProject({
           </Field>
           <Field label="When does it need to be done?">
             {(id) => (
-              <Input
+              <DateInput
                 id={id}
-                type="date"
                 value={state.targetDate}
                 min={today}
-                onChange={(event) =>
-                  dispatch({ type: 'targetChanged', targetDate: event.target.value })
-                }
+                onValue={(targetDate) => dispatch({ type: 'targetChanged', targetDate })}
                 className="max-w-52"
               />
             )}

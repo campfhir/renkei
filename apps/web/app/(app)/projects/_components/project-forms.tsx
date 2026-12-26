@@ -12,6 +12,7 @@ import Link from 'next/link';
 import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';
 import {
+  DateInput,
   Field,
   IconButton,
   Input,
@@ -111,10 +112,10 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
   const { form, project, me, busy } = state;
   if (!form) return null;
   const close = () => dispatch({ type: 'closed' });
-  // A date field is read again as it is left: a phone's picker can fill an
-  // empty one with today and say nothing, and Save would then send it empty.
   const set = (field: FormField) => (event: { target: { value: string } }) =>
     dispatch({ type: 'fieldChanged', field, value: event.target.value });
+  const setDay = (field: FormField) => (value: string) =>
+    dispatch({ type: 'fieldChanged', field, value });
   const to = calls(project.id);
   const leaving = form.kind === 'removePerson' && form.subject === me;
   const danger =
@@ -145,15 +146,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
             )}
           </Field>
           <Field label="Needs to be done by">
-            {(id) => (
-              <Input
-                id={id}
-                type="date"
-                value={form.targetDate}
-                onChange={set('targetDate')}
-                onBlur={set('targetDate')}
-              />
-            )}
+            {(id) => <DateInput id={id} value={form.targetDate} onValue={setDay('targetDate')} />}
           </Field>
         </>
       );
@@ -227,14 +220,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
           </Field>
           <Field label="Due">
             {(id) => (
-              <Input
-                id={id}
-                type="date"
-                value={form.dueDate}
-                min={today}
-                onChange={set('dueDate')}
-                onBlur={set('dueDate')}
-              />
+              <DateInput id={id} value={form.dueDate} min={today} onValue={setDay('dueDate')} />
             )}
           </Field>
         </>
@@ -268,28 +254,12 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
               </Select>
             )}
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
             <Field label="Starts">
-              {(id) => (
-                <Input
-                  id={id}
-                  type="date"
-                  value={form.startDate}
-                  onChange={set('startDate')}
-                  onBlur={set('startDate')}
-                />
-              )}
+              {(id) => <DateInput id={id} value={form.startDate} onValue={setDay('startDate')} />}
             </Field>
             <Field label="Due">
-              {(id) => (
-                <Input
-                  id={id}
-                  type="date"
-                  value={form.dueDate}
-                  onChange={set('dueDate')}
-                  onBlur={set('dueDate')}
-                />
-              )}
+              {(id) => <DateInput id={id} value={form.dueDate} onValue={setDay('dueDate')} />}
             </Field>
           </div>
           {form.kind === 'editDeliverable' && project.milestones.length > 1 ? (

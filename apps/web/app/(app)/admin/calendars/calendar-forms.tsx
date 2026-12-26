@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { BlackoutEntry } from '@renkei/agents';
 import { getJson, sendJson } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { badgeClass, buttonClass, fieldClass } from '@renkei/ui';
+import { badgeClass, buttonClass, DateInput, fieldClass } from '@renkei/ui';
 
 const inputClass = fieldClass('sm', true);
 
@@ -105,21 +105,15 @@ function EntryEditor({
           <option value="date">a single date</option>
           <option value="range">a range</option>
         </select>
-        <input
-          type="date"
+        <DateInput
           aria-label={mode === 'range' ? 'Start date' : 'Date'}
-          className={inputClass}
+          uiSize="sm"
+          fit
           value={first}
-          onChange={(event) => setFirst(event.target.value)}
+          onValue={setFirst}
         />
         {mode === 'range' ? (
-          <input
-            type="date"
-            aria-label="End date"
-            className={inputClass}
-            value={second}
-            onChange={(event) => setSecond(event.target.value)}
-          />
+          <DateInput aria-label="End date" uiSize="sm" fit value={second} onValue={setSecond} />
         ) : null}
         <input
           aria-label="Label"

@@ -10,6 +10,8 @@ export * from './button';
 export * from './card';
 export * from './badge';
 export * from './field';
+export * from './date-input.model';
+export * from './date-input';
 export * from './notice';
 export * from './icon-button';
 export * from './switch';

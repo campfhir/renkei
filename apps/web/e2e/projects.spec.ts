@@ -274,8 +274,15 @@ test('milestones and deliverables are moved, dates out of order are flagged, and
   await expect(assign).toHaveCount(0);
   await expect(venue.getByRole('button', { name: 'Assign Contract' })).toHaveCount(0);
 
-  // The Overview's Assign opens the same dialog, where the person is.
+  // The Overview lists unowned work due soon, and its Assign opens the same dialog there.
+  const soon = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  await invitations.getByRole('button', { name: 'Edit Shortlist' }).click();
+  await edit.getByLabel('Due').fill(soon);
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit).toHaveCount(0);
   await main.getByRole('link', { name: 'Overview', exact: true }).click();
+  await expect(main.getByText('Needs attention', { exact: true }).last()).toBeVisible();
+  await expect(main.getByRole('region', { name: 'Timeline' })).toBeVisible();
   await main.getByRole('button', { name: 'Assign Shortlist' }).click();
   await expect(assign.getByText('Shortlist')).toBeVisible();
   await assign.getByRole('button', { name: 'Cancel' }).click();
@@ -1402,6 +1409,23 @@ test('the plan fits a phone', async ({ page, person: _person }, testInfo) => {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow).toBeLessThanOrEqual(0);
+
+  // An empty day says so, is filled, and is cleared again; the two sit in the dialog.
+  await hydrated(page);
+  await main.getByRole('button', { name: 'Edit Welcome emails' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit deliverable' });
+  await expect(edit.getByText('Add a date')).toHaveCount(2);
+  await edit.getByLabel('Starts').fill('2031-12-01');
+  await expect(edit.getByText('Add a date')).toHaveCount(1);
+  for (const label of ['Starts', 'Due']) {
+    const box = await edit.getByLabel(label).boundingBox();
+    expect(box && box.x + box.width).toBeLessThanOrEqual(PHONE.width - 36);
+  }
+  await reviewShot(page, { path: testInfo.outputPath('dates-phone.png') });
+  await edit.getByRole('button', { name: 'Clear date' }).click();
+  await expect(edit.getByLabel('Starts')).toHaveValue('');
+  await expect(edit.getByText('Add a date')).toHaveCount(2);
+  await edit.getByRole('button', { name: 'Cancel' }).click();
 
   // The tabs that do not fit wait under More, and one opened from there joins the row.
   const tabs = main.getByRole('navigation', { name: 'Project' });

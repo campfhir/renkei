@@ -11,6 +11,7 @@ import {
   Button,
   Card,
   Count,
+  DateInput,
   Field,
   IconButton,
   Input,
@@ -19,6 +20,7 @@ import {
   Notice,
   Select,
   Switch,
+  TimeInput,
   badgeClass,
   badgeToneClass,
   buttonClass,
@@ -267,5 +269,28 @@ describe('Switch', () => {
     const off = html(<Switch checked={false} label="Jira for this bot" onChange={() => {}} />);
     expect(off).toContain('aria-checked="false"');
     expect(off).not.toContain('bg-green-500');
+  });
+});
+
+describe('a day and a time', () => {
+  it('an empty one shows its placeholder and nothing to clear', () => {
+    const day = html(<DateInput value="" onValue={() => {}} />);
+    expect(day).toContain('Add a date');
+    expect(day).not.toContain('Clear date');
+    expect(html(<TimeInput value="" onValue={() => {}} placeholder="End of day" />)).toContain(
+      'End of day'
+    );
+  });
+
+  it('one with a value can be cleared, unless it is needed', () => {
+    const day = html(<DateInput value="2026-12-26" onValue={() => {}} />);
+    expect(day).toContain('Clear date');
+    expect(day).not.toContain('Add a date');
+    expect(html(<DateInput value="2026-12-26" required onValue={() => {}} />)).not.toContain(
+      'Clear date'
+    );
+    expect(html(<TimeInput value="09:30" clearable={false} onValue={() => {}} />)).not.toContain(
+      'Clear time'
+    );
   });
 });
