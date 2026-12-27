@@ -9,7 +9,7 @@
 
 import Link from 'next/link';
 import { Icon, ICONS } from '@/components/icons';
-import { buttonClass, Card } from '@renkei/ui';
+import { Button, buttonClass, Card } from '@renkei/ui';
 import {
   attention,
   dayDistance,
@@ -22,7 +22,7 @@ import {
   type MilestoneView,
   type ProjectView,
 } from '@/lib/projects/plan';
-import { canChangePlan, ROLE_LABEL } from '@/lib/projects/roles';
+import { ROLE_LABEL } from '@/lib/projects/roles';
 import { waitingOn } from '@/lib/projects/sign-off';
 import { postedUpdates } from '@/lib/projects/updates';
 import { openRisks } from '@/lib/projects/risks';
@@ -135,21 +135,44 @@ export default function OverviewTab({ state, today, dispatch }: TabProps) {
             <p className="text-sm text-gray-600 dark:text-gray-400">Nothing right now.</p>
           ) : (
             <ul className="divide-y divide-gray-200 dark:divide-gray-800">
-              {items.map((item) => (
-                <li
-                  key={`${item.kind}-${item.deliverableId ?? item.milestoneId}`}
-                  className="flex items-center gap-3 py-2.5 text-sm"
-                >
-                  <Icon path={ICONS.flag} className="h-4 w-4 shrink-0 text-amber-600" />
-                  <span className="flex-1">
-                    <strong className="font-semibold">{item.name}</strong>{' '}
-                    {attentionLine(item, today)}
-                  </span>
-                  <Link href={plan} className={buttonClass('secondary', 'sm')}>
-                    {item.kind === 'no_owner' && canChangePlan(project.myRole) ? 'Assign' : 'Open'}
-                  </Link>
-                </li>
-              ))}
+              {items.map((item) => {
+                const { deliverableId } = item;
+                return (
+                  <li
+                    key={`${item.kind}-${item.deliverableId ?? item.milestoneId}`}
+                    className="flex items-center gap-3 py-2.5 text-sm"
+                  >
+                    <Icon path={ICONS.flag} className="h-4 w-4 shrink-0 text-amber-600" />
+                    <span className="flex-1">
+                      <strong className="font-semibold">{item.name}</strong>{' '}
+                      {attentionLine(item, today)}
+                    </span>
+                    {item.kind === 'no_owner' && deliverableId && offers(project).plan ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          dispatch({
+                            type: 'opened',
+                            form: {
+                              kind: 'assign',
+                              id: deliverableId,
+                              name: item.name,
+                              ownerSubject: '',
+                            },
+                          })
+                        }
+                      >
+                        Assign<span className="sr-only"> {item.name}</span>
+                      </Button>
+                    ) : (
+                      <Link href={plan} className={buttonClass('secondary', 'sm')}>
+                        Open
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </Card>

@@ -13,7 +13,7 @@ import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';
 import { PeopleCombobox, PersonCombobox } from '@/components/person-combobox';
 import {
-  Button,
+  DateInput,
   Field,
   IconButton,
   Input,
@@ -53,6 +53,9 @@ import {
 } from './project-screen.model';
 import type { TabProps } from './project-screen';
 
+/** A menu row that deletes. */
+const DELETE = 'text-red-700 dark:text-red-400';
+
 const CLOSED_WAYS = ['completed', 'cancelled'] as const;
 
 const TITLE: Record<Form['kind'], string> = {
@@ -63,6 +66,7 @@ const TITLE: Record<Form['kind'], string> = {
   editMilestone: 'Edit milestone',
   deliverable: 'Add a deliverable',
   editDeliverable: 'Edit deliverable',
+  assign: 'Assign deliverable',
   person: 'Add a person',
   editPerson: 'Change role',
   removePerson: 'Take off the project?',
@@ -87,6 +91,7 @@ const SAVE: Record<Form['kind'], string> = {
   editMilestone: 'Save',
   deliverable: 'Add deliverable',
   editDeliverable: 'Save',
+  assign: 'Assign',
   person: 'Add to project',
   editPerson: 'Save',
   removePerson: 'Remove',
@@ -107,10 +112,10 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
   const { form, project, me, busy } = state;
   if (!form) return null;
   const close = () => dispatch({ type: 'closed' });
-  // A date field is read again as it is left: a phone's picker can fill an
-  // empty one with today and say nothing, and Save would then send it empty.
   const set = (field: FormField) => (event: { target: { value: string } }) =>
     dispatch({ type: 'fieldChanged', field, value: event.target.value });
+  const setDay = (field: FormField) => (value: string) =>
+    dispatch({ type: 'fieldChanged', field, value });
   const to = calls(project.id);
   const leaving = form.kind === 'removePerson' && form.subject === me;
   const danger =
@@ -141,15 +146,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
             )}
           </Field>
           <Field label="Needs to be done by">
-            {(id) => (
-              <Input
-                id={id}
-                type="date"
-                value={form.targetDate}
-                onChange={set('targetDate')}
-                onBlur={set('targetDate')}
-              />
-            )}
+            {(id) => <DateInput id={id} value={form.targetDate} onValue={setDay('targetDate')} />}
           </Field>
         </>
       );
@@ -223,26 +220,9 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
           </Field>
           <Field label="Due">
             {(id) => (
-              <Input
-                id={id}
-                type="date"
-                value={form.dueDate}
-                min={today}
-                onChange={set('dueDate')}
-                onBlur={set('dueDate')}
-              />
+              <DateInput id={id} value={form.dueDate} min={today} onValue={setDay('dueDate')} />
             )}
           </Field>
-          {form.kind === 'editMilestone' ? (
-            <Button
-              variant="danger"
-              size="sm"
-              disabled={busy}
-              onClick={() => void act(to.removeMilestone(form.id))}
-            >
-              Delete this milestone and its deliverables
-            </Button>
-          ) : null}
         </>
       );
       break;
@@ -275,28 +255,12 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
               />
             )}
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
             <Field label="Starts">
-              {(id) => (
-                <Input
-                  id={id}
-                  type="date"
-                  value={form.startDate}
-                  onChange={set('startDate')}
-                  onBlur={set('startDate')}
-                />
-              )}
+              {(id) => <DateInput id={id} value={form.startDate} onValue={setDay('startDate')} />}
             </Field>
             <Field label="Due">
-              {(id) => (
-                <Input
-                  id={id}
-                  type="date"
-                  value={form.dueDate}
-                  onChange={set('dueDate')}
-                  onBlur={set('dueDate')}
-                />
-              )}
+              {(id) => <DateInput id={id} value={form.dueDate} onValue={setDay('dueDate')} />}
             </Field>
           </div>
           {form.kind === 'editDeliverable' && project.milestones.length > 1 ? (
@@ -312,17 +276,25 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
               )}
             </Field>
           ) : null}
-          {form.kind === 'editDeliverable' ? (
-            <Button
-              variant="danger"
-              size="sm"
-              disabled={busy}
-              onClick={() => void act(to.removeDeliverable(form.id))}
-            >
-              Delete this deliverable
-            </Button>
-          ) : null}
         </>
+      );
+      break;
+    case 'assign':
+      fields = (
+        <Field label="Who">
+          {(id) => (
+            <PersonCombobox
+              id={id}
+              autoFocus
+              required
+              people={pickableMembers(ownerOptions(project))}
+              value={form.ownerSubject}
+              onChange={(subject) =>
+                dispatch({ type: 'fieldChanged', field: 'ownerSubject', value: subject })
+              }
+            />
+          )}
+        </Field>
       );
       break;
     case 'person':
@@ -616,13 +588,18 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
         form.kind === 'removeBot' ||
         form.kind === 'milestoneColour' ||
         form.kind === 'sendBack' ||
+        form.kind === 'assign' ||
         form.kind === 'blocked' ||
         form.kind === 'doneWhen'
           ? form.name
           : undefined
       }
       size={
-        danger || form.kind === 'milestoneColour' ? 'sm' : form.kind === 'charter' ? 'lg' : 'md'
+        danger || form.kind === 'milestoneColour' || form.kind === 'assign'
+          ? 'sm'
+          : form.kind === 'charter'
+            ? 'lg'
+            : 'md'
       }
       onClose={close}
     >
@@ -642,6 +619,26 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
                 remove={offers(project).people}
                 dispatch={dispatch}
               />
+            ) : form.kind === 'editMilestone' ? (
+              <MoreMenu label="More for this milestone">
+                <MenuItem
+                  className={DELETE}
+                  disabled={busy}
+                  onClick={() => void act(to.removeMilestone(form.id))}
+                >
+                  Delete this milestone and its deliverables
+                </MenuItem>
+              </MoreMenu>
+            ) : form.kind === 'editDeliverable' ? (
+              <MoreMenu label="More for this deliverable">
+                <MenuItem
+                  className={DELETE}
+                  disabled={busy}
+                  onClick={() => void act(to.removeDeliverable(form.id))}
+                >
+                  Delete this deliverable
+                </MenuItem>
+              </MoreMenu>
             ) : undefined
           }
           busy={busy}
@@ -661,15 +658,40 @@ function DetailsMore({
   remove,
   dispatch,
 }: Pick<TabProps, 'dispatch'> & { close: boolean; remove: boolean }) {
+  if (!close && !remove) return null;
+  return (
+    <MoreMenu label="More for this project">
+      {close ? (
+        <MenuItem
+          onClick={() =>
+            dispatch({ type: 'opened', form: { kind: 'close', as: 'completed', note: '' } })
+          }
+        >
+          Close project
+        </MenuItem>
+      ) : null}
+      {remove ? (
+        <MenuItem
+          className={DELETE}
+          onClick={() => dispatch({ type: 'opened', form: { kind: 'deleteProject' } })}
+        >
+          Delete this project
+        </MenuItem>
+      ) : null}
+    </MoreMenu>
+  );
+}
+
+/** The menu of rarer things at the start of a dialog's footer. */
+function MoreMenu({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement | null>(null);
   const shut = useCallback(() => setOpen(false), []);
   useMenu(open, root, shut);
-  if (!close && !remove) return null;
   return (
     <div ref={root} className="relative w-max">
       <IconButton
-        label="More for this project"
+        label={label}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
@@ -679,26 +701,10 @@ function DetailsMore({
       {open ? (
         <div
           role="menu"
-          aria-label="More for this project"
+          aria-label={label}
           className={`${menuClass()} absolute bottom-full left-0 z-20 mb-1 flex w-max flex-col p-1`}
         >
-          {close ? (
-            <MenuItem
-              onClick={() =>
-                dispatch({ type: 'opened', form: { kind: 'close', as: 'completed', note: '' } })
-              }
-            >
-              Close project
-            </MenuItem>
-          ) : null}
-          {remove ? (
-            <MenuItem
-              className="text-red-700 dark:text-red-400"
-              onClick={() => dispatch({ type: 'opened', form: { kind: 'deleteProject' } })}
-            >
-              Delete this project
-            </MenuItem>
-          ) : null}
+          {children}
         </div>
       ) : null}
     </div>

@@ -24,7 +24,7 @@ import {
   wordsIn,
 } from './briefing-form.model';
 import { zoneName } from './time-zone-form.model';
-import { Button, Notice, Textarea, buttonClass, cardClass, fieldClass } from '@renkei/ui';
+import { Button, Notice, Textarea, TimeInput, buttonClass, cardClass } from '@renkei/ui';
 
 /** A connector the briefing can read: its key, its name, what it holds, and what is looked for in it. */
 export interface BriefingSourceOption {
@@ -136,26 +136,24 @@ export default function BriefingForm({
         <div className={TIME_PAIR}>
           <label className="block min-w-0 text-sm" htmlFor="briefing-morning">
             First
-            <input
+            <TimeInput
               id="briefing-morning"
-              type="time"
               value={fields.morning}
-              onChange={(event) =>
-                dispatch({ type: 'timeTyped', which: 'morning', value: event.target.value })
-              }
-              className={`${fieldClass('sm')} mt-1 block min-w-0`}
+              onValue={(value) => dispatch({ type: 'timeTyped', which: 'morning', value })}
+              uiSize="sm"
+              clearable={false}
+              className="mt-1"
             />
           </label>
           <label className="block min-w-0 text-sm" htmlFor="briefing-afternoon">
             Second
-            <input
+            <TimeInput
               id="briefing-afternoon"
-              type="time"
               value={fields.afternoon}
-              onChange={(event) =>
-                dispatch({ type: 'timeTyped', which: 'afternoon', value: event.target.value })
-              }
-              className={`${fieldClass('sm')} mt-1 block min-w-0`}
+              onValue={(value) => dispatch({ type: 'timeTyped', which: 'afternoon', value })}
+              uiSize="sm"
+              clearable={false}
+              className="mt-1"
             />
           </label>
         </div>
@@ -176,26 +174,24 @@ export default function BriefingForm({
         <div className={TIME_PAIR}>
           <label className="block min-w-0 text-sm" htmlFor="briefing-day-from">
             Starts
-            <input
+            <TimeInput
               id="briefing-day-from"
-              type="time"
               value={fields.dayFrom}
-              onChange={(event) =>
-                dispatch({ type: 'timeTyped', which: 'dayFrom', value: event.target.value })
-              }
-              className={`${fieldClass('sm')} mt-1 block min-w-0`}
+              onValue={(value) => dispatch({ type: 'timeTyped', which: 'dayFrom', value })}
+              uiSize="sm"
+              clearable={false}
+              className="mt-1"
             />
           </label>
           <label className="block min-w-0 text-sm" htmlFor="briefing-day-to">
             Ends
-            <input
+            <TimeInput
               id="briefing-day-to"
-              type="time"
               value={fields.dayTo}
-              onChange={(event) =>
-                dispatch({ type: 'timeTyped', which: 'dayTo', value: event.target.value })
-              }
-              className={`${fieldClass('sm')} mt-1 block min-w-0`}
+              onValue={(value) => dispatch({ type: 'timeTyped', which: 'dayTo', value })}
+              uiSize="sm"
+              clearable={false}
+              className="mt-1"
             />
           </label>
         </div>

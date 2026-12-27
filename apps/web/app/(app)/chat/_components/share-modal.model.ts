@@ -28,8 +28,10 @@ export interface ShareState {
   people: Person[];
   chosen: Person | null;
   role: GrantRole;
-  /** As the datetime-local field holds it; empty for no expiry. */
-  expiresAt: string;
+  /** The day it ends, as a date field holds it; empty for no expiry. */
+  expiresOn: string;
+  /** The time that day it ends; empty for the end of the day. */
+  expiresTime: string;
   busy: boolean;
   error: string | null;
 }
@@ -40,7 +42,8 @@ export type ShareAction =
   | { type: 'peopleLoaded'; people: Person[] }
   | { type: 'chosen'; subject: string }
   | { type: 'roleChanged'; role: GrantRole }
-  | { type: 'expiryChanged'; expiresAt: string }
+  | { type: 'expiryDayChanged'; expiresOn: string }
+  | { type: 'expiryTimeChanged'; expiresTime: string }
   /** A share or a removal went out. */
   | { type: 'sent'; clearsError: boolean }
   | { type: 'shared' }
@@ -52,7 +55,8 @@ export const initialShare: ShareState = {
   people: [],
   chosen: null,
   role: 'viewer',
-  expiresAt: '',
+  expiresOn: '',
+  expiresTime: '',
   busy: false,
   error: null,
 };
@@ -72,13 +76,20 @@ export function shareReducer(state: ShareState, action: ShareAction): ShareState
       };
     case 'roleChanged':
       return { ...state, role: action.role };
-    case 'expiryChanged':
-      return { ...state, expiresAt: action.expiresAt };
+    case 'expiryDayChanged':
+      // A time says nothing without its day.
+      return {
+        ...state,
+        expiresOn: action.expiresOn,
+        expiresTime: action.expiresOn ? state.expiresTime : '',
+      };
+    case 'expiryTimeChanged':
+      return { ...state, expiresTime: action.expiresTime };
     case 'sent':
       return { ...state, busy: true, error: action.clearsError ? null : state.error };
     case 'shared':
       // Ready for the next person.
-      return { ...state, busy: false, chosen: null, expiresAt: '' };
+      return { ...state, busy: false, chosen: null, expiresOn: '', expiresTime: '' };
     case 'revoked':
       return { ...state, busy: false, error: action.error ?? state.error };
     case 'failed':
@@ -105,7 +116,9 @@ export function grantRequest(
   return {
     granteeSubject: state.chosen.subject,
     role: hasRoles(kind) ? state.role : 'viewer',
-    expiresAt: state.expiresAt ? new Date(state.expiresAt).toISOString() : null,
+    expiresAt: state.expiresOn
+      ? new Date(`${state.expiresOn}T${state.expiresTime || '23:59'}`).toISOString()
+      : null,
   };
 }
 

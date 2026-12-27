@@ -27,7 +27,7 @@ import {
   shareIntro,
   shareReducer,
 } from './share-modal.model';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import { buttonClass, DateInput, fieldClass, TimeInput } from '@renkei/ui';
 
 export default function ShareModal({
   kind,
@@ -110,15 +110,24 @@ export default function ShareModal({
                 <option value="editor">Can edit</option>
               </select>
             ) : null}
-            <input
-              type="datetime-local"
-              value={state.expiresAt}
-              onChange={(event) =>
-                dispatch({ type: 'expiryChanged', expiresAt: event.target.value })
-              }
-              aria-label="Expires"
-              className={fieldClass('sm', true)}
+            <DateInput
+              uiSize="sm"
+              fit
+              value={state.expiresOn}
+              onValue={(expiresOn) => dispatch({ type: 'expiryDayChanged', expiresOn })}
+              aria-label="Expires on"
+              placeholder="Never expires"
             />
+            {state.expiresOn ? (
+              <TimeInput
+                uiSize="sm"
+                fit
+                value={state.expiresTime}
+                onValue={(expiresTime) => dispatch({ type: 'expiryTimeChanged', expiresTime })}
+                aria-label="Expires at"
+                placeholder="End of day"
+              />
+            ) : null}
             <button
               type="button"
               disabled={!canShare(state)}

@@ -38,6 +38,8 @@ export interface ComboboxProps<Option extends ComboboxOption> {
   leading?: (option: Option) => ReactNode;
   uiSize?: FieldSize;
   disabled?: boolean;
+  /** A form around it is not sent while nothing is chosen. */
+  required?: boolean;
   autoFocus?: boolean;
   className?: string;
 }
@@ -53,6 +55,7 @@ export function Combobox<Option extends ComboboxOption>({
   leading,
   uiSize = 'md',
   disabled,
+  required,
   autoFocus,
   className,
 }: ComboboxProps<Option>) {
@@ -120,6 +123,7 @@ export function Combobox<Option extends ComboboxOption>({
         spellCheck={false}
         autoFocus={autoFocus}
         disabled={disabled}
+        required={required}
         value={state.open ? state.query : shown}
         title={state.open ? undefined : chosen?.note}
         placeholder={state.open && shown ? shown : placeholder}

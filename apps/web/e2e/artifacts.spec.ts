@@ -474,6 +474,12 @@ test('phone: the library and the space card fit the viewport', async ({
   // The owner's dialogs at phone width: share, then delete with its impact.
   await details.getByRole('button', { name: 'Share…' }).click();
   await expect(page.getByRole('dialog').getByText(/Sharing lets a person use it/)).toBeVisible();
+  // When it ends is a day, and then a time that day if one is wanted.
+  const share = page.getByRole('dialog');
+  await expect(share.getByText('Never expires')).toBeVisible();
+  await expect(share.getByLabel('Expires at')).toHaveCount(0);
+  await share.getByLabel('Expires on').fill('2031-12-01');
+  await expect(share.getByText('End of day')).toBeVisible();
   await shot(page, testInfo, 'artifacts-12-phone-share');
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   await details.getByRole('button', { name: 'Delete' }).click();

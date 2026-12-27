@@ -66,6 +66,24 @@ export const CHANGELOG: ChangelogRelease[] = [
           'What the tokens were now has rows for Compaction, Briefings, Projects and CI assistance, and Other for the rest, so the rows add up to the whole; a row you have not used is left out. Organization usage also shows Bot maintenance and Knowledge indexing, which count against nobody’s token limit. Token counts on the usage screens go up to billions and trillions.',
       },
       {
+        kind: 'changed',
+        title: 'Dates and times are easier to fill in on a phone',
+        detail:
+          'An empty date or time now says what to add, and one that can be left empty has a button to clear it. When a share ends is now a day and, if you want one, a time; with no time it ends at the end of that day.',
+      },
+      {
+        kind: 'changed',
+        title: 'Assigning a deliverable asks only who',
+        detail:
+          "Assign, on a project's Plan and Overview, opens a small dialog to choose a person. Edit still has everything, and deleting a deliverable or a milestone is now in the menu at the foot of its Edit dialog.",
+      },
+      {
+        kind: 'fixed',
+        title: 'Project cards fit a phone',
+        detail:
+          "On the Projects page, a project with a long name or milestone no longer runs its card off the side of a phone's screen.",
+      },
+      {
         kind: 'fixed',
         title: 'Chats know a bot can read in bulk with one program',
         detail:

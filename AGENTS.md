@@ -248,6 +248,11 @@ that component's (a link that reads as a button takes
   app's `PersonCombobox`, and several with `PeopleCombobox`
   (`components/person-combobox.tsx`), never a `Select` of people or a
   suggestion list drawn by hand.
+  `DateInput` and `TimeInput` are a day and a time of day: the browser's
+  own picker in our box, with a placeholder while empty and a clear button
+  (off with `clearable={false}` or `required`). A moment is one of each,
+  side by side, never one field for both; a bare `type="date"`, `"time"`
+  or `"datetime-local"` in the web app fails `no-copies.test.ts`.
 - **Surfaces** — `Card` / `cardClass(padding)`; `menuClass()` for a
   dropdown or popover and `MenuItem` / `menuItemClass()` for its rows;
   `dialogClass()` for a modal's panel; `insetClass()` for a small box

@@ -120,6 +120,8 @@ export type Form =
       /** When work on it starts; empty for with its milestone. */
       startDate: string;
     }
+  /** Whose a deliverable is, and nothing else about it. */
+  | { kind: 'assign'; id: string; name: string; ownerSubject: string }
   /** A deliverable made blocked, with what is in the way. */
   | { kind: 'blocked'; id: string; name: string; reason: string }
   | { kind: 'person'; chosen: Person | null; role: ProjectRole; note: string }
@@ -701,6 +703,13 @@ export function formCall(state: ScreenState): Call | null {
         },
       };
     }
+    case 'assign':
+      if (!form.ownerSubject) return null;
+      return {
+        method: 'PATCH',
+        url: `${base}/deliverables/${form.id}`,
+        body: { ownerSubject: form.ownerSubject },
+      };
     case 'blocked':
       if (!form.reason.trim()) return null;
       return {

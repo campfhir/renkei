@@ -368,10 +368,20 @@ function DeliverableRow({
             {may.plan ? (
               <button
                 type="button"
-                onClick={edit}
+                onClick={() =>
+                  dispatch({
+                    type: 'opened',
+                    form: {
+                      kind: 'assign',
+                      id: deliverable.id,
+                      name: deliverable.name,
+                      ownerSubject: '',
+                    },
+                  })
+                }
                 className="font-medium text-blue-600 hover:underline dark:text-blue-400"
               >
-                Assign
+                Assign<span className="sr-only"> {deliverable.name}</span>
               </button>
             ) : mine.take ? (
               <button

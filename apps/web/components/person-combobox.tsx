@@ -50,6 +50,8 @@ export function PersonCombobox({
   onChange: (subject: string) => void;
   /** The words for choosing nobody: "Everyone", "No owner yet". */
   none?: string;
+  /** A form around it is not sent while nobody is chosen. */
+  required?: boolean;
 }) {
   const options = useMemo(() => personOptions(people, exclude), [people, exclude]);
   return (

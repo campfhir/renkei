@@ -104,4 +104,11 @@ describe('the shared looks have one home', () => {
     }
     expect(copies).toEqual([]);
   });
+
+  it('a day or a time is a DateInput or a TimeInput, never a bare field', () => {
+    const bare = scanned.filter((path) =>
+      /type=["'{]+(date|time|datetime-local)["'}]/.test(readFileSync(path, 'utf8'))
+    );
+    expect(bare.map((path) => relative(WEB, path).split(sep).join('/'))).toEqual([]);
+  });
 });

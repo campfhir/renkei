@@ -206,7 +206,7 @@ test('the plan is changed in place and a stakeholder only reads it', async ({
 
 test('milestones and deliverables are moved, dates out of order are flagged, and work is blocked with a reason', async ({
   page,
-  person: _person,
+  person,
 }, testInfo) => {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const created = await page.request.post('/api/projects', {
@@ -260,6 +260,43 @@ test('milestones and deliverables are moved, dates out of order are flagged, and
   await expect(edit).toHaveCount(0);
   await expect(invitations.getByRole('listitem', { name: 'Shortlist' })).toBeVisible();
   await expect(rows).toHaveText([/Contract/]);
+
+  // Assign asks only who, and sends only that.
+  await venue.getByRole('button', { name: 'Assign Contract' }).click();
+  const assign = page.getByRole('dialog', { name: 'Assign deliverable' });
+  await expect(assign.getByLabel('Name')).toHaveCount(0);
+  await choosePerson(assign.getByLabel('Who'), person.displayName);
+  await reviewShot(page, { path: testInfo.outputPath('assign.png') });
+  const given = page.waitForRequest(
+    (request) => request.method() === 'PATCH' && request.url().includes('/deliverables/')
+  );
+  await assign.getByRole('button', { name: 'Assign' }).click();
+  expect((await given).postDataJSON()).toEqual({ ownerSubject: person.subject });
+  await expect(assign).toHaveCount(0);
+  await expect(venue.getByRole('button', { name: 'Assign Contract' })).toHaveCount(0);
+
+  // The Overview lists unowned work due soon, and its Assign opens the same dialog there.
+  const soon = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  await invitations.getByRole('button', { name: 'Edit Shortlist' }).click();
+  await edit.getByLabel('Due').fill(soon);
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit).toHaveCount(0);
+  await main.getByRole('link', { name: 'Overview', exact: true }).click();
+  await expect(main.getByText('Needs attention', { exact: true }).last()).toBeVisible();
+  await expect(main.getByRole('region', { name: 'Timeline' })).toBeVisible();
+  await main.getByRole('button', { name: 'Assign Shortlist' }).click();
+  await expect(assign.getByText('Shortlist')).toBeVisible();
+  await assign.getByRole('button', { name: 'Cancel' }).click();
+  await main.getByRole('link', { name: 'Plan', exact: true }).click();
+
+  // Delete waits in the menu at the foot of Edit.
+  await invitations.getByRole('button', { name: 'Edit Shortlist' }).click();
+  await expect(edit.getByText('Delete this deliverable')).toHaveCount(0);
+  await edit.getByRole('button', { name: 'More for this deliverable' }).click();
+  await reviewShot(page, { path: testInfo.outputPath('edit-more.png') });
+  await edit.getByRole('menuitem', { name: 'Delete this deliverable' }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(invitations.getByRole('listitem', { name: 'Shortlist' })).toHaveCount(0);
 
   // Blocked asks what is in the way, and the plan shows it.
   await venue.getByLabel('How far along Contract is').selectOption('blocked');
@@ -1323,6 +1360,32 @@ test.describe('a deliverable’s tickets', () => {
   });
 });
 
+test('the project cards fit a phone, however long a name is', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const name = `Voice agent implementation for every clinic ${randomUUID().slice(0, 6)}`;
+  const created = await page.request.post('/api/projects', {
+    data: {
+      name,
+      goal: 'Answer and resolve about a tenth of the calls that come in to the clinics each day.',
+      milestones: [
+        { name: 'Contract, agreement and all pre-work', dueDate: '2031-12-18', deliverables: [] },
+      ],
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+
+  await page.setViewportSize(PHONE);
+  await page.goto('/projects');
+  const card = page.getByRole('main').getByRole('link', { name: new RegExp(name) });
+  await expect(card).toBeVisible();
+  // The list scrolls inside the page, so the card itself is measured.
+  const box = await card.boundingBox();
+  expect(box && box.x + box.width).toBeLessThanOrEqual(PHONE.width - 16);
+  await reviewShot(page, { path: testInfo.outputPath('projects-phone.png') });
+});
+
 test('the plan fits a phone', async ({ page, person: _person }, testInfo) => {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const created = await page.request.post('/api/projects', {
@@ -1347,6 +1410,23 @@ test('the plan fits a phone', async ({ page, person: _person }, testInfo) => {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow).toBeLessThanOrEqual(0);
+
+  // An empty day says so, is filled, and is cleared again; the two sit in the dialog.
+  await hydrated(page);
+  await main.getByRole('button', { name: 'Edit Welcome emails' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit deliverable' });
+  await expect(edit.getByText('Add a date')).toHaveCount(2);
+  await edit.getByLabel('Starts').fill('2031-12-01');
+  await expect(edit.getByText('Add a date')).toHaveCount(1);
+  for (const label of ['Starts', 'Due']) {
+    const box = await edit.getByLabel(label).boundingBox();
+    expect(box && box.x + box.width).toBeLessThanOrEqual(PHONE.width - 36);
+  }
+  await reviewShot(page, { path: testInfo.outputPath('dates-phone.png') });
+  await edit.getByRole('button', { name: 'Clear date' }).click();
+  await expect(edit.getByLabel('Starts')).toHaveValue('');
+  await expect(edit.getByText('Add a date')).toHaveCount(2);
+  await edit.getByRole('button', { name: 'Cancel' }).click();
 
   // The tabs that do not fit wait under More, and one opened from there joins the row.
   const tabs = main.getByRole('navigation', { name: 'Project' });
