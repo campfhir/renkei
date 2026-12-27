@@ -9,15 +9,9 @@ import {
 
 describe('token amounts as written', () => {
   it('writes counts short', () => {
-    expect([0, 999, 1000, 15_500, 250_000, 1_250_000, 3_000_000_000].map(formatTokens)).toEqual([
-      '0',
-      '999',
-      '1K',
-      '15.5K',
-      '250K',
-      '1.3M',
-      '3B',
-    ]);
+    expect(
+      [0, 999, 1000, 15_500, 250_000, 1_250_000, 3_000_000_000, 1_200_000_000_000].map(formatTokens)
+    ).toEqual(['0', '999', '1K', '15.5K', '250K', '1.3M', '3B', '1.2T']);
   });
 
   it('reads what a person types', () => {
@@ -26,6 +20,7 @@ describe('token amounts as written', () => {
     expect(parseTokens(' 1.5 m ')).toBe(1_500_000);
     expect(parseTokens('1,500,000')).toBe(1_500_000);
     expect(parseTokens('3b')).toBe(3_000_000_000);
+    expect(parseTokens('1T')).toBe(1_000_000_000_000);
     expect(parseTokens('250')).toBe(250);
   });
 

@@ -26,7 +26,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { getDataStore, type LlmCallBreakdown } from '@renkei/db';
+import { getDataStore, ORGANIZATION_BACKGROUND_SUBJECT, type LlmCallBreakdown } from '@renkei/db';
 import type { QueueProducer } from '@renkei/queue';
 import { checkTokenLimit, getOrgSettings, tokenLimitMessage } from '@renkei/settings';
 import { ok, err, wrapAsync } from '@campfhir/safe-functions/helpers';
@@ -438,6 +438,9 @@ export async function recordAgentRunOutcome(
   return ok(undefined);
 }
 
+/** What the platform does for a bot without anyone being charged for it. */
+export type BackgroundPurpose = 'agent_description' | 'agent_draft' | 'agent_memory';
+
 export interface RecordLlmCallInput {
   /** Whose spend it is: the run's owner, or the person the call served. */
   subject: string;
@@ -457,6 +460,13 @@ export interface RecordLlmCallInput {
    * `pipeline_assistant`: the pipeline builder's assistant reading a
    * repository and proposing (apps/web/lib/ci/assistant-jobs.ts), one row
    * per model call, attributed to the person who asked.
+   * `ci_block_draft`: a CI building block written from a description
+   * (apps/web/lib/ci/draft-block.ts), attributed to who asked.
+   * `agent_description`, `agent_draft`, `agent_memory`: a bot's description
+   * written after a save (apps/web/lib/agents/describe.ts), a bot drafted
+   * from prose (draft-from-prose.ts) and its memory folded
+   * (apps/worker-agents/src/memory-compaction.ts). Upkeep, recorded as the
+   * organization's by `recordBackgroundCall` and never metered.
    * `briefing`: a person's Home briefing written in the background
    * (apps/worker-agents/src/briefing.ts), one row per model call. Never
    * counted against their token limits (the store's UNMETERED_PURPOSES).
@@ -481,6 +491,8 @@ export interface RecordLlmCallInput {
     | 'instructions_refine'
     | 'prompt_refine'
     | 'pipeline_assistant'
+    | 'ci_block_draft'
+    | BackgroundPurpose
     | 'briefing'
     | 'project_lead'
     | 'project_update'
@@ -545,4 +557,32 @@ export async function recordLlmCall(input: RecordLlmCallInput): Promise<Result<v
   );
   if (!result.ok) return err('DB_ERROR' as const, { cause: result.err });
   return ok(undefined);
+}
+
+/**
+ * A bot's upkeep on the token ledger, as the organization's: on no person's
+ * usage, against nobody's limit. No bot is named on the row, or the call
+ * would count among that bot's own tokens. Best effort.
+ */
+export async function recordBackgroundCall(input: {
+  purpose: BackgroundPurpose;
+  usage: Pick<
+    RecordLlmCallInput,
+    'inputTokens' | 'outputTokens' | 'cacheReadInputTokens' | 'cacheWriteInputTokens'
+  >;
+  model: LlmCallModel;
+  durationMs: number;
+}): Promise<Result<void, 'DB_ERROR'>> {
+  const { usage } = input;
+  return recordLlmCall({
+    subject: ORGANIZATION_BACKGROUND_SUBJECT,
+    agentId: null,
+    purpose: input.purpose,
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    cacheReadInputTokens: usage.cacheReadInputTokens,
+    cacheWriteInputTokens: usage.cacheWriteInputTokens,
+    model: input.model,
+    durationMs: input.durationMs,
+  });
 }

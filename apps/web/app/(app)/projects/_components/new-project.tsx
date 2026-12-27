@@ -9,6 +9,7 @@
 import { useEffect, useReducer } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { PersonCombobox } from '@/components/person-combobox';
 import PersonFace from '@/components/person-face';
 import { Icon, ICONS } from '@/components/icons';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
@@ -23,8 +24,6 @@ import {
   Field,
   IconButton,
   Input,
-  menuClass,
-  menuItemClass,
   Notice,
   Select,
   Textarea,
@@ -37,7 +36,6 @@ import {
   firstPlan,
   initialNewProject,
   newProjectReducer,
-  teamSuggestions,
   type FirstPlan,
 } from './new-project.model';
 
@@ -55,7 +53,6 @@ export default function NewProject({
 }) {
   const router = useRouter();
   const [state, dispatch] = useReducer(newProjectReducer, initialNewProject);
-  const suggestions = teamSuggestions(state);
   const plan = firstPlan(state);
 
   useEffect(() => {
@@ -175,33 +172,16 @@ export default function NewProject({
                 </li>
               ))}
             </ul>
-            <div className="relative mt-3 max-w-sm">
-              <Input
-                uiSize="sm"
-                aria-label="Add a person"
-                value={state.query}
-                onChange={(event) => dispatch({ type: 'typed', query: event.target.value })}
-                placeholder="Add a person by name or email"
-              />
-              {suggestions.length > 0 ? (
-                <ul className={`${menuClass()} absolute z-10 mt-1 w-full overflow-hidden`}>
-                  {suggestions.map((person) => (
-                    <li key={person.subject}>
-                      <button
-                        type="button"
-                        onClick={() => dispatch({ type: 'personAdded', person })}
-                        className={`${menuItemClass()} block w-full`}
-                      >
-                        {personName(person)}
-                        {person.displayName ? (
-                          <span className="ml-1 text-xs text-gray-500">{person.email}</span>
-                        ) : null}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
+            <PersonCombobox
+              label="Add a person"
+              people={state.people}
+              exclude={state.team.map((member) => member.person.subject)}
+              value=""
+              onChange={(subject) => dispatch({ type: 'personAdded', subject })}
+              placeholder="Add a person by name or email"
+              uiSize="sm"
+              className="mt-3 max-w-sm"
+            />
           </div>
 
           <div>

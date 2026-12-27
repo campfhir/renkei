@@ -1,12 +1,11 @@
 /**
  * The sharing dialog (share-modal.tsx) for chats, spaces, prompt
  * libraries and artifacts: who has access as last loaded, the person
- * being added (found by name or email in the directory), the role and
+ * being added (picked in components/person-combobox.tsx), the role and
  * the expiry, and what is in flight.
  *
  * The dialog makes the calls and dispatches what the person did and what
- * the server answered; what it decides from that — who is suggested,
- * which role a share carries, what Share sends, what a share or a
+ * the server answered; what it decides from that — which role a share carries, what Share sends, what a share or a
  * removal leaves on screen — is here, and tested in
  * share-modal.model.test.ts. The person search is shared with the
  * hand-over picker in artifact-dialogs.tsx.
@@ -20,30 +19,6 @@ export interface Person {
   displayName: string | null;
 }
 
-/** At most this many people are suggested at once. */
-export const SUGGESTIONS = 6;
-
-/**
- * The people a search suggests: an email or a name containing what was
- * typed, any case, less the ones excluded; nothing until something is typed.
- */
-export function personSuggestions(
-  people: readonly Person[],
-  query: string,
-  exclude: readonly string[] = []
-): Person[] {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return [];
-  return people
-    .filter((person) => !exclude.includes(person.subject))
-    .filter(
-      (person) =>
-        person.email.toLowerCase().includes(needle) ||
-        (person.displayName ?? '').toLowerCase().includes(needle)
-    )
-    .slice(0, SUGGESTIONS);
-}
-
 /** How a person is named: their display name, else their email. */
 export const personName = (person: Person): string => person.displayName ?? person.email;
 
@@ -51,7 +26,6 @@ export interface ShareState {
   /** null until the first load answers. */
   grants: GrantView[] | null;
   people: Person[];
-  query: string;
   chosen: Person | null;
   role: GrantRole;
   /** The day it ends, as a date field holds it; empty for no expiry. */
@@ -66,9 +40,7 @@ export type ShareAction =
   | { type: 'grantsLoaded'; grants: GrantView[] }
   | { type: 'loadFailed'; error: string }
   | { type: 'peopleLoaded'; people: Person[] }
-  | { type: 'typed'; query: string }
-  | { type: 'chosen'; person: Person }
-  | { type: 'unchosen' }
+  | { type: 'chosen'; subject: string }
   | { type: 'roleChanged'; role: GrantRole }
   | { type: 'expiryDayChanged'; expiresOn: string }
   | { type: 'expiryTimeChanged'; expiresTime: string }
@@ -81,7 +53,6 @@ export type ShareAction =
 export const initialShare: ShareState = {
   grants: null,
   people: [],
-  query: '',
   chosen: null,
   role: 'viewer',
   expiresOn: '',
@@ -98,12 +69,11 @@ export function shareReducer(state: ShareState, action: ShareAction): ShareState
       return { ...state, error: action.error };
     case 'peopleLoaded':
       return { ...state, people: action.people };
-    case 'typed':
-      return { ...state, query: action.query };
     case 'chosen':
-      return { ...state, chosen: action.person, query: '' };
-    case 'unchosen':
-      return { ...state, chosen: null };
+      return {
+        ...state,
+        chosen: state.people.find((person) => person.subject === action.subject) ?? null,
+      };
     case 'roleChanged':
       return { ...state, role: action.role };
     case 'expiryDayChanged':
@@ -119,7 +89,7 @@ export function shareReducer(state: ShareState, action: ShareAction): ShareState
       return { ...state, busy: true, error: action.clearsError ? null : state.error };
     case 'shared':
       // Ready for the next person.
-      return { ...state, busy: false, chosen: null, query: '', expiresOn: '', expiresTime: '' };
+      return { ...state, busy: false, chosen: null, expiresOn: '', expiresTime: '' };
     case 'revoked':
       return { ...state, busy: false, error: action.error ?? state.error };
     case 'failed':

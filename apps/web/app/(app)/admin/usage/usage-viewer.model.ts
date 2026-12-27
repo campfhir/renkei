@@ -9,6 +9,7 @@
  * series toggle is local: the chart redraws from the report it has.
  */
 
+import type { PickablePerson } from '@/lib/person-combobox.model';
 import type { OrgUsageReport } from './actions';
 import {
   ORG_USAGE_PERIODS,
@@ -225,10 +226,16 @@ export function topUsersHint(state: UsageViewerState): string {
  */
 export function pickerPeople(
   report: Pick<OrgUsageReport, 'people' | 'subject' | 'person'>
-): OrgUsageReport['people'] {
-  const { subject, people } = report;
+): PickablePerson[] {
+  const { subject } = report;
+  const people = report.people.map((person) => ({
+    subject: person.subject,
+    // Someone with no name is listed by their email, which is then not said twice.
+    displayName: person.label === person.email ? null : person.label,
+    email: person.email,
+  }));
   if (!subject || people.some((person) => person.subject === subject)) return people;
-  return [{ subject, label: personName(report) }, ...people];
+  return [{ subject, displayName: personName(report), email: null }, ...people];
 }
 
 /** Each model's line on "Tokens by model": its tokens, its share of all of them, its calls. */

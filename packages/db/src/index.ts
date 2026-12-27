@@ -31,6 +31,7 @@ export type * from './db.types';
 // The data store: the seam pages and routes read through instead of
 // querying directly (store/types.ts says which areas are behind it).
 export { getDataStore, registerDataStore, resetDataStore } from './store/registry';
+export { ORGANIZATION_BACKGROUND_SUBJECT } from './store/domains/usage/types';
 export { e2eDatabaseActive, E2E_DATABASE_PREFIX } from './store/e2e';
 export { queueSignal, type QueueSignal } from './store/signals';
 // A store with no database behind it, for a sandbox: its calls go to the

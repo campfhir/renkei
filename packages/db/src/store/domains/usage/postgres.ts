@@ -151,6 +151,8 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
               .selectFrom('llm_calls')
               .select(sql<string>`count(DISTINCT subject)`.as('n'))
               .where(inSpan('created_at', window))
+              // What the organization spends as itself is nobody using it.
+              .where('subject', 'not like', 'org:%')
               .executeTakeFirst()
           : Promise.resolve(undefined),
         owner === null
@@ -501,21 +503,12 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
     },
 
     async tokenBreakdown(window, owner) {
-      const result = await sql<Record<string, string | null>>`
+      const [result, unsplit] = await Promise.all([
+        sql<Record<string, string | null>>`
         SELECT COALESCE(SUM(input_tokens), 0) AS input_tokens,
                COALESCE(SUM(output_tokens), 0) AS output_tokens,
-               COALESCE(SUM(input_tokens) FILTER (
-                 WHERE platform_input_tokens IS NULL AND purpose <> 'compaction'), 0)
-                 AS unattributed_input,
-               COALESCE(SUM(output_tokens) FILTER (
-                 WHERE platform_input_tokens IS NULL AND purpose <> 'compaction'), 0)
-                 AS unattributed_output,
                COALESCE(SUM(cache_read_input_tokens), 0) AS cache_read,
                COALESCE(SUM(cache_write_input_tokens), 0) AS cache_write,
-               COALESCE(SUM(input_tokens) FILTER (WHERE purpose = 'compaction'), 0)
-                 AS compaction_input,
-               COALESCE(SUM(output_tokens) FILTER (WHERE purpose = 'compaction'), 0)
-                 AS compaction_output,
                COALESCE(SUM(platform_input_tokens), 0) AS platform,
                COALESCE(SUM(tool_definition_input_tokens), 0) AS tool_definitions,
                COALESCE(SUM(instruction_input_tokens), 0) AS instructions,
@@ -531,18 +524,31 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
         FROM llm_calls
         WHERE ${inSpan('created_at', window)}
           ${ownedBy('subject', owner)}
-      `.execute(db());
+      `.execute(db()),
+        sql<{ purpose: string; input_tokens: string; output_tokens: string }>`
+          SELECT purpose,
+                 COALESCE(SUM(input_tokens), 0) AS input_tokens,
+                 COALESCE(SUM(output_tokens), 0) AS output_tokens
+          FROM llm_calls
+          WHERE platform_input_tokens IS NULL
+            AND ${inSpan('created_at', window)}
+            ${ownedBy('subject', owner)}
+          GROUP BY purpose
+          ORDER BY purpose
+        `.execute(db()),
+      ]);
       const row = result.rows[0] ?? {};
       const of = (column: string) => Number(row[column] ?? 0);
       return {
         inputTokens: of('input_tokens'),
         outputTokens: of('output_tokens'),
-        unattributedInputTokens: of('unattributed_input'),
-        unattributedOutputTokens: of('unattributed_output'),
         cacheReadInputTokens: of('cache_read'),
         cacheWriteInputTokens: of('cache_write'),
-        compactionInputTokens: of('compaction_input'),
-        compactionOutputTokens: of('compaction_output'),
+        unsplit: unsplit.rows.map((calls) => ({
+          purpose: calls.purpose,
+          inputTokens: Number(calls.input_tokens),
+          outputTokens: Number(calls.output_tokens),
+        })),
         input: {
           platform: of('platform'),
           toolDefinitions: of('tool_definitions'),

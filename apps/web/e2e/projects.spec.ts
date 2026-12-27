@@ -29,6 +29,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
 import { APP_BASE_URL, LLM_STUB_REPLY, SANDBOX_STUB_URL } from './constants';
+import { choosePerson } from './support/people';
 import { createPerson, signIn } from './support/person';
 import { createAgent } from './support/agents';
 import {
@@ -122,7 +123,7 @@ test('the plan is changed in place and a stakeholder only reads it', async ({
   await milestone.getByRole('button', { name: /Add a deliverable/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a deliverable' });
   await dialog.getByLabel('Name').fill('Seating chart');
-  await dialog.getByLabel('Who').selectOption(person.subject);
+  await choosePerson(dialog.getByLabel('Who'), person.displayName);
   await dialog.getByRole('button', { name: 'Add deliverable' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(milestone.getByRole('listitem', { name: 'Seating chart' })).toBeVisible();
@@ -264,7 +265,7 @@ test('milestones and deliverables are moved, dates out of order are flagged, and
   await venue.getByRole('button', { name: 'Assign Contract' }).click();
   const assign = page.getByRole('dialog', { name: 'Assign deliverable' });
   await expect(assign.getByLabel('Name')).toHaveCount(0);
-  await assign.getByLabel('Who').selectOption(person.subject);
+  await choosePerson(assign.getByLabel('Who'), person.displayName);
   await reviewShot(page, { path: testInfo.outputPath('assign.png') });
   const given = page.waitForRequest(
     (request) => request.method() === 'PATCH' && request.url().includes('/deliverables/')
@@ -492,7 +493,7 @@ test('a charter is approved by its sponsor and a deliverable signed off by the p
   await expect(main.getByRole('heading', { name: 'No charter yet' })).toBeVisible();
   await main.getByRole('button', { name: 'Name a sponsor' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel(`Grace ${tag}`).check();
+  await choosePerson(dialog.getByLabel('Who says yes'), `Grace ${tag}`);
   const named = page.waitForRequest(
     (sent) => sent.method() === 'PATCH' && sent.url().endsWith(`/api/projects/${projectId}`)
   );

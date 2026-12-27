@@ -11,6 +11,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';
+import { PeopleCombobox, PersonCombobox } from '@/components/person-combobox';
 import {
   DateInput,
   Field,
@@ -19,7 +20,6 @@ import {
   MenuItem,
   useMenu,
   menuClass,
-  menuItemClass,
   Select,
   phaseBgClass,
   Textarea,
@@ -38,14 +38,14 @@ import {
 import { isProjectRole, ROLE_LABEL, ROLE_PURPOSE, type ProjectRole } from '@/lib/projects/roles';
 import { CLOSED_LABEL, CLOSED_MEANS, CLOSING_NOTE_MAX_CHARS } from '@/lib/projects/closing';
 import { DialogFooter } from '../../chat/_components/chat-nav';
-import { personName } from '../../chat/_components/share-modal.model';
 import {
   bringable,
   calls,
   formCall,
-  memberSuggestions,
   offers,
   ownerOptions,
+  pickableMembers,
+  pickableNewcomers,
   roleOptions,
   type Form,
   type FormField,
@@ -244,14 +244,15 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
           </Field>
           <Field label="Who">
             {(id) => (
-              <Select id={id} value={form.ownerSubject} onChange={set('ownerSubject')}>
-                <option value="">No owner yet</option>
-                {ownerOptions(project).map((member) => (
-                  <option key={member.subject} value={member.subject}>
-                    {member.name}
-                  </option>
-                ))}
-              </Select>
+              <PersonCombobox
+                id={id}
+                people={pickableMembers(ownerOptions(project))}
+                value={form.ownerSubject}
+                onChange={(subject) =>
+                  dispatch({ type: 'fieldChanged', field: 'ownerSubject', value: subject })
+                }
+                none="No owner yet"
+              />
             )}
           </Field>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
@@ -282,71 +283,34 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
       fields = (
         <Field label="Who">
           {(id) => (
-            <Select
+            <PersonCombobox
               id={id}
               autoFocus
               required
+              people={pickableMembers(ownerOptions(project))}
               value={form.ownerSubject}
-              onChange={set('ownerSubject')}
-            >
-              <option value="">Choose someone</option>
-              {ownerOptions(project).map((member) => (
-                <option key={member.subject} value={member.subject}>
-                  {member.name}
-                </option>
-              ))}
-            </Select>
+              onChange={(subject) =>
+                dispatch({ type: 'fieldChanged', field: 'ownerSubject', value: subject })
+              }
+            />
           )}
         </Field>
       );
       break;
-    case 'person': {
-      const suggestions = memberSuggestions(state);
+    case 'person':
       fields = (
         <>
-          <div>
-            <span className="mb-1 block text-sm font-medium">Who</span>
-            {form.chosen ? (
-              <div className="flex items-center gap-2 rounded-md border border-gray-300 px-2 py-1.5 text-sm dark:border-gray-700">
-                <span className="flex-1 truncate">{personName(form.chosen)}</span>
-                <button
-                  type="button"
-                  onClick={() => dispatch({ type: 'personUnchosen' })}
-                  className="text-xs text-gray-500 hover:underline"
-                >
-                  change
-                </button>
-              </div>
-            ) : (
-              <div className="relative">
-                <Input
-                  autoFocus
-                  aria-label="Who"
-                  value={form.query}
-                  onChange={set('query')}
-                  placeholder="Name or email"
-                />
-                {suggestions.length > 0 ? (
-                  <ul className={`${menuClass()} absolute z-10 mt-1 w-full overflow-hidden`}>
-                    {suggestions.map((person) => (
-                      <li key={person.subject}>
-                        <button
-                          type="button"
-                          onClick={() => dispatch({ type: 'personChosen', person })}
-                          className={`${menuItemClass()} block w-full`}
-                        >
-                          {personName(person)}
-                          {person.displayName ? (
-                            <span className="ml-1 text-xs text-gray-500">{person.email}</span>
-                          ) : null}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
+          <Field label="Who">
+            {(id) => (
+              <PersonCombobox
+                id={id}
+                autoFocus
+                people={pickableNewcomers(state)}
+                value={form.chosen?.subject ?? ''}
+                onChange={(subject) => dispatch({ type: 'personChosen', subject })}
+              />
             )}
-          </div>
+          </Field>
           <RoleFields
             role={form.role}
             note={form.note}
@@ -357,7 +321,6 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
         </>
       );
       break;
-    }
     case 'editPerson':
       fields = (
         <RoleFields
@@ -481,24 +444,13 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
             <p className="text-xs text-gray-500 dark:text-gray-400">
               People on the project. They approve the charter and any change to it.
             </p>
-            <ul className="mt-2 space-y-1.5">
-              {project.members.map((member) => (
-                <li key={member.subject}>
-                  <label className="flex items-center gap-2.5 text-sm">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 rounded-sm border-gray-300"
-                      checked={form.chosen.includes(member.subject)}
-                      onChange={() => dispatch({ type: 'sponsorToggled', subject: member.subject })}
-                    />
-                    <span>{member.name}</span>
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
-                      {ROLE_LABEL[member.role]}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
+            <PeopleCombobox
+              label="Who says yes"
+              people={pickableMembers(project.members)}
+              chosen={form.chosen}
+              onChange={(subjects) => dispatch({ type: 'sponsorsChosen', subjects })}
+              className="mt-2"
+            />
           </fieldset>
           {form.chosen.length > 1 ? (
             <Field label="The charter is approved when">

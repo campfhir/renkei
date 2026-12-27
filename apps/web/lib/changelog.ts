@@ -46,8 +46,25 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-27',
+    entries: [
+      {
+        kind: 'changed',
+        title: 'Find a person by typing',
+        detail:
+          'Everywhere you pick a person — organization usage, project people, owners, risk watchers and sponsors, sharing a chat, a space, a file or a bot, and who an organization bot or account is open to — is now the same box: open it to see everyone, or type a name or an email to narrow the list, and choose with the mouse or the keyboard.',
+      },
+    ],
+  },
+  {
     date: '2026-12-26',
     entries: [
+      {
+        kind: 'changed',
+        title: 'Where tokens go counts every token',
+        detail:
+          'What the tokens were now has rows for Compaction, Briefings, Projects and CI assistance, and Other for the rest, so the rows add up to the whole; a row you have not used is left out. Organization usage also shows Bot maintenance and Knowledge indexing, which count against nobody’s token limit. Token counts on the usage screens go up to billions and trillions.',
+      },
       {
         kind: 'changed',
         title: 'Dates and times are easier to fill in on a phone',

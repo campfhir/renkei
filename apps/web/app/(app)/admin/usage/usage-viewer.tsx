@@ -55,10 +55,11 @@ import {
 import { UsageChart, USAGE_SERIES } from '@/components/usage-chart';
 import { ActivityCalendar } from '@/components/activity-calendar';
 import LocalTime from '@/components/local-time';
+import { PersonCombobox } from '@/components/person-combobox';
 import { LoadingLine } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { clientLogger } from '@/lib/client-logger';
-import { badgeClass, fieldClass } from '@renkei/ui';
+import { badgeClass } from '@renkei/ui';
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -239,7 +240,6 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
   const period = periodOf(report);
   const hourly = isHourly(report);
   const usersBoard = topUsersBoard(report);
-  const pickerPeople = pickerPeopleOf(report);
 
   return (
     <div className="flex flex-col gap-5" data-wide-page>
@@ -281,22 +281,21 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
             </button>
           ))}
         </nav>
-        <label {...personAnchor} className="ml-auto flex items-center gap-2 text-sm">
-          <span className="text-gray-500 dark:text-gray-400">Person</span>
-          <select
+        <div {...personAnchor} className="ml-auto flex items-center gap-2 text-sm">
+          <label htmlFor="usage-person" className="text-gray-500 dark:text-gray-400">
+            Person
+          </label>
+          <PersonCombobox
+            id="usage-person"
+            people={pickerPeopleOf(report)}
             value={subject ?? ''}
+            onChange={(picked) => refresh({ kind: 'person', subject: picked })}
+            none="Everyone"
+            uiSize="sm"
             disabled={pending}
-            onChange={(event) => refresh({ kind: 'person', subject: event.target.value })}
-            className={`${fieldClass('sm', true)} max-w-xs`}
-          >
-            <option value="">Everyone</option>
-            {pickerPeople.map((person) => (
-              <option key={person.subject} value={person.subject}>
-                {person.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            className="w-64 max-w-full"
+          />
+        </div>
         {pending && <LoadingLine />}
       </div>
 

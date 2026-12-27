@@ -5,6 +5,7 @@
  * that draws it exists.
  */
 
+export * from './combobox.model';
 export * from './chart.model';
 export * from './table.model';
 export * from './chart-spec';

@@ -9,18 +9,10 @@
 
 import { useReducer } from 'react';
 import Modal from '@/components/modal';
+import { PersonCombobox } from '@/components/person-combobox';
+import type { PickablePerson } from '@/lib/person-combobox.model';
 import PersonFace from '@/components/person-face';
-import {
-  Badge,
-  Button,
-  Card,
-  Field,
-  Input,
-  MultiSelect,
-  Notice,
-  Select,
-  Textarea,
-} from '@renkei/ui';
+import { Badge, Button, Card, Field, Input, MultiSelect, Notice, Textarea } from '@renkei/ui';
 import { shortDay } from '@/lib/projects/plan';
 import {
   holdingUp,
@@ -40,7 +32,7 @@ import {
 import { DialogFooter } from '../../chat/_components/chat-nav';
 import { RiskLevelBadge } from './bits';
 import { choiceChip } from './choice-chip';
-import { ownerOptions, type Call } from './project-screen.model';
+import { ownerOptions, pickableMembers, type Call } from './project-screen.model';
 import type { TabProps } from './project-screen';
 import {
   initRisks,
@@ -193,10 +185,7 @@ export default function RisksTab({ state: screen, act, today }: TabProps) {
           busy={busy}
           error={screen.error}
           tieChoices={tieOptions(project.milestones)}
-          watchers={ownerOptions(project).map((member) => ({
-            subject: member.subject,
-            name: member.name,
-          }))}
+          watchers={pickableMembers(ownerOptions(project))}
           onSave={() => void send(saveCall(state, project))}
           onRemove={
             state.form.id && may.remove
@@ -328,14 +317,13 @@ function RiskDialog({
   busy: boolean;
   error: string | null;
   tieChoices: { id: string; label: string; note?: string }[];
-  watchers: { subject: string; name: string }[];
+  watchers: PickablePerson[];
   onSave: () => void;
   /** Take it off the project; null when that is not offered. */
   onRemove: (() => void) | null;
 }) {
-  const set =
-    (field: 'title' | 'plan' | 'ownerSubject') => (event: { target: { value: string } }) =>
-      dispatch({ type: 'fieldChanged', field, value: event.target.value });
+  const set = (field: 'title' | 'plan') => (event: { target: { value: string } }) =>
+    dispatch({ type: 'fieldChanged', field, value: event.target.value });
   const level =
     form.severity !== null && form.likelihood !== null
       ? riskLevel(form.severity, form.likelihood)
@@ -413,14 +401,15 @@ function RiskDialog({
         </Field>
         <Field label="Who is watching it?">
           {(id) => (
-            <Select id={id} value={form.ownerSubject} onChange={set('ownerSubject')}>
-              <option value="">Nobody yet</option>
-              {watchers.map((member) => (
-                <option key={member.subject} value={member.subject}>
-                  {member.name}
-                </option>
-              ))}
-            </Select>
+            <PersonCombobox
+              id={id}
+              people={watchers}
+              value={form.ownerSubject}
+              onChange={(subject) =>
+                dispatch({ type: 'fieldChanged', field: 'ownerSubject', value: subject })
+              }
+              none="Nobody yet"
+            />
           )}
         </Field>
         {onRemove ? (

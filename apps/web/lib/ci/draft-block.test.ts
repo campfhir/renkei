@@ -17,7 +17,11 @@ import { draftBlock } from './draft-block';
 const complete = jest.fn();
 const answer = (text: string) => ({
   ok: true,
-  val: { content: [{ type: 'text', text }], stopReason: 'end_turn', usage: {} },
+  val: {
+    content: [{ type: 'text', text }],
+    stopReason: 'end_turn',
+    usage: { inputTokens: 100, outputTokens: 10 },
+  },
 });
 const good = {
   key: 'deploy-compose',
@@ -26,7 +30,7 @@ const good = {
   definition: { kind: 'deploy', runsOn: { type: 'target' }, commands: 'docker compose up -d' },
 };
 
-useTestDataStore();
+const db = useTestDataStore();
 
 beforeEach(() => {
   complete.mockReset();
@@ -40,7 +44,7 @@ it('fills the form from a usable answer, even one wrapped in a fence', async () 
   complete.mockResolvedValueOnce(
     answer(`Here it is:\n\`\`\`json\n${JSON.stringify(good)}\n\`\`\``)
   );
-  expect(await draftBlock('Deploy our Compose space on the on-prem runner')).toMatchObject({
+  expect(await draftBlock('Deploy our Compose space on the on-prem runner', 'ann')).toMatchObject({
     key: 'deploy-compose',
     definition: { kind: 'deploy', runsOn: { type: 'target' }, commands: 'docker compose up -d' },
   });
@@ -57,7 +61,7 @@ it('sends an answer with problems back once, with them, and takes the corrected 
       )
     )
     .mockResolvedValueOnce(answer(JSON.stringify(good)));
-  expect(await draftBlock('Deploy our Compose space on the on-prem runner')).toMatchObject({
+  expect(await draftBlock('Deploy our Compose space on the on-prem runner', 'ann')).toMatchObject({
     key: 'deploy-compose',
   });
   const second = complete.mock.calls[1][0].messages.at(-1).content[0].text;
@@ -66,7 +70,7 @@ it('sends an answer with problems back once, with them, and takes the corrected 
 
 it('gives up after two unusable answers, saying why', async () => {
   complete.mockResolvedValue(answer('I cannot help with that.'));
-  expect(await draftBlock('Deploy our Compose space on the on-prem runner')).toEqual({
+  expect(await draftBlock('Deploy our Compose space on the on-prem runner', 'ann')).toEqual({
     error:
       'The draft still had problems: Answer with one JSON object, as described. Try describing it differently, or write it by hand.',
   });
@@ -74,9 +78,26 @@ it('gives up after two unusable answers, saying why', async () => {
 });
 
 it('asks for more than a word, and says when the organization has no model', async () => {
-  expect(await draftBlock('deploy')).toEqual({ error: 'Describe the block in a sentence or two.' });
+  expect(await draftBlock('deploy', 'ann')).toEqual({
+    error: 'Describe the block in a sentence or two.',
+  });
   jest.mocked(resolveAgentLlm).mockResolvedValue({ ok: false, err: { type: 'NO_MODEL' } } as never);
-  expect(await draftBlock('Deploy our Compose space on the on-prem runner')).toEqual({
+  expect(await draftBlock('Deploy our Compose space on the on-prem runner', 'ann')).toEqual({
     error: 'No model is set up for the organization; an admin adds one under Bot models.',
   });
+});
+
+it('puts each call on the usage of who asked, as a block draft', async () => {
+  complete
+    .mockResolvedValueOnce(answer('not JSON'))
+    .mockResolvedValueOnce(answer(JSON.stringify(good)));
+  await draftBlock('Deploy our Compose space on the on-prem runner', 'ann');
+  const window = {
+    span: { days: 1, endOffsetDays: 0 },
+    timeZone: 'UTC',
+    now: new Date(),
+  };
+  expect((await db.store.usage.tokenBreakdown(window, 'ann')).unsplit).toEqual([
+    { purpose: 'ci_block_draft', inputTokens: 200, outputTokens: 20 },
+  ]);
 });

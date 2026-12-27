@@ -9,6 +9,7 @@
 
 import { useReducer } from 'react';
 import ChipListInput, { type ChipOption } from '@/components/chip-list-input';
+import { PeopleCombobox } from '@/components/person-combobox';
 import { sendJsonFull } from '@/lib/fetch-json';
 import { Button, Notice } from '@renkei/ui';
 import {
@@ -16,7 +17,6 @@ import {
   initOpenTo,
   openToLine,
   openToReducer,
-  personLabel,
   saveRequestOf,
   type Audience,
   type Person,
@@ -32,20 +32,6 @@ export default function OpenToTab({
   people: Person[];
 }) {
   const [state, dispatch] = useReducer(openToReducer, audience, initOpenTo);
-
-  /** The organization's people matching what was typed, as the picker's options. */
-  async function loadPeople(query: string): Promise<ChipOption[]> {
-    const wanted = query.trim().toLowerCase();
-    return people
-      .filter(
-        (person) =>
-          !wanted ||
-          personLabel(person).toLowerCase().includes(wanted) ||
-          person.email.toLowerCase().includes(wanted)
-      )
-      .slice(0, 50)
-      .map((person) => ({ key: person.subject, label: personLabel(person), hint: person.email }));
-  }
 
   async function loadGroups(query: string): Promise<ChipOption[]> {
     const response = await fetch(`/api/admin/idp-groups?q=${encodeURIComponent(query)}`);
@@ -76,17 +62,16 @@ export default function OpenToTab({
         </h2>
         <p className="text-sm text-gray-600 dark:text-gray-400">{openToLine(state)}</p>
       </div>
-      <ChipListInput
-        label="People"
-        values={state.subjects}
-        onChange={(subjects) => dispatch({ type: 'peoplePicked', subjects })}
-        allowFreeText={false}
-        loadOptions={loadPeople}
-        browseLabel="Choose people"
-        searchPlaceholder="Search by name or email"
-        emptyMeans="No one by name."
-        disabled={state.saving}
-      />
+      <div>
+        <p className="mb-1.5 text-sm font-medium">People</p>
+        <PeopleCombobox
+          label="People"
+          people={people}
+          chosen={state.subjects}
+          onChange={(subjects) => dispatch({ type: 'peoplePicked', subjects })}
+          disabled={state.saving}
+        />
+      </div>
       <ChipListInput
         label="Groups"
         values={state.groups}

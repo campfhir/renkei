@@ -10,6 +10,7 @@
  */
 
 import { describeSchedule, type TriggerDraft } from '@renkei/agents';
+import { recordBackgroundCall } from '@renkei/agents/runs';
 import { resolveAgentLlm } from '@renkei/agent-llm';
 import { logger } from '@/lib/logger';
 import { whoIs, whichAgent } from '@/lib/log-actor';
@@ -141,6 +142,7 @@ export async function generateAgentDescription(agent: {
   if (!llmResult.ok) return failed(llmResult.err.type);
   const llm = llmResult.val;
 
+  const startedAt = Date.now();
   try {
     const completion = await retryWithBackoff(
       () =>
@@ -191,6 +193,12 @@ export async function generateAgentDescription(agent: {
       );
     }
 
+    await recordBackgroundCall({
+      purpose: 'agent_description',
+      usage: completion.val.usage,
+      model: { provider: llm.providerName, model: llm.model, llmModelId: llm.modelConfigId },
+      durationMs: Date.now() - startedAt,
+    });
     const text = completion.val.content
       .flatMap((block) => (block.type === 'text' ? [block.text] : []))
       .join('\n');

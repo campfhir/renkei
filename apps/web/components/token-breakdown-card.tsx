@@ -4,7 +4,8 @@
  * "What the tokens were" the same tokens by what they were — the
  * platform's own context, instructions, memory, files, messages, tool
  * results and earlier replies on the way in; response, thinking and tool
- * calls on the way out — the same card org-wide (Organization Usage) and
+ * calls on the way out; compaction and other calls counted whole on both
+ * sides — the same card org-wide (Organization Usage) and
  * for one person (My usage). What it shows and says is
  * lib/usage/token-breakdown.model.ts.
  */
@@ -80,40 +81,19 @@ export function TokenBreakdownCard({ breakdown }: { breakdown: TokenBreakdownTot
         <details className="group mt-3">
           <summary className="cursor-pointer text-xs text-blue-600 hover:underline dark:text-blue-400">
             What the tokens were
-            {!view.empty && (
-              <span className="ml-2 tabular-nums text-gray-500 dark:text-gray-400">
-                {view.totals}
-              </span>
-            )}
+            <span className="ml-2 tabular-nums text-gray-500 dark:text-gray-400">
+              {view.totals}
+            </span>
           </summary>
           <div className="mt-3">
-            {view.empty ? (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                No model call in this period has been broken down yet.
-              </p>
-            ) : (
-              <div className="grid gap-6 lg:grid-cols-2">
-                <Rows heading="What the model read" rows={view.read} className="bg-blue-500" />
-                <Rows
-                  heading="What the model wrote"
-                  rows={view.written}
-                  className="bg-purple-500"
-                />
-              </div>
-            )}
-            {view.notes.length > 0 && (
-              <ul className="mt-4 space-y-1 text-xs text-gray-500 dark:text-gray-400">
-                {view.notes.map((note) => (
-                  <li key={note}>{note}</li>
-                ))}
-              </ul>
-            )}
-            {!view.empty && (
-              <p className="mt-2 text-xs text-gray-400 dark:text-gray-500">
-                The split is an estimate from the size of each part of a request, scaled to the
-                provider&rsquo;s own totals.
-              </p>
-            )}
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Rows heading="What the model read" rows={view.read} className="bg-blue-500" />
+              <Rows heading="What the model wrote" rows={view.written} className="bg-purple-500" />
+            </div>
+            <p className="mt-4 text-xs text-gray-400 dark:text-gray-500">
+              The split is an estimate from the size of each part of a request, scaled to the
+              provider&rsquo;s own totals.
+            </p>
           </div>
         </details>
       )}

@@ -38,8 +38,9 @@
 
 import { getOrgSettings } from '@renkei/settings';
 import { resolveAgentLlm } from '@renkei/agent-llm';
-import type { LlmProvider } from '@renkei/agent-llm';
-import { ok, err } from '@campfhir/safe-functions/helpers';
+import type { LlmProvider, LlmUsage } from '@renkei/agent-llm';
+import { getDataStore, ORGANIZATION_BACKGROUND_SUBJECT } from '@renkei/db';
+import { ok, err, wrapAsync } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 
 export interface KeywordExtractor {
@@ -172,6 +173,8 @@ export interface KeywordExtractorOptions {
    * empty list comes back without a model call. 0 sends everything.
    */
   minChars?: number;
+  /** Told of each answered call: what it used and how long it took. */
+  onCall?: (usage: LlmUsage, durationMs: number) => Promise<void>;
 }
 
 export function createLlmKeywordExtractor(
@@ -185,6 +188,7 @@ export function createLlmKeywordExtractor(
       // Too short to be worth a call: the words it has ARE its keywords,
       // and the lexical index already holds those at weight C.
       if (!trimmed || trimmed.length < minChars) return ok([]);
+      const startedAt = Date.now();
       const completion = await provider.complete({
         system: SYSTEM_PROMPT,
         messages: [
@@ -200,12 +204,43 @@ export function createLlmKeywordExtractor(
           message: `keyword extraction failed: ${completion.err.type}`,
         });
       }
+      await options.onCall?.(completion.val.usage, Date.now() - startedAt);
       const text = completion.val.content
         .map((block) => (block.type === 'text' ? block.text : ''))
         .join('\n');
       return ok(parseKeywords(text));
     },
   };
+}
+
+/**
+ * One extraction on the token ledger, as the organization's: on no person's
+ * usage, against nobody's limit. Best effort: a row that cannot be written
+ * never costs an item its keywords.
+ */
+async function recordKeywordCall(
+  usage: LlmUsage,
+  durationMs: number,
+  model: { provider: string; model: string; llmModelId: string | null }
+): Promise<void> {
+  if (usage.inputTokens === 0 && usage.outputTokens === 0) return;
+  await wrapAsync(
+    () =>
+      getDataStore().usage.recordLlmCall({
+        subject: ORGANIZATION_BACKGROUND_SUBJECT,
+        agentId: null,
+        runId: null,
+        stepId: null,
+        purpose: 'knowledge_keywords',
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        cacheReadInputTokens: usage.cacheReadInputTokens ?? null,
+        cacheWriteInputTokens: usage.cacheWriteInputTokens ?? null,
+        ...model,
+        durationMs,
+      }),
+    'DB_ERROR' as const
+  );
 }
 
 /**
@@ -221,7 +256,14 @@ export async function resolveKeywordExtractor(): Promise<KeywordExtractor | null
 
   const llm = await resolveAgentLlm(null);
   if (!llm.ok) return null;
-  return createLlmKeywordExtractor(llm.val.provider, {
+  const { provider, providerName, model, modelConfigId } = llm.val;
+  return createLlmKeywordExtractor(provider, {
     minChars: settings.val.knowledgeKeywordMinChars,
+    onCall: (usage, durationMs) =>
+      recordKeywordCall(usage, durationMs, {
+        provider: providerName,
+        model,
+        llmModelId: modelConfigId,
+      }),
   });
 }

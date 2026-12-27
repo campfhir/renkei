@@ -1,4 +1,12 @@
-import { parseTokenCount } from './format-tokens';
+import { formatTokens, parseTokenCount } from './format-tokens';
+
+describe('formatTokens', () => {
+  it('moves up a unit at each thousand, through billions and trillions', () => {
+    expect(
+      [999, 1_500, 2_300_000, 4_091_100_000, 1_000_000_000_000, 2_340_000_000_000].map(formatTokens)
+    ).toEqual(['999', '1.5k', '2.3M', '4.1B', '1.0T', '2.3T']);
+  });
+});
 
 describe('parseTokenCount', () => {
   it('reads k and m suffixes', () => {

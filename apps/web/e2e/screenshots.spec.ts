@@ -482,7 +482,9 @@ test.describe('admin — organization usage', () => {
     const subject = sweep.person.subject;
     await page.goto(`/admin/usage?user=${encodeURIComponent(subject)}&period=1m`);
     await expect(page.getByRole('heading', { name: 'Organization usage' })).toBeVisible();
-    await expect(page.getByRole('combobox')).toHaveValue(subject);
+    await expect(page.getByRole('combobox', { name: 'Person' })).toHaveValue(
+      sweep.person.displayName
+    );
     await expect(page.getByRole('heading', { name: sweep.person.displayName })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Groups (IdP)' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Bots', exact: true })).toBeVisible();
@@ -504,7 +506,8 @@ test.describe('admin — organization usage', () => {
     await shot(page, testInfo, 'admin-organization-usage-person-yesterday');
 
     // Back to everyone through the picker.
-    await page.getByRole('combobox').selectOption('');
+    await page.getByRole('combobox', { name: 'Person' }).click();
+    await page.getByRole('option', { name: 'Everyone' }).click();
     await expect(page.getByText('Active users', { exact: true })).toBeVisible();
     await expect(page).toHaveURL(/period=yesterday/);
     await expect(page).not.toHaveURL(/user=/);

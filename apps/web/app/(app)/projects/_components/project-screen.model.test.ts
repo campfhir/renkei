@@ -20,7 +20,8 @@ import {
   mayRemoveBot,
   memberOffers,
   membersByRole,
-  memberSuggestions,
+  pickableMembers,
+  pickableNewcomers,
   movesAt,
   offers,
   ownerOptions,
@@ -241,18 +242,29 @@ describe('the people', () => {
     expect(memberOffers(project, KAT, project.members[3])).toEqual({ change: false, remove: null });
   });
 
-  it('a search suggests people who are not on the project yet', () => {
+  it('the people offered are those not on the project yet', () => {
     const state = screen(
       ADA,
       'manager',
       { type: 'peopleLoaded', people: [HEDY, GRACE] },
       {
         type: 'opened',
-        form: { kind: 'person', query: '', chosen: null, role: 'contributor', note: '' },
-      },
-      { type: 'fieldChanged', field: 'query', value: 'h' }
+        form: { kind: 'person', chosen: null, role: 'contributor', note: '' },
+      }
     );
-    expect(memberSuggestions(state)).toEqual([HEDY]);
+    expect(pickableNewcomers(state)).toEqual([HEDY]);
+    // Someone already on it cannot be chosen again.
+    const again = screenReducer(state, { type: 'personChosen', subject: 'grace' });
+    expect(formCall(again)).toBeNull();
+  });
+
+  it('people on the project are listed by name with their role', () => {
+    expect(pickableMembers(portal().members)[0]).toEqual({
+      subject: ADA,
+      displayName: 'Ada Lovelace',
+      email: null,
+      note: 'Project manager',
+    });
   });
 });
 
@@ -360,13 +372,18 @@ describe('a form', () => {
   });
 
   it('adding a person waits for one to be chosen, then sends them with their role', () => {
-    const open = screen(ADA, 'manager', {
-      type: 'opened',
-      form: { kind: 'person', query: 'he', chosen: null, role: 'contributor', note: '' },
-    });
+    const open = screen(
+      ADA,
+      'manager',
+      { type: 'peopleLoaded', people: [HEDY] },
+      {
+        type: 'opened',
+        form: { kind: 'person', chosen: null, role: 'contributor', note: '' },
+      }
+    );
     expect(formCall(open)).toBeNull();
     const chosen = [
-      { type: 'personChosen', person: HEDY },
+      { type: 'personChosen', subject: 'hedy' },
       { type: 'roleChanged', role: 'stakeholder' },
       { type: 'fieldChanged', field: 'note', value: ' Training ' },
     ] satisfies ScreenAction[];
@@ -392,7 +409,7 @@ describe('a form', () => {
   it('a field the open form does not have is ignored', () => {
     const state = screen(ADA, 'manager', addMilestone, {
       type: 'fieldChanged',
-      field: 'query',
+      field: 'note',
       value: 'x',
     });
     expect(state.form).toEqual({ kind: 'milestone', name: '', dueDate: '' });
@@ -628,12 +645,10 @@ describe('the charter', () => {
     expect(approvalLine({ ...two, charterApproval: 'any' }, waiting)).toMatch(/a yes from one\.$/);
   });
 
-  it('ticking people makes them the sponsors, with the rule for how many it takes', () => {
+  it('the people chosen become the sponsors, with the rule for how many it takes', () => {
     const actions: ScreenAction[] = [
       { type: 'opened', form: { kind: 'sponsors', chosen: ['alan'], rule: 'any' } },
-      { type: 'sponsorToggled', subject: 'grace' },
-      { type: 'sponsorToggled', subject: 'alan' },
-      { type: 'sponsorToggled', subject: KAT },
+      { type: 'sponsorsChosen', subjects: ['grace', KAT] },
       { type: 'ruleChanged', rule: 'all' },
     ];
     const state = actions.reduce(

@@ -134,6 +134,15 @@ describe('createLlmKeywordExtractor', () => {
     expect(requests).toHaveLength(1);
   });
 
+  it('tells what an answered call used, and nothing of one it did not make', async () => {
+    const onCall = jest.fn(async () => {});
+    const extractor = createLlmKeywordExtractor(providerAnswering('["a"]', []), { onCall });
+    await extractor.extract({ title: '', content: ' ' });
+    expect(onCall).not.toHaveBeenCalled();
+    await extractor.extract({ title: '', content: 'body' });
+    expect(onCall).toHaveBeenCalledWith({ inputTokens: 1, outputTokens: 1 }, expect.any(Number));
+  });
+
   it('reports a provider failure as KEYWORDS_FAILED', async () => {
     const extractor = createLlmKeywordExtractor({
       complete: async () => err('timeout' as const),

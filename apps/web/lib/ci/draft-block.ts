@@ -9,6 +9,7 @@
  * them, once, because "unusable, try again" teaches it nothing.
  */
 
+import { recordLlmCall } from '@renkei/agents/runs';
 import { resolveAgentLlm, type LlmErrorKind, type LlmMessage } from '@renkei/agent-llm';
 import { BLOCK_KINDS, readBlockDefinition } from '@renkei/ci-blocks';
 import { isRecord } from '@renkei/guards';
@@ -104,7 +105,11 @@ function errorFor(kind: LlmErrorKind): string {
   return `The model failed (${kind}); try again, or write the block by hand.`;
 }
 
-export async function draftBlock(description: string): Promise<DraftedBlock | { error: string }> {
+/** Draft a block for `subject`, whose spend the calls are. */
+export async function draftBlock(
+  description: string,
+  subject: string
+): Promise<DraftedBlock | { error: string }> {
   const text = description.trim().slice(0, MAX_DESCRIPTION_CHARS);
   if (text.length < 10) return { error: 'Describe the block in a sentence or two.' };
   const resolved = await resolveAgentLlm(null);
@@ -123,6 +128,7 @@ export async function draftBlock(description: string): Promise<DraftedBlock | { 
   ];
   let problems: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const startedAt = Date.now();
     const completion = await llm.provider.complete({
       system: systemPrompt(existing),
       messages,
@@ -140,6 +146,18 @@ export async function draftBlock(description: string): Promise<DraftedBlock | { 
       );
       return { error: errorFor(completion.err.type) };
     }
+    const usage = completion.val.usage;
+    await recordLlmCall({
+      subject,
+      agentId: null,
+      purpose: 'ci_block_draft',
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      cacheReadInputTokens: usage.cacheReadInputTokens,
+      cacheWriteInputTokens: usage.cacheWriteInputTokens,
+      model: { provider: llm.providerName, model: llm.model, llmModelId: llm.modelConfigId },
+      durationMs: Date.now() - startedAt,
+    });
     const raw = completion.val.content
       .flatMap((block) => (block.type === 'text' ? [block.text] : []))
       .join('\n');

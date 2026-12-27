@@ -243,6 +243,11 @@ that component's (a link that reads as a button takes
   sits in the box as pills, the list under it ticks options on and off, and
   nothing chosen means everything (`multi-select.model.ts` says what a key
   and a tick do).
+  `Combobox` chooses one of many: typing narrows the list, the arrows and
+  Enter choose (`combobox.model.ts`). A person is always chosen with the
+  app's `PersonCombobox`, and several with `PeopleCombobox`
+  (`components/person-combobox.tsx`), never a `Select` of people or a
+  suggestion list drawn by hand.
   `DateInput` and `TimeInput` are a day and a time of day: the browser's
   own picker in our box, with a placeholder while empty and a clear button
   (off with `clearable={false}` or `required`). A moment is one of each,
