@@ -87,7 +87,7 @@ export default function ProjectsIndex({
             </nav>
           ) : null}
           {shelf === 'public' && open.length > 0 ? (
-            <ul className="grid gap-4 md:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {open.map((project) => (
                 <li key={project.id} className={cardClass()}>
                   <p className="font-semibold">{project.name}</p>
@@ -124,7 +124,7 @@ export default function ProjectsIndex({
                 <h2 className="text-xs font-semibold tracking-wide text-gray-500 uppercase">
                   {LIST_GROUP_LABEL[group]} · {projects.length}
                 </h2>
-                <ul className="grid gap-4 md:grid-cols-2">
+                <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   {projects.map((project) => (
                     <li key={project.id}>
                       <ProjectCard project={project} today={today} />

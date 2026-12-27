@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { DateInput } from '@renkei/ui';
 import {
   REPLY_FIELD,
   type FormNode,
@@ -158,15 +159,15 @@ function FormFieldControl({
           className={`mt-1 ${CONTROL_CLASS} ${border}`}
         />
       ) : field.type === 'date' ? (
-        <input
+        <DateInput
           id={controlId}
-          type="date"
           value={text}
           required={field.required}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          onChange={(event) => onChange(event.target.value)}
-          className={`mt-1 ${CONTROL_CLASS} ${border}`}
+          onValue={onChange}
+          uiSize="sm"
+          className="mt-1"
         />
       ) : choices ? (
         <fieldset className="mt-1 space-y-1" aria-describedby={describedBy}>

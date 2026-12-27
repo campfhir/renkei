@@ -341,6 +341,24 @@ describe('a form', () => {
     });
   });
 
+  it('assigning a deliverable waits for someone to be chosen, then sends only whose it is', () => {
+    const state = screen(ADA, 'manager', {
+      type: 'opened',
+      form: { kind: 'assign', id: 'd2', name: 'Security checklist', ownerSubject: '' },
+    });
+    expect(formCall(state)).toBeNull();
+    const chosen = screenReducer(state, {
+      type: 'fieldChanged',
+      field: 'ownerSubject',
+      value: KAT,
+    });
+    expect(formCall(chosen)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/deliverables/d2',
+      body: { ownerSubject: KAT },
+    });
+  });
+
   it('adding a person waits for one to be chosen, then sends them with their role', () => {
     const open = screen(ADA, 'manager', {
       type: 'opened',

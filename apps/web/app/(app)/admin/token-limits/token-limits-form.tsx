@@ -23,7 +23,7 @@ import {
   type Person,
   type TokenLimitsView,
 } from './token-limits.model';
-import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
+import { buttonClass, cardClass, fieldClass, TimeInput } from '@renkei/ui';
 
 const inputClass =
   'w-28 rounded-md border bg-white px-2 py-1 text-sm tabular-nums dark:bg-gray-900';
@@ -395,14 +395,15 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
                   </option>
                 ))}
               </select>
-              <input
-                type="time"
+              <TimeInput
                 aria-label="Weekly reset time"
                 value={draft.weekResetTime}
-                onChange={(event) =>
-                  dispatch({ type: 'limitsChanged', patch: { weekResetTime: event.target.value } })
+                onValue={(weekResetTime) =>
+                  dispatch({ type: 'limitsChanged', patch: { weekResetTime } })
                 }
-                className={fieldClass('sm', true)}
+                uiSize="sm"
+                fit
+                clearable={false}
               />
             </span>
           </Row>

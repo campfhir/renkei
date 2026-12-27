@@ -107,21 +107,43 @@ describe('Share', () => {
       role: 'viewer',
       expiresAt: null,
     });
-    const expiring = run([{ type: 'expiryChanged', expiresAt: '2026-12-01T09:30' }], chosen);
-    expect(grantRequest('artifact', expiring)?.expiresAt).toBe(
+    const day = run([{ type: 'expiryDayChanged', expiresOn: '2026-12-01' }], chosen);
+    expect(grantRequest('artifact', day)?.expiresAt).toBe(
+      new Date('2026-12-01T23:59').toISOString()
+    );
+    const timed = run([{ type: 'expiryTimeChanged', expiresTime: '09:30' }], day);
+    expect(grantRequest('artifact', timed)?.expiresAt).toBe(
       new Date('2026-12-01T09:30').toISOString()
     );
     expect(grantRequest('artifact', initialShare)).toBeNull();
   });
 
+  it('clearing the day of an expiry clears its time, and the share does not end', () => {
+    const cleared = run([
+      { type: 'chosen', person: priya },
+      { type: 'expiryDayChanged', expiresOn: '2026-12-01' },
+      { type: 'expiryTimeChanged', expiresTime: '09:30' },
+      { type: 'expiryDayChanged', expiresOn: '' },
+    ]);
+    expect(cleared.expiresTime).toBe('');
+    expect(grantRequest('artifact', cleared)?.expiresAt).toBeNull();
+  });
+
   it('a share that lands clears the form for the next person', () => {
     const shared = run([
       { type: 'chosen', person: priya },
-      { type: 'expiryChanged', expiresAt: '2026-12-01T09:30' },
+      { type: 'expiryDayChanged', expiresOn: '2026-12-01' },
+      { type: 'expiryTimeChanged', expiresTime: '09:30' },
       { type: 'sent', clearsError: true },
       { type: 'shared' },
     ]);
-    expect(shared).toMatchObject({ chosen: null, query: '', expiresAt: '', busy: false });
+    expect(shared).toMatchObject({
+      chosen: null,
+      query: '',
+      expiresOn: '',
+      expiresTime: '',
+      busy: false,
+    });
   });
 
   it('a refused share keeps the person chosen and says why', () => {
