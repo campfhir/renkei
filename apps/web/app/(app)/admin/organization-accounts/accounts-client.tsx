@@ -8,6 +8,7 @@
 
 import { useId, useReducer } from 'react';
 import ChipListInput, { type ChipOption } from '@/components/chip-list-input';
+import { PeopleCombobox } from '@/components/person-combobox';
 import Modal from '@/components/modal';
 import { sendJsonFull } from '@/lib/fetch-json';
 import { Badge, Button, Field, Input, Notice, Select, buttonClass, cardClass } from '@renkei/ui';
@@ -19,7 +20,6 @@ import {
   ceilingChangeNote,
   dialogWords,
   init,
-  personLabel,
   productChoices,
   problemText,
   reducer,
@@ -90,20 +90,6 @@ function AccountDialog({
   onSave: () => void;
 }) {
   const words = dialogWords(dialog);
-
-  /** The organization's people matching what was typed, as the picker's options. */
-  async function loadPeople(query: string): Promise<ChipOption[]> {
-    const wanted = query.trim().toLowerCase();
-    return people
-      .filter(
-        (person) =>
-          !wanted ||
-          personLabel(person).toLowerCase().includes(wanted) ||
-          person.email.toLowerCase().includes(wanted)
-      )
-      .slice(0, 50)
-      .map((person) => ({ key: person.subject, label: personLabel(person), hint: person.email }));
-  }
 
   async function loadGroups(query: string): Promise<ChipOption[]> {
     const response = await fetch(`/api/admin/idp-groups?q=${encodeURIComponent(query)}`);
@@ -187,17 +173,16 @@ function AccountDialog({
 
         <div className="space-y-3">
           <p className="text-sm font-medium">Who can use it</p>
-          <ChipListInput
-            label="People"
-            values={dialog.subjects}
-            onChange={(subjects) => dispatch({ type: 'peoplePicked', subjects })}
-            allowFreeText={false}
-            loadOptions={loadPeople}
-            browseLabel="Choose people"
-            searchPlaceholder="Search by name or email"
-            emptyMeans="No one by name."
-            disabled={dialog.saving}
-          />
+          <div>
+            <p className="mb-1.5 text-sm font-medium">People</p>
+            <PeopleCombobox
+              label="People"
+              people={people}
+              chosen={dialog.subjects}
+              onChange={(subjects) => dispatch({ type: 'peoplePicked', subjects })}
+              disabled={dialog.saving}
+            />
+          </div>
           <ChipListInput
             label="Groups"
             values={dialog.groups}

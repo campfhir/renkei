@@ -14,7 +14,6 @@ import {
   hasRoles,
   initialShare,
   personName,
-  personSuggestions,
   shareIntro,
   shareReducer,
   type Person,
@@ -42,54 +41,33 @@ const grant = (more: Partial<GrantView> = {}): GrantView => ({
   ...more,
 });
 
-const run = (actions: ShareAction[], from: ShareState = initialShare) =>
+const run = (actions: ShareAction[], from: ShareState = { ...initialShare, people }) =>
   actions.reduce(shareReducer, from);
 
 describe('finding a person', () => {
-  it('suggests nobody until something is typed, then matches name or email, any case', () => {
-    expect(personSuggestions(people, '  ')).toEqual([]);
-    expect(personSuggestions(people, 'FRIEND')).toEqual([priya]);
-    expect(personSuggestions(people, 'sam@')).toEqual([sam]);
-    expect(personSuggestions(people, 'example.test')).toEqual([priya, sam]);
-  });
-
-  it('leaves out the people excluded, and suggests six at most', () => {
-    expect(personSuggestions(people, 'example', ['priya'])).toEqual([sam]);
-    const many = Array.from({ length: 9 }, (_, n) => ({
-      subject: `p${n}`,
-      email: `p${n}@example.test`,
-      displayName: null,
-    }));
-    expect(personSuggestions(many, 'example')).toHaveLength(6);
-  });
-
   it('names a person by their display name, else their email', () => {
     expect(personName(priya)).toBe('Priya Friend');
     expect(personName(sam)).toBe('sam@example.test');
   });
 
-  it('choosing a suggestion clears the search; "change" lets you choose again', () => {
-    const chosen = run([
-      { type: 'typed', query: 'pri' },
-      { type: 'chosen', person: priya },
-    ]);
-    expect(chosen.query).toBe('');
+  it('is choosing them from the directory; another choice takes its place', () => {
+    const chosen = run([{ type: 'chosen', subject: 'priya' }]);
     expect(chosen.chosen).toBe(priya);
-    expect(run([{ type: 'unchosen' }], chosen).chosen).toBeNull();
+    expect(run([{ type: 'chosen', subject: 'sam' }], chosen).chosen).toBe(sam);
   });
 });
 
 describe('Share', () => {
   it('is off until someone is chosen, and while a share is in flight', () => {
     expect(canShare(initialShare)).toBe(false);
-    const chosen = run([{ type: 'chosen', person: priya }]);
+    const chosen = run([{ type: 'chosen', subject: 'priya' }]);
     expect(canShare(chosen)).toBe(true);
     expect(canShare(run([{ type: 'sent', clearsError: true }], chosen))).toBe(false);
   });
 
   it('an artifact or a chat is shared to use or read, never to edit, whatever the role says', () => {
     const editor = run([
-      { type: 'chosen', person: priya },
+      { type: 'chosen', subject: 'priya' },
       { type: 'roleChanged', role: 'editor' },
     ]);
     expect(hasRoles('artifact')).toBe(false);
@@ -101,7 +79,7 @@ describe('Share', () => {
   });
 
   it('sends the person and no expiry, or the expiry as an instant', () => {
-    const chosen = run([{ type: 'chosen', person: priya }]);
+    const chosen = run([{ type: 'chosen', subject: 'priya' }]);
     expect(grantRequest('artifact', chosen)).toEqual({
       granteeSubject: 'priya',
       role: 'viewer',
@@ -116,17 +94,17 @@ describe('Share', () => {
 
   it('a share that lands clears the form for the next person', () => {
     const shared = run([
-      { type: 'chosen', person: priya },
+      { type: 'chosen', subject: 'priya' },
       { type: 'expiryChanged', expiresAt: '2026-12-01T09:30' },
       { type: 'sent', clearsError: true },
       { type: 'shared' },
     ]);
-    expect(shared).toMatchObject({ chosen: null, query: '', expiresAt: '', busy: false });
+    expect(shared).toMatchObject({ chosen: null, expiresAt: '', busy: false });
   });
 
   it('a refused share keeps the person chosen and says why', () => {
     const refused = run([
-      { type: 'chosen', person: priya },
+      { type: 'chosen', subject: 'priya' },
       { type: 'sent', clearsError: true },
       { type: 'failed', error: 'You cannot share with yourself.' },
     ]);

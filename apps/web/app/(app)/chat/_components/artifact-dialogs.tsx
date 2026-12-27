@@ -16,12 +16,13 @@
 import { useEffect, useReducer, useState } from 'react';
 import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';
+import { PersonCombobox } from '@/components/person-combobox';
 import { LoadingRegion, SkeletonList } from '@/components/skeleton';
 import { chatClient } from '@/lib/chat/client';
 import type { LibraryItem } from '@/lib/chat/artifact-library';
 import { DialogFooter } from './chat-nav';
 import { TypeBadge } from './artifact-bits';
-import { personName, personSuggestions, type Person } from './share-modal.model';
+import type { Person } from './share-modal.model';
 import {
   aloneLine,
   copyAnswer,
@@ -39,72 +40,33 @@ import {
   renameRequest,
   sharedWithLine,
 } from './artifact-dialogs.model';
-import { fieldClass, menuClass, menuItemClass } from '@renkei/ui';
+import { fieldClass } from '@renkei/ui';
 
-function PersonPicker({
+/** Who the file goes to: anyone in the organization but its owner. */
+function NewOwner({
   value,
   onChange,
   exclude,
-  label,
 }: {
   value: Person | null;
   onChange: (person: Person | null) => void;
-  exclude: string[];
-  label: string;
+  exclude: string;
 }) {
   const [people, setPeople] = useState<Person[]>([]);
-  const [query, setQuery] = useState('');
   useEffect(() => {
     void chatClient.people().then((result) => {
       if (result.data) setPeople(result.data.people);
     });
   }, []);
-  const suggestions = personSuggestions(people, query, exclude);
-  if (value) {
-    return (
-      <div className="flex items-center gap-2 rounded-md border border-gray-300 px-2 py-1.5 dark:border-gray-700">
-        <span className="flex-1 truncate">{personName(value)}</span>
-        <button
-          type="button"
-          onClick={() => onChange(null)}
-          className="text-xs text-gray-500 hover:underline"
-        >
-          change
-        </button>
-      </div>
-    );
-  }
   return (
-    <div className="relative">
-      <input
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="Name or email"
-        aria-label={label}
-        className={fieldClass('sm')}
-      />
-      {suggestions.length > 0 ? (
-        <ul className={`${menuClass()} absolute z-10 mt-1 w-full overflow-hidden`}>
-          {suggestions.map((person) => (
-            <li key={person.subject}>
-              <button
-                type="button"
-                onClick={() => {
-                  onChange(person);
-                  setQuery('');
-                }}
-                className={`${menuItemClass()} block w-full`}
-              >
-                {person.displayName ?? person.email}
-                {person.displayName ? (
-                  <span className="ml-1 text-xs text-gray-500">{person.email}</span>
-                ) : null}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
+    <PersonCombobox
+      label="New owner"
+      people={people}
+      exclude={[exclude]}
+      value={value?.subject ?? ''}
+      onChange={(subject) => onChange(people.find((person) => person.subject === subject) ?? null)}
+      uiSize="sm"
+    />
   );
 }
 
@@ -202,11 +164,10 @@ export function DeleteArtifactModal({
                 </span>
                 {choice === 'transfer' ? (
                   <span className="mt-2 block">
-                    <PersonPicker
+                    <NewOwner
                       value={newOwner}
                       onChange={(person) => dispatch({ type: 'ownerChosen', person })}
-                      exclude={[item.ownerSubject]}
-                      label="New owner"
+                      exclude={item.ownerSubject}
                     />
                   </span>
                 ) : null}

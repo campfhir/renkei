@@ -4,12 +4,12 @@
  * with a starter plan or a blank one.
  *
  * The form makes the call and dispatches what the person did and what
- * the server answered; who is suggested, what the first plan holds and
+ * the server answered; who joins the team, what the first plan holds and
  * what Create sends are here, and tested in new-project.model.test.ts.
  */
 
 import type { ProjectRole } from '@/lib/projects/roles';
-import { personSuggestions, type Person } from '../../chat/_components/share-modal.model';
+import type { Person } from '../../chat/_components/share-modal.model';
 
 export type FirstPlan = 'starter' | 'blank';
 
@@ -27,7 +27,6 @@ export interface NewProjectState {
   team: TeamMember[];
   /** The organization's people, to pick from. */
   people: Person[];
-  query: string;
   plan: FirstPlan;
   busy: boolean;
   error: string | null;
@@ -38,8 +37,7 @@ export type NewProjectAction =
   | { type: 'goalChanged'; goal: string }
   | { type: 'targetChanged'; targetDate: string }
   | { type: 'peopleLoaded'; people: Person[] }
-  | { type: 'typed'; query: string }
-  | { type: 'personAdded'; person: Person }
+  | { type: 'personAdded'; subject: string }
   | { type: 'roleChanged'; subject: string; role: ProjectRole }
   | { type: 'personRemoved'; subject: string }
   | { type: 'planChosen'; plan: FirstPlan }
@@ -52,7 +50,6 @@ export const initialNewProject: NewProjectState = {
   targetDate: '',
   team: [],
   people: [],
-  query: '',
   plan: 'starter',
   busy: false,
   error: null,
@@ -71,16 +68,12 @@ export function newProjectReducer(
       return { ...state, targetDate: action.targetDate };
     case 'peopleLoaded':
       return { ...state, people: action.people };
-    case 'typed':
-      return { ...state, query: action.query };
-    case 'personAdded':
-      if (state.team.some((member) => member.person.subject === action.person.subject))
-        return { ...state, query: '' };
-      return {
-        ...state,
-        query: '',
-        team: [...state.team, { person: action.person, role: 'contributor' }],
-      };
+    case 'personAdded': {
+      const person = state.people.find((each) => each.subject === action.subject);
+      if (!person || state.team.some((member) => member.person.subject === person.subject))
+        return state;
+      return { ...state, team: [...state.team, { person, role: 'contributor' }] };
+    }
     case 'roleChanged':
       return {
         ...state,
@@ -101,14 +94,6 @@ export function newProjectReducer(
       return { ...state, busy: false, error: action.error };
   }
 }
-
-/** The people a search suggests: nobody already on the list. */
-export const teamSuggestions = (state: NewProjectState): Person[] =>
-  personSuggestions(
-    state.people,
-    state.query,
-    state.team.map((member) => member.person.subject)
-  );
 
 export interface PlannedMilestone {
   name: string;

@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-27',
+    entries: [
+      {
+        kind: 'changed',
+        title: 'Find a person by typing',
+        detail:
+          'Everywhere you pick a person — organization usage, project people, owners, risk watchers and sponsors, sharing a chat, a space, a file or a bot, and who an organization bot or account is open to — is now the same box: open it to see everyone, or type a name or an email to narrow the list, and choose with the mouse or the keyboard.',
+      },
+    ],
+  },
+  {
     date: '2026-12-26',
     entries: [
       {

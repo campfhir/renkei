@@ -56,7 +56,6 @@ export default function PeopleTab({ state, dispatch, act }: TabProps) {
                   type: 'opened',
                   form: {
                     kind: 'person',
-                    query: '',
                     chosen: null,
                     role: 'contributor',
                     note: '',

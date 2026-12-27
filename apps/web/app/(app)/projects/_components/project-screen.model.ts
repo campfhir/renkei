@@ -12,6 +12,7 @@
  * sign-off.ts): the routes refuse by them and this offers by them.
  */
 
+import type { PickablePerson } from '@/lib/person-combobox.model';
 import {
   askBotRefusal,
   bringBotRefusal,
@@ -46,9 +47,10 @@ import {
   seesInside,
   type DeliverableStatus,
   type ProjectRole,
+  ROLE_LABEL,
 } from '@/lib/projects/roles';
 import { sendBackRefusal, signsOff, type DoneWhenItem } from '@/lib/projects/sign-off';
-import { personSuggestions, type Person } from '../../chat/_components/share-modal.model';
+import type { Person } from '../../chat/_components/share-modal.model';
 
 export type ProjectTab =
   | 'overview'
@@ -120,7 +122,7 @@ export type Form =
     }
   /** A deliverable made blocked, with what is in the way. */
   | { kind: 'blocked'; id: string; name: string; reason: string }
-  | { kind: 'person'; query: string; chosen: Person | null; role: ProjectRole; note: string }
+  | { kind: 'person'; chosen: Person | null; role: ProjectRole; note: string }
   | { kind: 'editPerson'; subject: string; name: string; role: ProjectRole; note: string }
   /** The yes-or-no before a person is taken off, or leaves. */
   | { kind: 'removePerson'; subject: string; name: string }
@@ -162,7 +164,6 @@ export type FormField =
   | 'milestoneId'
   | 'as'
   | 'reason'
-  | 'query'
   | 'note'
   | 'summary'
   | 'lines'
@@ -195,10 +196,9 @@ export type ScreenAction =
   | { type: 'fieldChanged'; field: FormField; value: string }
   | { type: 'roleChanged'; role: ProjectRole }
   | { type: 'colourPicked'; color: number | null }
-  | { type: 'personChosen'; person: Person }
-  | { type: 'personUnchosen' }
+  | { type: 'personChosen'; subject: string }
   /** A person ticked or unticked as a sponsor. */
-  | { type: 'sponsorToggled'; subject: string }
+  | { type: 'sponsorsChosen'; subjects: string[] }
   | { type: 'ruleChanged'; rule: ApprovalRule }
   | { type: 'peopleLoaded'; people: Person[] }
   | { type: 'botsLoaded'; bots: MyBot[] }
@@ -238,23 +238,16 @@ export function screenReducer(state: ScreenState, action: ScreenAction): ScreenS
       return { ...state, form: { ...state.form, role: action.role } };
     case 'personChosen':
       if (state.form?.kind !== 'person') return state;
-      return { ...state, form: { ...state.form, chosen: action.person, query: '' } };
-    case 'personUnchosen':
-      if (state.form?.kind !== 'person') return state;
-      return { ...state, form: { ...state.form, chosen: null } };
-    case 'sponsorToggled': {
-      if (state.form?.kind !== 'sponsors') return state;
-      const { chosen } = state.form;
       return {
         ...state,
         form: {
           ...state.form,
-          chosen: chosen.includes(action.subject)
-            ? chosen.filter((subject) => subject !== action.subject)
-            : [...chosen, action.subject],
+          chosen: pickableNewcomers(state).find((each) => each.subject === action.subject) ?? null,
         },
       };
-    }
+    case 'sponsorsChosen':
+      if (state.form?.kind !== 'sponsors') return state;
+      return { ...state, form: { ...state.form, chosen: action.subjects } };
     case 'ruleChanged':
       if (state.form?.kind !== 'sponsors') return state;
       return { ...state, form: { ...state.form, rule: action.rule } };
@@ -612,15 +605,20 @@ export function roleOptions(project: ProjectView, me: string, subject: string): 
   );
 }
 
-/** The people a search suggests for the add-a-person form: nobody already on the project. */
-export function memberSuggestions(state: ScreenState): Person[] {
-  if (state.form?.kind !== 'person') return [];
-  return personSuggestions(
-    state.people,
-    state.form.query,
-    state.project.members.map((member) => member.subject)
-  );
+/** The people the add-a-person form offers: nobody already on the project. */
+export function pickableNewcomers(state: ScreenState): Person[] {
+  const on = new Set(state.project.members.map((member) => member.subject));
+  return state.people.filter((person) => !on.has(person.subject));
 }
+
+/** People on the project, as a person box lists them. */
+export const pickableMembers = (members: readonly MemberView[]): PickablePerson[] =>
+  members.map((member) => ({
+    subject: member.subject,
+    displayName: member.name,
+    email: null,
+    note: ROLE_LABEL[member.role],
+  }));
 
 // ——— what a form sends ———
 

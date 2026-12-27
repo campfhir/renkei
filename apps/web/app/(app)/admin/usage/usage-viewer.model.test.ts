@@ -36,8 +36,8 @@ function report(overrides: Partial<OrgUsageReport> = {}): OrgUsageReport {
     subject: null,
     person: null,
     people: [
-      { subject: 'ada', label: 'Ada' },
-      { subject: 'bo', label: 'Bo' },
+      { subject: 'ada', label: 'Ada', email: 'ada@example.test' },
+      { subject: 'bo', label: 'bo@example.test', email: 'bo@example.test' },
     ],
     tokens: {
       chat: zero,
@@ -391,14 +391,18 @@ describe('organization usage: the person picker', () => {
 
   it('lists a person reached by link who never signed in first, rather than snapping to Everyone', () => {
     expect(pickerPeople(report({ subject: 'grant-owner' }))).toEqual([
-      { subject: 'grant-owner', label: 'grant-owner' },
-      { subject: 'ada', label: 'Ada' },
-      { subject: 'bo', label: 'Bo' },
+      { subject: 'grant-owner', displayName: 'grant-owner', email: null },
+      { subject: 'ada', displayName: 'Ada', email: 'ada@example.test' },
+      { subject: 'bo', displayName: null, email: 'bo@example.test' },
     ]);
     const named = report({
       subject: 'cy',
       person: profile('cy', 'Cy Young'),
     });
-    expect(pickerPeople(named)[0]).toEqual({ subject: 'cy', label: 'Cy Young' });
+    expect(pickerPeople(named)[0]).toEqual({
+      subject: 'cy',
+      displayName: 'Cy Young',
+      email: null,
+    });
   });
 });

@@ -12,6 +12,7 @@ import { useEffect, useId, useReducer } from 'react';
 import { LoadingRegion, SkeletonList } from '@/components/skeleton';
 import LocalTime from '@/components/local-time';
 import Modal from '@/components/modal';
+import { PersonCombobox } from '@/components/person-combobox';
 import PersonFace from '@/components/person-face';
 import { Icon, ICONS } from '@/components/icons';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
@@ -112,21 +113,13 @@ function ShareDialog({
         ) : (
           <Field label="With">
             {(id) => (
-              <Select
+              <PersonCombobox
                 id={id}
+                people={people}
                 value={dialog.person}
                 disabled={dialog.saving}
-                onChange={(event) =>
-                  dispatch({ type: 'personPicked', subject: event.target.value })
-                }
-              >
-                <option value="">Choose a person…</option>
-                {people.map((person) => (
-                  <option key={person.subject} value={person.subject}>
-                    {personLabel({ name: person.displayName, email: person.email })}
-                  </option>
-                ))}
-              </Select>
+                onChange={(subject) => dispatch({ type: 'personPicked', subject })}
+              />
             )}
           </Field>
         )}

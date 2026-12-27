@@ -4,7 +4,6 @@ import {
   firstPlan,
   initialNewProject,
   newProjectReducer,
-  teamSuggestions,
   type NewProjectAction,
 } from './new-project.model';
 
@@ -12,7 +11,10 @@ const GRACE = { subject: 'grace', email: 'grace@example.com', displayName: 'Grac
 const ALAN = { subject: 'alan', email: 'alan@example.com', displayName: 'Alan Turing' };
 
 const after = (...actions: NewProjectAction[]) =>
-  actions.reduce(newProjectReducer, initialNewProject);
+  actions.reduce(
+    newProjectReducer,
+    newProjectReducer(initialNewProject, { type: 'peopleLoaded', people: [GRACE, ALAN] })
+  );
 
 describe('starting a project', () => {
   it('Create is off until the project has a name, and while a create is out', () => {
@@ -22,31 +24,24 @@ describe('starting a project', () => {
     expect(canCreate(after({ type: 'nameChanged', name: 'Portal' }, { type: 'sent' }))).toBe(false);
   });
 
-  it('a person added joins as a contributor, and the search is cleared', () => {
-    const state = after(
-      { type: 'peopleLoaded', people: [GRACE, ALAN] },
-      { type: 'typed', query: 'gra' },
-      { type: 'personAdded', person: GRACE }
-    );
+  it('a person added joins as a contributor', () => {
+    const state = after({ type: 'personAdded', subject: 'grace' });
     expect(state.team).toEqual([{ person: GRACE, role: 'contributor' }]);
-    expect(state.query).toBe('');
   });
 
-  it('nobody is on the list twice, or suggested once they are on it', () => {
+  it('nobody is on the list twice, nor anyone the organization does not have', () => {
     const state = after(
-      { type: 'peopleLoaded', people: [GRACE, ALAN] },
-      { type: 'personAdded', person: GRACE },
-      { type: 'personAdded', person: GRACE },
-      { type: 'typed', query: 'a' }
+      { type: 'personAdded', subject: 'grace' },
+      { type: 'personAdded', subject: 'grace' },
+      { type: 'personAdded', subject: 'nobody' }
     );
     expect(state.team).toHaveLength(1);
-    expect(teamSuggestions(state)).toEqual([ALAN]);
   });
 
   it('a role is changed and a person taken off again', () => {
     const state = after(
-      { type: 'personAdded', person: GRACE },
-      { type: 'personAdded', person: ALAN },
+      { type: 'personAdded', subject: 'grace' },
+      { type: 'personAdded', subject: 'alan' },
       { type: 'roleChanged', subject: 'alan', role: 'stakeholder' },
       { type: 'personRemoved', subject: 'grace' }
     );
@@ -74,7 +69,7 @@ describe('starting a project', () => {
       { type: 'nameChanged', name: ' Client onboarding portal ' },
       { type: 'goalChanged', goal: 'One place for new clients.' },
       { type: 'targetChanged', targetDate: '2027-03-12' },
-      { type: 'personAdded', person: GRACE },
+      { type: 'personAdded', subject: 'grace' },
       { type: 'roleChanged', subject: 'grace', role: 'product_owner' },
       { type: 'planChosen', plan: 'blank' }
     );
@@ -97,7 +92,7 @@ describe('starting a project', () => {
   it('a refused create leaves the form as it was, says why, and can be sent again', () => {
     const state = after(
       { type: 'nameChanged', name: 'Portal' },
-      { type: 'personAdded', person: GRACE },
+      { type: 'personAdded', subject: 'grace' },
       { type: 'sent' },
       { type: 'failed', error: 'Someone on the list is not in your organization.' }
     );

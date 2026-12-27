@@ -10,6 +10,7 @@ import {
   Badge,
   Button,
   Card,
+  Combobox,
   Count,
   Field,
   IconButton,
@@ -253,6 +254,41 @@ describe('a multi-select box', () => {
     expect(markup).toContain(chipClass());
     expect(markup).toContain('placeholder="Add a source"');
     expect(markup).not.toContain('aria-label="Remove Jira"');
+  });
+});
+
+describe('a combobox', () => {
+  const options = [
+    { id: 'grace', label: 'Grace Hopper', note: 'grace@example.test' },
+    { id: 'alan', label: 'Alan Turing' },
+  ];
+
+  it('shows who is chosen, with its list closed', () => {
+    const markup = html(
+      <Combobox
+        label="Person"
+        options={options}
+        value="grace"
+        onChange={() => {}}
+        none="Everyone"
+      />
+    );
+    expect(markup).toContain('role="combobox"');
+    expect(markup).toContain('aria-label="Person"');
+    expect(markup).toContain('aria-expanded="false"');
+    expect(markup).toContain('value="Grace Hopper"');
+    expect(markup).not.toContain('role="option"');
+  });
+
+  it('with nobody chosen says so in its own words, or leaves the box to its hint', () => {
+    expect(
+      html(<Combobox options={options} value="" onChange={() => {}} none="Everyone" />)
+    ).toContain('value="Everyone"');
+    const empty = html(
+      <Combobox options={options} value="" onChange={() => {}} placeholder="Name or email" />
+    );
+    expect(empty).toContain('value=""');
+    expect(empty).toContain('placeholder="Name or email"');
   });
 });
 

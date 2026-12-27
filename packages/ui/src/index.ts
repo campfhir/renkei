@@ -18,6 +18,8 @@ export * from './menu.model';
 export * from './use-menu';
 export * from './multi-select.model';
 export * from './multi-select';
+export * from './combobox.model';
+export * from './combobox';
 export * from './chart.model';
 export * from './chart';
 export * from './table.model';

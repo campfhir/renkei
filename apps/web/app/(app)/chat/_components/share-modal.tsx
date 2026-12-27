@@ -13,6 +13,7 @@ import { useCallback, useEffect, useReducer } from 'react';
 import { useRouter } from 'next/navigation';
 import Modal from '@/components/modal';
 import LocalTime from '@/components/local-time';
+import { PersonCombobox } from '@/components/person-combobox';
 import { chatClient } from '@/lib/chat/client';
 import type { ResourceKind } from '@/lib/chat/access';
 import { LoadingRegion, SkeletonList } from '@/components/skeleton';
@@ -23,12 +24,10 @@ import {
   grantRequest,
   hasRoles,
   initialShare,
-  personName,
-  personSuggestions,
   shareIntro,
   shareReducer,
 } from './share-modal.model';
-import { buttonClass, fieldClass, menuClass, menuItemClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 export default function ShareModal({
   kind,
@@ -56,8 +55,6 @@ export default function ShareModal({
       if (result.data) dispatch({ type: 'peopleLoaded', people: result.data.people });
     });
   }, [load]);
-
-  const suggestions = personSuggestions(state.people, state.query);
 
   const add = async () => {
     const body = grantRequest(kind, state);
@@ -87,46 +84,16 @@ export default function ShareModal({
         <p className="text-gray-600 dark:text-gray-400">{shareIntro(kind)}</p>
 
         <div className="space-y-2">
-          <label className="block text-xs font-medium text-gray-500">Add a person</label>
-          {chosen ? (
-            <div className="flex items-center gap-2 rounded-md border border-gray-300 px-2 py-1.5 dark:border-gray-700">
-              <span className="flex-1 truncate">{personName(chosen)}</span>
-              <button
-                type="button"
-                onClick={() => dispatch({ type: 'unchosen' })}
-                className="text-xs text-gray-500 hover:underline"
-              >
-                change
-              </button>
-            </div>
-          ) : (
-            <div className="relative">
-              <input
-                value={state.query}
-                onChange={(event) => dispatch({ type: 'typed', query: event.target.value })}
-                placeholder="Name or email"
-                className={fieldClass('sm')}
-              />
-              {suggestions.length > 0 ? (
-                <ul className={`${menuClass()} absolute z-10 mt-1 w-full overflow-hidden`}>
-                  {suggestions.map((person) => (
-                    <li key={person.subject}>
-                      <button
-                        type="button"
-                        onClick={() => dispatch({ type: 'chosen', person })}
-                        className={`${menuItemClass()} block w-full`}
-                      >
-                        {person.displayName ?? person.email}
-                        {person.displayName ? (
-                          <span className="ml-1 text-xs text-gray-500">{person.email}</span>
-                        ) : null}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          )}
+          <label htmlFor="share-person" className="block text-xs font-medium text-gray-500">
+            Add a person
+          </label>
+          <PersonCombobox
+            id="share-person"
+            people={state.people}
+            value={chosen?.subject ?? ''}
+            onChange={(subject) => dispatch({ type: 'chosen', subject })}
+            uiSize="sm"
+          />
           <div className="flex flex-wrap items-center gap-2">
             {hasRoles(kind) ? (
               <select

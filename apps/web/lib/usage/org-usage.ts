@@ -172,13 +172,19 @@ export async function getTopUsers(
 export interface PersonOption {
   subject: string;
   label: string;
+  /** Null for someone with no email, or known only by their subject. */
+  email: string | null;
 }
 
-/** Everyone who has signed in, for the person picker — names only. */
+/** Everyone who has signed in, for the person picker. */
 export async function listPeople(): Promise<PersonOption[]> {
   const identities = await getDataStore().identities.list();
   return identities
-    .map((row) => ({ subject: row.subject, label: row.displayName || row.email || row.subject }))
+    .map((row) => ({
+      subject: row.subject,
+      label: row.displayName || row.email || row.subject,
+      email: row.email || null,
+    }))
     .sort((left, right) => left.label.localeCompare(right.label));
 }
 

@@ -23,6 +23,7 @@ import { test, expect } from './fixtures';
 import { APP_BASE_URL } from './constants';
 import { createAgent } from './support/agents';
 import { createChat } from './support/chat';
+import { choosePerson } from './support/people';
 import { createPerson, signIn } from './support/person';
 import { hydrated } from './support/settle';
 import { addStubModel, removeModel, scripted, stubScript, toolStep } from './support/stub-model';
@@ -94,7 +95,7 @@ test('a bot shared to be asked: the owner shares it, the other person asks, and 
     ).toBeLessThanOrEqual(0);
     await ownerPage.setViewportSize({ width: 1280, height: 800 });
 
-    await dialog.getByRole('combobox', { name: 'With' }).selectOption(person.subject);
+    await choosePerson(dialog.getByRole('combobox', { name: 'With' }), person.subject);
     const shared = ownerPage.waitForRequest(
       (sent) => sent.method() === 'POST' && sent.url().endsWith(`/api/agents/${agentId}/access`)
     );
