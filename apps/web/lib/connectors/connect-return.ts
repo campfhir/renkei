@@ -50,6 +50,40 @@ export function withBack(href: string, from: string): string {
   return `${path}?${search.toString()}${hash ? `#${hash}` : ''}`;
 }
 
+/** The address's name for what a chat's card offered when the person left to connect it. */
+export const OFFERED_PARAM = 'offered';
+
+const CHAT_PATH = /^\/chat\/([0-9a-f-]{36})$/;
+
+/**
+ * Where a chat's connector card comes back to: the chat, naming what the
+ * card offered, so the end of the connect can switch it on there
+ * (connected-redirect.ts).
+ */
+export function chatReturn(chatId: string, offered: readonly string[]): string {
+  return `/chat/${chatId}?${OFFERED_PARAM}=${encodeURIComponent(offered.join(','))}`;
+}
+
+/**
+ * A return path read back: the path to go to with the card's note taken
+ * off, and, when it is a chat's, the chat and what its card offered.
+ */
+export function offeredReturn(back: string | null | undefined): {
+  back: string;
+  chatId: string | null;
+  offered: string[];
+} {
+  const url = new URL(returnPath(back), 'http://renkei.invalid');
+  const offered = (url.searchParams.get(OFFERED_PARAM) ?? '').split(',').filter(Boolean);
+  url.searchParams.delete(OFFERED_PARAM);
+  const chatId = CHAT_PATH.exec(url.pathname)?.[1] ?? null;
+  return {
+    back: `${url.pathname}${url.search}`,
+    chatId,
+    offered: chatId === null ? [] : offered,
+  };
+}
+
 /** Where the callback sends a person: the path to go back to, saying what was connected. */
 export function connectedPath(back: string | null | undefined, connected: string): string {
   const url = new URL(returnPath(back), 'http://renkei.invalid');

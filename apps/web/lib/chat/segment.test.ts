@@ -177,6 +177,29 @@ describe('segment', () => {
     });
   });
 
+  describe('connectors the model offered (chat_offer_connectors)', () => {
+    const done = new Map([['c1', toolResult('c1', 'Offered in a card in the chat: Jira.')]]);
+    const call = (input: Record<string, unknown>) => [
+      assistantMessage('m1', [toolUse('c1', 'chat_offer_connectors', input)]),
+    ];
+
+    it('lifts a finished call out of the fold as a card naming what was offered', () => {
+      const out = segment(call({ connectors: ['jira'] }), done);
+      expect(out.filter((part) => part.kind === 'connectors')).toMatchObject([
+        { request: { connectors: ['jira'] } },
+      ]);
+      expect(out.filter((part) => part.kind === 'work')).toHaveLength(0);
+    });
+
+    it('stays in the fold while pending, when refused, and when it names nothing', () => {
+      const offered = call({ connectors: ['jira'] });
+      expect(segment(offered, new Map()).some((part) => part.kind === 'connectors')).toBe(false);
+      const refused = new Map([['c1', { ...toolResult('c1', 'no'), isError: true }]]);
+      expect(segment(offered, refused).some((part) => part.kind === 'connectors')).toBe(false);
+      expect(segment(call({}), done).some((part) => part.kind === 'connectors')).toBe(false);
+    });
+  });
+
   describe('mockups', () => {
     const input = { title: 'Login', format: 'html', source: '<p>hi</p>' };
 

@@ -52,6 +52,7 @@ import {
 } from './subagent';
 import { drawsMockup } from '@/lib/mockups/chart';
 import { ASK_FORM_TOOL } from './ask-form';
+import { OFFER_CONNECTORS_TOOL, UNAVAILABLE_TOOLS_TOOL } from './connector-offer';
 import type { ChatTaskView } from './tasks/graph';
 import { subagentTaskTools } from './tasks/tools';
 import {
@@ -141,7 +142,10 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
       // A sub-agent has no thread to draw the card in; its mockup or chart would be seen by no one.
       !drawsMockup(tool.def.name) &&
       // Nor a form: its answers go to the person's thread, which a sub-agent is not in.
-      tool.def.name !== ASK_FORM_TOOL
+      tool.def.name !== ASK_FORM_TOOL &&
+      // Nor an offer to connect: the card is the person's to press, in their thread.
+      tool.def.name !== OFFER_CONNECTORS_TOOL &&
+      tool.def.name !== UNAVAILABLE_TOOLS_TOOL
   );
   const discovery = surface.mcp ? findToolsTool(discoverable) : null;
   if (eager.length === 0 && discovery === null && local.length === 0) return null;

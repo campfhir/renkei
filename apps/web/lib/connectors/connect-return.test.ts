@@ -1,5 +1,7 @@
 import {
+  chatReturn,
   connectedPath,
+  offeredReturn,
   connectedWords,
   returnCookie,
   returnPath,
@@ -54,6 +56,27 @@ describe('a link to Connectors that comes back', () => {
       'renkei_connect_return=%2Fchat%2Fabc; Path=/; Max-Age=600; SameSite=Lax'
     );
     expect(returnCookie('//evil.example')).toContain('=%2Fconnectors;');
+  });
+});
+
+describe('a connect that a chat’s card started', () => {
+  const chat = '0b0f6a52-7c7e-4e0c-9f0e-2f1d5a3b9c11';
+
+  it('comes back to the chat, which is told what the card offered', () => {
+    const back = chatReturn(chat, ['jira', 'microsoft']);
+    expect(returnPath(back)).toBe(back);
+    expect(offeredReturn(back)).toEqual({
+      back: `/chat/${chat}`,
+      chatId: chat,
+      offered: ['jira', 'microsoft'],
+    });
+    expect(connectedPath(offeredReturn(back).back, 'jira')).toBe(`/chat/${chat}?connected=jira`);
+  });
+
+  it('switches nothing on for a return to any other page', () => {
+    expect(offeredReturn('/?offered=jira')).toEqual({ back: '/', chatId: null, offered: [] });
+    expect(offeredReturn(undefined)).toEqual({ back: '/connectors', chatId: null, offered: [] });
+    expect(offeredReturn(`/chat/${chat}`).offered).toEqual([]);
   });
 });
 

@@ -28,6 +28,7 @@ import { chatRenameTool } from './chat-title-tools';
 import { fileTools } from './file-tools';
 import { memoryTools } from './memory-tools';
 import { askFormTools } from './ask-form-tool';
+import { connectorOfferTools } from './connector-offer-tools';
 import { mockupTools } from './mockup-tools';
 import { userMemoryTools } from './user-memory-tools';
 import { recallTools } from './recall-tools';
@@ -58,6 +59,9 @@ export async function chatLocalTools(
   // A form of questions drawn in the thread, answered as the person's next
   // message (ask-form-tool.ts): asking changes nothing, so every chat has it.
   tools.push(...askFormTools());
+  // What the chat is missing, and a card to switch it on or connect it
+  // (connector-offer-tools.ts). Both only read, so every chat has them.
+  tools.push(...connectorOfferTools());
   // A file of the chat's own, or one its space holds.
   const hasFiles =
     (await getDataStore().artifacts.listByChat(context.chatId)).length > 0 ||

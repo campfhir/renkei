@@ -11,37 +11,9 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';
 import { resolveChatAccess } from '@/lib/chat/access';
-import { getSpaceRow } from '@/lib/chat/spaces';
-import { updateChat, type ChatRow } from '@/lib/chat/store';
-import { effectiveToolConfig, type ChatToolConfig } from '@/lib/chat/tool-config';
-import { getDefaultChatTools } from '@/lib/chat/tool-prefs';
-import { listChatConnectors, type ConnectorOption } from '@/lib/chat/tool-surface';
+import { updateChat } from '@/lib/chat/store';
+import { chatToolset } from '@/lib/chat/connector-offer-state';
 import { switched, toolsetRows } from '@/lib/chat/chat-toolset';
-
-async function read(
-  subject: string,
-  chat: ChatRow
-): Promise<{
-  options: ConnectorOption[];
-  effective: ChatToolConfig;
-  kind: 'chat' | 'code' | null;
-}> {
-  const space = chat.spaceId ? await getSpaceRow(chat.spaceId) : null;
-  const kind = space?.kind === 'code' ? 'code' : 'chat';
-  const [options, userDefault] = await Promise.all([
-    listChatConnectors(subject),
-    chat.toolConfig || space?.toolConfig
-      ? null
-      : getDefaultChatTools(subject, { fresh: true, kind }),
-  ]);
-  const effective = effectiveToolConfig(
-    chat.toolConfig,
-    space?.toolConfig ?? null,
-    userDefault,
-    kind
-  );
-  return { options, effective, kind: space?.kind ?? null };
-}
 
 export async function GET(
   request: NextRequest,
@@ -53,7 +25,7 @@ export async function GET(
   const { session } = ready.context;
   const access = await resolveChatAccess(session.subject, chatId);
   if (!access) return jsonError(404, 'not-found', 'No such chat');
-  const { options, effective, kind } = await read(session.subject, access.chat);
+  const { options, effective, spaceKind: kind } = await chatToolset(session.subject, access.chat);
   return NextResponse.json({ connectors: toolsetRows(options, effective, kind) });
 }
 
@@ -74,7 +46,7 @@ export async function PUT(
   if (typeof body.connector !== 'string' || typeof body.on !== 'boolean') {
     return jsonError(400, 'invalid', 'Say which connector, and whether it is on.');
   }
-  const { options, effective, kind } = await read(session.subject, access.chat);
+  const { options, effective, spaceKind: kind } = await chatToolset(session.subject, access.chat);
   const next = switched(toolsetRows(options, effective, kind), effective, body.connector, body.on);
   if (!next.ok) {
     return next.reason === 'locked'

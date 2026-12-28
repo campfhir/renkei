@@ -192,6 +192,35 @@ bubble** in the thread (`isAskFormAnswers`; it is still the model's next prompt)
 description tells it to ask for every placeholder, reading the trailing ` ```variables ` block
 (`lib/chat/prompt-variables.ts`) for each one's type, options and bounds.
 
+## Connectors a chat offers (`lib/chat/connector-offer.ts`, `connector-offer-tools.ts`, `connector-offer-state.ts`)
+
+A chat lacks a connector's tools for one of two reasons: the person has it connected and the chat has it switched
+off, or they have not connected it and their organization offers it. Two local tools, both reads, on every chat:
+
+- `chat_unavailable_tools` lists both kinds by capability key. `PLATFORM_BRIEF` and `find_tools` (when it finds
+  nothing) send the model there before it says it cannot help; the connect brief (`connect-brief.ts`) still names
+  the not-connected ones in the prompt, by key.
+- `chat_offer_connectors {connectors[]}` (at most four) draws a card and **ends the turn**, as a form does. A key
+  that is already on, or that the person cannot connect, refuses the whole call with the reason.
+
+Where a connector stands (`connect`, `off`, `on`) is `connectorOffers(subject, chat)`: the person's connectors with
+tools (`listChatConnectors`) against the chat's effective toolset, then what `resolveUserCatalog` offers and they
+have not connected, with its sign-in route (`signInOf`) or none. `switchOnFromChat` puts connected ones on: in the
+person's default for new chats (`tool-prefs.ts`), and on the chat itself when the chat or its space has a toolset
+of its own. A code space's chat changes only the chat.
+
+In the thread a finished call is a `connectors` segment, drawn by `connector-offer-card.tsx` from the call's keys.
+The card asks `GET …/chats/[chatId]/connector-offers?keys=` where each stands as it is drawn, so an old card never
+offers what is on; only the chat's owner is answered, and anyone else sees no card. **Turn on** is
+`POST …/connector-offers {connectors}`. **Connect** adds the connector (`PUT /api/connector-selections`), keeps
+`/chat/<id>?offered=<keys>` in the return cookie (`chatReturn`, `lib/connectors/connect-return.ts`) and goes to the
+authorize route; a connector with no consent screen of its own opens its row on the Connectors page with the same
+return. `connectedRedirect` reads the cookie at the end of the connect, switches on whatever of `offered` is
+connected by then (`switchOnAfterConnect`) and lands on the chat. A consent the person declines comes back to the
+same place with the card as it was. Once everything offered is on and nothing has been said since, the card shows
+**Continue**, which sends "… is on in this chat now. Please continue." as the person's next message. The card's
+rules are `connector-offer-card.model.ts`; `e2e/chat-connector-offer.spec.ts` walks the path.
+
 ## Refining a prompt (`lib/chat/refine-prompt.ts`)
 
 The prompt editor's **Refine** (**Draft with AI** when the text is empty) is the prompt-library twin of refining a
