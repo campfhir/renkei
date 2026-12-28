@@ -111,6 +111,17 @@ export function offerRows(
   });
 }
 
+/**
+ * Whether there is a card to draw. None once the server has answered and
+ * named nothing the card offered: the model offered it to whoever sent
+ * the message, and what the person looking is offered is their own. A
+ * connector they are not offered is never shown to them.
+ */
+export function showsCard(state: OfferCardState, request: OfferRequest): boolean {
+  if (state.offers === null || state.error !== null) return true;
+  return offerRows(state, request, true).length > 0;
+}
+
 /** What a row's button is called. */
 export function actionLabel(action: 'connect' | 'turnOn'): string {
   return action === 'connect' ? 'Connect' : 'Turn on';

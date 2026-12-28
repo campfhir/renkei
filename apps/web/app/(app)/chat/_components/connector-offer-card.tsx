@@ -26,6 +26,7 @@ import {
   offerCardReducer,
   offerRows,
   offersOf,
+  showsCard,
   showsContinue,
   turnOnRequestOf,
 } from './connector-offer-card.model';
@@ -73,7 +74,7 @@ export default function ConnectorOfferCard({
     };
   }, [chatId, keys, canAct]);
 
-  if (!canAct) return null;
+  if (!canAct || !showsCard(state, request)) return null;
   const rows = offerRows(state, request, canAct);
 
   const turnOn = async (key: string) => {

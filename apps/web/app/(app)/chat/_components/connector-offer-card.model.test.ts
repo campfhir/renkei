@@ -8,6 +8,7 @@ import {
   offerCardReducer,
   offerRows,
   offersOf,
+  showsCard,
   showsContinue,
   turnOnRequestOf,
   type OfferCardAction,
@@ -57,6 +58,15 @@ describe('what the card offers', () => {
   it('leaves out one the organization no longer offers', () => {
     const state = after({ type: 'loaded', offers: [offer('jira', 'connect')] });
     expect(offerRows(state, request, true).map((row) => row.key)).toEqual(['jira']);
+  });
+
+  it('draws no card for someone who is offered none of it', () => {
+    expect(showsCard(initOfferCard(), request)).toBe(true);
+    expect(showsCard(after({ type: 'loaded', offers: [] }), request)).toBe(false);
+    expect(showsCard(after({ type: 'loaded', offers: [offer('jira', 'connect')] }), request)).toBe(
+      true
+    );
+    expect(showsCard(after({ type: 'loadFailed' }), request)).toBe(true);
   });
 
   it('says so when where they stand could not be loaded', () => {

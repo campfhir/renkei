@@ -209,6 +209,14 @@ have not connected, with its sign-in route (`signInOf`) or none. `switchOnFromCh
 person's default for new chats (`tool-prefs.ts`), and on the chat itself when the chat or its space has a toolset
 of its own. A code space's chat changes only the chat.
 
+Nothing is offered that the person may not have. "Offered" is `resolveUserCatalog`'s `available`, the list the
+Connectors page draws from: the organization has set the connector up, has not switched it off, and the person is
+in the groups it is kept to (`resolveAudienceAllows`, which closes when the groups cannot be read). "Connected" is
+the tool catalog's projection, built for a caller with no roles, so a role-gated connector is not listed. The
+tools, the card's route and the switch all read `connectorOffers` for the person acting, so a key the model makes
+up, or one offered to whoever sent the message and not to the person looking, draws no row and switches nothing
+on; `connector-offer-state.db.test.ts` holds each case.
+
 In the thread a finished call is a `connectors` segment, drawn by `connector-offer-card.tsx` from the call's keys.
 The card asks `GET …/chats/[chatId]/connector-offers?keys=` where each stands as it is drawn, so an old card never
 offers what is on; only the chat's owner is answered, and anyone else sees no card. **Turn on** is
