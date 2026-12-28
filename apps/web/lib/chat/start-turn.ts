@@ -101,6 +101,7 @@ import {
   userTextOrigin,
 } from './request-builder';
 import { NO_OFFER, defersBuiltIn } from './tool-offer';
+import { WIDGET_LIST_TOOL, WIDGET_RESOLVE_TOOL, widgetCardsOf } from './widget-state-tools';
 import { currentToolOffer, recordBuiltInCall } from './tool-popularity';
 import { sandboxScopeOf } from './sandbox-scope';
 import {
@@ -1292,6 +1293,13 @@ async function assembleTurnTools(
   const deferrable = new Set(
     [...chatTools, ...(code?.tools ?? []), ...taskTools()].map((tool) => tool.def.name)
   );
+  // A chat that holds a preview card keeps the card tools up front: "I
+  // already sent that, clear the card" has to find chat_widget_resolve
+  // without a search, or the model reaches for the feed's card_* instead.
+  if (widgetCardsOf(context.rows, new Map()).length > 0) {
+    deferrable.delete(WIDGET_LIST_TOOL);
+    deferrable.delete(WIDGET_RESOLVE_TOOL);
+  }
   const named = toolsNamedInPrompts();
   const offeredLocalTools = baseLocalTools.map((tool) =>
     tool.deferred !== true &&

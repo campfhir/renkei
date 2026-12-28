@@ -280,9 +280,31 @@ export function discardCall(draft: Pick<EmailDraft, 'draftId'>): {
   return { name: 'outlook_discard_draft_confirm', args: { draftId: draft.draftId } };
 }
 
-/** What the discard tool's answer leaves: a receipt and a note to the model, or why it failed. */
-export function discardOutcome(answer: { isError: boolean; text: string }): Outcome {
+/**
+ * What the discard tool's answer leaves: a receipt and a note to the model,
+ * or why it failed. `gone` is the tool saying the draft was not in Outlook
+ * any more (sent or deleted there): the card still ends, on a receipt that
+ * does not claim nothing was sent.
+ */
+export function discardOutcome(answer: {
+  isError: boolean;
+  text: string;
+  gone?: boolean;
+}): Outcome {
   if (answer.isError) return { ok: false, error: answer.text || 'Discard failed' };
+  if (answer.gone) {
+    return {
+      ok: true,
+      done: {
+        icon: 'cancelled',
+        headline: 'Dismissed',
+        detail: 'The draft was no longer in Outlook — already sent or deleted there.',
+      },
+      context:
+        'The user dismissed the email preview card. Its draft was no longer in Outlook: it had ' +
+        'already been sent or deleted there, outside the card.',
+    };
+  }
   return {
     ok: true,
     done: { icon: 'cancelled', headline: 'Discarded', detail: 'Nothing was sent.' },
