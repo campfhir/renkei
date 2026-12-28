@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@campfhir/bored-logs": "^0.7.1",
-    "@campfhir/safe-functions": "^0.2.0",
+    "@campfhir/safe-functions": "^0.2.1",
     "@renkei/agent-llm": "workspace:*",
     "@renkei/agents": "workspace:*",
     "@renkei/blob-store": "workspace:*",

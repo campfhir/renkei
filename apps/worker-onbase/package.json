@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@campfhir/bored-logs": "^0.7.1",
-    "@campfhir/safe-functions": "^0.2.0",
+    "@campfhir/safe-functions": "^0.2.1",
     "@renkei/connector-config": "workspace:*",
     "@renkei/connector-onbase": "workspace:*",
     "@renkei/crypto": "workspace:*",

@@ -98,7 +98,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@campfhir/safe-functions": "^0.2.0",
+    "@campfhir/safe-functions": "^0.2.1",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/jest": "^30.0.0",
