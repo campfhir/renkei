@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-28',
     entries: [
       {
+        kind: 'fixed',
+        title: 'An email card whose draft is gone from Outlook can be cleared',
+        detail:
+          'Discard on an email preview card now settles the card when its draft was already sent or deleted in Outlook, instead of showing an error and keeping its buttons. Asking the assistant to mark such a card as sent or discarded now works too.',
+      },
+      {
         kind: 'added',
         title: 'A chat offers what it needs connected',
         detail:

@@ -457,6 +457,19 @@ describe('discarding', () => {
     });
   });
 
+  it('a draft already gone from Outlook still ends the card, without saying nothing was sent', () => {
+    const outcome = discardOutcome({ isError: false, text: 'The draft is no longer…', gone: true });
+    expect(outcome).toEqual({
+      ok: true,
+      done: {
+        icon: 'cancelled',
+        headline: 'Dismissed',
+        detail: 'The draft was no longer in Outlook — already sent or deleted there.',
+      },
+      context: expect.stringContaining('already been sent or deleted there'),
+    });
+  });
+
   it('a refused discard shows why and keeps the card a form', () => {
     expect(discardOutcome({ isError: true, text: 'Draft not found.' })).toEqual({
       ok: false,

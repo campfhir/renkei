@@ -383,3 +383,39 @@ describe('outlook_reply_message', () => {
     expect(requests[2].url).toContain('/me/messages/draft-1/send');
   });
 });
+
+describe('outlook_discard_draft_confirm', () => {
+  /** Graph answering the draft's DELETE with `status`. */
+  function graphAnswersDelete(status: number): void {
+    global.fetch = (async (url: string, init?: RequestInit) => {
+      requests.push({ method: init?.method ?? 'GET', url: String(url), body: null });
+      const body =
+        status === 404
+          ? { error: { code: 'ErrorItemNotFound', message: 'The specified object was not found.' } }
+          : {};
+      return {
+        ok: status < 400,
+        status,
+        headers: new Headers(),
+        text: async () => JSON.stringify(body),
+        json: async () => body,
+      };
+    }) as unknown as typeof fetch;
+  }
+
+  it('a draft already gone from Outlook is an answer the card ends on, not an error', async () => {
+    graphAnswersDelete(404);
+    const result = await outlookTool('outlook_discard_draft_confirm', { draftId: 'draft-1' });
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent).toEqual({ gone: true });
+    expect(result.content[0].text).toContain('no longer in Outlook');
+    expect(requests.map((request) => request.method)).toEqual(['DELETE']);
+  });
+
+  it('any other refusal still shows on the card', async () => {
+    graphAnswersDelete(500);
+    const result = await outlookTool('outlook_discard_draft_confirm', { draftId: 'draft-1' });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toBeUndefined();
+  });
+});

@@ -410,7 +410,7 @@ async function graphDeleteChecked(
   context: MCPToolContext,
   auth: AuthedFetch,
   pathAndQuery: string
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true } | { ok: false; error: string; notFound?: true }> {
   let response: Response;
   try {
     response = await graphFetch(auth, pathAndQuery, {
@@ -453,6 +453,7 @@ async function graphDeleteChecked(
     return {
       ok: false,
       error: describeStatus(response.status, responseBody, retryAfterSeconds(response.headers)),
+      ...(response.status === 404 ? { notFound: true as const } : {}),
     };
   }
   return { ok: true };
@@ -810,6 +811,11 @@ const scheduledText = (at: string) =>
 const deferredSendProperties = (at: string) => ({
   singleValueExtendedProperties: [{ id: DEFERRED_SEND_PROPERTY_ID, value: at }],
 });
+
+/** What the discard tool answers for a draft Outlook no longer holds. */
+const DRAFT_GONE_TEXT =
+  'The draft is no longer in Outlook: it was already sent or deleted there. Nothing was ' +
+  'deleted by this card.';
 
 /** Send an existing draft. `keepOnFailure` leaves it in Drafts for a retry. */
 async function sendDraft(
@@ -2957,6 +2963,19 @@ export async function registerOutlookTools(
         access.auth,
         `/me/messages/${encodeURIComponent(draftId)}`
       );
+      // The draft is not there to delete: the person sent or deleted it in
+      // Outlook itself. The card has nothing left to act on, so this is an
+      // answer it can end on, not a failure it shows beside live buttons.
+      if (!deleted.ok && deleted.notFound) {
+        logger.info(
+          '{caller} discarded a preview card whose draft was already gone from Outlook; nothing was deleted',
+          { component: 'mcp/tool', ...callerFields(context), draftId }
+        );
+        return {
+          ...textResult(DRAFT_GONE_TEXT),
+          structuredContent: { gone: true },
+        };
+      }
       if (!deleted.ok) return errText(deleted.error);
       logger.info("{caller} discarded the preview card's draft; nothing was sent", {
         component: 'mcp/tool',

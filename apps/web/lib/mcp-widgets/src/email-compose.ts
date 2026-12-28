@@ -24,6 +24,7 @@
  * clock, and makes the calls.
  */
 
+import { asRecord } from '@renkei/guards';
 import { WidgetBridge, resultText, type ToolResult } from './bridge';
 import {
   cardActions,
@@ -167,6 +168,7 @@ function render(bridge: WidgetBridge, result: ToolResult): void {
     const outcome = discardOutcome({
       isError: Boolean(discarded.isError),
       text: resultText(discarded),
+      gone: asRecord(discarded.structuredContent).gone === true,
     });
     if (!outcome.ok) throw new Error(outcome.error);
     finishDone(outcome.done);
