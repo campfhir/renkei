@@ -1759,6 +1759,7 @@ export default function ChatThread({
                 onReplyToAgent={agentsOffered ? addressAgent : null}
                 onWidgetDecision={isOwner ? beginWidgetTurn : null}
                 onAnswerForm={isOwner ? (text) => queueOrSend({ text, attachments: [] }) : null}
+                onToolsetSwitched={setConnectors}
                 onAskFromMockup={isOwner ? (text) => setOffered({ text }) : null}
                 speech={
                   voice && speechQueue

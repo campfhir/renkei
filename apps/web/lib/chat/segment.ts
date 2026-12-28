@@ -13,6 +13,7 @@ import { drawsMockup, mockupOfStep } from '@/lib/mockups/chart';
 import type { MockupRequest } from '@/lib/mockups/request';
 import { IMAGE_TOOL } from './image-size';
 import { ASK_FORM_TOOL, parseAskFormRequest, type AskFormRequest } from './ask-form';
+import { OFFER_CONNECTORS_TOOL, parseOfferRequest, type OfferRequest } from './connector-offer';
 
 export type ToolResult = Extract<ChatBlock, { type: 'tool_result' }>;
 
@@ -58,6 +59,13 @@ export type Segment =
    * gets one.
    */
   | { kind: 'form'; step: Extract<WorkStep, { kind: 'call' }>; request: AskFormRequest }
+  /**
+   * Connectors the model offered (chat_offer_connectors): a card to switch
+   * each on or connect it, never folded. Where each stands is the card's to
+   * ask, since that changes after the reply is written. Only a call that
+   * succeeded and whose input still parses gets one.
+   */
+  | { kind: 'connectors'; step: Extract<WorkStep, { kind: 'call' }>; request: OfferRequest }
   /**
    * A picture the model had drawn (chat_generate_image): shown inline, never
    * folded, from the moment the call starts — an outline of its shape while
@@ -118,7 +126,17 @@ export function segment(
     string,
     Extract<
       Segment,
-      { kind: 'milestone' | 'subagent' | 'agent' | 'widget' | 'mockup' | 'image' | 'form' }
+      {
+        kind:
+          | 'milestone'
+          | 'subagent'
+          | 'agent'
+          | 'widget'
+          | 'mockup'
+          | 'image'
+          | 'form'
+          | 'connectors';
+      }
     >
   >();
   for (const message of messages) {
@@ -177,6 +195,19 @@ export function segment(
             if (parsed.ok) {
               const card: Extract<Segment, { kind: 'form' }> = {
                 kind: 'form',
+                step,
+                request: parsed.request,
+              };
+              out.push(card);
+              cards.set(block.id, card);
+            } else {
+              work(message).steps.push(step);
+            }
+          } else if (block.name === OFFER_CONNECTORS_TOOL && step.result && !step.result.isError) {
+            const parsed = parseOfferRequest(block.input);
+            if (parsed.ok) {
+              const card: Extract<Segment, { kind: 'connectors' }> = {
+                kind: 'connectors',
                 step,
                 request: parsed.request,
               };

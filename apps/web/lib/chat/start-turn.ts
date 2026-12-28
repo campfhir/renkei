@@ -126,6 +126,7 @@ import { createLocalToolSet, type LocalTool, type LocalToolSet } from './local-t
 import { FIND_TOOLS_NAME, findToolsTool, recallDiscoveredTools } from './tool-discovery';
 import { PLATFORM_CONNECTOR, PLATFORM_LABEL } from './platform-tools';
 import { LINK_TOOL } from './platform-tools/navigation';
+import { OFFER_CONNECTORS_TOOL } from './connector-offer';
 import { connectBriefFor } from './connect-brief';
 import { openTurnChannel, type TurnChannel } from './turn-events';
 import { createTurnStore } from './turn-store';
@@ -1340,6 +1341,7 @@ async function assembleTurnTools(
         EXECUTE_TOOLS_TOOL,
         FIND_TOOLS_NAME,
         ASK_FORM_TOOL,
+        OFFER_CONNECTORS_TOOL,
         TASK_COMPLETE_TOOL,
         TASK_TOOL_NAMES.wait,
         TASK_TOOL_NAMES.sleep,

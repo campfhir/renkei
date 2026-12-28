@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-28',
+    entries: [
+      {
+        kind: 'added',
+        title: 'A chat offers what it needs connected',
+        detail:
+          'When what you ask needs something you have not connected, or have connected and switched off in that chat, the reply now carries a card: Connect signs you in and brings you back to the chat, Turn on switches it on, and Continue picks the question back up. What you connect or switch on this way is also on in your new chats; the chat’s tools button still takes it off.',
+      },
+    ],
+  },
+  {
     date: '2026-12-27',
     entries: [
       {

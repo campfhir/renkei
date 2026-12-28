@@ -132,10 +132,9 @@ function summarizeInputSchema(schema: Record<string, unknown>): string {
 
 /** What find_tools says when the chat has no connectors beyond its core tools. */
 const NOTHING_TO_FIND =
-  'No connectors beyond the tools already offered are enabled on this chat. Something the person ' +
-  "has connected is turned on from the chat's tools button; for something they have not " +
-  'connected, call renkei_link with its name and hand over the link, which opens where they ' +
-  'connect it.';
+  'No connectors beyond the tools already offered are enabled on this chat. Call ' +
+  'chat_unavailable_tools for what the person has connected and this chat has switched off, ' +
+  'and what they could connect; chat_offer_connectors then offers it to them in a card.';
 
 /** What find_tools says when the tool service did not answer this turn. */
 const UNAVAILABLE =
@@ -204,7 +203,7 @@ export function findToolsTool(
       const scored = all.slice(0, MAX_MATCHES);
       if (scored.length === 0) {
         return errorResult(
-          `No tools matched "${query}". Enabled connectors: ${summary}. Try different words, or search by connector name.`
+          `No tools matched "${query}". Enabled connectors: ${summary}. Try different words, or search by connector name; chat_unavailable_tools lists connectors that are switched off here or not connected.`
         );
       }
       const matches: LlmToolDef[] = scored.map((row) => row.entry.def);

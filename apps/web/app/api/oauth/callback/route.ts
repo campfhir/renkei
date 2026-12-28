@@ -67,6 +67,7 @@ import {
 } from '@renkei/delegate-client';
 import { getServer, serverIdOfOrgPending, serverIdOfProvider } from '@renkei/connector-mcp';
 import { connectedRedirect } from '@/lib/connectors/connected-redirect';
+import { CONNECT_RETURN_COOKIE, offeredReturn } from '@/lib/connectors/connect-return';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { refreshToolList } from '@/lib/mcp-servers/remote';
 import { ensureWatching } from '@/lib/mcp-servers/watch';
@@ -336,6 +337,15 @@ async function handleCallback(
 
   // Handle Jira OAuth error response
   if (error) {
+    // Declined from somewhere they were sent (a chat's card, Home): back
+    // there, where the offer still stands, not a page of JSON.
+    const back = request.cookies.get(CONNECT_RETURN_COOKIE)?.value;
+    const origin = back === undefined ? null : await getOrigin(request);
+    if (back !== undefined && origin?.ok) {
+      const response = NextResponse.redirect(new URL(offeredReturn(back).back, origin.val));
+      response.cookies.delete(CONNECT_RETURN_COOKIE);
+      return response;
+    }
     return NextResponse.json(
       { error, error_description: errorDescription || 'Unknown error' },
       { status: 400 }

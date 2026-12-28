@@ -126,6 +126,7 @@ import Markdown from './markdown';
 import ImageCard from './image-card';
 import MockupCard from './mockup-card';
 import AskFormCard from './ask-form-card';
+import ConnectorOfferCard from './connector-offer-card';
 import { isAskFormAnswers } from '@/lib/chat/ask-form';
 import { formLaterOf, type AskFormLater } from './ask-form-card.model';
 import WidgetCard from './widget-card';
@@ -214,6 +215,7 @@ export default function MessageList({
   canStopSubagents = false,
   onWidgetDecision = null,
   onAnswerForm = null,
+  onToolsetSwitched = null,
   onAskFromMockup = null,
   onReplyToAgent = null,
   artifacts = [],
@@ -244,6 +246,8 @@ export default function MessageList({
   onWidgetDecision?: ((outcome: WidgetModelContextOutcome) => void) | null;
   /** Send a form's answers as the person's next message (chat_ask_form); null when they cannot send. */
   onAnswerForm?: ((text: string) => Promise<boolean>) | null;
+  /** A connector card switched one on (connector-offer-card.tsx): the chat's own toolset now. */
+  onToolsetSwitched?: ((connectors: string[]) => void) | null;
   /** A mockup or chart offered a follow-up question: it goes to the message box, unsent. */
   onAskFromMockup?: ((question: string) => void) | null;
   /** The chat's files tools produced; an image call finds its picture among them. */
@@ -376,6 +380,7 @@ export default function MessageList({
                 onReplyToAgent={onReplyToAgent}
                 onWidgetDecision={onWidgetDecision}
                 onAnswerForm={onAnswerForm}
+                onToolsetSwitched={onToolsetSwitched}
                 onAskFromMockup={onAskFromMockup}
                 formLater={formLaterOf(promptTexts(turns[groupIndex + 1]))}
                 artifacts={artifacts}
@@ -618,6 +623,7 @@ function Reply({
   onReplyToAgent,
   onWidgetDecision,
   onAnswerForm,
+  onToolsetSwitched,
   onAskFromMockup,
   formLater,
   artifacts,
@@ -640,6 +646,7 @@ function Reply({
   onReplyToAgent: ((agent: AskableAgent) => void) | null;
   onWidgetDecision: ((outcome: WidgetModelContextOutcome) => void) | null;
   onAnswerForm: ((text: string) => Promise<boolean>) | null;
+  onToolsetSwitched: ((connectors: string[]) => void) | null;
   onAskFromMockup: ((question: string) => void) | null;
   /** What came after this reply's forms in the thread. */
   formLater: AskFormLater;
@@ -777,6 +784,17 @@ function Reply({
                 request={part.request}
                 later={formLater}
                 onAnswer={onAnswerForm}
+              />
+            );
+          case 'connectors':
+            return (
+              <ConnectorOfferCard
+                key={part.step.block.id}
+                chatId={chatId}
+                request={part.request}
+                waiting={formLater.kind === 'none'}
+                onContinue={onAnswerForm}
+                onSwitched={onToolsetSwitched ?? undefined}
               />
             );
           case 'mockup':

@@ -111,6 +111,18 @@ const LABELS: Record<string, CodeToolLabel> = {
   },
   chat_add_bot: { label: 'Add a bot to this chat' },
   chat_ask_agent: { label: 'Ask a bot' },
+  chat_unavailable_tools: {
+    label: 'Check what could be connected',
+    pending: 'Checking what this chat could use',
+    done: 'Checked what this chat could use',
+    failed: 'What could be connected could not be read',
+  },
+  chat_offer_connectors: {
+    label: 'Offer a connector',
+    pending: 'Offering a connector',
+    done: 'Offered a connector',
+    failed: 'The connector could not be offered',
+  },
   chat_show_mockup: {
     label: 'Show mockup',
     pending: 'Drawing a mockup',
