@@ -6,6 +6,8 @@
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
+// Batch jobs is for the people the organization named: here, the caller is one.
+jest.mock('@/lib/batch-jobs/access', () => ({ canSeeBatchJobs: jest.fn(async () => true) }));
 jest.mock('@renkei/connector-fileshares', () => ({ listConnectedShares: jest.fn() }));
 jest.mock('@/lib/batch-jobs/start-document-ocr-pipeline', () => ({
   startDocumentOcrPipeline: jest.fn(),
@@ -22,6 +24,10 @@ const { listConnectedShares } = jest.requireMock<{ listConnectedShares: jest.Moc
 );
 const { startDocumentOcrPipeline } = jest.requireMock<{ startDocumentOcrPipeline: jest.Mock }>(
   '@/lib/batch-jobs/start-document-ocr-pipeline'
+);
+
+const { canSeeBatchJobs } = jest.requireMock<{ canSeeBatchJobs: jest.Mock }>(
+  '@/lib/batch-jobs/access'
 );
 
 const SHARE_ID = '11111111-2222-3333-4444-555555555555';
@@ -46,6 +52,16 @@ test('a signed-out request is refused', async () => {
   getSessionFromRequest.mockResolvedValue(null);
   const response = await POST(reqOf({ shareId: SHARE_ID, grouping: { strategy: 'whole-file' } }));
   expect(response.status).toBe(401);
+  expect(startDocumentOcrPipeline).not.toHaveBeenCalled();
+});
+
+test('someone Batch jobs is not for is told there is no such thing', async () => {
+  canSeeBatchJobs.mockResolvedValueOnce(false);
+  const response = await POST(
+    reqOf({ name: 'Inbox OCR', shareId: SHARE_ID, grouping: { strategy: 'whole-file' } })
+  );
+  expect(response.status).toBe(404);
+  expect(listConnectedShares).not.toHaveBeenCalled();
   expect(startDocumentOcrPipeline).not.toHaveBeenCalled();
 });
 
