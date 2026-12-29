@@ -20,6 +20,7 @@ import {
   dialogOpen,
   initialKeyGuard,
   keyGuardReducer,
+  recheckAfterMs,
   renewDue,
   statusUsable,
   trustBannerFor,
@@ -83,6 +84,62 @@ describe('what a check does', () => {
     expect(statusUsable(status({ unavailable: true }))).toBe(false);
     expect(statusUsable(status())).toBe(true);
     expect(fold([{ type: 'status-unavailable' }]).banner).toEqual({ kind: 'unavailable' });
+  });
+
+  it('one read with no answer changes nothing on screen and is asked again in seconds', () => {
+    const state = fold([{ type: 'status-unread' }]);
+    expect(state.banner).toEqual({ kind: 'none' });
+    expect(recheckAfterMs(state)).toBe(2_000);
+    expect(recheckAfterMs(initialKeyGuard)).toBeNull();
+  });
+
+  it('says the key service is out of reach only after three reads in a row went unanswered', () => {
+    const twice = fold([{ type: 'status-unread' }, { type: 'status-unread' }]);
+    expect(twice.banner).toEqual({ kind: 'none' });
+    expect(recheckAfterMs(twice)).toBe(5_000);
+    const thrice = fold([{ type: 'status-unread' }], twice);
+    expect(thrice.banner).toEqual({ kind: 'unavailable' });
+    expect(recheckAfterMs(thrice)).toBe(10_000);
+    expect(recheckAfterMs(fold([{ type: 'status-unread' }], thrice))).toBe(10_000);
+  });
+
+  it('an answer between two unanswered reads starts the count again', () => {
+    const state = fold([
+      { type: 'status-unread' },
+      { type: 'status-unread' },
+      { type: 'status-read' },
+      { type: 'status-unread' },
+    ]);
+    expect(state.unread).toBe(1);
+    expect(state.banner).toEqual({ kind: 'none' });
+  });
+
+  it('an unanswered read leaves a dialog that was open where it is', () => {
+    expect(fold([{ type: 'status-unread' }], needsKey).banner).toEqual({ kind: 'needs-key' });
+  });
+
+  it('a key service that is down is asked again every ten seconds, and the answer takes the banner off', () => {
+    const down = fold([{ type: 'status-read' }, { type: 'status-unavailable' }]);
+    expect(recheckAfterMs(down)).toBe(10_000);
+    const back = fold(
+      [
+        { type: 'status-read' },
+        { type: 'device-checked', pendingDevices: [], acknowledged: true, shown: SHOWN },
+      ],
+      down
+    );
+    expect(back.banner).toEqual({ kind: 'none' });
+    expect(recheckAfterMs(back)).toBeNull();
+  });
+
+  it('the shown-once key stays through reads that go unanswered', () => {
+    const state = fold([
+      { type: 'enroll-answered', answer: { ok: true, shown: SHOWN } },
+      { type: 'status-unread' },
+      { type: 'status-unread' },
+      { type: 'status-unread' },
+    ]);
+    expect(state.banner).toEqual({ kind: 'write-down', shown: SHOWN });
   });
 
   it('keeps the shown-once key on screen even when the key service drops out', () => {

@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-29',
+    entries: [
+      {
+        kind: 'fixed',
+        title: 'A dropped connection no longer says the key service is down',
+        detail:
+          'One lost request, as when a laptop wakes or changes network, used to put "The key service cannot be reached" across the top for up to a minute. The page now asks again within seconds and shows the banner only when several tries in a row go unanswered; it also clears sooner once the key service is back.',
+      },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       {

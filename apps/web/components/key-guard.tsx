@@ -19,7 +19,8 @@
  *   - a pre-enrollment key on a passphrase → the passphrase once, then
  *                              enrollment moves everything.
  *
- * It checks on mount, when the tab regains focus, and every minute, and
+ * It checks on mount, when the tab regains focus or the network comes
+ * back, every minute, and sooner after a read that went unanswered, and
  * refreshes the page's server data after it changes anything, so a chat
  * that read as "key not connected" comes back without a reload.
  */
@@ -59,6 +60,7 @@ import {
   dialogOpen,
   initialKeyGuard,
   keyGuardReducer,
+  recheckAfterMs,
   statusUsable,
   type EnrollAnswer,
   type FlowAnswer,
@@ -102,7 +104,12 @@ export default function KeyGuard() {
     checking.current = true;
     try {
       const status = await fetchKeyStatus();
+      if (status === null) {
+        dispatch({ type: 'status-unread' });
+        return;
+      }
       statusRef.current = status;
+      dispatch({ type: 'status-read' });
       if (!statusUsable(status)) {
         dispatch({ type: 'status-unavailable' });
         return;
@@ -153,12 +160,23 @@ export default function KeyGuard() {
     void check();
     const onFocus = () => void check();
     window.addEventListener('focus', onFocus);
+    window.addEventListener('online', onFocus);
     const timer = setInterval(() => void check(), CHECK_MS);
     return () => {
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('online', onFocus);
       clearInterval(timer);
     };
   }, [check]);
+
+  // A read with no answer, or a key service that is down, is asked again
+  // sooner than the minute (how soon is the model's).
+  const recheckMs = recheckAfterMs(state);
+  useEffect(() => {
+    if (recheckMs === null) return;
+    const timer = setInterval(() => void check(), recheckMs);
+    return () => clearInterval(timer);
+  }, [recheckMs, check]);
 
   // Polling an ask this device made of the person's other devices.
   useEffect(() => {

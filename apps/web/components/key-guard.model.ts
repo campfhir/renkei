@@ -44,6 +44,8 @@ export interface KeyGuardState {
   ask: DeviceAsk | null;
   /** What the person typed off each asking device's screen, by request id. */
   typedCodes: Record<string, string>;
+  /** Reads of the key status in a row that got no answer (the network, a gateway). */
+  unread: number;
 }
 
 export const initialKeyGuard: KeyGuardState = {
@@ -55,6 +57,7 @@ export const initialKeyGuard: KeyGuardState = {
   passphrase: '',
   ask: null,
   typedCodes: {},
+  unread: 0,
 };
 
 /** A flow's answer: nothing wrong, or what was refused. */
@@ -63,7 +66,11 @@ export type FlowAnswer = { ok: true } | { ok: false; failure: FlowFailure };
 export type EnrollAnswer = { ok: true; shown: string } | { ok: false; failure: FlowFailure };
 
 export type KeyGuardAction =
-  /** GET /api/keys failed, or the delegate is down. */
+  /** GET /api/keys got no answer: this browser did not reach Renkei, which says nothing of the key service. */
+  | { type: 'status-unread' }
+  /** GET /api/keys answered. */
+  | { type: 'status-read' }
+  /** Renkei answered that the delegate is down. */
   | { type: 'status-unavailable' }
   /** A pre-enrollment key on a passphrase: the person must type it once. */
   | { type: 'passphrase-needed' }
@@ -118,6 +125,27 @@ export function statusUsable(status: KeyStatusView | null): status is KeyStatusV
   return status !== null && !status.unavailable;
 }
 
+/**
+ * Reads in a row with no answer before the page says the key service is
+ * out of reach: one lost request (a network change, a page on its way
+ * out) is not the key service.
+ */
+export const UNREAD_BEFORE_BANNER = 3;
+
+/** How long after each unanswered read the next one goes, the last for every one after. */
+const UNREAD_RETRY_MS = [2_000, 5_000, 10_000];
+const UNAVAILABLE_RETRY_MS = 10_000;
+
+/**
+ * How soon the status is read again, ahead of the minute's check: while a
+ * read got no answer or the key service is down. Null leaves it to the
+ * minute.
+ */
+export function recheckAfterMs(state: KeyGuardState): number | null {
+  if (state.unread > 0) return UNREAD_RETRY_MS[Math.min(state.unread, UNREAD_RETRY_MS.length) - 1];
+  return state.banner.kind === 'unavailable' ? UNAVAILABLE_RETRY_MS : null;
+}
+
 const DAY_MS = 24 * 60 * 60_000;
 
 /** Signing in extends the automation window: renew once half of it has passed. */
@@ -166,6 +194,15 @@ export function approvalRechecks(failure: FlowFailure): boolean {
 
 export function keyGuardReducer(state: KeyGuardState, action: KeyGuardAction): KeyGuardState {
   switch (action.type) {
+    case 'status-unread': {
+      const unread = state.unread + 1;
+      // What is on screen stays until enough reads in a row went unanswered.
+      if (unread < UNREAD_BEFORE_BANNER || state.banner.kind === 'write-down')
+        return { ...state, unread };
+      return { ...state, unread, banner: { kind: 'unavailable' } };
+    }
+    case 'status-read':
+      return state.unread === 0 ? state : { ...state, unread: 0 };
     case 'status-unavailable':
       // The shown-once key stays until it is confirmed written down.
       return state.banner.kind === 'write-down'

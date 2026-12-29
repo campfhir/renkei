@@ -344,8 +344,9 @@ export interface DeviceAsk {
 }
 
 /** This device asks the person's other devices for the key. */
-export async function askOtherDevices(
-): Promise<{ ok: true; ask: DeviceAsk } | { ok: false; failure: FlowFailure }> {
+export async function askOtherDevices(): Promise<
+  { ok: true; ask: DeviceAsk } | { ok: false; failure: FlowFailure }
+> {
   const pair = await generateKeyPair();
   const answer = await post(`/api/keys/devices`, {
     publicKey: bytesToBase64(pair.publicKey),
@@ -449,8 +450,9 @@ export async function denyDeviceAsk(requestId: string): Promise<void> {
   await post(`/api/keys/devices/${requestId}`, {}, 'DELETE');
 }
 
-export async function revokeAutomationInBrowser(
-): Promise<{ ok: true } | { ok: false; failure: FlowFailure }> {
+export async function revokeAutomationInBrowser(): Promise<
+  { ok: true } | { ok: false; failure: FlowFailure }
+> {
   const answer = await post(`/api/keys/automation`, {}, 'DELETE');
   return answer.ok ? { ok: true } : answer;
 }
@@ -516,9 +518,16 @@ export function parseKeyStatus(json: unknown): KeyStatusView | null {
   };
 }
 
+/** A read that has not answered by now is given up, so the next one can go. */
+const STATUS_TIMEOUT_MS = 15_000;
+
+/** The key status, or null when the read got no answer (the network, a gateway's error). */
 export async function fetchKeyStatus(): Promise<KeyStatusView | null> {
   try {
-    const response = await fetch(`/api/keys`, { cache: 'no-store' });
+    const response = await fetch(`/api/keys`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(STATUS_TIMEOUT_MS),
+    });
     if (!response.ok) {
       reportFetchFailure(
         'GET',
