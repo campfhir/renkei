@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-29',
     entries: [
       {
+        kind: 'added',
+        title: 'Download your recovery key, and start over if it is lost',
+        detail:
+          'The key dialog and Preferences › Security now save your encryption key as a file as well as copying it. If the key is lost, "I lost my key" on the dialog that asks for it lets you start over with a new one after signing in again: what was kept under the old key cannot be opened afterwards.',
+      },
+      {
         kind: 'changed',
         title: 'Batch jobs is shown only to the people who use it',
         detail:

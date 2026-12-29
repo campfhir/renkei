@@ -26,7 +26,14 @@
 
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { askedAtText, describeUserAgent, type KeyStatusView } from '@/lib/keys/shared';
+import {
+  LOST_KEY_PARAM,
+  askedAtText,
+  describeUserAgent,
+  lostKeySignInHref,
+  recoveryKeyFile,
+  type KeyStatusView,
+} from '@/lib/keys/shared';
 import {
   acknowledgeKey,
   keyAcknowledged,
@@ -40,17 +47,21 @@ import {
   confirmInstanceTrust,
   delegateInBrowser,
   denyDeviceAsk,
+  downloadTextFile,
   enrollInBrowser,
   fetchKeyStatus,
   parseTypedKey,
   pollDeviceAsk,
+  startOverWithNewKey,
   type UnknownInstance,
 } from '@/lib/keys/browser/flows';
 import { formatUserKey } from '@renkei/crypto/browser';
+import { signInUrl } from '@/lib/sign-in-url';
 import Modal from './modal';
 import {
   approvalRechecks,
   canApprove,
+  canStartOver,
   canSubmitPassphrase,
   canSubmitTypedKey,
   checkStep,
@@ -59,6 +70,7 @@ import {
   dialogOpen,
   initialKeyGuard,
   keyGuardReducer,
+  lostStep,
   statusUsable,
   type EnrollAnswer,
   type FlowAnswer,
@@ -72,7 +84,7 @@ function enrollAnswer(result: Awaited<ReturnType<typeof enrollInBrowser>>): Enro
   return result.ok ? { ok: true, shown: result.outcome.shown } : result;
 }
 
-export default function KeyGuard() {
+export default function KeyGuard({ account = null }: { account?: string | null }) {
   const router = useRouter();
   // The attention-demanding states open front and center as a dialog.
   // Dismissing one (the key is needed, but not for this page) leaves a
@@ -80,6 +92,7 @@ export default function KeyGuard() {
   // confirmed written down. The rules are key-guard.model.ts's.
   const [state, dispatch] = useReducer(keyGuardReducer, initialKeyGuard);
   const { banner, busy, failure, typed, passphrase, ask } = state;
+  const lost = lostStep(state);
   const statusRef = useRef<KeyStatusView | null>(null);
   const checking = useRef(false);
 
@@ -262,6 +275,34 @@ export default function KeyGuard() {
     await check();
   }
 
+  // Back from the sign-in "I lost my key" asked for: open the step again,
+  // once the check has found the key missing, and take the mark off the address.
+  useEffect(() => {
+    if (banner.kind !== 'needs-key') return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(LOST_KEY_PARAM)) return;
+    url.searchParams.delete(LOST_KEY_PARAM);
+    window.history.replaceState(null, '', url);
+    dispatch({ type: 'lost-opened' });
+  }, [banner.kind]);
+
+  async function startOver(): Promise<void> {
+    dispatch({ type: 'lost-sent' });
+    const answer = await startOverWithNewKey();
+    dispatch({ type: 'lost-answered', answer });
+    // The sessions ended with the key: the next sign-in makes the new one.
+    if (answer.ok) window.location.assign(signInUrl('/'));
+  }
+
+  function downloadKey(shown: string): void {
+    const file = recoveryKeyFile({
+      key: shown,
+      account,
+      savedOn: new Date().toISOString().slice(0, 10),
+    });
+    downloadTextFile(file.name, file.text);
+  }
+
   const bannerClass =
     'flex flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100';
   const quietButtonClass =
@@ -317,6 +358,57 @@ export default function KeyGuard() {
           {failure}
         </p>
       ) : null}
+      <div className="border-t border-gray-200 pt-3 dark:border-gray-800">
+        <button
+          type="button"
+          className="text-sm text-blue-600 hover:underline dark:text-blue-400"
+          data-testid="key-lost"
+          onClick={() => dispatch({ type: 'lost-opened' })}
+        >
+          I lost my key
+        </button>
+      </div>
+    </div>
+  );
+
+  const lostForm = (
+    <div className="space-y-3 text-sm" data-testid="key-modal-lost">
+      <p>
+        Without the key, your chats, connections, memory and what your bots know cannot be opened
+        again. Starting over removes them for good and gives you a new key.
+      </p>
+      {lost === 'sign-in' ? (
+        <p data-testid="key-lost-sign-in">Sign in again first, so we know it is you.</p>
+      ) : null}
+      {failure ? (
+        <p className="text-red-600 dark:text-red-400" role="alert">
+          {failure}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-3">
+        {lost === 'sign-in' ? (
+          <a className={buttonClass()} href={lostKeySignInHref()}>
+            Sign in again
+          </a>
+        ) : (
+          <button
+            type="button"
+            className={buttonClass('dangerSolid')}
+            disabled={!canStartOver(state)}
+            data-testid="key-lost-confirm"
+            onClick={() => void startOver()}
+          >
+            Start over with a new key
+          </button>
+        )}
+        <button
+          type="button"
+          className={quietButtonClass}
+          onClick={() => dispatch({ type: 'lost-closed' })}
+        >
+          Back
+        </button>
+      </div>
     </div>
   );
 
@@ -355,6 +447,14 @@ export default function KeyGuard() {
                 </button>
                 <button
                   type="button"
+                  className={quietButtonClass}
+                  data-testid="key-reveal-download"
+                  onClick={() => downloadKey(banner.shown)}
+                >
+                  Download
+                </button>
+                <button
+                  type="button"
                   className={buttonClass()}
                   data-testid="key-reveal-confirm"
                   onClick={() => void confirmWrittenDown()}
@@ -368,15 +468,24 @@ export default function KeyGuard() {
       ) : null}
 
       {banner.kind === 'needs-key' && open ? (
-        <Modal title="This device does not have your encryption key" onClose={dismiss}>
-          <div className="space-y-4" data-testid="key-modal-needs-key">
-            <p className="text-sm">
-              Your chats and connectors stay closed here until it does. Type the key you wrote down,
-              or approve this device from one that has it.
-            </p>
-            {unlockForm}
-          </div>
-        </Modal>
+        lost ? (
+          <Modal
+            title="Start over with a new key"
+            onClose={() => dispatch({ type: 'lost-closed' })}
+          >
+            {lostForm}
+          </Modal>
+        ) : (
+          <Modal title="This device does not have your encryption key" onClose={dismiss}>
+            <div className="space-y-4" data-testid="key-modal-needs-key">
+              <p className="text-sm">
+                Your chats and connectors stay closed here until it does. Type the key you wrote
+                down, or approve this device from one that has it.
+              </p>
+              {unlockForm}
+            </div>
+          </Modal>
+        )
       ) : null}
       {banner.kind === 'needs-key' && !open ? (
         <div className={bannerClass} role="status" data-testid="key-banner-needs-key">

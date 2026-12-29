@@ -44,6 +44,12 @@ export interface KeyGuardState {
   ask: DeviceAsk | null;
   /** What the person typed off each asking device's screen, by request id. */
   typedCodes: Record<string, string>;
+  /**
+   * "I lost my key", open over the needs-key dialog: the confirming step,
+   * or the one that sends the person to sign in again first. Null while
+   * the dialog is the ordinary one.
+   */
+  lost: { step: 'confirm' | 'sign-in'; busy: boolean } | null;
 }
 
 export const initialKeyGuard: KeyGuardState = {
@@ -55,6 +61,7 @@ export const initialKeyGuard: KeyGuardState = {
   passphrase: '',
   ask: null,
   typedCodes: {},
+  lost: null,
 };
 
 /** A flow's answer: nothing wrong, or what was refused. */
@@ -105,7 +112,15 @@ export type KeyGuardAction =
   | { type: 'decision-done' }
   | { type: 'written-down' }
   | { type: 'trust-sent' }
-  | { type: 'trust-confirmed' };
+  | { type: 'trust-confirmed' }
+  /** "I lost my key" on the needs-key dialog, or the app coming back from the sign-in it asked for. */
+  | { type: 'lost-opened' }
+  /** Back: the ordinary dialog again, nothing removed. */
+  | { type: 'lost-closed' }
+  /** Start over was pressed. */
+  | { type: 'lost-sent' }
+  /** The server answered: the key is gone (the page leaves for sign-in), or why not. */
+  | { type: 'lost-answered'; answer: FlowAnswer };
 
 /** The trust dialog for an `untrusted_instances` refusal; null for any other. */
 export function trustBannerFor(failure: FlowFailure): Banner | null {
@@ -259,12 +274,44 @@ export function keyGuardReducer(state: KeyGuardState, action: KeyGuardAction): K
       return { ...state, busy: true };
     case 'trust-confirmed':
       return { ...state, busy: false, banner: { kind: 'none' }, dismissed: null };
+    case 'lost-opened':
+      // Only a device without the key can have lost it; and the step is a
+      // dialog, so a dialog put aside comes back for it.
+      return state.banner.kind === 'needs-key'
+        ? { ...state, lost: { step: 'confirm', busy: false }, failure: null, dismissed: null }
+        : state;
+    case 'lost-closed':
+      return { ...state, lost: null, failure: null };
+    case 'lost-sent':
+      return state.lost ? { ...state, lost: { ...state.lost, busy: true }, failure: null } : state;
+    case 'lost-answered': {
+      if (!state.lost) return state;
+      // Gone: the buttons stay off while the page leaves for the sign-in.
+      if (action.answer.ok) return state;
+      if (action.answer.failure.code === 'reauthentication_required') {
+        return { ...state, lost: { step: 'sign-in', busy: false } };
+      }
+      return {
+        ...state,
+        lost: { ...state.lost, busy: false },
+        failure: action.answer.failure.error,
+      };
+    }
   }
 }
 
 /** The moment shows as its dialog (rather than its banner) unless the person put it aside. */
 export function dialogOpen(state: KeyGuardState): boolean {
   return state.dismissed !== state.banner.kind;
+}
+
+/** Which lost-key step is on screen, if any: it lives only on the needs-key dialog. */
+export function lostStep(state: KeyGuardState): 'confirm' | 'sign-in' | null {
+  return state.banner.kind === 'needs-key' && state.lost ? state.lost.step : null;
+}
+
+export function canStartOver(state: KeyGuardState): boolean {
+  return state.lost !== null && !state.lost.busy;
 }
 
 export function canSubmitTypedKey(state: KeyGuardState): boolean {

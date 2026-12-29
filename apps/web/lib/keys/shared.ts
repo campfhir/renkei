@@ -89,3 +89,52 @@ export function askedAtText(iso: string): string {
     ? ''
     : at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
+
+/** How old a sign-in may be for "I lost my key" to go ahead (the identity provider change asks the same). */
+export const LOST_KEY_SIGN_IN_MS = 15 * 60_000;
+
+/** Whether a session that began at `createdAt` is no older than `withinMs` at `now`; one with no start is not. */
+export function signedInWithin(
+  createdAt: Date | undefined,
+  now: number,
+  withinMs: number
+): boolean {
+  return createdAt !== undefined && now - createdAt.getTime() <= withinMs;
+}
+
+/** The query the app comes back with after the fresh sign-in "I lost my key" asks for. */
+export const LOST_KEY_PARAM = 'lost-key';
+
+/**
+ * Where "Sign in again" goes when starting over needs a fresh sign-in: the
+ * sign-in route, told to ask the identity provider for the person's
+ * credentials again, and to come back with the lost-key step open.
+ */
+export function lostKeySignInHref(): string {
+  const params = new URLSearchParams({ redirect: `/?${LOST_KEY_PARAM}=1`, fresh: '1' });
+  return `/api/auth/oidc/login?${params.toString()}`;
+}
+
+/**
+ * The recovery key as a file to keep: the key on a line of its own, whose
+ * account it is and when it was saved. `savedOn` is a day (YYYY-MM-DD),
+ * passed in so this stays pure.
+ */
+export function recoveryKeyFile(input: { key: string; account: string | null; savedOn: string }): {
+  name: string;
+  text: string;
+} {
+  const lines = [
+    'Renkei recovery key',
+    '',
+    input.key,
+    '',
+    ...(input.account ? [`Account: ${input.account}`] : []),
+    `Saved: ${input.savedOn}`,
+    '',
+    'Type this key on a new device to open your chats and connections there.',
+    'Anyone who has it and can sign in as you can read them. Keep it somewhere safe.',
+    '',
+  ];
+  return { name: `renkei-recovery-key-${input.savedOn}.txt`, text: lines.join('\n') };
+}

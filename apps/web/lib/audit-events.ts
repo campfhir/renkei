@@ -127,6 +127,8 @@ export type AuditAction =
   | 'cli.sign-in-accepted'
   | 'cli.sign-in-denied'
   | 'encryption-key.shredded'
+  /** The person said their key was lost and started over with a new one (api/keys/lost). */
+  | 'encryption-key.lost'
   /**
    * The organization's key (user-keys, organization-key.ts): made by the
    * first admin to sign in, given to a later admin through one who holds

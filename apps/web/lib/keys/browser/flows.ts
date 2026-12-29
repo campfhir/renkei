@@ -344,8 +344,9 @@ export interface DeviceAsk {
 }
 
 /** This device asks the person's other devices for the key. */
-export async function askOtherDevices(
-): Promise<{ ok: true; ask: DeviceAsk } | { ok: false; failure: FlowFailure }> {
+export async function askOtherDevices(): Promise<
+  { ok: true; ask: DeviceAsk } | { ok: false; failure: FlowFailure }
+> {
   const pair = await generateKeyPair();
   const answer = await post(`/api/keys/devices`, {
     publicKey: bytesToBase64(pair.publicKey),
@@ -449,8 +450,9 @@ export async function denyDeviceAsk(requestId: string): Promise<void> {
   await post(`/api/keys/devices/${requestId}`, {}, 'DELETE');
 }
 
-export async function revokeAutomationInBrowser(
-): Promise<{ ok: true } | { ok: false; failure: FlowFailure }> {
+export async function revokeAutomationInBrowser(): Promise<
+  { ok: true } | { ok: false; failure: FlowFailure }
+> {
   const answer = await post(`/api/keys/automation`, {}, 'DELETE');
   return answer.ok ? { ok: true } : answer;
 }
@@ -533,4 +535,27 @@ export async function fetchKeyStatus(): Promise<KeyStatusView | null> {
     reportFetchFailure('GET', '/api/keys', 0, 'Could not read the key status', error);
     return null;
   }
+}
+
+/**
+ * "I lost my key": remove the key so the next sign-in makes a new one.
+ * Refused with `reauthentication_required` unless the sign-in is recent.
+ */
+export async function startOverWithNewKey(): Promise<
+  { ok: true } | { ok: false; failure: FlowFailure }
+> {
+  const answer = await post(`/api/keys/lost`, {});
+  return answer.ok ? { ok: true } : answer;
+}
+
+/** Hand the person a text file to keep, made in this browser: nothing is sent anywhere. */
+export function downloadTextFile(name: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }

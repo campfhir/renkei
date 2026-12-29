@@ -19,7 +19,7 @@ export default async function SecurityPage(): Promise<React.ReactNode> {
       description="The key that keeps your chats and your bots’ credentials sealed."
     >
       {keyStatus ? (
-        <EncryptionKeySection initial={keyStatus} />
+        <EncryptionKeySection initial={keyStatus} account={session.actor.email ?? null} />
       ) : (
         <p className={`${cardClass()} text-sm text-gray-600 dark:text-gray-400`}>
           Your key&rsquo;s status could not be read right now. Try again in a moment.

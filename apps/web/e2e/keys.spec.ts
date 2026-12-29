@@ -44,6 +44,7 @@
  * space's device descriptor, per AGENTS.md.
  */
 
+import { readFile } from 'node:fs/promises';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
@@ -390,6 +391,52 @@ test('a key service this browser has not met is confirmed by fingerprint before 
   await page.unroute(`**/api/keys`);
   await recheck(page);
   await expect(page.getByTestId('key-modal-trust')).toHaveCount(0);
+});
+
+test('the key is kept as a file, and a lost key is removed for a new start', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  await freshPerson(page, request, ['renkei-user']);
+  await page.goto(`/`);
+  const dialog = page.getByRole('dialog', { name: 'Your encryption key is ready' });
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  const first = (await page.getByTestId('key-reveal-text').innerText()).trim();
+
+  // Download hands over a file holding the key, made in the browser.
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('key-reveal-download').click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^renkei-recovery-key-\d{4}-\d{2}-\d{2}\.txt$/);
+  expect(await readFile(await download.path(), 'utf8')).toContain(first);
+  await page.getByTestId('key-reveal-confirm').click();
+  await expect(dialog).toHaveCount(0);
+
+  // The device and the session let the key go: the page asks for it, and
+  // offers the way on for a person who no longer has it.
+  await forgetDevice(page);
+  await dropDelegation(page);
+  await recheck(page);
+  await expect(page.getByTestId('key-modal-needs-key')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('key-lost').click();
+  await expect(page.getByRole('dialog', { name: 'Start over with a new key' })).toBeVisible();
+
+  // Starting over ends the session and leaves for the sign-in, which the
+  // suite has no identity provider behind: answered here.
+  await page.route('**/api/auth/oidc/login**', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/plain', body: 'signed out' })
+  );
+  const gone = page.waitForResponse((response) => response.url().endsWith('/api/keys/lost'));
+  await page.getByTestId('key-lost-confirm').click();
+  expect((await gone).status()).toBe(200);
+  await page.waitForURL('**/api/auth/oidc/login**');
+  await page.unroute('**/api/auth/oidc/login**');
+
+  // The key and every session of theirs are gone: the next sign-in is a
+  // first one (the suite cannot sign the same person in twice to show it).
+  expect((await page.request.get('/api/keys')).status()).toBe(401);
 });
 
 test('the key dialog and the section at phone width', async ({ page, request }, testInfo) => {
