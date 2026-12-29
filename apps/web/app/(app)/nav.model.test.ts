@@ -12,6 +12,7 @@ const PERSON: NavFacts = {
   isOperator: false,
   toursEnabled: false,
   hasCodeHost: true,
+  seesBatchJobs: false,
 };
 const OPERATOR: NavFacts = { ...PERSON, isOperator: true };
 
@@ -84,9 +85,18 @@ describe('the account menu', () => {
     expect(account(PERSON)).toEqual([
       ['Notifications', 'Preferences', 'Connectors'],
       ['Prompt libraries', 'Memory'],
-      ['Batch jobs', 'My usage', 'Activity'],
+      ['My usage', 'Activity'],
       ['About'],
     ]);
+  });
+
+  it('offers Batch jobs only to a person it is shown to', () => {
+    expect(account({ ...PERSON, seesBatchJobs: true })[2]).toEqual([
+      'Batch jobs',
+      'My usage',
+      'Activity',
+    ]);
+    expect(searchPlaces(PERSON).map((row) => row.label)).not.toContain('Batch jobs');
   });
 
   it('offers Tutorials while the organization has the tours on', () => {

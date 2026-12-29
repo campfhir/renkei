@@ -16,6 +16,7 @@ import { errorResult, textResult, type LocalTool, type LocalToolContext } from '
 import { loadChatSidebar } from '../sidebar';
 import { listAccessibleLibraries } from '../prompts';
 import { isOperator, markdownLink } from './shared';
+import { canSeeBatchJobs } from '@/lib/batch-jobs/access';
 
 export const LINK_TOOL = 'renkei_link';
 
@@ -193,8 +194,11 @@ interface Destination {
   title: string;
 }
 
-function pageDestinations(operator: boolean): Destination[] {
-  return APP_PAGES.filter((page) => operator || page.operatorOnly !== true).map((page) => ({
+function pageDestinations(operator: boolean, seesBatchJobs: boolean): Destination[] {
+  return APP_PAGES.filter(
+    (page) =>
+      (operator || page.operatorOnly !== true) && (seesBatchJobs || page.href !== '/batch-jobs')
+  ).map((page) => ({
     label: page.title,
     href: page.href,
     detail: page.about,
@@ -277,7 +281,12 @@ export function navigationTools(): LocalTool[] {
       },
       async execute(input, context) {
         const operator = isOperator(context);
-        const pages = pageDestinations(operator);
+        // Batch jobs is a page most people are not shown (lib/batch-jobs/access.ts).
+        const seesBatchJobs = await canSeeBatchJobs({
+          subject: context.subject,
+          roles: [...(context.roles ?? [])],
+        }).catch(() => false);
+        const pages = pageDestinations(operator, seesBatchJobs);
         const query = typeof input.to === 'string' ? input.to.trim() : '';
         if (!query) {
           return textResult(`The main pages of Renkei:\n${linesOf(context, pages)}`);

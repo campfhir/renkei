@@ -2,6 +2,7 @@ import React from 'react';
 import BackLink from '@/components/back-link';
 import { redirect } from 'next/navigation';
 import { getSessionFromCookies } from '@/lib/session';
+import { requireBatchJobs } from '@/lib/batch-jobs/access';
 import { signInUrl } from '@/lib/sign-in-url';
 import { loadCalendarOptions } from '@/lib/schedule-calendars';
 import NewScheduleForm from './new-schedule-form';
@@ -11,6 +12,7 @@ export default async function NewBatchJobSchedulePage(): Promise<React.ReactNode
   if (!session) {
     redirect(signInUrl(`/batch-jobs/schedules/new`));
   }
+  await requireBatchJobs(session);
 
   const calendars = await loadCalendarOptions().catch(() => []);
 

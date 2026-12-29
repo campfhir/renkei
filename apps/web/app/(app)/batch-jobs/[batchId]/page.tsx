@@ -3,6 +3,7 @@ import Link from 'next/link';
 import BackLink from '@/components/back-link';
 import { redirect, notFound } from 'next/navigation';
 import { getSessionFromCookies } from '@/lib/session';
+import { requireBatchJobs } from '@/lib/batch-jobs/access';
 import { signInUrl } from '@/lib/sign-in-url';
 import { batchKindLabel, getBatch, listItems } from '@renkei/batch-jobs-store';
 import { BatchStatusPill, batchStatusLabel, batchProgress } from '../batch-status';
@@ -43,6 +44,7 @@ export default async function BatchJobDetailPage({
   if (!session) {
     redirect(signInUrl(`/batch-jobs/${batchId}`));
   }
+  await requireBatchJobs(session);
 
   const batch = await getBatch(batchId);
   // A batch owned by someone else reads as "not found" — same discipline

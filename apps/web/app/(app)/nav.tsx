@@ -37,6 +37,8 @@ interface NavProps {
   isOperator: boolean;
   /** Bitbucket or GitHub is connected: the column offers Code. */
   hasCodeHost: boolean;
+  /** Batch jobs is shown to this person. */
+  seesBatchJobs: boolean;
   /** The person's chats, for the Chat section's list; null when the database is down. */
   chats: ChatSidebarData | null;
   /** Version + commit hash for display in sidebar. */
@@ -66,6 +68,7 @@ export default function AppNav({
   userEmail,
   isOperator,
   hasCodeHost,
+  seesBatchJobs,
   chats,
   version,
   children,
@@ -168,8 +171,8 @@ export default function AppNav({
   // for themselves is behind their avatar, and what they run for the
   // organization is the Organization page.
   const facts: NavFacts = useMemo(
-    () => ({ isOperator, toursEnabled, hasCodeHost }),
-    [isOperator, toursEnabled, hasCodeHost]
+    () => ({ isOperator, toursEnabled, hasCodeHost, seesBatchJobs }),
+    [isOperator, toursEnabled, hasCodeHost, seesBatchJobs]
   );
   const places = columnPlaces(facts);
 

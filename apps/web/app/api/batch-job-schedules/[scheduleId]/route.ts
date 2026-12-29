@@ -9,6 +9,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromRequest } from '@/lib/session';
+import { canSeeBatchJobs } from '@/lib/batch-jobs/access';
 import { listConnectedShares } from '@renkei/connector-fileshares';
 import {
   getSchedule,
@@ -38,6 +39,9 @@ export async function GET(
   const { scheduleId } = await params;
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+  if (!(await canSeeBatchJobs(session))) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
 
   const schedule = await getSchedule(scheduleId);
   if (!schedule || schedule.subject !== session.subject) {
@@ -65,6 +69,9 @@ export async function PUT(
   const { scheduleId } = await params;
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+  if (!(await canSeeBatchJobs(session))) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
 
   const existing = await getSchedule(scheduleId);
   if (!existing || existing.subject !== session.subject) {
@@ -198,6 +205,9 @@ export async function DELETE(
   const { scheduleId } = await params;
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+  if (!(await canSeeBatchJobs(session))) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
 
   const existing = await getSchedule(scheduleId);
   if (!existing || existing.subject !== session.subject) {

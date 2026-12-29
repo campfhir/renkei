@@ -36,6 +36,7 @@ import { AssistantDockProvider } from '@/components/assistant-dock/assistant-doc
 import { getVersionInfo } from '@/lib/version-info';
 import AppNav from './nav';
 import { hasCodeHost } from '@/lib/code/access';
+import { canSeeBatchJobs } from '@/lib/batch-jobs/access';
 import { PhotosProvider } from '@/components/photos';
 import { photoIndex } from '@/lib/photos/store';
 import PreferencesSync from './preferences-sync';
@@ -112,6 +113,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
     coachMarkProgress,
     photos,
     codeHost,
+    seesBatchJobs,
   ] = await Promise.all([
     getIdentityDisplay(session.subject),
     getNotificationPrefs(session.subject, { fresh: true }),
@@ -124,6 +126,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
     listCoachMarkProgress(session.subject),
     photoIndex(),
     hasCodeHost(session.subject).catch(() => false),
+    canSeeBatchJobs(session).catch(() => false),
   ]);
   const userName = identity?.displayName ?? identity?.email ?? session.subject;
   const coachMarksEnabled = orgSettings.ok ? orgSettings.val.coachMarksEnabled : true;
@@ -183,6 +186,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
                       userEmail={identity?.email ?? null}
                       isOperator={isOperator}
                       hasCodeHost={codeHost}
+                      seesBatchJobs={seesBatchJobs}
                       chats={chats}
                       version={version}
                     >

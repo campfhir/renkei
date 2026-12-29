@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-29',
+    entries: [
+      {
+        kind: 'changed',
+        title: 'Batch jobs is shown only to the people who use it',
+        detail:
+          'The Batch jobs pages, their menu row and their tutorial are now shown to administrators and to the groups your organization names for the Renkei batch jobs connector. With no group named, only administrators see them.',
+      },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       {
