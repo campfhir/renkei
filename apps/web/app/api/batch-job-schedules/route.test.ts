@@ -6,6 +6,8 @@
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
+// Batch jobs is for the people the organization named: here, the caller is one.
+jest.mock('@/lib/batch-jobs/access', () => ({ canSeeBatchJobs: jest.fn(async () => true) }));
 jest.mock('@renkei/connector-fileshares', () => ({ listConnectedShares: jest.fn() }));
 jest.mock('@renkei/batch-jobs-store', () => ({
   isDuplicateScheduleName: (error: unknown) =>

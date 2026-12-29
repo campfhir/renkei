@@ -1980,6 +1980,22 @@ export interface PushSubscriptions {
   subject: string;
 }
 
+export interface Reports {
+  announced_at: Timestamp | null;
+  chat_id: string | null;
+  comment: string | null;
+  created_at: Generated<Timestamp>;
+  details: Generated<Json>;
+  id: Generated<string>;
+  kind: string;
+  model: string | null;
+  page: string | null;
+  rating: string | null;
+  subject: string;
+  turn_key: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface ResourceAccessGrants {
   created_at: Generated<Timestamp>;
   expires_at: Timestamp | null;
@@ -2566,6 +2582,7 @@ export interface DB {
   provider_grants: ProviderGrants;
   provider_refresh_locks: ProviderRefreshLocks;
   push_subscriptions: PushSubscriptions;
+  reports: Reports;
   resource_access_grants: ResourceAccessGrants;
   resource_key_grants: ResourceKeyGrants;
   resource_keys: ResourceKeys;

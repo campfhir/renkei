@@ -10,6 +10,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromRequest } from '@/lib/session';
+import { canSeeBatchJobs } from '@/lib/batch-jobs/access';
 import { listConnectedShares } from '@renkei/connector-fileshares';
 import { startDocumentOcrPipeline } from '@/lib/batch-jobs/start-document-ocr-pipeline';
 import { parseGrouping } from '@/lib/batch-jobs/grouping';
@@ -26,6 +27,9 @@ import { isRecord } from '@renkei/guards';
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+  if (!(await canSeeBatchJobs(session))) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
 
   const body: unknown = await request.json().catch(() => null);
   if (!isRecord(body)) {

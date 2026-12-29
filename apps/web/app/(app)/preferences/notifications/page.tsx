@@ -5,6 +5,7 @@ import { getNotificationPrefs } from '@renkei/user-prefs';
 import { actsByConnector, ACT_CATEGORIES } from '@renkei/tool-outcomes';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
+import { ROLE_OPERATOR } from '@/lib/access';
 import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
 import { getChannelAvailability } from '@/lib/notification-channels';
 import { hasCodeHost } from '@/lib/code/access';
@@ -42,13 +43,18 @@ export default async function NotificationsPreferencesPage(): Promise<React.Reac
     actsByConnector(),
     ACT_CATEGORIES
   );
+  const isOperator = session.roles.includes(ROLE_OPERATOR);
   return (
     <div>
       <nav
         aria-label="Notification cards"
         className="sticky top-14 z-10 -mx-4 mb-3 flex gap-1.5 overflow-x-auto border-b border-gray-200 bg-white/95 px-4 py-2 sm:-mx-6 sm:px-6 backdrop-blur lg:hidden dark:border-gray-800 dark:bg-black/90"
       >
-        {NOTIFICATION_CARDS.map((card) => (
+        {[
+          ...NOTIFICATION_CARDS,
+          // An administrator's own card, last on the page.
+          ...(isOperator ? [{ id: 'notify-reports', label: 'Reports and ratings' }] : []),
+        ].map((card) => (
           <a
             key={card.id}
             href={`#${card.id}`}
@@ -64,6 +70,7 @@ export default async function NotificationsPreferencesPage(): Promise<React.Reac
         deployments={codeHost}
         initial={notifications}
         agents={myAgents}
+        isOperator={isOperator}
       />
     </div>
   );

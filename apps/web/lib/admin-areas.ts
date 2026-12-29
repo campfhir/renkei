@@ -25,6 +25,7 @@ export type AdminAreaIcon =
   | 'sliders'
   | 'lock'
   | 'history'
+  | 'flag'
   | 'book'
   | 'activity'
   | 'home';
@@ -218,6 +219,12 @@ export function adminSections(): AdminSection[] {
           label: 'Access',
           detail:
             'Who is connected to what — every person and the connectors they hold, with disconnect.',
+        },
+        {
+          href: `${admin}/reports`,
+          icon: 'flag',
+          label: 'Reports',
+          detail: 'Problems people reported and how they rated chat replies.',
         },
         {
           href: `${admin}/audit`,

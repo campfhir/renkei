@@ -152,6 +152,8 @@ const OWN: Record<string, string> = {
   sprint_summary: 'Summarising the sprint',
   work_item_summary: 'Summarising the work items',
   log_search: 'Searching the logs',
+  report_list: 'Reading the reports',
+  report_get: 'Reading a report',
 };
 
 /**

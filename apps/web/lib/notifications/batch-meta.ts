@@ -127,7 +127,8 @@ export function notificationSourceLabel(row: {
     row.kind === 'chat_permission' ||
     row.kind.startsWith('artifact_') ||
     row.kind.startsWith('project_') ||
-    row.kind.startsWith('change_')
+    row.kind.startsWith('change_') ||
+    row.kind.startsWith('report_')
   ) {
     return 'Renkei';
   }

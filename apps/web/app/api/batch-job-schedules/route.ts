@@ -12,6 +12,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromRequest } from '@/lib/session';
+import { canSeeBatchJobs } from '@/lib/batch-jobs/access';
 import { listConnectedShares } from '@renkei/connector-fileshares';
 import {
   createSchedule,
@@ -36,6 +37,9 @@ import { isRecord } from '@renkei/guards';
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+  if (!(await canSeeBatchJobs(session))) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
 
   const schedules = await listSchedules(session.subject);
   return NextResponse.json({
@@ -57,6 +61,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+  if (!(await canSeeBatchJobs(session))) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
 
   const body: unknown = await request.json().catch(() => null);
   if (!isRecord(body)) {

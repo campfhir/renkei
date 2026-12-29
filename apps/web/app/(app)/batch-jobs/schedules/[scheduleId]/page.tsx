@@ -2,6 +2,7 @@ import React from 'react';
 import BackLink from '@/components/back-link';
 import { redirect, notFound } from 'next/navigation';
 import { getSessionFromCookies } from '@/lib/session';
+import { requireBatchJobs } from '@/lib/batch-jobs/access';
 import { signInUrl } from '@/lib/sign-in-url';
 import { getSchedule } from '@renkei/batch-jobs-store';
 import { parseScheduleConfig, type ScheduleConfig } from '@renkei/agents';
@@ -45,6 +46,7 @@ export default async function EditBatchJobSchedulePage({
   if (!session) {
     redirect(signInUrl(`/batch-jobs/schedules/${scheduleId}`));
   }
+  await requireBatchJobs(session);
 
   const schedule = await getSchedule(scheduleId);
   if (!schedule || schedule.subject !== session.subject) notFound();

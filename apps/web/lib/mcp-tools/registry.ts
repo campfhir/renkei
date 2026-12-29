@@ -59,6 +59,7 @@ import { registerCardTools, CARDS_CONNECTOR } from '@/lib/mcp-tools/cards';
 import { registerProjectTools, PROJECTS_CONNECTOR } from '@/lib/mcp-tools/projects';
 import { registerAgentTools, AGENTS_CONNECTOR } from '@/lib/mcp-tools/agents';
 import { registerLogTools, LOGS_CONNECTOR } from '@/lib/mcp-tools/logs';
+import { registerReportTools } from '@/lib/mcp-tools/logs/reports';
 import { registerUserMemoryTools, USER_MEMORY_CONNECTOR } from '@/lib/mcp-tools/user-memory';
 import { registerDeploymentsTools, DEPLOYMENTS_CONNECTOR } from '@/lib/mcp-tools/deployments';
 import { registerPipelineSecretsTools } from '@/lib/mcp-tools/pipeline-secrets';
@@ -861,6 +862,10 @@ export async function registerRenkeiTools(
   // registration-time gate: the tool exists for everyone, but what it
   // returns depends on the caller's role, matching the web Logs page.
   registerLogTools(withCapabilityGate(server, projection, LOGS_CONNECTOR), context);
+  // report_list and report_get read what people reported to the
+  // administrators: registered for an administrator only (the tool checks
+  // the role again), beside the log they would read next.
+  registerReportTools(withCapabilityGate(server, projection, LOGS_CONNECTOR), context);
   // user_memory_list reads (never writes) the same chat_user_memories a
   // chat's own chat_memory_* local tools read and write (apps/web/lib/
   // chat/user-memory-tools.ts) — owner-scoped from the caller's subject

@@ -78,7 +78,8 @@ export type NotificationGroup =
   | 'overrides'
   | 'acts'
   | 'popups'
-  | 'browser';
+  | 'browser'
+  | 'reports';
 
 /**
  * The fields each card edits and saves; every field of NotificationPrefs
@@ -104,6 +105,7 @@ export const GROUP_FIELDS: Record<NotificationGroup, readonly (keyof Notificatio
   acts: ['acts'],
   popups: ['toastsEnabled', 'toastCorner'],
   browser: ['chatReplyDesktop', 'openInSourceApp'],
+  reports: ['reportIssues', 'reportRatings'],
 };
 
 /** The cards, in the order the form shows them. */
@@ -117,6 +119,7 @@ export const NOTIFICATION_GROUPS: readonly NotificationGroup[] = [
   'acts',
   'popups',
   'browser',
+  'reports',
 ];
 
 export interface PreferencesState {
@@ -167,6 +170,9 @@ export type PreferencesAction =
   | { type: 'toastCorner'; corner: ToastCorner }
   | { type: 'chatReplyDesktop'; on: boolean }
   | { type: 'openInSourceApp'; on: boolean }
+  /** An administrator's two switches for what people report. */
+  | { type: 'reportIssues'; on: boolean }
+  | { type: 'reportRatings'; on: boolean }
   | { type: 'overrideAgentPicked'; agentId: string }
   | { type: 'saveSent'; group: NotificationGroup }
   /** `sent` is the patch that card's save sent (groupSaveRequest). */
@@ -205,6 +211,7 @@ function idleGroups(): Record<NotificationGroup, SaveStatus> {
     acts: 'idle',
     popups: 'idle',
     browser: 'idle',
+    reports: 'idle',
   };
 }
 
@@ -289,6 +296,10 @@ function changedPrefs(
       return { ...prefs, chatReplyDesktop: action.on };
     case 'openInSourceApp':
       return { ...prefs, openInSourceApp: action.on };
+    case 'reportIssues':
+      return { ...prefs, reportIssues: action.on };
+    case 'reportRatings':
+      return { ...prefs, reportRatings: action.on };
     default:
       return null;
   }

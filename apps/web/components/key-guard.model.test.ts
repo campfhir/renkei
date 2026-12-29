@@ -12,6 +12,7 @@ import type { DeviceAsk, FlowFailure } from '@/lib/keys/browser/flows';
 import {
   approvalRechecks,
   canApprove,
+  canStartOver,
   canSubmitPassphrase,
   canSubmitTypedKey,
   checkStep,
@@ -20,6 +21,7 @@ import {
   dialogOpen,
   initialKeyGuard,
   keyGuardReducer,
+  lostStep,
   renewDue,
   statusUsable,
   trustBannerFor,
@@ -419,5 +421,70 @@ describe('a key service this browser has not met', () => {
     expect(sent.busy).toBe(true);
     const done = fold([{ type: 'trust-confirmed' }], sent);
     expect(done).toMatchObject({ busy: false, banner: { kind: 'none' }, dismissed: null });
+  });
+});
+
+describe('I lost my key', () => {
+  const REAUTH: FlowFailure = {
+    code: 'reauthentication_required',
+    error: 'Sign in again to start over.',
+  };
+  const confirming = fold([{ type: 'lost-opened' }], needsKey);
+
+  it('is offered only where the key is missing', () => {
+    expect(lostStep(confirming)).toBe('confirm');
+    expect(lostStep(fold([{ type: 'lost-opened' }]))).toBeNull();
+  });
+
+  it('brings a dialog that was put aside back for the step', () => {
+    const aside = fold([{ type: 'dismissed' }, { type: 'lost-opened' }], needsKey);
+    expect(dialogOpen(aside)).toBe(true);
+    expect(lostStep(aside)).toBe('confirm');
+  });
+
+  it('Back returns to typing the key, nothing removed', () => {
+    const back = fold([{ type: 'lost-closed' }], confirming);
+    expect(lostStep(back)).toBeNull();
+    expect(back.banner).toEqual({ kind: 'needs-key' });
+  });
+
+  it('Start over is off while it is being sent, and stays off once the key is gone', () => {
+    expect(canStartOver(confirming)).toBe(true);
+    const sent = fold([{ type: 'lost-sent' }], confirming);
+    expect(canStartOver(sent)).toBe(false);
+    expect(canStartOver(fold([{ type: 'lost-answered', answer: { ok: true } }], sent))).toBe(false);
+  });
+
+  it('a sign-in that is not recent turns the step to signing in again', () => {
+    const asked = fold(
+      [{ type: 'lost-sent' }, { type: 'lost-answered', answer: { ok: false, failure: REAUTH } }],
+      confirming
+    );
+    expect(lostStep(asked)).toBe('sign-in');
+    expect(asked.failure).toBeNull();
+  });
+
+  it('any other refusal stays on the step and says why', () => {
+    const refused = fold(
+      [
+        { type: 'lost-sent' },
+        {
+          type: 'lost-answered',
+          answer: {
+            ok: false,
+            failure: { code: 'delegate', error: 'The key service could not be reached.' },
+          },
+        },
+      ],
+      confirming
+    );
+    expect(lostStep(refused)).toBe('confirm');
+    expect(refused.failure).toBe('The key service could not be reached.');
+    expect(canStartOver(refused)).toBe(true);
+  });
+
+  it('goes when the key arrives another way', () => {
+    const arrived = fold([{ type: 'typed-key-answered', answer: { ok: true } }], confirming);
+    expect(lostStep(arrived)).toBeNull();
   });
 });

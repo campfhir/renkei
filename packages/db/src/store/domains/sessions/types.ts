@@ -22,6 +22,11 @@ export interface SessionStore {
   lastUsedOf(subject: string): Promise<Date | null>;
   /** The roles of a subject's most recently used session (ties by id), or null when they hold none. */
   latestRolesOf(subject: string): Promise<string[] | null>;
+  /**
+   * Who holds a session that has not expired at `now` and carries this
+   * role, by subject: the people signed in as, say, administrators.
+   */
+  subjectsWithRole(role: string, now: Date): Promise<string[]>;
   /** End every browser session of a subject; returns how many went. */
   deleteForSubject(subject: string): Promise<number>;
   /**

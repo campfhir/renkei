@@ -1,3 +1,4 @@
+import { canSeeBatchJobs } from '@/lib/batch-jobs/access';
 import React from 'react';
 import { redirect } from 'next/navigation';
 import { getCoachMarkPrefs } from '@renkei/user-prefs';
@@ -47,7 +48,10 @@ export default async function TutorialsPage(): Promise<React.ReactNode> {
   }
 
   // Functions do not cross to the client; the list gets the data of each tour.
-  const tours = toursFor(COACH_MARK_TOURS, isOperator).map((tour) => ({
+  const seesBatchJobs = await canSeeBatchJobs(session);
+  const tours = toursFor(COACH_MARK_TOURS, isOperator)
+    .filter((tour) => tour.id !== 'batch-jobs' || seesBatchJobs)
+    .map((tour) => ({
     id: tour.id,
     area: tour.area,
     version: tour.version,

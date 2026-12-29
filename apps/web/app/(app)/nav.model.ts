@@ -64,6 +64,8 @@ export interface NavFacts {
   toursEnabled: boolean;
   /** The person has Bitbucket or GitHub connected (lib/code/access.ts `hasCodeHost`). */
   hasCodeHost: boolean;
+  /** Batch jobs is shown to this person (lib/batch-jobs/access.ts): most people never see it. */
+  seesBatchJobs: boolean;
 }
 
 /**
@@ -156,7 +158,9 @@ export function accountPlaces(facts: NavFacts): NavPlace[][] {
       { href: '/chat/memory', label: 'Memory', icon: 'brain' },
     ],
     [
-      { href: '/batch-jobs', label: 'Batch jobs', icon: 'layers' },
+      ...(facts.seesBatchJobs
+        ? [{ href: '/batch-jobs', label: 'Batch jobs', icon: 'layers' } as const]
+        : []),
       { href: '/utilization', label: 'My usage', icon: 'chart' },
       // Mail review is deliberately unlinked: mail is no longer indexed, so
       // there is nothing to correct. The route still answers pending its

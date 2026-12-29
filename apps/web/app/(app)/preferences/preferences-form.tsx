@@ -292,7 +292,10 @@ export default function PreferencesForm({
   deployments,
   initial,
   agents,
+  isOperator = false,
 }: {
+  /** An administrator also chooses what to be told of people's reports and ratings. */
+  isOperator?: boolean;
   connectors: ConnectorRow[];
   channels: ChannelAvailability;
   /** Whether the person has a Bitbucket or GitHub connection: the Deployments card is theirs only then. */
@@ -1276,6 +1279,43 @@ export default function PreferencesForm({
           </div>
           <GroupSave group="browser" state={state} onSave={saveGroup} />
         </section>
+        {isOperator ? (
+          <section
+            id="notify-reports"
+            className={`${cardClass()} scroll-mt-28`}
+            data-testid="prefs-reports"
+          >
+            <h3 className="font-semibold">Reports and ratings</h3>
+            <div className="mt-3 space-y-2">
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 shrink-0"
+                  checked={prefs.reportIssues}
+                  onChange={(event) => dispatch({ type: 'reportIssues', on: event.target.checked })}
+                />
+                <span className="min-w-0">Someone reports a problem</span>
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 shrink-0"
+                  checked={prefs.reportRatings}
+                  onChange={(event) =>
+                    dispatch({ type: 'reportRatings', on: event.target.checked })
+                  }
+                />
+                <span className="min-w-0">
+                  Chat replies are rated
+                  <span className="block text-xs text-gray-500 dark:text-gray-400">
+                    One count an hour at most.
+                  </span>
+                </span>
+              </label>
+            </div>
+            <GroupSave group="reports" state={state} onSave={saveGroup} />
+          </section>
+        ) : null}
       </section>
     </div>
   );

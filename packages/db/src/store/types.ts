@@ -108,6 +108,7 @@ export type * from './domains/user-keys';
 export type * from './domains/queues';
 export type * from './domains/run-tokens';
 export type * from './domains/tool-script-runs';
+export type * from './domains/reports';
 export type * from './domains/knowledge-reindex-runs';
 export type * from './domains/oauth-tokens';
 export type * from './domains/phi-access';

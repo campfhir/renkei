@@ -135,6 +135,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     authUrl.searchParams.set('scope', 'openid profile email');
     authUrl.searchParams.set('state', state);
     authUrl.searchParams.set('nonce', nonce);
+    // A step that needs the person's credentials again ("I lost my key")
+    // asks the provider not to answer from a sign-in it still remembers.
+    if (searchParams.get('fresh') === '1') authUrl.searchParams.set('prompt', 'login');
 
     // Store redirect target in session (via cookie)
     const response = NextResponse.redirect(authUrl);

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import RenkeiMark from '@/components/renkei-mark';
 import PersonFace from '@/components/person-face';
 import { Icon, ICONS } from '@/components/icons';
+import ReportProblem from '@/components/report-problem';
 import { useNotifications } from '@/components/notification-center';
 import { badgeCount, badgeLabel, badgeText } from '@/lib/notifications/needs-you';
 import { useMediaQuery } from '@/lib/use-media-query';
@@ -37,6 +38,8 @@ interface NavProps {
   isOperator: boolean;
   /** Bitbucket or GitHub is connected: the column offers Code. */
   hasCodeHost: boolean;
+  /** Batch jobs is shown to this person. */
+  seesBatchJobs: boolean;
   /** The person's chats, for the Chat section's list; null when the database is down. */
   chats: ChatSidebarData | null;
   /** Version + commit hash for display in sidebar. */
@@ -66,6 +69,7 @@ export default function AppNav({
   userEmail,
   isOperator,
   hasCodeHost,
+  seesBatchJobs,
   chats,
   version,
   children,
@@ -82,6 +86,7 @@ export default function AppNav({
   // come out for.
   const { enabled: toursEnabled, activeTarget } = useCoachMarks();
   const [signingOut, setSigningOut] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const drawerRef = useRef<HTMLElement>(null);
@@ -168,8 +173,8 @@ export default function AppNav({
   // for themselves is behind their avatar, and what they run for the
   // organization is the Organization page.
   const facts: NavFacts = useMemo(
-    () => ({ isOperator, toursEnabled, hasCodeHost }),
-    [isOperator, toursEnabled, hasCodeHost]
+    () => ({ isOperator, toursEnabled, hasCodeHost, seesBatchJobs }),
+    [isOperator, toursEnabled, hasCodeHost, seesBatchJobs]
   );
   const places = columnPlaces(facts);
 
@@ -399,6 +404,22 @@ export default function AppNav({
                 <button
                   type="button"
                   role="menuitem"
+                  data-testid="report-problem-open"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setReporting(true);
+                  }}
+                  className={`${menuItemClass()} flex w-full items-center gap-2.5 border-t border-gray-200 text-sm dark:border-gray-800`}
+                >
+                  <Icon
+                    path={ICONS.flag}
+                    className="h-4 w-4 shrink-0 text-gray-500 dark:text-gray-400"
+                  />
+                  <span>Report a problem</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
                   onClick={() => void signOut()}
                   disabled={signingOut}
                   className={`${menuItemClass()} flex w-full items-center gap-2.5 border-t border-gray-200 text-sm dark:border-gray-800`}
@@ -414,6 +435,7 @@ export default function AppNav({
           </div>
         </div>
       </header>
+      {reporting ? <ReportProblem onClose={() => setReporting(false)} /> : null}
 
       {/* Backdrop, below lg only */}
       <div

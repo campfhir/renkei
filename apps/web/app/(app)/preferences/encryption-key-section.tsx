@@ -18,12 +18,19 @@
 import { useCallback, useEffect, useReducer } from 'react';
 import { useRouter } from 'next/navigation';
 import type { KeyStatusView } from '@/lib/keys/shared';
-import { AUTOMATION_WINDOW_DAYS, askedAtText, describeUserAgent } from '@/lib/keys/shared';
+import {
+  AUTOMATION_WINDOW_DAYS,
+  askedAtText,
+  describeUserAgent,
+  recoveryKeyFile,
+} from '@/lib/keys/shared';
+import { formatUserKey } from '@renkei/crypto/browser';
 import { forgetUserKey, loadUserKey, saveUserKey } from '@/lib/keys/browser/device-store';
 import {
   approveDeviceAsk,
   delegateInBrowser,
   denyDeviceAsk,
+  downloadTextFile,
   fetchKeyStatus,
   revokeAutomationInBrowser,
   rotateInBrowser,
@@ -41,7 +48,14 @@ import {
 } from './encryption-key-section.model';
 import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
-export default function EncryptionKeySection({ initial }: { initial: KeyStatusView }) {
+export default function EncryptionKeySection({
+  initial,
+  account = null,
+}: {
+  initial: KeyStatusView;
+  /** Whose key it is, as the downloaded file names them. */
+  account?: string | null;
+}) {
   const router = useRouter();
   // What each choice leaves on screen is encryption-key-section.model.ts's.
   const [state, dispatch] = useReducer(keySectionReducer, initial, initKeySection);
@@ -87,6 +101,14 @@ export default function EncryptionKeySection({ initial }: { initial: KeyStatusVi
     if (!rotated.ok) return;
     await refresh();
     router.refresh();
+  }
+
+  /** The key as a file to keep: the one just shown, or the one this browser holds. */
+  async function download(shown?: string): Promise<void> {
+    const key = shown ?? (await loadUserKey().then((held) => (held ? formatUserKey(held) : null)));
+    if (!key) return;
+    const file = recoveryKeyFile({ key, account, savedOn: new Date().toISOString().slice(0, 10) });
+    downloadTextFile(file.name, file.text);
   }
 
   async function forget(): Promise<void> {
@@ -187,6 +209,14 @@ export default function EncryptionKeySection({ initial }: { initial: KeyStatusVi
             ) : deviceHasKey ? (
               <p className="text-gray-600 dark:text-gray-400">
                 This browser holds your key and connects it to each session.{' '}
+                <button
+                  type="button"
+                  className="underline"
+                  data-testid="encryption-key-download"
+                  onClick={() => void download()}
+                >
+                  Download my key
+                </button>{' '}
                 <button type="button" className="underline" onClick={() => void forget()}>
                   Forget this device
                 </button>
@@ -307,6 +337,9 @@ export default function EncryptionKeySection({ initial }: { initial: KeyStatusVi
               onClick={() => void navigator.clipboard?.writeText(revealed)}
             >
               Copy
+            </button>
+            <button type="button" className={button} onClick={() => void download(revealed)}>
+              Download
             </button>
             <button type="button" className={primary} onClick={() => void confirmRevealed()}>
               I have written it down

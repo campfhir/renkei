@@ -77,7 +77,7 @@ What the web app still sees: plaintext in flight. It renders chat content, build
 
 **Rotation.** The browser generates a new user key, seals it beside the old delegation in one `rewrap` request, and the delegate rewraps every resource key and re-seals every value in one transaction. The person's keypair is unchanged, only its wrapping, so shares survive. The new key is shown once.
 
-**Loss.** There is no recovery. An admin deletes the account; every wrapping and every value under the lost key is shredded. Chats the person shared survive, because each grantee holds a wrapping of their own.
+**Loss.** There is no recovery. The person starts over themselves ("I lost my key" on the dialog that asks for it: a sign-in no older than fifteen minutes, then a confirmation; `POST /api/keys/lost`), or an admin removes the key of someone who is gone; every wrapping and every value under the lost key is shredded. Chats the person shared survive, because each grantee holds a wrapping of their own. The key can also be saved as a file when it is shown, and from Preferences › Security on a device that holds it.
 
 ## What runs when
 

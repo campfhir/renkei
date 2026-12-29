@@ -3,6 +3,7 @@ import Link from 'next/link';
 import BackLink from '@/components/back-link';
 import { redirect } from 'next/navigation';
 import { getSessionFromCookies } from '@/lib/session';
+import { requireBatchJobs } from '@/lib/batch-jobs/access';
 import { signInUrl } from '@/lib/sign-in-url';
 import { listSchedules } from '@renkei/batch-jobs-store';
 import LocalTime from '@/components/local-time';
@@ -14,6 +15,7 @@ export default async function BatchJobSchedulesPage(): Promise<React.ReactNode> 
   if (!session) {
     redirect(signInUrl(`/batch-jobs/schedules`));
   }
+  await requireBatchJobs(session);
 
   const schedules = await listSchedules(session.subject);
 

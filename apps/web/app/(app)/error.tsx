@@ -12,10 +12,11 @@
  * same digest beside the real error for whoever looks it up.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { clientLogger } from '@/lib/client-logger';
 import { buttonClass } from '@renkei/ui';
+import ReportProblem from '@/components/report-problem';
 
 function digestOf(error: unknown): string | null {
   if (typeof error !== 'object' || error === null || !('digest' in error)) return null;
@@ -31,6 +32,7 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
     });
   }, [error]);
 
+  const [reporting, setReporting] = useState(false);
   const digest = digestOf(error);
   // A client-side error keeps its own words; a server-side one has only
   // the digest, its message being Next's generic stand-in.
@@ -58,6 +60,13 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
           <button type="button" onClick={() => retry()} className={buttonClass()}>
             Try again
           </button>
+          <button
+            type="button"
+            onClick={() => setReporting(true)}
+            className={buttonClass('secondary')}
+          >
+            Report a problem
+          </button>
           <Link
             href="/"
             className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
@@ -66,6 +75,7 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
           </Link>
         </div>
       </div>
+      {reporting ? <ReportProblem reference={digest} onClose={() => setReporting(false)} /> : null}
     </div>
   );
 }

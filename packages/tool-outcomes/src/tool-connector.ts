@@ -33,6 +33,9 @@ const EXACT: Record<string, string> = {
   daily_summary: 'jira',
   sprint_summary: 'jira',
   work_item_summary: 'jira',
+  // What people reported to the administrators: read beside the log.
+  report_list: 'logs',
+  report_get: 'logs',
 };
 
 /** Longest prefix first, so `jsm_ops_` never falls through to a shorter match. */

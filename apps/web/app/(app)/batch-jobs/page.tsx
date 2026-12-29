@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSessionFromCookies } from '@/lib/session';
+import { requireBatchJobs } from '@/lib/batch-jobs/access';
 import { signInUrl } from '@/lib/sign-in-url';
 import { listBatches } from '@renkei/batch-jobs-store';
 import { BatchStatusPill, batchStatusLabel, batchProgress } from './batch-status';
@@ -24,6 +25,7 @@ export default async function BatchJobsPage({
   if (!session) {
     redirect(signInUrl(`/batch-jobs`));
   }
+  await requireBatchJobs(session);
 
   const filter = STATUS_TABS.some((tab) => tab === status) ? status : undefined;
   const batches = await listBatches(session.subject, { limit: 50, status: filter });

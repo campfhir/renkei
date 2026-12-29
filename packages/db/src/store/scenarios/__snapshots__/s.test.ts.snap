@@ -3780,6 +3780,21 @@ exports[`scenarios: s sessions.revokeAll: sessions and both token kinds, one sub
 ]
 `;
 
+exports[`scenarios: s sessions.subjectsWithRole: each person once, by subject, on a session that has not expired 1`] = `
+[
+  [
+    "ann",
+    "cy",
+  ],
+  [
+    "ann",
+    "cy",
+    "dee",
+  ],
+  [],
+]
+`;
+
 exports[`scenarios: s sessions.touch: moves last use; an unknown id is ignored 1`] = `
 {
   "createdAt": {

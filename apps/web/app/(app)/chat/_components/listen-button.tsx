@@ -10,7 +10,7 @@
 
 import { Icon, ICONS } from '@/components/icons';
 
-const CLASS =
+export const REPLY_ACTION_CLASS =
   'flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-gray-100 hover:text-gray-800 dark:hover:bg-gray-900 dark:hover:text-gray-200';
 
 export default function ListenButton({
@@ -29,7 +29,7 @@ export default function ListenButton({
 }) {
   if (state === 'idle') {
     return (
-      <button type="button" onClick={onListen} className={CLASS}>
+      <button type="button" onClick={onListen} className={REPLY_ACTION_CLASS}>
         <Icon path={ICONS.speaker} className="h-3.5 w-3.5" />
         Listen
       </button>
@@ -38,17 +38,17 @@ export default function ListenButton({
   return (
     <>
       {state === 'playing' ? (
-        <button type="button" onClick={onPause} className={CLASS}>
+        <button type="button" onClick={onPause} className={REPLY_ACTION_CLASS}>
           <Icon path={ICONS.pause} className="h-3.5 w-3.5" />
           Pause
         </button>
       ) : (
-        <button type="button" onClick={onResume} className={CLASS}>
+        <button type="button" onClick={onResume} className={REPLY_ACTION_CLASS}>
           <Icon path={ICONS.play} className="h-3.5 w-3.5" />
           Resume
         </button>
       )}
-      <button type="button" onClick={onStop} className={CLASS}>
+      <button type="button" onClick={onStop} className={REPLY_ACTION_CLASS}>
         <Icon path={ICONS.stop} className="h-3.5 w-3.5" />
         Stop
       </button>
