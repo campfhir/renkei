@@ -10,10 +10,13 @@ import {
   canMove,
   canRemove,
   canRestore,
+  cellText,
+  chartSpecOf,
   editable,
   editorReducer,
   fieldText,
   initEditor,
+  isResult,
   listNumber,
   nextRequest,
   openPart,
@@ -802,5 +805,102 @@ describe('a document’s blocks', () => {
       null,
       1,
     ]);
+  });
+});
+
+describe('a sheet of formulas', () => {
+  const book = (): DocumentOutline => ({
+    kind: 'workbook',
+    parts: [
+      {
+        id: '1',
+        label: 'Sales',
+        layout: null,
+        fields: [],
+        notes: null,
+        grid: {
+          columns: ['A', 'B'],
+          firstRow: 1,
+          rows: [
+            ['12', '0.5'],
+            ['=A1*2', ''],
+          ],
+          values: [
+            ['12', '50%'],
+            ['24', ''],
+          ],
+          truncated: false,
+        },
+        editable: true,
+      },
+    ],
+    layouts: [],
+    supports: ['setText'],
+  });
+
+  it('a cell shows what its formula comes to, and the formula with the caret in it', () => {
+    const start = opened(book());
+    expect(cellText(start, '1', 'A2')).toBe('24');
+    expect(isResult(start, '1', 'A2')).toBe(true);
+    expect(cellText(start, '1', 'B1')).toBe('50%');
+    expect(isResult(start, '1', 'B1')).toBe(false);
+    const inside = fold(start, { type: 'cellEntered', part: '1', field: 'A2' });
+    expect(cellText(inside, '1', 'A2')).toBe('=A1*2');
+    expect(cellText(inside, '1', 'A1')).toBe('12');
+    // Left as it was: the result again, and nothing to send.
+    const left = fold(inside, { type: 'committed', part: '1', field: 'A2' });
+    expect(cellText(left, '1', 'A2')).toBe('24');
+    expect(nextRequest(left)).toBeNull();
+  });
+
+  it('a formula typed stays on screen as typed until the file answers with its result', () => {
+    const typed = fold(
+      opened(book()),
+      { type: 'cellEntered', part: '1', field: 'A2' },
+      { type: 'typed', part: '1', field: 'A2', text: '=A1*3' },
+      { type: 'committed', part: '1', field: 'A2' }
+    );
+    expect(cellText(typed, '1', 'A2')).toBe('=A1*3');
+    expect(nextRequest(typed)?.ops).toEqual([
+      { op: 'setText', part: '1', field: 'A2', text: '=A1*3' },
+    ]);
+  });
+
+  it('a sheet with no results listed shows what its cells hold', () => {
+    const outline = book();
+    delete outline.parts[0].grid!.values;
+    expect(cellText(opened(outline), '1', 'A2')).toBe('=A1*2');
+  });
+});
+
+describe('a sheet’s chart', () => {
+  const chart = {
+    title: 'Revenue',
+    kind: 'bar' as const,
+    type: 'Bar',
+    categories: ['North', 'South'],
+    series: [
+      { name: 'Units', values: [12, null] },
+      { name: 'Units', values: [3, 4] },
+    ],
+  };
+
+  it('is drawn from its categories and series, two of one name told apart', () => {
+    expect(chartSpecOf(chart)).toMatchObject({
+      kind: 'bar',
+      title: 'Revenue',
+      columns: ['Category', 'Units', 'Units (2)'],
+      rows: [
+        ['North', 12, 3],
+        ['South', null, 4],
+      ],
+      x: 'Category',
+      series: ['Units', 'Units (2)'],
+    });
+  });
+
+  it('a pie is its first series; a kind that is not drawn has no request', () => {
+    expect(chartSpecOf({ ...chart, kind: 'donut' })?.series).toEqual(['Units']);
+    expect(chartSpecOf({ ...chart, kind: null, type: 'Scatter' })).toBeNull();
   });
 });

@@ -76,9 +76,25 @@ export function outlineForModel(outline: DocumentOutline) {
             columns: part.grid.columns,
             firstRow: part.grid.firstRow,
             rows: part.grid.rows.slice(0, SHOWN_ROWS),
+            // What each cell shows, where a sheet has formulas or number formats.
+            ...(part.grid.values &&
+            part.grid.values.some((line, row) =>
+              line.some((shown, column) => shown !== part.grid?.rows[row]?.[column])
+            )
+              ? { results: part.grid.values.slice(0, SHOWN_ROWS) }
+              : {}),
             ...(part.grid.truncated || part.grid.rows.length > SHOWN_ROWS
               ? { more: 'The sheet goes on past what is listed.' }
               : {}),
+          }
+        : {}),
+      ...(part.charts && part.charts.length > 0
+        ? {
+            charts: part.charts.map((chart) => ({
+              title: chart.title,
+              type: chart.type,
+              series: chart.series.map((series) => series.name),
+            })),
           }
         : {}),
     })),
@@ -91,7 +107,7 @@ export function fileEditTools(): LocalTool[] {
       def: {
         name: 'chat_outline_file',
         description:
-          'Read a Word (.docx), PowerPoint (.pptx), Excel (.xlsx) or CSV/TSV file of this chat as its parts — slides, paragraphs, sheets, the one table of a CSV — each with an id, its text fields, and for a sheet or table its cells. A paragraph’s layout is the kind of block it is (paragraph, heading1, bullet, numbered, quote…), and its indent how far in it is set. ' +
+          'Read a Word (.docx), PowerPoint (.pptx), Excel (.xlsx) or CSV/TSV file of this chat as its parts — slides, paragraphs, sheets, the one table of a CSV — each with an id, its text fields, and for a sheet or table its cells (rows: what each cell holds, a formula as its formula; results: what each shows, where that differs; charts: the sheet’s charts, which follow its cells). A paragraph’s layout is the kind of block it is (paragraph, heading1, bullet, numbered, quote…), and its indent how far in it is set. ' +
           'Call it before chat_edit_file: the ids and the version it answers with are what an edit names. Comments people left on the file that are still open come with it, each on the part it is about.',
         inputSchema: { type: 'object', properties: { ...FILE_PROPERTIES } },
       },

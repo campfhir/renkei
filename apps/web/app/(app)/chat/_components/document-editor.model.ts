@@ -21,8 +21,10 @@ import {
   type DocumentOutline,
   type EditOp,
   type EditOpName,
+  type OutlineChart,
   type OutlinePart,
 } from '@renkei/document-edit/pure';
+import { parseChartSpec, type ChartSpec } from '@renkei/ui/pure';
 
 export interface VersionRow {
   version: number;
@@ -79,6 +81,8 @@ export interface EditorState {
   restoring: boolean;
   /** The sheet chosen in a workbook, which shows one at a time. */
   open: string | null;
+  /** The cell the caret is in: it shows what it holds, a formula as its formula. */
+  editing: { part: string; field: string } | null;
   /** A sheet's name being typed on its tab. */
   renaming: { part: string; name: string } | null;
   comments: CommentRow[] | null;
@@ -124,6 +128,8 @@ export type EditorAction =
       moved?: Record<string, string | null>;
     }
   | { type: 'partOpened'; part: string }
+  /** The caret went into a cell. */
+  | { type: 'cellEntered'; part: string; field: string }
   /** A sheet's tab was pressed: it opens, or, already open, its name is edited. */
   | { type: 'tabPressed'; part: string }
   | { type: 'renameStarted'; part: string }
@@ -169,6 +175,7 @@ export function initEditor(filename: string): EditorState {
     viewOutline: null,
     restoring: false,
     open: null,
+    editing: null,
     renaming: null,
     comments: null,
     thread: null,
@@ -240,6 +247,61 @@ export function fieldText(state: EditorState, part: string, field: string): stri
   return state.drafts[draftKey(part, field)] ?? storedText(state, part, field) ?? '';
 }
 
+/**
+ * What a sheet's cell shows: what is being typed in it; with the caret
+ * in it, what it holds, so a formula can be read and changed; otherwise
+ * what it comes to — the formula's result, the number under its format.
+ */
+export function cellText(state: EditorState, part: string, field: string): string {
+  const typed = state.drafts[draftKey(part, field)];
+  if (typed !== undefined) return typed;
+  const held = storedText(state, part, field) ?? '';
+  if (state.editing?.part === part && state.editing.field === field) return held;
+  const grid = partOf(state, part)?.grid;
+  const at = parseCell(field);
+  if (!grid || !at) return held;
+  return grid.values?.[at.row - grid.firstRow]?.[at.column] ?? held;
+}
+
+/** Whether a cell shows the answer of a formula, not what was typed into it. */
+export function isResult(state: EditorState, part: string, field: string): boolean {
+  const held = storedText(state, part, field) ?? '';
+  return held.startsWith('=') && cellText(state, part, field) !== held;
+}
+
+/**
+ * A sheet's chart as a request the chart view draws, or null for one it
+ * does not: a kind that is not drawn, or more marks than the view takes.
+ * A pie is its first series, which is all a pie shows.
+ */
+export function chartSpecOf(chart: OutlineChart): ChartSpec | null {
+  if (chart.kind === null) return null;
+  const drawn = chart.kind === 'donut' ? chart.series.slice(0, 1) : chart.series;
+  // Two series of one name are told apart, as a table's columns must be.
+  const names: string[] = [];
+  for (const series of drawn) {
+    let name = series.name;
+    for (let copy = 2; names.includes(name) || name === CATEGORY; copy += 1) {
+      name = `${series.name} (${copy})`;
+    }
+    names.push(name);
+  }
+  const parsed = parseChartSpec({
+    kind: chart.kind,
+    title: chart.title,
+    columns: [CATEGORY, ...names],
+    rows: chart.categories.map((category, index) => [
+      category,
+      ...drawn.map((series) => series.values[index] ?? null),
+    ]),
+    x: CATEGORY,
+    series: names,
+  });
+  return parsed.ok ? parsed.spec : null;
+}
+
+const CATEGORY = 'Category';
+
 /** A part can be removed while it is not the only one. */
 export function canRemove(state: EditorState): boolean {
   return supports(state, 'remove') && shownParts(state).length > 1;
@@ -301,7 +363,13 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         ...state,
         drafts: { ...state.drafts, [draftKey(action.part, action.field)]: action.text },
       };
+    case 'cellEntered':
+      return { ...state, editing: { part: action.part, field: action.field } };
     case 'committed': {
+      // The caret has left the field, whatever became of what was typed.
+      if (state.editing?.part === action.part && state.editing.field === action.field) {
+        return editorReducer({ ...state, editing: null }, action);
+      }
       const key = draftKey(action.part, action.field);
       const typed = state.drafts[key];
       if (typed === undefined) return state;

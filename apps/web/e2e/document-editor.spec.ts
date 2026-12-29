@@ -266,14 +266,43 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
     await editor.getByRole('button', { name: 'Close' }).click();
     await expect(editor).toHaveCount(0);
 
-    // A workbook is its sheets: a cell typed in and left is saved, a formula shown as itself.
+    // A workbook is its sheets. The file the renderer wrote holds no chart, so the one a
+    // script's workbook would carry is put into what the server read of this one.
+    await page.route('**/outline', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.outline.parts[0].charts = [
+        {
+          title: 'Calls logged',
+          kind: 'bar',
+          type: 'Bar',
+          categories: ['Week 1', 'Week 2'],
+          series: [{ name: 'Logged', values: [12, 9] }],
+        },
+        { title: 'Spread', kind: null, type: 'Scatter', categories: [], series: [] },
+      ];
+      await route.fulfill({ response, json: body });
+    });
     await open('calls.xlsx');
     const grid = editor.getByTestId('document-editor-grid');
-    await expect(grid.getByRole('textbox', { name: 'B4' })).toHaveValue('=SUM(B2:B3)');
+    const charts = editor.getByTestId('document-editor-chart');
+    await expect(charts).toHaveCount(2);
+    await page.unroute('**/outline');
+    await expect(charts.nth(0)).toContainText('Calls logged');
+    await expect(charts.nth(0).locator('svg').first()).toBeVisible();
+    await expect(charts.nth(1)).toHaveText('Spread · Scatter chart, kept in the file');
+    if (SCREENS) await shot(page, testInfo, 'document-editor-desktop-excel-chart.png');
+    // A cell shows what its formula comes to, and the formula with the caret in it.
+    const total = grid.getByRole('textbox', { name: 'B4' });
+    await expect(total).toHaveValue('21');
+    await total.focus();
+    await expect(total).toHaveValue('=SUM(B2:B3)');
+    // A cell typed in and left is saved, and what reads it follows.
     const cell = grid.getByRole('textbox', { name: 'B2', exact: true });
     await expect(cell).toHaveValue('12');
     await cell.fill('15');
     expect(await edited(page, () => cell.blur())).toBe(2);
+    await expect(total).toHaveValue('24');
     // The open tab pressed again edits its name where it stands.
     await editor.getByRole('tab', { name: 'Calls', exact: true }).click();
     const sheetName = editor.getByRole('textbox', { name: 'Sheet name' });

@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-29',
     entries: [
       {
+        kind: 'added',
+        title: 'Workbooks show formula results and draw their charts',
+        detail:
+          "A sheet opened beside the chat shows what each formula comes to, under the cell's number format, and the formula itself while the caret is in the cell; results follow every change. The sheet's bar, line, area and pie charts are drawn under the grid from the same figures, and the sheet preview in the chat shows results too, also for a workbook a script wrote and nothing has calculated. The file keeps its formulas and charts as written.",
+      },
+      {
         kind: 'changed',
         title: 'Files a reply makes show where it made them',
         detail:

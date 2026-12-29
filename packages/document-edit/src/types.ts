@@ -31,8 +31,25 @@ export interface OutlineGrid {
   /** The first row's number. */
   firstRow: number;
   rows: string[][];
+  /**
+   * What each cell shows, beside what it holds in `rows`: a formula's
+   * result, a number under its format. Absent where the two never differ.
+   */
+  values?: string[][];
   /** True when the sheet goes on past what is listed. */
   truncated: boolean;
+}
+
+/** A chart a sheet holds, as the figures it draws. */
+export interface OutlineChart {
+  title: string;
+  /** How it is drawn; null for a kind of chart that is named and not drawn. */
+  kind: 'bar' | 'stacked-bar' | 'horizontal-bar' | 'line' | 'area' | 'donut' | null;
+  /** What Excel calls the kind: Bar, Line, Scatter… */
+  type: string;
+  categories: string[];
+  /** One value for each category; null where a cell holds no number. */
+  series: { name: string; values: (number | null)[] }[];
 }
 
 export interface OutlinePart {
@@ -49,6 +66,8 @@ export interface OutlinePart {
   editable: boolean;
   /** How far in the part is set, counted from 0: a list item's level, a paragraph's indent. */
   indent?: number;
+  /** A sheet's charts, read-only. */
+  charts?: OutlineChart[];
 }
 
 export interface OutlineLayout {

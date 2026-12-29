@@ -2,8 +2,10 @@
  * Excel workbooks (.xlsx): the sheets in tab order. A sheet is a part
  * whose fields are its cells, addressed as Excel does (`B2`), shown as a
  * grid of what each cell holds — a formula as its formula, since that is
- * what a person edits. A sheet's id is the workbook's own (`sheetId`),
- * which a move or a rename does not change.
+ * what a person edits — and beside it what each cell shows: the formula
+ * worked out (xlsx-values.ts), which is also what the sheet's charts are
+ * drawn from. A sheet's id is the workbook's own (`sheetId`), which a
+ * move or a rename does not change.
  *
  * A cell written here keeps its style. A formula cell gets no stored
  * result — the workbook is marked to recalculate when it is opened —
@@ -24,6 +26,7 @@ import {
   type OutlineGrid,
   type OutlinePart,
 } from './types';
+import { readValues, type WorkbookValues } from './xlsx-values';
 import {
   attr,
   child,
@@ -123,7 +126,7 @@ async function cellText(book: Book, cell: XmlElement): Promise<string> {
   return raw;
 }
 
-async function gridOf(book: Book, sheet: Sheet): Promise<OutlineGrid> {
+async function gridOf(book: Book, sheet: Sheet, values: WorkbookValues): Promise<OutlineGrid> {
   const data = child(await book.pack.root(sheet.part), 'sheetData');
   const cells = new Map<string, string>();
   let lastRow = 0;
@@ -148,23 +151,36 @@ async function gridOf(book: Book, sheet: Sheet): Promise<OutlineGrid> {
   const rowCount = Math.min(Math.max(lastRow + 3, 8), MAX_ROWS);
   const columnCount = Math.min(Math.max(lastColumn + 2, 6), MAX_COLUMNS);
   const rows: string[][] = [];
+  const results: string[][] = [];
   for (let row = 1; row <= rowCount; row += 1) {
     const line: string[] = [];
+    const result: string[] = [];
     for (let column = 0; column < columnCount; column += 1) {
-      line.push(cells.get(`${row}:${column}`) ?? '');
+      const held = cells.get(`${row}:${column}`) ?? '';
+      line.push(held);
+      result.push(held === '' ? '' : values.shown(sheet.name, row, column + 1));
     }
     rows.push(line);
+    results.push(result);
   }
   return {
     columns: Array.from({ length: columnCount }, (_, index) => columnName(index)),
     firstRow: 1,
     rows,
+    values: results,
     truncated,
   };
 }
 
 async function outlineOf(book: Book): Promise<DocumentOutline> {
   const parts: OutlinePart[] = [];
+  const values = await readValues(
+    book.pack,
+    book.workbook,
+    book.root,
+    book.sheets,
+    await sharedStrings(book)
+  );
   for (const sheet of book.sheets) {
     parts.push({
       id: sheet.id,
@@ -172,8 +188,9 @@ async function outlineOf(book: Book): Promise<DocumentOutline> {
       layout: null,
       fields: [],
       notes: null,
-      grid: await gridOf(book, sheet),
+      grid: await gridOf(book, sheet, values),
       editable: true,
+      charts: await values.charts(sheet.name),
     });
   }
   return {

@@ -167,3 +167,79 @@ describe('a workbook the chat’s own renderer made', () => {
     expect(cell(after, 'Units sold', 'B2')).toBe('1300');
   });
 });
+
+describe('a workbook a script wrote, never calculated', () => {
+  const charts = (): Uint8Array =>
+    new Uint8Array(readFileSync(join(__dirname, 'fixtures', 'python-charts.xlsx')));
+  const shown = (outline: DocumentOutline, name: string, reference: string) => {
+    const at = parseCell(reference)!;
+    return sheet(outline, name).grid.values?.[at.row - 1]?.[at.column];
+  };
+
+  it('shows what each formula comes to, under the cell’s format, and keeps the formula to edit', async () => {
+    const outline = await readOutline('book.xlsx', charts());
+    expect(cell(outline, 'Sales', 'D2')).toBe('=B2*C2');
+    expect(shown(outline, 'Sales', 'D2')).toBe('$30.00');
+    expect(shown(outline, 'Sales', 'B5')).toBe('24');
+    expect(shown(outline, 'Sales', 'D5')).toBe('$96.00');
+    expect(shown(outline, 'Sales', 'E2')).toBe('31.3%');
+    expect(shown(outline, 'Sales', 'E5')).toBe('100.0%');
+    // A name, a lookup, a day, another sheet.
+    expect(shown(outline, 'Sales', 'B7')).toBe('19.20');
+    expect(shown(outline, 'Sales', 'B8')).toBe('South');
+    expect(shown(outline, 'Sales', 'B9')).toBe('2026-02-04');
+    expect(shown(outline, 'Rates', 'B2')).toBe('96');
+    // What is not a formula shows as it is; an empty cell shows nothing.
+    expect(shown(outline, 'Sales', 'A2')).toBe('North');
+    expect(shown(outline, 'Sales', 'C5')).toBe('');
+    // A function this does not know is an error in the cell, with its formula kept.
+    expect(shown(outline, 'Sales', 'B10')).toBe('#NAME?');
+    expect(cell(outline, 'Sales', 'B10')).toBe('=WEBSERVICE("x")');
+  });
+
+  it('a changed cell changes every result that reads it', async () => {
+    const before = await readOutline('book.xlsx', charts());
+    const edited = await edit(charts(), [
+      { op: 'setText', part: sheet(before, 'Sales').id, field: 'B2', text: '20' },
+    ]);
+    expect(shown(edited.outline, 'Sales', 'D2')).toBe('$50.00');
+    expect(shown(edited.outline, 'Sales', 'D5')).toBe('$116.00');
+    expect(shown(edited.outline, 'Rates', 'B2')).toBe('116');
+    // The file still holds the formula, not the figure.
+    expect(await xmlOf(edited.bytes, 'xl/worksheets/sheet1.xml')).toContain('<f>B2*C2</f>');
+  });
+
+  it('reads the sheet’s charts as the figures they draw', async () => {
+    const outline = await readOutline('book.xlsx', charts());
+    const [bar, line, pie, scatter] = sheet(outline, 'Sales').charts ?? [];
+    expect(bar).toEqual({
+      title: 'Revenue by region',
+      kind: 'bar',
+      type: 'Bar',
+      categories: ['North', 'South', 'West'],
+      series: [{ name: 'Revenue', values: [30, 36, 30] }],
+    });
+    expect(line.kind).toBe('line');
+    expect(line.series.map((series) => series.name)).toEqual(['Units', 'Price']);
+    expect(line.series[1].values).toEqual([2.5, 4, 10]);
+    // No title of its own: its one series names it.
+    expect(pie).toMatchObject({ title: 'Share', kind: 'donut', type: 'Pie' });
+    expect(pie.series[0].values[0]).toBeCloseTo(0.3125);
+    // A kind that is not drawn is still named.
+    expect(scatter).toMatchObject({ title: 'Price against units', kind: null, type: 'Scatter' });
+    expect(sheet(outline, 'Rates').charts).toEqual([]);
+  });
+
+  it('a chart follows the cells it is drawn from, and stays in the file', async () => {
+    const before = await readOutline('book.xlsx', charts());
+    const edited = await edit(charts(), [
+      { op: 'setText', part: sheet(before, 'Sales').id, field: 'B4', text: '5' },
+      { op: 'setText', part: sheet(before, 'Sales').id, field: 'A4', text: 'East' },
+    ]);
+    const bar = sheet(edited.outline, 'Sales').charts?.[0];
+    expect(bar?.categories).toEqual(['North', 'South', 'East']);
+    expect(bar?.series[0].values).toEqual([30, 36, 50]);
+    const zip = await JSZip.loadAsync(edited.bytes);
+    expect(Object.keys(zip.files).filter((name) => name.startsWith('xl/charts/'))).toHaveLength(4);
+  });
+});

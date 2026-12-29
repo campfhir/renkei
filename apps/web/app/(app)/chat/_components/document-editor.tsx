@@ -22,6 +22,7 @@ import { createPortal } from 'react-dom';
 import {
   Badge,
   Button,
+  ChartView,
   Count,
   IconButton,
   Input,
@@ -50,11 +51,14 @@ import {
   canMove,
   canRemove,
   canRestore,
+  cellText,
+  chartSpecOf,
   editable,
   editorReducer,
   fieldText,
   listNumber,
   initEditor,
+  isResult,
   nextRequest,
   openPart,
   saving,
@@ -508,11 +512,16 @@ function PartCard({
   );
 }
 
+/** A value set as a figure: a number, with its sign, symbol, separators or percent. */
+const NUMERIC = /^[-(]?[$€£¥]?[\d.,]+%?\)?$/;
+
 /**
  * A workbook, or a table on its own: the chosen sheet as a grid of cells
  * to type in, and under it, where a spreadsheet keeps them, the sheets
  * as tabs. The open tab pressed again, or its pencil, edits its name in
- * place. A CSV file is one grid and has no tabs.
+ * place. A CSV file is one grid and has no tabs. A cell shows what its
+ * formula comes to and, with the caret in it, the formula; the sheet's
+ * charts are drawn under the grid from the same results.
  */
 function Workbook({
   state,
@@ -566,7 +575,7 @@ function Workbook({
                   </th>
                   {grid.columns.map((_column, columnIndex) => {
                     const reference = `${columnName(columnIndex)}${row}`;
-                    const value = fieldText(state, sheet.id, reference);
+                    const value = cellText(state, sheet.id, reference);
                     return (
                       <td
                         key={reference}
@@ -575,6 +584,10 @@ function Workbook({
                         <input
                           aria-label={reference}
                           value={value}
+                          data-result={isResult(state, sheet.id, reference) ? '' : undefined}
+                          onFocus={() =>
+                            dispatch({ type: 'cellEntered', part: sheet.id, field: reference })
+                          }
                           readOnly={!supports(state, 'setText')}
                           onChange={(event) =>
                             dispatch({
@@ -591,7 +604,7 @@ function Workbook({
                             if (event.key === 'Enter') event.currentTarget.blur();
                           }}
                           className={`block w-full min-w-28 bg-transparent px-2 py-1 text-gray-900 outline-none focus:ring-2 focus:ring-blue-500 focus:ring-inset dark:text-gray-100 ${
-                            /^-?[\d.,]+%?$/.test(value) ? 'text-right tabular-nums' : ''
+                            NUMERIC.test(value) ? 'text-right tabular-nums' : ''
                           }`}
                         />
                       </td>
@@ -608,6 +621,23 @@ function Workbook({
           The first {grid.rows.length} rows and {grid.columns.length} columns.
         </p>
       ) : null}
+      {(sheet.charts ?? []).map((chart, index) => {
+        const spec = chartSpecOf(chart);
+        return spec ? (
+          <div key={index} data-testid="document-editor-chart">
+            <ChartView spec={spec} />
+          </div>
+        ) : (
+          <p
+            key={index}
+            data-testid="document-editor-chart"
+            className="rounded-md border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-400"
+          >
+            {chart.title ? `${chart.title} · ` : ''}
+            {chart.type} chart, kept in the file
+          </p>
+        );
+      })}
       {tabbed ? (
         <div className="sticky -bottom-3 z-10 -mb-3 mt-auto flex items-center gap-1 border-t border-gray-200 bg-gray-50 py-2 dark:border-gray-800 dark:bg-black">
           <div
