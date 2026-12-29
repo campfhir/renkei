@@ -196,6 +196,11 @@ test('the files a reply produced are shown as pictures of their first page, each
       if (!picture || !link) throw new Error('A card is missing its picture or its Download.');
       expect(link.y).toBeGreaterThan(picture.y + picture.height - 1);
     }
+    // The files sit where the reply made them: the words that follow come after the last.
+    const closing = await page.getByText('Here are the quarter files.').boundingBox();
+    const lastCard = await deck.boundingBox();
+    if (!closing || !lastCard) throw new Error('The reply is missing its closing words or a file.');
+    expect(closing.y).toBeGreaterThan(lastCard.y + lastCard.height - 1);
     const copy = page.getByRole('button', { name: 'Copy', exact: true }).last();
     await expect(copy).toBeVisible();
     await expect(copy.locator('xpath=..').getByTestId('artifact-download')).toHaveCount(0);

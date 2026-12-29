@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-29',
     entries: [
       {
+        kind: 'changed',
+        title: 'Files a reply makes show where it made them',
+        detail:
+          'A file a reply produced is now previewed at the point in the reply where it was made, with the words that follow after it, instead of all files gathering under the reply.',
+      },
+      {
         kind: 'added',
         title: 'Edit Word, PowerPoint, Excel and CSV files beside the chat',
         detail:
