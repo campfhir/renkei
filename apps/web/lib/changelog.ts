@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Report a problem and rate chat replies',
+        detail:
+          "Report a problem from the account menu or an error page, with your recent warnings and errors if you tick the box, and rate a chat reply thumbs up or down with an optional comment. Both go to your organization's administrators, who read, copy and remove them on Organization › Reports and can ask a chat for them. Administrators are told of each reported problem; ratings can be switched on in Preferences › Notifications and then arrive as one count an hour at most.",
+      },
+      {
+        kind: 'added',
         title: 'Download your recovery key, and start over if it is lost',
         detail:
           'The key dialog and Preferences › Security now save your encryption key as a file as well as copying it. If the key is lost, "I lost my key" on the dialog that asks for it lets you start over with a new one after signing in again: what was kept under the old key cannot be opened afterwards.',

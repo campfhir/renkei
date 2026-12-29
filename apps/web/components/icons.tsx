@@ -58,6 +58,12 @@ export const ICONS = {
   checkboxChecked:
     'M6 5h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8.5 12l2.5 2.5 4.5-5',
   check: 'M5 12.5l4.5 4.5L19 7',
+  /** A hand, thumb up — a reply rated good. */
+  thumbUp:
+    'M7 10v10M7 10l4-7a2 2 0 0 1 2 2v4h5.2a2 2 0 0 1 2 2.4l-1.3 6a2 2 0 0 1-2 1.6H7M3 10h4v10H3z',
+  /** The same hand turned over — a reply rated bad. */
+  thumbDown:
+    'M17 14V4M17 14l-4 7a2 2 0 0 1-2-2v-4H5.8a2 2 0 0 1-2-2.4l1.3-6a2 2 0 0 1 2-1.6H17M21 14h-4V4h4z',
   /** A ring around a dot — the unread badge, "put it back". */
   unreadDot: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 12h.01',
   folder: 'M3 19V5h6l2 3h10v11z',

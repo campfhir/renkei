@@ -167,4 +167,26 @@ export const sessionScenarios: Scenario<DataStore>[] = [
       await store.sessions.latestRolesOf('nobody'),
     ],
   },
+  {
+    method: 'sessions.subjectsWithRole',
+    name: 'each person once, by subject, on a session that has not expired',
+    fixture: {
+      sessions: [
+        { ...session(1, 'cy', new Date('2029-12-01T00:00:00.000Z')), roles: ['user', 'admin'] },
+        { ...session(2, 'ann', new Date('2029-12-01T00:00:00.000Z')), roles: ['admin'] },
+        { ...session(3, 'ann', new Date('2029-12-02T00:00:00.000Z')), roles: ['admin'] },
+        { ...session(4, 'bob', new Date('2029-12-01T00:00:00.000Z')), roles: ['user'] },
+        {
+          ...session(5, 'dee', new Date('2029-12-01T00:00:00.000Z')),
+          roles: ['admin'],
+          expires_at: new Date('2029-12-05T00:00:00.000Z'),
+        },
+      ],
+    },
+    run: async (store) => [
+      await store.sessions.subjectsWithRole('admin', new Date('2029-12-10T00:00:00.000Z')),
+      await store.sessions.subjectsWithRole('admin', new Date('2029-12-04T00:00:00.000Z')),
+      await store.sessions.subjectsWithRole('nobody', new Date('2029-12-04T00:00:00.000Z')),
+    ],
+  },
 ];

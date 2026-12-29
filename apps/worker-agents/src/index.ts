@@ -34,6 +34,7 @@ import {
 import { createOptimizationSweep, OPTIMIZATION_SWEEP_INTERVAL_MS } from './optimization-sweep';
 import { createScheduleSweep } from './schedule-sweep';
 import { createBriefingSweep, BRIEFING_SWEEP_MS } from './briefing-sweep';
+import { createRatingsDigestSweep, RATINGS_DIGEST_SWEEP_MS } from './ratings-digest-sweep';
 import { createApprovalSweep, APPROVAL_SWEEP_MS } from './approval-sweep';
 import { createDeadRunSweep, DEAD_RUN_SWEEP_MS } from './dead-run-sweep';
 import {
@@ -102,6 +103,15 @@ async function main(): Promise<void> {
       'worker-agents/briefing-sweep',
       BRIEFING_SWEEP_MS,
       createBriefingSweep(queue.producer)
+    ),
+    // What people rated, told to the administrators who asked: the
+    // store's claim holds it to once an hour and to one replica.
+    schedulePeriodicSweep(
+      logger,
+      'ratings digest',
+      'worker-agents/ratings-digest',
+      RATINGS_DIGEST_SWEEP_MS,
+      createRatingsDigestSweep()
     ),
     // Approval timeouts + heals: card claims are optimistically locked and
     // duplicate resume enqueues replay harmlessly.

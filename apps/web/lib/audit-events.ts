@@ -157,6 +157,9 @@ export type AuditAction =
   | 'code.env.deleted'
   /** A person asked for a larger checkout on a code space (details: requestedBytes). */
   | 'code.size_requested'
+  /** A person reported a problem to the administrators; an administrator removed reports (details: count). */
+  | 'report.filed'
+  | 'report.removed'
   /** An admin approved or denied that ask (details: decision, requestedBytes). */
   | 'code.size_request_decided'
   /** A repository's Pipelines switch or variables, changed from a code space's page. */

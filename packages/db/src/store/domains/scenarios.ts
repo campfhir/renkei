@@ -75,6 +75,7 @@ import { userKeyScenarios } from './user-keys/scenarios';
 import { queueScenarios } from './queues/scenarios';
 import { runTokenScenarios } from './run-tokens/scenarios';
 import { toolScriptRunScenarios } from './tool-script-runs/scenarios';
+import { reportScenarios } from './reports/scenarios';
 import { knowledgeReindexRunScenarios } from './knowledge-reindex-runs/scenarios';
 import { oauthTokenScenarios } from './oauth-tokens/scenarios';
 import { phiAccessScenarios } from './phi-access/scenarios';
@@ -186,6 +187,7 @@ export const SCENARIOS: Scenario<DataStore>[] = [
   ...queueScenarios,
   ...runTokenScenarios,
   ...toolScriptRunScenarios,
+  ...reportScenarios,
   ...knowledgeReindexRunScenarios,
   ...oauthTokenScenarios,
   ...phiAccessScenarios,

@@ -51,6 +51,9 @@ const BY_KIND: Record<string, NotificationGlyph> = {
   // not read as one more Salesforce/Jira event.
   change_request: { icon: 'changeRequest', tone: 'amber', title: 'A change request is waiting' },
   change_result: { icon: 'changeRequest', tone: 'blue', title: 'A change request finished' },
+  // To administrators: what people reported and rated (Organization › Reports).
+  report_issue: { icon: 'flag', tone: 'amber', title: 'Someone reported a problem' },
+  report_ratings: { icon: 'thumbDown', tone: 'blue', title: 'Chat replies were rated' },
 };
 
 const BY_NOTICE: Record<NoticeIcon, Pick<NotificationGlyph, 'icon' | 'tone'>> = {

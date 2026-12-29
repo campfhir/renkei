@@ -121,7 +121,10 @@ import DiffView, { Counts } from '../../code/_components/diff-view';
 import AttachmentChip from './attachment-chip';
 import ArtifactInline from './artifact-inline';
 import CodePane from './code-pane';
+import { isRecord } from '@renkei/guards';
 import ListenButton from './listen-button';
+import ReplyRating from './reply-rating';
+import { ratedReply, ratingsByTurn, type Thumb } from './reply-rating.model';
 import Markdown from './markdown';
 import ImageCard from './image-card';
 import MockupCard from './mockup-card';
@@ -268,6 +271,22 @@ export default function MessageList({
   const [pinned, setPinned] = useState(true);
   const overlaid = overlay != null;
 
+  // The person's own ratings of this chat's replies, read once: a thumb
+  // they pressed before shows as pressed.
+  const [ratings, setRatings] = useState<Map<string, Thumb>>(() => new Map());
+  useEffect(() => {
+    let current = true;
+    fetch(`/api/reports/ratings?chatId=${encodeURIComponent(chatId)}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: unknown) => {
+        if (current && isRecord(body)) setRatings(ratingsByTurn(body.ratings));
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [chatId]);
+
   // How many passages the agent had written when the reader left the
   // bottom: one written since is a new message, and the way back goes to
   // its top (message-list.model.ts).
@@ -372,6 +391,7 @@ export default function MessageList({
                 streaming={running && group.key === lastTurnKey}
                 speech={speech}
                 speechKey={group.key}
+                rated={ratings.get(group.key) ?? null}
                 permission={running && group.key === lastTurnKey ? permission : null}
                 code={code}
                 subagents={subagents}
@@ -615,6 +635,7 @@ function Reply({
   streaming,
   speech,
   speechKey,
+  rated,
   permission,
   code,
   subagents,
@@ -638,6 +659,8 @@ function Reply({
   streaming: boolean;
   speech: ReplySpeech | null;
   speechKey: string;
+  /** The person's own earlier rating of this reply, once read. */
+  rated: Thumb | null;
   permission: PermissionPrompt | null;
   code: CodeActions | null;
   subagents: Record<string, SubagentProgress>;
@@ -871,6 +894,16 @@ function Reply({
               onStop={speech.onStop}
             />
           ) : null}
+          <ReplyRating
+            reply={ratedReply({
+              chatId,
+              turnKey: speechKey,
+              replies: messages,
+              prompt: prompts.map(promptText).filter(Boolean).join('\n\n'),
+              reply: copyText,
+            })}
+            rated={rated}
+          />
         </div>
       ) : null}
     </div>

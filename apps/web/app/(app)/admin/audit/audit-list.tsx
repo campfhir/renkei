@@ -53,6 +53,12 @@ function describe(event: AuditEventRow): string {
       return `cloned the repository of code space “${event.targetLabel ?? 'unnamed'}”`;
     case 'code.space.deleted':
       return `deleted code space “${event.targetLabel ?? 'unnamed'}”`;
+    case 'encryption-key.lost':
+      return 'started over with a new encryption key';
+    case 'report.filed':
+      return 'reported a problem';
+    case 'report.removed':
+      return `removed ${typeof details.count === 'number' ? details.count : 'some'} reports`;
     case 'code.size_requested':
       return `asked for a larger checkout on code space “${event.targetLabel ?? 'unnamed'}”`;
     case 'code.size_request_decided':

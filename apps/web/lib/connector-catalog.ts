@@ -671,7 +671,7 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     configKey: 'logs',
     label: 'Renkei logs',
     summary:
-      "Your own activity in Renkei's log, self-scoped the same way the web Logs page scopes a non-admin.",
+      "Your own activity in Renkei's log, self-scoped the same way the web Logs page scopes a non-admin. Administrators also read what people reported and how they rated replies.",
     toolPrefix: 'log_*',
     category: 'renkei',
     keywords: ['activity', 'audit', 'history'],

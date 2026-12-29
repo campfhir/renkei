@@ -7693,6 +7693,231 @@ exports[`scenarios: m-r queues.retry: with attempts, a consumer that lost its le
 ]
 `;
 
+exports[`scenarios: m-r reports.claimRatingsDigest: counts and marks every rating not yet told of; a second caller gets nothing 1`] = `
+[
+  {
+    "down": 2,
+    "up": 1,
+  },
+  {
+    "down": 0,
+    "up": 0,
+  },
+  [
+    [
+      "00000000-0000-4000-8000-000000000003",
+      {
+        "$date": "2026-01-01T10:00:00.000Z",
+      },
+    ],
+    [
+      "00000000-0000-4000-8000-000000000004",
+      {
+        "$date": "2026-01-01T10:00:00.000Z",
+      },
+    ],
+    [
+      "00000000-0000-4000-8000-000000000002",
+      {
+        "$date": "2026-01-01T10:00:00.000Z",
+      },
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: m-r reports.claimRatingsDigest: takes nothing while a digest went out within the quiet span, then takes what gathered 1`] = `
+[
+  {
+    "down": 0,
+    "up": 0,
+  },
+  [
+    [
+      "00000000-0000-4000-8000-000000000003",
+      null,
+    ],
+    [
+      "00000000-0000-4000-8000-000000000002",
+      null,
+    ],
+    [
+      "00000000-0000-4000-8000-000000000001",
+      {
+        "$date": "2026-01-01T09:20:00.000Z",
+      },
+    ],
+  ],
+  {
+    "down": 1,
+    "up": 1,
+  },
+]
+`;
+
+exports[`scenarios: m-r reports.delete: the rows named, and how many went 1`] = `
+[
+  2,
+  0,
+  [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000005",
+    "00000000-0000-4000-8000-000000000002",
+  ],
+]
+`;
+
+exports[`scenarios: m-r reports.fileIssue: an issue as sent, with what was attached 1`] = `
+[
+  {
+    "announcedAt": null,
+    "chatId": null,
+    "comment": "Save does nothing",
+    "details": {
+      "logs": [
+        {
+          "level": "error",
+          "message": "refused",
+        },
+      ],
+    },
+    "kind": "issue",
+    "model": null,
+    "page": "/preferences",
+    "rating": null,
+    "subject": "ann",
+    "turnKey": null,
+  },
+  "Save does nothing",
+]
+`;
+
+exports[`scenarios: m-r reports.get: the row, or null 1`] = `
+[
+  {
+    "announcedAt": null,
+    "chatId": "00000000-0000-4000-8000-c00000000001",
+    "comment": "wrong total",
+    "createdAt": {
+      "$date": "2026-01-01T09:02:00.000Z",
+    },
+    "details": {},
+    "id": "00000000-0000-4000-8000-000000000002",
+    "kind": "rating",
+    "model": "stub-1",
+    "page": null,
+    "rating": "down",
+    "subject": "ann",
+    "turnKey": "t-2",
+    "updatedAt": {
+      "$date": "2026-01-01T09:02:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r reports.list: newest first, ties by id, of one kind or both, up to the limit 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000005",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000005",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004",
+  ],
+]
+`;
+
+exports[`scenarios: m-r reports.rate: one row per person per reply: rating again changes it and keeps when it was first made 1`] = `
+[
+  {
+    "announcedAt": null,
+    "chatId": "00000000-0000-4000-8000-c00000000001",
+    "comment": null,
+    "createdAt": {
+      "$date": "2026-01-01T09:02:00.000Z",
+    },
+    "details": {
+      "reply": "Forty-two.",
+    },
+    "id": "00000000-0000-4000-8000-000000000002",
+    "kind": "rating",
+    "model": "stub-2",
+    "page": null,
+    "rating": "up",
+    "subject": "ann",
+    "turnKey": "t-2",
+    "updatedAt": {
+      "$date": "2026-01-01T09:30:00.000Z",
+    },
+  },
+  {
+    "announcedAt": null,
+    "chatId": "00000000-0000-4000-8000-c00000000001",
+    "comment": "too long",
+    "createdAt": {
+      "$date": "2026-01-01T09:31:00.000Z",
+    },
+    "details": {},
+    "kind": "rating",
+    "model": null,
+    "page": null,
+    "rating": "down",
+    "subject": "cy",
+    "turnKey": "t-2",
+    "updatedAt": {
+      "$date": "2026-01-01T09:31:00.000Z",
+    },
+  },
+  4,
+]
+`;
+
+exports[`scenarios: m-r reports.ratingsOf: a person's own, in one chat, by turn 1`] = `
+[
+  [
+    {
+      "rating": "up",
+      "turnKey": "t-1",
+    },
+    {
+      "rating": "down",
+      "turnKey": "t-2",
+    },
+  ],
+  [
+    {
+      "rating": "down",
+      "turnKey": "t-1",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r reports.unrate: the person's own rating of that reply only 1`] = `
+[
+  true,
+  false,
+  false,
+  [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000005",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+]
+`;
+
 exports[`scenarios: m-r resourceGrants.activeGrantees: expired grantees left out 1`] = `
 [
   [

@@ -60,6 +60,17 @@ export function postgresSessions(db: () => Kysely<DB>): SessionStore {
         .executeTakeFirst();
       return row ? row.roles : null;
     },
+    async subjectsWithRole(role, now) {
+      const rows = await db()
+        .selectFrom('sessions')
+        .select('subject')
+        .distinct()
+        .where('expires_at', '>', now)
+        .where(sql<boolean>`${role} = ANY(roles)`)
+        .orderBy('subject')
+        .execute();
+      return rows.map((row) => row.subject);
+    },
     async deleteForSubject(subject) {
       const result = await db()
         .deleteFrom('sessions')

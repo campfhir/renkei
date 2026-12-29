@@ -169,6 +169,18 @@ export interface NotificationPrefs {
    */
   openInSourceApp: boolean;
   /**
+   * For administrators, on by default: a notification each time somebody
+   * reports a problem (Organization › Reports). Nobody else is sent one,
+   * whatever this says.
+   */
+  reportIssues: boolean;
+  /**
+   * For administrators, off by default: ratings of chat replies can come
+   * often, so nothing is sent unless this is on, and then never one each
+   * but a count of what gathered, at most once an hour.
+   */
+  reportRatings: boolean;
+  /**
    * connector → category → delivery. Absent = the category default for
    * `app`, off for `email`/`webex`. Category, not per-act: an act-by-act
    * grid times three channels was tried (see the preferences form's own
@@ -229,6 +241,8 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   agentShared: { app: true, email: false, webex: false },
   chatReplyDesktop: false,
   openInSourceApp: true,
+  reportIssues: true,
+  reportRatings: false,
   acts: {},
   agentOverrides: {},
   toastsEnabled: true,
@@ -458,6 +472,8 @@ export function parseNotificationPrefs(stored: unknown): NotificationPrefs {
     agentShared: deliveryPrefs(raw.agentShared, DEFAULT_NOTIFICATION_PREFS.agentShared),
     chatReplyDesktop: boolOr(raw.chatReplyDesktop, DEFAULT_NOTIFICATION_PREFS.chatReplyDesktop),
     openInSourceApp: boolOr(raw.openInSourceApp, DEFAULT_NOTIFICATION_PREFS.openInSourceApp),
+    reportIssues: boolOr(raw.reportIssues, DEFAULT_NOTIFICATION_PREFS.reportIssues),
+    reportRatings: boolOr(raw.reportRatings, DEFAULT_NOTIFICATION_PREFS.reportRatings),
     acts: actsMap(raw.acts),
     agentOverrides: agentOverridesMap(raw.agentOverrides),
     toastsEnabled: boolOr(raw.toastsEnabled, DEFAULT_NOTIFICATION_PREFS.toastsEnabled),
