@@ -10,7 +10,8 @@
  * a type is one `DocumentEditor` in the registry (index.ts).
  */
 
-export type DocumentKind = 'slides' | 'document' | 'workbook';
+/** `table` is one grid with no sheets around it: a CSV or TSV file. */
+export type DocumentKind = 'slides' | 'document' | 'workbook' | 'table';
 
 /** What a field of text is, for how the editor draws and labels it. */
 export type FieldRole = 'title' | 'subtitle' | 'body' | 'text' | 'heading' | 'paragraph' | 'cell';
@@ -46,6 +47,8 @@ export interface OutlinePart {
   grid: OutlineGrid | null;
   /** False for a part that can be moved or removed but not written in (a table, a picture). */
   editable: boolean;
+  /** How far in the part is set, counted from 0: a list item's level, a paragraph's indent. */
+  indent?: number;
 }
 
 export interface OutlineLayout {
@@ -54,7 +57,15 @@ export interface OutlineLayout {
 }
 
 export type EditOpName =
-  'move' | 'remove' | 'duplicate' | 'add' | 'setText' | 'setNotes' | 'setLayout' | 'rename';
+  | 'move'
+  | 'remove'
+  | 'duplicate'
+  | 'add'
+  | 'setText'
+  | 'setNotes'
+  | 'setLayout'
+  | 'rename'
+  | 'indent';
 
 export interface DocumentOutline {
   kind: DocumentKind;
@@ -79,7 +90,9 @@ export type EditOp =
   | { op: 'setText'; part: string; field: string; text: string }
   | { op: 'setNotes'; part: string; text: string }
   | { op: 'setLayout'; part: string; layout: string }
-  | { op: 'rename'; part: string; name: string };
+  | { op: 'rename'; part: string; name: string }
+  /** One step further in, or back out. */
+  | { op: 'indent'; part: string; by: 1 | -1 };
 
 export type EditErrorCode =
   /** The bytes are not a file of this type, or one this editor cannot take apart. */

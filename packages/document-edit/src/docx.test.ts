@@ -33,7 +33,9 @@ describe('a document python-docx made', () => {
     expect(part(outline, 'Board memo').fields[0].role).toBe('heading');
     expect(part(outline, 'North led').fields[0].role).toBe('paragraph');
     expect(styleName(outline, 'Detail')).toBe('Heading 1');
-    expect(styleName(outline, 'North led')).toBe('List Bullet');
+    expect(styleName(outline, 'North led')).toBe('Bulleted list');
+    expect(styleName(outline, 'Board memo')).toBe('Title');
+    expect(styleName(outline, 'The quarter closed ahead of plan.')).toBe('Text');
     expect(part(outline, 'Table, 2 × 2').editable).toBe(false);
     expect(part(outline, 'Table, 2 × 2').fields).toEqual([]);
   });
@@ -93,7 +95,7 @@ describe('a document python-docx made', () => {
       'Table, 2 × 2',
       'Closing & <thanks>.',
     ]);
-    expect(styleName(edited.outline, 'West opened')).toBe('List Bullet');
+    expect(styleName(edited.outline, 'West opened')).toBe('Bulleted list');
     expect(edited.moved[part(before, 'Revenue grew twelve percent on the year.').id]).toBeNull();
     const copied = await edit(edited.bytes, [
       { op: 'duplicate', part: part(edited.outline, 'Table, 2 × 2').id },
@@ -104,20 +106,81 @@ describe('a document python-docx made', () => {
   it('a paragraph added after a heading is body text, not another heading', async () => {
     const before = await readOutline('memo.docx', memo());
     const edited = await edit(memo(), [{ op: 'add', after: part(before, 'Detail').id }]);
-    expect(styleName(edited.outline, 'New paragraph')).toBe('Normal');
+    expect(styleName(edited.outline, 'New paragraph')).toBe('Text');
   });
 
-  it('changes a paragraph’s style to one the document has', async () => {
+  it('makes a block a heading, a quote, plain text again', async () => {
     const before = await readOutline('memo.docx', memo());
-    const heading2 = before.layouts.find((layout) => layout.name === 'Heading 2')!;
-    const edited = await edit(memo(), [
-      { op: 'setLayout', part: part(before, 'North led').id, layout: heading2.id },
-    ]);
-    expect(styleName(edited.outline, 'North led')).toBe('Heading 2');
-    expect(part(edited.outline, 'North led').fields[0].role).toBe('heading');
+    const id = part(before, 'North led').id;
+    const heading = await edit(memo(), [{ op: 'setLayout', part: id, layout: 'heading2' }]);
+    expect(styleName(heading.outline, 'North led')).toBe('Heading 2');
+    expect(part(heading.outline, 'North led').fields[0].role).toBe('heading');
+    const quote = await edit(heading.bytes, [{ op: 'setLayout', part: id, layout: 'quote' }]);
+    expect(styleName(quote.outline, 'North led')).toBe('Quote');
+    const plain = await edit(quote.bytes, [{ op: 'setLayout', part: id, layout: 'paragraph' }]);
+    expect(styleName(plain.outline, 'North led')).toBe('Text');
     await expect(
-      edit(memo(), [{ op: 'setLayout', part: part(before, 'North led').id, layout: 'Nope' }])
+      edit(memo(), [{ op: 'setLayout', part: id, layout: 'Nope' }])
     ).rejects.toMatchObject({ code: 'NO_SUCH_TARGET' });
+  });
+
+  it('makes text a numbered list that runs on from one item to the next', async () => {
+    const before = await readOutline('memo.docx', memo());
+    const edited = await edit(memo(), [
+      {
+        op: 'setLayout',
+        part: part(before, 'The quarter closed ahead of plan.').id,
+        layout: 'numbered',
+      },
+      {
+        op: 'setLayout',
+        part: part(before, 'Revenue grew twelve percent on the year.').id,
+        layout: 'numbered',
+      },
+    ]);
+    expect(styleName(edited.outline, 'The quarter closed ahead of plan.')).toBe('Numbered list');
+    expect(styleName(edited.outline, 'Revenue grew twelve percent on the year.')).toBe(
+      'Numbered list'
+    );
+    const xml = await (
+      await JSZip.loadAsync(edited.bytes)
+    )
+      .file('word/document.xml')!
+      .async('string');
+    // Both items are in one list: the second took the first's.
+    const lists = [...xml.matchAll(/<w:numPr><w:ilvl w:val="0"\/><w:numId w:val="(\d+)"\/>/g)].map(
+      (match) => match[1]
+    );
+    expect(lists).toHaveLength(2);
+    expect(lists[0]).toBe(lists[1]);
+    // The bold run in the second is still there.
+    expect(xml).toContain('<w:b/></w:rPr><w:t>twelve percent</w:t>');
+  });
+
+  it('sets a list item and a paragraph further in, and back out, and no further', async () => {
+    const before = await readOutline('memo.docx', memo());
+    const item = part(before, 'South held').id;
+    const text = part(before, 'The quarter closed ahead of plan.').id;
+    expect(part(before, 'South held').indent).toBe(0);
+    const inward = await edit(memo(), [
+      { op: 'indent', part: item, by: 1 },
+      { op: 'indent', part: text, by: 1 },
+      { op: 'indent', part: text, by: 1 },
+    ]);
+    expect(inward.summary).toBe('Indented paragraph 6 and 1 more change');
+    expect(part(inward.outline, 'South held').indent).toBe(1);
+    expect(styleName(inward.outline, 'South held')).toBe('Bulleted list');
+    expect(part(inward.outline, 'The quarter closed ahead of plan.').indent).toBe(2);
+    const back = await edit(inward.bytes, [
+      { op: 'indent', part: item, by: -1 },
+      { op: 'indent', part: text, by: -1 },
+      { op: 'indent', part: text, by: -1 },
+    ]);
+    expect(part(back.outline, 'South held').indent).toBe(0);
+    expect(part(back.outline, 'The quarter closed ahead of plan.').indent).toBe(0);
+    await expect(edit(back.bytes, [{ op: 'indent', part: text, by: -1 }])).rejects.toMatchObject({
+      code: 'INVALID',
+    });
   });
 
   it('does not write in a table, or empty a paragraph', async () => {
@@ -160,6 +223,25 @@ describe('a document the chat’s own renderer made', () => {
       'Board memo',
       'Only point',
       'The frog has the nuggets.',
+    ]);
+  });
+});
+
+describe('a document with no style or list of the kind asked for', () => {
+  it('gets a plain one, and still opens as what it was made', async () => {
+    const rendered = await renderDocument('docx', 'memo.docx', 'One line.\n\nAnother line.\n');
+    const bytes = new Uint8Array(rendered.bytes);
+    const before = await readOutline('memo.docx', bytes);
+    const edited = await edit(bytes, [
+      { op: 'setLayout', part: before.parts[0].id, layout: 'quote' },
+      { op: 'setLayout', part: before.parts[1].id, layout: 'bullet' },
+      { op: 'add', after: before.parts[1].id, layout: 'subtitle', text: 'A subtitle' },
+    ]);
+    const after = await readOutline('memo.docx', edited.bytes);
+    expect(after.parts.map((block) => [block.label, block.layout])).toEqual([
+      ['One line.', 'quote'],
+      ['Another line.', 'bullet'],
+      ['A subtitle', 'subtitle'],
     ]);
   });
 });

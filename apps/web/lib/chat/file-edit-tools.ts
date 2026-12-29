@@ -91,7 +91,7 @@ export function fileEditTools(): LocalTool[] {
       def: {
         name: 'chat_outline_file',
         description:
-          'Read a Word (.docx), PowerPoint (.pptx) or Excel (.xlsx) file of this chat as its parts — slides, paragraphs, sheets — each with an id, its text fields, and for a sheet its cells. ' +
+          'Read a Word (.docx), PowerPoint (.pptx), Excel (.xlsx) or CSV/TSV file of this chat as its parts — slides, paragraphs, sheets, the one table of a CSV — each with an id, its text fields, and for a sheet or table its cells. A paragraph’s layout is the kind of block it is (paragraph, heading1, bullet, numbered, quote…), and its indent how far in it is set. ' +
           'Call it before chat_edit_file: the ids and the version it answers with are what an edit names. Comments people left on the file that are still open come with it, each on the part it is about.',
         inputSchema: { type: 'object', properties: { ...FILE_PROPERTIES } },
       },
@@ -124,12 +124,12 @@ export function fileEditTools(): LocalTool[] {
       def: {
         name: 'chat_edit_file',
         description:
-          'Make small changes to a Word, PowerPoint or Excel file of this chat in place, keeping everything else about it — its look, pictures, formatting. Use it, not chat_write_file, when the person asks to fix a title, reword a paragraph, reorder or remove slides, add speaker notes, change a cell or rename a sheet. ' +
+          'Make small changes to a Word, PowerPoint, Excel or CSV/TSV file of this chat in place, keeping everything else about it — its look, pictures, formatting. Use it, not chat_write_file, when the person asks to fix a title, reword a paragraph, reorder or remove slides, add speaker notes, change a cell or rename a sheet. ' +
           'Read the file with chat_outline_file first and pass its version; name parts and fields by the ids it gave. All the operations happen or none does, each a new version the person can take back. ' +
           'Operations: {"op":"setText","part":id,"field":id,"text":…} (for a sheet, field is the cell, like "B2"; text starting with = is a formula); ' +
           '{"op":"setNotes","part":id,"text":…} (speaker notes); {"op":"move","part":id,"to":n} (n counts from 0); ' +
           '{"op":"remove","part":id}; {"op":"duplicate","part":id}; {"op":"add","after":id or null,"text":…}; ' +
-          '{"op":"setLayout","part":id,"layout":id}; {"op":"rename","part":id,"name":…} (a sheet). ' +
+          '{"op":"setLayout","part":id,"layout":id} (a slide’s layout, or the kind of block a paragraph is); {"op":"indent","part":id,"by":1 or -1} (a paragraph or list item, a step in or out); {"op":"rename","part":id,"name":…} (a sheet). ' +
           'A file takes only the operations its outline lists.',
         inputSchema: {
           type: 'object',

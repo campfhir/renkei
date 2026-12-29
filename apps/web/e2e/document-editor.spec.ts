@@ -5,7 +5,7 @@
  * app itself, with no model call, and becomes a new version; a slide
  * moves; an earlier version is looked at and brought back; a comment
  * is pinned to a slide and handed to the chat's message box; a Word
- * file's paragraph and a workbook's cell take the same path; and at a
+ * file's blocks, a workbook's cells and a CSV file's take the same path; and at a
  * phone's width the editor is the whole screen and stays inside it.
  *
  * The files are real: the scripted stand-in model asks chat_write_file for
@@ -120,6 +120,7 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
         write('update.pptx', DECK_MD),
         write('review.docx', MEMO_MD),
         write('calls.xlsx', BOOK),
+        write('calls.csv', 'Week,Logged\nWeek 1,12\nWeek 2,9\n'),
       ],
     },
     { text: 'Here are the files.' },
@@ -235,13 +236,32 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
     await expect(paragraph).toHaveValue('Helpdesk confirmed the login issue was a cached session.');
     await paragraph.fill('Helpdesk confirmed it was a cached session.');
     expect(await edited(page, () => paragraph.blur())).toBe(2);
-    // Moved up, it is the first paragraph, and still says what was typed.
+    // The words sit on the page as text; the grip beside a block opens what it can become.
+    await editor.getByRole('button', { name: 'Change paragraph 2' }).click();
+    const blockMenu = editor.getByRole('menu', { name: 'Change paragraph 2' });
     expect(
-      await edited(page, () => editor.getByRole('button', { name: 'Move paragraph 2 up' }).click())
+      await edited(page, () => blockMenu.getByRole('menuitemradio', { name: 'Quote' }).click())
     ).toBe(3);
+    await expect(parts.nth(1)).toHaveAttribute('data-layout', 'quote');
+    // Moved up, it is the first block, and still says what was typed.
+    await editor.getByRole('button', { name: 'Change paragraph 2' }).click();
+    expect(
+      await edited(page, () => blockMenu.getByRole('menuitem', { name: 'Move up' }).click())
+    ).toBe(4);
     await expect(editor.getByRole('textbox', { name: 'Paragraph, paragraph 1' })).toHaveValue(
       'Helpdesk confirmed it was a cached session.'
     );
+    await expect(parts.nth(0)).toHaveAttribute('data-layout', 'quote');
+    // Tab sets a list item a step further in.
+    const item = editor.getByRole('textbox', { name: 'Paragraph, paragraph 5' });
+    await item.focus();
+    expect(await edited(page, () => page.keyboard.press('Tab'))).toBe(5);
+    if (SCREENS) {
+      await parts.nth(2).hover();
+      await editor.getByRole('button', { name: 'Change paragraph 3' }).click();
+      await shot(page, testInfo, 'document-editor-desktop-word-menu.png');
+      await page.keyboard.press('Escape');
+    }
     await shot(page, testInfo, 'document-editor-desktop-word.png');
     await editor.getByRole('button', { name: 'Close' }).click();
     await expect(editor).toHaveCount(0);
@@ -254,9 +274,11 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
     await expect(cell).toHaveValue('12');
     await cell.fill('15');
     expect(await edited(page, () => cell.blur())).toBe(2);
+    // The open tab pressed again edits its name where it stands.
+    await editor.getByRole('tab', { name: 'Calls', exact: true }).click();
     const sheetName = editor.getByRole('textbox', { name: 'Sheet name' });
     await sheetName.fill('Calls logged');
-    expect(await edited(page, () => sheetName.blur())).toBe(3);
+    expect(await edited(page, () => sheetName.press('Enter'))).toBe(3);
     await expect(editor.getByRole('tab', { name: 'Calls logged' })).toHaveAttribute(
       'aria-selected',
       'true'
@@ -281,6 +303,22 @@ test('a deck is opened beside the chat, changed by hand, and its versions kept @
     await editor.getByRole('button', { name: 'Close' }).click();
     await expect(editor).toHaveCount(0);
     if (!SCREENS) await expect(preview).toContainText('Calls logged');
+
+    // A CSV file is the same grid with no sheets around it.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await open('calls.csv');
+    await expect(editor.getByRole('tablist')).toHaveCount(0);
+    const csvCell = grid.getByRole('textbox', { name: 'B3', exact: true });
+    await expect(csvCell).toHaveValue('9');
+    await csvCell.fill('11');
+    expect(await edited(page, () => csvCell.blur())).toBe(2);
+    await shot(page, testInfo, 'document-editor-desktop-csv.png');
+    const csv = await page.request.get(
+      (await editor.getByRole('link', { name: 'Download calls.csv' }).getAttribute('href')) ?? ''
+    );
+    expect(await csv.text()).toBe('Week,Logged\nWeek 1,12\nWeek 2,11\n');
+    await editor.getByRole('button', { name: 'Close' }).click();
+    await expect(editor).toHaveCount(0);
 
     // On a phone the editor is the whole screen, and nothing runs off it.
     await page.setViewportSize(MOBILE_VIEWPORT);

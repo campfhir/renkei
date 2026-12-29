@@ -79,6 +79,8 @@ export interface EditorState {
   restoring: boolean;
   /** The sheet chosen in a workbook, which shows one at a time. */
   open: string | null;
+  /** A sheet's name being typed on its tab. */
+  renaming: { part: string; name: string } | null;
   comments: CommentRow[] | null;
   /** The part whose comments are open (`FILE_THREAD` for the file's own); null when none is. */
   thread: string | null;
@@ -122,6 +124,14 @@ export type EditorAction =
       moved?: Record<string, string | null>;
     }
   | { type: 'partOpened'; part: string }
+  /** A sheet's tab was pressed: it opens, or, already open, its name is edited. */
+  | { type: 'tabPressed'; part: string }
+  | { type: 'renameStarted'; part: string }
+  | { type: 'renameTyped'; name: string }
+  /** The name was left or Enter pressed: it is the sheet's, if it is a new one. */
+  | { type: 'renameDone' }
+  | { type: 'renameCancelled' }
+  | { type: 'indented'; part: string; by: -1 | 1 }
   | { type: 'saveFailed'; error: string; stale: boolean }
   | { type: 'noticeDismissed' }
   | { type: 'versionsLoaded'; versions: VersionRow[] }
@@ -159,6 +169,7 @@ export function initEditor(filename: string): EditorState {
     viewOutline: null,
     restoring: false,
     open: null,
+    renaming: null,
     comments: null,
     thread: null,
     commentDrafts: {},
@@ -277,6 +288,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         outline: action.file.outline,
         versions: state.versions,
         open: state.open,
+        renaming: null,
         comments: state.comments,
         thread: state.thread,
         commentDrafts: state.commentDrafts,
@@ -323,7 +335,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'added':
       return supports(state, 'add') ? queued(state, { op: 'add', after: action.after }) : state;
     case 'layoutChosen':
-      return supports(state, 'setLayout') && partOf(state, action.part)?.layout !== action.layout
+      return supports(state, 'setLayout') && layoutOf(state, action.part) !== action.layout
         ? queued(state, { op: 'setLayout', part: action.part, layout: action.layout })
         : state;
     case 'renamed': {
@@ -388,6 +400,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         ...next,
         drafts,
         open: state.open === null ? null : now(state.open),
+        renaming: state.renaming && now(state.renaming.part) === null ? null : state.renaming,
         // A comment follows its part; one whose part is gone is the file's.
         comments:
           state.comments?.map((comment) =>
@@ -429,7 +442,39 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'versionOpened':
       return state.viewing === action.version ? { ...state, viewOutline: action.outline } : state;
     case 'partOpened':
-      return partOf(state, action.part) ? { ...state, open: action.part } : state;
+      return partOf(state, action.part) ? { ...state, open: action.part, renaming: null } : state;
+    case 'tabPressed': {
+      const part = partOf(state, action.part);
+      if (!part) return state;
+      if (openPart(state)?.id !== part.id) return { ...state, open: part.id, renaming: null };
+      return supports(state, 'rename')
+        ? { ...state, renaming: { part: part.id, name: part.label } }
+        : state;
+    }
+    case 'renameStarted': {
+      const part = partOf(state, action.part);
+      return part && supports(state, 'rename')
+        ? { ...state, open: part.id, renaming: { part: part.id, name: part.label } }
+        : state;
+    }
+    case 'renameTyped':
+      return state.renaming
+        ? { ...state, renaming: { ...state.renaming, name: action.name } }
+        : state;
+    case 'renameDone': {
+      if (!state.renaming) return state;
+      const { part, name } = state.renaming;
+      return editorReducer({ ...state, renaming: null }, { type: 'renamed', part, name });
+    }
+    case 'renameCancelled':
+      return state.renaming ? { ...state, renaming: null } : state;
+    case 'indented': {
+      const level = (partOf(state, action.part)?.indent ?? 0) + pendingIndent(state, action.part);
+      const next = level + action.by;
+      return supports(state, 'indent') && next >= 0 && next <= MAX_INDENT
+        ? queued(state, { op: 'indent', part: action.part, by: action.by })
+        : state;
+    }
     case 'commentsLoaded':
       return { ...state, comments: action.comments };
     case 'threadToggled':
@@ -458,6 +503,59 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'restoreFailed':
       return { ...state, restoring: false, notice: action.error };
   }
+}
+
+function layoutOf(state: EditorState, id: string): string | null {
+  const part = partOf(state, id);
+  return part ? shownLayout(state, part) : null;
+}
+
+/** How far in a block can be set. */
+export const MAX_INDENT = 8;
+
+/** The steps in or out that are waiting or out for a part, not yet in the file. */
+function pendingIndent(state: EditorState, part: string): number {
+  let steps = 0;
+  for (const op of [...(state.sending ?? []), ...state.queue]) {
+    if (op.op === 'indent' && op.part === part) steps += op.by;
+  }
+  return steps;
+}
+
+/** How far in a block is drawn: the file's, with the steps on their way. */
+export function shownIndent(state: EditorState, part: OutlinePart): number {
+  if (state.viewing !== null) return part.indent ?? 0;
+  return Math.max(0, Math.min(MAX_INDENT, (part.indent ?? 0) + pendingIndent(state, part.id)));
+}
+
+/** The kind of block a part is drawn as: the file's, or the one chosen and on its way. */
+export function shownLayout(state: EditorState, part: OutlinePart): string | null {
+  if (state.viewing !== null) return part.layout;
+  let layout = part.layout;
+  for (const op of [...(state.sending ?? []), ...state.queue]) {
+    if (op.op === 'setLayout' && op.part === part.id) layout = op.layout;
+  }
+  return layout;
+}
+
+/**
+ * The number a numbered block shows: its place among the numbered
+ * blocks before it at its level, a run that anything shallower or of
+ * another kind at that level ends. Null for a block that is not numbered.
+ */
+export function listNumber(state: EditorState, id: string): number | null {
+  const parts = shownParts(state);
+  const at = parts.findIndex((part) => part.id === id);
+  if (at === -1 || shownLayout(state, parts[at]) !== 'numbered') return null;
+  const level = shownIndent(state, parts[at]);
+  let number = 1;
+  for (let index = at - 1; index >= 0; index -= 1) {
+    const depth = shownIndent(state, parts[index]);
+    if (depth > level) continue;
+    if (depth < level || shownLayout(state, parts[index]) !== 'numbered') break;
+    number += 1;
+  }
+  return number;
 }
 
 /** The sheet on screen: the one chosen while the file still has it, else the first. */

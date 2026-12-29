@@ -13,6 +13,8 @@ const KIND_BY_EXTENSION: Record<string, DocumentKind> = {
   pptx: 'slides',
   docx: 'document',
   xlsx: 'workbook',
+  csv: 'table',
+  tsv: 'table',
 };
 
 /** Which kind of editable file this is by its name, or null when it is not one. */
@@ -27,6 +29,7 @@ export const PART_NOUN: Record<DocumentKind, string> = {
   slides: 'slide',
   document: 'paragraph',
   workbook: 'sheet',
+  table: 'table',
 };
 
 const isId = (value: unknown): value is string =>
@@ -67,6 +70,10 @@ function parseOp(item: unknown): EditOp | null {
         layout: item.layout ?? null,
         ...(item.text !== undefined ? { text: item.text } : {}),
       };
+    case 'indent':
+      return isId(item.part) && (item.by === 1 || item.by === -1)
+        ? { op: 'indent', part: item.part, by: item.by }
+        : null;
     case 'setText':
       return isId(item.part) && isId(item.field) && isText(item.text)
         ? { op: 'setText', part: item.part, field: item.field, text: item.text }

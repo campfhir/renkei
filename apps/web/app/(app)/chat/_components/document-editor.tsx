@@ -53,10 +53,13 @@ import {
   editable,
   editorReducer,
   fieldText,
+  listNumber,
   initEditor,
   nextRequest,
   openPart,
   saving,
+  shownIndent,
+  shownLayout,
   shownOutline,
   shownParts,
   statusLine,
@@ -66,9 +69,24 @@ import {
   type EditorState,
 } from './document-editor.model';
 
-const KIND_LABEL = { slides: 'Slides', document: 'Document', workbook: 'Workbook' } as const;
-const KIND_TONE = { slides: 'orange', document: 'indigo', workbook: 'teal' } as const;
-const PART_LABEL = { slides: 'Slide', document: 'Paragraph', workbook: 'Sheet' } as const;
+const KIND_LABEL = {
+  slides: 'Slides',
+  document: 'Document',
+  workbook: 'Workbook',
+  table: 'Table',
+} as const;
+const KIND_TONE = {
+  slides: 'orange',
+  document: 'indigo',
+  workbook: 'teal',
+  table: 'teal',
+} as const;
+const PART_LABEL = {
+  slides: 'Slide',
+  document: 'Paragraph',
+  workbook: 'Sheet',
+  table: 'Table',
+} as const;
 const FIELD_LABEL: Record<OutlineField['role'], string> = {
   title: 'Title',
   subtitle: 'Subtitle',
@@ -302,7 +320,7 @@ function PartCard({
         event.preventDefault();
         dispatch({ type: 'dropped' });
       }}
-      className={`rounded-lg border ${outline.kind === 'document' ? 'px-3 py-1.5' : 'p-3'} ${
+      className={`rounded-lg border p-3 ${
         target ? 'border-blue-500 bg-blue-50 dark:bg-blue-950' : 'border-transparent'
       } ${dragged ? 'opacity-50' : ''}`}
     >
@@ -323,11 +341,7 @@ function PartCard({
             <Icon path={ICONS.more} className="h-4 w-4" />
           </span>
         ) : null}
-        {outline.kind === 'document' ? (
-          <span className="w-6 text-xs text-gray-500 tabular-nums">{number}</span>
-        ) : (
-          <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{name}</span>
-        )}
+        <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{name}</span>
         {outline.layouts.length > 1 && part.layout !== null ? (
           <Select
             uiSize="sm"
@@ -414,12 +428,7 @@ function PartCard({
       ) : outline.kind === 'slides' ? (
         <div className="aspect-video w-full rounded-sm bg-white shadow-md" />
       ) : null}
-      {outline.kind === 'document' && part.fields.length === 0 ? (
-        <p className="rounded-md border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-400">
-          {part.label}
-        </p>
-      ) : null}
-      <div className={outline.kind === 'document' ? 'space-y-2' : 'mt-3 space-y-2'}>
+      <div className="mt-3 space-y-2">
         {part.fields.map((field) => {
           // Fields of one kind are told apart by their order among them.
           const alike = part.fields.filter((other) => other.role === field.role);
@@ -433,7 +442,7 @@ function PartCard({
             readOnly: !supports(state, 'setText'),
             onBlur: () => dispatch({ type: 'committed', part: part.id, field: field.id }),
           };
-          return field.role === 'title' || field.role === 'subtitle' || field.role === 'heading' ? (
+          return field.role === 'title' || field.role === 'subtitle' ? (
             <Input
               key={field.id}
               {...common}
@@ -445,17 +454,13 @@ function PartCard({
                   text: event.target.value,
                 })
               }
-              className={field.role === 'subtitle' ? undefined : 'font-semibold'}
+              className={field.role === 'title' ? 'font-semibold' : undefined}
             />
           ) : (
             <Textarea
               key={field.id}
               {...common}
-              rows={
-                outline.kind === 'document'
-                  ? Math.min(Math.max(Math.ceil(value.length / 70), 1), 12)
-                  : Math.min(Math.max(value.split('\n').length, 2), 12)
-              }
+              rows={Math.min(Math.max(value.split('\n').length, 2), 12)}
               onChange={(event) =>
                 dispatch({
                   type: 'typed',
@@ -503,7 +508,12 @@ function PartCard({
   );
 }
 
-/** A workbook: its sheets as tabs, the chosen one as a grid of cells to type in. */
+/**
+ * A workbook, or a table on its own: the chosen sheet as a grid of cells
+ * to type in, and under it, where a spreadsheet keeps them, the sheets
+ * as tabs. The open tab pressed again, or its pencil, edits its name in
+ * place. A CSV file is one grid and has no tabs.
+ */
 function Workbook({
   state,
   dispatch,
@@ -515,102 +525,14 @@ function Workbook({
 }) {
   const sheets = shownParts(state);
   const sheet = openPart(state);
-  // The name being typed, for the sheet it is typed on.
-  const [naming, setNaming] = useState<{ part: string; name: string } | null>(null);
   if (!sheet?.grid) return null;
   const grid = sheet.grid;
+  const tabbed = shownOutline(state)?.kind === 'workbook';
   const canEdit = editable(state);
-  const name = naming?.part === sheet.id ? naming.name : sheet.label;
+  const chosenClass =
+    'bg-white font-semibold text-gray-900 shadow-sm ring-1 ring-gray-200 dark:bg-gray-900 dark:text-gray-100 dark:ring-gray-700';
   return (
-    <div className="space-y-3 px-1 sm:px-0">
-      <div role="tablist" aria-label="Sheets" className="flex flex-wrap items-center gap-1">
-        {sheets.map((part) => (
-          <button
-            key={part.id}
-            type="button"
-            role="tab"
-            aria-selected={part.id === sheet.id}
-            onClick={() => dispatch({ type: 'partOpened', part: part.id })}
-            className={`rounded-md px-2.5 py-1 text-sm ${
-              part.id === sheet.id
-                ? 'bg-white font-semibold text-gray-900 shadow-sm ring-1 ring-gray-200 dark:bg-gray-900 dark:text-gray-100 dark:ring-gray-700'
-                : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-900'
-            }`}
-          >
-            {part.label}
-          </button>
-        ))}
-        {supports(state, 'add') ? (
-          <IconButton
-            size="sm"
-            label="Add sheet"
-            onClick={() =>
-              dispatch({ type: 'added', after: sheets[sheets.length - 1]?.id ?? null })
-            }
-          >
-            <Icon path={ICONS.plus} className="h-4 w-4" />
-          </IconButton>
-        ) : null}
-      </div>
-      <div className="flex items-center gap-1">
-        {canEdit ? (
-          <Input
-            uiSize="sm"
-            aria-label="Sheet name"
-            value={name}
-            maxLength={31}
-            readOnly={!supports(state, 'rename')}
-            onChange={(event) => setNaming({ part: sheet.id, name: event.target.value })}
-            onBlur={() => {
-              dispatch({ type: 'renamed', part: sheet.id, name });
-              setNaming(null);
-            }}
-            className="max-w-56"
-          />
-        ) : null}
-        <span className="ml-auto flex items-center gap-0.5">
-          {state.viewing === null ? (
-            <CommentButton state={state} dispatch={dispatch} thread={sheet.id} name={sheet.label} />
-          ) : null}
-        </span>
-        {canEdit ? (
-          <span className="flex items-center gap-0.5">
-            <IconButton
-              size="sm"
-              label={`Move ${sheet.label} left`}
-              disabled={!canMove(state, sheet.id, -1)}
-              onClick={() => dispatch({ type: 'moved', part: sheet.id, by: -1 })}
-            >
-              <Icon path={ICONS.arrowUp} className="h-4 w-4 -rotate-90" />
-            </IconButton>
-            <IconButton
-              size="sm"
-              label={`Move ${sheet.label} right`}
-              disabled={!canMove(state, sheet.id, 1)}
-              onClick={() => dispatch({ type: 'moved', part: sheet.id, by: 1 })}
-            >
-              <Icon path={ICONS.arrowUp} className="h-4 w-4 rotate-90" />
-            </IconButton>
-            <IconButton
-              size="sm"
-              label={`Remove ${sheet.label}`}
-              disabled={!canRemove(state)}
-              onClick={() => dispatch({ type: 'removed', part: sheet.id })}
-            >
-              <Icon path={ICONS.trash} className="h-4 w-4" />
-            </IconButton>
-          </span>
-        ) : null}
-      </div>
-      {state.thread === sheet.id ? (
-        <Thread
-          state={state}
-          dispatch={dispatch}
-          calls={calls}
-          thread={sheet.id}
-          name={sheet.label}
-        />
-      ) : null}
+    <div className="space-y-2 px-1 sm:px-0">
       <div className="overflow-auto rounded-md border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
         <table
           aria-label={sheet.label}
@@ -686,7 +608,411 @@ function Workbook({
           The first {grid.rows.length} rows and {grid.columns.length} columns.
         </p>
       ) : null}
+      {tabbed ? (
+        <div className="flex items-center gap-1 border-t border-gray-200 pt-2 dark:border-gray-800">
+          <div
+            role="tablist"
+            aria-label="Sheets"
+            className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-0.5"
+          >
+            {sheets.map((part) => {
+              const chosen = part.id === sheet.id;
+              if (state.renaming?.part === part.id) {
+                return (
+                  <input
+                    key={part.id}
+                    aria-label="Sheet name"
+                    autoFocus
+                    maxLength={31}
+                    size={Math.max(state.renaming.name.length, 6)}
+                    value={state.renaming.name}
+                    onFocus={(event) => event.currentTarget.select()}
+                    onChange={(event) =>
+                      dispatch({ type: 'renameTyped', name: event.target.value })
+                    }
+                    onBlur={() => dispatch({ type: 'renameDone' })}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') dispatch({ type: 'renameDone' });
+                      if (event.key === 'Escape') {
+                        // The panel's own Escape closes it; this one only ends the edit.
+                        event.preventDefault();
+                        dispatch({ type: 'renameCancelled' });
+                      }
+                    }}
+                    className={`shrink-0 rounded-md px-2.5 py-1 text-sm outline-none focus:ring-2 focus:ring-blue-500 ${chosenClass}`}
+                  />
+                );
+              }
+              return (
+                <span
+                  key={part.id}
+                  className={`flex shrink-0 items-center rounded-md text-sm ${
+                    chosen
+                      ? chosenClass
+                      : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-900'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={chosen}
+                    onClick={() => dispatch({ type: 'tabPressed', part: part.id })}
+                    className="rounded-md px-2.5 py-1"
+                  >
+                    {part.label}
+                  </button>
+                  {chosen && supports(state, 'rename') ? (
+                    <button
+                      type="button"
+                      aria-label={`Rename ${part.label}`}
+                      title="Rename"
+                      onClick={() => dispatch({ type: 'renameStarted', part: part.id })}
+                      className="mr-1 rounded-sm p-0.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                    >
+                      <Icon path={ICONS.pencil} className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                </span>
+              );
+            })}
+            {supports(state, 'add') ? (
+              <IconButton
+                size="sm"
+                label="Add sheet"
+                onClick={() =>
+                  dispatch({ type: 'added', after: sheets[sheets.length - 1]?.id ?? null })
+                }
+              >
+                <Icon path={ICONS.plus} className="h-4 w-4" />
+              </IconButton>
+            ) : null}
+          </div>
+          <span className="flex shrink-0 items-center gap-0.5">
+            {state.viewing === null ? (
+              <CommentButton
+                state={state}
+                dispatch={dispatch}
+                thread={sheet.id}
+                name={sheet.label}
+              />
+            ) : null}
+            {canEdit ? (
+              <>
+                <IconButton
+                  size="sm"
+                  label={`Move ${sheet.label} left`}
+                  disabled={!canMove(state, sheet.id, -1)}
+                  onClick={() => dispatch({ type: 'moved', part: sheet.id, by: -1 })}
+                >
+                  <Icon path={ICONS.arrowUp} className="h-4 w-4 -rotate-90" />
+                </IconButton>
+                <IconButton
+                  size="sm"
+                  label={`Move ${sheet.label} right`}
+                  disabled={!canMove(state, sheet.id, 1)}
+                  onClick={() => dispatch({ type: 'moved', part: sheet.id, by: 1 })}
+                >
+                  <Icon path={ICONS.arrowUp} className="h-4 w-4 rotate-90" />
+                </IconButton>
+                <IconButton
+                  size="sm"
+                  label={`Remove ${sheet.label}`}
+                  disabled={!canRemove(state)}
+                  onClick={() => dispatch({ type: 'removed', part: sheet.id })}
+                >
+                  <Icon path={ICONS.trash} className="h-4 w-4" />
+                </IconButton>
+              </>
+            ) : null}
+          </span>
+        </div>
+      ) : null}
+      {tabbed && state.thread === sheet.id ? (
+        <Thread
+          state={state}
+          dispatch={dispatch}
+          calls={calls}
+          thread={sheet.id}
+          name={sheet.label}
+        />
+      ) : null}
     </div>
+  );
+}
+
+/** How each kind of block is set: a heading large, a quote behind a rule. */
+const BLOCK_TEXT: Record<string, string> = {
+  title: 'text-3xl font-bold',
+  subtitle: 'text-lg text-gray-500 dark:text-gray-400',
+  heading1: 'text-2xl font-bold',
+  heading2: 'text-xl font-semibold',
+  heading3: 'text-lg font-semibold',
+  quote: 'italic text-gray-700 dark:text-gray-300',
+};
+const BULLETS = ['•', '◦', '▪'];
+
+/** One block's menu: what it turns into, how far in it sits, where it goes. */
+function BlockMenu({
+  state,
+  dispatch,
+  part,
+  name,
+  onClose,
+}: {
+  state: EditorState;
+  dispatch: (action: EditorAction) => void;
+  part: OutlinePart;
+  name: string;
+  onClose: () => void;
+}) {
+  const outline = shownOutline(state);
+  const layout = shownLayout(state, part);
+  const act = (action: EditorAction) => {
+    dispatch(action);
+    onClose();
+  };
+  const rule = <hr className="my-1 border-gray-200 dark:border-gray-800" />;
+  return (
+    <div
+      role="menu"
+      aria-label={`Change ${name}`}
+      className={`${menuClass()} absolute top-7 left-0 z-20 max-h-96 w-52 overflow-y-auto`}
+    >
+      {part.editable && supports(state, 'setLayout')
+        ? outline?.layouts.map((kind) => (
+            <MenuItem
+              key={kind.id}
+              role="menuitemradio"
+              aria-checked={layout === kind.id}
+              onClick={() => act({ type: 'layoutChosen', part: part.id, layout: kind.id })}
+            >
+              <span className="flex-1">{kind.name}</span>
+              {layout === kind.id ? <Icon path={ICONS.check} className="h-4 w-4" /> : null}
+            </MenuItem>
+          ))
+        : null}
+      {part.editable && supports(state, 'indent') ? (
+        <>
+          {rule}
+          <MenuItem role="menuitem" onClick={() => act({ type: 'indented', part: part.id, by: 1 })}>
+            Indent
+          </MenuItem>
+          <MenuItem
+            role="menuitem"
+            disabled={shownIndent(state, part) === 0}
+            onClick={() => act({ type: 'indented', part: part.id, by: -1 })}
+          >
+            Outdent
+          </MenuItem>
+        </>
+      ) : null}
+      {rule}
+      <MenuItem
+        role="menuitem"
+        disabled={!canMove(state, part.id, -1)}
+        onClick={() => act({ type: 'moved', part: part.id, by: -1 })}
+      >
+        Move up
+      </MenuItem>
+      <MenuItem
+        role="menuitem"
+        disabled={!canMove(state, part.id, 1)}
+        onClick={() => act({ type: 'moved', part: part.id, by: 1 })}
+      >
+        Move down
+      </MenuItem>
+      {supports(state, 'duplicate') ? (
+        <MenuItem role="menuitem" onClick={() => act({ type: 'duplicated', part: part.id })}>
+          Duplicate
+        </MenuItem>
+      ) : null}
+      {supports(state, 'add') ? (
+        <MenuItem role="menuitem" onClick={() => act({ type: 'added', after: part.id })}>
+          Add below
+        </MenuItem>
+      ) : null}
+      <MenuItem role="menuitem" onClick={() => act({ type: 'threadToggled', thread: part.id })}>
+        Comment
+      </MenuItem>
+      <MenuItem
+        role="menuitem"
+        disabled={!canRemove(state)}
+        onClick={() => act({ type: 'removed', part: part.id })}
+      >
+        Delete
+      </MenuItem>
+    </div>
+  );
+}
+
+/**
+ * One block of a document, set as it reads: its words are typed in
+ * place with no box around them, and the grip beside it — shown when the
+ * pointer is over the block or the caret in it — drags it and opens its
+ * menu. Someone who only reads the file gets the grip for its comments.
+ */
+function Block({
+  state,
+  dispatch,
+  calls,
+  part,
+  number,
+}: {
+  state: EditorState;
+  dispatch: (action: EditorAction) => void;
+  calls: CommentCalls;
+  part: OutlinePart;
+  number: number;
+}) {
+  const [menu, setMenu] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useMenu(menu, root, () => setMenu(false));
+  const name = `paragraph ${number}`;
+  const canEdit = editable(state);
+  const layout = shownLayout(state, part);
+  const indent = shownIndent(state, part);
+  const field = part.fields[0];
+  const dragged = state.drag?.part === part.id;
+  const target = state.drag !== null && state.drag.over === part.id && !dragged;
+  const open = openComments(state, part.id);
+  const numbered = listNumber(state, part.id);
+  const marker =
+    layout === 'bullet'
+      ? BULLETS[indent % BULLETS.length]
+      : numbered !== null
+        ? `${numbered}.`
+        : null;
+  const grip =
+    'rounded-sm p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 focus-visible:opacity-100 dark:hover:bg-gray-900 dark:hover:text-gray-200';
+  const quiet =
+    'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-60';
+  return (
+    <li
+      data-testid="document-editor-part"
+      data-part={part.id}
+      data-layout={layout ?? ''}
+      onDragOver={(event) => {
+        if (!state.drag) return;
+        event.preventDefault();
+        if (state.drag.over !== part.id) dispatch({ type: 'draggedOver', part: part.id });
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        dispatch({ type: 'dropped' });
+      }}
+      className={`group relative border-t-2 ${target ? 'border-blue-500' : 'border-transparent'} ${
+        dragged ? 'opacity-40' : ''
+      }`}
+    >
+      <div className="flex items-start gap-1">
+        <div ref={root} className="relative flex h-7 w-6 shrink-0 items-center">
+          {canEdit ? (
+            <button
+              type="button"
+              draggable={supports(state, 'move')}
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', part.id);
+                dispatch({ type: 'dragStarted', part: part.id });
+              }}
+              onDragEnd={() => dispatch({ type: 'dragEnded' })}
+              aria-label={`Change ${name}`}
+              aria-haspopup="menu"
+              aria-expanded={menu}
+              title="Drag to move, press for more"
+              data-testid="document-editor-handle"
+              onClick={() => setMenu(!menu)}
+              className={`cursor-grab active:cursor-grabbing ${grip} ${menu ? '' : quiet}`}
+            >
+              <Icon path={ICONS.more} className="h-4 w-4" />
+            </button>
+          ) : state.viewing === null ? (
+            <button
+              type="button"
+              aria-label={`Comments on ${name}`}
+              aria-expanded={state.thread === part.id}
+              onClick={() => dispatch({ type: 'threadToggled', thread: part.id })}
+              className={`${grip} ${quiet}`}
+            >
+              <Icon path={ICONS.chat} className="h-4 w-4" />
+            </button>
+          ) : null}
+          {menu ? (
+            <BlockMenu
+              state={state}
+              dispatch={dispatch}
+              part={part}
+              name={name}
+              onClose={() => setMenu(false)}
+            />
+          ) : null}
+        </div>
+        <div
+          className={`flex min-w-0 flex-1 items-start gap-2 ${
+            layout === 'quote' ? 'border-l-2 border-gray-300 pl-3 dark:border-gray-700' : ''
+          }`}
+          style={{ marginLeft: `${indent * 1.5}rem` }}
+        >
+          {marker !== null ? (
+            <span
+              aria-hidden
+              className="w-5 shrink-0 py-0.5 text-right text-gray-600 tabular-nums select-none dark:text-gray-400"
+            >
+              {marker}
+            </span>
+          ) : null}
+          {field ? (
+            <textarea
+              aria-label={`${FIELD_LABEL[field.role]}, ${name}`}
+              rows={1}
+              value={fieldText(state, part.id, field.id)}
+              readOnly={!supports(state, 'setText')}
+              onChange={(event) =>
+                dispatch({
+                  type: 'typed',
+                  part: part.id,
+                  field: field.id,
+                  // A paragraph is one run of words: a break is another block.
+                  text: event.target.value.replace(/[\r\n]+/g, ' '),
+                })
+              }
+              onBlur={() => dispatch({ type: 'committed', part: part.id, field: field.id })}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  event.currentTarget.blur();
+                } else if (event.key === 'Tab' && supports(state, 'indent')) {
+                  event.preventDefault();
+                  dispatch({ type: 'indented', part: part.id, by: event.shiftKey ? -1 : 1 });
+                }
+              }}
+              className={`block field-sizing-content w-full resize-none rounded-sm bg-transparent py-0.5 text-gray-900 outline-none focus:bg-blue-50 dark:text-gray-100 dark:focus:bg-blue-950 ${
+                BLOCK_TEXT[layout ?? ''] ?? ''
+              }`}
+            />
+          ) : (
+            <p className="flex-1 rounded-md border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-400">
+              {part.label}
+            </p>
+          )}
+          {open > 0 && state.viewing === null ? (
+            <button
+              type="button"
+              aria-label={`Open comments on ${name}`}
+              onClick={() => dispatch({ type: 'threadToggled', thread: part.id })}
+              className="shrink-0 py-1"
+            >
+              <Count>{open}</Count>
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {state.thread === part.id ? (
+        <div className="ml-7">
+          <Thread state={state} dispatch={dispatch} calls={calls} thread={part.id} name={name} />
+        </div>
+      ) : null}
+    </li>
   );
 }
 
@@ -1040,10 +1366,24 @@ export default function DocumentEditor({
         {state.status === 'loading' || (state.viewing !== null && !outline) ? (
           <p className="px-3 py-6 text-sm text-gray-500">Opening…</p>
         ) : null}
-        {outline?.kind === 'workbook' ? (
+        {outline?.kind === 'workbook' || outline?.kind === 'table' ? (
           <Workbook state={state} dispatch={dispatch} calls={calls} />
         ) : null}
-        {outline && outline.kind !== 'workbook' ? (
+        {outline?.kind === 'document' ? (
+          <ol className="mx-auto max-w-3xl rounded-sm bg-white px-2 py-6 shadow-md sm:px-6 sm:py-10 dark:bg-gray-950">
+            {parts.map((part, index) => (
+              <Block
+                key={part.id}
+                state={state}
+                dispatch={dispatch}
+                calls={calls}
+                part={part}
+                number={index + 1}
+              />
+            ))}
+          </ol>
+        ) : null}
+        {outline?.kind === 'slides' ? (
           <ol className="space-y-1">
             {parts.map((part, index) => (
               <PartCard
@@ -1058,7 +1398,7 @@ export default function DocumentEditor({
             ))}
           </ol>
         ) : null}
-        {outline && outline.kind !== 'workbook' && supports(state, 'add') ? (
+        {outline?.kind === 'slides' && supports(state, 'add') ? (
           <div className="px-3 py-2">
             <Button
               variant="secondary"

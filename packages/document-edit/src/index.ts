@@ -10,6 +10,7 @@
  * comments and the editor's screen take it from there.
  */
 
+import { csvEditor, tsvEditor } from './delimited';
 import { docxEditor } from './docx';
 import { pptxEditor } from './pptx';
 import { xlsxEditor } from './xlsx';
@@ -23,7 +24,7 @@ import {
 
 export * from './pure';
 
-const EDITORS: DocumentEditor[] = [pptxEditor, docxEditor, xlsxEditor];
+const EDITORS: DocumentEditor[] = [pptxEditor, docxEditor, xlsxEditor, csvEditor, tsvEditor];
 
 export function editorFor(filename: string): DocumentEditor | null {
   const dot = filename.lastIndexOf('.');

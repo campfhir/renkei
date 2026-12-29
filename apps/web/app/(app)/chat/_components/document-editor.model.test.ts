@@ -14,9 +14,12 @@ import {
   editorReducer,
   fieldText,
   initEditor,
+  listNumber,
   nextRequest,
   openPart,
   saving,
+  shownIndent,
+  shownLayout,
   shownOutline,
   shownParts,
   statusLine,
@@ -662,5 +665,142 @@ describe('comments', () => {
         '- Slide 2: Tighten this\n- The file: Nice deck\n- The file: On a slide since removed'
     );
     expect(askPrompt(opened(), name)).toBeNull();
+  });
+});
+
+describe('a workbook’s tabs', () => {
+  const sheet = (id: string, name: string): OutlinePart => ({
+    id,
+    label: name,
+    layout: null,
+    fields: [],
+    notes: null,
+    grid: { columns: ['A'], firstRow: 1, rows: [['']], truncated: false },
+    editable: true,
+  });
+  const book = (
+    supports: DocumentOutline['supports'] = ['rename', 'setText']
+  ): DocumentOutline => ({
+    kind: 'workbook',
+    parts: [sheet('1', 'Sales'), sheet('2', 'Notes')],
+    layouts: [],
+    supports,
+  });
+
+  it('a press on another tab opens it; a press on the open one edits its name', () => {
+    const start = opened(book());
+    const notes = fold(start, { type: 'tabPressed', part: '2' });
+    expect(openPart(notes)?.label).toBe('Notes');
+    expect(notes.renaming).toBeNull();
+    expect(fold(notes, { type: 'tabPressed', part: '2' }).renaming).toEqual({
+      part: '2',
+      name: 'Notes',
+    });
+    // The first sheet is the open one before any press.
+    expect(fold(start, { type: 'tabPressed', part: '1' }).renaming?.part).toBe('1');
+  });
+
+  it('the name typed is the sheet’s when it is left, unless it is the same or empty', () => {
+    const naming = fold(opened(book()), { type: 'renameStarted', part: '2' });
+    expect(openPart(naming)?.id).toBe('2');
+    const done = fold(naming, { type: 'renameTyped', name: 'Checks ' }, { type: 'renameDone' });
+    expect(done.renaming).toBeNull();
+    expect(nextRequest(done)?.ops).toEqual([{ op: 'rename', part: '2', name: 'Checks' }]);
+    expect(nextRequest(fold(naming, { type: 'renameDone' }))).toBeNull();
+    expect(
+      nextRequest(fold(naming, { type: 'renameTyped', name: ' ' }, { type: 'renameDone' }))
+    ).toBeNull();
+  });
+
+  it('Escape leaves the name as it was; another tab pressed drops the edit', () => {
+    const naming = fold(
+      opened(book()),
+      { type: 'renameStarted', part: '1' },
+      { type: 'renameTyped', name: 'Other' }
+    );
+    const cancelled = fold(naming, { type: 'renameCancelled' });
+    expect(cancelled.renaming).toBeNull();
+    expect(nextRequest(cancelled)).toBeNull();
+    expect(fold(naming, { type: 'tabPressed', part: '2' }).renaming).toBeNull();
+  });
+
+  it('a file that takes no rename opens its tabs and edits no name', () => {
+    const start = opened(book(['setText']));
+    expect(fold(start, { type: 'tabPressed', part: '1' }).renaming).toBeNull();
+    expect(fold(start, { type: 'renameStarted', part: '1' }).renaming).toBeNull();
+  });
+});
+
+describe('a document’s blocks', () => {
+  const block = (id: string, text: string, layout: string, indent = 0): OutlinePart => ({
+    id,
+    label: text,
+    layout,
+    fields: [{ id: 't', role: 'paragraph', text }],
+    notes: null,
+    grid: null,
+    editable: true,
+    indent,
+  });
+  const memo = (...parts: OutlinePart[]): DocumentOutline => ({
+    kind: 'document',
+    parts,
+    layouts: [
+      { id: 'paragraph', name: 'Text' },
+      { id: 'numbered', name: 'Numbered list' },
+    ],
+    supports: ['move', 'setText', 'setLayout', 'indent'],
+  });
+
+  it('a block turned into another kind is drawn as it at once, and sent once', () => {
+    const start = opened(memo(block('b0', 'One', 'paragraph')));
+    const turned = fold(start, { type: 'layoutChosen', part: 'b0', layout: 'numbered' });
+    expect(shownLayout(turned, shownParts(turned)[0])).toBe('numbered');
+    const again = fold(turned, { type: 'layoutChosen', part: 'b0', layout: 'numbered' });
+    expect(nextRequest(again)?.ops).toEqual([{ op: 'setLayout', part: 'b0', layout: 'numbered' }]);
+  });
+
+  it('a block is set in and out a step at a time, not past either end', () => {
+    const start = opened(
+      memo(block('b0', 'One', 'paragraph'), block('b1', 'Deep', 'paragraph', 8))
+    );
+    expect(nextRequest(fold(start, { type: 'indented', part: 'b0', by: -1 }))).toBeNull();
+    expect(nextRequest(fold(start, { type: 'indented', part: 'b1', by: 1 }))).toBeNull();
+    const twice = fold(
+      start,
+      { type: 'indented', part: 'b0', by: 1 },
+      { type: 'indented', part: 'b0', by: 1 }
+    );
+    expect(shownIndent(twice, shownParts(twice)[0])).toBe(2);
+    expect(nextRequest(twice)?.ops).toHaveLength(2);
+    // Two steps in and three out: the third has nowhere to go.
+    const out = fold(
+      twice,
+      { type: 'indented', part: 'b0', by: -1 },
+      { type: 'indented', part: 'b0', by: -1 },
+      { type: 'indented', part: 'b0', by: -1 }
+    );
+    expect(nextRequest(out)?.ops).toHaveLength(4);
+  });
+
+  it('numbered blocks count along their run, each level on its own', () => {
+    const state = opened(
+      memo(
+        block('b0', 'First', 'numbered'),
+        block('b1', 'Second', 'numbered'),
+        block('b2', 'Under second', 'numbered', 1),
+        block('b3', 'Third', 'numbered'),
+        block('b4', 'A break', 'paragraph'),
+        block('b5', 'Starts again', 'numbered')
+      )
+    );
+    expect(['b0', 'b1', 'b2', 'b3', 'b4', 'b5'].map((id) => listNumber(state, id))).toEqual([
+      1,
+      2,
+      1,
+      3,
+      null,
+      1,
+    ]);
   });
 });
