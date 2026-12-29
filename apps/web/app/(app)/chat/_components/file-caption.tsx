@@ -17,7 +17,10 @@ export default function FileCaption({
   sizeBytes,
   icon,
   as: Tag = 'figcaption',
+  onOpen,
 }: {
+  /** Opens the file for a look and small changes; left out, there is only the download. */
+  onOpen?: () => void;
   href: string;
   filename: string;
   sizeBytes: number;
@@ -35,13 +38,24 @@ export default function FileCaption({
         {filename}
       </span>
       <span className="shrink-0 text-gray-400">{sizeOf(sizeBytes)}</span>
+      {onOpen ? (
+        <button
+          type="button"
+          onClick={onOpen}
+          data-testid="artifact-open"
+          className="ml-1 flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950"
+        >
+          <Icon path={ICONS.pencil} className="h-3.5 w-3.5" />
+          Open
+        </button>
+      ) : null}
       <DownloadLink
         href={href}
         filename={filename}
         aria-label={`Download ${filename}`}
         title={`Download ${filename}`}
         data-testid="artifact-download"
-        className="ml-1 flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-200"
+        className={`${onOpen ? '' : 'ml-1 '}flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-200`}
       >
         <Icon path={ICONS.download} className="h-3.5 w-3.5" />
         Download

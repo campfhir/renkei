@@ -162,7 +162,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
             the queue sits above every page so a navigation inside the app
             leaves them running. */}
             <UploadQueueProvider>
-              <div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-black dark:text-gray-100">
+              <div className="min-h-screen bg-gray-50 text-gray-900 lg:pr-(--doc-panel,0px) dark:bg-black dark:text-gray-100">
                 {/* The person's encryption key, kept connected from this browser
               (docs/delegate-key-design.md); its banners sit above the nav. */}
                 <KeyGuard account={identity?.email ?? identity?.displayName ?? null} />

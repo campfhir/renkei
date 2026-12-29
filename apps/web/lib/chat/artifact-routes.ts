@@ -215,7 +215,11 @@ export async function outlineRoute(request: NextRequest, artifactId: string): Pr
   const { session } = ready.context;
   const access = await resolveArtifactAccess(session.subject, artifactId);
   if (!access) return jsonError(404, 'not-found', 'No such file');
-  const read = await readArtifactOutline(access);
+  const asked = request.nextUrl.searchParams.get('version');
+  if (asked !== null && !/^[1-9]\d{0,8}$/.test(asked)) {
+    return jsonError(404, 'not-found', 'No such version');
+  }
+  const read = await readArtifactOutline(access, asked === null ? null : Number(asked));
   if (!read.ok) {
     return jsonError(
       EDIT_ERROR_STATUS[read.err.type],

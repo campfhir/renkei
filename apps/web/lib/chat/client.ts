@@ -21,6 +21,8 @@ import type { SubagentRunView } from './subagent-runs';
 import type { ConnectorOption } from './tool-surface';
 import type { GrantView, GrantRole, ResourceKind } from './access';
 import type { ArtifactImpact, LibraryItem } from './artifact-library';
+import type { ArtifactVersionView } from './artifact-versions';
+import type { DocumentOutline, EditOp } from '@renkei/document-edit/pure';
 import type { SpaceArtifactListItem, QueuedSend } from './views';
 import type { StartedTurn } from './start-turn';
 import type { ChatSearchHit } from './search-text';
@@ -564,6 +566,24 @@ export const chatClient = {
     sendJsonFull(`/api/spaces/${spaceId}/artifacts/${artifactId}`, 'DELETE'),
 
   attachmentUrl: (attachmentId: string) => `${base()}/attachments/${attachmentId}`,
+  /** The file as parts and fields (lib/chat/artifact-edit.ts), as it is or as it was at `version`. */
+  artifactOutline: (artifactId: string, version: number | null = null) =>
+    getJson<{ version: number; outline: DocumentOutline; filename: string; canEdit: boolean }>(
+      `${base()}/artifacts/${artifactId}/outline${version === null ? '' : `?version=${version}`}`
+    ),
+  editArtifact: (artifactId: string, baseVersion: number, ops: EditOp[]) =>
+    sendJsonFull<{
+      version: number;
+      outline: DocumentOutline;
+      moved?: Record<string, string | null>;
+      code?: string;
+    }>(`${base()}/artifacts/${artifactId}/edits`, 'POST', { baseVersion, ops }),
+  artifactVersions: (artifactId: string) =>
+    getJson<{ versions: ArtifactVersionView[]; canRestore: boolean }>(
+      `${base()}/artifacts/${artifactId}/versions`
+    ),
+  restoreArtifactVersion: (artifactId: string, version: number) =>
+    sendJsonFull(`${base()}/artifacts/${artifactId}/versions/${version}/restore`, 'POST'),
   /** The text the file holds (its OCR read, or the text it had), as a download. */
   attachmentTextUrl: (attachmentId: string) => `${base()}/attachments/${attachmentId}/text`,
 

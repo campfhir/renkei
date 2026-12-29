@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Edit Word, PowerPoint and Excel files beside the chat',
+        detail:
+          "Open under a file a reply produced opens it beside the chat: retitle and reword slides, add speaker notes, reorder, copy, add and remove them; rewrite, restyle and reorder a Word file's paragraphs; change a workbook's cells and rename, reorder, add and remove its sheets. Each change is made to the file itself, with no model call, and kept as a version you can look at, download and restore. The assistant can make the same small changes in place when asked, instead of writing the file again.",
+      },
+      {
+        kind: 'added',
         title: 'Report a problem and rate chat replies',
         detail:
           "Report a problem from the account menu or an error page, with your recent warnings and errors if you tick the box, and rate a chat reply thumbs up or down with an optional comment. Both go to your organization's administrators, who read, copy and remove them on Organization › Reports and can ask a chat for them. Administrators are told of each reported problem; ratings can be switched on in Preferences › Notifications and then arrive as one count an hour at most.",

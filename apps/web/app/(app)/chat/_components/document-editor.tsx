@@ -1,0 +1,840 @@
+'use client';
+
+/**
+ * A file open beside the chat for small changes: a deck's slides, each
+ * drawn as it is with its words under it to change, its notes, its
+ * layout, and the presses that move, copy, add and remove it — and the
+ * file's versions, any of which can be looked at and brought back.
+ *
+ * Every change is an operation on the file's own bytes, made on the
+ * server with no model in the way (lib/chat/artifact-edit.ts); the
+ * picture of a slide is redrawn from the file each change answers with.
+ * What a press sends and what may be pressed is the model's
+ * (document-editor.model.ts); this fetches, sends and draws.
+ *
+ * On a wide screen it is a column on the right and the page makes room
+ * for it (`--doc-panel`, read by the app layout), so the chat stays in
+ * reach; on a phone it is the whole screen.
+ */
+
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  Badge,
+  Button,
+  IconButton,
+  Input,
+  MenuItem,
+  Notice,
+  Select,
+  Textarea,
+  menuClass,
+  useMenu,
+} from '@renkei/ui';
+import { columnName, type OutlineField, type OutlinePart } from '@renkei/document-edit/pure';
+import DownloadLink from '@/components/download-link';
+import { Icon, ICONS } from '@/components/icons';
+import { chatClient } from '@/lib/chat/client';
+import { clientLogger } from '@/lib/client-logger';
+import type { AttachmentView } from '@/lib/chat/views';
+import { FRAME_DOC, SLIDE, Scaled, withoutMissingParts } from './artifact-inline';
+import {
+  NOTES_FIELD,
+  canMove,
+  canRemove,
+  canRestore,
+  editable,
+  editorReducer,
+  fieldText,
+  initEditor,
+  nextRequest,
+  openPart,
+  saving,
+  shownOutline,
+  shownParts,
+  statusLine,
+  supports,
+  versionAuthor,
+  type EditorAction,
+  type EditorState,
+} from './document-editor.model';
+
+const KIND_LABEL = { slides: 'Slides', document: 'Document', workbook: 'Workbook' } as const;
+const KIND_TONE = { slides: 'orange', document: 'indigo', workbook: 'teal' } as const;
+const PART_LABEL = { slides: 'Slide', document: 'Paragraph', workbook: 'Sheet' } as const;
+const FIELD_LABEL: Record<OutlineField['role'], string> = {
+  title: 'Title',
+  subtitle: 'Subtitle',
+  body: 'Body',
+  text: 'Text',
+  heading: 'Heading',
+  paragraph: 'Paragraph',
+  cell: 'Cell',
+};
+
+/** One slide of the deck's bytes, drawn in a frame no script runs in. */
+function SlidePicture({
+  bytes,
+  index,
+  label,
+}: {
+  bytes: ArrayBuffer;
+  index: number;
+  label: string;
+}) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!loaded) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const doc = frame.current?.contentDocument;
+        if (!doc) return;
+        const { init } = await import('pptx-preview');
+        // The previewer keeps the buffer it is given: each slide has a copy.
+        const cleaned = await withoutMissingParts(bytes.slice(0));
+        if (cancelled) return;
+        doc.body.replaceChildren();
+        const previewer = init(doc.body, {
+          width: SLIDE.width,
+          height: SLIDE.height,
+          mode: 'slide',
+        });
+        await previewer.load(cleaned);
+        if (cancelled) return;
+        if (index >= previewer.slideCount) throw new Error('no such slide');
+        previewer.renderSingleSlide(index);
+        setFailed(false);
+      } catch (error) {
+        if (cancelled) return;
+        clientLogger.warn('chat/document-editor', 'a slide could not be drawn', error, { index });
+        setFailed(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loaded, bytes, index]);
+  return (
+    <div className="overflow-hidden rounded-sm bg-white shadow-md">
+      <Scaled width={SLIDE.width} height={SLIDE.height}>
+        <iframe
+          ref={frame}
+          title={label}
+          sandbox="allow-same-origin"
+          srcDoc={FRAME_DOC}
+          onLoad={() => setLoaded(true)}
+          tabIndex={-1}
+          data-testid="document-editor-slide"
+          className="pointer-events-none block border-0 bg-white"
+          style={{ width: SLIDE.width, height: SLIDE.height }}
+        />
+        {failed ? (
+          <div className="absolute inset-0 flex items-center justify-center bg-white text-2xl text-gray-500">
+            No picture of this slide
+          </div>
+        ) : null}
+      </Scaled>
+    </div>
+  );
+}
+
+function PartCard({
+  state,
+  dispatch,
+  part,
+  number,
+  bytes,
+}: {
+  state: EditorState;
+  dispatch: (action: EditorAction) => void;
+  part: OutlinePart;
+  number: number;
+  bytes: ArrayBuffer | null;
+}) {
+  const outline = shownOutline(state);
+  if (!outline) return null;
+  const canEdit = editable(state);
+  const name = `${PART_LABEL[outline.kind]} ${number}`;
+  // The picture is of the file as last saved: the slide's place in it.
+  const drawnAt = outline.parts.findIndex((candidate) => candidate.id === part.id);
+  const dragged = state.drag?.part === part.id;
+  const target = state.drag !== null && state.drag.over === part.id && !dragged;
+  return (
+    <li
+      data-testid="document-editor-part"
+      data-part={part.id}
+      onDragOver={(event) => {
+        if (!state.drag) return;
+        event.preventDefault();
+        if (state.drag.over !== part.id) dispatch({ type: 'draggedOver', part: part.id });
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        dispatch({ type: 'dropped' });
+      }}
+      className={`rounded-lg border ${outline.kind === 'document' ? 'px-3 py-1.5' : 'p-3'} ${
+        target ? 'border-blue-500 bg-blue-50 dark:bg-blue-950' : 'border-transparent'
+      } ${dragged ? 'opacity-50' : ''}`}
+    >
+      <div className="mb-2 flex flex-wrap items-center gap-1.5">
+        {supports(state, 'move') ? (
+          <span
+            draggable
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', part.id);
+              dispatch({ type: 'dragStarted', part: part.id });
+            }}
+            onDragEnd={() => dispatch({ type: 'dragEnded' })}
+            title={`Drag to move ${name.toLowerCase()}`}
+            data-testid="document-editor-handle"
+            className="hidden cursor-grab rounded-sm p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 active:cursor-grabbing lg:block dark:hover:bg-gray-900"
+          >
+            <Icon path={ICONS.more} className="h-4 w-4" />
+          </span>
+        ) : null}
+        {outline.kind === 'document' ? (
+          <span className="w-6 text-xs text-gray-500 tabular-nums">{number}</span>
+        ) : (
+          <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{name}</span>
+        )}
+        {outline.layouts.length > 1 && part.layout !== null ? (
+          <Select
+            uiSize="sm"
+            aria-label={`Layout of ${name.toLowerCase()}`}
+            value={part.layout}
+            disabled={!supports(state, 'setLayout')}
+            onChange={(event) =>
+              dispatch({ type: 'layoutChosen', part: part.id, layout: event.target.value })
+            }
+            className="w-auto max-w-44"
+          >
+            {outline.layouts.map((layout) => (
+              <option key={layout.id} value={layout.id}>
+                {layout.name}
+              </option>
+            ))}
+          </Select>
+        ) : null}
+        {canEdit ? (
+          <span className="ml-auto flex items-center gap-0.5">
+            {supports(state, 'move') ? (
+              <>
+                <IconButton
+                  size="sm"
+                  label={`Move ${name.toLowerCase()} up`}
+                  disabled={!canMove(state, part.id, -1)}
+                  onClick={() => dispatch({ type: 'moved', part: part.id, by: -1 })}
+                >
+                  <Icon path={ICONS.arrowUp} className="h-4 w-4" />
+                </IconButton>
+                <IconButton
+                  size="sm"
+                  label={`Move ${name.toLowerCase()} down`}
+                  disabled={!canMove(state, part.id, 1)}
+                  onClick={() => dispatch({ type: 'moved', part: part.id, by: 1 })}
+                >
+                  <Icon path={ICONS.arrowDown} className="h-4 w-4" />
+                </IconButton>
+              </>
+            ) : null}
+            {supports(state, 'duplicate') ? (
+              <IconButton
+                size="sm"
+                label={`Duplicate ${name.toLowerCase()}`}
+                onClick={() => dispatch({ type: 'duplicated', part: part.id })}
+              >
+                <Icon path={ICONS.copy} className="h-4 w-4" />
+              </IconButton>
+            ) : null}
+            {supports(state, 'add') ? (
+              <IconButton
+                size="sm"
+                label={`Add a ${PART_LABEL[outline.kind].toLowerCase()} after ${name.toLowerCase()}`}
+                onClick={() => dispatch({ type: 'added', after: part.id })}
+              >
+                <Icon path={ICONS.plus} className="h-4 w-4" />
+              </IconButton>
+            ) : null}
+            {supports(state, 'remove') ? (
+              <IconButton
+                size="sm"
+                label={`Remove ${name.toLowerCase()}`}
+                disabled={!canRemove(state)}
+                onClick={() => dispatch({ type: 'removed', part: part.id })}
+              >
+                <Icon path={ICONS.trash} className="h-4 w-4" />
+              </IconButton>
+            ) : null}
+          </span>
+        ) : null}
+      </div>
+      {outline.kind === 'slides' && bytes && drawnAt !== -1 ? (
+        <SlidePicture bytes={bytes} index={drawnAt} label={name} />
+      ) : outline.kind === 'slides' ? (
+        <div className="aspect-video w-full rounded-sm bg-white shadow-md" />
+      ) : null}
+      {outline.kind === 'document' && part.fields.length === 0 ? (
+        <p className="rounded-md border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-400">
+          {part.label}
+        </p>
+      ) : null}
+      <div className={outline.kind === 'document' ? 'space-y-2' : 'mt-3 space-y-2'}>
+        {part.fields.map((field) => {
+          // Fields of one kind are told apart by their order among them.
+          const alike = part.fields.filter((other) => other.role === field.role);
+          const which = alike.length > 1 ? ` ${alike.indexOf(field) + 1}` : '';
+          const label = `${FIELD_LABEL[field.role]}${which}, ${name.toLowerCase()}`;
+          const value = fieldText(state, part.id, field.id);
+          const common = {
+            'aria-label': label,
+            placeholder: FIELD_LABEL[field.role],
+            value,
+            readOnly: !supports(state, 'setText'),
+            onBlur: () => dispatch({ type: 'committed', part: part.id, field: field.id }),
+          };
+          return field.role === 'title' || field.role === 'subtitle' || field.role === 'heading' ? (
+            <Input
+              key={field.id}
+              {...common}
+              onChange={(event) =>
+                dispatch({
+                  type: 'typed',
+                  part: part.id,
+                  field: field.id,
+                  text: event.target.value,
+                })
+              }
+              className={field.role === 'subtitle' ? undefined : 'font-semibold'}
+            />
+          ) : (
+            <Textarea
+              key={field.id}
+              {...common}
+              rows={
+                outline.kind === 'document'
+                  ? Math.min(Math.max(Math.ceil(value.length / 70), 1), 12)
+                  : Math.min(Math.max(value.split('\n').length, 2), 12)
+              }
+              onChange={(event) =>
+                dispatch({
+                  type: 'typed',
+                  part: part.id,
+                  field: field.id,
+                  text: event.target.value,
+                })
+              }
+            />
+          );
+        })}
+        {part.notes !== null ? (
+          <Textarea
+            aria-label={`Speaker notes, ${name.toLowerCase()}`}
+            placeholder="Speaker notes"
+            value={fieldText(state, part.id, NOTES_FIELD)}
+            readOnly={!supports(state, 'setNotes')}
+            rows={Math.min(
+              Math.max(fieldText(state, part.id, NOTES_FIELD).split('\n').length, 1),
+              8
+            )}
+            onChange={(event) =>
+              dispatch({
+                type: 'typed',
+                part: part.id,
+                field: NOTES_FIELD,
+                text: event.target.value,
+              })
+            }
+            onBlur={() => dispatch({ type: 'committed', part: part.id, field: NOTES_FIELD })}
+            className="border-dashed text-gray-600 dark:text-gray-400"
+          />
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+/** A workbook: its sheets as tabs, the chosen one as a grid of cells to type in. */
+function Workbook({
+  state,
+  dispatch,
+}: {
+  state: EditorState;
+  dispatch: (action: EditorAction) => void;
+}) {
+  const sheets = shownParts(state);
+  const sheet = openPart(state);
+  // The name being typed, for the sheet it is typed on.
+  const [naming, setNaming] = useState<{ part: string; name: string } | null>(null);
+  if (!sheet?.grid) return null;
+  const grid = sheet.grid;
+  const canEdit = editable(state);
+  const name = naming?.part === sheet.id ? naming.name : sheet.label;
+  return (
+    <div className="space-y-3 px-1 sm:px-0">
+      <div role="tablist" aria-label="Sheets" className="flex flex-wrap items-center gap-1">
+        {sheets.map((part) => (
+          <button
+            key={part.id}
+            type="button"
+            role="tab"
+            aria-selected={part.id === sheet.id}
+            onClick={() => dispatch({ type: 'partOpened', part: part.id })}
+            className={`rounded-md px-2.5 py-1 text-sm ${
+              part.id === sheet.id
+                ? 'bg-white font-semibold text-gray-900 shadow-sm ring-1 ring-gray-200 dark:bg-gray-900 dark:text-gray-100 dark:ring-gray-700'
+                : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-900'
+            }`}
+          >
+            {part.label}
+          </button>
+        ))}
+        {supports(state, 'add') ? (
+          <IconButton
+            size="sm"
+            label="Add sheet"
+            onClick={() =>
+              dispatch({ type: 'added', after: sheets[sheets.length - 1]?.id ?? null })
+            }
+          >
+            <Icon path={ICONS.plus} className="h-4 w-4" />
+          </IconButton>
+        ) : null}
+      </div>
+      {canEdit ? (
+        <div className="flex items-center gap-1">
+          <Input
+            uiSize="sm"
+            aria-label="Sheet name"
+            value={name}
+            maxLength={31}
+            readOnly={!supports(state, 'rename')}
+            onChange={(event) => setNaming({ part: sheet.id, name: event.target.value })}
+            onBlur={() => {
+              dispatch({ type: 'renamed', part: sheet.id, name });
+              setNaming(null);
+            }}
+            className="max-w-56"
+          />
+          <span className="ml-auto flex items-center gap-0.5">
+            <IconButton
+              size="sm"
+              label={`Move ${sheet.label} left`}
+              disabled={!canMove(state, sheet.id, -1)}
+              onClick={() => dispatch({ type: 'moved', part: sheet.id, by: -1 })}
+            >
+              <Icon path={ICONS.arrowUp} className="h-4 w-4 -rotate-90" />
+            </IconButton>
+            <IconButton
+              size="sm"
+              label={`Move ${sheet.label} right`}
+              disabled={!canMove(state, sheet.id, 1)}
+              onClick={() => dispatch({ type: 'moved', part: sheet.id, by: 1 })}
+            >
+              <Icon path={ICONS.arrowUp} className="h-4 w-4 rotate-90" />
+            </IconButton>
+            <IconButton
+              size="sm"
+              label={`Remove ${sheet.label}`}
+              disabled={!canRemove(state)}
+              onClick={() => dispatch({ type: 'removed', part: sheet.id })}
+            >
+              <Icon path={ICONS.trash} className="h-4 w-4" />
+            </IconButton>
+          </span>
+        </div>
+      ) : null}
+      <div className="overflow-auto rounded-md border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
+        <table
+          aria-label={sheet.label}
+          data-testid="document-editor-grid"
+          className="border-collapse text-sm"
+        >
+          <thead>
+            <tr>
+              <th className="sticky left-0 w-10 border-r border-b border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900" />
+              {grid.columns.map((column) => (
+                <th
+                  key={column}
+                  scope="col"
+                  className="min-w-28 border-r border-b border-gray-200 bg-gray-50 px-2 py-1 text-xs font-medium text-gray-500 dark:border-gray-800 dark:bg-gray-900"
+                >
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {grid.rows.map((_, rowIndex) => {
+              const row = grid.firstRow + rowIndex;
+              return (
+                <tr key={row}>
+                  <th
+                    scope="row"
+                    className="sticky left-0 border-r border-b border-gray-200 bg-gray-50 px-2 text-xs font-medium text-gray-500 tabular-nums dark:border-gray-800 dark:bg-gray-900"
+                  >
+                    {row}
+                  </th>
+                  {grid.columns.map((_column, columnIndex) => {
+                    const reference = `${columnName(columnIndex)}${row}`;
+                    const value = fieldText(state, sheet.id, reference);
+                    return (
+                      <td
+                        key={reference}
+                        className="border-r border-b border-gray-200 p-0 dark:border-gray-800"
+                      >
+                        <input
+                          aria-label={reference}
+                          value={value}
+                          readOnly={!supports(state, 'setText')}
+                          onChange={(event) =>
+                            dispatch({
+                              type: 'typed',
+                              part: sheet.id,
+                              field: reference,
+                              text: event.target.value,
+                            })
+                          }
+                          onBlur={() =>
+                            dispatch({ type: 'committed', part: sheet.id, field: reference })
+                          }
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') event.currentTarget.blur();
+                          }}
+                          className={`block w-full min-w-28 bg-transparent px-2 py-1 text-gray-900 outline-none focus:ring-2 focus:ring-blue-500 focus:ring-inset dark:text-gray-100 ${
+                            /^-?[\d.,]+%?$/.test(value) ? 'text-right tabular-nums' : ''
+                          }`}
+                        />
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {grid.truncated ? (
+        <p className="text-xs text-gray-500">
+          The first {grid.rows.length} rows and {grid.columns.length} columns.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function VersionMenu({
+  state,
+  dispatch,
+  onOpen,
+}: {
+  state: EditorState;
+  dispatch: (action: EditorAction) => void;
+  onOpen: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useMenu(open, root, () => setOpen(false));
+  return (
+    <div ref={root} className="relative">
+      <Button
+        variant="quiet"
+        size="sm"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        data-testid="document-editor-versions"
+        onClick={() => {
+          if (!open) onOpen();
+          setOpen(!open);
+        }}
+      >
+        <span className="flex items-center gap-1.5 whitespace-nowrap">
+          <Icon path={ICONS.history} className="h-4 w-4" />
+          {statusLine(state)}
+          <Icon path={ICONS.chevronDown} className="h-3.5 w-3.5" />
+        </span>
+      </Button>
+      {open ? (
+        <div
+          role="menu"
+          aria-label="Versions"
+          className={`${menuClass()} absolute right-0 z-10 mt-1 max-h-80 w-72 overflow-y-auto`}
+        >
+          {state.versions === null ? (
+            <p className="px-3 py-2 text-sm text-gray-500">Loading…</p>
+          ) : (
+            state.versions.map((row) => (
+              <MenuItem
+                key={row.version}
+                role="menuitemradio"
+                aria-checked={(state.viewing ?? state.version) === row.version}
+                onClick={() => {
+                  dispatch({ type: 'versionChosen', version: row.version });
+                  setOpen(false);
+                }}
+                className="flex-col items-start gap-0.5"
+              >
+                <span className="flex w-full items-center gap-2 text-sm font-medium">
+                  Version {row.version}
+                  {row.current ? <Badge tone="green">Current</Badge> : null}
+                  {(state.viewing ?? state.version) === row.version ? (
+                    <Icon path={ICONS.check} className="ml-auto h-4 w-4" />
+                  ) : null}
+                </span>
+                <span className="text-xs text-gray-600 dark:text-gray-400">{row.summary}</span>
+                <span className="text-xs text-gray-500">
+                  {versionAuthor(row)} · {new Date(row.createdAt).toLocaleString()}
+                </span>
+              </MenuItem>
+            ))
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export default function DocumentEditor({
+  artifact,
+  onClose,
+}: {
+  artifact: AttachmentView;
+  onClose: () => void;
+}) {
+  const [state, dispatch] = useReducer(editorReducer, artifact.filename, initEditor);
+  const [mounted, setMounted] = useState(false);
+  const [bytes, setBytes] = useState<ArrayBuffer | null>(null);
+  const [closing, setClosing] = useState(false);
+  const url = chatClient.attachmentUrl(artifact.id);
+
+  const load = useCallback(async () => {
+    const { data, error } = await chatClient.artifactOutline(artifact.id);
+    if (data) dispatch({ type: 'loaded', file: data });
+    else dispatch({ type: 'loadFailed', error: error ?? 'The file could not be opened.' });
+  }, [artifact.id]);
+
+  useEffect(() => {
+    setMounted(true);
+    void load();
+  }, [load]);
+
+  // The page makes room for the panel on a wide screen.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--doc-panel', 'min(50vw, 48rem)');
+    return () => {
+      root.style.removeProperty('--doc-panel');
+    };
+  }, []);
+
+  // One request at a time: the waiting changes go when none is out.
+  const sendingRef = useRef(false);
+  useEffect(() => {
+    const request = nextRequest(state);
+    if (!request || sendingRef.current) return;
+    sendingRef.current = true;
+    dispatch({ type: 'sent' });
+    void (async () => {
+      const result = await chatClient.editArtifact(artifact.id, request.baseVersion, request.ops);
+      sendingRef.current = false;
+      if (result.data && !result.error) {
+        dispatch({
+          type: 'saved',
+          version: result.data.version,
+          outline: result.data.outline,
+          moved: result.data.moved,
+        });
+      } else {
+        dispatch({
+          type: 'saveFailed',
+          error: result.error ?? 'The change was not saved.',
+          stale: result.data?.code === 'stale',
+        });
+      }
+    })();
+  }, [state, artifact.id]);
+
+  // The pictures are drawn from the bytes of the version on screen.
+  const shownVersion = state.viewing ?? state.version;
+  const ready = state.status === 'ready';
+  const drawn = ready && shownOutline(state)?.kind === 'slides';
+  useEffect(() => {
+    if (!drawn) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch(`${url}?version=${shownVersion}`, {
+          credentials: 'same-origin',
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const buffer = await response.arrayBuffer();
+        if (!cancelled) setBytes(buffer);
+      } catch (error) {
+        clientLogger.warn('chat/document-editor', 'the file could not be fetched', error);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [drawn, shownVersion, url]);
+
+  const viewing = state.viewing;
+  useEffect(() => {
+    if (viewing === null) return;
+    let cancelled = false;
+    void chatClient.artifactOutline(artifact.id, viewing).then(({ data }) => {
+      if (!cancelled && data) {
+        dispatch({ type: 'versionOpened', version: viewing, outline: data.outline });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewing, artifact.id]);
+
+  const loadVersions = useCallback(async () => {
+    const { data } = await chatClient.artifactVersions(artifact.id);
+    if (data) dispatch({ type: 'versionsLoaded', versions: data.versions });
+  }, [artifact.id]);
+
+  const restore = async () => {
+    if (state.viewing === null) return;
+    dispatch({ type: 'restoreSent' });
+    const result = await chatClient.restoreArtifactVersion(artifact.id, state.viewing);
+    if (result.error) dispatch({ type: 'restoreFailed', error: result.error });
+    else await load();
+  };
+
+  // A change being saved is let land before the panel goes.
+  const busy = saving(state);
+  useEffect(() => {
+    if (closing && !busy) onClose();
+  }, [closing, busy, onClose]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (event.target instanceof HTMLElement) event.target.blur();
+      setClosing(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  if (!mounted) return null;
+  const outline = shownOutline(state);
+  const parts = shownParts(state);
+  return createPortal(
+    <aside
+      aria-label={`Editing ${state.filename}`}
+      data-testid="document-editor"
+      className="fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l border-gray-200 bg-gray-50 shadow-xl lg:w-(--doc-panel) dark:border-gray-800 dark:bg-black"
+    >
+      <header className="flex items-center gap-2 border-b border-gray-200 bg-white px-3 py-2 dark:border-gray-800 dark:bg-gray-950">
+        {outline ? <Badge tone={KIND_TONE[outline.kind]}>{KIND_LABEL[outline.kind]}</Badge> : null}
+        <h2
+          className="min-w-0 flex-1 truncate text-sm font-semibold text-gray-900 dark:text-gray-100"
+          title={state.filename}
+        >
+          {state.filename}
+        </h2>
+        {ready ? <VersionMenu state={state} dispatch={dispatch} onOpen={loadVersions} /> : null}
+        <DownloadLink
+          href={`${url}?version=${shownVersion}`}
+          filename={state.filename}
+          aria-label={`Download ${state.filename}`}
+          title="Download"
+          className="rounded-md p-1.5 text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-200"
+        >
+          <Icon path={ICONS.download} className="h-4 w-4" />
+        </DownloadLink>
+        <IconButton label="Close" onClick={() => setClosing(true)}>
+          <Icon path={ICONS.close} className="h-4 w-4" />
+        </IconButton>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-3 sm:px-4">
+        {state.status === 'failed' ? <Notice tone="error">{state.error}</Notice> : null}
+        {state.notice ? (
+          <Notice tone="error" className="mb-3 flex items-center gap-3">
+            <span className="flex-1">{state.notice}</span>
+            {state.stale ? (
+              <Button size="sm" variant="secondary" onClick={() => void load()}>
+                Reload
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="quiet"
+                onClick={() => dispatch({ type: 'noticeDismissed' })}
+              >
+                Dismiss
+              </Button>
+            )}
+          </Notice>
+        ) : null}
+        {state.viewing !== null ? (
+          <Notice tone="info" className="mb-3 flex items-center gap-3">
+            <span className="flex-1">Version {state.viewing}</span>
+            {state.canEdit ? (
+              <Button
+                size="sm"
+                disabled={!canRestore(state)}
+                onClick={() => void restore()}
+                data-testid="document-editor-restore"
+              >
+                Restore
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => dispatch({ type: 'versionChosen', version: state.version })}
+            >
+              Back to current
+            </Button>
+          </Notice>
+        ) : null}
+        {state.status === 'loading' || (state.viewing !== null && !outline) ? (
+          <p className="px-3 py-6 text-sm text-gray-500">Opening…</p>
+        ) : null}
+        {outline?.kind === 'workbook' ? <Workbook state={state} dispatch={dispatch} /> : null}
+        {outline && outline.kind !== 'workbook' ? (
+          <ol className="space-y-1">
+            {parts.map((part, index) => (
+              <PartCard
+                key={part.id}
+                state={state}
+                dispatch={dispatch}
+                part={part}
+                number={index + 1}
+                bytes={bytes}
+              />
+            ))}
+          </ol>
+        ) : null}
+        {outline && outline.kind !== 'workbook' && supports(state, 'add') ? (
+          <div className="px-3 py-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              data-testid="document-editor-add"
+              onClick={() =>
+                dispatch({ type: 'added', after: parts[parts.length - 1]?.id ?? null })
+              }
+            >
+              <span className="flex items-center gap-1.5">
+                <Icon path={ICONS.plus} className="h-4 w-4" />
+                Add {PART_LABEL[outline.kind].toLowerCase()}
+              </span>
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    </aside>,
+    document.body
+  );
+}

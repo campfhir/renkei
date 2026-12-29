@@ -1,0 +1,412 @@
+/**
+ * The document editor's state (document-editor.tsx): a file open as its
+ * parts — a deck's slides, a document's paragraphs, a workbook's sheets —
+ * with what the person has typed and not yet saved, the changes waiting
+ * to go to the server, the file's versions, and an earlier version being
+ * looked at.
+ *
+ * A change is an operation on the file (@renkei/document-edit). One
+ * request is out at a time: changes made while it is out wait and go
+ * together in the next, each against the version the last one answered
+ * with. What is typed in a field is kept here until the field is left,
+ * and then becomes an operation only if it differs from the file.
+ *
+ * The component fetches, sends and draws; what a press sends, what a
+ * refusal leaves on screen, where a dragged slide lands and what may be
+ * pressed at all is decided here and tested in the model test beside it.
+ */
+
+import {
+  parseCell,
+  type DocumentOutline,
+  type EditOp,
+  type EditOpName,
+  type OutlinePart,
+} from '@renkei/document-edit/pure';
+
+export interface VersionRow {
+  version: number;
+  summary: string;
+  authorName: string | null;
+  authorKind: 'person' | 'model';
+  sizeBytes: number;
+  createdAt: string;
+  current: boolean;
+}
+
+export interface EditorState {
+  /** `loading` until the first outline answers; `failed` when it will not open. */
+  status: 'loading' | 'ready' | 'failed';
+  error: string | null;
+  filename: string;
+  canEdit: boolean;
+  /** The version the outline is of. */
+  version: number;
+  outline: DocumentOutline | null;
+  /** Text typed and not yet handed over, by `part/field` (`part/~notes` for notes). */
+  drafts: Readonly<Record<string, string>>;
+  /** Changes waiting for the request that is out to come back. */
+  queue: readonly EditOp[];
+  /** The changes the request that is out carries; null when none is. */
+  sending: readonly EditOp[] | null;
+  /** Why the last change did not happen. */
+  notice: string | null;
+  /** True when the file moved on under the editor: it must be read again. */
+  stale: boolean;
+  /** The part being dragged and the one it is over. */
+  drag: { part: string; over: string | null } | null;
+  versions: VersionRow[] | null;
+  /** An earlier version being looked at; null for the file as it is. */
+  viewing: number | null;
+  /** That version's outline, once it has been read. */
+  viewOutline: DocumentOutline | null;
+  restoring: boolean;
+  /** The sheet chosen in a workbook, which shows one at a time. */
+  open: string | null;
+}
+
+export interface Loaded {
+  version: number;
+  outline: DocumentOutline;
+  filename: string;
+  canEdit: boolean;
+}
+
+export type EditorAction =
+  | { type: 'loaded'; file: Loaded }
+  | { type: 'loadFailed'; error: string }
+  | { type: 'typed'; part: string; field: string; text: string }
+  /** The field was left: what was typed becomes a change, if it is one. */
+  | { type: 'committed'; part: string; field: string }
+  | { type: 'moved'; part: string; by: -1 | 1 }
+  | { type: 'removed'; part: string }
+  | { type: 'duplicated'; part: string }
+  | { type: 'added'; after: string | null }
+  | { type: 'layoutChosen'; part: string; layout: string }
+  | { type: 'renamed'; part: string; name: string }
+  | { type: 'dragStarted'; part: string }
+  | { type: 'draggedOver'; part: string | null }
+  | { type: 'dropped' }
+  | { type: 'dragEnded' }
+  /** The waiting changes went out. */
+  | { type: 'sent' }
+  /**
+   * `moved` says where each part whose id changed went (null: it is
+   * gone), for what was typed and what waits while the request was out.
+   */
+  | {
+      type: 'saved';
+      version: number;
+      outline: DocumentOutline;
+      moved?: Record<string, string | null>;
+    }
+  | { type: 'partOpened'; part: string }
+  | { type: 'saveFailed'; error: string; stale: boolean }
+  | { type: 'noticeDismissed' }
+  | { type: 'versionsLoaded'; versions: VersionRow[] }
+  | { type: 'versionChosen'; version: number }
+  /** The earlier version asked for has been read. */
+  | { type: 'versionOpened'; version: number; outline: DocumentOutline }
+  | { type: 'restoreSent' }
+  | { type: 'restoreFailed'; error: string };
+
+export const NOTES_FIELD = '~notes';
+
+export function initEditor(filename: string): EditorState {
+  return {
+    status: 'loading',
+    error: null,
+    filename,
+    canEdit: false,
+    version: 1,
+    outline: null,
+    drafts: {},
+    queue: [],
+    sending: null,
+    notice: null,
+    stale: false,
+    drag: null,
+    versions: null,
+    viewing: null,
+    viewOutline: null,
+    restoring: false,
+    open: null,
+  };
+}
+
+const draftKey = (part: string, field: string) => `${part}/${field}`;
+
+/** The outline on screen: the earlier version's while one is looked at, else the file's. */
+export function shownOutline(state: EditorState): DocumentOutline | null {
+  return state.viewing !== null ? state.viewOutline : state.outline;
+}
+
+function partOf(state: EditorState, id: string): OutlinePart | null {
+  return shownOutline(state)?.parts.find((part) => part.id === id) ?? null;
+}
+
+/** The text the file has in a field, or null when it has no such field. */
+function storedText(state: EditorState, part: string, field: string): string | null {
+  const found = partOf(state, part);
+  if (!found) return null;
+  if (field === NOTES_FIELD) return found.notes;
+  if (found.grid) {
+    // A sheet's fields are its cells; one past the listed grid is empty.
+    const at = parseCell(field);
+    if (!at) return null;
+    return found.grid.rows[at.row - found.grid.firstRow]?.[at.column] ?? '';
+  }
+  return found.fields.find((candidate) => candidate.id === field)?.text ?? null;
+}
+
+/** Whether the file may be changed right now: by its owner, as it is, read and not out of date. */
+export function editable(state: EditorState): boolean {
+  return state.status === 'ready' && state.canEdit && state.viewing === null && !state.stale;
+}
+
+export function supports(state: EditorState, op: EditOpName): boolean {
+  return editable(state) && (state.outline?.supports.includes(op) ?? false);
+}
+
+function queued(state: EditorState, op: EditOp): EditorState {
+  return { ...state, queue: [...state.queue, op], notice: null };
+}
+
+/**
+ * The parts in the order the person sees them: the file's, with the
+ * moves and removals that are waiting or out already made, so a drop
+ * lands at once instead of when the server answers.
+ */
+export function shownParts(state: EditorState): OutlinePart[] {
+  let parts = [...(shownOutline(state)?.parts ?? [])];
+  if (state.viewing !== null) return parts;
+  for (const op of [...(state.sending ?? []), ...state.queue]) {
+    if (op.op === 'move') {
+      const index = parts.findIndex((part) => part.id === op.part);
+      if (index === -1) continue;
+      const [moved] = parts.splice(index, 1);
+      parts.splice(Math.min(op.to, parts.length), 0, moved);
+    } else if (op.op === 'remove') {
+      parts = parts.filter((part) => part.id !== op.part);
+    }
+  }
+  return parts;
+}
+
+/** What a field shows: what was typed, else what the file has. */
+export function fieldText(state: EditorState, part: string, field: string): string {
+  return state.drafts[draftKey(part, field)] ?? storedText(state, part, field) ?? '';
+}
+
+/** A part can be removed while it is not the only one. */
+export function canRemove(state: EditorState): boolean {
+  return supports(state, 'remove') && shownParts(state).length > 1;
+}
+
+export function canMove(state: EditorState, part: string, by: -1 | 1): boolean {
+  if (!supports(state, 'move')) return false;
+  const parts = shownParts(state);
+  const to = parts.findIndex((candidate) => candidate.id === part) + by;
+  return to >= 0 && to < parts.length && parts.some((candidate) => candidate.id === part);
+}
+
+export function saving(state: EditorState): boolean {
+  return state.sending !== null || state.queue.length > 0;
+}
+
+/** The request to send now, or null: nothing waits, or one is still out. */
+export function nextRequest(state: EditorState): { baseVersion: number; ops: EditOp[] } | null {
+  if (state.sending !== null || state.queue.length === 0 || state.stale) return null;
+  return { baseVersion: state.version, ops: [...state.queue] };
+}
+
+/** The line under the title: what the file is doing or which version it is at. */
+export function statusLine(state: EditorState): string {
+  if (state.status === 'loading') return 'Opening…';
+  if (state.viewing !== null) return `Version ${state.viewing}`;
+  if (saving(state)) return 'Saving…';
+  return `Version ${state.version}`;
+}
+
+function moveTo(state: EditorState, part: string, to: number): EditorState {
+  const parts = shownParts(state);
+  const from = parts.findIndex((candidate) => candidate.id === part);
+  if (from === -1 || to === from || to < 0 || to >= parts.length) return state;
+  return queued(state, { op: 'move', part, to });
+}
+
+export function editorReducer(state: EditorState, action: EditorAction): EditorState {
+  switch (action.type) {
+    case 'loaded':
+      return {
+        ...initEditor(action.file.filename),
+        status: 'ready',
+        canEdit: action.file.canEdit,
+        version: action.file.version,
+        outline: action.file.outline,
+        versions: state.versions,
+        open: state.open,
+      };
+    case 'loadFailed':
+      return { ...state, status: 'failed', error: action.error };
+    case 'typed':
+      if (!editable(state)) return state;
+      return {
+        ...state,
+        drafts: { ...state.drafts, [draftKey(action.part, action.field)]: action.text },
+      };
+    case 'committed': {
+      const key = draftKey(action.part, action.field);
+      const typed = state.drafts[key];
+      if (typed === undefined) return state;
+      // Typed and put back as it was is no change.
+      if (typed === storedText(state, action.part, action.field)) {
+        const { [key]: _same, ...drafts } = state.drafts;
+        return { ...state, drafts };
+      }
+      // The draft stays until the server answers, so the field does not
+      // flash back to the old words while the change is out.
+      return queued(
+        state,
+        action.field === NOTES_FIELD
+          ? { op: 'setNotes', part: action.part, text: typed }
+          : { op: 'setText', part: action.part, field: action.field, text: typed }
+      );
+    }
+    case 'moved': {
+      if (!canMove(state, action.part, action.by)) return state;
+      const from = shownParts(state).findIndex((part) => part.id === action.part);
+      return moveTo(state, action.part, from + action.by);
+    }
+    case 'removed':
+      return canRemove(state) && partOf(state, action.part)
+        ? queued(state, { op: 'remove', part: action.part })
+        : state;
+    case 'duplicated':
+      return supports(state, 'duplicate')
+        ? queued(state, { op: 'duplicate', part: action.part })
+        : state;
+    case 'added':
+      return supports(state, 'add') ? queued(state, { op: 'add', after: action.after }) : state;
+    case 'layoutChosen':
+      return supports(state, 'setLayout') && partOf(state, action.part)?.layout !== action.layout
+        ? queued(state, { op: 'setLayout', part: action.part, layout: action.layout })
+        : state;
+    case 'renamed': {
+      const name = action.name.trim();
+      return supports(state, 'rename') && name !== '' && partOf(state, action.part)?.label !== name
+        ? queued(state, { op: 'rename', part: action.part, name })
+        : state;
+    }
+    case 'dragStarted':
+      return supports(state, 'move')
+        ? { ...state, drag: { part: action.part, over: null } }
+        : state;
+    case 'draggedOver':
+      return state.drag ? { ...state, drag: { ...state.drag, over: action.part } } : state;
+    case 'dropped': {
+      if (!state.drag) return state;
+      const { part, over } = state.drag;
+      const cleared = { ...state, drag: null };
+      if (!over || over === part) return cleared;
+      // A dragged part takes the place of the one it is dropped on.
+      return moveTo(
+        cleared,
+        part,
+        shownParts(state).findIndex((candidate) => candidate.id === over)
+      );
+    }
+    case 'dragEnded':
+      return state.drag ? { ...state, drag: null } : state;
+    case 'sent':
+      return nextRequest(state) ? { ...state, sending: state.queue, queue: [] } : state;
+    case 'saved': {
+      const moved = action.moved ?? {};
+      const now = (part: string): string | null => (part in moved ? moved[part] : part);
+      // What waits names parts as they were; it follows them, and a change
+      // to a part that is gone is dropped.
+      const queue: EditOp[] = [];
+      for (const op of state.queue) {
+        if (op.op === 'add') {
+          queue.push({ ...op, after: op.after === null ? null : now(op.after) });
+          continue;
+        }
+        const part = now(op.part);
+        if (part !== null) queue.push({ ...op, part });
+      }
+      const next = {
+        ...state,
+        version: action.version,
+        outline: action.outline,
+        sending: null,
+        queue,
+      };
+      // A draft the file now agrees with has been saved; one typed since stays.
+      const drafts: Record<string, string> = {};
+      for (const [key, text] of Object.entries(state.drafts)) {
+        const slash = key.indexOf('/');
+        const part = now(key.slice(0, slash));
+        if (part === null) continue;
+        const stored = storedText(next, part, key.slice(slash + 1));
+        if (stored !== null && stored !== text) drafts[draftKey(part, key.slice(slash + 1))] = text;
+      }
+      return {
+        ...next,
+        drafts,
+        open: state.open === null ? null : now(state.open),
+        // The version list is of the file as it was.
+        versions: null,
+      };
+    }
+    case 'saveFailed':
+      // What was asked did not happen, nor will what waited behind it:
+      // the screen goes back to the file, and says why.
+      return {
+        ...state,
+        sending: null,
+        queue: [],
+        drafts: {},
+        notice: action.error,
+        stale: action.stale,
+      };
+    case 'noticeDismissed':
+      return { ...state, notice: null };
+    case 'versionsLoaded':
+      return { ...state, versions: action.versions };
+    case 'versionChosen': {
+      const row = state.versions?.find((candidate) => candidate.version === action.version);
+      if (!row) return state;
+      return {
+        ...state,
+        viewing: row.current ? null : row.version,
+        viewOutline: null,
+        notice: null,
+      };
+    }
+    case 'versionOpened':
+      return state.viewing === action.version ? { ...state, viewOutline: action.outline } : state;
+    case 'partOpened':
+      return partOf(state, action.part) ? { ...state, open: action.part } : state;
+    case 'restoreSent':
+      return state.viewing !== null && state.canEdit ? { ...state, restoring: true } : state;
+    case 'restoreFailed':
+      return { ...state, restoring: false, notice: action.error };
+  }
+}
+
+/** The sheet on screen: the one chosen while the file still has it, else the first. */
+export function openPart(state: EditorState): OutlinePart | null {
+  const parts = shownParts(state);
+  return parts.find((part) => part.id === state.open) ?? parts[0] ?? null;
+}
+
+/** Whether the earlier version on screen can be brought back. */
+export function canRestore(state: EditorState): boolean {
+  return state.viewing !== null && state.canEdit && !state.restoring && !saving(state);
+}
+
+/** How a version's line reads: who made it, the model named as theirs. */
+export function versionAuthor(row: VersionRow): string {
+  const who = row.authorName ?? 'You';
+  return row.authorKind === 'model' ? `Assistant, for ${who === 'You' ? 'you' : who}` : who;
+}

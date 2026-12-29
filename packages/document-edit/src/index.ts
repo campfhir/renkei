@@ -10,7 +10,9 @@
  * comments and the editor's screen take it from there.
  */
 
+import { docxEditor } from './docx';
 import { pptxEditor } from './pptx';
+import { xlsxEditor } from './xlsx';
 import {
   EditError,
   type AppliedEdit,
@@ -21,7 +23,7 @@ import {
 
 export * from './pure';
 
-const EDITORS: DocumentEditor[] = [pptxEditor];
+const EDITORS: DocumentEditor[] = [pptxEditor, docxEditor, xlsxEditor];
 
 export function editorFor(filename: string): DocumentEditor | null {
   const dot = filename.lastIndexOf('.');

@@ -25,6 +25,7 @@ import { attachmentTools } from './attachment-tools';
 import { compactionTools } from './compaction-tools';
 import { chartTools } from './chart-tools';
 import { chatRenameTool } from './chat-title-tools';
+import { fileEditTools } from './file-edit-tools';
 import { fileTools } from './file-tools';
 import { memoryTools } from './memory-tools';
 import { askFormTools } from './ask-form-tool';
@@ -72,6 +73,9 @@ export async function chatLocalTools(
     // Searching across them, keeping one for the space, sharing one
     // (artifact-tools.ts) — the same acts the Artifacts pages offer.
     tools.push(...artifactTools({ inSpace: context.spaceId !== null }));
+    // A small change to a Word, PowerPoint or Excel file in place, as the
+    // person makes in the editor beside the chat (file-edit-tools.ts).
+    tools.push(...fileEditTools());
   }
   // A summary and keywords for a file of this chat that got none as it
   // was written: offered wherever a file can be here, now or by the end

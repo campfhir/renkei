@@ -70,8 +70,12 @@ export type EditOp =
   | { op: 'move'; part: string; to: number }
   | { op: 'remove'; part: string }
   | { op: 'duplicate'; part: string }
-  /** A new part after `after` (first when null), in `layout` or else its neighbour's. */
-  | { op: 'add'; after: string | null; layout?: string | null }
+  /**
+   * A new part after `after` (first when null), in `layout` or else its
+   * neighbour's; `text` is what it says, where a new part is its words
+   * (a paragraph).
+   */
+  | { op: 'add'; after: string | null; layout?: string | null; text?: string }
   | { op: 'setText'; part: string; field: string; text: string }
   | { op: 'setNotes'; part: string; text: string }
   | { op: 'setLayout'; part: string; layout: string }
@@ -105,7 +109,8 @@ export interface AppliedEdit {
   /**
    * Where each part of the file as it was is now: its id after the edit,
    * or null when it was removed. A part whose id did not change is left
-   * out. What is pinned to a part (a comment) follows this.
+   * out. What is pinned to a part (a comment), and a change made on
+   * screen while this one was being saved, follow this.
    */
   moved: Record<string, string | null>;
 }
@@ -115,6 +120,10 @@ export interface DocumentEditor {
   /** Lowercase extensions without the dot. */
   extensions: string[];
   read(bytes: Uint8Array): Promise<DocumentOutline>;
+  /**
+   * All the operations or none. Each names parts by the ids `read` gave
+   * for these bytes, whatever the operations before it did to them.
+   */
   apply(bytes: Uint8Array, ops: EditOp[]): Promise<AppliedEdit>;
 }
 

@@ -23,7 +23,7 @@ import {
 } from '@renkei/document-edit';
 import type { ArtifactAccess } from './artifact-access';
 import { replaceArtifactBytes, type VersionAuthor } from './artifact-library';
-import { currentVersionOf } from './artifact-versions';
+import { currentVersionOf, earlierVersion } from './artifact-versions';
 import { readAttachmentBytes, type AttachmentRow } from './attachments';
 import type { OutboundRedactor } from './outbound-redaction';
 
@@ -46,29 +46,44 @@ export interface ArtifactOutline {
 
 const refused = (code: ArtifactEditError, message: string) => err(code, { message });
 
-async function bytesOf(access: ArtifactAccess): Promise<Result<Uint8Array, ArtifactEditError>> {
+async function bytesOf(
+  access: ArtifactAccess,
+  version: number | null = null
+): Promise<Result<Uint8Array, ArtifactEditError>> {
   const { row } = access;
   if (!editableKind(row.filename)) {
     return refused('UNSUPPORTED', 'This kind of file cannot be edited here.');
   }
-  if (row.sizeBytes > MAX_EDITABLE_BYTES) {
+  // An earlier version is read from its own bytes; the newest is the row's.
+  const earlier = version === null ? null : await earlierVersion(row, version);
+  const file = earlier ?? row;
+  if (file.sizeBytes > MAX_EDITABLE_BYTES) {
     return refused('TOO_LARGE', 'The file is too large to edit here.');
   }
-  const bytes = await readAttachmentBytes(row, access.cipher);
+  const bytes = await readAttachmentBytes(
+    { blobKey: file.blobKey, sizeBytes: file.sizeBytes },
+    access.cipher
+  );
   if (bytes.ok) return ok(bytes.val);
   return bytes.err.type === 'CONTENT_KEY'
     ? refused('CONTENT_KEY', 'The file is sealed under a key this session cannot open.')
     : refused('STORE', 'The file is unavailable.');
 }
 
+/** The file's outline as it is, or as it was at `version`. */
 export async function readArtifactOutline(
-  access: ArtifactAccess
+  access: ArtifactAccess,
+  version: number | null = null
 ): Promise<Result<ArtifactOutline, ArtifactEditError>> {
-  const bytes = await bytesOf(access);
+  const current = await currentVersionOf(access.row.id);
+  if (version !== null && (version < 1 || version > current)) {
+    return refused('NO_SUCH_TARGET', 'No such version.');
+  }
+  const bytes = await bytesOf(access, version);
   if (!bytes.ok) return bytes;
   try {
     const outline = await readOutline(access.row.filename, bytes.val);
-    return ok({ version: await currentVersionOf(access.row.id), outline });
+    return ok({ version: version ?? current, outline });
   } catch (error) {
     if (error instanceof EditError) return refused(error.code, error.message);
     throw error;

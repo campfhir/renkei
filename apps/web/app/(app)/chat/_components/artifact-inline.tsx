@@ -28,15 +28,19 @@ import { chatClient } from '@/lib/chat/client';
 import { isMarkdown, previewKind, type PreviewKind } from '@/lib/chat/preview-kind';
 import type { AttachmentView } from '@/lib/chat/views';
 import FileCaption from './file-caption';
+import { editableKind } from '@renkei/document-edit/pure';
+import dynamic from 'next/dynamic';
 import Markdown from './markdown';
 import { clientLogger } from '@/lib/client-logger';
 import { isRecord } from '@renkei/guards';
 
+const DocumentEditor = dynamic(() => import('./document-editor'), { ssr: false });
+
 /** A US Letter page at 96 dpi, the size docx-preview lays a page out at. */
-const PAGE = { width: 816, height: 1056 };
+export const PAGE = { width: 816, height: 1056 };
 /** A page for plain text: Letter's shape, at a size its text reads well scaled down. */
 const TEXT_PAGE = { width: 612, height: 792 };
-const SLIDE = { width: 960, height: 540 };
+export const SLIDE = { width: 960, height: 540 };
 const SHEET = { width: 640, height: 400 };
 /** Enough text to fill one page; the rest is in the download. */
 const TEXT_CHARS = 4_000;
@@ -133,7 +137,7 @@ function useNearScreen<T extends Element>(): [React.RefObject<T | null>, boolean
  * the children lay out at `width` × `height` and are shrunk to fit, so a
  * page keeps its proportions on a phone and on a desktop alike.
  */
-function Scaled({
+export function Scaled({
   width,
   height,
   children,
@@ -258,7 +262,7 @@ function PdfFirstPage({ url }: { url: string }) {
   );
 }
 
-const FRAME_DOC =
+export const FRAME_DOC =
   '<!doctype html><html><head><meta charset="utf-8"><style>' +
   'html,body{margin:0;background:#fff;color:#111;overflow:hidden}' +
   '</style></head><body></body></html>';
@@ -323,7 +327,7 @@ async function drawDocx(bytes: ArrayBuffer, doc: Document): Promise<void> {
  * every entry, throws on the missing part, and swallows it into a deck
  * with no slides.
  */
-async function withoutMissingParts(bytes: ArrayBuffer): Promise<ArrayBuffer> {
+export async function withoutMissingParts(bytes: ArrayBuffer): Promise<ArrayBuffer> {
   const { default: JSZip } = await import('jszip');
   const zip = await JSZip.loadAsync(bytes);
   const types = zip.file('[Content_Types].xml');
@@ -547,8 +551,12 @@ function TextPage({
 export default function ArtifactInline({ artifact }: { artifact: AttachmentView }) {
   const kind = previewKind(artifact);
   const [ref, near] = useNearScreen<HTMLElement>();
-  const url = chatClient.attachmentUrl(artifact.id);
-  const previewUrl = `${url}/preview`;
+  const [editing, setEditing] = useState(false);
+  // Counted up when the editor closes, so the picture is drawn again from the file as it now is.
+  const [revision, setRevision] = useState(0);
+  const again = revision === 0 ? '' : `?r=${revision}`;
+  const url = `${chatClient.attachmentUrl(artifact.id)}${again}`;
+  const previewUrl = `${chatClient.attachmentUrl(artifact.id)}/preview${again}`;
 
   let picture: ReactNode = null;
   if (kind !== null && near) {
@@ -637,7 +645,17 @@ export default function ArtifactInline({ artifact }: { artifact: AttachmentView 
         filename={artifact.filename}
         sizeBytes={artifact.sizeBytes}
         icon={iconFor(kind)}
+        onOpen={editableKind(artifact.filename) ? () => setEditing(true) : undefined}
       />
+      {editing ? (
+        <DocumentEditor
+          artifact={artifact}
+          onClose={() => {
+            setEditing(false);
+            setRevision((count) => count + 1);
+          }}
+        />
+      ) : null}
     </figure>
   );
 }

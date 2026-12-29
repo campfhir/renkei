@@ -1,0 +1,552 @@
+import type { DocumentOutline, OutlinePart } from '@renkei/document-edit/pure';
+import {
+  NOTES_FIELD,
+  canMove,
+  canRemove,
+  canRestore,
+  editable,
+  editorReducer,
+  fieldText,
+  initEditor,
+  nextRequest,
+  openPart,
+  saving,
+  shownOutline,
+  shownParts,
+  statusLine,
+  supports,
+  versionAuthor,
+  type EditorAction,
+  type EditorState,
+  type VersionRow,
+} from './document-editor.model';
+
+const slide = (id: string, title: string, body = '', notes = ''): OutlinePart => ({
+  id,
+  label: title,
+  layout: 'content',
+  fields: [
+    { id: 'f0', role: 'title', text: title },
+    { id: 'f1', role: 'body', text: body },
+  ],
+  notes,
+  grid: null,
+  editable: true,
+});
+
+const deck = (...parts: OutlinePart[]): DocumentOutline => ({
+  kind: 'slides',
+  parts,
+  layouts: [
+    { id: 'content', name: 'Title and Content' },
+    { id: 'section', name: 'Section Header' },
+  ],
+  supports: ['move', 'remove', 'duplicate', 'add', 'setText', 'setNotes', 'setLayout'],
+});
+
+const three = () => deck(slide('a', 'Intro'), slide('b', 'Body', 'One\nTwo'), slide('c', 'End'));
+
+const fold = (state: EditorState, ...actions: EditorAction[]) =>
+  actions.reduce(editorReducer, state);
+
+const opened = (outline = three(), canEdit = true) =>
+  fold(initEditor('deck.pptx'), {
+    type: 'loaded',
+    file: { version: 3, outline, filename: 'deck.pptx', canEdit },
+  });
+
+const titles = (state: EditorState) => shownParts(state).map((part) => part.label);
+
+const versions: VersionRow[] = [
+  {
+    version: 3,
+    summary: 'Moved slide 3 to 1',
+    authorName: null,
+    authorKind: 'person',
+    sizeBytes: 10,
+    createdAt: '2026-01-03T00:00:00Z',
+    current: true,
+  },
+  {
+    version: 2,
+    summary: 'Edited slide 2',
+    authorName: null,
+    authorKind: 'model',
+    sizeBytes: 10,
+    createdAt: '2026-01-02T00:00:00Z',
+    current: false,
+  },
+  {
+    version: 1,
+    summary: 'Original',
+    authorName: 'Ada Lovelace',
+    authorKind: 'model',
+    sizeBytes: 10,
+    createdAt: '2026-01-01T00:00:00Z',
+    current: false,
+  },
+];
+
+describe('opening a file', () => {
+  it('says it is opening until the outline answers, then which version it is', () => {
+    expect(statusLine(initEditor('deck.pptx'))).toBe('Opening…');
+    expect(statusLine(opened())).toBe('Version 3');
+    expect(titles(opened())).toEqual(['Intro', 'Body', 'End']);
+  });
+
+  it('a file that will not open says why and offers nothing to change', () => {
+    const failed = fold(initEditor('deck.pptx'), { type: 'loadFailed', error: 'Not a deck.' });
+    expect(failed.status).toBe('failed');
+    expect(failed.error).toBe('Not a deck.');
+    expect(editable(failed)).toBe(false);
+  });
+
+  it('someone the file is shared with reads it and changes nothing', () => {
+    const shared = opened(three(), false);
+    expect(editable(shared)).toBe(false);
+    expect(supports(shared, 'move')).toBe(false);
+    const after = fold(
+      shared,
+      { type: 'typed', part: 'a', field: 'f0', text: 'Mine now' },
+      { type: 'committed', part: 'a', field: 'f0' },
+      { type: 'removed', part: 'a' },
+      { type: 'moved', part: 'a', by: 1 }
+    );
+    expect(nextRequest(after)).toBeNull();
+    expect(fieldText(after, 'a', 'f0')).toBe('Intro');
+  });
+});
+
+describe('changing text', () => {
+  it('what is typed shows at once and is sent when the field is left', () => {
+    const typed = fold(opened(), { type: 'typed', part: 'b', field: 'f0', text: 'Middle' });
+    expect(fieldText(typed, 'b', 'f0')).toBe('Middle');
+    expect(nextRequest(typed)).toBeNull();
+    const left = fold(typed, { type: 'committed', part: 'b', field: 'f0' });
+    expect(nextRequest(left)).toEqual({
+      baseVersion: 3,
+      ops: [{ op: 'setText', part: 'b', field: 'f0', text: 'Middle' }],
+    });
+    expect(statusLine(left)).toBe('Saving…');
+  });
+
+  it('a field left as it was sends nothing', () => {
+    const state = fold(
+      opened(),
+      { type: 'typed', part: 'b', field: 'f0', text: 'Bodx' },
+      { type: 'typed', part: 'b', field: 'f0', text: 'Body' },
+      { type: 'committed', part: 'b', field: 'f0' },
+      { type: 'committed', part: 'c', field: 'f0' }
+    );
+    expect(nextRequest(state)).toBeNull();
+    expect(saving(state)).toBe(false);
+  });
+
+  it('speaker notes are their own change', () => {
+    const state = fold(
+      opened(),
+      { type: 'typed', part: 'a', field: NOTES_FIELD, text: 'Welcome everyone.' },
+      { type: 'committed', part: 'a', field: NOTES_FIELD }
+    );
+    expect(nextRequest(state)?.ops).toEqual([
+      { op: 'setNotes', part: 'a', text: 'Welcome everyone.' },
+    ]);
+  });
+
+  it('the words typed stay on screen while the change is out, and after it lands', () => {
+    const out = fold(
+      opened(),
+      { type: 'typed', part: 'b', field: 'f0', text: 'Middle' },
+      { type: 'committed', part: 'b', field: 'f0' },
+      { type: 'sent' }
+    );
+    expect(fieldText(out, 'b', 'f0')).toBe('Middle');
+    const landed = fold(out, {
+      type: 'saved',
+      version: 4,
+      outline: deck(slide('a', 'Intro'), slide('b', 'Middle', 'One\nTwo'), slide('c', 'End')),
+    });
+    expect(fieldText(landed, 'b', 'f0')).toBe('Middle');
+    expect(landed.drafts).toEqual({});
+    expect(statusLine(landed)).toBe('Version 4');
+  });
+});
+
+describe('one request at a time', () => {
+  it('changes made while one is out wait, then go together against the new version', () => {
+    const out = fold(opened(), { type: 'duplicated', part: 'a' }, { type: 'sent' });
+    expect(out.sending).toEqual([{ op: 'duplicate', part: 'a' }]);
+    const more = fold(
+      out,
+      { type: 'removed', part: 'c' },
+      { type: 'typed', part: 'b', field: 'f1', text: 'One' },
+      { type: 'committed', part: 'b', field: 'f1' }
+    );
+    expect(nextRequest(more)).toBeNull();
+    const landed = fold(more, {
+      type: 'saved',
+      version: 4,
+      outline: deck(
+        slide('a', 'Intro'),
+        slide('a2', 'Intro'),
+        slide('b', 'Body', 'One\nTwo'),
+        slide('c', 'End')
+      ),
+    });
+    expect(nextRequest(landed)).toEqual({
+      baseVersion: 4,
+      ops: [
+        { op: 'remove', part: 'c' },
+        { op: 'setText', part: 'b', field: 'f1', text: 'One' },
+      ],
+    });
+    // What was typed since is not lost to the answer.
+    expect(fieldText(landed, 'b', 'f1')).toBe('One');
+  });
+
+  it('a refused change puts the screen back to the file and says why', () => {
+    const refused = fold(
+      opened(),
+      { type: 'typed', part: 'b', field: 'f0', text: 'Middle' },
+      { type: 'committed', part: 'b', field: 'f0' },
+      { type: 'sent' },
+      { type: 'removed', part: 'c' },
+      { type: 'saveFailed', error: 'The file could not be saved.', stale: false }
+    );
+    expect(refused.notice).toBe('The file could not be saved.');
+    expect(fieldText(refused, 'b', 'f0')).toBe('Body');
+    expect(titles(refused)).toEqual(['Intro', 'Body', 'End']);
+    expect(nextRequest(refused)).toBeNull();
+    expect(editable(refused)).toBe(true);
+    expect(fold(refused, { type: 'noticeDismissed' }).notice).toBeNull();
+  });
+
+  it('a file that changed elsewhere takes no more changes until it is read again', () => {
+    const stale = fold(
+      opened(),
+      { type: 'removed', part: 'c' },
+      { type: 'sent' },
+      { type: 'saveFailed', error: 'The file has changed since you opened it.', stale: true }
+    );
+    expect(editable(stale)).toBe(false);
+    expect(nextRequest(fold(stale, { type: 'removed', part: 'a' }))).toBeNull();
+    const reread = fold(stale, {
+      type: 'loaded',
+      file: { version: 5, outline: three(), filename: 'deck.pptx', canEdit: true },
+    });
+    expect(editable(reread)).toBe(true);
+    expect(reread.notice).toBeNull();
+  });
+});
+
+describe('arranging parts', () => {
+  it('a move shows at once and is sent as the place it lands', () => {
+    const state = fold(opened(), { type: 'moved', part: 'c', by: -1 });
+    expect(titles(state)).toEqual(['Intro', 'End', 'Body']);
+    expect(nextRequest(state)?.ops).toEqual([{ op: 'move', part: 'c', to: 1 }]);
+  });
+
+  it('the first part does not move up, nor the last down', () => {
+    const state = opened();
+    expect(canMove(state, 'a', -1)).toBe(false);
+    expect(canMove(state, 'a', 1)).toBe(true);
+    expect(canMove(state, 'c', 1)).toBe(false);
+    expect(nextRequest(fold(state, { type: 'moved', part: 'a', by: -1 }))).toBeNull();
+  });
+
+  it('a part dropped on another takes its place', () => {
+    const state = fold(
+      opened(),
+      { type: 'dragStarted', part: 'a' },
+      { type: 'draggedOver', part: 'c' },
+      { type: 'dropped' }
+    );
+    expect(titles(state)).toEqual(['Body', 'End', 'Intro']);
+    expect(nextRequest(state)?.ops).toEqual([{ op: 'move', part: 'a', to: 2 }]);
+    expect(state.drag).toBeNull();
+  });
+
+  it('a drag let go over nothing, or over itself, changes nothing', () => {
+    const nowhere = fold(opened(), { type: 'dragStarted', part: 'a' }, { type: 'dragEnded' });
+    expect(nextRequest(nowhere)).toBeNull();
+    const itself = fold(
+      opened(),
+      { type: 'dragStarted', part: 'a' },
+      { type: 'draggedOver', part: 'a' },
+      { type: 'dropped' }
+    );
+    expect(nextRequest(itself)).toBeNull();
+  });
+
+  it('two moves in a row each count from where the first left things', () => {
+    const state = fold(
+      opened(),
+      { type: 'moved', part: 'c', by: -1 },
+      { type: 'moved', part: 'c', by: -1 }
+    );
+    expect(titles(state)).toEqual(['End', 'Intro', 'Body']);
+    expect(nextRequest(state)?.ops).toEqual([
+      { op: 'move', part: 'c', to: 1 },
+      { op: 'move', part: 'c', to: 0 },
+    ]);
+  });
+
+  it('a removed part goes at once; the last part cannot be removed', () => {
+    const state = fold(opened(), { type: 'removed', part: 'b' }, { type: 'removed', part: 'c' });
+    expect(titles(state)).toEqual(['Intro']);
+    expect(canRemove(state)).toBe(false);
+    expect(nextRequest(fold(state, { type: 'removed', part: 'a' }))?.ops).toHaveLength(2);
+  });
+
+  it('adding, duplicating and a new layout are sent as asked', () => {
+    const state = fold(
+      opened(),
+      { type: 'added', after: 'a' },
+      { type: 'duplicated', part: 'b' },
+      { type: 'layoutChosen', part: 'c', layout: 'section' },
+      { type: 'layoutChosen', part: 'a', layout: 'content' }
+    );
+    expect(nextRequest(state)?.ops).toEqual([
+      { op: 'add', after: 'a' },
+      { op: 'duplicate', part: 'b' },
+      { op: 'setLayout', part: 'c', layout: 'section' },
+    ]);
+  });
+
+  it('a kind of file that does not take a change does not offer it', () => {
+    const document: DocumentOutline = {
+      ...three(),
+      kind: 'document',
+      supports: ['setText', 'move'],
+    };
+    const state = opened(document);
+    expect(supports(state, 'duplicate')).toBe(false);
+    expect(canRemove(state)).toBe(false);
+    expect(nextRequest(fold(state, { type: 'duplicated', part: 'a' }))).toBeNull();
+    expect(nextRequest(fold(state, { type: 'renamed', part: 'a', name: 'New' }))).toBeNull();
+  });
+});
+
+describe('versions', () => {
+  const listed = () => fold(opened(), { type: 'versionsLoaded', versions });
+
+  it('an earlier version is looked at, not changed', () => {
+    const viewing = fold(listed(), { type: 'versionChosen', version: 1 });
+    expect(viewing.viewing).toBe(1);
+    expect(statusLine(viewing)).toBe('Version 1');
+    expect(editable(viewing)).toBe(false);
+    expect(canRestore(viewing)).toBe(true);
+    expect(nextRequest(fold(viewing, { type: 'removed', part: 'a' }))).toBeNull();
+  });
+
+  it('choosing the newest goes back to the file as it is', () => {
+    const back = fold(
+      listed(),
+      { type: 'versionChosen', version: 1 },
+      { type: 'versionChosen', version: 3 }
+    );
+    expect(back.viewing).toBeNull();
+    expect(editable(back)).toBe(true);
+    expect(canRestore(back)).toBe(false);
+  });
+
+  it('a restore is one press; a refusal says why and can be tried again', () => {
+    const sent = fold(listed(), { type: 'versionChosen', version: 2 }, { type: 'restoreSent' });
+    expect(canRestore(sent)).toBe(false);
+    const refused = fold(sent, { type: 'restoreFailed', error: 'The file store refused.' });
+    expect(refused.notice).toBe('The file store refused.');
+    expect(canRestore(refused)).toBe(true);
+  });
+
+  it('only the owner restores', () => {
+    const shared = fold(
+      opened(three(), false),
+      { type: 'versionsLoaded', versions },
+      { type: 'versionChosen', version: 1 }
+    );
+    expect(canRestore(shared)).toBe(false);
+    expect(fold(shared, { type: 'restoreSent' }).restoring).toBe(false);
+  });
+
+  it('a saved change makes the list out of date', () => {
+    const saved = fold(
+      listed(),
+      { type: 'removed', part: 'c' },
+      { type: 'sent' },
+      {
+        type: 'saved',
+        version: 4,
+        outline: deck(slide('a', 'Intro'), slide('b', 'Body')),
+      }
+    );
+    expect(saved.versions).toBeNull();
+  });
+
+  it('names who made a version, and the assistant as acting for them', () => {
+    expect(versions.map(versionAuthor)).toEqual([
+      'You',
+      'Assistant, for you',
+      'Assistant, for Ada Lovelace',
+    ]);
+  });
+});
+
+describe('looking at an earlier version', () => {
+  it('shows that version’s parts once they are read, and the file’s again on the way back', () => {
+    const listed = fold(opened(), { type: 'versionsLoaded', versions });
+    const chosen = fold(listed, { type: 'versionChosen', version: 1 });
+    // Until it is read there is nothing of it to show.
+    expect(shownOutline(chosen)).toBeNull();
+    const old = deck(slide('a', 'Draft intro'));
+    const read = fold(chosen, { type: 'versionOpened', version: 1, outline: old });
+    expect(titles(read)).toEqual(['Draft intro']);
+    expect(fieldText(read, 'a', 'f0')).toBe('Draft intro');
+    const back = fold(read, { type: 'versionChosen', version: 3 });
+    expect(titles(back)).toEqual(['Intro', 'Body', 'End']);
+  });
+
+  it('an answer for a version no longer asked for is dropped', () => {
+    const listed = fold(opened(), { type: 'versionsLoaded', versions });
+    const state = fold(
+      listed,
+      { type: 'versionChosen', version: 1 },
+      { type: 'versionChosen', version: 2 },
+      { type: 'versionOpened', version: 1, outline: deck(slide('a', 'Old')) }
+    );
+    expect(shownOutline(state)).toBeNull();
+  });
+});
+
+describe('a file whose parts are named by their place', () => {
+  const paragraph = (id: string, text: string): OutlinePart => ({
+    id,
+    label: text,
+    layout: 'Normal',
+    fields: [{ id: 't', role: 'paragraph', text }],
+    notes: null,
+    grid: null,
+    editable: true,
+  });
+  const memo = (...parts: OutlinePart[]): DocumentOutline => ({
+    kind: 'document',
+    parts,
+    layouts: [{ id: 'Normal', name: 'Normal' }],
+    supports: ['move', 'remove', 'duplicate', 'add', 'setText', 'setLayout'],
+  });
+
+  it('what was typed and what waits follow a part to its new name when a change lands', () => {
+    const start = opened(
+      memo(paragraph('b0', 'One'), paragraph('b1', 'Two'), paragraph('b2', 'Three'))
+    );
+    const out = fold(start, { type: 'removed', part: 'b0' }, { type: 'sent' });
+    // While the removal is out: words typed in one paragraph, another moved, a third change on a part that goes.
+    const busy = fold(
+      out,
+      { type: 'typed', part: 'b2', field: 't', text: 'Three!' },
+      { type: 'duplicated', part: 'b1' },
+      { type: 'added', after: 'b2' }
+    );
+    const landed = fold(busy, {
+      type: 'saved',
+      version: 4,
+      outline: memo(paragraph('b0', 'Two'), paragraph('b1', 'Three')),
+      moved: { b0: null, b1: 'b0', b2: 'b1' },
+    });
+    expect(fieldText(landed, 'b1', 't')).toBe('Three!');
+    expect(nextRequest(landed)).toEqual({
+      baseVersion: 4,
+      ops: [
+        { op: 'duplicate', part: 'b0' },
+        { op: 'add', after: 'b1' },
+      ],
+    });
+  });
+
+  it('a change waiting on a part that is gone is dropped', () => {
+    const start = opened(memo(paragraph('b0', 'One'), paragraph('b1', 'Two')));
+    const busy = fold(
+      start,
+      { type: 'duplicated', part: 'b0' },
+      { type: 'sent' },
+      { type: 'layoutChosen', part: 'b1', layout: 'Other' }
+    );
+    const landed = fold(busy, {
+      type: 'saved',
+      version: 4,
+      outline: memo(paragraph('b0', 'One')),
+      moved: { b1: null },
+    });
+    expect(nextRequest(landed)).toBeNull();
+  });
+});
+
+describe('a workbook', () => {
+  const sheet = (id: string, name: string, rows: string[][]): OutlinePart => ({
+    id,
+    label: name,
+    layout: null,
+    fields: [],
+    notes: null,
+    grid: { columns: ['A', 'B'], firstRow: 1, rows, truncated: false },
+    editable: true,
+  });
+  const book = (): DocumentOutline => ({
+    kind: 'workbook',
+    parts: [
+      sheet('1', 'Sales', [
+        ['Region', 'Units'],
+        ['EMEA', '1200'],
+      ]),
+      sheet('2', 'Notes', [['Checked', '']]),
+    ],
+    layouts: [],
+    supports: ['move', 'remove', 'add', 'rename', 'setText'],
+  });
+
+  it('shows the first sheet, then the one chosen, and the first again when that one goes', () => {
+    const start = opened(book());
+    expect(openPart(start)?.label).toBe('Sales');
+    const notes = fold(start, { type: 'partOpened', part: '2' });
+    expect(openPart(notes)?.label).toBe('Notes');
+    expect(openPart(fold(notes, { type: 'removed', part: '2' }))?.label).toBe('Sales');
+    expect(openPart(fold(start, { type: 'partOpened', part: 'nope' }))?.label).toBe('Sales');
+  });
+
+  it('a cell is a field by its address: typed, left, sent', () => {
+    const start = opened(book());
+    expect(fieldText(start, '1', 'B2')).toBe('1200');
+    const typed = fold(
+      start,
+      { type: 'typed', part: '1', field: 'B2', text: '1500' },
+      { type: 'committed', part: '1', field: 'B2' }
+    );
+    expect(nextRequest(typed)?.ops).toEqual([
+      { op: 'setText', part: '1', field: 'B2', text: '1500' },
+    ]);
+  });
+
+  it('an empty cell left empty sends nothing; one past the grid can be filled', () => {
+    const start = opened(book());
+    const same = fold(
+      start,
+      { type: 'typed', part: '2', field: 'B1', text: '' },
+      { type: 'committed', part: '2', field: 'B1' }
+    );
+    expect(nextRequest(same)).toBeNull();
+    const far = fold(
+      start,
+      { type: 'typed', part: '2', field: 'D9', text: 'x' },
+      { type: 'committed', part: '2', field: 'D9' }
+    );
+    expect(nextRequest(far)?.ops).toHaveLength(1);
+  });
+
+  it('a sheet is renamed to something else that says something', () => {
+    const start = opened(book());
+    expect(nextRequest(fold(start, { type: 'renamed', part: '1', name: ' Q4 ' }))?.ops).toEqual([
+      { op: 'rename', part: '1', name: 'Q4' },
+    ]);
+    expect(nextRequest(fold(start, { type: 'renamed', part: '1', name: 'Sales' }))).toBeNull();
+    expect(nextRequest(fold(start, { type: 'renamed', part: '1', name: '  ' }))).toBeNull();
+  });
+});

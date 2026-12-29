@@ -159,6 +159,17 @@ function fieldsOf(root: XmlElement): (OutlineField & { target: TextShape })[] {
     if (!target.placeholder && text.trim() === '' && !isTextBox(target.shape)) return;
     fields.push({ id: `f${index}`, role, text, target });
   });
+  // A deck drawn with plain text boxes names no title: the first box, when
+  // it is one line, is the slide's.
+  const first = fields[0];
+  if (
+    first &&
+    first.role === 'text' &&
+    !first.text.includes('\n') &&
+    !fields.some((field) => field.role === 'title')
+  ) {
+    first.role = 'title';
+  }
   return fields;
 }
 
