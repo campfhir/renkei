@@ -532,7 +532,7 @@ function Workbook({
   const chosenClass =
     'bg-white font-semibold text-gray-900 shadow-sm ring-1 ring-gray-200 dark:bg-gray-900 dark:text-gray-100 dark:ring-gray-700';
   return (
-    <div className="space-y-2 px-1 sm:px-0">
+    <div className="flex min-h-full flex-col gap-2 px-1 sm:px-0">
       <div className="overflow-auto rounded-md border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
         <table
           aria-label={sheet.label}
@@ -609,7 +609,7 @@ function Workbook({
         </p>
       ) : null}
       {tabbed ? (
-        <div className="flex items-center gap-1 border-t border-gray-200 pt-2 dark:border-gray-800">
+        <div className="sticky -bottom-3 z-10 -mb-3 mt-auto flex items-center gap-1 border-t border-gray-200 bg-gray-50 py-2 dark:border-gray-800 dark:bg-black">
           <div
             role="tablist"
             aria-label="Sheets"
@@ -776,7 +776,7 @@ function BlockMenu({
     <div
       role="menu"
       aria-label={`Change ${name}`}
-      className={`${menuClass()} absolute top-7 left-0 z-20 max-h-96 w-52 overflow-y-auto`}
+      className={`${menuClass()} absolute top-7 left-0 z-20 w-52`}
     >
       {part.editable && supports(state, 'setLayout')
         ? outline?.layouts.map((kind) => (
